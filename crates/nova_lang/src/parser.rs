@@ -295,7 +295,7 @@ impl Parser {
         while self.peek().kind != TokenKind::Eof {
             let (kw, sp) = self.expect_ident("top-level declaration keyword")?;
             let decl = match kw.as_str() {
-                "consts" => Decl::Consts(self.parse_consts()?),
+                "consts" => Decl::Consts(self.parse_consts(sp)?),
                 "hull_repair" => Decl::HullRepair(self.parse_hull_repair(sp)?),
                 "item" => Decl::Item(self.parse_item(sp)?),
                 "section" => Decl::Section(self.parse_section(sp)?),
@@ -324,8 +324,9 @@ impl Parser {
         Ok(NovaFile { mod_header, decls })
     }
 
-    fn parse_consts(&mut self) -> Result<ConstsDecl, ParseError> {
-        let (group, sp) = self.expect_ident("consts group (`pricing`, `salvage`, `cargo`)")?;
+    fn parse_consts(&mut self, span: Span) -> Result<ConstsDecl, ParseError> {
+        let (group, sp) =
+            self.expect_ident("consts group (`pricing`, `salvage`, `cargo`, `refurbishment`)")?;
         self.expect(&TokenKind::LBrace, "`{`")?;
         match group.as_str() {
             "pricing" => {
@@ -391,6 +392,38 @@ impl Parser {
                 }
                 self.expect(&TokenKind::RBrace, "`}`")?;
                 Ok(ConstsDecl::Cargo(c))
+            }
+            "refurbishment" => {
+                let mut ship_min_units = None;
+                let mut ship_basket = None;
+                let mut station_part = None;
+                while self.peek().kind != TokenKind::RBrace && self.peek().kind != TokenKind::Eof {
+                    let (field, fsp) = self.expect_ident("refurbishment field")?;
+                    self.expect(&TokenKind::Eq, "`=`")?;
+                    match field.as_str() {
+                        "ship_min_units" => ship_min_units = Some(self.expect_u32()?),
+                        "ship_basket" => ship_basket = Some(self.expect_slash_id_list()?),
+                        "station_part" => station_part = Some(self.expect_slash_id()?),
+                        other => {
+                            return Err(ParseError {
+                                span: fsp,
+                                message: format!("unknown `consts refurbishment` field `{other}`"),
+                            });
+                        }
+                    }
+                    self.eat_comma();
+                }
+                self.expect(&TokenKind::RBrace, "`}`")?;
+                let required = |field: &str| ParseError {
+                    span,
+                    message: format!("`consts refurbishment` requires `{field}`"),
+                };
+                Ok(ConstsDecl::Refurbishment(RefurbishmentConsts {
+                    ship_min_units: ship_min_units.ok_or_else(|| required("ship_min_units"))?,
+                    ship_basket: ship_basket.ok_or_else(|| required("ship_basket"))?,
+                    station_part: station_part.ok_or_else(|| required("station_part"))?,
+                    span,
+                }))
             }
             other => Err(ParseError {
                 span: sp,
@@ -1452,6 +1485,7 @@ impl Parser {
         self.expect(&TokenKind::LBrace, "`{`")?;
         let mut name = None;
         let mut icon = None;
+        let mut difficulty = None;
         let mut description = None;
         let mut lore = None;
         let mut ship = None;
@@ -1470,6 +1504,10 @@ impl Parser {
                 "icon" => {
                     self.expect(&TokenKind::Eq, "`=`")?;
                     icon = Some(self.expect_ident("icon name")?.0);
+                }
+                "difficulty" => {
+                    self.expect(&TokenKind::Eq, "`=`")?;
+                    difficulty = Some(self.expect_u32()?);
                 }
                 "description" => {
                     self.expect(&TokenKind::Eq, "`=`")?;
@@ -1523,6 +1561,10 @@ impl Parser {
             icon: icon.ok_or_else(|| ParseError {
                 span,
                 message: "`start_role` requires `icon`".to_string(),
+            })?,
+            difficulty: difficulty.ok_or_else(|| ParseError {
+                span,
+                message: "`start_role` requires `difficulty`".to_string(),
             })?,
             description: description.ok_or_else(|| ParseError {
                 span,

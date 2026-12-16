@@ -3,7 +3,7 @@
 //!
 //! The page splits into the table panel and the detail panel of the picked
 //! row. The table lists, under the same columns for every filter (Ship,
-//! Station, Job, State, Where, Cargo, Hull %, Fee):
+//! Station, Job, State, Where, Cargo, Integrity, Fee):
 //!
 //! - the ship the player controls, once, its State `PLAYER`: a ship on an
 //!   owned station's books keeps its worker row and verbs, any other gets
@@ -19,7 +19,7 @@
 //! station dim, `Fleet` for a fleet ship and `None` for a ship with no
 //! station; a job, `For hire` for an offer, and `None` for the controlled
 //! ship off the books or a parked hull. A hire's name carries a `Hired` tag.
-//! Cargo reads the load over the capacity in kilograms; Hull % a bar and
+//! Cargo reads the load over the capacity in kilograms; Integrity a bar and
 //! its percent; Fee credits per run of a station job or per shift of a hire
 //! or an offer, which the Fee head's hover says.
 //!
@@ -46,9 +46,11 @@
 //! | `detail` | The picked row's detail panel and its verbs. |
 //! | `targets` | A trader's Trade targets: its station's target list. |
 //! | `hull_info` | Info: a ship's hull in the Hull pane's view, read-only. |
+//! | `observe` | The pane's block of the channel player view, read off what the pane built. |
 
 mod detail;
 mod hull_info;
+mod observe;
 mod targets;
 #[cfg(test)]
 mod tests;
@@ -70,6 +72,7 @@ use nova_world_base::prelude::{
 pub(crate) use self::{
     detail::*,
     hull_info::*,
+    observe::observe_ships,
     targets::{submit_trade_targets, TypingTarget},
     view::*,
 };
@@ -134,14 +137,14 @@ pub(crate) const SHIP_COLUMNS: &[TableColumn] = &[
     TableColumn::new("Cargo", ColumnWidthType::Share(12.0))
         .end()
         .sortable(),
-    TableColumn::new("Hull %", ColumnWidthType::Share(12.0)).sortable(),
+    TableColumn::new("Integrity", ColumnWidthType::Share(12.0)).sortable(),
     TableColumn::new("Fee", ColumnWidthType::Share(8.0))
         .end()
         .sortable()
         .hint("Per run for a station job, per shift for a hire or an offer"),
 ];
 
-/// Hull health under this fraction paints its bar in the danger ink.
+/// Integrity under this fraction paints its bar in the danger ink.
 pub(crate) const HULL_SHORT: f32 = 0.5;
 
 /// The Ships pane's state that outlives its body.
@@ -194,6 +197,22 @@ pub(crate) struct HeadView {
     pub(crate) for_hire: bool,
     pub(crate) states: Vec<String>,
     pub(crate) state_at: usize,
+}
+
+impl HeadView {
+    /// The Job select's options, For hire only while the docked station
+    /// offers a worker, and the one picked.
+    pub(crate) fn job_options(&self) -> (Vec<(ShipJobFilterType, &'static str)>, usize) {
+        let jobs: Vec<(ShipJobFilterType, &str)> = ShipJobFilterType::ALL
+            .into_iter()
+            .filter(|(job, _)| *job != ShipJobFilterType::ForHire || self.for_hire)
+            .collect();
+        let at = jobs
+            .iter()
+            .position(|(job, _)| *job == self.job)
+            .unwrap_or(0);
+        (jobs, at)
+    }
 }
 
 /// The head, the table and the detail, as last built.
@@ -458,14 +477,7 @@ fn spawn_head_slot(slot: &mut ChildSpawnerCommands, view: &HeadView) {
         },
     );
     slot.spawn(head_label("Job"));
-    let jobs: Vec<(ShipJobFilterType, &str)> = ShipJobFilterType::ALL
-        .into_iter()
-        .filter(|(job, _)| *job != ShipJobFilterType::ForHire || view.for_hire)
-        .collect();
-    let job_at = jobs
-        .iter()
-        .position(|(job, _)| *job == view.job)
-        .unwrap_or(0);
+    let (jobs, job_at) = view.job_options();
     let labels = jobs.iter().map(|(_, label)| (*label).to_string()).collect();
     let jobs: Vec<ShipJobFilterType> = jobs.into_iter().map(|(job, _)| job).collect();
     slot.spawn((
@@ -525,7 +537,7 @@ fn spawn_table(
 fn spawn_table_row(table: &mut ChildSpawnerCommands, row: &ShipRow, picked: bool) {
     let muted = row.job.is_offer();
     let mut entity = table.spawn((
-        Name::new(format!("{SHIPS_ROW_PREFIX}{}", row.name)),
+        Name::new(row_name(row)),
         ShipsRow(row.key.clone()),
         table_row(),
         ButtonCueType::Owned,
@@ -548,11 +560,8 @@ fn spawn_table_row(table: &mut ChildSpawnerCommands, row: &ShipRow, picked: bool
         let cols = SHIP_COLUMNS;
         cells.spawn(table_cell(&cols[0])).with_children(|cell| {
             cell.spawn(cell_text(row.name.clone(), CellInkType::Body));
-            if row.hired {
-                cell.spawn(tag("Hired", tag_tone(UiColorType::Accent)));
-            }
-            if row.allies_only() {
-                cell.spawn(tag("Allies", tag_tone(UiColorType::Accent)));
+            for word in name_tags(row) {
+                cell.spawn(tag(word, tag_tone(UiColorType::Accent)));
             }
         });
         cells.spawn(table_cell(&cols[1])).with_children(|cell| {
@@ -577,29 +586,29 @@ fn spawn_table_row(table: &mut ChildSpawnerCommands, row: &ShipRow, picked: bool
             }
         });
         cells.spawn(table_cell(&cols[4])).with_children(|cell| {
-            if row.range.is_empty() {
-                cell.spawn(cell_text(dash(&row.place), CellInkType::Body));
+            let (place, range) = where_cell(row);
+            if range.is_empty() {
+                cell.spawn(cell_text(place, CellInkType::Body));
             } else {
                 cell.spawn((
-                    value_unit_toned(row.place.clone(), &row.range, UiColorType::TextBody),
+                    value_unit_toned(place, range, UiColorType::TextBody),
                     CellInkType::Body,
                 ));
             }
         });
-        cells.spawn(table_cell(&cols[5])).with_children(|cell| {
-            if row.capacity_g == 0 {
-                cell.spawn(muted_text("-"));
-            } else {
-                cell.spawn((
-                    value_unit_toned(
-                        cargo_text(row.cargo_g, row.capacity_g),
-                        "kg",
-                        UiColorType::TextBody,
-                    ),
-                    CellInkType::Body,
-                ));
-            }
-        });
+        cells
+            .spawn(table_cell(&cols[5]))
+            .with_children(|cell| match cargo_cell(row) {
+                Some((figure, unit)) => {
+                    cell.spawn((
+                        value_unit_toned(figure, unit, UiColorType::TextBody),
+                        CellInkType::Body,
+                    ));
+                }
+                None => {
+                    cell.spawn(muted_text("-"));
+                }
+            });
         cells
             .spawn(table_cell(&cols[6]))
             .with_children(|cell| match row.condition {
@@ -619,14 +628,14 @@ fn spawn_table_row(table: &mut ChildSpawnerCommands, row: &ShipRow, picked: bool
             });
         cells
             .spawn(table_cell(&cols[7]))
-            .with_children(|cell| match row.fee {
+            .with_children(|cell| match fee_cell(row) {
                 Some((fee, short)) => {
                     let tone = if short {
                         UiColorType::Danger
                     } else {
                         UiColorType::TextBody
                     };
-                    let mut figure = cell.spawn(value_unit_toned(cr_digits(fee), "cr", tone));
+                    let mut figure = cell.spawn(value_unit_toned(fee, CR_UNIT, tone));
                     if !short {
                         figure.insert(CellInkType::Body);
                     }
@@ -639,7 +648,7 @@ fn spawn_table_row(table: &mut ChildSpawnerCommands, row: &ShipRow, picked: bool
 }
 
 /// `value`, or `-` while it is empty.
-fn dash(value: &str) -> String {
+pub(crate) fn dash(value: &str) -> String {
     if value.is_empty() {
         "-".to_string()
     } else {
@@ -647,9 +656,54 @@ fn dash(value: &str) -> String {
     }
 }
 
+/// The `Name` of the table row of `row`: [`SHIPS_ROW_PREFIX`] and the
+/// ship's name.
+pub(crate) fn row_name(row: &ShipRow) -> String {
+    format!("{SHIPS_ROW_PREFIX}{}", row.name)
+}
+
+/// The tags after a row's name: `Hired` for a hire, `Allies` for an offer
+/// the station keeps for its allies.
+pub(crate) fn name_tags(row: &ShipRow) -> Vec<&'static str> {
+    [(row.hired, "Hired"), (row.allies_only(), "Allies")]
+        .into_iter()
+        .filter_map(|(shows, word)| shows.then_some(word))
+        .collect()
+}
+
+/// The Where cell: the place, `-` for none, then how far from it, empty
+/// when at it.
+pub(crate) fn where_cell(row: &ShipRow) -> (String, &str) {
+    if row.range.is_empty() {
+        (dash(&row.place), "")
+    } else {
+        (row.place.clone(), &row.range)
+    }
+}
+
+/// The Cargo cell's figure and unit; `None` for a hull with no hold, which
+/// reads `-`.
+pub(crate) fn cargo_cell(row: &ShipRow) -> Option<(String, &'static str)> {
+    (row.capacity_g > 0).then(|| (cargo_text(row.cargo_g, row.capacity_g), "kg"))
+}
+
+/// An Integrity cell's percent: `87%`.
+pub(crate) fn condition_text(condition: f32) -> String {
+    format!("{:.0}%", condition * 100.0)
+}
+
+/// The unit of a Fee figure.
+pub(crate) const CR_UNIT: &str = "cr";
+
+/// The Fee cell's figure, `1,200`, and whether the payer is short of it;
+/// `None` reads `-`.
+pub(crate) fn fee_cell(row: &ShipRow) -> Option<(String, bool)> {
+    row.fee.map(|(fee, short)| (cr_digits(fee), short))
+}
+
 /// The Station tag of `row` and its tone: an owned station in the nav tone,
 /// another station dim, `Fleet` for a fleet ship, `None` with no station.
-fn station_tag(row: &ShipRow) -> (String, UiColorType) {
+pub(crate) fn station_tag(row: &ShipRow) -> (String, UiColorType) {
     match (&row.station, &row.kind) {
         (Some(station), _) if station.owned.is_some() => (station.name.clone(), UiColorType::Nav),
         (Some(station), _) => (station.name.clone(), UiColorType::TextSecondary),
@@ -670,11 +724,11 @@ fn job_tone(job: ShipJobType) -> UiColorType {
     }
 }
 
-/// The width of a Hull % cell's percent, `100%` whole, so every bar ends at
+/// The width of an Integrity cell's percent, `100%` whole, so every bar ends at
 /// one place.
 const CONDITION_FIGURE_W: f32 = 36.0;
 
-/// A Hull % cell's bar and its percent after it, both in `tone`.
+/// An Integrity cell's bar and its percent after it, both in `tone`.
 fn spawn_condition(cell: &mut ChildSpawnerCommands, condition: f32, tone: UiColorType) {
     cell.spawn((
         Node {
@@ -695,7 +749,7 @@ fn spawn_condition(cell: &mut ChildSpawnerCommands, condition: f32, tone: UiColo
         Pickable::IGNORE,
     ))
     .with_child((
-        text_toned(format!("{:.0}%", condition * 100.0), TextRole::Value, tone),
+        text_toned(condition_text(condition), TextRole::Value, tone),
         TextLayout::new(Justify::Right, LineBreak::NoWrap),
         Pickable::IGNORE,
     ));

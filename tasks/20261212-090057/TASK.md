@@ -1,8 +1,8 @@
 # Redesign and implement the public `.nova` modding API (v5)
 
 - STATUS: OPEN
-- PRIORITY: 0
-- TAGS: backlog
+- PRIORITY: 100
+- TAGS: v0.19.0
 
 ## Scope & Source
 

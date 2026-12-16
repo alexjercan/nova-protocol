@@ -118,7 +118,8 @@ pub use self::{
     },
     layout::INVENTORY_LIST_PREFIX,
     strip::{
-        HullStripCommand, INVENTORY_STRIP_BLOCK, INVENTORY_STRIP_BUTTON, INVENTORY_STRIP_PROGRESS,
+        HullStripCommand, INVENTORY_REFURBISH_BUTTON, INVENTORY_REFURBISH_PROGRESS,
+        INVENTORY_STRIP_BLOCK, INVENTORY_STRIP_BUTTON, INVENTORY_STRIP_PROGRESS,
     },
     use_item::INVENTORY_USE_BUTTON,
 };
@@ -126,6 +127,10 @@ pub use self::{
 /// Glob-import surface: `use nova_interface::inventory::prelude::*`.
 pub mod prelude {
     pub use super::{
+        act::{
+            listed_goods, market_view, run_trade, trade_refusal_reason, MarketRowView, MarketView,
+            TradeDone, TradeRefusalType,
+        },
         items::{
             INVENTORY_DETAIL, INVENTORY_DRAFT_CONFIRM, INVENTORY_DRAFT_PRICE,
             INVENTORY_FILTER_PREFIX, INVENTORY_PANE, INVENTORY_TAKE_ALL, INVENTORY_TAKE_CREDITS,
@@ -133,8 +138,8 @@ pub mod prelude {
         },
         layout::INVENTORY_LIST_PREFIX,
         strip::{
-            HullStripCommand, INVENTORY_STRIP_BLOCK, INVENTORY_STRIP_BUTTON,
-            INVENTORY_STRIP_PROGRESS,
+            HullStripCommand, INVENTORY_REFURBISH_BUTTON, INVENTORY_REFURBISH_PROGRESS,
+            INVENTORY_STRIP_BLOCK, INVENTORY_STRIP_BUTTON, INVENTORY_STRIP_PROGRESS,
         },
         use_item::INVENTORY_USE_BUTTON,
         InventoryRuntime,
@@ -161,6 +166,7 @@ impl Plugin for InventoryPanePlugin {
             InventoryPaneSystems.run_if(resource_exists::<GameItems>),
         );
         app.init_resource::<OwnedStocks>();
+        app.init_resource::<RefurbishmentRead>();
         app.add_systems(
             Update,
             (
@@ -175,9 +181,11 @@ impl Plugin for InventoryPanePlugin {
                 update_inventory_view,
                 fit_inventory_pane,
                 sync_inventory_draft,
-                update_inventory_use_button,
+                read_use_gate.pipe(update_inventory_use_button),
                 scroll_inventory_pane,
                 update_strip_block,
+                read_refurbishment,
+                update_refurbishment,
                 place_loot_row,
                 crate::ships::close_pane_popups(crate::pane::InterfacePaneType::Inventory),
             )

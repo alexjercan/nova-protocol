@@ -17,9 +17,7 @@
 //! 1. press Tab and open the Inventory tab: the Craft list stands beside
 //!    Your ship and the Target;
 //! 2. click a recipe row: the Craft panel shows the recipe as written, one
-//!    batch, then the time, the cost, the step chain, first step on top, and
-//!    the Raw table: where each input comes from in craft order, then the
-//!    item asked for, last;
+//!    batch, then the totals and plan: market buys and steps in run order;
 //! 3. set the batches under the card, or Max for every batch the stocks and
 //!    the balance cover; click Craft: the inputs leave the hold and the chain
 //!    joins In progress, the crafts it needs first above it;
@@ -27,8 +25,8 @@
 //!    the speed chip shows the front step as a diamond in a ring.
 //!
 //! A recipe the stocks cannot cover, the circuit here, reads `0 / 0` with
-//! an empty meter, and Max and Craft are disabled; its chain and Raw table
-//! show what one craft takes, the stone ore it lacks in the danger tone. A repair kit with only
+//! an empty meter, and Max and Craft are disabled. Hover Silicon to see
+//! the stone ore it needs. A repair kit with only
 //! materials aboard queues its hull plates and panel first. Press D to
 //! undock: every recipe the player's research does not run on board
 //! leaves the list, and a queued Station step waits
@@ -43,7 +41,7 @@
 //! No deadline ends the run unless `NOVA_AUTOPILOT=1` is set. Then a smoke
 //! walk checks the staging, opens the Inventory tab, checks the recipe
 //! rows, sets two batches of PDC rounds on the slider and makes them,
-//! checks the hull plate's Raw order, picks the repair kit and makes it,
+//! checks the hull plate plan, picks the repair kit and makes it,
 //! closes the interface until the whole chain is done, reopens the
 //! Inventory tab, double-clicks the circuit at `0 / 0` and checks that it only
 //! picks it, forces Craft's gate Ready on the circuit and checks that a
@@ -51,7 +49,7 @@
 //! steel and checks one steel queued, undocks, checks that only the Ship
 //! recipes are listed and the steel step shows Dock, and cancels it. `NOVA_CAPTURE=1`
 //! shoots the Inventory tab, then in Phosphor and Hardware the circuit at
-//! `0 / 0`, the hull plate card, the repair kit card with its Raw table, the
+//! `0 / 0`, the hull plate card, the repair kit plan, the
 //! queued chain and the undocked view.
 
 #[expect(dead_code, reason = "this example flies the tender and moors no spar")]
@@ -174,6 +172,8 @@ fn draw_the_craft(
     mut panel: ResMut<DiagnosticsPanel>,
     items: Res<GameItems>,
     recipes: Res<GameRecipes>,
+    tree: Res<GameResearchTree>,
+    research: Option<Res<PlayerResearch>>,
     pause: Option<Res<State<PauseStates>>>,
     q_player: Query<
         (
@@ -193,6 +193,7 @@ fn draw_the_craft(
         .map(|(item, count)| format!("{count} {}", items.design(item).name))
         .collect();
     panel.line(format!("Hold: {}; {} cr", held.join(", "), credits.0));
+    let speed = research.map_or_else(Default::default, |research| research.craft_speed(&tree));
     match queue.and_then(|queue| queue.steps.first().map(|front| (queue, front))) {
         Some((queue, front)) => {
             let recipe = recipes.design(&front.recipe);
@@ -203,7 +204,7 @@ fn draw_the_craft(
                 front.done + 1,
                 front.queued,
                 front.progress(recipe) * 100.0,
-                queue.remaining_secs(&recipes)
+                queue.remaining_secs(&recipes, speed, &items)
             ));
         }
         None => panel.line("Queue: none".to_string()),
@@ -235,8 +236,9 @@ mod smoke {
         nova_interface::{craft::prelude::*, inventory::InventoryRuntime, pane::InterfacePaneType},
     };
     use nova_ui::{
-        prelude::{Amount, TableRow, ThemedText, TooltipPanel, VerbGate},
-        theme::{SelectedUiTheme, UiColorType, HARDWARE_THEME_ID, PHOSPHOR_THEME_ID},
+        prelude::{Amount, TooltipCard, TooltipPanel, VerbGate},
+        screen::EllipsisText,
+        theme::{SelectedUiTheme, HARDWARE_THEME_ID, PHOSPHOR_THEME_ID},
     };
 
     use super::*;
@@ -538,17 +540,6 @@ mod smoke {
         (!shown.is_empty()).then_some(shown)
     }
 
-    /// Every text under the UI node named `name`, depth first.
-    fn texts_under(world: &mut World, name: &str) -> Vec<String> {
-        let root = world
-            .query::<(Entity, &Name)>()
-            .iter(world)
-            .find(|(_, each)| each.as_str() == name)
-            .map(|(entity, _)| entity)
-            .unwrap_or_else(|| panic!("craft_sandbox: a node named {name}"));
-        texts_of(world, root)
-    }
-
     /// Every text under `root`, depth first.
     fn texts_of(world: &World, root: Entity) -> Vec<String> {
         let mut texts = Vec::new();
@@ -569,7 +560,9 @@ mod smoke {
 
     /// The drawn texts under the node named `name`, depth first: a tile's
     /// hidden tooltip panel and a dense row's hidden copy of its name repeat
-    /// the name, so the walk skips each [`TooltipPanel`] and hidden node.
+    /// the name, so the walk skips each [`TooltipPanel`] and hidden node. A
+    /// name the layout cuts with an ellipsis reads whole, so a check names
+    /// the item, not the panel width.
     fn drawn_texts_under(world: &mut World, name: &str) -> Vec<String> {
         let root = world
             .query::<(Entity, &Name)>()
@@ -585,7 +578,9 @@ mod smoke {
             {
                 continue;
             }
-            if let Some(text) = world.get::<Text>(entity) {
+            if let Some(full) = world.get::<EllipsisText>(entity) {
+                texts.push(full.0.clone());
+            } else if let Some(text) = world.get::<Text>(entity) {
                 texts.push(text.0.clone());
             }
             if let Some(span) = world.get::<TextSpan>(entity) {
@@ -596,44 +591,6 @@ mod smoke {
             }
         }
         texts
-    }
-
-    /// The Raw table's item rows as drawn: the item's name, and whether a
-    /// count takes the danger tone. The Credits row, which heads them while
-    /// the station trades or a fee is due, is no item row.
-    fn raw_rows(world: &mut World) -> Vec<(String, bool)> {
-        let raw = world
-            .query::<(Entity, &Name)>()
-            .iter(world)
-            .find(|(_, name)| name.as_str() == CRAFT_RAW)
-            .map(|(entity, _)| entity)
-            .expect("craft_sandbox: the Raw table is drawn");
-        let rows: Vec<Entity> = world
-            .get::<Children>(raw)
-            .map(|children| children.to_vec())
-            .unwrap_or_default()
-            .into_iter()
-            .filter(|row| world.get::<TableRow>(*row).is_some())
-            .collect();
-        rows.into_iter()
-            .map(|row| {
-                let (mut name, mut danger) = (None, false);
-                let mut stack = vec![row];
-                while let Some(entity) = stack.pop() {
-                    if let Some(text) = world.get::<Text>(entity) {
-                        name.get_or_insert_with(|| text.0.clone());
-                    }
-                    danger |= world
-                        .get::<ThemedText>(entity)
-                        .is_some_and(|themed| themed.color == UiColorType::Danger);
-                    if let Some(children) = world.get::<Children>(entity) {
-                        stack.extend(children.iter().rev());
-                    }
-                }
-                (name.unwrap_or_default(), danger)
-            })
-            .filter(|(name, _)| name != "Credits")
-            .collect()
     }
 
     /// The staging: docked at the waystation with the fixture hold and
@@ -761,19 +718,15 @@ mod smoke {
             "craft_sandbox: Craft is disabled at 0"
         );
         info!("craft_sandbox: PASS the circuit reads 0 / 0 with Craft disabled");
-        let rows = raw_rows(world);
-        assert_eq!(
-            rows,
-            [
-                ("Stone ore".to_string(), true),
-                ("base/Graphite".to_string(), false),
-                ("Iron plate".to_string(), false),
-                ("base/Silicon".to_string(), false),
-                ("base/Circuit".to_string(), false),
-            ],
-            "craft_sandbox: at 0 / 0 Raw shows one circuit in craft order, the stone ore short"
+        let plan: Vec<_> = drawn_texts_under(world, CRAFT_PLAN)
+            .into_iter()
+            .filter(|text| !text.trim().is_empty())
+            .collect();
+        assert!(
+            plan.is_empty(),
+            "craft_sandbox: a blocked plan shows no CRAFTING PLAN: {plan:?}"
         );
-        info!("craft_sandbox: PASS at 0 / 0 Raw shows one circuit, the stone ore short: {rows:?}");
+        info!("craft_sandbox: PASS the blocked Circuit plan: {plan:?}");
         let recipe: Vec<String> = drawn_texts_under(world, CRAFT_RECIPE)
             .into_iter()
             .filter(|text| !text.trim().is_empty())
@@ -781,20 +734,70 @@ mod smoke {
         assert_eq!(
             recipe,
             [
+                "0/1",
+                " × ",
+                "Silicon",
                 "1",
-                " x ",
-                "base/Silicon",
-                "1",
-                " x ",
+                " × ",
                 "Iron plate",
                 "10 s",
                 "1",
-                " x ",
-                "base/Circuit"
+                " × ",
+                "Circuit"
             ],
-            "craft_sandbox: the Recipe box shows the circuit as authored, short or not"
+            "craft_sandbox: the one Recipe row is the asked batch, Silicon short"
         );
-        info!("craft_sandbox: PASS the Recipe box reads one circuit batch: {recipe:?}");
+        info!("craft_sandbox: PASS the Recipe row reads the asked circuit batch: {recipe:?}");
+    }
+
+    const SILICON_HOVER: &str = "CraftSandboxSilicon";
+    const SILICON_SHOT: &str = "craft-zero-silicon.png";
+
+    fn show_silicon_hover(world: &mut World) {
+        let line = world
+            .query::<(Entity, &TooltipCard)>()
+            .iter(world)
+            .find_map(|(entity, card)| {
+                (card.item.name == "Silicon"
+                    && std::iter::successors(Some(entity), |at| {
+                        world.get::<ChildOf>(*at).map(ChildOf::parent)
+                    })
+                    .any(|at| {
+                        world
+                            .get::<Name>(at)
+                            .is_some_and(|name| name.as_str() == CRAFT_RECIPE)
+                    }))
+                .then_some((entity, card.clone()))
+            })
+            .expect("the selected recipe row has a Silicon ingredient hover");
+        let design = world
+            .resource::<GameItems>()
+            .design(&ItemDesignId::from("base/Silicon"));
+        assert_eq!(line.1.item.about, design.about);
+        assert!(line.1.blocks.is_empty());
+        let [recipe] = line.1.recipes.as_slice() else {
+            panic!("the Silicon hover shows one original batch");
+        };
+        assert_eq!(recipe.over, "8 s");
+        assert!(recipe.credit.is_none());
+        assert!(recipe.needs.iter().all(|need| !need.is_short()));
+        // Each line carries its item card; inside this hover it is not
+        // interactive (`RecipePlanColumns::TOOLTIP`).
+        assert!(recipe.needs.iter().all(|need| need.card.is_some()));
+        world.entity_mut(line.0).insert(Name::new(SILICON_HOVER));
+    }
+
+    fn silicon_hover_shown(world: &World) -> bool {
+        world
+            .try_query_filtered::<(&ChildOf, &Node), With<TooltipPanel>>()
+            .is_some_and(|mut query| {
+                query.iter(world).any(|(parent, node)| {
+                    node.display == Display::Flex
+                        && world
+                            .get::<Name>(parent.parent())
+                            .is_some_and(|name| name.as_str() == SILICON_HOVER)
+                })
+            })
     }
 
     /// Undocked, only the Ship recipes the player's research runs on board
@@ -883,13 +886,15 @@ mod smoke {
             (BATCHES, 4),
             "craft_sandbox: two of four batches"
         );
-        let card = texts_under(world, "CraftCardPanel");
-        for line in ["PDC round x150", "16 s"] {
-            assert!(
-                card.contains(&line.to_string()),
-                "craft_sandbox: the card reads {line:?}: {card:?}"
-            );
-        }
+        let card = drawn_texts_under(world, "CraftCardPanel");
+        assert!(
+            card.windows(3).any(|run| run == ["80", " × ", "PDC round"]),
+            "craft_sandbox: the recipe makes 80 PDC rounds in two batches: {card:?}"
+        );
+        assert!(
+            card.contains(&"16 s".to_string()),
+            "craft_sandbox: the card reads 16 s: {card:?}"
+        );
         let make = world
             .query::<(&Name, &VerbGate)>()
             .iter(world)
@@ -915,54 +920,51 @@ mod smoke {
         info!("craft_sandbox: PASS the view queued 2 batches of PDC rounds");
     }
 
-    /// The names of the Raw rows, top first.
-    fn raw_names(world: &mut World) -> Vec<String> {
-        raw_rows(world).into_iter().map(|(name, _)| name).collect()
-    }
-
-    /// The hull plate card at one batch: the Raw table reads the iron plate
-    /// it takes, then the hull plate asked for, last.
+    /// The hull plate card makes one hull plate from an iron plate, in its
+    /// one recipe row, with no step to feed it.
     fn assert_the_hull_plate(world: &mut World) {
-        let names = raw_names(world);
-        assert_eq!(
-            names,
-            ["Iron plate", "Hull plate"],
-            "craft_sandbox: the hull plate's Raw rows run in craft order"
-        );
-        info!("craft_sandbox: PASS the hull plate's Raw rows run in craft order: {names:?}");
-    }
-
-    /// The repair kit card: the Raw table runs in craft order, the materials
-    /// the chain takes from the ship, then the hull plates and the panel made
-    /// first, then the kit asked for, last. The step chain runs in the same
-    /// order: the plate step on top, then the panel step, then the kit step.
-    fn assert_the_raw(world: &mut World) {
-        let names = raw_names(world);
-        assert_eq!(
-            names,
-            ["Iron plate", "Ceramic", "Hull plate", "Panel", "Repair kit"],
-            "craft_sandbox: the repair kit's Raw rows run in craft order"
-        );
-        info!("craft_sandbox: PASS the repair kit's Raw table: {names:?}");
-        let chain: Vec<String> = drawn_texts_under(world, CRAFT_CHAIN)
+        let recipe: Vec<_> = drawn_texts_under(world, CRAFT_RECIPE)
             .into_iter()
-            .filter(|text| names.contains(text))
+            .filter(|text| !text.trim().is_empty())
             .collect();
         assert_eq!(
-            chain,
-            [
-                "Iron plate",
-                "Hull plate",
-                "Iron plate",
-                "base/Ceramic",
-                "base/Panel",
-                "Hull plate",
-                "base/Panel",
-                "Repair kit",
-            ],
-            "craft_sandbox: the step chain runs in craft order, the kit step last"
+            recipe,
+            ["1", " × ", "Iron plate", "4 s", "1", " × ", "Hull plate"]
         );
-        info!("craft_sandbox: PASS the repair kit's step chain runs in craft order: {chain:?}");
+        let chain: Vec<_> = drawn_texts_under(world, CRAFT_CHAIN)
+            .into_iter()
+            .filter(|text| !text.trim().is_empty())
+            .collect();
+        assert!(
+            chain.is_empty(),
+            "craft_sandbox: no feeding step: {chain:?}"
+        );
+        info!("craft_sandbox: PASS the hull plate plan: {recipe:?}");
+    }
+
+    /// The kit step is the one recipe row; the panel and plate steps feed it
+    /// under CRAFTING PLAN.
+    fn assert_the_plan(world: &mut World) {
+        let names = ["Iron plate", "Ceramic", "Hull plate", "Panel", "Repair kit"];
+        let read = |world: &mut World, name: &str| -> Vec<String> {
+            drawn_texts_under(world, name)
+                .into_iter()
+                .filter(|text| names.contains(&text.as_str()))
+                .collect()
+        };
+        let recipe = read(world, CRAFT_RECIPE);
+        assert_eq!(
+            recipe,
+            ["Hull plate", "Panel", "Repair kit"],
+            "craft_sandbox: the one recipe row is the kit step"
+        );
+        let chain = read(world, CRAFT_CHAIN);
+        assert_eq!(
+            chain,
+            ["Iron plate", "Ceramic", "Panel", "Iron plate", "Hull plate",],
+            "craft_sandbox: the plan lists the feeding steps, nearest to the kit first"
+        );
+        info!("craft_sandbox: PASS the repair kit's plan: {recipe:?} from {chain:?}");
     }
 
     /// One Craft queued the repair kit's hull plates and panel before it,
@@ -1167,7 +1169,18 @@ mod smoke {
             .until(frames(SETTLE_FRAMES))
             .add()
             .step("craft sandbox: check the rows")
-            .on_enter(assert_the_rows)
+            .on_enter(|world: &mut World| {
+                assert_the_rows(world);
+                const CRAFT_LIST: &str = "InventoryList-Craft";
+                if ui_node_rect(world, CRAFT_LIST).is_some() {
+                    let list = world
+                        .query::<(Entity, &Name)>()
+                        .iter(world)
+                        .find_map(|(entity, name)| (name.as_str() == CRAFT_LIST).then_some(entity))
+                        .expect("the narrow pane has a Craft list switch");
+                    world.trigger(Activate { entity: list });
+                }
+            })
             .until(frames(1))
             .add()
             .into_view("craft sandbox: pick the circuit row", row(CIRCUIT_RECIPE))
@@ -1185,6 +1198,20 @@ mod smoke {
             .until(frames(1))
             .add();
         let script = shots(script, "craft-zero")
+            .step("craft sandbox: hover the short Silicon ingredient")
+            .on_enter(show_silicon_hover)
+            .each(|world, _, _| keep_hovering_named(SILICON_HOVER)(world))
+            .until(when(silicon_hover_shown))
+            .deadline(BEAT_SECS)
+            .add()
+            .step("craft sandbox: capture Silicon's item information")
+            .on_enter(|world: &mut World| {
+                assert!(silicon_hover_shown(world));
+                shoot(world, SILICON_SHOT);
+            })
+            .until(shot_written(SILICON_SHOT))
+            .deadline(SHOT_DEADLINE_SECS)
+            .add()
             .into_view("craft sandbox: pick the PDC round row", row(PDC_RECIPE))
             .click_named(
                 "craft sandbox: pick the PDC round row",
@@ -1258,7 +1285,7 @@ mod smoke {
             .step("craft sandbox: settle the hull plate card")
             .until(frames(SETTLE_FRAMES))
             .add()
-            .step("craft sandbox: check the hull plate's Raw order")
+            .step("craft sandbox: check the hull plate plan")
             .on_enter(assert_the_hull_plate)
             .until(frames(1))
             .add();
@@ -1276,8 +1303,8 @@ mod smoke {
             .step("craft sandbox: settle the repair kit card")
             .until(frames(SETTLE_FRAMES))
             .add()
-            .step("craft sandbox: check the repair kit takes")
-            .on_enter(assert_the_raw)
+            .step("craft sandbox: check the repair kit plan")
+            .on_enter(assert_the_plan)
             .until(frames(1))
             .add();
         let script = shots(script, "craft-takes")

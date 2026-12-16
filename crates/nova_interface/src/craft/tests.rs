@@ -2,7 +2,10 @@ use bevy::ecs::system::RunSystemOnce;
 use nova_gameplay::test_support::{test_items, test_spine_research, test_spine_tree};
 
 use super::*;
-use crate::icons::InterfaceIcons;
+use crate::{
+    icons::InterfaceIcons,
+    observe::{FactView, PlanLineView, PlanStepView},
+};
 
 /// The recipes of `recipes` a hull runs on board with no node held: every
 /// one [`craft_tree`] does not open.
@@ -46,6 +49,7 @@ fn a_station_recipe_its_research_does_not_open_is_not_listed() {
     let site = |station: Option<bool>| CraftSite {
         ship: Entity::PLACEHOLDER,
         partner: None,
+        prices: Default::default(),
         sources: vec![CraftSourceType::Ship],
         stocks: CraftStocks {
             ship: ship_recipes(&recipes, &craft_tree(), &BTreeSet::new()),
@@ -65,9 +69,9 @@ fn a_station_recipe_its_research_does_not_open_is_not_listed() {
             own_cr: 100,
             ..default()
         },
+        speed: CraftSpeed::default(),
         load_g: (0, 400_000),
         free_g: 400_000,
-        trades: false,
     };
     let ids = |site: &CraftSite| -> Vec<RecipeDesignId> {
         shown_recipes(&recipes, &items, site, None)
@@ -193,14 +197,14 @@ fn rows(world: &mut World) -> Vec<(String, String)> {
 }
 
 /// The recipe in the hover of the Craft row `row`.
-fn hovered_recipe(world: &World, row: Entity) -> RecipeChainStep {
-    world
+fn hovered_recipe(world: &World, row: Entity) -> RecipePlanStep {
+    let card = world
         .get::<TooltipCard>(row)
-        .expect("a Craft row has a hover")
-        .blocks[0]
-        .recipe
+        .expect("a Craft row has a hover");
+    card.recipes
+        .first()
+        .expect("a Craft row's hover shows its authored recipe")
         .clone()
-        .expect("a Craft row's hover shows its recipe")
 }
 
 /// Every text under `root`, depth first.
@@ -356,15 +360,64 @@ fn steel_is_listed_only_at_a_station_that_holds_its_unlocker() {
     let row = named(world, &craft_row_name(&station_steel().id));
     assert_eq!(texts_of(world, row), ["Steel", "x1"]);
     let hover = world.get::<TooltipCard>(row).expect("a Craft row hovers");
-    assert!(hover.blocks[0].tag.is_empty());
-    assert!(hover.blocks[0].rows.is_empty());
+    assert!(hover.blocks.is_empty());
     let step = hovered_recipe(world, row);
+    let card = world
+        .resource::<CraftRuntime>()
+        .view
+        .card
+        .as_ref()
+        .and_then(Option::as_ref)
+        .unwrap();
     let needs: Vec<(&str, u32)> = step
         .needs
         .iter()
         .map(|need| (need.name.as_str(), need.need))
         .collect();
     assert_eq!(needs, [("Iron plate", 2), ("Graphite", 1)]);
+    let selected = &card.presentation.recipes[0];
+    let detail_needs: Vec<(&str, u32)> = selected
+        .needs
+        .iter()
+        .map(|need| (need.name.as_str(), need.need))
+        .collect();
+    assert_eq!(detail_needs, needs);
+    assert_eq!(selected.over, step.over);
+    let counted = |output: &RecipePlanOutputType| match output {
+        RecipePlanOutputType::Count(need) => (need.name.clone(), need.need),
+        _ => panic!("a craft has a counted output"),
+    };
+    assert_eq!(counted(&selected.out), counted(&step.out));
+    assert_eq!(
+        selected.credit, None,
+        "a station craft with held inputs charges nothing"
+    );
+    assert_eq!(step.credit, None, "the authored hover recipe has no fee");
+    assert_eq!(hover.item.about, card.presentation.item.about);
+    assert_eq!(hover.item.facts, card.presentation.item.facts);
+    assert!(step
+        .needs
+        .iter()
+        .all(|need| need.tally == RecipeTallyType::Count));
+    let tallies: Vec<&RecipeTallyType> = selected.needs.iter().map(|need| &need.tally).collect();
+    assert_eq!(
+        tallies,
+        [
+            &RecipeTallyType::Availability {
+                total: 2,
+                have: 2,
+                buy: 0,
+                craft: 0
+            },
+            &RecipeTallyType::Availability {
+                total: 1,
+                have: 1,
+                buy: 0,
+                craft: 0
+            },
+        ],
+        "the card's live recipe draws every input from held stock"
+    );
     assert_eq!(step.over, "12 s");
     assert_eq!(world.resource::<CraftRuntime>().max_batches, 1);
     let make = named(world, CRAFT_BUTTON);
@@ -412,12 +465,12 @@ fn a_held_opener_moves_a_free_station_craft_on_board() {
         ],
     ));
     let station = dock_at_craft_station(app.world_mut(), ship, true);
-    let craft = |app: &mut App| -> Option<String> {
+    let craft = |app: &mut App| {
         app.world_mut().resource_mut::<InventoryRuntime>().selected =
             Some(InventoryPickType::Recipe(station_steel().id));
         app.update();
         app.update();
-        let (quote, _) = cost_and_credits(app.world_mut());
+        let total = shown_cost(app.world_mut());
         app.world_mut().write_message(CraftStartCommand {
             ask: CraftAskType::Recipe {
                 recipe: station_steel().id,
@@ -425,7 +478,7 @@ fn a_held_opener_moves_a_free_station_craft_on_board() {
             },
         });
         app.update();
-        quote
+        total
     };
     let credits = |app: &App| {
         (
@@ -434,14 +487,14 @@ fn a_held_opener_moves_a_free_station_craft_on_board() {
         )
     };
 
-    assert_eq!(craft(&mut app), None);
+    assert_eq!(craft(&mut app), "0 cr");
     assert_eq!(credits(&app), (Some(100), Some(0)));
 
     app.world_mut()
         .resource_mut::<PlayerResearch>()
         .done
         .insert(ResearchNodeDesignId::from("test/steel_smelting"));
-    assert_eq!(craft(&mut app), None);
+    assert_eq!(craft(&mut app), "0 cr");
     assert_eq!(credits(&app), (Some(100), Some(0)));
     let modes: Vec<CraftModeType> = app
         .world()
@@ -454,36 +507,13 @@ fn a_held_opener_moves_a_free_station_craft_on_board() {
     assert_eq!(modes, [CraftModeType::Station, CraftModeType::Ship]);
 }
 
-/// The Craft panel's Cost figure and its Raw Credits row's texts, `None`
-/// for each that is not drawn.
-fn cost_and_credits(world: &mut World) -> (Option<String>, Option<Vec<String>>) {
-    let found: Vec<(Entity, bool)> = world
-        .query::<(Entity, Option<&Name>, Option<&Text>)>()
-        .iter(world)
-        .filter_map(|(entity, name, text)| {
-            if name.is_some_and(|name| name.as_str() == CRAFT_COST) {
-                Some((entity, true))
-            } else {
-                text.is_some_and(|text| text.0 == "Credits")
-                    .then_some((entity, false))
-            }
-        })
-        .collect();
-    let cost = found
-        .iter()
-        .find(|(_, cost)| *cost)
-        .map(|(entity, _)| texts_of(world, *entity)[0].clone());
-    let credits = found.iter().find(|(_, cost)| !*cost).map(|(label, _)| {
-        let cell = world.get::<ChildOf>(*label).unwrap().parent();
-        let line = world.get::<ChildOf>(cell).unwrap().parent();
-        texts_of(world, line)
-    });
-    (cost, credits)
+fn shown_cost(world: &mut World) -> String {
+    let entity = named(world, CRAFT_COST);
+    world.get::<Text>(entity).unwrap().0.clone()
 }
 
-/// Neither craft mode shows a charge without a market purchase.
 #[test]
-fn craft_without_market_purchases_hides_cost_and_raw_credits() {
+fn total_cost_uses_the_craft_mode_and_charges_no_station_fee() {
     let mut app = craft_app();
     app.insert_resource(GameRecipes::new([ship_rounds(), station_steel()]));
     app.init_resource::<PlayerResearch>();
@@ -503,22 +533,23 @@ fn craft_without_market_purchases_hides_cost_and_raw_credits() {
             Some(InventoryPickType::Recipe(recipe.id.clone()));
         app.update();
         app.update();
-        cost_and_credits(app.world_mut())
+        shown_cost(app.world_mut())
     };
+
     assert_eq!(
         shown(&mut app, &ship_rounds()),
-        (None, None),
+        "0 cr",
         "free ship mode, undocked"
     );
     let station = dock_at_craft_station(app.world_mut(), ship, true);
     assert_eq!(
         shown(&mut app, &ship_rounds()),
-        (None, None),
+        "0 cr",
         "free ship mode, docked"
     );
     assert_eq!(
         shown(&mut app, &station_steel()),
-        (None, None),
+        "0 cr",
         "station mode with all inputs supplied"
     );
     app.world_mut()
@@ -526,7 +557,7 @@ fn craft_without_market_purchases_hides_cost_and_raw_credits() {
         .insert(OwnedStationMarker);
     assert_eq!(
         shown(&mut app, &station_steel()),
-        (None, None),
+        "0 cr",
         "station mode at an owned station"
     );
     app.world_mut().entity_mut(ship).insert(ShipInventory::new(
@@ -536,17 +567,8 @@ fn craft_without_market_purchases_hides_cost_and_raw_credits() {
     ));
     assert_eq!(
         shown(&mut app, &station_steel()),
-        (None, None),
-        "missing input with no market purchase"
-    );
-    app.world_mut()
-        .resource_mut::<PlayerResearch>()
-        .done
-        .insert(ResearchNodeDesignId::from("test/steel_smelting"));
-    assert_eq!(
-        shown(&mut app, &station_steel()),
-        (None, None),
-        "free ship mode once the player holds the opener, docked"
+        "-",
+        "missing input with no market to buy from"
     );
 }
 
@@ -625,9 +647,7 @@ fn craft_queues_a_ship_recipe_in_flight_and_refuses_a_station_recipe_undocked() 
     assert_eq!(count(app.world(), ship, "base/StoneOre"), 0);
 }
 
-/// One craft of a panel with only ore aboard queues the plates first, the
-/// panel after them, and the Raw table reads in craft order: the ore from
-/// the ship, the plates made first, then the panel asked for.
+/// One craft of a panel with only ore aboard queues the plates first.
 #[test]
 fn one_craft_queues_the_craftable_prerequisites_first() {
     let mut app = craft_app();
@@ -637,33 +657,6 @@ fn one_craft_queues_the_craftable_prerequisites_first() {
         Some(InventoryPickType::Recipe(ship_panel().id));
     app.update();
     app.update();
-    let raw = named(app.world_mut(), CRAFT_RAW);
-    let texts = texts_of(app.world_mut(), raw);
-    assert_eq!(
-        texts,
-        [
-            "Item",
-            "Need",
-            "Storage",
-            "Craft",
-            "Missing",
-            "Iron ore",
-            "4",
-            "4",
-            "-",
-            "-",
-            "Hull plate",
-            "2",
-            "-",
-            "2",
-            "-",
-            "Panel",
-            "1",
-            "-",
-            "1",
-            "-",
-        ]
-    );
     app.world_mut().write_message(CraftStartCommand {
         ask: CraftAskType::Recipe {
             recipe: ship_panel().id,
@@ -716,13 +709,9 @@ fn ship_kit() -> RecipeDesign {
 }
 
 /// A kit takes hull plates twice, itself and through its panel: one craft
-/// with only ore aboard queues one plate step of four batches that feeds
-/// both. The Raw table names each input once in craft order, the ore, then
-/// the plates made 4 and the panel, then the kit, and the step chain runs
-/// in the same order: the plates on top, then the panel, then the kit, each
-/// with what it uses and makes.
+/// with only ore aboard shows and queues one plate step of four batches.
 #[test]
-fn a_merged_step_reads_once_in_the_raw_table_with_its_summed_make() {
+fn a_merged_step_shows_once_with_its_summed_output() {
     let mut app = craft_app();
     app.insert_resource(GameRecipes::new([ship_plate(), ship_panel(), ship_kit()]));
     let ship = spawn_player(app.world_mut());
@@ -735,63 +724,34 @@ fn a_merged_step_reads_once_in_the_raw_table_with_its_summed_make() {
         Some(InventoryPickType::Recipe(ship_kit().id));
     app.update();
     app.update();
-    let raw = named(app.world_mut(), CRAFT_RAW);
+    let card = app
+        .world()
+        .resource::<CraftRuntime>()
+        .view
+        .card
+        .as_ref()
+        .and_then(Option::as_ref)
+        .unwrap();
+    let CardPlanType::Ready(live) = &card.plan else {
+        panic!("the kit can run");
+    };
     assert_eq!(
-        texts_of(app.world_mut(), raw),
+        live.totals
+            .steps
+            .iter()
+            .map(|step| (step.label.as_str(), step.timing.seconds()))
+            .collect::<Vec<_>>(),
         [
-            "Item",
-            "Need",
-            "Storage",
-            "Craft",
-            "Missing",
-            "Iron ore",
-            "8",
-            "8",
-            "-",
-            "-",
-            "Hull plate",
-            "4",
-            "-",
-            "4",
-            "-",
-            "Panel",
-            "1",
-            "-",
-            "1",
-            "-",
-            "Repair kit",
-            "1",
-            "-",
-            "1",
-            "-",
+            ("4 × Hull plate", 32.0),
+            ("1 × Panel", 6.0),
+            ("1 × Repair kit", 12.0),
         ]
     );
-    let chain =
-        |ins: &[(&str, ItemCategoryType, u32)], out: (&str, ItemCategoryType, u32), secs| {
-            ChainStepView {
-                ins: ins
-                    .iter()
-                    .map(|(name, category, count)| (name.to_string(), *category, *count))
-                    .collect(),
-                out: (out.0.to_string(), out.1, out.2),
-                secs,
-            }
-        };
-    use ItemCategoryType::{Parts, Raw, Repair};
-    let card = app.world().resource::<CraftRuntime>().view.card.clone();
-    assert_eq!(
-        card.flatten().map(|card| card.chain),
-        Some(vec![
-            chain(&[("Iron ore", Raw, 8)], ("Hull plate", Repair, 4), 32),
-            chain(&[("Hull plate", Repair, 2)], ("Panel", Parts, 1), 6),
-            chain(
-                &[("Hull plate", Repair, 2), ("Panel", Parts, 1)],
-                ("Repair kit", Repair, 1),
-                12
-            ),
-        ])
-    );
-    named(app.world_mut(), CRAFT_CHAIN);
+    let world = app.world_mut();
+    let recipe = named(world, CRAFT_RECIPE);
+    let chain = named(world, CRAFT_CHAIN);
+    assert_eq!(plan_outputs(world, recipe), ["1 × Repair kit"]);
+    assert_eq!(plan_outputs(world, chain), ["1 × Panel", "4 × Hull plate"]);
     app.world_mut().write_message(CraftStartCommand {
         ask: CraftAskType::Recipe {
             recipe: ship_kit().id,
@@ -885,6 +845,41 @@ fn a_craft_buys_what_the_stocks_lack_from_the_docked_market_at_its_quote() {
 }
 
 /// The entity named `name`.
+/// The output lines a recipe plan under `root` reads, top to bottom: each
+/// line's text runs and its name, joined.
+fn plan_outputs(world: &mut World, root: Entity) -> Vec<String> {
+    let mut outputs = Vec::new();
+    let mut pending = vec![root];
+    while let Some(entity) = pending.pop() {
+        let children: Vec<Entity> = world
+            .get::<Children>(entity)
+            .into_iter()
+            .flatten()
+            .copied()
+            .collect();
+        if world
+            .get::<RecipePlanLine>(entity)
+            .is_some_and(|line| line.output)
+        {
+            let mut words = String::new();
+            let mut under = vec![entity];
+            while let Some(node) = under.pop() {
+                if let Some(text) = world.get::<Text>(node) {
+                    words.push_str(&text.0);
+                }
+                if let Some(span) = world.get::<TextSpan>(node) {
+                    words.push_str(&span.0);
+                }
+                under.extend(world.get::<Children>(node).into_iter().flatten().rev());
+            }
+            outputs.push(words);
+        } else {
+            pending.extend(children.into_iter().rev());
+        }
+    }
+    outputs
+}
+
 fn named(world: &mut World, name: &str) -> Entity {
     world
         .query::<(Entity, &Name)>()
@@ -1069,6 +1064,7 @@ fn the_batch_maximum_stops_at_the_holds_free_weight() {
     let site = |hold: u32, storage: u32| CraftSite {
         ship: Entity::PLACEHOLDER,
         partner: None,
+        prices: Default::default(),
         sources: vec![CraftSourceType::Ship, CraftSourceType::Storage],
         stocks: CraftStocks {
             ship: aboard(&recipes),
@@ -1078,9 +1074,9 @@ fn the_batch_maximum_stops_at_the_holds_free_weight() {
             ],
             ..default()
         },
+        speed: CraftSpeed::default(),
         load_g: (u64::from(hold) * 10_000, u64::from(hold) * 10_000 + 35_000),
         free_g: 35_000,
-        trades: false,
     };
     let plate = ship_plate();
     let from_storage = site(0, 100);
@@ -1193,9 +1189,8 @@ fn a_full_hold_owing_a_heavy_output_offers_and_queues_the_five_crafts_that_fit()
 /// Each step chain row reads its recipe's inputs and output times the
 /// batches of that step, and the step's own time, in run order: 23 hull
 /// plates with 2 iron plates aboard read `Iron ore x42 -> 126 s -> Iron
-/// plate x21`, then `Iron plate x23 -> 92 s -> Hull plate x23`. The Raw table's ore row reads
-/// the 12 aboard and the 30 bought, and its last row the 23 hull plates
-/// asked for.
+/// plate x21`, then `Iron plate x23 -> 92 s -> Hull plate x23`. The
+/// plan buys the 30 ore the hold lacks.
 #[test]
 fn a_chain_step_uses_its_recipe_inputs_times_its_batches() {
     let items = test_items();
@@ -1217,6 +1212,7 @@ fn a_chain_step_uses_its_recipe_inputs_times_its_batches() {
     let site = CraftSite {
         ship: Entity::PLACEHOLDER,
         partner: None,
+        prices: Default::default(),
         sources: vec![CraftSourceType::Ship],
         stocks: CraftStocks {
             ship: aboard(&recipes),
@@ -1241,57 +1237,63 @@ fn a_chain_step_uses_its_recipe_inputs_times_its_batches() {
             station_cr: Some(0),
             own_cr: 10_000,
         },
+        speed: CraftSpeed::default(),
         load_g: (0, 10_000_000),
         free_g: 10_000_000,
-        trades: true,
     };
+    let availability = ingredient_availability(&recipes, &hull_plate, &items, &site, 23, 0);
+    assert_eq!(
+        availability,
+        [RecipeTallyType::Availability {
+            total: 23,
+            have: 2,
+            buy: 0,
+            craft: 21,
+        }]
+    );
     let card = card_view(
         &recipes,
         &hull_plate,
         &items,
         &site,
-        (23, true),
+        (23, 0, &availability),
         "",
         &InterfaceIcons::blank(),
     );
-    let step = |input: &str, category, used, out: &str, out_category, made, secs| ChainStepView {
-        ins: vec![(input.to_string(), category, used)],
-        out: (out.to_string(), out_category, made),
-        secs,
+    let quote = site.stocks.market[&ore].price.buy_cr(30);
+    let CardPlanType::Ready(live) = &card.plan else {
+        panic!("the plan buys the ore it lacks");
     };
-    use ItemCategoryType::{Material, Raw, Repair};
     assert_eq!(
-        card.chain,
-        [
-            step("Iron ore", Raw, 42, "Iron plate", Material, 21, 126),
-            step("Iron plate", Material, 23, "Hull plate", Repair, 23, 92),
-        ]
+        live.totals
+            .steps
+            .iter()
+            .map(|step| (step.label.as_str(), step.timing.seconds()))
+            .collect::<Vec<_>>(),
+        [("21 × Iron plate", 126.0), ("23 × Hull plate", 92.0)]
     );
-    // The Recipe box shows the recipe as authored, one batch, at any count.
     assert_eq!(
-        card.recipe,
-        step("Iron plate", Material, 1, "Hull plate", Repair, 1, 4)
+        live.totals
+            .payments
+            .iter()
+            .map(|payment| (payment.label.as_str(), payment.cr))
+            .collect::<Vec<_>>(),
+        [("Buy 30 × Iron ore", quote)]
     );
-    assert_eq!(card.secs, Some(218.0));
-    let Some(RawView { rows, .. }) = card.raw else {
-        panic!("the market covers the ore");
+    assert_eq!(live.totals.cost_cr, quote);
+    let [feeder] = live.steps.as_slice() else {
+        panic!("the plate step feeds the asked step");
     };
-    let asked = rows.last().expect("the Raw table has rows");
-    assert_eq!((asked.name.as_str(), asked.made), ("Hull plate", 23));
-    let ore_row = rows.iter().find(|row| row.name == "Iron ore").unwrap();
-    assert_eq!((ore_row.storage, ore_row.bought), (12, 30));
-}
-
-#[test]
-fn a_zero_cost_stays_neutral_while_a_gate_other_than_credits_refuses_craft() {
-    let mut world = World::new();
-    let tone = |world: &mut World, cost, actionable| {
-        let entity = world.spawn(cost_value(cost, actionable)).id();
-        world.get::<ThemedText>(entity).map(|themed| themed.color)
+    assert_eq!(feeder.needs[0].need, 42);
+    assert_eq!(live.purchases.len(), 1);
+    // The head's one recipe is the asked step for the asked batches.
+    let [selected] = card.presentation.recipes.as_slice() else {
+        panic!("the head shows one recipe");
     };
-    assert_eq!(tone(&mut world, Some(0), false), Some(UiColorType::Text));
-    assert_eq!(tone(&mut world, Some(2), false), Some(UiColorType::Danger));
-    assert_eq!(tone(&mut world, Some(2), true), Some(UiColorType::Text));
+    let RecipePlanOutputType::Count(out) = &selected.out else {
+        panic!("a craft has a counted output")
+    };
+    assert_eq!((selected.needs[0].need, out.need), (23, 23));
 }
 
 /// A ship recipe: 1 iron plate makes 1 hull plate in 4 s.
@@ -1320,6 +1322,7 @@ fn hold_site(recipes: &GameRecipes, hold: &[(ItemDesignId, u32)]) -> CraftSite {
     CraftSite {
         ship: Entity::PLACEHOLDER,
         partner: None,
+        prices: Default::default(),
         sources: vec![CraftSourceType::Ship],
         stocks: CraftStocks {
             ship: aboard(recipes),
@@ -1327,64 +1330,92 @@ fn hold_site(recipes: &GameRecipes, hold: &[(ItemDesignId, u32)]) -> CraftSite {
             own_cr: 100,
             ..default()
         },
+        speed: CraftSpeed::default(),
         load_g: (0, 400_000),
         free_g: 400_000,
-        trades: false,
     }
 }
 
-/// Owner, 2026-12-01: the Raw rows run from the base items to the crafted
-/// item, last. A hull plate from ore reads Iron ore, Iron plate, Hull
-/// plate; two raw inputs keep the order their recipe lists them.
 #[test]
-fn the_raw_rows_run_from_the_base_items_to_the_crafted_item_last() {
+fn a_priced_plan_that_cannot_queue_keeps_its_blocker_and_unpriced_buys() {
     let items = test_items();
-    let names = |recipes: &GameRecipes, recipe: &RecipeDesign, site: &CraftSite| -> Vec<String> {
-        let Some(RawView { rows, .. }) = card_view(
-            recipes,
-            recipe,
-            &items,
-            site,
-            (1, true),
-            "",
-            &InterfaceIcons::blank(),
-        )
-        .raw
-        else {
-            panic!("the hold covers one craft");
-        };
-        rows.into_iter().map(|row| row.name).collect()
-    };
+    let rounds = ship_rounds();
+    let recipes = GameRecipes::new([rounds.clone()]);
     let ore = ItemDesignId::from("base/IronOre");
     let stone = ItemDesignId::from("base/StoneOre");
-    let recipes = GameRecipes::new([ship_hull_from_plate(), ship_iron_plate()]);
-    assert_eq!(
-        names(
-            &recipes,
-            &ship_hull_from_plate(),
-            &hold_site(&recipes, &[(ore.clone(), 2)])
-        ),
-        ["Iron ore", "Iron plate", "Hull plate"]
-    );
-    let rounds = RecipeDesign {
-        inputs: vec![(stone.clone(), 1), (ore.clone(), 1)],
-        ..ship_rounds()
+    let mut site = hold_site(&recipes, &[(stone.clone(), 1)]);
+    let offer = CraftOffer {
+        price: items.design(&ore).traded_price(),
+        stock: 1,
     };
-    let only = GameRecipes::new([rounds.clone()]);
+    site.stocks.market.insert(ore.clone(), offer);
+    let price = offer.price.buy_cr(1);
     assert_eq!(
-        names(&only, &rounds, &hold_site(&only, &[(ore, 1), (stone, 1)])),
-        ["Stone ore", "Iron ore", "PDC round"]
+        ingredient_availability(&recipes, &rounds, &items, &site, 1, 0),
+        [
+            RecipeTallyType::Availability {
+                total: 1,
+                have: 0,
+                buy: 1,
+                craft: 0
+            },
+            RecipeTallyType::Availability {
+                total: 1,
+                have: 1,
+                buy: 0,
+                craft: 0
+            },
+        ]
     );
+    let availability = ingredient_availability(&recipes, &rounds, &items, &site, 1, 0);
+    let card = card_view(
+        &recipes,
+        &rounds,
+        &items,
+        &site,
+        (1, 0, &availability),
+        "",
+        &InterfaceIcons::blank(),
+    );
+    // The bought ore's hover is its item card alone: the row's tally and
+    // the plan carry the counts, so no source split and no market block.
+    assert_eq!(
+        card.presentation.recipes[0].needs[0]
+            .card
+            .as_ref()
+            .unwrap()
+            .blocks,
+        []
+    );
+
+    let assert_blocked = |site: &CraftSite, pending_g, reason| {
+        assert!(!craft_fits(&recipes, &rounds, &items, site, pending_g, 1));
+        assert_eq!(
+            card_plan(
+                &recipes,
+                (&rounds, 1),
+                &items,
+                site,
+                (pending_g, &InterfaceIcons::blank())
+            ),
+            (CardPlanType::Blocked(reason), None)
+        );
+    };
+
+    site.stocks.own_cr = 1;
+    assert_blocked(&site, 0, CraftBlockerType::Credits(price - 1));
+    site.stocks.own_cr = 100;
+    site.stocks.station_cr = Some(u32::MAX);
+    assert_blocked(&site, 0, CraftBlockerType::CreditOverflow);
+    site.stocks.station_cr = Some(0);
+    assert_blocked(&site, site.load_g.1, CraftBlockerType::CargoRoom);
+
+    site.stocks.stocks[0].remove(&stone);
+    assert_blocked(&site, 0, CraftBlockerType::Inputs);
 }
 
-/// Owner, 2026-12-01: at 0 / 0 the Raw table still shows what one craft
-/// takes, in craft order, and the chain shows every step of it. Owner,
-/// 2026-12-12: a chain that cannot run is not shown as one that can, so it
-/// has no Total time, as it has no Cost. One iron ore aboard covers half the
-/// plate's ore: the ore row needs 2, reads 1 from Storage and the 1 nothing
-/// covers under Missing, in the danger tone.
 #[test]
-fn at_zero_of_zero_the_raw_table_shows_one_craft_with_the_short_counts_in_danger() {
+fn an_ingredient_hovers_the_same_authored_recipe_in_live_and_authored_rows() {
     let mut app = craft_app();
     app.insert_resource(GameRecipes::new([
         ship_hull_from_plate(),
@@ -1401,39 +1432,289 @@ fn at_zero_of_zero_the_raw_table_shows_one_craft_with_the_short_counts_in_danger
     app.update();
     app.update();
     assert_eq!(app.world().resource::<CraftRuntime>().batches(), 0);
-    let raw = named(app.world_mut(), CRAFT_RAW);
-    let mut rows = Vec::new();
-    for row in app.world().get::<Children>(raw).unwrap().to_vec() {
-        if app.world().get::<TableRow>(row).is_none() {
+    let card = app
+        .world()
+        .resource::<CraftRuntime>()
+        .view
+        .card
+        .as_ref()
+        .and_then(Option::as_ref)
+        .unwrap();
+    let items = test_items();
+    assert_eq!(card.plan, CardPlanType::Blocked(CraftBlockerType::Inputs));
+    let [requested] = card.presentation.recipes.as_slice() else {
+        panic!("only the requested batch is shown");
+    };
+    assert_eq!(requested.over, "4 s");
+    let need = &requested.needs[0];
+    assert_eq!(need.name, "Iron plate");
+    assert!(need.is_short());
+    let hover = need.card.as_ref().expect("the input has an item hover");
+    assert_eq!(
+        hover.item.about,
+        items.design(&ItemDesignId::from("base/IronPlate")).about
+    );
+    let RecipePlanOutputType::Count(out) = &requested.out else {
+        panic!("the requested row has a counted output");
+    };
+    assert_eq!(out.need, 1);
+    assert!(matches!(
+        requested.needs[0].tally,
+        RecipeTallyType::Availability { have: 0, .. }
+    ));
+    assert!(hover.blocks.is_empty());
+    let [recipe] = hover.recipes.as_slice() else {
+        panic!("the hover shows one original batch");
+    };
+    assert!(recipe.credit.is_none());
+    assert_eq!(recipe.over, "6 s");
+    let [ore] = recipe.needs.as_slice() else {
+        panic!("only iron ore makes iron plate");
+    };
+    assert_eq!(ore.name, "Iron ore");
+    assert_eq!(ore.need, 2);
+    assert_eq!(ore.tally, RecipeTallyType::Count);
+    assert_eq!(
+        ore.card.as_ref().map(|card| card.item.name.as_str()),
+        Some("Iron ore")
+    );
+    assert!(
+        matches!(&recipe.out, RecipePlanOutputType::Count(out) if out.name == "Iron plate" && out.need == 1)
+    );
+
+    app.world_mut().entity_mut(ship).insert(ShipInventory::new(
+        &items,
+        400_000,
+        [(ItemDesignId::from("base/IronOre"), 2)],
+    ));
+    app.update();
+    let world = app.world_mut();
+    let chain = named(world, CRAFT_CHAIN);
+    let mut stack = vec![chain];
+    let mut hovers = BTreeMap::new();
+    while let Some(node) = stack.pop() {
+        if let Some(card) = world.get::<TooltipCard>(node) {
+            hovers.insert(card.item.name.as_str(), &card.recipes);
+        }
+        if let Some(children) = world.get::<Children>(node) {
+            stack.extend(children.iter());
+        }
+    }
+    assert!(hovers["Iron ore"].is_empty());
+    let now = &hovers["Iron plate"][0];
+    assert_eq!(now.over, "6 s");
+    assert!(!now.needs[0].is_short());
+}
+
+/// Every text and text span under `root` as drawn, depth first, with no
+/// empty runs, hover panels or hidden copies.
+fn printed(world: &World, root: Entity) -> Vec<String> {
+    let mut runs = Vec::new();
+    let mut stack = vec![root];
+    while let Some(entity) = stack.pop() {
+        if world.get::<Visibility>(entity) == Some(&Visibility::Hidden)
+            || world.get::<nova_ui::widget::TooltipPanel>(entity).is_some()
+        {
             continue;
         }
-        let texts = texts_of(app.world_mut(), row);
-        let mut stack = vec![row];
-        let mut danger = false;
-        while let Some(entity) = stack.pop() {
-            danger |= app
-                .world()
-                .get::<ThemedText>(entity)
-                .is_some_and(|themed| themed.color == UiColorType::Danger);
-            if let Some(children) = app.world().get::<Children>(entity) {
-                stack.extend(children.iter());
+        let run = world
+            .get::<Text>(entity)
+            .map(|text| &text.0)
+            .or_else(|| world.get::<TextSpan>(entity).map(|span| &span.0));
+        if let Some(run) = run.filter(|run| !run.is_empty()) {
+            runs.push(run.clone());
+        }
+        if let Some(children) = world.get::<Children>(entity) {
+            stack.extend(children.iter().rev());
+        }
+    }
+    runs
+}
+
+/// The count spans under `root` drawn in the danger tone, depth first.
+fn red_counts(world: &World, root: Entity) -> Vec<String> {
+    let mut counts = Vec::new();
+    let mut stack = vec![root];
+    while let Some(entity) = stack.pop() {
+        let span = world.get::<TextSpan>(entity);
+        let tone = world.get::<nova_ui::widget::ThemedText>(entity);
+        if let (Some(span), Some(tone)) = (span, tone) {
+            if tone.color == UiColorType::Danger && span.0 != " × " {
+                counts.push(span.0.clone());
             }
         }
-        rows.push((texts, danger));
+        if let Some(children) = world.get::<Children>(entity) {
+            stack.extend(children.iter().rev());
+        }
     }
-    let row = |texts: [&str; 5], danger| (texts.map(String::from).to_vec(), danger);
+    counts
+}
+
+/// The runs a recipe plan prints for `steps`, as [`printed`] reads them.
+fn plan_runs(steps: &[PlanStepView]) -> Vec<String> {
+    let line = |line: &PlanLineView| [line.count.clone(), " × ".to_string(), line.item.clone()];
+    steps
+        .iter()
+        .flat_map(|step| {
+            step.needs
+                .iter()
+                .flat_map(line)
+                .chain(step.credit.clone())
+                .chain(Some(step.time.clone()).filter(|time| !time.is_empty()))
+                .chain(step.makes.iter().flat_map(line))
+        })
+        .collect()
+}
+
+/// The Craft panel's export as the channel reads it.
+fn observed_card(world: &World) -> CraftCardView {
+    world
+        .resource::<CraftRuntime>()
+        .observe(true)
+        .1
+        .expect("a recipe is picked")
+}
+
+/// The export of a picked recipe is the panel as drawn: with only ore
+/// aboard, a repair kit's Recipe reads its plates and panel amber, the
+/// CRAFTING PLAN lists the panel then the plate steps with their batch
+/// times, and the totals are the drawn ones. With no stone ore aboard, PDC
+/// rounds read their stone `0/1` in red, no plan shows and the totals read
+/// `-` for the reason their hover gives. Each Craft row's hover facts are
+/// the ones its card prints.
+#[test]
+fn the_craft_export_reads_the_drawn_plan_totals_and_row_hovers() {
+    let mut app = craft_app();
+    app.insert_resource(GameRecipes::new([
+        ship_rounds(),
+        ship_plate(),
+        ship_panel(),
+        ship_kit(),
+    ]));
+    let ship = spawn_player(app.world_mut());
+    app.world_mut().entity_mut(ship).insert(ShipInventory::new(
+        &test_items(),
+        400_000,
+        [(ItemDesignId::from("base/IronOre"), 8)],
+    ));
+    app.world_mut().resource_mut::<InventoryRuntime>().selected =
+        Some(InventoryPickType::Recipe(ship_kit().id));
+    app.update();
+    app.update();
+
+    let world = app.world_mut();
+    let card = observed_card(world);
+    let recipe = named(world, CRAFT_RECIPE);
+    let chain = named(world, CRAFT_CHAIN);
+    let world = app.world();
+    assert_eq!(printed(world, recipe), plan_runs(&card.recipe));
+    assert_eq!(printed(world, chain), plan_runs(&card.plan));
     assert_eq!(
-        rows,
-        [
-            row(["Iron ore", "2", "1", "-", "1"], true),
-            row(["Iron plate", "1", "-", "1", "-"], false),
-            row(["Hull plate", "1", "-", "1", "-"], false),
-        ]
+        card.recipe[0]
+            .needs
+            .iter()
+            .map(|line| (line.count.as_str(), line.sourced, line.short))
+            .collect::<Vec<_>>(),
+        [("0/2", true, false), ("0/1", true, false)]
     );
-    // Every step stays, but a chain that cannot run has no Total time.
-    let card = app.world().resource::<CraftRuntime>().view.card.clone();
     assert_eq!(
-        card.flatten().map(|card| (card.chain.len(), card.secs)),
-        Some((2, None))
+        card.plan
+            .iter()
+            .map(|step| (step.makes[0].item.as_str(), step.time.as_str()))
+            .collect::<Vec<_>>(),
+        [("Panel", "6 s"), ("Hull plate", "32 s")]
     );
+    assert_eq!(card.blocked, None);
+    let world = app.world_mut();
+    let foot = world
+        .query_filtered::<Entity, With<CardFoot>>()
+        .single(world)
+        .expect("the Craft panel has one foot");
+    let figures: Vec<String> = card
+        .totals
+        .iter()
+        .flat_map(|fact| match fact.unit.as_str() {
+            "" => [fact.label.clone(), fact.value.clone()],
+            unit => [fact.label.clone(), format!("{} {unit}", fact.value)],
+        })
+        .collect();
+    assert_eq!(printed(world, foot), figures);
+
+    let (list, _) = world.resource::<CraftRuntime>().observe(true);
+    let list = list.expect("the Craft list is built");
+    for row in &list.rows {
+        let entity = named(world, &row.row);
+        let card = world
+            .get::<TooltipCard>(entity)
+            .expect("a Craft row hovers");
+        let drawn: Vec<FactView> = card.item.facts.iter().map(FactView::of).collect();
+        assert!(!drawn.is_empty(), "{}", row.row);
+        assert_eq!(row.facts, drawn, "{}", row.row);
+    }
+
+    world.entity_mut(ship).insert(ShipInventory::new(
+        &test_items(),
+        400_000,
+        [(ItemDesignId::from("base/IronOre"), 4)],
+    ));
+    world.resource_mut::<InventoryRuntime>().selected =
+        Some(InventoryPickType::Recipe(ship_rounds().id));
+    app.update();
+    app.update();
+    let world = app.world_mut();
+    let card = observed_card(world);
+    let recipe = named(world, CRAFT_RECIPE);
+    let world = app.world();
+    assert_eq!(printed(world, recipe), plan_runs(&card.recipe));
+    assert_eq!(red_counts(world, recipe), ["0/1"]);
+    assert_eq!(
+        card.recipe[0]
+            .needs
+            .iter()
+            .map(|line| (line.item.as_str(), line.count.as_str(), line.short))
+            .collect::<Vec<_>>(),
+        [("Iron ore", "1", false), ("Stone ore", "0/1", true)]
+    );
+    assert!(card.plan.is_empty());
+    assert!(!world.iter_entities().any(|entity| entity
+        .get::<Name>()
+        .is_some_and(|name| name.as_str() == CRAFT_CHAIN)));
+    assert_eq!(
+        card.totals
+            .iter()
+            .map(|fact| (fact.label.as_str(), fact.value.as_str()))
+            .collect::<Vec<_>>(),
+        [("Total time", "-"), ("Total cost", "-")]
+    );
+    assert_eq!(
+        card.blocked.as_deref(),
+        Some("Required materials cannot be obtained.")
+    );
+}
+
+/// Undocked, a station recipe the Craft list does not show is neither a
+/// Craft row of the export nor, picked, its Craft panel.
+#[test]
+fn the_craft_export_omits_a_recipe_the_list_does_not_show() {
+    let mut app = craft_app();
+    spawn_player(app.world_mut());
+    app.world_mut().resource_mut::<InventoryRuntime>().selected =
+        Some(InventoryPickType::Recipe(station_slug().id));
+    app.update();
+    app.update();
+    let world = app.world_mut();
+    assert!(!listed(world, &station_slug().id));
+    let (list, card) = world.resource::<CraftRuntime>().observe(true);
+    let rows: Vec<String> = list
+        .expect("the Craft list is built")
+        .rows
+        .into_iter()
+        .map(|row| row.row)
+        .collect();
+    assert!(!rows.is_empty());
+    assert!(
+        !rows.contains(&craft_row_name(&station_slug().id)),
+        "{rows:?}"
+    );
+    assert_eq!(card, None);
 }

@@ -1,0 +1,17 @@
+Quarry vp_field plan field: matched repeat sets, HEAD binary (before, baeb94c5) with HEAD assets vs final binary (f7d36e7a), private Xvfb :147.
+head-field: exit=0 remesh 14 flips 0,6
+head-field2: exit=0 remesh 13 flips 0,6
+head-field3: exit=0 remesh 13 flips 0,6
+final-field: exit=0 remesh 13 flips 0,6
+final-field2: exit=0 remesh 13 flips 0,6
+final-field3: exit=0 remesh 13 flips 0,6
+head-field tick 2400 cargo [('PdcRound', 3912)]
+head-field2 tick 2400 cargo [('PdcRound', 3910)]
+head-field3 tick 2400 cargo [('PdcRound', 3910)]
+final-field tick 2400 cargo [('PdcRound', 3910)]
+final-field2 tick 2400 cargo [('PdcRound', 3910)]
+final-field3 tick 2400 cargo [('PdcRound', 3910)]
+head-field2 owner-pipewire-clients-nonzero-samples=0 shader/validation/panic lines=0
+head-field3 owner-pipewire-clients-nonzero-samples=0 shader/validation/panic lines=0
+final-field2 owner-pipewire-clients-nonzero-samples=0 shader/validation/panic lines=0
+final-field3 owner-pipewire-clients-nonzero-samples=0 shader/validation/panic lines=0

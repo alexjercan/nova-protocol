@@ -27,6 +27,7 @@ use nova_ui::{
 use super::*;
 use crate::{
     icons::InterfaceIcons,
+    observe::{FactView, InventoryPaneView, ItemListView, VerbStateType},
     pane::InterfacePaneType,
     pointer_rig::{
         click_at, hear_ui_cues, pane_pointer_rig, settle, take_cues, track_node_churn,
@@ -1489,17 +1490,28 @@ fn a_filter_changes_the_rows_and_a_row_hovers_its_figures() {
         ["Hull plate".to_string(), "x40".to_string()]
     );
     let hover = row_hover(world, &InventorySideType::Partner, &plate);
-    let blocks: Vec<(&str, Vec<&str>)> = hover
-        .blocks
+    assert!(
+        hover.blocks.is_empty(),
+        "a row hovers no Stack or price block"
+    );
+    let ask = test_items()
+        .design(&plate)
+        .reference_price()
+        .expect("a hull plate trades")
+        .ask_cr;
+    let price = hover
+        .item
+        .facts
         .iter()
-        .map(|block| {
-            let labels = block.rows.iter().map(|row| row.label.as_str()).collect();
-            (block.title.as_str(), labels)
-        })
-        .collect();
+        .find(|fact| fact.label == "Price")
+        .expect("the card reads its Price");
     assert_eq!(
-        blocks,
-        [("Target", vec![]), ("Market price", vec!["Buy at"])]
+        (
+            price.value.as_str(),
+            price.unit.as_str(),
+            price.note.text().as_str()
+        ),
+        (ask.to_string().as_str(), "cr", "")
     );
 
     click_named(&mut rig, &format!("{INVENTORY_FILTER_PREFIX}Food"));
@@ -1560,7 +1572,14 @@ fn an_owned_station_shows_give_and_take_and_never_sell_or_buy() {
     let world = rig.app.world_mut();
     let texts = detail_texts(world);
     assert_eq!(verb(world).map(|(word, _)| word), Some("Give".to_string()));
-    for word in ["Sell", "Buy", "Store", "Withdraw", "You get", "You pay"] {
+    for word in [
+        "Sell",
+        "Buy",
+        "Store",
+        "Withdraw",
+        "Total income",
+        "Total cost",
+    ] {
         assert!(
             !texts.iter().any(|text| text == word),
             "{word} in {texts:?}"
@@ -1828,16 +1847,22 @@ fn the_hold_tally_sums_each_category_in_filter_order() {
     );
 }
 
-/// The Ref price row reads one unit at the reference bid, the one figure for
-/// the item wherever it is held, a price of 0 as `0 cr`, and a craft-only
-/// item as no price at all.
+/// With no trader quoting it, the Price reads one unit at the reference bid
+/// alone, a price of 0 as `0 cr`, and a craft-only item as no price at all.
 #[test]
-fn the_ref_price_tells_a_craft_only_item_from_a_price_of_zero() {
+fn the_price_tells_a_craft_only_item_from_a_price_of_zero() {
+    use crate::price::{price_fact, ItemPriceType};
+
     let items = test_items();
     let read = |design: &ItemDesign| {
-        let (label, figure, unit) = ref_price_fact(design);
-        assert_eq!(label, "Ref price");
-        format!("{figure} {unit}")
+        let fact = price_fact(design, &ItemPriceType::Reference)
+            .expect("a view off an owned station shows Price");
+        assert_eq!(fact.label, "Price");
+        [fact.value, fact.unit, fact.note.text()]
+            .into_iter()
+            .filter(|part| !part.is_empty())
+            .collect::<Vec<_>>()
+            .join(" ")
     };
     let rounds = items.design(&ItemDesignId::from("base/PdcRound"));
     assert_eq!(read(rounds), "1 cr");
@@ -2035,4 +2060,336 @@ fn a_run_without_craft_drops_a_restored_recipe_pick_and_offers_no_craft_list() {
         .all(|(_, node)| node.display == Display::None));
     assert!(!laid_out::<crate::craft::CraftCard>(world));
     assert!(laid_out::<InventoryItemDetail>(world));
+}
+
+/// The features of a run that shows the Inventory and Jobs panes, with no
+/// Craft.
+fn inventory_features() -> InterfaceFeatures {
+    InterfaceFeatures::from_list(&[InterfaceFeatureType::Inventory, InterfaceFeatureType::Jobs])
+}
+
+/// The player view's Inventory block, read as the channel reads it.
+fn observed(world: &mut World) -> InventoryPaneView {
+    crate::observe::observe_pane(world)
+        .expect("the interface is open on a shown pane")
+        .inventory
+        .expect("the Inventory pane has built its view")
+}
+
+/// The figures of `card` as the export writes them.
+fn card_figures(card: &TooltipCard) -> Vec<(String, String, String, String)> {
+    card.item
+        .facts
+        .iter()
+        .map(|fact| {
+            (
+                fact.label.clone(),
+                fact.value.clone(),
+                fact.unit.clone(),
+                fact.note.text(),
+            )
+        })
+        .collect()
+}
+
+/// The figures of `facts` as a tuple list.
+fn fact_figures(facts: &[FactView]) -> Vec<(String, String, String, String)> {
+    facts
+        .iter()
+        .map(|fact| {
+            (
+                fact.label.clone(),
+                fact.value.clone(),
+                fact.unit.clone(),
+                fact.note.clone(),
+            )
+        })
+        .collect()
+}
+
+/// Assert each exported row is a drawn row of `side`'s table, with its
+/// drawn name and count and its hover's figures.
+fn assert_list_drawn(world: &mut World, side: TableSideType, list: &ItemListView) {
+    let drawn = table_rows(world, side);
+    assert_eq!(list.rows.len(), drawn.len(), "{side:?}: the drawn rows");
+    for (row, texts) in list.rows.iter().zip(drawn) {
+        assert!(
+            texts.contains(&row.item),
+            "{}: the name in {texts:?}",
+            row.row
+        );
+        assert!(
+            texts.contains(&row.count),
+            "{}: the count in {texts:?}",
+            row.row
+        );
+        let entity = named(world, &row.row);
+        let card = world
+            .get::<TooltipCard>(entity)
+            .expect("an item row has a hover");
+        assert_eq!(fact_figures(&row.facts), card_figures(card), "{}", row.row);
+    }
+}
+
+/// The figure and the unit spans of the node named `name`, as drawn.
+fn figure_of(world: &mut World, name: &str) -> (String, String) {
+    let figure = named(world, name);
+    let value = world.get::<Text>(figure).expect("a figure").0.clone();
+    let unit: String = world
+        .get::<Children>(figure)
+        .into_iter()
+        .flatten()
+        .filter_map(|child| world.get::<TextSpan>(*child))
+        .map(|span| span.0.clone())
+        .collect();
+    (value, unit.trim_start().to_string())
+}
+
+/// The player view's Inventory block is the pane's own last-built model:
+/// docked at a station market with a Target row picked, both lists, the
+/// Target select, the row hovers, the picked row and the Buy draft's verb
+/// gate and Total cost are the ones drawn, a refusal included, and it
+/// names no entity.
+#[test]
+fn the_inventory_export_reads_the_drawn_lists_and_buy_quote_docked_at_a_market() {
+    use InventorySideType::Partner;
+
+    let (mut rig, player) = inventory_rig();
+    rig.app.insert_resource(inventory_features());
+    let plate = ItemDesignId::from("base/HullPlate");
+    let station = dock_station(&mut rig, player, 100_000);
+    rig.app.world_mut().entity_mut(station).insert(hold(30));
+    settle(&mut rig.app);
+    pick(&mut rig, Partner, &plate);
+
+    let world = rig.app.world_mut();
+    let view = observed(world);
+    assert_list_drawn(world, TableSideType::Own, &view.ship);
+    let target = view.target.as_ref().expect("docked, the Target lists");
+    assert_list_drawn(world, TableSideType::Partner, target);
+    let source = target.source.as_ref().expect("the Target has its select");
+    assert_eq!(source.select, INVENTORY_TARGET);
+    let labels: Vec<String> = source
+        .options
+        .iter()
+        .map(|option| option.label.clone())
+        .collect();
+    assert_eq!(labels, target_options(world));
+    assert_eq!(
+        target.rows.iter().filter(|row| row.picked).count(),
+        1,
+        "the picked Target row"
+    );
+    let detail = view.detail.item.as_ref().expect("a row is picked");
+    let action = detail.action.as_ref().expect("a market row offers Buy");
+    let (word, gate) = verb(world).expect("the detail draws its verb");
+    assert_eq!(
+        (action.verb.verb, action.verb.state),
+        (word.as_str(), VerbStateType::Ready)
+    );
+    assert_eq!(gate, VerbGate::Ready);
+    assert_eq!(action.verb.button.as_deref(), Some(INVENTORY_DRAFT_CONFIRM));
+    let price = action.price.as_ref().expect("a trade prices its move");
+    assert_eq!(price.label, "Total cost");
+    assert_eq!(
+        (price.value.clone(), price.unit.clone()),
+        figure_of(world, INVENTORY_DRAFT_PRICE)
+    );
+    named(world, &action.field);
+    named(world, &action.max);
+
+    let text = format!("{view:?}");
+    for entity in [player, station] {
+        assert!(!text.contains(&format!("{entity:?}")), "no entity: {text}");
+    }
+
+    world.entity_mut(player).insert(ShipCredits(0));
+    settle(&mut rig.app);
+    let world = rig.app.world_mut();
+    let view = observed(world);
+    let action = view.detail.item.and_then(|item| item.action).expect("Buy");
+    assert_eq!(verb(world).map(|(_, gate)| gate), Some(VerbGate::Disabled));
+    assert_eq!(action.verb.state, VerbStateType::Disabled);
+    let price = action.price.expect("a trade prices its move");
+    assert!(price.danger);
+    assert_eq!(price.unit, "cr, balance 0");
+    assert_eq!(
+        (price.value, price.unit),
+        figure_of(world, INVENTORY_DRAFT_PRICE)
+    );
+}
+
+/// Undocked, the Inventory block lists no Target, no loot and the hold
+/// summary, as the pane reads `No target.`.
+#[test]
+fn the_inventory_export_lists_no_target_undocked() {
+    let (mut rig, _) = inventory_rig();
+    rig.app.insert_resource(inventory_features());
+    settle(&mut rig.app);
+
+    let world = rig.app.world_mut();
+    let view = observed(world);
+    assert_eq!(view.target, None);
+    assert!(view.loot.is_empty());
+    assert!(target_head(world).contains(&"No target.".to_string()));
+    assert_list_drawn(world, TableSideType::Own, &view.ship);
+    let hold = view.detail.hold.expect("nothing picked: the hold summary");
+    assert_eq!(hold.name, "NOVA");
+    assert!(view.detail.item.is_none() && view.detail.recipe.is_none());
+    assert!(view.craft.is_none(), "the run hides Craft");
+}
+
+/// The pane block is `null` while the interface is shut, while a pane the
+/// run hides is up, and carries no Inventory block while another pane is.
+#[test]
+fn the_pane_export_is_null_unless_its_pane_is_open_and_shown() {
+    let (mut rig, _) = inventory_rig();
+    rig.app.insert_resource(inventory_features());
+    settle(&mut rig.app);
+    let world = rig.app.world_mut();
+    assert!(crate::observe::observe_pane(world).is_some());
+
+    world.insert_resource(InterfacePaneType::Jobs);
+    let view = crate::observe::observe_pane(world).expect("Jobs is shown");
+    assert_eq!(view.shown, "Jobs");
+    assert_eq!(view.inventory, None, "no Inventory while Jobs is up");
+
+    world.insert_resource(InterfacePaneType::Inventory);
+    world.insert_resource(InterfaceFeatures::from_list(&[InterfaceFeatureType::Jobs]));
+    assert_eq!(crate::observe::observe_pane(world), None, "a hidden pane");
+
+    world.insert_resource(inventory_features());
+    world
+        .resource_mut::<NextState<PauseStates>>()
+        .set(PauseStates::Unpaused);
+    settle(&mut rig.app);
+    assert_eq!(
+        crate::observe::observe_pane(rig.app.world_mut()),
+        None,
+        "the interface is shut"
+    );
+}
+
+/// A trade run at once makes the change the pane's Confirm makes; a buy
+/// past the player's credits names its balance and moves no item and no
+/// credit; undocked, a trade refuses as not docked.
+#[test]
+fn a_trade_run_at_once_writes_what_confirm_writes_and_a_refusal_moves_nothing() {
+    let plate = ItemDesignId::from("base/HullPlate");
+    let trade_app = || {
+        let mut app = App::new();
+        app.add_plugins((MinimalPlugins, AssetPlugin::default()));
+        app.insert_resource(test_items());
+        app.init_resource::<InventoryRuntime>();
+        app.add_message::<InventoryActionCommand>();
+        app.add_systems(Update, apply_inventory_action_commands);
+        let player = spawn_player(app.world_mut(), 12);
+        let partner = dock_partner(app.world_mut(), player, "Trader", 8);
+        app.world_mut().entity_mut(player).insert(ShipCredits(100));
+        app.world_mut()
+            .entity_mut(partner)
+            .insert(ShipCredits(1_000));
+        (app, player, partner)
+    };
+    let state = |app: &App, player, partner| {
+        let credits = |ship| app.world().get::<ShipCredits>(ship).unwrap().0;
+        (
+            plates(app.world(), player),
+            credits(player),
+            plates(app.world(), partner),
+            credits(partner),
+        )
+    };
+
+    let (mut pane, pane_player, pane_partner) = trade_app();
+    pane.world_mut().write_message(InventoryActionCommand {
+        action: InventoryActionType::Buy,
+        item: plate.clone(),
+        quantity: 2,
+    });
+    pane.update();
+
+    let (mut app, player, partner) = trade_app();
+    // A hull plate asks 29 cr at equilibrium spread.
+    assert_eq!(
+        run_trade(app.world_mut(), ItemTradeType::Buy, &plate, 2),
+        Ok(TradeDone {
+            count: 2,
+            price_cr: 58,
+        })
+    );
+    assert_eq!(
+        state(&app, player, partner),
+        state(&pane, pane_player, pane_partner)
+    );
+    assert_eq!(state(&app, player, partner), (14, 42, 6, 1_058));
+
+    assert_eq!(
+        run_trade(app.world_mut(), ItemTradeType::Buy, &plate, 2),
+        Err(TradeRefusalType::Trade(ItemTradeRefusalType::NoCredits {
+            credits: 42
+        }))
+    );
+    assert_eq!(state(&app, player, partner), (14, 42, 6, 1_058));
+
+    app.world_mut().entity_mut(player).remove::<DockedShip>();
+    assert_eq!(
+        run_trade(app.world_mut(), ItemTradeType::Sell, &plate, 1),
+        Err(TradeRefusalType::NotDocked)
+    );
+    assert_eq!(state(&app, player, partner), (14, 42, 6, 1_058));
+}
+
+/// The market read lists both holds at the prices a trade deals at, and a
+/// trade names its item by the seller's list, in any case: an item the
+/// seller does not list refuses, in words.
+#[test]
+fn the_market_lists_both_holds_at_the_trade_prices_and_a_trade_names_listed_goods() {
+    let plate = ItemDesignId::from("base/HullPlate");
+    let mut app = App::new();
+    app.add_plugins((MinimalPlugins, AssetPlugin::default()));
+    app.insert_resource(test_items());
+    let player = spawn_player(app.world_mut(), 12);
+    let partner = dock_partner(app.world_mut(), player, "Trader", 8);
+    app.world_mut().entity_mut(player).insert(ShipCredits(100));
+    app.world_mut()
+        .entity_mut(partner)
+        .insert(ShipCredits(1_000));
+
+    let market = market_view(app.world_mut()).expect("docked at a trader");
+    assert_eq!(
+        (market.trader.as_str(), market.trader_cr, market.own_cr),
+        ("Trader", 1_000, 100)
+    );
+    let [row] = market.rows.as_slice() else {
+        panic!("one item on either side: {:?}", market.rows);
+    };
+    assert_eq!(
+        (
+            row.item.as_str(),
+            row.trader_count,
+            row.own_count,
+            row.ask_cr,
+            row.bid_cr
+        ),
+        ("Hull plate", 8, 12, Some(29), Some(27))
+    );
+
+    assert_eq!(
+        listed_goods(app.world_mut(), ItemTradeType::Buy, "hull PLATE"),
+        Ok(plate)
+    );
+    let missing = listed_goods(app.world_mut(), ItemTradeType::Sell, "Iron ore")
+        .expect_err("the hold holds no ore");
+    assert_eq!(missing, TradeRefusalType::NotListed);
+    assert_eq!(
+        trade_refusal_reason(ItemTradeType::Sell, &missing),
+        "Your hold has no item of that name"
+    );
+
+    app.world_mut().entity_mut(player).remove::<DockedShip>();
+    assert_eq!(
+        market_view(app.world_mut()),
+        Err(TradeRefusalType::NotDocked)
+    );
 }

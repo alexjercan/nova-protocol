@@ -30,8 +30,8 @@ use avian3d::prelude::{AngularVelocity, FixedJoint, LinearVelocity, Position, Ro
 use bevy::prelude::*;
 use nova_events::prelude::{EntityId, GeneratedBodyId, Meters3, ScenarioAddressableMarker};
 use nova_gameplay::prelude::{
-    CargoCanister, FrozenPhysicsBody, PlayerFleetMarker, SpaceshipRootMarker, TempEntity,
-    UnsettledBody, WorldClock,
+    CargoCanister, FrozenPhysicsBody, HullIdentity, HullIdentityType, PlayerFleetMarker,
+    SpaceshipRootMarker, TempEntity, UnsettledBody, WorldClock,
 };
 use nova_scenario::prelude::{
     echo_restored_dock, freeze_asteroid, freeze_ore_drop, freeze_ship, freeze_station,
@@ -48,7 +48,10 @@ use nova_ship::prelude::{
 
 use crate::{
     desired_sectors, live_sectors,
-    streaming::{assert_world_was_cleared, freeze_sector_bodies, ClearedConfig},
+    streaming::{
+        assert_world_was_cleared, freeze_sector_bodies, generated_ship_name,
+        generated_station_names, ClearedConfig,
+    },
     CurrentSector, PendingSectorShip, PendingSectorStation, SectorCoord, SectorGenerator,
     SectorRoot, SectorShip, SectorStation, WorldConfig, WorldObserver,
 };
@@ -178,19 +181,18 @@ impl FrozenSectors {
     /// taken out, in cell order. A record a body leaves stays, empty or
     /// not: a visited cell with no body left is still a visited cell.
     ///
-    /// Only a body with a record of its own is taken out. A ship frozen
-    /// docked at a station is part of the station's record
-    /// ([`FrozenDockedShip`]) and stays.
+    /// Adopted hulls are permanent, including ships nested under a station.
     ///
     /// A cell whose job already read its record ([`Self::shared`]) still
     /// holds the record until it materializes, and spawns only the bodies
     /// the record then names (`materialize_ready_sector`).
     pub fn retire_bodies(&mut self, ids: &BTreeSet<String>) -> Vec<String> {
-        let named = |body: &FrozenBody| body.id().is_some_and(|id| ids.contains(id));
+        let named =
+            |body: &FrozenBody| !body.refurbished() && body.id().is_some_and(|id| ids.contains(id));
         let mut retired = Vec::new();
         for record in self.0.values_mut() {
             // Read first: changing a shared record copies it.
-            if !record.bodies().iter().any(named) {
+            if !record.each_body().any(named) {
                 continue;
             }
             let (FrozenSector::Visited(bodies) | FrozenSector::Arrivals(bodies)) =
@@ -202,8 +204,51 @@ impl FrozenSectors {
                 }
                 !gone
             });
+            for body in bodies {
+                if let FrozenBodyType::Station(_, docked) = &mut body.body {
+                    docked.retain(|ship| {
+                        let gone = named(&ship.body);
+                        if gone {
+                            retired.extend(ship.body.id().map(str::to_string));
+                        }
+                        !gone
+                    });
+                }
+            }
         }
         retired
+    }
+
+    /// Clear former worker assignments wherever the records stand, including
+    /// nested visitors. A prepared thaw refreshes its hull records before spawn.
+    pub fn release_station_workers(&mut self, station: &GeneratedBodyId) {
+        let assigned = |body: &FrozenBody| match &body.body {
+            FrozenBodyType::Ship(ship) => ship
+                .assignment()
+                .is_some_and(|work| &work.station == station),
+            _ => false,
+        };
+        let release = |body: &mut FrozenBody| {
+            if let FrozenBodyType::Ship(ship) = &mut body.body {
+                ship.leave_refurbished_station(station);
+            }
+        };
+        for record in self
+            .0
+            .values_mut()
+            .filter(|record| record.each_body().any(assigned))
+        {
+            let (FrozenSector::Visited(bodies) | FrozenSector::Arrivals(bodies)) =
+                Arc::make_mut(record);
+            for body in bodies {
+                release(body);
+                if let FrozenBodyType::Station(_, docked) = &mut body.body {
+                    for ship in docked {
+                        release(&mut ship.body);
+                    }
+                }
+            }
+        }
     }
 
     /// The station whose id is `id` and its body record, as the Stations
@@ -456,9 +501,14 @@ fn with_docked(bodies: &[FrozenBody]) -> impl Iterator<Item = &FrozenBody> {
     })
 }
 
+/// The [`HullIdentity`] of each frozen hull a thaw restores it to, by body
+/// id.
+pub type ThawIdentities = BTreeMap<String, HullIdentity>;
+
 /// One frozen body with what a worker prepared for it: a rock's geometry,
 /// pristine and, for a carved one, the surface its field meshes to; a held
-/// ship's or station's manifest entry, regenerated.
+/// ship's or station's manifest entry, regenerated; the identity of the
+/// body and its docked ships ([`thaw_identities`]).
 ///
 /// Built only by [`PreparedFrozenBody::prepare`], so a rock always travels
 /// with its geometry, a held body always with its entry, and nothing else
@@ -466,7 +516,7 @@ fn with_docked(bodies: &[FrozenBody]) -> impl Iterator<Item = &FrozenBody> {
 #[derive(Debug)]
 pub enum PreparedFrozenBody {
     /// A body that thaws where it froze.
-    Body(Box<(FrozenBody, Option<PreparedAsteroid>)>),
+    Body(Box<(FrozenBody, Option<PreparedAsteroid>, ThawIdentities)>),
     /// A ship still held back, to spawn once the observer is clear of it.
     HeldShip(Box<SectorShip>),
     /// A station still held back, to spawn once the observer is clear of it.
@@ -474,6 +524,19 @@ pub enum PreparedFrozenBody {
 }
 
 impl PreparedFrozenBody {
+    /// Replace the mutable hull record with the ledger's current copy, keeping
+    /// worker-prepared assets and generated identity data.
+    pub(crate) fn refresh_hull(&mut self, current: &FrozenBody) {
+        if let Self::Body(prepared) = self {
+            if matches!(
+                current.body(),
+                FrozenBodyType::Ship(_) | FrozenBodyType::Station(..)
+            ) {
+                prepared.0 = current.clone();
+            }
+        }
+    }
+
     /// The id the body's record carries, if it carries one.
     pub(crate) fn id(&self) -> Option<String> {
         match self {
@@ -523,11 +586,54 @@ impl PreparedFrozenBody {
             }
             FrozenBodyType::Asteroid(rock) => {
                 let geometry = prepare_frozen_asteroid(rock);
-                Self::Body(Box::new((body, Some(geometry))))
+                Self::Body(Box::new((body, Some(geometry), ThawIdentities::new())))
             }
-            _ => Self::Body(Box::new((body, None))),
+            _ => {
+                let identities = thaw_identities(&body, ships, stations);
+                Self::Body(Box::new((body, None, identities)))
+            }
         }
     }
+}
+
+/// The [`HullIdentity`] of `body` and of each ship docked at it, by id, from
+/// the cell's regenerated `ships` and `stations`: each hull that still
+/// carries the name the generator gave its entry. A hull the player renamed
+/// or bought, a ship that froze in a cell other than its own and a body
+/// with no entry get none, and read their own name.
+fn thaw_identities(
+    body: &FrozenBody,
+    ships: &[SectorShip],
+    stations: &[SectorStation],
+) -> ThawIdentities {
+    with_docked(std::slice::from_ref(body))
+        .filter_map(|each| {
+            let (id, name) = (each.id()?, each.name()?);
+            let identity = match each.body() {
+                FrozenBodyType::Ship(_) => ships
+                    .iter()
+                    .find(|ship| ship.id.to_string() == id && generated_ship_name(ship) == name)
+                    .map(|ship| HullIdentity {
+                        civilization: ship.civilization,
+                        kind: HullIdentityType::Ship(ship.role),
+                    }),
+                FrozenBodyType::Station(..) => stations
+                    .iter()
+                    .find(|station| {
+                        station.id.to_string() == id
+                            && generated_station_names(station)
+                                .iter()
+                                .any(|own| own == name)
+                    })
+                    .map(|station| HullIdentity {
+                        civilization: station.civilization,
+                        kind: HullIdentityType::Station,
+                    }),
+                _ => None,
+            }?;
+            Some((id.to_string(), identity))
+        })
+        .collect()
 }
 
 /// One persistent body, frozen.
@@ -589,6 +695,15 @@ mod visibility_serde {
 }
 
 impl FrozenBody {
+    /// Whether this hull can no longer be deleted by temporary-body cleanup.
+    pub fn refurbished(&self) -> bool {
+        match self.body() {
+            FrozenBodyType::Ship(ship) => ship.refurbished(),
+            FrozenBodyType::Station(station, _) => station.ship().refurbished(),
+            _ => false,
+        }
+    }
+
     /// The body's id: a scenario id, a generated id, or the id a wreck's
     /// sever minted. A canister has none, nor a wreck whose sever could not
     /// mint one.
@@ -1158,7 +1273,7 @@ pub fn thaw_record(
     clock: &WorldClock,
 ) {
     for prepared in bodies {
-        let (body, geometry) = match prepared {
+        let (body, geometry, identities) = match prepared {
             PreparedFrozenBody::HeldShip(ship) => {
                 commands.spawn((PendingSectorShip(*ship), ChildOf(root)));
                 continue;
@@ -1169,17 +1284,19 @@ pub fn thaw_record(
             }
             PreparedFrozenBody::Body(prepared) => *prepared,
         };
-        thaw_body(commands, root, body, geometry, clock);
+        thaw_body(commands, root, body, geometry, &identities, clock);
     }
 }
 
 /// Spawn one frozen body under `root`, and a station's docked ships beside
 /// it, docked again by [`restore_station_docks`] in the same command flush.
+/// Each hull `identities` names takes its [`HullIdentity`] back.
 fn thaw_body(
     commands: &mut Commands,
     root: Entity,
     frozen: FrozenBody,
     geometry: Option<PreparedAsteroid>,
+    identities: &ThawIdentities,
     clock: &WorldClock,
 ) -> Entity {
     let FrozenBody {
@@ -1207,6 +1324,9 @@ fn thaw_body(
         // generated and gets none.
         if let Ok(generated) = id.0.parse::<GeneratedBodyId>() {
             entity.insert(generated);
+        }
+        if let Some(identity) = identities.get(&id.0) {
+            entity.insert(*identity);
         }
         entity.insert(id);
     }
@@ -1258,7 +1378,10 @@ fn thaw_body(
                     matches!(body.body, FrozenBodyType::Ship(_)),
                     "nova_world: a station record holds a docked body that is no ship"
                 );
-                (thaw_body(commands, root, body, None, clock), dock)
+                (
+                    thaw_body(commands, root, body, None, identities, clock),
+                    dock,
+                )
             })
             .collect();
         // Queued after both hulls' spawns: each spawn's section observer

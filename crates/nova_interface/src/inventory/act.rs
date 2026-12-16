@@ -8,7 +8,11 @@
 
 use std::collections::{BTreeMap, VecDeque};
 
-use bevy::{ecs::system::SystemParam, prelude::*, ui_widgets::Activate};
+use bevy::{
+    ecs::system::{RunSystemOnce, SystemParam},
+    prelude::*,
+    ui_widgets::Activate,
+};
 use nova_gameplay::prelude::*;
 use nova_ship::prelude::{
     CargoIntakeEjectionQueue, CargoIntakeSectionMarker, DockedShip, DockingConnection,
@@ -20,6 +24,7 @@ use super::{
     CreditTakeCommand, InventoryActionCommand, InventoryActionType, InventoryDraft,
     InventoryRuntime, InventorySideType, InventoryStoreType, PartnerTerms, TakeAllCommand,
 };
+use crate::price::ItemPriceType;
 
 /// The player ship, the ship it is docked with, that partner's station storage
 /// and the player's cargo intake, as the Inventory pane reads and moves them. One resolver for the panel, the
@@ -74,6 +79,8 @@ pub(crate) struct InventoryShips<'w, 's> {
     pricing: Option<Res<'w, GamePricingConsts>>,
     markets: Query<'w, 's, &'static TraderMarket>,
     authored_markets: Query<'w, 's, &'static AuthoredStationMarket>,
+    /// The generated identity a hull's name reads by ([`ContactName`]).
+    identities: Query<'w, 's, &'static HullIdentity>,
 }
 
 /// The own side and its docked partner ([`InventoryShips::pair`]), both
@@ -151,11 +158,11 @@ impl InventoryShips<'_, '_> {
         Some(InventoryPair { own, partner })
     }
 
-    /// A ship's name, or `fallback` for a ship that has none.
+    /// A ship's [`ContactName`], `Faction / Ship` for a generated hull, or
+    /// `fallback` for a ship that has neither.
     pub(crate) fn name_or(&self, ship: Entity, fallback: &str) -> String {
-        self.ship(ship)
-            .0
-            .map_or_else(|| fallback.to_string(), ToString::to_string)
+        ContactName::of(self.ship(ship).0, self.identities.get(ship).ok())
+            .map_or_else(|| fallback.to_string(), |name| name.to_string())
     }
 
     /// The player's own ships whose holds the storage column lists, lowest
@@ -262,6 +269,28 @@ impl InventoryShips<'_, '_> {
         }
     }
 
+    /// What the docked partner deals `item` at for `trade`: its quote while
+    /// it prices by scarcity targets, the reference at a trader with none,
+    /// and the reference while it does not deal in the item.
+    pub(crate) fn item_price(
+        &self,
+        pair: InventoryPair,
+        item: &ItemDesignId,
+        trade: ItemTradeType,
+    ) -> ItemPriceType {
+        if !self.deals_in(pair, item) {
+            return ItemPriceType::Reference;
+        }
+        let scarce = pair
+            .partner
+            .is_some_and(|partner| self.market_targets(partner).is_some());
+        match self.quote(pair, item) {
+            Some(quote) if scarce => ItemPriceType::Quoted(trade, quote),
+            Some(_) => ItemPriceType::AtReference(trade),
+            None => ItemPriceType::Reference,
+        }
+    }
+
     fn market_pricing(&self) -> &GamePricingConsts {
         self.pricing
             .as_deref()
@@ -330,6 +359,11 @@ impl InventoryShips<'_, '_> {
             .filter(|terms| terms.stores)
             .and_then(|_| self.stations.get(partner).ok())
             .map(|(_, storage, _)| storage)
+    }
+
+    /// The player's Storage at a resolved Refit site, including self-refit.
+    pub(crate) fn place_storage(&self, site: Entity) -> Option<&StationStorage> {
+        self.stations.get(site).ok().map(|(_, storage, _)| storage)
     }
 
     /// Every stack one side shows, or `None` for a partner or a storage that
@@ -537,7 +571,16 @@ pub(crate) fn apply_inventory_action_commands(
                 command.clone(),
                 &mut commands,
             ),
-            (None, Some(trade), _) => trade_items(&items, &mut ships, pair, trade, command.clone()),
+            (None, Some(trade), _) => trade_items(
+                &items,
+                &mut ships,
+                pair,
+                trade,
+                &command.item,
+                command.quantity,
+            )
+            .map(|_| ())
+            .map_err(|refusal| format!("{refusal:?}")),
             (None, None, Some((direction, InventoryStoreType::Station))) => {
                 store_items(&items, &mut ships, pair, direction, command.clone())
             }
@@ -818,24 +861,229 @@ fn transfer_items(
     Ok(())
 }
 
-/// Trade one command's items for credits with the trading partner, or name
-/// for the log why not.
+/// What an allowed trade moved: the units and the credits paid for them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TradeDone {
+    /// Units moved from the seller's hold to the buyer's.
+    pub count: u32,
+    /// Credits moved from the buyer to the seller.
+    pub price_cr: u32,
+}
+
+/// Why a trade changed nothing. Every refusal is decided before the first
+/// write, so a refused trade leaves both holds and both balances as they
+/// were.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum TradeRefusalType {
+    /// The item catalog is not loaded, or no single hull is controlled: no
+    /// world runs.
+    NoWorld,
+    /// The controlled hull is not docked.
+    NotDocked,
+    /// The seller's list shows no item of the name a trade named
+    /// ([`listed_goods`]).
+    NotListed,
+    /// A trade rule refuses ([`plan_item_trade`]).
+    Trade(ItemTradeRefusalType),
+}
+
+/// One item of the docked trader's market: an item either side holds.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MarketRowView {
+    /// The item's name, as the Inventory pane lists it.
+    pub item: String,
+    /// What the trader holds.
+    pub trader_count: u32,
+    /// What the player's hold holds.
+    pub own_count: u32,
+    /// Credits a Buy pays for one unit; `None` while the market does not
+    /// deal in the item.
+    pub ask_cr: Option<u32>,
+    /// Credits a Sell earns for one unit; `None` while the market does not
+    /// deal in the item.
+    pub bid_cr: Option<u32>,
+}
+
+/// The docked trader's market as the Inventory pane deals it now.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MarketView {
+    /// The trader's name, as the Target list heads it.
+    pub trader: String,
+    /// The trader's balance.
+    pub trader_cr: u32,
+    /// The player's balance.
+    pub own_cr: u32,
+    /// Every item either side holds, by name.
+    pub rows: Vec<MarketRowView>,
+}
+
+/// The docked trader's market now: both holds, both balances and the
+/// prices the trade rule deals at ([`InventoryShips::quote`]).
+pub fn market_view(world: &mut World) -> Result<MarketView, TradeRefusalType> {
+    world
+        .run_system_once(|ships: InventoryShips| {
+            let pair = ships.pair().ok_or(TradeRefusalType::NoWorld)?;
+            let partner = pair.partner.ok_or(TradeRefusalType::NotDocked)?;
+            if !ships.partner_terms(pair).is_some_and(|terms| terms.trades) {
+                return Err(TradeRefusalType::Trade(ItemTradeRefusalType::NotTrader));
+            }
+            let (_, own, _, own_cr) = ships.ship(pair.own);
+            let (_, theirs, _, trader_cr) = ships.ship(partner);
+            let mut ids: Vec<&ItemDesignId> = own
+                .stacks()
+                .chain(theirs.stacks())
+                .map(|(item, _)| item)
+                .collect();
+            ids.sort();
+            ids.dedup();
+            let mut rows: Vec<MarketRowView> = ids
+                .into_iter()
+                .map(|item| {
+                    let quote = ships
+                        .deals_in(pair, item)
+                        .then(|| ships.quote(pair, item))
+                        .flatten();
+                    MarketRowView {
+                        item: ships.items().design(item).name.clone(),
+                        trader_count: theirs.count(item),
+                        own_count: own.count(item),
+                        ask_cr: quote.as_ref().map(|quote| quote.price.ask_cr),
+                        bid_cr: quote.as_ref().map(|quote| quote.price.bid_cr),
+                    }
+                })
+                .collect();
+            rows.sort_by(|left, right| left.item.cmp(&right.item));
+            Ok(MarketView {
+                trader: ships.name_or(partner, "Docked"),
+                trader_cr,
+                own_cr,
+                rows,
+            })
+        })
+        .unwrap_or(Err(TradeRefusalType::NoWorld))
+}
+
+/// The item named `name` (any case) on the seller's list of a `trade`: the
+/// docked partner's hold for a Buy, the player's for a Sell. A name the
+/// list does not show refuses as [`TradeRefusalType::NotListed`].
+pub fn listed_goods(
+    world: &mut World,
+    trade: ItemTradeType,
+    name: &str,
+) -> Result<ItemDesignId, TradeRefusalType> {
+    world
+        .run_system_once_with(
+            |In((trade, name)): In<(ItemTradeType, String)>, ships: InventoryShips| {
+                let pair = ships.pair().ok_or(TradeRefusalType::NoWorld)?;
+                let partner = pair.partner.ok_or(TradeRefusalType::NotDocked)?;
+                let seller = match trade {
+                    ItemTradeType::Buy => partner,
+                    ItemTradeType::Sell => pair.own,
+                };
+                ships
+                    .ship(seller)
+                    .1
+                    .stacks()
+                    .find(|(item, _)| {
+                        ships
+                            .items()
+                            .design(item)
+                            .name
+                            .eq_ignore_ascii_case(name.trim())
+                    })
+                    .map(|(item, _)| item.clone())
+                    .ok_or(TradeRefusalType::NotListed)
+            },
+            (trade, name.to_string()),
+        )
+        .unwrap_or(Err(TradeRefusalType::NoWorld))
+}
+
+/// One sentence that says why a `trade` refused and what to do.
+pub fn trade_refusal_reason(trade: ItemTradeType, refusal: &TradeRefusalType) -> String {
+    let buy = trade == ItemTradeType::Buy;
+    match refusal {
+        TradeRefusalType::NoWorld => "No run is loaded".to_string(),
+        TradeRefusalType::NotDocked => "Dock at a trader first".to_string(),
+        TradeRefusalType::NotListed if buy => "The trader has no item of that name".to_string(),
+        TradeRefusalType::NotListed => "Your hold has no item of that name".to_string(),
+        TradeRefusalType::Trade(refusal) => match refusal {
+            ItemTradeRefusalType::NotTrader => "The docked partner does not trade".to_string(),
+            ItemTradeRefusalType::NotDealt => "This market does not deal in it".to_string(),
+            ItemTradeRefusalType::NoQuantity => "Name a whole count".to_string(),
+            ItemTradeRefusalType::ZeroQuantity => "Name a count above zero".to_string(),
+            ItemTradeRefusalType::ZeroCredits => {
+                "Too few to earn a credit; sell more at once".to_string()
+            }
+            ItemTradeRefusalType::Short { held } if buy => {
+                format!("The trader holds only {held}")
+            }
+            ItemTradeRefusalType::Short { held } => format!("You hold only {held}"),
+            ItemTradeRefusalType::NoRoom { free_g } if buy => {
+                format!("Your hold has room for {}", kg_text(u64::from(*free_g)))
+            }
+            ItemTradeRefusalType::NoRoom { free_g } => format!(
+                "The trader's hold has room for {}",
+                kg_text(u64::from(*free_g))
+            ),
+            ItemTradeRefusalType::NoCredits { credits } if buy => format!(
+                "You have {} cr, short of the price",
+                cr_digits(u64::from(*credits))
+            ),
+            ItemTradeRefusalType::NoCredits { credits } => format!(
+                "The trader has {} cr, short of the price",
+                cr_digits(u64::from(*credits))
+            ),
+            ItemTradeRefusalType::CreditOverflow if buy => {
+                "The trader's balance is full".to_string()
+            }
+            ItemTradeRefusalType::CreditOverflow => "Your balance is full".to_string(),
+        },
+    }
+}
+
+/// Trade `quantity` of `item` with the docked partner now, through the
+/// function the Inventory pane's Buy and Sell confirm runs, at the price the
+/// partner quotes now: a quote read earlier is not trusted. Answers what
+/// moved, or why nothing did. The trade is reported on the player's hull
+/// ([`ShipInventoryReport::Traded`]), as a pane trade is.
+pub fn run_trade(
+    world: &mut World,
+    trade: ItemTradeType,
+    item: &ItemDesignId,
+    quantity: u32,
+) -> Result<TradeDone, TradeRefusalType> {
+    world
+        .run_system_once_with(
+            |In((trade, item, quantity)): In<(ItemTradeType, ItemDesignId, u32)>,
+             items: Res<GameItems>,
+             mut ships: InventoryShips| {
+                let pair = ships.pair().ok_or(TradeRefusalType::NoWorld)?;
+                trade_items(&items, &mut ships, pair, trade, &item, quantity)
+            },
+            (trade, item.clone(), quantity),
+        )
+        .unwrap_or(Err(TradeRefusalType::NoWorld))
+}
+
+/// Trade `quantity` of `item` for credits with the docked partner by the
+/// [`plan_item_trade`] rule, or answer why not.
 fn trade_items(
     items: &GameItems,
     ships: &mut InventoryShips,
     pair: InventoryPair,
     trade: ItemTradeType,
-    command: InventoryActionCommand,
-) -> Result<(), String> {
+    item: &ItemDesignId,
+    quantity: u32,
+) -> Result<TradeDone, TradeRefusalType> {
     let Some(partner) = pair.partner else {
-        return Err("not docked".to_string());
+        return Err(TradeRefusalType::NotDocked);
     };
-    let InventoryActionCommand { item, quantity, .. } = command;
     let (seller, buyer) = match trade {
         ItemTradeType::Buy => (partner, pair.own),
         ItemTradeType::Sell => (pair.own, partner),
     };
-    let prices = ships.prices(pair, &item);
+    let prices = ships.prices(pair, item);
     let lawful = ships.lawful(pair);
     let (_, own, _, own_cr) = ships.ship(pair.own);
     let (_, theirs, _, partner_cr) = ships.ship(partner);
@@ -844,21 +1092,21 @@ fn trade_items(
         trade,
         prices,
         lawful,
-        &item,
+        item,
         Some(quantity),
         own,
         own_cr,
         theirs,
         partner_cr,
     )
-    .map_err(|refusal| format!("{refusal:?}"))?;
+    .map_err(TradeRefusalType::Trade)?;
     let [(_, mut from, _, _, mut from_cr, mut from_reports), (_, mut to, _, _, mut to_cr, mut to_reports)] =
         ships
             .ships
             .get_many_mut([seller, buyer])
             .expect("InventoryShips::pair checked both ships, and a ship does not dock with itself");
-    from.remove(&item, planned.count);
-    to.add(items, &item, planned.count);
+    from.remove(item, planned.count);
+    to.add(items, item, planned.count);
     let paid_cr = to_cr.0 - planned.price_cr;
     let earned_cr = from_cr.0 + planned.price_cr;
     to_reports.change_credits(&mut to_cr, paid_cr, CreditChangeCauseType::Trade);
@@ -876,7 +1124,10 @@ fn trade_items(
         count: planned.count,
         price_cr: planned.price_cr,
     });
-    Ok(())
+    Ok(TradeDone {
+        count: planned.count,
+        price_cr: planned.price_cr,
+    })
 }
 
 /// Store one command's items in the docked station's storage, or withdraw
@@ -1025,6 +1276,11 @@ pub(crate) struct DraftCheck {
     /// What a Buy or Sell moves in credits, while the partner deals in the
     /// item.
     pub(crate) price_cr: Option<u64>,
+    /// The price `price_cr` starts from, while the partner deals in the item
+    /// at a market price: the credits of one unit now, and whether each
+    /// further unit is priced at the stock the units before it leave
+    /// ([`TradePriceType::Scarcity`]).
+    pub(crate) unit_price: Option<(u32, bool)>,
     /// What keeps the verb from moving it, or `None` while it would move.
     pub(crate) block: Option<DraftBlockType>,
 }
@@ -1166,15 +1422,27 @@ impl InventoryShips<'_, '_> {
                 }
             }
         };
-        let price_cr = match draft.action.trade() {
-            Some(trade) if self.deals_in(pair, &draft.item) => self
-                .prices(pair, &draft.item)
-                .map(|prices| trade_price_cr(trade, prices, quantity)),
-            _ => None,
+        let prices = draft
+            .action
+            .trade()
+            .filter(|_| self.deals_in(pair, &draft.item))
+            .and_then(|trade| Some((trade, self.prices(pair, &draft.item)?)));
+        let price_cr = prices.map(|(trade, prices)| trade_price_cr(trade, prices, quantity));
+        let side_cr = |trade: ItemTradeType, price: ItemPrice| match trade {
+            ItemTradeType::Buy => price.ask_cr,
+            ItemTradeType::Sell => price.bid_cr,
         };
+        let unit_price = prices.and_then(|(trade, prices)| match prices {
+            TradePriceType::Market(price) => Some((side_cr(trade, price), false)),
+            TradePriceType::Scarcity { .. } => self
+                .quote(pair, &draft.item)
+                .map(|quote| (side_cr(trade, quote.price), true)),
+            TradePriceType::Owned => None,
+        });
         DraftCheck {
             have,
             price_cr,
+            unit_price,
             block,
         }
     }
@@ -1198,9 +1466,8 @@ pub(crate) enum DraftBlockType {
     /// The buyer holds `credits`, fewer than the price: the price is in the
     /// danger tone with the buyer's balance beside it.
     Credits { credits: u32 },
-    /// A Sell of too few of a lot priced item to earn a credit: the price is
-    /// in the danger tone, as for [`Self::Price`]. Unlike every other
-    /// refusal, a larger quantity may pass.
+    /// A Sell whose units each bid 0 cr, so it earns no credit: the price is
+    /// in the danger tone, as for [`Self::Price`].
     ZeroCredits,
     /// A partner no longer eligible, or a hold no longer docked, which the
     /// columns show.

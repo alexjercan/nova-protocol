@@ -11,9 +11,8 @@
 //! it spends the repair item and restores the rule's health amount. Nothing is spent when the job starts, so a cancel,
 //! a reload or a lost section never loses an unspent plate. The job stops
 //! with a reason when the section is destroyed, full or the hold has no
-//! plate it may take. Every end writes one [`RepairJobEnded`] for the HUD
-//! notice and the pane note. A job that spent a plate queues one `Repaired`
-//! report.
+//! plate it may take. Every end writes one [`RepairJobEnded`]. A job that
+//! spent a plate queues one `Repaired` report.
 //!
 //! A rebuild job waits for a lost section's parts. The Hull pane starts one
 //! only docked at a living station, when the parts are short, and
@@ -68,8 +67,7 @@ pub struct RepairJob {
     /// The design id of the section: the job's identity, the save key and
     /// the label of the craft steps it queued.
     pub section: String,
-    /// Pane code of the section (`HULL-3`), for the pane, the HUD and the
-    /// reports.
+    /// Pane code of the section (`HULL-3`), for the pane and the reports.
     pub code: String,
     /// What the job does.
     pub work: RepairWorkType,

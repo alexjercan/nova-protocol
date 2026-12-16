@@ -6,11 +6,10 @@
 //! the ship is docked with a living station, the Rebuild block.
 //! Away from one, nothing rebuilds the section and no part of it is planned.
 //!
-//! The block is one line of the price and Rebuild over a recipe card of what
-//! a rebuild takes (the recipe parts in, counted from the free hold and the
-//! station's stock; the section out; a short part reads pending or red,
-//! with the Craft block of the missing parts under the card, as
-//! `super::panel` says). While the section's Rebuild job is pending, a part
+//! The block reads ASSEMBLY: the recipe with the parts from the free hold
+//! and station stock, Total time and Total cost, the
+//! full-width Rebuild, and a read-only CRAFTING PLAN of what a Rebuild press
+//! will queue. While the section's Rebuild job is pending, a part
 //! counts only what the job claims, its held units and the queued output it
 //! relies on, never the station's stock; a part they leave short reads red
 //! with its missing count, and no Craft block shows. Rebuild is ready when
@@ -36,30 +35,40 @@ use std::{
 };
 
 use bevy::{
-    ecs::{change_detection::Tick, system::SystemParam},
+    ecs::{change_detection::Tick, relationship::RelationshipTarget, system::SystemParam},
     prelude::*,
     ui_widgets::Activate,
 };
 use nova_events::prelude::EntityId;
 use nova_gameplay::prelude::*;
 use nova_ship::prelude::*;
-use nova_ui::{prelude::*, theme::UiColorType};
+use nova_ui::prelude::*;
 
 use super::{
-    panel::{card_craft, spawn_card_craft, CardPlanner},
+    catalogue::{assembly_payments, section_card, section_recipe},
+    panel::CardPlanner,
     recovery::{RecoveryAskType, SectionRecoveryCommand},
     scene::{HullRuntime, HullViewType},
     sections::{HullSubjectType, HullViewSubject},
 };
 use crate::{
-    craft::{PartsRefusalType, PartsRowsView},
+    craft::{
+        recipe_ingredient, refusal_text, spawn_parts_plan, spawn_plan_totals, PartsPlanView,
+        PartsRefusalType, PlanTotals,
+    },
     icons::{InterfaceIcons, SectionIconType},
-    pane::gated_verb,
+    inventory::catalog_item_card,
+    observe::VerbView,
+    pane::{full_width, gated_verb},
+    price::ItemPriceType,
 };
 
 /// The Rebuild block's card and verb, with what they last drew.
 #[derive(Component, Default)]
 pub(crate) struct HullRebuildCard(Option<RebuildCardView>);
+
+/// The name of the Rebuild block's Total cost figure, for driven runs.
+pub const HULL_REBUILD_COST: &str = "HullRebuildCost";
 
 /// What the Rebuild block shows for the picked lost section.
 #[derive(Clone, Debug, PartialEq)]
@@ -67,18 +76,38 @@ pub(crate) struct RebuildCardView {
     section: String,
     code: String,
     family: SectionIconType,
-    /// Each recipe part: its name, category, count and tally. The tally
-    /// holds what the hold and the station have.
-    needs: Vec<(String, ItemCategoryType, u32, RecipeTallyType)>,
-    /// The Craft block under the card, while a part is missing.
-    craft: Option<PartsRowsView>,
-    /// The price; `None` while a part is missing or the plan is refused.
-    price_cr: Option<u64>,
+    /// Each recipe part, its count and the real availability at the site.
+    needs: Vec<(ItemDesignId, u32, RecipeTallyType)>,
+    /// The CRAFTING PLAN under Rebuild, while a part is missing.
+    craft: Option<PartsPlanView>,
+    /// Total time and Total cost, or why Rebuild cannot run; `None` while
+    /// the section's Rebuild is pending.
+    totals: Option<Result<PlanTotals, String>>,
     /// The balance is short of the price.
     short: bool,
     gate: VerbGate,
     /// Rebuild's tooltip: the cause of a disabled gate, else empty.
     reason: String,
+    /// The section's hover, for the Assembly output.
+    card: TooltipCard,
+}
+
+/// The name of the Rebuild of lost section `code`.
+pub(super) fn rebuild_name(code: &str) -> String {
+    format!("HullRebuild-{code}")
+}
+
+impl HullRebuildCard {
+    /// Rebuild as drawn: its gate and hover; `None` while it hides.
+    pub(super) fn observe(&self) -> Option<VerbView> {
+        let view = self.0.as_ref()?;
+        VerbView::gated(
+            "Rebuild",
+            rebuild_name(&view.code),
+            &view.gate,
+            view.reason.clone(),
+        )
+    }
 }
 
 /// A live section of the player ship, placed in ship-root space.
@@ -93,9 +122,8 @@ pub(crate) struct LiveSection {
     pub(crate) working: bool,
 }
 
-/// What a [`SectionFitting`] is built from: the site, its native tier,
-/// whether the player owns it, and the change ticks of the research tree and
-/// of the player's research.
+/// What a [`SectionFitting`] is built from: the site and the change ticks of
+/// the research tree, of the player's research and of the recipe catalog.
 pub(crate) type FittingKey = (Entity, Tick, Tick, Tick);
 
 /// Which site a station service reads. Every living station offers every
@@ -133,6 +161,7 @@ pub(crate) struct StationSite<'w, 's> {
         (With<SpaceshipRootMarker>, With<PlayerSpaceshipMarker>),
     >,
     connections: Query<'w, 's, &'static DockingConnection>,
+    station_docks: Query<'w, 's, &'static StationDocks>,
     stations: Query<
         'w,
         's,
@@ -198,10 +227,14 @@ pub(crate) struct ResolvedSite<'a> {
     held_codes: Option<&'a ShipSectionCodes>,
     pub(crate) live: Vec<LiveSection>,
     pub(crate) partner: Option<(Entity, bool, &'a [String])>,
+    /// Whether Place may take the site's stock without buying it.
+    pub(crate) owned: bool,
     /// `Some` only for a [`StationSiteType::Refit`] site that offers it.
     pub(crate) fitting: Option<Arc<SectionFitting>>,
-    /// The controlled hull's port the dock holds by, while it is docked.
+    /// The controlled ship's dock anchor, if it is docked.
     pub(crate) port: Option<Entity>,
+    /// A controlled station's ports that hold visitors.
+    pub(crate) visitor_ports: Vec<Entity>,
 }
 
 /// The stock a station refitting at itself buys from: none. Its parts come
@@ -299,6 +332,16 @@ impl StationSite<'_, '_> {
         Some((site, offers, builds))
     }
 
+    /// Whether the controlled hull's `kind` site is a station the player
+    /// owns. Reads no sections, so a view can ask every frame.
+    pub(crate) fn owned(&self, kind: StationSiteType) -> bool {
+        self.player
+            .single()
+            .ok()
+            .and_then(|(player, _, docked, ..)| self.site(player, docked, kind))
+            .is_some_and(|(site, ..)| self.stations.get(site).is_ok_and(|(_, _, _, owned)| owned))
+    }
+
     /// Whether the `kind` gate holds: the controlled hull has a design and
     /// its `kind` site is a living station that offers the service. Reads
     /// no sections, so a list can ask every frame.
@@ -319,7 +362,8 @@ impl StationSite<'_, '_> {
     /// At a Refit site that offers it, on a station with no
     /// [`StationAdvancement`], which every station root spawns and thaws
     /// with, or with no [`GameResearchTree`] or [`PlayerResearch`]: a
-    /// missing one would read as an empty catalogue.
+    /// missing one would read as an empty catalogue. Also panics if a held
+    /// connection is missing or does not join the controlled hull.
     pub(crate) fn resolve(&self, kind: StationSiteType) -> Option<ResolvedSite<'_>> {
         let (player, design, docked, children, held_codes) = self.player.single().ok()?;
         let design = design?;
@@ -363,23 +407,41 @@ impl StationSite<'_, '_> {
                     }
                 }
             });
-        let port = docked
-            .and_then(|docked| self.connections.get(docked.connection).ok())
-            .map(|connection| {
-                if connection.first_ship == player {
-                    connection.first_section
-                } else {
-                    connection.second_section
-                }
+        let port_on_hull = |dock| {
+            let connection = self.connections.get(dock).unwrap_or_else(|_| {
+                panic!("refit: hull {player:?} holds {dock:?} with no DockingConnection")
             });
+            if connection.first_ship == player {
+                connection.first_section
+            } else {
+                assert_eq!(
+                    connection.second_ship, player,
+                    "{dock:?} joins the wrong hull"
+                );
+                connection.second_section
+            }
+        };
+        let port = docked.map(|docked| port_on_hull(docked.connection));
+        let visitor_ports = self
+            .station_docks
+            .get(player)
+            .ok()
+            .filter(|_| kind == StationSiteType::Refit)
+            .into_iter()
+            .flat_map(StationDocks::iter)
+            .map(port_on_hull)
+            .collect();
         Some(ResolvedSite {
             player,
             design,
             held_codes,
             live,
             partner,
+            owned: partner
+                .is_some_and(|(at, ..)| self.stations.get(at).is_ok_and(|(_, _, _, owned)| owned)),
             fitting,
             port,
+            visitor_ports,
         })
     }
 }
@@ -480,16 +542,14 @@ pub(crate) fn rebuild_refusal(
     (VerbGate::Disabled, reason)
 }
 
-/// Rebuild's tooltip when the craft of its short parts cannot plan. Empty for
-/// a batch count the planner refuses, which has no word: the Catalogue's
-/// Craft only logs it too.
-fn parts_refusal_reason(refusal: &PartsRefusalType, items: &GameItems) -> String {
+/// The actual refusal of a Hull parts plan.
+pub(super) fn parts_refusal_reason(refusal: &PartsRefusalType, items: &GameItems) -> String {
     match refusal {
-        PartsRefusalType::Uncraftable { item, .. } => {
-            format!("No craft: {}", items.design(item).name)
+        PartsRefusalType::Uncraftable { item, count } => {
+            format!("No craft here for {count} x {}", items.design(item).name)
         }
-        PartsRefusalType::Planner(CraftRefusalType::ShortInput { item, .. }) => {
-            format!("Short: {}", items.design(item).name)
+        PartsRefusalType::Planner(CraftRefusalType::ShortInput { item, need, have }) => {
+            format!("Short: {have}/{need} x {}", items.design(item).name)
         }
         PartsRefusalType::Planner(CraftRefusalType::ShortCredits { need, have }) => {
             credits_reason(u64::from(*have), *need)
@@ -498,7 +558,7 @@ fn parts_refusal_reason(refusal: &PartsRefusalType, items: &GameItems) -> String
         PartsRefusalType::Planner(CraftRefusalType::CreditOverflow) => {
             STATION_CREDITS_FULL.to_string()
         }
-        PartsRefusalType::Planner(CraftRefusalType::BadBatches) => String::new(),
+        PartsRefusalType::Planner(CraftRefusalType::BadBatches) => "Craft batch limit".to_string(),
         PartsRefusalType::HoldFull { need_g, capacity_g } => {
             format!("Cargo: {} / {}", kg_text(*capacity_g), kg_text(*need_g))
         }
@@ -532,8 +592,7 @@ pub(crate) fn update_hull_rebuild_card(
     mut commands: Commands,
     mut runtime: ResMut<HullRuntime>,
     subject: Res<HullViewSubject>,
-    items: Option<Res<GameItems>>,
-    recipes: Option<Res<GameRecipes>>,
+    (items, recipes): (Option<Res<GameItems>>, Option<Res<GameRecipes>>),
     icons: Res<InterfaceIcons>,
     site: StationSite,
     rebuild: RebuildSite,
@@ -575,7 +634,9 @@ pub(crate) fn update_hull_rebuild_card(
         (Some(lost), Some(code), Some(rebuilds), Some(items), Some(recipes)) => {
             // The Catalogue view hides the card.
             let shown = runtime.view != HullViewType::Catalogue;
-            rebuild_card_view(&rebuilds, items, recipes, lost, code, &mut holds, shown)
+            rebuild_card_view(
+                &rebuilds, items, recipes, lost, code, &mut holds, shown, &icons,
+            )
         }
         _ => None,
     };
@@ -585,9 +646,17 @@ pub(crate) fn update_hull_rebuild_card(
         }
         commands.entity(entity).despawn_children();
         if let Some(view) = &view {
-            commands
-                .entity(entity)
-                .with_children(|block| spawn_rebuild_card(block, view, &icons));
+            commands.entity(entity).with_children(|block| {
+                spawn_rebuild_card(
+                    block,
+                    view,
+                    (
+                        items.as_deref().expect("a drawn Rebuild has items"),
+                        recipes.as_deref(),
+                    ),
+                    &icons,
+                )
+            });
         }
         shown.0.clone_from(&view);
     }
@@ -606,6 +675,7 @@ fn rebuild_card_view(
         Option<CardPlanner>,
     )>,
     shown: bool,
+    icons: &InterfaceIcons,
 ) -> Option<RebuildCardView> {
     let section = resolved.design.get(lost)?;
     let parts: BTreeMap<_, _> = recipes
@@ -644,13 +714,14 @@ fn rebuild_card_view(
     let partner_stock = partner.map(|(stock, _)| stock.clone());
     let short = parts.iter().any(|(item, &count)| held[item] < count);
     let plan_parts = shown && short && !busy;
-    let (price_cr, short_cr) = match &planned {
-        Ok(rebuild) => (Some(u64::from(rebuild.price_cr)), false),
+    let short_cr = matches!(
+        planned,
         Err(SectionRebuildRefusalType::Payment(
-            RecipePaymentRefusalType::InsufficientCredits { need, .. },
-        )) => (Some(u64::from(*need)), true),
-        Err(_) => (None, false),
-    };
+            RecipePaymentRefusalType::InsufficientCredits { .. }
+        ))
+    );
+    let mut craft_rows = None;
+    let mut made = BTreeMap::new();
     let (gate, reason) = match &planned {
         _ if busy => (VerbGate::Hidden, String::new()),
         Ok(_) => (VerbGate::Ready, String::new()),
@@ -663,24 +734,58 @@ fn rebuild_card_view(
         })) => {
             let job = RepairJob::rebuild(section.id.clone(), code.clone(), parts.clone());
             let stock = partner_stock.clone().unwrap_or_default();
-            match holds
-                .p1()
+            let planner = holds.p1();
+            match planner
                 .as_ref()
                 .map(|planner| planner.rebuild_parts_plan(&job, &stock))
             {
-                Some(Ok(_)) => (VerbGate::Ready, String::new()),
-                Some(Err(refusal)) => (VerbGate::Disabled, parts_refusal_reason(&refusal, items)),
+                Some(Ok(Some((site, plan)))) => {
+                    if shown {
+                        let (rows, units) = planner
+                            .as_ref()
+                            .unwrap()
+                            .rebuild_plan_view(&site, &plan, icons);
+                        craft_rows = Some(rows);
+                        made = units;
+                    }
+                    (VerbGate::Ready, String::new())
+                }
+                Some(Ok(None)) => (VerbGate::Ready, String::new()),
+                Some(Err(refusal)) => {
+                    let reason = parts_refusal_reason(&refusal, items);
+                    if shown {
+                        craft_rows = Some(PartsPlanView::Refused(reason.clone()));
+                    }
+                    (VerbGate::Disabled, reason)
+                }
                 None => (VerbGate::Disabled, NO_CRAFT_HERE.to_string()),
             }
         }
         Err(refusal) => rebuild_refusal(refusal, items),
     };
+    let name = &section.config.base.name;
+    let lead =
+        |bought, price_cr| PlanTotals::lead(name, 0.0, assembly_payments(items, bought, price_cr));
+    let totals = match &planned {
+        _ if busy => None,
+        Ok(payment) => Some(Ok(lead(Some(&payment.bought), u64::from(payment.price_cr)))),
+        Err(SectionRebuildRefusalType::Payment(
+            RecipePaymentRefusalType::InsufficientCredits { need, .. },
+        )) => Some(Ok(lead(None, *need))),
+        _ => Some(match &craft_rows {
+            Some(plan) => plan.totals(lead(None, 0)).map_err(str::to_string),
+            None if gate == VerbGate::Ready => Ok(lead(None, 0)),
+            None => Err(refusal_text(&reason).to_string()),
+        }),
+    };
     let stock = partner_stock.filter(|_| plan_parts);
-    let (cover, craft_rows) = card_craft(
-        holds.p1().as_ref().filter(|_| plan_parts),
-        &parts,
-        stock.as_ref(),
-    );
+    let cover = holds
+        .p1()
+        .as_ref()
+        .filter(|_| plan_parts)
+        .map_or_else(BTreeMap::new, |planner| {
+            planner.queued_parts(&parts, stock.as_ref())
+        });
     // The queued output the pending job claims; nothing more is crafted for
     // it from the card.
     let job_queued = job_held.as_ref().map(|_| {
@@ -693,23 +798,27 @@ fn rebuild_card_view(
     let needs = parts
         .iter()
         .map(|(item, &count)| {
-            let design = items.design(item);
             let tally = match (&job_held, &job_queued) {
                 (Some(job_held), Some(job_queued)) => RecipeTallyType::CountPending {
                     have: job_held.get(item).copied().unwrap_or(0),
                     queued: job_queued.get(item).copied().unwrap_or(0),
                     craft: 0,
                 },
-                _ => {
-                    let (queued, craft) = cover.get(item).copied().unwrap_or_default();
-                    RecipeTallyType::CountPending {
+                _ => match &planned {
+                    Ok(payment) => RecipeTallyType::Availability {
+                        total: count,
+                        have: free.count(item),
+                        buy: payment.bought.get(item).copied().unwrap_or(0),
+                        craft: 0,
+                    },
+                    Err(_) => RecipeTallyType::CountPending {
                         have: held[item],
-                        queued,
-                        craft,
-                    }
-                }
+                        queued: cover.get(item).copied().unwrap_or(0),
+                        craft: made.get(item).copied().unwrap_or(0),
+                    },
+                },
             };
-            (design.name.clone(), design.category, count, tally)
+            (item.clone(), count, tally)
         })
         .collect();
     Some(RebuildCardView {
@@ -718,70 +827,73 @@ fn rebuild_card_view(
         family: SectionIconType::of(section.config.kind.class()),
         needs,
         craft: craft_rows,
-        price_cr,
+        totals,
         short: short_cr,
         gate,
         reason,
+        card: section_card(&section.config, items, recipes, icons),
     })
 }
 
-/// Spawn the Rebuild block's card and verb from `view`.
+fn spawn_rebuild_verb(slot: &mut ChildSpawnerCommands, view: &RebuildCardView) {
+    let section = view.section.clone();
+    gated_verb(
+        slot,
+        rebuild_name(&view.code),
+        ButtonSpec::control("Rebuild").primary(),
+        view.gate.clone(),
+    )
+    .insert(Tooltip(view.reason.clone()))
+    .observe(
+        move |_activate: On<Activate>, mut presses: MessageWriter<SectionRecoveryCommand>| {
+            presses.write(SectionRecoveryCommand {
+                section: section.clone(),
+                ask: RecoveryAskType::Rebuild,
+            });
+        },
+    )
+    .entry::<Node>()
+    .and_modify(full_width);
+}
+
+/// The selected section's ASSEMBLY, its totals, Rebuild and the parts
+/// Rebuild will queue.
 fn spawn_rebuild_card(
     block: &mut ChildSpawnerCommands,
     view: &RebuildCardView,
+    (items, recipes): (&GameItems, Option<&GameRecipes>),
     icons: &InterfaceIcons,
 ) {
-    // The action first, then the recipe card it runs.
-    block.spawn(pay_line()).with_children(|line| {
-        match view.price_cr {
-            Some(price) => {
-                line.spawn((value_unit(cr_digits(price), "cr"), Short(view.short)));
-            }
-            // A dash with no verb beside it says nothing.
-            None if view.gate == VerbGate::Hidden => {}
-            None => {
-                line.spawn(value_unit_toned("-", "", UiColorType::TextSecondary));
-            }
-        }
-        line.spawn(pay_verbs()).with_children(|verbs| {
-            // The rebuild's apply plays the cue.
-            let section = view.section.clone();
-            gated_verb(
-                verbs,
-                format!("HullRebuild-{}", view.code),
-                ButtonSpec::control("Rebuild").primary(),
-                view.gate.clone(),
-            )
-            .insert(Tooltip(view.reason.clone()))
-            .observe(
-                move |_activate: On<Activate>,
-                      mut presses: MessageWriter<SectionRecoveryCommand>| {
-                    presses.write(SectionRecoveryCommand {
-                        section: section.clone(),
-                        ask: RecoveryAskType::Rebuild,
-                    });
-                },
-            );
-        });
-    });
-    block.spawn(recipe_card(RecipeSpec {
-        needs: view
-            .needs
-            .iter()
-            .map(|(name, category, need, tally)| icons.recipe_need(name, *category, *need, *tally))
-            .collect(),
-        over: String::new(),
-        under: String::new(),
-        progress: None,
-        out_label: Some("Gives"),
-        outs: vec![RecipeOut::count(
-            &view.code,
-            icons.section(view.family),
-            view.family.color(),
-            1,
-        )],
-    }));
-    if let Some(rows) = &view.craft {
-        spawn_card_craft(block, rows, icons);
+    block.spawn(section_heading("Assembly"));
+    // Rebuild buys a missing part from the docked station at the reference
+    // ask (`plan_section_rebuild`).
+    let price = ItemPriceType::AtReference(ItemTradeType::Buy);
+    let needs = view
+        .needs
+        .iter()
+        .map(|(item, need, tally)| {
+            let card = catalog_item_card(items.design(item), items, recipes, icons, &price);
+            recipe_ingredient(card, *need, *tally, true)
+        })
+        .collect();
+    let conversion = section_recipe(
+        &view.code,
+        view.family,
+        needs,
+        (icons, Some(view.card.clone())),
+    );
+    block.spawn(recipe_plan(vec![conversion], RecipePlanColumns::PANEL));
+    if let Some(totals) = &view.totals {
+        spawn_plan_totals(
+            block,
+            totals.as_ref().map_err(String::as_str),
+            (Name::new(HULL_REBUILD_COST), Short(view.short)),
+        );
+    }
+    if view.gate != VerbGate::Hidden {
+        spawn_rebuild_verb(block, view);
+    }
+    if let Some(plan) = &view.craft {
+        spawn_parts_plan(block, plan);
     }
 }

@@ -116,10 +116,10 @@ not a derelict.
 |---|---|
 | trade | the Inventory pane's Target select offers the station's market: its cargo, with Buy and Sell against both purses. A station a scenario places deals at the item's reference `ask_cr` and `bid_cr`; a generated one at its computed price, see [Market pricing](../prices/). No market deals in a `CraftOnly` item. A station you own offers no market: its rows read Give and Take |
 | a lawful market | the seed draws half the civilizations of a generated world lawful. The market of a living generated station of a lawful civilization does not deal in an item of category `Contraband`: Buy and Sell are disabled and the item shows no price, the station stocks none, and a visiting trader trades none there and posts no job for it. Storage takes the item. A station a scenario places, a derelict and a station you own are never lawful |
-| storage | the Target select offers **Storage**: the station's storage and its used mass against `storage_cap_g`. **Give** stores an item, **Take** withdraws one. No credits move |
+| storage | the Target select offers **Storage**: its used mass against the station's base Storage cap with the [`storage_cap`](../research/#effects) bonus applied. **Give** stores an item, **Take** withdraws one. No credits move |
 | one store | a station keeps one storage, for the player alone. Nothing else stores or takes from it |
 | refusals | a move that does not fit, storage full for a Give or cargo full for a Take, disables the verb and shows the weight red, as the room left over the weight |
-| persistence | the storage freezes with the station when its cell retires, thaws with it, and is in the world save; a save checks it against `storage_cap_g`. A destroyed station drops it as cargo canisters with its cargo. A Take all or a strip at a dead station takes it |
+| persistence | the storage freezes with the station when its cell retires, thaws with it, and is in the world save; a save checks it against the saved Storage cap. A destroyed station drops it as cargo canisters with its cargo. A Take all or a strip at a dead station takes it |
 | events | `OnTraded` for a trade; `OnStored` and `OnWithdrawn` for a store or withdraw, the station as `id` and the player as `other_id`, see [Hold events](../events/#hold-events) |
 | a derelict | a dead station offers no service. Its cargo is loot: Take and Give, as for a derelict ship. Your storage there is loot too: the **Storage** target is hidden, and Take all and Strip take it after the cargo, what fits for a Take all and whole or nothing for a strip. Strip refuses at your own dead station and while a ship you own is parked there |
 
@@ -170,7 +170,7 @@ holds the root, so any station rebuilds a start hull's parts.
 | parts | taken from the ship's cargo first; the rest are bought from the station's stock at ask |
 | credits | the ship pays only for the bought parts. The station receives all of it |
 | refusals | in this order: no `Rebuild` service, the station does not build the section, section not lost, no live section to attach to where the design places it, a part neither cargo nor stock can cover, too few credits |
-| the result | the section spawns where the design places it, at full health, with the key binding it had when it was lost |
+| the result | the section spawns where the design places it, at full integrity, with the key binding it had when it was lost |
 | events | `OnRebuilt` and one `OnCreditsChanged` per party with `cause: Rebuild`, see [Hold events](../events/#hold-events) |
 
 A ship that is not docked to such a station cannot rebuild: the Hull pane
@@ -205,12 +205,12 @@ chosen point with a price or the reason it cannot be added.
 | the build checks | the ship the add leaves must still join into one ship, keep every firing and exhaust lane clear, and keep enough thrust and flight computers for its mass. Only a check the add breaks refuses it |
 | the binding | the key of the first live section of its kind that has one. With none, a weapon takes an empty binding to set with Rebind and a thruster none. A mining emitter takes the first free key of `V`, `B`, `N`, `C`, refused when all are held |
 | refusals | in this order: not docked at a living station or Refit hidden in the run, no blueprint (`NO BLUEPRINT`), a thruster on a station, a taken point, a part with no socket, an overlap, a build check, no free mining key, a part neither cargo nor stock can cover, too few credits |
-| the result | the part spawns at full health under the next code of its kind. The ship keeps it across a save |
+| the result | the part spawns at full integrity under the next code of its kind. The ship keeps it across a save |
 | events | `OnAdded` and one `OnCreditsChanged` per party with `cause: Add`, see [Hold events](../events/#hold-events) |
 
 The proof is `system_station_add`: an add at a taken socket is refused, a
 kinetic PDC is added to a base hull through the pane and to a generated hull,
-and each keeps its binding and its health across a freeze and thaw.
+and each keeps its binding and its integrity across a freeze and thaw.
 
 ## Switch
 
@@ -319,7 +319,7 @@ cargo both make the same batches. See [Prices](../prices/#the-pricetable-item) f
 |---|---|
 | opening | the books open when the station turns yours, at the play clock, with an empty target list (you add items from a trader's Trade detail), no recipe on its line and every worker it kept |
 | stock | the station does not restock and gains no credits on a thaw. Its stock and balance move only by its line, its workers and you |
-| production | each production slot runs one recipe the station crafts, or none, one batch at a time from the cargo, for free, picked on the **Production** pane. The books open with one slot; more are bought. While the cargo lacks the inputs or the output room a slot waits; idle time is not banked. A new pick starts its batch from zero. A slot's batch time follows the station's `CraftTime` bonuses for every recipe, and its `AmmoTime` bonuses for an `Ammo` output |
+| production | each production slot runs one recipe the station crafts, or none, one batch at a time from the cargo, for free, picked on the **Production** pane. The books open with one slot; more are bought. While the cargo lacks the inputs or the output room a slot waits; idle time is not banked. A new pick starts its batch from zero. Batch time uses the station and player research union. `CraftTime` applies to every recipe and multiplies with `AmmoTime` for an `Ammo` output |
 | keep | a target list that starts empty; you add items from a trader's Trade detail. It holds a count per item on it. A trader loads what it has in cargo over the target and, at its market, buys the shortfall under it with the station's credits. A target of 0 sells all of it. An item off the list is never sold or bought; the player takes an item off in the Ships pane's Trade targets |
 | workers | only a worker the books name flies for an owned station. Each run costs `fee_share_per_run` times the worker's hull price, paid from the station's balance when the run starts. A job repeats by itself: every run starts at the home gate and pays the fee once. A trade run with no trip pays nothing. When the balance cannot pay the next run's fee, the worker's job turns Idle, it stays or docks at home and one HUD notice posts, such as `HAULER IDLE: HOME CANNOT PAY 52 CR` (ship, station, fee). It does not resume by itself, and a transfer alone does not restart it: pick a job and that run pays at the gate. This holds for a frozen station too, when its books settle. A Load shows the worker on Idle with no notice. There are no wages and no debt |
 | frozen | while the sector is frozen, the books count each worker's runs by a timetable: a miner's two legs at `worker_cruise_mps`, `mine_seconds` and `unload_seconds`, a trader's two legs and a stay at each end, a patrol's shift. A miner brings each load home; a trader sells the surplus at the market it last used and buys the keep shortfall there |
@@ -365,7 +365,7 @@ derelict or a fixed stock, spawn it with
 The editor saves a ship marked **Station** in its inspector inline in its
 spawn, as a `station(..)` object. The editor writes the hull and its side
 and fills the rest: advancement 1, 5000 credits and the base waystation's
-hull plates, rations and salvaged parts cut to fit the hull's cargo. Driver
+hull plates, rations and frames cut to fit the hull's cargo. Driver
 **None** saves a derelict. The content lint checks the saved station like
 any other.
 
@@ -458,7 +458,7 @@ It can assemble each section whose recipe is unlocked. The parts hold at least o
 recipe of every section it rebuilds: for each item, the largest count any
 one of those recipes asks, so it can sell the parts of each of those
 sections from its own stock. Each of those made items has at least one unit. Its goods are hull
-plates, medkits, rations, salvaged parts and ammunition, by fixed weights. They hold
+plates, medkits, rations, frames and ammunition, by fixed weights. They hold
 ammunition only for the reloading weapons its civilization knows
 (`base/PdcRound`, `base/RailSlug`, `base/Torpedo`): at least 4,000 `base/PdcRound` when one of
 those weapons reloads from it, and at least one unit of each other such

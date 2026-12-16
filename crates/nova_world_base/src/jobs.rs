@@ -62,7 +62,10 @@
 //! world, the live ones and the ones a frozen cell holds
 //! ([`retire_dropped_job_bodies`]).
 //! Every standing body a held job sends the player to wears the HUD's
-//! objective chip as `JOB-n` ([`mark_held_job_targets`]).
+//! objective chip as `JOB-n` ([`mark_held_job_targets`]). Every standing
+//! body a posting put in the world reads as its poster's civilization and
+//! its hull's role while it keeps the name the accept gave it, after a thaw
+//! and a Load too ([`identify_job_bodies`]).
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -77,14 +80,15 @@ use nova_events::prelude::{
 };
 use nova_gameplay::prelude::{
     escort_raider_size, plan_job_supply, station_job_offers, unit_sphere_point, Allegiance,
-    ClockFreeze, DerelictShipMarker, Encounters, Fnv32, GameItems, GameJobDesigns,
-    ItemsTransferred, Job, JobAccepted, JobBoard, JobDone, JobDropped, JobField, JobHull,
-    JobHullFit, JobId, JobOfferRule, JobPostings, JobSpawns, JobType, JobWreck, Jobs,
-    NeutralizedMarker, ObjectiveMarkerTarget, PlayerSpaceshipMarker, RailgunSectionMarker,
-    SectionInactiveMarker, SectionMarker, SeedStream, ShipInventory, ShipInventoryStock,
-    ShipRoleType, ShipSizeType, SlotPosting, SpaceshipRootMarker, StarterBoardMarker,
-    StationMarker, SupplyRefused, TorpedoSectionMarker, TraderMarket, TurretSectionMarker,
-    JOBS_PER_BOARD, JOB_OFFERS,
+    CivilizationId, ClockFreeze, DerelictShipMarker, Encounters, Fnv32, GameItems, GameJobDesigns,
+    HullIdentity, HullIdentityType, ItemsTransferred, Job, JobAccepted, JobBoard, JobDone,
+    JobDropped, JobField, JobHull, JobHullFit, JobId, JobOfferRule, JobPostings, JobSpawns,
+    JobType, JobWreck, Jobs, NeutralizedMarker, ObjectiveMarkerTarget, PlayerSpaceshipMarker,
+    RailgunSectionMarker, RefurbishedHullMarker, SectionInactiveMarker, SectionMarker, SeedStream,
+    ShipInventory, ShipInventoryStock, ShipRoleType, ShipSizeType, SlotPosting,
+    SpaceshipRootMarker, StarterBoardMarker, StationMarker, StationPosterCivilization,
+    SupplyRefused, TorpedoSectionMarker, TraderMarket, TurretSectionMarker, JOBS_PER_BOARD,
+    JOB_OFFERS,
 };
 use nova_scenario::prelude::{
     base_scenario_object, spaceship_scenario_object, AIControllerConfig, BaseScenarioObjectConfig,
@@ -151,22 +155,16 @@ const JOB_SPAWN_TRIES: u32 = 8;
 /// short of the station and of a hauler that has not left.
 const RAIDER_LEASH: Meters = Meters(6_000.0);
 
-/// The civilization of the station `poster` that trades by `market`: the one
-/// whose advancement draws its escorts' raiders and whose hulls its jobs
-/// spawn.
-///
-/// # Panics
-///
-/// When the station carries no market: the open world puts one on every
-/// living station, so a jobs station without one is an assembly fault.
+/// The civilization that supplies the board's hulls and difficulty, not
+/// necessarily a public market. An adopted station keeps its origin.
 fn poster_civilization(
     poster: &GeneratedBodyId,
-    market: Option<&TraderMarket>,
+    origin: Option<CivilizationId>,
     system: &str,
 ) -> Civilization {
-    let civilization = market
-        .unwrap_or_else(|| panic!("{system}: the station '{poster}' posts jobs with no market"))
-        .civilization;
+    let civilization = origin.unwrap_or_else(|| {
+        panic!("{system}: the station '{poster}' posts jobs with no civilization")
+    });
     CivilizationField::new(civilization.world_seed).civilization(civilization.node)
 }
 
@@ -323,6 +321,7 @@ pub fn post_station_boards(
             Option<&JobBoard>,
             Option<&TraderMarket>,
             Option<&ShipInventory>,
+            Option<&StationPosterCivilization>,
             &GlobalTransform,
         ),
         With<StationMarker>,
@@ -381,7 +380,7 @@ pub fn post_station_boards(
     // body a board later in id order takes out on the same frame.
     let mut retired: BTreeSet<GeneratedBodyId> = BTreeSet::new();
     let mut passes = Vec::new();
-    for (entity, id, parent, derelict, posted, market, stock, at) in ordered {
+    for (entity, id, parent, derelict, posted, market, stock, poster, at) in ordered {
         if derelict {
             continue;
         }
@@ -455,6 +454,9 @@ pub fn post_station_boards(
             posted,
             market,
             stock,
+            origin: poster
+                .map(|poster| poster.0)
+                .or_else(|| market.map(|market| market.civilization)),
             starter,
             renewing,
             standing,
@@ -471,6 +473,7 @@ pub fn post_station_boards(
             posted,
             market,
             stock,
+            origin,
             starter,
             renewing,
             standing,
@@ -481,7 +484,7 @@ pub fn post_station_boards(
             let mut excluded = postings.named_bodies(rule, now, &jobs);
             excluded.extend(retired.iter().cloned());
             let field = field_bodies.field(entity, &around, &excluded);
-            let civilization = poster_civilization(id, market, "post_station_boards");
+            let civilization = poster_civilization(id, origin, "post_station_boards");
             let wreck_hold = |job: &JobId| {
                 let (_, _, stock) = job_wreck(
                     config.generator.parts(),
@@ -521,13 +524,18 @@ pub fn post_station_boards(
                 .unwrap_or_else(|fault| panic!("job '{job}': {fault}"));
                 u32::try_from(design.sections.len()).expect("section count fits u32")
             };
+            // A refurbished owned station trades nothing and still posts a
+            // board: it quotes the reference price of a trader without a
+            // market.
             let item_ask_cr = |item: &nova_gameplay::prelude::ItemDesign| {
-                let market = market.expect("a settled job poster has a market");
-                let quantity = stock.map_or(0, |hold| hold.count(&item.id));
-                nova_gameplay::prelude::price(&pricing, item, &market.target, quantity)
-                    .expect("board item is traded")
-                    .price
-                    .ask_cr
+                let quote = match market {
+                    Some(market) => {
+                        let quantity = stock.map_or(0, |hold| hold.count(&item.id));
+                        nova_gameplay::prelude::price(&pricing, item, &market.target, quantity)
+                    }
+                    None => nova_gameplay::prelude::PriceQuote::reference(&pricing, item),
+                };
+                quote.expect("board item is traded").price.ask_cr
             };
             let offers = station_job_offers(
                 config.seed,
@@ -613,6 +621,7 @@ struct BoardPass<'a> {
     posted: Option<&'a JobBoard>,
     market: Option<&'a TraderMarket>,
     stock: Option<&'a ShipInventory>,
+    origin: Option<CivilizationId>,
     starter: bool,
     renewing: Vec<JobId>,
     standing: Vec<Job>,
@@ -632,7 +641,14 @@ fn retire_job_bodies(
     let mut taken_out = 0;
     for body_id in gone {
         if let Some(body) = worn.get(body_id) {
-            commands.entity(*body).try_despawn();
+            let body = *body;
+            commands.queue(move |world: &mut World| {
+                if let Ok(body) = world.get_entity_mut(body) {
+                    if !body.contains::<RefurbishedHullMarker>() {
+                        body.despawn();
+                    }
+                }
+            });
             taken_out += 1;
         }
     }
@@ -640,8 +656,8 @@ fn retire_job_bodies(
     // Read first: a write marks the ledger changed.
     let held = frozen
         .iter()
-        .flat_map(|(_, sector)| sector.bodies())
-        .any(|body| body.id().is_some_and(|id| ids.contains(id)));
+        .flat_map(|(_, sector)| sector.each_body())
+        .any(|body| !body.refurbished() && body.id().is_some_and(|id| ids.contains(id)));
     if held {
         for id in frozen.retire_bodies(&ids) {
             info!("nova_world_base: the frozen job body '{id}' leaves its cell's record");
@@ -915,6 +931,7 @@ pub(crate) fn spawn_job_bodies(
             &GlobalTransform,
             &ChildOf,
             Option<&TraderMarket>,
+            Option<&StationPosterCivilization>,
         ),
         With<StationMarker>,
     >,
@@ -939,9 +956,9 @@ pub(crate) fn spawn_job_bodies(
             );
         }
     }
-    let (_, station_at, parent, market) = stations
+    let (_, station_at, parent, market, origin) = stations
         .iter()
-        .find(|(id, _, _, _)| *id == job.posted_by())
+        .find(|(id, ..)| *id == job.posted_by())
         .unwrap_or_else(|| {
             panic!(
                 "spawn_job_bodies: the poster '{}' of '{}' is not a live station",
@@ -969,7 +986,10 @@ pub(crate) fn spawn_job_bodies(
     let parts = config.generator.parts();
     // The poster's own civilization, the one whose advancement drew the
     // escort's raiders at posting, so the ambush matches the posting.
-    let civilization = poster_civilization(job.posted_by(), market, "spawn_job_bodies");
+    let origin = origin
+        .map(|origin| origin.0)
+        .or_else(|| market.map(|market| market.civilization));
+    let civilization = poster_civilization(job.posted_by(), origin, "spawn_job_bodies");
     let facing = Quat::from_rotation_arc(Vec3::NEG_Z, direction);
     let hull = |id: &GeneratedBodyId,
                 aspect: &[u8],
@@ -1037,7 +1057,7 @@ pub(crate) fn spawn_job_bodies(
                 .spawn((
                     base_scenario_object(&BaseScenarioObjectConfig {
                         id: hauler.to_string(),
-                        name: format!("{} hauler", civilization.id.name()),
+                        name: hauler_name(&civilization),
                         position: start,
                         rotation: facing,
                     }),
@@ -1346,6 +1366,103 @@ pub(crate) fn raider_bundle(
 /// What a raider of `civilization` is called.
 pub(crate) fn raider_name(civilization: &Civilization) -> String {
     format!("{} raider", civilization.id.name())
+}
+
+/// What an escort's hauler of `civilization` is called.
+fn hauler_name(civilization: &Civilization) -> String {
+    format!("{} hauler", civilization.id.name())
+}
+
+/// The [`HullIdentity`] the accept builds the body `id` of `job` with
+/// ([`spawn_job_bodies`]) when its poster is of `civilization`, and the name
+/// it gives the body: the hauler an industrial hull, every raider a
+/// scavenger, the caller and a recovery's own wreck a civilian hull. `None`
+/// for a body the job does not put in the world ([`Job::spawned_bodies`]),
+/// such as a hail's caller or a field body.
+fn job_body_identity(
+    job: &Job,
+    id: &GeneratedBodyId,
+    civilization: &Civilization,
+) -> Option<(HullIdentity, String)> {
+    if !job.spawned_bodies().contains(id) {
+        return None;
+    }
+    let (role, name) = match &job.kind {
+        JobType::Escort { hauler, .. } if hauler == id => {
+            (ShipRoleType::Industrial, hauler_name(civilization))
+        }
+        JobType::Escort { .. } | JobType::Bounty { .. } => {
+            (ShipRoleType::Scavenger, raider_name(civilization))
+        }
+        JobType::Distress { .. } | JobType::Supply { .. } => {
+            (ShipRoleType::Civilian, caller_name(civilization))
+        }
+        JobType::Salvage { .. } => (ShipRoleType::Civilian, derelict_name(civilization)),
+        JobType::Delivery { .. } => unreachable!("a delivery puts no body in the world"),
+    };
+    let identity = HullIdentity {
+        civilization: civilization.id,
+        kind: HullIdentityType::Ship(role),
+    };
+    Some((identity, name))
+}
+
+/// Give each standing body a live station's posting put in the world
+/// ([`Job::spawned_bodies`]) the [`HullIdentity`] its accept built it with
+/// ([`job_body_identity`]), while it carries the name the accept gave it.
+/// The posting stands until the slot renews and takes its bodies out of the
+/// world ([`retire_job_bodies`]), and a save keeps the postings and each
+/// poster's market, so a thaw or a Load identifies the body again. A body
+/// the player renamed reads its own name. A body whose poster is frozen
+/// waits for the poster to thaw: the job's mark stays in the poster's cell.
+/// Runs again when the postings change or a generated body spawns or thaws.
+pub(crate) fn identify_job_bodies(
+    mut commands: Commands,
+    postings: Res<JobPostings>,
+    added: Query<(), Added<GeneratedBodyId>>,
+    stations: Query<
+        (
+            &GeneratedBodyId,
+            Option<&TraderMarket>,
+            Option<&StationPosterCivilization>,
+        ),
+        With<StationMarker>,
+    >,
+    bodies: Query<
+        (Entity, &GeneratedBodyId, &Name),
+        (With<SpaceshipRootMarker>, Without<HullIdentity>),
+    >,
+) {
+    if !postings.is_changed() && added.is_empty() {
+        return;
+    }
+    let mut built: BTreeMap<GeneratedBodyId, (HullIdentity, String)> = BTreeMap::new();
+    for (station, market, origin) in &stations {
+        let Some(board) = postings.board(station) else {
+            continue;
+        };
+        let origin = origin
+            .map(|origin| origin.0)
+            .or_else(|| market.map(|market| market.civilization));
+        let civilization = poster_civilization(station, origin, "identify_job_bodies");
+        for posting in board {
+            for id in posting.offer.spawned_bodies() {
+                if let Some(entry) = job_body_identity(&posting.offer, &id, &civilization) {
+                    built.insert(id, entry);
+                }
+            }
+        }
+    }
+    for (entity, id, name) in &bodies {
+        let Some((identity, generated)) = built.get(id) else {
+            continue;
+        };
+        if name.as_str() == generated {
+            // A body frozen on this frame is gone by the time the command
+            // lands; its thaw identifies it again.
+            commands.entity(entity).try_insert(*identity);
+        }
+    }
 }
 
 /// The hold a caller of `kind` spawns with: `stock` as drawn, less every
@@ -3615,6 +3732,42 @@ mod tests {
             0,
             "the hand-in renews the slot, which takes the job's bodies out"
         );
+    }
+
+    #[test]
+    fn a_claimed_job_wreck_loses_its_chip_keeps_its_recovery_and_survives_job_retirement() {
+        let recover = own_recover(0);
+        let mut app = held_app([recover.clone()]);
+        app.add_systems(Update, mark_held_job_targets);
+        app.world_mut().spawn((
+            PlayerSpaceshipMarker,
+            ShipInventory::new(&test_items(), 1_000_000, []),
+        ));
+        let wreck = stand(&mut app, &recover.spawned_bodies())[0];
+        app.update();
+        assert!(app.world().get::<ObjectiveMarkerTarget>(wreck).is_some());
+
+        app.world_mut()
+            .entity_mut(wreck)
+            .insert(RefurbishedHullMarker);
+        let body = recover.spawned_bodies()[0].clone();
+        app.world_mut().resource_mut::<Jobs>().claim_body(body);
+        app.update();
+        assert!(
+            app.world().get::<ObjectiveMarkerTarget>(wreck).is_none(),
+            "an owned hull wears no job chip"
+        );
+        assert!(jobs(&app).marked_body(&recover, None).is_none());
+        assert_eq!(jobs(&app).held(), &[recover.clone()]);
+        assert!(!jobs(&app).is_done(&recover.id));
+        assert_eq!(jobs(&app).taken(&recover.id), 0);
+        app.world_mut().resource_mut::<Jobs>().drop(&recover.id);
+        app.world_mut().trigger(JobDropped {
+            job: recover,
+            cause: JobDropCauseType::Lost,
+        });
+        app.world_mut().flush();
+        assert!(app.world().entities().contains(wreck));
     }
 
     /// A derelict hull `id` with four units aboard, under `root`.

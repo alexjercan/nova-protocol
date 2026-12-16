@@ -142,14 +142,14 @@ fn teardown_scenario_entities(
     // write-on-diff is length-only, so a retry whose reload pushes as many
     // lines as the old scenario had (clear + repush inside one sync window)
     // would never rewrite the feed and the new scenario's OPENING story line
-    // would silently vanish. Clearing here makes the empty state observable to
-    // the panel's reset before the next scenario's lines arrive. Guarded like
-    // the objectives.
+    // would silently vanish. Reset the queue too: it may not see an empty
+    // feed between two scenarios, and its indexes belong to the old story.
     if let Some(story_feed) = story_feed {
         if !story_feed.0.is_empty() {
             story_feed.0.clear();
         }
     }
+    commands.queue(reset_comms_display);
     // Scenario-driven HUD emphasis dies with the scenario: a leaked emphasis
     // would pulse a verb row into the next scenario (or the menu's death gap)
     // with nothing left to clear it - the same reset class as the objectives
@@ -699,6 +699,7 @@ pub(crate) fn open_scenario_run(
         saved.spent_global_handlers.iter().copied().collect();
     let skipped = spawn_scenario_handlers(world, scenario, Some(&spent));
     world.resource_mut::<NovaEventWorld>().restore(&saved);
+    restore_comms_display(world, crate::world::story_feed(&saved.story), &saved.comms);
     if let Some(mut objectives) = world.get_resource_mut::<GameObjectives>() {
         objectives.objectives = saved
             .objectives
@@ -2685,7 +2686,7 @@ mod tests {
             BTreeSet::from([0, 2]),
             "both once OnStart handlers retired and were recorded by index"
         );
-        let saved = SavedScenario::capture(&scenario, app.world());
+        let saved = SavedScenario::capture(&scenario, app.world(), default());
         assert_eq!(saved.spent_handlers, vec![0, 2]);
         assert_eq!(saved.objectives.len(), 1);
 
@@ -2748,7 +2749,7 @@ mod tests {
             BTreeSet::from([0, 2]),
             "the OnResume handler retired unrecorded"
         );
-        let saved_again = SavedScenario::capture(&scenario, world);
+        let saved_again = SavedScenario::capture(&scenario, world, default());
         assert_eq!(
             saved_again.spent_handlers,
             vec![0, 2],
@@ -2877,7 +2878,7 @@ mod tests {
         let mut app = rig(&globals);
         open(&mut app, &scenario, None);
         assert_eq!(built(&mut app), BTreeSet::from([1, 3, 4]));
-        let before_firing = SavedScenario::capture(&scenario, app.world());
+        let before_firing = SavedScenario::capture(&scenario, app.world(), default());
         assert!(before_firing.spent_global_handlers.is_empty());
 
         destroy(&mut app);
@@ -2893,7 +2894,7 @@ mod tests {
             [Some(1.0), Some(1.0), Some(2.0)],
             "a spent handler is gone for the run; the non-once one fires again"
         );
-        let after_firing = SavedScenario::capture(&scenario, app.world());
+        let after_firing = SavedScenario::capture(&scenario, app.world(), default());
         assert_eq!(after_firing.spent_global_handlers, vec![1, 3]);
 
         // A Load of the save taken before firing builds both once handlers.
@@ -2917,7 +2918,7 @@ mod tests {
             "the spent handlers stay spent across the Load"
         );
         assert_eq!(
-            SavedScenario::capture(&scenario, app.world()).spent_global_handlers,
+            SavedScenario::capture(&scenario, app.world(), default()).spent_global_handlers,
             vec![1, 3]
         );
 
@@ -2976,7 +2977,7 @@ mod tests {
                 )])
             }],
         );
-        let capture = |app: &App| SavedScenario::capture(&scenario, app.world());
+        let capture = |app: &App| SavedScenario::capture(&scenario, app.world(), default());
 
         let mut app = rig();
         {

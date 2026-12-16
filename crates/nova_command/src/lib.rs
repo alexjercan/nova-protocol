@@ -12,6 +12,8 @@
 //! share, and the structured result they both receive. The catalog is metadata
 //! only - running a command needs the live game, so the dispatcher lives above
 //! this crate and this one stays free of gameplay, scenario and menu deps.
+//! [`scope::PlayerScopedCommands`] is the one fact a front end sets about who
+//! a command may answer about; the dispatcher applies it.
 //!
 //! The split keeps the dependency graph acyclic (`nova_interface ->
 //! nova_command`) and `nova_ui` free of any terminal dependency. The crate
@@ -20,6 +22,7 @@
 #![warn(missing_docs)]
 
 pub mod commands;
+pub mod scope;
 pub mod shell;
 pub mod terminal;
 
@@ -33,6 +36,7 @@ pub mod prelude {
             CommandResult, CommandSource, CommandSpec, CommandStatus, COMMAND_CATALOG,
             COMMAND_SHELL_HINTS,
         },
+        scope::PlayerScopedCommands,
         shell::{CommandArg, CommandWord},
         terminal::{
             nova_os_version_label, prompt_after_cursor, prompt_before_cursor,

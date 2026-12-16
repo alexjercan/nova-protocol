@@ -255,10 +255,17 @@ fn a_running_slot_counts_down_its_batch_and_a_blocked_slot_has_no_time_left() {
             &fixture.items,
             &GameResearchTree::default(),
         ),
-    );
+    )
+    .expect("a configured slot has a run");
     assert!((run.progress - 0.5).abs() < 1e-6, "45 of 90 s");
     assert_eq!(run.left_secs, Some(45));
-    assert_eq!(run.duration_secs, Some(90.0));
+    assert_eq!(
+        run.timing,
+        CraftTiming {
+            base_secs: 90.0,
+            scale: 1.0,
+        }
+    );
     assert_eq!(arrow_words(&run), "45 s");
 
     let stations = fixture.stations();
@@ -271,11 +278,12 @@ fn a_running_slot_counts_down_its_batch_and_a_blocked_slot_has_no_time_left() {
             &fixture.items,
             &GameResearchTree::default(),
         ),
-    );
+    )
+    .expect("a blocked slot still has a configured run");
     assert_eq!(blocked.left_secs, None);
     assert_eq!(blocked.progress, 0.0);
     assert_eq!(arrow_words(&blocked), "90 s");
-    assert_eq!(
+    assert!(
         slot_run(
             &stations[0],
             2,
@@ -285,10 +293,50 @@ fn a_running_slot_counts_down_its_batch_and_a_blocked_slot_has_no_time_left() {
                 &fixture.items,
                 &GameResearchTree::default()
             )
-        ),
-        SlotRun::default(),
+        )
+        .is_none(),
         "an empty slot has no run"
     );
+}
+
+#[test]
+fn a_production_ammo_hover_uses_both_researched_duration_modifiers() {
+    let fixture = Fixture::new();
+    let id = ResearchNodeDesignId::from("test/speed");
+    let tree = GameResearchTree::new([ResearchNodeDesign {
+        id: id.clone(),
+        name: "Speed".into(),
+        about: "Faster Production batches.".into(),
+        needs: Vec::new(),
+        costs: Vec::new(),
+        effects: vec![
+            ResearchEffectType::Bonus {
+                stat: ResearchStatType::CraftTime,
+                percent: -10,
+            },
+            ResearchEffectType::Bonus {
+                stat: ResearchStatType::AmmoTime,
+                percent: -20,
+            },
+        ],
+        repeats: false,
+        repeat_scale: None,
+    }]);
+    let mut stations = fixture.stations();
+    let station = &mut stations[1];
+    station.set.insert(id);
+    let run = slot_run(station, 0, 0.0, (&fixture.recipes, &fixture.items, &tree))
+        .expect("a configured slot has a run");
+    assert_eq!(run.left_secs, Some(65));
+    let tip = crate::craft::craft_time_tip(run.timing, true);
+    assert_eq!(
+        tip.rows,
+        [
+            TooltipRow::new("Base time", "90 s"),
+            TooltipRow::new("Ammo craft time", "−28%").toned(UiColorType::Nominal),
+        ]
+    );
+    assert_eq!(tip.total, Some(TooltipRow::new("72% × 90 s", "64.8 s")));
 }
 
 /// Owner report 2026-11-27: the Production selects made no sound when they
@@ -346,12 +394,17 @@ fn the_station_select_and_a_recipe_row_click() {
         .run_system_once(move |mut commands: Commands| {
             commands.entity(root).with_children(|panel| {
                 spawn_head_slot(panel, &head);
-                let run = SlotRun {
-                    progress: 0.0,
-                    left_secs: None,
-                    duration_secs: None,
-                };
-                detail::spawn_detail(panel, &detail, &run, &InterfaceIcons::blank());
+                detail::spawn_detail(
+                    panel,
+                    &detail,
+                    None,
+                    (
+                        &test_items(),
+                        &GameRecipes::new([rounds_recipe()]),
+                        &InterfaceIcons::blank(),
+                    ),
+                    &|_| None,
+                );
             });
         })
         .expect("the head slot and the detail spawn");
@@ -371,5 +424,313 @@ fn the_station_select_and_a_recipe_row_click() {
         app.world_mut().trigger(Activate { entity: select });
         app.update();
         assert_eq!(take_cues(&mut app), [UiSfx::MenuSelect], "{name} clicks");
+    }
+}
+
+/// The Production pane's own view systems and body, open: the player ship
+/// with 25,000 cr; HOME, owned, whose hold covers a batch of rounds, its
+/// first slot running rounds and its second empty; and ZULU, a station the
+/// player does not own, whose books run rounds too.
+fn pane_app() -> App {
+    use bevy::{ecs::system::RunSystemOnce, state::app::StatesPlugin};
+    use nova_world_base::prelude::{StationLedgerCommand, StationLedgers};
+
+    use crate::{icons::InterfaceIcons, slot_buy::SlotBuyPlugin, terminal::NovaOsCloseTransition};
+
+    let mut app = App::new();
+    app.add_plugins((MinimalPlugins, StatesPlugin, SlotBuyPlugin));
+    app.insert_state(PauseStates::Interface);
+    app.init_resource::<NovaOsCloseTransition>();
+    app.insert_resource(InterfacePaneType::Production);
+    app.insert_resource(InterfaceIcons::blank());
+    let items = test_items();
+    app.insert_resource(items.clone());
+    app.insert_resource(GameRecipes::new([rounds_recipe()]));
+    app.init_resource::<GamePricingConsts>();
+    app.init_resource::<GameResearchTree>();
+    app.init_resource::<PlayerResearch>();
+    app.init_resource::<nova_scenario::prelude::OwnedHullIdAllocator>();
+    app.init_resource::<ProductionRuntime>();
+    let mut ledgers = StationLedgers::default();
+    ledgers.open(body("home"), ledger(&[Some(&rounds_recipe()), None]));
+    ledgers.open(body("zulu"), ledger(&[Some(&rounds_recipe())]));
+    app.insert_resource(ledgers);
+    nova_gameplay::test_support::show_every_interface_feature(&mut app);
+    app.add_message::<StationLedgerCommand>();
+    app.add_systems(Update, (update_production_view, sync_slot_runs).chain());
+    app.world_mut()
+        .run_system_once(|mut commands: Commands| {
+            commands
+                .spawn(Node::default())
+                .with_children(production_body);
+        })
+        .expect("the body spawns");
+    let world = app.world_mut();
+    world.spawn((
+        SpaceshipRootMarker,
+        PlayerSpaceshipMarker,
+        ShipCredits(25_000),
+        GlobalTransform::default(),
+    ));
+    world.spawn((
+        StationMarker,
+        OwnedStationMarker,
+        body("home"),
+        Name::new("HOME"),
+        StationResearch::default(),
+        StationAdvancement(0.0),
+        ShipCredits(0),
+        hold(1_000_000, &[(iron(), 5), (stone(), 5)]),
+        GlobalTransform::default(),
+    ));
+    world.spawn((
+        StationMarker,
+        body("zulu"),
+        Name::new("ZULU"),
+        StationResearch::default(),
+        StationAdvancement(0.0),
+        ShipCredits(0),
+        hold(1_000_000, &[(iron(), 5), (stone(), 5)]),
+        GlobalTransform::default(),
+    ));
+    app.update();
+    app.update();
+    app
+}
+
+/// The pane's block of the player view.
+fn production_export(app: &mut App) -> crate::observe::ProductionPaneView {
+    crate::observe::observe_pane(app.world_mut())
+        .expect("the Production pane is shown")
+        .production
+        .expect("the Production block")
+}
+
+/// The node named `name`, if the pane drew one.
+fn drawn(app: &mut App, name: &str) -> Option<Entity> {
+    app.world_mut()
+        .query::<(Entity, &Name)>()
+        .iter(app.world())
+        .find_map(|(entity, each)| (each.as_str() == name).then_some(entity))
+}
+
+/// The node named `name` is drawn and reads selected as `selected`.
+fn assert_drawn(app: &mut App, name: &str, selected: bool) {
+    let node = drawn(app, name).unwrap_or_else(|| panic!("{name} is drawn"));
+    assert_eq!(
+        app.world().get::<Selected>(node).is_some(),
+        selected,
+        "{name} selected"
+    );
+}
+
+/// The player view's Production block is what the pane drew: the Station
+/// select and the State filter, HOME's running and empty slots with their
+/// cells and Time left, its `+` row, and the picked empty slot's recipe
+/// table; then, with the running slot picked, its Stop and recipe card.
+#[test]
+fn the_production_export_reads_the_table_and_the_picked_slot_as_drawn() {
+    use nova_ui::prelude::{select_option_name, RecipeArrowOver};
+
+    use crate::observe::{
+        OptionView, ProductionAddView, ProductionCardView, ProductionDetailView,
+        ProductionNeedView, ProductionRecipeRowView, ProductionRowView, StationSlotView, VerbView,
+    };
+
+    let mut app = pane_app();
+    app.world_mut().resource_mut::<ProductionRuntime>().picked = Some(SlotKey {
+        station: body("home"),
+        slot: 1,
+    });
+    app.update();
+
+    let production = production_export(&mut app);
+    assert_eq!(production.station.select, PRODUCTION_STATION_FILTER);
+    assert_eq!(
+        production.station.options,
+        ["All", "HOME"].map(|label| OptionView {
+            label: label.to_string(),
+            button: select_option_name(label),
+            selected: label == "All",
+        })
+    );
+    drawn(&mut app, PRODUCTION_STATION_FILTER).expect("the Station select is drawn");
+    assert_eq!(
+        production
+            .state
+            .iter()
+            .map(|option| (option.label.as_str(), option.selected))
+            .collect::<Vec<_>>(),
+        [
+            ("All", true),
+            ("Running", false),
+            ("Blocked", false),
+            ("Idle", false)
+        ]
+    );
+    for option in &production.state {
+        assert_drawn(&mut app, &option.button, option.selected);
+    }
+
+    let cells = |slot: &str, recipe: &str, state| StationSlotView {
+        slot: slot.to_string(),
+        recipe: recipe.to_string(),
+        state,
+        missing: None,
+    };
+    assert_eq!(
+        production.rows,
+        [
+            ProductionRowView {
+                row: "ProductionRow-HOME-1".to_string(),
+                station: "HOME".to_string(),
+                cells: cells("1", "PDC round", "Running"),
+                time_left: "1:30".to_string(),
+                picked: false,
+            },
+            ProductionRowView {
+                row: "ProductionRow-HOME-2".to_string(),
+                station: "HOME".to_string(),
+                cells: cells("2", "Empty", "Idle"),
+                time_left: "-".to_string(),
+                picked: true,
+            },
+        ]
+    );
+    for row in &production.rows {
+        assert_drawn(&mut app, &row.row, row.picked);
+    }
+    let bars: Vec<String> = app
+        .world_mut()
+        .query::<&TimeBar>()
+        .iter(app.world())
+        .map(|bar| bar.left_text())
+        .collect();
+    assert_eq!(bars, ["1:30"], "the running slot's bar prints its cell");
+
+    let add = &production.adds[..];
+    let [ProductionAddView { station, buy }] = add else {
+        panic!("one + row: {add:?}");
+    };
+    assert_eq!(station, "HOME");
+    assert_eq!(
+        (buy.label.as_str(), buy.price.as_str(), buy.short, buy.armed),
+        ("Buy slot 3", "15,000 cr", false, false)
+    );
+    assert_eq!(
+        buy.verb,
+        VerbView::gated(
+            "Buy slot",
+            "ProductionAddSlot-HOME".to_string(),
+            &VerbGate::Ready,
+            String::new()
+        )
+        .expect("the + row shows")
+    );
+    drawn(&mut app, "ProductionAddSlot-HOME").expect("the + row is drawn");
+
+    let recipe_row = format!("{PRODUCTION_RECIPE_ROW_PREFIX}{}", rounds_recipe().id);
+    assert_eq!(
+        production.detail,
+        Some(ProductionDetailView {
+            recipe: "Empty".to_string(),
+            state: "Idle",
+            recipes: Some(vec![ProductionRecipeRowView {
+                row: recipe_row.clone(),
+                item: "PDC round".to_string(),
+                category: "Ammo",
+            }]),
+            running: None,
+        })
+    );
+    drawn(&mut app, &recipe_row).expect("the recipe row is drawn");
+    assert!(drawn(&mut app, PRODUCTION_STOP).is_none());
+
+    app.world_mut().resource_mut::<ProductionRuntime>().picked = Some(SlotKey {
+        station: body("home"),
+        slot: 0,
+    });
+    app.update();
+    let production = production_export(&mut app);
+    assert_eq!(
+        production
+            .rows
+            .iter()
+            .map(|row| row.picked)
+            .collect::<Vec<_>>(),
+        [true, false]
+    );
+    let need = |item: &str| ProductionNeedView {
+        item: item.to_string(),
+        need: 1,
+        have: None,
+    };
+    assert_eq!(
+        production.detail,
+        Some(ProductionDetailView {
+            recipe: "PDC round".to_string(),
+            state: "Running",
+            recipes: None,
+            running: Some(ProductionCardView {
+                stop: VerbView::gated(
+                    "Stop",
+                    PRODUCTION_STOP.to_string(),
+                    &VerbGate::Ready,
+                    String::new()
+                )
+                .expect("Stop shows"),
+                needs: vec![need("Iron ore"), need("Stone ore")],
+                time: "90 s".to_string(),
+                makes: "PDC round".to_string(),
+                count: 100,
+            }),
+        })
+    );
+    drawn(&mut app, PRODUCTION_STOP).expect("Stop is drawn");
+    assert!(drawn(&mut app, &recipe_row).is_none());
+    let over: Vec<String> = app
+        .world_mut()
+        .query_filtered::<&Text, With<RecipeArrowOver>>()
+        .iter(app.world())
+        .map(|text| text.0.clone())
+        .collect();
+    assert_eq!(over, ["90 s"], "the card's arrow prints its time");
+}
+
+/// ZULU's books run a slot, but the player does not own ZULU: it has no
+/// row, no Station option and no `+` row, and no station id appears.
+#[test]
+fn a_station_the_player_does_not_own_has_no_production_row() {
+    let mut app = pane_app();
+    let production = production_export(&mut app);
+    assert_eq!(
+        production
+            .rows
+            .iter()
+            .map(|row| row.station.as_str())
+            .collect::<Vec<_>>(),
+        ["HOME", "HOME"]
+    );
+    assert_eq!(
+        production
+            .station
+            .options
+            .iter()
+            .map(|option| option.label.as_str())
+            .collect::<Vec<_>>(),
+        ["All", "HOME"]
+    );
+    assert_eq!(
+        production
+            .adds
+            .iter()
+            .map(|add| add.station.as_str())
+            .collect::<Vec<_>>(),
+        ["HOME"]
+    );
+    let text = format!("{production:?}");
+    assert!(!text.contains("ZULU"), "no ZULU: {text}");
+    for id in ["home", "zulu"] {
+        assert!(!text.contains(&body(id).to_string()), "no id: {text}");
     }
 }

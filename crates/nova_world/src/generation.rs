@@ -519,16 +519,28 @@ impl PreparedSector {
         self.coord
     }
 
-    /// Keep, of the frozen bodies prepared for the thaw, each one with no
-    /// id and each one whose id `on_record` accepts: the cell's job read the
-    /// record when it started, and a body retired from the record since
-    /// ([`crate::FrozenSectors::retire_bodies`]) must not thaw.
-    pub(crate) fn retain_frozen(&mut self, on_record: impl Fn(&str) -> bool) {
+    /// A worker prepared assets from a snapshot. At spawn, use the ledger's
+    /// current hull records, and do not thaw a retired body.
+    pub(crate) fn refresh_frozen(&mut self, record: &FrozenSector) {
         let (PreparedBodies::Fresh {
             arrivals: frozen, ..
         }
         | PreparedBodies::Thawed(frozen)) = &mut self.bodies;
-        frozen.retain(|body| body.id().is_none_or(|id| on_record(&id)));
+        let by_id: std::collections::BTreeMap<_, _> = record
+            .bodies()
+            .iter()
+            .filter_map(|body| body.id().map(|id| (id, body)))
+            .collect();
+        frozen.retain_mut(|body| {
+            let Some(id) = body.id() else {
+                return true;
+            };
+            let Some(current) = by_id.get(id.as_str()) else {
+                return false;
+            };
+            body.refresh_hull(current);
+            true
+        });
     }
 }
 
@@ -1272,7 +1284,12 @@ pub(crate) fn prepare_cell<G: SectorGenerator>(
                 asteroids
                     .into_iter()
                     .map(|body| PreparedSectorAsteroid {
-                        geometry: prepare_asteroid_geometry(body.seed(), body.config.radius),
+                        geometry: prepare_asteroid_geometry(
+                            body.seed(),
+                            body.config.radius,
+                            &body.config.kind,
+                            &body.config.texture,
+                        ),
                         body,
                     })
                     .collect()

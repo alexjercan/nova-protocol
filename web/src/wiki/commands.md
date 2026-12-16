@@ -90,7 +90,7 @@ Every command is in one of two groups. `commands normal` and `commands cheat` li
 
 | group | what it may do | marks your run |
 | --- | --- | --- |
-| normal | read the world, change your saved settings, control the shell, load a scenario | no |
+| normal | read the world, change your saved settings, control the shell, load a scenario, start or load a world, do what a pane verb does | no |
 | cheat | change the live world; refused until armed | arming does, once |
 
 The same word can start both kinds: `credits` reads a balance, `credits @player add 500` is a cheat. The full form decides which one runs.
@@ -109,11 +109,14 @@ A `<ship>` or `<target>` is a live hull's id, ship or station, as `ships` lists 
 | `status` | a compact run and world summary |
 | `scenario` | the current scenario, its state and its outcome |
 | `scenario load <id>` | abandon this attempt and load a fresh scenario, at once |
+| `worlds` | the saved worlds, as the Load list shows them, with each one's state: `ready`, `checking`, `opening` or `refused` and why |
+| `world new <seed> <role> [name]` | on the main menu, start a New Game as Create does, e.g. `world new 424242 industrial` |
+| `world load <world>` | on the main menu, open a saved world by its name in `worlds`, as Load does |
 | `ships` | every live hull, stations included (see [the columns](#the-ships-columns)) |
-| `ship <ship>` | one hull: side, hull, sections, magazines |
+| `ship <ship>` | one hull: side, integrity, sections, magazines |
 | `stations` | every live station |
-| `station <station>` | one station: side, hull, sections, tier, state |
-| `sections [ship]` | a hull's sections, with health and ammunition |
+| `station <station>` | one station: side, integrity, sections, tier, state |
+| `sections [ship]` | a hull's sections, with integrity and ammunition |
 | `section <ship> <section>` | one section of one hull |
 | `inventory [target]` | a hull's items and how much of its hold they fill |
 | `credits [target]` | a hull's credits |
@@ -132,7 +135,60 @@ A `<ship>` or `<target>` is a live hull's id, ship or station, as `ships` lists 
 | `encounters` | the loaded [encounters](../ships/#encounters), and which one is live |
 | `cheats status` | whether cheats are armed, and whether the run is marked |
 
+<!-- World commands: crates/nova_console/src/worlds.rs, through
+     crates/nova_menu/src/world_setup.rs `run_new_world` (the step Create
+     runs) and crates/nova_menu/src/load_screen.rs `run_world_load` and
+     `worlds_view` (the open and the list the Load panel runs). -->
+
+`world new` takes the seed and the role the New Game panel takes; the role is its id, and <kbd>Tab</kbd> completes it. With no name, the world gets the next free default name. A taken name, an unknown role and a seed with no start are refused, and nothing is made. `world load` reads the save off the main thread, as Load does, so its answer says only that the open began: the world resumes when the read lands, or `worlds` shows it `refused` with the reason. Both are refused outside the main menu.
+
 `graphics`, `volume` and `window` keep one rule: the command **without** a value prints the setting, the command **with** one changes it. A change here is the same change the settings menu makes, and it is saved the same way.
+
+### Actions
+
+<!-- Commands: crates/nova_console/src/actions.rs. Play gate:
+     `refuse_out_of_play`, checked once on the class in dispatch.rs execute.
+     Jobs: crates/nova_interface/src/jobs.rs `run_job_command`, through
+     `run_job_operation`, the function the Jobs pane runs; a hail row through
+     `run_hail_answer`, crates/nova_world_base/src/encounters.rs, the answer
+     the pane's hail verbs raise. Trade:
+     crates/nova_interface/src/inventory/act.rs `market_view`,
+     `listed_goods`, `run_trade`, the function the Buy and Sell confirm runs. -->
+
+These do what a verb in the [Jobs or Inventory pane](../interface/) does, through the same operation, with the same price and the same refusals. They are normal commands: they need no arming and do not mark the run.
+
+| command | what it does |
+| --- | --- |
+| `jobs` | the job offers you can accept, numbered from 1, and the jobs you hold, by code |
+| `job accept <offer>` | accept an offer by its number in `jobs`, e.g. `job accept 2`; a hail offer too, in space |
+| `job hand-in <job>` | hand in a held job by its code, e.g. `job hand-in JOB-2`: at its station, or docked with a hail's caller |
+| `job drop <job>` | drop a held job, from anywhere, for nothing and with no payout |
+| `job refresh <offer>` | pay the fee to replace a board offer with a fresh one, as the offer's paid Drop does |
+| `job decline <offer>` | decline the standing hail offer, for no fee; the caller stays where it is |
+| `contacts` | list Local map contact codes, names and distances in meters |
+| `lock <contact>` | set the travel lock by Local map code. Ambiguous codes and contacts out of sensor sight are refused. |
+| `goto` | fly to the current travel lock with ordinary GOTO. A later lock does not reroute the trip until another `goto`. |
+| `stop` | brake the controlled hull with ordinary STOP. Repeating the order does not cancel it. A docked hull needs the helm. |
+| `flight dock` | capture a real dock with the locked hull. The ports must already be close, facing and within the relative motion limits. Does not move the hulls into place. |
+| `flight undock` | release the controlled hull's current dock using normal undocking |
+| `fleet <ship> hold` | order a fleet escort to brake and hold position |
+| `fleet <ship> follow` | order a fleet escort to resume formation |
+| `workers` | list the worker IDs and home stations on your station books |
+| `worker <id> <idle\|mine\|trade\|patrol\|release>` | change a worker's job, mine the nearest ore, or release a live worker to the fleet |
+| `worker <ship> assign <station>` | put an owned fleet ship on an owned station's books on Idle |
+| `worker <id> move <station>` | move a worker to another owned station |
+| `recipes` | list the recipe IDs available at the controlled hull's Craft site |
+| `craft <recipe> [batches]` | queue the same Craft plan as Inventory. Defaults to one batch and pays inputs, fees and purchases at once. Work runs on the play clock. |
+| `research start <node>` | queue the node and its unmet prerequisites, in order |
+| `research cancel <node>` | remove the node and its queued dependents, keeping finished units |
+| `research move <node> <first\|up\|down>` | move a node without breaking prerequisite order |
+| `market` | what you and the docked trader hold, at the trader's buy and sell prices |
+| `buy <count> <item>` | buy from the docked trader, e.g. `buy 2 Hull plate` |
+| `sell <count> <item>` | sell to the docked trader, e.g. `sell 4 Iron ore` |
+
+An item is its name as the Inventory pane shows it, in any case. An offer number and a job code are read again when the command runs, so run `jobs` again after the list changes. An action runs only in live play: it is refused on the main menu, while the game is paused, while the debug window is open and after the run has ended. Opened over live play, the monitor itself does not stop an action.
+
+The monitor pauses the flight clock. After `flight undock`, close the monitor and let flight resume before you open it again to lock a newly visible contact. A contact in the Local list is not necessarily in sensor sight.
 
 ### The ships columns
 
@@ -143,7 +199,7 @@ A `<ship>` or `<target>` is a live hull's id, ship or station, as `ships` lists 
 | `ID` | the hull's permanent id, the one a command takes |
 | `KIND` | `ship` or `station` |
 | `SIDE` | the combat side: `player`, `enemy`, `neutral` or `unaligned`; a side, not an owner |
-| `HULL` | hit points left, over the full amount |
+| `INTEGRITY` | hit points left, over the full amount |
 | `CONTROL` | `@player` on the hull you control, `owned` on your other hulls, `-` on the rest |
 
 ### The flight log
@@ -178,7 +234,11 @@ Every one of these is refused until you run `cheats enable`. That command is the
 | `ammo <ship> refill [section]` | top up every finite magazine on a hull, or one |
 | `ammo <ship> infinite <on\|off>` | unlimited ammunition on one hull's weapons |
 | `rcs <target> refill` | fill a hull's RCS budget |
-| `repair <target> [section]` | restore every surviving section of a hull to full health, or one, e.g. `repair @lock` |
+| `repair <target> [section]` | restore every surviving section of a hull to full integrity, or one, e.g. `repair @lock` |
+| `section <ship> rebuild <lost-section>` | rebuild a lost section on the controlled hull. Uses the ordinary Hull Rebuild site, anchor, parts, station purchase and credit rules. May queue the missing parts instead of fitting immediately. |
+| `section <ship> add <section> <socket> <part>` | place a catalogue part in its default orientation on the controlled hull. Requires a valid Refit site, a fitting socket, clear placement, and the normal payment from cargo, owned Storage or purchases. |
+| `section <ship> damage <section> <hp>` | apply positive, unattributed HP damage through normal integrity and severing. Refuses a hit that would sever a section or start collapse on the controlled hull. |
+| `ship <ship> destroy` | start normal structural collapse. Ordinary destruction, loot and mission rules still apply. Refuses the controlled hull and stations. |
 | `research unlock <node\|T2\|T3>` | finish one level of a node and its missing prerequisites |
 | `encounter start <id>` | put one [encounter](../ships/#encounters) ahead of your ship at once, e.g. `encounter start base/ambush`. Open world only; refused while an encounter is live or you hold a hail job |
 | `teleport <ship> near <target>` | put a ship beside another hull, moving as that hull moves |
@@ -217,6 +277,8 @@ Every one of these is refused until you run `cheats enable`. That command is the
 **`give` and `take` change the cargo instead.** The item id is any id in the loaded catalog, in the exact case the content authored it, mod items included - Tab completes it for you. An unknown id lists every id the catalog holds. The count is a whole number above zero, and each item weighs what the loaded catalog says: in base content a hull plate 10 kg, a PDC round 0.2 kg, a rail slug 20 kg, a torpedo 150 kg, and a mod that replaces an item can change its mass. The whole quantity fits the ship's free cargo space or none of it is added: with 280 kg free, 29 base hull plates are refused whole. `take` is the same the other way: a hull that holds fewer than the count loses none. An unknown hull or a bad count changes nothing either. The idle reload then loads from the new stock as usual.
 
 **`credits ... add` and `credits ... set` change the purse.** The amount is a whole number: `add` adds it, and a negative amount takes credits away; `set` replaces the balance. A write that would leave the balance below zero is refused and changes nothing, so `credits @player add -500` on a ship that holds 410 cr leaves it at 410 cr. A non-integer amount, an unknown hull or a hull without a purse changes nothing either. Each change raises `OnCreditsChanged` with `cause: Cheat`, so a scenario that watches the purse sees it.
+
+**`ship destroy` is not direct deletion.** It starts normal collapse. There is no `ship delete` command. Save/Load keeps the resulting game state, not the command line.
 
 **`repair` rebuilds nothing.** It spends no hull plate and works on any live ship or station, away from a dock. A lost section stays lost, and so does one that is breaking off: naming either is refused. A dead hull, such as a derelict, is refused whole.
 
@@ -281,6 +343,14 @@ The monitor sounds like it looks, when SND is up: a key tick per character, a he
 
 ## Driving it from outside
 
-<!-- The wire's command lane: crates/nova_channel/src/protocol.rs, apply.rs. -->
+<!-- The wire's command lane: crates/nova_channel/src/protocol.rs, apply.rs.
+     Launch lock: crates/nova_gameplay/src/cheats.rs CheatsLockedAtLaunch,
+     checked in crates/nova_console/src/dispatch.rs execute.
+     Command scope: crates/nova_command/src/scope.rs PlayerScopedCommands,
+     applied in crates/nova_console/src/lookup.rs, dispatch.rs, completion.rs. -->
 
-The development process channel carries the same lines. `{"tick":120,"command":"graphics low"}` is the text you would have typed, resolved by the same parser and run by the same dispatcher, and the acknowledgement names the command, its class (`utility`, `readonly`, `setting` or `cheat`) and its result. The first three classes are the normal group. There is no separate wire vocabulary to learn or to drift.
+The development process channel carries the same lines. `{"tick":120,"command":"graphics low"}` is the text you would have typed, resolved by the same parser and run by the same dispatcher, and the acknowledgement names the command, its class (`utility`, `readonly`, `setting`, `action` or `cheat`) and its result. Every class but `cheat` is the normal group. There is no separate wire vocabulary to learn or to drift: the input lane named `action` is refused, and `job accept 1` goes on the `command` lane. The line may start with `;`, the key that opens the prompt: `{"tick":120,"command":";graphics low"}` is the same line.
+
+A channel session refuses every cheat, `cheats enable` included, unless the game was launched with `--cheats`. The refusal holds for lines typed into the prompt and for an armed save you load. `--cheats` arms nothing by itself: `cheats enable` still arms and marks the run.
+
+In a channel session, a ship or station ID resolves only a hull you control or own, including your fleet. `ships` and `status` list and count only yours, and <kbd>Tab</kbd> offers only their IDs in ship or station arguments. `contacts` and `lock` use Local map codes, not hull IDs or diagnostic state. `variables`, `encounters` and `encounter start` are refused.

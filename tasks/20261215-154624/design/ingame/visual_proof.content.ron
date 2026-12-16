@@ -1,0 +1,176 @@
+// Visual-port proof scenes, loaded loose with --scenario-file. Not shipped.
+// Meters. The player faces -Z. `quarry` is translated off the bore and
+// rotated, so the camera ray hits it off-centre.
+[
+    Scenario((
+        id: "vp_field",
+        name: "Visual Proof: Field",
+        description: "A translated, rotated rock ahead, one rock per kind, two planets.",
+        cubemap: "base/textures/cubemap.png",
+        world: Void((interface: [Map, Hull, Inventory])),
+        events: [
+            (
+                name: OnStart,
+                actions: [
+                    SpawnScenarioObject((
+                        base: (id: "key_light", name: "Key Light", position: (-1500.0, 1250.0, -500.0),
+                            rotation: (-0.24307884, -0.36920026, -0.10068656, 0.8913283)),
+                        kind: Light(Directional(illuminance: 11000.0,
+                            color: Srgba((red: 1.0, green: 0.96, blue: 0.9, alpha: 1.0)), shadows: true)),
+                    )),
+                    SpawnScenarioObject((
+                        base: (id: "player", name: "Proof Hauler", position: (0.0, 0.0, 0.0), rotation: (0.0, 0.0, 0.0, 1.0)),
+                        kind: Spaceship((
+                            initial_velocity: (0.0, 0.0, 0.0),
+                            design: Prototype(id: "salvage_hauler"),
+                            controller: Player((input_mapping: {"pdc_dorsal": [Keyboard(KeyU)], "mining_beam": [Keyboard(KeyI)]})),
+                            inventory: {"PdcRound": 4000},
+                            lootable: false,
+                            credits: 0,
+                        )),
+                    )),
+                    SpawnScenarioObject((
+                        base: (id: "quarry", name: "Quarry", position: (9.0, 6.0, -120.0),
+                            rotation: (0.2391, 0.2391, 0.0, 0.9411)),
+                        kind: Asteroid((initial_velocity: (0.0, 0.0, 0.0), radius: 6.0,
+                            texture: "base/textures/asteroid.png", kind: "rock",
+                            destroy_sound: Some("base/sounds/destroy_rock.wav"), seed: Some(20261215))),
+                    )),
+                    SpawnScenarioObject((
+                        base: (id: "far_metal", name: "Metal", position: (-150.0, 40.0, -500.0), rotation: (0.0, 0.0, 0.0, 1.0)),
+                        kind: Asteroid((initial_velocity: (0.0, 0.0, 0.0), radius: 8.0,
+                            texture: "base/textures/asteroid.png", kind: "metal", destroy_sound: None, seed: Some(101))),
+                    )),
+                    SpawnScenarioObject((
+                        base: (id: "far_ice", name: "Ice", position: (170.0, -50.0, -600.0), rotation: (0.0, 0.0, 0.0, 1.0)),
+                        kind: Asteroid((initial_velocity: (0.0, 0.0, 0.0), radius: 8.0,
+                            texture: "base/textures/asteroid.png", kind: "ice", destroy_sound: None, seed: Some(202))),
+                    )),
+                    SpawnScenarioObject((
+                        base: (id: "far_carbon", name: "Carbon", position: (-60.0, -95.0, -760.0), rotation: (0.0, 0.0, 0.0, 1.0)),
+                        kind: Asteroid((initial_velocity: (0.0, 0.0, 0.0), radius: 8.0,
+                            texture: "base/textures/asteroid.png", kind: "carbon", destroy_sound: None, seed: Some(303))),
+                    )),
+                    SpawnScenarioObject((
+                        base: (id: "far_rock", name: "Rock", position: (60.0, 70.0, -900.0), rotation: (0.0, 0.0, 0.0, 1.0)),
+                        kind: Asteroid((initial_velocity: (0.0, 0.0, 0.0), radius: 8.0,
+                            texture: "base/textures/asteroid.png", kind: "rock", destroy_sound: None, seed: Some(404))),
+                    )),
+                    SpawnScenarioObject((
+                        base: (id: "ocean", name: "Ocean", position: (2600.0, 900.0, -9000.0), rotation: (0.0, 0.0, 0.0, 1.0)),
+                        kind: Planet((radius: 900.0, planet_type: Temperate, seed: 7, mass: 40000.0)),
+                    )),
+                    SpawnScenarioObject((
+                        base: (id: "cinder", name: "Cinder", position: (-2400.0, -700.0, -8000.0), rotation: (0.0, 0.0, 0.0, 1.0)),
+                        kind: Planet((radius: 700.0, planet_type: Volcanic, seed: 11, mass: 30000.0)),
+                    )),
+                ],
+            ),
+        ],
+    )),
+    Scenario((
+        id: "vp_mine",
+        name: "Visual Proof: Mine",
+        description: "A translated, rotated rock ahead, one rock per kind, two planets.",
+        cubemap: "base/textures/cubemap.png",
+        world: Void((interface: [Map, Hull, Inventory])),
+        events: [
+            (
+                name: OnStart,
+                actions: [
+                    SpawnScenarioObject((
+                        base: (id: "key_light", name: "Key Light", position: (-1500.0, 1250.0, -500.0),
+                            rotation: (-0.24307884, -0.36920026, -0.10068656, 0.8913283)),
+                        kind: Light(Directional(illuminance: 11000.0,
+                            color: Srgba((red: 1.0, green: 0.96, blue: 0.9, alpha: 1.0)), shadows: true)),
+                    )),
+                    SpawnScenarioObject((
+                        base: (id: "player", name: "Proof Hauler", position: (0.0, 0.0, 0.0), rotation: (0.0, 0.0, 0.0, 1.0)),
+                        kind: Spaceship((
+                            initial_velocity: (0.0, 0.0, 0.0),
+                            design: Prototype(id: "salvage_hauler"),
+                            controller: Player((input_mapping: {"pdc_dorsal": [Keyboard(KeyU)], "mining_beam": [Keyboard(KeyI)]})),
+                            inventory: {"PdcRound": 4000},
+                            lootable: false,
+                            credits: 0,
+                        )),
+                    )),
+                    SpawnScenarioObject((
+                        base: (id: "quarry", name: "Quarry", position: (8.0, -5.0, -110.0),
+                            rotation: (0.2391, 0.2391, 0.0, 0.9411)),
+                        kind: Asteroid((initial_velocity: (0.0, 0.0, 0.0), radius: 5.0,
+                            texture: "base/textures/asteroid.png", kind: "rock",
+                            destroy_sound: Some("base/sounds/destroy_rock.wav"), seed: Some(20261215))),
+                    )),
+                    SpawnScenarioObject((
+                        base: (id: "far_metal", name: "Metal", position: (-150.0, 40.0, -500.0), rotation: (0.0, 0.0, 0.0, 1.0)),
+                        kind: Asteroid((initial_velocity: (0.0, 0.0, 0.0), radius: 8.0,
+                            texture: "base/textures/asteroid.png", kind: "metal", destroy_sound: None, seed: Some(101))),
+                    )),
+                    SpawnScenarioObject((
+                        base: (id: "far_ice", name: "Ice", position: (170.0, -50.0, -600.0), rotation: (0.0, 0.0, 0.0, 1.0)),
+                        kind: Asteroid((initial_velocity: (0.0, 0.0, 0.0), radius: 8.0,
+                            texture: "base/textures/asteroid.png", kind: "ice", destroy_sound: None, seed: Some(202))),
+                    )),
+                    SpawnScenarioObject((
+                        base: (id: "far_carbon", name: "Carbon", position: (-60.0, -95.0, -760.0), rotation: (0.0, 0.0, 0.0, 1.0)),
+                        kind: Asteroid((initial_velocity: (0.0, 0.0, 0.0), radius: 8.0,
+                            texture: "base/textures/asteroid.png", kind: "carbon", destroy_sound: None, seed: Some(303))),
+                    )),
+                    SpawnScenarioObject((
+                        base: (id: "far_rock", name: "Rock", position: (60.0, 70.0, -900.0), rotation: (0.0, 0.0, 0.0, 1.0)),
+                        kind: Asteroid((initial_velocity: (0.0, 0.0, 0.0), radius: 8.0,
+                            texture: "base/textures/asteroid.png", kind: "rock", destroy_sound: None, seed: Some(404))),
+                    )),
+                    SpawnScenarioObject((
+                        base: (id: "ocean", name: "Ocean", position: (2600.0, 900.0, -9000.0), rotation: (0.0, 0.0, 0.0, 1.0)),
+                        kind: Planet((radius: 900.0, planet_type: Temperate, seed: 7, mass: 40000.0)),
+                    )),
+                    SpawnScenarioObject((
+                        base: (id: "cinder", name: "Cinder", position: (-2400.0, -700.0, -8000.0), rotation: (0.0, 0.0, 0.0, 1.0)),
+                        kind: Planet((radius: 700.0, planet_type: Volcanic, seed: 11, mass: 30000.0)),
+                    )),
+                ],
+            ),
+        ],
+    )),
+    Scenario((
+        id: "vp_planet",
+        name: "Visual Proof: Planet Close",
+        description: "A barren world and a temperate world close up.",
+        cubemap: "base/textures/cubemap.png",
+        world: Void((interface: [Map, Hull, Inventory])),
+        events: [
+            (
+                name: OnStart,
+                actions: [
+                    SpawnScenarioObject((
+                        base: (id: "key_light", name: "Key Light", position: (-1500.0, 1250.0, -500.0),
+                            rotation: (-0.24307884, -0.36920026, -0.10068656, 0.8913283)),
+                        kind: Light(Directional(illuminance: 11000.0,
+                            color: Srgba((red: 1.0, green: 0.96, blue: 0.9, alpha: 1.0)), shadows: true)),
+                    )),
+                    SpawnScenarioObject((
+                        base: (id: "player", name: "Proof Hauler", position: (0.0, 0.0, 0.0), rotation: (0.0, 0.0, 0.0, 1.0)),
+                        kind: Spaceship((
+                            initial_velocity: (0.0, 0.0, 0.0),
+                            design: Prototype(id: "salvage_hauler"),
+                            controller: Player((input_mapping: {"pdc_dorsal": [Keyboard(KeyU)], "mining_beam": [Keyboard(KeyI)]})),
+                            inventory: {},
+                            lootable: false,
+                            credits: 0,
+                        )),
+                    )),
+                    SpawnScenarioObject((
+                        base: (id: "barren", name: "Kestrel", position: (-700.0, -250.0, -1500.0), rotation: (0.0, 0.0, 0.0, 1.0)),
+                        kind: Planet((radius: 600.0, planet_type: BarrenRock, seed: 20260906, mass: 1.0)),
+                    )),
+                    SpawnScenarioObject((
+                        base: (id: "ocean", name: "Ocean", position: (1500.0, 300.0, -3200.0), rotation: (0.0, 0.0, 0.0, 1.0)),
+                        kind: Planet((radius: 900.0, planet_type: Temperate, seed: 7, mass: 1.0)),
+                    )),
+                ],
+            ),
+        ],
+    )),
+]

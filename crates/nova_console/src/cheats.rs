@@ -14,6 +14,19 @@ use crate::lookup::{self, Found, Resolved};
 
 const CLASS: CommandClass = CommandClass::Cheat;
 
+/// Whether this process refuses every cheat, `cheats enable` included, as a
+/// refusal the caller can return. Checked before arming: an armed run restored
+/// from a save does not lift a launch lock.
+pub fn refuse_locked(world: &World, name: &str) -> Option<CommandResult> {
+    world.contains_resource::<CheatsLockedAtLaunch>().then(|| {
+        CommandResult::refused(
+            name,
+            CLASS,
+            format!("{name}: cheats are locked for this session - launch with --cheats"),
+        )
+    })
+}
+
 /// Whether a cheat may run, as a refusal the caller can return.
 ///
 /// `cheats enable` is the arming act and is exempt: it is the one command

@@ -611,6 +611,11 @@ pub struct FrozenShip {
     allegiance: Option<Allegiance>,
     derelict: bool,
     lootable: bool,
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "std::ops::Not::not")
+    )]
+    refurbished: bool,
     credits: u32,
     /// Absent on a ship that prices nothing: every ship but a generated
     /// trader.
@@ -644,6 +649,28 @@ pub struct FrozenShip {
 }
 
 impl FrozenShip {
+    /// Whether the hull was adopted in place and cannot be retired as temporary.
+    pub fn refurbished(&self) -> bool {
+        self.refurbished
+    }
+
+    /// Release a generated worker from its former station. Its faction side,
+    /// hold, market and balance are the worker's own data, not the station's.
+    pub fn leave_refurbished_station(&mut self, station: &GeneratedBodyId) {
+        if !self
+            .assignment
+            .as_ref()
+            .is_some_and(|job| &job.station == station)
+        {
+            return;
+        }
+        self.assignment = None;
+        self.worker_run = None;
+        self.helm_order = None;
+        self.orbit_echo = None;
+        self.state.ai = None;
+    }
+
     /// Whether the hull froze dead: spawned derelict, or turned derelict.
     pub fn is_derelict(&self) -> bool {
         self.derelict
@@ -1051,6 +1078,7 @@ pub fn freeze_ship(world: &World, ship: Entity) -> Result<FrozenShip, UnsettledB
         allegiance: root.get::<Allegiance>().copied(),
         derelict: root.contains::<DerelictShipMarker>(),
         lootable: root.contains::<LootableShipMarker>(),
+        refurbished: root.contains::<RefurbishedHullMarker>(),
         credits: root
             .get::<ShipCredits>()
             .unwrap_or_else(|| required("ShipCredits"))
@@ -1258,6 +1286,7 @@ pub fn thaw_ship(entity: &mut EntityCommands, frozen: FrozenShip) {
         allegiance,
         derelict,
         lootable,
+        refurbished,
         credits,
         market,
         assignment,
@@ -1271,6 +1300,9 @@ pub fn thaw_ship(entity: &mut EntityCommands, frozen: FrozenShip) {
         physics,
         state,
     } = frozen;
+    if refurbished {
+        entity.insert(RefurbishedHullMarker);
+    }
     if let Some(market) = market {
         entity.insert(market);
     }
@@ -1404,11 +1436,11 @@ pub(crate) fn spawn_design_section(
     ));
 
     // Inactive before any tick can fire or thrust it.
-    section_body(
-        &mut section_entity,
-        config,
-        derelict && !derelict_keeps_live(&config.kind),
-    );
+    let dormant = derelict && !derelict_keeps_live(&config.kind);
+    section_body(&mut section_entity, config, dormant);
+    if dormant {
+        section_entity.insert(DerelictDormantMarker);
+    }
 
     match &config.kind {
         SectionKind::Hull(_)
@@ -1915,6 +1947,7 @@ fn remove_design_section(
     debug!("remove_design_section: ship {ship:?} loses '{}'", id.0);
     commands.trigger(SectionStripRequest {
         entity: request.section,
+        cause: SectionStripCauseType::Refit,
     });
 }
 
@@ -2068,10 +2101,11 @@ fn insert_spaceship_sections(
                 },
                 None => None,
             };
-            has_weapon |= matches!(
-                section.config.kind,
-                SectionKind::Turret(_) | SectionKind::Torpedo(_) | SectionKind::Railgun(_)
-            );
+            has_weapon |= frozen.as_ref().is_none_or(FrozenSection::working)
+                && matches!(
+                    section.config.kind,
+                    SectionKind::Turret(_) | SectionKind::Torpedo(_) | SectionKind::Railgun(_)
+                );
             let spawned = spawn_design_section(
                 parent,
                 section,

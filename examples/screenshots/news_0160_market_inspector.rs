@@ -16,7 +16,7 @@
 //! The walk opens the Inventory tab and clicks the hold's Iron ore row
 //! through the real pointer path. Before the shot it asserts what the frame
 //! must read: the station's market is planet-heavy, and the bid `price`
-//! computes is over the reference; the item detail reads the Ref price and
+//! computes is over the reference; the item detail reads the Ref. price and
 //! the station's pay from the same quote, and offers Sell.
 //!
 //! The old inspector's Deal badge, Scarcity, Cluster, Civilization and
@@ -303,11 +303,12 @@ struct Expected {
 
 impl Expected {
     /// The texts the item detail draws for this quote, in the pane's own
-    /// formats: the Ref price and what the station pays.
+    /// formats: the Ref. price, one credit figure per unit, and what the
+    /// station pays.
     fn texts(&self) -> Vec<String> {
         vec![
-            "Ref price".to_string(),
-            cr_digits(self.reference.bid_cr.into()),
+            "Ref. price".to_string(),
+            format!("{} cr", cr_digits(self.reference.bid_cr.into())),
             format!("{} pays", self.station),
             cr_digits(self.quote.price.bid_cr.into()),
         ]

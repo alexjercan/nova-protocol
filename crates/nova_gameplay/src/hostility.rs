@@ -21,7 +21,10 @@
 
 use bevy::prelude::*;
 
-use crate::{civilization::CivilizationHostility, projectile_hooks::ProjectileOwner};
+use crate::{
+    civilization::{CivilizationHostility, HullIdentity},
+    projectile_hooks::ProjectileOwner,
+};
 
 /// `HostilityType`, `Allegiance`, the `hostility` helper and `NovaHostilityPlugin`.
 pub mod prelude {
@@ -174,6 +177,7 @@ impl Plugin for NovaHostilityPlugin {
         app.register_type::<Allegiance>();
         app.register_type::<RetaliationTarget>();
         app.register_type::<CivilizationHostility>();
+        app.register_type::<HullIdentity>();
     }
 }
 

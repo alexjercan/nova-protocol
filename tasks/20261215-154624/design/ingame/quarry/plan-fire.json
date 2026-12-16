@@ -1,0 +1,8 @@
+[
+ {"tick": 236, "lines": [{"input": "targeting.combat_stance", "phase": "start"}]},
+ {"tick": 241, "lines": [{"input": "section.pdc_dorsal", "phase": "start"}]},
+ {"tick": 300},
+ {"tick": 330},
+ {"tick": 360, "lines": [{"input": "section.pdc_dorsal", "phase": "stop"}, {"input": "targeting.combat_stance", "phase": "stop"}]},
+ {"tick": 420}
+]

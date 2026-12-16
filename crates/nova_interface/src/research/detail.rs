@@ -3,13 +3,14 @@
 //! full-width `xN` need row per pack for what the queue still spends, short
 //! where the controlled hull's hold, the hold every unit pays from, has
 //! less. A picked node shows its name with its state at the head's right
-//! end, its level, its Effects, and, while not Done, the Research
-//! section: the time-left bar and share with Research or Cancel, First, Up
-//! and Down for a queued node, and the pack card of its units not done.
+//! end and its level. Research lists the pack rows, the node's work time
+//! on the first row alone, and progress above a full-width Research or
+//! Cancel and the queue moves, then Effects. A Done node lists the packs it
+//! took under Research, read only.
 //!
-//! A pack tile hovers the item card over the pack's recipe. An effect that
+//! A pack row hovers the item card over the pack's recipe. An effect that
 //! opens an item or a section shows its icon and hovers its card over its
-//! recipe; another effect hovers the node's description.
+//! recipe; another effect hovers its name over the node's description.
 
 use bevy::{prelude::*, ui_widgets::Activate};
 use nova_gameplay::prelude::*;
@@ -20,7 +21,7 @@ use super::{
     percent_done, percent_text, stat_word, EffectHoverType, EffectRow, HeadProgress, NodeRow,
     NodeStateType, PackNeed, PlayerResearchView, ResearchPercent, ResearchReads,
 };
-use crate::pane::gated_verb;
+use crate::pane::{full_width, gated_verb};
 
 /// The name of the detail's Research.
 pub const RESEARCH_START: &str = "ResearchStart";
@@ -44,9 +45,6 @@ const MOVES: [(ResearchMoveType, &str, &str); 3] = [
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct NodeDetail {
     pub(crate) row: NodeRow,
-    /// What Research on the node adds to the queue: the node and the
-    /// prerequisites not done or queued.
-    pub(crate) adds: usize,
     /// Each of [`MOVES`] has a place to go.
     pub(crate) moves: [bool; 3],
     /// What the node gives.
@@ -76,29 +74,11 @@ pub(crate) fn research_detail(
     };
     let queued = row.state.place().is_some();
     ResearchDetailView::Node(NodeDetail {
-        adds: reads.adds(&row.id),
         moves: MOVES.map(|(to, ..)| queued && reads.moved(&row.id, to).is_some()),
         effects: reads.effects(&row.id),
         packs: reads.unit_packs(&row),
         row,
     })
-}
-
-/// The pack card's arrow words of `row` with the running head at
-/// `progress`: parallel time left over total work time while it runs, else
-/// the node's total work time alone, and the arrow's progress.
-pub(crate) fn unit_words(row: &NodeRow, progress: HeadProgress) -> (String, String, Option<f32>) {
-    let total = row.work_secs.ceil().max(0.0) as u32;
-    if row.state == NodeStateType::Running {
-        let left = row.left_secs(progress).ceil().max(0.0) as u32;
-        (
-            format!("{left} s"),
-            format!("of {total} s"),
-            Some(row.fraction(progress)),
-        )
-    } else {
-        (format!("{total} s"), String::new(), None)
-    }
 }
 
 /// Spawn `view` into the panel, the running head at `progress`.
@@ -134,34 +114,87 @@ fn spawn_player(panel: &mut ChildSpawnerCommands, view: &PlayerResearchView, pac
     });
     panel.spawn(block()).with_children(|block| {
         block.spawn(block_header("Packs", ""));
-        if !view.controlled {
-            block.spawn(text_toned(
-                "No controlled hull: research pauses.",
-                TextRole::Label,
-                UiColorType::Danger,
-            ));
+        if let Some(warning) = packs_warning(view) {
+            block.spawn(text_toned(warning, TextRole::Label, UiColorType::Danger));
         }
-        // One tile per wrap row stretches each pack across the panel, so
-        // its whole name reads.
         for pack in packs {
-            block.spawn(recipe_need_tiles(vec![pack_tile(pack)]));
+            block.spawn(recipe_plan_need(pack_need(pack)));
         }
     });
 }
 
-/// A pack's tile: its count, short while the hold has less, and its card on
-/// hover.
-fn pack_tile(pack: &PackNeed) -> RecipeNeed {
-    let tally = if pack.have < pack.need {
-        RecipeTallyType::CountShort
-    } else {
-        RecipeTallyType::Count
-    };
-    RecipeNeed::carded(pack.card.clone(), pack.need, tally)
+/// The warning over the player's Packs rows: none while a hull is
+/// controlled.
+pub(crate) fn packs_warning(view: &PlayerResearchView) -> Option<&'static str> {
+    (!view.controlled).then_some("No controlled hull: research pauses.")
 }
 
-/// A picked node: its head, its level, Effects, and the Research section
-/// while it is not Done.
+/// A remaining pack count, against the hold that pays for research.
+pub(crate) fn pack_need(pack: &PackNeed) -> RecipeNeed {
+    RecipeNeed::carded(
+        pack.card.clone(),
+        pack.need,
+        RecipeTallyType::Have(pack.have),
+    )
+}
+
+/// A picked node's pack row: what it took, read only, on a Done node;
+/// else what it still spends against the hold.
+pub(crate) fn node_pack_need(pack: &PackNeed, row: &NodeRow) -> RecipeNeed {
+    if row.state == NodeStateType::Done {
+        RecipeNeed::carded(pack.card.clone(), pack.need, RecipeTallyType::Count)
+    } else {
+        pack_need(pack)
+    }
+}
+
+/// The Level fact under a picked node's head: only a repeating node with a
+/// level has one.
+pub(crate) fn level_fact(row: &NodeRow) -> Option<u32> {
+    (row.repeats && row.level >= 1).then_some(row.level)
+}
+
+/// A picked node's share done, as its progress figure prints it: a Done
+/// node reads full.
+pub(crate) fn progress_text(row: &NodeRow, progress: HeadProgress) -> String {
+    if row.state == NodeStateType::Done {
+        percent_done(1.0)
+    } else {
+        percent_done(row.fraction(progress))
+    }
+}
+
+/// A picked node's title verb, its button name and word: Cancel on a
+/// queued node, Research on another; `None` on a Done node.
+pub(crate) fn node_verb(row: &NodeRow) -> Option<(&'static str, &'static str)> {
+    if row.state == NodeStateType::Done {
+        None
+    } else if row.state.place().is_some() {
+        Some((RESEARCH_CANCEL, "Cancel"))
+    } else {
+        Some((RESEARCH_START, "Research"))
+    }
+}
+
+/// A queued node's moves, in order: each move, its word, its button name
+/// and its gate. A move with no place to go is disabled.
+pub(crate) fn move_gates(
+    view: &NodeDetail,
+) -> impl Iterator<Item = (ResearchMoveType, &'static str, &'static str, VerbGate)> {
+    MOVES
+        .into_iter()
+        .zip(view.moves)
+        .map(|((to, label, name), live)| {
+            let gate = if live {
+                VerbGate::Ready
+            } else {
+                VerbGate::Disabled
+            };
+            (to, label, name, gate)
+        })
+}
+
+/// A picked node: its head, its level, its Research section and Effects.
 fn spawn_node(panel: &mut ChildSpawnerCommands, view: &NodeDetail, progress: HeadProgress) {
     let row = &view.row;
     panel
@@ -173,7 +206,7 @@ fn spawn_node(panel: &mut ChildSpawnerCommands, view: &NodeDetail, progress: Hea
         });
     // Only a repeating node with a level has a fact: an empty block would
     // add a second panel gap under the head.
-    if row.repeats && row.level >= 1 {
+    if let Some(level) = level_fact(row) {
         panel
             .spawn(Node {
                 flex_direction: FlexDirection::Column,
@@ -181,28 +214,20 @@ fn spawn_node(panel: &mut ChildSpawnerCommands, view: &NodeDetail, progress: Hea
                 ..default()
             })
             .with_children(|kv| {
-                spawn_kv(kv, "Level", text(row.level.to_string(), TextRole::Value));
+                spawn_kv(kv, "Level", text(level.to_string(), TextRole::Value));
             });
     }
+    spawn_research(panel, view, progress);
     panel.spawn(block()).with_children(|block| {
         block.spawn(block_header("Effects", ""));
-        let icons = view
-            .effects
-            .iter()
-            .any(|effect| matches!(effect.hover, EffectHoverType::Card(_)));
         for effect in &view.effects {
-            spawn_effect(block, effect, icons);
+            spawn_effect(block, effect);
         }
     });
-    if row.state != NodeStateType::Done {
-        spawn_research(panel, view, progress);
-    }
 }
 
-/// One effect's row: the icon of what it opens, its label and its kind, with
-/// its hover. Where another row has an icon (`icons`), a row with none keeps
-/// the icon's place, so the labels line up.
-fn spawn_effect(block: &mut ChildSpawnerCommands, effect: &EffectRow, icons: bool) {
+/// An effect's symbol, label, kind and hover.
+fn spawn_effect(block: &mut ChildSpawnerCommands, effect: &EffectRow) {
     let mut line = block.spawn((
         Node {
             flex_direction: FlexDirection::Row,
@@ -218,20 +243,18 @@ fn spawn_effect(block: &mut ChildSpawnerCommands, effect: &EffectRow, icons: boo
             is_hoverable: true,
         },
     ));
-    match &effect.hover {
-        EffectHoverType::Card(card) => line.insert(card.clone()),
-        EffectHoverType::About(about) => line.insert(Tooltip(about.clone())),
+    let (icon, tone) = match &effect.hover {
+        EffectHoverType::Card(card) => {
+            line.insert(card.clone());
+            (card.item.icon.clone(), card.item.tone)
+        }
+        EffectHoverType::About { sheet, icon, tone } => {
+            line.insert(sheet.clone());
+            (icon.clone(), *tone)
+        }
     };
     line.with_children(|line| {
-        if let EffectHoverType::Card(card) = &effect.hover {
-            line.spawn(cell_icon(card.item.icon.clone(), card.item.tone));
-        } else if icons {
-            line.spawn(Node {
-                width: px(TABLE_ICON_PX),
-                flex_shrink: 0.0,
-                ..default()
-            });
-        }
+        line.spawn(cell_icon(icon, tone));
         line.spawn((
             text(effect.label.clone(), TextRole::Body),
             Node {
@@ -248,70 +271,112 @@ fn spawn_effect(block: &mut ChildSpawnerCommands, effect: &EffectRow, icons: boo
     });
 }
 
-/// The Research section: the time-left bar and share with Research or
-/// Cancel at its end, First, Up and Down for a queued node, then the pack
-/// card, its sides unlabeled as in Inventory Craft.
+/// The remaining packs, the node's work time on the first pack row only,
+/// the progress, then Research or Cancel across the block and the moves.
+/// A Done node shows the packs it took and its full bar in the Done tone,
+/// with no time and no action.
 fn spawn_research(panel: &mut ChildSpawnerCommands, view: &NodeDetail, progress: HeadProgress) {
     let row = &view.row;
+    let done = row.state == NodeStateType::Done;
     let queued = row.state.place().is_some();
-    let count = if queued {
-        String::new()
-    } else {
-        format!("Queue +{}", view.adds)
-    };
     panel.spawn(block()).with_children(|block| {
-        block.spawn(block_header("Research", count));
+        block.spawn(block_header("Research", ""));
+        for (index, pack) in view.packs.iter().enumerate() {
+            if done {
+                block.spawn(recipe_plan_need(node_pack_need(pack, row)));
+                continue;
+            }
+            block
+                .spawn(Node {
+                    display: Display::Grid,
+                    grid_template_columns: vec![GridTrack::flex(1.0), GridTrack::auto()],
+                    align_items: AlignItems::Center,
+                    column_gap: px(metrics::GAP_S),
+                    ..default()
+                })
+                .with_children(|line| {
+                    line.spawn(recipe_plan_need(node_pack_need(pack, row)));
+                    let mut cell = line.spawn(Node {
+                        min_width: px(54),
+                        justify_content: JustifyContent::FlexEnd,
+                        flex_shrink: 0.0,
+                        ..default()
+                    });
+                    // Every row reads the node's one time left, so the
+                    // first row carries it and later cells stay blank.
+                    if index > 0 {
+                        return;
+                    }
+                    cell.insert((
+                        Tooltip(row.work_time_tip()),
+                        Pickable {
+                            should_block_lower: false,
+                            is_hoverable: true,
+                        },
+                    ))
+                    .with_child((
+                        Name::new("ResearchPackWorkTime"),
+                        super::ResearchPackTime(row.id.clone()),
+                        text(row.left_text(progress), TextRole::Value),
+                        TextLayout::no_wrap(),
+                        Pickable::IGNORE,
+                    ));
+                });
+        }
         block
             .spawn(Node {
-                flex_direction: FlexDirection::Row,
                 align_items: AlignItems::Center,
                 column_gap: px(metrics::GAP),
                 flex_shrink: 0.0,
                 ..default()
             })
             .with_children(|line| {
-                line.spawn(Node {
+                let mut track = line.spawn(Node {
                     flex_grow: 1.0,
                     flex_basis: px(0),
                     ..default()
-                })
-                .with_child((
+                });
+                // A Done node no longer moves: its full bar and figure take
+                // the Done chip's tone and no live update.
+                if done {
+                    track.with_child(bar(1.0, UiColorType::Nav));
+                    line.spawn(text_toned(
+                        progress_text(row, progress),
+                        TextRole::Value,
+                        UiColorType::Nav,
+                    ));
+                    return;
+                }
+                track.with_child((
                     super::ResearchBar(row.id.clone()),
-                    time_bar(row.time_bar(progress)),
+                    time_bar_slim(row.time_bar(progress)),
                 ));
                 line.spawn((
                     ResearchPercent(row.id.clone()),
-                    text(percent_done(row.fraction(progress)), TextRole::Value),
+                    text(progress_text(row, progress), TextRole::Value),
                 ));
-                let node = row.id.clone();
-                if queued {
-                    gated_verb(
-                        line,
-                        RESEARCH_CANCEL.to_string(),
-                        ButtonSpec::control("Cancel"),
-                        VerbGate::Ready,
-                    )
-                    .observe(
-                        move |_activate: On<Activate>,
-                              mut writer: MessageWriter<ResearchCommand>| {
-                            writer.write(ResearchCommand::Cancel { node: node.clone() });
-                        },
-                    );
-                } else {
-                    gated_verb(
-                        line,
-                        RESEARCH_START.to_string(),
-                        ButtonSpec::control("Research"),
-                        VerbGate::Ready,
-                    )
-                    .observe(
-                        move |_activate: On<Activate>,
-                              mut writer: MessageWriter<ResearchCommand>| {
-                            writer.write(ResearchCommand::Research { node: node.clone() });
-                        },
-                    );
-                }
             });
+        let Some((name, word)) = node_verb(row) else {
+            return;
+        };
+        let node = row.id.clone();
+        let spec = if queued {
+            ButtonSpec::control(word).danger()
+        } else {
+            ButtonSpec::control(word).primary()
+        };
+        gated_verb(block, name.to_string(), spec, VerbGate::Ready)
+            .observe(
+                move |_activate: On<Activate>, mut writer: MessageWriter<ResearchCommand>| {
+                    writer.write(if queued {
+                        ResearchCommand::Cancel { node: node.clone() }
+                    } else {
+                        ResearchCommand::Research { node: node.clone() }
+                    });
+                },
+            )
+            .entry::<Node>()
+            .and_modify(full_width);
         if queued {
             block
                 .spawn(Node {
@@ -322,13 +387,8 @@ fn spawn_research(panel: &mut ChildSpawnerCommands, view: &NodeDetail, progress:
                     ..default()
                 })
                 .with_children(|line| {
-                    for ((to, label, name), live) in MOVES.into_iter().zip(view.moves) {
+                    for (to, label, name, gate) in move_gates(view) {
                         let node = row.id.clone();
-                        let gate = if live {
-                            VerbGate::Ready
-                        } else {
-                            VerbGate::Disabled
-                        };
                         gated_verb(line, name.to_string(), ButtonSpec::control(label), gate)
                             .observe(
                                 move |_activate: On<Activate>,
@@ -342,27 +402,5 @@ fn spawn_research(panel: &mut ChildSpawnerCommands, view: &NodeDetail, progress:
                     }
                 });
         }
-        let Some(pack) = view.packs.first() else {
-            return;
-        };
-        let (over, under, arrow) = unit_words(row, progress);
-        block.spawn(recipe_card(RecipeSpec {
-            needs: view.packs.iter().map(pack_tile).collect(),
-            over,
-            under,
-            progress: arrow,
-            out_label: None,
-            outs: vec![RecipeOut {
-                name: row.name.clone(),
-                icon: pack.card.item.icon.clone(),
-                tone: UiColorType::Research,
-                line: vec![
-                    ("unit ".to_string(), false),
-                    ((row.units + 1).min(row.total).to_string(), true),
-                    (format!(" of {}", row.total), false),
-                ],
-                gain: None,
-            }],
-        }));
     });
 }

@@ -1,43 +1,65 @@
 //! The Map's detail panel body: what the pick is, in either view.
 //!
-//! A pick reads a head (the icon the map draws it with, its code and its
-//! name), an image well under it (a still of the picked body, or the pick's
+//! A pick reads a head (the icon the map draws it with, its name and its
+//! code), an image well under it (a still of the picked body, or the pick's
 //! icon at the mask's own size when it has no live body to film,
-//! [`picture_body`]) and a few key values: Distance for every pick. No pick
-//! reads a relation. A neutralized or derelict hull's head adds a `Wreck` tag
-//! in its relation tone, a job's target included. A Sectors cell heads with
-//! its coordinates and its class ([`SectorVisitType`]), or Not visited, reads
-//! its Distance, and lists the jobs the player holds there (kind icon,
-//! `JOB-n` and job, Assigned or Done). The body holds no verb and no link to
-//! another page.
+//! [`picture_body`]) and a few key values. A body heads with its
+//! [`ContactName`], `Faction / Ship` with the faction dim, and its map code
+//! dim at the right end. No pick reads a relation: the icon's tone does.
 //!
-//! A body a held job marks heads with the job, the first by accept order
-//! ([`body_jobs`]): `JOB-n`, its title, its kind and Assigned or Done; the
-//! body's name moves to a Target row, and the job adds its Reward and where
-//! it hands in. With nothing picked the body is empty in either view.
+//! A hull, a ship or a station in the stream, reads its Status, `Live` or
+//! `Wreck` (neutralized or derelict). Every Local pick reads its Distance,
+//! then `Closing` or `Opening` with the signed speed the lock HUD shows
+//! ([`sight_closing_speed`]) while it and the player's ship both have a
+//! physics velocity: a wreck, a rock and a station too. A speed that prints
+//! as zero reads `Closing +0.0`. A Sectors station pick, from its label or
+//! its cell's row, reads the same Status and motion as its Local pick while
+//! the stream holds the station ([`LiveReading`]), and its Distance to its
+//! cell's centre. A charted station the stream does not hold reads only
+//! that Distance: no Status and no motion, as the chart holds no live state
+//! and no velocity. A Sectors cell heads with its coordinates and its class
+//! ([`SectorVisitType`]), or Not visited, reads its Distance, lists the
+//! stations the player charted there (icon in the map's station tone,
+//! `STN-n` and the name the chart knows, or the code alone), then the jobs
+//! the player holds there (kind icon, `JOB-n` and job, Assigned or Done).
+//! A station row selects its station as its map label does
+//! ([`press_chart_mark`]); it sets no flight. The body holds no other verb
+//! and no link to another page.
+//!
+//! A body a held job marks keeps its own head without a code, and shows the
+//! job, the first by accept order ([`body_jobs`]), in a block under its key
+//! values: a `Job` row (`JOB-n`, its kind and Assigned or Done), the job's
+//! objective on its own line, its Reward and where it hands in. With
+//! nothing picked the body is empty in either view.
 //!
 //! The sim is paused while the interface shows, so every value is static:
-//! the body is respawned only when what it reads differs ([`PickView`]).
+//! the body is respawned only when what it reads differs ([`PickView`]), and
+//! [`MapRuntime`]'s `built` keeps the pick it drew, which the player view
+//! reads ([`PickView::observe`]).
 //!
 //! Touch this module when changing what the detail panel shows for a pick.
 
-use bevy::prelude::*;
+use avian3d::prelude::LinearVelocity;
+use bevy::{prelude::*, ui_widgets::Activate};
 use nova_events::prelude::{GeneratedBodyId, SectorCoord};
 use nova_gameplay::prelude::*;
-use nova_hud::prelude::SectorVisitType;
+use nova_hud::prelude::{sight_closing_speed, SectorVisitType, CLOSING_ZERO_MPS};
+use nova_sound::prelude::{SoundBank, UiSfx};
 use nova_ui::{
     prelude::{
-        block, block_header, cell_icon, cell_title, detail_head, detail_sub, image_well, spawn_kv,
-        state_chip, table_cell, table_row, tag, value_unit, CellInkType, ColumnWidthType,
-        ImageWellType, Selected, StateChipType, TableColumn,
+        block, block_header, cell_icon, cell_text, cell_title, detail_head, detail_sub, image_well,
+        metrics, spawn_kv, state_chip, table_cell, table_row, tag, text, value_unit, CellInkType,
+        ColumnWidthType, ImageWellType, Selected, StateChipType, TableColumn, TextRole,
     },
     theme::UiColorType,
+    widget::ButtonCueType,
 };
 
 use super::{app::*, contacts::*, *};
 use crate::{
     icons::{icon_node, BodyIconType, ChartIconType, InterfaceIcons, JobIconType},
     jobs::hand_in_name,
+    observe::{FactView, MapCellJobView, MapDetailView, MapHeldJobView, MapStationRowView},
 };
 
 /// The job table's columns of a Sectors cell: the kind icon and the job,
@@ -47,6 +69,13 @@ const STACK_COLUMNS: [TableColumn; 2] = [
     TableColumn::new("", ColumnWidthType::Px(88.0)).end(),
 ];
 
+/// The station table's columns of a Sectors cell: the icon, the code and
+/// the name, then the row's `>`.
+const STATION_COLUMNS: [TableColumn; 2] = [
+    TableColumn::new("", ColumnWidthType::Share(1.0)),
+    TableColumn::new("", ColumnWidthType::Px(24.0)).end(),
+];
+
 /// Side of the icon that leads a pick's head, in logical px.
 const MAP_HEAD_ICON_PX: f32 = 16.0;
 
@@ -54,6 +83,13 @@ const MAP_HEAD_ICON_PX: f32 = 16.0;
 pub const MAP_MARK_JOB_PREFIX: &str = "MapMarkJob-";
 /// The `Name` of a Sectors cell's job table.
 pub const MAP_MARK_JOBS: &str = "MapMarkJobs";
+/// The `Name` prefix of a Sectors cell's station row:
+/// `MapMarkStationSTN-2`.
+pub const MAP_MARK_STATION_PREFIX: &str = "MapMarkStation";
+/// The `Name` of a Sectors cell's station table.
+pub const MAP_MARK_STATIONS: &str = "MapMarkStations";
+/// The `Name` of the held-job block of a body a held job marks.
+pub const MAP_HELD_JOB: &str = "MapHeldJob";
 /// The `Name` prefix of the icon that leads a pick's head:
 /// `MapDetailIcon<kind>`, `MapDetailIconAsteroid`.
 pub const MAP_DETAIL_ICON_PREFIX: &str = "MapDetailIcon";
@@ -96,23 +132,177 @@ pub(crate) struct MarkJobRowView {
     lit: bool,
 }
 
+/// One charted station of a Sectors cell.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct MarkStationRowView {
+    id: GeneratedBodyId,
+    /// `STN-n`.
+    code: String,
+    /// The name the chart knows ([`chart_station_name`]); none: the row
+    /// reads its code alone.
+    name: Option<ContactName>,
+    /// Its Sectors label's tone ([`map_station_color`]).
+    tone: UiColorType,
+}
+
+/// A station row of a Sectors cell's detail: the station it selects.
+#[derive(Component)]
+pub(crate) struct MapMarkStationRow(GeneratedBodyId);
+
+/// A pick's head after its icon.
+#[derive(Clone, Debug, PartialEq)]
+enum PickHeadType {
+    /// A body: its name at title size, the faction dim before it, then its
+    /// map code dim at the right end. A body a held job marks reads no code
+    /// there: its Job row does. A charted station the chart knows no name
+    /// for reads its code as its title.
+    Body {
+        name: Option<ContactName>,
+        code: Option<String>,
+    },
+    /// A Sectors cell: its coordinates, its class dim, and Not visited.
+    Cell {
+        coords: String,
+        class: String,
+        chip: Option<(&'static str, StateChipType)>,
+    },
+}
+
+/// The held job a body pick shows under its key values.
+#[derive(Clone, Debug, PartialEq)]
+struct HeldJobView {
+    /// `JOB-n`.
+    code: String,
+    /// The job's kind word.
+    kind: &'static str,
+    /// Assigned or Done.
+    state: (&'static str, StateChipType),
+    /// The job's objective ([`job_title`]).
+    objective: String,
+    /// Reward and where it hands in.
+    facts: Vec<Fact>,
+}
+
 /// What a pick shows.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct PickView {
     icon: (PickIconType, UiColorType),
-    code: String,
-    name: String,
-    /// The head's tag: a held job's kind.
-    tag: Option<(&'static str, UiColorType)>,
-    /// The tone of the head's `Wreck` tag; none for a pick that is no dead
-    /// hull ([`MapContact::wreck`]).
-    wreck: Option<UiColorType>,
-    chip: Option<(&'static str, StateChipType)>,
+    head: PickHeadType,
     facts: Vec<Fact>,
+    /// The held job of a body a job marks; none for any other pick.
+    job: Option<HeldJobView>,
+    /// A Sectors cell's charted stations, in found order; empty for any
+    /// other pick.
+    stations: Vec<MarkStationRowView>,
     /// A Sectors cell's held jobs; empty for any other pick.
     jobs: Vec<MarkJobRowView>,
     /// The live body the image well films; none: the well shows the icon.
     picture: Option<Entity>,
+}
+
+/// A pick's head words as drawn after its icon.
+struct PickHeadWords<'a> {
+    /// The title: a body's name, a charted station's code when the chart
+    /// knows no name, or a cell's coordinates.
+    title: &'a str,
+    /// The dim words before the title: a body's `Faction /`.
+    before: Option<String>,
+    /// The dim words after the title: a body's map code or a cell's class.
+    after: Option<String>,
+    /// A cell's Not visited chip.
+    chip: Option<(&'static str, StateChipType)>,
+}
+
+impl PickView {
+    /// The head's words as [`spawn_pick`] draws them.
+    fn head_words(&self) -> PickHeadWords<'_> {
+        match &self.head {
+            PickHeadType::Body { name, code } => match name {
+                Some(name) => PickHeadWords {
+                    title: name.body.as_str(),
+                    before: name.faction.as_ref().map(|faction| format!("{faction} /")),
+                    after: code.clone(),
+                    chip: None,
+                },
+                None => PickHeadWords {
+                    title: code.as_deref().unwrap_or_default(),
+                    before: None,
+                    after: None,
+                    chip: None,
+                },
+            },
+            PickHeadType::Cell {
+                coords,
+                class,
+                chip,
+            } => PickHeadWords {
+                title: coords.as_str(),
+                before: None,
+                after: (!class.is_empty()).then(|| class.clone()),
+                chip: *chip,
+            },
+        }
+    }
+
+    /// The pick as the player view reads it ([`crate::observe`]): the
+    /// panel's printed words, never the well's picture, a station's id or
+    /// an entity.
+    pub(crate) fn observe(&self) -> MapDetailView {
+        let PickHeadWords {
+            title,
+            before,
+            after,
+            chip,
+        } = self.head_words();
+        MapDetailView {
+            icon: self.icon.0.word(),
+            title: title.to_string(),
+            faction: before,
+            sub: after,
+            chip: chip.map(|(word, _)| word),
+            facts: self.facts.iter().map(fact_view).collect(),
+            job: self.job.as_ref().map(|job| MapHeldJobView {
+                code: job.code.clone(),
+                kind: job.kind,
+                state: job.state.0,
+                objective: job.objective.clone(),
+                facts: job.facts.iter().map(fact_view).collect(),
+            }),
+            stations: self
+                .stations
+                .iter()
+                .map(|row| MapStationRowView {
+                    row: mark_station_row_name(&row.code),
+                    code: row.code.clone(),
+                    name: row.name.as_ref().map(ToString::to_string),
+                })
+                .collect(),
+            jobs: self
+                .jobs
+                .iter()
+                .map(|row| MapCellJobView {
+                    title: row.title.clone(),
+                    state: row.state.0,
+                    lit: row.lit,
+                })
+                .collect(),
+        }
+    }
+}
+
+/// A key value as its row prints it: the label, the figure and the unit.
+fn fact_view((label, figure, unit): &Fact) -> FactView {
+    FactView {
+        label: (*label).to_string(),
+        value: figure.clone(),
+        unit: (*unit).to_string(),
+        note: String::new(),
+    }
+}
+
+/// The `Name` of a Sectors cell's station row: `MapMarkStationSTN-2`.
+pub(crate) fn mark_station_row_name(code: &str) -> String {
+    format!("{MAP_MARK_STATION_PREFIX}{code}")
 }
 
 /// What the body was last computed for, so it is computed again only on a
@@ -169,6 +359,60 @@ fn sector_text(cell: SectorCoord) -> String {
     format!("{}, {}, {}", cell.x, cell.y, cell.z)
 }
 
+/// A live hull's Status key value: `Wreck` for a `dead` hull, else `Live`.
+fn status_fact(dead: bool) -> Fact {
+    (
+        "Status",
+        if dead { "Wreck" } else { "Live" }.to_string(),
+        "",
+    )
+}
+
+/// What the stream measures of a live body, which its Local pick and, for a
+/// station, its Sectors pick read alike.
+#[derive(Clone, Copy, Debug)]
+struct LiveReading {
+    /// A hull's wreck state ([`MapContact::wreck`]); none for a body that is
+    /// no hull: it reads no Status.
+    wreck: Option<bool>,
+    /// Its closing speed in world units per second
+    /// ([`sight_closing_speed`]); none while it or the player's ship has no
+    /// measured velocity: it reads no motion.
+    closing: Option<f32>,
+}
+
+impl LiveReading {
+    /// A live body's key values: its Status, then `distance`, then its
+    /// Closing or Opening.
+    fn facts(self, distance: Vec<Fact>) -> Vec<Fact> {
+        let mut facts: Vec<Fact> = self.wreck.map(status_fact).into_iter().collect();
+        facts.extend(distance);
+        facts.extend(self.closing.map(motion_fact));
+        facts
+    }
+}
+
+/// The `Closing` or `Opening` key value of a body closing at `closing`
+/// world units per second, signed as the lock HUD prints it. A speed that
+/// prints as zero, from either sign, reads `Closing +0.0`, never
+/// `Opening -0.0`.
+fn motion_fact(closing: f32) -> Fact {
+    let closing = MetersPerSecond::from_engine(closing);
+    let closing = if closing.get().abs() < CLOSING_ZERO_MPS {
+        MetersPerSecond(0.0)
+    } else {
+        closing
+    };
+    let label = if closing.get() >= 0.0 {
+        "Closing"
+    } else {
+        "Opening"
+    };
+    let shown = nova_ui::units::closing_speed(closing);
+    let figure = shown.strip_suffix(" m/s").unwrap_or(&shown).to_string();
+    (label, figure, "m/s")
+}
+
 /// The Distance key value of every pick, split into the figure and its
 /// unit: `shown` is the shared distance policy's `128.40 km`.
 fn distance_fact(shown: String) -> Fact {
@@ -181,14 +425,13 @@ fn distance_fact(shown: String) -> Fact {
 }
 
 impl DetailFacts<'_> {
-    /// The Distance of a thing in `cell`, at `at` when it is known live,
-    /// else at the cell's centre; none while the player or the cell edge is
-    /// unknown.
-    fn distance(&self, cell: SectorCoord, at: Option<Vec3>) -> Vec<Fact> {
+    /// The Distance of a Sectors pick in `cell`, to the cell's centre;
+    /// none while the player or the cell edge is unknown.
+    fn distance(&self, cell: SectorCoord) -> Vec<Fact> {
         let (Some(from), Some(edge)) = (self.from, self.edge) else {
             return Vec::new();
         };
-        let to = at.unwrap_or_else(|| cell.centre(edge).to_engine());
+        let to = cell.centre(edge).to_engine();
         vec![distance_fact(nova_ui::units::distance(
             Meters::from_engine(from.distance(to)),
         ))]
@@ -199,12 +442,11 @@ impl DetailFacts<'_> {
         self.jobs.mark_code(id).expect("a held job has a mark code")
     }
 
-    /// A station's pick: its code and name and its Distance.
-    fn station(&self, id: &GeneratedBodyId, code: String, at: Option<Vec3>) -> PickView {
+    /// A charted station's pick: its name as the chart knows it, its code,
+    /// its Distance to its cell's centre and, while the stream holds it,
+    /// its `live` Status and motion.
+    fn station(&self, id: &GeneratedBodyId, code: String, live: Option<LiveReading>) -> PickView {
         let station = self.chart.station(id);
-        let name = station
-            .and_then(|station| station.summary.as_ref())
-            .map_or_else(String::new, |summary| summary.name.clone());
         PickView {
             icon: (
                 PickIconType::Chart(ChartIconType::Station),
@@ -212,29 +454,39 @@ impl DetailFacts<'_> {
                     map_station_color(station, self.relations, self.now)
                 }),
             ),
-            code,
-            name,
-            tag: None,
-            wreck: None,
-            chip: None,
-            facts: self.distance(id.origin, at),
+            head: PickHeadType::Body {
+                name: station.and_then(chart_station_name),
+                code: Some(code),
+            },
+            facts: match live {
+                Some(live) => live.facts(self.distance(id.origin)),
+                None => self.distance(id.origin),
+            },
+            job: None,
+            stations: Vec::new(),
             jobs: Vec::new(),
             picture: None,
         }
     }
 
-    /// A Sectors mark's pick.
-    fn mark(&self, mark: &MapChartMarkType) -> Option<PickView> {
+    /// A Sectors mark's pick; `live` reads a station the stream holds.
+    fn mark(
+        &self,
+        mark: &MapChartMarkType,
+        live: impl FnOnce(&GeneratedBodyId) -> Option<LiveReading>,
+    ) -> Option<PickView> {
         let code = chart_mark_code(self.chart, mark)?;
         Some(match mark {
-            MapChartMarkType::Station(id) => self.station(id, code, None),
+            MapChartMarkType::Station(id) => self.station(id, code, live(id)),
             MapChartMarkType::Cell(cell) => self.cell(*cell),
         })
     }
 
     /// A Sectors cell's pick: its coordinates, its class or Not visited, its
-    /// Distance, and every job the player holds there, each reading its
-    /// `JOB-n`.
+    /// Distance, every station the player charted there, each reading its
+    /// `STN-n`, and every job the player holds there, each reading its
+    /// `JOB-n`. Only the chart's records list: no live body, no ship and no
+    /// station the player has not found.
     fn cell(&self, cell: SectorCoord) -> PickView {
         let class = self
             .chart
@@ -253,84 +505,110 @@ impl DetailFacts<'_> {
                 lit: self.lit == Some(&job.id),
             })
             .collect();
+        let stations = self
+            .chart
+            .stations()
+            .iter()
+            .filter(|station| station.id.origin == cell)
+            .map(|station| MarkStationRowView {
+                id: station.id.clone(),
+                code: self
+                    .chart
+                    .station_code(&station.id)
+                    .expect("a charted station has a code"),
+                name: chart_station_name(station),
+                tone: map_station_color(station, self.relations, self.now),
+            })
+            .collect();
         PickView {
             icon: (
                 PickIconType::Chart(ChartIconType::Sector),
                 class.map_or(ChartIconType::Sector.color(), SectorVisitType::tone),
             ),
-            code: sector_text(cell),
-            name: class.map_or_else(String::new, |class| class.label().to_string()),
-            tag: None,
-            wreck: None,
-            chip: class
-                .is_none()
-                .then_some(("Not visited", StateChipType::Off)),
-            facts: self.distance(cell, None),
+            head: PickHeadType::Cell {
+                coords: sector_text(cell),
+                class: class.map_or_else(String::new, |class| class.label().to_string()),
+                chip: class
+                    .is_none()
+                    .then_some(("Not visited", StateChipType::Off)),
+            },
+            facts: self.distance(cell),
+            job: None,
+            stations,
             jobs,
             picture: None,
         }
     }
 
-    /// A Local contact's pick: a charted station reads its station pick at
-    /// its live range; a body a held job marks heads with the first job and
-    /// reads its Target, range, the job's Reward and where it hands in;
-    /// anything else its range. Each adds a `Wreck` tag on a dead hull.
-    fn contact(&self, contact: &MapContact, body: Option<&GeneratedBodyId>) -> PickView {
+    /// A Local contact's pick: its live name and code, its `live` Status,
+    /// its Distance and its `live` Closing or Opening. A body a held job
+    /// marks reads no code in its head and shows the first job in its own
+    /// block; a charted station lists no job.
+    fn contact(
+        &self,
+        contact: &MapContact,
+        body: Option<&GeneratedBodyId>,
+        live: LiveReading,
+    ) -> PickView {
         let station = body.filter(|id| self.chart.station(id).is_some());
         let held = match (station, body) {
             (None, Some(id)) => body_jobs(self.jobs, self.hold, id),
             _ => Vec::new(),
         };
-        let mut view = match (station, held.first()) {
-            (Some(id), _) => self.station(id, contact.code.clone(), Some(contact.world_pos)),
-            (None, Some(job)) => PickView {
-                icon: (PickIconType::Body(contact.body), contact.kind.color()),
-                code: self.code(&job.id),
-                name: job_title(job, self.items),
-                tag: Some((job.kind.name(), UiColorType::Accent)),
-                wreck: None,
-                chip: Some(held_state(self.jobs, job, self.hold)),
-                facts: vec![
-                    ("Target", contact.name.clone(), ""),
-                    distance_fact(contact.range_text()),
-                ],
-                jobs: Vec::new(),
-                picture: None,
+        let facts = live.facts(vec![distance_fact(contact.range_text())]);
+        let job = held.first().map(|job| HeldJobView {
+            code: self.code(&job.id),
+            kind: job.kind.name(),
+            state: held_state(self.jobs, job, self.hold),
+            objective: job_title(job, self.items),
+            facts: vec![
+                ("Reward", cr_digits(job.reward.total_cr().into()), "cr"),
+                (
+                    "Hand in at",
+                    hand_in_name(self.chart, self.encounters, job),
+                    "",
+                ),
+            ],
+        });
+        PickView {
+            // The head leads with the blip's own icon and tone.
+            icon: (PickIconType::Body(contact.body), contact.kind.color()),
+            head: PickHeadType::Body {
+                name: Some(contact.name.clone()),
+                code: job.is_none().then(|| contact.code.clone()),
             },
-            (None, None) => PickView {
-                icon: (PickIconType::Body(contact.body), contact.kind.color()),
-                code: contact.code.clone(),
-                name: contact.name.clone(),
-                tag: None,
-                wreck: None,
-                chip: None,
-                facts: vec![distance_fact(contact.range_text())],
-                jobs: Vec::new(),
-                picture: None,
-            },
-        };
-        view.wreck = contact.wreck.then(|| contact.relation.color());
-        // The head leads with the blip's own icon and tone.
-        view.icon = (PickIconType::Body(contact.body), contact.kind.color());
-        if view.name.is_empty() {
-            view.name.clone_from(&contact.name);
+            facts,
+            job,
+            stations: Vec::new(),
+            jobs: Vec::new(),
+            picture: None,
         }
-        if let Some(job) = held.first() {
-            view.facts
-                .push(("Reward", cr_digits(job.reward.total_cr().into()), "cr"));
-            view.facts.push((
-                "Hand in at",
-                hand_in_name(self.chart, self.encounters, job),
-                "",
-            ));
-        }
-        view
+    }
+}
+
+/// A charted station's name as the chart knows it: `Faction / Station`
+/// while its civilization keeps it, else the name the player last saw
+/// docked there; none for a station known by neither.
+pub fn chart_station_name(station: &ChartStation) -> Option<ContactName> {
+    // The chart finds only generated stations, and only the player renames
+    // one, after a buy: an unowned one still carries its generated name.
+    match station.civilization.filter(|_| !station.owned) {
+        Some(civilization) => Some(ContactName::generated(
+            civilization,
+            HullIdentityType::Station,
+        )),
+        None => station.summary.as_ref().map(|summary| ContactName {
+            faction: None,
+            body: summary.name.clone(),
+        }),
     }
 }
 
 /// Rebuild the detail body from the pick whenever what it reads changes:
 /// the Local contact or the Sectors mark, the chart, the jobs, the player's
-/// hold, the relations, the body the well films or the play second.
+/// hold, the relations, the body the well films or the play second. A
+/// Local pick and a Sectors station the stream holds read their Status and
+/// their Closing or Opening off the same contact and velocities.
 /// With no pick the body is empty (`None`). Respawns the body only on a
 /// difference.
 #[expect(
@@ -339,7 +617,7 @@ impl DetailFacts<'_> {
 )]
 pub(crate) fn update_map_detail(
     mut commands: Commands,
-    runtime: Res<MapRuntime>,
+    mut runtime: ResMut<MapRuntime>,
     contacts: MapContacts,
     (chart, jobs, encounters, clock, relations): (
         Res<Chart>,
@@ -355,12 +633,14 @@ pub(crate) fn update_map_detail(
     >,
     q_hold: Query<Ref<ShipInventory>, (With<SpaceshipRootMarker>, With<PlayerSpaceshipMarker>)>,
     q_body: Query<Entity, With<MapPanelBodyMarker>>,
+    q_motion: Query<(&GlobalTransform, &LinearVelocity)>,
     icons: Res<InterfaceIcons>,
     bodies: PictureBodies,
-    mut built: Local<Option<(MapDetailBuild, Option<PickView>)>>,
 ) {
     let Ok(body) = q_body.single() else {
-        *built = None;
+        if runtime.built.is_some() {
+            runtime.built = None;
+        }
         return;
     };
     if !runtime.active {
@@ -377,7 +657,10 @@ pub(crate) fn update_map_detail(
         // A rig with no render assets has no picture to show.
         picture: runtime.picture.as_ref().and_then(|_| bodies.of(&runtime)),
     };
-    if built.as_ref().is_some_and(|(last, _)| *last == build)
+    if runtime
+        .built
+        .as_ref()
+        .is_some_and(|(last, _)| *last == build)
         && !chart.is_changed()
         && !jobs.is_changed()
         && !encounters.is_changed()
@@ -400,11 +683,36 @@ pub(crate) fn update_map_detail(
         hold,
         lit: runtime.chart_job.as_ref(),
     };
+    let read = |contact: &MapContact| LiveReading {
+        wreck: matches!(contact.body, BodyIconType::Ship | BodyIconType::Station)
+            .then_some(contact.wreck),
+        closing: player.and_then(|(player, _)| {
+            let (ship_at, ship_vel) = q_motion.get(player).ok()?;
+            let (target_at, target_vel) = q_motion.get(contact.entity).ok()?;
+            sight_closing_speed(
+                ship_at.translation(),
+                **ship_vel,
+                target_at.translation(),
+                **target_vel,
+            )
+        }),
+    };
     let pick = if runtime.chart {
-        runtime
-            .chart_selected
-            .as_ref()
-            .and_then(|mark| facts.mark(mark))
+        runtime.chart_selected.as_ref().and_then(|mark| {
+            facts.mark(mark, |id| {
+                contacts
+                    .collect()
+                    .iter()
+                    .find(|contact| {
+                        contact.body == BodyIconType::Station
+                            && contacts
+                                .generated
+                                .get(contact.entity)
+                                .is_ok_and(|each| each == id)
+                    })
+                    .map(read)
+            })
+        })
     } else {
         runtime.selected.and_then(|selected| {
             let contact = contacts
@@ -412,15 +720,19 @@ pub(crate) fn update_map_detail(
                 .into_iter()
                 .find(|contact| contact.entity == selected)?;
             let body = contacts.generated.get(selected).ok();
-            Some(facts.contact(&contact, body))
+            Some(facts.contact(&contact, body, read(&contact)))
         })
     };
     let view = pick.map(|pick| PickView {
         picture: build.picture,
         ..pick
     });
-    if built.as_ref().is_some_and(|(_, last)| *last == view) {
-        *built = Some((build, view));
+    if runtime
+        .built
+        .as_ref()
+        .is_some_and(|(_, last)| *last == view)
+    {
+        runtime.built = Some((build, view));
         return;
     }
     commands
@@ -431,20 +743,27 @@ pub(crate) fn update_map_detail(
                 spawn_pick(panel, pick, &icons, runtime.picture.as_ref());
             }
         });
-    *built = Some((build, view));
+    runtime.built = Some((build, view));
 }
 
-/// A pick's head, image well, key values and a Sectors cell's held jobs.
-/// The head leads with the pick's icon, named `MapDetailIcon<kind>`.
-/// The well, [`MAP_DETAIL_WELL`], shows the pick camera's `picture` while
-/// the pick has a body to film, else the same icon at the well's size.
+/// A pick's head, image well, key values, a body's held job and a Sectors
+/// cell's charted stations, then its held jobs. The head leads with the pick's icon, named
+/// `MapDetailIcon<kind>`. The well, [`MAP_DETAIL_WELL`], shows the pick
+/// camera's `picture` while the pick has a body to film, else the same icon
+/// at the well's size.
 fn spawn_pick(
     panel: &mut ChildSpawnerCommands,
     pick: &PickView,
     icons: &InterfaceIcons,
     picture: Option<&Handle<Image>>,
 ) {
-    let mut head = panel.spawn(detail_head(&pick.code, ""));
+    let PickHeadWords {
+        title,
+        before,
+        after,
+        chip,
+    } = pick.head_words();
+    let mut head = panel.spawn(detail_head(title, ""));
     let (icon, tone) = pick.icon;
     let image = match icon {
         PickIconType::Body(body) => icons.body(body),
@@ -461,18 +780,24 @@ fn spawn_pick(
             icon_node(image, tone, MAP_HEAD_ICON_PX),
         ))
         .id();
-    head.insert_children(0, &[glyph]);
+    let mut lead = vec![glyph];
+    if let Some(faction) = before {
+        lead.push(head.commands().spawn(detail_sub(faction)).id());
+    }
+    head.insert_children(0, &lead);
+    let body = matches!(pick.head, PickHeadType::Body { .. });
     head.with_children(|head| {
-        if !pick.name.is_empty() {
-            head.spawn(detail_sub(pick.name.clone()));
+        if let Some(after) = after {
+            let mut sub = head.spawn(detail_sub(after));
+            // A body's code stands at the right end, apart from its name.
+            if body {
+                sub.insert(Node {
+                    margin: UiRect::left(Val::Auto),
+                    ..default()
+                });
+            }
         }
-        if let Some((word, tone)) = pick.tag {
-            head.spawn(tag(word, tone));
-        }
-        if let Some(tone) = pick.wreck {
-            head.spawn(tag("Wreck", tone));
-        }
-        if let Some((word, state)) = pick.chip {
+        if let Some((word, state)) = chip {
             head.spawn(state_chip(word, state));
         }
     });
@@ -488,6 +813,19 @@ fn spawn_pick(
                 spawn_kv(list, label, value_unit(figure.clone(), unit));
             }
         });
+    if let Some(job) = &pick.job {
+        spawn_held_job(panel, job);
+    }
+    if !pick.stations.is_empty() {
+        panel
+            .spawn((Name::new(MAP_MARK_STATIONS), block()))
+            .with_children(|block| {
+                block.spawn(block_header("Stations", ""));
+                for row in &pick.stations {
+                    spawn_mark_station_row(block, row, icons);
+                }
+            });
+    }
     if !pick.jobs.is_empty() {
         panel
             .spawn((Name::new(MAP_MARK_JOBS), block()))
@@ -498,6 +836,40 @@ fn spawn_pick(
                 }
             });
     }
+}
+
+/// A body's held job, [`MAP_HELD_JOB`]: a `Job` row with its `JOB-n`, kind
+/// and state, the objective on its own line, then its Reward and where it
+/// hands in.
+fn spawn_held_job(panel: &mut ChildSpawnerCommands, job: &HeldJobView) {
+    panel
+        .spawn((Name::new(MAP_HELD_JOB), block()))
+        .with_children(|block| {
+            spawn_kv(
+                block,
+                "Job",
+                Node {
+                    flex_direction: FlexDirection::Row,
+                    flex_wrap: FlexWrap::Wrap,
+                    align_items: AlignItems::Center,
+                    justify_content: JustifyContent::FlexEnd,
+                    column_gap: px(metrics::GAP),
+                    ..default()
+                },
+            )
+            .with_children(|line| {
+                line.spawn(text(job.code.clone(), TextRole::Value));
+                line.spawn(tag(job.kind, UiColorType::Accent));
+                line.spawn(state_chip(job.state.0, job.state.1));
+            });
+            block.spawn((
+                text(job.objective.clone(), TextRole::Body),
+                TextLayout::new(Justify::Left, LineBreak::WordBoundary),
+            ));
+            for (label, figure, unit) in &job.facts {
+                spawn_kv(block, label, value_unit(figure.clone(), unit));
+            }
+        });
 }
 
 /// One held job of a Sectors cell, [`MAP_MARK_JOB_PREFIX`]`<index>`: its kind icon
@@ -527,4 +899,60 @@ fn spawn_mark_job_row(
             .spawn(table_cell(&STACK_COLUMNS[1]))
             .with_child(state_chip(row.state.0, row.state.1));
     });
+}
+
+/// One charted station of a Sectors cell,
+/// [`MAP_MARK_STATION_PREFIX`]`<code>`: its icon in its Sectors label's tone,
+/// its `STN-n`, the name the chart knows, then `>`. A press selects the
+/// station as its map label does.
+fn spawn_mark_station_row(
+    block: &mut ChildSpawnerCommands,
+    row: &MarkStationRowView,
+    icons: &InterfaceIcons,
+) {
+    block
+        .spawn((
+            Name::new(mark_station_row_name(&row.code)),
+            MapMarkStationRow(row.id.clone()),
+            table_row(),
+            // The press handler cues the selection, as a label's does.
+            ButtonCueType::Owned,
+        ))
+        .observe(on_map_station_row)
+        .with_children(|cells| {
+            cells
+                .spawn(table_cell(&STATION_COLUMNS[0]))
+                .with_children(|cell| {
+                    cell.spawn(cell_icon(icons.chart(ChartIconType::Station), row.tone));
+                    cell.spawn(cell_text(row.code.clone(), CellInkType::Bright));
+                    if let Some(name) = &row.name {
+                        cell.spawn(cell_title(name.to_string(), CellInkType::Body));
+                    }
+                });
+            cells
+                .spawn(table_cell(&STATION_COLUMNS[1]))
+                .with_child(cell_text(">", CellInkType::Dim));
+        });
+}
+
+/// Select a station row's station through its map label's press
+/// ([`press_chart_mark`]).
+fn on_map_station_row(
+    activate: On<Activate>,
+    q_row: Query<&MapMarkStationRow>,
+    mut runtime: ResMut<MapRuntime>,
+    mut q_camera: Query<&mut MapOrbit, With<MapCameraMarker>>,
+    bank: Option<Res<SoundBank<UiSfx>>>,
+    mut commands: Commands,
+) {
+    let Ok(MapMarkStationRow(id)) = q_row.get(activate.entity) else {
+        return;
+    };
+    press_chart_mark(
+        &mut runtime,
+        &mut q_camera,
+        &MapChartMarkType::Station(id.clone()),
+        &mut commands,
+        bank.as_deref(),
+    );
 }

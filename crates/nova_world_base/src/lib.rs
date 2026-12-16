@@ -55,7 +55,7 @@ use nova_assets::prelude::LoadedSectionPacks;
 use nova_events::prelude::{GeneratedBodyId, Meters};
 use nova_gameplay::prelude::{
     Chart, ClockFreeze, GameCargoTables, GameItems, GameRecipes, GameResearchTree, JobPostings,
-    Jobs, PauseStates, PlayerSpaceshipMarker, PresentationClock, StationVisits,
+    Jobs, PauseStates, PlayerSpaceshipMarker, PresentationClock, RefurbishmentJob, StationVisits,
 };
 use nova_scenario::prelude::{
     thaw_fleet_escort, CurrentScenario, MusicSystems, OpenWorldSession, ResumedStationControl,
@@ -85,6 +85,7 @@ mod layered;
 mod pdc_reserve;
 mod player_research;
 mod rcs_reserve;
+mod refurbishment;
 mod relation;
 mod rescue;
 #[cfg(not(target_arch = "wasm32"))]
@@ -137,9 +138,12 @@ pub use crate::{
         generated_planet_name, sector_clusters, station_worker_distance, ClusterSummary,
         SectorClusters,
     },
-    encounters::{EncounterPlugin, EncounterSystems, HAIL_CHIP, SIGNAL_CHIP},
+    encounters::{
+        run_hail_answer, EncounterPlugin, EncounterSystems, HailAnswerRefusalType, HAIL_CHIP,
+        SIGNAL_CHIP,
+    },
     environment::{Environment, EnvironmentFieldType, EnvironmentFields},
-    fleet_orders::{FleetOrderCommand, FleetOrderType, FLEET_HOLD_KEY},
+    fleet_orders::{run_fleet_order, FleetOrderCommand, FleetOrderType, FLEET_HOLD_KEY},
     hull_names::{
         apply_hull_renames, hull_name, HullNameRefusalType, HullRenameCommand,
         HullRenameTargetType, OwnedHulls, HULL_NAME_MAX_CHARS,
@@ -149,7 +153,7 @@ pub use crate::{
         PlayerHull, HAULER_CRUISE,
     },
     layered::{NovaLayeredWorld, CLEARANCE_MARGIN},
-    player_research::ResearchCommand,
+    player_research::{run_research_command, ResearchCommand},
     relation::{
         apply_offence, ceasefire, ceasefire_cr, civilization_hostility, civilization_relation,
         record_merit, seeded_relation, sync_civilization_hostility, CivilizationRelation,
@@ -177,11 +181,12 @@ pub use crate::{
         StationLayoutConstraintType, StationLayoutFailure, StationLayoutRequest,
     },
     station_ledger::{
-        batch_seconds, buy_slot, finish_frozen_runs, mine_run, mine_site, ores_in_reach,
-        patrol_run, settle_ledger, slot_block, start_run, trade_run, transfer_credits, AbstractRun,
-        AbstractWorkType, MarketMemory, OreRock, ProductionSlot, RunStartType, SettleModeType,
-        SettleReport, SettleResearch, SettleWorld, SlotBlockType, StationLedger,
-        StationLedgerCommand, StationLedgerSystems, StationLedgers, StationSites, WorkerRecord,
+        buy_slot, finish_frozen_runs, mine_run, mine_site, ores_in_reach, patrol_run,
+        run_station_ledger_command, settle_ledger, slot_block, start_run, trade_run,
+        transfer_credits, AbstractRun, AbstractWorkType, MarketMemory, OreRock, ProductionSlot,
+        RunStartType, SettleModeType, SettleReport, SettleResearch, SettleWorld, SlotBlockType,
+        StationLedger, StationLedgerCommand, StationLedgerSystems, StationLedgers, StationSites,
+        WorkerRecord,
     },
     waypoint::{waypoint_mark, WaypointFault, WaypointPlugin, WaypointSystems},
 };
@@ -193,18 +198,19 @@ pub use crate::{
 /// the saved-world format into scope.
 pub mod prelude {
     pub use super::{
-        apply_hull_renames, apply_offence, batch_seconds, ceasefire, ceasefire_cr,
-        civilization_hostility, civilization_relation, count_recover_transfers,
-        find_rescue_station, generate_ship, generate_station, generate_wreck,
-        generated_planet_name, generated_station, hull_name, largest_visitor, mine_site,
-        ores_in_reach, post_station_boards, record_merit, retire_dropped_job_bodies,
-        sector_clusters, seeded_relation, ship_ceiling, ship_stock, slot_block, start_preview,
-        start_session, starting_station, station_archetype, station_ceiling, station_count,
-        station_visitor, station_worker_distance, sync_civilization_hostility, waypoint_mark,
-        BuildDoctrine, Civilization, CivilizationField, CivilizationReach, CivilizationRelation,
-        CivilizationStatusType, ClusterSummary, CubePatternType, EncounterPlugin, EncounterSystems,
-        Environment, EnvironmentFieldType, EnvironmentFields, FieldBodies, FleetOrderCommand,
-        FleetOrderType, GeneratedStation, HullLineageType, HullNameRefusalType, HullRenameCommand,
+        apply_hull_renames, apply_offence, ceasefire, ceasefire_cr, civilization_hostility,
+        civilization_relation, count_recover_transfers, find_rescue_station, generate_ship,
+        generate_station, generate_wreck, generated_planet_name, generated_station, hull_name,
+        largest_visitor, mine_site, ores_in_reach, post_station_boards, record_merit,
+        retire_dropped_job_bodies, run_fleet_order, run_hail_answer, run_research_command,
+        run_station_ledger_command, sector_clusters, seeded_relation, ship_ceiling, ship_stock,
+        slot_block, start_preview, start_session, starting_station, station_archetype,
+        station_ceiling, station_count, station_visitor, station_worker_distance,
+        sync_civilization_hostility, waypoint_mark, BuildDoctrine, Civilization, CivilizationField,
+        CivilizationReach, CivilizationRelation, CivilizationStatusType, ClusterSummary,
+        CubePatternType, EncounterPlugin, EncounterSystems, Environment, EnvironmentFieldType,
+        EnvironmentFields, FieldBodies, FleetOrderCommand, FleetOrderType, GeneratedStation,
+        HailAnswerRefusalType, HullLineageType, HullNameRefusalType, HullRenameCommand,
         HullRenameTargetType, HullRoleType, HullSlot, NovaLayeredWorld, NovaWorldBasePlugin,
         NovaWorldBaseSystems, OreRock, OwnedHulls, PlannedShip, PlayerHull, ProductionSlot,
         RescueStation, ResearchCommand, SavedDockForecast, SectorClusters, ShipDriveLayoutType,
@@ -243,6 +249,7 @@ pub mod prelude {
         WorldSaveSession, WorldSaveState, WorldSaveStatus, WORLD_RESUME_SECONDS_MAX,
         WORLD_SAVE_VERSION,
     };
+    pub use crate::refurbishment::{press_refurbishment, refurbishment_quote, RefurbishmentQuote};
 }
 
 /// The open world's cell edge.
@@ -307,6 +314,10 @@ impl Plugin for NovaWorldBasePlugin {
         app.add_plugins(EncounterPlugin);
         app.add_plugins(WaypointPlugin);
         app.add_plugins(StationFleetPlugin);
+        app.add_systems(
+            PostUpdate,
+            refurbishment::advance_refurbishment.run_if(any_with_component::<RefurbishmentJob>),
+        );
         // After the visits, so a worker the visits leave alone takes its
         // run's order in the same frame; before the boards, as the visits.
         app.configure_sets(
@@ -447,6 +458,9 @@ impl Plugin for NovaWorldBasePlugin {
                     jobs::announce_ready_item_jobs,
                     // After the boards, so a renewal's despawns land first.
                     jobs::mark_held_job_targets,
+                    // After the boards, so a renewal's bodies are gone and a
+                    // fresh accept's bodies stand.
+                    jobs::identify_job_bodies,
                     // A started leg orders a hauler that stands with no
                     // order: just spawned, thawed or loaded this frame.
                     jobs::fly_escort_legs,

@@ -703,6 +703,7 @@ fn a_rake_radius_of_zero_fires_a_narrow_slug() {
 #[test]
 fn a_lance_that_omits_the_rake_parses_and_stays_narrow() {
     let authored = r#"(
+        ammo: "base/RailSlug",
         muzzle_offset: (0.0, 0.0, -1.5),
         charge_seconds: 1.5,
         slug_speed: 15000.0,

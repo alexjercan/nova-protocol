@@ -1,7 +1,8 @@
 start_role base/industrial {
   name = "Industrial"
   icon = drill
-  description = "A mining tug with a bow mining beam and a cargo intake, unarmed. Cut ore from rocks and sell it."
+  difficulty = 1
+  description = "A mining tug with a bow mining beam and a cargo intake, unarmed. Cut ore from rocks and sell it. Use the fitted mining beam to supply ore for raw-material Delivery jobs."
   lore = "Mining crews work the rock fields for whoever buys the ore. The tug is old, but it pays."
   ship = base/mining_tug
   style = base/industrial
@@ -22,34 +23,11 @@ start_role base/industrial {
   grants = [grant_research(base/mining_beam)]
 }
 
-start_role base/scavenger {
-  name = "Scavenger"
-  icon = claw
-  description = "A salvage hauler with the largest start cargo space, a cargo intake, a bow mining beam and one point-defense mount. Pick wrecks clean and sell what you take."
-  lore = "Every fight leaves wrecks behind. Scavengers take what still has a price."
-  ship = base/salvage_hauler
-  style = base/salvage
-  cargo {
-    credits = 1500
-    items = [
-      { item = base/Frame, qty = 1 },
-      { item = base/HullPlate, qty = 10 },
-      { item = base/Panel, qty = 2 },
-      { item = base/PdcRound, qty = 3000 },
-      { item = base/RepairKit, qty = 3 },
-    ]
-  }
-  goal {
-    title = "A salvage run"
-    steps = [3 x base/salvage_run, 1 x base/first_station]
-  }
-  grants = [grant_research(base/refit_cost_1)]
-}
-
 start_role base/transport {
   name = "Transport"
   icon = container
-  description = "A light freighter with a boxy cargo space, five thrusters and no weapons. Buy cargo at one station and sell it at another."
+  difficulty = 1
+  description = "A light freighter with a boxy cargo space, five thrusters and no weapons. Buy cargo at one station and sell it at another. Hand in three freight Delivery jobs."
   lore = "Stations need food, water and parts they cannot make. Haulers carry them between stations."
   ship = base/light_freighter
   style = base/civilian
@@ -70,10 +48,36 @@ start_role base/transport {
   }
 }
 
+start_role base/scavenger {
+  name = "Scavenger"
+  icon = claw
+  difficulty = 1
+  description = "A salvage hauler with the largest start cargo space, a cargo intake, a bow mining beam and one point-defense mount. Pick wrecks clean and sell what you take. Hand in three Salvage jobs; loose salvage sales do not count."
+  lore = "Every fight leaves wrecks behind. Scavengers take what still has a price."
+  ship = base/salvage_hauler
+  style = base/salvage
+  cargo {
+    credits = 1500
+    items = [
+      { item = base/Frame, qty = 1 },
+      { item = base/HullPlate, qty = 10 },
+      { item = base/Panel, qty = 2 },
+      { item = base/PdcRound, qty = 3000 },
+      { item = base/RepairKit, qty = 3 },
+    ]
+  }
+  goal {
+    title = "A salvage run"
+    steps = [3 x base/salvage_run, 1 x base/first_station]
+  }
+  grants = [grant_research(base/refit_cost_1)]
+}
+
 start_role base/bounty_hunter {
   name = "Bounty Hunter"
   icon = star
-  description = "An interceptor with two point-defense mounts. Hunt armed ships for the price on them."
+  difficulty = 2
+  description = "An interceptor with two point-defense mounts. Hunt armed ships for the price on them. Hand in bounties on three distinct ships."
   lore = "Some ships carry a price on their hull. Hunters collect it."
   ship = base/interceptor
   style = base/armoured
@@ -97,7 +101,8 @@ start_role base/bounty_hunter {
 start_role base/military {
   name = "Military"
   icon = shield
-  description = "A patrol picket with two point-defense mounts and a torpedo bay on light plate. Answer distress calls and escort haulers past the raiders."
+  difficulty = 2
+  description = "A patrol picket with two point-defense mounts and a torpedo bay on light plate. Answer distress calls and escort haulers past the raiders. Your starting kit has just two torpedoes for the fitted bay."
   lore = "Patrol crews start on small pickets and earn larger hulls. Few reach a warship."
   ship = base/patrol_picket
   style = base/patrol
@@ -121,7 +126,8 @@ start_role base/military {
 start_role base/pirate {
   name = "Pirate"
   icon = blades
-  description = "A raider with two point-defense mounts. Attack cargo ships and take their cargo."
+  difficulty = 3
+  description = "A raider with two point-defense mounts. Attack cargo ships and take their cargo. Neutralize three ships; taking cargo alone does not count."
   lore = "Past the patrol routes, a ship full of cargo is a target. Raiders live on what they take."
   ship = base/raider
   style = base/scrap

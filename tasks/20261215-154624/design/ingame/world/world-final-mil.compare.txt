@@ -1,0 +1,7 @@
+A /tmp/claude-1000/vp/runs/world-final-mil/saves-first/worlds/vp-load/state.2.ron: 121 rocks
+B /tmp/claude-1000/vp/runs/world-final-mil/saves-second/worlds/vp-load/state.4.ron: 121 rocks
+rock 4096387969
+  A: marks 18 carved True landed True drawn True mined_ore None bytes 4164127
+  B: marks 18 carved True landed True drawn True mined_ore None bytes 4164127
+  byte-equal: True; sha256 A 824e7717c66021d3 B 824e7717c66021d3
+untouched rocks present in both and byte-equal: 120 of 120

@@ -33,8 +33,9 @@ use bevy::prelude::*;
 use nova_events::prelude::{EntityId, GeneratedBodyId};
 use nova_gameplay::prelude::{
     CargoCanisterRuntimeId, Chart, HullStripPauseType, ItemDesignId, LootTake,
-    PlayerSpaceshipMarker, PresentationClock, SavedBodyRef, SavedTargetRef, SectionInactiveMarker,
-    SpaceshipRootMarker, StationMarker, StripRecovery, UnsettledBody, Waypoint, WaypointTargetType,
+    PlayerSpaceshipMarker, PresentationClock, RefurbishmentJob, RefurbishmentSectionType,
+    SavedBodyRef, SavedTargetRef, SectionInactiveMarker, SpaceshipRootMarker, StationMarker,
+    StripRecovery, UnsettledBody, Waypoint, WaypointTargetType,
 };
 use nova_scenario::prelude::{
     echo_restored_dock, echo_restored_locks, StationBerth, StationBerthType,
@@ -83,6 +84,9 @@ pub struct SavedControls {
     /// The hull strip the player ship runs on its dock partner; `None` runs
     /// none.
     pub strip: Option<SavedHullStrip>,
+    /// Unpaid refurbishment of the intact saved dock, if running.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub refurbishment: Option<RefurbishmentJob>,
     /// The station berth the player ship still has to take
     /// ([`StationBerth`]); `None` takes none.
     pub berth: Option<SavedStationBerth>,
@@ -578,6 +582,44 @@ impl SavedControls {
                 None => return Err(format!("the dock partner '{partner}' is not saved")),
             }
         }
+        if let Some(job) = &self.refurbishment {
+            let Some(dock) = &self.dock else {
+                return Err("refurbishment runs on no saved dock".into());
+            };
+            if self.strip.is_some()
+                || job.dock.payer != player
+                || job.dock.target != dock.partner.0 .0
+                || job.dock.payer_port != dock.ship_port.0
+                || job.dock.target_port != dock.partner_port.0
+            {
+                return Err("refurbishment does not match the saved dock".into());
+            }
+            if !(job.remaining.is_finite()
+                && job.remaining > 0.0
+                && job.remaining <= job.fit.seconds())
+                || job.fit.systems.is_empty()
+                || job.fit.systems.contains("")
+                || job.fit.parts.is_empty()
+                || job
+                    .fit
+                    .parts
+                    .iter()
+                    .any(|(id, count)| id.as_str().is_empty() || *count == 0)
+                || job.fit.work.iter().any(|(id, work)| {
+                    !job.fit.systems.contains(id)
+                        || match work {
+                            RefurbishmentSectionType::Replace => {
+                                (saved.section)(&job.dock.target, id) != Some(false)
+                            }
+                            RefurbishmentSectionType::Patch(count) => {
+                                *count == 0 || (saved.section)(&job.dock.target, id) != Some(true)
+                            }
+                        }
+                })
+            {
+                return Err("refurbishment has invalid time, section work or materials".into());
+            }
+        }
         if let Some(strip) = &self.strip {
             let Some(dock) = &self.dock else {
                 return Err("the player's hull strip runs on no dock".to_string());
@@ -1047,6 +1089,7 @@ pub(crate) fn freeze_controls(
         radar,
         dock,
         strip,
+        refurbishment: world.get::<RefurbishmentJob>(player).cloned(),
         berth,
         prediction,
         presentation: *world.resource::<PresentationClock>(),
@@ -1518,6 +1561,9 @@ pub(crate) fn apply_controls(world: &mut World, resolved: ResolvedControls, spaw
     if let Some((record, frames)) = dock {
         let connection = restore_docking_connection(world, record, frames);
         echo_restored_dock(world, connection);
+    }
+    if let Some(job) = &controls.refurbishment {
+        crate::refurbishment::restore_job(world, player, job);
     }
     if let (Some(saved), Some((partner, section))) = (&controls.strip, strip) {
         world.entity_mut(player).insert(HullStripJob {

@@ -1,0 +1,11 @@
+2026-12-16T13:02:16.525212Z DEBUG nova_scenario::mining: pulse_mining_beams: 1943v0 flipped 0 corner(s)
+2026-12-16T13:02:30.222376Z DEBUG nova_scenario::mining: pulse_mining_beams: 1943v0 flipped 7 corner(s)
+2026-12-16T13:02:31.007716Z DEBUG nova_scenario::objects::asteroid_carve: collect_asteroid_remeshes: 1 delivery(s), 1 grid(s), 0 piece(s), 0.02 ms
+2026-12-16T13:02:44.261242Z DEBUG nova_scenario::mining: pulse_mining_beams: 1943v0 flipped 5 corner(s)
+2026-12-16T13:02:44.972188Z DEBUG nova_scenario::objects::asteroid_carve: collect_asteroid_remeshes: 1 delivery(s), 1 grid(s), 0 piece(s), 0.02 ms
+2026-12-16T13:02:58.581848Z DEBUG nova_scenario::mining: pulse_mining_beams: 1943v0 flipped 10 corner(s)
+2026-12-16T13:02:59.304279Z DEBUG nova_scenario::objects::asteroid_carve: collect_asteroid_remeshes: 1 delivery(s), 1 grid(s), 0 piece(s), 0.01 ms
+2026-12-16T13:03:12.258346Z DEBUG nova_scenario::mining: pulse_mining_beams: 1943v0 flipped 7 corner(s)
+2026-12-16T13:03:13.038468Z DEBUG nova_scenario::objects::asteroid_carve: collect_asteroid_remeshes: 1 delivery(s), 1 grid(s), 0 piece(s), 0.02 ms
+2026-12-16T13:03:26.737239Z DEBUG nova_scenario::mining: pulse_mining_beams: 1943v0 flipped 8 corner(s)
+2026-12-16T13:03:27.422141Z DEBUG nova_scenario::objects::asteroid_carve: collect_asteroid_remeshes: 1 delivery(s), 1 grid(s), 0 piece(s), 0.02 ms

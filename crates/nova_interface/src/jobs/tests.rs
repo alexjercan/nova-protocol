@@ -9,7 +9,10 @@ use nova_ship::prelude::*;
 use nova_world_base::prelude::{CivilizationField, CivilizationStatusType};
 
 use super::*;
-use crate::pointer_rig::{hear_ui_cues, take_cues};
+use crate::{
+    observe::VerbStateType,
+    pointer_rig::{hear_ui_cues, take_cues},
+};
 
 /// A price table with every factor at one: the hand-in reads only its
 /// offer window.
@@ -1740,4 +1743,344 @@ fn a_delivery_s_map_opens_the_posting_station_s_cell() {
     let map = app.world().resource::<MapRuntime>();
     assert_eq!(map.chart_show, Some(MapChartMarkType::Cell(poster.origin)));
     assert_eq!(map.chart_job, Some(held.id));
+}
+
+/// The gate on the node named `name`; a verb with none works.
+fn gate_of(app: &mut App, name: &str) -> VerbGate {
+    let world = app.world_mut();
+    world
+        .query::<(&Name, Option<&VerbGate>)>()
+        .iter(world)
+        .find(|(each, _)| each.as_str() == name)
+        .map(|(_, gate)| gate.cloned().unwrap_or(VerbGate::Ready))
+        .unwrap_or_else(|| panic!("the pane draws {name}"))
+}
+
+/// The hover on the node named `name`; empty for none.
+fn hint_of(app: &mut App, name: &str) -> String {
+    let world = app.world_mut();
+    world
+        .query::<(&Name, &Tooltip)>()
+        .iter(world)
+        .find(|(each, _)| each.as_str() == name)
+        .map(|(_, hint)| hint.0.clone())
+        .unwrap_or_default()
+}
+
+/// Assert each exported row is a drawn row and its verbs are the buttons
+/// drawn under it, in order, with the drawn gate and hover.
+fn assert_rows_drawn(app: &mut App, panel: &str, rows: &[(String, Vec<VerbView>)]) {
+    let names: Vec<String> = rows.iter().map(|(row, _)| row.clone()).collect();
+    assert_eq!(names, pane_rows(app, panel), "{panel}: the drawn rows");
+    for (row, verbs) in rows {
+        let buttons: Vec<String> = verbs
+            .iter()
+            .filter_map(|verb| verb.button.clone())
+            .collect();
+        assert_eq!(buttons, verbs_under(app, row), "{row}: the drawn verbs");
+        for verb in verbs {
+            let Some(button) = &verb.button else {
+                continue;
+            };
+            let (state, tag) = match gate_of(app, button) {
+                VerbGate::Ready => (VerbStateType::Ready, None),
+                VerbGate::Disabled => (VerbStateType::Disabled, None),
+                VerbGate::Tagged(word) => (VerbStateType::Tagged, Some(word)),
+                VerbGate::Hidden => panic!("{button}: an exported verb is shown"),
+            };
+            assert_eq!((verb.state, verb.tag), (state, tag), "{button}: the gate");
+            assert_eq!(verb.hint, hint_of(app, button), "{button}: the hover");
+        }
+    }
+}
+
+/// The player view's Jobs block is the pane's own last-built model: docked
+/// at a board with a hail offer and a held job, every row and verb it lists
+/// is the one drawn, with the drawn gate and hover, and it names no entity.
+#[test]
+fn the_jobs_export_lists_the_drawn_rows_and_verbs_docked_at_a_board() {
+    let mut app = pane_app();
+    let player = pane_player(&mut app);
+    let station = pane_station(&mut app);
+    pane_dock(&mut app, player, station);
+    let (record, _) = pane_hail(HailJobType::Distress);
+    let (_, held) = pane_hail(HailJobType::Supply);
+    let held = Job {
+        id: JobId::slot(held.id.poster.clone(), 7, 0),
+        ..held
+    };
+    app.insert_resource(record);
+    app.world_mut().resource_mut::<Jobs>().accept(held);
+    app.update();
+    app.update();
+
+    let view = observe_jobs(app.world()).expect("the pane has built its sections");
+    assert!(view.board.is_some(), "docked at a board, the head names it");
+    assert_eq!(view.available.len(), 2, "the hail offer, then the board's");
+    assert!(view.available[0].hail && !view.available[1].hail);
+    assert_eq!(view.available[1].reward, "146 cr");
+    assert_eq!(view.assigned.len(), 1);
+    let available: Vec<(String, Vec<VerbView>)> = view
+        .available
+        .iter()
+        .map(|row| (row.row.clone(), row.verbs.clone()))
+        .collect();
+    assert_rows_drawn(&mut app, JOBS_AVAILABLE, &available);
+    let assigned: Vec<(String, Vec<VerbView>)> = view
+        .assigned
+        .iter()
+        .map(|row| (row.row.clone(), row.verbs.clone()))
+        .collect();
+    assert_rows_drawn(&mut app, JOBS_ASSIGNED, &assigned);
+
+    let text = format!("{view:?}");
+    for entity in [player, station] {
+        assert!(!text.contains(&format!("{entity:?}")), "no entity: {text}");
+        assert!(
+            !text.contains(&entity.to_bits().to_string()),
+            "no entity: {text}"
+        );
+    }
+}
+
+/// Away from any board and with no offer, the Jobs block lists no board
+/// and no Available row.
+#[test]
+fn the_jobs_export_lists_no_board_and_no_offer_undocked() {
+    let mut app = pane_app();
+    pane_player(&mut app);
+    pane_station(&mut app);
+    app.update();
+    app.update();
+
+    let view = observe_jobs(app.world()).expect("the pane has built its sections");
+    assert_eq!(view.board, None);
+    assert!(view.available.is_empty() && view.assigned.is_empty());
+    assert!(pane_rows(&mut app, JOBS_AVAILABLE).is_empty());
+}
+
+/// The player's credits, the station's credits, the Iron ore aboard and
+/// whether the job is completed: the state a hand-in writes.
+fn hand_in_state(app: &mut App, player: Entity, job: &Job) -> (u32, u32, u32, bool) {
+    let iron = ItemDesignId::from("base/IronOre");
+    let world = app.world_mut();
+    let station_cr = world
+        .query_filtered::<&ShipCredits, With<StationMarker>>()
+        .single(world)
+        .expect("the fixture spawns one station")
+        .0;
+    (
+        world.get::<ShipCredits>(player).expect("credits").0,
+        station_cr,
+        world
+            .get::<ShipInventory>(player)
+            .expect("a hold")
+            .count(&iron),
+        world.resource::<Jobs>().is_completed(&job.id),
+    )
+}
+
+/// A hand-in run at once makes the change the pane's hand-in makes, and
+/// the job event has fired when the call returns.
+#[test]
+fn a_hand_in_run_at_once_writes_what_the_pane_s_hand_in_writes_before_it_returns() {
+    #[derive(Resource, Default)]
+    struct HandedIn(u32);
+
+    let mut pane = jobs_app();
+    let (pane_player, pane_job) = hand_in_fixture(&mut pane, neutral_civilization());
+    pane.world_mut().write_message(JobHandInCommand {
+        id: pane_job.id.clone(),
+    });
+    pane.update();
+
+    let mut direct = jobs_app();
+    direct.init_resource::<HandedIn>();
+    direct.add_observer(|_: On<JobHandedIn>, mut handed_in: ResMut<HandedIn>| {
+        handed_in.0 += 1;
+    });
+    let (player, job) = hand_in_fixture(&mut direct, neutral_civilization());
+    let done = run_job_operation(direct.world_mut(), JobOperationType::HandIn, &job.id)
+        .expect("the fixture's hand-in is allowed");
+    assert_eq!(done.credits_cr, 146);
+    assert_eq!(direct.world().resource::<HandedIn>().0, 1);
+    assert_eq!(
+        hand_in_state(&mut direct, player, &job),
+        hand_in_state(&mut pane, pane_player, &pane_job)
+    );
+    assert_eq!(
+        hand_in_state(&mut direct, player, &job),
+        (2_146, 9_854, 0, true)
+    );
+}
+
+/// A hand-in one ore short names the item and both counts and moves no
+/// goods and no credits.
+#[test]
+fn a_hand_in_short_of_goods_names_the_counts_and_moves_nothing() {
+    let mut app = jobs_app();
+    let (player, job) = hand_in_fixture(&mut app, neutral_civilization());
+    let iron = ItemDesignId::from("base/IronOre");
+    app.world_mut()
+        .get_mut::<ShipInventory>(player)
+        .expect("a hold")
+        .remove(&iron, 1);
+
+    assert_eq!(
+        run_job_operation(app.world_mut(), JobOperationType::HandIn, &job.id),
+        Err(JobOperationRefusalType::HandIn(
+            JobHandInRefusalType::ShortItems {
+                item: iron,
+                need: 4,
+                have: 3,
+            }
+        ))
+    );
+    assert_eq!(
+        hand_in_state(&mut app, player, &job),
+        (2_000, 10_000, 3, false)
+    );
+    assert!(app.world().resource::<Jobs>().holds(&job.id));
+}
+
+/// A hand-in or a drop of a job the player does not hold refuses as not
+/// held and changes nothing.
+#[test]
+fn a_hand_in_or_drop_of_a_job_not_held_refuses_as_not_held() {
+    let mut app = jobs_app();
+    let (player, job) = hand_in_fixture(&mut app, neutral_civilization());
+    let other = JobId::slot(job.id.poster.clone(), 1, 0);
+
+    for operation in [JobOperationType::HandIn, JobOperationType::Drop] {
+        assert_eq!(
+            run_job_operation(app.world_mut(), operation, &other),
+            Err(JobOperationRefusalType::NotHeld)
+        );
+    }
+    assert_eq!(
+        hand_in_state(&mut app, player, &job),
+        (2_000, 10_000, 4, false)
+    );
+    assert!(!app.world().resource::<Jobs>().is_dropped(&other));
+}
+
+/// An accept of an offer the docked board does not post refuses as off
+/// the board; undocked, it refuses as not docked. Neither holds the job.
+#[test]
+fn an_accept_off_the_board_or_undocked_refuses_and_holds_nothing() {
+    let mut app = jobs_app();
+    let (player, _, job) = offer_fixture(&mut app, 2_000, 10_000);
+    post_current(&mut app, &job);
+
+    assert_eq!(
+        run_job_operation(app.world_mut(), JobOperationType::Accept, &job.id),
+        Err(JobOperationRefusalType::OffBoard)
+    );
+    app.world_mut().entity_mut(player).remove::<DockedShip>();
+    assert_eq!(
+        run_job_operation(app.world_mut(), JobOperationType::Accept, &job.id),
+        Err(JobOperationRefusalType::NotDocked)
+    );
+    assert!(!app.world().resource::<Jobs>().holds(&job.id));
+}
+
+/// A command names an offer by its place in the list the pane draws, the
+/// hail offer first, and a held job by the code the pane shows. The hail
+/// row refuses, a number past the list names its length, and the board
+/// row accepts as the pane's Accept does, then drops by its code in any
+/// case.
+#[test]
+fn a_job_command_names_the_pane_s_rows_by_number_and_code() {
+    let mut app = pane_app();
+    let player = pane_player(&mut app);
+    let station = pane_station(&mut app);
+    pane_dock(&mut app, player, station);
+    let (record, _) = pane_hail(HailJobType::Distress);
+    app.insert_resource(record);
+    app.update();
+
+    let pane = observe_jobs(app.world()).expect("the pane is built");
+    let view = jobs_view(app.world_mut()).expect("a run lists jobs");
+    assert_eq!(
+        view.available, pane.available,
+        "the command reads the pane's rows"
+    );
+    assert!(view.available[0].hail);
+
+    let refusal = |result: Result<JobOperationDone, JobCommandRefusal>| {
+        result.expect_err("the command refuses")
+    };
+    let hail = refusal(run_job_command(
+        app.world_mut(),
+        JobVerbType::Refresh,
+        &JobRowType::Offer(0),
+    ));
+    assert_eq!(hail.refusal, JobCommandRefusalType::HailRefresh);
+    let board = refusal(run_job_command(
+        app.world_mut(),
+        JobVerbType::Decline,
+        &JobRowType::Offer(1),
+    ));
+    assert_eq!(board.refusal, JobCommandRefusalType::NotHail);
+    let past = refusal(run_job_command(
+        app.world_mut(),
+        JobVerbType::Accept,
+        &JobRowType::Offer(2),
+    ));
+    assert_eq!(past.refusal, JobCommandRefusalType::NoOffer { rows: 2 });
+    assert_eq!(
+        past.reason,
+        "No such offer; the list has 2, numbered from 1"
+    );
+
+    let accepted = run_job_command(app.world_mut(), JobVerbType::Accept, &JobRowType::Offer(1))
+        .expect("the board offer accepts");
+    assert_eq!(accepted.title, view.available[1].title);
+    assert_eq!(accepted.code.as_deref(), Some("JOB-1"));
+    app.update();
+    let pane = observe_jobs(app.world()).expect("the pane is built");
+    assert_eq!(pane.assigned[0].code, "JOB-1");
+
+    let dropped = run_job_command(
+        app.world_mut(),
+        JobVerbType::Drop,
+        &JobRowType::Held("job-1".to_string()),
+    )
+    .expect("a held job drops");
+    assert_eq!(dropped.code.as_deref(), Some("JOB-1"));
+    assert!(app.world().resource::<Jobs>().held().is_empty());
+    let gone = refusal(run_job_command(
+        app.world_mut(),
+        JobVerbType::HandIn,
+        &JobRowType::Held("JOB-1".to_string()),
+    ));
+    assert_eq!(gone.reason, "You hold no jobs");
+}
+
+/// A hand-in named by code while one ore short refuses with the shortfall
+/// in the player's words and moves no goods and no credits.
+#[test]
+fn a_hand_in_by_code_short_of_goods_says_what_is_short_and_moves_nothing() {
+    let mut app = jobs_app();
+    app.init_resource::<GoalProgress>();
+    app.init_resource::<GoalRecord>();
+    app.init_resource::<Encounters>();
+    let (player, job) = hand_in_fixture(&mut app, neutral_civilization());
+    let iron = ItemDesignId::from("base/IronOre");
+    app.world_mut()
+        .get_mut::<ShipInventory>(player)
+        .expect("a hold")
+        .remove(&iron, 1);
+
+    let refused = run_job_command(
+        app.world_mut(),
+        JobVerbType::HandIn,
+        &JobRowType::Held("JOB-1".to_string()),
+    )
+    .expect_err("one ore short");
+    assert_eq!(refused.reason, "Short of Iron ore: needs 4, you have 3");
+    assert_eq!(
+        hand_in_state(&mut app, player, &job),
+        (2_000, 10_000, 3, false)
+    );
 }

@@ -86,7 +86,7 @@ const TRADER_HULL: &str = "base/light_freighter";
 
 /// The item the trade moves, the trader's load of it and what the market
 /// keeps: its demand (three times what it keeps) takes the whole load.
-const TRADE_ITEM: &str = "base/SalvagedParts";
+const TRADE_ITEM: &str = "base/Frame";
 const CARGO: u32 = 6;
 const MARKET_KEEPS: u32 = 4;
 

@@ -1,0 +1,11 @@
+A /tmp/claude-1000/vp/runs/world-head-ind/saves-first/worlds/vp-load/state.2.ron: 121 rocks
+B /tmp/claude-1000/vp/runs/world-final-ind/saves-first/worlds/vp-load/state.2.ron: 121 rocks
+rock 4096387969
+  A: marks 0 carved True landed True drawn True mined_ore None bytes 3905569
+  B: marks 0 carved True landed True drawn False mined_ore None bytes 1056404
+  byte-equal: False; sha256 A f7549350386db5f3 B 330fe1d158c944b9
+  first difference at byte 1056203 after key `drawn`: 'Some((positions:[(-0.5134253,-0.5309067,-4.3404765),(-0.5134' vs 'None)),remesh:None)),pending_seed:None,mined_ore:None,mined_'
+untouched rocks present in both and byte-equal: 120 of 120
+--- the mined rock with its visual drawn field removed
+A drawn Some(... 2849169 bytes); B drawn None
+without drawn: A 1056404 bytes sha 8dd8c3fadd302a5a; B 1056404 bytes sha 8dd8c3fadd302a5a; equal True

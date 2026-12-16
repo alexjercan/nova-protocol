@@ -12,11 +12,12 @@ use crate::prelude::*;
 /// of it comes back. Lock range is `signature * signature_range_per_unit`,
 /// capped by the observer's own [`SensorRange`].
 ///
-/// EVERY class computes one, from what it is: a ship from its live hull and
-/// the machinery on it (`sections/signature.rs`), a rock and a planet from
-/// their body radius, a committed torpedo from its authored speed, a nav
-/// beacon from what the scenario authored. Only unsigned wreckage has no
-/// return of its own, and it is lockable point-blank
+/// Every class but a cargo canister computes one, from what it is: a ship from
+/// its live hull and the machinery on it (`sections/signature.rs`), a rock and
+/// a planet from their body radius, a committed torpedo from its authored
+/// speed, a nav beacon from what the scenario authored. The sensor pass gives
+/// a canister a fixed range instead. Unsigned wreckage has no return of its
+/// own, and it is lockable point-blank
 /// ([`TargetingSettings::unsigned_lock_range`]).
 #[derive(Component, Clone, Copy, Debug, PartialEq, Deref, DerefMut, Reflect)]
 #[reflect(Component)]

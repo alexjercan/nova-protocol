@@ -23,7 +23,7 @@ use bevy::prelude::*;
 use nova_lang::{ast::Expr, expr::eval_expr};
 
 use crate::{
-    crafting::prelude::{GameRecipes, RecipeDesignId},
+    crafting::prelude::{CraftSpeed, GameRecipes, RecipeDesignId},
     inventory::prelude::{GameItems, ItemDesignId, ShipInventory},
 };
 
@@ -67,16 +67,15 @@ impl From<&str> for ResearchNodeDesignId {
     }
 }
 
-/// A stat a research node moves. Each stat has one reader.
+/// A stat a research node moves.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Reflect)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum ResearchStatType {
-    /// The time of a recipe batch in the Production slots of a station that
-    /// holds the node, whatever site the recipe is authored for. Never a
-    /// Craft on the ship, never research time.
+    /// The time of a recipe batch in the player craft queue or owned-station
+    /// Production. Does not change research time.
     CraftTime,
-    /// The time of a recipe batch whose output is Ammo, in the Production
-    /// slots of a station that holds the node. Never a weapon reload.
+    /// An extra duration multiplier for Ammo outputs in player Craft and
+    /// owned-station Production. Never a weapon reload.
     AmmoTime,
     /// The time of one unit of the player's research. Read from the
     /// player's held research only, never a station's own.
@@ -168,6 +167,32 @@ pub enum ResearchEffectType {
     },
 }
 
+impl ResearchEffectType {
+    /// Effect text for Craft Speed and Ammo Craft Speed.
+    pub fn craft_speed_text(&self) -> Option<String> {
+        let what = |stat| match stat {
+            ResearchStatType::CraftTime => Some("crafting"),
+            ResearchStatType::AmmoTime => Some("ammo crafting"),
+            _ => None,
+        };
+        match self {
+            Self::Bonus { stat, percent } => Some(format!(
+                "{}% faster {}",
+                percent.unsigned_abs(),
+                what(*stat)?
+            )),
+            Self::Approach { stat, percent } => {
+                let what = what(*stat)?;
+                let floor = 100 + stat.floor_percent().expect("craft duration floor");
+                Some(format!(
+                    "Each level closes {percent}% of the gap to {floor}% of base {what} time"
+                ))
+            }
+            _ => None,
+        }
+    }
+}
+
 /// One authored research node.
 #[derive(Clone, Debug, PartialEq, Reflect)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
@@ -175,7 +200,7 @@ pub enum ResearchEffectType {
 pub struct ResearchNodeDesign {
     /// Its id.
     pub id: ResearchNodeDesignId,
-    /// The name the Research tab shows.
+    /// The player-facing name.
     pub name: String,
     /// One line on what it gives.
     pub about: String,
@@ -199,6 +224,17 @@ pub struct ResearchNodeDesign {
 }
 
 impl ResearchNodeDesign {
+    /// Player-facing summary: the craft speed text of a node whose one
+    /// effect is a Craft Speed stat, else its authored `about`.
+    pub fn description(&self) -> std::borrow::Cow<'_, str> {
+        if let [effect] = self.effects.as_slice() {
+            if let Some(text) = effect.craft_speed_text() {
+                return text.into();
+            }
+        }
+        self.about.as_str().into()
+    }
+
     /// The recipes it opens, in authored order.
     pub fn recipes(&self) -> impl Iterator<Item = &RecipeDesignId> {
         self.effects.iter().filter_map(|effect| match effect {
@@ -746,6 +782,11 @@ impl PlayerResearch {
     /// The nodes the player holds: the done ones and the granted ones.
     pub fn held(&self) -> BTreeSet<ResearchNodeDesignId> {
         self.done.union(&self.granted).cloned().collect()
+    }
+
+    /// The duration scales of both modes of the player craft queue.
+    pub fn craft_speed(&self, tree: &GameResearchTree) -> CraftSpeed {
+        CraftSpeed::from_research(tree, &self.held(), &self.levels)
     }
 
     /// Whether the player holds `node`, done or granted.

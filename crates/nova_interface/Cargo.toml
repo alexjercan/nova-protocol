@@ -22,6 +22,8 @@ nova_hud = { path = "../nova_hud" }
 nova_events = { path = "../nova_events" }
 nova_command = { path = "../nova_command" }
 nova_ui = { path = "../nova_ui" }
+# The pane views the player view serializes (`observe`).
+serde = { version = "1", features = ["derive"] }
 
 [dev-dependencies]
 ron = { version = "0.12" }

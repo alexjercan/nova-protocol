@@ -1,10 +1,10 @@
 //! The Hull pane's Delete action: take a selected section off the player
-//! ship for good while it is docked at a station that refits, or take a
-//! picked lost section out of its design anywhere.
+//! hull for good at a Refit site, or take a picked lost section out of its
+//! design anywhere.
 //!
 //! One rule, [`plan_hull_delete`], answers both the panel and the act: the
-//! dock must offer Refit, the section must not be the port the dock holds
-//! by, [`remove_build_fault`] must find no new fault, and the parts the strip
+//! site must offer Refit, the section must not hold a dock, and
+//! [`remove_build_fault`] must find no new fault. The parts the strip
 //! rule gives back ([`plan_section_yield`] at the section's health share)
 //! must fit in the hold. [`update_hull_delete_verdict`] runs it for the
 //! selection every frame. In a [`SectionDeleteRefusal`], [`delete_gate`]
@@ -13,7 +13,8 @@
 //! parts the strip rule gives back ([`StripTarget::parts`]), so the panel
 //! draws them. For a split while docked the Hull view outlines the sections
 //! that would lose the dock ([`SectionDeleteRefusal::severed`]) in the Danger
-//! colour; a station refitting itself holds by no dock and outlines none.
+//! colour. A station refitting itself has no single dock anchor and outlines
+//! none.
 //!
 //! The `hull_delete` key and the enabled button raise a
 //! [`SectionDeleteCommand`]; a refused key does nothing.
@@ -68,7 +69,7 @@ pub(crate) enum SectionDeleteRefusalType {
     NotDocked,
     /// The site is not a living station, or this run hides Refit.
     NoRefitSite,
-    /// The section is the port the dock holds by.
+    /// The section holds a dock.
     DockedPort,
     /// The ship left would fail a post-build check it passed before.
     Build(RefitBuildFaultType),
@@ -166,7 +167,8 @@ impl ResolvedSite<'_> {
             Some((_, false, _)) => return Err(SectionDeleteRefusalType::NoRefitSite),
             Some((_, true, _)) => {}
         }
-        if self.port == Some(self.live[index].entity) {
+        let entity = self.live[index].entity;
+        if self.port == Some(entity) || self.visitor_ports.contains(&entity) {
             return Err(SectionDeleteRefusalType::DockedPort);
         }
         if let Some(fault) = remove_build_fault(&self.placed(), index) {
@@ -253,8 +255,6 @@ pub(crate) fn build_fault_tag(fault: &RefitBuildFaultType) -> &'static str {
         RefitBuildFaultType::InvalidSockets => "SOCKETS",
         RefitBuildFaultType::BlockedExit => "LANE",
         RefitBuildFaultType::Underpowered { .. } => "THRUST",
-        RefitBuildFaultType::NoController => "NO CONTROLLER",
-        RefitBuildFaultType::LastWeapon => "NO WPN",
         RefitBuildFaultType::Undercontrolled { .. } => "CTL COUNT",
     }
 }
@@ -262,7 +262,7 @@ pub(crate) fn build_fault_tag(fault: &RefitBuildFaultType) -> &'static str {
 /// The live sections that would float off the dock once `live[index]` came
 /// off and the ship fell into `pieces` (indices into the after-list): every
 /// piece but the one holding the docked port. None at the hull's own site,
-/// which holds by no dock, so no piece stays anchored.
+/// which has no single dock anchor.
 ///
 /// # Panics
 ///
@@ -395,11 +395,7 @@ pub(crate) fn plan_hull_delete(
             SectionDeleteRefusalType::Build(fault) => match fault {
                 RefitBuildFaultType::Disconnected { .. } => "Splits ship",
                 RefitBuildFaultType::InvalidSockets => "Sockets",
-                RefitBuildFaultType::BlockedExit => "Blocked lane",
-                RefitBuildFaultType::Underpowered { .. } => "Thrust too low",
-                RefitBuildFaultType::NoController => "Last controller",
-                RefitBuildFaultType::LastWeapon => "Last weapon",
-                RefitBuildFaultType::Undercontrolled { .. } => "Too few controllers",
+                other => unreachable!("Remove must only check sockets, got {other:?}"),
             }
             .to_string(),
             SectionDeleteRefusalType::Hold(HullStripPauseType::HoldFull { need_g, free_g }) => {
@@ -648,8 +644,7 @@ mod tests {
     use super::*;
     use crate::{
         hull::{
-            panel::update_hull_panel,
-            queue::{update_hull_queue, HullQueueRows},
+            panel::{update_hull_panel, update_hull_section_job, HullSectionJob},
             scene::HullPanelButton,
             sections::{assign_section_codes, HullViewSubject, SectionCode},
         },
@@ -959,7 +954,7 @@ mod tests {
         assert_eq!(app.world().resource::<HullRuntime>().selected(), None);
     }
 
-    /// A docked port, a last weapon and a full hold each refuse a delete that
+    /// A docked port and a full hold each refuse a delete that
     /// still carries the parts an allowed delete of the same section gives at
     /// the same health.
     #[test]
@@ -975,12 +970,6 @@ mod tests {
             Some(Ok(gun.clone())),
             "7 tenths of a 6 circuit gun at a half yield"
         );
-
-        app.world_mut()
-            .entity_mut(ship.gun_b)
-            .insert(SectionInactiveMarker);
-        let last = refusal(&mut app, ship.gun);
-        assert_eq!((last.reason.as_str(), &last.parts), ("Last weapon", &gun));
 
         // 20 kg of circuits, with room for 15.
         let (mut small, small_ship) = docked_app(15_000);
@@ -1011,12 +1000,9 @@ mod tests {
         assert_eq!((held.reason.as_str(), &held.parts), ("Docked port", &port));
     }
 
-    /// A delete that would split the ship, take its last working computer,
-    /// its last working weapon or its last working drive, let go of the
-    /// dock or overfill the hold is refused before any press: disabled with
-    /// its cause as the tooltip words. A split names every section off the port's piece as
-    /// severed. A command raised for it anyway changes nothing. A dead gun
-    /// comes off while a working one stays.
+    /// Splitting the ship, removing a docked port, or overfilling the hold
+    /// disables Remove. A split names every section off the port's piece as
+    /// severed. A command raised anyway changes nothing.
     #[test]
     fn a_delete_is_refused_by_its_gate_and_changes_nothing() {
         let (mut app, ship) = docked_app(1_000_000);
@@ -1031,25 +1017,6 @@ mod tests {
         let mut cut = vec![ship.computer, ship.drive, ship.gun, ship.gun_b];
         cut.sort();
         assert_eq!(severed(&app), cut);
-        assert_eq!(refused(&mut app, ship.computer), "Last controller");
-        assert!(
-            severed(&app).is_empty(),
-            "only a split names severed sections"
-        );
-        assert_eq!(refused(&mut app, ship.drive), "Thrust too low");
-        assert!(matches!(verdict(&mut app, ship.gun), Some(Ok(_))));
-        app.world_mut()
-            .entity_mut(ship.gun_b)
-            .insert(SectionInactiveMarker);
-        assert_eq!(
-            refused(&mut app, ship.gun),
-            "Last weapon",
-            "a dead gun leaves the working one the last"
-        );
-        assert!(
-            matches!(verdict(&mut app, ship.gun_b), Some(Ok(_))),
-            "a dead gun comes off"
-        );
         assert_eq!(refused(&mut app, ship.port), "Docked port");
         assert!(severed(&app).is_empty());
         delete(&mut app, ship.port);
@@ -1359,9 +1326,8 @@ mod tests {
         app.update();
         assert_shrunk(&mut app, ship);
 
-        // A loaded ship codes its design anew: the In progress row and the
-        // Cancel name of a job that started as `HULL-2` take the code its
-        // section's badge shows now.
+        // After Load, Cancel uses the code of the selected live section,
+        // even if the job started under another code.
         let (mut app, ship) = lost_app(
             vec![
                 plate("b", Vec3::ZERO),
@@ -1409,13 +1375,13 @@ mod tests {
         app.world_mut()
             .run_system_once(assign_section_codes)
             .expect("the codes assign");
-        app.world_mut()
-            .spawn((HullQueueRows::default(), Node::default()));
-        app.world_mut()
-            .run_system_once(update_hull_queue)
-            .expect("the rows spawn");
-
         let b = live_section(&mut app, "b");
+        app.world_mut().resource_mut::<HullRuntime>().selected = Some(b);
+        app.world_mut()
+            .spawn((HullSectionJob::default(), Node::default()));
+        app.world_mut()
+            .run_system_once(update_hull_section_job)
+            .expect("the selected job draws");
         assert_eq!(code_of(&app, b), "HULL-1");
         let jobs = app.world().get::<ShipRepairJobs>(ship).expect("jobs load");
         assert_eq!(jobs.0[0].code, "HULL-2", "the saved label stays");
@@ -1427,14 +1393,6 @@ mod tests {
             .map(|name| name.as_str().to_string())
             .collect();
         assert_eq!(cancels, ["HullRepairCancel-HULL-1"]);
-        let texts: Vec<String> = app
-            .world_mut()
-            .query::<&Text>()
-            .iter(app.world())
-            .map(|text| text.0.clone())
-            .collect();
-        assert!(texts.iter().any(|text| text == "HULL-1"), "{texts:?}");
-        assert!(!texts.iter().any(|text| text == "HULL-2"), "{texts:?}");
     }
 
     /// A lost section a pending SOS call rebuilds stays until the call is

@@ -1,0 +1,8 @@
+2026-12-16T12:12:56.491306Z ERROR bevy_render::error_handler: Caught rendering error: Validation Error
+
+Caused by:
+  In Device::create_render_pipeline, label = 'pbr_opaque_mesh_pipeline'
+    Error matching ShaderStages(FRAGMENT) shader requirements against the pipeline
+      Shader global ResourceBinding { group: 3, binding: 100 } is not available in the pipeline layout
+        Buffer structure size 256, added to one element of an unbound array, if it's the last field, ended up greater than the given `min_binding_size`, which is 112
+--

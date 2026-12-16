@@ -1809,6 +1809,14 @@ pub struct Jobs {
     /// off. A recovery that took none has no entry.
     taken: BTreeMap<JobId, u32>,
     dropped: BTreeSet<JobId>,
+    /// Job bodies the player refurbished and owns. A held job keeps its
+    /// objective and payment on such a body, but no chip or map mark
+    /// presents the owned hull as a job object ([`Jobs::marked_body`]).
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "BTreeSet::is_empty")
+    )]
+    claimed: BTreeSet<GeneratedBodyId>,
 }
 
 impl Jobs {
@@ -1825,6 +1833,18 @@ impl Jobs {
         self.legs.clear();
         self.taken.clear();
         self.dropped.clear();
+        self.claimed.clear();
+    }
+
+    /// Record that the player now owns the job body `body`. Its jobs keep
+    /// their objectives; only the job marks leave the hull.
+    pub fn claim_body(&mut self, body: GeneratedBodyId) {
+        self.claimed.insert(body);
+    }
+
+    /// Whether the player owns the job body `body` ([`Jobs::claim_body`]).
+    pub fn is_claimed(&self, body: &GeneratedBodyId) -> bool {
+        self.claimed.contains(body)
     }
 
     /// The jobs held, in accept order.
@@ -1859,8 +1879,8 @@ impl Jobs {
 
     /// The standing body the held job `job` sends the player to: its poster
     /// once ready ([`Jobs::is_ready`] against `hold`), else the body its work
-    /// is about; none for a procurement not ready. Both are the caller for a
-    /// hail job.
+    /// is about; none for a procurement not ready or for a body the player
+    /// claimed ([`Jobs::claim_body`]). Both are the caller for a hail job.
     pub fn marked_body<'a>(
         &self,
         job: &'a Job,
@@ -1869,7 +1889,7 @@ impl Jobs {
         if self.is_ready(job, hold) {
             Some(job.posted_by())
         } else {
-            job.located_body()
+            job.located_body().filter(|body| !self.is_claimed(body))
         }
     }
 
@@ -4623,12 +4643,7 @@ mod tests {
         ] {
             assert!(ids.contains(&wanted), "{wanted} is in the pool: {ids:?}");
         }
-        for unwanted in [
-            "base/UnmarkedCores",
-            "base/SalvagedParts",
-            "base/Frame",
-            "base/Composite",
-        ] {
+        for unwanted in ["base/UnmarkedCores", "base/Frame", "base/Composite"] {
             assert!(
                 !ids.contains(&unwanted),
                 "{unwanted} is contraband or dear salvage: {ids:?}"

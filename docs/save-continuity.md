@@ -42,6 +42,15 @@ music director does not tick, and flight input, camera mode and look input
 are frozen, so a key pressed under the cover is not replayed. A refused Load
 stops the session, so it writes nothing over the save.
 
+The scenario save keeps the full story log and a required `comms` checkpoint.
+The checkpoint records the feed cursor, the waiting story indexes in order,
+and the visible indexes and ages. Load validates it before opening the world.
+It restores visible cards without playing their cues again. Waiting cards
+play their cues when they first appear after play resumes. Expired and dropped
+cards stay in the log but do not return to the display. A missing or invalid
+checkpoint refuses the Load without rewriting the save. This does not save
+an interface sound that is still playing.
+
 ## Known gaps and proof limits
 
 Proven with a disposable headless fixture on the real 64 Hz Open World app:
@@ -59,7 +68,9 @@ Not proven or not met:
 - Under a Load's cover the music director is held, but the deck and mixer
   voices advance on real time. Music under a pause runs on real time in play
   that never saves too, so a leave save holds the music of its own frame.
-- HUD, notices and other wall-clock presentation are not compared.
+- The proof for comms checks card text, order, fade and sound requests. It
+  does not measure rendered pixels or audio playback. Other HUD and
+  wall-clock presentation still need their own checks.
 - A save wanted while an interface pane is open still waits for its close.
 - Some visible effects are not saved, and the Map pane's view and selection
   are not restored.

@@ -433,14 +433,8 @@ pub enum RefitBuildFaultType {
         /// The thrust the ship's mass needs.
         needed: f32,
     },
-    /// A removal would leave the ship with no working flight computer.
-    NoController,
-    /// A removal would leave an armed ship with no working weapon: a turret,
-    /// torpedo or railgun. An unarmed ship has none to keep.
-    LastWeapon,
     /// The ship carries fewer flight computers than its mass needs. Reported
-    /// by [`ship_build_fault`] only: an authored hull and the generator obey
-    /// the count, a refit needs one working computer.
+    /// by [`ship_build_fault`] only, for authored hulls and the generator.
     Undercontrolled {
         /// The flight computers it carries.
         controllers: usize,
@@ -452,13 +446,9 @@ pub enum RefitBuildFaultType {
 /// The first post-build check the ship `live` fails once section `index` is
 /// taken off and passed before, or `None` when the removal adds no fault.
 ///
-/// The checks are [`refit_build_fault`]'s. A removal opens lanes and never
-/// blocks one. On top of them, the last working flight computer and the last
-/// working weapon of an armed ship never come off: the attitude loop and the
-/// neutralize rule read only working ones, and a dock is a service, not the
-/// fight that beats a ship. A ship with no working computer or weapon left
-/// may shed its dead ones, and a ship with no weapon section has none to
-/// keep.
+/// Only socket faults refuse a removal. Removing a part opens lanes and
+/// may deliberately leave the hull unarmed, without attitude control, or
+/// underpowered.
 ///
 /// # Panics
 ///
@@ -469,32 +459,7 @@ pub fn remove_build_fault(
 ) -> Option<RefitBuildFaultType> {
     let mut after = live.to_vec();
     after.remove(index);
-    if let Some(fault) = refit_build_fault(live, &after, || false) {
-        return Some(fault);
-    }
-    let takes_the_last_working = |kind: fn(&SectionKind) -> bool, fault| {
-        let working = |skip: Option<usize>| {
-            live.iter().enumerate().any(|(i, section)| {
-                Some(i) != skip && section.working && kind(&section.config.kind)
-            })
-        };
-        (working(None) && !working(Some(index))).then_some(fault)
-    };
-    takes_the_last_working(
-        |kind| matches!(kind, SectionKind::Controller(_)),
-        RefitBuildFaultType::NoController,
-    )
-    .or_else(|| {
-        takes_the_last_working(
-            |kind| {
-                matches!(
-                    kind,
-                    SectionKind::Turret(_) | SectionKind::Torpedo(_) | SectionKind::Railgun(_)
-                )
-            },
-            RefitBuildFaultType::LastWeapon,
-        )
-    })
+    new_socket_fault(live, &after)
 }
 
 /// The first post-build check a whole built ship fails, or `None` when it
@@ -506,19 +471,8 @@ pub fn remove_build_fault(
 /// the generator are held to. An authored start hull is held to it, so the
 /// ship a new player is handed could pass every refit it is offered.
 pub fn ship_build_fault(sections: &[RefitPlacedSection<'_>]) -> Option<RefitBuildFaultType> {
-    let links: Vec<PlacedSectionLinkPoints<'_>> = sections
-        .iter()
-        .map(|section| section.link_points())
-        .collect();
-    if let Err(errors) = derive_link_point_graph(&links) {
-        return Some(match errors.as_slice() {
-            [LinkPointGraphError::Disconnected { components }] => {
-                RefitBuildFaultType::Disconnected {
-                    pieces: components.clone(),
-                }
-            }
-            _ => RefitBuildFaultType::InvalidSockets,
-        });
+    if let Some(fault) = socket_fault(sections) {
+        return Some(fault);
     }
     let placed: Vec<PlacedPart<'_>> = sections.iter().map(|s| s.placed_part()).collect();
     let (structure, _, occupied) = read_structure(&placed);
@@ -588,8 +542,8 @@ pub fn intake_in_dock_approach(sections: &[RefitPlacedSection<'_>]) -> Option<(u
 /// socket graph ([`derive_link_point_graph`]), clear exit lanes
 /// ([`blocked_exits`]) and the thrust floor ([`ShipMeasure`], on the drives
 /// that work: a collapse-disabled drive pushes nothing). The flight
-/// computer count is not checked: the flight model needs one working
-/// computer, and the count per mass is the generator's layout rule. A
+/// computer count is not checked: the count per mass is the generator's
+/// layout rule. A
 /// generated ship's role, advancement, size ceiling, mirror symmetry and ruin
 /// floor are not checked either: a refit answers to no generation request,
 /// and changing one of a mirrored pair breaks the symmetry by design. Only a
@@ -601,23 +555,7 @@ pub(crate) fn refit_build_fault(
     after: &[RefitPlacedSection<'_>],
     blocks_an_exit: impl FnOnce() -> bool,
 ) -> Option<RefitBuildFaultType> {
-    let sockets = |sections: &[RefitPlacedSection<'_>]| {
-        let links: Vec<PlacedSectionLinkPoints<'_>> = sections
-            .iter()
-            .map(|section| section.link_points())
-            .collect();
-        derive_link_point_graph(&links)
-            .err()
-            .map(|errors| match errors.as_slice() {
-                [LinkPointGraphError::Disconnected { components }] => {
-                    RefitBuildFaultType::Disconnected {
-                        pieces: components.clone(),
-                    }
-                }
-                _ => RefitBuildFaultType::InvalidSockets,
-            })
-    };
-    if let (None, Some(fault)) = (sockets(before), sockets(after)) {
+    if let Some(fault) = new_socket_fault(before, after) {
         return Some(fault);
     }
     if blocks_an_exit() {
@@ -634,6 +572,34 @@ pub(crate) fn refit_build_fault(
             needed: after.needed_thrust(),
         }
     })
+}
+
+fn new_socket_fault(
+    before: &[RefitPlacedSection<'_>],
+    after: &[RefitPlacedSection<'_>],
+) -> Option<RefitBuildFaultType> {
+    if let (None, fault) = (socket_fault(before), socket_fault(after)) {
+        fault
+    } else {
+        None
+    }
+}
+
+fn socket_fault(sections: &[RefitPlacedSection<'_>]) -> Option<RefitBuildFaultType> {
+    let links: Vec<_> = sections
+        .iter()
+        .map(RefitPlacedSection::link_points)
+        .collect();
+    derive_link_point_graph(&links)
+        .err()
+        .map(|errors| match errors.as_slice() {
+            [LinkPointGraphError::Disconnected { components }] => {
+                RefitBuildFaultType::Disconnected {
+                    pieces: components.clone(),
+                }
+            }
+            _ => RefitBuildFaultType::InvalidSockets,
+        })
 }
 
 #[cfg(test)]
@@ -764,10 +730,6 @@ mod tests {
         }
     }
 
-    fn turret() -> SectionKind {
-        SectionKind::Turret(TurretSectionConfig::default())
-    }
-
     fn controller() -> SectionKind {
         SectionKind::Controller(ControllerSectionConfig {
             steering_lag: 0.2,
@@ -788,15 +750,6 @@ mod tests {
     }
 
     /// A section on the top socket of the hull at the origin.
-    fn on_top(config: &SectionConfig, working: bool) -> RefitPlacedSection<'_> {
-        RefitPlacedSection {
-            position: Vec3::Y,
-            rotation: Quat::IDENTITY,
-            config,
-            working,
-        }
-    }
-
     fn thruster(magnitude: f32) -> SectionKind {
         SectionKind::Thruster(ThrusterSectionConfig {
             magnitude,
@@ -804,13 +757,8 @@ mod tests {
         })
     }
 
-    /// A removal is refused when it would split the ship, naming the pieces,
-    /// or take off the last WORKING flight computer; a leaf drive comes off a
-    /// ship with another, a second working computer lets the first go, a
-    /// disabled computer comes off a ship that keeps a working one, and a
-    /// ship with none working may shed its dead ones.
     #[test]
-    fn a_removal_keeps_one_working_computer_and_refuses_the_last() {
+    fn a_removal_that_would_split_the_ship_names_the_pieces() {
         let one = Vec3::ONE;
         let hull = part(
             "hull",
@@ -819,7 +767,6 @@ mod tests {
             cube_points(),
         );
         let computer = part("computer", controller(), one, cube_points());
-        let gun = part("gun", turret(), one, cube_points());
         let drive = part("drive", thruster(10.0), one, cube_points());
         // drive B - hull - computer - drive A, in a line.
         let ship = [
@@ -834,175 +781,6 @@ mod tests {
             Some(RefitBuildFaultType::Disconnected {
                 pieces: vec![vec![0], vec![1, 2]]
             })
-        );
-        let tail = [
-            at(1.0, &gun, true),
-            at(0.0, &hull, true),
-            at(-1.0, &computer, true),
-        ];
-        assert_eq!(
-            remove_build_fault(&tail, 2),
-            Some(RefitBuildFaultType::NoController)
-        );
-
-        // gun - hull - computer A, with computer B on the hull's top: two
-        // computers, both leaves, so only the computer rule can refuse.
-        let twin = |a_works: bool, b_works: bool| {
-            [
-                at(1.0, &gun, true),
-                at(0.0, &hull, true),
-                at(-1.0, &computer, a_works),
-                on_top(&computer, b_works),
-            ]
-        };
-        assert_eq!(
-            remove_build_fault(&twin(true, true), 3),
-            None,
-            "a second working computer lets one go"
-        );
-        assert_eq!(
-            remove_build_fault(&twin(true, false), 2),
-            Some(RefitBuildFaultType::NoController),
-            "the working computer is the last one that works"
-        );
-        assert_eq!(
-            remove_build_fault(&twin(true, false), 3),
-            None,
-            "a dead computer comes off a ship that keeps a working one"
-        );
-        assert_eq!(
-            remove_build_fault(&twin(false, false), 3),
-            None,
-            "a ship with no working computer sheds a dead one"
-        );
-    }
-
-    /// A removal never takes the last WORKING weapon off an armed ship: the
-    /// neutralize rule would call the ship beaten the next frame, and a dock
-    /// is a service, not a fight. A second working gun lets one go, a dead
-    /// gun comes off a ship that keeps a working one, a ship with no working
-    /// gun sheds a dead one, and an unarmed ship has no weapon to keep.
-    #[test]
-    fn a_removal_keeps_one_working_weapon_on_an_armed_ship() {
-        let one = Vec3::ONE;
-        let hull = part(
-            "hull",
-            SectionKind::Hull(HullSectionConfig::default()),
-            one,
-            cube_points(),
-        );
-        let computer = part("computer", controller(), one, cube_points());
-        let gun = part("gun", turret(), one, cube_points());
-        let tube = part(
-            "tube",
-            SectionKind::Torpedo(TorpedoSectionConfig::default()),
-            one,
-            cube_points(),
-        );
-        let drive = part("drive", thruster(10.0), one, cube_points());
-        // gun - hull - computer - drive, with a torpedo tube on the hull's top
-        // when `tube_works` is some.
-        let armed = |gun_works: bool, tube_works: Option<bool>| {
-            let mut ship = vec![
-                at(1.0, &gun, gun_works),
-                at(0.0, &hull, true),
-                at(-1.0, &computer, true),
-                at(-2.0, &drive, true),
-            ];
-            ship.extend(tube_works.map(|works| on_top(&tube, works)));
-            ship
-        };
-        assert_eq!(
-            remove_build_fault(&armed(true, None), 0),
-            Some(RefitBuildFaultType::LastWeapon),
-            "the only working gun stays"
-        );
-        assert_eq!(
-            remove_build_fault(&armed(true, Some(true)), 0),
-            None,
-            "a second working weapon of another kind lets the gun go"
-        );
-        assert_eq!(
-            remove_build_fault(&armed(true, Some(false)), 0),
-            Some(RefitBuildFaultType::LastWeapon),
-            "the working gun is the last one that works"
-        );
-        assert_eq!(
-            remove_build_fault(&armed(true, Some(false)), 4),
-            None,
-            "a dead tube comes off a ship that keeps a working gun"
-        );
-        assert_eq!(
-            remove_build_fault(&armed(false, None), 0),
-            None,
-            "a ship with no working weapon sheds a dead one"
-        );
-
-        // computer - hull - drive: an unarmed ship, which the rule leaves be.
-        let unarmed = [
-            at(1.0, &computer, true),
-            at(0.0, &hull, true),
-            at(-1.0, &drive, true),
-            on_top(&drive, true),
-        ];
-        assert_eq!(remove_build_fault(&unarmed, 3), None);
-    }
-
-    /// The thrust floor a refit holds a ship to counts only its WORKING
-    /// drives: the last working drive never comes off while a dead one
-    /// stays, a dead drive comes off freely, and a ship already under its
-    /// working floor is not refused for staying under it.
-    #[test]
-    fn a_removal_counts_only_working_thrust() {
-        let one = Vec3::ONE;
-        let hull = part(
-            "hull",
-            SectionKind::Hull(HullSectionConfig::default()),
-            one,
-            cube_points(),
-        );
-        let computer = part("computer", controller(), one, cube_points());
-        let gun = part("gun", turret(), one, cube_points());
-        let drive = part("drive", thruster(10.0), one, cube_points());
-        // gun - hull - computer - drive A, with drive B on the hull's top.
-        let ship = |a_works: bool, b_works: bool| {
-            [
-                at(1.0, &gun, true),
-                at(0.0, &hull, true),
-                at(-1.0, &computer, true),
-                at(-2.0, &drive, a_works),
-                on_top(&drive, b_works),
-            ]
-        };
-        assert_eq!(
-            remove_build_fault(&ship(true, true), 3),
-            None,
-            "a second working drive holds the floor"
-        );
-        let Some(RefitBuildFaultType::Underpowered { thrust, needed }) =
-            remove_build_fault(&ship(true, false), 3)
-        else {
-            panic!("a dead drive pushes nothing, so the working one stays");
-        };
-        assert_eq!(thrust, 0.0);
-        assert!((needed - 0.24).abs() < 1e-5, "four cells need {needed}");
-        assert_eq!(
-            remove_build_fault(&ship(true, false), 4),
-            None,
-            "a dead drive comes off"
-        );
-        assert_eq!(
-            remove_build_fault(&ship(false, false), 3),
-            None,
-            "a ship with no working drive is already under the floor"
-        );
-        assert_eq!(
-            ShipMeasure::of_working(ship(true, false).iter().map(|s| (s.config, s.working))),
-            ShipMeasure {
-                mass: 5.0,
-                thrust: 10.0,
-                controllers: 1
-            }
         );
     }
 

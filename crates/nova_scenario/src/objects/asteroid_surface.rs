@@ -1,34 +1,10 @@
-//! How a rock is TEXTURED, and how its silhouette is shaped.
+//! Asteroid shading and the shared rock height field.
 //!
-//! Two art problems with one cause between them, and both are about the mesh
-//! being asked to carry information it is bad at carrying.
-//!
-//! # The texture: sampled by position, not by UV
-//!
-//! An asteroid's mesh UVs are planar PER TRIANGLE - each face projects the
-//! texture into its own plane from its own first vertex - so the texture
-//! restarted at every triangle edge and its scale followed the triangle's size.
-//! A rock read as quilted, and a REMESHED rock wore a visibly different texture
-//! scale from an uncarved one beside it, because a surface-nets triangle is not
-//! the size of a subdivision triangle.
-//!
-//! [`AsteroidSurfaceMaterial`] samples the rock texture by POSITION in the
-//! body's own space, blended across three axis projections. No UVs are
-//! consulted, so there is nothing to seam and nothing that changes when the
-//! triangles do - which is what makes a carved rock and a pristine one the same
-//! material rather than two that happen to share a texture.
-//!
-//! # The texture, again: one projection still repeats
-//!
-//! Position sampling removed the SEAMS and left the REPEAT. One texture at one
-//! tiling, wrapped by `fract`, restarts about every three units of local space,
-//! and a rock's surface stands three and a half to six units out - so the same
-//! tile lands on one body several times over, and on every body in the field
-//! identically. [`AsteroidSurfaceUniform`] is the answer: a kind palette and a
-//! noise field evaluated in the same local space, plus a per-seed rotation and
-//! offset of the sampling frame. See
-//! [`asteroid_kind`](super::asteroid_kind) for what a kind is and
-//! `assets/shaders/asteroid_surface.wesl` for what the shader spends.
+//! A stock kind on the stock image key is painted per face: the drawn body
+//! ([`AsteroidBody`](super::asteroid_body::AsteroidBody)) and every severed
+//! piece carry flat vertex colours, and the material only adds the kind's PBR
+//! response. `plain` and custom image keys keep body-space triplanar
+//! sampling, with no vertex colours.
 //!
 //! # The silhouette: a rock is not a sphere with growths on it
 //!
@@ -47,23 +23,87 @@
 //! affordable enough to do at spawn.
 
 use bevy::{
+    asset::AssetPath,
     pbr::{ExtendedMaterial, MaterialExtension},
     prelude::*,
     render::render_resource::{AsBindGroup, ShaderType},
     shader::ShaderRef,
 };
 use noise::{Fbm, MultiFractal, NoiseFn, Perlin};
-use nova_gameplay::prelude::SeedStream;
+use nova_gameplay::prelude::{AssetRef, SeedStream};
 
-use super::asteroid_kind::prelude::AsteroidKindLook;
+use super::{
+    asteroid_body::prelude::RockStyle,
+    asteroid_kind::prelude::{asteroid_kind_look, AsteroidKindId, AsteroidKindLook},
+};
 
-/// `RockHeight`, `RockHeightNoise`, `AsteroidSurfaceMaterial`,
-/// `AsteroidSurfaceMaterialExt` and `AsteroidSurfaceUniform`.
+/// Asteroid surface material, height field, and stock texture key.
 pub mod prelude {
     pub use super::{
-        rock_geometric_factor, spends_macro_field, AsteroidSurfaceMaterial,
-        AsteroidSurfaceMaterialExt, AsteroidSurfaceUniform, RockHeight, RockHeightNoise,
+        asteroid_painted, asteroid_stock_swatch, rock_geometric_factor, spends_macro_field,
+        AsteroidSurfaceMaterial, AsteroidSurfaceMaterialExt, AsteroidSurfaceUniform, RockHeight,
+        RockHeightNoise, ASTEROID_TEXTURE_PATH,
     };
+}
+
+/// The default-source asset key that selects stock paint for styled kinds.
+/// `plain` still samples the image at this key.
+pub const ASTEROID_TEXTURE_PATH: &str = "base/textures/asteroid.png";
+
+/// Whether a rock of `kind` wearing `texture` is painted per face: a stock
+/// kind on the stock image key. Bundle refs are rewritten before spawning, so
+/// the entire resolved key (source, path and label) must match.
+pub fn asteroid_painted(kind: &AsteroidKindId, texture: &AssetRef<Image>) -> bool {
+    RockStyle::stock(kind).is_some() && is_stock_image(texture)
+}
+
+fn is_stock_image(texture: &AssetRef<Image>) -> bool {
+    let stock = AssetPath::from(ASTEROID_TEXTURE_PATH);
+    match texture {
+        AssetRef::Path(path) => AssetPath::parse(path) == stock,
+        AssetRef::Handle(handle) => handle.path() == Some(&stock),
+    }
+}
+
+/// A schematic editor swatch of the stock paint, without its seeded faces.
+/// Returns `None` for texture-sampled surfaces and unknown kinds.
+pub fn asteroid_stock_swatch(
+    kind: &AsteroidKindId,
+    texture: &AssetRef<Image>,
+) -> Option<StandardMaterial> {
+    if !asteroid_painted(kind, texture) {
+        return None;
+    }
+    let style = RockStyle::stock(kind)?;
+    Some(StandardMaterial {
+        base_color: style.swatch(),
+        ..style.surface_material()
+    })
+}
+
+/// Build the same surface for roots and restored chunks. An unknown kind must
+/// be reported by the caller, which owns the entity or save record.
+///
+/// A painted rock's colour is its mesh's vertex colours, so its material is
+/// only the kind's PBR response and the painted flag.
+pub(super) fn asteroid_surface_material(
+    texture: &AssetRef<Image>,
+    kind: &AsteroidKindId,
+    seed: u32,
+    asset_server: &AssetServer,
+) -> Option<AsteroidSurfaceMaterial> {
+    let look = asteroid_kind_look(kind)?;
+    let painted = asteroid_painted(kind, texture);
+    let image = texture.resolve(asset_server);
+    let mut extension = AsteroidSurfaceMaterialExt::new(image, &look, seed);
+    let base = if painted {
+        extension.look.painted = 1;
+        extension.texture = None;
+        RockStyle::of(kind).surface_material()
+    } else {
+        StandardMaterial::default()
+    };
+    Some(AsteroidSurfaceMaterial { base, extension })
 }
 
 /// How many texture repeats one world unit of rock gets.
@@ -81,8 +121,8 @@ pub const ROCK_TEXTURE_TILING: f32 = 0.35;
 /// line. Nothing here is subtle at this texture scale.
 pub const ROCK_TEXTURE_SHARPNESS: f32 = 4.0;
 
-/// The rock material: a standard PBR material surfaced triplanar-ly, shaded by
-/// its kind.
+/// The rock material: a standard PBR material with stock paint or triplanar
+/// image sampling.
 pub type AsteroidSurfaceMaterial = ExtendedMaterial<StandardMaterial, AsteroidSurfaceMaterialExt>;
 
 /// Everything the rock shader reads about ONE body, in one uniform.
@@ -140,6 +180,9 @@ pub struct AsteroidSurfaceUniform {
     /// 1 when this kind spends the macro field, 0 when it does not. See
     /// [`spends_macro_field`].
     pub detail: f32,
+    /// 1 when the mesh carries the face paint as vertex colours, 0 when the
+    /// texture is sampled. See [`asteroid_painted`].
+    pub painted: u32,
 }
 
 impl AsteroidSurfaceUniform {
@@ -165,6 +208,7 @@ impl AsteroidSurfaceUniform {
             metallic: look.metallic,
             jitter: look.jitter * seed_jitter(seed),
             detail: f32::from(spends_macro_field(look)),
+            painted: 0,
         }
     }
 }
@@ -249,7 +293,7 @@ const ROCK_LACUNARITY: f64 = 2.3;
 /// campaign clearances, editor placement refusal and orbit gates. Rebasing the
 /// generator at 1.0 would shrink every rock in the game by about four times and
 /// invalidate all of it. So the SHAPE changes here and the SIZE does not.
-const ROCK_BASE: f32 = 4.0;
+pub(super) const ROCK_BASE: f32 = 4.0;
 
 /// How far the surface moves from [`ROCK_BASE`], in the same units.
 ///
@@ -488,12 +532,10 @@ fn seed_stretch(seed: u32) -> Vec3 {
 /// one kind is a field of one rock, which is most of what "repetitive" means
 /// when the silhouettes already differ.
 ///
-/// The same [`SeedStream`] walk [`seed_stretch`] uses, one step further along,
-/// so a seed's proportions and its surface are drawn from the same stream and
-/// neither can accidentally track the other.
+/// The fourth draw of the seed's [`SeedStream`], as it has always been, so a
+/// rock keeps the frame it was drawn in before.
 fn seed_jitter(seed: u32) -> f32 {
     let mut stream = SeedStream::new(seed);
-    // Past the three draws the stretch spends, to the fourth.
     for _ in 0..3 {
         stream.next_u32();
     }

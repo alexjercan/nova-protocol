@@ -18,7 +18,7 @@ use crate::{
     icons::InterfaceIcons,
     map::{MapChartMarkType, MapRuntime},
     pane::{gated_verb, InterfacePaneType},
-    production::{missing_input, ProductionRuntime, SlotStateType},
+    production::{missing_input, slot_cells, ProductionRuntime, SlotStateType},
     rename::{rename_title, RenamePlaceType},
     research::{percent_text, stat_word},
     ships::{mass_text, raise, tonnes, ShipJobFilterType, ShipsRuntime},
@@ -78,6 +78,11 @@ const STOCK_COLUMNS: &[TableColumn] = &[
     TableColumn::new("Have", ColumnWidthType::Px(64.0)).end(),
     TableColumn::new("Weight", ColumnWidthType::Px(84.0)).end(),
 ];
+
+/// The Credits verbs, left to right: name, word, and whether it moves
+/// credits in to the station.
+pub(crate) const CREDIT_VERBS: [(&str, &str, bool); 2] =
+    [(STATIONS_IN, "In", true), (STATIONS_OUT, "Out", false)];
 
 /// Marks the Credits amount row.
 #[derive(Component)]
@@ -236,12 +241,43 @@ fn hint(text: String) -> (Tooltip, Pickable) {
 
 /// The Production running count's tooltip: each research bonus that changes a
 /// slot's batch time, or none.
-fn production_bonus_tip(view: &OwnedView) -> String {
+pub(crate) fn production_bonus_tip(view: &OwnedView) -> String {
     view.production_bonuses
         .iter()
         .map(|(stat, percent)| format!("{} {}", stat_word(*stat), percent_text(*percent)))
         .collect::<Vec<_>>()
         .join("\n")
+}
+
+/// The Production header's count: `1 / 2 running`.
+pub(crate) fn running_line(view: &OwnedView) -> String {
+    let running = view
+        .slots
+        .iter()
+        .filter(|row| row.state == SlotStateType::Running)
+        .count();
+    format!("{running} / {} running", view.slots.len())
+}
+
+/// The Inventory header's fill: `1.2 / 40 t`.
+pub(crate) fn fill_line(view: &OwnedView) -> String {
+    let (used, capacity) = view.hold_g;
+    format!("{} / {} t", tonnes(used), tonnes(capacity))
+}
+
+/// Show in Inventory's gate: it opens the Inventory pane only while docked
+/// at the station.
+pub(crate) fn show_inventory_gate(view: &OwnedView) -> VerbGate {
+    if view.docked {
+        VerbGate::Ready
+    } else {
+        VerbGate::Disabled
+    }
+}
+
+/// A worker's Fee cell: the fee per run, `1,200`, or `-` with no job.
+pub(crate) fn worker_fee(fee: Option<(u64, bool)>) -> String {
+    fee.map_or_else(|| "-".to_string(), |(fee, _)| cr_digits(fee))
 }
 
 /// Credits: the station's balance in the head, the amount row, In and Out.
@@ -281,35 +317,31 @@ fn spawn_credits(panel: &mut ChildSpawnerCommands, view: &OwnedView, amount: u32
                 },
             )
             .with_children(|row| {
-                for (name, label, inward) in
-                    [(STATIONS_IN, "In", true), (STATIONS_OUT, "Out", false)]
-                {
-                    let gate = if (inward && picker.can_in(amount))
-                        || (!inward && picker.can_out(amount))
-                    {
-                        VerbGate::Ready
-                    } else {
-                        VerbGate::Disabled
-                    };
+                for (name, label, inward) in CREDIT_VERBS {
                     let station = station.clone();
-                    gated_verb(row, name.to_string(), ButtonSpec::control(label), gate)
-                        .insert(CreditsVerb(inward))
-                        .observe(
-                            move |_activate: On<Activate>,
-                                  q_row: Query<&Amount, With<CreditsRow>>,
-                                  mut writer: MessageWriter<StationLedgerCommand>,
-                                  cue: Click| {
-                                let Ok(amount) = q_row.single() else {
-                                    return;
-                                };
-                                let moved = i64::from(amount.value);
-                                writer.write(StationLedgerCommand::Transfer {
-                                    station: station.clone(),
-                                    credits_cr: if inward { moved } else { -moved },
-                                });
-                                click(cue);
-                            },
-                        );
+                    gated_verb(
+                        row,
+                        name.to_string(),
+                        ButtonSpec::control(label),
+                        picker.gate(inward, amount),
+                    )
+                    .insert(CreditsVerb(inward))
+                    .observe(
+                        move |_activate: On<Activate>,
+                              q_row: Query<&Amount, With<CreditsRow>>,
+                              mut writer: MessageWriter<StationLedgerCommand>,
+                              cue: Click| {
+                            let Ok(amount) = q_row.single() else {
+                                return;
+                            };
+                            let moved = i64::from(amount.value);
+                            writer.write(StationLedgerCommand::Transfer {
+                                station: station.clone(),
+                                credits_cr: if inward { moved } else { -moved },
+                            });
+                            click(cue);
+                        },
+                    );
                 }
             });
     });
@@ -348,16 +380,7 @@ pub(crate) fn sync_station_credits(
         }
     }
     for (mut gate, verb) in &mut q_verbs {
-        let ready = if verb.0 {
-            picker.can_in(amount)
-        } else {
-            picker.can_out(amount)
-        };
-        let want = if ready {
-            VerbGate::Ready
-        } else {
-            VerbGate::Disabled
-        };
+        let want = picker.gate(verb.0, amount);
         if *gate != want {
             *gate = want;
         }
@@ -369,11 +392,6 @@ pub(crate) fn sync_station_credits(
 /// credits.
 fn spawn_production(panel: &mut ChildSpawnerCommands, view: &OwnedView, icons: &InterfaceIcons) {
     let station = view.id.clone();
-    let running = view
-        .slots
-        .iter()
-        .filter(|row| row.state == SlotStateType::Running)
-        .count();
     panel.spawn(block()).with_children(|block| {
         spawn_block_header(block, "Production", "", |slot| {
             slot.spawn((
@@ -383,10 +401,7 @@ fn spawn_production(panel: &mut ChildSpawnerCommands, view: &OwnedView, icons: &
                 },
                 hint(production_bonus_tip(view)),
             ))
-            .with_child(dim_line(format!(
-                "{running} / {} running",
-                view.slots.len()
-            )));
+            .with_child(dim_line(running_line(view)));
             let station = station.clone();
             gated_verb(
                 slot,
@@ -412,10 +427,11 @@ fn spawn_production(panel: &mut ChildSpawnerCommands, view: &OwnedView, icons: &
                 if row.recipe.is_none() {
                     entity.insert(TableRow { muted: true });
                 }
+                let (number, recipe_word) = slot_cells(row);
                 entity.with_children(|cells| {
                     cells
                         .spawn(table_cell(&cols[0]))
-                        .with_child(cell_text((row.key.slot + 1).to_string(), CellInkType::Dim));
+                        .with_child(cell_text(number, CellInkType::Dim));
                     cells
                         .spawn(table_cell(&cols[1]))
                         .with_children(|cell| match &row.recipe {
@@ -424,10 +440,10 @@ fn spawn_production(panel: &mut ChildSpawnerCommands, view: &OwnedView, icons: &
                                     icons.item_categories.icon(recipe.category),
                                     recipe.category.tone(),
                                 ));
-                                cell.spawn(cell_text(recipe.name.clone(), CellInkType::Body));
+                                cell.spawn(cell_text(recipe_word.to_string(), CellInkType::Body));
                             }
                             None => {
-                                cell.spawn(cell_text("Empty", CellInkType::Dim));
+                                cell.spawn(cell_text(recipe_word.to_string(), CellInkType::Dim));
                             }
                         });
                     cells
@@ -461,7 +477,6 @@ fn spawn_inventory(panel: &mut ChildSpawnerCommands, view: &OwnedView, icons: &I
     } else {
         used as f32 / capacity as f32
     };
-    let docked = view.docked;
     panel.spawn(block()).with_children(|block| {
         spawn_block_header(block, "Inventory", "", |slot| {
             slot.spawn(Node {
@@ -470,20 +485,12 @@ fn spawn_inventory(panel: &mut ChildSpawnerCommands, view: &OwnedView, icons: &I
                 ..default()
             })
             .with_child(bar(fill, UiColorType::Text));
-            slot.spawn(dim_line(format!(
-                "{} / {} t",
-                tonnes(used),
-                tonnes(capacity)
-            )));
+            slot.spawn(dim_line(fill_line(view)));
             gated_verb(
                 slot,
                 STATIONS_SHOW_INVENTORY.to_string(),
                 ButtonSpec::row("Show in Inventory"),
-                if docked {
-                    VerbGate::Ready
-                } else {
-                    VerbGate::Disabled
-                },
+                show_inventory_gate(view),
             )
             .observe(open_pane(InterfacePaneType::Inventory));
         });
@@ -571,24 +578,25 @@ fn spawn_ships(panel: &mut ChildSpawnerCommands, view: &OwnedView) {
                     cells
                         .spawn(table_cell(&cols[1]))
                         .with_child(state_chip(state, *chip));
-                    cells
-                        .spawn(table_cell(&cols[2]))
-                        .with_children(|cell| match *fee {
+                    cells.spawn(table_cell(&cols[2])).with_children(|cell| {
+                        let figure = worker_fee(*fee);
+                        match *fee {
                             // As the Ships table writes a worker's fee.
-                            Some((fee, true)) => {
+                            Some((_, true)) => {
                                 cell.spawn(text_toned(
-                                    cr_digits(fee),
+                                    figure,
                                     TextRole::Value,
                                     UiColorType::Danger,
                                 ));
                             }
-                            Some((fee, false)) => {
-                                cell.spawn(cell_text(cr_digits(fee), CellInkType::Body));
+                            Some((_, false)) => {
+                                cell.spawn(cell_text(figure, CellInkType::Body));
                             }
                             None => {
-                                cell.spawn(cell_text("-", CellInkType::Dim));
+                                cell.spawn(cell_text(figure, CellInkType::Dim));
                             }
-                        });
+                        }
+                    });
                 });
             }
         });

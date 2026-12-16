@@ -481,24 +481,13 @@ mod smoke {
         );
     }
 
-    /// At WAYSTATION (T2) Steel is listed with T2 in its hover.
+    /// At WAYSTATION (T2) Steel is listed.
     fn assert_t2_rows(world: &mut World) {
         assert!(
             listed(world, STEEL_RECIPE),
             "crafting_tree: Steel listed at T2"
         );
-        let name = row(STEEL_RECIPE);
-        let steel = world
-            .query::<(&Name, &nova_ui::prelude::TooltipCard)>()
-            .iter(world)
-            .find(|(each, _)| each.as_str() == name)
-            .map(|(_, hover)| hover.blocks[0].tag.clone())
-            .unwrap_or_default();
-        assert_eq!(
-            steel, "T2",
-            "crafting_tree: the Steel row's hover reads its tier"
-        );
-        info!("crafting_tree: PASS at T2 Steel is listed: {steel:?}");
+        info!("crafting_tree: PASS at T2 Steel is listed");
     }
 
     fn assert_t2_steel_make(world: &mut World) {

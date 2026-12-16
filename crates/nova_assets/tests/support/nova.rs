@@ -458,6 +458,7 @@ job frontier/raider_bounty {
 start_role frontier/hunter {
   name = "Frontier Hunter"
   icon = star
+  difficulty = 1
   description = "Hunt frontier raiders."
   lore = "The belt has a long memory."
   ship = base/courier

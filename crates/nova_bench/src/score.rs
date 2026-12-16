@@ -102,10 +102,10 @@ fn end_row(end: &Value) -> Option<String> {
         ),
         None => "manual".into(),
     };
-    let nearest = |list: &Value, key: &str| -> Option<String> {
+    let nearest = |list: &Value, name: &str, key: &str| -> Option<String> {
         list.as_array()?
             .iter()
-            .filter_map(|item| Some((item["id"].as_str()?, item[key].as_f64()?)))
+            .filter_map(|item| Some((item[name].as_str()?, item[key].as_f64()?)))
             .min_by(|a, b| a.1.total_cmp(&b.1))
             .map(|(id, range)| format!("{id} {range:.0} m"))
     };
@@ -113,13 +113,13 @@ fn end_row(end: &Value) -> Option<String> {
     if let Some(well) = end["gravity_well"].as_str() {
         parts.push(format!("well {well}"));
     }
-    if let Some(body) = nearest(&end["bodies"], "surface_m") {
+    if let Some(body) = nearest(&end["bodies"], "code", "surface_m") {
         parts.push(format!("body {body}"));
     }
-    if let Some(beacon) = nearest(&end["beacons"], "distance_m") {
+    if let Some(beacon) = nearest(&end["beacons"], "label", "distance_m") {
         parts.push(format!("beacon {beacon}"));
     }
-    if let Some(contact) = nearest(&end["contacts"], "distance_m") {
+    if let Some(contact) = nearest(&end["contacts"], "code", "distance_m") {
         parts.push(format!("contact {contact}"));
     }
     if end["docking"]["docked"] == true {
@@ -146,10 +146,10 @@ fn list(value: &Value) -> Vec<Value> {
 /// grading a goal, not by the pilot.
 pub fn end_state(view: &Value) -> Value {
     let me = &view["me"];
-    let ranges = |list: &[Value], keys: &[&str]| -> Vec<Value> {
+    let ranges = |list: &[Value], name: &str, keys: &[&str]| -> Vec<Value> {
         list.iter()
             .map(|item| {
-                let mut record = json!({ "id": item["id"] });
+                let mut record = json!({ name: item[name] });
                 for key in keys {
                     if !item[*key].is_null() {
                         record[*key] = item[*key].clone();
@@ -166,9 +166,9 @@ pub fn end_state(view: &Value) -> Value {
         "speed_mps": me["speed_mps"],
         "travel_lock": me["travel_lock"],
         "docking": me["docking"],
-        "contacts": ranges(&list(&view["contacts"]), &["distance_m", "defeated"]),
-        "beacons": ranges(&list(&view["beacons"]), &["distance_m"]),
-        "bodies": ranges(&bodies_of(view), &["surface_m", "radius_m"]),
+        "contacts": ranges(&list(&view["contacts"]), "code", &["distance_m", "wreck"]),
+        "beacons": ranges(&list(&view["beacons"]), "label", &["distance_m"]),
+        "bodies": ranges(&bodies_of(view), "code", &["surface_m", "radius_m"]),
     })
 }
 
@@ -192,8 +192,10 @@ pub struct Scorer {
 }
 
 impl Scorer {
-    /// Fold one snapshot in. Order matters: the first call sets the baseline
-    /// nothing is diffed against.
+    /// Fold one raw snapshot in: a channel line's `diagnostics`, never its
+    /// `player` view - kills are scored by scenario id and allegiance, which
+    /// the player view does not carry. Order matters: the first call sets
+    /// the baseline nothing is diffed against.
     pub fn observe(&mut self, snapshot: &Value) {
         let mission = &snapshot["mission"];
         let outcome = mission["outcome"]["kind"].as_str().map(str::to_lowercase);
@@ -380,17 +382,17 @@ mod tests {
     fn the_end_row_names_the_helm_and_the_nearest_things() {
         let view = json!({
             "me": {
-                "autopilot": { "engaged": { "action": "Orbit", "target": "planetoid", "phase": "Hold" }, "completed": null },
-                "gravity_well": "planetoid", "speed_mps": 41.2, "travel_lock": null
+                "autopilot": { "engaged": { "action": "Orbit", "target": "PLN-1", "phase": "Hold" }, "completed": null },
+                "gravity_well": "PLN-1", "speed_mps": 41.2, "travel_lock": null
             },
-            "contacts": [{ "id": "derelict", "distance_m": 2400.0, "defeated": false, "bearing_deg": [1, 2] }],
-            "beacons": [{ "id": "work_mark", "distance_m": 5000.5 }],
+            "contacts": [{ "code": "NEU-1", "distance_m": 2400.0, "wreck": true, "bearing_deg": [1, 2] }],
+            "beacons": [{ "label": "WORK MARK", "distance_m": 5000.5 }],
             "bodies": {
-                "near": [{ "id": "planetoid", "surface_m": 812.0, "radius_m": 633.0 }],
+                "near": [{ "code": "PLN-1", "surface_m": 812.0, "radius_m": 633.0 }],
                 "in_the_way": [],
                 "groups": [{
                     "key": "5-10km.bow", "count": 1,
-                    "bodies": [{ "id": "rock_small", "surface_m": 6000.0, "radius_m": 60.0 }]
+                    "bodies": [{ "code": "AST-4", "surface_m": 6000.0, "radius_m": 60.0 }]
                 }]
             }
         });
@@ -399,7 +401,7 @@ mod tests {
         assert!(end["contacts"][0].get("bearing_deg").is_none());
         assert_eq!(
             end_row(&end).unwrap(),
-            "helm Orbit planetoid (Hold), well planetoid, body planetoid 812 m, beacon work_mark 5000 m, contact derelict 2400 m"
+            "helm Orbit PLN-1 (Hold), well PLN-1, body PLN-1 812 m, beacon WORK MARK 5000 m, contact NEU-1 2400 m"
         );
         assert_eq!(end_row(&Value::Null), None);
         let manual = end_state(&json!({ "me": { "autopilot": { "engaged": null } } }));

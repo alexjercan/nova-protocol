@@ -7,11 +7,9 @@
 //! readable in one frame: does a kind read as its own material, and do two
 //! rocks OF a kind read as two rocks.
 //!
-//! The `plain` column is the control, not a fifth rock: every kind knob is off,
-//! the per-body frame jitter included, so it is the surface as it was drawn
-//! before kinds existed - the before picture, standing in the after picture's
-//! own lighting. Its three rows differ only in silhouette, which is the point:
-//! that is how much variety a field of rocks used to have.
+//! The `plain` column samples the stock image without tint or seed jitter.
+//! The other columns use the stock faceted paint on the same production
+//! shapes and under the same lighting.
 //!
 //! Hand-run (WASD + mouse free-fly):
 //! ```text
@@ -188,10 +186,9 @@ const GRID_VIEW: (Meters3, Meters3) = (Meters3::new(0.0, 0.0, 760.0), Meters3::n
 
 /// The closeups, in shot order: where to stand, what to look at, and the file.
 ///
-/// Each answers one question. The control beside ordinary stone, and then each
-/// of them alone and filling the frame, is the before and after of both faults
-/// at once - the repeat and the flatness. Metal beside ice is whether two kinds
-/// read as two materials rather than as two tints.
+/// Compare the texture control with stock paint at matched range and close up.
+/// The metal and ice pair checks whether the two kinds read as different
+/// materials rather than different tints.
 #[cfg(feature = "debug")]
 const CLOSEUPS: [(Meters3, Meters3, &str); 4] = [
     (
@@ -204,8 +201,7 @@ const CLOSEUPS: [(Meters3, Meters3, &str); 4] = [
         Meters3::new(100.0, 0.0, 0.0),
         "asteroid-kinds-metal-vs-ice.png",
     ),
-    // Close enough that one body fills the frame, which is the only distance
-    // at which a tile repeat can be judged at all.
+    // Frame each surface closely enough to compare the grain and paint bands.
     (
         Meters3::new(-400.0, 0.0, 260.0),
         Meters3::new(-400.0, 0.0, 0.0),

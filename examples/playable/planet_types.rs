@@ -224,6 +224,7 @@ fn load_scene(
     game_assets: Res<GameAssets>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<PlanetSurfaceMaterial>>,
+    mut atmospheres: ResMut<Assets<PlanetAtmosphereMaterial>>,
 ) {
     commands.trigger(LoadScenario(planet_stage(&game_assets)));
 
@@ -238,6 +239,7 @@ fn load_scene(
         &mut commands,
         &mut meshes,
         &mut materials,
+        &mut atmospheres,
         &types,
         TYPE_ROW_Y,
         |surface| format!("{} - seed {}", surface.planet_type.name(), surface.seed),
@@ -251,6 +253,7 @@ fn load_scene(
         &mut commands,
         &mut meshes,
         &mut materials,
+        &mut atmospheres,
         &seeds,
         SEED_ROW_Y,
         |surface| format!("seed {}", surface.seed),
@@ -296,6 +299,7 @@ fn spawn_row(
     commands: &mut Commands,
     meshes: &mut Assets<Mesh>,
     materials: &mut Assets<PlanetSurfaceMaterial>,
+    atmospheres: &mut Assets<PlanetAtmosphereMaterial>,
     configs: &[PlanetConfig],
     height: f32,
     label: impl Fn(&PlanetSurface) -> String,
@@ -306,18 +310,18 @@ fn spawn_row(
         let position = Meters3::new((index as f32 - offset) * ROW_SPACING, height, 0.0);
         // Engine boundary: a Bevy transform is world units, and the unit-space
         // mesh is scaled to the authored radius here.
-        let subject = commands
-            .spawn((
-                Mesh3d(meshes.add(visual.mesh)),
-                MeshMaterial3d(materials.add(visual.material)),
-                Transform::from_translation(position.to_engine())
-                    .with_scale(Vec3::splat(config.radius.to_engine())),
-            ))
-            .id();
+        let title = label(&visual.surface);
+        let mut subject = commands.spawn((
+            Transform::from_translation(position.to_engine())
+                .with_scale(Vec3::splat(config.radius.to_engine())),
+            Visibility::Inherited,
+        ));
+        visual.insert(&mut subject, meshes, materials, atmospheres);
+        let subject = subject.id();
         compare::spawn_subject_label(
             commands,
             subject,
-            &label(&visual.surface),
+            &title,
             Vec3::Y * (config.radius.to_engine() * 1.4),
         );
     }
@@ -366,6 +370,7 @@ fn redraw_focus(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<PlanetSurfaceMaterial>>,
+    mut atmospheres: ResMut<Assets<PlanetAtmosphereMaterial>>,
     q_focus: Query<Entity, With<FocusPlanet>>,
     mut q_readout: Query<&mut Text, With<compare::FocusReadout>>,
 ) {
@@ -376,10 +381,11 @@ fn redraw_focus(
     let visual = PlanetVisual::build(&entry.config, FOCUS_SUBDIVISIONS);
 
     for focus in &q_focus {
-        commands.entity(focus).insert((
-            Mesh3d(meshes.add(visual.mesh.clone())),
-            MeshMaterial3d(materials.add(visual.material.clone())),
-        ));
+        let mut subject = commands.entity(focus);
+        subject.despawn_related::<Children>();
+        visual
+            .clone()
+            .insert(&mut subject, &mut meshes, &mut materials, &mut atmospheres);
     }
     for mut text in &mut q_readout {
         **text = format!(

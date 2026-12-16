@@ -27,10 +27,11 @@ use crate::{
         amount_row, button, chip,
         fixtures::themed_app,
         metrics::{CONTROL_H, ROW_H, TAG_H},
-        recipe_card, tag, text_field, verb_row, Amount, AmountChanged, AmountField, AmountMax,
-        AmountSlider, AmountSpec, AmountTop, ButtonSpec, GateTagOf, RecipeNeed, RecipeOut,
-        RecipeSpec, RecipeTallyType, RowAlign, Short, TextFieldSpec, TextFieldValue, Tooltip,
-        VerbGate,
+        recipe_card, tag, text_field,
+        text_field::TextFieldDisplay,
+        verb_row, Amount, AmountChanged, AmountField, AmountMax, AmountSlider, AmountSpec,
+        AmountTop, ButtonSpec, GateTagOf, RecipeNeed, RecipeOut, RecipeSpec, RecipeTallyType,
+        RowAlign, Short, TextFieldSpec, TextFieldValue, ThemedText, Tooltip, VerbGate,
     },
     NovaUiPlugin,
 };
@@ -428,6 +429,7 @@ fn a_top_under_the_least_marks_the_row_short() {
 /// A row the caller turns short at `0 / 0` holds 0 in its field over many
 /// frames: the slider value the row writes itself is not a player move, so
 /// nothing clamps it back to the least and the field never flickers to 1.
+/// When stock returns, the field and suffix repaint in the same update.
 #[test]
 fn a_row_turned_short_at_zero_holds_zero_and_fires_nothing() {
     let (mut app, row, fired, _) = amount_fixture(3, 1, 6);
@@ -453,6 +455,26 @@ fn a_row_turned_short_at_zero_holds_zero_and_fires_nothing() {
         0,
         "the caller's write is not a move"
     );
+
+    let display = part::<TextFieldDisplay>(&mut app);
+    let top = part::<AmountTop>(&mut app);
+    *app.world_mut().get_mut::<Amount>(row).unwrap() = Amount {
+        value: 1,
+        min: 1,
+        max: 8,
+    };
+    app.update();
+    assert_eq!(
+        app.world().get::<Text>(display).unwrap().0,
+        "1",
+        "the field paints the new amount in the same update"
+    );
+    assert_eq!(top_text(&mut app), "/ 8");
+    assert_eq!(
+        app.world().get::<ThemedText>(top).unwrap().color,
+        UiColorType::TextSecondary
+    );
+    assert_eq!(fired.load(Ordering::SeqCst), 0, "restocking is not a move");
 }
 
 /// A typed amount past the range lands on its edge, the field is rewritten to

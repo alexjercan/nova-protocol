@@ -67,7 +67,7 @@ section base/solar_panel_section {
 
 section base/capital_bulkhead_section {
   name = "Capital Bulkhead"
-  description = "A reinforced hull section at half again the health and mass."
+  description = "A reinforced hull section at half again the integrity and mass."
   health = 300
   density = 1.5
   collider = cuboid(1, 1, 1)

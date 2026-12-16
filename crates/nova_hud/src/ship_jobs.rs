@@ -2,8 +2,7 @@
 //! job is the front one, how far it has run, its tone, and the glyph that
 //! names its kind.
 //!
-//! A ship can run a rescue call, a consumable, repair jobs, a craft queue and
-//! a hull strip at once. The speed chip shows one of them as an icon in a
+//! A ship can run several jobs at once. The speed chip shows one as an icon in a
 //! progress ring and counts the rest as `+n`; [`pick_ship_job`] is that rule.
 //! The glyphs are white masks drawn once at startup and tinted by the theme
 //! where they are shown, like the interface's icons, so a theme change never
@@ -36,20 +35,23 @@ pub enum ShipJobType {
     Craft,
     /// A whole-hull strip of a docked wreck.
     Strip,
+    /// A refurbishment of a docked wreck, shown on the paying ship.
+    Refurbish,
 }
 
 impl ShipJobType {
     /// Every kind, in the order [`ShipJobGlyphs`] stores its mask.
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 6] = [
         Self::Rescue,
         Self::Kit,
         Self::Repair,
         Self::Craft,
         Self::Strip,
+        Self::Refurbish,
     ];
 
     /// The pick order: a rescue call, then a consumable, then the repair
-    /// jobs in their start order, then the craft queue, then a strip.
+    /// jobs in their start order, then the craft queue, strip and refurbishment.
     fn rank(self) -> u8 {
         match self {
             Self::Rescue => 0,
@@ -57,12 +59,13 @@ impl ShipJobType {
             Self::Repair => 2,
             Self::Craft => 3,
             Self::Strip => 4,
+            Self::Refurbish => 5,
         }
     }
 
     /// The glyph: a bar over a dot for a rescue call, a dot for a
     /// consumable, a plus for a repair, a diamond for a craft step and three
-    /// cuts for a strip. Each fits inside the job ring.
+    /// cuts for a strip. An up arrow marks refurbishment. Each fits inside the job ring.
     fn coverage(self, p: Vec2, px: f32) -> f32 {
         // The mockup's 14 px icon box: one unit is 7 px, the ring's inner
         // edge sits at about 5 px, and each glyph keeps inside 3 px.
@@ -104,6 +107,13 @@ impl ShipJobType {
                     u(1.3),
                 );
                 solid(long.min(high).min(low), px)
+            }
+            Self::Refurbish => {
+                let tip = Vec2::new(0.0, u(-3.0));
+                let stem = segment(p, tip, Vec2::new(0.0, u(3.0)), u(1.3));
+                let left = segment(p, tip, Vec2::new(u(-2.2), u(-0.5)), u(1.3));
+                let right = segment(p, tip, Vec2::new(u(2.2), u(-0.5)), u(1.3));
+                solid(stem.min(left).min(right), px)
             }
         }
     }
@@ -237,8 +247,8 @@ mod tests {
     }
 
     /// The front job is a rescue call over a consumable, over the repair
-    /// jobs, over the craft queue, over a strip, whatever order they are
-    /// listed in; every other job is counted.
+    /// jobs, over the craft queue, strip and refurbishment, whatever order
+    /// they are listed in; every other job is counted.
     #[test]
     fn the_front_job_follows_the_pick_order_and_counts_the_rest() {
         let strip = RunningShipJob {
@@ -246,6 +256,7 @@ mod tests {
             ..job(ShipJobType::Strip, 0.4)
         };
         let all = [
+            job(ShipJobType::Refurbish, 0.6),
             strip,
             job(ShipJobType::Craft, 0.3),
             job(ShipJobType::Repair, 0.2),
@@ -261,6 +272,7 @@ mod tests {
             (ShipJobType::Repair, ShipJobToneType::Plain),
             (ShipJobType::Craft, ShipJobToneType::Plain),
             (ShipJobType::Strip, ShipJobToneType::Held),
+            (ShipJobType::Refurbish, ShipJobToneType::Plain),
         ];
         for (dropped, (kind, tone)) in expected.into_iter().enumerate() {
             let running: Vec<_> = all[..all.len() - dropped].to_vec();

@@ -1,5 +1,5 @@
 //! notice_column_sandbox: read the HUD notice column under the objective
-//! stack: a sector line, a completed objective struck through, a pickup, a
+//! stack: a MATCH refusal, a completed objective struck through, a pickup, a
 //! goal line, and the cap of three.
 //!
 //! The player's hull is the tender from `shared/docking_pair.rs`, alone in a
@@ -9,14 +9,14 @@
 //!
 //! | Key | Event | Line |
 //! | - | - | - |
-//! | `1` | the open world's sector crossing into (4, -2, 0) | `SECTOR (4, -2, 0)` and a dim `- FIRST VISIT` tail |
+//! | `1` | a MATCH press with no target | `MATCH: NO TARGET` |
 //! | `2` | the first objective completes | `DELIVER 20 IRON ORE TO HOME`, amber, struck through |
 //! | `3` | the intake takes 4 iron ore, to 16 aboard | `+ 4`, the raw icon and `IRON ORE (16)` |
 //! | `4` | the role goal's first step reads met | `GOAL-1 done: hand in`, amber |
 //! | `5` | a `DOCK` press with nothing in reach | `DOCK: TOO FAR` |
 //!
-//! THE EVENTS ARE DISCLOSED FIXTURE STATE: no cell is crossed, no canister
-//! flies and no goal runs. `2` completes the objective the way a scenario
+//! THE EVENTS ARE DISCLOSED FIXTURE STATE: no MATCH runs, no canister flies
+//! and no goal runs. `2` completes the objective the way a scenario
 //! handler does. What to do: press `1`, `2` and `3`, and read the three
 //! lines under the held chip, oldest first. Press `4`: the pickup goes first
 //! even though older text notices still show. Each line holds 4 s and fades.
@@ -40,7 +40,6 @@ mod docking_pair;
 use bevy::prelude::*;
 use diagnostics::{DiagnosticsPanel, DiagnosticsSystems};
 use nova_protocol::{nova_debug::diagnostics, prelude::*};
-use nova_world::prelude::SectorCrossed;
 
 /// The player's ship name.
 const PLAYER_NAME: &str = "Tender";
@@ -52,8 +51,6 @@ const DONE_MESSAGE: &str = "Deliver 20 iron ore to Home";
 /// The objective whose chip the stack holds.
 const HELD_ID: &str = "hold";
 const HELD_MESSAGE: &str = "Hold station and read the column";
-/// The cell `1` crosses into.
-const SECTOR: SectorCoord = SectorCoord::new(4, -2, 0);
 /// What `3` takes.
 const PICKUP_COUNT: u32 = 4;
 const PICKUP_HOLD_TOTAL: u32 = 16;
@@ -139,12 +136,9 @@ fn player(world: &World) -> Option<Entity> {
         .and_then(|mut query| query.iter(world).next())
 }
 
-/// `1`: the open world's observer crossed into [`SECTOR`].
-fn cross_the_sector(world: &mut World) {
-    world.write_message(SectorCrossed {
-        from: SectorCoord::ORIGIN,
-        to: SECTOR,
-    });
+/// `1`: a MATCH press found no target.
+fn press_match_without_target(world: &mut World) {
+    world.write_message(MatchRefusal(MatchRefusalType::NoTarget));
 }
 
 /// `2`: the first objective completes, as a scenario handler completes it.
@@ -192,7 +186,7 @@ fn press_dock_too_far(world: &mut World) {
 /// The keys raise the events in the table at the top of the file.
 fn read_the_keys(world: &mut World) {
     let keys: [(KeyCode, fn(&mut World)); 5] = [
-        (KeyCode::Digit1, cross_the_sector),
+        (KeyCode::Digit1, press_match_without_target),
         (KeyCode::Digit2, complete_the_objective),
         (KeyCode::Digit3, take_the_ore),
         (KeyCode::Digit4, meet_the_goal_step),
@@ -215,7 +209,7 @@ fn draw_the_column(world: &mut World) {
     for line in lines {
         panel.line(format!("{:?} at {:.1} s", line.line, line.age_secs));
     }
-    panel.hint("1", "sector crossing");
+    panel.hint("1", "MATCH without a target");
     panel.hint("2", "complete the objective");
     panel.hint("3", "take 4 iron ore");
     panel.hint("4", "goal step met");
@@ -434,17 +428,17 @@ mod smoke {
 
     /// The smoke walk. Inert unless `NOVA_AUTOPILOT` is set.
     pub(super) fn script() -> AutopilotPlugin<GameStates> {
-        let sector = format!("SECTOR {SECTOR} - FIRST VISIT");
+        let refusal = "MATCH: NO TARGET".to_string();
         let done = DONE_MESSAGE.to_uppercase();
         let pickup = format!("+ {PICKUP_COUNT} IRON ORE ({PICKUP_HOLD_TOTAL})");
         let goal = "GOAL-1 done: hand in".to_string();
         let column = [
-            (Some(HudNoticeType::Plain), sector.clone()),
+            (Some(HudNoticeType::Plain), refusal.clone()),
             (Some(HudNoticeType::ObjectiveDone), done.clone()),
             (None, pickup),
         ];
         let capped = [
-            (Some(HudNoticeType::Plain), sector),
+            (Some(HudNoticeType::Plain), refusal),
             (Some(HudNoticeType::ObjectiveDone), done),
             (Some(HudNoticeType::Job), goal),
         ];
@@ -464,8 +458,8 @@ mod smoke {
             .add()
             // One event a beat, as the keys raise them: posters on the
             // same frame join in their systems' order, not in this one.
-            .step("notice column sandbox: cross the sector")
-            .on_enter(cross_the_sector)
+            .step("notice column sandbox: MATCH without a target")
+            .on_enter(press_match_without_target)
             .until(when(|world| hud_notice_lines(world).len() == 1))
             .deadline(BEAT_SECS)
             .add()
@@ -557,7 +551,7 @@ mod smoke {
                         "GOAL-1 done: hand in".to_string(),
                         "DOCK: TOO FAR".to_string(),
                     ],
-                    "notice_column_sandbox: with no pickup, the refusal pushed the sector line out"
+                    "notice_column_sandbox: with no pickup, the dock refusal pushed the MATCH refusal out"
                 );
                 let alphas: Vec<f32> = drawn(world)
                     .iter()

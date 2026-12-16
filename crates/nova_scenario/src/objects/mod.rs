@@ -13,11 +13,16 @@ pub mod anchor;
 pub mod area;
 /// Asteroid scenario object: mobile noise-generated rocks that feel gravity wells.
 pub mod asteroid;
+/// The drawn rock: faceted body, face paint and the craters its marks draw.
+pub mod asteroid_body;
 /// The signed field behind a carvable rock, and the remesh that follows a hit.
 pub mod asteroid_carve;
+/// How a marked rock is drawn: its body refresh and its chips.
+pub mod asteroid_impact;
 /// What a rock is made of, and the palette and noise knobs that makes it wear.
 pub mod asteroid_kind;
-/// How a rock is textured (triplanar, no UVs) and how its silhouette is shaped.
+/// How a rock is shaded (face paint or triplanar image) and how its
+/// silhouette is shaped (`RockHeight`).
 pub mod asteroid_surface;
 pub mod beacon;
 /// The player's fleet: hired escorts that follow the player ship.
@@ -30,12 +35,14 @@ pub mod parked_hulls;
 /// The authored planet OBJECT: the components a spawned world carries, the
 /// gravity well it becomes, and the plugin that draws it.
 pub mod planet;
-/// The SHAPE of a planetoid and the material that shades it: a signed height
-/// field, the displaced icosphere carrying it, and the banded planet material.
+/// The shared seeded planet visual and its render pipeline.
 pub mod planet_surface;
+mod planet_terrain;
 /// What KIND of world a planetoid is: the authored types, the biomes each may
 /// draw from, and the seeded draw that turns one into the other.
 pub mod planet_type;
+/// Minimum-fit restoration of an existing authored hull.
+pub mod refurbishment;
 /// The SHIP DESIGN content kind: an assembled section list authored once and
 /// spawned by id.
 pub mod ship_design;
@@ -52,10 +59,11 @@ pub mod switch;
 /// Every scenario object submodule's prelude plus `ScenarioObjectsPlugin`.
 pub mod prelude {
     pub use super::{
-        anchor::prelude::*, area::prelude::*, asteroid::prelude::*, asteroid_carve::prelude::*,
-        asteroid_kind::prelude::*, asteroid_surface::prelude::*, beacon::prelude::*,
-        fleet::prelude::*, light::prelude::*, parked_hulls::prelude::*, planet::prelude::*,
-        planet_surface::prelude::*, planet_type::prelude::*, ship_design::prelude::*,
+        anchor::prelude::*, area::prelude::*, asteroid::prelude::*, asteroid_body::prelude::*,
+        asteroid_carve::prelude::*, asteroid_impact::prelude::*, asteroid_kind::prelude::*,
+        asteroid_surface::prelude::*, beacon::prelude::*, fleet::prelude::*, light::prelude::*,
+        parked_hulls::prelude::*, planet::prelude::*, planet_surface::prelude::*,
+        planet_type::prelude::*, refurbishment::prelude::*, ship_design::prelude::*,
         spaceship::prelude::*, start_role::prelude::*, station::prelude::*, switch::prelude::*,
         ScenarioObjectsPlugin,
     };
@@ -89,6 +97,9 @@ impl Plugin for ScenarioObjectsPlugin {
             render: self.render,
         });
         app.add_plugins(asteroid_carve::AsteroidCarvePlugin {
+            render: self.render,
+        });
+        app.add_plugins(asteroid_impact::AsteroidImpactPlugin {
             render: self.render,
         });
         app.add_plugins(planet::PlanetPlugin {

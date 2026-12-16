@@ -76,9 +76,9 @@ a root with no design codes its live sections. Ordinary sector retirement
 and thaw still discard held maps.
 
 A job row shows its section's current code. Repair jobs and SOS calls keep
-the label they recorded for events, reports and HUD notices. After a sector
-thaw and recode, that recorded label can name a different badge. Jobs and SOS
-still act by section id.
+the label they recorded for events and reports. After a sector thaw and
+recode, that recorded label can name a different badge. Jobs and SOS still
+act by section id.
 
 `remember_lost_section_binding` copies a lost section's live input binding
 into the root's `input_mapping` before it despawns, so a rebind the player made
@@ -107,10 +107,10 @@ The Hull pane draws each lost section as a dark, see-through block at its design
 (`nova_interface/src/hull/scene.rs`). Picking one shows its head, and
 `hull_input` eases the orbit pivot onto its design pose at the same radius,
 as for a live pick: `HullOrbit::centered_on` holds the pick as a
-`HullPickType`, a lost one by its design section id. The Rebuild
-block (`nova_interface/src/hull/rebuild.rs`) shows only while the ship is
-docked with a living station, the `StationSiteType::Docked` site. Undocked,
-or docked at a derelict, there is no block and no part is planned. A
+`HullPickType`, a lost one by its design section id. The Rebuild offer
+(`nova_interface/src/hull/rebuild.rs`) shows only while the ship is docked
+with a living station, the `StationSiteType::Docked` site. Undocked or
+docked at a derelict, there is no offer and no part is planned. A
 controlled owned station has no site of its own for Rebuild, only for Refit.
 
 The block is Rebuild, then the recipe card with the price. It plans the
@@ -178,10 +178,16 @@ plates no other job has queued, spends nothing at the start, and at the end of
 each `PLATE_REPAIR_SECS` interval fits one plate by `plan_plate_step`: one
 plate leaves the cargo, `HULL_PLATE_HEALTH` is added. It stops when the section
 is destroyed or disabled, full, or the cargo has no plate. Every end writes one
-`RepairJobEnded` (the HUD notice reads it) and, for a plate job that fitted a
+`RepairJobEnded` and, for a plate job that fitted a
 plate, one `ShipInventoryReport::Repaired` naming every plate (`OnRepaired`).
-`RepairJobCancelRequest` ends a job early; fitted plates stay fitted. A
-cancelled rebuild job (`plan_rebuild_cancel`, shared with a lost-section
+Hull > Sections reads the selected section's job from `ShipRepairJobs`.
+A live section matches by entity; a lost section matches by design id, even
+when undocked. The repair bar reads `RepairJob::progress` and `remaining_secs`;
+a pending Rebuild has no timer. The craft panels read only `ShipCraftQueue`,
+including the craft steps a Rebuild queued.
+
+The selected section's Cancel action sends `RepairJobCancelRequest`. Fitted
+plates stay fitted. A cancelled rebuild job (`plan_rebuild_cancel`, shared with a lost-section
 Remove) ranks its own steps last in `claim_parts`; a labeled
 group another job claims is relabeled to it, and the rest leave the queue
 with their held inputs back in the cargo, never their fees. A world
@@ -285,16 +291,24 @@ while a `Station` step of a recipe the player now holds still waits for a
 station), one step per recipe in the chain, child steps
 first; the queue holds any number of steps. `advance_ship_craft_queues` (`CraftJobSystems`, after
 `RepairJobSystems`, `Update`) runs only the front step on `Time<Virtual>`,
-so the TAB interface holds it. A step turns its held inputs into output per
+so the TAB interface holds it. `CraftSpeed` reads the player's held research
+in either mode. It compounds `CraftTime` with `AmmoTime` only for Ammo outputs.
+A batch saves `elapsed_secs` as unmodified recipe seconds of work. Research
+changes the rate of future work, not the work already done. The view converts
+the remaining work with the current scale. `settle_player_research` runs after
+the craft tick, so a completion changes the rate from the next tick.
+Owned-station Production uses the same calculation with the union of station
+and player research and still compares its banked game seconds with the current
+duration. A step turns its held inputs into output per
 batch; the output gives each step it feeds (`CraftQueueStep::feeds`) the
 units it owes, the earliest queued first, and the rest enters the cargo. A
 batch whose output does not fit waits at its end. A `Station` step waits
 while the ship has no dock at a living station that crafts its recipe
 (`CraftStations::site`); a Load thaws the ship before it rebuilds the
 dock, so a waiting step resumes. The step the player asked for writes one
-`CraftJobEnded` (the HUD notice reads it); `CraftJobCancelRequest` names a
-top step, removes it and every step that feeds it, keeps finished batches
-and refunds the items they hold. The queue is saved as is on
+`CraftJobEnded`; `CraftJobCancelRequest` names a top step, removes it and
+every step that feeds it, keeps finished batches and refunds the items they
+hold. The queue is saved as is on
 the ship's frozen state; a save is refused when its queue fails
 `ShipCraftQueue::faults` (`check_saved_jobs`). Every hull runs its queue,
 ship or station: its craft site (`CraftStations::site`) is the station it is
@@ -443,20 +457,18 @@ only the keys that apply now (`show_pane_input_hints`).
 
 ### Deleting a section
 
-While docked to a living station, the Hull pane's `hull_delete`
-key (Delete) and the panel's Delete button raise `SectionDeleteCommand` for
-the selected live section (`nova_interface/src/hull/delete.rs`).
-`ResolvedSite::plan_delete` refuses, in order: no dock, a dock with no
-Refit, the player's port the dock holds by (`ResolvedSite::port`), a fault
-`remove_build_fault` finds (the add's checks through `refit_build_fault`,
-which can only open lanes, plus the last WORKING flight computer as
-`NoController` and the last WORKING weapon of an armed ship as `LastWeapon`,
-so a dock never hands the neutralize rule a beaten ship:
-`LiveSection::working` reads `SectionInactiveMarker` into
-`RefitPlacedSection::working`, so a collapse-disabled computer, gun or drive
-counts for nothing, the thrust floor reads working drives only, a ship with
-none working may shed its dead ones, and an unarmed ship has no weapon to
-keep; the mass count is not checked), and too little cargo room for the parts.
+While docked to a living station or controlling an owned, living station,
+the Hull pane's `hull_delete` key (Delete) and the panel's Remove button
+raise `SectionDeleteCommand` for the selected live section
+(`nova_interface/src/hull/delete.rs`).
+`ResolvedSite::plan_delete` refuses, in order: no site, a site with no
+Refit, a port holding a dock, a new socket fault found by
+`remove_build_fault`, and too little cargo room for the parts. Remove can
+leave the hull unarmed, without attitude control, or underpowered. It does
+not run Place's thrust-floor or blocked-exit checks.
+`StationSite` reads the controlled ship's dock from `DockedShip`, or the
+controlled station's visitor docks from `StationDocks`. Both read the
+actual port from each `DockingConnection`. The kept berth is not a dock.
 The parts are the strip rule's: `plan_section_yield` at the section's health
 share. `plan_hull_delete` is the one rule the button and the act share. A confirmed delete puts them in the cargo, pushes
 `ShipInventoryReport::Stripped` with the player ship's own id as `hull`
@@ -464,8 +476,14 @@ share. `plan_hull_delete` is the one rule the button and the act share. A confir
 `remove_design_section` (`nova_scenario/src/objects/spaceship.rs`) makes the
 design inline without the section and drops its `input_mapping` entry
 (`remember_lost_section_binding` keeps no binding for an id the design no
-longer holds), then triggers `SectionStripRequest`, which prunes the section's
-mates, lowers the root's pinned health by its pool and despawns it.
+longer holds), then triggers `SectionStripRequest` with cause `Refit`.
+The strip prunes the section's mates, lowers the root's pinned health by its
+pool and despawns it. At despawn `rebase_defeat_for_refit` clears the combat
+history stamp for each last working capability voluntarily removed. If
+disarming switches to the unarmed rule, previously lost thrust does not become
+a new defeat. Inactive spares do not restore these stamps; working
+replacements do. Combat damage, existing defeat, and salvage do not rebase
+this history. Freeze and thaw keep the same combat history fields.
 `reclad_round_removal` (`shell_skin.rs`) observes the same request and
 re-clads only the cells round the hole. No credits move. The per-frame
 `update_hull_delete_verdict` caches what a delete of the selection gives
@@ -475,16 +493,15 @@ dock. A `SectionDeleteRefusal` holds the Delete's `VerbGate` from
 `StripTarget::parts` call at the same health share as an allowed delete and,
 for a split, the sections that would lose the dock: every piece of
 `RefitBuildFaultType::Disconnected { pieces }` but the one holding the docked
-port, or none at a station refitting itself, which holds by no dock. For a
-live section, away from a Refit dock the gate is `Hidden` and the
+port, or none at a station refitting itself, which has no single dock anchor.
+For a live section, away from a Refit site the gate is `Hidden` and the
 Remove block hides with it; a lost section's Remove has its own gate below.
 Otherwise the block has no head and ends in **Remove**, a Danger control, on
 its own row. A recipe card above it (`hull::panel`) takes the
 section's code in and gives the parts back out as `xN` tiles, whether or not
 the removal can go; with no part back there is no card. A refused **Remove**
 is disabled, and only its tooltip names the cause: `Docked port`,
-`Splits ship`, `Sockets`, `Blocked lane`, `Thrust too low`,
-`Last controller`, `Last weapon`, `Too few controllers`, or, for full cargo,
+`Splits ship`, `Sockets`, or, for full cargo,
 `Cargo: <free> free / <need>`. On a split the Hull view outlines the severed
 sections with the refused ghost's Danger material (`update_hull_blocks`) and
 fills them with a translucent Danger fill (`sync_hull_target_face`, the
@@ -548,8 +565,10 @@ what is in cargo now. The block is a grid of action, label, bar and
 figure tracks; every bar shares one track, so the bars are one width. Take
 all stands in the action column of the Cargo row, and Take credits in a
 Credits row with the wreck's balance as its figure (`place_loot_row` moves
-each `LootPart` into its `StripLootSlot`); where the block is hidden, the same
-verbs stand in a row over the lists. Take all
+each `LootPart` into its `StripLootSlot`). At zero balance the row is blank,
+but a passive button footprint keeps the action track and row the same size.
+The balance is drawn without sizing the grid. Where the block is hidden, the
+available verbs stand in a row over the lists. Take all
 writes `TakeAllCommand`: `plan_loot_take` plans
 what fits of every cargo stack in id order, then of every stack in a dead
 station's `StationStorage` (`LootTake::taken_stored`, the player's own
@@ -609,8 +628,8 @@ the wreck's whole `ShipSalvage` pool, planned together by `plan_strip_step`
 and held under `HoldFull` until both fit, end the strip: the job triggers
 `DockingReleaseRequest` for the player and
 despawns the wreck, its cargo, storage and balance empty; a retiring cell freezes
-only the bodies still live in it, so the wreck stays gone. An undock, or a
-dock with another hull, stops the job and keeps what it took. The player's
+only the bodies still live in it, so the wreck stays gone. Stop strip or
+an undock stops the job and keeps what it took. The player's
 saved controls keep the job (`SavedHullStrip`), with its recovery.
 
 Salvage Recovery pays only on this strip, not on Remove or wreck drops.
@@ -628,14 +647,62 @@ the share again and counts only the sections still on the hull. The plan
 (`HullStripPartner::plan`) adds `StripRecovery::plan` of the live sections
 to the parts the block shows.
 
+### Refurbishing a docked wreck
+
+With a live dock to an unowned derelict or neutralized hull, Inventory
+shows Refurbish alongside Strip. The item list shows the whole cost;
+a short quantity reads `have/need`. No credits change hands. The work
+takes 3 game seconds per required item unit
+(`REFURBISHMENT_SECONDS_PER_UNIT` times the summed counts): a ship's
+10-unit minimum takes 30 s, a 7-unit station repair 21 s. The quote, the countdown and a saved remainder use
+this one rule. When you start, close Inventory to let the work run on the
+play clock. The wreck stays unowned until completion. A ship needs a free
+fleet slot: while both are taken, Refurbish reads `FLEET FULL`. Cancel,
+losing materials, undocking, destruction of either hull, or a change to
+the required work stops it without spending parts or repairing the
+wreck. Stop a partial strip before you refurbish. Its yield and its
+prior removals stay.
+
+Refurbish restores the minimum working fit, not a factory hull. A ship
+needs a controller and enough thrust. A station needs a controller and
+serviceable berths. Missing required sections use the inputs of their
+section recipe; needed patches use plates. The `.nova` `consts
+refurbishment` declaration in `assets/base/repairs/base.nova` names the
+commissioning parts; a world without one offers no refurbishment. A ship
+is charged at least `ship_min_units` (10) item units: when its real
+patches and replacements come to fewer, the plan adds one part at a time
+from `ship_basket` (Frame, Panel, Mechanism, Nozzle, then again) until it
+reaches 10. An intact ship pays 3 Frame, 3 Panel, 2 Mechanism and 2
+Nozzle. A larger repair is charged as it is. An intact station takes one
+`station_part` (Frame) to commission; a station with real work pays that
+work alone. Lint and load refuse a commissioning part that is not an item
+a recipe makes. The plan ranks candidate fits by the reference price of
+this whole debit. Unneeded damage, missing weapons, cargo, credits, and
+salvage history stay. The hull keeps its id and ports and drops its
+faction identity.
+
+A claimed ship becomes your own fleet ship, named `Owned ship` until you
+rename it, as a hull a Switch leaves: it follows you, Ships lists it with
+Follow and Hold, and Assign homes it at an owned station. It has no hire,
+fee or contract. A claimed station is an owned station named `Owned
+station`, as a bought one. A held job on the claimed hull keeps its
+objective, reward and hand-in; claiming does not complete it. The hull
+loses its job chip and map job mark, and job cleanup no longer removes it.
+
+Save/Load keeps the remaining work, keyed by both hulls and ports. It
+resumes unpaid only when the dock and the same plan still hold and the
+materials are present. A claimed station opens the usual owner services
+and counts for progression. It gains no public market, stock, credits,
+or workers. Its former workers leave the assignment on their own side
+with their own holds and balances.
+
 ### Parked hulls and Switch
 
-No station sells a ship: a hire (below) is the one way a ship joins the
-player's fleet. The player flies another ship of its own or of its fleet
-only by a Switch. A ship the player owns and does not fly is a fleet escort
-(a hull it left by a Switch, or a worker released from an owned station's
-books), a worker of an owned station (by Assign, or a hull it left by a
-Switch onto that station) or a hull parked at a station port.
+No station sells a ship. A docked wreck can become yours by refurbishment.
+The player flies another ship of its own or of its fleet only by a Switch.
+A ship the player owns and does not fly may be a fleet escort, a worker
+of an owned station, or a hull parked at a station port. A refurbished
+ship starts as a fleet escort.
 
 A design's envelope (`design_envelope`) is
 its section colliders plus, when it wears the derived skin (`ShipSkin`), the

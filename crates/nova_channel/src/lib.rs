@@ -1,13 +1,37 @@
-//! `nova_channel`: the process channel - named inputs on stdin, world
+//! `nova_channel`: the process channel - named inputs on stdin, player-view
 //! snapshots on stdout, against the real headless app.
 //!
 //! One JSON object per line, both directions. Five input lanes (`input`,
-//! `aim`, `text`, `key`, `pointer`) plus the bare-`tick` step instruction;
-//! back comes `nova_probe`'s world snapshot with the channel's own blocks
-//! merged in: `applied` (every consumed line, echoed back with its tick - an
-//! echo, never a verdict: see [`apply::AppliedEntry`]),
-//! `input` (what may be pressed THIS tick) and - inside the snapshot itself -
-//! `ui` (the screen a GUI player sees, as data). THIS module doc is the wire
+//! `aim`, `text`, `key`, `pointer`) plus the bare-`tick` step instruction.
+//! Back comes one snapshot line, schema 2:
+//! `{schema, reason, frame, t_game, applied, input, player, diagnostics?}`.
+//! `applied` echoes every consumed line with its tick - an echo, never a
+//! verdict: see [`apply::AppliedEntry`]. `input` is what may be pressed THIS
+//! tick. `player` is `nova_probe::capture_player_view`: what the HUD, the
+//! Map, the target inset and the Sectors chart show, with other hulls named
+//! by Map code and no other hull's health, scenario id, allegiance or AI
+//! target. While the command modal is up, `player.ui.computer` carries the
+//! prompt and the revealed CRT `scrollback`, oldest first, as `{kind, text}`.
+//! While the TAB interface is open on a pane the run shows, `player.pane`
+//! names it, with its tabs and the inputs that act on it, else it is `null`;
+//! Jobs, Inventory (trade, loot, the Craft list, the picked recipe's
+//! plan), Hull (the badges on screen, the picked section, the parts
+//! table), Ships (the filtered table, the picked ship's verbs, the docked
+//! station's offers), Stations (the docked and owned stations, the picked
+//! station's hub or its Buy station), Production (the owned stations'
+//! slots under the filters, the `+` rows, the picked slot's recipe table or
+//! Stop and card), Research (the tree's drawn chips and links, the Queue
+//! overlay, the player's research or the picked node's verbs), Factions
+//! (the met civilizations under the filter, the picked one's Neighbours and
+//! Ceasefire) and Map (the Local or Sectors view and its controls, the
+//! player's pick as the detail panel prints it, the GOTO destination, Stop
+//! and Go to) carry the rows, verbs, gates, picks and figures the pane
+//! draws, each control by its `ui.targets` name
+//! (`nova_interface::observe`). It still omits the Hull part in hand.
+//! `diagnostics` is `nova_probe::capture_snapshot`, the raw world, present
+//! only under `--channel-diagnostics`; without the flag it is never
+//! captured. The `command` lane takes one Command-shell line; a leading `;`, the key that opens the prompt in game,
+//! is stripped there and never sent as a key. THIS module doc is the wire
 //! reference; `docs/keeping-docs-in-sync.md` routes the crate to
 //! `docs/architecture.md` for the crate map and to `web/src/wiki/commands.md`
 //! for the `command` lane's vocabulary, and deliberately names no second wire
@@ -27,6 +51,29 @@
 //! `--channel <mode>` (debug-only, requires `--norender`): its runner replaces
 //! the `ScheduleRunnerPlugin` one the headless builder set, and its writer
 //! systems pin to fixed schedule slots.
+//!
+//! ## Cheats
+//!
+//! A channel session refuses every cheat command unless it was launched with
+//! `--cheats`: the plugin inserts [`CheatsLockedAtLaunch`], which the
+//! dispatcher checks before arming, for the `command` lane and the CRT prompt
+//! the `text`/`key` lanes can type into alike. `--cheats` arms nothing and
+//! marks nothing; `cheats enable` still does both.
+//!
+//! ## Diagnostics
+//!
+//! `--channel-diagnostics` sets [`NovaChannelPlugin::diagnostics`]. It is
+//! independent of `--cheats`: a referee or a debugger reads `diagnostics`,
+//! a driver that plays reads `player`.
+//!
+//! ## Command scope
+//!
+//! Every channel session, `--cheats` or not, inserts
+//! [`PlayerScopedCommands`]: a ship or station ID resolves only an owned hull,
+//! and a miss or Tab completion lists only owned IDs. `variables`,
+//! `encounters` and `encounter start` are refused. `contacts` and `lock` use
+//! Local map codes, not hull IDs. `lock` refuses a contact out of sensor sight
+//! or a code shared by several contacts.
 #![warn(missing_docs)]
 
 pub mod apply;
@@ -39,6 +86,8 @@ use bevy::{
     time::TimeUpdateStrategy, window::PrimaryWindow,
 };
 use bevy_enhanced_input::prelude::EnhancedInputSystems;
+use nova_command::prelude::PlayerScopedCommands;
+use nova_gameplay::prelude::CheatsLockedAtLaunch;
 
 use crate::{
     apply::{channel_input_writer, channel_pointer_writer, ChannelAck, ChannelFrame},
@@ -78,6 +127,12 @@ pub struct NovaChannelPlugin {
     /// (`AppBuilder::offscreen`) - on the plain headless one there is no GPU
     /// and the screenshots have nothing to read.
     pub record: Option<std::path::PathBuf>,
+    /// `--cheats`: whether cheat commands may run in this session at all.
+    /// `false` locks them for the whole process.
+    pub cheats: bool,
+    /// `--channel-diagnostics`: add the raw world snapshot to every snapshot
+    /// line as `diagnostics`. Independent of [`Self::cheats`].
+    pub diagnostics: bool,
 }
 
 /// The channel's writer systems, for anything that must order against them.
@@ -88,6 +143,10 @@ impl Plugin for NovaChannelPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<ChannelFrame>();
         app.init_resource::<ChannelAck>();
+        app.insert_resource(PlayerScopedCommands);
+        if !self.cheats {
+            app.insert_resource(CheatsLockedAtLaunch);
+        }
 
         // One virtual window buys the whole pointer: picking walks
         // window -> camera -> UI exactly as if a real one existed. A headless
@@ -154,7 +213,11 @@ impl Plugin for NovaChannelPlugin {
         if self.mode == ChannelMode::Step {
             app.insert_resource(TimeUpdateStrategy::ManualDuration(TICK_DT));
         }
-        app.set_runner(channel_runner(self.mode));
+        app.set_runner(channel_runner(
+            self.mode,
+            self.diagnostics
+                .then_some(nova_probe::capture_snapshot as runner::RawCapture),
+        ));
     }
 }
 

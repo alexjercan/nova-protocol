@@ -6,9 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use nova_events::prelude::GeneratedBodyId;
 use nova_gameplay::prelude::*;
 use nova_ui::prelude::StateChipType;
-use nova_world_base::prelude::{
-    batch_seconds, slot_block, SlotBlockType, StationLedger, StationLedgers,
-};
+use nova_world_base::prelude::{slot_block, SlotBlockType, StationLedger, StationLedgers};
 
 use crate::stations::StationsReads;
 
@@ -82,16 +80,18 @@ pub(crate) struct SlotRow {
     pub(crate) missing: Option<String>,
 }
 
-/// A slot's run between settles: it moves each frame, so the table and the
-/// detail write it in place rather than rebuild.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+/// A configured slot's run between settles: the table and detail update
+/// its progress in place while they still show this recipe.
+#[derive(Debug)]
 pub(crate) struct SlotRun {
+    /// The recipe that supplies the batch timing.
+    pub(crate) recipe: RecipeDesignId,
     /// The share of the batch done, 0 to 1.
     pub(crate) progress: f32,
     /// Whole seconds to the batch's end, while it runs.
     pub(crate) left_secs: Option<u32>,
-    /// The batch's duration, while a recipe is set.
-    pub(crate) duration_secs: Option<f32>,
+    /// The batch's timing, including research bonuses.
+    pub(crate) timing: CraftTiming,
 }
 
 /// What a Blocked slot reads beside its State when every input is on hand
@@ -120,7 +120,7 @@ pub(crate) fn slot_rows(
     let mut rows = Vec::new();
     for station in stations {
         for (at, slot) in station.ledger.slots.iter().enumerate() {
-            let recipe = slot.make.as_ref().and_then(|id| recipes.get(id));
+            let recipe = slot.make.as_ref().map(|id| recipes.design(id));
             let (state, missing) =
                 match recipe.map(|recipe| slot_block(recipe, station.hold, items)) {
                     None => (SlotStateType::Idle, None),
@@ -160,17 +160,10 @@ pub(crate) fn slot_run(
     slot: usize,
     now: f64,
     (recipes, items, tree): (&GameRecipes, &GameItems, &GameResearchTree),
-) -> SlotRun {
-    let Some(recipe) = station
-        .ledger
-        .slots
-        .get(slot)
-        .and_then(|each| each.make.as_ref())
-        .and_then(|id| recipes.get(id))
-    else {
-        return SlotRun::default();
-    };
-    let duration = batch_seconds(recipe, &station.set, &station.levels, items, tree) as f32;
+) -> Option<SlotRun> {
+    let recipe = recipes.design(station.ledger.slots[slot].make.as_ref()?);
+    let timing =
+        CraftSpeed::from_research(tree, &station.set, &station.levels).timing(recipe, 1, items);
     let running = slot_block(recipe, station.hold, items).is_none();
     let progress = station.ledger.slot_progress(
         slot,
@@ -178,11 +171,12 @@ pub(crate) fn slot_run(
         now,
         (recipes, items, tree),
     );
-    SlotRun {
+    Some(SlotRun {
+        recipe: recipe.id.clone(),
         progress,
-        left_secs: running.then(|| (duration * (1.0 - progress)).ceil().max(0.0) as u32),
-        duration_secs: Some(duration),
-    }
+        left_secs: running.then(|| (timing.seconds() * f64::from(1.0 - progress)).ceil() as u32),
+        timing,
+    })
 }
 
 /// The name of `item`, or its id when the catalog lacks it.
@@ -255,8 +249,9 @@ pub(crate) fn picked_row(shown: &[&SlotRow], picked: Option<&SlotKey>) -> Option
 /// One input of the picked slot's recipe, with what the station holds.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct NeedView {
+    pub(crate) item: ItemDesignId,
+    /// The item's name.
     pub(crate) name: String,
-    pub(crate) category: ItemCategoryType,
     pub(crate) need: u32,
     pub(crate) have: u32,
 }
@@ -304,7 +299,7 @@ impl StationsReads<'_, '_> {
         }
     }
 
-    /// The run of each slot now, by key.
+    /// The run of each configured slot now, by key.
     pub(crate) fn slot_runs(&self) -> Vec<(SlotKey, SlotRun)> {
         let (Some(recipes), Some(items)) = (self.recipes.as_deref(), self.items.as_deref()) else {
             return Vec::new();
@@ -315,14 +310,15 @@ impl StationsReads<'_, '_> {
         self.station_slots()
             .iter()
             .flat_map(|station| {
-                (0..station.ledger.slots.len()).map(move |slot| {
-                    (
+                (0..station.ledger.slots.len()).filter_map(move |slot| {
+                    let run = slot_run(station, slot, now, (recipes, items, tree))?;
+                    Some((
                         SlotKey {
                             station: station.id.clone(),
                             slot,
                         },
-                        slot_run(station, slot, now, (recipes, items, tree)),
-                    )
+                        run,
+                    ))
                 })
             })
             .collect()
@@ -376,19 +372,17 @@ impl StationsReads<'_, '_> {
 
     /// The detail of `row`.
     pub(crate) fn slot_detail(&self, row: &SlotRow) -> Option<SlotDetail> {
-        let items = self.items.as_deref()?;
         let recipes = self.recipes.as_deref()?;
+        let items = self.items.as_deref()?;
         let station = self.owned_station(&row.key.station)?;
-        let recipe = row.recipe.as_ref().and_then(|each| recipes.get(&each.id));
+        let recipe = row.recipe.as_ref().map(|each| recipes.design(&each.id));
         let needs = recipe.map_or_else(Vec::new, |recipe| {
             recipe
                 .inputs
                 .iter()
                 .map(|(item, need)| NeedView {
+                    item: item.clone(),
                     name: item_name(items, item),
-                    category: items
-                        .get(item)
-                        .map_or(ItemCategoryType::Raw, |design| design.category),
                     need: *need,
                     have: station.hold.count(item),
                 })

@@ -14,6 +14,7 @@ use bevy::{
     ecs::system::{EntityCommands, SystemParam},
     prelude::*,
 };
+use nova_gameplay::prelude::AssetRef;
 use nova_scenario::prelude::*;
 use nova_ship::prelude::*;
 
@@ -34,28 +35,21 @@ pub(crate) struct PreviewArt<'w> {
     meshes: ResMut<'w, Assets<Mesh>>,
     materials: ResMut<'w, Assets<StandardMaterial>>,
     planet_materials: ResMut<'w, Assets<PlanetSurfaceMaterial>>,
+    planet_atmospheres: ResMut<'w, Assets<PlanetAtmosphereMaterial>>,
     asset_server: Res<'w, AssetServer>,
 }
 
-/// The stage's stand-in for a kind's surface: the kind's palette and its
-/// specular, over the authored texture.
-///
-/// Not the shipped shader. A flown rock wears a triplanar
-/// [`AsteroidSurfaceMaterial`] over a noise-carved mesh, and the stage draws a
-/// smooth sphere - but the PALETTE is what tells an ice rock from a carbon one
-/// at a glance, and that is the question the inspector's kind picker asks. A
-/// creator who picks `ice` has to see the rock go pale, or the control is a
-/// text field with extra steps.
-///
-/// [`AsteroidKindLook::kind_mix`] is how far the palette replaces the texture's
-/// own colour, so it is the blend here too: `plain` mixes nothing in and stays
-/// the texture, exactly as it does in the shader.
-///
-/// A kind nobody ships paints MAGENTA, unlit. The lint refuses such a document
-/// and the loader refuses to render it, so a rock that reaches here with an
-/// unknown kind is a file hand-edited past both - and the wrong colour is the
-/// report.
-fn asteroid_preview_material(kind: &AsteroidKindId, texture: Handle<Image>) -> StandardMaterial {
+/// The stage shows the stock palette as a swatch, or tints the authored
+/// image for texture-sampled rocks. Unknown kinds show unlit magenta so the
+/// editor does not hide an error that lint or load will reject.
+fn asteroid_preview_material(
+    kind: &AsteroidKindId,
+    texture: &AssetRef<Image>,
+    image: Handle<Image>,
+) -> StandardMaterial {
+    if let Some(swatch) = asteroid_stock_swatch(kind, texture) {
+        return swatch;
+    }
     let Some(look) = asteroid_kind_look(kind) else {
         return StandardMaterial {
             base_color: Color::srgb(1.0, 0.0, 1.0),
@@ -64,7 +58,7 @@ fn asteroid_preview_material(kind: &AsteroidKindId, texture: Handle<Image>) -> S
         };
     };
     StandardMaterial {
-        base_color_texture: Some(texture),
+        base_color_texture: Some(image),
         base_color: Color::from(
             LinearRgba::WHITE.mix(&look.shade.mix(&look.tint, 0.5), look.kind_mix),
         ),
@@ -121,34 +115,26 @@ pub(crate) fn insert_preview_object(
             let radius = (rock.radius * rock_geometric_factor(seed))
                 .to_engine()
                 .max(MIN_OBJECT_RADIUS);
-            let texture = rock.texture.resolve(&art.asset_server);
-            let material = art
-                .materials
-                .add(asteroid_preview_material(&rock.kind, texture));
+            let image = rock.texture.resolve(&art.asset_server);
+            let material =
+                art.materials
+                    .add(asteroid_preview_material(&rock.kind, &rock.texture, image));
             sphere_body(entity, art, radius, material);
         }
-        // The one preview that is NOT schematic, because for a planet the
-        // look IS the authored value. A creator picks a type and a seed and
-        // has no other way to see what they picked; a flat swatch would show
-        // the type and hide the seed completely, and two seeds of one type are
-        // different worlds. So the stage builds the real surface, just coarser
-        // (see PLANET_EDITOR_SUBDIVISIONS).
-        //
-        // The BODY radius, like the rock above and for the same reason - but
-        // the factor is honest here. A planet's mesh stands `1 + relief` off
-        // its authored radius, a few percent, so the stage draws very nearly
-        // the number the inspector shows.
+        // Type, seed and overrides need a live visual in the editor, not a swatch.
         ScenarioObjectKind::Planet(planet) => {
-            let radius = planet.body_radius().to_engine().max(MIN_OBJECT_RADIUS);
-            let visual = PlanetVisual::build(planet, PLANET_EDITOR_SUBDIVISIONS);
+            let outer = planet.body_radius().to_engine().max(MIN_OBJECT_RADIUS);
+            let factor = 1.0 + planet.relief_fraction();
             entity.insert((
-                Transform::from_scale(Vec3::splat(radius)),
-                Mesh3d(art.meshes.add(visual.mesh)),
-                MeshMaterial3d(art.planet_materials.add(visual.material)),
-                // Unit sphere: avian scales a collider by its transform, and
-                // the scale above already carries the radius.
-                Collider::sphere(1.0),
+                Transform::from_scale(Vec3::splat(outer / factor)),
+                Collider::sphere(factor),
             ));
+            PlanetVisual::build(planet, PLANET_EDITOR_SUBDIVISIONS).insert(
+                entity,
+                &mut art.meshes,
+                &mut art.planet_materials,
+                &mut art.planet_atmospheres,
+            );
         }
         ScenarioObjectKind::Beacon(beacon) => {
             let radius = beacon.radius.to_engine().max(MIN_OBJECT_RADIUS);
@@ -327,7 +313,9 @@ mod tests {
     fn every_kind_paints_the_stage_a_different_body() {
         let painted: Vec<StandardMaterial> = ASTEROID_KINDS
             .iter()
-            .map(|kind| asteroid_preview_material(&(*kind).into(), Handle::default()))
+            .map(|kind| {
+                asteroid_preview_material(&(*kind).into(), &AssetRef::default(), Handle::default())
+            })
             .collect();
 
         for (index, one) in painted.iter().enumerate() {
@@ -346,7 +334,8 @@ mod tests {
     /// shader: the texture, untouched.
     #[test]
     fn the_plain_kind_leaves_the_texture_alone() {
-        let plain = asteroid_preview_material(&KIND_PLAIN.into(), Handle::default());
+        let plain =
+            asteroid_preview_material(&KIND_PLAIN.into(), &AssetRef::default(), Handle::default());
 
         assert_eq!(plain.base_color, Color::WHITE);
     }
@@ -356,7 +345,8 @@ mod tests {
     /// both. It has to LOOK wrong.
     #[test]
     fn a_kind_the_game_does_not_ship_paints_a_refusal() {
-        let unknown = asteroid_preview_material(&"obsidian".into(), Handle::default());
+        let unknown =
+            asteroid_preview_material(&"obsidian".into(), &AssetRef::default(), Handle::default());
 
         assert_eq!(unknown.base_color, Color::srgb(1.0, 0.0, 1.0));
         assert!(unknown.base_color_texture.is_none());

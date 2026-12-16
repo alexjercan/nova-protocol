@@ -521,10 +521,11 @@ fn report_pdc_result(world: &mut World) {
 /// The column's failure was silent in every observable it had. A 750-damage
 /// point hit priced at the cladding's toughness cut a 0.72 engine-unit crater
 /// into a rock gridded at 1.02 engine-unit cells, which is zero cubic units
-/// removed and zero triangles changed - and the column never spawned a blast at
-/// all, so the fuze that would have put that crater fifteen engine units inside
-/// the rock went unseen too. A crater ADDS surface, so the triangle count
-/// against the untouched control is the reading that cannot be faked.
+/// removed - and the column never spawned a blast at all, so the fuze that
+/// would have put that crater fifteen engine units inside the rock went unseen
+/// too. The field's solid volume against its own pristine copy is the reading
+/// that cannot be faked: the drawn body keeps one topology, so its triangle
+/// count says nothing.
 #[cfg(feature = "debug")]
 fn report_torpedo_result(world: &mut World) {
     let node = rock_node(world, Shot::Torpedo).expect("the torpedo rock still exists");
@@ -536,26 +537,18 @@ fn report_torpedo_result(world: &mut World) {
         .iter()
         .map(|mark| mark.radius * ROCK_RADIUS)
         .fold(0.0f32, f32::max);
-
-    let triangles = |world: &World, shot: Shot| -> usize {
-        let Some(node) = rock_node(world, shot) else {
-            return 0;
-        };
-        let Some(mesh) = world.get::<Mesh3d>(node) else {
-            return 0;
-        };
-        world
-            .resource::<Assets<Mesh>>()
-            .get(&mesh.0)
-            .and_then(|mesh| mesh.indices().map(|indices| indices.len() / 3))
-            .unwrap_or(0)
-    };
-    let control = triangles(world, Shot::Control);
-    let holed = triangles(world, Shot::Torpedo);
+    let (pristine, left) = world
+        .get::<AsteroidField>(node)
+        .map_or((0.0, 0.0), |field| {
+            (
+                field.pristine().solid_volume(),
+                field.solid().solid_volume(),
+            )
+        });
 
     info!(
         "carve asteroids: one shipped torpedo left {} crater(s), largest radius {:.1} m, \
-         {control} -> {holed} triangle(s) against the control",
+         field solid {pristine:.3} -> {left:.3} unit^3",
         marks.0.len(),
         Meters::from_engine(largest).get(),
     );
@@ -565,9 +558,9 @@ fn report_torpedo_result(world: &mut World) {
         Meters::from_engine(largest).get()
     );
     assert!(
-        holed > control,
-        "the torpedo rock draws {holed} triangle(s) against the control's {control}: \
-         a crater ADDS surface, so this one removed nothing"
+        left < pristine,
+        "the torpedo rock's field holds {left} of its pristine {pristine} unit^3: \
+         the blast removed nothing"
     );
 }
 

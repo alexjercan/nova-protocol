@@ -16,7 +16,7 @@
 //! chain, after `Cleanup` resets the clock and the research together and
 //! before the owned stations derive their builds from the done set.
 
-use bevy::prelude::*;
+use bevy::{ecs::system::RunSystemOnce, prelude::*};
 use nova_gameplay::prelude::{
     research_queue_adds, research_queue_cancel, research_queue_move, GameResearchTree,
     PlayerResearch, PlayerSpaceshipMarker, ResearchMoveType, ResearchNodeDesignId, ShipInventory,
@@ -89,7 +89,11 @@ pub(crate) fn settle_player_research(
     );
     for node in &settled.completed {
         // Settle panics on a queued node the tree lacks, so it holds this one.
-        let name = &tree.get(node).expect("a settled node is in the tree").name;
+        let name = tree
+            .get(node)
+            .expect("a settled node is in the tree")
+            .name
+            .as_str();
         info!("player research: '{node}' completes");
         notices.write(HudNotice::new(format!(
             "RESEARCHED {}",
@@ -115,41 +119,80 @@ pub(crate) fn apply_research_commands(
     let no_tree = GameResearchTree::default();
     let tree = tree.as_deref().unwrap_or(&no_tree);
     for command in commands_in.read() {
-        match command {
-            ResearchCommand::Research { node } => {
-                if !tree.contains(node) {
-                    warn!("player research: {command:?} refused: no research node '{node}'");
-                } else if !research.researchable(tree, node) {
-                    warn!("player research: {command:?} refused: '{node}' is held");
-                } else if research.queue.contains(node) {
-                    warn!("player research: {command:?} refused: '{node}' is queued");
-                } else {
-                    let adds = research_queue_adds(tree, &research.held(), &research.queue, node);
-                    info!("player research: queues {adds:?}");
-                    research.queue.extend(adds);
-                }
+        match apply_research_command(tree, &mut research, command) {
+            Ok(nodes) => info!("player research: {command:?} applied: {nodes:?}"),
+            Err(why) => warn!("player research: {command:?} refused: {why}"),
+        }
+    }
+}
+
+/// Settle research and run the same queue operation as the Research pane.
+/// Return the nodes added or removed, or the new order after a move.
+pub fn run_research_command(
+    world: &mut World,
+    command: ResearchCommand,
+) -> Result<Vec<ResearchNodeDesignId>, String> {
+    world
+        .run_system_once(settle_player_research)
+        .map_err(|_| "player research is unavailable".to_string())?;
+    world
+        .run_system_once_with(
+            |In(command): In<ResearchCommand>,
+             tree: Option<Res<GameResearchTree>>,
+             mut research: ResMut<PlayerResearch>| {
+                let no_tree = GameResearchTree::default();
+                apply_research_command(tree.as_deref().unwrap_or(&no_tree), &mut research, &command)
+            },
+            command,
+        )
+        .map_err(|_| "player research is unavailable".to_string())?
+}
+
+fn apply_research_command(
+    tree: &GameResearchTree,
+    research: &mut PlayerResearch,
+    command: &ResearchCommand,
+) -> Result<Vec<ResearchNodeDesignId>, String> {
+    match command {
+        ResearchCommand::Research { node } => {
+            if !tree.contains(node) {
+                return Err(format!("no research node '{node}'"));
             }
-            ResearchCommand::Cancel { node } => {
-                let taken = research_queue_cancel(tree, &research.held(), &research.queue, node);
-                if taken.is_empty() {
-                    warn!("player research: {command:?} refused: '{node}' is not queued");
-                } else {
-                    info!("player research: cancels {taken:?}");
-                    let queue = research
-                        .queue
-                        .iter()
-                        .filter(|each| !taken.contains(each))
-                        .cloned()
-                        .collect();
-                    research.set_queue(queue);
-                }
+            if research.queue.contains(node) {
+                return Err(format!("'{node}' is already queued"));
             }
-            ResearchCommand::Move { node, to } => {
-                match research_queue_move(tree, &research.held(), &research.queue, node, *to) {
-                    Some(moved) => research.set_queue(moved),
-                    None => warn!("player research: {command:?} refused: no place to go"),
-                }
+            if !research.researchable(tree, node) {
+                return Err(format!("'{node}' is already held"));
             }
+            let adds = research_queue_adds(tree, &research.held(), &research.queue, node);
+            research.queue.extend(adds.iter().cloned());
+            Ok(adds)
+        }
+        ResearchCommand::Cancel { node } => {
+            let taken = research_queue_cancel(tree, &research.held(), &research.queue, node);
+            if taken.is_empty() {
+                return Err(format!("'{node}' is not queued"));
+            }
+            let removed = research
+                .queue
+                .iter()
+                .filter(|each| taken.contains(each))
+                .cloned()
+                .collect();
+            let queue = research
+                .queue
+                .iter()
+                .filter(|each| !taken.contains(each))
+                .cloned()
+                .collect();
+            research.set_queue(queue);
+            Ok(removed)
+        }
+        ResearchCommand::Move { node, to } => {
+            let moved = research_queue_move(tree, &research.held(), &research.queue, node, *to)
+                .ok_or("the queued node has no place to go")?;
+            research.set_queue(moved.clone());
+            Ok(moved)
         }
     }
 }

@@ -24,8 +24,8 @@
 //!   (`open_owned_ledgers`). HOME holds [`HOME_CREDITS`] and SHOP
 //!   [`SHOP_CREDITS`];
 //! - once its books are open, HOME's first slot runs [`HOME_RECIPE`] and keeps
-//!   [`HOME_KEEP`]: Iron ore over its target, Hull plate under it, Salvaged
-//!   parts on it. The Home Hauler takes a Trade run with Iron ore aboard and
+//!   [`HOME_KEEP`]: Iron ore over its target, Hull plate under it, Frame
+//!   on it. The Home Hauler takes a Trade run with Iron ore aboard and
 //!   SHOP takes a civilization's market, so the hauler flies to SHOP to sell;
 //!   the Home Lighter takes a Patrol run round HOME. Both stations hold the
 //!   waystation's authored research: the T1 and T2 spine, no weapon branch
@@ -113,7 +113,7 @@ const SHOP_STOCK: [(&str, u32); 4] = [
     ("base/Rations", 40),
     ("base/HullPlate", 12),
     ("base/IronOre", 30),
-    ("base/SalvagedParts", 8),
+    ("base/Frame", 8),
 ];
 
 /// HOME's hold.
@@ -121,7 +121,7 @@ const HOME_STOCK: [(&str, u32); 5] = [
     ("base/IronOre", 60),
     ("base/CarbonOre", 20),
     ("base/Graphite", 3),
-    ("base/SalvagedParts", 20),
+    ("base/Frame", 20),
     ("base/HullPlate", 4),
 ];
 
@@ -132,7 +132,7 @@ pub const HOME_RECIPE: &str = "base/graphite";
 pub const HOME_KEEP: [(&str, u32); 3] = [
     ("base/IronOre", 40),
     ("base/HullPlate", 30),
-    ("base/SalvagedParts", 20),
+    ("base/Frame", 20),
 ];
 
 /// What the Home Hauler carries to sell.

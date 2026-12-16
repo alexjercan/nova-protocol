@@ -5,10 +5,11 @@
 //!
 //! Two plays of one seed are not byte-identical once rounds fly (how many
 //! rounds land drifts between processes), so the verdict has a `close`
-//! grade: same tick, same outcome, same ships down, positions and the
-//! health of the ships still standing within tolerance. A defeated ship's
-//! leftover health is not compared; it only says how hard the last volley
-//! hit.
+//! grade: same tick, same outcome, same contacts by map code and wreck
+//! state, the player's position and health and each contact's range within
+//! tolerance. The fingerprint is cut from the player view, so it holds no
+//! enemy health; a New Game's world seed is checked apart from it, from
+//! the recorded score and the replayed line's `diagnostics`.
 
 use std::{path::Path, process::ExitCode};
 
@@ -23,7 +24,6 @@ use crate::{
     movie,
     observation::condense,
     paths,
-    referee::matches_new_game,
 };
 
 /// What the audit holds that a replay needs.
@@ -37,6 +37,8 @@ pub struct Recording {
     pub lines: Vec<Value>,
     /// The last observation the run recorded.
     pub last: Option<Value>,
+    /// The world seed the run's final score recorded, for a New Game.
+    pub world_seed: Option<u64>,
 }
 
 /// Read a recording out of an audit file's text.
@@ -45,6 +47,7 @@ pub fn recording(text: &str) -> Result<Recording, String> {
     let mut seed = None;
     let mut lines = Vec::new();
     let mut last = None;
+    let mut world_seed = None;
     for (index, line) in text.lines().enumerate() {
         if line.trim().is_empty() {
             continue;
@@ -69,6 +72,7 @@ pub fn recording(text: &str) -> Result<Recording, String> {
                 observation["tick"] = json!(tick);
                 last = Some(observation);
             }
+            BenchEvent::RunEnd { score, .. } => world_seed = score["world_seed"].as_u64(),
             _ => {}
         }
     }
@@ -77,10 +81,12 @@ pub fn recording(text: &str) -> Result<Recording, String> {
         seed,
         lines,
         last,
+        world_seed,
     })
 }
 
-/// The fields a replay compares: where the ships ended and how they fared.
+/// The fields a replay compares: where the player ended and how it fared,
+/// and where each contact stood and whether it was a wreck.
 pub fn fingerprint(observation: &Value) -> Value {
     let contacts: Vec<Value> = observation["contacts"]
         .as_array()
@@ -88,16 +94,14 @@ pub fn fingerprint(observation: &Value) -> Value {
         .flatten()
         .map(|contact| {
             json!({
-                "id": contact["id"],
+                "code": contact["code"],
                 "distance_m": contact["distance_m"],
-                "health": contact["health"],
-                "defeated": contact["defeated"],
+                "wreck": contact["wreck"],
             })
         })
         .collect();
     json!({
         "tick": observation["tick"],
-        "world_seed": observation["world_seed"],
         "scenario": observation["scenario"],
         "me": {
             "position_m": observation["me"]["position_m"],
@@ -113,8 +117,8 @@ pub fn fingerprint(observation: &Value) -> Value {
 pub enum Verdict {
     /// Byte for byte.
     Match,
-    /// Same tick, outcome and ships down; positions and the health of the
-    /// ships still standing within tolerance.
+    /// Same tick, outcome, contacts and wrecks; positions, ranges and the
+    /// player's health within tolerance.
     Close,
     /// Something else happened.
     Mismatch,
@@ -143,7 +147,6 @@ pub fn compare(expected: &Value, actual: &Value) -> Verdict {
     }
     if expected["tick"] != actual["tick"]
         || expected["outcome"] != actual["outcome"]
-        || expected["world_seed"] != actual["world_seed"]
         || expected["scenario"] != actual["scenario"]
     {
         return Verdict::Mismatch;
@@ -178,17 +181,48 @@ pub fn compare(expected: &Value, actual: &Value) -> Verdict {
         .iter()
         .zip(&actual_contacts)
         .all(|(a, b)| {
-            let standing = a["defeated"] != json!(true);
-            a["id"] == b["id"]
-                && a["defeated"] == b["defeated"]
+            a["code"] == b["code"]
+                && a["wreck"] == b["wreck"]
                 && close(&a["distance_m"], &b["distance_m"])
-                && (!standing || close(&a["health"]["current"], &b["health"]["current"]))
         });
     if contacts_close {
         Verdict::Close
     } else {
         Verdict::Mismatch
     }
+}
+
+/// Why a New Game replay is not the recorded world, or `None` when both
+/// ends are the requested seed's declared New Game scenario (`selected`, the
+/// replayed line's `diagnostics`) with a player ship. Each side is a (world
+/// seed, last view) pair: the recorded seed is the final score's, the
+/// replayed one the last line's `diagnostics`.
+fn new_game_identity(
+    world_seed: u32,
+    selected: Option<&str>,
+    recorded: (Option<u64>, Option<&Value>),
+    replayed: (Option<u64>, Option<&Value>),
+) -> Option<String> {
+    let entered = |(seed, view): (Option<u64>, Option<&Value>)| {
+        seed == Some(u64::from(world_seed))
+            && view.is_some_and(|view| {
+                selected.is_some_and(|id| view["scenario"].as_str() == Some(id))
+                    && !view["me"].is_null()
+            })
+    };
+    if entered(recorded) && entered(replayed) {
+        return None;
+    }
+    let label = |seed: Option<u64>| seed.map_or("missing".into(), |seed| seed.to_string());
+    let scenario = |view: Option<&Value>| view.map_or(Value::Null, |view| view["scenario"].clone());
+    Some(format!(
+        "expected the declared New Game scenario {} with a player and world seed {world_seed}; recorded scenario {} seed {}, replayed scenario {} seed {}",
+        selected.unwrap_or("<missing>"),
+        scenario(recorded.1),
+        label(recorded.0),
+        scenario(replayed.1),
+        label(replayed.0)
+    ))
 }
 
 /// Drive the recording against a fresh game and compare the end.
@@ -228,8 +262,9 @@ pub fn replay(options: &ReplayOptions) -> Result<ExitCode, String> {
     let mut game = GameProcess::spawn(&config)?;
     let held = std::collections::BTreeSet::new();
     let mut selected = None;
-    let driven = (|| -> Result<Option<Value>, String> {
+    let driven = (|| -> Result<(Option<Value>, Option<u64>), String> {
         let mut last = None;
+        let mut seed = None;
         let mut first = true;
         for line in &recording.lines {
             bus.emit(BenchEvent::ChannelOut { line: line.clone() });
@@ -243,10 +278,11 @@ pub fn replay(options: &ReplayOptions) -> Result<ExitCode, String> {
             let timeout = if first { BOOT_TIMEOUT } else { STEP_TIMEOUT };
             first = false;
             let answer = game.read_answer(timeout)?;
-            selected = answer.snapshot["new_game_scenario"]
+            selected = answer.snapshot["diagnostics"]["new_game_scenario"]
                 .as_str()
                 .map(str::to_owned);
             let tick = line["tick"].as_u64().unwrap_or(0);
+            seed = answer.snapshot["diagnostics"]["world_seed"].as_u64();
             let mut observation = condense(&answer.snapshot, &held, &[]);
             observation["tick"] = json!(tick);
             bus.emit(BenchEvent::ChannelIn {
@@ -257,12 +293,12 @@ pub fn replay(options: &ReplayOptions) -> Result<ExitCode, String> {
             });
             last = Some(observation);
         }
-        Ok(last)
+        Ok((last, seed))
     })();
     let closed = game.close();
-    let last = match (driven, closed) {
-        (Ok(last), Ok(())) => last,
-        (Ok(last), Err(error)) => {
+    let (last, replayed_seed) = match (driven, closed) {
+        (Ok(driven), Ok(())) => driven,
+        (Ok((last, _)), Err(error)) => {
             bus.emit(BenchEvent::RunEnd {
                 reason: Verdict::Mismatch.label().into(),
                 score: json!({
@@ -289,20 +325,12 @@ pub fn replay(options: &ReplayOptions) -> Result<ExitCode, String> {
     let actual = last.as_ref().map(fingerprint).unwrap_or(Value::Null);
     let identity_error = match &recording.target {
         PlayTarget::Scenario(_) => None,
-        PlayTarget::NewGame { world_seed } => {
-            let enters = |view: &Value| {
-                matches_new_game(view, selected.as_deref(), *world_seed) && !view["me"].is_null()
-            };
-            (!recording.last.as_ref().is_some_and(enters) || !last.as_ref().is_some_and(enters))
-                .then(|| format!(
-                    "expected the declared New Game scenario {} with a player and world seed {world_seed}; recorded scenario {} seed {}, replayed scenario {} seed {}",
-                    selected.as_deref().unwrap_or("<missing>"),
-                    expected["scenario"],
-                    expected["world_seed"],
-                    actual["scenario"],
-                    actual["world_seed"],
-                ))
-        }
+        PlayTarget::NewGame { world_seed } => new_game_identity(
+            *world_seed,
+            selected.as_deref(),
+            (recording.world_seed, recording.last.as_ref()),
+            (replayed_seed, last.as_ref()),
+        ),
     };
     let verdict = if identity_error.is_some() {
         Verdict::Mismatch
@@ -368,56 +396,60 @@ mod tests {
 
     #[test]
     fn a_replay_that_drifts_a_little_is_close_and_a_different_end_is_a_mismatch() {
-        let end = |hp: f64, defeated: bool, tick: u64| {
+        let end = |range: f64, wreck: bool, tick: u64| {
             json!({
                 "tick": tick,
                 "me": { "position_m": [0.0, 5.3, -1506.6], "health": { "current": 10260.0, "max": 10260.0 } },
-                "contacts": [{ "id": "raider", "distance_m": 1111.8, "health": { "current": hp, "max": 6240.0 }, "defeated": defeated }],
+                "contacts": [{ "code": "ENEMY-1", "distance_m": range, "wreck": wreck }],
                 "outcome": { "kind": "Victory", "message": "" }
             })
         };
         assert_eq!(
-            compare(&end(3176.5, true, 661), &end(3176.5, true, 661)),
+            compare(&end(1111.8, true, 661), &end(1111.8, true, 661)),
             Verdict::Match
         );
         assert_eq!(
-            compare(&end(3176.5, true, 661), &end(3283.6, true, 661)),
+            compare(&end(1111.8, true, 661), &end(1150.0, true, 661)),
             Verdict::Close
         );
         assert_eq!(
-            compare(&end(3176.5, true, 661), &end(3176.5, false, 661)),
+            compare(&end(1111.8, true, 661), &end(1111.8, false, 661)),
             Verdict::Mismatch
         );
         assert_eq!(
-            compare(&end(3176.5, true, 661), &end(3176.5, true, 691)),
+            compare(&end(1111.8, true, 661), &end(1111.8, true, 691)),
             Verdict::Mismatch
         );
         assert_eq!(
-            compare(&end(3176.5, true, 661), &end(1000.0, true, 661)),
-            Verdict::Close,
-            "a defeated ship's leftover health is noise"
-        );
-        assert_eq!(
-            compare(&end(3176.5, false, 661), &end(1000.0, false, 661)),
+            compare(&end(1111.8, true, 661), &end(2000.0, true, 661)),
             Verdict::Mismatch,
-            "a standing ship's health counts"
+            "a contact that ended elsewhere"
         );
     }
 
     #[test]
     fn replay_refuses_a_different_new_game_seed_even_if_the_ship_matches() {
-        let view = json!({"tick": 31, "scenario": "fixture/frontier", "world_seed": 42,
+        let view = json!({"tick": 31, "scenario": "fixture/frontier",
             "me": {"position_m": [0, 0, 0], "health": {"current": 100}}, "contacts": [], "outcome": null});
-        assert!(matches_new_game(&view, Some("fixture/frontier"), 42));
-        assert!(!matches_new_game(&view, Some("fixture/other"), 42));
-        assert!(!matches_new_game(&view, None, 42));
-        let expected = fingerprint(&view);
-        let mut changed = view;
-        changed["world_seed"] = json!(43);
+        let both = |selected, recorded, replayed| {
+            new_game_identity(
+                42,
+                selected,
+                (recorded, Some(&view)),
+                (replayed, Some(&view)),
+            )
+        };
+        assert_eq!(both(Some("fixture/frontier"), Some(42), Some(42)), None);
         assert_eq!(
-            compare(&expected, &fingerprint(&changed)),
-            Verdict::Mismatch
+            both(Some("fixture/frontier"), Some(42), Some(43)).unwrap(),
+            "expected the declared New Game scenario fixture/frontier with a player and world seed 42; recorded scenario \"fixture/frontier\" seed 42, replayed scenario \"fixture/frontier\" seed 43"
         );
+        assert_eq!(
+            both(Some("fixture/frontier"), None, Some(42)).unwrap(),
+            "expected the declared New Game scenario fixture/frontier with a player and world seed 42; recorded scenario \"fixture/frontier\" seed missing, replayed scenario \"fixture/frontier\" seed 42"
+        );
+        assert!(both(Some("fixture/other"), Some(42), Some(42)).is_some());
+        assert!(both(None, Some(42), Some(42)).is_some());
     }
 
     #[test]
@@ -425,7 +457,7 @@ mod tests {
         let print = fingerprint(&json!({
             "tick": 5,
             "me": { "position_m": [1, 2, 3], "health": { "current": 1, "max": 2 }, "speed_mps": 9 },
-            "contacts": [{ "id": "r", "distance_m": 10, "health": {}, "defeated": false, "bearing_deg": [1, 2] }],
+            "contacts": [{ "code": "ENEMY-1", "distance_m": 10, "wreck": false, "bearing_deg": [1, 2] }],
             "outcome": null
         }));
         assert_eq!(print["me"]["position_m"], json!([1, 2, 3]));

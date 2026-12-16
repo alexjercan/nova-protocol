@@ -6,6 +6,10 @@
   keeps the section and station presentations and the music track. Every id
   takes the `example/` namespace: `example/arena`, `example/outpost`.
 - The outpost holds the root research, and its `about` text is gone.
+- `example/surveyor` declares `difficulty = 1`, the stars its New Game row
+  shows. Needs a base game whose `start_role` requires `difficulty`.
+- The `example/survey_core` recipe takes `base/Frame`; base no longer has
+  `base/SalvagedParts`.
 
 ## 1.10.0
 

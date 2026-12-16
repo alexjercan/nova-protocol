@@ -1,0 +1,6 @@
+2026-12-16T12:56:35.322643Z  INFO carve_asteroids: carve asteroids: 383 real PDC rounds paid 1532 damage into 8 crater(s), largest radius 26.3 m, aim spread 116.0 m
+2026-12-16T12:56:45.300350Z  INFO carve_asteroids: carve asteroids: one shipped torpedo left 1 crater(s), largest radius 31.0 m, field solid 98.006 -> 97.157 unit^3
+2026-12-16T12:56:45.300442Z  INFO carve_asteroids: carve asteroids: two bursts 35.0 m apart left 2 crater(s), radii 49.2 m 39.1 m
+2026-12-16T12:56:45.300543Z  INFO carve_asteroids: carve asteroids: 19 cut crater(s) severed 4 body(s), 52.9 m 67.9 m 67.9 m 68.8 m from the rock's centre
+2026-12-16T12:56:45.347495Z  INFO nova_autopilot::autopilot: autopilot: cycle complete, no panic (t=16.5s)
+exit=0

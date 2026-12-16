@@ -261,6 +261,21 @@ pub struct NovaEventWorld {
     last_logged_variables: HashMap<String, VariableLiteral>,
 }
 
+pub(crate) fn story_feed(story: &[NarrativeCueActionConfig]) -> StoryFeed {
+    StoryFeed(
+        story
+            .iter()
+            .map(|message| StoryLine {
+                speaker: message.speaker.clone(),
+                text: message.text.clone(),
+                dwell: message.dwell,
+                icon: message.icon.clone(),
+                accent: message.accent,
+            })
+            .collect(),
+    )
+}
+
 impl EventWorld for NovaEventWorld {
     fn world_to_state_system(_world: &mut World) {
         // Nothing to carry from the bevy world into the event world: scatter is
@@ -301,16 +316,7 @@ impl EventWorld for NovaEventWorld {
         let story = world.resource::<Self>().story_messages.clone();
         if let Some(mut feed) = world.get_resource_mut::<StoryFeed>() {
             if feed.0.len() != story.len() {
-                feed.0 = story
-                    .iter()
-                    .map(|m| StoryLine {
-                        speaker: m.speaker.clone(),
-                        text: m.text.clone(),
-                        dwell: m.dwell,
-                        icon: m.icon.clone(),
-                        accent: m.accent,
-                    })
-                    .collect();
+                *feed = story_feed(&story);
             }
         }
 
@@ -2031,7 +2037,7 @@ mod tests {
             nova_gameplay::prelude::AssetRef::default(),
             ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         );
-        let saved = SavedScenario::capture(&scenario, &app);
+        let saved = SavedScenario::capture(&scenario, &app, default());
         (saved, app.remove_resource::<NovaEventWorld>().unwrap())
     }
 

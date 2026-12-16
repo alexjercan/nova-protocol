@@ -144,6 +144,7 @@ pub fn nova_start_role_decl(
         id: SlashId::new(role.id.as_str()),
         name: role.name.clone(),
         icon: role.icon.keyword().to_owned(),
+        difficulty: role.difficulty.stars(),
         description: role.about.clone(),
         lore: role.lore.clone(),
         ship: SlashId::new(role.hull.as_str()),

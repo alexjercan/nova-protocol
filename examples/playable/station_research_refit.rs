@@ -14,15 +14,15 @@
 //! - SHOP takes [`PACKS`] Research packs, [`ROUNDS`] PDC rounds and the
 //!   parts of one PDC into its hold, and its balance is [`SHOP_CREDITS`];
 //!   the tender takes the parts of one twin PDC into its hold;
-//! - the world's tree restates Twin PDC and Ammo time I as a mod restates
+//! - the world's tree restates Twin PDC and Ammo Craft Speed I as a mod restates
 //!   a base node: [`UNITS`] units of [`UNIT_SECS`] s each, so the queue
 //!   ends within minutes.
 //!
 //! What to try:
 //!
 //! 1. `Tab`, the Stations tab: buy SHOP. The Research tab: pick Twin PDC
-//!    and press Research, then Ammo time I and Research, and First on Ammo
-//!    time I: it runs first. The tender's hold has no packs, so the head
+//!    and press Research, then Ammo Craft Speed I and Research, and First on
+//!    Ammo Craft Speed I: it runs first. The tender's hold has no packs, so the head
 //!    waits;
 //! 2. the Stations tab: Switch on SHOP. The queue runs, each unit paid
 //!    from SHOP's hold, while you fly SHOP. RCS moves it. The Hull tab's
@@ -40,12 +40,12 @@
 //!
 //! No deadline ends the run unless `NOVA_AUTOPILOT=1` is set. Then a smoke
 //! walk buys SHOP through the Stations pane's deal and stages its research,
-//! queues Twin PDC, then Ammo time I, by Research and moves Ammo time I
+//! queues Twin PDC, then Ammo Craft Speed I, by Research and moves it
 //! First, and checks the queue. It clicks Switch on SHOP's detail and checks
 //! the camera on SHOP, holds an RCS command until SHOP moves and another
 //! until it stops, and fits a kinetic PDC to SHOP from its own Catalogue
 //! with the ghost. It raises the weapons and holds the trigger until a round
-//! leaves, waits on SHOP for both nodes to end, Ammo time I first, then
+//! leaves, waits on SHOP for both nodes to end, Ammo Craft Speed I first, then
 //! clicks Switch on the tender's Ships row. It fits the twin PDC to the tender,
 //! renames it, and clicks Switch on SHOP's detail. Holding the RCS command
 //! and the trigger writes what the player's keys write. With
@@ -88,7 +88,7 @@ const PACKS: u32 = 2 * UNITS + 2;
 const ROUNDS: u32 = 400;
 /// SHOP's balance once bought: its own refit pays from it.
 const SHOP_CREDITS: u32 = 200_000;
-/// The units the restated Twin PDC and Ammo time I take.
+/// The units the restated Twin PDC and Ammo Craft Speed I take.
 const UNITS: u32 = 2;
 /// The seconds one unit takes.
 const UNIT_SECS: f32 = 10.0;
@@ -108,7 +108,7 @@ fn main() -> bevy::app::AppExit {
         .build();
     if std::env::var_os("NOVA_AUTOPILOT").is_none() {
         app.add_plugins(diagnostics::DiagnosticsHintPlugin::new(
-            "Tab, Stations: buy SHOP. Research: Twin PDC, Ammo time I, First. Switch to SHOP, fire, Switch back, fit the twin PDC.",
+            "Tab, Stations: buy SHOP. Research: Twin PDC, Ammo Craft Speed I, First. Switch to SHOP, fire, Switch back, fit the twin PDC.",
         ));
     } else {
         app.insert_resource(bevy::ecs::error::FallbackErrorHandler(
@@ -832,7 +832,7 @@ mod smoke {
         let script = research(script, TWIN, &[TWIN]);
         let script = research(script, AMMO, &[TWIN, AMMO])
             .click_named(
-                "research refit: First on Ammo time I",
+                "research refit: First on Ammo Craft Speed I",
                 RESEARCH_FIRST,
                 when(|world| research_queue(world) == [AMMO, TWIN]),
                 BEAT_SECS,
@@ -843,7 +843,7 @@ mod smoke {
             .step("research refit: check the queue")
             .on_enter(|world: &mut World| {
                 info!(
-                    "station_research_refit: PASS First runs Ammo time I ahead of Twin PDC: {:?}",
+                    "station_research_refit: PASS First runs Ammo Craft Speed I ahead of Twin PDC: {:?}",
                     research_queue(world)
                 );
             })
@@ -970,14 +970,14 @@ mod smoke {
                 assert_eq!(
                     landed,
                     [AMMO, TWIN],
-                    "station_research_refit: Ammo time I ends first, then Twin PDC"
+                    "station_research_refit: Ammo Craft Speed I ends first, then Twin PDC"
                 );
                 assert!(
                     research_queue(world).is_empty() && shop_builds(world, TWIN_PDC),
                     "station_research_refit: the queue is empty and SHOP builds the twin PDC"
                 );
                 info!(
-                    "station_research_refit: PASS Ammo time I, then Twin PDC end; SHOP builds \
+                    "station_research_refit: PASS Ammo Craft Speed I, then Twin PDC end; SHOP builds \
                      the twin PDC"
                 );
             })

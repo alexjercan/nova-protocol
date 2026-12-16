@@ -7,14 +7,8 @@
 //! Nothing here touches rendering, so the palette can be unit-tested without a
 //! GPU.
 //!
-//! # No blending, on purpose
-//!
-//! A band is chosen by a hard threshold and the last matching band wins. There
-//! is no cross-fade between a plain and an upland, and no coastline gradient.
-//! The edges are broken up in the shader by warping the elevation the
-//! threshold reads, which is one multiply rather than a second palette lookup -
-//! see `assets/shaders/planet_surface.wesl`. Blending is the next round's
-//! problem, not this one's.
+//! Facets select the last matching band after warping the elevation and
+//! latitude. The renderer uses the seeded palette to paint broad areas.
 
 use bevy::prelude::*;
 use nova_events::prelude::*;
@@ -31,19 +25,14 @@ pub mod prelude {
 
 /// How many bands one planet's shading may carry.
 ///
-/// The shader holds them in a fixed-size uniform array, so this is a hard
-/// ceiling rather than a guideline: a type authoring more bands than this is a
-/// content bug the constructor catches. Six is what the busiest palette
-/// (a temperate world: ocean, shore, plain, forest, upland, cap) needs, and a
-/// palette that wants more probably wants blending instead.
+/// Six is the busiest palette: ocean, shore, plain, forest, upland and cap.
 pub const PLANET_BAND_LIMIT: usize = 6;
 
 /// One authored surface look: what it is called, what colour it is, how rough
 /// it is, and how much it glows.
 ///
-/// Authored in sRGB because that is what a colour picker shows; the material
-/// converts to linear once, at the uniform boundary, because Bevy's PBR
-/// fragment does no colour conversion of its own.
+/// Authored in sRGB. `PlanetSurface` converts the palette to linear before
+/// the face colours enter Bevy's PBR pipeline.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Biome {
     /// What a reader calls this band. Shown by the example's readout, and the
@@ -52,17 +41,8 @@ pub struct Biome {
     /// The band's flat colour, in sRGB.
     pub color: Color,
     /// Perceptual roughness, 0 (mirror) to 1 (chalk). A dust plain is near 0.9.
-    ///
-    /// Floored around 0.3 even for water and ice. A body's shading normal here
-    /// varies per facet and again per grain cell, so a band glossy enough to
-    /// hold a tight specular lobe catches a different slice of that lobe at
-    /// every pixel and reads as sparkle rather than as a sea.
     pub roughness: f32,
-    /// Emissive strength multiplied into the band's own colour.
-    ///
-    /// On Bevy's emissive scale, not on the base-colour scale: the default
-    /// `Exposure::BLENDER` multiplies lit surfaces by about 0.001 and emissive
-    /// bypasses exposure entirely, so a glow that reads starts in the tens.
+    /// Emissive strength before the lava material applies its art cap.
     /// Zero for every band that is not molten.
     pub glow: f32,
 }
@@ -141,21 +121,13 @@ impl BiomeSlot {
 /// texture has.
 #[derive(Clone, Copy, Debug)]
 pub struct PlanetDetail {
-    /// How far the shader may move the elevation a band threshold reads, as a
+    /// How far the terrain may move the elevation a band threshold reads, as a
     /// fraction of the height range. This is what turns a contour line into a
     /// coastline; zero draws the bands as clean topographic rings.
     pub warp: f32,
     /// The frequency of that warp. Low is a few big incursions, high is a
     /// ragged edge.
     pub warp_frequency: f32,
-    /// How much the band colour varies within itself, as a fraction.
-    pub grain: f32,
-    /// The frequency of that variation. This is the close-up texture and the
-    /// reason the surface needs no image.
-    pub grain_frequency: f32,
-    /// How hard the same grain field bends the shading normal. The close pass
-    /// reads as terrain rather than as paint because of this term.
-    pub bump: f32,
 }
 
 /// The kinds of world content may author.
@@ -255,52 +227,19 @@ impl PlanetType {
         }
     }
 
-    /// The type's warp, grain and bump parameters.
+    /// How the type warps its band boundaries.
     pub const fn detail(self) -> PlanetDetail {
-        match self {
-            Self::BarrenRock => PlanetDetail {
-                warp: 0.10,
-                warp_frequency: 7.0,
-                grain: 0.20,
-                grain_frequency: 90.0,
-                bump: 0.45,
-            },
-            Self::DustWorld => PlanetDetail {
-                warp: 0.09,
-                warp_frequency: 5.5,
-                grain: 0.16,
-                grain_frequency: 70.0,
-                bump: 0.35,
-            },
-            Self::IceWorld => PlanetDetail {
-                warp: 0.07,
-                warp_frequency: 6.5,
-                grain: 0.12,
-                grain_frequency: 60.0,
-                bump: 0.30,
-            },
-            Self::Volcanic => PlanetDetail {
-                warp: 0.12,
-                warp_frequency: 8.0,
-                grain: 0.22,
-                grain_frequency: 100.0,
-                bump: 0.50,
-            },
-            // Soft and banded: the haze has no edges to break up.
-            Self::Greenhouse => PlanetDetail {
-                warp: 0.14,
-                warp_frequency: 3.0,
-                grain: 0.10,
-                grain_frequency: 30.0,
-                bump: 0.10,
-            },
-            Self::Temperate => PlanetDetail {
-                warp: 0.08,
-                warp_frequency: 6.0,
-                grain: 0.14,
-                grain_frequency: 55.0,
-                bump: 0.30,
-            },
+        let (warp, warp_frequency) = match self {
+            Self::BarrenRock => (0.10, 7.0),
+            Self::DustWorld => (0.09, 5.5),
+            Self::IceWorld => (0.07, 6.5),
+            Self::Volcanic => (0.12, 8.0),
+            Self::Greenhouse => (0.14, 3.0),
+            Self::Temperate => (0.08, 6.0),
+        };
+        PlanetDetail {
+            warp,
+            warp_frequency,
         }
     }
 }
@@ -352,7 +291,9 @@ pub struct PlanetConfig {
     )]
     pub relief: Option<Meters>,
     /// Override the type's sea level, as a fraction of the height range.
-    /// `Some(0.0)` drains a sea; `None` takes the type's own.
+    /// `Some(0.0)` drains the sea. A positive value floors the terrain, or
+    /// sets the water or lava level on a temperate or volcanic world.
+    /// `None` takes the type's own visual treatment.
     #[cfg_attr(
         feature = "serde",
         serde(default, skip_serializing_if = "Option::is_none")
@@ -473,9 +414,7 @@ pub struct PlanetBand {
     pub name: &'static str,
     /// The band's colour, already in LINEAR space.
     ///
-    /// Converted here rather than in the shader because Bevy's PBR fragment
-    /// does no conversion of its own - an sRGB triple handed to a uniform is
-    /// the washed-out-colours bug the round-3 research names.
+    /// The planet mesh uses linear face colours.
     pub color: LinearRgba,
     /// See [`Biome::roughness`].
     pub roughness: f32,
@@ -546,15 +485,10 @@ impl PlanetSurface {
             1.0 + stream.signed() * PALETTE_TINT,
         );
 
-        // A hard assert, not a debug one, and no truncation behind it. The
-        // palettes are a built-in table, so overflowing the shader's band
-        // array is a programming error in THIS crate - and silently dropping
-        // the cap off a world in release is precisely the kind of quiet
-        // fallback that makes a look bug unfindable.
         let slots = planet_type.slots();
         assert!(
             slots.len() <= PLANET_BAND_LIMIT,
-            "{} authors {} bands, past the {PLANET_BAND_LIMIT} the shader holds",
+            "{} authors {} bands, past the {PLANET_BAND_LIMIT} palette limit",
             planet_type.name(),
             slots.len()
         );
@@ -893,9 +827,8 @@ mod tests {
         }
     }
 
-    /// The shader holds a fixed-size band array, so no palette may outgrow it.
     #[test]
-    fn no_palette_authors_more_bands_than_the_shader_holds() {
+    fn no_palette_exceeds_the_band_limit() {
         for planet_type in PlanetType::ALL {
             let slots = planet_type.slots();
             assert!(
@@ -1039,9 +972,6 @@ mod tests {
         assert!(error.contains("invulnerable"), "{error}");
     }
 
-    /// The band colours reach the shader in LINEAR space. An sRGB triple in a
-    /// uniform is the washed-out-colour bug the round-3 research names, and it
-    /// is invisible in a screenshot until you compare two.
     #[test]
     fn band_colours_are_converted_to_linear() {
         let surface = PlanetSurface::generate(&PlanetConfig::new(

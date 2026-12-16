@@ -155,8 +155,8 @@ pub fn kind_label(kind: &SectionKind) -> &'static str {
 /// kind actually does. Kept as label/value pairs so the card stays a plain
 /// two-column list.
 ///
-/// Keys are Title Case, as the inspector's field labels are: one screen said
-/// `hp` and the next said `Health`, which reads as two different readouts.
+/// Keys are Title Case, as the inspector's field labels are. `Integrity` is
+/// the authored `health`, named as the game's Hull and Catalogue views name it.
 pub fn stats(section: &SectionConfig) -> Vec<(String, String)> {
     let size = extent(section);
     let mut lines = vec![
@@ -165,7 +165,10 @@ pub fn stats(section: &SectionConfig) -> Vec<(String, String)> {
             "Size".to_string(),
             format!("{:.2} x {:.2} x {:.2}", size.x, size.y, size.z),
         ),
-        ("HP".to_string(), format!("{:.0}", section.base.health)),
+        (
+            "Integrity".to_string(),
+            format!("{:.0}", section.base.health),
+        ),
         (
             "Sockets".to_string(),
             format!("{}", section.base.link_points.len()),

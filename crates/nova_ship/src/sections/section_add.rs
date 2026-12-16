@@ -22,8 +22,9 @@ use std::collections::BTreeSet;
 
 use bevy::prelude::*;
 use nova_gameplay::prelude::{
-    plan_recipe_payment, GameItems, GameRecipes, RecipePayment, RecipePaymentRefusalType,
+    plan_place_payment, GameItems, GameRecipes, RecipePayment, RecipePaymentRefusalType,
     SectionClass, SectionFitRefusalType, SectionFitting, ShipInventory, StationPartner,
+    StationStorage,
 };
 use nova_input::prelude::InputSource;
 
@@ -445,7 +446,7 @@ pub enum SectionAddRefusalType {
     NoFreeKey,
     /// The part has no assembly recipe.
     NoRecipe,
-    /// The part's recipe cannot be paid, see [`plan_recipe_payment`].
+    /// The part's recipe cannot be paid, see [`plan_place_payment`].
     Payment(RecipePaymentRefusalType),
 }
 
@@ -471,7 +472,7 @@ pub struct SectionAddPlan {
 /// while the ship is not docked; its `living` is whether it is a living
 /// station. `fitting` is what the player may fit there;
 /// the partner's `builds` are not read. The recipe is paid by
-/// [`plan_recipe_payment`]: hold parts first, the rest bought at ask. Checks
+/// [`plan_place_payment`]: cargo first, then owned Storage or station stock. Checks
 /// run in [`SectionAddRefusalType`] order. A refusal changes nothing.
 #[expect(
     clippy::too_many_arguments,
@@ -487,6 +488,7 @@ pub fn plan_section_add<'a>(
     fitting: &SectionFitting,
     own: &ShipInventory,
     own_cr: u32,
+    (owned, storage): (bool, Option<&StationStorage>),
 ) -> Result<SectionAddPlan, SectionAddRefusalType> {
     let partner = partner.ok_or(SectionAddRefusalType::NotDocked)?;
     if !partner.living {
@@ -503,13 +505,13 @@ pub fn plan_section_add<'a>(
     let recipe = recipes
         .section_recipe(&offered.base.id)
         .ok_or(SectionAddRefusalType::NoRecipe)?;
-    let payment = plan_recipe_payment(
+    let payment = plan_place_payment(
         items,
         &recipe.inputs,
-        partner.stock,
-        partner.credits_cr,
-        own,
-        own_cr,
+        (partner.stock, partner.credits_cr),
+        (own, own_cr),
+        owned,
+        storage,
     )
     .map_err(SectionAddRefusalType::Payment)?;
     Ok(SectionAddPlan {
@@ -1003,6 +1005,7 @@ mod tests {
                 &fitting,
                 &own,
                 own_cr,
+                (false, None),
             )
         };
 
@@ -1067,6 +1070,7 @@ mod tests {
             &fitting,
             &stocked,
             u32::MAX,
+            (false, None),
         );
         assert_eq!(
             refused.err(),
@@ -1116,6 +1120,7 @@ mod tests {
                 &fitting,
                 &stocked,
                 u32::MAX,
+                (station_hull, None),
             )
             .err()
         };

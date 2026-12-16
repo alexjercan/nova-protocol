@@ -27,7 +27,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Crafting: Craft queues steps on the game clock, no cap, one per recipe, missing inputs crafted first. Ship steps run in flight; Station steps wait for a docked living station. Cancel refunds items.
 - **(breaking)** Crafting tree: ore refines into 7 materials; ships assemble parts, ammo and kits. A station crafts every recipe its research opens.
 - Your ship refines iron plate, graphite, water, ceramic and silicon from ore, anywhere, with no research or fee.
-- Repair kit: Use in the Inventory pane heals 80 HP over 10 s, most damaged section first. A refused use keeps the item; a second kit while one runs is refused.
+- Repair kit: Use in the Inventory pane restores 80 integrity over 10 s, most damaged section first. A refused use keeps the item; a second kit while one runs is refused.
 - Generated stations sell repair kits. Start kits add 3 repair kits, a frame and 2 panels; the transport's also adds 10 hull plates.
 - Refine is replaced by Craft: steel, carbon fibre, armor plate, composite, torpedoes and rail slugs need their node or a station with it. Stations craft them and sell materials and parts they make.
 - A board job pays its job's formula: base jobs add goods at the ask, 30 cr a km or 250 cr a bounty target section. A hail sums base, goods and range, up to 3x at an advanced station.
@@ -65,8 +65,10 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Player Craft at a station uses the station's own recipes, even an owned one; your research runs its recipes on board instead. Owned Production still uses your research grants.
 - Research is yours: one saved queue runs anywhere on the play clock, paid in packs from the controlled hull's cargo; done nodes give owned stations sections, Production recipes and bonuses.
 - III+ research repeats: each level costs half the first level's packs more, so more time too. A save keeps your levels, and the pane shows them. A generated station holds one level.
-- Research Speed I, II and III+ cut your research unit time, to no less than 50%. Craft Speed I, II and III+ cut Production batch time, to no less than 40%.
-- Ammo time I, II and III+ cut ammo craft time, never reload, to no less than 40%. Storage I and II add 25% storage each; Storage III+ adds 5% a level.
+- Research Speed I, II and III+ cut your research unit time, to no less than 50%.
+- Craft Speed cuts batch time in Ship and Station Craft, Hull prerequisites and owned-station Production. Its duration scale stops at 40%.
+- Ammo Craft Speed gives Ammo batches an extra duration multiplier in Ship and Station Craft, Hull prerequisites, and owned-station Production. Its scale stops at 40%.
+- Your Storage I and II add 25% each to base Storage at stations you own; Storage III+ adds 5% per level. Public stations use their own research.
 - Salvage Recovery I, II and III+ join the research tree; the Scavenger starts with I. A wreck Strip returns that share of its lost parts, rounded once per part over the hull.
 - No recipe is station-only. One no node opens runs free on board, docked too; a gated one does once you hold a node that opens it, else a station that holds one crafts it.
 - New nodes: Point Defence, Structural parts, Gear parts, Electronics, Mining Beam, Hull Repair. PDC and beam mounts leave Core engineering. Industrial holds Mining Beam, Bounty Hunter Point Defence.
@@ -76,6 +78,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Military starts with its Serpent torpedo bay. A new bay needs your Torpedo bays research, then a Refit at a station.
 - Rail focus cuts railgun recoil 25% and Rail battery cuts railgun reload time 15%, only on the hull you pilot. Leaving the helm mid-reload keeps the share done.
 - GOTO, AI legs, DOCK approaches and escorts now route round ships, stations and wrecks with the 200 m margin; head-on ships pass on their right. Before, only rocks and planets were avoided.
+- A cargo canister can now be travel-locked from 2 km, up from about 100 m. It still never takes the combat lock.
 
 ### Combat & Weapons
 
@@ -89,8 +92,10 @@ does NOT get an entry. Another page that states a different rule is wrong.
 
 ### Ships & Sections
 
+- Refurbish a docked wreck with parts at 3 s per unit. Ships cost at least 10 units and join your fleet. Claimed stations give owner services. Cargo and optional damage stay; work resumes on Load.
+- Hull refit can remove the last weapon, flight computer, drive, or unused port without counting it as a combat defeat. Occupied ports and removals that split the hull are refused.
 - A whole light hull, basic thruster or mining beam gives back 1 panel, nozzle or capacitor when removed, stripped or shot off. Section field `strip_keep` names the part; without it, no minimum.
-- Capital hulls research opens the Capital Bulkhead, a hull cell with 300 health and 1.5 t against the Reinforced Hull's 200 and 1 t. Generated ships can mount it.
+- Capital hulls research opens the Capital Bulkhead, a hull cell with 300 integrity and 1.5 t against the Reinforced Hull's 200 and 1 t. Generated ships can mount it.
 - The Interceptor flies five drives, up from three: the fastest armed start. The Patrol Picket gains a third drive and six hull cells, and stays the lightest armed start.
 - New look for the six start hulls, each in its own style and colour: a pusher tug with a bow boom, a fork-bowed hauler, a necked freighter, a dart interceptor, a hammerhead raider and a tower picket.
 - The new start hull shapes reach further from their centre and turn slower. Sustained deg/s: hauler 71 to 59, freighter 75 to 67, interceptor 86 to 76, raider 82 to 73, picket 78 to 76, tug 64 to 63.
@@ -103,6 +108,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 
 ### Scenarios & Objectives
 
+- **(breaking)** Load keeps active and waiting comms cards without replaying expired cards or cues for cards already shown. Saves without a comms checkpoint are refused.
 - Basic Training now ends by pointing you at New Game for your first posting. Before, it pointed at the Scenarios board.
 - A new world's Take a job chip now shows the interface key beside it and leaves on your first interface open, also after a Load. Before, it stayed until your first accepted job.
 - New `OnInterfaceOpened` scenario event fires when the player opens the interface from flight. An `ObjectiveChipHold` chip now shows the interface key in place of its diamond.
@@ -111,6 +117,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 ### Modding & Mod Portal
 
 - The base manifest names `rock_designs` (an asteroid per natural kind) and `training_scenario`. World generation, editor stock rocks and Basic Training read them; a bad id refuses the load.
+- **(breaking)** Item `base/SalvagedParts` is removed; ship holds and station goods use `base/Frame` in its place.
 - **(breaking)** `SetStance(body, stance)` is now `SetRelation(body, relation)`, and the event `OnStanceChanged` is `OnRelationChanged`. A mod with an old name does not load.
 - **(breaking)** Stations hold research nodes: a station's `research` set decides the sections it builds and the recipes it crafts. A section is built only from a `Section` recipe.
 - **(breaking)** An `OnResume` handler must be `once: true`: lint refuses one that is not. A Load fires it once, so a handler left after it made the loaded world differ.
@@ -154,7 +161,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - **(breaking)** The Hull Catalogue drops Swap; Remove a section, then Place the new part. The `OnSwapped` event and the `Swap` credit cause are gone.
 - **(breaking)** `SpawnStartRole` takes no `id`: write `SpawnStartRole(())`. The start ship gets a generated id at New Game and keeps it through every Switch and Load.
 - **(breaking)** Lint and the editor's id field refuse the object ids `@player` and `@lock`: the terminal reserves them.
-- **(breaking)** A ship design drops `integrity`: a ship collapses at 10% of its built health, a station at 50%.
+- **(breaking)** A ship design drops `integrity`: a ship collapses at 10% of its built integrity, a station at 50%.
 - Mods may list `.nova` files in the manifest, beside RON. A `.nova` fault refuses only its mod and dependents. Base gameplay and scenarios are `.nova`.
 - **(breaking)** A `.nova` `item` needs a `category`; a `craft_only = true` item gets no price. The Mod Editor writes `.nova` gameplay kinds as `<namespace>/<name>`.
 - A `.nova` `ship` or `station` blueprint is a name and its sections. Style, cargo, controller and position come from the spawn or the start role.
@@ -178,36 +185,45 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - **(breaking)** The example mod, Gauntlet and The Ledger ship `.nova` gameplay under their namespace, such as `example/arena`. The Mod Editor no longer opens a save from before the `.nova` layout.
 - **(breaking)** Lint and load refuse gameplay in a RON content file and name `content migrate`. RON keeps presentations, styles, campaigns, lessons, UI themes and music.
 - **(breaking)** Base items, sections, ships, styles, the waystation, start roles, palettes and scenarios take `base/` ids (`base/HullPlate`). Lint refuses a bare reference; overrides need `base/`.
+- A `.nova` `start_role` needs `difficulty = 1`, `2` or `3`, the filled stars its New Game row shows. Lint, then load, refuse a role without it.
+- `consts refurbishment` names the parts a refurbishment charges past its real repair. Each part needs a recipe; with none declared, no refurbishment is offered.
 
 ### Interface & HUD
 
-- A paid action shows its price at the left of its button, red while credits are short: Hire, Buy station, Ceasefire, Place, Rebuild and Hull Craft. Production lists a slot price under State.
+- The ship's HUD speed chip shows Refurbish progress and resumes it after Load.
+- Ship and section hit points read Integrity: Hull, Catalogue and Ships panes, editor readout and part card, terminal `ships`, `stations`, `ship`, `station`. Armor names plates and armored ships.
+- Hire, Buy station and Ceasefire show the price beside the button, red while credits are short. Production lists the slot price under State.
+- Hull shows a lost section's authored parts separately from its recovery actions. Place uses owned Storage and owned station cargo without buying those parts.
+- Recipe hovers show authored batches. A live step's time hovers Crafting time: its base time, the craft-time modifier and the result.
 - New Game: the chart has a legend. Roles show cargo tiles, bonuses with hover details and shorter objectives without payouts. Expand the ship preview to see its fitted parts.
+- New Game rates each role in a Difficulty column of one to three stars and lists the roles by it, Transport before Scavenger. Each description adds one practical line on gear or goals.
+- New Game: Up and Down select the role above or below. Only Create starts the world.
 - Ships and stations name what they carry Cargo, not Hold, in panes, tooltips, jobs, roles and lessons. A station's Storage stays apart; the fleet Hold order keeps its name.
 - The key row's DRIVE chip reads THRUST with the Space keycap; W still burns. Main Drive bound without Space shows its own key. Scenarios still pulse it as `DRIVE`.
 - The Ship tab is now Hull, so it no longer reads like Ships. Its keys are `hull_*` and its Controls group HULL; a rebind saved under `ship_*` carries over.
 - Lessons: a click on Basic Training selects it and shows the course; its Start button launches it. Before, one click on the row started the course.
 - The Jobs pane lists every goal step, `GOAL-1`, `GOAL-2`, with meter, reward and Hand in, docked or in flight. The HUD notice posts `GOAL-1 done: hand in`, then `GOAL-1 PAID 3,000 CR`.
-- Hull In progress, at the foot of the side column, holds the craft queue with repairs and rebuilds, each with Cancel. In flight the speed chip shows the first job; a notice says how each ends.
+- Hull > Sections shows Repair progress and pending Rebuild with Cancel on the affected section. In progress lists only craft steps, including Rebuild parts. The flight HUD tracks jobs.
+- Craft completion and sector entry no longer post HUD notices or play their beeps.
 - Stranded, a red CALL SOS chip leads the objectives; its key opens Hull, where the red Distress block shows why, the Total with its bill on hover, and the call. The speed chip shows the call.
 - Low-ammo warning: when cargo has under one magazine of an ammo item, a notice (`PDC ROUND LOW: 400`, then `PDC ROUND DRY`) and one cue play; the weapon gauge flashes once at LOW.
-- Inventory: the Craft list shows what each recipe makes now. Raw, as in Hull, counts by source under Credits: Buy, then red Missing over balance; one queue below.
-- Inventory: Craft shows Cost and the Raw Credits row only for a craft that buys an input. A craft that buys nothing shows neither, docked or not.
-- Inventory: the Craft panel shows the recipe as written, one batch, then its chain one item a line, `N x Name`. A craft with a missing unit reads Total time `-`.
+- Inventory details and hovers share item facts and original batches. Craft shows one live recipe, Quantity, totals and a CRAFTING PLAN. A refused move shows the room or balance in red.
+- Inventory: Total weight, Total cost or income and Craft's Total time and Total cost hover their calculation; Weight and Price hover what they mean. Long names end in ... and hover whole.
+- Price shows what an item is dealt at here, then a quote's reference and change, `128 cr (120 cr +6.85%)`; it hovers them and its factors. Owned stations show none. Total cost hovers use it.
+- Every recipe item, purchase, refund and section hovers its card. A unit the plan buys reads amber, `0/1`; a craft that cannot run shows red counts and no CRAFTING PLAN.
 - Inventory: one pick and one filter across your ship, Target and Craft, each list sorted by name. A double click moves 1 by the row's verb, Shift+click the most; a recipe queues 1 batch or the most.
 - Inventory: the Target head shows the shown list's balance, if it has one, and its mass and capacity on a meter: a market, wreck, storage, own ship or owned station read away.
-- Inventory: an item or recipe detail is two panels: icon, name, holder, category, Weight each and Ref price at the reference bid, then its verb. A refused move shows the room or balance in red.
-- Inventory: the Strip block aligns Strip, Take all and Take credits in a left column beside Total, Cargo and Credits; bars share one width. Where it is hidden, the verbs sit in a row over the lists.
+- Inventory: Strip, Take all and Take credits share an action column beside equal-width meters. The Credits row stays in place when empty. Without the block, the available actions sit over the lists.
 - Inventory: the Strip Cargo meter stacks Onboard, Target cargo and Salvage est. to a capacity mark, with Free after and Over by. Strip's refusal and a held strip's need are hovers.
 - The speed chip shows a kit icon while a repair kit runs. The Inventory item detail gains Use; it is disabled while a use would be refused.
 - The Map, Hull, Jobs and Inventory panes drop lines and counts that repeat a row, badge or bar, such as a job's cargo count, its hand-in rule and the Inventory result line.
 - Craft and Hull queues, SOS, Research and Production share one time-left bar: the bar with its time at its end, `45 s` or `6:15`, dim with `-` while it waits. A tree chip shows the bar alone.
 - One speed chip shows ship status: cyan with `AP` on autopilot, `DK` docked off the helm, red on a helm fault, an RCS bar under it, a job icon in a ring with `+n`. The mode and RCS chips are gone.
-- The target inset's two lock lines hold the lock: name, status and a combat hull bar, then range, closing speed and TTI or a GOTO's ETA. The reticle readout, GOTO readout and FLIP chip are gone.
+- The target inset's two lock lines hold the lock: name, status and a combat integrity bar, then range, closing speed and TTI or a GOTO's ETA. The reticle readout, GOTO readout and FLIP chip are gone.
 - The keybind ribbon hides by itself: it shows at a scenario start, 3 s after Tab, for a spotlight, and until a new world's first Tab. Settings > Interface: Auto, Shown, Off. A Q E ROLL chip joins it.
 - The keybind dock along the bottom of the flight HUD is centred on the screen, one gap between chips. On a narrow screen each wrapped line is centred too.
 - HUD notices stack under the objective stack, three at most, oldest on top, each held 4 s. A completed objective posts a struck-through line.
-- Pickup notices show the amount taken, item icon and name, and hold total. Takes of the same item merge while visible. At the cap, the oldest pickup goes before other notices.
+- Pickup notices show the latest amount taken, item icon and name, and hold total. A new take replaces the same item's visible notice. At the cap, the oldest pickup goes first.
 - Floating HUD labels (objective, beacon, waypoint and cargo chips, readouts, verb cues, edge arrows) keep clear of panels and each other; the target inset draws on top and pushes them inward.
 - Objective, beacon and waypoint chips are tighter. A gold objective chip in view settles to its diamond after 4 s; a new label or 1 s off screen shows it again. Off screen it replaces a red arrow.
 - Cargo canister tags are smaller, and three or more close on screen share one list tag: a row per item with the summed count, five rows at most, the last `+3` for the kinds left.
@@ -216,16 +232,14 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - A verb that cannot work here is hidden, a short balance disables its verb and paints the number red, and a hidden cause shows one tag word. Refusal sentences and notice lines are gone.
 - A hail shows a comms line, a `HAIL <NAME>` notice and a `HAIL` chip with its range; a derelict find wears `SIGNAL`. `encounters` lists them; the cheat `encounter start <id>` fires one.
 - A HUD chip on a target near the screen edge stays whole in view; before, the edge cut its first characters.
-- Hull page: the ship you fly, blocks toned by health, lost ones dark to pick. Sections lists Hull %, jobs, keys, Repair, Remove with parts back and a refusal tooltip; Catalogue: 3D preview, Place.
-- Hull Repair and Rebuild: the action over its recipe card; a disabled one names its cause on hover. A short part is yellow when the queue or a craft here makes it, else red; craft chain and Raw follow.
+- Hull Sections shows a section's facts with hovers, Keybind, Repair with Quantity and Total time and cost, Assembly for Rebuild and Disassembly for its refund. Full-width Repair and Remove.
 - Selecting a lost section in Hull centers the view on its design position without changing zoom.
 - Hull pane, open world: Remove takes a lost section out of your design, docked or not, no refund. Refused while an SOS, a lost mount or your last thruster, controller or port needs it.
-- Selecting a lost section in Hull centers the view on its design position without changing zoom.
 - Hull Catalogue lists only parts you have researched. Place needs your blueprint and a Refit at a station.
-- Hull Catalogue card: Ready, Buy, Queued, Craft or Unavailable, with one slot for Place or Craft. Buy tags bought parts and lists Raw. Craft queues only missing parts; In progress below.
-- Section mass reads in tonnes, 1 t per 1x1x1 cell at density 1, and size in cells as `3x2x1`: Hull page, Catalogue and editor. The editor inspector read kg before.
-- Hardware primary buttons such as Buy station, Hire and Place are a dark key with a green legend and rim. Before, a glowing green face made the label hard to read.
-- Repair is a recipe card: plates as xN, name and held on hover, the time, the integrity from and to, over the amount row. With no free plates it reads 0 / 0 and Repair is disabled.
+- Hull Catalogue shows a 3D preview, Status and facts with hovers, an Assembly recipe with Total time and cost and a full-width Place, then a CRAFTING PLAN whose Craft queues the prerequisites.
+- Section mass reads in tonnes, 1 t per 1x1x1 cell at density 1, and size in cells as `3 × 2 × 1`: Hull page, Catalogue and editor. The editor inspector read kg before.
+- Hardware primary buttons such as Buy station and Hire are dark keys with a green legend and rim. Before, a glowing green face made the label hard to read.
+- Repair shows the time and predicted integrity below the plate amount. With no free plates it reads 0 / 0 and Repair is disabled.
 - A ghost button such as Cancel, Max or Close has a brighter frame in both themes, so it no longer reads as a disabled one.
 - Jobs pane: Available, Assigned, Goal tables. Types: Delivery, Salvage, Escort, Distress, Bounty, Supply. Rows open their sector or station on the Map, refused Accept hovers why, Hand in is green.
 - Jobs pane: an X hovers `Discard`, with its price when it has one. It asks first: Back takes the verb's place and a red X confirms where you clicked. Before, it asked `Drop job?`.
@@ -251,7 +265,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - **(breaking)** The lock dwell ring keeps one 39 px size on any target and draws smooth edges. A root UiTheme now sets `progress_ring`: its `color` and `stroke` width.
 - The HUD and Map GOTO line is the predicted flight to the leg's arrival, for a helmed docked pair or a beacon too, and the Map zooms out to its end. Before, it ended 30 s out, then a straight guide.
 - Map chart GOTO: fly to a charted station or sector outside your window. A nav chip shows its code and range, the leg hands over to the station when it streams in, and saves keep it.
-- Map: Local and Sectors views share one 3D scene, with a layer stepper in Sectors. A short detail heads a pick with its icon, code and name, then key values; Go to and Stop sit at its foot.
+- Map: Local and Sectors views share one 3D scene, with a layer stepper in Sectors. A short detail heads a pick with its icon, name and code, then key values; Go to and Stop sit at its foot.
 - The Map drops the discovery log, the SECTOR block's contents, prices and jobs, and Pay fine.
 - Map Sectors draws stations in their relation tone and one job mark per sector with jobs you hold; the mark selects its sector. Wreck, `JOB-n` and `STN-1 (3)` marks go.
 - Map Sectors: a sector pick reads its coordinates, class and Distance and lists the jobs you hold there. With nothing picked the panel is empty: the Objectives and Relation blocks go.
@@ -260,7 +274,11 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Generated planets have names, as `Quelcorgar II`, on the target inset, HUD labels and Map: the cluster's seeded name and a numeral, the same after a Load. Before, they showed their id.
 - The Map detail panel names a body as the target inset does: a generated asteroid by its kind, as `Ice asteroid`, and a planet by its name.
 - The Map detail panel shows a picture of the picked ship, station, asteroid or planet under its head, seen as the target inset sees it. A sector, beacon or far station shows its icon.
-- Map: a body a held job marks reads `JOB-n` and heads its detail with the job and its Target. A sector's job rows read the code; Show on map lights the row.
+- Map: a body a held job marks reads `JOB-n`; its detail keeps its name over a Job block: code, kind, state, objective, reward, hand-in. Sector job rows read the code; Show on map lights the row.
+- A generated ship or station reads `Faction / Ship` or `Faction / Station`, as `Halurmar / Scavenger`, on Map, lock lines, `DOCKED`, Inventory and Ships, not `Halurmar derelict, former scavenger`.
+- Map: a ship or station detail reads Status, Live or Wreck. A loaded pick, wreck or rock too, reads Closing or Opening speed, `+0.0` at rest. No Wreck badge or relation word; relation is a color.
+- Map Sectors: a sector pick lists the stations you charted there above its jobs, `STN-n` and the known name. A row selects the station as its label does; only Go to flies.
+- Map Sectors: a loaded station picked by its label or sector row reads Status and Closing or Opening as on Local. A station outside the loaded sectors reads Distance alone.
 - Map Reframe (T) clears the pick and centres the ship or station you control at the opening zoom. Before, it centred the pick.
 - **(breaking)** A save keeps the interface: a Load gives the same pane and each pane's picks, filters, sorts, views and drafts, but the Map opens fresh. A save without this record is refused.
 - **(breaking)** The Station tab is replaced by Ships, Stations and Production, shown after Jobs. The channel context `viewer:station` is `viewer:ships`, `viewer:stations` or `viewer:production`.
@@ -272,15 +290,17 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - A new job or Move sends a station ship home to start its run and pay the fee there. Mine uses the station's nearest rock; Patrol circles the station. Neither needs a ship already on that job.
 - Stations pane: the docked station, then yours, by name and tags. An owned one moves credits In or Out, buys a slot from its `+` row, lists slots, stock and ships, and Shows on map.
 - Stations pane: the docked station you do not own shows Buy station and its price. The first press puts a green Confirm in its place and a red Cancel beside it.
-- Production pane: every slot of your stations on one table: state with any missing input beside it, a time-left bar. An empty slot lists only recipes its station runs; a set one has Stop.
+- Production pane: every slot of your stations on one table: state with any missing input beside it, a time-left bar. An empty slot lists its recipes; a set one, its item's description and Stop.
 - Production and Stations panes: a `+` row arms a slot buy with a check and X; the check or a second click buys if slot, price and balance still match. X, Esc, another button or leaving cancels it.
 - Research pane: your tree, a line per need, panned by drag or scrollbar; a Queue overlay. Research or double-click queues a node and its needs; Cancel or double-click it in the Queue; First, Up, Down.
+- Research: a picked node's full-width Research, or red Cancel, sits under its packs, its work time on the first pack row, and progress. A Done node lists its packs and a full bar in the Done colour.
+- Research: a bonus effect hovers a titled sheet: its name over the node's description.
 - Research effects show the icon of the item or section they open and hover its card and recipe; other effects hover the node's description. A pack hovers its item card and recipe.
 - Research: each node or level that completes posts one `RESEARCHED <NAME>` HUD notice.
 - The target inset reads `ENEMY`, not `HOSTILE`, and `WRECK` for a neutralized or derelict hull, not `NEUTRALIZED`. Map enemies read `ENEMY-n`, not `HOST-n`.
 - Factions pane, the 8th tab: each civilization you have met with relation, Clears, Adv and neighbours' relations with it. Pay fine is now its Ceasefire, paid anywhere with the price in hand.
 - Inventory: Your ship, Target and Craft lists side by side; Target is a Market, Storage, own ship or owned station. Sell and Buy only with a partner you do not own, else Give and Take.
-- Inventory rows read icon, name and count. A hover is one item card in every list: category, mass, description, count held, live prices and, in Craft, the recipe.
+- Inventory rows read icon, name and count. A hover is one item card in every list: category, mass, description, Price and, in Craft, the recipe.
 - Inventory: a narrow window shows one list at a time behind a Ship / Target / Craft switch. No pick shows the cargo.
 - Every tooltip wears one opaque framed panel that stays on screen, the editor's hints too.
 - The Lessons handbook adds Open World lessons for jobs, the role goal, Ships, hiring, the fleet, relations, SOS, crafting, stripping and docking.
@@ -290,7 +310,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - UiTheme glows and shadows draw at the width a web page draws the same `blur`; they drew twice as wide, a halo round lit buttons.
 - New Game draws the seed chart on a worker thread, so the menu and its backdrop keep running through Randomize and Create. Next stays greyed until the typed seed's chart lands.
 - A distress or supply caller is named `Vell civilian`, not `Vell civilian, adrift`, on the HUD, Map, Jobs pane and notices. Its state chip already shows the wreck.
-- Inventory pane: an item with no target price, such as a research pack, reads Ref price `None (craft only)`, and its cargo value `-`.
+- Inventory pane: an item with no target price, such as a research pack, reads Price `None (craft only)`, and its cargo value `-`.
 - Rename a ship or station you own with the pen by its name in the Ships, Stations or Hull head: Enter renames, Esc keeps the old name. 1 to 24 characters, unique among yours.
 - Ships detail head: the ship's name, a `Hired` tag on a hire and its state. Switch ends the Info row. Stations: Switch by Show on map.
 - Map: the view tilts from straight below to straight overhead and turns all the way round at any tilt. Before, it stayed above the plane, short of overhead.
@@ -301,10 +321,22 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Terminal: new reads `stations`, `station`, `inventory`, `credits`, `research`, `where` and `encounters`, for your hull by default; `ships` has column headers and marks your hull.
 - Terminal: new cheats `take`, `rcs <target> refill` and `research unlock <node>`. Unlock finishes missing prerequisites and adds one level to the named repeatable. Cheats wear `[CHEAT]`.
 - Terminal cheats `teleport <ship> near <target>` or `to <sector> <x> <y> <z>`, `dock <ship> <target> [port]` and `undock <ship>` place ships. A blocked place is refused; `where` prints a place.
-- Terminal cheat `repair <target> [section]` restores a hull's surviving sections, or one, to full health. It rebuilds no lost section.
+- Terminal cheat `repair <target> [section]` restores a hull's surviving sections, or one, to full integrity. It rebuilds no lost section.
+- Terminal actions `jobs`, `job accept|hand-in|drop|refresh|decline`, `market`, `buy` and `sell` do what Jobs and Inventory pane verbs do, hails too, in live unpaused play. No arming, no mark.
+- Terminal on the main menu: `world new <seed> <role> [name]` starts a New Game as Create does; `world load <world>` opens a save as Load does; `worlds` lists saves and refusals.
+- `contacts`, `lock`, `goto` and `stop` let the controlled hull fly to Local map contacts and brake from the terminal or process channel.
+- `flight dock` and `flight undock` capture and release normal docking joints from the terminal without teleporting.
+- `fleet <ship> hold` and `fleet <ship> follow` give an escort the same orders as the Ships pane.
+- `workers` and `worker` list owned station workers and apply Ships pane job, assignment, move and release orders.
+- `recipes`, `craft` and the research queue commands use the same production rules as Inventory and Research.
+- Cheat commands `section damage` and `ship destroy` use normal integrity and destruction. They protect the controlled hull from severing and collapse.
+- Cheat commands `section rebuild` and `section add` use normal Hull Rebuild and Refit costs and rules for the controlled hull.
 
 ### Audio & Visuals
 
+- Stock asteroids are drawn faceted, with seeded kind paint. The plain kind and custom textures still use their images. Rock shape, collision, mass, ore and carving are unchanged.
+- All six planet types use faceted surfaces, with distinct craters, ice, dust, lava, seas, or haze. Collision and gravity are unchanged.
+- Asteroid damage draws craters with fresh colour and a scorch rim where it carved, and throws chips in the rock's colour. Hits carve the rock exactly as before.
 - Background music: 10 songs play by situation (menu, cruise, enemies near, combat, docked) with fades and gaps. Pause ducks it. A Load plays on the saved song from its place.
 - Settings gain a Music slider, and `volume music` sets it. A v0.17 settings file loads its `music_volume` into the slider again.
 - The RCS hiss is 6 dB quieter: about half as loud, and 10 dB under the guns.
@@ -313,6 +345,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 
 ### Fixes
 
+- A hit on an asteroid throws its sparks at the contact point. Before, they burst at the rock's centre, however far off it the round landed. Ship hit sparks are unchanged.
 - New Game: the role step keeps one size for every role, so Create stays in place. The role details scroll on their own bar. Before, a role's text resized the window and moved Create.
 - A text field types only keys pressed while it has the caret. Before, keys pressed with the interface open typed into the next field you clicked.
 - A Load resumes the moment you saved: a GOTO's detour corner, who last hit each hull, kill credit, Neutral grudges, the cheat mark, AI lance and bay cooldowns. Before, each reset on Load.
@@ -355,6 +388,14 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Gravity pulls a hull at its centre of mass, and a station holds its centre of mass on its post. Before, a rammed station that turned was pushed off its orbit and burned RCS to return.
 - Mod editor: an Inspector hint stays on screen at 125% and 150% UI scale. Before, it hung past the right edge of the window.
 - Mod editor: Play adds no placeholder ship when the scenario script spawns a player-flown ship. Before, the flown scenario had two player ships.
+
+### Internals & Tooling
+
+- A `--channel` session refuses every cheat, `cheats enable` and typed prompt lines included, unless launched with `--cheats`. A `command` line may start with `;`. Agent Bench opts in.
+- A `--channel` session's commands answer only about hulls you own: any other id reads as unknown, Tab offers owned ids only, and `variables`, `encounters` and `encounter start` are refused.
+- **(breaking)** `--channel` snapshot lines are schema 2: a `player` view of what the HUD and Map show. The raw world snapshot moved to `diagnostics`, only under `--channel-diagnostics`.
+- A `--channel` player view shows the open CRT's scrollback and Tab pane: Jobs, Inventory, Hull, Ships, Stations, Production, Research, Factions and Map list rows, verbs, gates and quotes by name.
+- A `--channel` command ack names the new class `action` for a pane-verb command. The `action` input lane stays refused.
 
 ## [0.18.0] - 2026-11-15
 

@@ -247,7 +247,7 @@ mod tests {
             "generator.asteroid_kinds",
         );
         let fault = validate(UniformAsteroids {
-            asteroid_designs: vec![KIND_ROCK.into(), "not_a_kind".into()],
+            asteroid_kinds: vec![KIND_ROCK.into(), "not_a_kind".into()],
             ..baseline()
         })
         .expect_err("an unshipped kind must refuse");

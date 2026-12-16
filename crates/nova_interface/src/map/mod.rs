@@ -19,8 +19,9 @@
 //! a head led by the icon the map draws the pick with, an image well with a
 //! still of the picked body from the pick camera ([`film_map_pick`]) or the
 //! pick's icon when it has no live body to film, a few key values, and a
-//! Sectors cell's held jobs. With nothing picked the body is empty in either
-//! view. The Map holds no diplomacy verb; the Factions pane does.
+//! Sectors cell's charted stations and held jobs. A station row selects its
+//! station as its Sectors label does. With nothing picked the body is empty
+//! in either view. The Map holds no diplomacy verb; the Factions pane does.
 //!
 //! `map_goto` or Go to sets a flight
 //! [`Autopilot`](nova_ship::prelude::Autopilot) GOTO and the travel lock on
@@ -54,6 +55,7 @@
 //! | `app` | The pane's components, panel and overlay layout, and runtime state. |
 //! | `chart` | The Sectors view of the player's chart, its picking and its legend. |
 //! | `detail` | The detail panel body for a pick. |
+//! | `observe` | The pane's block of the channel player view, read off what the pane showed. |
 //! | `picture` | The pick camera that films the picked body into the image well. |
 //! | `scene` | The Local 3D scene, its camera, the projected blips and the panel foot. |
 
@@ -61,6 +63,7 @@ mod app;
 mod chart;
 mod contacts;
 mod detail;
+mod observe;
 mod picture;
 mod scene;
 
@@ -73,8 +76,10 @@ use nova_gameplay::prelude::{Chart, Encounters, JobPostings, Jobs, WorldClock};
 use nova_hud::prelude::PreviewPlugin;
 use nova_sound::prelude::{SoundBank, UiSfx};
 
-pub use self::contacts::{MapContactKind, MapContacts};
-pub(crate) use self::{app::*, chart::*, contacts::*, detail::*, picture::*, scene::*};
+pub use self::contacts::{MapContact, MapContactKind, MapContacts};
+pub(crate) use self::{
+    app::*, chart::*, contacts::*, detail::*, observe::observe_map, picture::*, scene::*,
+};
 
 /// Glob-import surface: `use nova_interface::map::prelude::*`.
 pub mod prelude {
@@ -83,8 +88,11 @@ pub mod prelude {
     // ambiguous import visibility through `super::`.
     pub use super::{
         chart::{map_sectors_cell_point, map_sectors_cells, stack_chart_labels},
-        contacts::{MapContactKind, MapContacts},
-        detail::{MAP_DETAIL_ICON_PREFIX, MAP_DETAIL_WELL, MAP_MARK_JOBS, MAP_MARK_JOB_PREFIX},
+        contacts::{assign_map_contact_codes, MapContact, MapContactKind, MapContacts},
+        detail::{
+            chart_station_name, MAP_DETAIL_ICON_PREFIX, MAP_DETAIL_WELL, MAP_HELD_JOB,
+            MAP_MARK_JOBS, MAP_MARK_JOB_PREFIX,
+        },
         map_radius_default, map_radius_max, map_ring_radii, map_spread,
         picture::MAP_PICTURE_CAMERA,
         MAP_RADIUS_MIN,

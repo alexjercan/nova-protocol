@@ -19,7 +19,7 @@ cargo base/ship_civilian {
 cargo base/ship_scavenger {
   credits = 60..120
   items = [
-    { item = base/SalvagedParts, qty = 1..3 },
+    { item = base/Frame, qty = 1..3 },
     { item = base/HullPlate, qty = 1..4 },
   ]
 }
@@ -42,7 +42,6 @@ cargo base/station_ring {
     { item = base/WaterIce, qty = 4..12 },
     { item = base/HullPlate, qty = 12..24 },
     { item = base/PdcRound, qty = 4000..5000 },
-    { item = base/SalvagedParts, qty = 2..8 },
     { item = base/Rations, qty = 12..36 },
     { item = base/Medkit, qty = 2..8 },
     { item = base/RailSlug, qty = 30..60 },
@@ -68,7 +67,6 @@ cargo base/station_spire {
     { item = base/WaterIce, qty = 4..12 },
     { item = base/HullPlate, qty = 12..24 },
     { item = base/PdcRound, qty = 8000..10000 },
-    { item = base/SalvagedParts, qty = 2..8 },
     { item = base/Rations, qty = 6..18 },
     { item = base/Medkit, qty = 2..8 },
     { item = base/RailSlug, qty = 30..60 },
@@ -94,7 +92,6 @@ cargo base/station_yard {
     { item = base/WaterIce, qty = 4..12 },
     { item = base/HullPlate, qty = 12..24 },
     { item = base/PdcRound, qty = 4000..5000 },
-    { item = base/SalvagedParts, qty = 2..8 },
     { item = base/Rations, qty = 6..18 },
     { item = base/Medkit, qty = 2..8 },
     { item = base/RailSlug, qty = 30..60 },

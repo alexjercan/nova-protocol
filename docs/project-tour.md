@@ -54,7 +54,7 @@ for responsibilities and the dependency graph.
 | `nova_debug` | Debug-only plugin (inspector, overlays); compiled under the `debug` feature. |
 | `nova_info` | Exposes `APP_VERSION`, injected by `build.rs`. |
 | `nova_autopilot` | Scripted automation drivers + the run-completion protocol. Bevy-only, game-agnostic. |
-| `nova_channel` | Dev tooling: the process channel. Named inputs, pointer moves, text, keys and `command` lines in on stdin; world snapshots and acknowledgements out on stdout. |
+| `nova_channel` | Dev tooling: the process channel. Named inputs, pointer moves, text, keys and `command` lines in on stdin; player-view snapshots (the raw world snapshot only under `--channel-diagnostics`) and acknowledgements out on stdout. |
 | `nova_probe` | Dev tool (not in the shipped game): the in-game half of the run-harness - the capability plugins an example wires (frame time, timeline, invariants, world snapshot, scene census, frame cost). |
 | `nova_probe_cli` | Dev tool: the host half - spawns runs, grades artifacts, renders reports; the `probe run`/`report` CLI. |
 | `nova_bench` | Dev tool: the agent bench - referees an external agent (a scripted baseline, `pi`, any process) playing a scenario over the process channel, audits and scores the run; the `bench play`/`replay` CLI. |

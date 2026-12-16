@@ -19,13 +19,17 @@
 
 pub mod dispatch;
 
+mod actions;
 mod cheats;
 mod completion;
 mod inspect;
 mod lookup;
 mod movement;
+mod production;
 mod settings;
+mod ship_edits;
 mod surface;
+mod worlds;
 
 /// Glob-import surface: `use nova_console::prelude::*`.
 pub mod prelude {
@@ -78,7 +82,8 @@ impl Plugin for NovaConsolePlugin {
                 run_command_shell.run_if(command_shell_has_work),
                 // Only while the CRT is up: nothing can Tab at a shell that is
                 // not on screen.
-                publish_live_values.run_if(in_state(PauseStates::Commands)),
+                (publish_live_values, actions::publish_action_values)
+                    .run_if(in_state(PauseStates::Commands)),
             )
                 .in_set(ConsoleSystems::Dispatch),
         );

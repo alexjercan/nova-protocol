@@ -207,6 +207,8 @@ pub struct CompiledWorld {
     pub salvage: SalvageConsts,
     /// Cargo capacity & advancement scaling constants.
     pub cargo_consts: CargoConsts,
+    /// Refurbishment commissioning parts; `None` offers no refurbishment.
+    pub refurbishment: Option<RefurbishmentConsts>,
     /// Wildcard-capable hull repair rules.
     pub hull_repairs: BTreeMap<IdPattern, HullRepairDecl>,
     /// Merged items by ID.
@@ -489,6 +491,7 @@ pub fn compile_world(packages: &[ModPackage]) -> Result<CompiledWorld, Vec<Compi
     let mut pricing = PricingConsts::default();
     let mut salvage = SalvageConsts::default();
     let mut cargo_consts = CargoConsts::default();
+    let mut refurbishment: Option<(RefurbishmentConsts, DeclarationSource)> = None;
     let mut hull_repairs: BTreeMap<IdPattern, HullRepairDecl> = BTreeMap::new();
     let mut items: BTreeMap<SlashId, ItemDecl> = BTreeMap::new();
     let mut sections: BTreeMap<SlashId, SectionDecl> = BTreeMap::new();
@@ -631,6 +634,9 @@ pub fn compile_world(packages: &[ModPackage]) -> Result<CompiledWorld, Vec<Compi
                     Decl::Consts(ConstsDecl::Pricing(c)) => pricing = c.clone(),
                     Decl::Consts(ConstsDecl::Salvage(c)) => salvage = c.clone(),
                     Decl::Consts(ConstsDecl::Cargo(c)) => cargo_consts = c.clone(),
+                    Decl::Consts(ConstsDecl::Refurbishment(c)) => {
+                        refurbishment = Some((c.clone(), source(c.span)));
+                    }
                     Decl::HullRepair(r) => {
                         let key = r.target.to_string();
                         if register_id("hull_repair", &key, false, source(r.span), &mut errors) {
@@ -856,6 +862,38 @@ pub fn compile_world(packages: &[ModPackage]) -> Result<CompiledWorld, Vec<Compi
             &mut errors[start..],
             source("hull_repair", &repair.target.to_string()),
         );
+    }
+
+    // ---- 2b. Validate Refurbishment Parts ----
+    // Each commissioning part must be an item a recipe makes, so a player
+    // can always obtain what a refurbishment charges.
+    if let Some((consts, at)) = &refurbishment {
+        let start = errors.len();
+        if consts.ship_basket.is_empty() {
+            errors.push(CompileError::new(
+                "empty_refurbishment_basket",
+                "consts refurbishment: `ship_basket` must name at least one item".to_string(),
+            ));
+        }
+        for part in consts.ship_basket.iter().chain([&consts.station_part]) {
+            if !items.contains_key(part) {
+                errors.push(CompileError::new(
+                    "unknown_item",
+                    format!("consts refurbishment references unknown item `{part}`"),
+                ));
+            } else if !recipes.values().any(|recipe| {
+                recipe
+                    .outputs
+                    .iter()
+                    .any(|out| out.kind == RecipeOutputKind::Item && out.id == *part)
+            }) {
+                errors.push(CompileError::new(
+                    "uncrafted_refurbishment_part",
+                    format!("consts refurbishment part `{part}` has no recipe that makes it"),
+                ));
+            }
+        }
+        locate_errors(&mut errors[start..], at);
     }
 
     // ---- 3. Validate Recipes ----
@@ -1550,6 +1588,7 @@ pub fn compile_world(packages: &[ModPackage]) -> Result<CompiledWorld, Vec<Compi
         pricing,
         salvage,
         cargo_consts,
+        refurbishment: refurbishment.map(|(consts, _)| consts),
         hull_repairs,
         items,
         sections,

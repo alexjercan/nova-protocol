@@ -70,6 +70,7 @@ job base/outlaw_raid {
 start_role base/prospector {
   name = "Prospector"
   icon = drill
+  difficulty = 1
   description = "Mine ore and establish a station."
   lore = "Independent belt driller."
   ship = base/courier
@@ -96,6 +97,7 @@ cargo base/scout_kit {
 start_role base/scout {
   name = "Scout"
   icon = star
+  difficulty = 1
   description = "Survey the belt."
   lore = "A courier on the first survey."
   ship = base/courier

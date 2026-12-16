@@ -1,0 +1,10 @@
+2026-12-16T13:08:50.015478Z  INFO nova_scenario::mining: pulse_mining_beams: 1943v0 refused: OffTarget
+2026-12-16T13:09:05.702582Z  INFO nova_scenario::mining: pulse_mining_beams: 1943v0 refused: OffTarget
+2026-12-16T13:09:21.979133Z  INFO nova_scenario::mining: pulse_mining_beams: 1943v0 refused: OffTarget
+2026-12-16T13:09:38.148136Z  INFO nova_scenario::mining: pulse_mining_beams: 1943v0 refused: OffTarget
+2026-12-16T13:09:54.738329Z  INFO nova_scenario::mining: pulse_mining_beams: 1943v0 refused: OffTarget
+2026-12-16T13:10:12.139895Z  INFO nova_scenario::mining: pulse_mining_beams: 1943v0 refused: OffTarget
+2026-12-16T13:10:59.049682Z DEBUG nova_scenario::objects::asteroid_carve: collect_asteroid_remeshes: 1 delivery(s), 1 grid(s), 0 piece(s), 0.02 ms
+2026-12-16T13:10:59.880691Z DEBUG nova_scenario::objects::asteroid_carve: collect_asteroid_remeshes: 1 delivery(s), 1 grid(s), 0 piece(s), 0.05 ms
+2026-12-16T13:11:00.681007Z DEBUG nova_scenario::objects::asteroid_carve: collect_asteroid_remeshes: 1 delivery(s), 1 grid(s), 0 piece(s), 0.02 ms
+2026-12-16T13:11:02.218278Z DEBUG nova_scenario::objects::asteroid_carve: collect_asteroid_remeshes: 1 delivery(s), 1 grid(s), 0 piece(s), 0.03 ms

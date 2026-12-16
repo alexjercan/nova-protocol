@@ -19,10 +19,10 @@
 //!    into each node that needs it; the nodes you hold read Done;
 //! 2. pick Steel and press Research: it queues and runs on the play clock,
 //!    each unit paid from the tender's hold, its bar fills and the Queue overlay over the tree's foot
-//!    counts its Work time down. Pick Ammo time I and press Research;
+//!    counts its Work time down. Pick Ammo Craft Speed I and press Research;
 //! 3. pick T2 metallurgy: it is Locked, and the Research head reads
-//!    `Queue +2`. Research queues Electronics, then T2 metallurgy. First
-//!    on T2 metallurgy moves it ahead of Ammo time I with Electronics;
+//!    Research queues Electronics, then T2 metallurgy. First
+//!    on T2 metallurgy moves it ahead of Ammo Craft Speed I with Electronics;
 //!    Up and Down move it one place, and a move with no place to go is
 //!    disabled. Cancel takes a node out and keeps its units;
 //! 4. click the picked node again: the panel shows your research, its
@@ -297,16 +297,16 @@ mod smoke {
                 when(|world| queue(world) == [STEEL]),
                 BEAT_SECS,
             )
-            .step("research sandbox: pick Ammo time I")
+            .step("research sandbox: pick Ammo Craft Speed I")
             .on_enter(|world: &mut World| pick(world, Some(AMMO)))
             .until(ui_node_present(RESEARCH_START))
             .deadline(BEAT_SECS)
             .add()
-            .step("research sandbox: settle Ammo time I")
+            .step("research sandbox: settle Ammo Craft Speed I")
             .until(frames(SETTLE_FRAMES))
             .add()
             .click_named(
-                "research sandbox: Research Ammo time I",
+                "research sandbox: Research Ammo Craft Speed I",
                 RESEARCH_START,
                 when(|world| queue(world) == [STEEL, AMMO]),
                 BEAT_SECS,
@@ -321,15 +321,18 @@ mod smoke {
             .add()
             .step("research sandbox: check the Locked node")
             .on_enter(|world: &mut World| {
-                for word in ["Locked", "Queue +2", "Effects", "Research T2"] {
+                for word in ["Locked", "Effects", "Research T2"] {
                     assert!(
                         detail_reads(world, word),
                         "research_sandbox: T2 metallurgy's detail reads {word}: {:?}",
                         texts_under(world, RESEARCH_DETAIL)
                     );
                 }
+                assert!(!texts_under(world, RESEARCH_DETAIL)
+                    .iter()
+                    .any(|text| text.starts_with("Queue +")));
                 info!(
-                    "research_sandbox: PASS a Locked node reads Locked, Queue +2 and its Effects"
+                    "research_sandbox: PASS a Locked node shows its effects without a queue count"
                 );
             })
             .until(frames(1))
@@ -379,7 +382,7 @@ mod smoke {
             .step("research sandbox: check the queue and shoot")
             .on_enter(|world: &mut World| {
                 info!(
-                    "research_sandbox: PASS First moves T2 metallurgy ahead of Ammo time I with \
+                    "research_sandbox: PASS First moves T2 metallurgy ahead of Ammo Craft Speed I with \
                      its prerequisites"
                 );
                 let queue: Vec<String> = [STEEL, ELECTRONICS, T2, AMMO]
@@ -397,7 +400,12 @@ mod smoke {
                     "research_sandbox: T2 metallurgy reads Queued 3: {:?}",
                     texts_under(world, RESEARCH_DETAIL)
                 );
-                info!("research_sandbox: PASS the Queue overlay and the chip follow the order");
+                let work = ui_node_rect(world, "ResearchPackWorkTime")
+                    .expect("the pack work time is laid out");
+                let panel = ui_node_rect(world, RESEARCH_DETAIL).expect("the detail is laid out");
+                assert!(work.min.x >= panel.min.x && work.max.x <= panel.max.x);
+                assert_eq!(texts_under(world, "ResearchPackWorkTime"), ["20:00"]);
+                info!("research_sandbox: PASS the Queue overlay, chip and visible pack work time");
                 shoot(world, NODE_SHOT);
             })
             .until(shot_written(NODE_SHOT))

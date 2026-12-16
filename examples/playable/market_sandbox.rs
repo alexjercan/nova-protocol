@@ -8,10 +8,10 @@
 //! takes. Then the fixture lands, once: [`ORE_COUNT`] iron ore goes into the
 //! hold and the Inventory tab opens.
 //!
-//! Try: hover Iron ore on your side. Its card's Market price block reads
-//! Sell at, what the station pays for one, with its percent against the
-//! reference bid; a station row of it reads Buy at. Pick it: the detail reads
-//! its Ref price. Sell it, or Max and Sell, and the Sell pays that bid.
+//! Try: hover Iron ore on your side. Its card's Price reads what the station
+//! pays for one, with the reference bid and the market's percent after it,
+//! and hovers the factors; a station row of it reads the ask. Sell it, or
+//! Max and Sell, and the Sell pays that bid.
 //!
 //! [`MARKETS`] pins one world per cluster type: seed 1 stands an
 //! asteroid-rich station by the spawn and seed 7 a planet-heavy one. No
@@ -447,22 +447,40 @@ mod smoke {
         held: u32,
     }
 
-    /// The inspector's Pays, Asks and Cluster rows for `quote` at a station
-    /// of `cluster`, as the pane draws them against the iron ore reference.
-    fn price_rows(cluster: ClusterType, quote: &PriceQuote, reference: ItemPrice) -> Vec<String> {
-        vec![
-            format!(
-                "{} cr ({:+}%)",
-                quote.price.bid_cr,
-                delta_percent(quote.price.bid_cr, reference.bid_cr)
-            ),
-            format!(
-                "{} cr ({:+}%)",
-                quote.price.ask_cr,
-                delta_percent(quote.price.ask_cr, reference.ask_cr)
-            ),
-            format!("{}: scarcity x{:.2}", cluster.label(), quote.multiplier),
-        ]
+    /// Advance once the picked iron ore's Price reads `quote`: the bid the
+    /// station pays for one, then the reference bid and the market's signed
+    /// change, which the note draws as spans after its reference. The
+    /// change's digits belong to the pane; the market factors sit in the
+    /// Price hover.
+    fn price_reads(quote: &PriceQuote, reference: ItemPrice) -> Arc<Predicate> {
+        let value = format!("{} cr", quote.price.bid_cr);
+        let note = format!("({} cr ", reference.bid_cr);
+        when(move |world| {
+            let Some(mut texts) = world.try_query::<(
+                &Text,
+                Option<&Children>,
+                &ComputedNode,
+                &InheritedVisibility,
+            )>() else {
+                return false;
+            };
+            let world: &World = world;
+            let shown: Vec<String> = texts
+                .iter(world)
+                .filter(|(.., node, visible)| visible.get() && node.size().x > 0.0)
+                .map(|(text, children, ..)| {
+                    let spans = children
+                        .into_iter()
+                        .flatten()
+                        .filter_map(|child| world.get::<TextSpan>(*child));
+                    spans.fold(text.0.clone(), |line, span| line + &span.0)
+                })
+                .collect();
+            shown.contains(&value)
+                && shown
+                    .iter()
+                    .any(|text| text.starts_with(&note) && text.ends_with("%)"))
+        })
     }
 
     /// Sell the hold's iron ore at the docked station through the pane and
@@ -515,7 +533,7 @@ mod smoke {
             .until(and(
                 when(move |world| {
                     world.get_resource::<PendingSale>().is_some_and(|pending| {
-                        texts_read(price_rows(cluster, &pending.quote, pending.reference))(world)
+                        price_reads(&pending.quote, pending.reference)(world)
                     })
                 }),
                 frames(SETTLE_FRAMES),

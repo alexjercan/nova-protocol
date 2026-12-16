@@ -108,6 +108,15 @@ impl InterfacePaneType {
         (Self::Factions, "Factions"),
     ];
 
+    /// The pane's tab label: `Jobs`.
+    pub(crate) fn label(self) -> &'static str {
+        Self::ALL
+            .iter()
+            .find(|(pane, _)| *pane == self)
+            .map(|(_, label)| *label)
+            .expect("every pane has a tab")
+    }
+
     /// The per-pane action context id its verbs are bound under.
     pub(crate) fn context_id(self) -> &'static str {
         match self {
@@ -139,7 +148,7 @@ impl InterfacePaneType {
     }
 
     /// The panes `features` shows, in title-row order, with their labels.
-    fn shown(
+    pub(crate) fn shown(
         features: Option<&InterfaceFeatures>,
     ) -> impl Iterator<Item = (Self, &'static str)> + '_ {
         Self::ALL
@@ -993,7 +1002,7 @@ fn spawn_head_row(
                 tab(label, false),
                 ButtonValue(value),
                 ButtonCueType::Owned,
-                Name::new(format!("InterfaceTab{label}")),
+                Name::new(tab_name(label)),
             ));
             option.observe(on_interface_tab_click);
             if value == pane {
@@ -1149,6 +1158,11 @@ fn pane_body(body: &mut ChildSpawnerCommands, pane: InterfacePaneType, icons: &I
     }
 }
 
+/// The `Name` of the title-row tab labelled `label`: `InterfaceTabJobs`.
+pub(crate) fn tab_name(label: &str) -> String {
+    format!("InterfaceTab{label}")
+}
+
 /// Click once when a tab that is not the shown pane is activated. The
 /// shown pane's tab carries [`Selected`] until the switch's commands apply, so
 /// a click on it changes nothing and stays silent.
@@ -1238,6 +1252,12 @@ pub(crate) fn gated_verb<'a>(
     gate: VerbGate,
 ) -> EntityCommands<'a> {
     parent.spawn((Name::new(name), button(spec), ButtonCueType::Owned, gate))
+}
+
+/// Make a verb span its block, as a detail panel's transaction verbs do:
+/// pass it to `entry::<Node>().and_modify`.
+pub(crate) fn full_width(mut node: Mut<Node>) {
+    node.width = percent(100);
 }
 
 /// A pane's 3D view: the node its scene image fills and its blips ride on.
@@ -1671,6 +1691,7 @@ pub(crate) fn spawn_part_tile(
     items: &GameItems,
     item: &ItemDesignId,
     count: &str,
+    count_tone: UiColorType,
 ) {
     let design = items.design(item);
     row.spawn(Node {
@@ -1685,7 +1706,7 @@ pub(crate) fn spawn_part_tile(
             18.0,
         ));
         tile.spawn((
-            text(count, TextRole::Value),
+            text_toned(count, TextRole::Value, count_tone),
             TextLayout::new(Justify::Left, LineBreak::NoWrap),
         ));
         tile.spawn((

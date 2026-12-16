@@ -2,7 +2,10 @@
 
 use bevy::prelude::*;
 use nova_events::prelude::{GeneratedBodyId, SectorCoord};
-use nova_ship::prelude::WorkerDealRefusalType;
+use nova_ship::prelude::{
+    AISpaceshipMarker, DockedHelmType, DockedShip, DockingConnection, ShipDesignSections,
+    WorkerDealRefusalType,
+};
 use nova_ui::prelude::{StateChipType, TableSort, VerbGate};
 
 use super::*;
@@ -426,4 +429,409 @@ fn an_ore_row_press_raises_its_ore_and_the_lit_and_off_rows_raise_nothing() {
         ],
         "only the open rows other than the kept ore raise"
     );
+}
+
+/// The entities of [`fleet_app`].
+struct FleetFixture {
+    player: Entity,
+    escort: Entity,
+    hauler: Entity,
+    depot: Entity,
+}
+
+/// The Ships pane's own view system and body, open, over the undocked
+/// player ship `Player ship`; its own escort `Escort`, 1.2 km off at three
+/// quarters integrity; a hired escort `Wing`, 0.1 km off, on a 120 cr shift;
+/// and the unowned living station `Depot`, which refits, with its worker
+/// `Hauler` docked there for hire.
+fn fleet_app() -> (App, FleetFixture) {
+    use bevy::{ecs::system::RunSystemOnce, state::app::StatesPlugin};
+    use nova_world_base::prelude::StationLedgerCommand;
+
+    use crate::{icons::InterfaceIcons, terminal::NovaOsCloseTransition};
+
+    let mut app = App::new();
+    app.add_plugins((MinimalPlugins, StatesPlugin));
+    app.insert_state(PauseStates::Interface);
+    app.init_resource::<NovaOsCloseTransition>();
+    app.insert_resource(InterfacePaneType::Ships);
+    app.insert_resource(InterfaceIcons::blank());
+    app.insert_resource(nova_gameplay::test_support::test_items());
+    app.init_resource::<nova_gameplay::prelude::GamePricingConsts>();
+    // A docked row reads the station's Refit fitting, which needs a recipe
+    // catalog; the fleet fixture builds nothing.
+    app.insert_resource(nova_gameplay::prelude::GameRecipes::new([]));
+    app.init_resource::<GameResearchTree>();
+    app.init_resource::<PlayerResearch>();
+    app.init_resource::<ShipsRuntime>();
+    nova_gameplay::test_support::show_every_interface_feature(&mut app);
+    app.add_message::<StationLedgerCommand>();
+    app.add_systems(Update, update_ships_view);
+    app.world_mut()
+        .run_system_once(|mut commands: Commands| {
+            commands.spawn(Node::default()).with_children(ships_body);
+        })
+        .expect("the body spawns");
+
+    let at = |x: f32| GlobalTransform::from(Transform::from_xyz(x, 0.0, 0.0));
+    let world = app.world_mut();
+    let depot_id = GeneratedBodyId::new(SectorCoord::new(0, 0, 0), "depot", 0);
+    let depot = world
+        .spawn((
+            SpaceshipRootMarker,
+            StationMarker,
+            depot_id.clone(),
+            Name::new("Depot"),
+            ShipCredits(1_000),
+            at(0.0),
+            StationBuilds(Vec::new()),
+            StationAdvancement(0.0),
+            Allegiance::Player,
+        ))
+        .id();
+    let player = world
+        .spawn((
+            SpaceshipRootMarker,
+            PlayerSpaceshipMarker,
+            Name::new("Player ship"),
+            ShipCredits(5_000),
+            ShipDesignSections(Vec::new()),
+            at(0.0),
+        ))
+        .id();
+    let mut health = Health::new(200.0);
+    health.current = 150.0;
+    let escort = world
+        .spawn((
+            SpaceshipRootMarker,
+            PlayerFleetMarker,
+            OwnedShipMarker,
+            Name::new("Escort"),
+            health,
+            at(120.0),
+        ))
+        .id();
+    world.spawn((
+        SpaceshipRootMarker,
+        PlayerFleetMarker,
+        Name::new("Wing"),
+        HireContract::first_shift(120, 3_600.0, 0.0),
+        at(10.0),
+    ));
+    let hauler = world
+        .spawn((
+            SpaceshipRootMarker,
+            AISpaceshipMarker,
+            GeneratedBodyId::new(SectorCoord::new(0, 0, 0), "depot_hauler", 0),
+            StationAssignment {
+                station: depot_id,
+                run: WorkerRunType::Trade,
+            },
+            Name::new("Hauler"),
+            ShipDesignSections(Vec::new()),
+            at(0.0),
+        ))
+        .id();
+    dock(world, hauler, depot);
+    app.update();
+    app.update();
+    (
+        app,
+        FleetFixture {
+            player,
+            escort,
+            hauler,
+            depot,
+        },
+    )
+}
+
+/// Dock `ship` with `station` port to port.
+fn dock(world: &mut World, ship: Entity, station: Entity) {
+    let port = world.spawn(ChildOf(ship)).id();
+    let station_port = world.spawn(ChildOf(station)).id();
+    let connection = world
+        .spawn(DockingConnection {
+            first_ship: ship,
+            first_section: port,
+            second_ship: station,
+            second_section: station_port,
+            helm: DockedHelmType::Neutral,
+            measurement_fault: false,
+        })
+        .id();
+    world.entity_mut(ship).insert(DockedShip {
+        connection,
+        helm: Quat::IDENTITY,
+        drives: false,
+    });
+}
+
+/// The pane's block of the player view.
+fn ships_export(app: &mut App) -> crate::observe::ShipsPaneView {
+    crate::observe::observe_pane(app.world_mut())
+        .expect("the Ships pane is shown")
+        .ships
+        .expect("the Ships block")
+}
+
+/// The node named `name`, if the pane drew one.
+fn drawn(app: &mut App, name: &str) -> Option<Entity> {
+    app.world_mut()
+        .query::<(Entity, &Name)>()
+        .iter(app.world())
+        .find_map(|(entity, each)| (each.as_str() == name).then_some(entity))
+}
+
+/// `choice` as the node named by its button draws it: lit, off, and its
+/// hover.
+fn drawn_choice(app: &mut App, choice: &crate::observe::ChoiceView) -> (bool, bool, String) {
+    use nova_ui::prelude::{Selected, Tooltip};
+
+    let node =
+        drawn(app, &choice.button).unwrap_or_else(|| panic!("the pane draws {}", choice.button));
+    let world = app.world();
+    (
+        world.get::<Selected>(node).is_some(),
+        world.get::<bevy::ui::InteractionDisabled>(node).is_some(),
+        world
+            .get::<Tooltip>(node)
+            .map(|hint| hint.0.clone())
+            .unwrap_or_default(),
+    )
+}
+
+/// The verb `verb` as its node draws it: its gate and its hover; `None`
+/// with no node or a hidden gate.
+fn drawn_verb(app: &mut App, word: &'static str, name: &str) -> Option<crate::observe::VerbView> {
+    use nova_ui::prelude::Tooltip;
+
+    let node = drawn(app, name)?;
+    let world = app.world();
+    let gate = world
+        .get::<VerbGate>(node)
+        .cloned()
+        .unwrap_or(VerbGate::Ready);
+    let hint = world
+        .get::<Tooltip>(node)
+        .map(|hint| hint.0.clone())
+        .unwrap_or_default();
+    crate::observe::VerbView::gated(word, name.to_string(), &gate, hint)
+}
+
+/// The block names no entity of `entities`.
+fn assert_no_entity(view: &crate::observe::ShipsPaneView, entities: &[Entity]) {
+    let text = format!("{view:?}");
+    for entity in entities {
+        assert!(!text.contains(&format!("{entity:?}")), "no entity: {text}");
+        assert!(
+            !text.contains(&entity.to_bits().to_string()),
+            "no entity: {text}"
+        );
+    }
+}
+
+/// The player view's Ships block is what the pane drew: each row the table
+/// shows with its cells as printed and its row name, the picked escort's
+/// detail with its Info, its Job segment off for want of an owned station,
+/// Fleet lit, and its Order, each by its drawn name, gate and hover.
+#[test]
+fn the_ships_export_reads_the_drawn_rows_and_the_picked_escorts_verbs() {
+    use nova_ui::prelude::Selected;
+
+    use crate::observe::VerbStateType;
+
+    let (mut app, fixture) = fleet_app();
+    app.world_mut().resource_mut::<ShipsRuntime>().picked = Some(ShipKeyType::Ship(fixture.escort));
+    app.update();
+
+    let ships = ships_export(&mut app);
+    let cells: Vec<(&str, &str, &str, &str, &str, &str, &str, bool)> = ships
+        .rows
+        .iter()
+        .map(|row| {
+            (
+                row.ship.as_str(),
+                row.station.as_str(),
+                row.job,
+                row.state,
+                row.place.as_str(),
+                row.integrity.as_str(),
+                row.fee.as_str(),
+                row.picked,
+            )
+        })
+        .collect();
+    assert_eq!(
+        cells,
+        [
+            (
+                "Escort",
+                "Fleet",
+                "Fleet",
+                "Following",
+                "You 1.2 km",
+                "75%",
+                "-",
+                true
+            ),
+            (
+                "Player ship",
+                "None",
+                "None",
+                "PLAYER",
+                "-",
+                "-",
+                "-",
+                false
+            ),
+            (
+                "Wing",
+                "Fleet",
+                "Fleet",
+                "Following",
+                "You 0.1 km",
+                "-",
+                "120 cr",
+                false
+            ),
+        ],
+        "the player's ships by name; the undocked player sees no offer"
+    );
+    assert_eq!(ships.rows[2].tags, ["Hired"]);
+    for row in &ships.rows {
+        let node = drawn(&mut app, &row.row).unwrap_or_else(|| panic!("{} is drawn", row.row));
+        assert_eq!(
+            app.world().get::<Selected>(node).is_some(),
+            row.picked,
+            "{} lit as drawn",
+            row.row
+        );
+    }
+    let jobs: Vec<&str> = ships
+        .job
+        .options
+        .iter()
+        .map(|option| option.label.as_str())
+        .collect();
+    assert_eq!(jobs, ["All", "Mine", "Trade", "Patrol", "Idle", "Fleet"]);
+    assert_eq!(ships.job.select, SHIPS_JOB_FILTER);
+    assert!(ships.job.options[0].selected);
+
+    let detail = ships.detail.clone().expect("the escort is picked");
+    assert_eq!(
+        (detail.name.as_str(), detail.rename.as_deref(), detail.hired),
+        ("Escort", Some(crate::rename::HULL_RENAME), false)
+    );
+    drawn(&mut app, crate::rename::HULL_RENAME).expect("the title's pen is drawn");
+    assert_eq!(
+        Some(detail.info.clone()),
+        drawn_verb(&mut app, "Info", SHIPS_INFO)
+    );
+    assert_eq!(detail.info.state, VerbStateType::Ready);
+    assert_eq!(detail.switch, drawn_verb(&mut app, "Switch", SHIPS_SWITCH));
+    let jobs: Vec<(&str, bool, VerbStateType, &str)> = detail
+        .jobs
+        .iter()
+        .map(|job| {
+            (
+                job.label.as_str(),
+                job.selected,
+                job.state,
+                job.hint.as_str(),
+            )
+        })
+        .collect();
+    let off = (false, VerbStateType::Disabled, NEEDS_STATION);
+    assert_eq!(
+        jobs,
+        [
+            ("Mine", off.0, off.1, off.2),
+            ("Trade", off.0, off.1, off.2),
+            ("Patrol", off.0, off.1, off.2),
+            ("Idle", off.0, off.1, off.2),
+            ("Fleet", true, VerbStateType::Ready, ""),
+        ]
+    );
+    for choice in detail.jobs.iter().chain(&detail.order) {
+        assert_eq!(
+            drawn_choice(&mut app, choice),
+            (
+                choice.selected,
+                choice.state == VerbStateType::Disabled,
+                choice.hint.clone()
+            ),
+            "{} as drawn",
+            choice.button
+        );
+    }
+    let order: Vec<(&str, bool)> = detail
+        .order
+        .iter()
+        .map(|option| (option.button.as_str(), option.selected))
+        .collect();
+    assert_eq!(
+        order,
+        [("ShipsOrder-Follow", true), ("ShipsOrder-Hold", false)]
+    );
+    assert_eq!((&detail.dismiss, &detail.hire), (&None, &None));
+    assert_eq!(drawn(&mut app, SHIPS_DISMISS), None);
+    assert_no_entity(&ships, &[fixture.player, fixture.escort]);
+}
+
+/// A worker for hire is no row while the player is not docked at its
+/// station; docked there, the table lists it muted at the end, For hire
+/// joins the Job select, and its Hire reads as drawn, with no hull id.
+#[test]
+fn a_hire_offer_appears_only_while_docked_at_its_station() {
+    let (mut app, fixture) = fleet_app();
+    let away = ships_export(&mut app);
+    assert!(
+        away.rows
+            .iter()
+            .all(|row| !row.offer && row.ship != "Hauler"),
+        "undocked, no offer shows: {:?}",
+        away.rows
+    );
+    assert!(away
+        .job
+        .options
+        .iter()
+        .all(|option| option.label != "For hire"));
+    assert!(!format!("{away:?}").contains("Hauler"));
+
+    dock(app.world_mut(), fixture.player, fixture.depot);
+    app.update();
+    let docked = ships_export(&mut app);
+    let offer = docked.rows.last().expect("rows show");
+    assert_eq!(
+        (
+            offer.ship.as_str(),
+            offer.station.as_str(),
+            offer.job,
+            offer.offer
+        ),
+        ("Hauler", "Depot", "For hire", true)
+    );
+    drawn(&mut app, &offer.row).expect("the offer row is drawn");
+    assert!(docked
+        .job
+        .options
+        .iter()
+        .any(|option| option.label == "For hire"));
+
+    app.world_mut().resource_mut::<ShipsRuntime>().picked = Some(ShipKeyType::Ship(fixture.hauler));
+    app.update();
+    let picked = ships_export(&mut app);
+    let detail = picked.detail.clone().expect("the offer is picked");
+    assert_eq!(
+        (detail.name.as_str(), detail.rename.as_deref()),
+        ("Hauler", None)
+    );
+    let hire = detail.hire.clone().expect("an offer has Hire");
+    assert_eq!((hire.shift.as_str(), hire.asking), ("1 h shift", false));
+    assert_eq!(hire.hire, drawn_verb(&mut app, "Hire", SHIPS_HIRE));
+    assert!(hire.hire.is_some(), "Hire is drawn");
+    assert!(detail.jobs.is_empty() && detail.order.is_empty());
+    assert_no_entity(&picked, &[fixture.hauler, fixture.player, fixture.depot]);
 }

@@ -29,6 +29,7 @@ use nova_input::prelude::MouseInvertY;
 use nova_interface::prelude::NovaOsCloseTransition;
 use nova_scenario::prelude::{CurrentOutcome, ScenarioStartFailure, UnloadScenario};
 use nova_ui::{
+    prelude::{in_input_mode, InputMode},
     theme::SelectedUiTheme,
     widget::{button_on_setting, TextFieldSystems},
 };
@@ -36,6 +37,10 @@ use nova_ui::{
 /// Glob-import surface: `use nova_menu::prelude::*` brings [`NovaMenuPlugin`]
 /// and [`NewGameScenario`] into scope.
 pub mod prelude {
+    #[cfg(not(target_arch = "wasm32"))]
+    pub use super::load_screen::{
+        run_world_load, worlds_view, WorldLoadRefusalType, WorldRowStateType, WorldRowView,
+    };
     pub use super::{
         ambience::MENU_BACKDROP_ENV,
         pause::FocusPause,
@@ -52,7 +57,7 @@ pub mod prelude {
             allow_training_saves, load_training, save_training, PersistedTraining,
             TrainingProgressPlugin, TrainingStoreAccess,
         },
-        world_setup::SeedStart,
+        world_setup::{run_new_world, NewWorldDone, NewWorldRefusalType, SeedStart},
         NewGameScenario, NovaMenuPlugin, SurfaceCursorPlugin,
     };
 }
@@ -332,6 +337,10 @@ impl Plugin for NovaMenuPlugin {
                     .after(TextFieldSystems)
                     .before(world_setup::read_world_setup),
                 world_setup::read_world_setup.after(TextFieldSystems),
+                // A keyed role lands in the details on its own frame.
+                world_setup::step_start_role_with_keys
+                    .run_if(in_input_mode(InputMode::Normal))
+                    .before(world_setup::refresh_start_role_details),
                 world_setup::refresh_start_role_details,
                 world_setup::sync_world_setup_tag,
                 world_setup::gate_new_game,

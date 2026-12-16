@@ -23,9 +23,8 @@
 //!   ([`StationEconomyRule::next_slot_price_cr`]), with no limit on the
 //!   count. A slot's batch time follows the
 //!   research at the station, its own and the player's
-//!   ([`PlayerResearch::at_station`]): [`ResearchStatType::CraftTime`] for
-//!   every batch and [`ResearchStatType::AmmoTime`] also for a recipe that
-//!   makes Ammo ([`batch_seconds`]).
+//!   ([`PlayerResearch::at_station`]) and uses the same [`CraftSpeed`]
+//!   calculation as the player craft queue.
 //! - A settle moves the station's storage cap to the
 //!   [`ResearchStatType::StorageCap`] bonus at the station, the player's
 //!   levels included. The player's research queue is no station's: it runs
@@ -94,11 +93,14 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use bevy::{ecs::system::SystemParam, prelude::*};
+use bevy::{
+    ecs::system::{RunSystemOnce, SystemParam},
+    prelude::*,
+};
 use nova_events::prelude::{EventKind, GameEvent, GeneratedBodyId, Meters3, OnDestroyedEvent};
 use nova_gameplay::prelude::{
-    apply_market_orders, cr_text, keep_shortfall, trade_load, Allegiance, CraftStationAt,
-    GameItems, GamePricingConsts, GameRecipes, GameResearchTree, HireContract, ItemCategoryType,
+    apply_market_orders, cr_text, keep_shortfall, trade_load, Allegiance, CraftSpeed,
+    CraftStationAt, GameItems, GamePricingConsts, GameRecipes, GameResearchTree, HireContract,
     ItemDesignId, ItemTradeType, MarketOrder, MineOreType, OwnedShipMarker, OwnedStationMarker,
     PlayerFleetMarker, PlayerResearch, PlayerSpaceshipMarker, RecipeDesign, RecipeDesignId,
     ResearchNodeDesignId, ResearchStatType, ShipCredits, ShipInventory, SpaceshipRootMarker,
@@ -111,8 +113,8 @@ use nova_scenario::prelude::{
     AsteroidDesignId, AsteroidMarker, GameStartRoles, OpenWorldSession, SwitchWorkerLeft,
 };
 use nova_ship::prelude::{
-    cancel_ship_order, AIFollow, AISpaceshipMarker, DockedShip, DockingReleaseRequest,
-    ShipHelmOrder, FLEET_SIDES,
+    cancel_ship_order, AIFollow, AISpaceshipMarker, CraftJobSystems, DockedShip,
+    DockingReleaseRequest, ShipHelmOrder, FLEET_SIDES,
 };
 use nova_world::prelude::{FrozenBodyType, FrozenSectors, ThawedAfter};
 
@@ -227,8 +229,8 @@ impl StationLedger {
 
     /// How far slot `slot` is through its batch at play second `now`, 0 to
     /// 1: the banked time plus the time since the last settle, over the
-    /// batch time ([`batch_seconds`]) under the research at the station
-    /// (`set`). 0 while the slot runs nothing, is not bought, or the
+    /// batch time under the research at the station (`set`). 0 while the
+    /// slot runs nothing, is not bought, or the
     /// station's hold (`hold`) lacks a batch's inputs or its output's room.
     /// The Production tab reads it between settles, so its bars move each
     /// frame.
@@ -253,30 +255,11 @@ impl StationLedger {
             return 0.0;
         }
         let banked = slot.banked_seconds + (now - self.settled_at).max(0.0);
-        let duration = batch_seconds(recipe, set, levels, items, tree).max(f64::EPSILON);
-        (banked / duration).fract() as f32
+        let duration = CraftSpeed::from_research(tree, set, levels)
+            .timing(recipe, 1, items)
+            .seconds();
+        (banked / duration).clamp(0.0, 1.0) as f32
     }
-}
-
-/// One batch of `recipe` in a Production slot of a station whose research,
-/// its own and the player's, is `set` at the player's `levels`, in
-/// seconds: the recipe's time scaled by the [`ResearchStatType::CraftTime`]
-/// scale, and also by the [`ResearchStatType::AmmoTime`] scale for a recipe
-/// whose output is Ammo ([`GameResearchTree::scale`]). The batch runs at the
-/// station, so a recipe that also runs on a ship takes the same scale.
-pub fn batch_seconds(
-    recipe: &RecipeDesign,
-    set: &BTreeSet<ResearchNodeDesignId>,
-    levels: &BTreeMap<ResearchNodeDesignId, u32>,
-    items: &GameItems,
-    tree: &GameResearchTree,
-) -> f64 {
-    let mut seconds =
-        f64::from(recipe.batch_secs()) * tree.scale(set, levels, ResearchStatType::CraftTime);
-    if items.design(recipe.output_item()).category == ItemCategoryType::Ammo {
-        seconds *= tree.scale(set, levels, ResearchStatType::AmmoTime);
-    }
-    seconds
 }
 
 /// One production slot of an owned station: the recipe it runs and the time
@@ -838,7 +821,9 @@ fn produce_slot(
         return;
     };
     let recipe = world.recipes.design(id);
-    let duration = batch_seconds(recipe, set, levels, world.items, world.tree);
+    let duration = CraftSpeed::from_research(world.tree, set, levels)
+        .timing(recipe, 1, world.items)
+        .seconds();
     slot.banked_seconds += dt;
     loop {
         if !batch_fits(recipe, hold, world.items) {
@@ -1260,7 +1245,8 @@ pub(crate) fn build(app: &mut App) {
             own_station_workers,
             settle_thawed_ledgers,
             settle_live_ledgers,
-            settle_player_research,
+            // Both craft clocks spend this frame before a completion changes their speed.
+            settle_player_research.after(CraftJobSystems),
             apply_station_ledger_commands,
             apply_research_commands,
             derive_researched_builds,
@@ -1591,62 +1577,105 @@ pub(crate) fn derive_researched_builds(
 
 /// Apply each [`StationLedgerCommand`]: settle the station, live or frozen,
 /// then change its books. A refusal changes nothing.
-#[expect(
-    clippy::too_many_arguments,
-    reason = "the books live and frozen, the player's balance and the catalogs, read as one"
-)]
 pub(crate) fn apply_station_ledger_commands(
     mut commands_in: MessageReader<StationLedgerCommand>,
-    mut commands: Commands,
-    clock: Res<WorldClock>,
-    items: Res<GameItems>,
-    recipes: Res<GameRecipes>,
-    research: Option<Res<GameResearchTree>>,
-    table: Res<GamePricingConsts>,
-    mut ledgers: ResMut<StationLedgers>,
-    research_done: Res<PlayerResearch>,
-    mut stations: OwnedStations,
-    mut frozen: Option<ResMut<FrozenSectors>>,
-    mut player: Query<
-        &mut ShipCredits,
+    mut ops: StationLedgerOps,
+) {
+    // The fleet sides this frame's releases took: their follow lands with
+    // the commands.
+    let mut taken_sides = Vec::new();
+    for command in commands_in.read() {
+        if let Err(why) = ops.apply(command, &mut taken_sides) {
+            warn!("station ledger: {command:?} refused: {why}");
+        }
+    }
+}
+
+/// Apply the same ledger operation as the station and Ships panes.
+pub fn run_station_ledger_command(
+    world: &mut World,
+    command: StationLedgerCommand,
+) -> Result<(), String> {
+    world
+        .run_system_once_with(
+            |In(command): In<StationLedgerCommand>, mut ops: StationLedgerOps| {
+                ops.apply(&command, &mut Vec::new())
+            },
+            command,
+        )
+        .map_err(|_| "the station ledger is unavailable".to_string())?
+}
+
+#[derive(SystemParam)]
+pub(crate) struct StationLedgerOps<'w, 's> {
+    commands: Commands<'w, 's>,
+    clock: Res<'w, WorldClock>,
+    items: Res<'w, GameItems>,
+    recipes: Res<'w, GameRecipes>,
+    research: Option<Res<'w, GameResearchTree>>,
+    table: Res<'w, GamePricingConsts>,
+    ledgers: ResMut<'w, StationLedgers>,
+    research_done: Res<'w, PlayerResearch>,
+    stations: OwnedStations<'w, 's>,
+    frozen: Option<ResMut<'w, FrozenSectors>>,
+    player: Query<
+        'w,
+        's,
+        &'static mut ShipCredits,
         (
             With<PlayerSpaceshipMarker>,
             With<SpaceshipRootMarker>,
             Without<StationMarker>,
         ),
     >,
-    fleet: AssignableShips,
-    mut workers: LedgerWorkers,
-    sites: StationSites,
-) {
-    let recipes = &*recipes;
-    // A rig that merged no content has no tree, and its stations hold no
-    // node.
-    let no_tree = GameResearchTree::default();
-    let tree = research.as_deref().unwrap_or(&no_tree);
-    let world = SettleWorld {
-        items: &items,
-        recipes,
-        tree,
-        pricing: &table,
-        economy: &STATION_ECONOMY,
-    };
-    let now = clock.play_seconds;
-    // The fleet sides this frame's releases took: their follow lands with
-    // the commands.
-    let mut taken_sides = Vec::new();
-    for command in commands_in.read() {
+    fleet: AssignableShips<'w, 's>,
+    workers: LedgerWorkers<'w, 's>,
+    sites: StationSites<'w, 's>,
+}
+
+impl StationLedgerOps<'_, '_> {
+    fn apply(
+        &mut self,
+        command: &StationLedgerCommand,
+        taken_sides: &mut Vec<Vec3>,
+    ) -> Result<(), String> {
+        let Self {
+            commands,
+            clock,
+            items,
+            recipes,
+            research,
+            table,
+            ledgers,
+            research_done,
+            stations,
+            frozen,
+            player,
+            fleet,
+            workers,
+            sites,
+        } = self;
+        let recipes = &**recipes;
+        // A rig that merged no content has no tree, and its stations hold no
+        // node.
+        let no_tree = GameResearchTree::default();
+        let tree = research.as_deref().unwrap_or(&no_tree);
+        let world = SettleWorld {
+            items: &items,
+            recipes,
+            tree,
+            pricing: &table,
+            economy: &STATION_ECONOMY,
+        };
+        let now = clock.play_seconds;
         let id = command.station();
-        let Some(ledger) = ledgers.get_mut(id) else {
-            warn!("station ledger: {command:?} refused: '{id}' is not an owned station");
-            continue;
-        };
-        let Some(mut books) = station_books(&mut stations, frozen.as_deref_mut(), id) else {
-            warn!("station ledger: {command:?} refused: {}", books_fault(id));
-            continue;
-        };
-        let unpaid = books.settle(ledger, &research_done, now, world).unpaid;
-        idle_unpaid(&mut commands, id, unpaid);
+        let ledger = ledgers
+            .get_mut(id)
+            .ok_or_else(|| format!("'{id}' is not an owned station"))?;
+        let mut books =
+            station_books(stations, frozen.as_deref_mut(), id).ok_or_else(|| books_fault(id))?;
+        let unpaid = books.settle(ledger, research_done, now, world).unpaid;
+        idle_unpaid(commands, id, unpaid);
         let StationBooks {
             mut credits,
             research: own,
@@ -1654,24 +1683,18 @@ pub(crate) fn apply_station_ledger_commands(
         } = books;
         match command {
             StationLedgerCommand::Transfer { credits_cr, .. } => {
-                let Ok(mut own) = player.single_mut() else {
-                    warn!("station ledger: {command:?} refused: no player ship");
-                    continue;
-                };
-                match transfer_credits(&mut own.0, credits.get(), *credits_cr) {
-                    Ok(()) => info!(
-                        "station ledger: '{id}' balance {} cr after a transfer of {credits_cr} cr",
-                        *credits.get()
-                    ),
-                    Err(reason) => warn!("station ledger: {command:?} refused: {reason}"),
-                }
+                let mut own = player.single_mut().map_err(|_| "no player ship")?;
+                transfer_credits(&mut own.0, credits.get(), *credits_cr)?;
+                info!(
+                    "station ledger: '{id}' balance {} cr after a transfer of {credits_cr} cr",
+                    *credits.get()
+                );
             }
             StationLedgerCommand::Keep { item, count, .. } => {
                 if items.get(item).is_none() {
-                    warn!("station ledger: {command:?} refused: no item '{item}'");
-                } else {
-                    ledger.keep.insert(item.clone(), *count);
+                    return Err(format!("no item '{item}'"));
                 }
+                ledger.keep.insert(item.clone(), *count);
             }
             StationLedgerCommand::Ignore { item, .. } => {
                 ledger.keep.remove(item);
@@ -1685,13 +1708,8 @@ pub(crate) fn apply_station_ledger_commands(
                     .as_ref()
                     .and_then(|id| make_fault(recipes, tree, id, (own, &*research_done)));
                 match (ledger.slots.get_mut(*slot), fault) {
-                    (None, _) => warn!(
-                        "station ledger: {command:?} refused: '{id}' runs {} slots",
-                        ledger.slots.len()
-                    ),
-                    (Some(_), Some(fault)) => {
-                        warn!("station ledger: {command:?} refused: {fault}")
-                    }
+                    (None, _) => return Err(format!("'{id}' runs {} slots", ledger.slots.len())),
+                    (Some(_), Some(fault)) => return Err(fault.to_string()),
                     (Some(each), None) => {
                         if each.make != *wanted {
                             each.make.clone_from(wanted);
@@ -1701,37 +1719,26 @@ pub(crate) fn apply_station_ledger_commands(
                 }
             }
             StationLedgerCommand::BuySlot { price_cr, .. } => {
-                let Ok(mut own) = player.single_mut() else {
-                    warn!("station ledger: {command:?} refused: no player ship");
-                    continue;
-                };
-                match buy_slot(ledger, &mut own.0, &STATION_ECONOMY, *price_cr) {
-                    Ok(price_cr) => info!(
-                        "station ledger: '{id}' bought slot {} for {price_cr} cr",
-                        ledger.slots.len()
-                    ),
-                    Err(reason) => warn!("station ledger: {command:?} refused: {reason}"),
-                }
+                let mut own = player.single_mut().map_err(|_| "no player ship")?;
+                let price_cr = buy_slot(ledger, &mut own.0, &STATION_ECONOMY, *price_cr)?;
+                info!(
+                    "station ledger: '{id}' bought slot {} for {price_cr} cr",
+                    ledger.slots.len()
+                );
             }
             StationLedgerCommand::Settle { .. } => {}
             StationLedgerCommand::Assign { ship, run, .. } => {
-                let Some(worker) = fleet.assignable(*ship) else {
-                    warn!(
-                        "station ledger: {command:?} refused: {ship:?} is no live fleet ship of \
-                         the player's own under a generated id"
-                    );
-                    continue;
-                };
+                let worker = fleet
+                    .assignable(*ship)
+                    .ok_or("not a live owned fleet ship with a generated ID")?;
                 if ledger.workers.contains_key(&worker) {
-                    warn!("station ledger: {command:?} refused: '{worker}' is on its books");
-                    continue;
+                    return Err(format!("'{worker}' is already on its books"));
                 }
                 if matches!(run, WorkerRunType::Mine { .. })
                     && sites.mine_run(id, &MineOreType::Nearest, frozen.as_deref())
                         != Some(run.clone())
                 {
-                    warn!("station ledger: {command:?} refused: no Mine run of '{id}'");
-                    continue;
+                    return Err(format!("no Mine run of '{id}'"));
                 }
                 let mut record = WorkerRecord::new();
                 record.take_job(run);
@@ -1750,51 +1757,36 @@ pub(crate) fn apply_station_ledger_commands(
                     ));
                 info!("station ledger: '{worker}' is homed at '{id}' on {run:?}");
             }
-            StationLedgerCommand::Job { worker, run, .. } => {
-                if let Err(reason) = job_worker(
-                    &mut commands,
-                    (&mut ledgers, &mut stations, frozen.as_deref_mut()),
-                    &mut workers,
-                    (id, worker, run),
-                    world,
-                ) {
-                    warn!("station ledger: {command:?} refused: {reason}");
-                }
-            }
-            StationLedgerCommand::Ore { worker, ore, .. } => {
-                if let Err(reason) = mine_ore(
-                    &mut commands,
-                    (&mut ledgers, &mut stations, frozen.as_deref_mut()),
-                    (&mut workers, &sites),
-                    (id, worker, ore),
-                    world,
-                ) {
-                    warn!("station ledger: {command:?} refused: {reason}");
-                }
-            }
-            StationLedgerCommand::Move { worker, to, .. } => {
-                if let Err(reason) = move_worker(
-                    &mut commands,
-                    (&mut ledgers, &mut stations, frozen.as_deref_mut()),
-                    (&mut workers, &sites),
-                    (id, worker, to),
-                    (now, world, &research_done),
-                ) {
-                    warn!("station ledger: {command:?} refused: {reason}");
-                }
-            }
-            StationLedgerCommand::Release { worker, .. } => {
-                if let Err(reason) = release_worker(
-                    &mut commands,
-                    (&mut ledgers, &mut stations, frozen.as_deref_mut()),
-                    (&mut workers, &mut taken_sides),
-                    (id, worker),
-                    world,
-                ) {
-                    warn!("station ledger: {command:?} refused: {reason}");
-                }
-            }
+            StationLedgerCommand::Job { worker, run, .. } => job_worker(
+                commands,
+                (ledgers, stations, frozen.as_deref_mut()),
+                workers,
+                (id, worker, run),
+                world,
+            )?,
+            StationLedgerCommand::Ore { worker, ore, .. } => mine_ore(
+                commands,
+                (ledgers, stations, frozen.as_deref_mut()),
+                (workers, sites),
+                (id, worker, ore),
+                world,
+            )?,
+            StationLedgerCommand::Move { worker, to, .. } => move_worker(
+                commands,
+                (ledgers, stations, frozen.as_deref_mut()),
+                (workers, sites),
+                (id, worker, to),
+                (now, world, research_done),
+            )?,
+            StationLedgerCommand::Release { worker, .. } => release_worker(
+                commands,
+                (ledgers, stations, frozen.as_deref_mut()),
+                (workers, taken_sides),
+                (id, worker),
+                world,
+            )?,
         }
+        Ok(())
     }
 }
 

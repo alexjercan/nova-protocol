@@ -65,11 +65,11 @@ A node with **III+** in its name repeats: you can research it again after it is 
 
 ## Bonuses
 
-<!-- Readers: crates/nova_world_base/src/station_ledger.rs `batch_seconds`
-     (CraftTime, AmmoTime); crates/nova_gameplay/src/research.rs
-     `PlayerResearch::unit_secs` (ResearchTime);
+<!-- Readers: crates/nova_gameplay/src/crafting.rs `CraftSpeed` (CraftTime,
+     AmmoTime); crates/nova_gameplay/src/research.rs `PlayerResearch::unit_secs`
+     (ResearchTime);
      crates/nova_scenario/src/objects/station.rs `queue_station_storage` and
-     station_ledger.rs (StorageCap);
+     crates/nova_world_base/src/station_ledger.rs `StationBooks::settle` (StorageCap);
      crates/nova_ship/src/sections/railgun_section/firing.rs (RailRecoil) and
      crates/nova_ship/src/sections/ammo.rs `tick_section_reload`
      (RailReload). Floors: research.rs
@@ -77,20 +77,22 @@ A node with **III+** in its name repeats: you can research it again after it is 
 
 | Bonus | What it changes | Nodes | Limit |
 | --- | --- | --- | --- |
-| Recipe time | The time of every batch in Production slots, whatever the recipe. | Craft Speed I, II: -10% each. III+: 10% of the gap per level | 40% of the base time |
-| Ammo recipe time | The time to craft a PDC round, torpedo or rail slug batch in Production slots. It never changes a weapon reload. | Ammo time I, II: -20% each. III+: 5% of the gap per level | 40% of the base time |
+| Crafting time | Batch time in Ship and Station Craft, Hull prerequisites and owned-station Production. | Craft Speed I, II: -10% each. III+: 10% of the gap per level | 40% of the base time |
+| Ammo crafting time | An extra multiplier for Ammo outputs in the same crafting paths. It does not change reload or ammo use. | Ammo Craft Speed I, II: -20% each. III+: 5% of the gap per level | 40% of the base time |
 | Research time | The time of one unit of your research. Only your nodes count, not the station's own. | Research Speed I, II: -10% each. III+: 5% of the gap per level | 50% of the base time |
-| Storage cap | The size of your storage at this station. | Storage I, II: +25% each. III+: +5% per level | none |
+| Storage cap | The separate **Storage** compartment at a station, not its cargo. Your nodes apply at every station you own. | Storage I, II: +25% each. III+: +5% per level | none |
 | Rail recoil | The recoil shove of a railgun on the hull you pilot. It never changes the slug. | Rail focus: -25% | 75% of the base shove |
 | Rail reload | The time of a railgun reload on the hull you pilot. It never changes the charge, the damage or the magazine. | Rail battery: -15% | 85% of the base time |
 
-A PDC round, torpedo or rail slug batch takes both recipe time and ammo recipe time. Recipe time and ammo recipe time do not change a craft you queue on your ship.
+Craft uses your research. Owned-station Production also uses the station's research; a node both hold counts once. An ammo batch uses both time scales. For example, Craft Speed I and Ammo Craft Speed I multiply to 0.90 x 0.80 = 0.72. The floor applies to each scale before they multiply.
 
-A fixed time bonus adds to the others. A **gap** level then closes its share of what is left between your time and the limit, so each level gives less than the one before and the time never goes below the limit. With Craft Speed I and II a batch takes 80% of its base time; level 1 of Craft Speed III+ closes a tenth of the 40 points to the limit, so the batch takes 76%.
+Fixed bonuses for the same stat add. A **gap** level then closes its share of what is left between that scale and its floor. With Craft Speed I and II the scale is 80%; level 1 of Craft Speed III+ closes a tenth of the 40 points to the floor, so the scale is 76%.
 
 Rail recoil and rail reload come from your nodes only, and apply only to the hull you pilot at that moment. Another ship of yours that you do not pilot, and every NPC ship, gets none. When you leave the helm during a reload, the share done stays and the rest runs at the base rate. When you take the helm, the bonus applies to the rest.
 
-The Research panel shows each time and rail bonus as the percent in effect, such as `-24 %`. The Stations panel shows recipe time and ammo recipe time.
+**Storage cap** in the Research panel shows only your research bonus, not a station's total bonus. A public station uses only its own nodes for Storage. An owned station uses both sets, counting a shared node once at your level. The bonus adds to the base Storage capacity and never changes cargo capacity, even when you switch control to the station or another ship.
+
+The Research panel shows each time and rail bonus as the percent in effect, such as `-24 %`. The Stations panel shows the two duration bonuses that Production uses.
 
 ### Salvage Recovery
 

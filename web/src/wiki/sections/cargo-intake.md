@@ -33,7 +33,7 @@ The intake pulls by distance. A canister in front of the door, within 120 m, wit
 | Take | any part of a canister within **1 m** in front of the opening |
 | Drop | one canister at a time, at **3 m/s** away from your ship |
 | Sight and tag | drawn for every canister within the **120 m** pull range |
-| Health | **90** |
+| Integrity | **90** |
 
 <!-- Widget values: crates/nova_authoring/src/base_content/sections/cargo_intake.rs:23 (INTAKE_CELLS 3 x 2 x 1),  (pull_range 120 m, capture_gap 1 m), :117-119 (aperture 22.2 x 15.3 m, eject_speed 3 m/s); crates/nova_ship/src/sections/cargo_intake_section.rs:73 (CARGO_CANISTER_SIZE 9.4 x 5.8 x 5.8 m), `in_pull_reach` (reach by the canister centre from the face centre, front half only), `run_cargo_intakes` (door: in reach and room for one whole item; take: contact penetration >= 0 and room for one whole item, then `CargoCanister::take_fitting` in crates/nova_gameplay/src/inventory.rs), :602-606 (birth 2.9 + 1 + 0.5 = 4.4 m off the face). -->
 
@@ -103,9 +103,9 @@ Undocked, the Inventory pane's **Jettison** packs an item into canisters queued 
 
 ## Canisters
 
-<!-- Values from crates/nova_gameplay/src/inventory.rs CARGO_CANISTER_MAX_MASS_G 1,000 kg, CargoCanister::pack and CargoCanister::pack_wreck (wreck drops, SHIP_DROP_MAX_CANISTERS 3); crates/nova_hud/src/cargo_canister_chips.rs (a tag for every canister in the reach of the player's intakes); canister health and lock rules in crates/nova_ship/src/sections/cargo_intake_section.rs `cargo_canister`. -->
+<!-- Values from crates/nova_gameplay/src/inventory.rs CARGO_CANISTER_MAX_MASS_G 1,000 kg, CargoCanister::pack and CargoCanister::pack_wreck (wreck drops, SHIP_DROP_MAX_CANISTERS 3); crates/nova_hud/src/cargo_canister_chips.rs (a tag for every canister in the reach of the player's intakes); canister health in crates/nova_ship/src/sections/cargo_intake_section.rs `cargo_canister`; lock range CARGO_CANISTER_LOCK_RANGE 2,000 m in crates/nova_ship/src/input/targeting/sensing.rs; combat exclusion in crates/nova_ship/src/input/targeting/radar.rs `pickable`. -->
 
-A canister you jettison or mine holds at most 1,000 kg across all its stacks, and weighs what it holds. In the pull range of your intake, each canister carries an amber tag that reads what it holds, such as `4 Hull plate`, or `Mixed cargo` for multiple item types, with its total mass in kg. The tag hides while the canister is off-screen. A canister has 20 HP; at zero it and its contents are destroyed, not picked up. Canisters can be designated with a travel lock but cannot enter the combat target slot. In a saved Open World, a canister is saved as you left it, in the streamed window or frozen off it, on the desktop build. Any other scenario saves nothing: canisters go when it ends, and a jettisoned stack returns to your cargo when it loads again.
+A canister you jettison or mine holds at most 1,000 kg across all its stacks, and weighs what it holds. In the pull range of your intake, each canister carries an amber tag that reads what it holds, such as `4 Hull plate`, or `Mixed cargo` for multiple item types, with its total mass in kg. The tag hides while the canister is off-screen. A canister has 20 HP; at zero it and its contents are destroyed, not picked up. A travel lock takes a canister from up to 2 km, but a canister cannot enter the combat target slot. In a saved Open World, a canister is saved as you left it, in the streamed window or frozen off it, on the desktop build. Any other scenario saves nothing: canisters go when it ends, and a jettisoned stack returns to your cargo when it loads again.
 
 Canisters come from three places: your own jettison, a [mining beam](../mining-beam/) cutting ore out of a rock, and a ship that is destroyed or neutralized. A wreck packs everything one drop leaves together in whole items in a fixed item order, so one canister can mix parts, ore and ammunition. A ship drops three canisters at most over its life, its neutralize and kill drops together, but always at least one per drop. A drop fills canisters of up to 1,000 kg while that fits; a bigger drop shares its mass across fewer, heavier ones. A section shot off drops nothing: its parts wait on the ship.
 
@@ -116,7 +116,7 @@ Canisters come from three places: your own jettison, a [mining beam](../mining-b
 <div class="catalog__head"><span class="catalog__title">Cargo intake - shipped prototypes</span></div>
 <table>
 <thead>
-<tr><th></th><th>Variant</th><th>Size</th><th>Opening</th><th>Pull</th><th>Take gap</th><th>Drop speed</th><th>Health</th></tr>
+<tr><th></th><th>Variant</th><th>Size</th><th>Opening</th><th>Pull</th><th>Take gap</th><th>Drop speed</th><th>Integrity</th></tr>
 </thead>
 <tbody>
 <tr><td><span class="catalog__thumb"><span class="figure__placeholder"><span class="figure__placeholder-tag">capture</span><span class="figure__placeholder-name">assets/catalog-cargo-intake-section.png</span></span></span></td><td><span class="catalog__name">Cargo Intake Section</span><span class="catalog__id">cargo_intake_section</span></td><td class="catalog__num">3x2x1</td><td class="catalog__num">22.2 x 15.3 m</td><td class="catalog__num">120 m at 8 m/s</td><td class="catalog__num">1 m</td><td class="catalog__num">3 m/s</td><td class="catalog__num">90</td></tr>

@@ -141,7 +141,7 @@ The arrival is its own event: the entry face flashes the slug's steel blue, thro
 
 The slug deals **300 Pierce damage to every section it takes**, flat. It is not scaled by how fast the two ships are closing and it does not decay with depth, so the tenth section in the line takes exactly what the first did. Three hundred clears every hull block, controller, mount and torpedo bay in the catalog outright, so an aligned shot takes a **corridor out of a ship** rather than damaging one.
 
-| what the corridor takes | health | sections in one shot |
+| what the corridor takes | integrity | sections in one shot |
 |---|---|---|
 | Light Hull Section | 60 | 90 |
 | Basic Controller, Torpedo Bay | 100 | 54 |
@@ -196,7 +196,7 @@ Reach is 18 km, which outranges every mount on the ship carrying it. That is wha
 
 The shot lands an impulse backwards along the bore, applied **at the muzzle** rather than at the ship's balance point. On a spinal mount that is a straight shove. Off-axis it is a shove **and a yaw**, every single time, and the further out you hung the gun the harder it kicks the nose around.
 
-That is the price of a wing mount, and it is deliberate: the recoil arrives at the end of the shot, so the ship you have to re-aim is a ship that has just been spun. The railgun is also three cells long and carries 180 health, so it is a large and obvious thing to be carrying: it takes as much room on the hull as three plates, and it is that size to anything shooting back.
+That is the price of a wing mount, and it is deliberate: the recoil arrives at the end of the shot, so the ship you have to re-aim is a ship that has just been spun. The railgun is also three cells long and carries 180 integrity, so it is a large and obvious thing to be carrying: it takes as much room on the hull as three plates, and it is that size to anything shooting back.
 
 ## The tempo
 
@@ -221,7 +221,7 @@ Your warning is the same one you give: the charge. A ship whose nose swings dead
 <div class="catalog__head"><span class="catalog__kindicon"><span class="figure__placeholder"><span class="figure__placeholder-name">assets/icon-railgun.png</span></span></span><span class="catalog__title">Railgun - shipped prototypes</span></div>
 <table>
 <thead>
-<tr><th></th><th>Variant</th><th>Damage</th><th>Type</th><th>Depth</th><th>Corridor</th><th>Charge</th><th>Magazine</th><th>Recharge</th><th>Muzzle</th><th>Reach</th><th>Health</th></tr>
+<tr><th></th><th>Variant</th><th>Damage</th><th>Type</th><th>Depth</th><th>Corridor</th><th>Charge</th><th>Magazine</th><th>Recharge</th><th>Muzzle</th><th>Reach</th><th>Integrity</th></tr>
 </thead>
 <tbody>
 <tr><td><span class="catalog__thumb"><span class="figure__placeholder"><span class="figure__placeholder-tag">capture</span><span class="figure__placeholder-name">assets/catalog-railgun-lance-section.png</span></span></span></td><td><span class="catalog__name">Railgun Lance</span><span class="catalog__id">railgun_lance_section</span></td><td class="catalog__num">300</td><td>Pierce</td><td class="catalog__num">1800 power</td><td class="catalog__num">10 m rake</td><td class="catalog__num">1.5 s</td><td class="catalog__num">1</td><td class="catalog__num">1 / 12 s</td><td class="catalog__num">15,000 m/s</td><td class="catalog__num">18 km</td><td class="catalog__num">180</td></tr>

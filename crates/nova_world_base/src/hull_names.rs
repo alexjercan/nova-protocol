@@ -18,12 +18,15 @@
 //! a frozen body's ([`FrozenSectors::rename_body`]), a hull parked at a
 //! frozen station ([`FrozenStation::rename_parked`]), and what the chart
 //! saw at a station the player docked at ([`Chart::rename_station`]). The
-//! save writes each of them as it is.
+//! save writes each of them as it is. A live rename takes the hull's
+//! [`HullIdentity`] off, so readouts show the new name in place of
+//! `Faction / Ship`; a frozen hull's new name keeps its thaw from restoring
+//! one.
 
 use bevy::{ecs::system::SystemParam, prelude::*};
 use nova_events::prelude::GeneratedBodyId;
 use nova_gameplay::prelude::{
-    Chart, OwnedShipMarker, OwnedStationMarker, SpaceshipRootMarker, StationMarker,
+    Chart, HullIdentity, OwnedShipMarker, OwnedStationMarker, SpaceshipRootMarker, StationMarker,
 };
 use nova_scenario::prelude::{FlownTerms, FlownTermsType};
 use nova_world::prelude::{FrozenBodyType, FrozenSectors};
@@ -352,6 +355,8 @@ pub fn apply_hull_renames(
                         commands.entity(*entity).insert(Name::new(name.clone()));
                     }
                 }
+                // The player's name replaces the generated identity.
+                commands.entity(*entity).remove::<HullIdentity>();
                 true
             }
             HullRenameTargetType::Body(id) => set.p2().is_some_and(|mut sectors| {

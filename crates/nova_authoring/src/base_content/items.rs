@@ -8,10 +8,13 @@
 //!
 //! Base item IDs are authored here.
 //!
-//! A ship or a station refines ore into materials (`super::recipes`), a
-//! ship assembles materials into parts, and section build recipes name the
-//! parts, so a lost section is rebuilt from them and the recipe lint holds
-//! each recipe above its strip value. A material's or a part's price is
+//! Four parts also commission a refurbishment: frame, panel, mechanism and
+//! nozzle. The base `consts refurbishment` (`build_repair_nova`) names them,
+//! and lint requires a recipe that makes each. A ship or a station refines
+//! ore into materials (`super::recipes`), a ship assembles materials into
+//! parts, and section build recipes name the parts, so a lost section is
+//! rebuilt from them and the recipe lint holds each recipe above its strip
+//! value. A material's or a part's price is
 //! derived from its recipe ([`derived_price`]), so a retune of an ore moves
 //! every price above it.
 //!
@@ -34,7 +37,6 @@ pub(crate) const IRON_ORE: &str = "base/IronOre";
 pub(crate) const WATER_ICE: &str = "base/WaterIce";
 pub(crate) const CARBON_ORE: &str = "base/CarbonOre";
 pub(crate) const RATIONS: &str = "base/Rations";
-pub(crate) const SALVAGED_PARTS: &str = "base/SalvagedParts";
 pub(crate) const MEDKIT: &str = "base/Medkit";
 
 use nova_gameplay::prelude::{ItemCategoryType, ItemDesign, ItemDesignId, RecipeDesign};
@@ -176,13 +178,6 @@ pub(crate) fn item_catalog() -> Vec<ItemDesign> {
             "Packed crew food. Traders buy and sell it.",
             Food,
             2_000, 7,
-        ),
-        (
-            SALVAGED_PARTS,
-            "Salvaged parts",
-            "Reusable ship components. Traders buy and sell them.",
-            Parts,
-            25_000, 105,
         ),
         (
             MEDKIT,

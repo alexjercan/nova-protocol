@@ -609,7 +609,6 @@ mod tests {
             "base/WaterIce",
             "base/CarbonOre",
             "base/Rations",
-            "base/SalvagedParts",
             "base/Medkit",
         ]
         .into_iter()
@@ -691,7 +690,7 @@ mod tests {
         let rations = priced(item("base/Rations", 3_000), 17);
         let plate = [
             item("base/HullPlate", 12_000),
-            item("base/SalvagedParts", 30_000),
+            item("base/Medkit", 4_000),
             rations,
         ];
         let core = [item("deep-salvage/reactor_core", 80_000)];
@@ -745,7 +744,7 @@ mod tests {
         let cheap = [priced(item("base/IronOre", 1_000), 1)];
         let none: [String; 0] = [];
         let mut base = pack(BASE_MOD_ID, &none, &base_items);
-        base.recipes = vec![&alloy_recipe];
+        base.recipes.extend([&alloy_recipe]);
         assert!(catalog_faults(std::slice::from_ref(&base)).is_empty());
         let faults = catalog_faults(&[base, pack("cheap-ore", &none, &cheap)]);
         assert_eq!(faults.keys().collect::<Vec<_>>(), ["cheap-ore"]);

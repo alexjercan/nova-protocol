@@ -10,8 +10,10 @@ Keep one request and its follow-ups in one task.
 
 ## Create the specification
 
-Use `tasks/<YYYYMMDD-HHMMSS>/TASK.md` with `OPEN` or `CLOSED` status. Give each
-task one scheduling tag: the current release, or `backlog` at priority 0.
+Use `tasks/<YYYYMMDD-HHMMSS>/TASK.md` with `OPEN` or `CLOSED` status. Tag new
+tasks for the current sprint release by default. Use `backlog` at priority 0
+only when the user explicitly requests `BACKLOG`. Give each task one
+scheduling tag.
 
 Record compact sections as needed:
 

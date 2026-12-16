@@ -1,0 +1,47 @@
+tick 1 game_state MainMenu (wanted MainMenu)
+tick 2 `world new 424242 industrial VP Load` -> ok: started 'VP Load' on seed 424242 as Industrial
+    started 'VP Load' on seed 424242 as Industrial
+tick 3 game_state Playing (wanted Playing)
+ship sector_0_1_n6_owned_hull_0 at [-380.9418, 4344.6855, -18901.3516] rot [0.0, 0.1758, 0.0, 0.9844]
+sections: bridge:Controller, cargo_intake:CargoIntake, drive_dorsal:Thruster, drive_port:Thruster, drive_starboard:Thruster, mining_beam:Mining, plate_0:Hull, plate_1:Hull, plate_10:Hull, plate_11:Hull, plate_12:Hull, plate_13:Hull, plate_14:Hull, plate_15:Hull, plate_16:Hull, plate_17:Hull, plate_18:Hull, plate_19:Hull, plate_2:Hull, plate_20:Hull, plate_3:Hull, plate_4:Hull, plate_5:Hull, plate_6:Hull, plate_7:Hull, plate_8:Hull, plate_9:Hull, port_collar:Docking
+terrain AST-1 Ice asteroid at [-395.1517, 4284.9365, -18952.8496] range 801 m radius 118.8 m
+terrain AST-5 Ice asteroid at [-383.3997, 4362.8477, -18980.1504] range 809 m radius 147.9 m
+terrain AST-3 Carbon asteroid at [-356.5452, 4432.7466, -19023.2617] range 1524 m radius 119.7 m
+terrain AST-6 Rock asteroid at [-496.7305, 4312.7739, -19046.625] range 1885 m radius 264.8 m
+terrain AST-4 Carbon asteroid at [-506.4296, 4136.335, -18961.2813] range 2505 m radius 516.1 m
+terrain AST-2 Metal asteroid at [-456.83, 4311.3862, -19165.9141] range 2772 m radius 190.2 m
+terrain AST-7 Metal asteroid at [-739.601, 4311.0361, -18994.5918] range 3721 m radius 123.1 m
+terrain AST-11 Metal asteroid at [-2979.8889, 3202.5127, -16089.0596] range 39960 m radius 460.1 m
+tick 124 `where` -> ok: sector_0_1_n6_owned_hull_0: sector (0, 1, -6), -3809, 43447, -189014 m
+    ID ........... sector_0_1_n6_owned_hull_0
+    SECTOR ....... (0, 1, -6)
+    POSITION ..... -3809, 43447, -189014 m
+    TELEPORT ..... sector_0_1_n6 -3809 11446 2986
+tick 125 `cheats enable` -> ok: armed; this run is marked
+    Cheats armed. THIS RUN IS MARKED.
+    The mark stays until a fresh scenario is loaded.
+tick 126 `undock @player` -> ok: sector_0_1_n6_owned_hull_0 undocked
+    Undocked sector_0_1_n6_owned_hull_0.
+tick 187 `where` -> ok: sector_0_1_n6_owned_hull_0: sector (0, 1, -6), -3809, 43447, -189014 m
+    ID ........... sector_0_1_n6_owned_hull_0
+    SECTOR ....... (0, 1, -6)
+    POSITION ..... -3809, 43447, -189014 m
+    TELEPORT ..... sector_0_1_n6 -3809 11446 2986
+target AST-1 radius 118.8 m; forward [-0.34611504000000004, 0.0, -0.93818872]; stand-off 189 m
+tick 188 `teleport @player to sector_0_1_n6 -3886 10849 2648` -> ok: sector_0_1_n6_owned_hull_0 to sector_0_1_n6 -3886 10849 2648
+    Teleported sector_0_1_n6_owned_hull_0 to sector_0_1_n6 -3886 10849 2648.
+weapons [] miners ['mining_beam']
+tick 841 game_state MainMenu (wanted MainMenu)
+first: nova/enabled_mods.ron 8 bytes
+first: nova/worlds/vp-load/state.2.ron 2002148 bytes
+first: nova/worlds/vp-load/world.lock 0 bytes
+first: nova/worlds/vp-load/world.ron 1360 bytes
+tick 842 `world load VP Load` -> ok: opening 'VP Load'; it resumes when the save is read, and `worlds` shows a refusal
+    opening 'VP Load'; it resumes when the save is read, and `worlds` shows a refusal
+tick 873 game_state Playing (wanted Playing)
+tick 1160 game_state MainMenu (wanted MainMenu)
+second: nova/enabled_mods.ron 8 bytes
+second: nova/worlds/vp-load/state.4.ron 1998102 bytes
+second: nova/worlds/vp-load/world.lock 0 bytes
+second: nova/worlds/vp-load/world.ron 1359 bytes
+exit=0

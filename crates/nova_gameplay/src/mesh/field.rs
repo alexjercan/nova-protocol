@@ -119,6 +119,33 @@ impl SignedField {
         self.half_extent * 2.0 / self.resolution as f32
     }
 
+    /// The field at `at`, interpolated from the eight corners around it.
+    ///
+    /// Outside the grid the value is the distance past the domain wall, so
+    /// everything out there reads as empty.
+    pub fn value_at(&self, at: Vec3) -> f32 {
+        let step = self.cell_size();
+        let outside = (at.abs() - Vec3::splat(self.half_extent)).max_element();
+        if outside > 0.0 {
+            return outside.max(step);
+        }
+        let last = self.resolution - 1;
+        let along = (at + Vec3::splat(self.half_extent)) / step;
+        let base: [usize; 3] =
+            std::array::from_fn(|axis| (along[axis].floor().max(0.0) as usize).min(last));
+        let t: [f32; 3] =
+            std::array::from_fn(|axis| (along[axis] - base[axis] as f32).clamp(0.0, 1.0));
+        let corner = |dx: usize, dy: usize, dz: usize| {
+            self.corners[self.corner_index(base[0] + dx, base[1] + dy, base[2] + dz)]
+        };
+        let lerp = |a: f32, b: f32, t: f32| a + (b - a) * t;
+        let x00 = lerp(corner(0, 0, 0), corner(1, 0, 0), t[0]);
+        let x10 = lerp(corner(0, 1, 0), corner(1, 1, 0), t[0]);
+        let x01 = lerp(corner(0, 0, 1), corner(1, 0, 1), t[0]);
+        let x11 = lerp(corner(0, 1, 1), corner(1, 1, 1), t[0]);
+        lerp(lerp(x00, x10, t[1]), lerp(x01, x11, t[1]), t[2])
+    }
+
     /// Take a sphere out of the solid: `d(p) = max(d(p), radius - |p - centre|)`.
     ///
     /// The union of a solid and the COMPLEMENT of a ball, which for signed

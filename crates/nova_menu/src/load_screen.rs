@@ -23,7 +23,7 @@ use std::{
 };
 
 use bevy::{
-    ecs::system::SystemParam,
+    ecs::system::{RunSystemOnce, SystemParam},
     picking::hover::Hovered,
     prelude::*,
     tasks::{block_on, futures_lite::future, IoTaskPool, Task},
@@ -595,64 +595,271 @@ pub(crate) fn refresh_continue(
         .with_children(|slot| spawn_primary_actions(slot, rows, now));
 }
 
-/// Open the newest saved world from the menu's Continue button: read the
-/// list as the Load button does, so a refusal has a row to land on, select
-/// the world and start its open. A press while an open runs does nothing.
-#[expect(
-    clippy::too_many_arguments,
-    reason = "one observer reading the worlds root, the catalogs the open checks against and the picker's state"
-)]
+/// The Load picker's list, its checks, its selection and the open it runs,
+/// with the worlds root and every catalog an open checks a save against.
+/// The owner of opening a saved world: [`on_continue_world`] and
+/// [`run_world_load`] run [`WorldOpener::open`], and [`poll_world_open`]
+/// finishes the open it starts.
+#[derive(SystemParam)]
+pub(crate) struct WorldOpener<'w> {
+    root: Res<'w, WorldsRoot>,
+    packs: Res<'w, LoadedSectionPacks>,
+    roles: Res<'w, GameStartRoles>,
+    items: Res<'w, GameItems>,
+    scenarios: ScenarioCatalog<'w>,
+    designs: Res<'w, GameShipDesigns>,
+    crafting: CraftCatalogs<'w>,
+    checks: ResMut<'w, WorldChecks>,
+    listings: ResMut<'w, WorldListings>,
+    selected: ResMut<'w, SelectedWorldSlug>,
+    opening: ResMut<'w, WorldOpen>,
+    step: ResMut<'w, WorldDeleteStep>,
+}
+
+impl WorldOpener<'_> {
+    /// Re-read the list, as the Load button does, so a refusal has a row to
+    /// land on, then select the world whose slug `pick` returns from the
+    /// fresh list and start its open off the main thread. Answers the slug
+    /// opened. Nothing starts while an open runs, without a worlds root, or
+    /// when `pick` refuses.
+    fn open(
+        &mut self,
+        pick: impl FnOnce(&[WorldListing]) -> Result<String, WorldLoadRefusalType>,
+    ) -> Result<String, WorldLoadRefusalType> {
+        let Some(root) = self.root.0.clone() else {
+            return Err(WorldLoadRefusalType::NoWorldsFolder);
+        };
+        if self.opening.0.is_some() {
+            return Err(WorldLoadRefusalType::Opening);
+        }
+        self.listings.0 = read_listings(
+            &root,
+            &self.packs,
+            &self.roles,
+            &self.items,
+            &self.scenarios.registered(),
+            &self.designs,
+            &self.crafting.recipes,
+            self.crafting.nova.item_use_rules(),
+            &self.crafting.encounters,
+            &self.crafting.research,
+            &mut self.checks,
+        );
+        let slug = match &self.listings.0 {
+            Ok(rows) => pick(rows)?,
+            Err(refusal) => return Err(WorldLoadRefusalType::Unlisted(refusal.to_string())),
+        };
+        self.selected.0 = Some(slug.clone());
+        *self.step = WorldDeleteStep::Idle;
+        let task = open_world_task(
+            &root,
+            &slug,
+            &self.packs,
+            &self.roles,
+            &self.items,
+            &self.scenarios.registered(),
+            &self.designs,
+            &self.crafting.recipes,
+            self.crafting.nova.item_use_rules(),
+            &self.crafting.encounters,
+            &self.crafting.research,
+        );
+        self.opening.0 = Some((slug.clone(), task));
+        Ok(slug)
+    }
+}
+
+/// Open the newest saved world from the menu's Continue button, through
+/// [`WorldOpener::open`]. A press while an open runs does nothing.
 pub(crate) fn on_continue_world(
     activate: On<Activate>,
     buttons: Query<&ContinueWorld>,
-    root: Res<WorldsRoot>,
-    packs: Res<LoadedSectionPacks>,
-    roles: Res<GameStartRoles>,
-    items: Res<GameItems>,
-    scenarios: ScenarioCatalog,
-    designs: Res<GameShipDesigns>,
-    crafting: CraftCatalogs,
-    mut checks: ResMut<WorldChecks>,
-    mut listings: ResMut<WorldListings>,
-    mut selected: ResMut<SelectedWorldSlug>,
-    mut opening: ResMut<WorldOpen>,
-    mut step: ResMut<WorldDeleteStep>,
+    mut opener: WorldOpener,
 ) {
-    let (Ok(button), Some(root)) = (buttons.get(activate.entity), root.0.as_deref()) else {
+    let Ok(button) = buttons.get(activate.entity) else {
         return;
     };
-    if opening.0.is_some() {
-        return;
+    let slug = button.0.clone();
+    // A refusal here is a press with nothing to do: no root, or an open
+    // already running.
+    let _ = opener.open(|_| Ok(slug));
+}
+
+/// Why `world load` opens nothing.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum WorldLoadRefusalType {
+    /// The main menu is not shown: a world loads from the menu only.
+    NotOnMenu,
+    /// This system names no worlds folder.
+    NoWorldsFolder,
+    /// Another world is opening.
+    Opening,
+    /// The worlds folder could not be read: why.
+    Unlisted(String),
+    /// No listed world has the name; the names listed.
+    NotListed {
+        /// Every listed world's name.
+        names: Vec<String>,
+    },
+    /// The world's save does not read: the kind of refusal, as the Load
+    /// details tag it; the full reason is in the log.
+    Refused(String),
+}
+
+/// A world's name as the Load list shows it: its header's name, or its
+/// folder's name when the header does not read.
+fn listed_name(listing: &WorldListing) -> String {
+    match &listing.header {
+        Ok(header) => header.name.clone(),
+        Err(_) => listing.folder.slug.clone(),
     }
-    listings.0 = read_listings(
-        root,
-        &packs,
-        &roles,
-        &items,
-        &scenarios.registered(),
-        &designs,
-        &crafting.recipes,
-        crafting.nova.item_use_rules(),
-        &crafting.encounters,
-        &crafting.research,
-        &mut checks,
-    );
-    selected.0 = Some(button.0.clone());
-    *step = WorldDeleteStep::Idle;
-    let task = open_world_task(
-        root,
-        &button.0,
-        &packs,
-        &roles,
-        &items,
-        &scenarios.registered(),
-        &designs,
-        &crafting.recipes,
-        crafting.nova.item_use_rules(),
-        &crafting.encounters,
-        &crafting.research,
-    );
-    opening.0 = Some((button.0.clone(), task));
+}
+
+/// Load the saved world named `name` (its name as the Load list shows it,
+/// any case, or its folder's name) as Continue and the Load button do,
+/// through [`WorldOpener::open`]: the open runs off the main thread, and
+/// [`poll_world_open`] resumes the world on the frame it lands, or marks
+/// its row refused and shows the Load panel. Answers the world's name. The
+/// open's end is not known here: [`worlds_view`] reads it.
+///
+/// # Errors
+///
+/// [`WorldLoadRefusalType`]: off the menu, no worlds folder, an open
+/// already running, an unknown name, or a save whose header does not read.
+pub fn run_world_load(world: &mut World, name: &str) -> Result<String, WorldLoadRefusalType> {
+    if world.get_resource::<State<GameStates>>().map(State::get) != Some(&GameStates::MainMenu) {
+        return Err(WorldLoadRefusalType::NotOnMenu);
+    }
+    world
+        .run_system_once_with(
+            |In(wanted): In<String>, mut opener: WorldOpener| {
+                let slug = opener.open(|rows| {
+                    let row = rows
+                        .iter()
+                        .find(|row| {
+                            listed_name(row).eq_ignore_ascii_case(&wanted)
+                                || row.folder.slug.eq_ignore_ascii_case(&wanted)
+                        })
+                        .ok_or_else(|| WorldLoadRefusalType::NotListed {
+                            names: rows.iter().map(listed_name).collect(),
+                        })?;
+                    match &row.header {
+                        Ok(_) => Ok(row.folder.slug.clone()),
+                        Err(refusal) => Err(WorldLoadRefusalType::Refused(
+                            refusal_tag(refusal).to_string(),
+                        )),
+                    }
+                })?;
+                Ok(opener
+                    .listings
+                    .0
+                    .iter()
+                    .flatten()
+                    .find(|row| row.folder.slug == slug)
+                    .map_or(slug.clone(), listed_name))
+            },
+            name.trim().to_string(),
+        )
+        .map_err(|_| WorldLoadRefusalType::NotOnMenu)?
+}
+
+/// Where a listed world stands, as the Load list shows it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum WorldRowStateType {
+    /// Its save reads: Load may open it.
+    Ready,
+    /// Its save is being checked whole.
+    Checking,
+    /// It is opening.
+    Opening,
+    /// It does not load: the kind of refusal, as the details tag it.
+    Refused(String),
+}
+
+/// One world of the worlds folder, as a Load row shows it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct WorldRowView {
+    /// The world's name, or its folder's when the header does not read.
+    pub name: String,
+    /// The start role's name; empty when the header does not read.
+    pub role: String,
+    /// The play time; empty when the header does not read.
+    pub played: String,
+    /// How long ago it was saved; empty when the header does not read.
+    pub saved: String,
+    /// Where it stands.
+    pub state: WorldRowStateType,
+}
+
+/// Every world in the worlds folder, as the Load list shows it. The
+/// headers are read now ([`list_worlds`]); what the Load picker knows
+/// stands over them: the open it runs, the checks it runs, and a refusal a
+/// check or an open wrote on its row. This is where a `world load` that
+/// began reads how its open ended: the world resumes, or its row reads
+/// refused.
+///
+/// # Errors
+///
+/// [`WorldLoadRefusalType::NoWorldsFolder`] and
+/// [`WorldLoadRefusalType::Unlisted`].
+pub fn worlds_view(world: &mut World) -> Result<Vec<WorldRowView>, WorldLoadRefusalType> {
+    world
+        .run_system_once(
+            |root: Res<WorldsRoot>,
+             packs: Res<LoadedSectionPacks>,
+             roles: Res<GameStartRoles>,
+             known: Res<WorldListings>,
+             checks: Res<WorldChecks>,
+             opening: Res<WorldOpen>| {
+                let Some(root) = root.0.as_deref() else {
+                    return Err(WorldLoadRefusalType::NoWorldsFolder);
+                };
+                let rows = list_worlds(root, &packs, &roles)
+                    .map_err(|refusal| WorldLoadRefusalType::Unlisted(refusal.to_string()))?;
+                let now = now_unix();
+                Ok(rows
+                    .iter()
+                    .map(|row| {
+                        let slug = &row.folder.slug;
+                        let refused = known
+                            .0
+                            .iter()
+                            .flatten()
+                            .find(|known| &known.folder.slug == slug)
+                            .and_then(|known| known.header.as_ref().err())
+                            .or(row.header.as_ref().err());
+                        let state = if opening.0.as_ref().is_some_and(|(open, _)| open == slug) {
+                            WorldRowStateType::Opening
+                        } else if let Some(refusal) = refused {
+                            WorldRowStateType::Refused(refusal_tag(refusal).to_string())
+                        } else if checks.pending(slug) {
+                            WorldRowStateType::Checking
+                        } else {
+                            WorldRowStateType::Ready
+                        };
+                        let (role, played, saved) = match &row.header {
+                            Ok(header) => (
+                                roles.get_role(&header.role).map_or_else(
+                                    || header.role.to_string(),
+                                    |role| role.name.clone(),
+                                ),
+                                play_time_text(header.play_seconds),
+                                saved_ago_text(now, header.saved_at_unix),
+                            ),
+                            Err(_) => Default::default(),
+                        };
+                        WorldRowView {
+                            name: listed_name(row),
+                            role,
+                            played,
+                            saved,
+                            state,
+                        }
+                    })
+                    .collect())
+            },
+        )
+        .map_err(|_| WorldLoadRefusalType::NoWorldsFolder)?
 }
 
 /// Take a finished [`WorldOpen`]. On `Err` (a world locked or refused since

@@ -83,8 +83,8 @@ pub mod prelude {
         shadows_shipped, ContentCatalogDigest, DisabledMod, DownloadedMod, DownloadedMods,
         EnabledBundle, EnabledMods, FatalAssetFailure, GameAssets, GameAssetsPlugin,
         GameAssetsStates, LoadedSectionPack, LoadedSectionPacks, ModCatalog, ModInfo,
-        ModQuarantine, OptionalBundle, OptionalBundles, ReloadContent, ASTEROID_TEXTURE_PATH,
-        NOVA_WORLD_ISSUES_KEY, RELOAD_KEY,
+        ModQuarantine, OptionalBundle, OptionalBundles, ReloadContent, NOVA_WORLD_ISSUES_KEY,
+        RELOAD_KEY,
     };
 }
 

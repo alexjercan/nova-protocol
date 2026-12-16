@@ -50,7 +50,7 @@ use nova_world_base::prelude::{
 
 use super::{
     raise, raise_clicked, spawn_hull_info_button, targets::spawn_targets, OreChoice, ShipJobType,
-    ShipRow, ShipRowKindType, ShipsRuntime, NEEDS_STATION, OUT_OF_SECTOR,
+    ShipRow, ShipRowKindType, ShipsRuntime, CR_UNIT, NEEDS_STATION, OUT_OF_SECTOR,
 };
 use crate::{
     deals::{ShipSwitchCommand, WorkerDealCommand},
@@ -83,11 +83,11 @@ pub const SHIPS_WORKER_JOB_PREFIX: &str = "ShipsWorkerJob-";
 /// item id follows.
 pub const SHIPS_ORE_PREFIX: &str = "ShipsOre-";
 /// The note and hover of an Ore list row with no rock in reach.
-const NO_ROCK: &str = "No rock in reach";
+pub(super) const NO_ROCK: &str = "No rock in reach";
 
 /// The hull a row's title renames: a ship of the player's own, never a hire
 /// or an offer.
-fn rename_target(row: &ShipRow) -> Option<HullRenameTargetType> {
+pub(super) fn rename_target(row: &ShipRow) -> Option<HullRenameTargetType> {
     match &row.kind {
         ShipRowKindType::Worker { worker, .. } => Some(HullRenameTargetType::Body(worker.clone())),
         ShipRowKindType::Fleet { ship, .. } if !row.hired => {
@@ -98,20 +98,31 @@ fn rename_target(row: &ShipRow) -> Option<HullRenameTargetType> {
     }
 }
 
-/// Switch to the row's live root `hull`, while the rule allows it: none while
-/// it is hidden.
-fn spawn_switch(status: &mut ChildSpawnerCommands, hull: Option<Entity>, switch: &VerbGate) {
-    let Some(target) = hull else {
-        return;
+/// Switch of `row`: its live root and the gate, while the rule allows it;
+/// `None` while it hides.
+pub(super) fn switch_of(row: &ShipRow) -> Option<(Entity, VerbGate)> {
+    let switch = match &row.kind {
+        ShipRowKindType::Worker { switch, .. }
+        | ShipRowKindType::Fleet { switch, .. }
+        | ShipRowKindType::Parked { switch, .. } => switch,
+        ShipRowKindType::Hire { .. } => return None,
     };
     if matches!(switch, VerbGate::Hidden) {
-        return;
+        return None;
     }
+    row.live_hull().map(|target| (target, switch.clone()))
+}
+
+/// Switch to the row's live root, while the rule allows it.
+fn spawn_switch(status: &mut ChildSpawnerCommands, row: &ShipRow) {
+    let Some((target, switch)) = switch_of(row) else {
+        return;
+    };
     gated_verb(
         status,
         SHIPS_SWITCH.to_string(),
         ButtonSpec::control("Switch").primary(),
-        switch.clone(),
+        switch,
     )
     .observe(raise(ShipSwitchCommand { target }));
 }
@@ -151,12 +162,6 @@ fn head_cell() -> impl Bundle {
 
 /// The Info row: Info, then Switch at its end.
 fn spawn_info_row(panel: &mut ChildSpawnerCommands, row: &ShipRow) {
-    let switch = match &row.kind {
-        ShipRowKindType::Worker { switch, .. }
-        | ShipRowKindType::Fleet { switch, .. }
-        | ShipRowKindType::Parked { switch, .. } => switch.clone(),
-        ShipRowKindType::Hire { .. } => VerbGate::Hidden,
-    };
     panel.spawn(start_row()).with_children(|line| {
         match row.live_hull() {
             Some(_) if row.controlled() => {
@@ -189,7 +194,7 @@ fn spawn_info_row(panel: &mut ChildSpawnerCommands, row: &ShipRow) {
             flex_grow: 1.0,
             ..default()
         });
-        spawn_switch(line, row.live_hull(), &switch);
+        spawn_switch(line, row);
     });
 }
 
@@ -243,31 +248,8 @@ pub(crate) fn spawn_detail(
         ShipRowKindType::Worker { .. } => {
             spawn_worker(panel, row, icons);
         }
-        ShipRowKindType::Fleet {
-            ship, order, home, ..
-        } => {
-            let mut jobs = Vec::new();
-            if !row.hired {
-                match home {
-                    Some((station, runs)) => {
-                        jobs.extend(runs.iter().map(|(job, run)| {
-                            let press = match run {
-                                Some(run) => JobPressType::Raise(StationLedgerCommand::Assign {
-                                    station: station.clone(),
-                                    ship: *ship,
-                                    run: run.clone(),
-                                }),
-                                None => JobPressType::Off(None),
-                            };
-                            (*job, press)
-                        }));
-                    }
-                    None => jobs.extend(
-                        STATION_JOBS.map(|job| (job, JobPressType::Off(Some(NEEDS_STATION)))),
-                    ),
-                }
-            }
-            jobs.push((ShipJobType::Fleet, JobPressType::Lit));
+        ShipRowKindType::Fleet { ship, order, .. } => {
+            let jobs = job_presses(row);
             panel.spawn(block()).with_children(|block| {
                 block.spawn(block_header("Job", ""));
                 block
@@ -332,7 +314,7 @@ const STATION_JOBS: [ShipJobType; 4] = [
 ];
 
 /// What a press on a Job option does.
-enum JobPressType {
+pub(super) enum JobPressType {
     /// The ship's job: lit, and a press sends nothing.
     Lit,
     /// Off, with its hover while it has one.
@@ -341,12 +323,125 @@ enum JobPressType {
     Raise(StationLedgerCommand),
 }
 
+/// The Job segment of `row`, each option with what a press on it does; empty
+/// for a row with no Job. A station ship has Mine, Trade, Patrol, Idle and
+/// Fleet, each off while its station cannot run it; a fleet ship the
+/// station jobs at its home, then Fleet lit; a hire Fleet only.
+pub(super) fn job_presses(row: &ShipRow) -> Vec<(ShipJobType, JobPressType)> {
+    match &row.kind {
+        ShipRowKindType::Worker {
+            station,
+            worker,
+            jobs,
+            fleet_off,
+            ..
+        } => {
+            let mut options: Vec<(ShipJobType, JobPressType)> = jobs
+                .iter()
+                .map(|(job, run)| {
+                    let press = match run {
+                        _ if *job == row.job => JobPressType::Lit,
+                        // Mine raises Ore: Job would keep the ore the books
+                        // hold, which may have no rock in reach.
+                        Some(_) if *job == ShipJobType::Mine => {
+                            JobPressType::Raise(StationLedgerCommand::Ore {
+                                station: station.clone(),
+                                worker: worker.clone(),
+                                ore: MineOreType::Nearest,
+                            })
+                        }
+                        Some(run) => JobPressType::Raise(StationLedgerCommand::Job {
+                            station: station.clone(),
+                            worker: worker.clone(),
+                            run: run.clone(),
+                        }),
+                        None => JobPressType::Off(None),
+                    };
+                    (*job, press)
+                })
+                .collect();
+            options.push((
+                ShipJobType::Fleet,
+                match fleet_off {
+                    Some(why) => JobPressType::Off(Some(why)),
+                    None => JobPressType::Raise(StationLedgerCommand::Release {
+                        station: station.clone(),
+                        worker: worker.clone(),
+                    }),
+                },
+            ));
+            options
+        }
+        ShipRowKindType::Fleet { ship, home, .. } => {
+            let mut jobs = Vec::new();
+            if !row.hired {
+                match home {
+                    Some((station, runs)) => {
+                        jobs.extend(runs.iter().map(|(job, run)| {
+                            let press = match run {
+                                Some(run) => JobPressType::Raise(StationLedgerCommand::Assign {
+                                    station: station.clone(),
+                                    ship: *ship,
+                                    run: run.clone(),
+                                }),
+                                None => JobPressType::Off(None),
+                            };
+                            (*job, press)
+                        }));
+                    }
+                    None => jobs.extend(
+                        STATION_JOBS.map(|job| (job, JobPressType::Off(Some(NEEDS_STATION)))),
+                    ),
+                }
+            }
+            jobs.push((ShipJobType::Fleet, JobPressType::Lit));
+            jobs
+        }
+        ShipRowKindType::Parked { .. } | ShipRowKindType::Hire { .. } => Vec::new(),
+    }
+}
+
+/// The `Name` of the Job option `job`.
+pub(super) fn job_option_name(job: ShipJobType) -> String {
+    format!("{SHIPS_WORKER_JOB_PREFIX}{}", job.word())
+}
+
+/// The Order options in segment order: each order, its word and its hover.
+pub(super) const ORDER_OPTIONS: [(FleetOrderType, &str, &str); 2] = [
+    (FleetOrderType::Follow, "Follow", "Follow your ship"),
+    (FleetOrderType::Hold, "Hold", "Hold position"),
+];
+
+/// The `Name` of the Order option `word`.
+pub(super) fn order_option_name(word: &str) -> String {
+    format!("{SHIPS_ORDER_PREFIX}{word}")
+}
+
+/// The `Name` of the Ore list row of `ore`.
+pub(super) fn ore_option_name(ore: &MineOreType) -> String {
+    match ore {
+        MineOreType::Nearest => format!("{SHIPS_ORE_PREFIX}Nearest"),
+        MineOreType::Ore(id) => format!("{SHIPS_ORE_PREFIX}{id}"),
+    }
+}
+
+/// The index of `station` among `stations`, the Station select's pick.
+pub(super) fn station_choice(
+    station: &GeneratedBodyId,
+    stations: &[(GeneratedBodyId, String)],
+) -> usize {
+    stations
+        .iter()
+        .position(|(id, _)| id == station)
+        .unwrap_or(0)
+}
+
 /// The Job segment: each option with what a press on it does.
 fn spawn_job_segment(line: &mut ChildSpawnerCommands, jobs: Vec<(ShipJobType, JobPressType)>) {
     line.spawn(segmented_container()).with_children(|seg| {
         for (job, press) in jobs {
             let mut option = seg.spawn((
-                Name::new(format!("{SHIPS_WORKER_JOB_PREFIX}{}", job.word())),
+                Name::new(job_option_name(job)),
                 segmented_option_fit(job.word()),
                 ButtonCueType::Owned,
             ));
@@ -373,12 +468,9 @@ fn spawn_job_segment(line: &mut ChildSpawnerCommands, jobs: Vec<(ShipJobType, Jo
 fn spawn_order_segment(line: &mut ChildSpawnerCommands, ship: Entity, order: &FleetOrderType) {
     spawn_row_label(line, "Order");
     line.spawn(segmented_container()).with_children(|seg| {
-        for (option, word, hint) in [
-            (FleetOrderType::Follow, "Follow", "Follow your ship"),
-            (FleetOrderType::Hold, "Hold", "Hold position"),
-        ] {
+        for (option, word, hint) in ORDER_OPTIONS {
             let mut entity = seg.spawn((
-                Name::new(format!("{SHIPS_ORDER_PREFIX}{word}")),
+                Name::new(order_option_name(word)),
                 segmented_option_fit(word),
                 ButtonCueType::Owned,
                 Tooltip(hint.to_string()),
@@ -414,10 +506,7 @@ fn spawn_station_select(
 ) {
     spawn_row_label(line, "Station");
     let options = stations.iter().map(|(_, name)| name.clone()).collect();
-    let chosen = stations
-        .iter()
-        .position(|(id, _)| id == station)
-        .unwrap_or(0);
+    let chosen = station_choice(station, stations);
     let ids: Vec<GeneratedBodyId> = stations.iter().map(|(id, _)| id.clone()).collect();
     let (station, worker) = (station.clone(), worker.clone());
     line.spawn((
@@ -444,8 +533,6 @@ fn spawn_worker(panel: &mut ChildSpawnerCommands, row: &ShipRow, icons: &Interfa
     let ShipRowKindType::Worker {
         station,
         worker,
-        jobs,
-        fleet_off,
         stations,
         ores,
         targets,
@@ -454,40 +541,7 @@ fn spawn_worker(panel: &mut ChildSpawnerCommands, row: &ShipRow, icons: &Interfa
     else {
         return;
     };
-    let mut options: Vec<(ShipJobType, JobPressType)> = jobs
-        .iter()
-        .map(|(job, run)| {
-            let press = match run {
-                _ if *job == row.job => JobPressType::Lit,
-                // Mine raises Ore: Job would keep the ore the books hold,
-                // which may have no rock in reach.
-                Some(_) if *job == ShipJobType::Mine => {
-                    JobPressType::Raise(StationLedgerCommand::Ore {
-                        station: station.clone(),
-                        worker: worker.clone(),
-                        ore: MineOreType::Nearest,
-                    })
-                }
-                Some(run) => JobPressType::Raise(StationLedgerCommand::Job {
-                    station: station.clone(),
-                    worker: worker.clone(),
-                    run: run.clone(),
-                }),
-                None => JobPressType::Off(None),
-            };
-            (*job, press)
-        })
-        .collect();
-    options.push((
-        ShipJobType::Fleet,
-        match fleet_off {
-            Some(why) => JobPressType::Off(Some(why)),
-            None => JobPressType::Raise(StationLedgerCommand::Release {
-                station: station.clone(),
-                worker: worker.clone(),
-            }),
-        },
-    ));
+    let options = job_presses(row);
     panel.spawn(block()).with_children(|block| {
         block.spawn(block_header("Job", ""));
         block.spawn(start_row()).with_children(|line| {
@@ -528,17 +582,12 @@ pub(super) fn spawn_ore_list(
             })
             .with_children(|list| {
                 for (index, option) in ores.options.iter().enumerate() {
-                    let key = match &option.ore {
-                        MineOreType::Nearest => "Nearest".to_string(),
-                        MineOreType::Ore(id) => id.to_string(),
-                    };
                     let ink = if option.open {
                         UiColorType::Text
                     } else {
                         UiColorType::TextMuted
                     };
-                    let mut row =
-                        list.spawn((Name::new(format!("{SHIPS_ORE_PREFIX}{key}")), list_row()));
+                    let mut row = list.spawn((Name::new(ore_option_name(&option.ore)), list_row()));
                     if index == ores.chosen {
                         row.insert(Selected);
                     }
@@ -613,8 +662,13 @@ struct OfferHire<'a> {
     short: bool,
 }
 
+/// The Hire block's dim line of the shift the fee pays for: `1 h shift`.
+pub(super) fn shift_line(shift: &str) -> String {
+    format!("{shift} shift")
+}
+
 /// The hover of an offer's Hire: what the hire does.
-const HIRE_HINT: &str = "Joins your fleet and follows you. Each shift renews while you can pay; a shift you cannot pay ends the hire.";
+pub(super) const HIRE_HINT: &str = "Joins your fleet and follows you. Each shift renews while you can pay; a shift you cannot pay ends the hire.";
 
 /// Hire of a worker on offer: one line of the fee, red while the balance is
 /// short, the shift it pays for, and Hire, which asks: the confirm raises the
@@ -633,8 +687,11 @@ fn spawn_offer_hire(panel: &mut ChildSpawnerCommands, offer: OfferHire, confirm:
         block.spawn(pay_line()).with_children(|line| {
             line.spawn(control_row(JustifyContent::FlexStart))
                 .with_children(|quote| {
-                    quote.spawn((value_unit(cr_digits(u64::from(fee_cr)), "cr"), Short(short)));
-                    quote.spawn(dim_line(format!("{shift} shift")));
+                    quote.spawn((
+                        value_unit(cr_digits(u64::from(fee_cr)), CR_UNIT),
+                        Short(short),
+                    ));
+                    quote.spawn(dim_line(shift_line(shift)));
                 });
             line.spawn(Node {
                 min_width: px(HIRE_VERBS_PX),

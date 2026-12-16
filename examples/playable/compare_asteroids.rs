@@ -1,7 +1,7 @@
 //! compare_asteroids: the asteroid-texture lineup - the shipped `asteroid.png`
 //! next to the ambientCG and Poly Haven candidates, every subject the SAME
-//! fixed-seed rock from the game's real mesh pipeline (`TriangleMeshBuilder` +
-//! `RockHeight`), so the only thing that differs between subjects is the
+//! fixed-seed rock from the game's real mesh pipeline (`AsteroidBody`,
+//! unpainted), so the only thing that differs between subjects is the
 //! texture.
 //!
 //! SUPERSEDED in part (2026-08-17). This row was built when a rock was textured
@@ -11,11 +11,10 @@
 //! shipped ClampToEdge default, so the smear it caused stays visible for
 //! contrast.
 //!
-//! Production no longer textures rocks that way: `AsteroidSurfaceMaterial`
-//! samples by POSITION and never consults a UV. This row still compares the
-//! IMAGES fairly - same rock, same lighting, one variable - which is what it
-//! was for, but the seaming it documents is a property of the old material and
-//! not of what a rock looks like in game.
+//! Production uses faceted paint for styled rocks at the stock image key.
+//! `plain` and custom image keys use body-space triplanar sampling, not these
+//! mesh UVs. This row compares source images, not the production material.
+//! Use `asteroid_kinds` to compare stock paint with the `plain` control.
 //!
 //! Hand-run (the comparison itself - WASD+mouse free-fly):
 //! ```text
@@ -142,12 +141,13 @@ fn load_scene(
         "Asteroid Texture Compare",
     )));
 
-    // The exact mesh `asteroid_scenario_object` spawns, at a pinned seed so
-    // every subject is the same rock. Gridded at the FOCUS rock's size and
-    // shared with the row: a rock's grid is sized in engine world units now,
-    // and the subject here is the texture, so every entry has to wear the same
-    // silhouette rather than the one its own scale would have earned.
-    let mesh = meshes.add(pristine_rock_mesh(ROCK_SEED, FOCUS_RADIUS));
+    // The mesh `asteroid_scenario_object` spawns for a `rock` on a custom
+    // image (unpainted), at a pinned seed so every subject is the same rock.
+    // Built at the FOCUS rock's size and shared with the row: the subject
+    // here is the texture, so every entry wears the same silhouette.
+    let pristine = pristine_field(ROCK_SEED, FOCUS_RADIUS);
+    let mesh = meshes
+        .add(AsteroidBody::new(ROCK_SEED, &KIND_ROCK.into(), FOCUS_RADIUS, false, pristine).mesh());
 
     // Baseline first: the shipped texture through its shipped (clamp) sampler.
     let mut entries = vec![compare::CompareEntry {

@@ -9,3 +9,9 @@ on OnItemUsed {
   consume_item(base/RepairKit, 1)
   repair_section(target = most_damaged, health = 80, duration = 10s)
 }
+
+consts refurbishment {
+  ship_min_units = 10
+  ship_basket = [base/Frame, base/Panel, base/Mechanism, base/Nozzle]
+  station_part = base/Frame
+}

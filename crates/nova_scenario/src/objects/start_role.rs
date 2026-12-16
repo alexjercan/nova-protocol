@@ -37,7 +37,8 @@ pub mod prelude {
     pub use super::{
         goal_progress, section_start_bindings, start_role_bindings, GameStartRoles, GoalFacts,
         OpenWorldSession, OwnedHullIdAllocator, RoleGoal, RoleGoalStep, StartKit, StartRole,
-        StartRoleDesignId, StartingStation, StationBerth, StationBerthType,
+        StartRoleDesignId, StartRoleDifficultyType, StartingStation, StationBerth,
+        StationBerthType,
     };
 }
 
@@ -260,6 +261,8 @@ pub struct StartRole {
     pub name: String,
     /// The shape a picker and the Load list draw beside the name.
     pub icon: RoleIconType,
+    /// The stars the New Game role list rates the role at.
+    pub difficulty: StartRoleDifficultyType,
     /// How the role plays, for a reader.
     pub about: String,
     /// The catalog ship design the player starts in.
@@ -285,6 +288,46 @@ pub struct StartRole {
     pub research_grants: Vec<ResearchNodeDesignId>,
     /// Background text for the role.
     pub lore: String,
+}
+
+/// How much experience a start role takes to complete its charter, as the
+/// New Game role list rates it: filled stars out of
+/// [`MAX_STARS`](Self::MAX_STARS). Closed, because the list draws a fixed
+/// column of three slots. Only the list reads it; it changes no kit, goal or
+/// balance value.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Reflect)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub enum StartRoleDifficultyType {
+    /// One star.
+    One,
+    /// Two stars.
+    Two,
+    /// Three stars.
+    Three,
+}
+
+impl StartRoleDifficultyType {
+    /// The slots every rating is drawn in.
+    pub const MAX_STARS: u32 = 3;
+
+    /// The filled stars of this rating.
+    pub fn stars(self) -> u32 {
+        match self {
+            Self::One => 1,
+            Self::Two => 2,
+            Self::Three => 3,
+        }
+    }
+
+    /// The rating of `stars` filled stars, or `None` outside `1..=3`.
+    pub fn from_stars(stars: u32) -> Option<Self> {
+        match stars {
+            1 => Some(Self::One),
+            2 => Some(Self::Two),
+            3 => Some(Self::Three),
+            _ => None,
+        }
+    }
 }
 
 /// The role's charter: the heading the New Game role step, the Jobs pane

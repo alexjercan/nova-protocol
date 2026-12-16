@@ -6,9 +6,10 @@
 //! window.
 //!
 //! A row is dense: icon, name, `xN`. Its hover is the item's card
-//! ([`item_card`]), which reads the same in every list, then the units and
-//! mass held there and, only while a docked market prices the item, that
-//! price against the reference.
+//! ([`item_card`]). Its Price is what the trader deals the item at on that
+//! side: the bid on Your ship, the ask on the Target, with the reference
+//! and the trader's percent; the reference alone, said to be one, where no
+//! trader quotes the item ([`crate::price`]).
 //!
 //! The pane opens with nothing picked. A click picks a row; the pick lasts
 //! until its row leaves the shown rows (sold, moved, filtered out) or a
@@ -24,6 +25,7 @@
 //! is picked.
 
 use bevy::{
+    ecs::system::RunSystemOnce,
     input::mouse::MouseWheel,
     picking::{events::PointerClick, hover::Hovered},
     prelude::*,
@@ -41,21 +43,29 @@ use nova_ui::{
 use nova_world_base::prelude::CivilizationField;
 
 use super::{
-    action_word, confirm_inventory_draft, head_slot, offered_action, on_inventory_draft_amount,
-    partner_sources, selected_consumable, spawn_column_head, spawn_inventory_use_button,
-    spawn_strip_block, CreditTakeCommand, DraftBlockType, InventoryActionCommand,
+    action_word, confirm_inventory_draft, detail_on_screen, head_slot, list_on_screen,
+    offered_action, on_inventory_draft_amount, partner_sources, read_use_gate, run_lists,
+    selected_consumable, spawn_column_head, spawn_inventory_use_button, spawn_strip_block,
+    switch_options, CreditTakeCommand, DraftBlockType, DraftCheck, InventoryActionCommand,
     InventoryActionType, InventoryDraft, InventoryItemDetail, InventoryLayoutType,
     InventoryListColumn, InventoryListType, InventoryListsPanel, InventoryPair, InventoryPickType,
     InventoryRuntime, InventoryShips, InventorySideColumn, InventorySideType, InventorySplit,
-    InventorySwitchBar, PartnerTerms, SwitchView, TakeAllCommand,
+    InventorySwitchBar, PartnerTerms, SwitchView, TakeAllCommand, INVENTORY_USE_BUTTON,
 };
 use crate::{
     craft::{
-        box_rows, over_job_panel, side_boxes, side_column, side_panel, spawn_craft_card,
-        spawn_craft_column, spawn_job_panel, CraftViewport, JobHead, JobPanel, JobRows,
+        authored_recipe, box_rows, over_job_panel, side_column, side_panel, spawn_craft_card,
+        spawn_craft_column, spawn_job_panel, CraftRuntime, CraftViewport, JobHead, JobPanel,
+        JobRows,
     },
     icons::InterfaceIcons,
+    observe::{
+        DraftFigureView, DraftView, FactView, HoldCategoryView, HoldSummaryView,
+        InventoryDetailView, InventoryPaneView, ItemListView, ItemRowView, OptionView,
+        PickedItemView, SelectView, VerbView,
+    },
     pane::{gated_verb, interface_shown, InterfacePaneType},
+    price::{price_fact, unit_price_row, ItemPriceType},
     ships::{mass_pair, mass_text},
     stations::StationsReads,
     terminal::{NovaOsAppInput, NovaOsCloseTransition},
@@ -76,6 +86,7 @@ pub const INVENTORY_TARGET: &str = "InventoryTarget";
 pub const INVENTORY_TAKE_ALL: &str = "InventoryTakeAll";
 /// The name of the loot row's Take credits verb.
 pub const INVENTORY_TAKE_CREDITS: &str = "InventoryTakeCredits";
+pub(super) const TAKE_CREDITS_LABEL: &str = "Take credits";
 /// The name of the draft's Weight figure.
 pub const INVENTORY_TOTAL_WEIGHT: &str = "InventoryTotalWeight";
 /// The name of the draft's price figure: what a trade pays or earns.
@@ -311,7 +322,7 @@ pub(crate) enum DetailView {
 pub(crate) struct ItemDetailView {
     side: InventorySideType,
     item: ItemDesignId,
-    head: ItemHeadSpec,
+    presentation: TooltipCard,
     draft: Option<DraftShape>,
     /// The player's own row of an item Use takes.
     usable: bool,
@@ -398,6 +409,10 @@ pub(crate) struct InventoryDraftAmount;
 /// The draft's verb.
 #[derive(Component)]
 pub(crate) struct InventoryDraftConfirm;
+
+/// A draft total's row, whose calculation hover is written in place.
+#[derive(Component, Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) struct DraftSheet(DraftFigureType);
 
 /// A draft figure written in place.
 #[derive(Component, Clone, Copy, PartialEq, Eq, Debug)]
@@ -521,14 +536,15 @@ pub(crate) fn inventory_body(body: &mut ChildSpawnerCommands, icons: &InterfaceI
                             ItemsDetail,
                             ItemsScroll,
                             Name::new(INVENTORY_DETAIL),
-                            // The boxes take what the queue leaves, at
-                            // least half, and scroll the rest.
-                            side_boxes(),
+                            side_panel(true),
                             ScrollPosition::default(),
                             Hovered::default(),
                         ))
                         .entry::<Node>()
-                        .and_modify(|mut node| node.overflow = Overflow::scroll_y())
+                        .and_modify(|mut node| {
+                            node.flex_basis = px(0);
+                            node.overflow = Overflow::scroll_y();
+                        })
                         .and_modify(over_job_panel);
                     spawn_craft_card(column);
                     spawn_job_panel(
@@ -653,9 +669,10 @@ fn spawn_head(head: &mut ChildSpawnerCommands, view: &HeadView) {
 }
 
 /// The label a place reads in the Target select: the docked partner's
-/// `<name> Market` while it trades, the bare name of a station the player
-/// owns, `<name> Cargo` for any other ship or wreck; `<name> Storage`; an own
-/// ship hold and a station away read their names.
+/// `<name> Market` while it trades, else its bare name, a ship's or a
+/// wreck's `Faction / Ship` with no status; `<name> Storage`; an own ship
+/// hold and a station away read their names. Each name is the hull's
+/// [`ContactName`].
 fn source_label(
     source: &InventorySideType,
     terms: Option<&PartnerTerms>,
@@ -671,8 +688,7 @@ fn source_label(
         InventorySideType::Partner if terms.is_some_and(|terms| terms.trades) => {
             format!("{} Market", partner())
         }
-        InventorySideType::Partner if terms.is_some_and(|terms| terms.owned) => partner(),
-        InventorySideType::Partner => format!("{} Cargo", partner()),
+        InventorySideType::Partner => partner(),
         InventorySideType::Storage => format!("{} Storage", partner()),
         InventorySideType::Hold(ship) => ships.name_or(*ship, "Ship"),
         InventorySideType::Station(id) => stocks
@@ -752,11 +768,12 @@ pub(crate) fn update_inventory_view(
     stocks: Res<OwnedStocks>,
     mut runtime: ResMut<InventoryRuntime>,
     icons: Res<InterfaceIcons>,
-    (relations, clock, styles, consumables): (
+    (relations, clock, styles, consumables, recipes): (
         Option<Res<CivilizationRelations>>,
         Option<Res<WorldClock>>,
         Option<Res<GameStyles>>,
         Option<Res<GameNovaWorld>>,
+        Option<Res<GameRecipes>>,
     ),
     q_style: Query<&ShipStyle>,
     mut q_parts: ParamSet<(
@@ -805,37 +822,34 @@ pub(crate) fn update_inventory_view(
     // Your ship's rows.
     let (_, own_hold, _, _) = ships.ship(pair.own);
     let market = terms.as_ref().is_some_and(|terms| terms.trades);
+    // Docked at an owned station or ship, nothing trades: no Price. Else
+    // an item no market deals here reads its reference.
+    let at_own = terms.as_ref().is_some_and(|terms| terms.owned);
+    let unquoted = |owned: bool| {
+        if owned {
+            ItemPriceType::Owned
+        } else {
+            ItemPriceType::Reference
+        }
+    };
     let own_rows: Vec<RowView> = own_hold
         .stacks()
         .filter(|(item, _)| shown(item))
         .map(|(item, count)| {
             let design = items.design(item);
-            let mut blocks = vec![held_block("Your ship", design, count)];
-            if let Some(quote) = (market && ships.deals_in(pair, item))
-                .then(|| ships.quote(pair, item))
-                .flatten()
-            {
-                blocks.push(price_block(vec![
-                    TooltipRow {
-                        label: "Sell at".to_string(),
-                        value: format!("{} cr", cr_digits(quote.price.bid_cr.into())),
-                        note: reference_note(quote.price.bid_cr, design.traded_price().bid_cr),
-                        ..default()
-                    },
-                    TooltipRow {
-                        label: format!("Sell x{}", cr_digits(count.into())),
-                        value: format!("{} cr", cr_digits(quote.price.sell_cr(count))),
-                        ..default()
-                    },
-                ]));
-            }
+            let price = if market {
+                ships.item_price(pair, item, ItemTradeType::Sell)
+            } else {
+                unquoted(at_own)
+            };
+            let card = catalog_item_card(design, items, recipes.as_deref(), &icons, &price);
             RowView {
                 side: InventorySideType::Own,
                 item: item.clone(),
                 name: design.name.clone(),
                 category: design.category,
                 count,
-                card: item_card(design, &icons, blocks),
+                card,
             }
         })
         .collect();
@@ -861,26 +875,19 @@ pub(crate) fn update_inventory_view(
             .filter(|(item, _)| shown(item))
             .map(|(item, count)| {
                 let design = items.design(item);
-                let quote = market
-                    .then(|| ships.deals_in(pair, item))
-                    .filter(|deals| *deals)
-                    .and_then(|_| ships.quote(pair, item));
-                let mut blocks = vec![held_block("Target", design, *count)];
-                if let Some(quote) = quote {
-                    blocks.push(price_block(vec![TooltipRow {
-                        label: "Buy at".to_string(),
-                        value: format!("{} cr", cr_digits(quote.price.ask_cr.into())),
-                        note: reference_note(quote.price.ask_cr, design.traded_price().ask_cr),
-                        ..default()
-                    }]));
-                }
+                let price = if market {
+                    ships.item_price(pair, item, ItemTradeType::Buy)
+                } else {
+                    unquoted(at_own || matches!(source, InventorySideType::Station(_)))
+                };
+                let card = catalog_item_card(design, items, recipes.as_deref(), &icons, &price);
                 RowView {
                     side: source.clone(),
                     item: item.clone(),
                     name: design.name.clone(),
                     category: design.category,
                     count: *count,
-                    card: item_card(design, &icons, blocks),
+                    card,
                 }
             })
             .collect();
@@ -1049,18 +1056,22 @@ pub(crate) fn update_inventory_view(
 
     // The detail.
     let detail = match &picked {
-        Some((side, item)) => DetailView::Item(detail_view(
-            side,
-            item,
-            runtime,
-            &ships,
-            pair,
-            terms.as_ref(),
-            &stocks,
-            &own_name,
-            &icons,
-            consumables.as_deref(),
-        )),
+        Some((side, item)) => {
+            let row = runtime
+                .view
+                .own
+                .iter()
+                .chain(runtime.view.partner.iter().flatten())
+                .flat_map(|section| &section.rows)
+                .find(|row| row.side == *side && row.item == *item)
+                .expect("an item pick has a visible row");
+            let place = if *side == InventorySideType::Own {
+                own_name.clone()
+            } else {
+                source_label(side, terms.as_ref(), pair, &ships, &stocks)
+            };
+            DetailView::Item(detail_view(row, place, runtime, consumables.as_deref()))
+        }
         None => DetailView::Hold(HoldView {
             name: own_name.clone(),
             class: q_style
@@ -1090,9 +1101,7 @@ pub(crate) fn update_inventory_view(
                 }
                 DetailView::Hold(view) => {
                     commands.entity(panel).with_children(|boxes| {
-                        boxes
-                            .spawn(side_panel(true))
-                            .with_children(|panel| spawn_hold(panel, view, &icons));
+                        spawn_hold(boxes, view, &icons);
                     });
                 }
             }
@@ -1130,33 +1139,17 @@ fn settle_draft(
     let _ = (ships, pair);
 }
 
-/// The detail of the row of `item` on `side`.
-#[expect(
-    clippy::too_many_arguments,
-    reason = "the row, the pane state and the reads that name its figures"
-)]
+/// The visible row's presentation, with a place instead of hover quotes.
 fn detail_view(
-    side: &InventorySideType,
-    item: &ItemDesignId,
+    row: &RowView,
+    place: String,
     runtime: &InventoryRuntime,
-    ships: &InventoryShips,
-    pair: InventoryPair,
-    terms: Option<&PartnerTerms>,
-    stocks: &OwnedStocks,
-    own_name: &str,
-    icons: &InterfaceIcons,
     consumables: Option<&GameNovaWorld>,
 ) -> ItemDetailView {
-    let items = ships.items();
-    let design = items.design(item);
-    let own_row = *side == InventorySideType::Own;
-    let mut head = item_head(design, icons);
-    head.facts.push(ref_price_fact(design));
-    head.place = if own_row {
-        own_name.to_string()
-    } else {
-        source_label(side, terms, pair, ships, stocks)
-    };
+    let mut presentation = row.card.clone();
+    presentation.item.place = place;
+    presentation.blocks.clear();
+    let item = &row.item;
     let draft = runtime
         .draft
         .as_ref()
@@ -1165,30 +1158,18 @@ fn detail_view(
             action: draft.action,
             word: action_word(draft.action),
             price: draft.action.trade().map(|trade| match trade {
-                ItemTradeType::Sell => "You get",
-                ItemTradeType::Buy => "You pay",
+                ItemTradeType::Sell => "Total income",
+                ItemTradeType::Buy => "Total cost",
             }),
         });
     ItemDetailView {
-        side: side.clone(),
+        side: row.side.clone(),
         item: item.clone(),
-        head,
+        presentation,
         draft,
         usable: consumables
             .is_some_and(|consumables| selected_consumable(runtime, consumables).is_some()),
     }
-}
-
-/// The Ref price row of `design`'s head: the credits of one lot at the
-/// reference bid. Every item detail shows this one figure, whoever holds the
-/// item; a trade's price is the trader's quote, not this. A craft-only item
-/// has no reference price and says so, so it never reads as a price of 0.
-pub(crate) fn ref_price_fact(design: &ItemDesign) -> (String, String, String) {
-    let (figure, unit) = match design.reference_price() {
-        Some(price) => (cr_digits(price.bid_cr.into()), "cr".to_string()),
-        None => ("None".to_string(), "(craft only)".to_string()),
-    };
-    ("Ref price".to_string(), figure, unit)
 }
 
 /// Empty a section's head and table.
@@ -1272,38 +1253,32 @@ fn rebuild_section(
         (&view.loot, view.credits, q_parts.p4().single())
     {
         commands.entity(row).with_children(|row| {
-            row.spawn((
-                LootPart(LootPartType::Balance),
-                Node {
-                    display: if *take_credits == VerbGate::Hidden {
-                        Display::None
-                    } else {
-                        Display::Flex
+            if *take_credits != VerbGate::Hidden {
+                row.spawn((
+                    LootPart(LootPartType::Balance),
+                    value_unit_toned(
+                        cr_digits(u64::from(balance)),
+                        "cr",
+                        UiColorType::TextSecondary,
+                    ),
+                ));
+                gated_verb(
+                    row,
+                    INVENTORY_TAKE_CREDITS.to_string(),
+                    ButtonSpec::row(TAKE_CREDITS_LABEL),
+                    take_credits.clone(),
+                )
+                .insert(LootPart(LootPartType::TakeCredits))
+                .observe(
+                    |activate: On<Activate>,
+                     q_gate: Query<&VerbGate>,
+                     mut actions: MessageWriter<CreditTakeCommand>| {
+                        if q_gate.get(activate.entity) == Ok(&VerbGate::Ready) {
+                            actions.write(CreditTakeCommand);
+                        }
                     },
-                    ..default()
-                },
-                value_unit_toned(
-                    cr_digits(u64::from(balance)),
-                    "cr",
-                    UiColorType::TextSecondary,
-                ),
-            ));
-            gated_verb(
-                row,
-                INVENTORY_TAKE_CREDITS.to_string(),
-                ButtonSpec::row("Take credits"),
-                take_credits.clone(),
-            )
-            .insert(LootPart(LootPartType::TakeCredits))
-            .observe(
-                |activate: On<Activate>,
-                 q_gate: Query<&VerbGate>,
-                 mut actions: MessageWriter<CreditTakeCommand>| {
-                    if q_gate.get(activate.entity) == Ok(&VerbGate::Ready) {
-                        actions.write(CreditTakeCommand);
-                    }
-                },
-            );
+                );
+            }
             gated_verb(
                 row,
                 INVENTORY_TAKE_ALL.to_string(),
@@ -1399,11 +1374,33 @@ fn spawn_target_head(head: &mut ChildSpawnerCommands, view: &SectionView) {
                 slot.spawn(state_chip("Refused", StateChipType::Fault));
             }
             if let Some(credits) = view.credits {
-                slot.spawn(value_unit_toned(
-                    cr_digits(u64::from(credits)),
-                    "cr",
-                    UiColorType::TextSecondary,
-                ));
+                let balance = |credits| {
+                    value_unit_toned(
+                        cr_digits(u64::from(credits)),
+                        "cr",
+                        UiColorType::TextSecondary,
+                    )
+                };
+                if view.loot.is_some() {
+                    // A change in the balance must not move the Target meter
+                    // to a different line when the wreck is looted.
+                    let cell = || Node {
+                        grid_row: GridPlacement::start(1),
+                        grid_column: GridPlacement::start(1),
+                        ..default()
+                    };
+                    slot.spawn(Node {
+                        display: Display::Grid,
+                        justify_items: JustifyItems::End,
+                        ..default()
+                    })
+                    .with_children(|digits| {
+                        digits.spawn((cell(), balance(credits)));
+                        digits.spawn((cell(), balance(u32::MAX), Visibility::Hidden));
+                    });
+                } else {
+                    slot.spawn(balance(credits));
+                }
             }
             if let Some((fill, value, unit)) = &view.meter {
                 slot.spawn(Node {
@@ -1430,14 +1427,24 @@ fn spawn_target_head(head: &mut ChildSpawnerCommands, view: &SectionView) {
     });
 }
 
-/// The name of a table row.
+/// The name of a table row: `InventoryRow<side><item>`, the side as a word
+/// (`Own`, `Partner`, `Storage`, `Hold`, `Station`). The Target table shows
+/// one source at a time, so the word is enough; it names no entity and no
+/// station id.
 pub(crate) fn row_name(side: &InventorySideType, item: &ItemDesignId) -> String {
-    format!("InventoryRow{side:?}{item}")
+    let side = match side {
+        InventorySideType::Own => "Own",
+        InventorySideType::Partner => "Partner",
+        InventorySideType::Storage => "Storage",
+        InventorySideType::Hold(_) => "Hold",
+        InventorySideType::Station(_) => "Station",
+    };
+    format!("InventoryRow{side}{item}")
 }
 
-/// What `design` is. The one place that reads the item, so every list, hover
-/// and detail shows the same facts of it.
-pub(crate) fn item_head(design: &ItemDesign, icons: &InterfaceIcons) -> ItemHeadSpec {
+/// What `design` is, priced at `price`. The one place that reads the item,
+/// so every list, hover and detail shows the same facts of it.
+fn item_head(design: &ItemDesign, icons: &InterfaceIcons, price: &ItemPriceType) -> ItemHeadSpec {
     // `mass_text` drops the part of a kilogram, so a round would weigh 0 kg.
     let each = kg_text(design.mass_g.into());
     let each = each.trim_end_matches(" kg").to_string();
@@ -1446,50 +1453,65 @@ pub(crate) fn item_head(design: &ItemDesign, icons: &InterfaceIcons) -> ItemHead
         tone: design.category.tone(),
         name: design.name.clone(),
         category: category_label(design.category).to_string(),
-        facts: vec![("Weight each".to_string(), each, "kg".to_string())],
+        facts: std::iter::once(ItemFact::new("Weight", each, "kg").tip(TooltipSheet::note(
+            "Weight",
+            "Weight per unit of this item.",
+        )))
+        .chain(price_fact(design, price))
+        .collect(),
         place: String::new(),
         about: design.about.clone(),
     }
 }
 
-/// The hover of a row of `design`: what the item is, over `blocks`.
+/// Build the item presentation shared by details and hover cards, priced
+/// at `price`.
 pub(crate) fn item_card(
     design: &ItemDesign,
     icons: &InterfaceIcons,
-    blocks: Vec<TooltipBlock>,
+    recipes: Vec<RecipePlanStep>,
+    price: &ItemPriceType,
 ) -> TooltipCard {
     TooltipCard {
-        item: item_head(design, icons),
-        blocks,
+        item: item_head(design, icons, price),
+        recipes,
+        blocks: Vec::new(),
     }
 }
 
-/// A hover's block for the `count` units of `design` a list holds.
-fn held_block(title: &str, design: &ItemDesign, count: u32) -> TooltipBlock {
-    TooltipBlock {
-        title: title.to_string(),
-        figures: vec![
-            format!("x{}", cr_digits(count.into())),
-            kg_text(design.stack_mass_g(count)),
-        ],
-        ..default()
-    }
+/// Present the item, priced at `price`, with each original batch that
+/// produces it.
+pub(crate) fn catalog_item_card(
+    design: &ItemDesign,
+    items: &GameItems,
+    recipes: Option<&GameRecipes>,
+    icons: &InterfaceIcons,
+    price: &ItemPriceType,
+) -> TooltipCard {
+    let batches = recipes
+        .into_iter()
+        .flat_map(GameRecipes::item_recipes)
+        .filter(|recipe| recipe.output_item() == &design.id)
+        .map(|recipe| authored_recipe(recipe, items, icons))
+        .collect();
+    item_card(design, icons, batches, price)
 }
 
-/// A hover's block for what a docked market deals an item at.
-fn price_block(rows: Vec<TooltipRow>) -> TooltipBlock {
-    TooltipBlock {
-        title: "Market price".to_string(),
-        rows,
-        ..default()
-    }
-}
-
-/// How far `price_cr` stands from `reference_cr`: `+4 % vs ref`.
-fn reference_note(price_cr: u32, reference_cr: u32) -> String {
-    let delta = delta_percent(price_cr, reference_cr);
-    let sign = if delta > 0 { "+" } else { "" };
-    format!("{sign}{delta} % vs ref")
+/// A plan line of `count` of `design` with `tally`, hovering the item's
+/// card priced at `price`, with its original batches where `recipes` is
+/// given.
+pub(crate) fn item_need(
+    design: &ItemDesign,
+    (items, recipes): (&GameItems, Option<&GameRecipes>),
+    icons: &InterfaceIcons,
+    price: &ItemPriceType,
+    (count, tally): (u32, RecipeTallyType),
+) -> RecipeNeed {
+    RecipeNeed::carded(
+        catalog_item_card(design, items, recipes, icons, price),
+        count,
+        tally,
+    )
 }
 
 /// One section's table: the head, then the dense rows.
@@ -1612,27 +1634,27 @@ pub(crate) fn draft_amount(quantity: u32, have: u32) -> Amount {
     }
 }
 
-/// Spawn the detail of `view` as two boxes: the item's head, then the action
-/// with the move section, its amount row at `start`, and the Use verb. A row
-/// with neither has the head's box alone. The last box fills the detail.
-fn spawn_detail(boxes: &mut ChildSpawnerCommands, view: &ItemDetailView, start: Amount) {
-    let acts = view.draft.is_some() || view.usable;
-    boxes.spawn(side_panel(!acts)).with_children(|head| {
-        spawn_item_head(head, &view.head, TextRole::Title, metrics::DETAIL_ICON);
-    });
-    if !acts {
+/// Spawn the item identity and its visible actions on the detail surface.
+fn spawn_detail(panel: &mut ChildSpawnerCommands, view: &ItemDetailView, start: Amount) {
+    spawn_item_presentation(
+        panel,
+        &view.presentation,
+        (TextRole::Title, metrics::DETAIL_ICON),
+        RecipePlanColumns::PANEL,
+        None,
+    );
+    if view.draft.is_none() && !view.usable {
         return;
     }
-    boxes.spawn(side_panel(true)).with_children(|action| {
-        action.spawn(box_rows()).with_children(|rows| {
-            if let Some(draft) = &view.draft {
-                spawn_draft(rows, draft, start);
-            }
-            if view.usable {
-                rows.spawn(detail_verbs())
-                    .with_children(spawn_inventory_use_button);
-            }
-        });
+    panel.spawn(divider());
+    panel.spawn(box_rows()).with_children(|rows| {
+        if let Some(draft) = &view.draft {
+            spawn_draft(rows, draft, start);
+        }
+        if view.usable {
+            rows.spawn(detail_verbs())
+                .with_children(spawn_inventory_use_button);
+        }
     });
 }
 
@@ -1688,39 +1710,27 @@ fn spawn_hold(panel: &mut ChildSpawnerCommands, view: &HoldView, icons: &Interfa
     });
 }
 
-/// The move section: the head names only the verb; the amount line ends in
-/// the verb; under it, what a trade pays or earns and the Weight of the
-/// amount. A refusal by room or by credits adds the limit to the figure it
-/// tones ([`sync_inventory_draft`]).
+/// The move section: the Quantity label over the amount, Total weight and,
+/// for a trade, Total cost or Total income, each hovering its calculation,
+/// then the verb across the panel. A refusal by room or by credits adds the
+/// limit to the figure it tones ([`sync_inventory_draft`]).
 fn spawn_draft(block: &mut ChildSpawnerCommands, draft: &DraftShape, start: Amount) {
-    block.spawn(block_header(draft.word, ""));
     block
         .spawn(Node {
-            flex_direction: FlexDirection::Row,
-            align_items: AlignItems::Center,
-            column_gap: px(metrics::GAP),
+            flex_direction: FlexDirection::Column,
+            row_gap: px(metrics::GAP_S),
             flex_shrink: 0.0,
             ..default()
         })
         .with_children(|line| {
+            line.spawn(text("Quantity", TextRole::Label));
             line.spawn((
                 InventoryDraftAmount,
                 amount_row(AmountSpec::new(DRAFT).start(start)),
             ))
             .observe(on_inventory_draft_amount)
             .entry::<Node>()
-            .and_modify(|mut node| {
-                node.flex_grow = 1.0;
-                node.min_width = px(0);
-            });
-            gated_verb(
-                line,
-                INVENTORY_DRAFT_CONFIRM.to_string(),
-                ButtonSpec::control(draft.word).primary(),
-                VerbGate::Disabled,
-            )
-            .insert(InventoryDraftConfirm)
-            .observe(confirm_inventory_draft);
+            .and_modify(|mut node| node.min_width = px(0));
         });
     block
         .spawn(Node {
@@ -1729,27 +1739,85 @@ fn spawn_draft(block: &mut ChildSpawnerCommands, draft: &DraftShape, start: Amou
             ..default()
         })
         .with_children(|kv| {
-            if let Some(price) = draft.price {
-                spawn_kv(
-                    kv,
-                    price,
-                    (
-                        Name::new(INVENTORY_DRAFT_PRICE),
-                        DraftFigureType::Price,
-                        value_unit("0", "cr"),
-                    ),
-                );
-            }
-            spawn_kv(
+            spawn_fact(
                 kv,
-                "Weight",
-                (
-                    Name::new(INVENTORY_TOTAL_WEIGHT),
-                    DraftFigureType::Weight,
-                    value_unit("0", "kg"),
-                ),
-            );
+                &ItemFact::new("Total weight", "0", "kg").tip(TooltipSheet::default()),
+                (Name::new(INVENTORY_TOTAL_WEIGHT), DraftFigureType::Weight),
+            )
+            .insert(DraftSheet(DraftFigureType::Weight));
+            if let Some(price) = draft.price {
+                spawn_fact(
+                    kv,
+                    &ItemFact::new(price, "0", "cr").tip(TooltipSheet::default()),
+                    (Name::new(INVENTORY_DRAFT_PRICE), DraftFigureType::Price),
+                )
+                .insert(DraftSheet(DraftFigureType::Price));
+            }
         });
+    gated_verb(
+        block,
+        INVENTORY_DRAFT_CONFIRM.to_string(),
+        ButtonSpec::control(draft.word).primary(),
+        VerbGate::Disabled,
+    )
+    .insert(InventoryDraftConfirm)
+    .observe(confirm_inventory_draft)
+    .entry::<Node>()
+    .and_modify(|mut node| node.width = percent(100));
+}
+
+/// The Total weight hover of `quantity` units of `grams_each`.
+fn weight_sheet(quantity: u32, grams_each: u64, grams: u64) -> TooltipSheet {
+    let each = kg_text(grams_each);
+    TooltipSheet {
+        title: "Total weight".to_string(),
+        rows: vec![
+            TooltipRow::new("Quantity", cr_digits(quantity.into())),
+            TooltipRow::new("Weight per unit", each.clone()),
+        ],
+        total: Some(TooltipRow::new(
+            format!("{} × {each}", cr_digits(quantity.into())),
+            kg_text(grams),
+        )),
+        ..default()
+    }
+}
+
+/// The Total cost or income hover: the quantity, the unit price as the
+/// Price fact reads it, and the formula the trade pays by. A scarcity
+/// market prices each further unit at the stock the units before it leave,
+/// so its total is no product of one unit price.
+fn price_sheet(
+    title: &str,
+    quantity: u32,
+    (unit_cr, scarce): (u32, bool),
+    total_cr: u64,
+    unit: Option<TooltipRow>,
+) -> TooltipSheet {
+    let count = cr_digits(quantity.into());
+    let price = format!("{} cr", cr_digits(unit_cr.into()));
+    let per = "Price per unit";
+    let formula = if scarce && quantity > 1 {
+        format!("{count} units at their stock prices")
+    } else {
+        format!("{count} × {price}")
+    };
+    let unit = unit.map_or_else(
+        || TooltipRow::new(per, &price),
+        |row| TooltipRow {
+            label: per.to_string(),
+            ..row
+        },
+    );
+    TooltipSheet {
+        title: title.to_string(),
+        rows: vec![TooltipRow::new("Quantity", count), unit],
+        total: Some(TooltipRow::new(
+            formula,
+            format!("{} cr", cr_digits(total_cr)),
+        )),
+        ..default()
+    }
 }
 
 /// Write the open draft's amount, Weight, price and verb gate in place: the
@@ -1765,7 +1833,8 @@ pub(crate) fn sync_inventory_draft(
     q_top: Query<Option<&Short>, With<AmountTop>>,
     q_focused: Query<(), (With<AmountField>, With<TextFieldFocused>)>,
     mut q_figure: Query<(&DraftFigureType, &mut Text, &Children, &mut ThemedText)>,
-    mut q_unit: Query<&mut TextSpan>,
+    mut q_unit: Query<(&mut TextSpan, &mut ThemedText), Without<DraftFigureType>>,
+    mut q_sheet: Query<(&DraftSheet, &mut TooltipSheet)>,
     mut q_confirm: Query<&mut VerbGate, With<InventoryDraftConfirm>>,
 ) {
     if q_amount.is_empty() && q_confirm.is_empty() {
@@ -1796,39 +1865,33 @@ pub(crate) fn sync_inventory_draft(
             }
         }
     }
-    let grams = ships
-        .items()
-        .design(&draft.item)
-        .stack_mass_g(draft.quantity);
-    for (figure, mut text, children, mut themed) in &mut q_figure {
-        // The move head names no balance, so a refusal by room or by
-        // credits shows its limit after the figure it tones.
-        let (value, unit, danger) = match figure {
+    let design = ships.items().design(&draft.item);
+    let grams = design.stack_mass_g(draft.quantity);
+    for (DraftSheet(figure), mut sheet) in &mut q_sheet {
+        let wanted = match figure {
             DraftFigureType::Weight => {
-                let (value, unit) = mass_text(grams);
-                match check.block {
-                    Some(DraftBlockType::Room { free_g }) => {
-                        let (room, room_unit) = mass_text(u64::from(free_g));
-                        (value, format!("{unit}, room {room} {room_unit}"), true)
-                    }
-                    _ => (value, unit.to_string(), false),
-                }
+                weight_sheet(draft.quantity, u64::from(design.mass_g), grams)
             }
             DraftFigureType::Price => {
-                let value = check.price_cr.map_or_else(|| "-".to_string(), cr_digits);
-                match check.block {
-                    Some(DraftBlockType::Credits { credits }) => (
-                        value,
-                        format!("cr, balance {}", cr_digits(u64::from(credits))),
-                        true,
+                match (check.unit_price, check.price_cr, draft.action.trade()) {
+                    (Some(unit_price), Some(total_cr), Some(trade)) => price_sheet(
+                        match trade {
+                            ItemTradeType::Sell => "Total income",
+                            ItemTradeType::Buy => "Total cost",
+                        },
+                        draft.quantity,
+                        unit_price,
+                        total_cr,
+                        unit_price_row("", design, &ships.item_price(pair, &draft.item, trade)),
                     ),
-                    Some(DraftBlockType::Price | DraftBlockType::ZeroCredits) => {
-                        (value, "cr".to_string(), true)
-                    }
-                    _ => (value, "cr".to_string(), false),
+                    _ => TooltipSheet::default(),
                 }
             }
         };
+        sheet.set_if_neq(wanted);
+    }
+    for (figure, mut text, children, mut themed) in &mut q_figure {
+        let (value, unit, danger) = draft_figure(*figure, &check, grams);
         if text.0 != value {
             text.0 = value;
         }
@@ -1840,22 +1903,72 @@ pub(crate) fn sync_inventory_draft(
         if themed.color != tone {
             themed.color = tone;
         }
+        // Credits read as one figure in the value ink; a weight's unit
+        // stays dim.
+        let unit_tone = match figure {
+            DraftFigureType::Price => tone,
+            DraftFigureType::Weight => UiColorType::TextSecondary,
+        };
         for child in children {
-            if let Ok(mut span) = q_unit.get_mut(*child) {
+            if let Ok((mut span, mut span_tone)) = q_unit.get_mut(*child) {
                 let wanted = format!(" {unit}");
                 if span.0 != wanted {
                     span.0 = wanted;
                 }
+                if span_tone.color != unit_tone {
+                    span_tone.color = unit_tone;
+                }
             }
         }
     }
-    let gate = if check.block.is_none() {
+    let gate = draft_gate(&check);
+    for mut verb in &mut q_confirm {
+        verb.set_if_neq(gate.clone());
+    }
+}
+
+/// The figure, its unit and whether it reads red, of one figure of a draft
+/// that moves `grams` under `check`. The move head names no balance, so a
+/// refusal by room or by credits shows its limit after the figure it tones.
+pub(crate) fn draft_figure(
+    figure: DraftFigureType,
+    check: &DraftCheck,
+    grams: u64,
+) -> (String, String, bool) {
+    match figure {
+        DraftFigureType::Weight => {
+            let (value, unit) = mass_text(grams);
+            match check.block {
+                Some(DraftBlockType::Room { free_g }) => {
+                    let (room, room_unit) = mass_text(u64::from(free_g));
+                    (value, format!("{unit}, room {room} {room_unit}"), true)
+                }
+                _ => (value, unit.to_string(), false),
+            }
+        }
+        DraftFigureType::Price => {
+            let value = check.price_cr.map_or_else(|| "-".to_string(), cr_digits);
+            match check.block {
+                Some(DraftBlockType::Credits { credits }) => (
+                    value,
+                    format!("cr, balance {}", cr_digits(u64::from(credits))),
+                    true,
+                ),
+                Some(DraftBlockType::Price | DraftBlockType::ZeroCredits) => {
+                    (value, "cr".to_string(), true)
+                }
+                _ => (value, "cr".to_string(), false),
+            }
+        }
+    }
+}
+
+/// The draft verb's gate: ready while nothing blocks the move.
+pub(crate) fn draft_gate(check: &DraftCheck) -> VerbGate {
+    if check.block.is_none() {
         VerbGate::Ready
     } else {
         VerbGate::Disabled
-    };
-    for mut verb in &mut q_confirm {
-        verb.set_if_neq(gate.clone());
     }
 }
 
@@ -1994,4 +2107,247 @@ pub(crate) fn scroll_inventory_pane(
         return;
     }
     drive_wheel_scroll(wheel, q_panel);
+}
+
+/// The Inventory pane as last built, for the player view, with `craft` for
+/// whether the run shows Craft; `None` before the pane has built its lists.
+pub(crate) fn observe_inventory(world: &mut World, craft: bool) -> Option<InventoryPaneView> {
+    let use_gate = world.run_system_once(read_use_gate).ok()?;
+    world
+        .run_system_once_with(read_inventory, (craft, use_gate))
+        .ok()
+        .flatten()
+}
+
+/// The pane's last-built view with the draft's live figures, read as
+/// [`sync_inventory_draft`] writes them.
+fn read_inventory(
+    In((craft, use_gate)): In<(bool, VerbGate)>,
+    ships: InventoryShips,
+    runtime: Res<InventoryRuntime>,
+    craft_runtime: Option<Res<CraftRuntime>>,
+) -> Option<InventoryPaneView> {
+    let view = &runtime.view;
+    let head = view.head.as_ref()?;
+    let own = view.own.as_ref()?;
+    let lists = run_lists(craft);
+    let draft = ships
+        .pair()
+        .zip(runtime.draft.as_ref())
+        .map(|(pair, draft)| {
+            let check = ships.check_draft(pair, draft);
+            let grams = ships
+                .items()
+                .design(&draft.item)
+                .stack_mass_g(draft.quantity);
+            (draft.quantity, check, grams)
+        });
+    let (craft_list, recipe) = match craft_runtime.as_deref().filter(|_| craft) {
+        Some(craft_runtime) => {
+            craft_runtime.observe(list_on_screen(&runtime, &lists, InventoryListType::Craft))
+        }
+        None => (None, None),
+    };
+    let target = view.partner.as_ref()?.as_ref();
+    let loot = target
+        .and_then(|section| section.loot.as_ref().zip(section.credits))
+        .map(|((take_credits, take_all), _)| {
+            [
+                VerbView::gated(
+                    TAKE_CREDITS_LABEL,
+                    INVENTORY_TAKE_CREDITS.to_string(),
+                    take_credits,
+                    String::new(),
+                ),
+                VerbView::gated(
+                    "Take all",
+                    INVENTORY_TAKE_ALL.to_string(),
+                    take_all,
+                    String::new(),
+                ),
+            ]
+            .into_iter()
+            .flatten()
+            .collect()
+        })
+        .unwrap_or_default();
+    let recipe_picked = craft && runtime.picked_recipe().is_some();
+    let detail = InventoryDetailView {
+        shown: detail_on_screen(&runtime),
+        hold: match &view.detail {
+            Some(DetailView::Hold(hold)) if !recipe_picked => Some(hold.observe()),
+            _ => None,
+        },
+        item: match &view.detail {
+            Some(DetailView::Item(item)) if !recipe_picked => Some(item.observe(draft, use_gate)),
+            _ => None,
+        },
+        recipe: recipe.filter(|_| recipe_picked),
+    };
+    Some(InventoryPaneView {
+        filter: std::iter::once((None, "All"))
+            .chain(
+                FILTER_ORDER
+                    .iter()
+                    .map(|category| (Some(*category), category_label(*category))),
+            )
+            .map(|(category, label)| OptionView {
+                label: label.to_string(),
+                button: format!("{INVENTORY_FILTER_PREFIX}{label}"),
+                selected: category == head.filter,
+            })
+            .collect(),
+        layout: runtime.layout.word(),
+        switch: switch_options(&runtime),
+        ship: own.observe(list_on_screen(&runtime, &lists, InventoryListType::Ship)),
+        target: target.map(|section| {
+            section.observe(list_on_screen(&runtime, &lists, InventoryListType::Target))
+        }),
+        loot,
+        craft: craft_list,
+        detail,
+    })
+}
+
+/// The hover facts of `card`, as the card prints them.
+pub(crate) fn card_facts(card: &TooltipCard) -> Vec<FactView> {
+    card.item
+        .facts
+        .iter()
+        .map(|fact| FactView {
+            label: fact.label.clone(),
+            value: fact.value.clone(),
+            unit: fact.unit.clone(),
+            note: fact.note.text(),
+        })
+        .collect()
+}
+
+impl SectionView {
+    /// The list as built, with `shown` for whether it is on screen.
+    fn observe(&self, shown: bool) -> ItemListView {
+        ItemListView {
+            title: self.title.clone(),
+            shown,
+            load: self
+                .meter
+                .as_ref()
+                .map(|(_, value, unit)| format!("{value} {unit}")),
+            balance: self
+                .credits
+                .map(|credits| format!("{} cr", cr_digits(u64::from(credits)))),
+            refused: self.refused,
+            source: (!self.sources.is_empty()).then(|| SelectView {
+                select: INVENTORY_TARGET.to_string(),
+                options: self
+                    .sources
+                    .iter()
+                    .enumerate()
+                    .map(|(at, (_, label))| OptionView {
+                        label: label.clone(),
+                        button: select_option_name(label),
+                        selected: at == self.source_at,
+                    })
+                    .collect(),
+            }),
+            rows: self
+                .rows
+                .iter()
+                .map(|row| ItemRowView {
+                    row: row_name(&row.side, &row.item),
+                    item: row.name.clone(),
+                    category: category_label(row.category),
+                    count: format!("x{}", cr_digits(row.count.into())),
+                    picked: self.picked.as_ref() == Some(&row.item),
+                    facts: card_facts(&row.card),
+                })
+                .collect(),
+        }
+    }
+}
+
+impl HoldView {
+    /// The hold summary as built.
+    fn observe(&self) -> HoldSummaryView {
+        HoldSummaryView {
+            name: self.name.clone(),
+            class: self.class.clone(),
+            categories: self
+                .categories
+                .iter()
+                .map(|row| {
+                    let (grams, unit) = mass_text(row.grams);
+                    HoldCategoryView {
+                        category: category_label(row.category),
+                        items: cr_digits(row.items as u64),
+                        weight: format!("{grams} {unit}"),
+                        value: row
+                            .value_cr
+                            .map_or_else(|| "-".to_string(), |cr| format!("{} cr", cr_digits(cr))),
+                    }
+                })
+                .collect(),
+        }
+    }
+}
+
+impl ItemDetailView {
+    /// The picked item's detail as built, with the open draft's amount, check
+    /// and moved grams and the Use gate, as [`sync_inventory_draft`] and
+    /// `update_inventory_use_button` write them in place.
+    fn observe(&self, draft: Option<(u32, DraftCheck, u64)>, use_gate: VerbGate) -> PickedItemView {
+        let head = &self.presentation.item;
+        let action =
+            self.draft
+                .as_ref()
+                .zip(draft)
+                .and_then(|(shape, (quantity, check, grams))| {
+                    let figure = |label, figure| {
+                        let (value, unit, danger) = draft_figure(figure, &check, grams);
+                        DraftFigureView {
+                            label,
+                            value,
+                            unit,
+                            danger,
+                        }
+                    };
+                    let amount = draft_amount(quantity, check.have);
+                    Some(DraftView {
+                        verb: VerbView::gated(
+                            shape.word,
+                            INVENTORY_DRAFT_CONFIRM.to_string(),
+                            &draft_gate(&check),
+                            String::new(),
+                        )?,
+                        quantity: amount.value,
+                        stock: amount.max,
+                        stock_short: check.block == Some(DraftBlockType::Stock),
+                        field: format!("{DRAFT}Field"),
+                        max: format!("{DRAFT}Max"),
+                        weight: figure("Total weight", DraftFigureType::Weight),
+                        price: shape
+                            .price
+                            .map(|label| figure(label, DraftFigureType::Price)),
+                    })
+                });
+        PickedItemView {
+            item: head.name.clone(),
+            category: head.category.clone(),
+            place: head.place.clone(),
+            about: head.about.clone(),
+            facts: card_facts(&self.presentation),
+            action,
+            use_item: self
+                .usable
+                .then(|| {
+                    VerbView::gated(
+                        "Use",
+                        INVENTORY_USE_BUTTON.to_string(),
+                        &use_gate,
+                        String::new(),
+                    )
+                })
+                .flatten(),
+        }
+    }
 }

@@ -71,11 +71,11 @@ A round's type decides what happens after it hits something, and the two rules a
 
 A **Kinetic** round carries its damage as a **budget**. A round that **destroys** what it hits spends only what that target had left and **carries the rest on** into whatever was behind it - so a 100-damage slug that kills a 20-point plate arrives at the next thing with 80. A round that fails to destroy its target is spent on it. Thin destructible cover is therefore a **cost** rather than a wall, and a slug can never deal more in total than it was fired with.
 
-A **Pierce** round does not pay for travel out of its damage at all. It carries a separate **power** budget and spends that on **thickness**: crossing a section costs that section's **full health rating**, whether or not the round killed it and whether or not it was already damaged. So it crosses whatever it likes while power lasts, dealing its full damage to every layer, and its total damage happily exceeds what one round nominally carries.
+A **Pierce** round does not pay for travel out of its damage at all. It carries a separate **power** budget and spends that on **thickness**: crossing a section costs that section's **full integrity rating**, whether or not the round killed it and whether or not it was already damaged. So it crosses whatever it likes while power lasts, dealing its full damage to every layer, and its total damage happily exceeds what one round nominally carries.
 
 Two things follow from pricing power on the rating rather than on what is left. Light plating is nearly free to rake through while a heavy hull block eats most of a round's power in one go - the spaced-armour intuition, intact. And softening a section with other fire does **not** open a cheaper hole through it, so there is no trick of chipping first and raking after.
 
-Nothing sits under that budget. There is no ceiling on how many sections one round may cross, so a penetrator fired down the length of a lightly built ship really does chain through all of it - which is the weapon, and the reason thin plating is not free protection against this type. The only thing that stops a rake is running out of power, and the one case that also stops it is a section a mod authored with no health rating at all: a layer that costs nothing to cross ends the round rather than letting it run on forever.
+Nothing sits under that budget. There is no ceiling on how many sections one round may cross, so a penetrator fired down the length of a lightly built ship really does chain through all of it - which is the weapon, and the reason thin plating is not free protection against this type. The only thing that stops a rake is running out of power, and the one case that also stops it is a section a mod authored with no integrity rating at all: a layer that costs nothing to cross ends the round rather than letting it run on forever.
 
 <div class="widget" data-widget="round-travel">
 <p>Worked example: five light hull sections at 60 hp each. A 100-damage kinetic slug at 1,000 m/s destroys the first section and hits the second for 40; at 2,000 m/s it punches twice as hard and destroys three. A pierce dart deals its full damage to every section it crosses: a crossing costs 60 of its 300 power at 1,000 m/s, so it takes all five and stops in the sixth; at 3,000 m/s a crossing costs only 20 and the same dart takes fifteen.</p>
@@ -158,7 +158,7 @@ The deploy is not free. A stowed mount neither tracks nor fires until it is full
     </div>
 </figure>
 
-A beaten mount cracks and, past about a third of its health gone, throws sparks - but it loses nothing of itself and it shoots exactly as well as it did new. A turret that had been eaten away would be answering "how is that still firing?" with "it is not, really", and it is. It stops when it dies, and not before.
+A beaten mount cracks and, past about a third of its integrity gone, throws sparks - but it loses nothing of itself and it shoots exactly as well as it did new. A turret that had been eaten away would be answering "how is that still firing?" with "it is not, really", and it is. It stops when it dies, and not before.
 
 <figure class="figure">
     <!-- Capture: assets/loops/loop-section-turret.webm (short gameplay loop) -->
@@ -186,7 +186,7 @@ Four turrets ship on two mounts. The gatlings put one barrel on the compact asse
 <div class="catalog__head"><span class="catalog__kindicon"><span class="figure__placeholder"><span class="figure__placeholder-name">assets/icon-turret.png</span></span></span><span class="catalog__title">Turret - shipped prototypes</span></div>
 <table>
 <thead>
-<tr><th></th><th>Variant</th><th>Damage</th><th>Type</th><th>Fire rate</th><th>Magazine</th><th>Recharge</th><th>Muzzle</th><th>Reach</th><th>Health</th></tr>
+<tr><th></th><th>Variant</th><th>Damage</th><th>Type</th><th>Fire rate</th><th>Magazine</th><th>Recharge</th><th>Muzzle</th><th>Reach</th><th>Integrity</th></tr>
 </thead>
 <tbody>
 <tr><td><span class="catalog__thumb"><span class="figure__placeholder"><span class="figure__placeholder-tag">capture</span><span class="figure__placeholder-name">assets/catalog-pdc-kinetic-turret-section.png</span></span></span></td><td><span class="catalog__name">PDC Turret (Kinetic)</span><span class="catalog__id">pdc_kinetic_turret_section</span></td><td class="catalog__num">4.0</td><td>Kinetic</td><td class="catalog__num">100/s</td><td class="catalog__num">500</td><td class="catalog__num">200 / 3 s</td><td class="catalog__num">1,000 m/s</td><td class="catalog__num">2 km</td><td class="catalog__num">130</td></tr>
@@ -200,4 +200,4 @@ Four turrets ship on two mounts. The gatlings put one barrel on the compact asse
 Reach is derived, not authored: muzzle speed times the 2 s round lifetime, from a gun at rest relative to its target. It is nominal travel, not an engagement range - see [Reach and closing speed](#reach-and-closing-speed). Every other column is the configured base prototype; a mod can author its own.
 
 <!-- No base ship patches a turret's health. The only turret patch in base scenarios is the tutorial range's own gun, TRAINER_GUN_HEALTH 1,300, crates/nova_authoring/src/base_content/scenarios/tutorial/range.rs:88,135; the other `section_health` patches are scenario bridges and collars. -->
-Enemy hulls mount the same guns from the same catalog, at the same 130 health, so every round they land hits exactly as hard as yours. A scenario can patch one section's health: the tutorial range armours your own gun to 1,300 so the lesson cannot end by losing it.
+Enemy hulls mount the same guns from the same catalog, at the same 130 integrity, so every round they land hits exactly as hard as yours. A scenario can patch one section's integrity: the tutorial range raises your own gun's to 1,300 so the lesson cannot end by losing it.

@@ -63,9 +63,9 @@ use crate::{
 /// The Switch rule, its reading, the request and the terms.
 pub mod prelude {
     pub use super::{
-        plan_switch, switch_control, FlownTerms, FlownTermsType, ResumedStationControl,
-        ShipSwitchRequest, SwitchPlaceType, SwitchPlugin, SwitchRefusalType, SwitchTargetFacts,
-        SwitchTargets, SwitchWorkerLeft,
+        free_fleet_side, plan_switch, switch_control, FlownTerms, FlownTermsType,
+        ResumedStationControl, ShipSwitchRequest, SwitchPlaceType, SwitchPlugin, SwitchRefusalType,
+        SwitchTargetFacts, SwitchTargets, SwitchWorkerLeft,
     };
 }
 
@@ -693,7 +693,7 @@ fn leave_ship(world: &mut World, ship: Entity, taken: Entity, terms: FlownTermsT
                 Some(station) if station == taken => work_for(world, ship, station),
                 Some(station) => park(world, ship, station),
                 None => {
-                    let side = free_side(world, ship)
+                    let side = free_fleet_side(world, ship)
                         .unwrap_or_else(|| panic!("switch_control: no fleet slot for {ship:?}"));
                     join_fleet(world, ship, taken, side, None);
                 }
@@ -714,14 +714,18 @@ fn docked_station(world: &World, ship: Entity) -> Option<Entity> {
     world.get::<StationMarker>(other).map(|_| other)
 }
 
-/// A fleet slot no escort but `ship` holds.
-fn free_side(world: &mut World, ship: Entity) -> Option<Vec3> {
+/// A fleet slot no escort but `ship` holds; `None` while the fleet is full.
+pub fn free_fleet_side(world: &World, ship: Entity) -> Option<Vec3> {
     let taken: Vec<Vec3> = world
-        .query_filtered::<(Entity, &AIFollow), With<PlayerFleetMarker>>()
-        .iter(world)
-        .filter(|(escort, _)| *escort != ship)
-        .map(|(_, follow)| follow.side)
-        .collect();
+        .try_query_filtered::<(Entity, &AIFollow), With<PlayerFleetMarker>>()
+        .map(|mut fleet| {
+            fleet
+                .iter(world)
+                .filter(|(escort, _)| *escort != ship)
+                .map(|(_, follow)| follow.side)
+                .collect()
+        })
+        .unwrap_or_default();
     FLEET_SIDES
         .iter()
         .copied()
@@ -730,7 +734,7 @@ fn free_side(world: &mut World, ship: Entity) -> Option<Vec3> {
 
 /// `ship` joins the fleet following `leader` on `side`: hired under
 /// `contract`, or your own with none.
-fn join_fleet(
+pub(crate) fn join_fleet(
     world: &mut World,
     ship: Entity,
     leader: Entity,

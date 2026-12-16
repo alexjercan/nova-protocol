@@ -1,0 +1,12 @@
+2026-12-16T14:10:44.313948Z DEBUG nova_scenario::mining: pulse_mining_beams: 1943v0 flipped 0 corner(s)
+2026-12-16T14:10:58.504745Z DEBUG nova_scenario::mining: pulse_mining_beams: 1943v0 flipped 6 corner(s)
+2026-12-16T14:10:59.316714Z DEBUG nova_scenario::objects::asteroid_carve: collect_asteroid_remeshes: 1 delivery(s), 1 grid(s), 0 piece(s), 0.01 ms
+2026-12-16T14:11:12.411400Z DEBUG nova_scenario::mining: pulse_mining_beams: 1943v0 flipped 7 corner(s)
+2026-12-16T14:11:13.095242Z DEBUG nova_scenario::objects::asteroid_carve: collect_asteroid_remeshes: 1 delivery(s), 1 grid(s), 0 piece(s), 0.02 ms
+2026-12-16T14:11:26.110272Z DEBUG nova_scenario::mining: pulse_mining_beams: 1943v0 flipped 9 corner(s)
+2026-12-16T14:11:26.762005Z DEBUG nova_scenario::objects::asteroid_carve: collect_asteroid_remeshes: 1 delivery(s), 1 grid(s), 0 piece(s), 0.02 ms
+2026-12-16T14:11:39.850919Z DEBUG nova_scenario::mining: pulse_mining_beams: 1943v0 flipped 6 corner(s)
+2026-12-16T14:11:40.563614Z DEBUG nova_scenario::objects::asteroid_carve: collect_asteroid_remeshes: 1 delivery(s), 1 grid(s), 0 piece(s), 0.02 ms
+2026-12-16T14:11:53.526553Z DEBUG nova_scenario::mining: pulse_mining_beams: 1943v0 flipped 10 corner(s)
+2026-12-16T14:11:54.182371Z DEBUG nova_scenario::objects::asteroid_carve: collect_asteroid_remeshes: 1 delivery(s), 1 grid(s), 0 piece(s), 0.01 ms
+2026-12-16T14:14:27.428446Z DEBUG nova_scenario::loader::trackers: track_ship_inventory_reports: ship 'player' PickedUp { canister: CargoCanisterRuntimeId(0), item: ItemDesignId("StoneOre"), count: 6 }

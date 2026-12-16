@@ -41,10 +41,10 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use bevy::{ecs::system::SystemParam, prelude::*};
 use nova_gameplay::prelude::{
-    ship_recipes, CraftModeType, CraftPlanStep, CraftStationAt, DerelictShipMarker, GameItems,
-    GameRecipes, GameResearchTree, ItemDesignId, OwnedStationMarker, PlayerResearch, RecipeDesign,
-    RecipeDesignId, ShipInventory, SpaceshipRootMarker, StationMarker, StationResearch,
-    CRAFT_BATCHES_MAX,
+    ship_recipes, CraftModeType, CraftPlanStep, CraftSpeed, CraftStationAt, DerelictShipMarker,
+    GameItems, GameRecipes, GameResearchTree, ItemDesignId, OwnedStationMarker, PlayerResearch,
+    RecipeDesign, RecipeDesignId, ShipInventory, SpaceshipRootMarker, StationMarker,
+    StationResearch, CRAFT_BATCHES_MAX,
 };
 
 use super::prelude::{DockedShip, DockingConnection};
@@ -72,8 +72,9 @@ pub struct CraftQueueStep {
     pub queued: u32,
     /// Batches finished, below `queued` while the step is queued.
     pub done: u32,
-    /// Game seconds run in the current batch, at most the recipe's
-    /// `duration_secs`; at it, the batch waits for hold room.
+    /// Work done in the current batch, in unmodified recipe seconds.
+    /// At the recipe's `duration_secs`, the batch waits for hold room.
+    /// Saves made at the old unmodified speed already use these units.
     pub elapsed_secs: f32,
     /// The steps whose inputs this one makes, by id, each with the units of
     /// the output it is still owed; the rest goes to the hold. A paid step
@@ -97,9 +98,15 @@ impl CraftQueueStep {
     }
 
     /// Game seconds the step has left to run, never below zero.
-    pub fn remaining_secs(&self, recipe: &RecipeDesign) -> f32 {
-        (self.queued.saturating_sub(self.done) as f32 * recipe.batch_secs() - self.elapsed_secs)
-            .max(0.0)
+    pub fn remaining_secs(
+        &self,
+        recipe: &RecipeDesign,
+        speed: CraftSpeed,
+        items: &GameItems,
+    ) -> f32 {
+        let mut timing = speed.timing(recipe, self.queued.saturating_sub(self.done), items);
+        timing.base_secs = (timing.base_secs - f64::from(self.elapsed_secs)).max(0.0);
+        timing.seconds() as f32
     }
 
     /// Whether the step is a top step: one the player asked for.
@@ -221,10 +228,15 @@ impl ShipCraftQueue {
     }
 
     /// Game seconds every queued step has left, one after another.
-    pub fn remaining_secs(&self, recipes: &GameRecipes) -> f32 {
+    pub fn remaining_secs(
+        &self,
+        recipes: &GameRecipes,
+        speed: CraftSpeed,
+        items: &GameItems,
+    ) -> f32 {
         self.steps
             .iter()
-            .map(|step| step.remaining_secs(recipes.design(&step.recipe)))
+            .map(|step| step.remaining_secs(recipes.design(&step.recipe), speed, items))
             .sum()
     }
 
@@ -420,6 +432,17 @@ impl CraftStations<'_, '_> {
         ship_recipes(recipes, tree, &held)
     }
 
+    /// The player's duration scales, independent of the craft site or mode.
+    /// Rigs without player research or a tree run at the authored speed.
+    pub fn speed(&self) -> CraftSpeed {
+        self.player
+            .as_deref()
+            .zip(self.tree.as_deref())
+            .map_or_else(CraftSpeed::default, |(player, tree)| {
+                player.craft_speed(tree)
+            })
+    }
+
     /// The other root of `ship`'s dock, while its connection exists.
     fn partner(&self, ship: Entity, docked: &DockedShip) -> Option<Entity> {
         let connection = self.connections.get(docked.connection).ok()?;
@@ -500,7 +523,11 @@ pub fn advance_ship_craft_queues(
     sites: CraftStations,
     mut ended: MessageWriter<CraftJobEnded>,
 ) {
-    let dt = time.delta_secs();
+    if q_ship.is_empty() {
+        return;
+    }
+    let speed = sites.speed();
+    let dt = time.delta_secs_f64();
     for (ship, mut queue, mut hold, docked) in &mut q_ship {
         let recipes = recipes
             .as_deref()
@@ -520,7 +547,9 @@ pub fn advance_ship_craft_queues(
             if !runs {
                 break;
             }
-            let (step, ended_step) = run_front_step(&mut queue, recipe, items, &mut hold, budget);
+            let scale = speed.timing(recipe, 1, items).scale;
+            let (step, ended_step) =
+                run_front_step(&mut queue, recipe, items, &mut hold, budget, scale);
             budget = step;
             let Some(done) = ended_step else {
                 break;
@@ -548,23 +577,27 @@ fn run_front_step(
     recipe: &RecipeDesign,
     items: &GameItems,
     hold: &mut ShipInventory,
-    budget: f32,
-) -> (f32, Option<Option<u32>>) {
-    let duration = recipe.batch_secs();
+    budget: f64,
+    scale: f64,
+) -> (f64, Option<Option<u32>>) {
+    let duration = f64::from(recipe.batch_secs());
     let output = recipe.output_item();
-    queue.steps[0].elapsed_secs += budget;
+    // Convert only this tick's time to work. A research change does not
+    // rescale work already done or add time while a batch waits for room.
+    let mut work = f64::from(queue.steps[0].elapsed_secs) + budget / scale;
     loop {
         let front = &mut queue.steps[0];
-        if front.elapsed_secs < duration {
+        if work < duration {
+            front.elapsed_secs = work as f32;
             return (0.0, None);
         }
         let made = recipe.output_count();
         let rest = made - made.min(front.owed());
         if rest > 0 && items.design(output).stack_mass_g(rest) > u64::from(hold.free_g(items)) {
-            front.elapsed_secs = duration;
+            front.elapsed_secs = recipe.batch_secs();
             return (0.0, None);
         }
-        front.elapsed_secs -= duration;
+        work -= duration;
         for (item, count) in &recipe.inputs {
             let held = front.held.get_mut(item).filter(|held| **held >= *count);
             let Some(held) = held else {
@@ -604,7 +637,7 @@ fn run_front_step(
         }
         if finished {
             let step = queue.steps.remove(0);
-            return (step.elapsed_secs, Some(step.is_top().then_some(step.done)));
+            return (work * scale, Some(step.is_top().then_some(step.done)));
         }
     }
 }

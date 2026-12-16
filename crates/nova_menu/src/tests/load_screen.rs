@@ -16,7 +16,10 @@ use nova_world_base::{
 
 use super::support::{app, dummy_scenarios, dummy_start};
 use crate::{
-    load_screen::{SelectedWorldSlug, WorldChecks, WorldOpen},
+    load_screen::{
+        run_world_load, worlds_view, SelectedWorldSlug, WorldChecks, WorldLoadRefusalType,
+        WorldOpen, WorldRowStateType,
+    },
     preview::MenuChartPreview,
     scenarios::NewGameScenario,
     world_setup::WorldsRoot,
@@ -730,4 +733,90 @@ fn deleting_a_save_moves_continue_to_the_next_save_and_the_last_removes_it() {
         "deleting the last save removes Continue"
     );
     assert!(!has_named(&mut app, "Continue Caption"));
+}
+
+/// The world command's Load is the panel's Load without the panel: it lists
+/// the worlds the panel lists, refuses a refused or unknown world without
+/// opening anything, and opens a saved one through the same deferred read.
+#[test]
+fn a_direct_load_lists_and_opens_what_the_panel_does_and_refuses_the_rest() {
+    let mut app = menu();
+    let root = tempfile::tempdir().expect("a scratch worlds root");
+    app.insert_resource(WorldsRoot(Some(root.path().to_path_buf())));
+    app.add_plugins(WorldSaveTestPlugin);
+    arm_save_fixture(app.world_mut());
+    let (good_folder, good_lock) =
+        create_world(root.path(), "Good World").expect("an empty root takes a new world");
+    app.world_mut().insert_resource(WorldSaveSession::created(
+        good_folder,
+        good_lock,
+        "Good World".to_string(),
+        42,
+        FIXTURE_ROLE_ID.into(),
+    ));
+    save_until_idle(&mut app);
+    app.world_mut().remove_resource::<WorldSaveSession>();
+    let (_bad_folder, bad_lock) =
+        create_world(root.path(), "Bad World").expect("the root takes a second world");
+    drop(bad_lock);
+
+    let rows = worlds_view(app.world_mut()).expect("the scratch root lists");
+    let states: Vec<(&str, &WorldRowStateType)> = rows
+        .iter()
+        .map(|row| (row.name.as_str(), &row.state))
+        .collect();
+    assert_eq!(states.len(), 2, "both worlds list: {states:?}");
+    assert!(states.contains(&("Good World", &WorldRowStateType::Ready)));
+    assert!(
+        states
+            .iter()
+            .any(|(name, state)| *name == "bad-world"
+                && matches!(state, WorldRowStateType::Refused(_))),
+        "a headerless world lists refused under its folder: {states:?}"
+    );
+
+    let unknown = run_world_load(app.world_mut(), "Lost World");
+    assert!(
+        matches!(unknown, Err(WorldLoadRefusalType::NotListed { ref names }) if names.len() == 2),
+        "an unknown world names the saved ones: {unknown:?}"
+    );
+    let refused = run_world_load(app.world_mut(), "bad-world");
+    assert!(
+        matches!(refused, Err(WorldLoadRefusalType::Refused(_))),
+        "a refused world does not open: {refused:?}"
+    );
+    assert!(app.world().resource::<WorldOpen>().0.is_none());
+
+    assert_eq!(
+        run_world_load(app.world_mut(), "good world").as_deref(),
+        Ok("Good World")
+    );
+    assert_eq!(
+        state(&app),
+        GameStates::MainMenu,
+        "the open is deferred; the answer does not claim a resume"
+    );
+    assert!(matches!(
+        run_world_load(app.world_mut(), "good world"),
+        Err(WorldLoadRefusalType::Opening)
+    ));
+    for _ in 0..200 {
+        if app.world().resource::<WorldOpen>().0.is_none() {
+            break;
+        }
+        thread::sleep(Duration::from_millis(5));
+        app.update();
+    }
+    app.update();
+
+    assert_eq!(
+        app.world().resource::<WorldSaveSession>().name(),
+        "Good World"
+    );
+    assert!(app.world().get_resource::<ResumedWorld>().is_some());
+    assert_eq!(state(&app), GameStates::Playing);
+    assert!(matches!(
+        run_world_load(app.world_mut(), "good world"),
+        Err(WorldLoadRefusalType::NotOnMenu)
+    ));
 }

@@ -31,7 +31,7 @@ use std::{
     time::Duration,
 };
 
-use bevy::{app::PluginsState, prelude::*};
+use bevy::{app::PluginsState, diagnostic::FrameCount, prelude::*};
 use nova_gameplay::GameStates;
 use nova_input::prelude::{wire_name, ActionContext, ActiveContexts, InputBindings};
 
@@ -44,9 +44,16 @@ use crate::{
 /// One step-mode tick of simulated time, the fixed 60 Hz frame.
 pub const TICK_DT: Duration = Duration::from_micros(16_667);
 
-/// Wire-format version of the channel's own lines (errors); snapshots carry
-/// `nova_probe`'s [`SNAPSHOT_SCHEMA`](nova_probe::SNAPSHOT_SCHEMA).
-const CHANNEL_SCHEMA: u32 = 1;
+/// Wire-format version of every line the channel writes, snapshot and error
+/// alike. `2` replaced the raw world snapshot with the `player` view and moved
+/// the raw one under `diagnostics`; the `diagnostics` object keeps its own
+/// [`SNAPSHOT_SCHEMA`](nova_probe::SNAPSHOT_SCHEMA).
+const CHANNEL_SCHEMA: u32 = 2;
+
+/// The raw world capture a `--channel-diagnostics` session adds to each
+/// snapshot line. A session without the flag holds none, so it cannot call
+/// one.
+pub type RawCapture = fn(&mut World, &str) -> serde_json::Value;
 
 /// Spawn the stdin reader thread. It sends `(line_number, line)` until EOF or
 /// until the runner hangs up, whichever comes first.
@@ -69,8 +76,13 @@ pub fn spawn_reader() -> Receiver<(usize, String)> {
     receiver
 }
 
-/// The runner closure [`crate::NovaChannelPlugin`] installs.
-pub fn channel_runner(mode: ChannelMode) -> impl FnOnce(App) -> AppExit {
+/// The runner closure [`crate::NovaChannelPlugin`] installs. `diagnostics`
+/// is the raw capture each snapshot line adds, or `None` for the player view
+/// alone.
+pub fn channel_runner(
+    mode: ChannelMode,
+    diagnostics: Option<RawCapture>,
+) -> impl FnOnce(App) -> AppExit {
     move |mut app: App| {
         if app.plugins_state() != PluginsState::Cleaned {
             while app.plugins_state() == PluginsState::Adding {
@@ -99,8 +111,8 @@ pub fn channel_runner(mode: ChannelMode) -> impl FnOnce(App) -> AppExit {
             }
         }
         let exit = match mode {
-            ChannelMode::Step => run_stepped(&mut app, &lines),
-            ChannelMode::Free => run_free(&mut app, &lines),
+            ChannelMode::Step => run_stepped(&mut app, &lines, diagnostics),
+            ChannelMode::Free => run_free(&mut app, &lines, diagnostics),
         };
         if recording && !finish_recording(&mut app, &exit) {
             return AppExit::error();
@@ -219,7 +231,11 @@ fn boot(app: &mut App) -> Option<AppExit> {
     None
 }
 
-fn run_stepped(app: &mut App, lines: &Receiver<(usize, String)>) -> AppExit {
+fn run_stepped(
+    app: &mut App,
+    lines: &Receiver<(usize, String)>,
+    diagnostics: Option<RawCapture>,
+) -> AppExit {
     let mut scheduled: BTreeMap<u64, Vec<(usize, Lane)>> = BTreeMap::new();
     let mut applied: Vec<serde_json::Value> = Vec::new();
     let mut tick: u64 = 0;
@@ -265,7 +281,12 @@ fn run_stepped(app: &mut App, lines: &Receiver<(usize, String)>) -> AppExit {
                         return exit;
                     }
                 }
-                if !emit(&snapshot(app, "step", &mut applied)) {
+                if !emit(&snapshot(
+                    app.world_mut(),
+                    "step",
+                    &mut applied,
+                    diagnostics,
+                )) {
                     return AppExit::Success;
                 }
             }
@@ -273,7 +294,11 @@ fn run_stepped(app: &mut App, lines: &Receiver<(usize, String)>) -> AppExit {
     }
 }
 
-fn run_free(app: &mut App, lines: &Receiver<(usize, String)>) -> AppExit {
+fn run_free(
+    app: &mut App,
+    lines: &Receiver<(usize, String)>,
+    diagnostics: Option<RawCapture>,
+) -> AppExit {
     let mut scheduled: BTreeMap<u64, Vec<(usize, Lane)>> = BTreeMap::new();
     let mut applied: Vec<serde_json::Value> = Vec::new();
     let mut late: std::collections::HashSet<usize> = std::collections::HashSet::new();
@@ -330,7 +355,14 @@ fn run_free(app: &mut App, lines: &Receiver<(usize, String)>) -> AppExit {
         if let Some(exit) = app.should_exit() {
             return exit;
         }
-        if consumed && !emit(&snapshot(app, "applied", &mut applied)) {
+        if consumed
+            && !emit(&snapshot(
+                app.world_mut(),
+                "applied",
+                &mut applied,
+                diagnostics,
+            ))
+        {
             return AppExit::Success;
         }
     }
@@ -357,19 +389,31 @@ fn collect(app: &mut App, applied: &mut Vec<serde_json::Value>, tick: u64) {
     applied.extend(acks);
 }
 
-/// The stepped snapshot: `nova_probe`'s whole serializer, plus the channel's
-/// own blocks - `applied` (consumed since the last snapshot) and `input`
-/// (what may be pressed THIS tick).
+/// One snapshot line: the header, the channel's own blocks - `applied`
+/// (consumed since the last snapshot) and `input` (what may be pressed THIS
+/// tick) - and `nova_probe`'s player view. `diagnostics` adds the raw world
+/// snapshot; without it nothing raw is captured.
 fn snapshot(
-    app: &mut App,
+    world: &mut World,
     reason: &str,
     applied: &mut Vec<serde_json::Value>,
+    diagnostics: Option<RawCapture>,
 ) -> serde_json::Value {
-    let world = app.world_mut();
-    let mut snapshot = nova_probe::capture_snapshot(world, reason);
-    snapshot["applied"] = serde_json::Value::Array(std::mem::take(applied));
-    snapshot["input"] = input_block(world);
-    snapshot
+    let frame = world.resource::<FrameCount>().0;
+    let t_game = world.resource::<Time<Virtual>>().elapsed_secs_f64();
+    let mut line = serde_json::json!({
+        "schema": CHANNEL_SCHEMA,
+        "reason": reason,
+        "frame": frame,
+        "t_game": t_game,
+        "applied": std::mem::take(applied),
+        "input": input_block(world),
+        "player": nova_probe::capture_player_view(world, reason),
+    });
+    if let Some(capture) = diagnostics {
+        line["diagnostics"] = capture(world, reason);
+    }
+    line
 }
 
 /// `input.live` - the wire names that can fire this tick - and the raised
@@ -433,7 +477,50 @@ fn emit_error(message: &str, line_no: usize) {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::atomic::{AtomicU32, Ordering};
+
+    use nova_gameplay::prelude::{Chart, Jobs};
+
     use super::*;
+
+    /// The resources a snapshot line reads, on an empty world.
+    fn bare_world() -> World {
+        let mut world = World::new();
+        world.init_resource::<FrameCount>();
+        world.init_resource::<Time<Virtual>>();
+        world.init_resource::<InputBindings>();
+        world.init_resource::<ActiveContexts>();
+        world.init_resource::<Jobs>();
+        world.init_resource::<Chart>();
+        world
+    }
+
+    static RAW_CAPTURES: AtomicU32 = AtomicU32::new(0);
+
+    fn counted_capture(_: &mut World, reason: &str) -> serde_json::Value {
+        RAW_CAPTURES.fetch_add(1, Ordering::SeqCst);
+        serde_json::json!({ "reason": reason, "ships": [] })
+    }
+
+    /// A session without `--channel-diagnostics` holds no raw capture, so its
+    /// lines carry the player view alone; with it each line adds exactly one
+    /// raw capture under `diagnostics`.
+    #[test]
+    fn a_snapshot_line_carries_diagnostics_only_with_the_flag() {
+        let mut world = bare_world();
+        let mut applied = vec![serde_json::json!({ "line": 1 })];
+        let off = snapshot(&mut world, "step", &mut applied, None);
+        assert_eq!(off["schema"], 2);
+        assert!(off.get("diagnostics").is_none());
+        assert!(off["player"].is_object());
+        assert_eq!(off["applied"], serde_json::json!([{ "line": 1 }]));
+        assert_eq!(RAW_CAPTURES.load(Ordering::SeqCst), 0);
+
+        let on = snapshot(&mut world, "step", &mut applied, Some(counted_capture));
+        assert_eq!(RAW_CAPTURES.load(Ordering::SeqCst), 1);
+        assert_eq!(on["diagnostics"]["ships"], serde_json::json!([]));
+        assert_eq!(on["applied"], serde_json::json!([]));
+    }
 
     #[test]
     fn an_early_app_exit_still_drains_and_encodes_the_session() {

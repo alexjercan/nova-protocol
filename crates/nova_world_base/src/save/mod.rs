@@ -863,6 +863,14 @@ fn read_state(
         .map_err(|fault| WorldRefusal::Unreadable(format!("{state_name}: {fault}")))?;
     check_saved_start(&state)
         .map_err(|fault| WorldRefusal::Unreadable(format!("{state_name}: {fault}")))?;
+    let story = &state.scenario.story;
+    state
+        .scenario
+        .comms
+        .validate(story.len(), |index| story[index].dwell)
+        .map_err(|fault| {
+            WorldRefusal::Unreadable(format!("{state_name}: comms display: {fault}"))
+        })?;
     state
         .chart
         .validate()
@@ -882,6 +890,7 @@ fn read_state(
         .and_then(|()| check_saved_assignments(&state))
         .and_then(|()| check_saved_ledgers(&state))
         .and_then(|()| check_saved_ledger_catalogs(&state, items, recipes))
+        .and_then(|()| check_saved_refurbishment(&state, designs, items))
         .map_err(|fault| WorldRefusal::Unreadable(format!("{state_name}: {fault}")))?;
     state
         .relations
@@ -1500,7 +1509,12 @@ fn check_saved_clock(state: &WorldSaveState) -> Result<(), String> {
             match body.body() {
                 FrozenBodyType::Ship(ship) => check_market(ship, &owner)?,
                 FrozenBodyType::Station(station, _) => {
-                    if !station.ship().is_derelict() && station.ship().market().is_none() {
+                    // An owned station runs owner services without trade
+                    // data; a living faction station trades.
+                    if !station.ship().is_derelict()
+                        && !station.owned()
+                        && station.ship().market().is_none()
+                    {
                         return Err(format!("the living station {owner} prices by no market"));
                     }
                     check_market(station.ship(), &owner)?;
@@ -1775,6 +1789,40 @@ fn design_section_ids(
         }
     };
     Ok(sections.iter().map(|section| section.id.clone()).collect())
+}
+
+/// Validate authored references on open. Runtime readiness and affordability
+/// are checked after restoring the joint, not trusted from the record.
+fn check_saved_refurbishment(
+    state: &WorldSaveState,
+    designs: &GameShipDesigns,
+    items: &GameItems,
+) -> Result<(), String> {
+    let Some(job) = &state.player.controls.refurbishment else {
+        return Ok(());
+    };
+    if let Some(item) = job.fit.parts.keys().find(|item| items.get(item).is_none()) {
+        return Err(format!("refurbishment names unknown item '{item}'"));
+    }
+    let target = &job.dock.target;
+    let ship = state
+        .sectors
+        .ship(target)
+        .map(|(_, ship)| ship)
+        .or_else(|| {
+            state
+                .sectors
+                .station(target)
+                .map(|(_, station)| station.ship())
+        })
+        .ok_or_else(|| format!("refurbishment target '{target}' is not a saved wreck"))?;
+    let ids = design_section_ids(ship.design(), designs)?;
+    if let Some(id) = job.fit.systems.iter().find(|id| !ids.contains(id)) {
+        return Err(format!(
+            "refurbishment of '{target}' names unknown section '{id}'"
+        ));
+    }
+    Ok(())
 }
 
 /// Every saved repair job, rescue call, craft queue and consumable effect

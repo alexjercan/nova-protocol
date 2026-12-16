@@ -124,16 +124,24 @@ fn overlay(corner: OverlayCornerType) -> impl Bundle {
     )
 }
 
+/// The view switch's options, left to right, by label.
+pub(super) const VIEW_OPTIONS: [(&str, HullViewType); 2] = [
+    ("Sections", HullViewType::Sections),
+    ("Catalogue", HullViewType::Catalogue),
+];
+
+/// The name of the view switch's option `label`.
+pub(super) fn view_option_name(label: &str) -> String {
+    format!("{HULL_VIEW_PREFIX}{label}")
+}
+
 /// The Sections and Catalogue switch: the option of `view` selected. Both
 /// views' heads carry one.
 pub(crate) fn spawn_hull_view_switch(parent: &mut ChildSpawnerCommands, view: HullViewType) {
     parent.spawn(segmented_container()).with_children(|seg| {
-        for (label, option) in [
-            ("Sections", HullViewType::Sections),
-            ("Catalogue", HullViewType::Catalogue),
-        ] {
+        for (label, option) in VIEW_OPTIONS {
             let mut entity = seg.spawn((
-                Name::new(format!("{HULL_VIEW_PREFIX}{label}")),
+                Name::new(view_option_name(label)),
                 segmented_option_fit(label),
                 ButtonCueType::Owned,
             ));

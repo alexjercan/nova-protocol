@@ -34,7 +34,7 @@
 //! Headless smoke test (needs a display, e.g. `Xvfb :99 & DISPLAY=:99`):
 //! ```text
 //! NOVA_AUTOPILOT=1 cargo run --example system_station_trade_dock --features debug
-//! # look for: `station trade dock: PASS the trader loaded 6 'base/SalvagedParts' at home`,
+//! # look for: `station trade dock: PASS the trader loaded 6 'base/Frame' at home`,
 //! #           `autopilot: cycle complete, no panic`
 //! ```
 
@@ -82,7 +82,7 @@ const TRADER_AT: Meters3 = Meters3::new(-400.0, 0.0, 0.0);
 const TRADER_HULL: &str = "base/light_freighter";
 
 /// The item the trade moves, and the counts that make its surplus.
-const TRADE_ITEM: &str = "base/SalvagedParts";
+const TRADE_ITEM: &str = "base/Frame";
 const HOME_STOCK: u32 = 10;
 const HOME_KEEPS: u32 = 4;
 const MARKET_KEEPS: u32 = 4;

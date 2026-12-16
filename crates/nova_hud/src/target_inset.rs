@@ -32,7 +32,12 @@
 //! scope-like player-relative bearing.
 
 use avian3d::prelude::{ColliderAabb, ComputedCenterOfMass, LinearVelocity, Sensor};
-use bevy::{camera::RenderTarget, ecs::query::QueryData, light::NotShadowCaster, prelude::*};
+use bevy::{
+    camera::RenderTarget,
+    ecs::{query::QueryData, system::SystemParam},
+    light::NotShadowCaster,
+    prelude::*,
+};
 use nova_events::{
     prelude::{Meters, MetersPerSecond},
     EntityTypeName, ASTEROID_TYPE_NAME, PLANET_TYPE_NAME,
@@ -54,12 +59,13 @@ use crate::{
 /// and `TargetInsetHudPlugin`.
 pub mod prelude {
     pub use super::{
-        lock_lines, target_inset_hud, InsetSlotType, InsetZoomable, LockLines, LockStatusType,
-        LockTimerType, TargetInsetArmedTickMarker, TargetInsetCameraMarker,
-        TargetInsetDestroyedFlashMarker, TargetInsetHighlightAssets, TargetInsetHighlightMarker,
-        TargetInsetHudMarker, TargetInsetHudPlugin, TargetInsetKillCam, TargetInsetLastFramed,
-        TargetInsetLockLines, TargetInsetLockPartType, TargetInsetNeutralizedFlashMarker,
-        TargetInsetNoSignalMarker, TargetInsetRenderTarget,
+        lock_lines, sight_closing_speed, target_inset_hud, InsetSlotType, InsetZoomable, LockLines,
+        LockStatusType, LockTimerType, PlayerLockLines, TargetInsetArmedTickMarker,
+        TargetInsetCameraMarker, TargetInsetDestroyedFlashMarker, TargetInsetHighlightAssets,
+        TargetInsetHighlightMarker, TargetInsetHudMarker, TargetInsetHudPlugin, TargetInsetKillCam,
+        TargetInsetLastFramed, TargetInsetLockLines, TargetInsetLockPartType,
+        TargetInsetNeutralizedFlashMarker, TargetInsetNoSignalMarker, TargetInsetRenderTarget,
+        CLOSING_ZERO_MPS,
     };
 }
 
@@ -132,8 +138,9 @@ const INSET_LINES_FILL_ALPHA: f32 = 0.85;
 const HULL_BAR_SIZE: Vec2 = Vec2::new(96.0, 3.0);
 
 /// The closing speed (m/s) under which the line prints `+0.0`: half the
-/// shared policy's last printed digit.
-const CLOSING_ZERO_MPS: f32 = 0.05;
+/// shared policy's last printed digit. The Map reads `Closing +0.0` under
+/// it.
+pub const CLOSING_ZERO_MPS: f32 = 0.05;
 
 /// The least the hull bar shrinks to (px) when a long name and status need
 /// the room: still a readable share.
@@ -1169,7 +1176,7 @@ pub struct LockFacts {
     pub slot: InsetSlotType,
     /// The target entity, matched against the GOTO's goal.
     pub target: Entity,
-    /// The target's name. `None` reads `CONTACT`.
+    /// The target's [`ContactName`]. `None` reads `CONTACT`.
     pub name: Option<String>,
     /// The short status, from [`lock_status`].
     pub status: Option<LockStatusType>,
@@ -1287,6 +1294,7 @@ fn hull_share(health: &Health) -> Option<f32> {
 #[derive(QueryData)]
 struct LockTargetQuery {
     name: Option<&'static Name>,
+    identity: Option<&'static HullIdentity>,
     allegiance: Option<&'static Allegiance>,
     retaliation: Option<&'static RetaliationTarget>,
     health: Option<&'static Health>,
@@ -1303,87 +1311,123 @@ struct LockTargetQuery {
     velocity: Option<&'static LinearVelocity>,
 }
 
+/// The player ship and the target facts the lock lines read. The inset's
+/// slab and the process channel's player view both build lines through it,
+/// so the two cannot disagree on a lock.
+#[derive(SystemParam)]
+pub struct PlayerLockLines<'w, 's> {
+    player: Query<
+        'w,
+        's,
+        (
+            Entity,
+            Option<&'static Allegiance>,
+            &'static CombatLock,
+            &'static TravelLock,
+            &'static GlobalTransform,
+            Option<&'static LinearVelocity>,
+            Option<&'static ManeuverTelemetry>,
+        ),
+        (With<SpaceshipRootMarker>, With<PlayerSpaceshipMarker>),
+    >,
+    alive: Query<'w, 's, Entity>,
+    targets: Query<'w, 's, LockTargetQuery>,
+    torpedo_eta: Option<Res<'w, PlayerTorpedoEta>>,
+}
+
+impl PlayerLockLines<'_, '_> {
+    /// The lock the inset shows and its lines: a live combat target, else a
+    /// live travel target ([`inset_subject`]). `None` with no player ship,
+    /// no live lock, or a target the lines cannot read.
+    fn subject(&self) -> Option<LockLines> {
+        let (_, _, combat, travel, ..) = self.player.iter().next()?;
+        let (slot, target) = inset_subject(combat, travel, &self.alive)?;
+        self.lines_for(slot, target)
+    }
+
+    /// The player's lock in `slot` and its lines, read as the inset reads
+    /// the lock it shows. `None` while that lock is empty, on a despawned
+    /// body, or there is no player ship.
+    pub fn lines(&self, slot: InsetSlotType) -> Option<(Entity, LockLines)> {
+        let (_, _, combat, travel, ..) = self.player.iter().next()?;
+        let lock = match slot {
+            InsetSlotType::Combat => combat.0,
+            InsetSlotType::Travel => travel.0,
+        };
+        let target = lock.filter(|target| self.alive.contains(*target))?;
+        Some((target, self.lines_for(slot, target)?))
+    }
+
+    fn lines_for(&self, slot: InsetSlotType, target: Entity) -> Option<LockLines> {
+        let (player, player_allegiance, _, _, ship_transform, ship_vel, telemetry) =
+            self.player.iter().next()?;
+        let item = self.targets.get(target).ok()?;
+        // The player's ship flies no civilization, so a civilization
+        // edge never decides a pair with it.
+        let hostility = ship_hostility(
+            HostilityParty {
+                entity: player,
+                allegiance: player_allegiance,
+                retaliation: None,
+                civilization: None,
+            },
+            HostilityParty {
+                entity: target,
+                allegiance: item.allegiance,
+                retaliation: item.retaliation,
+                civilization: None,
+            },
+        );
+        let type_name = item.type_name.map(|name| name.0.as_str());
+        let kind = LockKind {
+            ship: item.ship,
+            station: item.station,
+            owned: item.owned_station || item.owned_ship || item.fleet,
+            dead: item.neutralized || item.derelict,
+            beacon: item.beacon,
+            rock: type_name == Some(ASTEROID_TYPE_NAME),
+            planet: type_name == Some(PLANET_TYPE_NAME),
+        };
+        let ship_pos = ship_transform.translation();
+        let target_pos = item.transform.translation();
+        let closing = match (ship_vel, item.velocity) {
+            (Some(ship_vel), Some(target_vel)) => {
+                sight_closing_speed(ship_pos, **ship_vel, target_pos, **target_vel)
+            }
+            _ => None,
+        };
+        Some(lock_lines(LockFacts {
+            slot,
+            target,
+            name: ContactName::of(item.name, item.identity).map(|name| name.to_string()),
+            status: lock_status(slot, kind, hostility),
+            hull: item.health.and_then(hull_share),
+            range: ship_pos.distance(target_pos),
+            closing,
+            torpedo_tti: self
+                .torpedo_eta
+                .as_deref()
+                .and_then(|eta| eta.0)
+                .map(|eta| eta.seconds),
+            goto: telemetry.and_then(|telemetry| Some((telemetry.goal_entity?, telemetry.eta?))),
+        }))
+    }
+}
+
 /// Writes the [`inset_subject`] target's [`LockLines`] onto the slab. No
 /// lines while no lock shows or while the kill cam films the destroyed
 /// combat target: the plugin's sync point after `drive_inset_camera` makes a
 /// kill cam started this frame visible here.
 fn drive_lock_lines(
-    q_player: Query<
-        (
-            Entity,
-            Option<&Allegiance>,
-            &CombatLock,
-            &TravelLock,
-            &GlobalTransform,
-            Option<&LinearVelocity>,
-            Option<&ManeuverTelemetry>,
-        ),
-        (With<SpaceshipRootMarker>, With<PlayerSpaceshipMarker>),
-    >,
-    q_alive: Query<Entity>,
-    q_target: Query<LockTargetQuery>,
+    locks: PlayerLockLines,
     q_kill_cam: Query<(), (With<TargetInsetHudMarker>, With<TargetInsetKillCam>)>,
-    torpedo_eta: Option<Res<PlayerTorpedoEta>>,
     mut q_slab: Query<&mut TargetInsetLockLines>,
 ) {
-    let lines = q_player.iter().next().and_then(
-        |(player, player_allegiance, combat, travel, ship_transform, ship_vel, telemetry)| {
-            if !q_kill_cam.is_empty() {
-                return None;
-            }
-            let (slot, target) = inset_subject(combat, travel, &q_alive)?;
-            let item = q_target.get(target).ok()?;
-            // The player's ship flies no civilization, so a civilization
-            // edge never decides a pair with it.
-            let hostility = ship_hostility(
-                HostilityParty {
-                    entity: player,
-                    allegiance: player_allegiance,
-                    retaliation: None,
-                    civilization: None,
-                },
-                HostilityParty {
-                    entity: target,
-                    allegiance: item.allegiance,
-                    retaliation: item.retaliation,
-                    civilization: None,
-                },
-            );
-            let type_name = item.type_name.map(|name| name.0.as_str());
-            let kind = LockKind {
-                ship: item.ship,
-                station: item.station,
-                owned: item.owned_station || item.owned_ship || item.fleet,
-                dead: item.neutralized || item.derelict,
-                beacon: item.beacon,
-                rock: type_name == Some(ASTEROID_TYPE_NAME),
-                planet: type_name == Some(PLANET_TYPE_NAME),
-            };
-            let ship_pos = ship_transform.translation();
-            let target_pos = item.transform.translation();
-            let closing = match (ship_vel, item.velocity) {
-                (Some(ship_vel), Some(target_vel)) => {
-                    closing_speed(ship_pos, **ship_vel, target_pos, **target_vel)
-                }
-                _ => None,
-            };
-            Some(lock_lines(LockFacts {
-                slot,
-                target,
-                name: item.name.map(ToString::to_string),
-                status: lock_status(slot, kind, hostility),
-                hull: item.health.and_then(hull_share),
-                range: ship_pos.distance(target_pos),
-                closing,
-                torpedo_tti: torpedo_eta
-                    .as_deref()
-                    .and_then(|eta| eta.0)
-                    .map(|eta| eta.seconds),
-                goto: telemetry
-                    .and_then(|telemetry| Some((telemetry.goal_entity?, telemetry.eta?))),
-            }))
-        },
-    );
+    let lines = if q_kill_cam.is_empty() {
+        locks.subject()
+    } else {
+        None
+    };
     for mut slab in &mut q_slab {
         if slab.0 != lines {
             slab.0 = lines.clone();
@@ -1392,9 +1436,10 @@ fn drive_lock_lines(
 }
 
 /// Closing speed (positive when approaching) of `target` relative to `ship`
-/// along the line of sight, or `None` when the two positions coincide (no
-/// line of sight to project onto).
-fn closing_speed(
+/// along the line of sight, in world units per second, or `None` when the
+/// two positions coincide (no line of sight to project onto). The Map's
+/// Closing and Opening read it too.
+pub fn sight_closing_speed(
     ship_pos: Vec3,
     ship_vel: Vec3,
     target_pos: Vec3,
@@ -1950,21 +1995,21 @@ mod tests {
         let target = Vec3::new(0.0, 0.0, -100.0);
         // Target flying toward the ship (+z): closing, positive.
         assert_eq!(
-            closing_speed(ship, Vec3::ZERO, target, Vec3::new(0.0, 0.0, 50.0)),
+            sight_closing_speed(ship, Vec3::ZERO, target, Vec3::new(0.0, 0.0, 50.0)),
             Some(50.0)
         );
         // Target flying away (-z): opening, negative.
         assert_eq!(
-            closing_speed(ship, Vec3::ZERO, target, Vec3::new(0.0, 0.0, -50.0)),
+            sight_closing_speed(ship, Vec3::ZERO, target, Vec3::new(0.0, 0.0, -50.0)),
             Some(-50.0)
         );
         // Pure crossing motion: no closing component.
         assert_eq!(
-            closing_speed(ship, Vec3::ZERO, target, Vec3::new(50.0, 0.0, 0.0)),
+            sight_closing_speed(ship, Vec3::ZERO, target, Vec3::new(50.0, 0.0, 0.0)),
             Some(0.0)
         );
         // Coincident bodies have no line of sight.
-        assert_eq!(closing_speed(ship, Vec3::ZERO, ship, Vec3::Z), None);
+        assert_eq!(sight_closing_speed(ship, Vec3::ZERO, ship, Vec3::Z), None);
     }
 
     /// The painter writes words and inks from the theme, collapses the parts

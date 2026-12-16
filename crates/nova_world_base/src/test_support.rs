@@ -23,6 +23,7 @@ use nova_scenario::prelude::{
     InterfaceFeatureType, MusicDirector, MusicHits, NovaEventWorld, OpenWorldSession,
     OwnedHullIdAllocator, RockDesigns, RoleGoal, RoleGoalStep, ScenarioConfig, ScenarioMusic,
     ScenarioWorldType, SpaceshipConfig, SpentHandlers, StartKit, StartRole,
+    StartRoleDifficultyType,
 };
 use nova_ship::prelude::{
     targeting_state, BurnPush, ChaseCameraPlugin, ChaseZoom, RcsBudget, ShipStyleConfig,
@@ -211,6 +212,7 @@ pub fn fixture_roles() -> GameStartRoles {
         id: FIXTURE_ROLE_ID.into(),
         name: "Fixture Role".to_string(),
         icon: RoleIconType::Container,
+        difficulty: StartRoleDifficultyType::One,
         about: "A role the save fixtures name.".to_string(),
         hull: "fixture_hull".into(),
         style: "civilian_0".to_string(),
@@ -330,8 +332,9 @@ impl Plugin for WorldSaveTestPlugin {
         if !app.is_plugin_added::<nova_ship::prelude::DockForecastPlugin>() {
             app.add_plugins(nova_ship::prelude::DockForecastPlugin);
         }
-        // The save writes the HUD's pulse clock.
+        // The save reads the HUD's pulse clock and comms display.
         app.init_resource::<nova_gameplay::prelude::PresentationClock>();
+        app.add_plugins(nova_hud::comms_panel::CommsPanelPlugin);
     }
 }
 

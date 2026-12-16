@@ -71,7 +71,7 @@ In the `.nova` declaration:
 | id | namespaced id | required | Prototype key used by `source = prototype(id = "<id>")`. A new id adds a part; a matching id replaces the earlier part. Use your mod namespace for a new id. |
 | `name` | string | required | Display name in the editor palette and ship UI. |
 | `description` | string | required | Editor and tooltip description. |
-| `health` | number | required | Hit points before the section is destroyed. Positive and finite. |
+| `health` | number | required | The section's integrity: hit points before it is destroyed. The game reads it as **Integrity**. Positive and finite. |
 | `density` | number | required | Tonnes per cubic cell of the collider. The section's mass is the collider volume times this value; at `1` a 1 x 1 x 1 cell weighs 1 t. Content lint and the load refuse a value that is not finite and above 0, and a collider whose mass at it is not finite and above 0. |
 | `collider` | collider | required | Physics shape. |
 | `link_points` | socket list or `all_six_faces()` | required | Structural sockets. Multi-section ships must derive one connected graph from their mates. |
@@ -562,7 +562,7 @@ until it is back up.
 
 ## Hull
 
-Passive armor. `kind = hull()` takes no argument:
+Passive structure. `kind = hull()` takes no argument:
 
 ```nova
 section base/reinforced_hull_section {

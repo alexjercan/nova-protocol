@@ -821,9 +821,9 @@
         title: "The build readout",
         media: Image(
             image: "self://training/build_readout.webp",
-            alt: "the Hierarchy panel\'s stat block on a half-built hull: Turn, Mass, Thrust, HP and Parts down one column with the limit note under them",
+            alt: "the Hierarchy panel\'s stat block on a half-built hull: Turn, Mass, Thrust, Integrity and Parts down one column with the limit note under them",
         ),
-        body: "The editor shows your ship\'s turn rate, mass, thrust, health, and section count. A note below these values explains what currently limits its turn rate.",
+        body: "The editor shows your ship\'s turn rate, mass, thrust, integrity, and section count. A note below these values explains what currently limits its turn rate.",
         wiki_path: "wiki/keybinds#the-build-readout",
         field_notes: [
             "The build readout shows what limits your ship\'s turn rate.",
@@ -1044,7 +1044,7 @@
             frames_per_second: 10.0,
             alt: "the Hull pane\'s inspector on PDC-1 after its repair job ran in flight: the integrity meter is full again",
         ),
-        body: "The Hull pane shows your hull. Sections use short codes such as `THR-1` and `PDC-1`. Select a damaged section to repair it with hull plates from your inventory: one plate fits every 4 s in flight, up to 20 HP.",
+        body: "The Hull pane shows your hull. Sections use short codes such as `THR-1` and `PDC-1`. Select a damaged section to repair it with hull plates from your inventory: one plate fits every 4 s in flight and restores up to 20 integrity.",
         actions: [
             "viewer_next",
             "viewer_prev",

@@ -28,14 +28,61 @@ an outcome or a budget runs out (`budget_left` shows what is left).
 
 ## The view
 
-All lengths are meters, speeds meters per second, angles degrees.
+All lengths are meters, speeds meters per second, angles degrees. The view
+shows what a pilot sees: the Map's contacts by their codes, the lock
+readouts, the HUD notices, the beacon and canister chips, inbound torpedo
+arrows and the Sectors chart. It does not show another ship's hull points,
+its scenario id or its AI target.
 
 - `tick`, `game_seconds`: the clock. `game_state` is `MainMenu` before New Game;
   `me` is `null` until a player ship exists. `scenario` identifies the loaded
-  world and `world_seed` is the seed confirmed by the game, not a seed claimed
-  by an agent. In MainMenu or while `ui.pause` is `Interface`, `ui.targets`
+  world. The referee confirms the world seed itself; the view does not carry
+  it. In MainMenu or while `ui.pause` is `Interface`, `ui.targets`
   lists visible named nodes and their logical-pixel rectangles. It is absent
   outside these screens. Use only visible names for pointer movement.
+- `pane`: only while the Tab interface is open. `shown` is the pane on
+  screen; `tabs` gives each tab's button name; `inputs` gives the wire
+  names that act on it. `jobs`, `inventory`, `hull`, `ships`, `stations`,
+  `production`, `research`, `factions` and `map` carry what those panes show:
+  each row's and each verb's `button` (a `ui.targets` name), and each
+  verb's `state` with its `tag` and `hint`. A verb whose state reads
+  refused has no button: its cause word stands in its place. A select's
+  option buttons show only after a click on the select. In `inventory`,
+  `detail.recipe` is the picked Craft row's panel: its `recipe` and `plan`
+  lines print each `count` (`have/need` while short, red when `short`),
+  and `totals` or `blocked` say what Craft takes or why it cannot run.
+  `hull` names a section by its `code`; the
+  inputs `viewer_next` and `viewer_prev` step the pick. `ships` lists only the
+  rows its filter shows; a click on a row picks it, and `detail` holds that
+  ship's verbs. A worker for hire shows only while you are docked at its
+  station. `stations` lists the station you are docked at and the ones you
+  own; a click on a row picks it. `owned` is the picked station's hub
+  (Credits, Production, Inventory, Ships); `docked` is a docked station you
+  do not own, with its price and Buy station. A first press on Buy station
+  or on the `+` slot row arms it; a second press, or its `confirm`, buys.
+  `production` lists the slots of the stations you own that its `station`
+  select and `state` filter show; a click on a row picks it, and `adds`
+  holds each station's `+` row. `detail` is the picked slot: on an empty
+  slot, `recipes` (a click on a row runs that recipe there); else
+  `running`, with Stop and the batch's inputs, time and output.
+  `research` lists each node `chip` the tree draws, with its `state` and the
+  `needs` linked into it, and the `queue` overlay. A click on a chip picks
+  it; a second click clears the pick. `player` is the detail with nothing
+  picked (Bonuses, and the packs the queue needs against your hold);
+  `picked` is the picked node, with Research or Cancel and, while it is
+  queued, First, Up and Down. `factions` lists the civilizations you have
+  met that its `relation` filter shows; a click on a row picks it. `detail`
+  is the picked one's Neighbours with their relations and, for an Enemy,
+  the Ceasefire price and verb, live wherever you are while you hold the
+  price. `map` is the Map's `view` (Local or Sectors), its `switch` and
+  `reframe` buttons and, in Sectors, the `layer` stepper. `detail` is your
+  pick as the panel prints it, `null` with nothing picked: its head, its
+  `facts` and, for a Sectors cell, its charted `stations` (a click on a
+  row picks that station) and held `jobs`. `destination` names your GOTO;
+  `verbs` hold Stop and Go to.
+- `ui.computer`: only while the command prompt is open. `prompt` and
+  `cursor` are the line you are typing; `scrollback` is every row on the
+  screen, oldest first, as `{kind, text}`.
 - `objectives`: what the scenario asks of you now. An objective disappears
   when it is met. `objective_log` is every card posted and completed so far,
   in order, so a card that came and went between two acts still shows.
@@ -43,8 +90,8 @@ All lengths are meters, speeds meters per second, angles degrees.
   `comms`: what you have been told over the radio.
 - `me`: your ship. `position_m`, `speed_mps`, `velocity_bearing_deg` (where
   you are drifting, relative to the nose), `turn_rate_dps`, `health`,
-  `weapons_hot`, `combat_lock` and `travel_lock` (ids of locked contacts or
-  bodies, or `null`), `radar` (the acquisition in progress while the radar
+  `weapons_hot`, `combat_lock` and `travel_lock` (the Map code of the
+  locked contact or body, a beacon label, or `null`), `radar` (the acquisition in progress while the radar
   gesture is held, `null` otherwise: `dwell_target`, `dwell_secs`,
   `dwell_needed`, `dwell_fill`, `candidate`), `autopilot` (`engaged`: the
   action, its target and phase, or `null` on manual helm; `completed`: an
@@ -52,8 +99,9 @@ All lengths are meters, speeds meters per second, angles degrees.
   `engaged` going back to `null` instead), `docking` (`docked`; `connection`,
   the ship and the two ports a clamp holds you to, or `null`; `pair`, the
   approach to the nearest port on your `travel_lock` with its gates, or
-  `null` without a lock - see `page {"name": "docking"}`), `gravity_well`
-  (the body whose gravity you are inside, or `null`), `sections` (the bridge,
+  `null` without a lock - see `page {"name": "docking"}`; the other hull's
+  port is `null`), `gravity_well` (the Map code of the body whose gravity
+  you are inside, or `null`), `sections` (the bridge,
   the drives and each mount, with its `weapon`: `kind`, `ammo`, `on_target`,
   `firing`), `hull_plates` (the armour, as a count of `total`, `damaged` and
   `lost`), `cargo` (`capacity_g`, `used_g`, `free_g` in grams, `credits`,
@@ -62,22 +110,30 @@ All lengths are meters, speeds meters per second, angles degrees.
   `Dock`, `Goto`, `Lock`, `Orbit`, `PointDefense`, `Rcs`, `Stop`. A withheld
   capability does nothing however well you drive it: a tutorial grants them
   one lesson at a time).
-- `contacts`: every other ship. `distance_m`, `bearing_deg`, `screen_deg`,
-  `closing_mps`
-  (positive when the range is shrinking), `allegiance` (`Enemy`, `Player`
-  for your own side, `Neutral`), `health`, `defeated`, `weapons_hot`,
-  `ai_target` (who it is hunting). A hull that breaks up leaves `contacts`
-  altogether; it may never read `defeated`.
-- `beacons`: navigation marks, with `distance_m` and `bearing_deg`.
-- `canisters`: every live cargo canister, with a runtime `id`, `distance_m`,
-  `bearing_deg` and ordered `stacks` of `{item, count}`. The ID distinguishes
-  canisters with identical contents within this run; an absent canister alone
-  does not prove pickup. See `page {"name": "cargo"}`.
-- `bodies`: asteroids and planets, in three tiers.
+- `contacts`: every ship, station and marker the Map lists. `code` is its
+  Map code (`ENEMY-1`, `STN-2`); type it in a command line. `name`, `kind`
+  (`enemy`, `ally`, `neutral`, `objective`), `wreck`, `distance_m`,
+  `bearing_deg`, `screen_deg`, `closing_mps` (positive when the range is
+  shrinking). A hull that breaks up leaves `contacts` altogether; it may
+  never read `wreck`.
+- `lock`: the target inset's lines for the `combat` and `travel` slots, or
+  `null`: `code`, `name`, `status`, `range`, `closing`, `timer`, and `hull`
+  (the hull share 0..1) for the combat lock only.
+- `notices`: the HUD notices on screen now.
+- `beacons`: navigation marks by `label`, with `distance_m` and
+  `bearing_deg`.
+- `canisters`: the canisters in intake reach, with `distance_m`,
+  `bearing_deg` and ordered `stacks` of `{item, count}`. A canister outside
+  intake reach is not listed; an absent canister alone does not prove
+  pickup. See `page {"name": "cargo"}`.
+- `chart`: the Sectors view. `cells` you have visited with their `class`,
+  and `stations` you have found with `code`, `name` and `cell`.
+- `bodies`: asteroids and planets (`kind` `terrain` or `planet`, named by
+  Map `code`), in three tiers.
   - `near`: close enough to matter, or on a course your current drift runs
     into. Full records: `kind`, `radius_m`, `distance_m` to the centre,
-    `surface_m` to the surface, `bearing_deg`, `closing_mps`. An `Asteroid`
-    can be shot apart; a `Planet` cannot.
+    `surface_m` to the surface, `bearing_deg`, `closing_mps`. A `terrain`
+    body can be shot apart; a `planet` cannot.
   - `in_the_way`: across a line you are using. `why` names it - a body that
     occludes a lock, or one inside an engaged GOTO's path.
   - `groups`: everything else, summarised by distance band and bearing
@@ -88,8 +144,8 @@ All lengths are meters, speeds meters per second, angles degrees.
   - `expanded`: the group keys this view actually opened. A key that names no
     group is not an error - a group can re-bin as you move - so check here
     rather than assuming the expansion landed.
-- `ordnance`: rounds and torpedoes in flight, `inbound` (not yours) and
-  `outbound` (yours).
+- `ordnance`: `inbound`, the count of hostile torpedoes the HUD arrows
+  show.
 - `inputs.live`: the registry wire names that are not locked out right now;
   it never lists dynamic `section.<id>` wires. `bindings` also inspects only
   registry actions, not section inputs. Find a section's `id` and `class` in
@@ -131,6 +187,8 @@ Each gesture is one object with one verb:
   minute of game time); anything else is refused, not clamped.
 - `{"command": "<line>"}`: type a line at the ship's computer. The answer
   arrives in `commands` on the next view. `help` lists what it knows.
+  `jobs`, `job accept <n>`, `market` and `buy <count> <item>` do what the
+  Jobs and Inventory pane verbs do, in live play only.
 - `{"pointer": {"to": "<name>"}}`: move to a visible named UI target.
   `{"pointer": {"press": "left"}}` and `{"pointer": {"release": "left"}}`
   click it. Move, press and release in separate acts so picking can update.

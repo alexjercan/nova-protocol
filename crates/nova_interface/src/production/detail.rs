@@ -1,5 +1,6 @@
 //! The Production pane's detail panel: the picked slot's head on two fixed
-//! tracks (recipe, state), then its Recipe block: the recipe table on an
+//! tracks (recipe, state), the output item's authored description on a
+//! configured slot, then its Recipe block: the recipe table on an
 //! empty slot, or the recipe's name and Stop on a slot that runs one, above
 //! the slot's recipe card.
 
@@ -9,14 +10,19 @@ use nova_sound::prelude::*;
 use nova_ui::{prelude::*, theme::UiColorType};
 use nova_world_base::prelude::StationLedgerCommand;
 
-use super::{SlotDetail, SlotKey, SlotRun};
-use crate::{icons::InterfaceIcons, pane::gated_verb};
+use super::{slot_cells, NeedView, SlotCard, SlotDetail, SlotKey, SlotRun};
+use crate::{
+    craft::{craft_time_text, craft_time_tip},
+    icons::InterfaceIcons,
+    inventory::catalog_item_card,
+    pane::gated_verb,
+    price::ItemPriceType,
+};
 
 /// The name prefix of a row of the detail's recipe table; the recipe id
 /// follows.
 pub const PRODUCTION_RECIPE_ROW_PREFIX: &str = "ProductionRecipeRow-";
-/// The name of the detail's recipe name, shown in place of the recipe table
-/// while the slot runs a recipe.
+/// The name of the configured slot's recipe title.
 pub const PRODUCTION_RECIPE_NAME: &str = "ProductionRecipeName";
 /// The name of the detail's Stop.
 pub const PRODUCTION_STOP: &str = "ProductionStop";
@@ -38,13 +44,8 @@ pub(crate) const EMPTY: &str = "Empty";
 pub(crate) fn arrow_words(run: &SlotRun) -> String {
     match run.left_secs {
         Some(left) => format!("{left} s"),
-        None => format!("{} s", secs(run.duration_secs.unwrap_or(0.0))),
+        None => craft_time_text(run.timing.seconds()),
     }
-}
-
-/// A duration as the card writes it: whole seconds.
-fn secs(duration: f32) -> u32 {
-    duration.round().max(0.0) as u32
 }
 
 /// The detail's head: two tracks on one line, sized by the panel only. The
@@ -71,6 +72,8 @@ fn head_cell(hint: Option<String>) -> impl Bundle {
     (
         Node {
             min_width: px(0),
+            align_items: AlignItems::Center,
+            column_gap: px(metrics::GAP_S),
             overflow: Overflow::clip(),
             ..default()
         },
@@ -91,109 +94,141 @@ fn head_cell(hint: Option<String>) -> impl Bundle {
 pub(crate) fn spawn_detail(
     panel: &mut ChildSpawnerCommands,
     view: &SlotDetail,
-    run: &SlotRun,
-    icons: &InterfaceIcons,
+    run: Option<&SlotRun>,
+    (items, recipes, icons): (&GameItems, &GameRecipes, &InterfaceIcons),
+    cards: &impl Fn(&RecipeDesignId) -> Option<TooltipCard>,
 ) {
     let row = &view.row;
-    let name = row
-        .recipe
-        .as_ref()
-        .map_or(EMPTY, |recipe| recipe.name.as_str());
+    let (_, name) = slot_cells(row);
     panel.spawn(head_tracks()).with_children(|head| {
         // A long recipe ends in an ellipsis; its hover reads it whole.
         let hint = row.recipe.as_ref().map(|recipe| recipe.name.clone());
-        head.spawn(head_cell(hint)).with_child((
-            DetailName,
-            text_toned(name, TextRole::Title, UiColorType::Text),
-            TextLayout::new(Justify::Left, LineBreak::NoWrap),
-            EllipsisText(name.to_string()),
-        ));
+        head.spawn(head_cell(hint)).with_children(|cell| {
+            if let Some(recipe) = row.recipe.as_ref() {
+                cell.spawn(cell_icon(
+                    icons.item_categories.icon(recipe.category),
+                    recipe.category.tone(),
+                ));
+            }
+            let mut title = cell.spawn((
+                DetailName,
+                text_toned(name, TextRole::Title, UiColorType::Text),
+                TextLayout::new(Justify::Left, LineBreak::NoWrap),
+                EllipsisText(name.to_string()),
+            ));
+            if row.recipe.is_some() {
+                title.insert(Name::new(PRODUCTION_RECIPE_NAME));
+            }
+        });
         head.spawn((Name::new(PRODUCTION_HEAD_STATE), head_cell(None)))
             .with_child(state_chip(row.state.word(), row.state.chip()))
             .entry::<Node>()
             .and_modify(|mut node| node.justify_self = JustifySelf::End);
     });
-    spawn_recipe(panel, view, run, icons);
+    if let Some(recipe) = row.recipe.as_ref() {
+        let about = &items.design(recipes.design(&recipe.id).output_item()).about;
+        if !about.is_empty() {
+            panel.spawn((
+                text(about, TextRole::Label),
+                TextLayout::new(Justify::Left, LineBreak::WordBoundary),
+            ));
+        }
+    }
+    spawn_recipe(panel, view, run, (items, recipes, icons), cards);
 }
 
-/// Recipe: on an empty slot the recipe table alone; on a slot that runs a
-/// recipe, Running or Blocked, its name and Stop, which empties the slot
-/// ([`StationLedgerCommand::Make`] with no recipe). Then the recipe card,
-/// its sides unlabeled as in Inventory Craft.
+/// An empty slot has a recipe table. A configured slot has Stop on Recipe's
+/// title row and a compact batch with the station's input availability.
 /// The table is the panel's last part, so a long one scrolls with the
 /// detail panel and pushes no control out of view.
 fn spawn_recipe(
     panel: &mut ChildSpawnerCommands,
     view: &SlotDetail,
-    run: &SlotRun,
-    icons: &InterfaceIcons,
+    run: Option<&SlotRun>,
+    (items, recipes, icons): (&GameItems, &GameRecipes, &InterfaceIcons),
+    cards: &impl Fn(&RecipeDesignId) -> Option<TooltipCard>,
 ) {
     let key = view.row.key.clone();
     panel.spawn(block()).with_children(|block| {
-        block.spawn(block_header("Recipe", ""));
-        let Some(recipe) = &view.row.recipe else {
-            spawn_recipe_table(block, view, &key, icons);
+        let Some((_, _, count)) = &view.makes else {
+            block.spawn(block_header("Recipe", ""));
+            spawn_recipe_table(block, view, &key, icons, cards);
             return;
         };
-        block
-            .spawn(Node {
-                flex_direction: FlexDirection::Row,
-                align_items: AlignItems::Center,
-                column_gap: px(metrics::GAP),
-                flex_shrink: 0.0,
-                ..default()
-            })
-            .with_children(|line| {
-                line.spawn((
-                    Name::new(PRODUCTION_RECIPE_NAME),
-                    text(recipe.name.clone(), TextRole::Value),
-                    // Grow from a zero basis: a shrink-only Text beside a
-                    // button can lay out at no size.
-                    Node {
-                        flex_grow: 1.0,
-                        flex_basis: px(0.0),
-                        ..default()
-                    },
-                ));
-                gated_verb(
-                    line,
-                    PRODUCTION_STOP.to_string(),
-                    ButtonSpec::control("Stop"),
-                    VerbGate::Ready,
-                )
-                .observe(
-                    move |_activate: On<Activate>,
-                          mut writer: MessageWriter<StationLedgerCommand>,
-                          bank: Option<Res<SoundBank<UiSfx>>>,
-                          mut commands: Commands| {
-                        writer.write(make(&key, None));
-                        play_menu_select(&mut commands, bank.as_deref());
-                    },
-                );
-            });
-        let Some((out, category, count)) = &view.makes else {
-            return;
-        };
-        block.spawn(recipe_card(RecipeSpec {
-            needs: view
-                .needs
+        let recipe = &view
+            .row
+            .recipe
+            .as_ref()
+            .expect("a configured slot has a recipe")
+            .id;
+        let run = run
+            .filter(|run| run.recipe == *recipe)
+            .expect("a configured slot has a run for its recipe");
+        let card = SlotCard(key.clone(), recipe.clone(), run.timing);
+        spawn_block_header(block, "Recipe", "", |slot| {
+            gated_verb(
+                slot,
+                PRODUCTION_STOP.to_string(),
+                ButtonSpec::control("Stop"),
+                VerbGate::Ready,
+            )
+            .observe(
+                move |_activate: On<Activate>,
+                      mut writer: MessageWriter<StationLedgerCommand>,
+                      bank: Option<Res<SoundBank<UiSfx>>>,
+                      mut commands: Commands| {
+                    writer.write(make(&key, None));
+                    play_menu_select(&mut commands, bank.as_deref());
+                },
+            );
+        });
+        let mut row = RecipePlanStep::counted(
+            view.needs
                 .iter()
                 .map(|need| {
-                    icons.recipe_need(
-                        &need.name,
-                        need.category,
+                    let tally = need_tally(need, run);
+                    RecipeNeed::carded(
+                        catalog_item_card(
+                            items.design(&need.item),
+                            items,
+                            Some(recipes),
+                            icons,
+                            &ItemPriceType::Owned,
+                        ),
                         need.need,
-                        RecipeTallyType::Have(need.have),
+                        tally,
                     )
                 })
                 .collect(),
-            over: arrow_words(run),
-            under: String::new(),
-            progress: run.left_secs.map(|_| run.progress),
-            out_label: None,
-            outs: vec![icons.recipe_out(out, *category, *count)],
-        }));
+            arrow_words(run),
+            RecipeNeed::carded(
+                cards(recipe).expect("a configured slot can describe its recipe"),
+                *count,
+                RecipeTallyType::Count,
+            ),
+        );
+        row.progress = run.left_secs.map(|_| run.progress);
+        let ammo =
+            items.design(recipes.design(recipe).output_item()).category == ItemCategoryType::Ammo;
+        row.time_tip = Some(craft_time_tip(run.timing, ammo));
+        block.spawn((card, recipe_plan(vec![row], RecipePlanColumns::PANEL)));
     });
+}
+
+/// What the card's tile of input `need` reads beside its count at `run`:
+/// the count alone while the batch runs, else with what the station holds,
+/// short below the need.
+pub(crate) fn need_tally(need: &NeedView, run: &SlotRun) -> RecipeTallyType {
+    if run.left_secs.is_some() {
+        RecipeTallyType::Count
+    } else {
+        RecipeTallyType::Have(need.have)
+    }
+}
+
+/// The name of the recipe table's row of `recipe`.
+pub(crate) fn recipe_row_name(recipe: &RecipeDesignId) -> String {
+    format!("{PRODUCTION_RECIPE_ROW_PREFIX}{recipe}")
 }
 
 /// The Make that sets slot `key` to `recipe`.
@@ -213,15 +248,16 @@ fn spawn_recipe_table(
     view: &SlotDetail,
     key: &SlotKey,
     icons: &InterfaceIcons,
+    cards: &impl Fn(&RecipeDesignId) -> Option<TooltipCard>,
 ) {
     block
         .spawn(data_table(RECIPE_COLUMNS, None))
         .with_children(|table| {
             for (id, label, category) in &view.recipes {
-                let mut row = table.spawn((
-                    Name::new(format!("{PRODUCTION_RECIPE_ROW_PREFIX}{id}")),
-                    table_row(),
-                ));
+                let mut row = table.spawn((Name::new(recipe_row_name(id)), table_row()));
+                if let Some(card) = cards(id) {
+                    row.insert(card);
+                }
                 row.with_children(|cells| {
                     cells
                         .spawn(table_cell(&RECIPE_COLUMNS[0]))

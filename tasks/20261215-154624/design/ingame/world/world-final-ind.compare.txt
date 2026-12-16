@@ -1,0 +1,8 @@
+A /tmp/claude-1000/vp/runs/world-final-ind/saves-first/worlds/vp-load/state.2.ron: 121 rocks
+B /tmp/claude-1000/vp/runs/world-final-ind/saves-second/worlds/vp-load/state.4.ron: 121 rocks
+rock 4096387969
+  A: marks 0 carved True landed True drawn False mined_ore None bytes 1056404
+  B: marks 0 carved True landed True drawn False mined_ore None bytes 1056274
+  byte-equal: False; sha256 A 330fe1d158c944b9 B f1db67e452a51296
+  first difference at byte 1056269 after key `mined_queue`: 'Some((waiting:[(canister:(stacks:{"WaterIce":8}),at:(0.98722' vs 'None)'
+untouched rocks present in both and byte-equal: 120 of 120

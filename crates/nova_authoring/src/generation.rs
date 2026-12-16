@@ -446,11 +446,14 @@ pub fn build_asteroid_content() -> Vec<RonAssetType> {
         .collect()
 }
 
-/// The Hull pane repair rule and the consumables as the `.nova` source of
-/// the committed `assets/base/repairs/base.nova` file: every way the base
-/// game mends a section.
+/// The Hull pane repair rule, the consumables and the refurbishment
+/// commissioning parts as the `.nova` source of the committed
+/// `assets/base/repairs/base.nova` file: every way the base game mends a
+/// section or a hull.
 pub fn build_repair_nova() -> String {
-    use nova_lang::ast::{Decl, EventHandler, HullRepairDecl, IdPattern, SlashId};
+    use nova_lang::ast::{
+        ConstsDecl, Decl, EventHandler, HullRepairDecl, IdPattern, RefurbishmentConsts, SlashId,
+    };
     let hull = Decl::HullRepair(HullRepairDecl {
         target: IdPattern::Any,
         item: SlashId::new(base_content::items::HULL_PLATE),
@@ -458,6 +461,12 @@ pub fn build_repair_nova() -> String {
         duration_secs: 4.0,
         span: Default::default(),
     });
+    // A ship's refurbishment tops up to ten units of T1 parts, one each in
+    // turn; each comes from carried ore on any ship.
+    let refurbishment_basket = {
+        use base_content::items::{FRAME, MECHANISM, NOZZLE, PANEL};
+        [FRAME, PANEL, MECHANISM, NOZZLE]
+    };
     nova_lang::format::format_nova(&nova_lang::ast::NovaFile {
         mod_header: None,
         decls: vec![
@@ -467,6 +476,12 @@ pub fn build_repair_nova() -> String {
                 80.0,
                 10.0,
             )),
+            Decl::Consts(ConstsDecl::Refurbishment(RefurbishmentConsts {
+                ship_min_units: 10,
+                ship_basket: refurbishment_basket.map(SlashId::new).to_vec(),
+                station_part: SlashId::new(base_content::items::FRAME),
+                span: Default::default(),
+            })),
         ],
     })
 }

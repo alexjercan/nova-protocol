@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="240" viewBox="0 0 640 240">
+  <path fill="#0d1914" d="M0 0h640v240H0z"/>
+  <path fill="none" stroke="#284637" d="M.5.5h639v239H.5zM30 74.5h580"/>
+  <text x="30" y="53" fill="#b9ffc9" font-family="monospace" font-size="25">FIGURE 1 / CAPTION</text>
+  <text x="30" y="111" fill="#36ff79" font-family="monospace" font-size="24">STATUS: PROPOSED</text>
+  <text x="30" y="165" fill="#e2ebe5" font-family="sans-serif" font-size="32">Figure detail</text>
+  <path stroke="#526a5c" stroke-width="3" d="M30 190h545M30 206h391"/>
+</svg>

@@ -70,14 +70,6 @@ item base/Rations {
   target_price_cr = 7
 }
 
-item base/SalvagedParts {
-  name = "Salvaged parts"
-  description = "Reusable ship components. Traders buy and sell them."
-  category = parts
-  mass_g = 25000
-  target_price_cr = 105
-}
-
 item base/Medkit {
   name = "Medkit"
   description = "Emergency medical supplies. A stranded crew that asks for them is a rescue: dock with its caller with the medkits aboard."

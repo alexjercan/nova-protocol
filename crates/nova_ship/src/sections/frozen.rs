@@ -18,9 +18,10 @@ use avian3d::prelude::{
 };
 use bevy::prelude::*;
 use nova_gameplay::prelude::{
-    collider_path, AssetRef, Cooldown, FrozenPhysicsBody, Health, HealthZeroMarker, HealthZeroedBy,
-    IntegrityDestroyMarker, IntegrityDisabledMarker, ItemDesignId, SavedBodyKey, SavedColliderRef,
-    SectionInactiveMarker, TransientFreezeFault, UnsettledBody,
+    collider_path, AssetRef, Cooldown, DerelictDormantMarker, FrozenPhysicsBody, Health,
+    HealthZeroMarker, HealthZeroedBy, IntegrityDestroyMarker, IntegrityDisabledMarker,
+    ItemDesignId, SavedBodyKey, SavedColliderRef, SectionInactiveMarker, TransientFreezeFault,
+    UnsettledBody,
 };
 
 use super::{
@@ -89,6 +90,11 @@ enum FrozenFixtureKind {
 pub struct FrozenSection {
     health: Health,
     inactive: bool,
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "std::ops::Not::not")
+    )]
+    dormant: bool,
     ammo: Option<SectionAmmo>,
     suspended_ammo: Option<SuspendedSectionAmmo>,
     reload: Option<SectionReload>,
@@ -134,6 +140,10 @@ struct FrozenMiningEmitter {
 }
 
 impl FrozenSection {
+    /// Whether this surviving section was working when frozen.
+    pub fn working(&self) -> bool {
+        !self.inactive && self.health.current > 0.0
+    }
     /// Every item id the section holds: its reload's, a suspended reload's
     /// and each waiting ejection canister's. A save checks them against the
     /// loaded item catalog before it writes or opens.
@@ -289,6 +299,7 @@ pub fn freeze_section(world: &World, section: Entity) -> Result<FrozenSection, U
     Ok(FrozenSection {
         health: health.clone(),
         inactive: world.get::<SectionInactiveMarker>(section).is_some(),
+        dormant: world.get::<DerelictDormantMarker>(section).is_some(),
         ammo: world.get::<SectionAmmo>(section).copied(),
         suspended_ammo: world.get::<SuspendedSectionAmmo>(section).cloned(),
         reload: world.get::<SectionReload>(section).cloned(),
@@ -380,6 +391,9 @@ fn spawn_frozen_fixture(parent: &mut ChildSpawnerCommands, frozen: FrozenFixture
 /// spawn-time inactive flag is a second, independently valid source for it.
 pub fn thaw_section(section: &mut EntityCommands, frozen: FrozenSection) {
     section.insert(frozen.health);
+    if frozen.dormant {
+        section.insert(DerelictDormantMarker);
+    }
     if frozen.inactive {
         section.insert(SectionInactiveMarker);
     }

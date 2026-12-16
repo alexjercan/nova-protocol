@@ -12,7 +12,7 @@
 //! the one exception: out of view, the chip leads from the edge and the arrow
 //! stands down.
 
-use bevy::prelude::*;
+use bevy::{ecs::system::SystemParam, prelude::*};
 use nova_events::units::prelude::*;
 use nova_gameplay::prelude::*;
 use nova_ship::prelude::*;
@@ -57,7 +57,7 @@ const LOCK_COLOR: Color = nova_ui::theme::semantic::THREAT;
 pub mod prelude {
     pub use super::{
         edge_indicators_hud, EdgeIndicatorKind, EdgeIndicatorLabelMarker, EdgeIndicatorMarker,
-        EdgeIndicatorTarget, EdgeIndicatorsHudMarker, EdgeIndicatorsHudPlugin,
+        EdgeIndicatorTarget, EdgeIndicatorsHudMarker, EdgeIndicatorsHudPlugin, HostileTorpedoes,
     };
 }
 
@@ -258,6 +258,47 @@ fn tracked_entities(
     wanted
 }
 
+/// The committed torpedoes hostile to the player ship: the ones the edge
+/// arrows point at. The process channel's player view lists the same set.
+#[derive(SystemParam)]
+pub struct HostileTorpedoes<'w, 's> {
+    player: Query<'w, 's, (Entity, &'static Allegiance), With<PlayerSpaceshipMarker>>,
+    torpedoes: Query<
+        'w,
+        's,
+        (
+            Entity,
+            Option<&'static Allegiance>,
+            Option<&'static ProjectileOwner>,
+        ),
+        (With<TorpedoProjectileMarker>, With<TorpedoTargetChosen>),
+    >,
+    terms: Query<'w, 's, HostilityTerms>,
+}
+
+impl HostileTorpedoes<'_, '_> {
+    /// Every committed torpedo hostile to the player ship, in query order.
+    /// With no player ship, hostility is judged against a ship on no side.
+    pub fn entities(&self) -> Vec<Entity> {
+        let player = match self.player.single() {
+            Ok((entity, allegiance)) => ship_party(entity, Some(allegiance), &self.terms),
+            Err(_) => HostilityParty {
+                entity: Entity::PLACEHOLDER,
+                allegiance: None,
+                retaliation: None,
+                civilization: None,
+            },
+        };
+        self.torpedoes
+            .iter()
+            .filter_map(|(torpedo, allegiance, owner)| {
+                let threat = projectile_party(torpedo, allegiance, owner, &self.terms);
+                (ship_hostility(player, threat) == HostilityType::Hostile).then_some(torpedo)
+            })
+            .collect()
+    }
+}
+
 /// The arrow tint for a tracked entity.
 fn arrow_color(kind: EdgeIndicatorKind) -> Color {
     match kind {
@@ -282,19 +323,10 @@ fn sync_edge_indicators(
     mut commands: Commands,
     q_layer: Query<Entity, With<EdgeIndicatorsHudMarker>>,
     q_player: Query<
-        (
-            Entity,
-            &Allegiance,
-            Option<&CombatLock>,
-            Option<&ThreatContacts>,
-        ),
-        With<PlayerSpaceshipMarker>,
+        (Option<&CombatLock>, Option<&ThreatContacts>),
+        (With<PlayerSpaceshipMarker>, With<Allegiance>),
     >,
-    q_torpedoes: Query<
-        (Entity, Option<&Allegiance>, Option<&ProjectileOwner>),
-        (With<TorpedoProjectileMarker>, With<TorpedoTargetChosen>),
-    >,
-    q_terms: Query<HostilityTerms>,
+    torpedoes: HostileTorpedoes,
     q_indicators: Query<
         (Entity, &EdgeIndicatorTarget, &EdgeIndicatorKind),
         With<EdgeIndicatorMarker>,
@@ -305,33 +337,12 @@ fn sync_edge_indicators(
         // No layer means no player HUD; its despawn removed the indicators.
         return;
     };
-    let (player, lock, threats) = match q_player.single() {
-        Ok((entity, allegiance, lock, threats)) => (
-            ship_party(entity, Some(allegiance), &q_terms),
-            lock,
-            threats,
-        ),
-        Err(_) => (
-            HostilityParty {
-                entity: Entity::PLACEHOLDER,
-                allegiance: None,
-                retaliation: None,
-                civilization: None,
-            },
-            None,
-            None,
-        ),
-    };
+    let (lock, threats) = q_player.single().unwrap_or((None, None));
     let empty = Vec::new();
     let wanted = tracked_entities(
         lock.and_then(|lock| lock.0),
         threats.map(|threats| &threats.entries).unwrap_or(&empty),
-        q_torpedoes
-            .iter()
-            .filter_map(|(torpedo, allegiance, owner)| {
-                let threat = projectile_party(torpedo, allegiance, owner, &q_terms);
-                (ship_hostility(player, threat) == HostilityType::Hostile).then_some(torpedo)
-            }),
+        torpedoes.entities().into_iter(),
     );
 
     // Despawn indicators whose entity dropped out or whose kind changed.

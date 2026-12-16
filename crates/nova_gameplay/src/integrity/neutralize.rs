@@ -1,43 +1,33 @@
-//! Combat-death (neutralized) detection covers two independent rules. An
-//! ARMED ship (one that was ever a combatant) is "out of the fight" when it
-//! loses ALL working weapons OR (if it ever had one) its last working flight
-//! computer - a brain-dead ship cannot aim or fly, so live guns on a
-//! computer-less hulk do not keep it in the fight. Thrusters play no part in
-//! the armed rule (a disarmed ship that can still run is beaten, not
-//! fighting). An UNARMED ship (of any allegiance) is instead neutralized when
-//! it loses the last working thruster it ever had - a hull that never had a
-//! thruster is never neutralized by this rule, only destroyed. An unarmed
-//! STATION is the exception: it never had a thruster, and losing the last
-//! flight computer it had neutralizes it, as it does an armed hull. Unlike
-//! destruction (see [`explode`] and [`glue`]), a neutralized ship is NOT
-//! despawned - it lingers as a powerless drifting wreck. This module inserts
-//! [`NeutralizedMarker`] and fires the distinct [`OnNeutralizedEvent`] so
-//! scenarios can treat it as beaten.
+//! Combat neutralization has two rules. An armed hull is out of the fight
+//! when damage takes its last working weapon or flight computer. An unarmed
+//! hull falls when damage takes its last working thruster or, for a station,
+//! its last working flight computer. Unlike a destroyed hull (see [`explode`]),
+//! a neutralized hull stays in the world. This module inserts [`NeutralizedMarker`]
+//! and fires [`OnNeutralizedEvent`] so scenarios can treat it as defeated.
 //!
 //! For an AI ship the marker is one-way. For the player ship it is a live
 //! verdict: [`restore_neutralized`] removes it the frame the rule
 //! ([`neutralize_verdict`]) stops holding, after a field, station or rescue
 //! rebuild, so AI targets the player again. [`DefeatedMarker`] stays. A
-//! player neutralized again later fires both events again; while the rule
-//! holds the marker stays and nothing fires twice.
+//! player neutralized again later fires [`OnNeutralizedEvent`] again but no
+//! second `OnDefeated`; while the rule holds the marker stays and nothing
+//! fires twice.
 //!
 //! It does NOT know about AI. Taking a neutralized enemy out of combat is the
 //! AI's own reaction to [`NeutralizedMarker`] landing (`input::ai`), which is
 //! what keeps this module free of the AI vocabulary.
 //!
 //! The "was armed" guard ([`WasArmedCombatant`]) and its thruster-side
-//! sibling ([`HadThruster`]) are what keep this honest: a ship losing
-//! capability it never had is not out of a fight it was never in, and both
-//! guards also avoid a false neutralize during the frames after spawn before
-//! a ship's sections have attached to its root.
+//! sibling ([`HadThruster`]) record working capability, not just sections
+//! present. Voluntary removal can retire a capability without a defeat.
+//! Fitting a working replacement makes that capability vulnerable again.
 //!
 //! [`explode`]: super::explode
-//! [`glue`]: super::glue
 
 use bevy::prelude::*;
 use nova_events::prelude::{CommandsGameEventExt, *};
 
-use super::core::prelude::*;
+use super::{core::prelude::*, health::prelude::HealthZeroMarker};
 use crate::prelude::{
     ControllerSectionMarker, DerelictShipMarker, PlayerSpaceshipMarker, RailgunSectionMarker,
     SectionInactiveMarker, SpaceshipRootMarker, StationMarker, ThrusterSectionMarker,
@@ -47,8 +37,8 @@ use crate::prelude::{
 /// Defeat and neutralization state markers.
 pub mod prelude {
     pub use super::{
-        neutralize_verdict, DefeatedMarker, HadFlightComputer, HadThruster, NeutralizeFacts,
-        NeutralizedMarker, WasArmedCombatant,
+        neutralize_verdict, rebase_defeat_for_refit, DefeatedMarker, HadFlightComputer,
+        HadThruster, NeutralizeFacts, NeutralizedMarker, WasArmedCombatant,
     };
 }
 
@@ -71,31 +61,21 @@ pub struct DefeatedMarker;
 #[reflect(Component)]
 pub struct NeutralizedMarker;
 
-/// Internal guard: stamped on a ship root the first time it is seen carrying at
-/// least one weapon (turret/torpedo) section. A `WasArmedCombatant` root is
-/// neutralized by the armed (weapon/computer) rule; an unarmed root instead
-/// falls to the thruster rule gated by [`HadThruster`]. Stamping also avoids a
-/// freshly spawned ship, whose sections have not yet attached, being
-/// neutralized in that same-frame window.
+/// Stamped when a root carries a working weapon. A `WasArmedCombatant` root
+/// uses the armed defeat rule until voluntary refit disarms it; otherwise
+/// the root uses the unarmed rule.
 #[derive(Component, Debug, Clone, Copy, Default, Reflect)]
 #[reflect(Component)]
 pub struct WasArmedCombatant;
 
-/// Internal guard, the controller-side sibling of [`WasArmedCombatant`]:
-/// stamped on a ship root the first time it is seen carrying a flight
-/// computer section. Only a ship that HAD a computer can be neutralized by
-/// losing it - a computer-less emplacement (a scripted battery) is not
-/// brain-dead, it never had a brain. Destroyed leaf sections despawn, so
-/// per-frame presence cannot stand in for history.
+/// Stamped when a root carries a working flight computer. A combat loss
+/// keeps the stamp even after the last computer despawns.
 #[derive(Component, Debug, Clone, Copy, Default, Reflect)]
 #[reflect(Component)]
 pub struct HadFlightComputer;
 
-/// Internal guard, the thruster-side history stamp: stamped on a ship root
-/// the first frame it is seen carrying a [`ThrusterSectionMarker`] section.
-/// Only an unarmed root that HAD a thruster can be neutralized by losing its
-/// last working one - a thrusterless hull never had one to lose, so it is
-/// only destroyed, never neutralized by this rule.
+/// Stamped when a root carries a working thruster. A combat loss keeps the
+/// stamp even after the last thruster despawns.
 #[derive(Component, Debug, Clone, Copy, Default, Reflect)]
 #[reflect(Component)]
 pub struct HadThruster;
@@ -106,15 +86,8 @@ impl Plugin for NeutralizePlugin {
     fn build(&self, app: &mut App) {
         trace!("NeutralizePlugin: build");
 
-        // Ordered after the integrity systems so this frame's aggregate/leaf
-        // work is done first. Note `SectionInactiveMarker` is actually written
-        // by the `on_section_disable` OBSERVER (glue.rs), not by a system in
-        // `IntegritySystems`, so this ordering does NOT guarantee same-frame
-        // detection - a section disabled this frame may only be counted next
-        // frame. That is fine and deliberate: an absent-or-not-yet-inactive
-        // section counts as "working", so the worst case is detecting a
-        // neutralize one frame LATE, never a false neutralize. Do not tighten
-        // this expecting same-frame semantics.
+        // The integrity pass runs first, but its observers can still queue
+        // section disable or destruction. The verdict can lag one frame.
         app.add_systems(
             Update,
             (detect_neutralized, restore_neutralized)
@@ -158,52 +131,123 @@ pub fn neutralize_verdict(facts: NeutralizeFacts) -> bool {
 
 /// The section query both passes read: weapon, computer and thruster
 /// sections, each with whether it is inactive.
-type NeutralizeSectionQuery<'w, 's> = Query<
-    'w,
-    's,
-    (
-        Has<SectionInactiveMarker>,
-        Has<ControllerSectionMarker>,
-        Has<ThrusterSectionMarker>,
-        Has<TurretSectionMarker>,
-        Has<TorpedoSectionMarker>,
-        Has<RailgunSectionMarker>,
-    ),
-    Or<(
-        With<TurretSectionMarker>,
-        With<TorpedoSectionMarker>,
-        With<RailgunSectionMarker>,
-        With<ControllerSectionMarker>,
-        With<ThrusterSectionMarker>,
-    )>,
->;
+type NeutralizeSection = (
+    Has<SectionInactiveMarker>,
+    Has<ControllerSectionMarker>,
+    Has<ThrusterSectionMarker>,
+    Has<TurretSectionMarker>,
+    Has<TorpedoSectionMarker>,
+    Has<RailgunSectionMarker>,
+);
+type NeutralizeSectionFilter = Or<(
+    With<TurretSectionMarker>,
+    With<TorpedoSectionMarker>,
+    With<RailgunSectionMarker>,
+    With<ControllerSectionMarker>,
+    With<ThrusterSectionMarker>,
+)>;
+type NeutralizeSectionQuery<'w, 's> = Query<'w, 's, NeutralizeSection, NeutralizeSectionFilter>;
 
-/// What a root's `children` hold, as `(has_weapon, working_weapon,
-/// has_computer, working_computer, has_thruster, working_thruster)`.
-fn section_facts(
-    children: &Children,
-    q_section: &NeutralizeSectionQuery,
-) -> (bool, bool, bool, bool, bool, bool) {
-    let mut facts = (false, false, false, false, false, false);
-    for child in children.iter() {
-        let Ok((inactive, controller, thruster, turret, torpedo, railgun)) = q_section.get(child)
-        else {
-            continue;
-        };
-        if turret || torpedo || railgun {
-            facts.0 = true;
-            facts.1 |= !inactive;
-        }
-        if controller {
-            facts.2 = true;
-            facts.3 |= !inactive;
-        }
-        if thruster {
-            facts.4 = true;
-            facts.5 |= !inactive;
+#[derive(Default)]
+struct WorkingSections {
+    weapon: bool,
+    computer: bool,
+    thruster: bool,
+}
+
+impl WorkingSections {
+    fn add(
+        &mut self,
+        (inactive, computer, thruster, turret, torpedo, railgun): (
+            bool,
+            bool,
+            bool,
+            bool,
+            bool,
+            bool,
+        ),
+    ) {
+        if !inactive {
+            self.weapon |= turret || torpedo || railgun;
+            self.computer |= computer;
+            self.thruster |= thruster;
         }
     }
-    facts
+}
+
+fn working_sections(children: &Children, q_section: &NeutralizeSectionQuery) -> WorkingSections {
+    let mut working = WorkingSections::default();
+    for child in children.iter() {
+        if let Ok(section) = q_section.get(child) {
+            working.add(section);
+        }
+    }
+    working
+}
+
+/// Retire the capabilities that a voluntary refit takes off the hull.
+/// Call immediately before despawning `section`, after validating that it
+/// is a child of `root`. Do not use this for salvage or combat damage.
+/// The same history stamps freeze and thaw with the hull, so an absent
+/// capability does not turn into a combat loss on load.
+///
+/// # Panics
+///
+/// If `root` has no children.
+pub fn rebase_defeat_for_refit(world: &mut World, root: Entity, section: Entity) {
+    let hull = world.entity(root);
+    if hull.contains::<NeutralizedMarker>() || hull.contains::<DerelictShipMarker>() {
+        return;
+    }
+    let was_armed = hull.contains::<WasArmedCombatant>();
+    let had_computer = hull.contains::<HadFlightComputer>();
+    let had_thruster = hull.contains::<HadThruster>();
+    let station = hull.contains::<StationMarker>();
+    // A hit can zero a section before the integrity pass marks it inactive
+    // or despawns it. Stripping that section must not forgive the hit.
+    let mut sections = world
+        .query_filtered::<NeutralizeSection, (NeutralizeSectionFilter, Without<HealthZeroMarker>)>(
+        );
+    let Ok(taken) = sections.get(world, section) else {
+        return;
+    };
+    let mut removed = WorkingSections::default();
+    removed.add(taken);
+    let mut left = WorkingSections::default();
+    let children = world
+        .get::<Children>(root)
+        .expect("refit hull has no children");
+    for child in children.iter().filter(|&child| child != section) {
+        if let Ok(part) = sections.get(world, child) {
+            left.add(part);
+        }
+    }
+    let armed_before = was_armed || left.weapon || removed.weapon;
+    if neutralize_verdict(NeutralizeFacts {
+        was_armed: armed_before,
+        had_computer,
+        had_thruster,
+        station,
+        working_weapon: left.weapon || removed.weapon,
+        working_computer: left.computer || removed.computer,
+        working_thruster: left.thruster || removed.thruster,
+    }) {
+        // Damage can have crossed the defeat threshold before the detector ran.
+        return;
+    }
+    let disarmed = removed.weapon && !left.weapon;
+    let mut hull = world.entity_mut(root);
+    if disarmed {
+        hull.remove::<WasArmedCombatant>();
+    }
+    if removed.computer && !left.computer {
+        hull.remove::<HadFlightComputer>();
+    }
+    if (removed.thruster || disarmed) && !left.thruster {
+        // Disarming selects the unarmed rule. Do not count thruster damage
+        // that the armed rule had already ignored as a new combat loss.
+        hull.remove::<HadThruster>();
+    }
 }
 
 /// Take [`NeutralizedMarker`] off the player ship the frame
@@ -232,8 +276,11 @@ fn restore_neutralized(
     q_section: NeutralizeSectionQuery,
 ) {
     for (root, children, was_armed, had_computer, had_thruster, station) in &q_root {
-        let (_, working_weapon, _, working_computer, _, working_thruster) =
-            section_facts(children, &q_section);
+        let WorkingSections {
+            weapon: working_weapon,
+            computer: working_computer,
+            thruster: working_thruster,
+        } = working_sections(children, &q_section);
         let neutralized = neutralize_verdict(NeutralizeFacts {
             was_armed,
             had_computer,
@@ -253,7 +300,7 @@ fn restore_neutralized(
 /// Per-frame predicate, covering two independent rules. An armed ship root
 /// (one with `WasArmedCombatant`): no working weapon left - or a lost
 /// computer the ship once had - neutralizes it; thrusters play no part here.
-/// An unarmed ship root (one that never carried a weapon): losing the last
+/// An unarmed ship root: losing the last
 /// working thruster it once had (`HadThruster`) neutralizes it instead; a
 /// hull that never had a thruster is never neutralized by this rule, unless
 /// it is a station, which the lost computer it once had neutralizes. A
@@ -271,6 +318,7 @@ fn detect_neutralized(
             Has<HadFlightComputer>,
             Has<HadThruster>,
             Has<StationMarker>,
+            Has<DefeatedMarker>,
         ),
         (
             With<SpaceshipRootMarker>,
@@ -284,36 +332,30 @@ fn detect_neutralized(
     // leaf section is despawned and so is simply absent from the children.
     q_section: NeutralizeSectionQuery,
 ) {
-    for (root, children, id, type_name, was_armed, had_computer, had_thruster, station) in &q_root {
-        let (
-            has_weapon_section,
-            working_weapon,
-            has_controller_section,
-            working_controller,
-            has_thruster_section,
-            working_thruster,
-        ) = section_facts(children, &q_section);
+    for (root, children, id, type_name, was_armed, had_computer, had_thruster, station, defeated) in
+        &q_root
+    {
+        let WorkingSections {
+            weapon: working_weapon,
+            computer: working_computer,
+            thruster: working_thruster,
+        } = working_sections(children, &q_section);
 
         // History stamps. Both land even on a not-yet-armed hull: history is
         // history, whichever section attaches first. try_insert, for the
         // reason the neutralization write below states: the root can be
         // despawned earlier in this same command flush, and a history stamp
         // that missed its entity is not worth a panic.
-        if !had_computer && has_controller_section {
+        if !had_computer && working_computer {
             commands.entity(root).try_insert(HadFlightComputer);
         }
-        if !had_thruster && has_thruster_section {
+        if !had_thruster && working_thruster {
             commands.entity(root).try_insert(HadThruster);
         }
 
-        // Arming guard: a root only becomes eligible for the armed rule once
-        // it has carried a weapon section. Stamp it the first frame we see
-        // one, and never neutralize on that same frame. Unarmed, the thruster
-        // rule reads `had_thruster` from an EARLIER frame, so a thruster seen
-        // inactive for the first time this frame does not neutralize until
-        // the next frame - the same same-frame spawn guard the computer stamp
-        // gives the armed rule.
-        if !was_armed && has_weapon_section {
+        // An inactive spare cannot rearm a hull after voluntary removal.
+        // Give a newly armed hull one frame before evaluating the armed rule.
+        if !was_armed && working_weapon {
             commands.entity(root).try_insert(WasArmedCombatant);
             continue;
         }
@@ -323,10 +365,10 @@ fn detect_neutralized(
             had_thruster,
             station,
             working_weapon,
-            working_computer: working_controller,
+            working_computer,
             working_thruster,
         }) {
-            neutralize(&mut commands, root, id, type_name);
+            neutralize(&mut commands, root, id, type_name, defeated);
         }
     }
 }
@@ -340,6 +382,7 @@ fn neutralize(
     root: Entity,
     id: Option<&EntityId>,
     type_name: Option<&EntityTypeName>,
+    already_defeated: bool,
 ) {
     // The integrity root can be destroyed later in this same command flush.
     // A stale neutralization reaction must not turn that valid race into a panic.
@@ -356,7 +399,9 @@ fn neutralize(
             id: id.to_string(),
             type_name: type_name.to_string(),
         };
-        commands.fire::<OnDefeatedEvent>(defeated.clone());
+        if !already_defeated {
+            commands.fire::<OnDefeatedEvent>(defeated.clone());
+        }
         commands.fire::<OnNeutralizedEvent>(OnNeutralizedEventInfo {
             id: defeated.id,
             type_name: defeated.type_name,
@@ -506,7 +551,8 @@ mod tests {
 
     /// A neutralized player who gets a working gun back is in the fight
     /// again: the marker comes off, `DefeatedMarker` stays, and nothing
-    /// fires while the rule held. Neutralized again, both events fire again.
+    /// fires while the rule held. Neutralized again, only `OnNeutralized`
+    /// fires again.
     #[test]
     fn a_repaired_player_is_no_longer_neutralized_and_an_ai_ship_stays_neutralized() {
         let mut app = neutralize_app();
@@ -549,10 +595,9 @@ mod tests {
         app.update();
         assert!(is_neutralized(&app, player));
         assert_eq!(
-            fired(&app).len(),
-            6,
-            "a second neutralize fires both events again: {:?}",
-            fired(&app)
+            fired(&app)[4..],
+            [OnNeutralizedEvent::name()],
+            "a second neutralize fires OnNeutralized again and no second OnDefeated"
         );
     }
 

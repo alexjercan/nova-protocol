@@ -20,17 +20,16 @@ pub const CREDITS: u32 = 5_000;
 /// A waystation spawn's opening stock: repair and rescue stock, the two
 /// trade goods and enough section parts to rebuild a PDC, a small drive, a
 /// controller and three light hull blocks: 80 kg of plates, 8 kg of medkits,
-/// 40 kg of food, 250 kg of salvage and 480 kg of section parts in a 1.7 t
-/// hold.
+/// 40 kg of food, 300 kg of trade frames and 480 kg of section parts in a
+/// 1.7 t hold. The 15 frames are 10 to trade and 5 for the rebuild.
 pub fn stock() -> ShipInventoryStock {
     ShipInventoryStock::new(
         [
             ("base/HullPlate", 8),
             ("base/Medkit", 4),
             ("base/Rations", 20),
-            ("base/SalvagedParts", 10),
             ("base/Panel", 6),
-            ("base/Frame", 5),
+            ("base/Frame", 15),
             ("base/Mechanism", 2),
             ("base/Nozzle", 1),
             ("base/Circuit", 2),

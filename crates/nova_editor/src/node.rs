@@ -2423,6 +2423,7 @@ mod tests {
         // The planet preview draws the real surface, so the art param reaches
         // for this asset whatever kind the node holds.
         app.init_asset::<PlanetSurfaceMaterial>();
+        app.init_asset::<PlanetAtmosphereMaterial>();
         let node = app
             .world_mut()
             .spawn((

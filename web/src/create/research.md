@@ -36,6 +36,15 @@ Each `cost` line is `<units> x <pack item> duration <time of one unit>`.
 - `salvage_recovery(percent)` recovers a percentage of the parts wreck
   stripping would lose.
 
+| stat | what it changes | floor |
+|---|---|---|
+| `craft_time` | batch time in both modes of the player craft queue, from the player's held nodes. Owned-station Production reads the union of the player's and the station's nodes | -60% |
+| `ammo_time` | an extra multiplier on batches with an ammo output in Ship and Station Craft, Hull prerequisites and owned-station Production, on top of `craft_time`. It does not change reload or ammo use | -60% |
+| `research_time` | the time of one unit of the player's research, from the player's held nodes only | -50% |
+| `storage_cap` | the cap of a station's separate Storage compartment, not its cargo. A public station reads only its own nodes. A player-owned station reads the union of both sets, a shared node at the player's level | none |
+| `rail_recoil` | the recoil impulse of a railgun on the hull the player pilots | -25% |
+| `rail_reload` | the time of a railgun reload on the hull the player pilots | -15% |
+
 ### Repeating nodes
 
 `repeats = true` lets the player research the node again once done.

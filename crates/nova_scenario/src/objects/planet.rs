@@ -54,14 +54,9 @@ pub struct PlanetRadius(pub f32);
 #[reflect(Component)]
 pub struct PlanetMass(pub f32);
 
-/// The built surface, parked on the render child until
-/// [`insert_planet_render`] can reach `Assets` and turn it into handles.
-///
-/// Carries the whole [`PlanetVisual`] rather than a mesh alone: a planet's
-/// material is generated beside its mesh from the same seeded draw, so
-/// splitting them would mean generating the surface twice.
-#[derive(Component, Clone, Debug, Deref)]
-pub struct PlanetRenderBody(pub PlanetVisual);
+/// Marks the planet body and holds the prepared draw until the renderer takes it.
+#[derive(Component, Debug)]
+pub struct PlanetRenderBody(Option<PlanetVisual>);
 
 /// Signature per meter of a planet's body radius.
 ///
@@ -174,7 +169,7 @@ pub fn planet_scenario_object_prepared(entity: &mut EntityCommands, prepared: Pr
             // reason a rock wears this on its hull: the scanner's ray meets
             // the COLLIDER, not the body root a lock names.
             RadarOccluder,
-            PlanetRenderBody(visual),
+            PlanetRenderBody(Some(visual)),
             ConnectedTo::default(),
             ColliderDensity(1.0),
             Visibility::Inherited,
@@ -214,18 +209,23 @@ fn insert_planet_render(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<PlanetSurfaceMaterial>>,
-    q_body: Query<&PlanetRenderBody>,
+    mut atmospheres: ResMut<Assets<PlanetAtmosphereMaterial>>,
+    mut q_body: Query<&mut PlanetRenderBody>,
 ) {
     let entity = add.entity;
-    let Ok(body) = q_body.get(entity) else {
-        error!("insert_planet_render: entity {entity:?} carries no PlanetRenderBody");
-        return;
-    };
-
-    commands.entity(entity).insert((
-        Mesh3d(meshes.add(body.mesh.clone())),
-        MeshMaterial3d(materials.add(body.material.clone())),
-    ));
+    let mut body = q_body
+        .get_mut(entity)
+        .expect("planet render observer needs its body");
+    let visual = body
+        .0
+        .take()
+        .expect("planet render observer takes its draw once");
+    visual.insert(
+        &mut commands.entity(entity),
+        &mut meshes,
+        &mut materials,
+        &mut atmospheres,
+    );
 }
 
 /// The authored planet: its well, and (when rendering) its surface.
@@ -338,6 +338,9 @@ mod tests {
         app.world()
             .get::<PlanetRenderBody>(child_of(app, entity))
             .expect("a render body")
+            .0
+            .as_ref()
+            .expect("headless keeps the prepared draw")
             .surface
             .summary()
     }

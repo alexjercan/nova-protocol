@@ -26,8 +26,9 @@ use nova_events::prelude::{
     ScenarioAddressableMarker, SectorEnteredEventInfo,
 };
 use nova_gameplay::prelude::{
-    ClusterType, DerelictShipMarker, IntegrityEnvelope, OwnedStationMarker, PlayerFleetMarker,
-    TempEntity, UnsettledBody,
+    CivilizationId, ClusterType, DerelictShipMarker, HullIdentity, HullIdentityType,
+    IntegrityEnvelope, OwnedStationMarker, PlayerFleetMarker, RefurbishedHullMarker, TempEntity,
+    UnsettledBody,
 };
 use nova_scenario::prelude::{
     asteroid_scenario_object_prepared, base_scenario_object, planet_scenario_object_prepared,
@@ -412,11 +413,46 @@ fn spawn_sector_station(commands: &mut Commands, root: Entity, station: SectorSt
             rotation,
         }),
         id,
+        HullIdentity {
+            civilization,
+            kind: HullIdentityType::Station,
+        },
         ChildOf(root),
     ));
     station_scenario_object(&mut entity, &design, &spawn);
     if let Some(market) = market {
         entity.insert(market);
+    }
+}
+
+/// The names the generator gives `station`: living and dead. A living
+/// station turns dead in place ([`rename_dead_generated_station`]).
+pub(crate) fn generated_station_names(station: &SectorStation) -> [String; 2] {
+    let civilization = station.civilization.name();
+    [
+        generated_station_name(&civilization, false),
+        generated_station_name(&civilization, true),
+    ]
+}
+
+/// The name the generator gives `ship`, by its condition at spawn. A ship
+/// that dies keeps it.
+pub(crate) fn generated_ship_name(ship: &SectorShip) -> String {
+    ship_name(ship.civilization, ship.role.label(), ship.condition)
+}
+
+/// The name of a ship of `civilization` built as `role`, spawned in
+/// `condition`.
+fn ship_name(
+    civilization: CivilizationId,
+    role: &str,
+    condition: SectorShipConditionType,
+) -> String {
+    match condition {
+        SectorShipConditionType::Intact => format!("{} {role}", civilization.name()),
+        SectorShipConditionType::Derelict => {
+            format!("{} derelict, former {role}", civilization.name())
+        }
     }
 }
 
@@ -512,12 +548,7 @@ fn spawn_sector_ship(commands: &mut Commands, root: Entity, ship: SectorShip) {
         market,
         assignment,
     } = ship;
-    let name = match condition {
-        SectorShipConditionType::Intact => format!("{} {}", civilization.name(), role.label()),
-        SectorShipConditionType::Derelict => {
-            format!("{} derelict, former {}", civilization.name(), role.label())
-        }
-    };
+    let name = ship_name(civilization, role.label(), condition);
     let ship = (
         base_scenario_object(&BaseScenarioObjectConfig {
             id: id.to_string(),
@@ -526,6 +557,10 @@ fn spawn_sector_ship(commands: &mut Commands, root: Entity, ship: SectorShip) {
             rotation,
         }),
         id,
+        HullIdentity {
+            civilization,
+            kind: HullIdentityType::Ship(role),
+        },
         spaceship_scenario_object(spawn),
         ChildOf(root),
     );
@@ -537,7 +572,17 @@ fn spawn_sector_ship(commands: &mut Commands, root: Entity, ship: SectorShip) {
         entity.insert(market);
     }
     if let Some(assignment) = assignment {
-        entity.insert(assignment);
+        let worker = entity.id();
+        // A berth-clearance hold is a manifest entry, not a frozen worker.
+        // Its old assignment must not appear after its station was adopted.
+        commands.queue(move |world: &mut World| {
+            let id = &assignment.station;
+            let adopted = world.query_filtered::<&GeneratedBodyId, (With<StationMarker>, With<RefurbishedHullMarker>)>().iter(world).any(|station| station == id)
+                || world.get_resource::<FrozenSectors>().and_then(|frozen| frozen.station(&id.to_string())).is_some_and(|(_, station)| station.ship().refurbished());
+            if !adopted {
+                world.entity_mut(worker).insert(assignment);
+            }
+        });
     }
 }
 
@@ -1068,11 +1113,10 @@ pub fn materialize_ready_sector<G: SectorGenerator>(
         panic!("nova_world: {}", SectorFault::AbsentObserver);
     };
     let observer = ObserverBody::read(transform, envelope);
-    // The job read the record when it started. A body its owner retired
-    // since is off the record and does not thaw.
+    // The ledger may have retired a body or released a worker while the
+    // sector job was preparing its snapshot.
     if let Some(record) = frozen.get(coord) {
-        let on_record: BTreeSet<&str> = record.each_body().filter_map(FrozenBody::id).collect();
-        prepared.retain_frozen(|id| on_record.contains(id));
+        prepared.refresh_frozen(record);
     }
     // The job carried the record's bodies; the ledger's copy is spent.
     frozen.consume(coord);

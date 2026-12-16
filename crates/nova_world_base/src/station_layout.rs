@@ -2408,7 +2408,7 @@ mod tests {
             goods
                 .into_iter()
                 .chain(
-                    ["base/Panel", "base/Nozzle", "WideBell", "base/Frame"]
+                    ["base/Panel", "base/Nozzle", "WideBell"]
                         .into_iter()
                         .map(|id| (id, ItemCategoryType::Parts)),
                 )
@@ -2502,7 +2502,6 @@ mod tests {
                 .map(|(id, category)| (id, category, 1_000))
                 .chain([
                     ("base/Panel", ItemCategoryType::Parts, 1_000),
-                    ("base/Frame", ItemCategoryType::Parts, 1_000),
                     ("base/Nozzle", ItemCategoryType::Parts, 500_000),
                 ])
                 .map(|(id, category, mass_g)| ItemDesign {
@@ -2668,7 +2667,7 @@ mod tests {
         ("base/HullPlate", ItemCategoryType::Repair),
         ("base/Medkit", ItemCategoryType::Medical),
         ("base/Rations", ItemCategoryType::Food),
-        ("base/SalvagedParts", ItemCategoryType::Parts),
+        ("base/Frame", ItemCategoryType::Parts),
     ];
 
     const GOODS: [(&str, ItemCategoryType); 7] = [
@@ -2678,7 +2677,7 @@ mod tests {
         ("base/HullPlate", ItemCategoryType::Repair),
         ("base/Medkit", ItemCategoryType::Medical),
         ("base/Rations", ItemCategoryType::Food),
-        ("base/SalvagedParts", ItemCategoryType::Parts),
+        ("base/Frame", ItemCategoryType::Parts),
     ];
 
     #[test]

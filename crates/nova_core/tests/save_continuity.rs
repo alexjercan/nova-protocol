@@ -67,8 +67,8 @@ use nova_interface::{
 };
 use nova_menu::prelude::NewGameScenario;
 use nova_scenario::prelude::{
-    GameScenarios, GameShipDesigns, GameStartRoles, OpenWorldSession, RockDesigns, StationBerth,
-    StationBerthType,
+    AsteroidBody, GameScenarios, GameShipDesigns, GameStartRoles, OpenWorldSession, RockDesigns,
+    RockRefresh, StationBerth, StationBerthType,
 };
 use nova_ship::prelude::{
     live_structure_anchor, owned_station, CargoCanisterTaken, CargoIntakeSectionMarker,
@@ -240,6 +240,10 @@ fn session_saved(app: &App) -> Option<u64> {
 
 /// New Game exactly as Create does it (`nova_menu::world_setup::on_create_world`).
 fn new_game(app: &mut App, worlds: &Path) {
+    new_game_as(app, worlds, SEED, ROLE);
+}
+
+fn new_game_as(app: &mut App, worlds: &Path, seed: u32, role: &str) {
     let world = app.world();
     let generator = NovaLayeredWorld::from_loaded(
         world.resource::<LoadedSectionPacks>(),
@@ -252,18 +256,18 @@ fn new_game(app: &mut App, worlds: &Path) {
         WorldExtentType::Unbounded,
     )
     .expect("the base content builds the generator");
-    let start = starting_station(SEED, &generator).expect("the seed has a start");
+    let start = starting_station(seed, &generator).expect("the seed has a start");
     let (folder, lock) = create_world(worlds, "Continuity").unwrap();
     app.insert_resource(WorldSaveSession::created(
         folder,
         lock,
         "Continuity".to_string(),
-        SEED,
-        ROLE.into(),
+        seed,
+        role.into(),
     ));
     app.insert_resource(OpenWorldSession {
-        seed: SEED,
-        role: ROLE.into(),
+        seed,
+        role: role.into(),
         start,
     });
     hand_off_to_play(app);
@@ -1041,6 +1045,10 @@ fn sorted_list(text: &str) -> String {
 ///   camera first draws it; no sim system reads it.
 /// - `PreviousState<PauseStates>`: the pause state the app left last. Branch
 ///   A paused for its save and B never did; no system reads it.
+/// - [`AsteroidBody`] and [`RockRefresh`]: a drawn marked rock's surface
+///   cache and its refresh debt, rebuilt from the saved marks and field. A
+///   live rock gets them when it is marked; a thawed one draws its first
+///   frame from the prepared mesh and gets them at the next change.
 /// - [`EditorLogFeed`]: the editor's tail of WARN and ERROR log lines. The
 ///   log layer that fills it installs once per process, so only the first
 ///   app this test boots has it.
@@ -1054,6 +1062,8 @@ fn unread(type_id: TypeId) -> bool {
         TypeId::of::<ThawedAfter>(),
         TypeId::of::<bevy::pbr::PreviousGlobalTransform>(),
         TypeId::of::<bevy::state::state::PreviousState<PauseStates>>(),
+        TypeId::of::<AsteroidBody>(),
+        TypeId::of::<RockRefresh>(),
         TypeId::of::<EditorLogFeed>(),
     ]
     .contains(&type_id)
@@ -2909,6 +2919,118 @@ fn player_dock(app: &mut App) -> Option<[String; 4]> {
         ]
         .map(|entity| durable_id(app, entity)),
     )
+}
+
+#[test]
+fn typed_ship_edits_pay_normal_refit_costs_and_load_the_edited_hull() {
+    use nova_gameplay::prelude::{Health, HealthApplyDamage, SectionMarker};
+
+    fn section(app: &mut App, ship: Entity, id: &str) -> Option<Entity> {
+        let world = app.world_mut();
+        world
+            .query_filtered::<(Entity, &ChildOf, &EntityId), With<SectionMarker>>()
+            .iter(world)
+            .find(|(_, parent, found)| parent.parent() == ship && found.0 == id)
+            .map(|(entity, ..)| entity)
+    }
+
+    let root = tempfile::tempdir().unwrap();
+    set_env(root.path());
+    let worlds = root.path().join("worlds");
+    let mut a = boot();
+    new_game_as(&mut a, &worlds, 424242, "base/industrial");
+    update_until(&mut a, "the armed world", |app| {
+        armed(app) && player(app).is_some()
+    });
+    play_to(&mut a, 4.0);
+    let me = player(&mut a).unwrap();
+    let hull_id = durable_id(&a, me);
+    let add = "section @player add plate_0 positive_x base/light_hull_section";
+    refuse_line(&mut a, add, "cheats are not armed");
+    run_line(&mut a, "cheats enable");
+    let cargo = |app: &App, ship: Entity| {
+        (
+            app.world().get::<ShipInventory>(ship).unwrap().clone(),
+            app.world().get::<ShipCredits>(ship).unwrap().0,
+        )
+    };
+    let (before, balance) = cargo(&a, me);
+    let report = run_line(&mut a, add);
+    let id = report.split_whitespace().nth(1).unwrap().to_string();
+    let added = section(&mut a, me, &id).expect("the add is mounted when it answers");
+    let (paid, after) = cargo(&a, me);
+    // A `.nova` section recipe charges its parts and no credits.
+    assert_eq!(balance, after);
+    for item in ["base/Frame", "base/Panel"] {
+        let id = ItemDesignId::from(item);
+        assert_eq!(before.count(&id) - paid.count(&id), 1);
+    }
+    refuse_line(&mut a, add, "Occupied");
+    refuse_line(
+        &mut a,
+        &format!("section @player rebuild {id}"),
+        "SectionNotLost",
+    );
+    assert_eq!(cargo(&a, me), (paid, after));
+
+    // Fixture setup: a normal hit shears off the newly added leaf. The
+    // terminal will not deal a severing hit to the controlled ship.
+    a.world_mut().trigger(HealthApplyDamage {
+        entity: added,
+        source: None,
+        amount: 100.0,
+    });
+    update_until(&mut a, "the hit section is gone", |app| {
+        app.world().get_entity(added).is_err()
+    });
+    assert!(section(&mut a, me, &id).is_none());
+    assert!(player_dock(&mut a).is_some());
+    run_line(&mut a, "give @player base/Frame 1");
+    let (before, balance) = cargo(&a, me);
+    run_line(&mut a, &format!("section @player rebuild {id}"));
+    let rebuilt = section(&mut a, me, &id).expect("the paid rebuild restores the lost id");
+    assert_eq!(a.world().get::<Health>(rebuilt).unwrap().current, 60.0);
+    let (paid, after) = cargo(&a, me);
+    // A `.nova` section recipe charges its parts and no credits.
+    assert_eq!(balance, after);
+    for item in ["base/Frame", "base/Panel"] {
+        let id = ItemDesignId::from(item);
+        assert_eq!(before.count(&id) - paid.count(&id), 1);
+    }
+    refuse_line(&mut a, "ship @player destroy", "controlled hull");
+    refuse_line(
+        &mut a,
+        "section @player damage bridge 1000",
+        "must not sever",
+    );
+    run_line(&mut a, "section @player damage bridge 17");
+    let bridge = section(&mut a, me, "bridge").unwrap();
+    assert_eq!(a.world().get::<Health>(bridge).unwrap().current, 83.0);
+    run_line(&mut a, "flight undock");
+    play(&mut a, 60);
+    let saved = cargo(&a, me);
+    pause(&mut a, true);
+    let saved_at = leave_save(&mut a);
+    drop(a);
+
+    let mut b = boot();
+    load_game(&mut b, &worlds, "continuity");
+    update_until(&mut b, "the edited world resumes", |app| {
+        armed(app)
+            && player(app).is_some()
+            && !app
+                .world()
+                .contains_resource::<nova_world_base::prelude::ResumedWorld>()
+            && play_seconds(app) > saved_at
+    });
+    let me = player(&mut b).unwrap();
+    assert_eq!(durable_id(&b, me), hull_id);
+    let rebuilt = section(&mut b, me, &id).unwrap();
+    let bridge = section(&mut b, me, "bridge").unwrap();
+    assert_eq!(b.world().get::<Health>(rebuilt).unwrap().current, 60.0);
+    assert_eq!(b.world().get::<Health>(bridge).unwrap().current, 83.0);
+    assert_eq!(cargo(&b, me), saved);
+    assert!(b.world().resource::<RunCheats>().is_marked());
 }
 
 #[test]

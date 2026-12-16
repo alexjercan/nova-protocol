@@ -139,6 +139,7 @@ ship frontier/mining_courier {
 start_role frontier/convoy_guard {
   name = "Convoy Guard"
   icon = star
+  difficulty = 1
   description = "Protect the foundry."
   lore = "Escort the belt convoy."
   ship = frontier/mining_courier
@@ -500,7 +501,7 @@ fn a_pure_nova_chapter_plays_on_live_entities() {
     );
     let damage_index = damage_handler_index(app.world());
     let scenario = app.world().resource::<GameScenarios>().0[SCENARIO].clone();
-    let saved = SavedScenario::capture(&scenario, app.world());
+    let saved = SavedScenario::capture(&scenario, app.world(), Default::default());
     assert!(
         saved.spent_global_handlers.contains(&damage_index),
         "the fired once OnDamage handler is not spent: {:?}",

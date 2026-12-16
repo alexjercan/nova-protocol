@@ -1,0 +1,20 @@
+2026-12-16T12:29:16.516205Z DEBUG nova_scenario::mining: pulse_mining_beams: 1940v0 flipped 0 corner(s)
+2026-12-16T12:29:37.657275Z DEBUG nova_scenario::mining: pulse_mining_beams: 1940v0 flipped 6 corner(s)
+2026-12-16T12:29:38.543663Z DEBUG nova_scenario::objects::asteroid_carve: collect_asteroid_remeshes: 1 delivery(s), 1 grid(s), 0 piece(s), 0.03 ms
+2026-12-16T12:29:53.560002Z  INFO nova_scenario::mining: pulse_mining_beams: 1940v0 refused: OffTarget
+2026-12-16T12:30:11.357906Z  INFO nova_scenario::mining: pulse_mining_beams: 1940v0 refused: OffTarget
+2026-12-16T12:30:33.524971Z  INFO nova_scenario::mining: pulse_mining_beams: 1940v0 refused: OffTarget
+2026-12-16T12:30:49.691041Z  INFO nova_scenario::mining: pulse_mining_beams: 1940v0 refused: OffTarget
+2026-12-16T12:31:37.306807Z DEBUG nova_scenario::objects::asteroid_carve: collect_asteroid_remeshes: 1 delivery(s), 1 grid(s), 0 piece(s), 0.02 ms
+2026-12-16T12:31:37.917726Z DEBUG nova_scenario::objects::asteroid_carve: collect_asteroid_remeshes: 1 delivery(s), 1 grid(s), 0 piece(s), 0.07 ms
+2026-12-16T12:31:38.673254Z DEBUG nova_scenario::objects::asteroid_carve: collect_asteroid_remeshes: 1 delivery(s), 1 grid(s), 0 piece(s), 0.02 ms
+2026-12-16T12:31:39.423916Z DEBUG nova_scenario::objects::asteroid_carve: collect_asteroid_remeshes: 1 delivery(s), 1 grid(s), 0 piece(s), 0.02 ms
+2026-12-16T12:31:40.208463Z DEBUG nova_scenario::objects::asteroid_carve: collect_asteroid_remeshes: 1 delivery(s), 1 grid(s), 0 piece(s), 0.02 ms
+2026-12-16T12:31:41.009668Z DEBUG nova_scenario::objects::asteroid_carve: collect_asteroid_remeshes: 1 delivery(s), 1 grid(s), 0 piece(s), 0.03 ms
+2026-12-16T12:31:41.805125Z DEBUG nova_scenario::objects::asteroid_carve: collect_asteroid_remeshes: 1 delivery(s), 1 grid(s), 0 piece(s), 0.02 ms
+2026-12-16T12:31:42.627186Z DEBUG nova_scenario::objects::asteroid_carve: collect_asteroid_remeshes: 1 delivery(s), 1 grid(s), 0 piece(s), 0.02 ms
+2026-12-16T12:31:43.354096Z DEBUG nova_scenario::objects::asteroid_carve: collect_asteroid_remeshes: 1 delivery(s), 1 grid(s), 0 piece(s), 0.02 ms
+2026-12-16T12:31:44.144597Z DEBUG nova_scenario::objects::asteroid_carve: collect_asteroid_remeshes: 1 delivery(s), 1 grid(s), 0 piece(s), 0.02 ms
+2026-12-16T12:31:44.916935Z DEBUG nova_scenario::objects::asteroid_carve: collect_asteroid_remeshes: 1 delivery(s), 1 grid(s), 0 piece(s), 0.02 ms
+2026-12-16T12:31:45.734897Z DEBUG nova_scenario::objects::asteroid_carve: collect_asteroid_remeshes: 1 delivery(s), 1 grid(s), 0 piece(s), 0.06 ms
+2026-12-16T12:31:46.556391Z DEBUG nova_scenario::objects::asteroid_carve: collect_asteroid_remeshes: 1 delivery(s), 1 grid(s), 0 piece(s), 0.02 ms

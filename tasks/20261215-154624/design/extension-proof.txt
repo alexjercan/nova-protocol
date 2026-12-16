@@ -1,0 +1,155 @@
+Planet art extension #871/#872 - measured evidence
+Baseline: 1ed4c5672; local planet_surfaces example changes. Debug feature, Cargo dev profile.
+Runtime: Xvfb :210 (1920x1080), Vulkan RTX 3060 Ti; private profile and null audio from startup.
+Raw inputs: /tmp/claude-1000/planet872/{verify.log,measure.log,run-1/,run-2/}
+Build: nix develop --command cargo build --locked -j 3 --example planet_surfaces --features debug
+
+planet_surfaces --verify
+OCEAN (temperate) seed 7: 87 segments, 151380 faces, facet 12.4 m, liquid 103320 faces 60.9% of area, craters 0, steep 12.8% of land, radius 0.9551..1.0459 (collider 1.0500; -40.4 m..41.3 m from mean, collider +45.0 m), 30.6 MB, digest a8fa0eeda46e0729
+OCEAN (temperate) alternate 8: 87 segments, 151380 faces, facet 12.3 m, liquid 117593 faces 69.8% of area, craters 0, steep 7.1% of land, radius 0.9551..1.0451 (collider 1.0500; -40.4 m..40.6 m from mean, collider +45.0 m), 32.3 MB, digest 7ebb2bbda4e38da4
+  bands temperate seed 7 - deep sea, pale sand, grass plain, forest, rock upland, ice cap; repeat digest identical
+VOLCANIC seed 7: 68 segments, 92480 faces, facet 12.3 m, liquid 16844 faces 8.6% of area, craters 0, steep 15.3% of land, radius 0.9490..1.0491 (collider 1.0600; -35.7 m..34.3 m from mean, collider +42.0 m), 13.1 MB, digest 350203fa2542cae8
+VOLCANIC alternate 8: 68 segments, 92480 faces, facet 12.2 m, liquid 18050 faces 11.2% of area, craters 0, steep 10.4% of land, radius 0.9490..1.0460 (collider 1.0600; -35.7 m..32.2 m from mean, collider +42.0 m), 13.3 MB, digest 0f4dd6be5be671fb
+  bands volcanic seed 7 - lava lake, cinder flat, basalt plain, ash slope, ash peak; repeat digest identical
+BARREN ROCK seed 20260815: 58 segments, 67280 faces, facet 12.4 m, liquid 0 faces 0.0% of area, craters 55, steep 12.4% of land, radius 0.9457..1.0532 (collider 1.0550; -32.6 m..31.9 m from mean, collider +33.0 m), 8.1 MB, digest 9f6f88d8300b692b
+BARREN ROCK alternate 20260816: 58 segments, 67280 faces, facet 12.5 m, liquid 0 faces 0.0% of area, craters 55, steep 14.8% of land, radius 0.9486..1.0529 (collider 1.0550; -30.9 m..31.8 m from mean, collider +33.0 m), 8.1 MB, digest 0a3e67d4467c1480
+  bands barren rock seed 20260815 - shadow plain, regolith, highland, ridge chalk; repeat digest identical
+ICE (ice world) seed 31: 77 segments, 118580 faces, facet 13.2 m, liquid 0 faces 0.0% of area, craters 0, steep 28.7% of land, radius 0.9600..1.0370 (collider 1.0450; -32.0 m..29.6 m from mean, collider +36.0 m), 14.2 MB, digest 9ad42eecffd5ce25
+ICE (ice world) alternate 32: 77 segments, 118580 faces, facet 13.3 m, liquid 0 faces 0.0% of area, craters 0, steep 28.4% of land, radius 0.9600..1.0370 (collider 1.0450; -32.0 m..29.6 m from mean, collider +36.0 m), 14.2 MB, digest cd1045c71caa73af
+  bands ice world seed 31 - dark ice, blue shelf, pressure ridge, frost peak, polar glare; repeat digest identical
+ARID (dust world) seed 19: 82 segments, 134480 faces, facet 12.9 m, liquid 0 faces 0.0% of area, craters 0, steep 31.2% of land, radius 0.9732..1.0448 (collider 1.0500; -22.8 m..38.1 m from mean, collider +42.5 m), 16.1 MB, digest 59dc3847b800578e
+ARID (dust world) alternate 20: 82 segments, 134480 faces, facet 13.0 m, liquid 0 faces 0.0% of area, craters 0, steep 32.4% of land, radius 0.9730..1.0448 (collider 1.0500; -22.9 m..38.1 m from mean, collider +42.5 m), 16.1 MB, digest d54a078e4d25a5cd
+  bands dust world seed 19 - basin floor, ochre plain, pale dust, oxide ridge, dry-ice cap; repeat digest identical
+GAS GIANT (example scale) seed 53: 72 segments, 103680 faces, facet 0.0 m, liquid 0 faces 0.0% of area, craters 0, steep 0.0% of land, radius 0.9820..1.0160 (collider 1.0200; -19.8 m..17.6 m from mean, collider +22.0 m), 2.1 MB, digest 78e8f885030a5f62
+GAS GIANT (example scale) alternate 54: 72 segments, 103680 faces, facet 0.0 m, liquid 0 faces 0.0% of area, craters 0, steep 0.0% of land, radius 0.9820..1.0160 (collider 1.0200; -19.8 m..17.6 m from mean, collider +22.0 m), 2.1 MB, digest e8cf0119871224b3
+  no current equivalent; flight proxy only; repeat digest identical
+
+planet_surfaces --measure
+median [min..max] milliseconds over 7 matched sets, one thread
+OCEAN (temperate) r 900 m: PlanetVisual::build [temperate] 47 [47..48] ms (51 subdivisions, 27042 vertices, 54080 faces) | candidate 101 [99..105] ms (151380 faces, 454140 primary vertices, 103320 liquid faces, 30.6 MB vertex data)
+VOLCANIC r 700 m: PlanetVisual::build [volcanic] 32 [32..32] ms (40 subdivisions, 16812 vertices, 33620 faces) | candidate 68 [68..68] ms (92480 faces, 277440 primary vertices, 16844 liquid faces, 13.1 MB vertex data)
+BARREN ROCK r 600 m: PlanetVisual::build [barren rock] 25 [25..25] ms (34 subdivisions, 12252 vertices, 24500 faces) | candidate 46 [46..48] ms (67280 faces, 201840 primary vertices, 0 liquid faces, 8.1 MB vertex data)
+ICE (ice world) r 800 m: PlanetVisual::build [ice world] 38 [38..38] ms (45 subdivisions, 21162 vertices, 42320 faces) | candidate 116 [114..117] ms (118580 faces, 355740 primary vertices, 0 liquid faces, 14.2 MB vertex data)
+ARID (dust world) r 850 m: PlanetVisual::build [dust world] 42 [41..43] ms (48 subdivisions, 24012 vertices, 48020 faces) | candidate 67 [65..68] ms (134480 faces, 403440 primary vertices, 0 liquid faces, 16.1 MB vertex data)
+GAS GIANT (example scale) r 1100 m: PlanetVisual::build [Greenhouse size-matched proxy, cost only; no visual equivalent] 62 [62..63] ms (61 subdivisions, 38442 vertices, 76880 faces) | candidate 18 [17..19] ms (103680 faces, 51842 primary vertices, 0 liquid faces, 2.1 MB vertex data)
+
+Run 1:
+67 rendered PNGs; 22 matched camera pairs.
+ice far/orbit/near cameras: a39d3168fca988eb 4381d8dfa57f9921 6a99d81f77f0a6f2
+arid far/orbit/near cameras: be95fd75c9d9c4f7 d732ff5bfbc46a88 b7e4535e4c2491ad
+gas far/orbit/near cameras: 587866ab8f365c2c 00767a9cc5ee3767 207edc32f31c6822
+ocean A versus A again: RGB8 differences at 0 of 2073600 pixels
+ice A versus A again: RGB8 differences at 0 of 2073600 pixels
+arid A versus A again: RGB8 differences at 0 of 2073600 pixels
+gas A versus A again: RGB8 differences at 0 of 2073600 pixels
+Trace: opened private null-alsa.conf, connected X11 only to X210; no /dev/snd, PulseAudio, or PipeWire endpoints.
+planet_surfaces::capture: planet_surfaces: baseline assets meshes 222, standard materials 87, liquid materials 2, atmosphere materials 1, planet materials 6, images 188, rss 1264100 kB
+planet_surfaces::capture: planet_surfaces: after toggles and seed swaps meshes 222 -> 222, liquid 2 -> 2, atmosphere 1 -> 1, planet 6 -> 6
+planet_surfaces::capture: planet_surfaces: seed A digests [a8fa0eeda46e0729, 350203fa2542cae8, 9f6f88d8300b692b, 9ad42eecffd5ce25, 59dc3847b800578e, 78e8f885030a5f62]
+planet_surfaces::capture: planet_surfaces: seed B digests [7ebb2bbda4e38da4, 0f4dd6be5be671fb, 0a3e67d4467c1480, cd1045c71caa73af, d54a078e4d25a5cd, e8cf0119871224b3]
+planet_surfaces::capture: planet_surfaces: seed A again digests [a8fa0eeda46e0729, 350203fa2542cae8, 9f6f88d8300b692b, 9ad42eecffd5ce25, 59dc3847b800578e, 78e8f885030a5f62]
+planet_surfaces::capture: planet_surfaces: seed A == A again, every world differs at seed B
+planet_surfaces::capture: planet_surfaces: travel lock Some(2786v0) named Some("barren")
+planet_surfaces::capture: planet_surfaces: orbit 1545 m from the barren centre (912 m over the collider), autopilot Some((Orbit { well: 2786v0, plan: Some(OrbitPlan { radius: 157.90845, normal: Vec3(-0.04867161, 0.9446266, -0.3245175) }) }, Hold))
+nova_autopilot::completion: harness completion: deadline (120s) expired with collectors still pending: ["autopilot"]
+
+Run 2:
+67 rendered PNGs; 22 matched camera pairs.
+ice far/orbit/near cameras: a39d3168fca988eb 4381d8dfa57f9921 6a99d81f77f0a6f2
+arid far/orbit/near cameras: be95fd75c9d9c4f7 d732ff5bfbc46a88 b7e4535e4c2491ad
+gas far/orbit/near cameras: 587866ab8f365c2c 00767a9cc5ee3767 207edc32f31c6822
+ocean A versus A again: RGB8 differences at 0 of 2073600 pixels
+ice A versus A again: RGB8 differences at 0 of 2073600 pixels
+arid A versus A again: RGB8 differences at 1103 of 2073600 pixels
+gas A versus A again: RGB8 differences at 0 of 2073600 pixels
+Trace: opened private null-alsa.conf, connected X11 only to X210; no /dev/snd, PulseAudio, or PipeWire endpoints.
+planet_surfaces::capture: planet_surfaces: baseline assets meshes 222, standard materials 87, liquid materials 2, atmosphere materials 1, planet materials 6, images 188, rss 1144652 kB
+planet_surfaces::capture: planet_surfaces: after toggles and seed swaps meshes 222 -> 222, liquid 2 -> 2, atmosphere 1 -> 1, planet 6 -> 6
+planet_surfaces::capture: planet_surfaces: seed A digests [a8fa0eeda46e0729, 350203fa2542cae8, 9f6f88d8300b692b, 9ad42eecffd5ce25, 59dc3847b800578e, 78e8f885030a5f62]
+planet_surfaces::capture: planet_surfaces: seed B digests [7ebb2bbda4e38da4, 0f4dd6be5be671fb, 0a3e67d4467c1480, cd1045c71caa73af, d54a078e4d25a5cd, e8cf0119871224b3]
+planet_surfaces::capture: planet_surfaces: seed A again digests [a8fa0eeda46e0729, 350203fa2542cae8, 9f6f88d8300b692b, 9ad42eecffd5ce25, 59dc3847b800578e, 78e8f885030a5f62]
+planet_surfaces::capture: planet_surfaces: seed A == A again, every world differs at seed B
+planet_surfaces::capture: planet_surfaces: travel lock Some(2786v0) named Some("barren")
+planet_surfaces::capture: planet_surfaces: orbit 1547 m from the barren centre (914 m over the collider), autopilot Some((Orbit { well: 2786v0, plan: Some(OrbitPlan { radius: 158.09254, normal: Vec3(-0.048671365, 0.94462657, -0.32451758) }) }, Hold))
+planet_surfaces::capture: planet_surfaces: orbit 1578 m from the barren centre (945 m over the collider), autopilot Some((Orbit { well: 2786v0, plan: Some(OrbitPlan { radius: 158.09254, normal: Vec3(-0.048671365, 0.94462657, -0.32451758) }) }, Hold))
+planet_surfaces::capture: planet_surfaces: assets meshes 222 -> 224, standard materials 87 -> 88, liquid 2 -> 2, atmosphere 1 -> 1, planet 6 -> 6, images 188 -> 190, rss 1374760 kB
+2026-12-15T15:14:24.672046Z DEBUG nova_autopilot::completion: harness completion: autopilot done (0 still pending)
+nova_autopilot::completion: harness completion: all collectors done, exiting
+
+Run 1 source frame SHA-256 (PNG, before report resizing):
+ced1fd50ca5272a515b6b2dd1fb1482da0ad82fc2d6f02723772578fb209d0ff arid-chase-candidate.png
+b438ca29df7d7f0c86212d05c984c4b06f7f4ef95db69312aa6ab17d8df95787 arid-far-candidate.png
+3e95a3b6e0f3cf3c9b3695d35e9b9fc9a7be1df4a74fad47114782971cdeaf48 arid-far-current.png
+cf3628dc799324f4230851791bd36036703e5827a6df37e554615d31571ca3ab arid-near-candidate.png
+55e33a9c2e1f73078eb9ff6ecc5cd956ef162c8c23c2db02f0d70246b1a0100f arid-near-current.png
+6f1d86aa1bb1bfbd0b0c3052803a99346c4cfc87811ae71448145823ffb8260b arid-orbit-candidate-again.png
+6f1d86aa1bb1bfbd0b0c3052803a99346c4cfc87811ae71448145823ffb8260b arid-orbit-candidate.png
+d6fa4788b03510f427d891d3a391f1605faa5d6a3c1d9eb059808c68ab9affd8 arid-orbit-current.png
+8ac9f1dc2d7d956b1d8101bd51f86c80c087b4c3cb6951a8c13251cd86091494 arid-orbit-seedb-candidate.png
+1ebde8123c16ad69350431801b65a2a553be5bf052c19d90e5bec84c6bf7cb61 arid-orbit-seedb-current.png
+95d93a5a4b4267653526fed5beed9e77f7f88210952f5c808d503461be9b6ba5 gas-chase-candidate.png
+5c640dc70a08c30ceacc731927a0aa3b6d4463a8a3e7998d1f4abbccafa93bce gas-far-candidate.png
+c4675c90ff041739d675c096f3ead05bc292871968630ed57c12155edd0f5a5b gas-near-candidate.png
+672c51bdfb53a0a1497fcfe9a3b5996f8a230925158c7ed1f61dd65a79f92dcc gas-orbit-candidate-again.png
+672c51bdfb53a0a1497fcfe9a3b5996f8a230925158c7ed1f61dd65a79f92dcc gas-orbit-candidate.png
+46dc627ea2309d51eca88b53daf244fdd7110bbd46a8301c1497ad0de5aa3b3d gas-orbit-seedb-candidate.png
+b702b6e8a2ede73a6452fa51182951b7100383b3e0edab3b15bf29302f4a4fb7 ice-chase-candidate.png
+cf5fd6d8b5d61963213cf27d710fe063af299ec5c0e959a1752c97e25def6e06 ice-far-candidate.png
+0ebd241d33e247f38f29b22eafa31b71475ff5c67f55231889d33a4cf1197db6 ice-far-current.png
+165b43e2a0af6c44d11d04b5528c68ba3a7806830f5ee132bcd22ff8135b582f ice-near-candidate.png
+ad4744b0ee217dc2010ea862c31f58af3e6d82e7f4ece9a3eba13187e6451fb4 ice-near-current.png
+c78c53348e68492a0d18d6f2f5953690fc42dbf5bdfa7762daededa27cf46d8e ice-orbit-candidate-again.png
+c78c53348e68492a0d18d6f2f5953690fc42dbf5bdfa7762daededa27cf46d8e ice-orbit-candidate.png
+482c6ba68d816cc172af3a13fd1fcd0a0a9a5661f8011b85c284f504bcf01bdf ice-orbit-current.png
+ac2ac5e1be49f632d57b0d50b4b542be20bc594043f7043301830f71ab395823 ice-orbit-seedb-candidate.png
+33156d9320c2dc3464166bc9be4c0e2452bb9d25531533968c76b5655e0797ee ice-orbit-seedb-current.png
+
+Standalone browser check (Chromium, separate directory):
+{
+  "320": {
+    "scroll": 320,
+    "client": 320,
+    "ranges": 20,
+    "open": 0,
+    "imgs": 102,
+    "matched": 20,
+    "broken": 0
+  },
+  "1440": {
+    "scroll": 1440,
+    "client": 1440,
+    "ranges": 20,
+    "open": 0,
+    "imgs": 102,
+    "matched": 20,
+    "broken": 0
+  },
+  "range": {
+    "Home": {
+      "value": 0,
+      "text": "Before only"
+    },
+    "ArrowRight": {
+      "value": 5,
+      "text": "5% After"
+    },
+    "End": {
+      "value": 100,
+      "text": "After only"
+    },
+    "ArrowLeft": {
+      "value": 95,
+      "text": "95% After"
+    }
+  },
+  "noJS": {
+    "scroll": 320,
+    "client": 320,
+    "ranges": 0,
+    "open": 20,
+    "imgs": 62,
+    "matched": 20,
+    "broken": 0
+  },
+  "external": []
+}

@@ -1,0 +1,20 @@
+--- 15:07:29 unix peers of game pid: 0
+owner pipewire clients with game pid: 0
+--- 15:08:40 unix peers of game pid: 1
+    * 31224541
+owner pipewire clients with game pid: 0
+--- 15:08:40 unix peers of game pid: 1
+    * 31224541
+owner pipewire clients with game pid: 0
+--- 15:09:36 unix peers of game pid: 1
+    * 31224541
+owner pipewire clients with game pid: 0
+--- 15:10:19 unix peers of game pid: 1
+    * 31224541
+owner pipewire clients with game pid: 0
+--- 15:11:48 unix peers of game pid: 1
+    * 31224541
+owner pipewire clients with game pid: 0
+--- 15:13:48 unix peers of game pid: 1
+    * 31224541
+owner pipewire clients with game pid: 0

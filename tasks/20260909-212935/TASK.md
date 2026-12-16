@@ -1,6 +1,6 @@
 # Steam Coming Soon page with a wishlist button
 
-- STATUS: OPEN
+- STATUS: CLOSED
 - PRIORITY: 40
 - TAGS: v0.14.0, release, distribution, steam
 

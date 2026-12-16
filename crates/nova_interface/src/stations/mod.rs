@@ -54,9 +54,11 @@
 //! | `view` | The list rows and the picked row's detail, read live or frozen. |
 //! | `detail` | The detail panel and its verbs. |
 //! | `credits` | The Credits picker's rules. |
+//! | `observe` | The pane's block of the channel player view, read off what the pane built. |
 
 mod credits;
 mod detail;
+mod observe;
 #[cfg(test)]
 mod tests;
 mod view;
@@ -73,7 +75,7 @@ use nova_ui::{prelude::*, screen::drive_wheel_scroll};
 use nova_world_base::prelude::StationLedgerCommand;
 
 pub use self::view::StationPickType;
-pub(crate) use self::{credits::*, detail::*, view::*};
+pub(crate) use self::{credits::*, detail::*, observe::observe_stations, view::*};
 use crate::{
     deals::DealsRuntime,
     icons::InterfaceIcons,
@@ -309,18 +311,12 @@ pub(crate) fn update_stations_view(
 
 /// One list row: the name and its tags.
 fn spawn_station_row(list: &mut ChildSpawnerCommands, row: &StationRowView, picked: bool) {
-    let mut tags = Vec::new();
-    if row.docked {
-        tags.push((
-            "Docked".to_string(),
-            nova_ui::theme::UiColorType::TextSecondary,
-        ));
-    }
-    if matches!(row.pick, StationPickType::Owned(_)) {
-        tags.push(("Owned".to_string(), nova_ui::theme::UiColorType::Nav));
-    }
+    let tags = row_tags(row)
+        .into_iter()
+        .map(|(word, tone)| (word.to_string(), tone))
+        .collect();
     let mut entity = list.spawn((
-        Name::new(format!("{STATIONS_ROW_PREFIX}{}", row.name)),
+        Name::new(row_name(row)),
         StationsRow(row.pick.clone()),
         list_row(),
         Button,
@@ -336,6 +332,30 @@ fn spawn_station_row(list: &mut ChildSpawnerCommands, row: &StationRowView, pick
             lines.spawn(list_row_title(&row.name, tags));
         });
     });
+}
+
+/// The `Name` of the list row of `row`: [`STATIONS_ROW_PREFIX`] and the
+/// station's name.
+pub(crate) fn row_name(row: &StationRowView) -> String {
+    format!("{STATIONS_ROW_PREFIX}{}", row.name)
+}
+
+/// The tags after a row's name and their tones: `Docked` for the docked
+/// station, then `Owned` for an owned one.
+pub(crate) fn row_tags(row: &StationRowView) -> Vec<(&'static str, nova_ui::theme::UiColorType)> {
+    [
+        (
+            row.docked,
+            ("Docked", nova_ui::theme::UiColorType::TextSecondary),
+        ),
+        (
+            matches!(row.pick, StationPickType::Owned(_)),
+            ("Owned", nova_ui::theme::UiColorType::Nav),
+        ),
+    ]
+    .into_iter()
+    .filter_map(|(shows, tag)| shows.then_some(tag))
+    .collect()
 }
 
 /// Pick the clicked row.

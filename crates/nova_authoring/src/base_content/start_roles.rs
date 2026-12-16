@@ -21,7 +21,9 @@
 use nova_gameplay::prelude::{
     ItemDesignId, ResearchNodeDesignId, RoleIconType, ShipInventoryStock,
 };
-use nova_scenario::prelude::{RoleGoal, RoleGoalStep, StartKit, StartRole};
+use nova_scenario::prelude::{
+    RoleGoal, RoleGoalStep, StartKit, StartRole, StartRoleDifficultyType,
+};
 
 use super::{
     items::{FRAME, PANEL, REPAIR_KIT},
@@ -57,14 +59,18 @@ fn charter(title: &str, job: &str) -> RoleGoal {
     }
 }
 
+/// Every shipped start role, in the order a picker lists them: by
+/// difficulty, one star to three.
 pub(crate) fn start_role_catalog() -> Vec<StartRole> {
     vec![
         role(
             "base/industrial",
             "Industrial",
             RoleIconType::Drill,
+            StartRoleDifficultyType::One,
             "A mining tug with a bow mining beam and a cargo intake, unarmed. Cut ore from \
-             rocks and sell it.",
+             rocks and sell it. Use the fitted mining beam to supply ore for raw-material \
+             Delivery jobs.",
             MINING_TUG_SHIP_ID,
             2_200,
             &[
@@ -80,30 +86,12 @@ pub(crate) fn start_role_catalog() -> Vec<StartRole> {
              it pays.",
         ),
         role(
-            "base/scavenger",
-            "Scavenger",
-            RoleIconType::Claw,
-            "A salvage hauler with the largest start cargo space, a cargo intake, a bow mining \
-             beam and one point-defense mount. Pick wrecks clean and sell what you take.",
-            SALVAGE_HAULER_SHIP_ID,
-            1_500,
-            &[
-                (PDC_ROUND, 3_000),
-                (HULL_PLATE, 10),
-                (FRAME, 1),
-                (PANEL, 2),
-                (REPAIR_KIT, 3),
-            ],
-            charter("A salvage run", "base/salvage_run"),
-            &["base/refit_cost_1"],
-            "Every fight leaves wrecks behind. Scavengers take what still has a price.",
-        ),
-        role(
             "base/transport",
             "Transport",
             RoleIconType::Container,
+            StartRoleDifficultyType::One,
             "A light freighter with a boxy cargo space, five thrusters and no weapons. Buy cargo at \
-             one station and sell it at another.",
+             one station and sell it at another. Hand in three freight Delivery jobs.",
             LIGHT_FREIGHTER_SHIP_ID,
             2_200,
             &[
@@ -120,11 +108,33 @@ pub(crate) fn start_role_catalog() -> Vec<StartRole> {
              between stations.",
         ),
         role(
+            "base/scavenger",
+            "Scavenger",
+            RoleIconType::Claw,
+            StartRoleDifficultyType::One,
+            "A salvage hauler with the largest start cargo space, a cargo intake, a bow mining \
+             beam and one point-defense mount. Pick wrecks clean and sell what you take. Hand \
+             in three Salvage jobs; loose salvage sales do not count.",
+            SALVAGE_HAULER_SHIP_ID,
+            1_500,
+            &[
+                (PDC_ROUND, 3_000),
+                (HULL_PLATE, 10),
+                (FRAME, 1),
+                (PANEL, 2),
+                (REPAIR_KIT, 3),
+            ],
+            charter("A salvage run", "base/salvage_run"),
+            &["base/refit_cost_1"],
+            "Every fight leaves wrecks behind. Scavengers take what still has a price.",
+        ),
+        role(
             "base/bounty_hunter",
             "Bounty Hunter",
             RoleIconType::Star,
+            StartRoleDifficultyType::Two,
             "An interceptor with two point-defense mounts. Hunt armed ships for the price \
-             on them.",
+             on them. Hand in bounties on three distinct ships.",
             INTERCEPTOR_SHIP_ID,
             1_800,
             &[
@@ -142,8 +152,10 @@ pub(crate) fn start_role_catalog() -> Vec<StartRole> {
             "base/military",
             "Military",
             RoleIconType::Shield,
+            StartRoleDifficultyType::Two,
             "A patrol picket with two point-defense mounts and a torpedo bay on light \
-             plate. Answer distress calls and escort haulers past the raiders.",
+             plate. Answer distress calls and escort haulers past the raiders. Your starting kit \
+             has just two torpedoes for the fitted bay.",
             PATROL_PICKET_SHIP_ID,
             1_800,
             &[
@@ -162,8 +174,9 @@ pub(crate) fn start_role_catalog() -> Vec<StartRole> {
             "base/pirate",
             "Pirate",
             RoleIconType::Blades,
+            StartRoleDifficultyType::Three,
             "A raider with two point-defense mounts. Attack cargo ships and take their \
-             cargo.",
+             cargo. Neutralize three ships; taking cargo alone does not count.",
             RAIDER_SHIP_ID,
             1_800,
             &[
@@ -180,9 +193,8 @@ pub(crate) fn start_role_catalog() -> Vec<StartRole> {
     ]
 }
 
-/// One role drawn as `icon`: `hull` with a kit of `credits` and `stock`,
-/// with its charter `goal` and its research
-/// `grants`.
+/// One role drawn as `icon` and rated `difficulty`: `hull` with a kit of
+/// `credits` and `stock`, with its charter `goal` and its research `grants`.
 #[expect(
     clippy::too_many_arguments,
     reason = "one row of the role table; every field is authored here"
@@ -191,6 +203,7 @@ fn role(
     id: &str,
     name: &str,
     icon: RoleIconType,
+    difficulty: StartRoleDifficultyType,
     about: &str,
     hull: &str,
     credits: u32,
@@ -203,6 +216,7 @@ fn role(
         id: id.into(),
         name: name.to_string(),
         icon,
+        difficulty,
         about: about.to_string(),
         hull: hull.into(),
         // A `.nova` hull carries no style: the role names the one its block

@@ -205,7 +205,7 @@ pub(super) fn prototypes(meshes: &BaseContentAssets) -> Vec<SectionConfig> {
                 id: CAPITAL_BULKHEAD_SECTION_ID.to_string(),
                 damage_effects: DamageEffects(vec![DamageEffect::Cracks]),
                 name: "Capital Bulkhead".to_string(),
-                description: "A reinforced hull section at half again the health and mass."
+                description: "A reinforced hull section at half again the integrity and mass."
                     .to_string(),
                 health: 300.0,
                 density: 1.5,

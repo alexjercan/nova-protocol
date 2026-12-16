@@ -88,7 +88,7 @@ const TRADER_HULL: &str = "base/light_freighter";
 /// The item the trade moves: home holds [`HOME_STOCK`] and keeps
 /// [`HOME_KEEPS`], so the surplus is their difference; the market keeps
 /// [`MARKET_KEEPS`], so it takes up to three times that.
-const TRADE_ITEM: &str = "base/SalvagedParts";
+const TRADE_ITEM: &str = "base/Frame";
 const HOME_STOCK: u32 = 10;
 const HOME_KEEPS: u32 = 4;
 const MARKET_KEEPS: u32 = 4;

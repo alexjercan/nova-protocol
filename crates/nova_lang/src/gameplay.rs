@@ -27,6 +27,8 @@ pub struct CompiledGameplay {
     pub salvage: SalvageConsts,
     /// Cargo capacity and advancement scaling constants.
     pub cargo_consts: CargoConsts,
+    /// Refurbishment commissioning parts, span cleared.
+    pub refurbishment: Option<RefurbishmentConsts>,
     /// Hull repair rules by target pattern.
     pub hull_repairs: BTreeMap<IdPattern, HullRepairDecl>,
     /// Items by id, descriptions emptied.
@@ -66,6 +68,7 @@ impl CompiledWorld {
             pricing: self.pricing.clone(),
             salvage: self.salvage.clone(),
             cargo_consts: self.cargo_consts.clone(),
+            refurbishment: self.refurbishment.as_ref().map(refurbishment),
             hull_repairs: each(&self.hull_repairs, hull_repair),
             items: each(&self.items, item),
             sections: each(&self.sections, section),
@@ -153,6 +156,13 @@ fn handler(handler: &EventHandler) -> EventHandler {
         filters: filters.iter().map(call).collect(),
         actions: actions.iter().map(call).collect(),
         span: Span::default(),
+    }
+}
+
+fn refurbishment(consts: &RefurbishmentConsts) -> RefurbishmentConsts {
+    RefurbishmentConsts {
+        span: Span::default(),
+        ..consts.clone()
     }
 }
 
@@ -310,6 +320,7 @@ fn start_role(decl: &StartRoleDecl) -> StartRoleDecl {
         id: _,
         name: _,
         icon: _,
+        difficulty: _,
         description: _,
         lore: _,
         ship: _,

@@ -214,7 +214,7 @@ pub(crate) fn research_node_catalog() -> Vec<ResearchNodeDesign> {
         },
         Node {
             id: "base/ammo_time_1",
-            name: "Ammo time I",
+            name: "Ammo Craft Speed I",
             about: "Ammo recipes run faster in Production slots.",
             needs: &["base/pdc_ammo"],
             units: 15,
@@ -418,7 +418,7 @@ pub(crate) fn research_node_catalog() -> Vec<ResearchNodeDesign> {
         Node {
             id: "base/storage_1",
             name: "Storage I",
-            about: "This station's storage holds more.",
+            about: "Adds 25% of base Storage capacity at every station you own.",
             needs: &["base/t2_metallurgy"],
             units: 25,
             unit_secs: 30.0,
@@ -465,7 +465,7 @@ pub(crate) fn research_node_catalog() -> Vec<ResearchNodeDesign> {
         Node {
             id: "base/capital_hulls",
             name: "Capital hulls",
-            about: "The Capital Bulkhead: reinforced plate at half again the health and mass.",
+            about: "The Capital Bulkhead: reinforced plate at half again the integrity and mass.",
             needs: &["base/capital_thrust"],
             units: 25,
             unit_secs: 48.0,
@@ -486,7 +486,7 @@ pub(crate) fn research_node_catalog() -> Vec<ResearchNodeDesign> {
         },
         Node {
             id: "base/ammo_time_2",
-            name: "Ammo time II",
+            name: "Ammo Craft Speed II",
             about: "Ammo recipes run faster again in Production slots.",
             needs: &["base/t3_composites", "base/ammo_time_1"],
             units: 25,
@@ -546,7 +546,7 @@ pub(crate) fn research_node_catalog() -> Vec<ResearchNodeDesign> {
         },
         Node {
             id: "base/ammo_time_3",
-            name: "Ammo time III+",
+            name: "Ammo Craft Speed III+",
             about: "Each level closes a twentieth of the gap to the 40% floor of ammo recipe \
                     time in Production slots.",
             needs: &["base/ammo_time_2"],
@@ -559,7 +559,7 @@ pub(crate) fn research_node_catalog() -> Vec<ResearchNodeDesign> {
         Node {
             id: "base/storage_2",
             name: "Storage II",
-            about: "This station's storage holds a quarter more again.",
+            about: "Adds another 25% of base Storage capacity at every station you own.",
             needs: &["base/t3_composites", "base/storage_1"],
             units: 25,
             unit_secs: 45.0,
@@ -570,7 +570,7 @@ pub(crate) fn research_node_catalog() -> Vec<ResearchNodeDesign> {
         Node {
             id: "base/storage_3",
             name: "Storage III+",
-            about: "Each level adds a twentieth of this station's base storage.",
+            about: "Each level adds 5% of base Storage capacity at every station you own.",
             needs: &["base/storage_2"],
             units: 30,
             unit_secs: 60.0,

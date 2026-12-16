@@ -591,46 +591,46 @@ pub fn block_header(title: impl Into<String>, count: impl Into<String>) -> impl 
 
 /// Spawn a [`block_header`] for `title` and `count` into `parent`, and fill
 /// its [`BlockHead`] slot with `slot`: a label, a select, a verb.
-pub fn spawn_block_header(
-    parent: &mut ChildSpawnerCommands,
+pub fn spawn_block_header<'a>(
+    parent: &'a mut ChildSpawnerCommands,
     title: impl Into<String>,
     count: impl Into<String>,
     slot: impl FnOnce(&mut ChildSpawnerCommands),
-) {
-    parent
-        .spawn(Node {
-            flex_direction: FlexDirection::Row,
-            align_items: AlignItems::Center,
-            column_gap: px(GAP),
-            min_height: px(ROW_H),
-            flex_shrink: 0.0,
-            ..default()
-        })
-        .with_children(|head| {
-            head.spawn((
-                BlockTitle,
-                text(title, TextRole::Heading),
-                TextLayout::new(Justify::Left, LineBreak::NoWrap),
-                Pickable::IGNORE,
-            ));
-            head.spawn((
-                BlockCount,
-                text(count, TextRole::Label),
-                TextLayout::new(Justify::Left, LineBreak::NoWrap),
-                Pickable::IGNORE,
-            ));
-            head.spawn((
-                BlockHead,
-                Node {
-                    flex_grow: 1.0,
-                    justify_content: JustifyContent::FlexEnd,
-                    align_items: AlignItems::Center,
-                    column_gap: px(GAP_S),
-                    ..default()
-                },
-            ))
-            .with_children(slot);
-        });
+) -> EntityCommands<'a> {
+    let mut row = parent.spawn(Node {
+        flex_direction: FlexDirection::Row,
+        align_items: AlignItems::Center,
+        column_gap: px(GAP),
+        min_height: px(ROW_H),
+        flex_shrink: 0.0,
+        ..default()
+    });
+    row.with_children(|head| {
+        head.spawn((
+            BlockTitle,
+            text(title, TextRole::Heading),
+            TextLayout::new(Justify::Left, LineBreak::NoWrap),
+            Pickable::IGNORE,
+        ));
+        head.spawn((
+            BlockCount,
+            text(count, TextRole::Label),
+            TextLayout::new(Justify::Left, LineBreak::NoWrap),
+            Pickable::IGNORE,
+        ));
+        head.spawn((
+            BlockHead,
+            Node {
+                flex_grow: 1.0,
+                justify_content: JustifyContent::FlexEnd,
+                align_items: AlignItems::Center,
+                column_gap: px(GAP_S),
+                ..default()
+            },
+        ))
+        .with_children(slot);
+    });
+    row
 }
 
 /// The left margin of a [`head_label`]: a label starts a group in a head

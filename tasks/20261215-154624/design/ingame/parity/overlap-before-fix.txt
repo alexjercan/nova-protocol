@@ -1,0 +1,4 @@
+test objects::asteroid_body::tests::marks_draw_their_craters_inside_the_hole_they_carve ... FAILED
+thread 'objects::asteroid_body::tests::marks_draw_their_craters_inside_the_hole_they_carve' (1998675) panicked at crates/nova_scenario/src/objects/asteroid_body.rs:1286:17:
+2 mark(s): [-0.053548794, 0, 1.3749614] sinks outside every mark's sphere
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 650 filtered out; finished in 0.04s

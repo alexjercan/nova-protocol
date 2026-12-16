@@ -27,9 +27,11 @@
 //! | `view` | The rows, the filter, the sort, the pick and the detail values. |
 //! | `detail` | The picked civilization's detail panel and its verb. |
 //! | `ceasefire` | The Ceasefire action. |
+//! | `observe` | The pane's block of the channel player view, read off what the pane built. |
 
 mod ceasefire;
 mod detail;
+mod observe;
 #[cfg(test)]
 mod tests;
 mod view;
@@ -43,7 +45,7 @@ use nova_sound::prelude::*;
 use nova_ui::{prelude::*, screen::drive_wheel_scroll, theme::UiColorType};
 
 pub use self::ceasefire::CeasefireCommand;
-pub(crate) use self::{ceasefire::*, detail::*, view::*};
+pub(crate) use self::{ceasefire::*, detail::*, observe::observe_factions, view::*};
 use crate::{pane::ActionCue, stations::relation_tag};
 
 /// Glob-import surface: `use nova_interface::factions::prelude::*`.
@@ -308,7 +310,7 @@ fn spawn_head_slot(slot: &mut ChildSpawnerCommands, filter: FactionsFilter) {
     slot.spawn(segmented_container()).with_children(|seg| {
         for (relation, label) in FactionsFilter::OPTIONS {
             let mut option = seg.spawn((
-                Name::new(format!("{FACTIONS_RELATION_PREFIX}{label}")),
+                Name::new(relation_option_name(label)),
                 segmented_option_fit(label),
                 ButtonCueType::Owned,
             ));
@@ -359,10 +361,31 @@ fn cell_figure(value: String, unit: &str) -> impl Bundle {
     )
 }
 
+/// The `Name` of the Relation filter option `label`.
+pub(crate) fn relation_option_name(label: &str) -> String {
+    format!("{FACTIONS_RELATION_PREFIX}{label}")
+}
+
+/// The `Name` of `row`'s table row.
+pub(crate) fn row_name(row: &FactionRow) -> String {
+    format!("{FACTIONS_ROW_PREFIX}{}", row.name)
+}
+
+/// The Adv cell's figure and unit.
+pub(crate) fn adv_cell(row: &FactionRow) -> (String, &'static str) {
+    (row.advancement.to_string(), "%")
+}
+
+/// A Ceasefire price's figure and unit, in the table's Ceasefire cell and
+/// the detail's price line.
+pub(crate) fn price_cell(ceasefire: &CeasefireView) -> (String, &'static str) {
+    (cr_digits(u64::from(ceasefire.price)), "cr")
+}
+
 /// One table row: a cell per column.
 fn spawn_table_row(table: &mut ChildSpawnerCommands, row: &FactionRow, picked: bool) {
     let mut entity = table.spawn((
-        Name::new(format!("{FACTIONS_ROW_PREFIX}{}", row.name)),
+        Name::new(row_name(row)),
         FactionsRow(row.civilization),
         table_row(),
         ButtonCueType::Owned,
@@ -380,24 +403,23 @@ fn spawn_table_row(table: &mut ChildSpawnerCommands, row: &FactionRow, picked: b
             let (word, tone) = relation_tag(row.relation);
             cell.spawn(tag(word, tone));
         });
-        cells
-            .spawn(table_cell(&cols[2]))
-            .with_children(|cell| match row.clears {
-                ClearsType::Nothing => {
-                    cell.spawn(cell_text("-", CellInkType::Dim));
-                }
-                clears => {
-                    cell.spawn(cell_text(clears.text(), CellInkType::Body));
-                }
-            });
-        cells
-            .spawn(table_cell(&cols[3]))
-            .with_child(cell_figure(row.advancement.to_string(), "%"));
+        cells.spawn(table_cell(&cols[2])).with_children(|cell| {
+            let ink = match row.clears {
+                ClearsType::Nothing => CellInkType::Dim,
+                ClearsType::Left(_) | ClearsType::Never => CellInkType::Body,
+            };
+            cell.spawn(cell_text(row.clears.text(), ink));
+        });
+        cells.spawn(table_cell(&cols[3])).with_children(|cell| {
+            let (figure, unit) = adv_cell(row);
+            cell.spawn(cell_figure(figure, unit));
+        });
         cells
             .spawn(table_cell(&cols[4]))
             .with_children(|cell| match &row.ceasefire {
                 Some(ceasefire) => {
-                    cell.spawn(cell_figure(cr_digits(u64::from(ceasefire.price)), "cr"));
+                    let (figure, unit) = price_cell(ceasefire);
+                    cell.spawn(cell_figure(figure, unit));
                 }
                 None => {
                     cell.spawn(cell_text("-", CellInkType::Dim));

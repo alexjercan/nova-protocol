@@ -26,13 +26,14 @@ pub fn status(world: &mut World) -> CommandResult {
         .copied()
         .unwrap_or_default();
     let ships = lookup::ships(world).len();
+    let scope = lookup::hull_scope(world);
     let objectives = world
         .get_resource::<GameObjectives>()
         .map_or(0, |objectives| objectives.objectives.len());
     let line = world_line(world);
     CommandResult::ok("status", CLASS, line.clone()).with_rows(vec![
         TerminalRow::info(format!("WORLD ........ {line}")),
-        TerminalRow::output(format!("SHIPS ........ {ships} live")),
+        TerminalRow::output(format!("SHIPS ........ {ships} {scope}")),
         TerminalRow::output(format!("OBJECTIVES ... {objectives} open")),
         TerminalRow::output(format!("CHEATS ....... {}", cheats.banner())),
     ])
@@ -63,12 +64,13 @@ pub fn scenario(world: &mut World) -> CommandResult {
     ])
 }
 
-/// `ships`: every live hull, stations included, by id.
+/// `ships`: every live hull a command may name, stations included, by id.
 pub fn ships(world: &mut World) -> CommandResult {
     let ships = lookup::ships(world);
+    let scope = lookup::hull_scope(world);
     if ships.is_empty() {
-        return CommandResult::ok("ships", CLASS, "no ships are live")
-            .with_rows(vec![TerminalRow::warn("No ships are live.")]);
+        return CommandResult::ok("ships", CLASS, format!("no ships are {scope}"))
+            .with_rows(vec![TerminalRow::warn(format!("No ships are {scope}."))]);
     }
     let rows = ships
         .iter()
@@ -97,16 +99,17 @@ pub fn ships(world: &mut World) -> CommandResult {
             ]
         })
         .collect();
-    CommandResult::ok("ships", CLASS, format!("{} live", ships.len()))
-        .with_rows(table(&["ID", "KIND", "SIDE", "HULL", "CONTROL"], rows))
+    CommandResult::ok("ships", CLASS, format!("{} {scope}", ships.len()))
+        .with_rows(table(&["ID", "KIND", "SIDE", "INTEGRITY", "CONTROL"], rows))
 }
 
-/// `stations`: every live station by id.
+/// `stations`: every live station a command may name, by id.
 pub fn stations(world: &mut World) -> CommandResult {
     let stations = lookup::stations(world);
+    let scope = lookup::hull_scope(world);
     if stations.is_empty() {
-        return CommandResult::ok("stations", CLASS, "no stations are live")
-            .with_rows(vec![TerminalRow::warn("No stations are live.")]);
+        return CommandResult::ok("stations", CLASS, format!("no stations are {scope}"))
+            .with_rows(vec![TerminalRow::warn(format!("No stations are {scope}."))]);
     }
     let rows = stations
         .iter()
@@ -121,11 +124,13 @@ pub fn stations(world: &mut World) -> CommandResult {
             ]
         })
         .collect();
-    CommandResult::ok("stations", CLASS, format!("{} live", stations.len()))
-        .with_rows(table(&["ID", "SIDE", "HULL", "ADVANCEMENT", "STATE"], rows))
+    CommandResult::ok("stations", CLASS, format!("{} {scope}", stations.len())).with_rows(table(
+        &["ID", "SIDE", "INTEGRITY", "ADVANCEMENT", "STATE"],
+        rows,
+    ))
 }
 
-/// `station <station>`: one station's identity, hull, advancement and state.
+/// `station <station>`: one station's identity, integrity, advancement and state.
 pub fn station(world: &mut World, id: &str) -> Resolved {
     let entity = lookup::station(world, id).or_error("station", CLASS)?;
     let id = &lookup::ship_id(world, entity);
@@ -139,7 +144,7 @@ pub fn station(world: &mut World, id: &str) -> Resolved {
                 TerminalRow::output(format!("NAME ......... {}", name_line(entity, id))),
                 TerminalRow::output(format!("SIDE ......... {}", allegiance_label(entity))),
                 TerminalRow::output(format!(
-                    "HULL ......... {}",
+                    "INTEGRITY .... {}",
                     health_line(entity.get::<Health>())
                 )),
                 TerminalRow::output(format!("SECTIONS ..... {sections}")),
@@ -309,7 +314,7 @@ pub fn research(world: &mut World, node: Option<&str>) -> CommandResult {
                 units_line(tree, research, node)
             )),
             TerminalRow::output(format!("NEEDS ........ {}", list_or_dash(&needs))),
-            TerminalRow::output(format!("ABOUT ........ {}", node.about)),
+            TerminalRow::output(format!("ABOUT ........ {}", node.description())),
         ]);
     }
     let held = tree.iter().filter(|node| research.holds(&node.id)).count();
@@ -417,7 +422,7 @@ pub fn encounters(world: &mut World) -> CommandResult {
         .with_rows(table(&["ID", "KIND", "STATE"], rows))
 }
 
-/// `ship <ship>`: one hull's identity, allegiance, hull and magazines.
+/// `ship <ship>`: one hull's identity, allegiance, integrity and magazines.
 pub fn ship(world: &mut World, id: &str) -> Resolved {
     let entity = lookup::ship(world, id).or_error("ship", CLASS)?;
     let id = &lookup::ship_id(world, entity);
@@ -430,7 +435,7 @@ pub fn ship(world: &mut World, id: &str) -> Resolved {
             TerminalRow::output(format!("NAME ......... {}", name_line(entity, id))),
             TerminalRow::output(format!("SIDE ......... {}", allegiance_label(entity))),
             TerminalRow::output(format!(
-                "HULL ......... {}",
+                "INTEGRITY .... {}",
                 health_line(entity.get::<Health>())
             )),
             TerminalRow::output(format!("SECTIONS ..... {sections}")),
@@ -660,7 +665,8 @@ pub fn cheats_status(world: &mut World) -> CommandResult {
         .get_resource::<RunCheats>()
         .copied()
         .unwrap_or_default();
-    CommandResult::ok("cheats status", CLASS, cheats.banner()).with_rows(vec![
+    let locked = world.contains_resource::<CheatsLockedAtLaunch>();
+    let mut rows = vec![
         TerminalRow::output(format!(
             "ARMED ........ {}",
             if cheats.is_armed() { "yes" } else { "no" }
@@ -680,11 +686,17 @@ pub fn cheats_status(world: &mut World) -> CommandResult {
                 }
             ),
         ),
-    ])
+    ];
+    if locked {
+        rows.push(TerminalRow::warn(
+            "LOCKED ....... this session refuses cheats - launch with --cheats",
+        ));
+    }
+    CommandResult::ok("cheats status", CLASS, cheats.banner()).with_rows(rows)
 }
 
 /// Rows under a header, every column padded to its widest cell.
-fn table(header: &[&str], rows: Vec<Vec<String>>) -> Vec<TerminalRow> {
+pub(crate) fn table(header: &[&str], rows: Vec<Vec<String>>) -> Vec<TerminalRow> {
     let width = |column: usize| {
         rows.iter()
             .map(|row| row[column].len())
@@ -709,10 +721,11 @@ fn table(header: &[&str], rows: Vec<Vec<String>>) -> Vec<TerminalRow> {
     lines
 }
 
-/// What a root is called, or its id when it has no name.
+/// What a root is called, its [`ContactName`], or its id when it has no
+/// name.
 fn name_line(root: EntityRef, id: &str) -> String {
-    root.get::<Name>()
-        .map_or_else(|| id.to_string(), ToString::to_string)
+    ContactName::of(root.get::<Name>(), root.get::<HullIdentity>())
+        .map_or_else(|| id.to_string(), |name| name.to_string())
 }
 
 /// One section's listing line: kind, integrity and magazine.
@@ -812,7 +825,7 @@ mod tests {
     /// The `ships` columns come from the hull's own state: a Switch moves
     /// `@player` and nothing else, and a station is told from a ship.
     #[test]
-    fn ships_names_kind_side_hull_and_control_per_column() {
+    fn ships_names_kind_side_integrity_and_control_per_column() {
         let mut world = World::new();
         let player = world
             .spawn((
@@ -846,10 +859,10 @@ mod tests {
         assert_eq!(
             lines(&mut world),
             [
-                "  ID            KIND     SIDE    HULL     CONTROL",
-                "  owned_hull_0  ship     player  450/500  @player",
-                "  raider        ship     enemy   -        -",
-                "  yard          station  player  -        owned",
+                "  ID            KIND     SIDE    INTEGRITY  CONTROL",
+                "  owned_hull_0  ship     player  450/500    @player",
+                "  raider        ship     enemy   -          -",
+                "  yard          station  player  -          owned",
             ]
         );
 
@@ -861,10 +874,10 @@ mod tests {
         assert_eq!(
             lines(&mut world),
             [
-                "  ID            KIND     SIDE    HULL     CONTROL",
-                "  owned_hull_0  ship     player  450/500  owned",
-                "  raider        ship     enemy   -        -",
-                "  yard          station  player  -        @player",
+                "  ID            KIND     SIDE    INTEGRITY  CONTROL",
+                "  owned_hull_0  ship     player  450/500    owned",
+                "  raider        ship     enemy   -          -",
+                "  yard          station  player  -          @player",
             ]
         );
     }

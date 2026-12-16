@@ -4,10 +4,10 @@
 //! Three hulls, at rest, start docked as one assembly:
 //!
 //! - **Tender**, the player: hull plates and rations in the hold, 500 cr;
-//! - **Depot**, a station hub with a port at each end: rations and salvaged
-//!   parts for sale, empty storage;
+//! - **Depot**, a station hub with a port at each end: rations and frames
+//!   for sale, empty storage;
 //! - **Hauler**, the player's own ship on the Depot's far port: hull plates
-//!   and salvaged parts in its hold.
+//!   and frames in its hold.
 //!
 //! THE DEPOT IS DISCLOSED FIXTURE STATE: a moored spar from
 //! `shared/docking_pair.rs` with a second port, marked as the shipped
@@ -102,9 +102,9 @@ const HAULER_POSITION: Meters3 = Meters3::new(0.0, 0.0, -110.0);
 /// What each hull carries at spawn, and its credits.
 const TENDER_STOCK: &[(&str, u32)] = &[("base/HullPlate", 6), ("base/Rations", 2)];
 const TENDER_CREDITS: u32 = 500;
-const DEPOT_STOCK: &[(&str, u32)] = &[("base/Rations", 10), ("base/SalvagedParts", 2)];
+const DEPOT_STOCK: &[(&str, u32)] = &[("base/Rations", 10), ("base/Frame", 2)];
 const DEPOT_CREDITS: u32 = 5_000;
-const HAULER_STOCK: &[(&str, u32)] = &[("base/HullPlate", 4), ("base/SalvagedParts", 1)];
+const HAULER_STOCK: &[(&str, u32)] = &[("base/HullPlate", 4), ("base/Frame", 1)];
 
 fn main() -> bevy::app::AppExit {
     let _ = Cli::parse();
@@ -440,21 +440,17 @@ struct QuickMoveLog {
     before: Snapshot,
 }
 
-/// The item and the column a row's name holds: `InventoryRow<side><item>`,
-/// where an own hold's side is `Hold(<entity>)`.
+/// The item and the column a row's name holds: `InventoryRow<side><item>`.
 fn row_parts(name: &str) -> Option<(&'static str, &str)> {
     let rest = name.strip_prefix("InventoryRow")?;
-    for (prefix, side) in [
+    [
         ("Own", "your hold"),
         ("Partner", "the station"),
         ("Storage", "storage"),
-    ] {
-        if let Some(item) = rest.strip_prefix(prefix) {
-            return Some((side, item));
-        }
-    }
-    let item = rest.strip_prefix("Hold(")?.split_once(')')?.1;
-    Some(("an own hold", item))
+        ("Hold", "an own hold"),
+    ]
+    .into_iter()
+    .find_map(|(prefix, side)| Some((side, rest.strip_prefix(prefix)?)))
 }
 
 /// Note the row a click picks, and a press of the detail's verb on it.
@@ -666,13 +662,9 @@ mod smoke {
         info!("storage_quick_loop: PASS {stage} {got:?}");
     }
 
-    /// The Hauler's hull plate row: an own hold's row is named by its ship.
-    fn hauler_row(world: &mut World) -> String {
-        let hauler = ship(world, HAULER_ID);
-        format!(
-            "InventoryRowHold({hauler:?}){}",
-            ItemDesignId::from("base/HullPlate")
-        )
+    /// The Hauler's hull plate row: the Target shows one own hold at a time.
+    fn hauler_row() -> String {
+        format!("InventoryRowHold{}", ItemDesignId::from("base/HullPlate"))
     }
 
     /// Open the Target select and pick its option `label`.
@@ -698,15 +690,11 @@ mod smoke {
             .add()
     }
 
-    /// `AutopilotPlugin::click_named` on the Hauler's row, whose name holds
-    /// an entity the script cannot know up front.
+    /// `AutopilotPlugin::click_named` on the Hauler's row.
     fn pick_hauler_row(script: AutopilotPlugin<GameStates>) -> AutopilotPlugin<GameStates> {
         script
             .step("own ship: pick the Hauler's Hull plate")
-            .on_enter(|world: &mut World| {
-                let row = hauler_row(world);
-                click_named(row)(world);
-            })
+            .on_enter(|world: &mut World| click_named(hauler_row())(world))
             .each(|world: &mut World, _, frame| {
                 if frame == 1 {
                     release_mouse(MouseButton::Left)(world);

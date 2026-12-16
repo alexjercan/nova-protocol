@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- standalone-policy -->
+  <title>Evidence caption layout | Nova Protocol</title>
+  <link rel="stylesheet" href="report.css">
+</head>
+<body>
+<main class="report">
+  <header>
+    <p class="eyebrow">Nova Protocol / Designer report template</p>
+    <h1>Evidence caption layout</h1>
+    <p>Should the status of an image sit above its caption? Moving the status makes a proposal easier to distinguish from an observation.</p>
+    <p class="aside">Example only. The figures are report artwork. Neither figure shows game UI or runtime evidence.</p>
+    <nav aria-label="Report sections">
+      <a href="#compare">Comparison</a>
+      <a href="#evidence">Evidence</a>
+      <a href="#decisions">Decisions</a>
+      <a href="#limits">Limitations</a>
+      <a href="#verification">Verification</a>
+    </nav>
+  </header>
+
+  <section id="compare" aria-labelledby="compare-title">
+    <h2 id="compare-title">Put status before detail</h2>
+    <p class="prose">Both diagrams use the same frame and example text. The proposed version puts the status first, so it remains clear when the description wraps.</p>
+    <div data-compare>
+      <div data-controls hidden>
+        <div class="compare-overlay" data-layers aria-hidden="true"></div>
+        <div class="compare-controls">
+          <label class="label" for="caption-reveal">Reveal the proposed layout</label>
+          <input id="caption-reveal" type="range" min="0" max="100" step="5" value="50" aria-describedby="caption-help">
+          <p class="aside"><span data-value aria-hidden="true">50% after. </span><span id="caption-help">Use arrow keys to adjust. Home shows Before; End shows After.</span></p>
+        </div>
+      </div>
+      <details class="frames" data-frames open>
+        <summary>Full before and after figures</summary>
+        <div class="frame-pair">
+          <figure>
+            <img src="before.svg" width="640" height="240" alt="The status line is below the figure detail, near the bottom of the caption.">
+            <figcaption><strong>Before / Fixture.</strong> Example caption with the status last. Source: original diagram for this template.</figcaption>
+          </figure>
+          <figure>
+            <img src="after.svg" width="640" height="240" alt="The status line is above the figure detail, next to the figure heading.">
+            <figcaption><strong>After / Proposed.</strong> The same caption with status first. Source: original diagram for this template.</figcaption>
+          </figure>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <section id="evidence" aria-labelledby="evidence-title">
+    <h2 id="evidence-title">Evidence</h2>
+    <table class="evidence">
+      <caption>What supports each claim, and what it cannot prove.</caption>
+      <thead><tr><th scope="col">Claim</th><th scope="col">Status</th><th scope="col">Artifact and scope</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Order today</th><td>Fixture</td><td>Before diagram. Status follows detail in the example only.</td></tr>
+        <tr><th scope="row">Status first</th><td>Proposed</td><td>After diagram. Shows position, not whether readers find it faster.</td></tr>
+        <tr><th scope="row">Runtime result</th><td>Not measured</td><td>No game run or user study. Do not treat either diagram as runtime evidence.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section id="decisions" aria-labelledby="decisions-title">
+    <h2 id="decisions-title">Decisions</h2>
+    <div class="contract prose">
+      <h3>Proposed: lead with the evidence label</h3>
+      <p>Keep source and crop details below the label. An alternative is to repeat the status in the prose, but that can separate it from the image. Owner review is pending in this example.</p>
+    </div>
+  </section>
+
+  <section id="limits" aria-labelledby="limits-title">
+    <h2 id="limits-title">Limitations</h2>
+    <p class="prose">The diagrams use fixed text. Real captures, long labels, and different themes may require separate layout checks. There are no measured player outcomes.</p>
+  </section>
+
+  <section id="verification" aria-labelledby="verification-title">
+    <h2 id="verification-title">Verification</h2>
+    <ul class="prose">
+      <li><strong>Browser:</strong> Inspect this report at wide and narrow widths. Check range keys, both full figures with JS off, and the standalone file with no network.</li>
+      <li><strong>Future review:</strong> Compare representative long and short captions. Record which status readers identify, and under what conditions.</li>
+    </ul>
+  </section>
+</main>
+<script src="report.js"></script>
+</body>
+</html>

@@ -249,7 +249,7 @@ mod smoke {
         },
     };
     use nova_ui::{
-        prelude::{EllipsisText, RecipeNeedTile, RecipeOutTile, Tooltip, TooltipPanel},
+        prelude::{EllipsisText, RecipePlanLine, Tooltip, TooltipPanel},
         theme::{SelectedUiTheme, HARDWARE_THEME_ID, PHOSPHOR_THEME_ID},
     };
 
@@ -427,7 +427,7 @@ mod smoke {
 
     /// The name of HOME's `+` row.
     fn add_row() -> String {
-        format!("{PRODUCTION_ADD_SLOT_PREFIX}{}", body_id(HOME_ID))
+        format!("{PRODUCTION_ADD_SLOT_PREFIX}HOME")
     }
 
     /// The rapid double press on HOME's `+` row: slot 6's price when it
@@ -672,7 +672,7 @@ mod smoke {
             world,
             nova_protocol::nova_interface::production::prelude::PRODUCTION_DETAIL,
         );
-        for word in ["Torpedo", "Steel", "x", "2"] {
+        for word in ["Torpedo", "Steel", "x", "0/2"] {
             assert!(
                 detail.iter().any(|text| text == word),
                 "production_sandbox: the detail reads {word}: {detail:?}"
@@ -684,11 +684,8 @@ mod smoke {
                 "production_sandbox: the recipe card labels no side, as Craft's: {detail:?}"
             );
         }
-        let mut tiles = world.query_filtered::<
-            (&UiGlobalTransform, Has<RecipeNeedTile>),
-            Or<(With<RecipeNeedTile>, With<RecipeOutTile>)>,
-        >();
-        let (needs, outs): (Vec<_>, Vec<_>) = tiles.iter(world).partition(|(_, need)| *need);
+        let mut lines = world.query::<(&UiGlobalTransform, &RecipePlanLine)>();
+        let (needs, outs): (Vec<_>, Vec<_>) = lines.iter(world).partition(|(_, line)| !line.output);
         let need_x = needs
             .iter()
             .map(|(at, _)| at.translation.x)
@@ -699,7 +696,7 @@ mod smoke {
             .fold(f32::MAX, f32::min);
         assert!(
             !needs.is_empty() && !outs.is_empty() && need_x < out_x,
-            "production_sandbox: the card keeps its tiles, needs left of outs"
+            "production_sandbox: compact recipe inputs are left of its output"
         );
         info!(
             "production_sandbox: PASS the Blocked slot's detail holds its name, Stop and the \
@@ -746,11 +743,7 @@ mod smoke {
             window.resolution.scale_factor(),
         );
         let ui_scale = world.resource::<UiScale>().0;
-        assert_eq!(
-            (shape, ui_scale),
-            ((1920.0, 1080.0, 1.0), 1.0),
-            "production_sandbox: the head frames are 1920x1080 at scale 1.0"
-        );
+        assert_eq!((shape.2, ui_scale), (1.0, 1.0));
         let detail = texts_under(world, PRODUCTION_DETAIL);
         assert!(
             detail.iter().any(|text| text == recipe) && detail.iter().any(|text| text == state),

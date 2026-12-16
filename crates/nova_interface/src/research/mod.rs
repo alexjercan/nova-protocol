@@ -28,12 +28,12 @@
 //! picks the node and cancels it as its Cancel verb does. The detail panel shows the player's
 //! research: the Bonuses and the packs the queue needs against the
 //! controlled hull's hold. A picked node's detail holds the only verbs (`detail`):
-//! Research or Cancel at the end of the time-left bar, and First, Up and Down
-//! for a queued node.
+//! Research or Cancel on the title row, then packs and work time, progress,
+//! and First, Up and Down for a queued node.
 //!
 //! Each frame [`update_research_view`] rebuilds the head, the tree or the detail only
 //! where its part changed; [`sync_research_runs`] moves the time-left bars,
-//! shares and times of the running unit in place between rebuilds.
+//! shares and remaining work times in place between rebuilds.
 //!
 //! # Module layout
 //!
@@ -42,8 +42,10 @@
 //! | `view` | The node states and the player's research. |
 //! | `detail` | The detail panel: the player's research or the picked node's. |
 //! | `tree` | Where the tree draws each chip and each needs link. |
+//! | `observe` | The pane's block of the channel player view, read off what the pane built. |
 
 mod detail;
+mod observe;
 #[cfg(test)]
 mod tests;
 mod tree;
@@ -60,7 +62,7 @@ use nova_ui::{
 };
 use nova_world_base::prelude::ResearchCommand;
 
-pub(crate) use self::{detail::*, tree::*, view::*};
+pub(crate) use self::{detail::*, observe::observe_research, tree::*, view::*};
 use crate::{pane::InterfacePaneType, ships::close_pane_popups};
 
 /// Glob-import surface: `use nova_interface::research::prelude::*`.
@@ -131,7 +133,13 @@ pub(crate) struct ResearchView {
     pub(crate) body: Option<Entity>,
     pub(crate) head: bool,
     pub(crate) tree: Option<(Option<PlayerResearchView>, Option<ResearchNodeDesignId>)>,
+    /// Where the tree drew its heads, chips and links; `None` while it
+    /// drew none.
+    pub(crate) layout: Option<TreeLayout>,
     pub(crate) detail: Option<Option<ResearchDetailView>>,
+    /// The queue head's progress this frame: the bars, shares and work
+    /// times move to it in place.
+    pub(crate) progress: HeadProgress,
 }
 
 /// The Research pane's body.
@@ -205,7 +213,7 @@ pub(crate) struct ResearchQueueTime;
 /// The node whose pack card the detail panel shows, for
 /// [`sync_research_runs`].
 #[derive(Component, Clone, Debug)]
-pub(crate) struct ResearchCard(pub(crate) ResearchNodeDesignId);
+pub(crate) struct ResearchPackTime(pub(crate) ResearchNodeDesignId);
 
 /// Build the Research pane body: the tree panel and the detail panel.
 pub(crate) fn research_body(body: &mut ChildSpawnerCommands) {
@@ -334,8 +342,10 @@ pub(crate) fn update_research_view(
         runtime.view.head = true;
     }
     let progress = reads.head_progress();
+    runtime.view.progress = progress;
     let tree = (shown.clone(), runtime.picked.clone());
     if runtime.view.tree.as_ref() != Some(&tree) {
+        runtime.view.layout = None;
         if let (Ok(scroll), Some(tree_view)) = (q_parts.p1().single(), reads.tree()) {
             // The viewport keeps its pan: a pick rebuilds the tree in place.
             commands.entity(scroll).despawn_children();
@@ -346,12 +356,13 @@ pub(crate) fn update_research_view(
                 commands.entity(scroll).with_children(|scroll| {
                     spawn_tree(scroll, view, &layout, tree.1.as_ref(), progress);
                 });
+                runtime.view.layout = Some(layout);
             }
         }
         // A pick rebuilds the queue too: keep where it was scrolled.
         let y = q_queue.iter().next().map_or(0.0, |scroll| scroll.0.y);
         if let Ok((overlay, mut node)) = q_parts.p3().single_mut() {
-            let queued = tree.0.as_ref().filter(|view| !view.queue.is_empty());
+            let queued = tree.0.as_ref().filter(|view| view.queue_shown());
             let display = if queued.is_some() {
                 Display::Flex
             } else {
@@ -373,13 +384,7 @@ pub(crate) fn update_research_view(
     if runtime.view.detail.as_ref() != Some(&detail) {
         if let Ok(panel) = q_parts.p2().single() {
             commands.entity(panel).despawn_children();
-            commands.entity(panel).remove::<ResearchCard>();
             if let Some(detail) = &detail {
-                if let ResearchDetailView::Node(node) = detail {
-                    commands
-                        .entity(panel)
-                        .insert(ResearchCard(node.row.id.clone()));
-                }
                 commands
                     .entity(panel)
                     .with_children(|panel| spawn_research_detail(panel, detail, progress));
@@ -448,17 +453,15 @@ fn spawn_tree(
                     ));
                 }
             }
-            for place in &layout.chips {
-                if let Some(row) = view.node(&place.node) {
-                    spawn_node_chip(
-                        canvas,
-                        row,
-                        RESEARCH_NODE_PREFIX,
-                        Some(place.at),
-                        picked == Some(&row.id),
-                        progress,
-                    );
-                }
+            for (place, row) in drawn_chips(view, layout) {
+                spawn_node_chip(
+                    canvas,
+                    row,
+                    RESEARCH_NODE_PREFIX,
+                    Some(place.at),
+                    picked == Some(&row.id),
+                    progress,
+                );
             }
         });
     // Its height follows the overlay's ([`fit_queue_clearance`]). Full
@@ -482,13 +485,7 @@ fn spawn_band_head(
     layout: &TreeLayout,
     head: &TreeHead,
 ) {
-    let rows: Vec<&NodeRow> = layout
-        .chips
-        .iter()
-        .filter_map(|chip| view.node(&chip.node))
-        .filter(|row| row.band == head.band)
-        .collect();
-    let done = rows.iter().filter(|row| row.level > 0).count();
+    let (band, done) = band_head_words(view, layout, head);
     canvas
         .spawn((
             Node {
@@ -504,10 +501,45 @@ fn spawn_band_head(
             BorderColor::all(Color::NONE),
             ThemedRoleBorder(UiPaintType::BlockRule),
         ))
-        .with_child(block_header(
-            format!("Complexity {}", head.band),
-            format!("{done} / {}", rows.len()),
-        ));
+        .with_child(block_header(band, done));
+}
+
+/// Each chip of `layout` the tree draws, with its node's row in `view`, in
+/// layout order.
+pub(crate) fn drawn_chips<'a>(
+    view: &'a PlayerResearchView,
+    layout: &'a TreeLayout,
+) -> impl Iterator<Item = (&'a TreeChip, &'a NodeRow)> {
+    layout
+        .chips
+        .iter()
+        .filter_map(|place| view.node(&place.node).map(|row| (place, row)))
+}
+
+/// The words naming complexity band `band`: `Complexity 1`. A band head and
+/// each node under it read them.
+pub(crate) fn band_word(band: usize) -> String {
+    format!("Complexity {band}")
+}
+
+/// A band head's words: [`band_word`], and its drawn nodes done of its
+/// drawn nodes, `2 / 5`.
+pub(crate) fn band_head_words(
+    view: &PlayerResearchView,
+    layout: &TreeLayout,
+    head: &TreeHead,
+) -> (String, String) {
+    let rows: Vec<&NodeRow> = drawn_chips(view, layout)
+        .map(|(_, row)| row)
+        .filter(|row| row.band == head.band)
+        .collect();
+    let done = rows.iter().filter(|row| row.level > 0).count();
+    (band_word(head.band), format!("{done} / {}", rows.len()))
+}
+
+/// The `Name` of the node chip of `id`: `prefix`, then the node id.
+pub(crate) fn chip_name(prefix: &str, id: &ResearchNodeDesignId) -> String {
+    format!("{prefix}{id}")
 }
 
 /// One node chip, named `prefix` and the node id: its name and state, then
@@ -558,7 +590,7 @@ fn spawn_node_chip(
         ))
         .with_children(|tile| {
             let mut chip = tile.spawn((
-                Name::new(format!("{prefix}{}", row.id)),
+                Name::new(chip_name(prefix, &row.id)),
                 ResearchNodeChip(row.id.clone(), kind),
                 table_row(),
                 ButtonCueType::Owned,
@@ -583,9 +615,7 @@ fn spawn_node_chip(
                     .spawn(table_cell(&NODE_COLUMNS[1]))
                     .with_child(state_chip(&row.state.word(), row.state.chip()));
             });
-            if row.state != NodeStateType::Done
-                && (row.units > 0 || row.state == NodeStateType::Running)
-            {
+            if row.chip_bar() {
                 tile.spawn((
                     ResearchBar(row.id.clone()),
                     time_bar_slim(row.time_bar(progress)),
@@ -613,7 +643,7 @@ fn spawn_queue(
                 column_gap: px(metrics::GAP_S),
                 ..default()
             },
-            Tooltip(WORK_TIME_TIP.to_string()),
+            Tooltip(view.queue_time_tip(progress)),
             Pickable {
                 should_block_lower: false,
                 is_hoverable: true,
@@ -623,7 +653,7 @@ fn spawn_queue(
             time.spawn(head_label("Work time"));
             time.spawn((
                 ResearchQueueTime,
-                text(clock_text(view.queue_secs(progress)), TextRole::Value),
+                text(view.queue_time(progress), TextRole::Value),
             ));
         });
     });
@@ -696,17 +726,13 @@ pub(crate) fn percent_done(fraction: f32) -> String {
 /// every frame, and a rebuild would drop a press.
 #[expect(clippy::type_complexity, reason = "the moving parts in one set")]
 pub(crate) fn sync_research_runs(
-    reads: ResearchReads,
     runtime: Res<ResearchRuntime>,
     mut q_bars: Query<(&ResearchBar, &mut TimeBar)>,
     mut q_texts: ParamSet<(
         Query<(&ResearchPercent, &mut Text)>,
         Query<(&ResearchQueueTime, &mut Text)>,
-        Query<&mut Text, With<RecipeArrowOver>>,
-        Query<&mut Text, With<RecipeArrowUnder>>,
+        Query<(&ResearchPackTime, &mut Text)>,
     )>,
-    q_card: Query<&ResearchCard>,
-    mut q_arrow: Query<&mut RecipeArrow>,
 ) {
     // The pane's tree holds the view while the pane is up.
     let Some(view) = runtime
@@ -717,7 +743,7 @@ pub(crate) fn sync_research_runs(
     else {
         return;
     };
-    let progress = reads.head_progress();
+    let progress = runtime.view.progress;
     for (ResearchBar(id), mut bar) in &mut q_bars {
         if let Some(row) = view.node(id) {
             bar.set_if_neq(row.time_bar(progress));
@@ -725,30 +751,16 @@ pub(crate) fn sync_research_runs(
     }
     for (ResearchPercent(id), mut text) in &mut q_texts.p0() {
         if let Some(row) = view.node(id) {
-            set_text(&mut text, percent_done(row.fraction(progress)));
+            set_text(&mut text, progress_text(row, progress));
         }
     }
     for (_, mut text) in &mut q_texts.p1() {
-        set_text(&mut text, clock_text(view.queue_secs(progress)));
+        set_text(&mut text, view.queue_time(progress));
     }
-    let Some(row) = q_card
-        .iter()
-        .next()
-        .and_then(|ResearchCard(id)| view.node(id))
-    else {
-        return;
-    };
-    let (over, under, arrow) = unit_words(row, progress);
-    for mut each in &mut q_arrow {
-        if each.progress != arrow {
-            each.progress = arrow;
+    for (ResearchPackTime(id), mut text) in &mut q_texts.p2() {
+        if let Some(row) = view.node(id) {
+            set_text(&mut text, row.left_text(progress));
         }
-    }
-    for mut text in &mut q_texts.p2() {
-        set_text(&mut text, over.clone());
-    }
-    for mut text in &mut q_texts.p3() {
-        set_text(&mut text, under.clone());
     }
 }
 

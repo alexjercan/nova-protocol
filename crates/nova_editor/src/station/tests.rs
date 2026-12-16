@@ -52,7 +52,7 @@ fn items() -> GameItems {
     GameItems::new([
         item("base/HullPlate", ItemCategoryType::Repair, 10_000),
         item("base/Rations", ItemCategoryType::Food, 2_000),
-        item("base/SalvagedParts", ItemCategoryType::Parts, 25_000),
+        item("base/Frame", ItemCategoryType::Parts, 25_000),
     ])
 }
 
@@ -78,7 +78,7 @@ fn marked(parts: &[&str]) -> LoweredShip {
 
 /// A port, a computer and two plates make a station the lint takes, and its
 /// spawn opens with the role goods cut to the 200 kg hold: eight plates and
-/// twenty rations fit whole, three of ten salvage crates fit the 80 kg left.
+/// twenty rations fit whole, three of ten frames fit the 80 kg left.
 #[test]
 fn a_marked_hull_writes_the_sandbox_station_defaults_cut_to_its_hold() {
     let ship = marked(&[DOCK, BRIDGE, PLATE, PLATE]);
@@ -100,9 +100,9 @@ fn a_marked_hull_writes_the_sandbox_station_defaults_cut_to_its_hold() {
     assert_eq!(
         stock,
         [
+            ("base/Frame".to_string(), 3),
             ("base/HullPlate".to_string(), 8),
             ("base/Rations".to_string(), 20),
-            ("base/SalvagedParts".to_string(), 3),
         ]
     );
     assert!(

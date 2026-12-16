@@ -8,18 +8,21 @@ use std::{
 use bevy::prelude::*;
 
 use crate::{
-    inventory::prelude::{GameItems, ItemDesignId, ShipInventory},
+    inventory::prelude::{GameItems, ItemCategoryType, ItemDesignId, ShipInventory},
     market::ItemPrice,
-    research::prelude::{GameResearchTree, PlayerResearch, ResearchNodeDesignId, StationResearch},
+    research::prelude::{
+        GameResearchTree, PlayerResearch, ResearchNodeDesignId, ResearchStatType, StationResearch,
+    },
 };
 
 /// Glob-import surface: `use nova_gameplay::crafting::prelude::*`.
 pub mod prelude {
     pub use super::{
-        craft_batches_max, plan_craft, plan_craft_short, plan_recipe_requirements, recipe_faults,
-        recipe_making, recipe_output_faults, recipe_shape_faults, recipe_value_faults,
-        ship_recipes, CraftModeType, CraftOffer, CraftPlan, CraftPlanStep, CraftRefusalType,
-        CraftStationAt, CraftStocks, CraftTake, GameRecipes, RecipeDesign, RecipeDesignId,
+        craft_batches_max, plan_craft, plan_craft_preview, plan_craft_short,
+        plan_recipe_requirements, recipe_faults, recipe_making, recipe_output_faults,
+        recipe_shape_faults, recipe_value_faults, ship_recipes, CraftInputSource, CraftModeType,
+        CraftOffer, CraftPlan, CraftPlanStep, CraftRefusalType, CraftSpeed, CraftStationAt,
+        CraftStocks, CraftTake, CraftTiming, GameRecipes, RecipeDesign, RecipeDesignId,
         RecipeOutput, RecipeRequirements, CRAFT_BATCHES_MAX,
     };
 }
@@ -109,7 +112,70 @@ pub enum RecipeOutput {
     Section(String),
 }
 
+/// Research duration scales for player Craft and owned-station Production.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct CraftSpeed {
+    general: f64,
+    ammo: f64,
+}
+
+impl Default for CraftSpeed {
+    fn default() -> Self {
+        Self {
+            general: 1.0,
+            ammo: 1.0,
+        }
+    }
+}
+
+impl CraftSpeed {
+    /// Resolve each stat and its floor from the caller's held research.
+    pub fn from_research(
+        tree: &GameResearchTree,
+        held: &BTreeSet<ResearchNodeDesignId>,
+        levels: &BTreeMap<ResearchNodeDesignId, u32>,
+    ) -> Self {
+        Self {
+            general: tree.scale(held, levels, ResearchStatType::CraftTime),
+            ammo: tree.scale(held, levels, ResearchStatType::AmmoTime),
+        }
+    }
+
+    /// Timing of a recipe. Only an Ammo output compounds both scales.
+    pub fn timing(self, recipe: &RecipeDesign, batches: u32, items: &GameItems) -> CraftTiming {
+        let scale = if items.design(recipe.output_item()).category == ItemCategoryType::Ammo {
+            self.general * self.ammo
+        } else {
+            self.general
+        };
+        recipe.timing(batches, scale)
+    }
+}
+
+/// Authored work and its duration scale, for a batch or a chain of batches.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct CraftTiming {
+    /// The work in unmodified recipe seconds.
+    pub base_secs: f64,
+    /// Game seconds per unmodified recipe second.
+    pub scale: f64,
+}
+
+impl CraftTiming {
+    /// Game seconds this work takes at the current speed.
+    pub fn seconds(self) -> f64 {
+        self.base_secs * self.scale
+    }
+}
+
 impl RecipeDesign {
+    fn timing(&self, batches: u32, scale: f64) -> CraftTiming {
+        CraftTiming {
+            base_secs: f64::from(self.batch_secs()) * f64::from(batches),
+            scale,
+        }
+    }
+
     /// Whether research at this living station permits crafting this item.
     pub fn runs_at(&self, station: &CraftStationAt) -> bool {
         self.item_output().is_some() && !station.locked_recipes.contains(&self.id)
@@ -512,6 +578,9 @@ pub struct CraftPlanStep {
     /// Craft, by item. A sub-step's output joins the steps it feeds at run
     /// time.
     pub held: BTreeMap<ItemDesignId, u32>,
+    /// The units of [`held`](Self::held) the market sells to this step, by
+    /// item; the rest of `held` comes from the own stocks.
+    pub bought: BTreeMap<ItemDesignId, u32>,
 }
 
 /// Where the units of one item a chain takes come from.
@@ -545,11 +614,37 @@ pub struct CraftPlan {
     pub takes: Vec<CraftTake>,
     /// What the buys cost, paid to the docked market at Craft.
     pub buy_cr: u64,
-    /// Game seconds the steps run, one after another.
-    pub secs: f32,
+    /// Unmodified recipe seconds across all steps.
+    pub base_secs: f64,
 }
 
 impl CraftPlan {
+    /// Timing of the whole chain, weighting the scale by each step's work.
+    pub fn timing(
+        &self,
+        speed: CraftSpeed,
+        recipes: &GameRecipes,
+        items: &GameItems,
+    ) -> CraftTiming {
+        let seconds = self
+            .steps
+            .iter()
+            .map(|step| {
+                speed
+                    .timing(recipes.design(&step.recipe), step.batches, items)
+                    .seconds()
+            })
+            .sum::<f64>();
+        CraftTiming {
+            base_secs: self.base_secs,
+            scale: if self.base_secs > 0.0 {
+                seconds / self.base_secs
+            } else {
+                1.0
+            },
+        }
+    }
+
     /// Credits paid for market inputs.
     pub fn cost_cr(&self) -> u64 {
         self.buy_cr
@@ -562,6 +657,17 @@ impl CraftPlan {
             .filter(|take| take.bought > 0)
             .map(|take| (&take.item, take.bought))
     }
+}
+
+/// How the planner covers one input of a requested recipe, before merging steps.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct CraftInputSource {
+    /// Units taken from the player's eligible stocks.
+    pub on_hand: u32,
+    /// Units allocated from the market, before balance checks.
+    pub bought: u32,
+    /// Units allocated from a sub-craft with no uncovered inputs.
+    pub crafted: u32,
 }
 
 /// One step of a chain as [`CraftPlanner`] sources it: the batches of one
@@ -578,6 +684,7 @@ struct SourcedStep {
     /// Units of the output the parent takes.
     feeds: u32,
     held: BTreeMap<ItemDesignId, u32>,
+    bought: BTreeMap<ItemDesignId, u32>,
 }
 
 /// The working state of one [`plan_craft`].
@@ -612,14 +719,23 @@ impl CraftPlanner<'_> {
         recipe: &RecipeDesign,
         mode: CraftModeType,
         batches: u32,
+        mut preview: Option<&mut Vec<CraftInputSource>>,
     ) -> Result<usize, CraftRefusalType> {
         let mut held = BTreeMap::new();
+        let mut bought = BTreeMap::new();
         let mut children = Vec::new();
         for (item, count) in &recipe.inputs {
             let need = count.saturating_mul(batches);
-            let (direct, child) = self.source(&recipe.id, item, need)?;
+            let input = preview.as_mut().map(|inputs| {
+                inputs.push(CraftInputSource::default());
+                inputs.last_mut().expect("just added this input")
+            });
+            let (direct, sold, child) = self.source(&recipe.id, item, need, input)?;
             if direct > 0 {
                 held.insert(item.clone(), direct);
+            }
+            if sold > 0 {
+                bought.insert(item.clone(), sold);
             }
             children.extend(child);
         }
@@ -631,6 +747,7 @@ impl CraftPlanner<'_> {
             parent: None,
             feeds: 0,
             held,
+            bought,
         });
         for child in children {
             self.steps[child].parent = Some(index);
@@ -662,15 +779,16 @@ impl CraftPlanner<'_> {
 
     /// Cover `need` of `item` for a step of `taker`: the own stocks in
     /// order, then a step of the recipe that makes it here, then the market.
-    /// Returns the units that leave the stocks and the market, and the
-    /// feeding step. A maker that `taker` already feeds is not crafted, so a
+    /// Returns the units that leave the stocks and the market, the part of
+    /// them the market sells, and the feeding step. A maker that `taker` already feeds is not crafted, so a
     /// recipe loop buys instead of recursing.
     fn source(
         &mut self,
         taker: &RecipeDesignId,
         item: &ItemDesignId,
         need: u32,
-    ) -> Result<(u32, Option<usize>), CraftRefusalType> {
+        mut preview: Option<&mut CraftInputSource>,
+    ) -> Result<(u32, u32, Option<usize>), CraftRefusalType> {
         let columns = self.stocks.len();
         let mut left = need;
         let mut from = vec![0; columns];
@@ -694,10 +812,13 @@ impl CraftPlanner<'_> {
         for (sum, taken) in take.from.iter_mut().zip(&from) {
             *sum += taken;
         }
-        if left == 0 {
-            return Ok((need, None));
-        }
         let own = need - left;
+        if let Some(input) = &mut preview {
+            input.on_hand = own;
+        }
+        if left == 0 {
+            return Ok((need, 0, None));
+        }
         let maker = self.recipes.iter().find_map(|recipe| {
             let mode = recipe.mode_at(self.ship, self.station)?;
             (recipe.output_item() == item && !self.feeds_into(taker, &recipe.id))
@@ -708,17 +829,24 @@ impl CraftPlanner<'_> {
             let market_covers = self.market.get(item).map_or(0, |offer| offer.stock) >= left;
             self.feeds.insert((maker.id.clone(), taker.clone()));
             let batches = left.div_ceil(maker.output_count().max(1));
-            match self.step(maker, mode, batches) {
-                // A sub-craft that falls short gives way to a market that
-                // covers the item, as a refused sub-craft does.
-                Ok(child) if !market_covers || self.short_units() == before.short_units() => {
-                    self.steps[child].feeds = left;
-                    if let Some(take) = self.takes.get_mut(item) {
-                        take.made += left;
+            match self.step(maker, mode, batches, None) {
+                Ok(child) => {
+                    // A sub-craft that falls short gives way to a market that
+                    // covers the item, as a refused sub-craft does.
+                    let covered = (!market_covers && preview.is_none())
+                        || self.short_units() == before.short_units();
+                    if !market_covers || covered {
+                        self.steps[child].feeds = left;
+                        if let Some(take) = self.takes.get_mut(item) {
+                            take.made += left;
+                        }
+                        if let Some(input) = preview {
+                            input.crafted = if covered { left } else { 0 };
+                        }
+                        return Ok((own, 0, Some(child)));
                     }
-                    return Ok((own, Some(child)));
+                    *self = before;
                 }
-                Ok(_) => *self = before,
                 Err(refusal) => {
                     *self = before;
                     if !market_covers {
@@ -736,6 +864,9 @@ impl CraftPlanner<'_> {
             });
         }
         let bought = left.min(have);
+        if let Some(input) = preview {
+            input.bought = bought;
+        }
         if let Some(offer) = self.market.get_mut(item) {
             offer.stock -= bought;
         }
@@ -743,7 +874,7 @@ impl CraftPlanner<'_> {
             take.bought += bought;
             take.short += left - bought;
         }
-        Ok((need, None))
+        Ok((need, bought, None))
     }
 }
 
@@ -780,6 +911,7 @@ fn merge_steps(sourced: &[SourcedStep]) -> Vec<CraftPlanStep> {
             batches: 0,
             feeds: BTreeMap::new(),
             held: BTreeMap::new(),
+            bought: BTreeMap::new(),
         })
         .collect();
     for (index, step) in sourced.iter().enumerate() {
@@ -789,6 +921,9 @@ fn merge_steps(sourced: &[SourcedStep]) -> Vec<CraftPlanStep> {
         into.batches = into.batches.saturating_add(step.batches);
         for (item, count) in &step.held {
             *into.held.entry(item.clone()).or_insert(0) += count;
+        }
+        for (item, count) in &step.bought {
+            *into.bought.entry(item.clone()).or_insert(0) += count;
         }
         if let Some(parent) = step.parent {
             *into.feeds.entry(group[parent]).or_insert(0) += step.feeds;
@@ -837,7 +972,7 @@ pub fn plan_craft(
     asks: &[(&RecipeDesign, u32)],
     stocks: &CraftStocks,
 ) -> Result<CraftPlan, CraftRefusalType> {
-    let plan = plan_chain(recipes, asks, stocks, false)?;
+    let plan = plan_chain(recipes, asks, stocks, false, None)?;
     let cost = plan.cost_cr();
     if cost > u64::from(stocks.own_cr) {
         return Err(CraftRefusalType::ShortCredits {
@@ -866,7 +1001,20 @@ pub fn plan_craft_short(
     asks: &[(&RecipeDesign, u32)],
     stocks: &CraftStocks,
 ) -> Result<CraftPlan, CraftRefusalType> {
-    plan_chain(recipes, asks, stocks, true)
+    plan_chain(recipes, asks, stocks, true, None)
+}
+
+/// Plan a single ask as [`plan_craft_short`] does and report the sources of
+/// its own inputs in authored order. This does not assign a chain-wide take
+/// to any step, or approve any cost or cargo use.
+pub fn plan_craft_preview(
+    recipes: &GameRecipes,
+    ask: (&RecipeDesign, u32),
+    stocks: &CraftStocks,
+) -> Result<(CraftPlan, Vec<CraftInputSource>), CraftRefusalType> {
+    let mut inputs = Vec::with_capacity(ask.0.inputs.len());
+    let plan = plan_chain(recipes, &[ask], stocks, true, Some(&mut inputs))?;
+    Ok((plan, inputs))
 }
 
 /// The recipe that makes `item` on the ship (`ship`, the [`ship_recipes`])
@@ -944,6 +1092,7 @@ fn plan_chain(
     asks: &[(&RecipeDesign, u32)],
     stocks: &CraftStocks,
     count_short: bool,
+    mut preview: Option<&mut Vec<CraftInputSource>>,
 ) -> Result<CraftPlan, CraftRefusalType> {
     if asks.is_empty()
         || asks
@@ -971,7 +1120,7 @@ fn plan_chain(
         count_short,
     };
     for ((recipe, batches), mode) in asks.iter().zip(modes) {
-        planner.step(recipe, mode, *batches)?;
+        planner.step(recipe, mode, *batches, preview.as_deref_mut())?;
     }
     let steps = merge_steps(&planner.steps);
     if steps.iter().any(|step| step.batches > CRAFT_BATCHES_MAX) {
@@ -981,15 +1130,20 @@ fn plan_chain(
         take.bought_cr = stocks.market[&take.item].price.buy_cr(take.bought);
     }
     let buy_cr: u64 = planner.takes.values().map(|take| take.bought_cr).sum();
-    let secs = steps
+    let base_secs = steps
         .iter()
-        .map(|step| recipes.design(&step.recipe).batch_secs() * step.batches as f32)
+        .map(|step| {
+            recipes
+                .design(&step.recipe)
+                .timing(step.batches, 1.0)
+                .base_secs
+        })
         .sum();
     Ok(CraftPlan {
         steps,
         takes: planner.takes.into_values().collect(),
         buy_cr,
-        secs,
+        base_secs,
     })
 }
 
@@ -1054,7 +1208,6 @@ mod tests {
         }
     }
 
-    /// The base PDC recipe: one iron plate and one graphite to 40 rounds.
     #[test]
     fn section_recipes_are_instant_and_do_not_route_to_craft() {
         let mut section = RecipeDesign {
@@ -1076,6 +1229,7 @@ mod tests {
         assert!(recipe_shape_faults(&section, &items)[0].contains("cannot specify a duration"));
     }
 
+    /// The base PDC recipe: one iron plate and one graphite to 40 rounds.
     fn pdc() -> RecipeDesign {
         recipe(
             "base/pdc_round",
@@ -1424,7 +1578,7 @@ mod tests {
         assert_eq!(take(&plan, "base/IronOre").from, vec![6]);
         assert_eq!(take(&plan, "base/IronPlate").made, 3);
         assert_eq!(take(&plan, "base/HullPlate").made, 2);
-        assert_eq!((plan.cost_cr(), plan.secs), (0, 56.0));
+        assert_eq!((plan.cost_cr(), plan.base_secs), (0, 56.0));
     }
 
     /// A merged step may not pass the batch cap: a craft whose chain needs

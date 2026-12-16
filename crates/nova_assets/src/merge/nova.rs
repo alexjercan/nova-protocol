@@ -520,6 +520,12 @@ pub(crate) fn start_role_of(
     let id = decl.id.as_str();
     let icon = RoleIconType::from_keyword(&decl.icon)
         .ok_or_else(|| format!("start role '{id}': unknown icon '{}'", decl.icon))?;
+    let difficulty = StartRoleDifficultyType::from_stars(decl.difficulty).ok_or_else(|| {
+        format!(
+            "start role '{id}': difficulty {} is not 1, 2 or 3",
+            decl.difficulty
+        )
+    })?;
     let bounds = |range: ast::IntRange| -> Result<(u32, u32), String> {
         Ok((quantity(range.min, id)?, quantity(range.max, id)?))
     };
@@ -593,6 +599,7 @@ pub(crate) fn start_role_of(
         id: id.into(),
         name: decl.name.clone(),
         icon,
+        difficulty,
         about: decl.description.clone(),
         hull: decl.ship.as_str().into(),
         style: decl.style.to_string(),

@@ -2,13 +2,13 @@
 //! Create, Cancel and Randomize each do to the menu, the session, the worlds
 //! folder and the state.
 
-use bevy::{prelude::*, ui::InteractionDisabled, ui_widgets::Activate};
+use bevy::{a11y::AccessibilityNode, prelude::*, ui::InteractionDisabled, ui_widgets::Activate};
 use nova_gameplay::prelude::*;
 use nova_interface::prelude::InterfaceIcons;
 use nova_scenario::prelude::{GameStartRoles, OpenWorldSession, RockDesigns};
-use nova_ui::widget::{TextFieldError, TextFieldValue};
+use nova_ui::widget::{Selected, TextFieldError, TextFieldValue};
 use nova_world_base::{
-    prelude::{create_world, starting_station, NovaLayeredWorld, WorldSaveSession},
+    prelude::{create_world, start_session, starting_station, NovaLayeredWorld, WorldSaveSession},
     test_support::{fixture_cargo_slots, fixture_loaded, fixture_styles},
 };
 
@@ -19,7 +19,8 @@ use crate::{
     preview::{MenuChartPreview, MenuHullPreview},
     scenarios::NewGameScenario,
     world_setup::{
-        parse_world_seed, SeedDraw, SeedStart, WorldSeedField, WorldSetupOverlay, WorldsRoot,
+        parse_world_seed, run_new_world, NewWorldRefusalType, SeedDraw, SeedStart,
+        SelectedStartRole, StartRoleButton, WorldSeedField, WorldSetupOverlay, WorldsRoot,
     },
 };
 
@@ -541,5 +542,203 @@ fn new_game_previews_the_seed_s_start_and_lists_the_role_s_objectives() {
         hulls.iter(app.world()).count(),
         0,
         "the fixture catalog has no design for the role's hull"
+    );
+}
+
+/// The owner-approved Difficulty column: each role row draws its rating as
+/// filled stars, then outlined slots up to three, and names the count for a
+/// screen reader, one star singular.
+#[test]
+fn each_role_row_rates_its_difficulty_in_stars_and_names_the_count() {
+    let mut app = menu();
+    press(&mut app, "New Game Button");
+    app.update();
+
+    let roles = app.world().resource::<GameStartRoles>().clone();
+    let (star, slot) = {
+        let icons = app.world().resource::<InterfaceIcons>();
+        (icons.rating_star(), icons.rating_slot())
+    };
+    let mut labels = Vec::new();
+    for role in roles.iter() {
+        let row = named(&mut app, &format!("Start Role Button: {}", role.id));
+        let cell = app
+            .world()
+            .get::<Children>(row)
+            .expect("a role row has children")[2];
+        assert_eq!(
+            app.world().get::<Name>(cell).map(Name::as_str),
+            Some("Start Role Difficulty"),
+            "role '{}' ends in its difficulty cell",
+            role.id
+        );
+        let masks: Vec<_> = app
+            .world()
+            .get::<Children>(cell)
+            .expect("a difficulty cell holds its stars")
+            .iter()
+            .map(|star| app.world().get::<ImageNode>(star).unwrap().image.clone())
+            .collect();
+        let filled = role.difficulty.stars() as usize;
+        assert_eq!(masks.len(), 3, "role '{}' draws three slots", role.id);
+        assert!(masks[..filled].iter().all(|mask| *mask == star));
+        assert!(masks[filled..].iter().all(|mask| *mask == slot));
+        labels.push(
+            app.world()
+                .get::<AccessibilityNode>(cell)
+                .and_then(|node| node.label().map(str::to_string))
+                .expect("the difficulty cell is labelled for a screen reader"),
+        );
+    }
+    assert_eq!(
+        labels,
+        vec![
+            "Difficulty: 1 star out of 3".to_string(),
+            "Difficulty: 3 stars out of 3".to_string(),
+        ]
+    );
+}
+
+/// Tap `key`: down for one frame, then up.
+fn tap(app: &mut App, key: KeyCode) {
+    app.world_mut()
+        .resource_mut::<ButtonInput<KeyCode>>()
+        .press(key);
+    app.update();
+    let mut keys = app.world_mut().resource_mut::<ButtonInput<KeyCode>>();
+    keys.release(key);
+    keys.clear();
+    app.update();
+}
+
+/// The selected role's id and the ids of the highlighted rows.
+fn role_selection(app: &mut App) -> (Option<String>, Vec<String>) {
+    let selected = app
+        .world_mut()
+        .query::<&SelectedStartRole>()
+        .single(app.world())
+        .expect("the modal holds one role selection")
+        .0
+        .as_ref()
+        .map(ToString::to_string);
+    let highlighted = app
+        .world_mut()
+        .query_filtered::<&StartRoleButton, With<Selected>>()
+        .iter(app.world())
+        .map(|row| row.0.to_string())
+        .collect();
+    (selected, highlighted)
+}
+
+/// Keyboard role selection: Up and Down step the selection and its
+/// highlight through the list on the role step only, stop at either end,
+/// and neither they nor Enter or Space start a world.
+#[test]
+fn arrow_keys_step_the_role_selection_on_the_role_step_and_start_nothing() {
+    let mut app = menu();
+    let _root = worlds_at(&mut app);
+    press(&mut app, "New Game Button");
+    let first = (
+        Some(TEST_ROLE_IDS[0].to_string()),
+        vec![TEST_ROLE_IDS[0].to_string()],
+    );
+    let second = (
+        Some(TEST_ROLE_IDS[1].to_string()),
+        vec![TEST_ROLE_IDS[1].to_string()],
+    );
+
+    tap(&mut app, KeyCode::ArrowDown);
+    assert_eq!(
+        role_selection(&mut app),
+        first,
+        "the world step ignores Down"
+    );
+
+    type_seed(&mut app, "12345");
+    settle_draw(&mut app);
+    press(&mut app, "World Next Button");
+    for (key, expected) in [
+        (KeyCode::ArrowDown, &second),
+        (KeyCode::ArrowDown, &second),
+        (KeyCode::ArrowUp, &first),
+        (KeyCode::ArrowUp, &first),
+        (KeyCode::ArrowDown, &second),
+    ] {
+        tap(&mut app, key);
+        assert_eq!(role_selection(&mut app), *expected, "after {key:?}");
+    }
+
+    tap(&mut app, KeyCode::Enter);
+    tap(&mut app, KeyCode::Space);
+    assert_eq!(role_selection(&mut app), second);
+    assert_eq!(overlays(&mut app), 1, "the modal stays open");
+    assert_eq!(state(&app), GameStates::MainMenu);
+    assert!(app.world().get_resource::<OpenWorldSession>().is_none());
+    assert_eq!(app.world().resource::<LoadedScenario>().0, None);
+}
+
+/// The world command's New Game is Create without the modal: the same seed
+/// and role start the same session and save under the given name. A refused
+/// start leaves the folder and the state as they were.
+#[test]
+fn a_direct_new_world_starts_what_create_starts_and_a_refusal_changes_nothing() {
+    let mut app = menu();
+    let root = worlds_at(&mut app);
+    create_world(root.path(), "Long Haul").expect("the scratch folder takes a world");
+
+    let unknown = run_new_world(app.world_mut(), 12_345, "smuggler", Some("Fresh"));
+    assert!(
+        matches!(unknown, Err(NewWorldRefusalType::UnknownRole { ref roles }) if roles.len() == TEST_ROLE_IDS.len()),
+        "an unknown role names the known ones: {unknown:?}"
+    );
+    let taken = run_new_world(app.world_mut(), 12_345, TEST_ROLE_IDS[1], Some("Long Haul"));
+    assert!(
+        matches!(taken, Err(NewWorldRefusalType::Folder(_))),
+        "a taken name refuses: {taken:?}"
+    );
+    app.update();
+    assert!(!root.path().join("fresh").exists());
+    assert_eq!(app.world().get_resource::<OpenWorldSession>(), None);
+    assert_eq!(state(&app), GameStates::MainMenu);
+
+    let done = run_new_world(
+        app.world_mut(),
+        12_345,
+        &TEST_ROLE_IDS[1].to_uppercase(),
+        Some("Second Haul"),
+    )
+    .expect("the fixture seed starts as the role");
+    app.update();
+
+    assert_eq!(done.name, "Second Haul");
+    let session = app.world().resource::<WorldSaveSession>();
+    assert_eq!(session.folder().path, root.path().join("second-haul"));
+    let expected = start_session(
+        12_345,
+        TEST_ROLE_IDS[1].into(),
+        &fixture_loaded(),
+        &fixture_styles(),
+        app.world().resource::<GameItems>(),
+        app.world().resource::<GameRecipes>(),
+        app.world().resource::<GameResearchTree>(),
+        app.world().resource::<GameCargoTables>(),
+        app.world().resource::<RockDesigns>(),
+    )
+    .expect("the fixture seed has a living ally station near the origin");
+    assert_eq!(
+        app.world().get_resource::<OpenWorldSession>(),
+        Some(&expected)
+    );
+    assert_eq!(*app.world().resource::<GameMode>(), GameMode::NewGame);
+    assert_eq!(state(&app), GameStates::Playing);
+    assert_eq!(
+        app.world().resource::<LoadedScenario>().0.as_deref(),
+        Some(TEST_START_ID)
+    );
+
+    let again = run_new_world(app.world_mut(), 7, TEST_ROLE_IDS[0], None);
+    assert!(
+        matches!(again, Err(NewWorldRefusalType::NotOnMenu)),
+        "a started run refuses another: {again:?}"
     );
 }

@@ -15,7 +15,7 @@ use nova_input::prelude::{InputSource, RegisterInputActions};
 use nova_ship::prelude::*;
 use nova_sound::prelude::*;
 use nova_ui::{
-    prelude::{Amount, AmountChanged, AmountField, Tooltip, VerbGate},
+    prelude::{Amount, AmountChanged, AmountField, Tooltip, TooltipCard, VerbGate},
     theme::{
         base::base_ui_themes, resolve_theme, ActiveUiTheme, UiColorType, HARDWARE_THEME_ID,
         PHOSPHOR_THEME_ID,
@@ -27,8 +27,7 @@ use super::{
     app::*,
     catalogue::{spawn_hull_catalogue, update_hull_catalogue},
     delete::{apply_hull_lost_remove_commands, SectionDeleteRefusal},
-    panel::{update_hull_section_views, HullSectionHead},
-    queue::{update_hull_queue, HullQueueRows},
+    panel::{update_hull_section_job, update_hull_section_views, HullSectionHead, HullSectionJob},
     refit::{apply_hull_add_commands, SectionAddCommand},
     rescue::{update_hull_rescue, HullRescueBill},
     scene::*,
@@ -38,6 +37,7 @@ use super::{
 use crate::{
     craft::{apply_craft_start_commands, CraftAskType, CraftRuntime, CraftStartCommand},
     icons::{InterfaceIcons, SectionIconType},
+    observe::{HullPaneView, SectionBadgeView, VerbStateType, VerbView},
     pane::InterfacePaneType,
     pointer_rig::{click_at, hear_ui_cues, pane_pointer_rig, settle, take_cues, PanePointerRig},
     terminal::NovaOsCloseTransition,
@@ -2022,14 +2022,14 @@ fn a_refused_delete_gates_the_button_and_raises_nothing() {
         }));
     };
     let tooltip = |app: &App| app.world().get::<Tooltip>(delete).map(|tip| tip.0.clone());
-    refuse(&mut app, VerbGate::Disabled, "Last controller");
+    refuse(&mut app, VerbGate::Disabled, "Docked port");
     app.update();
     assert_eq!(
         app.world().get::<VerbGate>(delete),
         Some(&VerbGate::Disabled),
         "a refused delete disables the button"
     );
-    assert_eq!(tooltip(&app).as_deref(), Some("Last controller"));
+    assert_eq!(tooltip(&app).as_deref(), Some("Docked port"));
     assert_eq!(salvage_display(&mut app), Display::Flex);
     app.world_mut().trigger(Activate { entity: delete });
     app.world_mut().flush();
@@ -2076,12 +2076,10 @@ fn a_refused_delete_gates_the_button_and_raises_nothing() {
     );
 }
 
-/// A refused removal draws the card of what it gives back, the section in and
-/// the parts out, over a disabled Remove with no gate tag whose tooltip is
-/// the cause. With nothing to give back the block is the button alone, also
-/// for an allowed removal of a damaged section whose kept part rounds away.
+/// The conversion can preview a refund even when Remove is disabled. A
+/// removed part that returns nothing has no conversion, regardless of the gate.
 #[test]
-fn a_refused_removal_draws_its_refund_card_and_only_the_button_with_no_refund() {
+fn refused_removal_previews_its_refund_and_empty_refunds_hide_the_conversion() {
     let mut app = App::new();
     app.add_plugins((MinimalPlugins, AssetPlugin::default()));
     app.init_asset::<Font>();
@@ -2129,13 +2127,7 @@ fn a_refused_removal_draws_its_refund_card_and_only_the_button_with_no_refund() 
         }));
         app.update();
     };
-    let card_display = |app: &mut App| {
-        app.world_mut()
-            .query_filtered::<&Node, With<panel::HullSalvageRows>>()
-            .single(app.world())
-            .unwrap()
-            .display
-    };
+    let has_refund = |app: &mut App| !texts_under::<panel::HullSectionRefund>(app).is_empty();
     let disabled_remove = |app: &App| {
         assert_eq!(
             app.world().get::<VerbGate>(remove),
@@ -2150,10 +2142,9 @@ fn a_refused_removal_draws_its_refund_card_and_only_the_button_with_no_refund() 
 
     refuse(&mut app, &[(ItemDesignId::from("base/HullPlate"), 2)]);
     disabled_remove(&app);
-    assert_eq!(card_display(&mut app), Display::Flex);
-    let card = texts_under::<panel::HullSalvageRows>(&mut app);
+    let card = texts_under::<panel::HullSectionRefund>(&mut app);
     assert!(
-        ["+", "x", "1", "2"]
+        [" × ", "1", "HULL-1", "2", "Hull plate"]
             .iter()
             .all(|want| card.iter().any(|text| text == want)),
         "the card takes the section in and gives the parts out: {card:?}"
@@ -2161,8 +2152,7 @@ fn a_refused_removal_draws_its_refund_card_and_only_the_button_with_no_refund() 
 
     refuse(&mut app, &[]);
     disabled_remove(&app);
-    assert_eq!(card_display(&mut app), Display::None);
-    assert!(texts_under::<panel::HullSalvageRows>(&mut app).is_empty());
+    assert!(!has_refund(&mut app));
 
     let panel = ItemDesignId::from("base/Panel");
     let inputs = [(panel.clone(), 1)];
@@ -2178,11 +2168,10 @@ fn a_refused_removal_draws_its_refund_card_and_only_the_button_with_no_refund() 
         app.update();
     };
     allow(&mut app, 1.0);
-    assert_eq!(card_display(&mut app), Display::Flex);
+    assert!(has_refund(&mut app));
     allow(&mut app, 0.99);
     assert_eq!(app.world().get::<VerbGate>(remove), Some(&VerbGate::Ready));
-    assert_eq!(card_display(&mut app), Display::None);
-    assert!(texts_under::<panel::HullSalvageRows>(&mut app).is_empty());
+    assert!(!has_refund(&mut app));
 }
 
 #[test]
@@ -2332,10 +2321,15 @@ fn update_ship_panel_reflects_selection() {
     assert_eq!(app.world().get::<VerbGate>(repair), Some(&VerbGate::Ready));
     let card = texts_under::<HullRepairCard>(&mut app);
     assert!(
-        ["1", "4 s", "80%", "100%"]
+        ["1", "Hull plate", "4 s", "HULL-1"]
             .iter()
             .all(|want| card.iter().any(|text| text == want)),
-        "the card asks one plate for 4 s, 80% to 100%: {card:?}"
+        "the card asks one plate for 4 s to repair HULL-1: {card:?}"
+    );
+    let head = texts_under::<HullSectionHead>(&mut app);
+    assert!(
+        head.iter().any(|text| text == "80% → 100%"),
+        "Integrity reads the draft's result: {head:?}"
     );
 
     // A section selected at full integrity has no draft of its own yet. The
@@ -2414,15 +2408,15 @@ fn spawn_ship_panel(parent: &mut ChildSpawnerCommands, icons: &InterfaceIcons) {
         .with_children(spawn_hull_section_panel);
 }
 
-/// Every text and text span under the one node carrying `T`, in no order.
+/// Every text and text span under the nodes carrying `T`, in no order.
 fn texts_under<T: Component>(app: &mut App) -> Vec<String> {
-    let root = app
+    let mut stack: Vec<Entity> = app
         .world_mut()
         .query_filtered::<Entity, With<T>>()
-        .single(app.world())
-        .expect("one node carries the marker");
+        .iter(app.world())
+        .collect();
+    assert!(!stack.is_empty(), "a node carries the marker");
     let mut texts = Vec::new();
-    let mut stack = vec![root];
     while let Some(entity) = stack.pop() {
         if let Some(text) = app.world().get::<Text>(entity) {
             texts.push(text.0.clone());
@@ -2583,16 +2577,19 @@ fn a_damaged_section_reads_zero_of_zero_until_plates_arrive_then_opens_at_max() 
     assert_eq!(repair, VerbGate::Disabled);
     assert!(!app.world().resource::<HullRuntime>().panel_repair_enabled);
     let card = texts_under::<HullRepairCard>(&mut app);
-    let held_none = app
+    let plate = items.design(&ItemDesignId::from("base/HullPlate"));
+    let item_hover = app
         .world_mut()
-        .query::<&Tooltip>()
+        .query::<&TooltipCard>()
         .iter(app.world())
-        .any(|tooltip| tooltip.0 == "Hull plate\nHave 0\nMissing 1");
+        .any(|card| {
+            card.item.name == plate.name && card.item.about == plate.about && card.blocks.is_empty()
+        });
     assert!(
-        ["x", "1", "80%", "100%"]
+        ["0/1", "Hull plate", "4 s", "HULL-1"]
             .iter()
             .all(|want| card.iter().any(|text| text == want))
-            && held_none,
+            && item_hover,
         "the card asks the one plate a full repair takes, 0 in hold: {card:?}"
     );
 
@@ -3326,13 +3323,13 @@ fn thruster_trio_app() -> (App, Entity) {
             apply_hull_lost_remove_commands,
             manage_hull_scene,
             project_hull_blips,
-            update_hull_queue,
+            update_hull_section_job,
         )
             .chain(),
     );
     app.world_mut().spawn((HullViewportMarker, Node::default()));
     app.world_mut()
-        .spawn((HullQueueRows::default(), Node::default()));
+        .spawn((HullSectionJob::default(), Node::default()));
 
     let part = |id: &str, kind: SectionKind, position: Vec3| SpaceshipSectionConfig {
         id: id.to_string(),
@@ -3584,7 +3581,7 @@ fn add_fitting_content(app: &mut App) {
 }
 
 /// The station lists every fixture section among its builds, so only the
-/// player's blueprints and tier can refuse an add.
+/// player's blueprints can refuse an add.
 #[test]
 fn a_direct_place_of_an_unresearched_section_changes_nothing_where_a_granted_one_places() {
     let (mut app, ship) = thruster_trio_app();
@@ -3645,6 +3642,71 @@ fn a_direct_place_of_an_unresearched_section_changes_nothing_where_a_granted_one
         partner,
         (panels(5), 1_000),
         "nothing is bought from the station"
+    );
+}
+
+#[test]
+fn place_takes_the_players_storage_parts_at_public_and_owned_sites() {
+    assert_storage_payment(false);
+    assert_storage_payment(true);
+}
+
+fn assert_storage_payment(owned: bool) {
+    let (mut app, ship) = thruster_trio_app();
+    add_fitting_content(&mut app);
+    app.add_message::<SectionAddCommand>();
+    app.add_systems(Update, apply_hull_add_commands);
+    let station = dock_at_refit(&mut app, ship, 0.0, owned);
+    let items = test_items();
+    let panel = ItemDesignId::from("base/Panel");
+    // The hold has no panel, so Storage gives both.
+    app.world_mut()
+        .entity_mut(ship)
+        .insert(ShipInventory::new(&items, 1_000_000, []));
+    let mut storage = StationStorage::new(1_000_000);
+    storage.add(&items, &panel, 2);
+    app.world_mut().entity_mut(station).insert(storage);
+    let place = |app: &mut App| {
+        app.world_mut().write_message(SectionAddCommand {
+            section: "core".to_string(),
+            point: "ny".to_string(),
+            prototype: "light_hull".to_string(),
+            mount: MountPose::default(),
+        });
+        frames(app);
+    };
+    let design_len = |app: &App| app.world().get::<ShipDesignSections>(ship).unwrap().0.len();
+    let before = design_len(&app);
+    let station_balance = app.world().get::<ShipCredits>(station).unwrap().0;
+    let station_cargo = app
+        .world()
+        .get::<ShipInventory>(station)
+        .unwrap()
+        .count(&panel);
+    place(&mut app);
+    assert_eq!(design_len(&app), before + 1);
+    assert_eq!(
+        app.world().get::<ShipCredits>(ship).unwrap().0,
+        1_000,
+        "Storage parts cost nothing"
+    );
+    assert_eq!(
+        app.world().get::<ShipCredits>(station).unwrap().0,
+        station_balance
+    );
+    assert_eq!(
+        app.world()
+            .get::<StationStorage>(station)
+            .unwrap()
+            .count(&panel),
+        0
+    );
+    assert_eq!(
+        app.world()
+            .get::<ShipInventory>(station)
+            .unwrap()
+            .count(&panel),
+        station_cargo
     );
 }
 
@@ -3764,7 +3826,7 @@ fn repair(app: &mut App, ship: Entity, ids: &[&str]) {
     frames(app);
 }
 
-/// The Cancel buttons of the In progress rows, by name.
+/// The selected section's Cancel button, by name.
 fn cancel_buttons(app: &mut App) -> Vec<(String, Entity)> {
     let mut buttons: Vec<(String, Entity)> = app
         .world_mut()
@@ -3876,6 +3938,8 @@ fn a_removed_lost_section_leaves_every_other_section_its_own_code() {
     app.world_mut().remove_resource::<OpenWorldSession>();
 
     repair(&mut app, ship, &["thr_b"]);
+    app.world_mut().resource_mut::<HullRuntime>().selected = Some(b);
+    frames(&mut app);
     assert_eq!(cancel(&mut app, "HullRepairCancel-THR-2"), "thr_b");
     assert!(cancel_buttons(&mut app).is_empty());
 
@@ -3894,13 +3958,15 @@ fn a_removed_lost_section_leaves_every_other_section_its_own_code() {
     );
 
     repair(&mut app, ship, &["thr_b", "thr_c"]);
-    let names: Vec<String> = cancel_buttons(&mut app)
-        .into_iter()
-        .map(|(name, _)| name)
-        .collect();
-    assert_eq!(names, ["HullRepairCancel-THR-2", "HullRepairCancel-THR-3"]);
-    assert_eq!(cancel(&mut app, "HullRepairCancel-THR-3"), "thr_c");
-    assert_eq!(cancel(&mut app, "HullRepairCancel-THR-2"), "thr_b");
+    for (section, name, target) in [
+        (c, "HullRepairCancel-THR-3", "thr_c"),
+        (b, "HullRepairCancel-THR-2", "thr_b"),
+    ] {
+        app.world_mut().resource_mut::<HullRuntime>().selected = Some(section);
+        frames(&mut app);
+        assert_eq!(cancel_buttons(&mut app).len(), 1);
+        assert_eq!(cancel(&mut app, name), target);
+    }
     assert!(cancel_buttons(&mut app).is_empty());
 }
 
@@ -3944,4 +4010,280 @@ fn an_owned_station_rebuilds_its_lost_section_only_through_a_dock() {
         live(&mut app),
         "docked, the station rebuilds its lost section"
     );
+}
+
+/// The entity named `name`.
+fn named_node(app: &mut App, name: &str) -> Entity {
+    app.world_mut()
+        .query::<(Entity, &Name)>()
+        .iter(app.world())
+        .find_map(|(entity, each)| (each.as_str() == name).then_some(entity))
+        .unwrap_or_else(|| panic!("the pane draws {name}"))
+}
+
+/// The verb `word` as the node named `name` draws it: its gate and its
+/// hover.
+fn drawn_verb(app: &mut App, word: &'static str, name: &str) -> Option<VerbView> {
+    let node = named_node(app, name);
+    let world = app.world();
+    let gate = world
+        .get::<VerbGate>(node)
+        .cloned()
+        .unwrap_or(VerbGate::Ready);
+    let hint = world
+        .get::<Tooltip>(node)
+        .map(|hint| hint.0.clone())
+        .unwrap_or_default();
+    VerbView::gated(word, name.to_string(), &gate, hint)
+}
+
+/// [`thruster_trio_app`] with the side column's Hull and Section panels,
+/// drawn by the pane's own systems, and `thr_a` damaged to half and
+/// picked. Only `thr_a`'s badge is on the view: the headless camera places
+/// none, so the test shows it as the projection would.
+fn picked_thruster_app() -> (App, Entity) {
+    let (mut app, ship) = thruster_trio_app();
+    app.register_input_actions(flight_bindings());
+    app.add_systems(
+        Update,
+        (
+            update_hull_summary,
+            update_hull_panel,
+            update_hull_section_views,
+        )
+            .chain()
+            .after(update_hull_section_job),
+    );
+    app.world_mut()
+        .run_system_once(|mut commands: Commands| {
+            commands.spawn(Node::default()).with_children(|column| {
+                spawn_hull_summary(column);
+                spawn_ship_panel(column, &InterfaceIcons::blank());
+            });
+        })
+        .unwrap();
+    let thruster = live_of(&mut app, ship, "thr_a");
+    app.world_mut().get_mut::<Health>(thruster).unwrap().current = 50.0;
+    app.world_mut().resource_mut::<HullRuntime>().active = true;
+    pick_on_view(&mut app, ship, "thr_a");
+    (app, ship)
+}
+
+/// Pick `section` of `ship`, draw, and show its badge as the projection
+/// would place it on the view.
+fn pick_on_view(app: &mut App, ship: Entity, section: &str) {
+    let live = live_of(app, ship, section);
+    app.world_mut().resource_mut::<HullRuntime>().selected = Some(live);
+    frames(app);
+    let badge = app.world().resource::<HullRuntime>().blips[&live];
+    *app.world_mut().get_mut::<Visibility>(badge).unwrap() = Visibility::Inherited;
+}
+
+/// The Hull block names no entity of the hull or its sections.
+fn assert_no_entity(app: &App, ship: Entity, view: &HullPaneView) {
+    let text = format!("{view:?}");
+    let world = app.world();
+    let sections: Vec<Entity> = world
+        .get::<Children>(ship)
+        .into_iter()
+        .flatten()
+        .copied()
+        .collect();
+    for entity in sections.into_iter().chain([ship]) {
+        assert!(!text.contains(&format!("{entity:?}")), "no entity: {text}");
+        assert!(
+            !text.contains(&entity.to_bits().to_string()),
+            "no entity: {text}"
+        );
+    }
+}
+
+/// The player view's Hull block is what the pane drew: the picked damaged
+/// thruster's head, its Keybind keys, its Repair amount line and verb with
+/// their drawn gates and names, the summary, and the one badge on screen.
+#[test]
+fn the_hull_export_reads_the_drawn_section_panel_and_the_badges_on_screen() {
+    let (mut app, ship) = picked_thruster_app();
+
+    let pane = crate::observe::observe_pane(app.world_mut()).expect("the Hull pane is shown");
+    let hull = pane.hull.expect("the Hull block");
+    assert_eq!(hull.view, "sections");
+    assert!(hull.switch.is_empty(), "undocked, the switch hides");
+    assert!(!hull.read_only);
+    let page = hull.sections.clone().expect("the Sections view shows");
+
+    let summary = page.summary.expect("the summary is built");
+    let drawn = texts_under::<HullSummary>(&mut app);
+    assert!(drawn.contains(&summary.integrity), "{drawn:?}");
+    assert!(summary.renamable || summary.kind == "Ship");
+
+    assert_eq!(
+        page.badges,
+        [SectionBadgeView {
+            button: "HullSection-THR-1".to_string(),
+            code: "THR-1".to_string(),
+            family: "Thruster",
+            status: "degraded",
+            picked: true,
+        }],
+        "only the badge on the view"
+    );
+    named_node(&mut app, "HullSection-THR-1");
+
+    let section = page.section.expect("a section is picked");
+    assert_eq!((section.code.as_str(), section.lost), ("THR-1", false));
+    let head = texts_under::<HullSectionHead>(&mut app);
+    for fact in &section.facts {
+        assert!(head.contains(&fact.value), "{fact:?} drawn in {head:?}");
+    }
+    assert_eq!(section.facts[0].label, "Integrity");
+
+    let keybind = section.keybind.expect("a thruster takes a binding");
+    let mut keys = keybind.keys.clone();
+    keys.sort();
+    let mut drawn = texts_under::<HullControlKeys>(&mut app);
+    drawn.sort();
+    assert_eq!(keys, drawn, "the keys the Keybind row draws");
+    assert_eq!(keybind.rebind, drawn_verb(&mut app, "Rebind", "HullRebind"));
+    assert!(!keybind.armed);
+
+    let repair = section.repair.expect("half integrity is repairable");
+    let row = app
+        .world_mut()
+        .query_filtered::<&Amount, With<HullRepairQuantity>>()
+        .single(app.world())
+        .copied()
+        .unwrap();
+    assert_eq!((repair.quantity, repair.limit), (row.value, row.max));
+    assert_eq!(
+        (repair.quantity, repair.limit),
+        (3, 3),
+        "50 HP at 20 HP a plate"
+    );
+    assert_eq!(
+        (repair.field.as_str(), repair.max.as_str()),
+        ("HullRepairField", "HullRepairMax")
+    );
+    named_node(&mut app, &repair.field);
+    let verb = drawn_verb(&mut app, "Repair", "HullRepair").expect("Repair shows");
+    assert_eq!(repair.verb, verb);
+    assert_eq!(verb.state, VerbStateType::Ready);
+
+    assert_eq!(section.job, None, "no job runs");
+    assert_eq!(section.rebuild, None, "a live section has no Rebuild");
+    assert_eq!(section.remove, None, "undocked, Remove hides");
+    assert!(page.queue.is_empty());
+    assert_no_entity(&app, ship, &hull);
+}
+
+/// A hull shown read-only (an Info of the Ships pane) exports what the pane
+/// draws for it: the picked section's head and condition, with no Keybind,
+/// Repair, Remove or job, no switch, and no entity.
+#[test]
+fn the_hull_export_of_a_hull_shown_read_only_lists_no_edit() {
+    let (mut app, ship) = picked_thruster_app();
+    app.insert_resource(HullViewSubject(HullSubjectType::Info(ship)));
+    frames(&mut app);
+    pick_on_view(&mut app, ship, "thr_a");
+
+    let pane = crate::observe::observe_pane(app.world_mut()).expect("the Hull pane is shown");
+    let hull = pane.hull.expect("the Hull block");
+    assert!(hull.read_only);
+    assert!(hull.switch.is_empty());
+    let page = hull.sections.clone().expect("the Sections view shows");
+    assert!(
+        !page.summary.as_ref().expect("the summary").renamable,
+        "a hull shown read-only renames nothing"
+    );
+    let section = page.section.expect("the pick stands");
+    assert_eq!(section.code, "THR-1");
+    assert_eq!(
+        (
+            &section.keybind,
+            &section.repair,
+            &section.remove,
+            &section.job
+        ),
+        (&None, &None, &None, &None),
+        "no edit on a hull shown read-only"
+    );
+    assert_eq!(page.badges.len(), 1, "the hidden badges stay out");
+    assert_no_entity(&app, ship, &hull);
+}
+
+/// Docked at a refit, the Catalogue block lists the parts table as drawn:
+/// the player's blueprints only, never an unresearched part, and the
+/// picked part with Place as drawn.
+#[test]
+fn the_hull_catalogue_export_lists_the_drawn_blueprints_and_place_gate() {
+    let (mut app, ship) = thruster_trio_app();
+    add_fitting_content(&mut app);
+    let panel_recipe = RecipeDesign {
+        id: "test/section_panel".into(),
+        inputs: vec![(ItemDesignId::from("base/HullPlate"), 2)],
+        output: RecipeOutput::Item("base/Panel".into(), 1),
+        duration_secs: Some(6.0),
+    };
+    app.world_mut()
+        .resource_mut::<GameRecipes>()
+        .0
+        .insert(panel_recipe.id.clone(), panel_recipe);
+    app.add_systems(Update, (update_hull_view, update_hull_catalogue).chain());
+    dock_at_refit(&mut app, ship, 0.0, false);
+    app.world_mut()
+        .run_system_once(|mut commands: Commands| {
+            commands
+                .spawn(Node::default())
+                .with_children(spawn_hull_catalogue);
+        })
+        .unwrap();
+    {
+        let mut runtime = app.world_mut().resource_mut::<HullRuntime>();
+        runtime.active = true;
+        runtime.view = HullViewType::Catalogue;
+        runtime.catalogue.picked = Some("t2part".to_string());
+    }
+    frames(&mut app);
+
+    let pane = crate::observe::observe_pane(app.world_mut()).expect("the Hull pane is shown");
+    let hull = pane.hull.expect("the Hull block");
+    assert_eq!(hull.view, "catalogue");
+    assert!(hull.sections.is_none());
+    let switch: Vec<(&str, bool)> = hull
+        .switch
+        .iter()
+        .map(|option| (option.button.as_str(), option.selected))
+        .collect();
+    assert_eq!(
+        switch,
+        [("HullView-Sections", false), ("HullView-Catalogue", true)]
+    );
+    let page = hull.catalogue.clone().expect("the Catalogue view shows");
+    assert_eq!(page.filter.len(), GalleryCategory::ROW.len());
+    assert!(page.filter[0].selected && page.filter[0].label == "All");
+
+    let mut rows: Vec<&str> = page.rows.iter().map(|row| row.row.as_str()).collect();
+    rows.sort_unstable();
+    assert_eq!(
+        rows,
+        ["HullPart-granted", "HullPart-light_hull", "HullPart-t2part"],
+        "the blueprints the table draws; the unresearched pdc stays out"
+    );
+    for row in &page.rows {
+        named_node(&mut app, &row.row);
+    }
+    let picked = page
+        .rows
+        .iter()
+        .find(|row| row.row == "HullPart-t2part")
+        .expect("the t2part row");
+    assert!(picked.picked);
+
+    let detail = page.detail.expect("t2part is picked");
+    assert_eq!(detail.part, "t2part");
+    assert_eq!(
+        Some(detail.place.clone()),
+        drawn_verb(&mut app, "Place", "HullPlace")
+    );
+    assert_no_entity(&app, ship, &hull);
 }

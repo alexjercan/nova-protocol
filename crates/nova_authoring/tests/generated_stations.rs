@@ -10,8 +10,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use bevy::math::{Quat, Vec3};
 use nova_authoring::{
     generation::{
-        build_item_nova, build_items, build_palettes, build_recipes, build_repair_nova,
-        build_section_catalog, build_styles,
+        build_item_nova, build_items, build_palettes, build_recipe_nova, build_recipes,
+        build_repair_nova, build_section_catalog, build_section_nova, build_styles,
     },
     lint_walk::{repo_research_tree, repo_ship_part_packs},
 };
@@ -64,10 +64,17 @@ fn item_uses() -> ItemUseRules {
         namespace: "base".into(),
         dependencies: vec![],
         external: vec![],
-        files: [build_item_nova(), build_repair_nova()]
-            .iter()
-            .map(|text| parse_nova(text).expect("shipped repair inputs parse"))
-            .collect(),
+        // The refurbishment parts in the repairs file must each be made by
+        // a recipe, and a section recipe must name a known section.
+        files: [
+            build_item_nova(),
+            build_section_nova(),
+            build_recipe_nova(),
+            build_repair_nova(),
+        ]
+        .iter()
+        .map(|text| parse_nova(text).expect("shipped repair inputs parse"))
+        .collect(),
     }])
     .expect("shipped repair inputs compile")
     .item_uses

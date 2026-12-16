@@ -10,11 +10,11 @@
 - A process-channel acknowledgement keeps the exact class labels `utility`, `readonly`, `setting` and `cheat` (owner decision). Help and the catalog list every non-cheat as Normal.
 - `repair <target> [section]` is a top-level cheat that restores surviving sections only and never rebuilds (owner decision).
 - `@lock` names the hull on the travel lock of the hull the player controls (owner decision). Bare `lock` stays a legal exact ID. `@player` is unchanged.
-- The five ship candidates below (rebuild, add, damage, destroy, delete) are not approved and not in this delivery. They do not block acceptance (owner decision).
+- The owner approved four in-game ship edits for #828: section rebuild, section add, section damage, and whole-ship destroy. The owner deferred direct ship delete after the reference audit. See Ship edit follow-up.
 - `teleport <ship> to` counts meters from the sector center and takes the one-word sector slug (owner decision). It refuses an offset outside that sector and every fixed scene. `where` keeps the world position and adds a reusable teleport place in a generated world.
 - `teleport` may refuse a station or a ship with a pending berth, and `dock` a pair no save can keep (owner accepted as safety bounds).
 - Show a small `[CHEAT]` tag in help, autocomplete and catalog for cheat operations only. Keep explicit `cheats enable` and the irreversible run mark.
-- The command list below was accepted as the design basis. Additional ship editing and destructive commands are candidates, not approved interfaces.
+- The command list below records the original delivery. Ship edits are a separate approved follow-up.
 
 ## Normal command surface
 
@@ -78,9 +78,29 @@ encounter start <id>
 - Research unlock is global, works without a station, grants the node and its transitive prerequisites, and lists what changed. T2/T3 select the band marker, not every branch; no repeat levels or station-tier change. Reconcile any queued/progress state through the research owner.
 - Use meters for explicit coordinates. Refuse blocked/unloaded destinations and teleport of a docked ship. `near` matches target velocity without docking. `dock` requires a compatible free port and clear final pose and creates a real joint. Refusal must not move either hull. `undock` uses normal release. Retain encounter and hail-job guards.
 
-## Ship command candidates, not in this delivery
-- Consider separate commands to rebuild missing sections, add a section at a named socket, and damage a section. Decide parts/credits, fit and overlap constraints, and whether damage follows ordinary severing, loot and mission events.
-- Decide whether to offer both destruction through the normal game path and direct deletion. Define effects on jobs, loot, docking, controlled hulls, durable references and saved state before adding either. Names, defaults and refusals for these candidates are not final.
+## Ship edit follow-up
+- Rebuild and add use normal recovery and Refit rules, including site, fit, parts and credits. No hidden bypass. Damage uses normal damage and severing. Destroy uses normal destruction and its consequences. Preserve controlled hull safety and normal scenario and mission semantics.
+- Direct ship delete is outside #828. Track its safety requirements in [Design reference-safe hull teardown](../20261215-165224/TASK.md). Do not add a direct delete command or route it through destruction.
+- Successful edits persist through ordinary game Save/Load. Do not write a command history or change the save format for these commands.
+- Both routes use the same dispatcher, launch lock, cheat arming, run mark, help and completion. Verify success, refusal without partial changes, Save/Load, and normal destruction consequences in disposable fixtures.
+
+### Follow-up evidence and limit
+- Added `section <ship> rebuild <lost-section>`, `section <ship> add <section> <socket> <part>`, `section <ship> damage <section> <hp>`, and `ship <ship> destroy`. Add and Rebuild only act on the controlled hull. A damage order cannot sever or start collapse on the controlled hull. Destroy refuses the controlled hull and stations.
+- Paid Add, paid Rebuild after a normal hit, and surviving HP damage kept IDs, HP, cargo, credits and the run mark through Save/Load in the headless continuity test. That test undocks before saving. A released worker collapsed normally, dropped wreck cargo and stayed absent across Save/Load after temporary debris expired.
+- Matched headless Load proof used the same seed, play time and hull edits through Hull pane operations and the command dispatcher. Both Loads refused with one detached piece because headless lacks `PlaceholderArt`. After only that piece expired, both Loads restored the same dock joint. Load checks transients before restoring controls (`crates/nova_world_base/src/save/transients.rs:597`). The missing dock was observed during an incomplete Load; no separate dock regression was reproduced. Rendered restoration was not tested. Both runs were muted and accessed no host audio endpoint.
+- Local proof in the console-only-play Sprout: `target/lane-proof/828-matched-report.md`, `target/lane-proof/828-match-pane.log`, and `target/lane-proof/828-match-command.log`.
+- No direct delete command was added. The scenario, job and saved-reference owners have no common check for inbound references. See [the deferred teardown task](../20261215-165224/TASK.md).
+
+## #829 production entry-point proof
+
+Evidence root: `target/lane-proof/829/` in `console-only-play`. The locked debug build is in `build.log`. Runs used seed `424242`, Industrial, isolated profiles, `--mute`, private ALSA null configuration, and private PulseAudio and PipeWire endpoints. Syscall traces show no host audio endpoint access. Native capture held `/tmp/claude-1000/nova-master-build-capture.lock` and used a private Xvfb `:1`; it did not use the process channel or the owner display.
+
+- Stdin normal: `RUN=6 python3 target/lane-proof/829/stdin.py`, using the actual `--norender --channel step --mute` entry point. `normal-6.{stdin,stdout}.jsonl` and `stdin-check-6.log` show missing Load and launch-gated cheats refused, New Game, the same controlled hull and dock after menu Save/Load, explicit missing-contact, no-escort, docked-STOP and missing-ore refusals, craft output present then consumed by running prerequisite research, and real undock and dock. Visible contact `AST-2` locked; GOTO moved 8.84 engine units, then STOP reduced speed from 1.38 to 0.035 engine units/s. The driver asserts structured classes/states and reads `player` without `diagnostics`.
+- Stdin authoring: `FLOW=author RUN=1 python3 target/lane-proof/829/stdin.py`. `author-1.*`, `launch-gate-1.*` and `stdin-author-1.log` show launch permission did not arm cheats. Arming marked the run. Normal Add cost 80 credits and fitted a section; damage left the bridge at 83 HP. The occupied socket, non-lost Rebuild, severing hit, and controlled-hull destruction refusals preserved sections and cargo. Delete parsed as invalid. The new section, HP, and cargo survived Load. Relaunch without `--cheats` locked the edit again on that armed save.
+- Rendered console: `RUN=5 flock -w 120 /tmp/claude-1000/nova-master-build-capture.lock timeout 380 nix develop --command python3 target/lane-proof/829/crt.py`. X11 key events opened the CRT with semicolon and typed each command; the normal pause menu performed the leave save. `crt-5/` frames show missing Load, New Game, restored hull and running research, the missing-ore refusal and one crafted ResearchPack in cargo, no eligible escort, and an ordinary undock. The station lock then refused on sensor sight, and dock refused without a lock. Those are refusals, not a rendered dock success. Authoring frames show pre-arm refusal, arming, Add, 83 HP bridge, no direct delete, restored Add and HP, and normal collapse of the selected worker: it no longer appears in `ships`; the player and station remain. `crt-5/board.png` selects the decisive frames.
+- Rendered flight follow-up: `FLOW=flight RUN=7 flock -w 120 /tmp/claude-1000/nova-master-build-capture.lock timeout 175 nix develop --command python3 target/lane-proof/829/crt.py`. At the original start, run 6 kept the CRT open after undocking and both lock attempts refused. Run 7 closed the CRT and let play resume before reopening to lock. `crt-7/board.png` shows the station lock and dock capture, then rock lock, GOTO at 87.3 m/s, and STOP at 0.4 m/s. No cheats or diagnostics were used.
+- Limits: The fresh #829 run did not show a positive staffed-worker or escort order without cheats. Positive worker/escort and headless CRT-lane results from the earlier fixtures do not substitute for fresh normal/native proof. Successful Rebuild and settled destruction persistence are covered in the earlier #828 proof, not by both fresh #829 routes. A headless Load with detached debris still refuses before dock restoration; see `target/lane-proof/828-matched-report.md`. Do not count this as a passing Load.
+- Docs checks: `nix develop --command mdbook build` and `npm --prefix web run ci`; see `mdbook.log` and `web-ci.log`. The generated guide links to the command wiki and the built wiki lists `ship destroy`, not `ship delete`.
 
 ## Stable ship IDs and readable output
 - In commands, `@player` is a reserved keyword for the currently controlled
@@ -268,5 +288,5 @@ unrepaired.
 
 ## Delivery and verification
 - Map catalog/parser/help in `crates/nova_command/src/commands.rs`, dispatch and completions in `crates/nova_console/src/`, terminal UI and all adapters, callers, docs and web examples before replacing syntax.
-- Deliver syntax, inspection and research operations first. The ship candidates are not in this delivery.
+- Deliver syntax, inspection and research operations first. The approved ship edits are a separate follow-up, recorded above.
 - Done when normal and cheat operations under the same noun resolve to the correct permission; an unarmed run cannot mutate through any cheat route; catalog, help and completion agree; old syntax is retired; and tests prove prerequisite closure, clear refusal without partial mutation, and real dock/undock through Save/Load. Update command docs and changelog.

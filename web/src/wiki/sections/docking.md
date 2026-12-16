@@ -32,7 +32,7 @@ What a dock is NOT is a merge. The two ships stay two ships: two hulls, two pilo
 | Dead hull | its tumble **settles in about half a minute** |
 | Roll | **ignored** - the ports are cylinders, any twist docks |
 | Sleeve | **5 m** out, in 1.2 s, and back in 0.8 s |
-| Health | **90**: the lightest part on a hull |
+| Integrity | **90**: the lightest part on a hull |
 
 ## Flying the approach
 
@@ -117,7 +117,7 @@ Only then do the sleeves move. Both ports reach 5 m out over about a second, whi
 
 A dock has no timer and no drift. A pair stays docked indefinitely, because nothing you do at the controls can end it - only the verb can, or damage. A maneuver does not end it either: [ORBIT](../../flight-autopilot/#the-autopilot-flies-the-hull), GOTO and STOP fly the whole pair, and the [predicted path](../../hud/#flight-readouts) is the pair's flight.
 
-The other endings are damage. Shoot the port off either hull, or kill either ship, and the clamp goes with it; the surviving port stows its sleeve and is free to dock again, with no release sound and no notice: the damage was the news. A port is the lightest thing on a hull at 90 health, so a dock in a firefight is a dock on borrowed time. A crewed Neutral is an exception: it holds the dock while a third ship shoots at it, but YOUR hit on it ends the dock at once, whole port or not. A derelict has nobody aboard to let go.
+The other endings are damage. Shoot the port off either hull, or kill either ship, and the clamp goes with it; the surviving port stows its sleeve and is free to dock again, with no release sound and no notice: the damage was the news. A port is the lightest thing on a hull at 90 integrity, so a dock in a firefight is a dock on borrowed time. A crewed Neutral is an exception: it holds the dock while a third ship shoots at it, but YOUR hit on it ends the dock at once, whole port or not. A derelict has nobody aboard to let go.
 
 ## Variants
 
@@ -126,7 +126,7 @@ The other endings are damage. Shoot the port off either hull, or kill either shi
 <div class="catalog__head"><span class="catalog__kindicon"><span class="figure__placeholder"><span class="figure__placeholder-name">assets/icon-docking.png</span></span></span><span class="catalog__title">Docking - shipped prototypes</span></div>
 <table>
 <thead>
-<tr><th></th><th>Variant</th><th>Gap</th><th>Facing</th><th>Closing speed</th><th>Sleeve</th><th>Health</th></tr>
+<tr><th></th><th>Variant</th><th>Gap</th><th>Facing</th><th>Closing speed</th><th>Sleeve</th><th>Integrity</th></tr>
 </thead>
 <tbody>
 <tr><td><span class="catalog__thumb"><span class="figure__placeholder"><span class="figure__placeholder-tag">capture</span><span class="figure__placeholder-name">assets/catalog-docking-port-section.png</span></span></span></td><td><span class="catalog__name">Docking Port Section</span><span class="catalog__id">docking_port_section</span></td><td class="catalog__num">10 m</td><td class="catalog__num">15 deg</td><td class="catalog__num">5 m/s</td><td class="catalog__num">5 m / 1.2 s</td><td class="catalog__num">90</td></tr>

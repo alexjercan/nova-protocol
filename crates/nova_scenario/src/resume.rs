@@ -3,7 +3,7 @@
 //!
 //! A saved world names the scenario it was running and what that scenario had
 //! done: the clock, the mutable variables, the objectives on the HUD, the
-//! story log, the HUD readouts, the keyed timers still running, the `once`
+//! story log and comms display, the HUD readouts, the keyed timers still running, the `once`
 //! handlers already spent, the objective marks on generated bodies, every
 //! sequence and cinematic at its step, the title card, the dock chips and
 //! objective chips its beats hold up, whether a beat holds the player's helm
@@ -16,7 +16,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use bevy::prelude::*;
 use nova_events::prelude::{GeneratedBodyId, HandlerRetired};
 use nova_gameplay::prelude::SpentGlobalHandlers;
-use nova_hud::prelude::{HintEmphasis, ObjectiveChipHolds, ObjectiveNotifications, RibbonTabLatch};
+use nova_hud::prelude::{
+    HintEmphasis, ObjectiveChipHolds, ObjectiveNotifications, RibbonTabLatch, SavedCommsDisplay,
+};
 use nova_ship::prelude::PlayerControlSuspended;
 
 use crate::prelude::*;
@@ -52,6 +54,8 @@ pub struct SavedScenario {
     pub objectives: Vec<ObjectiveActionConfig>,
     /// The story log, in delivery order.
     pub story: Vec<NarrativeCueActionConfig>,
+    /// Which story entries the comms panel has consumed, queued or shown.
+    pub comms: SavedCommsDisplay,
     /// The HUD readouts, in authored order.
     pub readouts: Vec<HudReadoutActionConfig>,
     /// Every running keyed timer and the seconds it had LEFT. A resumed load
@@ -188,9 +192,10 @@ impl SavedScenario {
     ///
     /// When `app` has no [`NovaEventWorld`], [`SpentHandlers`],
     /// [`SpentGlobalHandlers`] or [`GeneratedMarks`]: a scenario run always
-    /// has them. The HUD and helm
-    /// resources are read when present; a rig without them holds none.
-    pub fn capture(scenario: &ScenarioConfig, app: &World) -> Self {
+    /// has them. The HUD and helm resources are read when present; a rig
+    /// without them holds none. The caller supplies the comms checkpoint from
+    /// the same frame.
+    pub fn capture(scenario: &ScenarioConfig, app: &World, comms: SavedCommsDisplay) -> Self {
         let world = app.resource::<NovaEventWorld>();
         let spent = app.resource::<SpentHandlers>();
         let spent_global = app.resource::<SpentGlobalHandlers>();
@@ -232,6 +237,7 @@ impl SavedScenario {
                 .collect(),
             objectives: world.objectives().to_vec(),
             story: world.story_messages().to_vec(),
+            comms,
             readouts: world.hud_readouts().to_vec(),
             timers: world.timers_remaining().collect(),
             spent_handlers: spent.0.iter().copied().collect(),
@@ -330,6 +336,7 @@ mod tests {
                 icon: None,
                 accent: Color::WHITE,
             }],
+            comms: default(),
             readouts: vec![HudReadoutActionConfig::new("left", "count")],
             timers: BTreeMap::from([("patrol".to_string(), 12.25)]),
             spent_handlers: vec![0, 3],

@@ -136,7 +136,7 @@ spawn_scenario_object(
     controller = none,
     initial_velocity = (0, 0, 0),
     allegiance = neutral,
-    inventory = { "base/HullPlate" = 4, "base/SalvagedParts" = 2 },
+    inventory = { "base/HullPlate" = 4, "base/Frame" = 2 },
     lootable = true,
     credits = 250,
   ),

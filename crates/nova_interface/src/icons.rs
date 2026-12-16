@@ -21,7 +21,7 @@ use nova_gameplay::prelude::{
 };
 use nova_ui::{
     icon_mask::prelude::*,
-    prelude::{RecipeNeed, RecipeOut, RecipeTallyType},
+    prelude::{RecipeNeed, RecipeTallyType},
     theme::UiColorType,
     widget::ThemedImageTint,
 };
@@ -84,6 +84,9 @@ pub struct InterfaceIcons {
     pub(crate) jobs: [Handle<Image>; JobIconType::ALL.len()],
     pub(crate) roles: [Handle<Image>; ROLE_ICONS.len()],
     pub(crate) credit: Handle<Image>,
+    pub(crate) research_bonus: Handle<Image>,
+    pub(crate) rating_star: Handle<Image>,
+    pub(crate) rating_slot: Handle<Image>,
     pub(crate) pen: Handle<Image>,
     pub(crate) hatch: Handle<Image>,
 }
@@ -119,22 +122,6 @@ impl InterfaceIcons {
         }
     }
 
-    /// A recipe's output tile of `count` of an item of `category`, in the
-    /// category's icon and tone.
-    pub(crate) fn recipe_out(
-        &self,
-        name: &str,
-        category: ItemCategoryType,
-        count: u32,
-    ) -> RecipeOut {
-        RecipeOut::count(
-            name,
-            self.item_categories.icon(category),
-            category.tone(),
-            count,
-        )
-    }
-
     /// The mask of a chart mark.
     pub(crate) fn chart(&self, icon: ChartIconType) -> Handle<Image> {
         self.charts[icon as usize].clone()
@@ -153,6 +140,16 @@ impl InterfaceIcons {
     /// The credit mask: a ring cut by a vertical bar.
     pub fn credit(&self) -> Handle<Image> {
         self.credit.clone()
+    }
+
+    /// A filled rating star: one point of a star rating.
+    pub fn rating_star(&self) -> Handle<Image> {
+        self.rating_star.clone()
+    }
+
+    /// An outlined rating star: a slot of a star rating that is not filled.
+    pub fn rating_slot(&self) -> Handle<Image> {
+        self.rating_slot.clone()
     }
 
     /// The pen mask: a pencil leaning right, its tip at the lower left.
@@ -177,6 +174,9 @@ impl InterfaceIcons {
             jobs: std::array::from_fn(|_| Handle::default()),
             roles: std::array::from_fn(|_| Handle::default()),
             credit: Handle::default(),
+            research_bonus: Handle::default(),
+            rating_star: Handle::default(),
+            rating_slot: Handle::default(),
             pen: Handle::default(),
             hatch: Handle::default(),
         }
@@ -660,18 +660,7 @@ fn role_coverage(icon: RoleIconType, p: Vec2, px: f32) -> f32 {
             .fold(f32::INFINITY, f32::min);
             solid(shell.min(ribs).min(corners), px)
         }
-        RoleIconType::Star => {
-            // Points in increasing screen angle wind each piece clockwise.
-            let at = |degrees: f32, radius: f32| Vec2::from_angle(degrees.to_radians()) * radius;
-            let inner: [Vec2; 5] = std::array::from_fn(|k| at(-54.0 + 72.0 * k as f32, 0.4));
-            let points = (0..5)
-                .map(|k| {
-                    let tip = at(-90.0 + 72.0 * k as f32, 0.95);
-                    polygon(p, &[tip, inner[k], inner[(k + 4) % 5]])
-                })
-                .fold(polygon(p, &inner), f32::min);
-            solid(points, px)
-        }
+        RoleIconType::Star => star_coverage(p, px),
         RoleIconType::Shield => {
             let shield = polygon(
                 p,
@@ -706,12 +695,68 @@ fn role_coverage(icon: RoleIconType, p: Vec2, px: f32) -> f32 {
     }
 }
 
+/// The tips and the inner corners of a five-pointed star, its top tip up:
+/// `inner[k]` lies between tip `k` and tip `k + 1`. In increasing screen
+/// angle, so a piece built from them winds clockwise.
+fn star_corners(outer: f32, inner: f32) -> ([Vec2; 5], [Vec2; 5]) {
+    let at = |degrees: f32, radius: f32| Vec2::from_angle(degrees.to_radians()) * radius;
+    (
+        std::array::from_fn(|k| at(-90.0 + 72.0 * k as f32, outer)),
+        std::array::from_fn(|k| at(-54.0 + 72.0 * k as f32, inner)),
+    )
+}
+
+/// A filled five-pointed star: the bounty role's icon and a filled rating
+/// star. Built from convex pieces, a pentagon and a triangle per tip,
+/// because [`polygon`] takes only convex shapes.
+fn star_coverage(p: Vec2, px: f32) -> f32 {
+    let (tips, inner) = star_corners(0.95, 0.4);
+    let points = (0..5)
+        .map(|k| polygon(p, &[tips[k], inner[k], inner[(k + 4) % 5]]))
+        .fold(polygon(p, &inner), f32::min);
+    solid(points, px)
+}
+
+/// The outline of the same star, stroked inside the mask, for a rating
+/// slot that is not filled. The stroke is wide enough to stay visible at
+/// 13 px.
+fn star_slot_coverage(p: Vec2, px: f32) -> f32 {
+    const STROKE: f32 = 0.16;
+    let outer = 0.95 - STROKE * 0.5;
+    let (tips, inner) = star_corners(outer, outer * 0.4 / 0.95);
+    let outline = (0..5)
+        .map(|k| {
+            segment(p, tips[k], inner[k], STROKE).min(segment(
+                p,
+                inner[k],
+                tips[(k + 1) % 5],
+                STROKE,
+            ))
+        })
+        .fold(f32::INFINITY, f32::min);
+    solid(outline, px)
+}
+
 /// A ring cut by a vertical bar that runs past it top and bottom, so the
 /// mark reads as a currency sign beside digits at 12 px.
 fn credit_coverage(p: Vec2, px: f32) -> f32 {
     let ring = ring(p, Vec2::ZERO, 0.55, 0.2);
     let bar = segment(p, Vec2::new(0.0, -0.95), Vec2::new(0.0, 0.95), 0.18);
     solid(ring.min(bar), px)
+}
+
+/// Two upward chevrons distinguish a bonus from a tier unlock.
+fn research_bonus_coverage(p: Vec2, px: f32) -> f32 {
+    let chevron = |y: f32| {
+        let peak = Vec2::new(0.0, y - 0.6);
+        segment(p, Vec2::new(-0.7, y + 0.1), peak, 0.22).min(segment(
+            p,
+            peak,
+            Vec2::new(0.7, y + 0.1),
+            0.22,
+        ))
+    };
+    solid(chevron(0.0).min(chevron(0.6)), px)
 }
 
 /// A pencil leaning right, its tip at the lower left, so the mark reads as
@@ -777,6 +822,9 @@ pub fn init_interface_icons(
         jobs: JobIconType::ALL.map(|icon| icon_mask(&mut images, |p, px| icon.coverage(p, px))),
         roles: ROLE_ICONS.map(|icon| icon_mask(&mut images, |p, px| role_coverage(icon, p, px))),
         credit: icon_mask(&mut images, credit_coverage),
+        research_bonus: icon_mask(&mut images, research_bonus_coverage),
+        rating_star: icon_mask(&mut images, star_coverage),
+        rating_slot: icon_mask(&mut images, star_slot_coverage),
         pen: icon_mask(&mut images, pen_coverage),
         hatch: hatch_mask(&mut images),
     });

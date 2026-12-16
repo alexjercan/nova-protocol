@@ -1,0 +1,17 @@
+[final52] node global (Vec3(20.0, 20.0, 20.0), Quat(0.0, 0.0, 0.0, 1.0), Vec3(0.0, 0.0, 0.0))
+[final52] field before shots: false
+[final52] pristine BodyRadius 80.5008 engine (805.0 m)
+[final52] pristine collider hull 893 points; unit mass 80.8816; world mass 647052.8
+[final52] marks 7 fnv b152630b94acda22
+[final52]   mark at (2.6000,0.0000,0.0000) r 0.0310 unit = 6.20 m
+[final52]   mark at (0.0000,2.6000,0.0000) r 0.1775 unit = 35.51 m
+[final52]   mark at (-2.6000,0.0000,0.0000) r 0.0668 unit = 13.37 m
+[final52]   mark at (0.0000,0.0000,2.6000) r 0.0690 unit = 13.80 m
+[final52]   mark at (0.0550,0.0000,2.6000) r 0.0668 unit = 13.37 m
+[final52]   mark at (0.1050,0.0000,2.6000) r 0.0645 unit = 12.90 m
+[final52]   mark at (0.0000,0.0000,-2.6750) r 0.1500 unit = 30.00 m
+[final52] field res 40 cell 0.22605 unit; solid left 77.65250 unit^3 = 621220.1 engine^3
+[final52] carved collider trimesh 2799 verts 5600 tris; unit mass 76.9002; world mass 615201.4
+[final52] carved BodyRadius 80.0559 engine
+[final52] frozen RON 897745 bytes; keys seed,radius,kind,texture,destroy_sound,lock_signature,body_radius,damage_marks,at,carved,field,resolution,half_extent,corners,applied,attempted,volume,meshed_volume,landed,vertices,triangles,drawn,remesh,pending_seed,mined_ore,mined_queue
+[final52] LOAD /tmp/claude-1000/vp/probe/head52-frozen.ron: ok; marks 7 fnv b152630b94acda22; solid Some(257.75125); collider trimesh 4896 verts 9812 tris; unit mass 255.9765; world mass 2047812.0; BodyRadius 95.1436

@@ -54,6 +54,8 @@ Plugin order: Bevy -> input -> assets -> gameplay -> scenario -> UI -> debug.
   integration tests. Name tests as behavior statements.
 - Build apps with `AppBuilder`; seed gameplay through `bevy_rand`.
 - Do not share `CARGO_TARGET_DIR` across worktrees or exceed the job cap.
+  Do not impose a checkout-wide build or capture lock. Coordinate only work
+  that needs the same resource.
 - Author `nova_events` quantities in meters. Convert at named engine/grid edges.
   One engine unit is 10 m and one cell. Display meters.
 - Edit Rust builders; regenerate, lint, and run content. Never hand-edit
@@ -63,6 +65,12 @@ Plugin order: Bevy -> input -> assets -> gameplay -> scenario -> UI -> debug.
   an authored catalog ID `<Name>DesignId`. Owning lookups take the typed ID.
 - Ship invalidated docs with code. Remove docs for removed unshipped behavior.
   Do not cite tasks in durable docs except an active `TODO(<task-id>)`.
+
+## Game art
+- New and changed in-game objects, meshes, textures, and materials must follow
+  the [Chunky Facet art convention](docs/art-direction.md).
+- Review changes beside existing assets in-game under the same lighting. Check
+  silhouette, detail density, palette, and material readability.
 
 ## Changelog
 - This section owns changelog policy. Other docs may point here but must not

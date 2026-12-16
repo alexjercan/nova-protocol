@@ -55,7 +55,8 @@ presentation files (plus, optionally, the binary assets it ships).
   ..)`, and the spawn states its advancement, the stock its cargo opens with
   and the credits it trades with.
 - **A start role** - `example/surveyor` is a `.nova` `start_role`: a row in the New
-  Game wizard that starts the player in the base `base/light_freighter` with a kit
+  Game wizard, rated one difficulty star (`difficulty = 1`), that starts the
+  player in the base `base/light_freighter` with a kit
   of credits, this mod's survey cores and rations, and whose `goal` is two
   survey runs: two Delivery, Supply or Escort jobs handed in, then one owned
   station, shown in the Map's OBJECTIVES block. The wizard binds the

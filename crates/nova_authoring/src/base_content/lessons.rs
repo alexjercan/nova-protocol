@@ -1099,10 +1099,10 @@ pub(crate) fn lesson_catalog() -> Vec<Lesson> {
             "The build readout",
             still(
                 "build_readout",
-                "the Hierarchy panel's stat block on a half-built hull: Turn, Mass, Thrust, HP and \
-                 Parts down one column with the limit note under them",
+                "the Hierarchy panel's stat block on a half-built hull: Turn, Mass, Thrust, \
+                 Integrity and Parts down one column with the limit note under them",
             ),
-            "The editor shows your ship's turn rate, mass, thrust, health, and section count. A \
+            "The editor shows your ship's turn rate, mass, thrust, integrity, and section count. A \
              note below these values explains what currently limits its turn rate.",
             &[],
             "wiki/keybinds#the-build-readout",
@@ -1329,7 +1329,7 @@ pub(crate) fn lesson_catalog() -> Vec<Lesson> {
             ),
             "The Hull pane shows your hull. Sections use short codes such as `THR-1` and `PDC-1`. \
              Select a damaged section to repair it with hull plates from your inventory: one \
-             plate fits every 4 s in flight, up to 20 HP.",
+             plate fits every 4 s in flight and restores up to 20 integrity.",
             &["viewer_next", "viewer_prev", "hull_repair"],
             "wiki/interface#the-hull",
             None,

@@ -87,6 +87,7 @@ use crate::{
 /// magazine, no dock, no strip.
 fn free_flight() -> SavedControls {
     SavedControls {
+        refurbishment: None,
         autopilot: None,
         waypoint: None,
         travel_lock: None,
@@ -2280,6 +2281,7 @@ fn a_craft_queue_round_trips_a_save_and_a_station_step_finishes_after_load() {
             batches: 1,
             feeds: Default::default(),
             held: [(iron.clone(), 1)].into(),
+            bought: Default::default(),
         }],
         None,
     );
@@ -2326,8 +2328,14 @@ fn a_craft_queue_round_trips_a_save_and_a_station_step_finishes_after_load() {
         "the queue resumed as it was saved"
     );
 
-    // The tender is a living station with access to the saved recipe.
-    world.insert_resource(nova_gameplay::test_support::test_spine_tree());
+    // The tender is a living station with access to the saved recipe. The
+    // tree keeps the fixture start the loaded player holds: the craft tick
+    // reads the player's craft speed from every held node.
+    let start = fixture_research();
+    let spine = nova_gameplay::test_support::test_spine_tree();
+    world.insert_resource(nova_gameplay::prelude::GameResearchTree::new(
+        start.iter().chain(spine.iter()).cloned(),
+    ));
     world.entity_mut(tender).insert((
         StationMarker,
         nova_gameplay::test_support::test_spine_research(1),
@@ -6360,8 +6368,9 @@ fn frozen_item_holders(item: &ItemDesignId) -> Vec<(Option<&'static str>, Frozen
 
 /// A saved world that holds an item the loaded catalog lacks is refused by
 /// the Load list's check and by open, with the item and its holder, in every
-/// holder class and in a chart summary; the check takes no lock. The same
-/// world opens once the catalog holds the item.
+/// holder class and in a chart summary; the check takes no lock. Neither
+/// refusal rewrites the save. The same world opens once the catalog holds
+/// the item.
 #[test]
 fn a_world_holding_an_item_the_catalog_lacks_is_refused_by_check_and_open() {
     let root = tempfile::tempdir().unwrap();
@@ -6384,6 +6393,15 @@ fn a_world_holding_an_item_the_catalog_lacks_is_refused_by_check_and_open() {
         &state_with_player_item(1, &item),
     )
     .unwrap();
+    let saved_files = || {
+        std::fs::read_dir(&folder.path)
+            .unwrap()
+            .map(|entry| entry.unwrap())
+            .filter(|entry| entry.file_name() != "world.lock")
+            .map(|entry| (entry.file_name(), std::fs::read(entry.path()).unwrap()))
+            .collect::<BTreeMap<_, _>>()
+    };
+    let before = saved_files();
     // check_world takes no lock: it still answers while `lock` is held.
     assert_eq!(
         check_world(
@@ -6419,6 +6437,7 @@ fn a_world_holding_an_item_the_catalog_lacks_is_refused_by_check_and_open() {
         .map(|_| ()),
         refused(1, "the player ship 'player'")
     );
+    assert_eq!(saved_files(), before, "refusal leaves the save intact");
 
     let mut cases: Vec<(FrozenSectors, String)> = vec![
         (

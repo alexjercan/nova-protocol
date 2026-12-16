@@ -91,7 +91,7 @@ always FEELS one it is near. A body that must last the whole scenario is a
 | `design` | string | required | the `.nova` asteroid this rock is, such as `"base/rock"`. Its global `OnAsteroidMined` handlers pay a cut (see [asteroid drops](../cargo/#asteroid-drops)) and match `filter asteroid(id = ..)`. A design that no `.nova` file declares is a `content lint` error and refuses the start |
 | `radius` | number | required | nominal radius in meters, and the rock's DURABILITY - see below. The true mesh extent reaches up to 6x this (matters for [`min_separation`](../actions/#scatterobjects)) |
 | `initial_velocity` | 3-tuple | required | explicit initial motion in meters per second, `(x, y, z)`. `(0.0, 0.0, 0.0)` is an authored stationary start, not immunity to gravity - a rock with no velocity inside a well's reach falls in like anything else |
-| `texture` | asset ref | required | the fine crevice GRAIN the kind modulates, not the rock's colour (`dep://base/textures/asteroid.png` is the stock one) |
+| `texture` | asset ref | required | `dep://base/textures/asteroid.png` selects the stock look. Other keys keep their authored image; `"plain"` always samples the image. |
 | `kind` | string | required | the rock's KIND: `"rock"`, `"metal"`, `"ice"`, `"carbon"` or `"plain"`. It decides how the rock LOOKS - see [below](#what-a-rock-is-made-of). It must be the kind its `design` declares. There is no default and no fallback |
 | `destroy_sound` | `Option` asset ref | `None` | played on destruction (`"dep://base/sounds/destroy_rock.wav"`); omitted = silent |
 | `lock_signature` | `Option` number | `None` | radar signature override, meters, finite and above zero (any other value is a `content lint` error and refuses the load); `None` = 100 m plus half the rock's TRUE geometric radius (the meshed extent, not the nominal `radius` above), so a pebble is a close-range contact and a belt body a landmark. Lock range is thirty times the signature. Separately, and whatever the signature says, EVERY asteroid blocks radar: nothing behind it can be locked or detected while it is on the line - see [line of sight](#radar-line-of-sight) |
@@ -131,9 +131,10 @@ made of, and only the damage type changes the bang.
 | `"carbon"` | carbonaceous: near-black and matte |
 | `"plain"` | the control - the texture with nothing done to it |
 
-The kind supplies the palette, the large-scale character and the specular; the
-`texture` supplies the fine crevice grain the kind modulates. They are two
-different questions, so a mod keeps its own rock texture and still picks a kind.
+Stock `"rock"`, `"metal"`, `"ice"`, and `"carbon"` use seeded colour bands and
+flat lighting instead of sampling the stock image. The choice uses the full
+resolved asset key, not the filename. A mod can keep its own image with kind
+shading, or use `"plain"` to show the image without kind colouring.
 
 **There is no default and no fallback.** A rock that does not say what it is
 made of fails to load, and one that names a kind nobody ships is a `content
@@ -198,7 +199,7 @@ is required, and a blank one is a `content lint` error and refuses the load.
 | `seed` | number | required | which world of that type: the biome in every band, the cap latitude, the palette tint and the terrain itself. Required on purpose - a landmark cannot be a body the engine picked for you |
 | `mass` | number | required | well STRENGTH, exactly as on an [anchor](#anchor): `mass = (soi / 20)^2` for an `soi` in meters. REQUIRED: every planet is a static gravity well, at any radius - there is no size threshold and no default to fall back to |
 | `relief` | `Option` number | `None` | how far the highest ground stands above the mean radius, in meters. `None` = the type's own (2% of the radius on a hazy greenhouse, 6% on a volcanic world). Must be positive and smaller than the radius |
-| `sea_level` | `Option` number | `None` | where the surface flattens into sea, as a fraction 0-1 of the height range. `0` drains a sea; `None` = the type's own (only `IceWorld` and `Temperate` have one) |
+| `sea_level` | `Option` number | `None` | height of the flat surface as a fraction from 0 to 1. A positive value sets the water level on `Temperate`, the lava level on `Volcanic`, and the terrain floor on other types. `0` drains the sea or removes the floor. `None` keeps the type's own treatment |
 | `lock_signature` | `Option` number | `None` | radar signature override in meters, finite and above zero (any other value is a `content lint` error and refuses the load); `None` = ten times the outer surface radius (`radius * (1 + relief)`), which makes any world a landmark from anywhere a scanner reaches. A planet also blocks radar over its whole sphere - the largest piece of cover you can place - see [line of sight](#radar-line-of-sight) |
 
 ```nova
@@ -220,24 +221,24 @@ That also means porting old content is not a copy of the number. An asteroid wit
 as a planet it wants `radius: 950.0`, not `200.0`, or every distance around it
 collapses by about five.
 
-The MESH follows the radius too: a world is built to a 20 m facet whatever its
-size, so a small planetoid is no longer paying for a big world's triangles and
-a big one is round. Detail is capped, so a body past about 1.4 km of radius is
-meshed coarser than 20 m rather than without limit.
+The mesh targets 20 m facets, with a cap that makes detail coarser on bodies
+past about 1.4 km of radius. The editor uses a coarser preview of the same
+seeded visual. Craters, water, lava and atmosphere do not change the collision
+sphere or make a landing surface.
 
 ### Picking a type
 
 Each type is a palette and a terrain character, not a single look - a seed
 moves the biomes, the cap and the tint, so two `DustWorld`s are two worlds.
 
-| type | reads as | has a sea |
-|---|---|---|
-| `BarrenRock` | airless grey stone, dark mare against pale highland | no |
-| `DustWorld` | ochre and rust plains under thin polar frost | no |
-| `IceWorld` | blue-white sheets and frost peaks | yes |
-| `Volcanic` | black basalt cut by glowing fissures | no |
-| `Greenhouse` | pale choking haze, almost no silhouette | no |
-| `Temperate` | deep sea, sand shelves, green continents, ice cap | yes |
+| type | default look |
+|---|---|
+| `BarrenRock` | grey stone, seeded craters, dark maria and terraced highlands |
+| `DustWorld` | ochre dunes and rust mesas, with thin polar frost |
+| `IceWorld` | blue fissures, raised glacial shelves and flat ice basins |
+| `Volcanic` | dark basalt, glowing lava channels and cooling crust |
+| `Greenhouse` | subdued sulphur and cream bands with low relief |
+| `Temperate` | deep water, stepped shallows, green continents, ice caps and a thin atmosphere |
 
 <!-- Fields verified against crates/nova_scenario/src/objects/planet_type.rs (PlanetConfig :332, PlanetType::relief :227, sea_level :246) and the lint in crates/nova_scenario/src/lint/scenario.rs (check_planet). -->
 
@@ -335,7 +336,6 @@ may replace the definitions. See [Content files](../mod-files/#content-files).
 | `base/WaterIce` | 10 kg | Raw | 1 | 12 | 9 |
 | `base/CarbonOre` | 10 kg | Raw | 1 | 8 | 6 |
 | `base/Rations` | 2 kg | Food | 1 | 8 | 6 |
-| `base/SalvagedParts` | 25 kg | Parts | 1 | 120 | 90 |
 | `base/Medkit` | 2 kg | Medical | 1 | 60 | 45 |
 
 Ask and Bid are credits for one lot of items, the same on every ship. A
@@ -593,7 +593,7 @@ say it simply says.
 
 | field | type | default | meaning |
 |---|---|---|---|
-| `health` | `Option` number | inherit | the section's starting health (current and max) |
+| `health` | `Option` number | inherit | the section's starting integrity (current and max) |
 | `kind` | `Option` kind patch | inherit | the kind-specific delta, tagged with the section's own kind: `turret(..)`, `torpedo(..)`, `railgun(..)`, `thruster(..)`, `controller(..)`, `hull()`. A kind that argues with the prototype is a lint error |
 
 What each kind patch reaches:
@@ -605,7 +605,7 @@ What each kind patch reaches:
 | `Turret` | `muzzle_speed`, `projectile_lifetime`, `bullet_damage`, `bullet_kind`, `ammunition`, `reload`, `muzzles` (per-barrel `fire_rate`, keyed by muzzle id) |
 | `Torpedo` | `fire_rate`, `spawner_speed`, `projectile_lifetime`, `arm_time`, `arm_distance`, `nav_constant`, `blast_radius`, `blast_damage`, `ammunition`, `reload` |
 | `Railgun` | `charge_seconds`, `slug_speed`, `slug_damage`, `slug_power`, `rake_radius`, `slug_lifetime`, `recoil_impulse`, `ammunition`, `reload` |
-| `Hull` | nothing of its own - a hull's health is the common `health` above |
+| `Hull` | nothing of its own - a hull's integrity is the common `health` above |
 
 Art, colliders, sockets, link points, the turret joint tree, the section kind
 and the source itself stay the prototype's. A patch that could move them would

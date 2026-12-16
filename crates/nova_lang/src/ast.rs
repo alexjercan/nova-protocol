@@ -272,7 +272,8 @@ pub struct ModHeader {
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum Decl {
-    /// `consts pricing { ... }`, `consts salvage { ... }`, `consts cargo { ... }`.
+    /// `consts pricing { ... }`, `consts salvage { ... }`, `consts cargo { ... }`,
+    /// `consts refurbishment { ... }`.
     Consts(ConstsDecl),
     /// `hull_repair <pattern> { ... }`.
     HullRepair(HullRepairDecl),
@@ -316,6 +317,8 @@ pub enum ConstsDecl {
     Salvage(SalvageConsts),
     /// `consts cargo { ... }`
     Cargo(CargoConsts),
+    /// `consts refurbishment { ... }`
+    Refurbishment(RefurbishmentConsts),
 }
 
 /// Pricing and scarcity constants (`consts pricing`).
@@ -401,6 +404,22 @@ impl Default for CargoConsts {
             },
         }
     }
+}
+
+/// Refurbishment commissioning parts (`consts refurbishment`). It has no
+/// default: a world that declares none offers no refurbishment.
+#[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct RefurbishmentConsts {
+    /// The fewest item units a ship's refurbishment takes. A smaller real
+    /// repair is topped up from `ship_basket`.
+    pub ship_min_units: u32,
+    /// The parts that top up a ship's refurbishment, one each in turn.
+    pub ship_basket: Vec<SlashId>,
+    /// The one part an intact station takes to commission.
+    pub station_part: SlashId,
+    /// Source span.
+    pub span: Span,
 }
 
 /// Wildcard-capable Hull pane repair rule (`hull_repair *` or `hull_repair <section>`).
@@ -1194,6 +1213,8 @@ pub struct StartRoleDecl {
     pub name: String,
     /// Icon key (`drill`, `claw`, `container`, `star`, `shield`, `blades`).
     pub icon: String,
+    /// Filled difficulty stars the New Game role list shows, `1..=3`.
+    pub difficulty: u32,
     /// Gameplay summary.
     pub description: String,
     /// Background lore.

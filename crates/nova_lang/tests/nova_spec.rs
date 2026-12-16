@@ -436,6 +436,7 @@ job base/first_station {
 start_role base/prospector {
   name = "Prospector"
   icon = drill
+  difficulty = 1
   description = "Start with a light courier and basic ore cargo."
   lore = "Independent belt driller with a paid-off hull."
   ship = base/courier
@@ -1542,6 +1543,7 @@ job base/j {
 start_role base/overloaded {
   name = "Overloaded"
   icon = drill
+  difficulty = 1
   description = "Too heavy"
   lore = "Too heavy"
   ship = base/tiny
@@ -1933,6 +1935,7 @@ research base/bad_research {
 start_role base/bad_role {
   name = "Bad"
   icon = drill
+  difficulty = 1
   description = "Bad"
   lore = "Bad"
   ship = base/missing_ship

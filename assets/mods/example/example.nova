@@ -449,7 +449,7 @@ item example/survey_core {
 
 recipe example/survey_core {
   inputs {
-    base/SalvagedParts = 1
+    base/Frame = 1
   }
   outputs {
     item example/survey_core = 1
@@ -843,10 +843,12 @@ station example/outpost {
 }
 
 // 11. START ROLE. One row in the New Game list: the ship, its style, the
-// starting cargo and a charter of job steps.
+// starting cargo and a charter of job steps. `difficulty` is 1, 2 or 3: the
+// stars the New Game role list shows for the role.
 start_role example/surveyor {
   name = "Surveyor (Example Mod)"
   icon = container
+  difficulty = 1
   description = "A light freighter with a cargo of survey cores and no weapons. Sell the cores and buy what the stations need."
   lore = "Survey crews map the rock fields and sell the data cores to any station that pays."
   ship = base/light_freighter

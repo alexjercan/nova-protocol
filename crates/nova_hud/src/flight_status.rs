@@ -27,7 +27,7 @@
 use avian3d::prelude::*;
 use bevy::{prelude::*, ui_render::prelude::MaterialNode};
 use nova_events::units::prelude::*;
-use nova_gameplay::prelude::{GameNovaWorld, GameRecipes, HullStripPauseType};
+use nova_gameplay::prelude::{GameNovaWorld, GameRecipes, HullStripPauseType, RefurbishmentJob};
 use nova_ship::{
     flight::prelude::*,
     prelude::{
@@ -657,12 +657,13 @@ fn anchor_flight_chips(
 /// [`pick_ship_job`] picks the front one. A consumable is read only once the
 /// consumable catalog is loaded, and a craft step once the recipes are.
 fn running_ship_jobs(
-    (jobs, call, craft, effect, strip): (
+    (jobs, call, craft, effect, strip, refurbish): (
         Option<&ShipRepairJobs>,
         Option<&ShipRescueCall>,
         Option<&ShipCraftQueue>,
         Option<&ShipConsumableEffect>,
         Option<&HullStripJob>,
+        Option<&RefurbishmentJob>,
     ),
     recipes: Option<&GameRecipes>,
     consumables: Option<&GameNovaWorld>,
@@ -710,6 +711,9 @@ fn running_ship_jobs(
             ..plain(ShipJobType::Strip, strip.progress())
         });
     }
+    if let Some(job) = refurbish {
+        running.push(plain(ShipJobType::Refurbish, job.progress()));
+    }
     running
 }
 
@@ -750,6 +754,7 @@ fn drive_speed_chip(
         Option<&ShipCraftQueue>,
         Option<&ShipConsumableEffect>,
         Option<&HullStripJob>,
+        Option<&RefurbishmentJob>,
     )>,
     q_connections: Query<&DockingConnection>,
     recipes: Option<Res<GameRecipes>>,
@@ -1329,6 +1334,55 @@ mod tests {
         world.entity_mut(ship).remove::<ShipRepairJobs>();
         world.run_system_once(drive_speed_chip).unwrap();
         assert_eq!(state_of(&world, chip).job, None, "no job: no icon");
+    }
+
+    #[test]
+    fn speed_chip_reads_only_its_ship_and_uses_the_refurbishment_remainder() {
+        use nova_gameplay::prelude::{RefurbishmentDock, RefurbishmentFit};
+
+        let mut world = World::new();
+        let fit = RefurbishmentFit {
+            work: Default::default(),
+            systems: Default::default(),
+            parts: [("base/Frame".into(), 10)].into(),
+        };
+        let fresh = RefurbishmentJob {
+            remaining: fit.seconds(),
+            fit,
+            dock: RefurbishmentDock {
+                payer: "player".into(),
+                target: "wreck".into(),
+                payer_port: "port".into(),
+                target_port: "port".into(),
+            },
+        };
+        world.spawn(fresh.clone());
+        let ship = world.spawn(LinearVelocity(Vec3::ZERO)).id();
+        let chip = spawn_status_hud(&mut world, ship);
+        let read = |world: &mut World| {
+            world.run_system_once(drive_speed_chip).unwrap();
+            state_of(world, chip).job
+        };
+
+        assert_eq!(read(&mut world), None, "another ship's job is not shown");
+        world.entity_mut(ship).insert(fresh.clone());
+        let icon = ShipJobIcon {
+            kind: ShipJobType::Refurbish,
+            ring: 0.0,
+            tone: ShipJobToneType::Plain,
+            more: 0,
+        };
+        assert_eq!(read(&mut world), Some(icon));
+        world.entity_mut(ship).remove::<RefurbishmentJob>();
+        assert_eq!(read(&mut world), None);
+
+        world.entity_mut(ship).insert(RefurbishmentJob {
+            remaining: fresh.fit.seconds() * 0.25,
+            ..fresh
+        });
+        assert_eq!(read(&mut world), Some(ShipJobIcon { ring: 0.75, ..icon }));
+        world.entity_mut(ship).remove::<RefurbishmentJob>();
+        assert_eq!(read(&mut world), None);
     }
 
     fn spawn_destination_hud(world: &mut World, ship: Entity) -> Entity {

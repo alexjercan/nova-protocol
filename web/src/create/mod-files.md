@@ -196,7 +196,7 @@ item my_mod/survey_core {
 
 recipe my_mod/survey_core {
   inputs {
-    base/SalvagedParts = 1
+    base/Frame = 1
   }
   outputs {
     item my_mod/survey_core = 1
@@ -339,6 +339,24 @@ hull_repair * {
 }
 ```
 
+### Refurbishment parts
+
+`consts refurbishment` names the parts a refurbishment charges on top of
+its real repair. A ship whose patches and replacements come to fewer than
+`ship_min_units` items is topped up from `ship_basket`, one item each in
+turn. An intact station takes one `station_part`. Every field is required.
+Each named item must exist and have an item recipe that makes it, or lint
+refuses the world. The last loaded declaration wins. A world with no
+declaration offers no refurbishment. The base game declares:
+
+```nova
+consts refurbishment {
+  ship_min_units = 10
+  ship_basket = [base/Frame, base/Panel, base/Mechanism, base/Nozzle]
+  station_part = base/Frame
+}
+```
+
 Splitting content into several files is a readability convention, not a
 loader requirement. Large mods can use one scenario per file and list all of
 them in `content`.
@@ -378,8 +396,7 @@ Lint, then load, refuse a recipe that:
   its id instead;
 - has a nonpositive, nonfinite or absent item craft time, or a duration on a section assembly;
 - costs less than its output sells for: the inputs at their `ask_cr` must be
-  at least the output's `bid_cr`, as a recipe may run on board with no fee, each price as the share of its
-  `lot`. Otherwise a player buys the inputs, crafts and sells at a profit
+  at least the output's `bid_cr`, as a recipe may run on board. Otherwise a player buys the inputs, crafts and sells at a profit
   from reference prices alone. A `CraftOnly` output has no bid, so this rule
   does not judge it;
 - takes a `CraftOnly` item as an input;

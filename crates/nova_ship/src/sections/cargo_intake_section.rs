@@ -102,11 +102,6 @@ pub mod prelude {
 /// widest part.
 pub const CARGO_CANISTER_SIZE: Vec3 = Vec3::new(0.94, 0.58, 0.58);
 
-/// A canister's scanner return in world units. At the default 30x
-/// [`TargetingSettings::signature_range_per_unit`] a pilot can travel-lock it
-/// from about 102 m, past the 50 m point-blank range of unsigned debris.
-const CARGO_CANISTER_LOCK_SIGNATURE: f32 = 0.34;
-
 /// How far past the trigger a fresh canister's near side is born, in world
 /// units, so the drop starts outside it.
 const CARGO_CANISTER_CLEARANCE: f32 = 0.05;
@@ -346,7 +341,6 @@ pub fn cargo_canister(
         ),
         ColliderDensity(1.0),
         Health::new(20.0),
-        LockSignature(CARGO_CANISTER_LOCK_SIGNATURE),
         // Seeded like a launched torpedo: a body spawned mid-tick misses
         // FixedFirst, so without a `start` its first rendered frame would show
         // the raw pose while the ship it leaves renders eased.
@@ -469,7 +463,6 @@ pub fn thaw_canister(
         ),
         ColliderDensity(1.0),
         frozen.health,
-        LockSignature(CARGO_CANISTER_LOCK_SIGNATURE),
         (
             TransformInterpolation,
             TranslationEasingState {

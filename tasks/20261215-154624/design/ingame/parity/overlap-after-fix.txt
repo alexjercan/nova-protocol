@@ -1,0 +1,2 @@
+test objects::asteroid_body::tests::marks_draw_their_craters_inside_the_hole_they_carve ... ok
+test result: ok. 651 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 28.89s

@@ -4969,6 +4969,7 @@ dependencies = [
  "nova_ship",
  "nova_sound",
  "nova_world",
+ "nova_world_base",
 ]
 
 [[package]]
@@ -5142,6 +5143,7 @@ dependencies = [
  "nova_world",
  "nova_world_base",
  "ron",
+ "serde",
 ]
 
 [[package]]

@@ -223,7 +223,6 @@ pub fn test_items() -> crate::inventory::GameItems {
         item("base/WaterIce", "Water ice", Raw, 10_000, 10),
         item("base/CarbonOre", "Carbon ore", Raw, 10_000, 7),
         item("base/Rations", "Rations", Food, 2_000, 7),
-        item("base/SalvagedParts", "Salvaged parts", Parts, 25_000, 105),
         item("base/Medkit", "Medkit", Medical, 2_000, 34),
         item("base/IronPlate", "Iron plate", Material, 16_000, 28),
         item("base/Graphite", "Graphite", Material, 16_000, 14),

@@ -673,6 +673,14 @@ fn write_decl(out: &mut String, decl: &Decl) {
             );
             out.push_str("}\n");
         }
+        Decl::Consts(ConstsDecl::Refurbishment(c)) => {
+            out.push_str("consts refurbishment {\n");
+            let _ = writeln!(out, "  ship_min_units = {}", c.ship_min_units);
+            let basket: Vec<String> = c.ship_basket.iter().map(ToString::to_string).collect();
+            let _ = writeln!(out, "  ship_basket = [{}]", basket.join(", "));
+            let _ = writeln!(out, "  station_part = {}", c.station_part);
+            out.push_str("}\n");
+        }
         Decl::HullRepair(hr) => {
             let _ = writeln!(out, "hull_repair {} {{", hr.target);
             let _ = writeln!(out, "  item = {}", hr.item);
@@ -906,6 +914,7 @@ fn write_decl(out: &mut String, decl: &Decl) {
             let _ = writeln!(out, "start_role {} {{", sr.id);
             let _ = writeln!(out, "  name = {}", quote_str(&sr.name));
             let _ = writeln!(out, "  icon = {}", sr.icon);
+            let _ = writeln!(out, "  difficulty = {}", sr.difficulty);
             let _ = writeln!(out, "  description = {}", quote_str(&sr.description));
             let _ = writeln!(out, "  lore = {}", quote_str(&sr.lore));
             let _ = writeln!(out, "  ship = {}", sr.ship);

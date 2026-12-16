@@ -1,0 +1,761 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- standalone-policy -->
+  <title>Planet surface prototype | Nova Protocol</title>
+  <link rel="stylesheet" href="report.css">
+  <style>
+    .report code { font: .85em/1.3 var(--mono); overflow-wrap: anywhere; }
+    .report pre { background: var(--review); border: 1px solid var(--rule); padding: .7rem .9rem; overflow-x: auto; font: 13px/1.45 var(--mono); max-width: 100%; }
+    .status { border: 1px solid #ffb84a; padding: .6rem .9rem; max-width: 70ch; }
+    .stack { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 0 1rem; }
+    .report figure img { width: 100%; height: auto; display: block; }
+    .report figure { margin: 0 0 1rem; }
+  </style>
+</head>
+<body>
+<main class="report">
+  <header>
+    <p class="eyebrow">Nova Protocol / Planet art prototype / #871 and #872</p>
+    <h1>Six Chunky Facet worlds</h1>
+    <p>Can a pilot tell six worlds apart at flight distance, and does each look hold up close? Ice, Arid and Gas extend the approved Ocean, Volcanic and Barren comparison without changing those recipes.</p>
+    <p class="status"><strong>Status: example only.</strong> The owner approved the three-world baseline in <code>1ed4c5672</code>. Ice, Arid and Gas are candidates for review, not approved for production. The example changes no production rendering, content, gameplay, gravity, collision, generation or save format.</p>
+    <p class="aside"><strong>Original runtime evidence:</strong> The Ocean, Volcanic and Barren plates and original run measurements below are preserved from the approved report. Build: <code>8b9032dd5</code> plus the original example. Run 2, seeds 7 / 7 / 20260815 (seed B: 8 / 8 / 20260816). Captured at 1920 x 1080 in isolated Xvfb, resized here. Liquid motion was frozen. No outside reference images are embedded.</p>
+    <nav aria-label="Report sections">
+      <a href="#run">Run it</a>
+      <a href="#extension">New worlds</a>
+      <a href="#ocean">Ocean</a>
+      <a href="#volcanic">Volcanic</a>
+      <a href="#barren">Barren</a>
+      <a href="#layers">Layers</a>
+      <a href="#seeds">Seeds</a>
+      <a href="#ship">Ship and orbit</a>
+      <a href="#measure">Measurements</a>
+      <a href="#limits">Limitations</a>
+      <a href="#decisions">Open decisions</a>
+      <a href="#verification">Verification</a>
+    </nav>
+  </header>
+
+  <section id="run" aria-labelledby="run-title">
+    <h2 id="run-title">Run it</h2>
+    <p class="prose">From the repository root, in fish:</p>
+<pre>env NOVA_MUTE=1 nix develop --command cargo run --example planet_surfaces
+nix develop --command cargo run --example planet_surfaces -- --verify
+nix develop --command cargo run --example planet_surfaces -- --measure</pre>
+    <p class="prose"><code>--verify</code> checks seed repeatability and bounds. <code>--measure</code> compares candidate CPU build time to <code>PlanetVisual::build</code> for the named current type or size-matched Gas proxy. Neither opens a window.</p>
+    <table class="evidence">
+      <caption>The panel names the world selected with a number key, not the one nearest the camera.</caption>
+      <thead><tr><th scope="col">Key</th><th scope="col">Action</th><th scope="col">Use it to judge</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">T</th><td>Candidate against the current game surface, in place</td><td>The five solid worlds only; Gas stays visible and says No match</td></tr>
+        <tr><th scope="row">Y / U / I</th><td>Air / craters / liquids on or off</td><td>What each layer adds</td></tr>
+        <tr><th scope="row">M</th><td>Seed A or seed B, rebuilt into the same assets</td><td>Variety across seeds</td></tr>
+        <tr><th scope="row">P</th><td>Liquid motion on or off</td><td>Ripples and drifting lava crust</td></tr>
+        <tr><th scope="row">1-6</th><td>Select and jump to Ocean / Volcanic / Barren / Ice / Arid / Gas</td><td>Three mean radii out, at rest, on the lit side</td></tr>
+        <tr><th scope="row">Radar lock, then O</th><td>The game's own orbit autopilot</td><td>The candidate during normal flight</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section id="extension" aria-labelledby="extension-h">
+    <h2 id="extension-h">Three new worlds</h2>
+    <p class="prose">The new worlds use the original light rig and interceptor. Ice and Arid use their own current Nova planet types as the reference. For each pair, the pose, radius and seed match. Gas has no current game equivalent and is shown on its own.</p>
+    <p class="aside"><strong>Extension runtime evidence:</strong> <code>1ed4c5672</code> plus the local example extension, capture run 1. Vulkan / NVIDIA GeForce RTX 3060 Ti, isolated Xvfb <code>:210</code>, 1920 x 1080. All displayed extension frames are uncropped, reduced to 1280 x 720. Liquid motion was frozen. The raw frame name is the caption's identifier plus <code>.png</code>.</p>
+
+    <section id="ice" aria-labelledby="ice-h">
+      <h3 id="ice-h">4 / Ice: fractured glaciers</h3>
+      <p class="prose">Fixture: 800 m mean radius. Current reference: <code>IceWorld</code>. Seed 31; alternate 32. The candidate cuts dark blue fissures into pale plates and raises the shelves. The main seams remain visible at nine radii. Close up, the cuts cast faceted blue walls against broad quiet ice. Some seams look more like clean channels than natural fractures. No liquid or air shell.</p>
+      <h4 id="cmp-ice-far-title">Far / 7200 m from centre</h4>
+      <div data-compare>
+        <div data-controls hidden>
+          <div class="compare-overlay" data-layers aria-hidden="true"></div>
+          <div class="compare-controls">
+            <label class="label" for="cmp-ice-far">Reveal the candidate: Ice at far range</label>
+            <input id="cmp-ice-far" type="range" min="0" max="100" step="5" value="50" aria-describedby="new-pair-help">
+            <p class="aside"><span data-value aria-hidden="true"></span><span id="new-pair-help">Runtime evidence, both sides. Use arrows to adjust; Home shows current, End shows candidate.</span></p>
+          </div>
+        </div>
+        <details class="frames" data-frames open><summary>Full current and candidate frames</summary>
+          <div class="frame-pair">
+            <figure><img src="ice-far-current.jpg" width="1280" height="720" alt="Current ice world at nine mean radii."><figcaption><strong>Current game / Runtime evidence.</strong> <code>ice-far-current</code>.</figcaption></figure>
+            <figure><img src="ice-far-candidate.jpg" width="1280" height="720" alt="Pale ice disc crossed by deep blue seams."><figcaption><strong>Candidate / Runtime evidence.</strong> <code>ice-far-candidate</code>.</figcaption></figure>
+          </div>
+        </details>
+      </div>
+      <h4 id="cmp-ice-orbit-title">Standoff / 2400 m from centre</h4>
+      <div data-compare>
+        <div data-controls hidden>
+          <div class="compare-overlay" data-layers aria-hidden="true"></div>
+          <div class="compare-controls">
+            <label class="label" for="cmp-ice-orbit">Reveal the candidate: Ice at standoff</label>
+            <input id="cmp-ice-orbit" type="range" min="0" max="100" step="5" value="50" aria-describedby="new-pair-help-ice-orbit">
+            <p class="aside"><span data-value aria-hidden="true"></span><span id="new-pair-help-ice-orbit">Runtime evidence, both sides. Use arrows to adjust; Home shows current, End shows candidate.</span></p>
+          </div>
+        </div>
+        <details class="frames" data-frames open><summary>Full current and candidate frames</summary>
+          <div class="frame-pair">
+            <figure><img src="ice-orbit-current.jpg" width="1280" height="720" alt="Current ice with broad bands of grey-blue and pale blue."><figcaption><strong>Current game / Runtime evidence.</strong> <code>ice-orbit-current</code>.</figcaption></figure>
+            <figure><img src="ice-orbit-candidate.jpg" width="1280" height="720" alt="Candidate ice with branching fractures across broad plates."><figcaption><strong>Candidate / Runtime evidence.</strong> <code>ice-orbit-candidate</code>.</figcaption></figure>
+          </div>
+        </details>
+      </div>
+      <h4>Near / fissure</h4>
+      <div data-compare>
+        <div data-controls hidden>
+          <div class="compare-overlay" data-layers aria-hidden="true"></div>
+          <div class="compare-controls">
+            <label class="label" for="cmp-ice-near">Reveal the candidate: Ice close-up</label>
+            <input id="cmp-ice-near" type="range" min="0" max="100" step="5" value="50" aria-describedby="new-pair-help-ice-near">
+            <p class="aside"><span data-value aria-hidden="true"></span><span id="new-pair-help-ice-near">Runtime evidence, both sides. Use arrows to adjust; Home shows current, End shows candidate.</span></p>
+          </div>
+        </div>
+        <details class="frames" data-frames open><summary>Full current and candidate frames</summary>
+          <div class="frame-pair">
+            <figure><img src="ice-near-current.jpg" width="1280" height="720" alt="The current ice terrain at the same camera pose as the fissure."><figcaption><strong>Current game / Runtime evidence.</strong> <code>ice-near-current</code>.</figcaption></figure>
+            <figure><img src="ice-near-candidate.jpg" width="1280" height="720" alt="Faceted blue fissure walls cut through a pale ice shelf."><figcaption><strong>Candidate / Runtime evidence.</strong> <code>ice-near-candidate</code>.</figcaption></figure>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <section id="arid" aria-labelledby="arid-h">
+      <h3 id="arid-h">5 / Arid: wind fields and mesas</h3>
+      <p class="prose">Fixture: 850 m mean radius. Current reference: <code>DustWorld</code>. Seed 19; alternate 20. Wind pushes the dune crests into curves. Rust shelves rise above matte ochre basins. The mesas and sand separate at far range; the curved dune fields show best at standoff, with some sawtooth edges on steep slopes. Up close, the mesa breaks into broad angular steps instead of the current fine grain. The warm colour is not emissive.</p>
+      <h4>Far / 7650 m from centre</h4>
+      <div data-compare>
+        <div data-controls hidden>
+          <div class="compare-overlay" data-layers aria-hidden="true"></div>
+          <div class="compare-controls">
+            <label class="label" for="cmp-arid-far">Reveal the candidate: Arid at far range</label>
+            <input id="cmp-arid-far" type="range" min="0" max="100" step="5" value="50" aria-describedby="new-pair-help-arid-far">
+            <p class="aside"><span data-value aria-hidden="true"></span><span id="new-pair-help-arid-far">Runtime evidence, both sides. Use arrows to adjust; Home shows current, End shows candidate.</span></p>
+          </div>
+        </div>
+        <details class="frames" data-frames open><summary>Full current and candidate frames</summary>
+          <div class="frame-pair">
+            <figure><img src="arid-far-current.jpg" width="1280" height="720" alt="Current dust planet at nine mean radii."><figcaption><strong>Current game / Runtime evidence.</strong> <code>arid-far-current</code>.</figcaption></figure>
+            <figure><img src="arid-far-candidate.jpg" width="1280" height="720" alt="Warm golden disc with russet uplands."><figcaption><strong>Candidate / Runtime evidence.</strong> <code>arid-far-candidate</code>.</figcaption></figure>
+          </div>
+        </details>
+      </div>
+      <h4>Standoff / 2550 m from centre</h4>
+      <div data-compare>
+        <div data-controls hidden>
+          <div class="compare-overlay" data-layers aria-hidden="true"></div>
+          <div class="compare-controls">
+            <label class="label" for="cmp-arid-orbit">Reveal the candidate: Arid at standoff</label>
+            <input id="cmp-arid-orbit" type="range" min="0" max="100" step="5" value="50" aria-describedby="new-pair-help-arid-orbit">
+            <p class="aside"><span data-value aria-hidden="true"></span><span id="new-pair-help-arid-orbit">Runtime evidence, both sides. Use arrows to adjust; Home shows current, End shows candidate.</span></p>
+          </div>
+        </div>
+        <details class="frames" data-frames open><summary>Full current and candidate frames</summary>
+          <div class="frame-pair">
+            <figure><img src="arid-orbit-current.jpg" width="1280" height="720" alt="Current dust world from three mean radii."><figcaption><strong>Current game / Runtime evidence.</strong> <code>arid-orbit-current</code>.</figcaption></figure>
+            <figure><img src="arid-orbit-candidate.jpg" width="1280" height="720" alt="Matte ochre basins with curved dune crests and stepped dark uplands."><figcaption><strong>Candidate / Runtime evidence.</strong> <code>arid-orbit-candidate</code>.</figcaption></figure>
+          </div>
+        </details>
+      </div>
+      <h4>Near / mesa edge</h4>
+      <div data-compare>
+        <div data-controls hidden>
+          <div class="compare-overlay" data-layers aria-hidden="true"></div>
+          <div class="compare-controls">
+            <label class="label" for="cmp-arid-near">Reveal the candidate: Arid close-up</label>
+            <input id="cmp-arid-near" type="range" min="0" max="100" step="5" value="50" aria-describedby="new-pair-help-arid-near">
+            <p class="aside"><span data-value aria-hidden="true"></span><span id="new-pair-help-arid-near">Runtime evidence, both sides. Use arrows to adjust; Home shows current, End shows candidate.</span></p>
+          </div>
+        </div>
+        <details class="frames" data-frames open><summary>Full current and candidate frames</summary>
+          <div class="frame-pair">
+            <figure><img src="arid-near-current.jpg" width="1280" height="720" alt="Current dust terrain at the same camera pose as the mesa edge."><figcaption><strong>Current game / Runtime evidence.</strong> <code>arid-near-current</code>.</figcaption></figure>
+            <figure><img src="arid-near-candidate.jpg" width="1280" height="720" alt="The mesa edge has short cliffs above ridged sand."><figcaption><strong>Candidate / Runtime evidence.</strong> <code>arid-near-candidate</code>.</figcaption></figure>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <section id="gas" aria-labelledby="gas-h">
+      <h3 id="gas-h">6 / Gas: tilted cloud belts and storms</h3>
+      <p class="prose">Ivory and mauve belts wrap a slightly flattened cloud deck. Shear bends the bands around seeded vortices. The tilt, belts and large eye read at far range. The close view shows the eye's wrap and a second storm near the edge. The stylized eye is soft and graphic, not a volumetric cloud. There is no neon limb, emissive layer, or moving weather.</p>
+      <p class="status"><strong>No equivalent. No solid surface or landing.</strong> 1100 m is an example mean radius, not the physical scale of a gas giant. A hidden <code>Greenhouse</code> fixture gives the ship a gravity well, radar target and 1122 m collision sphere. That sphere is only a flight proxy; it is not the top of a solid planet. <code>T</code> never reveals the proxy mesh.</p>
+      <div class="stack">
+        <figure><img src="gas-far-candidate.jpg" width="1280" height="720" alt="A smooth small disc with alternating light and dark tilted cloud bands."><figcaption><strong>Candidate / Runtime evidence.</strong> Far, 9900 m from centre. The original trio, Ice and Arid are visible behind Gas. <code>gas-far-candidate</code>.</figcaption></figure>
+        <figure><img src="gas-orbit-candidate.jpg" width="1280" height="720" alt="Lavender and ivory stripes turn around a large oval storm."><figcaption><strong>Candidate / Runtime evidence.</strong> Standoff, 3300 m from centre. <code>gas-orbit-candidate</code>.</figcaption></figure>
+        <figure><img src="gas-near-candidate.jpg" width="1280" height="720" alt="Curving cloud streaks wind into a large dark storm eye."><figcaption><strong>Candidate / Runtime evidence.</strong> Near, aimed at the seeded storm. <code>gas-near-candidate</code>.</figcaption></figure>
+      </div>
+    </section>
+
+    <section id="extension-proof" aria-labelledby="extension-proof-h">
+      <h3 id="extension-proof-h">Extension evidence</h3>
+      <figure style="max-width:408px">
+        <img src="extension-far-greyscale.jpg" width="408" height="178" alt="Six small grey discs: coastlines, a lava fissure, craters, glacial fractures, mesas, and tilted cloud belts.">
+        <figcaption><strong>Candidate / Runtime evidence, processed.</strong> Centred greyscale crops of the six <code>*-far-candidate</code> frames. The discs are about 48 px across: fractures and belts persist without colour; Arid loses the ochre cue and reads mainly by its mesas.</figcaption>
+      </figure>
+      <p class="prose"><strong>Rendered comparison:</strong> all 67 frames saved. The camera hashes match for all 22 current/candidate pairs in the walk, including both seeds at standoff for Ice and Arid. The interceptor is visible under the same light in each chase frame. Gas stays on its own cloud mesh when T changes the other worlds.</p>
+      <details class="frames">
+        <summary>Show seed B and ship views for the new worlds</summary>
+        <div class="frame-pair">
+          <figure><img src="ice-orbit-seedb-candidate.jpg" width="1280" height="720" alt="A different network of fissures on the ice world."><figcaption><strong>Candidate / Runtime evidence.</strong> Seed B at standoff. <code>ice-orbit-seedb-candidate</code>.</figcaption></figure>
+          <figure><img src="ice-chase-candidate.jpg" width="1280" height="720" alt="The interceptor in front of pale glacial plates."><figcaption><strong>Candidate / Runtime evidence.</strong> Seed A, chase view. <code>ice-chase-candidate</code>.</figcaption></figure>
+          <figure><img src="arid-orbit-seedb-candidate.jpg" width="1280" height="720" alt="Different rusty mesas cut across the dune field."><figcaption><strong>Candidate / Runtime evidence.</strong> Seed B at standoff. <code>arid-orbit-seedb-candidate</code>.</figcaption></figure>
+          <figure><img src="arid-chase-candidate.jpg" width="1280" height="720" alt="The interceptor in front of the dunes and mesas."><figcaption><strong>Candidate / Runtime evidence.</strong> Seed A, chase view. <code>arid-chase-candidate</code>.</figcaption></figure>
+          <figure><img src="gas-orbit-seedb-candidate.jpg" width="1280" height="720" alt="The main storm shifts within the lavender belts."><figcaption><strong>Candidate / Runtime evidence.</strong> Seed B at standoff. <code>gas-orbit-seedb-candidate</code>.</figcaption></figure>
+          <figure><img src="gas-chase-candidate.jpg" width="1280" height="720" alt="The interceptor at the cloud-top world's flight standoff."><figcaption><strong>Candidate / Runtime evidence.</strong> Seed A, chase view. <code>gas-chase-candidate</code>.</figcaption></figure>
+        </div>
+      </details>
+      <table class="evidence">
+        <caption>Measured in the running scene. Candidate mesh digest at A, B and after switching back to A. Original Ocean, Volcanic and Barren hashes match the baseline below.</caption>
+        <thead><tr><th scope="col">World</th><th scope="col">A / A again</th><th scope="col">B</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Ice</th><td><code>9ad42eecffd5ce25</code></td><td><code>cd1045c71caa73af</code></td></tr>
+          <tr><th scope="row">Arid</th><td><code>59dc3847b800578e</code></td><td><code>d54a078e4d25a5cd</code></td></tr>
+          <tr><th scope="row">Gas</th><td><code>78e8f885030a5f62</code></td><td><code>e8cf0119871224b3</code></td></tr>
+        </tbody>
+      </table>
+      <p class="prose">At the same standoff, RGB8 comparison of A and A again found zero changed pixels for Ocean, Ice, Arid and Gas in run 1. In run 2, only Arid differed: 1103 of 2073600 pixels, with identical mesh and camera hashes. The cause was not investigated. Before radar lock, every toggle and both seed swaps held asset counts at 222 meshes, 6 planet materials, 2 liquid materials and 1 atmosphere material. This checks live asset counts and writes to existing handles, not temporary allocations or GPU memory.</p>
+      <p class="prose"><strong>Silent startup:</strong> <code>NOVA_MUTE=1</code>, private ALSA null PCM and private profile. The game logged that output was muted. The traced process opened the null ALSA config and connected only to Xvfb for X11; no opening of <code>/dev/snd</code> or connection to a PulseAudio or PipeWire server was observed.</p>
+      <p class="prose"><strong>Flight:</strong> Run 1 reached orbit and saved all frames but hit the global 120 s deadline during the final hold. Run 2 used <code>NOVA_AUTOPILOT_DEADLINE=240</code> and completed all checks. The ship locked Barren and the real orbit controller reported Hold at 1547 m and 1578 m from the centre, about ten seconds apart. The lock and orbit HUD added two meshes after the pre-lock asset checks.</p>
+      <p class="prose"><strong>Evidence files:</strong> <code>design/extension-proof.txt</code> records the audits, timings, camera hashes, pixel checks and trace summary. Original plates and measurements from the approved report remain below. The standalone page was browser-checked at 1440 and 320 CSS px, including keyboard controls and the static figures without JavaScript.</p>
+      <table class="evidence">
+        <caption>Measured CPU build cost: median [min-max] ms over seven matched sets, one thread, Cargo dev profile on an Intel i9-12900F. The reference is <code>PlanetVisual::build</code> at the default subdivision count and the same mean radius. This is not GPU frame time or total scene load time.</caption>
+        <thead><tr><th scope="col">World</th><th scope="col">Named reference / ms</th><th scope="col">Candidate / ms and mesh size</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Ice</th><td>Ice World: 38 [38-38]</td><td>116 [114-117]; 118580 faces, 14.2 MB vertex data</td></tr>
+          <tr><th scope="row">Arid</th><td>Dust World: 42 [41-43]</td><td>67 [65-68]; 134480 faces, 16.1 MB vertex data</td></tr>
+          <tr><th scope="row">Gas</th><td>Greenhouse proxy (cost only): 62 [62-63]</td><td>18 [17-19]; 103680 faces, 2.1 MB vertex data plus 1.24 MB indices</td></tr>
+        </tbody>
+      </table>
+      <table class="evidence">
+        <caption>Measured mesh bounds over both seeds. Offsets in metres from the mean radius. Gas bounds refer to the cloud mesh, not terrain.</caption>
+        <thead><tr><th scope="col">World</th><th scope="col">Vertex offsets</th><th scope="col">Collider offset</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Ice</th><td>-32.0 to +29.6 m</td><td>+36.0 m</td></tr>
+          <tr><th scope="row">Arid</th><td>-22.9 to +38.1 m</td><td>+42.5 m</td></tr>
+          <tr><th scope="row">Gas</th><td>-19.8 to +17.6 m</td><td>+22.0 m flight proxy</td></tr>
+        </tbody>
+      </table>
+      <p class="prose"><strong>Production limits:</strong> two seeds per world, one lighting setup, no player study or GPU budget. Ice and Arid use dense example meshes with no LOD. Gas is a static cloud-top drawing at planetoid scale, not a weather, atmosphere, gravity or collision model for future game worlds. No landform is a landing surface.</p>
+    </section>
+  </section>
+
+  <section id="ocean" aria-labelledby="ocean-h">
+    <h2 id="ocean-h">Ocean world: water and thin air</h2>
+    <p class="prose">Radius 900 m, seed 7. The candidate has 151380 faces with a 12.4 m facet. Water covers 60.9% of the area (Measured). The air is a thin additive shell; the ice cap follows the game's own cap band.</p>
+    <h3 id="cmp-ocean-far-title">Ocean world, far (8100 m from centre)</h3>
+    <p class="prose">Roundness and identity at range. The candidate reads as an ocean world by the rim and the glint; the current game reads as speckled sand and water.</p>
+    <div data-compare>
+      <div data-controls hidden>
+        <div class="compare-overlay" data-layers aria-hidden="true"></div>
+        <div class="compare-controls">
+          <label class="label" for="cmp-ocean-far">Reveal the candidate: Ocean world, far (8100 m from centre)</label>
+          <input id="cmp-ocean-far" type="range" min="0" max="100" step="5" value="50" aria-describedby="cmp-ocean-far-help">
+          <p class="aside"><span data-value aria-hidden="true">50% after. </span><span id="cmp-ocean-far-help">Use arrow keys to adjust. Home shows the current game; End shows the candidate. Runtime evidence, both sides.</span></p>
+        </div>
+      </div>
+      <details class="frames" data-frames open>
+        <summary>Full current and candidate frames</summary>
+        <div class="frame-pair">
+          <figure>
+            <img src="ocean-far-current.jpg" width="1280" height="720" alt="A small blue and green planet with sand patches; the volcanic world is to the right.">
+            <figcaption><strong>Current game / Runtime evidence.</strong> Fine noise speckle, no rim. Frame <code>ocean-far-current</code>.</figcaption>
+          </figure>
+          <figure>
+            <img src="ocean-far-candidate.jpg" width="1280" height="720" alt="The same planet with a thin blue rim, a soft sun glint and clean coastlines.">
+            <figcaption><strong>Candidate / Runtime evidence.</strong> Thin air rim, one glint, coast bands. Frame <code>ocean-far-candidate</code>.</figcaption>
+          </figure>
+        </div>
+      </details>
+    </div>
+    <h3 id="cmp-ocean-orbit-title">Ocean world, orbit (2700 m from centre)</h3>
+    <p class="prose">The main judgement view. Water is one flat shell at the level; the shallows are three CPU depth steps (0.6, 2.5 and 8 m).</p>
+    <div data-compare>
+      <div data-controls hidden>
+        <div class="compare-overlay" data-layers aria-hidden="true"></div>
+        <div class="compare-controls">
+          <label class="label" for="cmp-ocean-orbit">Reveal the candidate: Ocean world, orbit (2700 m from centre)</label>
+          <input id="cmp-ocean-orbit" type="range" min="0" max="100" step="5" value="50" aria-describedby="cmp-ocean-orbit-help">
+          <p class="aside"><span data-value aria-hidden="true">50% after. </span><span id="cmp-ocean-orbit-help">Use arrow keys to adjust. Home shows the current game; End shows the candidate. Runtime evidence, both sides.</span></p>
+        </div>
+      </div>
+      <details class="frames" data-frames open>
+        <summary>Full current and candidate frames</summary>
+        <div class="frame-pair">
+          <figure>
+            <img src="ocean-orbit-current.jpg" width="1280" height="720" alt="The ocean world fills the frame: many small sand patches, a speckled sea and a white pole.">
+            <figcaption><strong>Current game / Runtime evidence.</strong> Sand speckle over most of the sea. Frame <code>ocean-orbit-current</code>.</figcaption>
+          </figure>
+          <figure>
+            <img src="ocean-orbit-candidate.jpg" width="1280" height="720" alt="The ocean world with large continents, stepped shallow water at each coast, a sea-ice cap, a glint and a thin blue limb.">
+            <figcaption><strong>Candidate / Runtime evidence.</strong> Continents, shallows, ice cap, air. Frame <code>ocean-orbit-candidate</code>.</figcaption>
+          </figure>
+        </div>
+      </details>
+    </div>
+    <h3 id="cmp-ocean-near-title">Ocean world, near (1187 m from centre, 242 m over the collider)</h3>
+    <p class="prose">The near pose frames a feature found on the field (here a peak). The relief reads weakly at this angle: see Limitations.</p>
+    <div data-compare>
+      <div data-controls hidden>
+        <div class="compare-overlay" data-layers aria-hidden="true"></div>
+        <div class="compare-controls">
+          <label class="label" for="cmp-ocean-near">Reveal the candidate: Ocean world, near (1187 m from centre, 242 m over the collider)</label>
+          <input id="cmp-ocean-near" type="range" min="0" max="100" step="5" value="50" aria-describedby="cmp-ocean-near-help">
+          <p class="aside"><span data-value aria-hidden="true">50% after. </span><span id="cmp-ocean-near-help">Use arrow keys to adjust. Home shows the current game; End shows the candidate. Runtime evidence, both sides.</span></p>
+        </div>
+      </div>
+      <details class="frames" data-frames open>
+        <summary>Full current and candidate frames</summary>
+        <div class="frame-pair">
+          <figure>
+            <img src="ocean-near-current.jpg" width="1280" height="720" alt="A close view of the limb with sand and blurred water texture.">
+            <figcaption><strong>Current game / Runtime evidence.</strong> Blurred texture at this range. Frame <code>ocean-near-current</code>.</figcaption>
+          </figure>
+          <figure>
+            <img src="ocean-near-candidate.jpg" width="1280" height="720" alt="A close view of an island: flat-shaded sand and grass faces, stepped shallows and a large soft glint.">
+            <figcaption><strong>Candidate / Runtime evidence.</strong> Facets read; the glint is large here. Frame <code>ocean-near-candidate</code>.</figcaption>
+          </figure>
+        </div>
+      </details>
+    </div>
+    <h3 id="cmp-ocean-coast-title">Ocean world, coast close-up</h3>
+    <p class="prose">A shore feature framed from above.</p>
+    <div data-compare>
+      <div data-controls hidden>
+        <div class="compare-overlay" data-layers aria-hidden="true"></div>
+        <div class="compare-controls">
+          <label class="label" for="cmp-ocean-coast">Reveal the candidate: Ocean world, coast close-up</label>
+          <input id="cmp-ocean-coast" type="range" min="0" max="100" step="5" value="50" aria-describedby="cmp-ocean-coast-help">
+          <p class="aside"><span data-value aria-hidden="true">50% after. </span><span id="cmp-ocean-coast-help">Use arrow keys to adjust. Home shows the current game; End shows the candidate. Runtime evidence, both sides.</span></p>
+        </div>
+      </div>
+      <details class="frames" data-frames open>
+        <summary>Full current and candidate frames</summary>
+        <div class="frame-pair">
+          <figure>
+            <img src="ocean-coast-current.jpg" width="1280" height="720" alt="Sand and green patches with a mottled, glossy sea.">
+            <figcaption><strong>Current game / Runtime evidence.</strong> Glossy mottled sea. Frame <code>ocean-coast-current</code>.</figcaption>
+          </figure>
+          <figure>
+            <img src="ocean-coast-candidate.jpg" width="1280" height="720" alt="One island with cyan-to-blue depth steps around it and flat sea beyond.">
+            <figcaption><strong>Candidate / Runtime evidence.</strong> Depth steps around the coast. Frame <code>ocean-coast-candidate</code>.</figcaption>
+          </figure>
+        </div>
+      </details>
+    </div>
+    <h3 id="cmp-ocean-limb-title">Ocean world, limb</h3>
+    <p class="prose">The air is an additive shell to 3.5% of the radius over the ground. Compare with the no-air isolation frame below.</p>
+    <div data-compare>
+      <div data-controls hidden>
+        <div class="compare-overlay" data-layers aria-hidden="true"></div>
+        <div class="compare-controls">
+          <label class="label" for="cmp-ocean-limb">Reveal the candidate: Ocean world, limb</label>
+          <input id="cmp-ocean-limb" type="range" min="0" max="100" step="5" value="50" aria-describedby="cmp-ocean-limb-help">
+          <p class="aside"><span data-value aria-hidden="true">50% after. </span><span id="cmp-ocean-limb-help">Use arrow keys to adjust. Home shows the current game; End shows the candidate. Runtime evidence, both sides.</span></p>
+        </div>
+      </div>
+      <details class="frames" data-frames open>
+        <summary>Full current and candidate frames</summary>
+        <div class="frame-pair">
+          <figure>
+            <img src="ocean-limb-current.jpg" width="1280" height="720" alt="The ocean planet edge against space with no rim.">
+            <figcaption><strong>Current game / Runtime evidence.</strong> No air. Frame <code>ocean-limb-current</code>.</figcaption>
+          </figure>
+          <figure>
+            <img src="ocean-limb-candidate.jpg" width="1280" height="720" alt="The same edge with a thin blue air band.">
+            <figcaption><strong>Candidate / Runtime evidence.</strong> Thin air band at the limb. Frame <code>ocean-limb-candidate</code>.</figcaption>
+          </figure>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <section id="volcanic" aria-labelledby="volcanic-h">
+    <h2 id="volcanic-h">Volcanic world: lava</h2>
+    <p class="prose">Radius 700 m, seed 7. 92480 faces, 12.3 m facet. Lava fills low channels and glows; its crust drifts when motion is on.</p>
+    <h3 id="cmp-volcanic-far-title">Volcanic world, far</h3>
+    <p class="prose">Identity at range.</p>
+    <div data-compare>
+      <div data-controls hidden>
+        <div class="compare-overlay" data-layers aria-hidden="true"></div>
+        <div class="compare-controls">
+          <label class="label" for="cmp-volcanic-far">Reveal the candidate: Volcanic world, far</label>
+          <input id="cmp-volcanic-far" type="range" min="0" max="100" step="5" value="50" aria-describedby="cmp-volcanic-far-help">
+          <p class="aside"><span data-value aria-hidden="true">50% after. </span><span id="cmp-volcanic-far-help">Use arrow keys to adjust. Home shows the current game; End shows the candidate. Runtime evidence, both sides.</span></p>
+        </div>
+      </div>
+      <details class="frames" data-frames open>
+        <summary>Full current and candidate frames</summary>
+        <div class="frame-pair">
+          <figure>
+            <img src="volcanic-far-current.jpg" width="1280" height="720" alt="A small red-brown world with large orange lava areas.">
+            <figcaption><strong>Current game / Runtime evidence.</strong> Flat orange areas. Frame <code>volcanic-far-current</code>.</figcaption>
+          </figure>
+          <figure>
+            <img src="volcanic-far-candidate.jpg" width="1280" height="720" alt="The same world with smaller, edged lava flows.">
+            <figcaption><strong>Candidate / Runtime evidence.</strong> Smaller flows with dark edges. Frame <code>volcanic-far-candidate</code>.</figcaption>
+          </figure>
+        </div>
+      </details>
+    </div>
+    <h3 id="cmp-volcanic-orbit-title">Volcanic world, orbit (2100 m from centre)</h3>
+    <p class="prose">Lava covers 8.6% of the area (Measured, seed 7) in the low ground, below the level by a crust ring.</p>
+    <div data-compare>
+      <div data-controls hidden>
+        <div class="compare-overlay" data-layers aria-hidden="true"></div>
+        <div class="compare-controls">
+          <label class="label" for="cmp-volcanic-orbit">Reveal the candidate: Volcanic world, orbit (2100 m from centre)</label>
+          <input id="cmp-volcanic-orbit" type="range" min="0" max="100" step="5" value="50" aria-describedby="cmp-volcanic-orbit-help">
+          <p class="aside"><span data-value aria-hidden="true">50% after. </span><span id="cmp-volcanic-orbit-help">Use arrow keys to adjust. Home shows the current game; End shows the candidate. Runtime evidence, both sides.</span></p>
+        </div>
+      </div>
+      <details class="frames" data-frames open>
+        <summary>Full current and candidate frames</summary>
+        <div class="frame-pair">
+          <figure>
+            <img src="volcanic-orbit-current.jpg" width="1280" height="720" alt="A red-brown planet with a large flat orange region and grey highlands.">
+            <figcaption><strong>Current game / Runtime evidence.</strong> One flat orange region. Frame <code>volcanic-orbit-current</code>.</figcaption>
+          </figure>
+          <figure>
+            <img src="volcanic-orbit-candidate.jpg" width="1280" height="720" alt="The same planet with lava in channels: a glowing core, darker crust floes and a dark rim where it meets the rock.">
+            <figcaption><strong>Candidate / Runtime evidence.</strong> Lava channels with crust and rim. Frame <code>volcanic-orbit-candidate</code>.</figcaption>
+          </figure>
+        </div>
+      </details>
+    </div>
+    <h3 id="cmp-volcanic-near-title">Volcanic world, near (923 m from centre, 181 m over the collider)</h3>
+    <p class="prose">Faceted banks read well. The crust floes are smooth noise blobs, which do not match the Chunky Facet style: see Limitations.</p>
+    <div data-compare>
+      <div data-controls hidden>
+        <div class="compare-overlay" data-layers aria-hidden="true"></div>
+        <div class="compare-controls">
+          <label class="label" for="cmp-volcanic-near">Reveal the candidate: Volcanic world, near (923 m from centre, 181 m over the collider)</label>
+          <input id="cmp-volcanic-near" type="range" min="0" max="100" step="5" value="50" aria-describedby="cmp-volcanic-near-help">
+          <p class="aside"><span data-value aria-hidden="true">50% after. </span><span id="cmp-volcanic-near-help">Use arrow keys to adjust. Home shows the current game; End shows the candidate. Runtime evidence, both sides.</span></p>
+        </div>
+      </div>
+      <details class="frames" data-frames open>
+        <summary>Full current and candidate frames</summary>
+        <div class="frame-pair">
+          <figure>
+            <img src="volcanic-near-current.jpg" width="1280" height="720" alt="Close view of orange ground with white glitter specks.">
+            <figcaption><strong>Current game / Runtime evidence.</strong> White glitter on the lava paint. Frame <code>volcanic-near-current</code>.</figcaption>
+          </figure>
+          <figure>
+            <img src="volcanic-near-candidate.jpg" width="1280" height="720" alt="Close view of a lava channel with jagged faceted banks and soft crust blobs.">
+            <figcaption><strong>Candidate / Runtime evidence.</strong> Faceted banks; crust floes are soft. Frame <code>volcanic-near-candidate</code>.</figcaption>
+          </figure>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <section id="barren" aria-labelledby="barren-h">
+    <h2 id="barren-h">Barren world: seeded craters</h2>
+    <p class="prose">Radius 600 m, seed 20260815. 67280 faces, 12.4 m facet, 55 craters with power-law sizes.</p>
+    <h3 id="cmp-barren-far-title">Barren world, far</h3>
+    <p class="prose">Craters must read at a glance; they do.</p>
+    <div data-compare>
+      <div data-controls hidden>
+        <div class="compare-overlay" data-layers aria-hidden="true"></div>
+        <div class="compare-controls">
+          <label class="label" for="cmp-barren-far">Reveal the candidate: Barren world, far</label>
+          <input id="cmp-barren-far" type="range" min="0" max="100" step="5" value="50" aria-describedby="cmp-barren-far-help">
+          <p class="aside"><span data-value aria-hidden="true">50% after. </span><span id="cmp-barren-far-help">Use arrow keys to adjust. Home shows the current game; End shows the candidate. Runtime evidence, both sides.</span></p>
+        </div>
+      </div>
+      <details class="frames" data-frames open>
+        <summary>Full current and candidate frames</summary>
+        <div class="frame-pair">
+          <figure>
+            <img src="barren-far-current.jpg" width="1280" height="720" alt="A grey and tan world with no visible craters.">
+            <figcaption><strong>Current game / Runtime evidence.</strong> No craters. Frame <code>barren-far-current</code>.</figcaption>
+          </figure>
+          <figure>
+            <img src="barren-far-candidate.jpg" width="1280" height="720" alt="The same world with clear crater rims.">
+            <figcaption><strong>Candidate / Runtime evidence.</strong> Crater rims read at range. Frame <code>barren-far-candidate</code>.</figcaption>
+          </figure>
+        </div>
+      </details>
+    </div>
+    <h3 id="cmp-barren-orbit-title">Barren world, orbit (1800 m from centre)</h3>
+    <p class="prose">Craters are part of the seeded surface. They are not impacts; nothing damages or deforms a planet.</p>
+    <div data-compare>
+      <div data-controls hidden>
+        <div class="compare-overlay" data-layers aria-hidden="true"></div>
+        <div class="compare-controls">
+          <label class="label" for="cmp-barren-orbit">Reveal the candidate: Barren world, orbit (1800 m from centre)</label>
+          <input id="cmp-barren-orbit" type="range" min="0" max="100" step="5" value="50" aria-describedby="cmp-barren-orbit-help">
+          <p class="aside"><span data-value aria-hidden="true">50% after. </span><span id="cmp-barren-orbit-help">Use arrow keys to adjust. Home shows the current game; End shows the candidate. Runtime evidence, both sides.</span></p>
+        </div>
+      </div>
+      <details class="frames" data-frames open>
+        <summary>Full current and candidate frames</summary>
+        <div class="frame-pair">
+          <figure>
+            <img src="barren-orbit-current.jpg" width="1280" height="720" alt="A grey and tan world with smooth patches.">
+            <figcaption><strong>Current game / Runtime evidence.</strong> No craters. Frame <code>barren-orbit-current</code>.</figcaption>
+          </figure>
+          <figure>
+            <img src="barren-orbit-candidate.jpg" width="1280" height="720" alt="The same world with 55 seeded craters: raised rims, flat floors, light ejecta.">
+            <figcaption><strong>Candidate / Runtime evidence.</strong> 55 seeded craters (Measured). Frame <code>barren-orbit-candidate</code>.</figcaption>
+          </figure>
+        </div>
+      </details>
+    </div>
+    <h3 id="cmp-barren-near-title">Barren world, near (791 m from centre, 158 m over the collider)</h3>
+    <p class="prose">At 158 m over the collider the 12 m facets are large on screen. The palette patches are blotchy here.</p>
+    <div data-compare>
+      <div data-controls hidden>
+        <div class="compare-overlay" data-layers aria-hidden="true"></div>
+        <div class="compare-controls">
+          <label class="label" for="cmp-barren-near">Reveal the candidate: Barren world, near (791 m from centre, 158 m over the collider)</label>
+          <input id="cmp-barren-near" type="range" min="0" max="100" step="5" value="50" aria-describedby="cmp-barren-near-help">
+          <p class="aside"><span data-value aria-hidden="true">50% after. </span><span id="cmp-barren-near-help">Use arrow keys to adjust. Home shows the current game; End shows the candidate. Runtime evidence, both sides.</span></p>
+        </div>
+      </div>
+      <details class="frames" data-frames open>
+        <summary>Full current and candidate frames</summary>
+        <div class="frame-pair">
+          <figure>
+            <img src="barren-near-current.jpg" width="1280" height="720" alt="Close view of a rough grey and tan textured surface.">
+            <figcaption><strong>Current game / Runtime evidence.</strong> Noise texture. Frame <code>barren-near-current</code>.</figcaption>
+          </figure>
+          <figure>
+            <img src="barren-near-candidate.jpg" width="1280" height="720" alt="Close view of large flat-shaded triangles in tan and grey.">
+            <figcaption><strong>Candidate / Runtime evidence.</strong> Flat facets, about 12 m. Frame <code>barren-near-candidate</code>.</figcaption>
+          </figure>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <section id="layers" aria-labelledby="layers-title">
+    <h2 id="layers-title">What each layer adds</h2>
+    <p class="prose">The same poses with one layer off. These are candidate frames only, so each stands alone.</p>
+    <div class="stack">
+      <figure>
+        <img src="ocean-orbit-candidate-noair.jpg" width="960" height="540" alt="The ocean world at orbit without the blue rim.">
+        <figcaption><strong>Candidate / Runtime evidence.</strong> Ocean orbit, air off: the limb loses its blue band. Frame <code>ocean-orbit-candidate-noair</code>.</figcaption>
+      </figure>
+      <figure>
+        <img src="ocean-orbit-candidate-nowater.jpg" width="960" height="540" alt="The ocean world at orbit with the sea floor visible as blue faceted relief.">
+        <figcaption><strong>Candidate / Runtime evidence.</strong> Ocean orbit, liquids off: the sea floor relief under the water shell. Frame <code>ocean-orbit-candidate-nowater</code>.</figcaption>
+      </figure>
+      <figure>
+        <img src="ocean-coast-candidate-nowater.jpg" width="960" height="540" alt="An island with the faceted sea floor visible around it.">
+        <figcaption><strong>Candidate / Runtime evidence.</strong> Ocean coast, liquids off. Frame <code>ocean-coast-candidate-nowater</code>.</figcaption>
+      </figure>
+      <figure>
+        <img src="ocean-near-candidate-nowater.jpg" width="960" height="540" alt="Close view of an island with the sea floor visible.">
+        <figcaption><strong>Candidate / Runtime evidence.</strong> Ocean near, liquids off. Frame <code>ocean-near-candidate-nowater</code>.</figcaption>
+      </figure>
+      <figure>
+        <img src="ocean-limb-candidate-noair.jpg" width="960" height="540" alt="The ocean limb without the air band.">
+        <figcaption><strong>Candidate / Runtime evidence.</strong> Ocean limb, air off. Frame <code>ocean-limb-candidate-noair</code>.</figcaption>
+      </figure>
+      <figure>
+        <img src="volcanic-near-candidate-nolava.jpg" width="960" height="540" alt="A lava channel shown as flat orange floor faces.">
+        <figcaption><strong>Candidate / Runtime evidence.</strong> Volcanic near, liquids off: the channel floor under the lava. Frame <code>volcanic-near-candidate-nolava</code>.</figcaption>
+      </figure>
+      <figure>
+        <img src="barren-orbit-candidate-nocraters.jpg" width="960" height="540" alt="The barren world at orbit with no craters.">
+        <figcaption><strong>Candidate / Runtime evidence.</strong> Barren orbit, craters off. Frame <code>barren-orbit-candidate-nocraters</code>.</figcaption>
+      </figure>
+      <figure>
+        <img src="barren-near-candidate-nocraters.jpg" width="960" height="540" alt="Close view of the barren surface with no craters.">
+        <figcaption><strong>Candidate / Runtime evidence.</strong> Barren near, craters off. Frame <code>barren-near-candidate-nocraters</code>.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section id="seeds" aria-labelledby="seeds-title">
+    <h2 id="seeds-title">Same seed, different seed</h2>
+    <p class="prose">The capture walk records a digest of every candidate mesh at seed A, switches to seed B, then back to seed A. Seed A repeats exactly; every world differs at seed B. The repeated seed A frame differs from the first in 0 pixels (<code>magick compare -metric AE</code>, Measured).</p>
+    <table class="evidence">
+      <caption>Candidate mesh digests from the run 2 log (Measured).</caption>
+      <thead><tr><th scope="col">World</th><th scope="col">Seed A, then A again</th><th scope="col">Seed B</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Ocean (7 / 8)</th><td><code>a8fa0eeda46e0729</code> twice</td><td><code>7ebb2bbda4e38da4</code></td></tr>
+        <tr><th scope="row">Volcanic (7 / 8)</th><td><code>350203fa2542cae8</code> twice</td><td><code>0f4dd6be5be671fb</code></td></tr>
+        <tr><th scope="row">Barren (20260815 / 20260816)</th><td><code>9f6f88d8300b692b</code> twice</td><td><code>0a3e67d4467c1480</code></td></tr>
+      </tbody>
+    </table>
+    <h3 id="cmp-ocean-seedb-title">Ocean world, seed B orbit</h3>
+    <p class="prose">Same pose as the orbit view above. Press M in game.</p>
+    <div data-compare>
+      <div data-controls hidden>
+        <div class="compare-overlay" data-layers aria-hidden="true"></div>
+        <div class="compare-controls">
+          <label class="label" for="cmp-ocean-seedb">Reveal the candidate: Ocean world, seed B orbit</label>
+          <input id="cmp-ocean-seedb" type="range" min="0" max="100" step="5" value="50" aria-describedby="cmp-ocean-seedb-help">
+          <p class="aside"><span data-value aria-hidden="true">50% after. </span><span id="cmp-ocean-seedb-help">Use arrow keys to adjust. Home shows the current game; End shows the candidate. Runtime evidence, both sides.</span></p>
+        </div>
+      </div>
+      <details class="frames" data-frames open>
+        <summary>Full current and candidate frames</summary>
+        <div class="frame-pair">
+          <figure>
+            <img src="ocean-orbit-seedb-current.jpg" width="1280" height="720" alt="The ocean world at seed B in the current game.">
+            <figcaption><strong>Current game / Runtime evidence.</strong> Seed B. Frame <code>ocean-orbit-seedb-current</code>.</figcaption>
+          </figure>
+          <figure>
+            <img src="ocean-orbit-seedb-candidate.jpg" width="1280" height="720" alt="The ocean world at seed B with the candidate surface.">
+            <figcaption><strong>Candidate / Runtime evidence.</strong> Seed B. Frame <code>ocean-orbit-seedb-candidate</code>.</figcaption>
+          </figure>
+        </div>
+      </details>
+    </div>
+    <h3 id="cmp-volcanic-seedb-title">Volcanic world, seed B orbit</h3>
+    <p class="prose">Same pose as the orbit view above. Press M in game.</p>
+    <div data-compare>
+      <div data-controls hidden>
+        <div class="compare-overlay" data-layers aria-hidden="true"></div>
+        <div class="compare-controls">
+          <label class="label" for="cmp-volcanic-seedb">Reveal the candidate: Volcanic world, seed B orbit</label>
+          <input id="cmp-volcanic-seedb" type="range" min="0" max="100" step="5" value="50" aria-describedby="cmp-volcanic-seedb-help">
+          <p class="aside"><span data-value aria-hidden="true">50% after. </span><span id="cmp-volcanic-seedb-help">Use arrow keys to adjust. Home shows the current game; End shows the candidate. Runtime evidence, both sides.</span></p>
+        </div>
+      </div>
+      <details class="frames" data-frames open>
+        <summary>Full current and candidate frames</summary>
+        <div class="frame-pair">
+          <figure>
+            <img src="volcanic-orbit-seedb-current.jpg" width="1280" height="720" alt="The volcanic world at seed B in the current game.">
+            <figcaption><strong>Current game / Runtime evidence.</strong> Seed B. Frame <code>volcanic-orbit-seedb-current</code>.</figcaption>
+          </figure>
+          <figure>
+            <img src="volcanic-orbit-seedb-candidate.jpg" width="1280" height="720" alt="The volcanic world at seed B with the candidate surface.">
+            <figcaption><strong>Candidate / Runtime evidence.</strong> Seed B. Frame <code>volcanic-orbit-seedb-candidate</code>.</figcaption>
+          </figure>
+        </div>
+      </details>
+    </div>
+    <h3 id="cmp-barren-seedb-title">Barren world, seed B orbit</h3>
+    <p class="prose">Same pose as the orbit view above. Press M in game.</p>
+    <div data-compare>
+      <div data-controls hidden>
+        <div class="compare-overlay" data-layers aria-hidden="true"></div>
+        <div class="compare-controls">
+          <label class="label" for="cmp-barren-seedb">Reveal the candidate: Barren world, seed B orbit</label>
+          <input id="cmp-barren-seedb" type="range" min="0" max="100" step="5" value="50" aria-describedby="cmp-barren-seedb-help">
+          <p class="aside"><span data-value aria-hidden="true">50% after. </span><span id="cmp-barren-seedb-help">Use arrow keys to adjust. Home shows the current game; End shows the candidate. Runtime evidence, both sides.</span></p>
+        </div>
+      </div>
+      <details class="frames" data-frames open>
+        <summary>Full current and candidate frames</summary>
+        <div class="frame-pair">
+          <figure>
+            <img src="barren-orbit-seedb-current.jpg" width="1280" height="720" alt="The barren world at seed B in the current game.">
+            <figcaption><strong>Current game / Runtime evidence.</strong> Seed B. Frame <code>barren-orbit-seedb-current</code>.</figcaption>
+          </figure>
+          <figure>
+            <img src="barren-orbit-seedb-candidate.jpg" width="1280" height="720" alt="The barren world at seed B with the candidate surface.">
+            <figcaption><strong>Candidate / Runtime evidence.</strong> Seed B. Frame <code>barren-orbit-seedb-candidate</code>.</figcaption>
+          </figure>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <section id="ship" aria-labelledby="ship-title">
+    <h2 id="ship-title">Ship in frame and a real orbit</h2>
+    <p class="prose">The chase camera at each matched standoff, under the same light, gives the scale against the interceptor. Then the walk locks the barren world with the radar and presses the game's orbit key. The autopilot held a 1669-1670 m orbit from the centre, about 1036 m over the collider, for 22 s (Measured, run 2 log).</p>
+    <div class="stack">
+      <figure>
+        <img src="ocean-chase-candidate.jpg" width="960" height="540" alt="The interceptor from behind, with the ocean world ahead.">
+        <figcaption><strong>Candidate / Runtime evidence.</strong> Ocean, chase camera. Frame <code>ocean-chase-candidate</code>.</figcaption>
+      </figure>
+      <figure>
+        <img src="volcanic-chase-candidate.jpg" width="960" height="540" alt="The interceptor from behind, with the volcanic world ahead.">
+        <figcaption><strong>Candidate / Runtime evidence.</strong> Volcanic, chase camera. Frame <code>volcanic-chase-candidate</code>.</figcaption>
+      </figure>
+      <figure>
+        <img src="barren-chase-candidate.jpg" width="960" height="540" alt="The interceptor from behind, with the barren world ahead.">
+        <figcaption><strong>Candidate / Runtime evidence.</strong> Barren, chase camera. Frame <code>barren-chase-candidate</code>.</figcaption>
+      </figure>
+      <figure>
+        <img src="barren-orbit-autopilot.jpg" width="960" height="540" alt="The barren world with the small interceptor in orbit to its right.">
+        <figcaption><strong>Candidate / Runtime evidence.</strong> Barren, orbit autopilot after 12 s. Frame <code>barren-orbit-autopilot</code>.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section id="measure" aria-labelledby="measure-title">
+    <h2 id="measure-title">Original trio: measurements</h2>
+    <table class="evidence">
+      <caption>Build cost: <code>--measure</code>, dev profile, median of 7 sets, one world per set (Measured). The current build is <code>PlanetVisual::build</code>.</caption>
+      <thead><tr><th scope="col">World</th><th scope="col">Current build</th><th scope="col">Candidate build</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Ocean, 900 m</th><td>47 ms, 27042 vertices</td><td>94 ms, 151380 faces, 21.5 MB vertex data</td></tr>
+        <tr><th scope="row">Volcanic, 700 m</th><td>32 ms, 16812 vertices</td><td>67 ms, 92480 faces, 11.7 MB vertex data</td></tr>
+        <tr><th scope="row">Barren, 600 m</th><td>25 ms, 12252 vertices</td><td>46 ms, 67280 faces, 8.1 MB vertex data</td></tr>
+      </tbody>
+    </table>
+    <table class="evidence">
+      <caption>Surface against the existing collider (Measured, <code>--verify</code> and run 2 log). Radii as metres from the mean radius.</caption>
+      <thead><tr><th scope="col">World</th><th scope="col">Candidate surface</th><th scope="col">Collider sphere</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Ocean</th><td>-40 to +41 m</td><td>+45 m</td></tr>
+        <tr><th scope="row">Volcanic</th><td>-36 to +34 m</td><td>+42 m</td></tr>
+        <tr><th scope="row">Barren</th><td>-33 to +32 m</td><td>+33 m</td></tr>
+      </tbody>
+    </table>
+    <table class="evidence">
+      <caption>Update and asset stability in the running game (Measured, run 2).</caption>
+      <thead><tr><th scope="col">Check</th><th scope="col">Result</th><th scope="col">Scope</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Toggles and seed swaps write in place</th><td>Planet, liquid and air materials 3 / 2 / 1 before and after the whole walk</td><td>Run 3: meshes 216 to 216 after every toggle and both seed swaps, checked before the radar lock.</td></tr>
+        <tr><th scope="row">After lock and orbit</th><td>Meshes 216 to 218, standard materials 87 to 88, images 188 to 190</td><td>Added after the radar lock and orbit; the game's lock and orbit display owns them, not the candidate.</td></tr>
+        <tr><th scope="row">Resident memory</th><td>1113 MB at baseline, 1339 MB after the walk</td><td>One sample each from <code>/proc/self/statm</code>; not a leak test.</td></tr>
+        <tr><th scope="row">Per-frame CPU work</th><td>None for the candidate</td><td>Water and lava motion run in the shader from the global clock (source evidence).</td></tr>
+        <tr><th scope="row">Frame time</th><td>Not measured</td><td>Xvfb uses a software path; its frame time does not predict a real GPU.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section id="limits" aria-labelledby="limits-title">
+    <h2 id="limits-title">Original trio: limitations</h2>
+    <ul class="prose">
+      <li><strong>Collider.</strong> The game collider is a sphere at the top of the current relief. The candidate's valleys, channels and sea floor lie under it, as in the current game. The barren world's highest crater rims reach +32 m against a +33 m collider; no candidate face rises above the collider. A ship stops at the sphere, so the candidate does not imply landing or solid relief.</li>
+      <li><strong>Near relief.</strong> At about 160-240 m over the collider the 12 m facets read, but the framed feature often sits near the limb, so height reads weakly. The near poses need owner review in game.</li>
+      <li><strong>Ocean glint.</strong> At near range the soft glint is large and bright. At orbit a small dark arc crosses it; this may be a shadow cascade edge. Not investigated.</li>
+      <li><strong>Lava crust.</strong> The drifting crust floes are smooth noise blobs, not facets. They do not follow the Chunky Facet convention.</li>
+      <li><strong>Barren palette.</strong> At near range the barren palette patches are blotchy.</li>
+      <li><strong>Panel.</strong> The panel names the world nearest to the camera, so the volcanic far frames name the ocean world.</li>
+      <li><strong>Cost.</strong> The candidate takes about twice as long to build as the current mesh and holds 8-22 MB of vertex data per world. It is not optimised and has no level of detail.</li>
+      <li><strong>Scope.</strong> Three worlds, two seeds each, one light setup. No frame-time measurement on a real GPU and no player review.</li>
+    </ul>
+  </section>
+
+  <section id="decisions" aria-labelledby="decisions-title">
+    <h2 id="decisions-title">Open decisions before production</h2>
+    <div class="contract prose">
+      <h3>Proposed, not decided: what production would need</h3>
+      <ul>
+        <li>Whether the faceted surface replaces <code>PlanetVisual</code> or sits beside it, and which world types get it.</li>
+        <li>Level of detail and build budget: a 2x build cost and 8-22 MB per world are not acceptable as is for a sector with many planets.</li>
+        <li>Where water, lava and air live: separate shells like here, or the production planet material. This decides the shader and content changes.</li>
+        <li>How lava crust and the near-range glint should look in the Chunky Facet style.</li>
+        <li>Whether crater counts and sizes become authored content or stay a function of the seed. Craters stay presentation only; planets take no damage.</li>
+        <li>Whether the collider stays one sphere. The candidate keeps it, so nothing about flight changes.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="verification" aria-labelledby="verification-title">
+    <h2 id="verification-title">Original trio: verification</h2>
+    <ul class="prose">
+      <li><strong>Runs:</strong> every game run used a private config and data root, null ALSA and <code>NOVA_MUTE=1</code> from startup; the log shows <code>nova audio: output muted for this run</code>. Captures used an isolated Xvfb display only.</li>
+      <li><strong>Run 2:</strong> all 41 frames written and inspected. Lock, orbit autopilot and seed checks passed. The final asset assertion failed: it counted the lock and orbit display's 2 meshes as surface assets. The check now asserts meshes right after the seed swaps and only surface materials after the orbit.</li>
+      <li><strong>Run 3:</strong> passed with the corrected check. Meshes 216 to 216 and surface materials unchanged after every toggle and both seed swaps; lock and orbit passed again (1664-1665 m from the centre). Compared with run 2, 35 of 41 frames are identical in every pixel; two still frames differ in 3 and 9 pixels of 2073600; the three chase frames and the orbit frame differ in up to 0.34% of pixels, as the ship moves under physics (Measured, <code>magick compare -metric AE</code>).</li>
+      <li><strong>Offline checks:</strong> <code>--verify</code> passed for all three worlds at both seeds. <code>rustfmt --check</code> passed on the example files.</li>
+      <li><strong>Page:</strong> headless Chromium at 1440 and 320 CSS px: no horizontal overflow, no external requests, no broken images. Home, End and arrow keys move the range and update its value text. With JS off all 14 frame pairs are open and every range is hidden. Screenshots inspected.</li>
+      <li><strong>Not verified:</strong> frame time on a real GPU; liquid motion in a capture (motion is frozen for repeatable frames); player judgement.</li>
+    </ul>
+  </section>
+</main>
+<script src="report.js"></script>
+</body>
+</html>

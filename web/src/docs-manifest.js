@@ -234,7 +234,7 @@ const WIKI_PAGES = [
         icon: "assets/icon-hull.png",
         tags: ["ships"],
         summary:
-            "Passive structure and armor - the backbone the other sections mount to.",
+            "Passive structure and integrity - the backbone the other sections mount to.",
         related: ["sections", "ships"],
         headings: ["Variants"],
     },

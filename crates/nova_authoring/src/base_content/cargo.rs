@@ -3,8 +3,7 @@
 use nova_gameplay::prelude::{CargoDesign, CargoItemEntry};
 
 use super::items::{
-    CARBON_ORE, HULL_PLATE, IRON_ORE, MEDKIT, PDC_ROUND, RATIONS, SALVAGED_PARTS, STONE_ORE,
-    WATER_ICE,
+    CARBON_ORE, FRAME, HULL_PLATE, IRON_ORE, MEDKIT, PDC_ROUND, RATIONS, STONE_ORE, WATER_ICE,
 };
 use crate::base_content::items::{RAIL_SLUG, TORPEDO};
 
@@ -33,7 +32,6 @@ pub(crate) fn cargo_catalog() -> Vec<CargoDesign> {
                 (WATER_ICE, 4, 12),
                 (HULL_PLATE, 12, 24),
                 (PDC_ROUND, 4_000, 5_000),
-                (SALVAGED_PARTS, 2, 8),
                 (RATIONS, 6, 18),
                 (MEDKIT, 2, 8),
                 (RAIL_SLUG, 30, 60),
@@ -49,7 +47,7 @@ pub(crate) fn cargo_catalog() -> Vec<CargoDesign> {
                 entry.qty.1 *= 2;
             });
         use super::items::{
-            ARMOR_PLATE, CAPACITOR, CIRCUIT, COMPOSITE, FRAME, MECHANISM, NOZZLE, PANEL, REPAIR_KIT,
+            ARMOR_PLATE, CAPACITOR, CIRCUIT, COMPOSITE, MECHANISM, NOZZLE, PANEL, REPAIR_KIT,
         };
         cargo.items.extend(
             [
@@ -85,7 +83,7 @@ pub(crate) fn cargo_catalog() -> Vec<CargoDesign> {
         table(
             "base/ship_scavenger",
             (60, 120),
-            &[(SALVAGED_PARTS, 1, 3), (HULL_PLATE, 1, 4)],
+            &[(FRAME, 1, 3), (HULL_PLATE, 1, 4)],
         ),
         table(
             "base/ship_armored",

@@ -3,7 +3,7 @@
 A `ship` is a whole DESIGN, declared once in `.nova` and spawned by id. It
 owns the section layout. A RON `ShipPresentation` of the same id gives the
 voice it speaks to its pilot with. Every ship collapses at the engine default: at or below 10% of the
-health it was built with, what is left comes apart and the ship is destroyed.
+integrity it was built with, what is left comes apart and the ship is destroyed.
 A scenario that needs another break point reacts to `on OnDamage` with
 `hp_fraction`. A
 [Spaceship](../objects/#spaceship) spawn names it and adds everything that

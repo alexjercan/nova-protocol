@@ -4,8 +4,9 @@
 //! New Game does not leave the menu. It opens this modal over it with a fresh
 //! seed drawn from the game's entropy. The modal has two steps in one panel:
 //! the world step (name and seed over the seed's chart preview, then Next)
-//! and the role step (the start roles, the selected role's details with its
-//! hull turning, its kit, its bonuses and its objectives, then Create). Both
+//! and the role step (the start roles with their difficulty stars, the
+//! selected role's details with its hull turning, its kit, its bonuses and
+//! its objectives, then Create). Both
 //! steps stay spawned and only one is shown, so Back keeps what was typed.
 //! Only Create starts the world. On the desktop build the name field opens
 //! on `New World`, and Create first makes the world's folder under
@@ -16,6 +17,7 @@
 //! says so, and the seed is the whole handle on a world.
 
 use bevy::{
+    ecs::system::{RunSystemOnce, SystemParam},
     input::mouse::MouseWheel,
     input_focus::{FocusCause, InputFocus},
     picking::hover::Hovered,
@@ -36,7 +38,7 @@ use nova_interface::prelude::{icon_node, InterfaceIcons};
 use nova_scenario::prelude::{
     resolve_ship_design, GameShipDesigns, GameStartRoles, OpenWorldSession, OwnedHullIdAllocator,
     RockDesigns, RoleGoalStep, ShipDesignId, ShipDesignSource, StartRole, StartRoleDesignId,
-    StartingStation,
+    StartRoleDifficultyType, StartingStation,
 };
 use nova_ship::prelude::{DesignSection, GameSections, GameStyles, ShipStyle};
 use nova_sound::prelude::*;
@@ -47,7 +49,7 @@ use nova_ui::{
     theme::UiColorType,
     widget::{
         action_row, button_stack, control_row, divider, group_stack, list_row,
-        metrics::{GAP_S, GAP_XL, PANEL_PAD_MENU},
+        metrics::{GAP_S, GAP_XL, PAD_X, PANEL_PAD_MENU},
         panel, panel_head, text_field, ButtonCueType, ButtonSpec, ButtonVariant, PanelHeadTag,
         PanelHeadTitle, PanelHeadType, Selected, TextFieldError, TextFieldSpec, TextFieldValue,
         ThemedBorder, ThemedFill, ThemedRadius, ThemedSurface, ThemedText, Tooltip, UiText,
@@ -56,7 +58,7 @@ use nova_ui::{
 #[cfg(not(target_arch = "wasm32"))]
 use nova_world_base::prelude::{create_world, world_slug, WorldSaveSession};
 use nova_world_base::prelude::{
-    start_preview, NovaLayeredWorld, StartPreview, START_PREVIEW_REACH,
+    start_preview, start_session, NovaLayeredWorld, StartPreview, START_PREVIEW_REACH,
 };
 use rand::Rng as _;
 
@@ -92,6 +94,16 @@ const ROLE_LIST_W: f32 = 240.0;
 
 /// The edge of a role icon on a role row and a Load row, in px.
 pub(crate) const ROLE_ICON_PX: f32 = 18.0;
+
+/// The width of the role list's Difficulty column: its head word at 13 px
+/// with room either side, so the stars line up under it on every row.
+const ROLE_DIFFICULTY_W: f32 = 72.0;
+
+/// The edge of one difficulty star, in px.
+const ROLE_STAR_PX: f32 = 13.0;
+
+/// The gap between two difficulty stars, in px.
+const ROLE_STAR_GAP: f32 = 1.0;
 
 /// The widest seed: `u32::MAX` is ten digits.
 const SEED_DIGITS: usize = 10;
@@ -587,18 +599,79 @@ fn spawn_world_step(seed: String, name: String) -> impl FnOnce(&mut ChildSpawner
     }
 }
 
-/// The role step: one row per role, its icon before its name, beside the
-/// selected role's details, then Back, Cancel and Create in fixed slots.
-/// Create is greyed when there is no role.
+/// What a screen reader reads for a role's difficulty cell, as the cell's
+/// stars show it.
+pub(crate) fn difficulty_label(difficulty: StartRoleDifficultyType) -> String {
+    let stars = difficulty.stars();
+    let noun = if stars == 1 { "star" } else { "stars" };
+    format!(
+        "Difficulty: {stars} {noun} out of {}",
+        StartRoleDifficultyType::MAX_STARS
+    )
+}
+
+/// A role row's difficulty cell: `difficulty`'s filled stars, then the
+/// outlined slots up to [`StartRoleDifficultyType::MAX_STARS`], centred in
+/// the fixed column.
+fn spawn_difficulty_cell(
+    row: &mut ChildSpawnerCommands,
+    difficulty: StartRoleDifficultyType,
+    star: &Handle<Image>,
+    slot: &Handle<Image>,
+) {
+    row.spawn((
+        Name::new("Start Role Difficulty"),
+        AccessibleLabel::new(difficulty_label(difficulty)),
+        Node {
+            width: px(ROLE_DIFFICULTY_W),
+            flex_shrink: 0.0,
+            justify_content: JustifyContent::Center,
+            column_gap: px(ROLE_STAR_GAP),
+            ..default()
+        },
+        Pickable::IGNORE,
+    ))
+    .with_children(|cell| {
+        for filled in (0..StartRoleDifficultyType::MAX_STARS).map(|k| k < difficulty.stars()) {
+            let (name, mask) = if filled {
+                ("Start Role Difficulty Star", star)
+            } else {
+                ("Start Role Difficulty Slot", slot)
+            };
+            cell.spawn((
+                Name::new(name),
+                icon_node(mask.clone(), UiColorType::TextBody, ROLE_STAR_PX),
+            ));
+        }
+    });
+}
+
+/// The role step: one row per role, its icon before its name and its
+/// difficulty stars in a fixed column, beside the selected role's details,
+/// then Back, Cancel and Create in fixed slots. Create is greyed when there
+/// is no role.
 fn spawn_role_step(
     roles: &GameStartRoles,
     icons: &InterfaceIcons,
     selected: Option<&StartRoleDesignId>,
 ) -> impl FnOnce(&mut ChildSpawnerCommands) {
-    let rows: Vec<(StartRoleDesignId, String, Handle<Image>)> = roles
+    let rows: Vec<(
+        StartRoleDesignId,
+        String,
+        Handle<Image>,
+        StartRoleDifficultyType,
+    )> = roles
         .iter()
-        .map(|role| (role.id.clone(), role.name.clone(), icons.role(role.icon)))
+        .map(|role| {
+            (
+                role.id.clone(),
+                role.name.clone(),
+                icons.role(role.icon),
+                role.difficulty,
+            )
+        })
         .collect();
+    let (star, slot) = (icons.rating_star(), icons.rating_slot());
     let selected = selected.cloned();
     move |parent| {
         parent
@@ -626,8 +699,29 @@ fn spawn_role_step(
                     },
                 ))
                 .with_children(|list| {
-                    list.spawn(label("Start Role Label", "Start role"));
-                    for (id, name, icon) in rows {
+                    // The head's right padding is a row's border and
+                    // padding, so Difficulty centres over the star column.
+                    list.spawn((
+                        Name::new("Start Role Head"),
+                        Node {
+                            flex_direction: FlexDirection::Row,
+                            justify_content: JustifyContent::SpaceBetween,
+                            padding: UiRect::right(px(PAD_X + theme::BORDER_W)),
+                            ..default()
+                        },
+                    ))
+                    .with_children(|head| {
+                        head.spawn(label("Start Role Label", "Start role"));
+                        head.spawn((
+                            label("Start Role Difficulty Label", "Difficulty"),
+                            TextLayout::new(Justify::Center, LineBreak::NoWrap),
+                            Node {
+                                width: px(ROLE_DIFFICULTY_W),
+                                ..default()
+                            },
+                        ));
+                    });
+                    for (id, name, icon, difficulty) in rows {
                         let mut row = list.spawn((
                             Name::new(format!("Start Role Button: {id}")),
                             StartRoleButton(id.clone()),
@@ -654,7 +748,13 @@ fn spawn_role_step(
                                 },
                                 TextColor(Color::NONE),
                                 ThemedText::new(UiColorType::TextBody),
+                                Node {
+                                    flex_grow: 1.0,
+                                    min_width: px(0),
+                                    ..default()
+                                },
                             ));
+                            spawn_difficulty_cell(row, difficulty, &star, &slot);
                         });
                     }
                 });
@@ -1049,6 +1149,55 @@ pub(crate) fn on_start_role_select(
     selection.0 = Some(button.0.clone());
 }
 
+/// Select the role above on Up and the role below on Down, stopping at the
+/// ends of the list, while the role step is shown. The step activates the
+/// row as a click does, so the highlight, the details and the cue follow
+/// the one select path.
+///
+/// It moves no `InputFocus`. The game installs no pointer focus, so a click
+/// would leave focus on a keyed row. Enter or Space typed later into the
+/// world step's fields would then activate that hidden row. Enter and Space
+/// on the role step do nothing, and only Create starts the world.
+pub(crate) fn step_start_role_with_keys(
+    keys: Res<ButtonInput<KeyCode>>,
+    roles: Res<GameStartRoles>,
+    role_step: Query<&Node, With<RoleStep>>,
+    panels: Query<&Visibility, With<WorldSetupPanel>>,
+    selection: Query<&SelectedStartRole>,
+    rows: Query<(Entity, &StartRoleButton)>,
+    mut commands: Commands,
+) {
+    let up = keys.just_pressed(KeyCode::ArrowUp);
+    if !(up || keys.just_pressed(KeyCode::ArrowDown)) {
+        return;
+    }
+    // The expanded hull view hides the panel and answers its own keys.
+    let shown = role_step.iter().any(|node| node.display != Display::None)
+        && panels.iter().all(|panel| *panel != Visibility::Hidden);
+    if !shown {
+        return;
+    }
+    let roles = &roles.0;
+    let Some(at) = selection
+        .iter()
+        .find_map(|selection| selection.0.as_ref())
+        .and_then(|selected| roles.iter().position(|role| role.id == *selected))
+    else {
+        return;
+    };
+    let to = if up {
+        at.saturating_sub(1)
+    } else {
+        (at + 1).min(roles.len() - 1)
+    };
+    if to == at {
+        return;
+    }
+    if let Some((entity, _)) = rows.iter().find(|(_, row)| row.0 == roles[to].id) {
+        commands.trigger(Activate { entity });
+    }
+}
+
 /// A role's hull as its catalog names it.
 ///
 /// The lint refuses a role whose hull is not in the catalog; the id stands
@@ -1119,7 +1268,7 @@ fn role_bonuses(line: &mut ChildSpawnerCommands, role: &StartRole, research: &Ga
             let node = research.get(id)?;
             Some((
                 format!("{} (Research)", node.name),
-                format!("Unlocked at the start. {}", node.about),
+                format!("Unlocked at the start. {}", node.description()),
             ))
         })
         .peekable();
@@ -1710,6 +1859,101 @@ pub(crate) fn on_randomize_seed(
     }
 }
 
+/// Why New Game starts nothing.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum NewWorldRefusalType {
+    /// The main menu is not shown: a world starts from the menu only.
+    NotOnMenu,
+    /// No loaded start role has the id; the ids the content holds.
+    UnknownRole {
+        /// Every loaded start role's id.
+        roles: Vec<String>,
+    },
+    /// The seed has no start, or the loaded content builds no world: why.
+    NoStart(String),
+    /// This system names no worlds folder, so no world can be saved.
+    NoWorldsFolder,
+    /// The world's folder could not be made: a taken or invalid name, or a
+    /// file error.
+    Folder(String),
+}
+
+/// What a started New Game is: the world's name, its seed and the start
+/// role's name.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NewWorldDone {
+    /// The world's name; empty on the web build, which saves no world.
+    pub name: String,
+    /// The seed.
+    pub seed: u32,
+    /// The start role's name, as the role list shows it.
+    pub role: String,
+}
+
+/// What Create writes to start a world: the world's folder and its save
+/// session on the desktop, the open world session, a fresh hull id
+/// allocator, the game mode and the state, and the modal's close. The owner
+/// of New Game's start: [`on_create_world`] runs it with the modal's fields
+/// and [`run_new_world`] with a command's.
+#[derive(SystemParam)]
+pub(crate) struct NewWorldStart<'w, 's> {
+    commands: Commands<'w, 's>,
+    #[cfg(not(target_arch = "wasm32"))]
+    root: Res<'w, WorldsRoot>,
+    overlays: Query<'w, 's, Entity, With<WorldSetupOverlay>>,
+    mode: ResMut<'w, GameMode>,
+    state: ResMut<'w, NextState<GameStates>>,
+    pick: ResMut<'w, NewGameScenario>,
+}
+
+impl NewWorldStart<'_, '_> {
+    /// Start the open world named `name` on `seed` as `role` at `start`.
+    ///
+    /// On the desktop build the world's folder is made first, under `name`;
+    /// a refused folder starts nothing. The new folder's session then saves
+    /// the world from its first frame. Clears the Scenarios picker's
+    /// override, so `start_new_game_scenario` loads the base bundle's
+    /// declared start, and closes the modal, so a second press in the same
+    /// frame has nothing to land on.
+    fn begin(
+        &mut self,
+        name: &str,
+        seed: u32,
+        role: StartRoleDesignId,
+        start: StartingStation,
+    ) -> Result<(), NewWorldRefusalType> {
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let Some(root) = &self.root.0 else {
+                return Err(NewWorldRefusalType::NoWorldsFolder);
+            };
+            let (folder, lock) = create_world(root, name)
+                .map_err(|refusal| NewWorldRefusalType::Folder(refusal.to_string()))?;
+            self.commands.insert_resource(WorldSaveSession::created(
+                folder,
+                lock,
+                name.trim().to_string(),
+                seed,
+                role.clone(),
+            ));
+        }
+        #[cfg(target_arch = "wasm32")]
+        let _ = name;
+        self.commands
+            .insert_resource(OpenWorldSession { seed, role, start });
+        // A new world mints from zero; `SpawnStartRole` mints the start ship's id.
+        self.commands
+            .insert_resource(OwnedHullIdAllocator::default());
+        self.pick.0 = None;
+        *self.mode = GameMode::NewGame;
+        self.state.set(GameStates::Playing);
+        for overlay in &self.overlays {
+            self.commands.entity(overlay).despawn();
+        }
+        Ok(())
+    }
+}
+
 /// Start the open world on the typed seed as the selected start role.
 ///
 /// The seed's starting station is the one its preview drew ([`SeedStart`]):
@@ -1717,79 +1961,144 @@ pub(crate) fn on_randomize_seed(
 /// generator and the menu keeps its frame. A press without a drawn start for
 /// the typed seed is denied and starts nothing.
 ///
-/// On the desktop build the world's folder is made first, under the typed
-/// name: a taken name, an invalid one, a missing worlds folder or a folder
-/// that cannot be made is refused under the name field, the modal goes back
-/// to the world step, and nothing starts. The new folder's session then
-/// saves the world from its first frame.
-///
-/// Clears the Scenarios picker's override, so `start_new_game_scenario` loads
-/// the base bundle's declared start. The modal goes with the press, so a
-/// second press in the same frame has nothing to land on.
+/// The start is [`NewWorldStart`]'s. A refused folder on the desktop build
+/// shows under the name field, the modal goes back to the world step, and
+/// nothing starts.
 pub(crate) fn on_create_world(
     _activate: On<Activate>,
-    mut commands: Commands,
     field: Single<(&TextFieldValue, Option<&SeedStart>), With<WorldSeedField>>,
     #[cfg(not(target_arch = "wasm32"))] name_field: Single<
         (Entity, &TextFieldValue),
         (With<WorldNameField>, Without<WorldSeedField>),
     >,
-    #[cfg(not(target_arch = "wasm32"))] root: Res<WorldsRoot>,
     #[cfg(not(target_arch = "wasm32"))] mut nodes: StepNodes,
     selection: Single<&SelectedStartRole>,
-    overlays: Query<Entity, With<WorldSetupOverlay>>,
-    mut mode: ResMut<GameMode>,
-    mut state: ResMut<NextState<GameStates>>,
-    mut pick: ResMut<NewGameScenario>,
+    mut begin: NewWorldStart,
     bank: Option<Res<SoundBank<UiSfx>>>,
 ) {
     let (seed_field, drawn) = *field;
     let Some(seed) = parse_world_seed(&seed_field.0) else {
-        play_menu_deny(&mut commands, bank.as_deref());
+        play_menu_deny(&mut begin.commands, bank.as_deref());
         return;
     };
     let Some(start) = drawn.and_then(|drawn| drawn.start_of(Some(seed))).cloned() else {
-        play_menu_deny(&mut commands, bank.as_deref());
+        play_menu_deny(&mut begin.commands, bank.as_deref());
         return;
     };
     let Some(role) = selection.0.clone() else {
-        play_menu_deny(&mut commands, bank.as_deref());
+        play_menu_deny(&mut begin.commands, bank.as_deref());
         return;
     };
     #[cfg(not(target_arch = "wasm32"))]
-    {
-        let (name_entity, name) = *name_field;
-        let created = match &root.0 {
-            Some(root) => create_world(root, &name.0).map_err(|refusal| refusal.to_string()),
-            None => Err(String::new()),
-        };
-        let (folder, lock) = match created {
-            Ok(created) => created,
-            Err(refusal) => {
-                commands.entity(name_entity).insert(TextFieldError(refusal));
+    let (name_entity, name) = (name_field.0, name_field.1 .0.clone());
+    #[cfg(target_arch = "wasm32")]
+    let name = String::new();
+    match begin.begin(&name, seed, role, start) {
+        Ok(()) => play_menu_select(&mut begin.commands, bank.as_deref()),
+        Err(refusal) => {
+            #[cfg(not(target_arch = "wasm32"))]
+            {
+                // No worlds folder reads as an empty error: the field turns
+                // red with nothing to fix in the name.
+                let text = match refusal {
+                    NewWorldRefusalType::Folder(text) => text,
+                    _ => String::new(),
+                };
+                begin
+                    .commands
+                    .entity(name_entity)
+                    .insert(TextFieldError(text));
                 show_step(&mut nodes, WorldSetupStepType::World);
-                play_menu_deny(&mut commands, bank.as_deref());
-                return;
             }
-        };
-        commands.insert_resource(WorldSaveSession::created(
-            folder,
-            lock,
-            name.0.trim().to_string(),
-            seed,
-            role.clone(),
-        ));
+            #[cfg(target_arch = "wasm32")]
+            let _ = refusal;
+            play_menu_deny(&mut begin.commands, bank.as_deref());
+        }
     }
-    commands.insert_resource(OpenWorldSession { seed, role, start });
-    // A new world mints from zero; `SpawnStartRole` mints the start ship's id.
-    commands.insert_resource(OwnedHullIdAllocator::default());
-    pick.0 = None;
-    *mode = GameMode::NewGame;
-    state.set(GameStates::Playing);
-    for overlay in &overlays {
-        commands.entity(overlay).despawn();
+}
+
+/// Start a New Game on `seed` as the start role `role` (its id, any case),
+/// named `name` or, with none, the name the modal would open on: the
+/// session of [`start_session`], the same start the preview draws, and the
+/// start of [`NewWorldStart`], the one Create runs. Main menu only. The
+/// world enters `Playing` on the next state transition.
+///
+/// # Errors
+///
+/// [`NewWorldRefusalType`]: off the menu, an unknown role, a seed with no
+/// start, or a world folder that cannot be made. A refusal starts nothing
+/// and makes no folder.
+pub fn run_new_world(
+    world: &mut World,
+    seed: u32,
+    role: &str,
+    name: Option<&str>,
+) -> Result<NewWorldDone, NewWorldRefusalType> {
+    if world.get_resource::<State<GameStates>>().map(State::get) != Some(&GameStates::MainMenu) {
+        return Err(NewWorldRefusalType::NotOnMenu);
     }
-    play_menu_select(&mut commands, bank.as_deref());
+    let roles = world.resource::<GameStartRoles>();
+    let Some(picked) = roles
+        .iter()
+        .find(|known| known.id.to_string().eq_ignore_ascii_case(role.trim()))
+    else {
+        return Err(NewWorldRefusalType::UnknownRole {
+            roles: roles.iter().map(|known| known.id.to_string()).collect(),
+        });
+    };
+    let (role_id, role_name) = (picked.id.clone(), picked.name.clone());
+    #[cfg(not(target_arch = "wasm32"))]
+    let name = match name {
+        Some(name) => name.trim().to_string(),
+        None => {
+            let root = world.resource::<WorldsRoot>().0.clone();
+            unique_world_name(DEFAULT_WORLD_NAME, |slug| {
+                root.as_deref().is_some_and(|root| root.join(slug).exists())
+            })
+        }
+    };
+    #[cfg(target_arch = "wasm32")]
+    let name = {
+        let _ = name;
+        String::new()
+    };
+    let session = world
+        .run_system_once_with(
+            |In((seed, role)): In<(u32, StartRoleDesignId)>,
+             loaded: Res<LoadedSectionPacks>,
+             styles: Res<GameStyles>,
+             items: Res<GameItems>,
+             recipes: Res<GameRecipes>,
+             research: Res<GameResearchTree>,
+             cargo: Res<GameCargoTables>,
+             rocks: Option<Res<RockDesigns>>| {
+                // The merge logged why: base declares no rock designs, or one
+                // failed its check.
+                let rocks = rocks.ok_or_else(|| {
+                    "the base manifest gives no valid rock_designs, so no world generates"
+                        .to_string()
+                })?;
+                start_session(
+                    seed, role, &loaded, &styles, &items, &recipes, &research, &cargo, &rocks,
+                )
+            },
+            (seed, role_id),
+        )
+        .map_err(|_| NewWorldRefusalType::NoStart("the content is not loaded".to_string()))?
+        .map_err(NewWorldRefusalType::NoStart)?;
+    world
+        .run_system_once_with(
+            |In((name, session)): In<(String, OpenWorldSession)>, mut begin: NewWorldStart| {
+                begin.begin(&name, session.seed, session.role, session.start)
+            },
+            (name.clone(), session),
+        )
+        .map_err(|_| NewWorldRefusalType::NotOnMenu)??;
+    Ok(NewWorldDone {
+        name,
+        seed,
+        role: role_name,
+    })
 }
 
 /// Close the modal and nothing else.

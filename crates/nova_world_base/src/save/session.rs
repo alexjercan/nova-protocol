@@ -32,6 +32,7 @@ use nova_gameplay::prelude::{
     JobPostings, Jobs, OpenObjectiveType, OwnedShipMarker, PlayerFleetMarker, PlayerResearch,
     PlayerSpaceshipMarker, RunCheats, ShipCredits, StationMarker, StationVisits, UnsettledBody,
 };
+use nova_hud::prelude::capture_comms_display;
 use nova_scenario::prelude::{
     freeze_fleet, freeze_ship, save_music, CurrentScenario, FlownTerms, GameShipDesigns,
     GameStartRoles, OpenWorldSession, OwnedHullIdAllocator, ResumedScenario, ResumedSpaceship,
@@ -1042,7 +1043,11 @@ fn capture_scenario(world: &World) -> Result<SavedScenario, SectorSnapshotError>
             reason: "no scenario is loaded; a world save names its scenario".to_string(),
         });
     };
-    Ok(SavedScenario::capture(scenario, world))
+    Ok(SavedScenario::capture(
+        scenario,
+        world,
+        capture_comms_display(world),
+    ))
 }
 
 impl Drop for WorldSaveSession {

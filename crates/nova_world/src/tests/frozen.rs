@@ -33,8 +33,8 @@ use nova_ship::prelude::{
     BodyRadius, DockedHelmType, DockedShip, DockingConnection, DockingConnectionRequest,
     DockingHelmRequest, DockingSectionConfig, FlightIntent, GameSections, NovaFlightPlugin,
     PDControllerPlugin, SavedJointFrame, SectionAnimations, SectionConfig, SectionKind,
-    ShipCapabilities, SpaceshipSectionPlugin, ThrusterSectionConfig, TurretSectionConfig,
-    UndockSeparation,
+    ShipCapabilities, ShipStyle, SpaceshipSectionPlugin, ThrusterSectionConfig,
+    TurretSectionConfig, UndockSeparation,
 };
 
 use super::{
@@ -1397,8 +1397,8 @@ fn a_save_copies_the_observer_s_partner_and_leaves_their_dock_live() {
         .copied()
         .expect("the partner has a pose");
 
-    // `freeze_ship` needs an authored design, a controller and capabilities on
-    // the root, and a `Health` and `SectionAnimations` on each section; a bare
+    // `freeze_ship` needs an authored design, a controller, capabilities and a
+    // look on the root, and a `Health` and `SectionAnimations` on each section; a bare
     // `docking_hull` carries none of them (`DamageMarks`, `ShipInventory` and
     // `ShipCredits` already arrive as `SpaceshipRootMarker` requirements).
     for (ship, id) in [(player, "player"), (partner, "partner")] {
@@ -1408,6 +1408,7 @@ fn a_save_copies_the_observer_s_partner_and_leaves_their_dock_live() {
             docking_hull_design(),
             SpaceshipController::default(),
             ShipCapabilities::default(),
+            ShipStyle::default(),
         ));
         world
             .entity_mut(fore)

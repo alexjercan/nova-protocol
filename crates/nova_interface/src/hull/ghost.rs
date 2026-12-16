@@ -337,6 +337,7 @@ pub(crate) fn update_hull_placement(
     site: StationSite,
     views: HullSections,
     q_holds: Query<(&ShipInventory, &ShipCredits)>,
+    q_storage: Query<&StationStorage, With<StationMarker>>,
     q_bindings: Query<SectionBindingRow, With<SectionMarker>>,
     q_camera: Query<(&Camera, &GlobalTransform), With<HullCameraMarker>>,
     q_viewport: Query<(&ComputedNode, &UiGlobalTransform), With<HullViewportMarker>>,
@@ -458,7 +459,15 @@ pub(crate) fn update_hull_placement(
                         .expect("the player ship carries a ShipInventory and ShipCredits");
                     let bound = live_bindings(&resolved, &q_bindings);
                     let (verdict, payment) = match resolved.plan_add(
-                        &items, &recipes, offered, fit, &bound, own, own_cr.0, partner,
+                        &items,
+                        &recipes,
+                        offered,
+                        fit,
+                        &bound,
+                        own,
+                        own_cr.0,
+                        partner,
+                        resolved.partner.and_then(|(at, ..)| q_storage.get(at).ok()),
                     ) {
                         Ok(plan) => (Ok(cr_text(plan.payment.price_cr)), Some(plan.payment)),
                         Err(refusal) => (Err(add_refusal_tag(&refusal)), None),

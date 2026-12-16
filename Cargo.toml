@@ -778,6 +778,21 @@ path = "examples/playable/ui_gallery.rs"
 name = "asteroid_kinds"
 path = "examples/playable/asteroid_kinds.rs"
 
+# The candidate asteroid surface you fly into and shoot: one flat palette
+# colour per face instead of the photo texture, and craters that move the
+# existing vertices instead of a voxel remesh. The current kinds stand to
+# starboard as the before picture.
+[[example]]
+name = "asteroid_surface_craters"
+path = "examples/playable/asteroid_surface_craters.rs"
+
+# Three candidate planet surfaces you fly past and orbit: a faceted height
+# field with water, lava, a thin atmosphere and seeded craters, as a visual
+# mesh on real game planets. T flips each one to the current game surface.
+[[example]]
+name = "planet_surfaces"
+path = "examples/playable/planet_surfaces.rs"
+
 # The compare_* rigs frame art candidates for human judgment, with the owner's
 # eyes on them rather than the website's: number keys re-dress the focus
 # subject and the arrows cycle. Under NOVA_AUTOPILOT they walk the same swaps,
@@ -2012,13 +2027,6 @@ required-features = ["debug"]
 [[example]]
 name = "news_0170_first_job"
 path = "examples/screenshots/news_0170_first_job.rs"
-required-features = ["debug"]
-
-# The v0.18.0 news sector still: the FIRST VISIT notice after a staged
-# crossing into a cell the chart had not recorded.
-[[example]]
-name = "news_0180_sector_notice"
-path = "examples/screenshots/news_0180_sector_notice.rs"
 required-features = ["debug"]
 
 # The v0.18.0 news railgun loop: a slug landing on a hull, slowed to a tenth,

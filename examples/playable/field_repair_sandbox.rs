@@ -26,8 +26,7 @@
 //! 4. click a hurt hull plate, press Max, then Repair: In progress shows the
 //!    job, its bar and its time left;
 //! 5. close Tab. The job runs while you fly: the speed chip shows it as an
-//!    icon in a ring, and a notice says when it ends. The open interface
-//!    holds it.
+//!    icon in a ring. The open interface holds it.
 //!
 //! The diagnostics layer (F3) is on at start: the running jobs, the plates
 //! and parts in the hold, whether the port is live and whether `HULL-2` is
@@ -416,7 +415,7 @@ mod smoke {
             "field_repair_sandbox: the lost port is picked"
         );
         assert!(
-            shown_texts(world, "Missing") > 0,
+            shown_texts(world, "● Destroyed") > 0,
             "field_repair_sandbox: the Section panel shows the lost head"
         );
         assert!(
@@ -503,7 +502,13 @@ mod smoke {
     fn ready_the_removal(world: &mut World) {
         assert_eq!(
             remove_button(world),
-            (VerbGate::Ready, true, String::new()),
+            (
+                VerbGate::Ready,
+                true,
+                "Permanently remove this ghost section from the ship layout. No materials are \
+                 recovered."
+                    .to_string()
+            ),
             "field_repair_sandbox: Remove takes the lost plate"
         );
         let health = lost_plate(world)

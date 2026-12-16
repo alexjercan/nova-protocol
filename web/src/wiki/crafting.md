@@ -39,7 +39,7 @@ Your ship refines four ores into materials and assembles the materials into part
 | Use | the Inventory pane, docked or not | Select your repair kit row and press **Use**. |
 | Repair and rebuild | repair in flight or docked; rebuild docked at a station that rebuilds | Hull plates and repair kits fix a damaged section; a [rebuild](../interface/#the-hull) puts a lost one back. |
 
-A craft queues the whole chain of what you lack, one step for each recipe in it. The steps run one at a time on the game clock.
+A craft queues the whole chain of what you lack, one step for each recipe in it. The steps run one at a time on the game clock. Craft Speed applies to Ship and Station steps, including parts queued from Hull. Ammo Craft Speed adds a multiplier only to steps with an Ammo output. Research changes the time left, not the work already done. Hover a live time for the calculation. The authored recipe still shows the base batch.
 
 | Ore | Mined from | Ask / bid |
 | --- | --- | --- |
@@ -102,7 +102,7 @@ The ship assembles six basic parts anywhere once you hold their nodes. Heavier s
 | Torpedo | 2 steel, 1 nozzle, 1 circuit, 1 mechanism | 1 torpedo | 30 s | 14 iron, 10 carbon, 6 stone, 2 ice |
 | Rail slug | 1 steel | 2 rail slugs | 10 s | 4 iron, 2 carbon |
 
-Rations and salvaged parts have no recipe: buy them, or take them from a wreck.
+Rations have no recipe: buy them, or take them from a wreck.
 
 ### Research
 
@@ -145,7 +145,7 @@ A section's parts are what a rebuild or an add spends, and what a strip gives ba
 
 | Item | Effect | **Use** greyed when | Mass | Ask / bid |
 | --- | --- | --- | --- | --- |
-| Repair kit | Heals 80 HP over 10 s, always on the most damaged live section. | none held; a kit runs; no live section is damaged | 20 kg | 120 / 90 cr |
+| Repair kit | Restores 80 integrity over 10 s, always on the most damaged live section. | none held; a kit runs; no live section is damaged | 20 kg | 120 / 90 cr |
 
 | Rule | What happens |
 | --- | --- |
@@ -162,7 +162,7 @@ A section's parts are what a rebuild or an add spends, and what a strip gives ba
 <!-- crates/nova_ship/src/sections/consumables.rs `advance_consumable_effects`
      with crates/nova_gameplay/src/consumable.rs `plan_repair_split`. -->
 
-The kit gives its health evenly over its 10 s. Each moment's share goes to the live, enabled section with the lowest share of its health, fills it, and passes the rest to the next. It never brings back a lost section. When nothing is left to heal the kit ends early, and the rest is lost.
+The kit gives its integrity evenly over its 10 s. Each moment's share goes to the live, enabled section with the lowest share of its integrity, fills it, and passes the rest to the next. It never brings back a lost section. When nothing is left to heal the kit ends early, and the rest is lost.
 
 </details>
 
@@ -175,8 +175,8 @@ The kit gives its health evenly over its 10 s. Each moment's share goes to the l
 
 | Fix | Takes | Speed | Where |
 | --- | --- | --- | --- |
-| Plate repair | 1 hull plate for up to 45 HP on the section you pick | 1 plate every 4 s | [Hull pane](../interface/#the-hull), anywhere |
-| Repair kit | 1 kit for 80 HP, spread to the most damaged sections | 10 s | **Use** in the Inventory pane, anywhere |
+| Plate repair | 1 hull plate for up to 45 integrity on the section you pick | 1 plate every 4 s | [Hull pane](../interface/#the-hull), anywhere |
+| Repair kit | 1 kit for 80 integrity, spread to the most damaged sections | 10 s | **Use** in the Inventory pane, anywhere |
 | Station rebuild | the recipe's parts | at once | Hull pane, docked at a station that rebuilds |
 | SOS | a station's bill | 20 s | Hull pane, when stranded |
 

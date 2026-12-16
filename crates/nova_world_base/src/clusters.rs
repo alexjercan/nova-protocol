@@ -91,7 +91,6 @@
 //! small background scatter instead, so open space is not always empty.
 
 use bevy::prelude::{Quat, Vec3};
-use nova_assets::prelude::ASTEROID_TEXTURE_PATH;
 use nova_events::prelude::{Meters, Meters3, MetersPerSecond3, MetersPerSecondSquared};
 use nova_gameplay::prelude::{
     circular_orbit_speed, seeded_name, station_roster, unit_sphere_point, Allegiance, AssetRef,
@@ -101,7 +100,7 @@ use nova_gameplay::prelude::{
 use nova_scenario::prelude::{
     asteroid_seed_from_id, station_orbit_velocity, AsteroidConfig, AsteroidDesignId, PlanetConfig,
     PlanetType, RockDesigns, ShipLook, SpaceshipConfig, SpaceshipController, StationConfig,
-    StationDesign, StationDesignSource, ASTEROID_GEOMETRIC_FACTOR_MAX,
+    StationDesign, StationDesignSource, ASTEROID_GEOMETRIC_FACTOR_MAX, ASTEROID_TEXTURE_PATH,
 };
 use nova_world::prelude::*;
 

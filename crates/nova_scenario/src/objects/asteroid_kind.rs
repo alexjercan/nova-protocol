@@ -1,18 +1,8 @@
-//! What a rock is MADE of, and what that makes it look like.
+//! Asteroid kind IDs and their texture-sampled shading parameters.
 //!
-//! Every asteroid in the game wears one texture
-//! (`assets/base/textures/asteroid.png`) at one tiling, through one white
-//! `StandardMaterial`, so a field of rocks is a field of the same rock. The
-//! texture's own linear albedo spans about 0.04 to 0.17 - a narrow dark band -
-//! and nothing varies the roughness, so the surface has neither colour nor
-//! specular variety to read depth from.
-//!
-//! A KIND is the fix and the seam. One open id says what a body is made of;
-//! [`AsteroidKindLook`] is the shading that id resolves to, and
-//! `asteroid_surface.wesl` spends it. The id is
-//! [`AsteroidConfig::kind`](super::asteroid::AsteroidConfig::kind), authored
-//! per rock. It drives the surface, and it is where an ore yield attaches
-//! next - one id, one authored field.
+//! [`AsteroidConfig::kind`](super::asteroid::AsteroidConfig::kind) names the
+//! rock's surface and ore yield. The surface material selects stock paint
+//! or uses [`AsteroidKindLook`] to shade an image.
 //!
 //! It is NOT what a round sounds like against the rock. That is
 //! [`ImpactSurface`](nova_gameplay::prelude::ImpactSurface), which is closed and
@@ -172,8 +162,7 @@ pub fn mix_pick_at<T>(mix: &[(T, u32)], index: usize) -> Option<&T> {
     mix_pick(mix, (hash >> 8) as f32 / 16_777_216.0)
 }
 
-/// How a kind is SHADED: the palette it is drawn from and the noise knobs the
-/// surface shader spends.
+/// The palette and noise controls for a kind's texture-sampled surface.
 ///
 /// Colours are LINEAR (the shader's own space), authored here through
 /// [`Srgba`] so the numbers in this file read the way a colour picker shows
@@ -291,8 +280,7 @@ pub fn is_asteroid_kind(kind: &AsteroidKindId) -> bool {
     ASTEROID_KINDS.contains(&kind.as_str())
 }
 
-/// The shading a kind id resolves to, or `None` when no kind answers to that
-/// id.
+/// Texture-sampled shading for a kind, or `None` when the ID is unknown.
 ///
 /// `None` is a REFUSAL, not a default: there is deliberately no house look for
 /// an unrecognised id, because a rock that quietly became stone is how a typo

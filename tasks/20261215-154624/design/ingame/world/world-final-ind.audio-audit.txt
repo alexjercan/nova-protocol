@@ -1,0 +1,11 @@
+--- 16:08:36 tick 0 unix peers of game pid: 0
+owner pipewire clients with game pid: 0
+--- 16:09:22 tick 123 unix peers of game pid: 1
+    * 33228599
+owner pipewire clients with game pid: 0
+--- 16:12:04 tick 794 unix peers of game pid: 1
+    * 33228599
+owner pipewire clients with game pid: 0
+--- 16:13:14 tick 1113 unix peers of game pid: 1
+    * 33228599
+owner pipewire clients with game pid: 0
