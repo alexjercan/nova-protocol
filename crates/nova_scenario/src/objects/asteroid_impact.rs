@@ -17,12 +17,13 @@
 //!
 //! Sparks are `nova_gameplay`'s juice burst, thrown at the round's contact.
 //!
-//! A rock whose centre is carved away is drawn by its field
-//! ([`AsteroidField::drawn_by_field`]); its body is no longer written.
+//! A landed field mesh replaces the body when the cut no longer fits radial
+//! projection ([`AsteroidField::drawn_by_field`]). Chips then use that surface.
 //!
 //! The drawn mesh is rewritten at most every [`REFRESH_FRAMES`] simulated
 //! frames. Headless apps add none of this.
 
+use avian3d::prelude::Collider;
 use bevy::{platform::collections::HashMap, prelude::*};
 use nova_gameplay::prelude::*;
 
@@ -201,7 +202,13 @@ fn refresh_rock_bodies(
 fn throw_rock_spews(
     mut commands: Commands,
     mut spews: ResMut<RockSpews>,
-    q_nodes: Query<(Option<&AsteroidBody>, &GlobalTransform, &ChildOf)>,
+    q_nodes: Query<(
+        Option<&AsteroidBody>,
+        Option<&AsteroidField>,
+        &Collider,
+        &GlobalTransform,
+        &ChildOf,
+    )>,
     q_roots: Query<&AsteroidKind, With<AsteroidMarker>>,
     q_chips: Query<(), With<RockChip>>,
     mut art: ResMut<RockChipArt>,
@@ -214,7 +221,7 @@ fn throw_rock_spews(
     let mut chips_alive = q_chips.iter().count();
     for (node, at, kind) in std::mem::take(&mut spews.0) {
         // A rock exhausted or frozen with a carve queued throws nothing.
-        let Ok((body, frame, ChildOf(root))) = q_nodes.get(node) else {
+        let Ok((body, field, collider, frame, ChildOf(root))) = q_nodes.get(node) else {
             continue;
         };
         let Ok(rock) = q_roots.get(*root) else {
@@ -223,17 +230,33 @@ fn throw_rock_spews(
         let scale = frame.scale().max_element().max(f32::EPSILON);
         let local = frame.affine().inverse().transform_point3(at);
         let outward = local.normalize_or(Vec3::Y);
-        let contact = body
-            .and_then(|body| {
+        let contact = if let Some(field) = field.filter(|field| field.drawn_by_field()) {
+            let start = local + outward * (RAY_BACKOFF / scale + 2.0 * field.solid().cell_size());
+            collider
+                .cast_ray(
+                    Vec3::ZERO,
+                    Quat::IDENTITY,
+                    start,
+                    -outward,
+                    start.length(),
+                    false,
+                )
+                .map(|(distance, normal)| RockContact {
+                    point: start - outward * distance,
+                    normal,
+                })
+        } else {
+            body.and_then(|body| {
                 body.contact(
                     local + outward * (RAY_BACKOFF / scale + 2.0 * body.edge()),
                     -outward,
                 )
             })
-            .unwrap_or(RockContact {
-                point: local,
-                normal: outward,
-            });
+        }
+        .unwrap_or(RockContact {
+            point: local,
+            normal: outward,
+        });
         throw_chips(
             &mut commands,
             &mut art,

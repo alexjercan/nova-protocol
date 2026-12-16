@@ -992,12 +992,15 @@ frames (`asteroid_impact.rs`, render only). Every `CarveSpew` on a rock also
 throws 2 chips (a warhead's 20) in the kind's fresh colour, beside
 `nova_gameplay`'s dust; sparks burst at the round's contact.
 
-**A rock cut through its centre is drawn by its field.** The body finds each
-carved vertex along the line from the centre, so a cut that takes the centre
-leaves rock that line cannot meet. When a remesh leaves the centre empty
-(`AsteroidField::drawn_by_field`), the swap writes the field's surface into
-the node's mesh, painted like the severed pieces, and the body is no longer
-drawn. A freeze keeps that mesh in `LandedSurface::drawn`; a thaw draws it.
+**Deep undercuts and centre cuts draw the landed field.** The radial body
+cannot follow a wall that faces back toward the centre: adjacent rays can stop
+at the rim and the floor and stretch a facet across the wall. A successful
+remesh switches the rock once if it removes the centre or finds a clearly
+inward-facing triangle at least two cells inside the pristine surface. The
+swap uses the triangles already built for collision, with kind paint and fresh
+colour on the exposed faces. Other rocks retain the radial body. Chips cast
+against the surface that draws the rock. A freeze keeps a field-drawn mesh in
+`LandedSurface::drawn`, and thaw repaints it from the pristine field.
 
 **Saves keep the marks and the field, not the body.** The `FrozenAsteroid`
 layout is the one before the faceted port. The body is rebuilt from the seed,
@@ -1017,8 +1020,8 @@ derived from it, the opposite way round from how this started. A crater is a
 world-sized thing (a 4-damage PDC round carves 0.62 u, a 6.2 m sphere, whatever
 it lands on), so a grid whose cells grew with the rock could not draw that
 round's hole on anything big: 32 cells across a 30 m rock is a 1.02 u cell, four
-times the round being fired at it. The grid is not drawn, so its cell sets only
-how fine the holed collider and the ore count are. `FIELD_RESOLUTION_MIN` is 16 and
+times the round being fired at it. Cell size sets the resolution of the holed
+collider, the ore count and the draw mesh where the field takes over. `FIELD_RESOLUTION_MIN` is 16 and
 `FIELD_RESOLUTION_MAX` is 40; the cap BINDS above an authored radius of about
 18 m, and what it costs there is the cell (a 30 m rock is gridded at 0.82 u, so
 a PDC round on one is under a cell and only sustained fire - whose mark GROWS
