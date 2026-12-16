@@ -370,6 +370,12 @@ pub fn arm_save_fixture(world: &mut World) -> Entity {
     });
     world.insert_resource(loaded);
     world.insert_resource(items);
+    // Retry reads the compiler's item-use rules even in a fixture with no items to use.
+    if !world.contains_resource::<nova_gameplay::prelude::GameNovaWorld>() {
+        world.insert_resource(nova_gameplay::prelude::GameNovaWorld(
+            nova_lang::prelude::compile_world(&[]).expect("the empty fixture catalog compiles"),
+        ));
+    }
     // The tree the generator was built from: a Load checks each saved
     // station's research against it.
     world.insert_resource(fixture_research());

@@ -27,7 +27,7 @@ use nova_gameplay::prelude::{
 use nova_menu::prelude::NovaMenuPlugin;
 use nova_scenario::prelude::{
     CurrentScenario, GameScenarios, GameShipDesigns, GameStartRoles, InterfaceFeatureType,
-    ScenarioConfig, ScenarioWorldType,
+    ScenarioConfig, ScenarioWorldType, TrainingStart,
 };
 use nova_ship::prelude::{thaw_round, FrozenRound, GameSections, RoundSourceType};
 use nova_world::prelude::{CurrentSector, SectorCoord, SectorRoot, WorldConfig};
@@ -186,6 +186,7 @@ fn a_load_that_cannot_fill_its_window_is_refused_and_releases_the_clocks() {
     let mut scenarios = GameScenarios::default();
     scenarios.insert("open_world".to_string(), dummy_scenario("open_world"));
     app.insert_resource(scenarios);
+    app.init_resource::<TrainingStart>();
     // The New Game modal's role details name each role's hull from the ship
     // catalog; empty is enough for a rig that never opens it.
     app.init_resource::<GameShipDesigns>();
