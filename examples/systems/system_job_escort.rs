@@ -23,7 +23,7 @@
 //! | 5 | `outcome: the raiders spring with the escort in formation` | the first raider engages with the hauler at or under its cruise and the player within 1.5 km of it |
 //! | 6 | `outcome: the escorted hauler survives the ambush to its mark` | the job is done, not lost; the player's fire landed on a raider; a raider engaged for 20 s of the flight after the spring; a hit hauler outlived its first hit by 20 s, an unhit one is reported unhit |
 //! | 7 | `outcome: the world marks the escort job done` | after the work the job is listed done while still held |
-//! | 8 | `outcome: the hand-in pays the escort job` | docked again, the Hand in click pays the reward from the station and lists the job completed |
+//! | 8 | `outcome: the hand-in pays the escort job` | docked again, the Hand in click pays the reward with the station's balance unchanged and lists the job completed |
 //!
 //! Headless smoke test (needs a display, e.g. `Xvfb :99 & DISPLAY=:99`; the
 //! leg is real flight, minutes on a software GPU):

@@ -968,8 +968,9 @@ cargo makes the job not done again.
 
 Fires once per successful hand-in from the Jobs pane, after the reward is
 paid and the job is listed completed. A refused hand-in fires nothing. The
-payout itself is two [`OnCreditsChanged`](#hold-events) events with cause
-`JobReward`, one for each party, raised before this one.
+payout itself is one [`OnCreditsChanged`](#hold-events) event with cause
+`JobReward` on the player's ship, raised before this one; the station's
+balance does not change.
 
 `other_id` names the hull that handed the job in, read at the hand-in, and
 is empty for a hull with no id. A Switch afterwards does not change it. Pay

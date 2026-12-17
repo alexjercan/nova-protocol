@@ -34,7 +34,7 @@ const CELL_BAR_PX: f32 = 80.0;
 /// Width of the Reward column: six digits and the unit.
 const REWARD_PX: f32 = 110.0;
 /// Width of the verbs column: three icon boxes, room for a `GONE` or
-/// `NO FUNDS` tag in the verb's place or a paid time such as `Paid 59 min
+/// `FULL` tag in the verb's place or a paid time such as `Paid 59 min
 /// ago`, and the cell's sides.
 const VERBS_PX: f32 = 160.0;
 

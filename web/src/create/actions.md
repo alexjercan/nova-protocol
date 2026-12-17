@@ -1714,7 +1714,7 @@ on OnDocked once ore_run_posted {
 | `key` | string | required | the name of the job; the job events carry it as `post_key` |
 | `item` | item id | required | the [item](../objects/#inventory) the job asks for |
 | `count` | whole number | required | units asked, 1 or more |
-| `reward_cr` | whole number | required | credits the station pays on the hand-in, 1 or more |
+| `reward_cr` | whole number | required | credits the player gets on the hand-in, 1 or more |
 
 No author can write the id of a generated station, so `station` is a
 binding. `$id` is the subject of the event and `$other_id` its other party.
@@ -1723,8 +1723,8 @@ player docked with.
 
 The job shows on the station's board in the Jobs pane beside the jobs the
 board drew. The player brings the items and hands the job in at the same
-station. The station pays the reward out of its own credits, and a station
-that cannot pay refuses the hand-in. The job has no time limit: it stays on
+station. The player gets the whole reward; the station's credits do not
+change and never refuse the hand-in. The job has no time limit: it stays on
 the board until the player hands it in or drops it. A world save keeps it.
 
 A `key` is a lowercase letter, then lowercase letters, digits and `_`. The

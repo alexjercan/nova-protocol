@@ -38,7 +38,7 @@
 //! | 5 | `outcome: a loaded world restores the job and the board` | after the Load the job is held again and the station posts the same board, the saved offers |
 //! | 6 | `outcome: a passed window renews the unheld offers and pins the held job` | docked again, once the clock passes the offer window the two unheld slots renew, stamped at the clock, and the tab lists them with their reward, while the held slot and job stand unchanged |
 //! | 7 | `outcome: a thaw renews only the unheld offers` | after the station's cell retires and thaws with the clock again past the offer window, the two unheld slots renew and their old postings' bodies are gone, while the held slot still carries the pinned job |
-//! | 8 | `outcome: a hand-in pays the reward and completes the job` | docked a third time with the goods and the held job's row picked, the row's Hand in click takes the goods, pays the reward from the station, the open world grants its first-delivery bonus and the job is listed completed |
+//! | 8 | `outcome: a hand-in pays the reward and completes the job` | docked a third time with the goods and the held job's row picked, the row's Hand in click takes the goods, pays the reward with the station's balance unchanged, the open world grants its first-delivery bonus and the job is listed completed |
 //! | 9 | `outcome: a hand-in renews the slot under a new posting` | the hand-in's slot posts a new job one posting above the old, the other two slots hold, and the tab lists the new offer with its reward |
 //!
 //! Headless smoke test (needs a display, e.g. `Xvfb :99 & DISPLAY=:99`):
@@ -1297,11 +1297,6 @@ mod walk {
         }
         let own_cr = world.get::<ShipCredits>(player).expect("credits").0;
         let station_cr = world.get::<ShipCredits>(station).expect("credits").0;
-        assert!(
-            station_cr >= job.reward.total_cr(),
-            "station jobs: the station holds {station_cr} cr, the job pays {}",
-            job.reward.total_cr()
-        );
         world.resource_mut::<JobWatch>().before_cr = Some((own_cr, station_cr));
         info!(
             "station jobs: the hold carries {count} {item}; player {own_cr} cr, station \
@@ -1313,8 +1308,9 @@ mod walk {
     /// on a world's first hand-in, over the job's reward, in credits.
     const FIRST_DELIVERY_BONUS_CR: u32 = 50;
 
-    /// Claim 8: the hand-in took the goods, paid the reward and completed
-    /// the job, and the open world granted its first-delivery bonus.
+    /// Claim 8: the hand-in took the goods, paid the reward, left the
+    /// station's balance alone and completed the job, and the open world
+    /// granted its first-delivery bonus.
     fn assert_the_hand_in(world: &mut World) {
         let (_, job) = the_job(world);
         let JobType::Delivery { item, count } = job.kind.clone() else {
@@ -1336,9 +1332,8 @@ mod walk {
             "station jobs: the player was paid the reward and the first-delivery bonus"
         );
         assert_eq!(
-            station_cr,
-            station_before - job.reward.total_cr(),
-            "station jobs: the station paid"
+            station_cr, station_before,
+            "station jobs: the station paid nothing"
         );
         let held = world
             .get::<ShipInventory>(player)

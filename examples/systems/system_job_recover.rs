@@ -14,7 +14,7 @@
 //! | 1 | `outcome: a recover job is posted and accepted` | a living station's board posts the kind; after the Accept click the job is held and its own wreck stands under the poster's cell root, a neutral derelict with the stack aboard, the job's leg from the poster |
 //! | 2 | `outcome: the hand-in is refused until the recover job is done` | docked at the poster with the job held and picked, its row shows no Hand in claim, and `JobHandInAt-0` shows with the hover `Hand in at <station>` |
 //! | 3 | `outcome: the world marks the recover job done` | after the Take, still docked with the wreck, the job reads ready while still held, with no done mark |
-//! | 4 | `outcome: the hand-in pays the recover job` | docked again, the Hand in click pays the reward from the station and lists the job completed |
+//! | 4 | `outcome: the hand-in pays the recover job` | docked again, the Hand in click pays the reward with the station's balance unchanged and lists the job completed |
 //!
 //! After claim 4 the range closes the interface and waits for the comms card
 //! in which Station Control logs the world's first delivery and its bonus.

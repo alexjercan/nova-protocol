@@ -49,11 +49,10 @@ use nova_gameplay::prelude::{
     market_deals_in, plan_board_accept, plan_item_trade, plan_job_hand_in, plan_job_hull_fit,
     price, BoardAcceptRefusalType, ClusterType, DerelictShipMarker, Encounters, GameCargoTables,
     GameItems, GamePricingConsts, GameRecipes, GameResearchTree, ItemDesignId, ItemTradeType,
-    ItemTransferType, Job, JobField, JobHandInPartner, JobHullFit, JobId, JobKindType, JobPostings,
-    JobType, Jobs, NeutralizedMarker, PlayerSpaceshipMarker, RailgunSectionMarker, RelationType,
-    SectionMarker, ShipInventory, SpaceshipRootMarker, StationMarker, TorpedoSectionMarker,
-    TradePriceType, TraderMarket, TurretSectionMarker, WorldClock, JOBS_PER_BOARD, JOB_OFFERS,
-    OFFENCE_STEP,
+    ItemTransferType, Job, JobField, JobHullFit, JobId, JobKindType, JobPostings, JobType, Jobs,
+    NeutralizedMarker, PlayerSpaceshipMarker, RailgunSectionMarker, RelationType, SectionMarker,
+    ShipInventory, SpaceshipRootMarker, StationMarker, TorpedoSectionMarker, TradePriceType,
+    TraderMarket, TurretSectionMarker, WorldClock, JOBS_PER_BOARD, JOB_OFFERS, OFFENCE_STEP,
 };
 use nova_scenario::prelude::{
     goal_progress, resolve_ship_design, GameShipDesigns, GameStartRoles, GoalFacts,
@@ -398,8 +397,6 @@ enum StopType {
     NotDoable,
     /// A row can be done, but none pays more than its goods cost.
     NothingPays,
-    /// A row pays, but the station has no credits for the reward.
-    StationCannotPay,
     /// A row pays, but it ends past the horizon.
     Horizon,
     /// The run reached the job cap.
@@ -412,7 +409,6 @@ impl StopType {
             Self::NothingFits => "no row fits the hull",
             Self::NotDoable => "goods not to be had or no hold room",
             Self::NothingPays => "no row pays above its goods",
-            Self::StationCannotPay => "station cannot pay",
             Self::Horizon => "next row ends past the horizon",
             Self::JobCap => "job cap reached",
         }
@@ -1493,8 +1489,6 @@ fn greedy(catalog: &Catalog, world: &SeedWorld, role: usize, _advancement: f32) 
                 StopType::NotDoable
             } else if row.net_cr() <= 0 {
                 StopType::NothingPays
-            } else if counter.credits + row.cost_cr < row.job.reward.total_cr() {
-                StopType::StationCannotPay
             } else if clock + row.paper_s.unwrap_or(0.0) > HORIZON_S {
                 StopType::Horizon
             } else {
@@ -1579,27 +1573,17 @@ fn greedy(catalog: &Catalog, world: &SeedWorld, role: usize, _advancement: f32) 
         if !matches!(job.kind, JobType::Delivery { .. } | JobType::Salvage { .. }) {
             jobs.mark_done(&job.id);
         }
-        let plan = plan_job_hand_in(
-            job,
-            Some(&JobHandInPartner {
-                id: counter.id.clone(),
-                credits_cr: counter.credits,
-            }),
-            &purse.hold,
-            purse.credits,
-            &jobs,
-        )
-        .unwrap_or_else(|refusal| {
-            panic!(
-                "seed {}: the hand-in of '{}' is refused: {refusal:?}",
-                world.seed, job.id
-            )
-        });
+        let plan = plan_job_hand_in(job, Some(&counter.id), &purse.hold, purse.credits, &jobs)
+            .unwrap_or_else(|refusal| {
+                panic!(
+                    "seed {}: the hand-in of '{}' is refused: {refusal:?}",
+                    world.seed, job.id
+                )
+            });
         if let Some((item, count)) = &plan.goods {
             purse.hold.remove(item, *count);
         }
         purse.credits = plan.own_cr;
-        counter.credits = plan.station_cr;
         jobs.complete(&job.id);
         // A lifted stack would fill the hold against the next lift, so the
         // player sells it to the station when its market takes it.

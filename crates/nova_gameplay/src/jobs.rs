@@ -97,14 +97,13 @@ pub mod prelude {
         plan_hail_hand_in, plan_hail_pay, plan_job_accept, plan_job_hand_in, plan_job_hull_fit,
         plan_job_offer_refresh, plan_job_supply, station_job_offers, BoardAcceptRefusalType,
         EscortLeg, HailAcceptRefusalType, HailPayPlan, Job, JobAcceptRefusalType, JobAccepted,
-        JobBoard, JobDone, JobDropped, JobField, JobHandInPartner, JobHandInPlan,
-        JobHandInRefusalType, JobHandedIn, JobHull, JobHullFit, JobHullRefusalType, JobId,
-        JobKindType, JobOfferRefreshPlan, JobOfferRefreshRefusalType, JobPostings, JobReward,
-        JobSourceType, JobSpawns, JobType, JobWreck, Jobs, ScenarioPosting, ShipSizeType,
-        SlotPosting, StarterBoardMarker, SupplyFramingType, SupplyRefusalType, SupplyRefused,
-        ESCORT_LEG_M, ESCORT_RAIDERS_MAX, JOBS_PER_BOARD, JOB_LEG_M, JOB_LEG_STEP_M,
-        JOB_OFFER_REFRESH_FEE_CR, JOB_RANGE_CR_PER_KM, JOB_THREAT_CR_PER_WEAPON, NEUTRALIZE_LEG_M,
-        RECOVER_GOODS_CAP_CR, SUPPLY_MASS_CAP_G,
+        JobBoard, JobDone, JobDropped, JobField, JobHandInPlan, JobHandInRefusalType, JobHandedIn,
+        JobHull, JobHullFit, JobHullRefusalType, JobId, JobKindType, JobOfferRefreshPlan,
+        JobOfferRefreshRefusalType, JobPostings, JobReward, JobSourceType, JobSpawns, JobType,
+        JobWreck, Jobs, ScenarioPosting, ShipSizeType, SlotPosting, StarterBoardMarker,
+        SupplyFramingType, SupplyRefusalType, SupplyRefused, ESCORT_LEG_M, ESCORT_RAIDERS_MAX,
+        JOBS_PER_BOARD, JOB_LEG_M, JOB_LEG_STEP_M, JOB_OFFER_REFRESH_FEE_CR, JOB_RANGE_CR_PER_KM,
+        JOB_THREAT_CR_PER_WEAPON, NEUTRALIZE_LEG_M, RECOVER_GOODS_CAP_CR, SUPPLY_MASS_CAP_G,
     };
 }
 
@@ -3346,15 +3345,6 @@ pub fn plan_hail_hand_in(
     }
 }
 
-/// The docked station a hand-in reads: its id and its balance.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct JobHandInPartner {
-    /// The station's generated id.
-    pub id: GeneratedBodyId,
-    /// The station's credits.
-    pub credits_cr: u32,
-}
-
 /// Why a hand-in changes nothing, in check order.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum JobHandInRefusalType {
@@ -3378,18 +3368,13 @@ pub enum JobHandInRefusalType {
     },
     /// The event job's work is not done yet ([`Jobs::is_done`]).
     NotDone,
-    /// The station's balance does not cover the reward.
-    StationCannotPay {
-        /// The reward.
-        need: u32,
-        /// The station's balance.
-        have: u32,
-    },
     /// The player's balance after the reward would not fit.
     CreditOverflow,
 }
 
-/// What an allowed hand-in does: the goods it takes and the balances after.
+/// What an allowed hand-in does: the goods it takes and the player's
+/// balance after. The station pays nothing: the reward is minted, so a
+/// station's balance never refuses or limits a hand-in.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct JobHandInPlan {
     /// The item and units taken out of the hold, for a procurement; a
@@ -3400,12 +3385,11 @@ pub struct JobHandInPlan {
     pub reward_cr: u32,
     /// The player's balance after: before, plus the reward.
     pub own_cr: u32,
-    /// The station's balance after: before, less the reward.
-    pub station_cr: u32,
 }
 
-/// Plan handing `job` in while docked with `partner`, `None` while the ship
-/// is not docked at a living station posting jobs, from `hold` with a
+/// Plan handing `job` in while docked with the station `docked`, `None`
+/// while the ship is not docked at a living station posting jobs, from
+/// `hold` with a
 /// balance of `own_cr`; `jobs` is the player's record, read for an event
 /// job's done mark ([`Jobs::is_done`]) and a recovery's units taken off its
 /// wreck ([`Jobs::recovered`]). Checks run in [`JobHandInRefusalType`]
@@ -3416,14 +3400,14 @@ pub struct JobHandInPlan {
 /// is done ([`plan_hail_pay`]).
 pub fn plan_job_hand_in(
     job: &Job,
-    partner: Option<&JobHandInPartner>,
+    docked: Option<&GeneratedBodyId>,
     hold: &ShipInventory,
     own_cr: u32,
     jobs: &Jobs,
 ) -> Result<JobHandInPlan, JobHandInRefusalType> {
     let done = jobs.is_done(&job.id);
-    let partner = partner.ok_or(JobHandInRefusalType::NotDocked)?;
-    if partner.id != job.target {
+    let docked = docked.ok_or(JobHandInRefusalType::NotDocked)?;
+    if *docked != job.target {
         return Err(JobHandInRefusalType::WrongStation {
             needed: job.target.clone(),
         });
@@ -3462,12 +3446,6 @@ pub fn plan_job_hand_in(
         }
     };
     let reward_cr = job.reward.total_cr();
-    let Some(station_cr) = partner.credits_cr.checked_sub(reward_cr) else {
-        return Err(JobHandInRefusalType::StationCannotPay {
-            need: reward_cr,
-            have: partner.credits_cr,
-        });
-    };
     let own_cr = own_cr
         .checked_add(reward_cr)
         .ok_or(JobHandInRefusalType::CreditOverflow)?;
@@ -3475,7 +3453,6 @@ pub fn plan_job_hand_in(
         goods,
         reward_cr,
         own_cr,
-        station_cr,
     })
 }
 
@@ -5027,25 +5004,13 @@ mod tests {
 
         let mut hold = ShipInventory::new(&items, 1_000_000, []);
         let none = Jobs::default();
-        let here = JobHandInPartner {
-            id: poster.clone(),
-            credits_cr: 10_000,
-        };
+        let here = poster.clone();
         assert_eq!(
             plan_job_hand_in(&job, None, &hold, 100, &none),
             Err(JobHandInRefusalType::NotDocked)
         );
         assert_eq!(
-            plan_job_hand_in(
-                &job,
-                Some(&JobHandInPartner {
-                    id: station(2),
-                    credits_cr: 10_000
-                }),
-                &hold,
-                100,
-                &none
-            ),
+            plan_job_hand_in(&job, Some(&station(2)), &hold, 100, &none),
             Err(JobHandInRefusalType::WrongStation {
                 needed: poster.clone()
             })
@@ -5060,22 +5025,6 @@ mod tests {
         );
         hold.add(&items, &item, count);
         assert_eq!(
-            plan_job_hand_in(
-                &job,
-                Some(&JobHandInPartner {
-                    id: poster.clone(),
-                    credits_cr: reward_cr - 1
-                }),
-                &hold,
-                100,
-                &none
-            ),
-            Err(JobHandInRefusalType::StationCannotPay {
-                need: reward_cr,
-                have: reward_cr - 1
-            })
-        );
-        assert_eq!(
             plan_job_hand_in(&job, Some(&here), &hold, u32::MAX, &none),
             Err(JobHandInRefusalType::CreditOverflow)
         );
@@ -5086,7 +5035,6 @@ mod tests {
                 goods: Some((item.clone(), count)),
                 reward_cr,
                 own_cr: 100 + reward_cr,
-                station_cr: 10_000 - reward_cr,
             }
         );
         let done = jobs.complete(&job.id);
@@ -5240,10 +5188,7 @@ mod tests {
         // The open world lays the leg when the accept spawns the hauler.
         jobs.lay_leg(&escort.id, Meters3::default());
 
-        let here = JobHandInPartner {
-            id: poster.clone(),
-            credits_cr: recover.reward.total_cr().max(escort.reward.total_cr()),
-        };
+        let here = poster.clone();
         let empty = ShipInventory::new(&items, 1_000_000, []);
         assert_eq!(
             plan_job_hand_in(&escort, Some(&here), &empty, 100, &jobs),
@@ -6184,10 +6129,7 @@ mod tests {
             mass_g: 1_000,
             target_price_cr: 14,
         }]);
-        let here = JobHandInPartner {
-            id: poster,
-            credits_cr: 10_000,
-        };
+        let here = poster;
         let hold = |count: u32| ShipInventory::new(&items, 100_000, [(plate.clone(), count)]);
         let mut jobs = Jobs::default();
         assert_eq!(
@@ -6649,10 +6591,7 @@ mod tests {
             "a station job pays docked at its station"
         );
         let hold = ShipInventory::new(&items, 1_000_000, []);
-        let here = JobHandInPartner {
-            id: poster,
-            credits_cr: 10_000,
-        };
+        let here = poster;
         assert_eq!(
             plan_job_hand_in(&job, Some(&here), &hold, 100, &Jobs::default()),
             Err(JobHandInRefusalType::WrongStation {

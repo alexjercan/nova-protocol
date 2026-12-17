@@ -762,8 +762,9 @@ mod chain {
                 credits(world, player(world)),
                 credits(world, station(world))
             ),
-            (own_before + POST_REWARD_CR, station_before - POST_REWARD_CR),
-            "scenario jobs: the station paid the posted reward and no grant fired twice"
+            (own_before + POST_REWARD_CR, station_before),
+            "scenario jobs: the player got the posted reward, the station paid nothing and no \
+             grant fired twice"
         );
         let goods_before = world.resource::<ChainWatch>().goods_before.expect("noted");
         assert_eq!(

@@ -35,6 +35,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Open World encounters: after 5 to 15 minutes of travel away from stations, a distress or supply hail, an ambush or a derelict find stands ahead. The seed fixes their order; a save keeps them.
 - A hailing hull offers a job in space: accept or decline it under Available on the Jobs pane with no dock, or dock with the caller to take it. That dock pays at once; Hand in works while it holds.
 - A living generated station that paid out regains credits while its sector is unloaded, to its start balance in 30 minutes of play. Before, a drained one never paid again. Owned stations gain none.
+- A station job hand-in pays the whole reward whatever the station holds and no longer debits it: one `OnCreditsChanged`, on your ship. Before, a station short of the reward refused it.
 - Job boards draw from one list of jobs by weight for every start role; bounty and escort jobs post only for an armed hull. Before, each role drew from its own mix.
 - A Salvage or Bounty job with no wreck or enemy near the station now names its own: a derelict or one raider up to 16 km out, put there on Accept. Before, it posted as a Delivery job.
 - Your starting station's board now posts three jobs your start hull can do and lists every one. Before, it hid a job the hull could not do and could list fewer than three.

@@ -164,6 +164,60 @@ fn a_hand_in_pays_completes_the_job_and_plays_the_payout_cue_once_with_no_click(
     assert!(take_cues(&mut app).is_empty(), "the cue plays once");
 }
 
+/// A station with no credits still pays a hand-in its whole reward, and its
+/// balance neither moves nor reports a change: the station pays nothing. A
+/// second request, in the same frame or later, pays nothing again.
+#[test]
+fn an_empty_station_pays_a_hand_in_in_full_once_and_keeps_its_balance() {
+    #[derive(Resource, Default)]
+    struct HandedIn(u32);
+
+    let mut app = jobs_app();
+    app.init_resource::<HandedIn>();
+    app.add_observer(|_: On<JobHandedIn>, mut handed_in: ResMut<HandedIn>| {
+        handed_in.0 += 1;
+    });
+    let (player, job) = hand_in_fixture(&mut app, neutral_civilization());
+    let world = app.world_mut();
+    let station = world
+        .query_filtered::<Entity, With<StationMarker>>()
+        .single(world)
+        .expect("the fixture spawns one station");
+    world.get_mut::<ShipCredits>(station).unwrap().0 = 0;
+
+    for _ in 0..2 {
+        app.world_mut()
+            .write_message(JobHandInCommand { id: job.id.clone() });
+    }
+    app.update();
+    app.world_mut()
+        .write_message(JobHandInCommand { id: job.id.clone() });
+    app.update();
+
+    let world = app.world();
+    assert_eq!(world.get::<ShipCredits>(player), Some(&ShipCredits(2_146)));
+    assert!(matches!(
+        world
+            .get::<ShipInventoryReports>(player)
+            .unwrap()
+            .0
+            .as_slice(),
+        [ShipInventoryReport::CreditsChanged {
+            previous_cr: 2_000,
+            current_cr: 2_146,
+            cause: CreditChangeCauseType::JobReward,
+        }]
+    ));
+    assert_eq!(world.get::<ShipCredits>(station), Some(&ShipCredits(0)));
+    assert!(world
+        .get::<ShipInventoryReports>(station)
+        .unwrap()
+        .0
+        .is_empty());
+    assert!(world.resource::<Jobs>().is_completed(&job.id));
+    assert_eq!(world.resource::<HandedIn>().0, 1);
+}
+
 /// An accept while undocked buzzes once; the frame after is silent.
 #[test]
 fn a_refused_accept_buzzes_once() {
@@ -1571,8 +1625,7 @@ fn a_done_job_reads_done_in_its_row_away_from_its_hand_in() {
 /// Docked at the station a distress call hands in at, the job not yet done
 /// reads no `Done` and keeps its station mark, not the claim. The caller's
 /// dock marks it done: then `Done` and the claim, with no hover. A station
-/// short of the reward then reads `NO FUNDS` with its purse in place of the
-/// claim.
+/// with no credits keeps the claim: its balance never refuses a hand-in.
 #[test]
 fn docked_at_its_hand_in_a_job_reads_done_only_once_its_work_is_done() {
     let mut app = pane_app();
@@ -1596,18 +1649,9 @@ fn docked_at_its_hand_in_a_job_reads_done_only_once_its_work_is_done() {
     assert_eq!(pane_tooltip(&mut app, &hand_in), "", "no reward hover");
 
     let station = station.expect("the fixture docks at the station");
-    app.world_mut().get_mut::<ShipCredits>(station).unwrap().0 = 100;
+    app.world_mut().get_mut::<ShipCredits>(station).unwrap().0 = 0;
     app.update();
-    assert!(!pane_has(&mut app, &hand_in) && !pane_has(&mut app, &hand_in_at));
-    let world = app.world_mut();
-    let refused: Vec<String> = world
-        .query::<(&Text, &ChildOf)>()
-        .iter(world)
-        .filter(|(text, _)| text.0 == "NO FUNDS")
-        .filter_map(|(_, parent)| world.get::<Tooltip>(parent.parent()))
-        .map(|hint| hint.0.clone())
-        .collect();
-    assert_eq!(refused, ["The station holds 100 cr"]);
+    assert!(pane_has(&mut app, &hand_in) && !pane_has(&mut app, &hand_in_at));
 }
 
 /// A held recovery whose units taken off its wreck are all aboard reads
@@ -1933,7 +1977,7 @@ fn a_hand_in_run_at_once_writes_what_the_pane_s_hand_in_writes_before_it_returns
     );
     assert_eq!(
         hand_in_state(&mut direct, player, &job),
-        (2_146, 9_854, 0, true)
+        (2_146, 10_000, 0, true)
     );
 }
 

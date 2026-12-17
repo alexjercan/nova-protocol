@@ -46,9 +46,9 @@
 //!   or the player is docked elsewhere, a station mark with the hover `Hand
 //!   in at <station>` opens the Sectors view with the hand-in station
 //!   selected, or its cell while the chart has not found it. Done and docked
-//!   there but refused, it reads the refusal: `NO FUNDS` while the station
-//!   cannot pay, `FULL` while the reward would overflow the balance, each
-//!   with its hover.
+//!   there but refused, it reads `FULL` with its hover while the reward
+//!   would overflow the balance. The station's balance never refuses a
+//!   hand-in: the station pays nothing.
 //! - On a held hail job, the claim once [`plan_hail_hand_in`] allows it,
 //!   docked with the caller, or `FULL` while the reward would overflow the
 //!   balance ([`plan_hail_pay`]). Away from the caller the box is empty:
@@ -74,7 +74,7 @@
 //! Accept and Hand in raise a [`JobAcceptCommand`] or a
 //! [`JobHandInCommand`]; [`apply_job_commands`] plans it with
 //! [`plan_board_accept`], the plan the pane gates Accept on, or
-//! [`plan_job_hand_in`], moves the goods and the credits, moves the job in
+//! [`plan_job_hand_in`], moves the goods and pays the player, moves the job in
 //! [`Jobs`] and raises [`JobAccepted`] so the open world puts the job's
 //! bodies in place. The result plays one sound and the changed balance and
 //! lists show it; the buttons are silent on press. A paid hand-in plays the
@@ -886,17 +886,12 @@ impl JobsRead<'_, '_> {
             .or_else(|| hull.entity());
         let hold = player.and_then(|player| q_holds.get(player).ok());
         let own_cr = player.and_then(|player| q_credits.get(player).ok().map(|credits| credits.0));
-        let hand_in_partner = partner.as_ref().and_then(|(_, station, station_id)| {
-            Some(JobHandInPartner {
-                id: station_id.clone(),
-                credits_cr: q_credits.get(*station).ok()?.0,
-            })
-        });
+        let docked = partner.as_ref().map(|(_, _, station_id)| station_id);
         let hand_in_check = |job: &Job| {
             let (Some(hold), Some(own_cr)) = (hold, own_cr) else {
                 return Some(JobHandInRefusalType::NotDocked);
             };
-            plan_job_hand_in(job, hand_in_partner.as_ref(), hold, own_cr, &jobs).err()
+            plan_job_hand_in(job, docked, hold, own_cr, &jobs).err()
         };
         // The station mark while the chart has found the station, else its
         // cell, which the Sectors view selects whatever it holds.
@@ -908,14 +903,10 @@ impl JobsRead<'_, '_> {
             }
         };
         // The plan's refusal decides the box: the station stays until the work
-        // is done and the player is docked there, where only the station's
-        // purse or the player's balance can refuse.
+        // is done and the player is docked there, where only the player's
+        // balance can refuse.
         let station_hand_in = |job: &Job| match hand_in_check(job) {
             None => HandInSlotType::Claim,
-            Some(JobHandInRefusalType::StationCannotPay { have, .. }) => HandInSlotType::Refused {
-                word: "NO FUNDS",
-                hint: format!("The station holds {} cr", cr_digits(have.into())),
-            },
             Some(JobHandInRefusalType::CreditOverflow) => balance_full(),
             Some(
                 JobHandInRefusalType::NotDocked
@@ -1701,7 +1692,8 @@ impl JobOps<'_, '_> {
 
     /// Hand the held job `id` in at the docked station by the
     /// [`plan_job_hand_in`] rule: take a procurement's goods out of the
-    /// hold, pay the reward with `JobReward` credit changes on both sides,
+    /// hold, pay the player the reward with a `JobReward` credit change
+    /// (the station pays nothing and its balance is not read),
     /// complete the job, raise [`JobHandedIn`] under the code the job was
     /// held by, start the pane head's count-up and record the station's
     /// civilization's merit.
@@ -1713,14 +1705,7 @@ impl JobOps<'_, '_> {
             return Err(JobOperationRefusalType::NotHeld);
         };
         let title = job.title(items);
-        let partner = jobs_partner(&self.site, &self.q_ids);
-        let hand_in_partner = partner.as_ref().and_then(|(_, station, station_id)| {
-            Some(JobHandInPartner {
-                id: station_id.clone(),
-                credits_cr: self.q_credits.p0().get(*station).ok()?.0,
-            })
-        });
-        let Some((player, station, _)) = partner else {
+        let Some((player, station, station_id)) = jobs_partner(&self.site, &self.q_ids) else {
             return Err(JobOperationRefusalType::NotDocked);
         };
         let own_cr = self
@@ -1733,11 +1718,12 @@ impl JobOps<'_, '_> {
         let Ok(hold) = holds.get(player) else {
             panic!("hand in: the player ship {player:?} has no hold");
         };
-        let plan = plan_job_hand_in(&job, hand_in_partner.as_ref(), hold, own_cr, &self.jobs)
-            .map_err(|refusal| {
+        let plan = plan_job_hand_in(&job, Some(&station_id), hold, own_cr, &self.jobs).map_err(
+            |refusal| {
                 debug!("nova_interface: refused: {refusal:?}");
                 JobOperationRefusalType::HandIn(refusal)
-            })?;
+            },
+        )?;
         if let Some((item, count)) = &plan.goods {
             let mut hold = holds
                 .get_mut(player)
@@ -1745,17 +1731,10 @@ impl JobOps<'_, '_> {
             hold.remove(item, *count);
         }
         let mut balances = self.q_credits.p1();
-        let Ok([(mut own_cr, mut own_reports), (mut station_cr, mut station_reports)]) =
-            balances.get_many_mut([player, station])
-        else {
-            panic!("hand in: the player ship and station {station:?} each carry credits");
+        let Ok((mut own_cr, mut own_reports)) = balances.get_mut(player) else {
+            panic!("hand in: the player ship {player:?} carries no credits");
         };
         own_reports.change_credits(&mut own_cr, plan.own_cr, CreditChangeCauseType::JobReward);
-        station_reports.change_credits(
-            &mut station_cr,
-            plan.station_cr,
-            CreditChangeCauseType::JobReward,
-        );
         self.count_up.raise();
         let code = self
             .jobs
@@ -2141,11 +2120,6 @@ fn hand_in_reason(world: &World, refusal: &JobHandInRefusalType, hail: bool) -> 
                 .map_or_else(|| id.to_string(), |items| items.design(id).name.clone())
         ),
         JobHandInRefusalType::NotDone => "Its work is not done yet".to_string(),
-        JobHandInRefusalType::StationCannotPay { need, have } => format!(
-            "The station holds {} cr of the {} cr reward",
-            cr_digits((*have).into()),
-            cr_digits((*need).into())
-        ),
         JobHandInRefusalType::CreditOverflow => "Your balance is full".to_string(),
     }
 }

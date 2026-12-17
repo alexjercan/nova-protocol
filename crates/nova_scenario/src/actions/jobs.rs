@@ -45,7 +45,7 @@ pub struct PostJobActionConfig {
     pub item: ItemDesignId,
     /// Units wanted. Zero is a lint error.
     pub count: u32,
-    /// What the station pays on the hand-in, in credits. Zero is a lint
+    /// What the player gets on the hand-in, in credits. Zero is a lint
     /// error.
     pub reward_cr: u32,
 }

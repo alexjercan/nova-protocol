@@ -23,7 +23,7 @@
 //! | 1 | `outcome: a <kind> job is posted and accepted` | a living station's board posts the kind; after its row is picked and the row's Accept clicked, the job is held and its bodies, if the kind puts any in the world, stand under the poster's cell root |
 //! | 2 | `outcome: the hand-in is refused until the <kind> job is done` | docked at the poster with the job held and its Assigned row picked, the row shows no Hand in claim and shows the hand-in station mark, hover `Hand in at <name>` |
 //! | 3 | `outcome: the world marks the <kind> job done` | after the work the job reads ready while still held ([`Jobs::is_ready`]): listed done, or for a recovery its stack aboard with no done mark |
-//! | 4 | `outcome: the hand-in pays the <kind> job` | docked again, with the done job's Assigned row picked, the Hand in claim's click pays the reward from the station, the played scenario grants its [`HandInGrant`], nothing leaves the hold and the job is listed completed |
+//! | 4 | `outcome: the hand-in pays the <kind> job` | docked again, with the done job's Assigned row picked, the Hand in claim's click pays the reward with the station's balance unchanged, the played scenario grants its [`HandInGrant`], nothing leaves the hold and the job is listed completed |
 //!
 //! The escort range flies its work instead of editing the world: the player
 //! flies to the waiting hauler with GOTO, holds formation on the leg, meets
@@ -2256,22 +2256,16 @@ fn assert_the_done(world: &mut World) {
 
 /// Note both balances before the hand-in.
 fn note_the_balances(world: &mut World) {
-    let (_, job) = the_job(world);
     let player = player(world);
     let station = station(world);
     let own_cr = world.get::<ShipCredits>(player).expect("credits").0;
     let station_cr = world.get::<ShipCredits>(station).expect("credits").0;
-    assert!(
-        station_cr >= job.reward.total_cr(),
-        "{} job: the station holds {station_cr} cr, the job pays {}",
-        tag(world),
-        job.reward.total_cr()
-    );
     world.resource_mut::<LocatedJobWatch>().before_cr = Some((own_cr, station_cr));
 }
 
-/// Claim 4: the hand-in paid the reward, the scenario granted its
-/// [`HandInGrant`], nothing left the hold and the job is completed.
+/// Claim 4: the hand-in paid the reward, the station's balance did not
+/// move, the scenario granted its [`HandInGrant`], nothing left the hold
+/// and the job is completed.
 fn assert_the_hand_in(world: &mut World) {
     let tag = tag(world);
     let (_, job) = the_job(world);
@@ -2295,9 +2289,8 @@ fn assert_the_hand_in(world: &mut World) {
         "{tag} job: the player was paid the reward and the scenario's {granted} cr"
     );
     assert_eq!(
-        station_cr,
-        station_before - job.reward.total_cr(),
-        "{tag} job: the station paid"
+        station_cr, station_before,
+        "{tag} job: the station paid nothing"
     );
     let buttons: Vec<String> = world
         .query::<&Name>()

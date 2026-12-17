@@ -671,9 +671,10 @@ for the hauler's `Move` (`Escort`; the hauler neutralized or destroyed, or its
 and its bodies), `ondocked` with the caller (`Distress`; a `Supply` with the whole stack in
 the cargo, which the dock removes), `onneutralized` or
 `ondestroyed` naming the hull (`Bounty`). A hand-in needs the posting
-station, the job done (a `Delivery` is done with the goods in the cargo), and a
-station balance that covers the reward; it removes a `Delivery`'s goods, pays
-`OnCreditsChanged` with cause `JobReward` on both sides and lists the job
+station and the job done (a `Delivery` is done with the goods in the cargo);
+the station's balance never refuses it. It removes a `Delivery`'s goods, pays
+the player the whole reward with `OnCreditsChanged` cause `JobReward` on the
+player's ship alone, leaves the station's balance as it was and lists the job
 completed. A scenario hears each step as a [job event](../events/#job-events):
 `OnJobAccepted`, `OnJobDone`, `OnJobHandedIn`, and
 `OnJobDropped` with cause `Lost` for a job the world took or `Abandoned` for

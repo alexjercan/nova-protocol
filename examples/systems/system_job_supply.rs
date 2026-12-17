@@ -16,7 +16,7 @@
 //! | 2 | `outcome: the hand-in is refused until the supply job is done` | docked at the poster with the job held and picked, its row shows no Hand in claim, and `JobHandInAt-0` shows with the hover `Hand in at <station>` |
 //! | 3 | `outcome: a dock with the hold short leaves the supply job open` | docked with the caller with one medkit fewer than asked, the job is still held and not done, the hold is unchanged and the HUD notice reads `JOB-n: SHORT 1 MEDKIT` |
 //! | 4 | `outcome: the world marks the supply job done` | after a second dock with the whole stack aboard the job is listed done while still held, and every medkit is gone from the hold |
-//! | 5 | `outcome: the hand-in pays the supply job` | docked again, the Hand in click pays the reward from the station, the open world grants its first-delivery 50 cr and the job is listed completed |
+//! | 5 | `outcome: the hand-in pays the supply job` | docked again, the Hand in click pays the reward with the station's balance unchanged, the open world grants its first-delivery 50 cr and the job is listed completed |
 //!
 //! Between claims 2 and 3 the range also parks in flight off the caller and
 //! asserts the caller wears its in-flight objective marker chip.
