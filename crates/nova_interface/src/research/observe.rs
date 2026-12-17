@@ -12,10 +12,10 @@ use nova_gameplay::prelude::ResearchNodeDesignId;
 use nova_ui::prelude::{RecipeNeed, VerbGate};
 
 use super::{
-    band_head_words, band_word, chip_name, drawn_chips, level_fact, move_gates, node_pack_need,
-    node_verb, pack_need, packs_warning, percent_text, progress_text, stat_word, HeadProgress,
-    NodeDetail, NodeRow, NodeStateType, PackNeed, PlayerResearchView, ResearchDetailView,
-    ResearchRuntime, TreeLayout, RESEARCH_NODE_PREFIX, RESEARCH_QUEUE_PREFIX,
+    band_word, chip_name, drawn_chips, level_fact, move_gates, node_pack_need, node_verb,
+    pack_need, packs_warning, percent_text, progress_text, stat_word, HeadProgress, NodeDetail,
+    NodeRow, NodeStateType, PackNeed, PlayerResearchView, ResearchDetailView, ResearchRuntime,
+    TreeLayout, RESEARCH_NODE_PREFIX, RESEARCH_QUEUE_PREFIX,
 };
 use crate::observe::{
     FactView, ProductionNeedView, ResearchChipView, ResearchEffectView, ResearchNodeDetailView,
@@ -43,9 +43,8 @@ pub(crate) fn observe_research(world: &World) -> Option<ResearchPaneView> {
             layout
                 .heads
                 .iter()
-                .map(|head| {
-                    let (tier, done) = band_head_words(view, layout, head);
-                    ResearchTierView { tier, done }
+                .map(|head| ResearchTierView {
+                    tier: band_word(head.band),
                 })
                 .collect()
         }),

@@ -299,7 +299,8 @@ impl ResearchNodeDesign {
     }
 }
 
-/// The position of a research node, ordered by complexity, depth, then ID.
+/// The position of a research node, ordered by complexity, depth, then merge
+/// order.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ResearchNodePlace {
     /// The node.
@@ -308,7 +309,7 @@ pub struct ResearchNodePlace {
     pub band: usize,
     /// Longest prerequisite path from a root.
     pub depth: u32,
-    /// Position among nodes with this band and depth, in ID order.
+    /// Position among nodes with this band and depth, in merge order.
     pub row: u32,
 }
 
@@ -633,7 +634,9 @@ impl GameResearchTree {
             .collect()
     }
 
-    /// Places grouped by item crafting complexity and sorted by prerequisite depth and ID.
+    /// Places grouped by item crafting complexity and sorted by prerequisite
+    /// depth. Nodes of one band and depth keep merge order: the authored
+    /// order is the row order the Research tree draws.
     pub fn layout(&self, recipes: &GameRecipes) -> Vec<ResearchNodePlace> {
         let complexity = recipes.item_complexity();
         let mut places: Vec<_> = self
@@ -654,7 +657,8 @@ impl GameResearchTree {
                 row: 0,
             })
             .collect();
-        places.sort_by(|a, b| (a.band, a.depth, &a.node).cmp(&(b.band, b.depth, &b.node)));
+        // Stable: ties keep the merge order of `self.nodes`.
+        places.sort_by_key(|place| (place.band, place.depth));
         let mut rows = BTreeMap::new();
         for place in &mut places {
             let row = rows.entry((place.band, place.depth)).or_insert(0);
@@ -1855,6 +1859,35 @@ mod tests {
 
     fn levels(levels: &[(&str, u32)]) -> BTreeMap<ResearchNodeDesignId, u32> {
         levels.iter().map(|(id, n)| ((*id).into(), *n)).collect()
+    }
+
+    #[test]
+    fn layout_rows_of_one_column_keep_merge_order_not_id_order() {
+        let root = ResearchNodeDesign {
+            needs: vec![],
+            costs: vec![],
+            ..node("base/t1_core", false, vec![])
+        };
+        let tree = GameResearchTree::new([
+            root,
+            node("base/zeta", false, vec![]),
+            node("base/alpha", false, vec![]),
+            node("base/mid", false, vec![]),
+        ]);
+        let places = tree.layout(&GameRecipes::default());
+        let rows: Vec<(&str, usize, u32, u32)> = places
+            .iter()
+            .map(|place| (place.node.as_str(), place.band, place.depth, place.row))
+            .collect();
+        assert_eq!(
+            rows,
+            [
+                ("base/t1_core", 0, 0, 0),
+                ("base/zeta", 0, 1, 0),
+                ("base/alpha", 0, 1, 1),
+                ("base/mid", 0, 1, 2),
+            ]
+        );
     }
 
     #[test]

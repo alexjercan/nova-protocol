@@ -1267,8 +1267,6 @@ pub struct ResearchPaneView {
 pub struct ResearchTierView {
     /// The band: `Complexity 1`.
     pub tier: String,
-    /// Its nodes done of its nodes: `1 / 5`.
-    pub done: String,
 }
 
 /// One node chip, on the tree or in the Queue overlay.

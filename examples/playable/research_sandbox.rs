@@ -15,7 +15,7 @@
 //!
 //! What to try:
 //!
-//! 1. `Tab`, then the Research tab. The tree reads left to right under T1, T2 and T3 heads, a line from each need
+//! 1. `Tab`, then the Research tab. The tree reads left to right under its Complexity heads, a line from each need
 //!    into each node that needs it; the nodes you hold read Done;
 //! 2. pick Steel and press Research: it queues and runs on the play clock,
 //!    each unit paid from the tender's hold, its bar fills and the Queue overlay over the tree's foot
@@ -39,7 +39,10 @@
 //! ```
 //!
 //! No deadline ends the run unless `NOVA_AUTOPILOT=1` is set. Then a smoke
-//! walk queues the three nodes by their buttons, checks the queue after
+//! walk shoots the tree with nothing picked at its left end
+//! (`research-tree.png`) and panned to its right end
+//! (`research-tree-right.png`), queues the three nodes by their buttons,
+//! checks the queue after
 //! Research and First, and shoots `research-node.png` and, in the Hardware
 //! theme, `research-node-hardware.png` with `NOVA_CAPTURE=1`. Then it
 //! clears the pick, checks the research panel, shoots
@@ -169,7 +172,7 @@ mod smoke {
             pane::InterfacePaneType,
             research::prelude::{
                 ResearchRuntime, RESEARCH_DETAIL, RESEARCH_DOWN, RESEARCH_FIRST,
-                RESEARCH_QUEUE_PREFIX, RESEARCH_START,
+                RESEARCH_QUEUE_PREFIX, RESEARCH_START, RESEARCH_TREE_VIEW,
             },
             stations::prelude::{
                 StationPickType, StationsRuntime, STATIONS_DETAIL, STATIONS_SHOW_PRODUCTION,
@@ -199,6 +202,8 @@ mod smoke {
     const PANEL_HARDWARE_SHOT: &str = "research-panel-hardware.png";
     const PANEL_SHOT: &str = "research-panel.png";
     const HUB_SHOT: &str = "research-hub.png";
+    const TREE_SHOT: &str = "research-tree.png";
+    const TREE_RIGHT_SHOT: &str = "research-tree-right.png";
 
     fn when(check: impl Fn(&World) -> bool + Send + Sync + 'static) -> Arc<Predicate> {
         Arc::new(check)
@@ -283,6 +288,36 @@ mod smoke {
             })
             .deadline(LOAD_SECS)
             .add()
+            .step("research sandbox: open the Research tab with nothing picked")
+            .on_enter(|world: &mut World| pick(world, None))
+            .until(ui_node_present(RESEARCH_TREE_VIEW))
+            .deadline(BEAT_SECS)
+            .add()
+            .step("research sandbox: settle the tree")
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("research sandbox: shoot the tree's left end")
+            .on_enter(|world: &mut World| shoot(world, TREE_SHOT))
+            .until(shot_written(TREE_SHOT))
+            .deadline(SHOT_DEADLINE_SECS)
+            .add()
+            .step("research sandbox: pan the tree to its right end")
+            .on_enter(|world: &mut World| {
+                let mut views = world.query::<(&Name, &mut ScrollPosition)>();
+                for (name, mut scroll) in views.iter_mut(world) {
+                    if name.as_str() == RESEARCH_TREE_VIEW {
+                        // Layout clamps the pan to the tree's right end.
+                        scroll.0.x = f32::MAX;
+                    }
+                }
+            })
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("research sandbox: shoot the tree's right end")
+            .on_enter(|world: &mut World| shoot(world, TREE_RIGHT_SHOT))
+            .until(shot_written(TREE_RIGHT_SHOT))
+            .deadline(SHOT_DEADLINE_SECS)
+            .add()
             .step("research sandbox: open the Research tab on Steel")
             .on_enter(|world: &mut World| pick(world, Some(STEEL)))
             .until(ui_node_present(RESEARCH_START))
@@ -321,7 +356,7 @@ mod smoke {
             .add()
             .step("research sandbox: check the Locked node")
             .on_enter(|world: &mut World| {
-                for word in ["Locked", "Effects", "Research T2"] {
+                for word in ["Locked", "Effects"] {
                     assert!(
                         detail_reads(world, word),
                         "research_sandbox: T2 metallurgy's detail reads {word}: {:?}",

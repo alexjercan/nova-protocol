@@ -1,9 +1,8 @@
 //! Where the Research tree draws each node chip and each needs link.
 //!
-//! The tree reads left to right: a column per band and depth (T1 core, the
-//! T1 branches, the T2 nodes T2 metallurgy needs, T2 metallurgy, the T2
-//! branches, ...), a row per node in merge order, each column centred on the
-//! tallest one.
+//! The tree reads left to right: a column per complexity band and
+//! prerequisite depth ([`GameResearchTree::layout`]), a row per node in merge
+//! order, each column centred on the tallest one.
 //!
 //! No two links share a run, and no link runs behind a chip it does not
 //! join. A link leaves its need at its own port on the need's right edge and

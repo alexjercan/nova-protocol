@@ -31,7 +31,7 @@
 //! Research or Cancel on the title row, then packs and work time, progress,
 //! and First, Up and Down for a queued node.
 //!
-//! Each frame [`update_research_view`] rebuilds the head, the tree or the detail only
+//! Each frame [`update_research_view`] rebuilds the tree or the detail only
 //! where its part changed; [`sync_research_runs`] moves the time-left bars,
 //! shares and remaining work times in place between rebuilds.
 //!
@@ -125,13 +125,12 @@ impl ResearchRuntime {
     }
 }
 
-/// The head, the tree and the detail, as last built.
+/// The tree and the detail, as last built.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct ResearchView {
-    /// The body the parts were built into: a body rebuilt in one frame
-    /// holds none of them.
+    /// The tree viewport the parts were built into: a body rebuilt in one
+    /// frame holds none of them.
     pub(crate) body: Option<Entity>,
-    pub(crate) head: bool,
     pub(crate) tree: Option<(Option<PlayerResearchView>, Option<ResearchNodeDesignId>)>,
     /// Where the tree drew its heads, chips and links; `None` while it
     /// drew none.
@@ -145,10 +144,6 @@ pub(crate) struct ResearchView {
 /// The Research pane's body.
 #[derive(Component)]
 pub(crate) struct ResearchPaneMarker;
-
-/// The tree panel's head.
-#[derive(Component)]
-pub(crate) struct ResearchHead;
 
 /// The tree's viewport, which pans on both axes: the tree and its
 /// clearance rebuild into it.
@@ -225,14 +220,6 @@ pub(crate) fn research_body(body: &mut ChildSpawnerCommands) {
                     page_panel(Val::Auto, Overflow::clip()),
                 ))
                 .with_children(|panel| {
-                    panel.spawn((
-                        ResearchHead,
-                        Node {
-                            flex_direction: FlexDirection::Column,
-                            flex_shrink: 0.0,
-                            ..default()
-                        },
-                    ));
                     let mut tree = Entity::PLACEHOLDER;
                     panel
                         .spawn((
@@ -300,28 +287,27 @@ pub(crate) fn research_body(body: &mut ChildSpawnerCommands) {
         });
 }
 
-/// Read the player's research and rebuild the head, the tree and the
-/// detail where their part changed.
+/// Read the player's research and rebuild the tree and the detail where
+/// their part changed.
 #[expect(clippy::type_complexity, reason = "the containers in one set")]
 pub(crate) fn update_research_view(
     mut commands: Commands,
     reads: ResearchReads,
     mut runtime: ResMut<ResearchRuntime>,
     mut q_parts: ParamSet<(
-        Query<Entity, With<ResearchHead>>,
         Query<Entity, With<ResearchTreeScroll>>,
         Query<Entity, With<ResearchDetail>>,
         Query<(Entity, &mut Node), With<ResearchQueueOverlay>>,
     )>,
     q_queue: Query<&ScrollPosition, With<ResearchQueueScroll>>,
 ) {
-    let Ok(head) = q_parts.p0().single() else {
+    let Ok(scroll) = q_parts.p0().single() else {
         runtime.view = ResearchView::default();
         return;
     };
-    if runtime.view.body != Some(head) {
+    if runtime.view.body != Some(scroll) {
         runtime.view = ResearchView {
-            body: Some(head),
+            body: Some(scroll),
             ..default()
         };
     }
@@ -334,19 +320,12 @@ pub(crate) fn update_research_view(
     {
         runtime.picked = None;
     }
-    if !runtime.view.head {
-        commands.entity(head).despawn_children();
-        commands.entity(head).with_children(|head| {
-            head.spawn(block_header("Research", ""));
-        });
-        runtime.view.head = true;
-    }
     let progress = reads.head_progress();
     runtime.view.progress = progress;
     let tree = (shown.clone(), runtime.picked.clone());
     if runtime.view.tree.as_ref() != Some(&tree) {
         runtime.view.layout = None;
-        if let (Ok(scroll), Some(tree_view)) = (q_parts.p1().single(), reads.tree()) {
+        if let Some(tree_view) = reads.tree() {
             // The viewport keeps its pan: a pick rebuilds the tree in place.
             commands.entity(scroll).despawn_children();
             if let Some(view) = &tree.0 {
@@ -361,7 +340,7 @@ pub(crate) fn update_research_view(
         }
         // A pick rebuilds the queue too: keep where it was scrolled.
         let y = q_queue.iter().next().map_or(0.0, |scroll| scroll.0.y);
-        if let Ok((overlay, mut node)) = q_parts.p3().single_mut() {
+        if let Ok((overlay, mut node)) = q_parts.p2().single_mut() {
             let queued = tree.0.as_ref().filter(|view| view.queue_shown());
             let display = if queued.is_some() {
                 Display::Flex
@@ -382,7 +361,7 @@ pub(crate) fn update_research_view(
     }
     let detail = shown.map(|view| research_detail(&reads, view, runtime.picked.as_ref()));
     if runtime.view.detail.as_ref() != Some(&detail) {
-        if let Ok(panel) = q_parts.p2().single() {
+        if let Ok(panel) = q_parts.p1().single() {
             commands.entity(panel).despawn_children();
             if let Some(detail) = &detail {
                 commands
@@ -434,7 +413,7 @@ fn spawn_tree(
         ))
         .with_children(|canvas| {
             for head in &layout.heads {
-                spawn_band_head(canvas, view, layout, head);
+                spawn_band_head(canvas, head);
             }
             for (_, tone, link) in &links {
                 for run in &link.runs {
@@ -477,15 +456,8 @@ fn spawn_tree(
     ));
 }
 
-/// A band's head over its columns: the band and its nodes done, over the
-/// block rule.
-fn spawn_band_head(
-    canvas: &mut ChildSpawnerCommands,
-    view: &PlayerResearchView,
-    layout: &TreeLayout,
-    head: &TreeHead,
-) {
-    let (band, done) = band_head_words(view, layout, head);
+/// A band's head over its columns: the band word over the block rule.
+fn spawn_band_head(canvas: &mut ChildSpawnerCommands, head: &TreeHead) {
     canvas
         .spawn((
             Node {
@@ -501,7 +473,7 @@ fn spawn_band_head(
             BorderColor::all(Color::NONE),
             ThemedRoleBorder(UiPaintType::BlockRule),
         ))
-        .with_child(block_header(band, done));
+        .with_child(block_header(band_word(head.band), ""));
 }
 
 /// Each chip of `layout` the tree draws, with its node's row in `view`, in
@@ -520,21 +492,6 @@ pub(crate) fn drawn_chips<'a>(
 /// each node under it read them.
 pub(crate) fn band_word(band: usize) -> String {
     format!("Complexity {band}")
-}
-
-/// A band head's words: [`band_word`], and its drawn nodes done of its
-/// drawn nodes, `2 / 5`.
-pub(crate) fn band_head_words(
-    view: &PlayerResearchView,
-    layout: &TreeLayout,
-    head: &TreeHead,
-) -> (String, String) {
-    let rows: Vec<&NodeRow> = drawn_chips(view, layout)
-        .map(|(_, row)| row)
-        .filter(|row| row.band == head.band)
-        .collect();
-    let done = rows.iter().filter(|row| row.level > 0).count();
-    (band_word(head.band), format!("{done} / {}", rows.len()))
 }
 
 /// The `Name` of the node chip of `id`: `prefix`, then the node id.

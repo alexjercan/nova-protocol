@@ -709,11 +709,8 @@ fn the_research_export_reads_the_tree_queue_and_detail_as_drawn() {
     let research = research_export(&mut app);
     assert_eq!(
         research.tiers,
-        [("Complexity 0", "1 / 5"), ("Complexity 1", "0 / 1")].map(|(tier, done)| {
-            ResearchTierView {
-                tier: tier.to_string(),
-                done: done.to_string(),
-            }
+        ["Complexity 0", "Complexity 1"].map(|tier| ResearchTierView {
+            tier: tier.to_string(),
         })
     );
     let chips: Vec<_> = research
@@ -746,15 +743,6 @@ fn the_research_export_reads_the_tree_queue_and_detail_as_drawn() {
                 needs(&[])
             ),
             (
-                "ResearchNode-armor",
-                "armor",
-                "Complexity 0",
-                "Queued 3",
-                false,
-                false,
-                needs(&["root"])
-            ),
-            (
                 "ResearchNode-bays",
                 "bays",
                 "Complexity 0",
@@ -764,19 +752,28 @@ fn the_research_export_reads_the_tree_queue_and_detail_as_drawn() {
                 needs(&["root"])
             ),
             (
-                "ResearchNode-scan",
-                "scan",
+                "ResearchNode-speed",
+                "speed",
                 "Complexity 0",
-                "Ready",
+                "Queued 2",
                 false,
                 false,
                 needs(&["root"])
             ),
             (
-                "ResearchNode-speed",
-                "speed",
+                "ResearchNode-armor",
+                "armor",
                 "Complexity 0",
-                "Queued 2",
+                "Queued 3",
+                false,
+                false,
+                needs(&["root"])
+            ),
+            (
+                "ResearchNode-scan",
+                "scan",
+                "Complexity 0",
+                "Ready",
                 false,
                 false,
                 needs(&["root"])
