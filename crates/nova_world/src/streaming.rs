@@ -27,14 +27,12 @@ use nova_events::prelude::{
 };
 use nova_gameplay::prelude::{
     CivilizationId, ClusterType, DerelictShipMarker, HullIdentity, HullIdentityType,
-    IntegrityEnvelope, OwnedStationMarker, PlayerFleetMarker, RefurbishedHullMarker, TempEntity,
-    UnsettledBody,
+    IntegrityEnvelope, OwnedStationMarker, PlayerFleetMarker, TempEntity, UnsettledBody,
 };
 use nova_scenario::prelude::{
     asteroid_scenario_object_prepared, base_scenario_object, planet_scenario_object_prepared,
-    resolve_ship_design, spaceship_scenario_object, station_scenario_object, AsteroidKindId,
-    BaseScenarioObjectConfig, CurrentScenario, GameShipDesigns, NovaEventWorld, PlanetMarker,
-    ShipDesignSource, StationMarker,
+    spaceship_scenario_object, station_scenario_object, AsteroidKindId, BaseScenarioObjectConfig,
+    CurrentScenario, NovaEventWorld, PlanetMarker, StationMarker,
 };
 use nova_ship::prelude::GameSections;
 
@@ -45,8 +43,8 @@ use crate::{
         FrozenBody, FrozenSector, FrozenSectors, PersistentBody, SettlingBodies,
     },
     generation::{prepare_cell, PreparedBodies, PreparedSectorAsteroid, PreparedSectorPlanet},
-    PreparedSector, SectorCoord, SectorFault, SectorGenerator, SectorShip, SectorShipConditionType,
-    SectorStation, WorldClock, WorldConfig,
+    PreparedSector, SectorCoord, SectorFault, SectorGenerator, SectorPlanet, SectorShip,
+    SectorShipConditionType, SectorStation, WorldClock, WorldConfig,
 };
 
 /// Marks the entity the desired set is centred on.
@@ -77,19 +75,45 @@ pub struct SectorRoot(pub SectorCoord);
 #[derive(Component, Clone, Debug, PartialEq, Eq)]
 pub struct SectorClusterTypes(pub Vec<ClusterType>);
 
-/// How many generated planetoids a live cell owns, as its generator described
-/// it. On the cell's [`SectorRoot`] for the player's chart, as
-/// [`SectorClusterTypes`] is.
-#[derive(Component, Clone, Copy, Debug, PartialEq, Eq)]
-pub struct SectorPlanetoids(pub u32);
+/// The generated planetoids a live cell owns, as its generation described
+/// them. On the cell's [`SectorRoot`] for the player's chart, as
+/// [`SectorClusterTypes`] is, and for the cell's visited record when it
+/// retires.
+#[derive(Component, Clone, Debug)]
+pub struct SectorPlanetoids(pub Vec<SectorPlanet>);
+
+/// The cluster types and planetoids of the live cell `root`, as its visited
+/// record keeps them.
+///
+/// # Panics
+///
+/// When `root` lacks either: every root `materialize_sector` spawns holds
+/// both.
+pub(crate) fn root_generation(
+    world: &World,
+    root: Entity,
+) -> (Vec<ClusterType>, Vec<SectorPlanet>) {
+    let root = world.entity(root);
+    let (Some(clusters), Some(planetoids)) = (
+        root.get::<SectorClusterTypes>(),
+        root.get::<SectorPlanetoids>(),
+    ) else {
+        panic!(
+            "nova_world: the sector root {} holds no generated cell record",
+            root.id()
+        );
+    };
+    (clusters.0.clone(), planetoids.0.clone())
+}
 
 /// A generated ship held back because the observer's body overlapped its
 /// clearance sphere when its cell materialized.
 ///
 /// A child of the cell's [`SectorRoot`], so retiring the cell takes it with
-/// the root, and it carries the manifest entry unchanged:
+/// the root, and it carries the manifest entry:
 /// [`materialize_pending_bodies`] spawns exactly that ship where the manifest
-/// put it once the observer is clear. It has no body of its own.
+/// put it once the observer is clear. It has no body of its own. Only a
+/// release from its station ([`Self::release`]) changes the entry.
 #[derive(Component, Debug)]
 pub struct PendingSectorShip(pub(crate) SectorShip);
 
@@ -97,6 +121,20 @@ impl PendingSectorShip {
     /// The manifest entry it holds.
     pub fn ship(&self) -> &SectorShip {
         &self.0
+    }
+
+    /// Release the held ship from `station`, as a live worker is released
+    /// when the station is adopted or destroyed: it spawns as no station's
+    /// worker. Does nothing when it works for another station or none.
+    pub fn release(&mut self, station: &GeneratedBodyId) {
+        if self
+            .0
+            .assignment
+            .as_ref()
+            .is_some_and(|work| &work.station == station)
+        {
+            self.0.assignment = None;
+        }
     }
 }
 
@@ -162,6 +200,18 @@ pub struct SectorCrossed {
     pub from: SectorCoord,
     /// The cell the observer stands in now.
     pub to: SectorCoord,
+}
+
+/// A cell materialized from its [`FrozenSectors`] record, which the ledger
+/// no longer holds. Written by [`materialize_ready_sector`] on the frame the
+/// cell's root spawns, for the owner of what the record names: the asset
+/// files its bodies load, for one.
+#[derive(Message, Clone, Debug)]
+pub struct SectorThawed {
+    /// The cell that thawed.
+    pub coord: SectorCoord,
+    /// The record it thawed from.
+    pub record: Arc<FrozenSector>,
 }
 
 /// The cells the observer wants live: the cube of side `2 * radius + 1`
@@ -247,15 +297,28 @@ pub fn desired_sectors(centre: SectorCoord, radius: i32) -> BTreeSet<SectorCoord
 ///
 /// # Panics
 ///
-/// On [`SectorFault::InvalidShipDesign`] when a ship's inline design does
-/// not resolve whole against `sections`. The spawn's resolver skips a broken
-/// section and flies the rest, so every design is resolved strictly here
-/// first. The catalog is a main-thread resource, so this is the first place
-/// the design CAN be resolved, and it is resolved before the root is spawned.
+/// On [`SectorFault::InvalidShipDesign`] when an inline design the cell
+/// spawns or holds does not resolve whole against `sections`
+/// ([`PreparedSector::check_designs`]). [`materialize_ready_sector`] routes
+/// that fault to a [`SectorFaultOwner`] instead.
 pub fn materialize_sector(
     commands: &mut Commands,
     prepared: PreparedSector,
     sections: &GameSections,
+    observer: ObserverBody,
+    clock: &WorldClock,
+) -> Entity {
+    if let Err(fault) = prepared.check_designs(sections) {
+        panic!("nova_world: {fault}");
+    }
+    spawn_sector(commands, prepared, observer, clock)
+}
+
+/// [`materialize_sector`] for a cell whose designs
+/// [`PreparedSector::check_designs`] has resolved.
+fn spawn_sector(
+    commands: &mut Commands,
+    prepared: PreparedSector,
     observer: ObserverBody,
     clock: &WorldClock,
 ) -> Entity {
@@ -274,17 +337,6 @@ pub fn materialize_sector(
         } => (rocks, ships, stations, arrivals),
         PreparedBodies::Thawed(frozen) => (Vec::new(), Vec::new(), Vec::new(), frozen),
     };
-    for ship in &ships {
-        require_resolved(&ship.id, &ship.spawn.design, sections);
-    }
-    for station in &stations {
-        require_resolved(
-            &station.id,
-            &ShipDesignSource::Inline(station.design().hull.clone()),
-            sections,
-        );
-    }
-
     let objects = planets.len() + rocks.len() + ships.len() + stations.len() + frozen.len();
     let root = commands
         .spawn((
@@ -296,7 +348,7 @@ pub fn materialize_sector(
             }),
             SectorRoot(coord),
             SectorClusterTypes(cluster_types),
-            SectorPlanetoids(planets.len() as u32),
+            SectorPlanetoids(planets.iter().map(|planet| planet.body.clone()).collect()),
         ))
         .id();
 
@@ -369,25 +421,6 @@ pub fn materialize_sector(
     root
 }
 
-/// Refuse a body `id` whose inline design does not resolve whole against
-/// `sections`: a ship's design, or a station's hull.
-///
-/// # Panics
-///
-/// On [`SectorFault::InvalidShipDesign`] with every resolver error.
-fn require_resolved(id: &GeneratedBodyId, design: &ShipDesignSource, sections: &GameSections) {
-    let (_, errors) = resolve_ship_design(design, &GameShipDesigns::default(), sections);
-    if !errors.is_empty() {
-        panic!(
-            "nova_world: {}",
-            SectorFault::InvalidShipDesign {
-                id: id.to_string(),
-                errors,
-            }
-        );
-    }
-}
-
 /// Spawn one generated station under `root`, where and as its manifest
 /// entry says: the entry's `spawn` is the whole station, and this adds only
 /// the pose, the identity and a living station's market. A dead station is
@@ -423,22 +456,6 @@ fn spawn_sector_station(commands: &mut Commands, root: Entity, station: SectorSt
     if let Some(market) = market {
         entity.insert(market);
     }
-}
-
-/// The names the generator gives `station`: living and dead. A living
-/// station turns dead in place ([`rename_dead_generated_station`]).
-pub(crate) fn generated_station_names(station: &SectorStation) -> [String; 2] {
-    let civilization = station.civilization.name();
-    [
-        generated_station_name(&civilization, false),
-        generated_station_name(&civilization, true),
-    ]
-}
-
-/// The name the generator gives `ship`, by its condition at spawn. A ship
-/// that dies keeps it.
-pub(crate) fn generated_ship_name(ship: &SectorShip) -> String {
-    ship_name(ship.civilization, ship.role.label(), ship.condition)
 }
 
 /// The name of a ship of `civilization` built as `role`, spawned in
@@ -572,17 +589,7 @@ fn spawn_sector_ship(commands: &mut Commands, root: Entity, ship: SectorShip) {
         entity.insert(market);
     }
     if let Some(assignment) = assignment {
-        let worker = entity.id();
-        // A berth-clearance hold is a manifest entry, not a frozen worker.
-        // Its old assignment must not appear after its station was adopted.
-        commands.queue(move |world: &mut World| {
-            let id = &assignment.station;
-            let adopted = world.query_filtered::<&GeneratedBodyId, (With<StationMarker>, With<RefurbishedHullMarker>)>().iter(world).any(|station| station == id)
-                || world.get_resource::<FrozenSectors>().and_then(|frozen| frozen.station(&id.to_string())).is_some_and(|(_, station)| station.ship().refurbished());
-            if !adopted {
-                world.entity_mut(worker).insert(assignment);
-            }
-        });
+        entity.insert(assignment);
     }
 }
 
@@ -1097,15 +1104,20 @@ pub fn collect_sector_jobs<G: SectorGenerator>(
 /// in - rather than first-prepared-first, so the world fills out from where
 /// the observer stands instead of from the low corner of the window.
 ///
-/// The cell's [`FrozenSectors`] record, if any, is consumed here: a visited
-/// cell comes back as it was frozen, and arrivals join a freshly generated one.
+/// The cell's [`FrozenSectors`] record, if any, is consumed here and posted
+/// as [`SectorThawed`]: a visited cell comes back as it was frozen, and
+/// arrivals join a freshly generated one.
+///
+/// A cell with an inline design the loaded sections do not resolve
+/// ([`PreparedSector::check_designs`]) spawns nothing. Under a
+/// [`SectorFaultOwner`] its fault goes to [`SectorFaults`], as a worker's
+/// does, and its record stays whole.
 ///
 /// # Panics
 ///
-/// Through [`live_sectors`] on a duplicate root, through
-/// [`materialize_sector`] on a ship design the loaded sections do not resolve,
-/// and on [`SectorFault::AbsentObserver`] unless there is exactly one
-/// [`WorldObserver`].
+/// Through [`live_sectors`] on a duplicate root, on an unresolved design with
+/// no [`SectorFaultOwner`], and on [`SectorFault::AbsentObserver`] unless
+/// there is exactly one [`WorldObserver`].
 ///
 /// When a caller wrote [`WorldConfig`] after
 /// [`crate::NovaWorldSystems::Cleanup`] had already gone, so the world the old
@@ -1124,9 +1136,12 @@ pub fn materialize_ready_sector<G: SectorGenerator>(
     mut ready: ResMut<ReadySectors>,
     mut frozen: ResMut<FrozenSectors>,
     mut stats: ResMut<SectorJobStats>,
+    mut faults: ResMut<SectorFaults>,
+    owner: Option<Res<SectorFaultOwner>>,
     sections: Res<GameSections>,
     clock: Res<WorldClock>,
     observer: Query<(&GlobalTransform, Option<&IntegrityEnvelope>), With<WorldObserver>>,
+    mut thawed: MessageWriter<SectorThawed>,
 ) {
     assert_world_was_cleared(config.last_changed(), &cleared);
     let desired = desired_sectors(current.0, config.active_radius);
@@ -1156,9 +1171,22 @@ pub fn materialize_ready_sector<G: SectorGenerator>(
     if let Some(record) = frozen.get(coord) {
         prepared.refresh_frozen(record);
     }
+    if let Err(fault) = prepared.check_designs(&sections) {
+        if owner.is_none() {
+            panic!("nova_world: {coord} cannot be materialized: {fault}");
+        }
+        // As a worker's fault: nothing of the cell spawns, its record stays
+        // whole, and the cell is not asked for again while the world is
+        // armed.
+        error!("nova_world: {coord} cannot be materialized: {fault}");
+        faults.0.entry(coord).or_insert(fault);
+        return;
+    }
     // The job carried the record's bodies; the ledger's copy is spent.
-    frozen.consume(coord);
-    materialize_sector(&mut commands, prepared, &sections, observer, &clock);
+    if let Some(record) = frozen.consume(coord) {
+        thawed.write(SectorThawed { coord, record });
+    }
+    spawn_sector(&mut commands, prepared, observer, &clock);
     stats.materialized += 1;
 
     if desired
@@ -1232,8 +1260,8 @@ pub fn materialize_pending_bodies(
 ///
 /// A retiring root's persistent bodies freeze into a
 /// [`FrozenSector::Visited`] record and despawn, so the cell comes back as it
-/// was left. Its planetoids are not frozen - the description spawns them
-/// again unchanged - and its transients despawn with it. A body whose owner
+/// was left. Its record keeps its cluster types and planetoids as the root
+/// holds them, and its transients despawn with it. A body whose owner
 /// reports it unsettled stays live under the root, and the root stays live
 /// until the last one freezes; each later frame freezes the ones that settled
 /// into the same record. A live root whose cell holds a record keeps retiring
@@ -1278,7 +1306,10 @@ pub fn retire_sectors<G: SectorGenerator>(world: &mut World) {
             despawn_frozen(world, entity);
             bodies.push(body);
         }
-        world.resource_mut::<FrozenSectors>().visit(coord, bodies);
+        let (cluster_types, planets) = root_generation(world, root);
+        world
+            .resource_mut::<FrozenSectors>()
+            .visit(coord, (&cluster_types, &planets), bodies);
         if unsettled.is_empty() {
             world.entity_mut(root).despawn();
             retired += 1;

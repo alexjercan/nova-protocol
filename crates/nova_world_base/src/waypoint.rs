@@ -395,8 +395,8 @@ mod tests {
     /// constructor outside `nova_world`.
     fn ledger(coord: SectorCoord, id: &str, at: Vec3, body: &FrozenBodyType) -> FrozenSectors {
         ron::from_str(&format!(
-            "{{{}: Visited([(id: Some({}), name: None, transform: {}, visibility: None, \
-             motion: None, body: {}, frozen_at: 0.0)])}}",
+            "{{{}: Visited((cluster_types: [], planets: [], bodies: [(id: Some({}), name: None, \
+             transform: {}, visibility: None, motion: None, body: {}, frozen_at: 0.0)]))}}",
             ron::to_string(&coord).unwrap(),
             ron::to_string(id).unwrap(),
             ron::to_string(&Transform::from_translation(at)).unwrap(),
@@ -482,9 +482,9 @@ mod tests {
             waypoint_mark(&target, &charted(), &FrozenSectors::default(), EDGE),
             fault
         );
-        let held = FrozenBodyType::PendingStation {
-            id: station_id().to_string(),
-        };
+        let held = FrozenBodyType::PendingStation(Box::new(crate::test_support::held_station(
+            station_id(),
+        )));
         let frozen = ledger(
             station_id().origin,
             &station_id().to_string(),

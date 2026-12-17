@@ -23,7 +23,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - **(breaking)** Open World saves keep exact Hull section codes, including on inactive hulls. Earlier v0.19.0 development saves lack this field and do not load.
 - **(breaking)** Open World saves keep child collider poses and query bounds for the first tick after Load. Development saves without this checkpoint are refused.
 - Docked, Rebuild short of parts a craft here makes starts a job: it queues the missing parts and rebuilds once docked where it rebuilds with the parts and price. Cancel drops crafts no other job needs.
-- **(breaking)** A v0.18.0 save no longer loads: the base content changed, and a save of another catalog is refused.
+- **(breaking)** Open World saves use schema `v1`, apart from the game version; other tags, v0.18.0 included, are refused. Changed content or mods load unless a saved id or asset file is missing.
 - Crafting: Craft queues steps on the game clock, no cap, one per recipe, missing inputs crafted first. Ship steps run in flight; Station steps wait for a docked living station. Cancel refunds items.
 - **(breaking)** Crafting tree: ore refines into 7 materials; ships assemble parts, ammo and kits. A station crafts every recipe its research opens.
 - Your ship refines iron plate, graphite, water, ceramic and silicon from ore, anywhere, with no research or fee.
@@ -174,7 +174,6 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - New `OnItemUsed` event fires when an item use starts its effect. `.nova` global `OnItemUsed` and `OnAsteroidMined` handlers may also run comms, objective, outcome, timer and destroy actions.
 - **(breaking)** `OnMined` carries `asteroid`, the rock's `.nova` design, and no `item`. It fires once per pulse that cuts the rock, with `count` the corners cut.
 - A `.nova` `faction_profile` names a RON style and cargo tables per ship role and for stations, for its generated hulls. `.nova` declares no styles. Role `blueprints` and `name_variants` are refused.
-- **(breaking)** A saved world pins its `.nova` gameplay: Load refuses it after a `.nova` value changes, not after formatting, comments or descriptions. Older saves are refused.
 - A mod owns the `.nova` namespace of its id, `-` as `_`; an editor mod owns its publish id's. Another namespace may only override a dependency's same-kind id. Lint and load refuse the rest.
 - **(breaking)** `.nova` sections build generated ships, credited to the mod that wins the id. Each socket needs an `id` unique in its section. Load refuses a socket on the exit face.
 - A `.nova` section declares per-kind gameplay, turret arcs and rates by rig role; a RON `SectionPresentation` of its id gives meshes, sounds and rig. Lint and load refuse misfits.
@@ -251,7 +250,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Phosphor draws every box square: buttons, fields, panels, windows, HUD chips and toggles. Hardware draws one 2 px corner on every box, down from 5 to 11 px, and its toggle is no longer a pill.
 - One spacing scale of 4, 8, 12, 16 and 20 px runs through menus, Tab panes, HUD and editor: buttons 8 px apart, groups 12 px, windows pad 20 px, HUD blocks sit 16 px from the screen edge.
 - A menu window (Settings, Lessons, Load, Scenarios, Mods, New Game) hides the menu card and the corner cards, so no window lies half over them. Subtitles that only explained a screen are gone.
-- Menus drop their hint, empty-list and reason lines. A world that cannot load wears a tag such as `CATALOG` and the full reason goes to the log. Load is greyed until a world is saved.
+- Menus drop their hint, empty-list and reason lines. A world that cannot load wears a tag such as `MISSING` and the full reason goes to the log. Load is greyed until a world is saved.
 - Load list rows drop the open objectives count: a row shows the world, play time and save age. `CHECKING` and `INVALID` sit under the world name.
 - Controls: a refused key plays a deny buzz and turns its holder's chip red, and that group's tab when it is another. A failed UI theme is a greyed red choice. Reset Defaults greys until a row moves.
 - Reset Defaults, mod Uninstall and Load's Delete arm a Cancel in place beside a red Confirm and no sentence; Reset's reads `Reset 3`. Hardware danger buttons are red at rest.
@@ -391,7 +390,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Gravity pulls a hull at its centre of mass, and a station holds its centre of mass on its post. Before, a rammed station that turned was pushed off its orbit and burned RCS to return.
 - Mod editor: an Inspector hint stays on screen at 125% and 150% UI scale. Before, it hung past the right edge of the window.
 - Mod editor: Play adds no placeholder ship when the scenario script spawns a player-flown ship. Before, the flown scenario had two player ships.
-- A sector fault now refuses Load, or ends an active saved world with a menu report of the world, sector and cause. No new snapshot is taken after the fault.
+- A sector fault or a saved asset file that does not load now refuses Load, or ends an active saved world with a menu report of the world, sector and cause. No snapshot is taken after it.
 
 ### Internals & Tooling
 

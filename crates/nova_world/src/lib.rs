@@ -37,18 +37,20 @@
 //! with the clearance radius the generator measured, capped at
 //! [`SECTOR_SHIP_CLEARANCE_MAX`], a station's at
 //! [`SECTOR_STATION_CLEARANCE_MAX`]. The section catalog is a Bevy resource, so
-//! the worker checks only what needs no catalog. [`materialize_sector`]
-//! resolves every design strictly on the main thread, where a section that
-//! does not resolve is a [`SectorFault::InvalidShipDesign`] panic - loud, and
-//! before the cell's entities exist, but at materialization and not at
-//! arming.
+//! the worker checks only what needs no catalog. The main thread resolves
+//! every inline design strictly before the cell's entities exist
+//! ([`PreparedSector::check_designs`]): under a [`SectorFaultOwner`] a section
+//! that does not resolve is a [`SectorFault::InvalidShipDesign`] in
+//! [`SectorFaults`] and the cell's record stays whole; with no owner it is a
+//! panic - loud, but at materialization and not at arming.
 //!
 //! A ship or station whose clearance sphere the observer's body overlaps when
 //! its cell materializes is held as a [`PendingSectorShip`] or
 //! [`PendingSectorStation`] under the cell's root and spawned by
-//! [`materialize_pending_bodies`] once the observer is clear. Its manifest
-//! entry never changes, and retiring the cell freezes the held body with the
-//! rest of it.
+//! [`materialize_pending_bodies`] once the observer is clear. Only a release
+//! from its station changes the held entry. Retiring the cell freezes it as
+//! its whole descriptor, and the cell's next thaw holds that descriptor again
+//! rather than draw it from the generator.
 //!
 //! # The job lifetime
 //!
@@ -207,6 +209,7 @@ pub use crate::{
         adopt_moving_bodies, freeze_body, new_dock_is_kept, snapshot_sectors, thaw_record,
         DockPolicy, FrozenBody, FrozenBodyType, FrozenDockHelm, FrozenDockedShip, FrozenSector,
         FrozenSectors, FrozenStationDock, PreparedFrozenBody, SectorSnapshotError, ThawedAfter,
+        VisitedSector,
     },
     generation::{
         bodies_clear, generate_sector, prepare_sector, sector_id, validate_manifest,
@@ -220,7 +223,8 @@ pub use crate::{
         request_sectors, retire_sectors, sample_current_sector, sector_spot, track_current_sector,
         CurrentSector, ObserverBody, PendingSectorShip, PendingSectorStation, ReadySectors,
         SectorClusterTypes, SectorCrossed, SectorFaultOwner, SectorFaults, SectorJob,
-        SectorJobStats, SectorPlanetoids, SectorRoot, SectorSpotFaultType, WorldObserver,
+        SectorJobStats, SectorPlanetoids, SectorRoot, SectorSpotFaultType, SectorThawed,
+        WorldObserver,
     },
 };
 
@@ -240,13 +244,13 @@ pub mod prelude {
         frozen::{
             freeze_body, new_dock_is_kept, snapshot_sectors, thaw_record, DockPolicy, FrozenBody,
             FrozenBodyType, FrozenDockHelm, FrozenDockedShip, FrozenSector, FrozenSectors,
-            FrozenStationDock, PreparedFrozenBody, SectorSnapshotError, ThawedAfter,
+            FrozenStationDock, PreparedFrozenBody, SectorSnapshotError, ThawedAfter, VisitedSector,
         },
         streaming::{
             desired_sectors, live_sectors, loaded_sectors, sector_spot, CurrentSector,
             PendingSectorShip, PendingSectorStation, ReadySectors, SectorClusterTypes,
             SectorCrossed, SectorFaultOwner, SectorFaults, SectorJob, SectorJobStats,
-            SectorPlanetoids, SectorRoot, SectorSpotFaultType, WorldObserver,
+            SectorPlanetoids, SectorRoot, SectorSpotFaultType, SectorThawed, WorldObserver,
         },
     };
 }
@@ -527,9 +531,11 @@ impl<G: SectorGenerator> WorldConfig<G> {
     }
 }
 
-/// Why a sector refused. Every variant is a REFUSAL BEFORE MATERIALIZATION:
-/// the generator will not describe a sector it cannot describe correctly, and
-/// the streaming loop will not spawn into a world it cannot read.
+/// Why a sector refused. Every variant but [`Self::AssetFile`] is a REFUSAL
+/// BEFORE MATERIALIZATION: the generator will not describe a sector it cannot
+/// describe correctly, and the streaming loop will not spawn into a world it
+/// cannot read. [`Self::AssetFile`] comes after: the owner of a thawed record
+/// ([`SectorThawed`]) reports an asset its bodies name that did not load.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SectorFault {
     /// A dial cannot describe a sector.
@@ -615,6 +621,18 @@ pub enum SectorFault {
     /// There is not exactly one [`WorldObserver`]. Streaming has no centre to
     /// stream around, and guessing one silently moves the world.
     AbsentObserver,
+    /// An asset file a thawed record names did not load: the file, a label
+    /// in it, or a dependency of it. The cell is live already; the owner that
+    /// loads the record's paths reports this, and nothing in the cell shows
+    /// the asset.
+    AssetFile {
+        /// The asset path, as the record wrote it.
+        path: String,
+        /// The body of the record that names it.
+        holder: String,
+        /// Why it did not load.
+        cause: String,
+    },
 }
 
 impl std::fmt::Display for SectorFault {
@@ -659,6 +677,14 @@ impl std::fmt::Display for SectorFault {
             Self::AbsentObserver => write!(
                 formatter,
                 "there is not exactly one WorldObserver to stream around"
+            ),
+            Self::AssetFile {
+                path,
+                holder,
+                cause,
+            } => write!(
+                formatter,
+                "the asset file '{path}' of {holder} did not load: {cause}"
             ),
         }
     }
@@ -789,6 +815,7 @@ impl<G: SectorGenerator> Plugin for NovaWorldPlugin<G> {
         // with no loader still runs the stage.
         app.init_resource::<NovaEventWorld>();
         app.add_message::<SectorCrossed>();
+        app.add_message::<SectorThawed>();
         app.add_observer(crate::streaming::rename_dead_generated_station);
         // `ClearedConfig` holds a `Tick` in a plain field, which bevy's
         // periodic tick sweep cannot reach on its own. Without this the

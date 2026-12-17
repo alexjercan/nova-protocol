@@ -36,7 +36,8 @@ use nova_scenario::prelude::{
 };
 use nova_ship::prelude::{thaw_round, FrozenRound, GameSections, RoundSourceType};
 use nova_world::prelude::{
-    CurrentSector, SectorCoord, SectorFault, SectorFaults, SectorRoot, WorldConfig,
+    CurrentSector, SectorClusterTypes, SectorCoord, SectorFault, SectorFaults, SectorPlanetoids,
+    SectorRoot, WorldConfig,
 };
 use nova_world_base::{
     prelude::{
@@ -562,7 +563,14 @@ fn a_load_that_cannot_fill_its_window_is_refused_and_releases_the_clocks() {
         active_radius: 0,
         ..armed_config.clone()
     });
-    let root4 = app.world_mut().spawn(SectorRoot(SectorCoord::ORIGIN)).id();
+    let root4 = app
+        .world_mut()
+        .spawn((
+            SectorRoot(SectorCoord::ORIGIN),
+            SectorClusterTypes(Vec::new()),
+            SectorPlanetoids(Vec::new()),
+        ))
+        .id();
     app.update();
     update_until(&mut app, "the Load to hand the world back", |app| {
         !app.world()
@@ -824,7 +832,11 @@ fn a_load_that_cannot_fill_its_window_is_refused_and_releases_the_clocks() {
         active_radius: 0,
         ..armed_config
     });
-    app.world_mut().spawn(SectorRoot(SectorCoord::ORIGIN));
+    app.world_mut().spawn((
+        SectorRoot(SectorCoord::ORIGIN),
+        SectorClusterTypes(Vec::new()),
+        SectorPlanetoids(Vec::new()),
+    ));
     app.update();
     update_until(
         &mut app,

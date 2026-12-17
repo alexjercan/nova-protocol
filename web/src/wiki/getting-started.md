@@ -77,17 +77,16 @@ The Load screen lists every world folder, with the start role each world began a
 | Reason | Tag |
 | --- | --- |
 | Another game has it open | `LOCKED` |
-| Saved by another game release or a development build | `FORMAT` |
-| Saved with other content | `CATALOG` |
+| Saved under a save schema other than `v1`, such as a v0.18.0 save | `FORMAT` |
 | The scenario the save names is not in this game's content | `SCENARIO` |
 | The start role the save names is not in this game's content | `ROLE` |
 | Save file missing, corrupt or of another generation | `UNREADABLE` |
-| The saved state holds an item this game's content does not define | `UNREADABLE` |
+| The saved state names an id or asset file this game's content does not hold | `MISSING` |
 | A file operation failed | `IO` |
 | The sectors or transients did not come back in time | `UNRESTORED` |
-| A saved reference matches two live bodies, or a saved style is not in this game's content | `UNRESTORED`, at once |
+| A saved reference matches two live bodies, or a saved asset file does not load | `UNRESTORED`, at once |
 
-The content check runs first. A world saved with a mod item whose mod is now off or changed shows `CATALOG`, not `UNREADABLE`.
+Changed content does not refuse a world. A world saved with a mod that is now off or changed loads while every id and asset file it names still resolves; otherwise its details show `MISSING`.
 
 ### Deleting a world
 

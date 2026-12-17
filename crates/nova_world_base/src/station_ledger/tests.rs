@@ -1533,7 +1533,7 @@ pub(crate) fn frozen_cell(
         })
         .collect();
     ron::from_str(&format!(
-        "{{{}: Visited([{}])}}",
+        "{{{}: Visited((cluster_types: [], planets: [], bodies: [{}]))}}",
         ron::to_string(&SectorCoord::new(4, 0, 0)).unwrap(),
         bodies.join(", ")
     ))

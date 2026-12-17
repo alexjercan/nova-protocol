@@ -118,6 +118,7 @@ use nova_ship::prelude::{
     HullEnvelopeRadius, ShipDesignSections, ShipHelmOrder, ShipOrderDirective,
     ShipOrderHelmAuthority, ShipOrderReported, ShipOrderReports,
 };
+use nova_world::prelude::{FrozenSectors, PendingSectorShip};
 
 #[cfg(doc)]
 use crate::station_ledger::{StationLedgerCommand, WorkerRecord};
@@ -1402,8 +1403,6 @@ fn unload(
 /// new station's books, even when a worker was temporarily hired.
 pub(crate) fn release_refurbished_station_workers(world: &mut World, station: &GeneratedBodyId) {
     use nova_gameplay::prelude::{Allegiance, CivilizationRelations, HireContract};
-    use nova_world::prelude::FrozenSectors;
-
     let workers: Vec<_> = world
         .query::<(Entity, &StationAssignment, Option<&TraderMarket>)>()
         .iter(world)
@@ -1436,6 +1435,9 @@ pub(crate) fn release_refurbished_station_workers(world: &mut World, station: &G
             hull.insert(Allegiance::Neutral);
         }
     }
+    for mut ship in world.query::<&mut PendingSectorShip>().iter_mut(world) {
+        ship.release(station);
+    }
     if let Some(mut frozen) = world.get_resource_mut::<FrozenSectors>() {
         frozen.release_station_workers(station);
     }
@@ -1443,8 +1445,10 @@ pub(crate) fn release_refurbished_station_workers(world: &mut World, station: &G
 
 /// Drop the assignment of every live worker of a station on the station's
 /// `ondestroyed`: the worker stays in the world as an ordinary generated
-/// ship. A neutralized station stays, and the driver unassigns its workers
-/// by its marker.
+/// ship. A ship held back from spawning, live or in a frozen record, is
+/// released too, so it spawns as no station's worker. A worker that stands
+/// frozen keeps its assignment. A neutralized station stays, and the driver
+/// unassigns its workers by its marker.
 pub(crate) fn unassign_workers_on_loss(
     event: On<GameEvent>,
     mut commands: Commands,
@@ -1454,6 +1458,8 @@ pub(crate) fn unassign_workers_on_loss(
         &StationAssignment,
         Option<&ShipHelmOrder>,
     )>,
+    mut held: Query<&mut PendingSectorShip>,
+    frozen: Option<ResMut<FrozenSectors>>,
 ) {
     if event.name() != OnDestroyedEvent::name() {
         return;
@@ -1461,6 +1467,16 @@ pub(crate) fn unassign_workers_on_loss(
     let Some(subject) = event_subject(&event) else {
         return;
     };
+    // A destroyed body with no generated id, as a scripted station, has no
+    // generated worker to hold.
+    if let Ok(station) = subject.parse::<GeneratedBodyId>() {
+        for mut ship in &mut held {
+            ship.release(&station);
+        }
+        if let Some(mut frozen) = frozen {
+            frozen.release_held_workers(&station);
+        }
+    }
     for (worker, id, assignment, order) in &workers {
         if assignment.station.to_string() != subject {
             continue;

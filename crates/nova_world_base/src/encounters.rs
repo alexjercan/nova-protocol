@@ -2647,7 +2647,9 @@ mod tests {
         let entries: Vec<String> = ids
             .iter()
             .map(|id| {
-                let body = nova_world::prelude::FrozenBodyType::PendingShip { id: id.to_string() };
+                let body = nova_world::prelude::FrozenBodyType::PendingShip(Box::new(
+                    crate::test_support::held_ship((*id).clone()),
+                ));
                 format!(
                     "(id: Some({}), name: None, transform: {transform}, visibility: None, \
                      motion: None, body: {}, frozen_at: 0.0)",
@@ -2657,7 +2659,7 @@ mod tests {
             })
             .collect();
         ron::from_str(&format!(
-            "{{{}: Visited([{}])}}",
+            "{{{}: Visited((cluster_types: [], planets: [], bodies: [{}]))}}",
             ron::to_string(&SectorCoord::new(9, 0, 0)).unwrap(),
             entries.join(", ")
         ))

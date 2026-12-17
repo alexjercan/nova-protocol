@@ -61,7 +61,7 @@ use nova_ship::prelude::{
 };
 use nova_world::{
     prelude::{CurrentSector, FrozenBodyType, FrozenSectors, SectorCoord, WorldClock, WorldConfig},
-    SectorRoot,
+    SectorClusterTypes, SectorPlanetoids, SectorRoot,
 };
 
 use super::{
@@ -117,10 +117,19 @@ fn free_flight() -> SavedControls {
 
 /// A loaded catalog of digest `digest` from the base game and one mod.
 fn catalog(digest: u64) -> LoadedSectionPacks {
+    // `base` holds the hull a held body's descriptor names.
     let pack = |id: &str| LoadedSectionPack {
         id: id.to_string(),
         dependencies: Vec::new(),
-        sections: Vec::new(),
+        sections: if id == "base" {
+            vec![crate::ship_layout::fixture::cube(
+                crate::test_support::HELD_HULL_SECTION,
+                100.0,
+                0.0,
+            )]
+        } else {
+            Vec::new()
+        },
     };
     LoadedSectionPacks {
         packs: vec![pack("base"), pack("extra_hulls")],
@@ -345,16 +354,13 @@ fn saved_scenario() -> SavedScenario {
     }
 }
 
-/// The header of generation `generation` of the world `name`, saved with the
-/// catalog `catalog(7)`.
+/// The header of generation `generation` of the world `name`.
 fn header(name: &str, generation: u64) -> WorldSaveHeader {
     WorldSaveHeader {
         format: WORLD_SAVE_VERSION.to_string(),
         name: name.to_string(),
         seed: 42,
         role: FIXTURE_ROLE_ID.into(),
-        catalog: 7,
-        mods: vec!["base".to_string(), "extra_hulls".to_string()],
         game_version: "0.0.0-test".to_string(),
         saved_at_unix: 1_700_000_000,
         generation,
@@ -721,33 +727,31 @@ fn a_world_another_game_holds_open_is_refused() {
     assert!(open_world(root.path(), "held", &content(7)).is_ok());
 }
 
-/// The list shows every folder with the reason it cannot load: another
-/// catalog with the mods it was saved with, a numbered pre-release format,
-/// another release, a missing header, and a folder no world name gives. Open
-/// refuses the same headers and leaves their files as they were.
+/// The Load list shows why each world cannot load: a header with a schema
+/// tag other than `v1` refuses as another format by its tag, before its
+/// layout is read, whether a release tag such as `v0.18.0` or a development
+/// tag such as `v0.19.0`. A header whose tag is no string, or that has no
+/// tag, is bad data. Changed content is no refusal: a world opens under a
+/// catalog of another digest. Open refuses the same headers and leaves their
+/// files as they were.
 #[test]
 fn the_list_shows_why_each_refused_world_cannot_load() {
     let root = tempfile::tempdir().unwrap();
-    for name in ["Good", "Old Format", "Other Release"] {
+    for name in ["Good", "Numbered", "Released", "Development"] {
         let (folder, _lock) = create_world(root.path(), name).unwrap();
         write_world(&folder, &header(name, 1), &state(1, 750)).unwrap();
     }
-    // A development save before saves named their release, with a field
-    // this build does not know.
-    let old = root.path().join("old-format").join("world.ron");
-    let text = std::fs::read_to_string(&old).unwrap().replacen(
-        "format: \"v0.19.0\",",
-        "format: 30, weather: \"rain\",",
-        1,
-    );
-    std::fs::write(&old, text).unwrap();
-    let other = root.path().join("other-release").join("world.ron");
-    let text = std::fs::read_to_string(&other).unwrap().replacen(
-        "format: \"v0.19.0\",",
-        "format: \"v0.17.0\",",
-        1,
-    );
-    std::fs::write(&other, text).unwrap();
+    let retag = |slug: &str, tag: &str| {
+        let path = root.path().join(slug).join("world.ron");
+        let text = std::fs::read_to_string(&path)
+            .unwrap()
+            .replacen("format: \"v1\",", tag, 1);
+        std::fs::write(&path, text).unwrap();
+    };
+    // A numbered tag, with a field this build does not know.
+    retag("numbered", "format: 30, weather: \"rain\",");
+    retag("released", "format: \"v0.18.0\",");
+    retag("development", "format: \"v0.19.0\",");
     let refused_bytes = |slug: &str| -> Vec<(String, Vec<u8>)> {
         let folder = root.path().join(slug);
         files(&folder)
@@ -758,11 +762,12 @@ fn the_list_shows_why_each_refused_world_cannot_load() {
             })
             .collect()
     };
-    let before = [refused_bytes("old-format"), refused_bytes("other-release")];
+    let refused = ["development", "numbered", "released"];
+    let before = refused.map(refused_bytes);
     drop(create_world(root.path(), "Empty").unwrap());
     std::fs::create_dir(root.path().join("Hand Made")).unwrap();
 
-    let listed = list_worlds(root.path(), &catalog(8), &roles()).unwrap();
+    let listed = list_worlds(root.path(), &roles()).unwrap();
     let shown: Vec<(&str, Result<&str, &WorldRefusal>)> = listed
         .iter()
         .map(|listing| {
@@ -772,69 +777,65 @@ fn the_list_shows_why_each_refused_world_cannot_load() {
             )
         })
         .collect();
-    assert_eq!(shown.len(), 5);
+    assert_eq!(shown.len(), 6);
     assert_eq!(shown[0].0, "Hand Made");
     assert!(matches!(shown[0].1, Err(WorldRefusal::InvalidName(_))));
-    assert_eq!(shown[1].0, "empty");
-    assert!(matches!(shown[1].1, Err(WorldRefusal::Unreadable(_))));
     assert_eq!(
-        shown[2],
+        shown[1],
         (
-            "good",
-            Err(&WorldRefusal::Catalog {
-                saved: 7,
-                loaded: 8,
-                saved_mods: vec!["base".to_string(), "extra_hulls".to_string()],
-            })
-        )
-    );
-    assert_eq!(
-        shown[3],
-        (
-            "old-format",
+            "development",
             Err(&WorldRefusal::Format {
-                found: "30".to_string()
+                found: "v0.19.0".to_string()
             })
         )
     );
+    assert_eq!(shown[2].0, "empty");
+    assert!(matches!(shown[2].1, Err(WorldRefusal::Unreadable(_))));
+    assert_eq!(shown[3], ("good", Ok("Good")));
+    assert_eq!(shown[4].0, "numbered");
+    assert!(
+        matches!(shown[4].1, Err(WorldRefusal::Unreadable(reason)) if reason.starts_with("world.ron: ")),
+        "{:?}",
+        shown[4].1
+    );
     assert_eq!(
-        shown[4],
+        shown[5],
         (
-            "other-release",
+            "released",
             Err(&WorldRefusal::Format {
-                found: "v0.17.0".to_string()
+                found: "v0.18.0".to_string()
             })
         )
     );
     assert_eq!(
-        shown[3].1.unwrap_err().to_string(),
-        "save format 30; this build reads v0.19.0"
+        shown[5].1.unwrap_err().to_string(),
+        "save format v0.18.0; this build reads v1"
     );
 
-    assert!(matches!(
-        open_world(root.path(), "good", &content(8)),
-        Err(WorldRefusal::Catalog { .. })
-    ));
-    for (slug, found) in [("old-format", "30"), ("other-release", "v0.17.0")] {
+    for digest in [7, 8] {
+        let (_, _lock, opened, _) = open_world(root.path(), "good", &content(digest))
+            .unwrap_or_else(|refusal| panic!("the world opens under digest {digest}: {refusal}"));
+        assert_eq!(opened, header("Good", 1));
+    }
+    for (slug, found) in [("development", "v0.19.0"), ("released", "v0.18.0")] {
         assert!(matches!(
             open_world(root.path(), slug, &content(7)),
             Err(WorldRefusal::Format { found: refused }) if refused == found
         ));
     }
-    assert_eq!(
-        [refused_bytes("old-format"), refused_bytes("other-release")],
-        before
-    );
+    assert!(matches!(
+        open_world(root.path(), "numbered", &content(7)),
+        Err(WorldRefusal::Unreadable(_))
+    ));
+    assert_eq!(refused.map(refused_bytes), before);
     assert!(matches!(
         open_world(root.path(), "../good", &content(7)),
         Err(WorldRefusal::InvalidName(_))
     ));
-    let good = list_worlds(root.path(), &catalog(7), &roles()).unwrap();
-    assert_eq!(good[2].header.as_ref().unwrap(), &header("Good", 1));
     // The same header under content with no such start role.
-    let roleless = list_worlds(root.path(), &catalog(7), &GameStartRoles::default()).unwrap();
+    let roleless = list_worlds(root.path(), &GameStartRoles::default()).unwrap();
     assert_eq!(
-        roleless[2].header,
+        roleless[3].header,
         Err(WorldRefusal::Role {
             saved: FIXTURE_ROLE_ID.into()
         })
@@ -846,15 +847,13 @@ fn the_list_shows_why_each_refused_world_cannot_load() {
 #[test]
 fn a_missing_root_lists_nothing_and_an_unreadable_root_is_an_error() {
     let root = tempfile::tempdir().unwrap();
-    assert!(
-        list_worlds(&root.path().join("worlds"), &catalog(7), &roles())
-            .unwrap()
-            .is_empty()
-    );
+    assert!(list_worlds(&root.path().join("worlds"), &roles())
+        .unwrap()
+        .is_empty());
     let file = root.path().join("not-a-folder");
     std::fs::write(&file, "").unwrap();
     assert!(matches!(
-        list_worlds(&file, &catalog(7), &roles()),
+        list_worlds(&file, &roles()),
         Err(WorldRefusal::Io(_))
     ));
 }
@@ -873,8 +872,8 @@ fn a_written_world_opens_as_it_was_saved() {
         ["state.2.ron", "world.lock", "world.ron"]
     );
     let on_disk = |file: &str| std::fs::read_to_string(folder.path.join(file)).unwrap();
-    assert!(on_disk("world.ron").starts_with("(\n    format: \"v0.19.0\",\n"));
-    assert!(on_disk("state.2.ron").starts_with("(format:\"v0.19.0\","));
+    assert!(on_disk("world.ron").starts_with("(\n    format: \"v1\",\n"));
+    assert!(on_disk("state.2.ron").starts_with("(format:\"v1\","));
     drop(lock);
 
     let (opened, _lock, read, saved) = open_world(root.path(), "round-trip", &content(7)).unwrap();
@@ -905,11 +904,10 @@ fn a_state_of_another_release_than_its_header_is_refused() {
     write_world(&folder, &header("Mixed", 1), &state(1, 750)).unwrap();
     drop(lock);
     let path = folder.path.join("state.1.ron");
-    let text = std::fs::read_to_string(&path).unwrap().replacen(
-        "format:\"v0.19.0\"",
-        "format:\"v0.17.0\"",
-        1,
-    );
+    let text =
+        std::fs::read_to_string(&path)
+            .unwrap()
+            .replacen("format:\"v1\"", "format:\"v0.19.0\"", 1);
     std::fs::write(&path, &text).unwrap();
 
     let Err(WorldRefusal::Unreadable(reason)) = open_world(root.path(), "mixed", &content(7))
@@ -918,7 +916,7 @@ fn a_state_of_another_release_than_its_header_is_refused() {
     };
     assert_eq!(
         reason,
-        "state.1.ron is format v0.17.0 generation 1; world.ron names format v0.19.0 generation 1"
+        "state.1.ron is schema v0.19.0 generation 1; world.ron names schema v1 generation 1"
     );
     assert_eq!(std::fs::read_to_string(&path).unwrap(), text);
 }
@@ -1622,7 +1620,11 @@ fn a_load_restores_the_goto_order_locks_and_focus() {
             SpaceshipTargetingSystems.before(super::restore_resumed_transients),
         );
     let mut world = load_in(app, root.path(), digest, &roles());
-    world.spawn(SectorRoot(SectorCoord::ORIGIN));
+    world.spawn((
+        SectorRoot(SectorCoord::ORIGIN),
+        SectorClusterTypes(Vec::new()),
+        SectorPlanetoids(Vec::new()),
+    ));
     frame(&mut world);
     assert!(
         world.contains_resource::<ResumedTransients>(),
@@ -1756,7 +1758,11 @@ fn a_load_restores_a_stop_an_orbit_a_held_velocity_and_a_match() {
         drop(world);
 
         let mut world = load(root.path(), digest);
-        world.spawn(SectorRoot(SectorCoord::ORIGIN));
+        world.spawn((
+            SectorRoot(SectorCoord::ORIGIN),
+            SectorClusterTypes(Vec::new()),
+            SectorPlanetoids(Vec::new()),
+        ));
         let well = spawn_target(&mut world, "well");
         frame(&mut world);
         let player = loaded_player(&mut world);
@@ -1818,7 +1824,11 @@ fn a_load_restores_the_chart_goto_waypoint_with_its_order() {
         drop(world);
 
         let mut world = load(root.path(), digest);
-        world.spawn(SectorRoot(SectorCoord::ORIGIN));
+        world.spawn((
+            SectorRoot(SectorCoord::ORIGIN),
+            SectorClusterTypes(Vec::new()),
+            SectorPlanetoids(Vec::new()),
+        ));
         let live = spawn_target(&mut world, &station_key);
         frame(&mut world);
         let player = loaded_player(&mut world);
@@ -2098,7 +2108,11 @@ fn a_load_restores_the_player_s_dock_and_refuses_one_whose_port_is_taken() {
             let other = world.spawn_empty().id();
             world.entity_mut(tender_port).insert(DockedPort(other));
         }
-        world.spawn(SectorRoot(SectorCoord::ORIGIN));
+        world.spawn((
+            SectorRoot(SectorCoord::ORIGIN),
+            SectorClusterTypes(Vec::new()),
+            SectorPlanetoids(Vec::new()),
+        ));
         frame(&mut world);
         (world, player, player_port, tender, tender_port)
     };
@@ -2233,7 +2247,11 @@ fn a_hull_strip_saved_mid_section_loads_at_the_same_section_and_timer() {
     spawn_port(&mut world, player, "player_port");
     let (tender, _) = spawn_tender(&mut world);
     let hull = spawn_port(&mut world, tender, "tender_hull");
-    world.spawn(SectorRoot(SectorCoord::ORIGIN));
+    world.spawn((
+        SectorRoot(SectorCoord::ORIGIN),
+        SectorClusterTypes(Vec::new()),
+        SectorPlanetoids(Vec::new()),
+    ));
     frame(&mut world);
 
     assert!(
@@ -2336,7 +2354,11 @@ fn a_craft_queue_round_trips_a_save_and_a_station_step_finishes_after_load() {
         .insert((resumed_job, ShipInventory::new(&items(), 100_000, [])));
     spawn_port(&mut world, player, "player_port");
     let (tender, _) = spawn_tender(&mut world);
-    world.spawn(SectorRoot(SectorCoord::ORIGIN));
+    world.spawn((
+        SectorRoot(SectorCoord::ORIGIN),
+        SectorClusterTypes(Vec::new()),
+        SectorPlanetoids(Vec::new()),
+    ));
     frame(&mut world);
     assert!(
         world.get::<DockedShip>(player).is_some(),
@@ -3014,32 +3036,31 @@ fn a_pending_station_visit_resumes_and_a_bad_station_clock_or_layout_is_refused(
         let entries: Vec<String> = bodies
             .iter()
             .map(|body| {
-                let (FrozenBodyType::PendingShip { id } | FrozenBodyType::PendingStation { id }) =
-                    body
-                else {
-                    unreachable!("the fixture holds bodies back only");
+                let id = match body {
+                    FrozenBodyType::PendingShip(ship) => ship.id.to_string(),
+                    FrozenBodyType::PendingStation(station) => station.id.to_string(),
+                    _ => unreachable!("the fixture holds bodies back only"),
                 };
                 format!(
                     "(id: Some({}), name: None, transform: {transform}, visibility: None, \
                      motion: None, body: {}, frozen_at: 0.0)",
-                    ron::to_string(id).unwrap(),
+                    ron::to_string(&id).unwrap(),
                     ron::to_string(body).unwrap()
                 )
             })
             .collect();
         ron::from_str(&format!(
-            "{{{}: Visited([{}])}}",
+            "{{{}: Visited((cluster_types: [], planets: [], bodies: [{}]))}}",
             ron::to_string(&coord).unwrap(),
             entries.join(", ")
         ))
         .unwrap()
     };
-    let held_ship = FrozenBodyType::PendingShip {
-        id: ship.to_string(),
-    };
-    let held_station = FrozenBodyType::PendingStation {
-        id: station.to_string(),
-    };
+    let held_ship =
+        FrozenBodyType::PendingShip(Box::new(crate::test_support::held_ship(ship.clone())));
+    let held_station = FrozenBodyType::PendingStation(Box::new(crate::test_support::held_station(
+        station.clone(),
+    )));
     let saved = |generation: u64, bodies: &[FrozenBodyType], play_seconds: f64| WorldSaveState {
         sectors: ledger(bodies),
         station_visits: station_visits.clone(),
@@ -3166,7 +3187,9 @@ fn a_pending_hail_offer_and_its_live_encounter_resume_and_a_bad_record_is_refuse
         let entries: Vec<String> = ids
             .iter()
             .map(|id| {
-                let body = FrozenBodyType::PendingShip { id: id.to_string() };
+                let body = FrozenBodyType::PendingShip(Box::new(crate::test_support::held_ship(
+                    (*id).clone(),
+                )));
                 format!(
                     "(id: Some({}), name: None, transform: {transform}, visibility: None, \
                      motion: None, body: {}, frozen_at: 0.0)",
@@ -3176,7 +3199,7 @@ fn a_pending_hail_offer_and_its_live_encounter_resume_and_a_bad_record_is_refuse
             })
             .collect();
         ron::from_str(&format!(
-            "{{{}: Visited([{}])}}",
+            "{{{}: Visited((cluster_types: [], planets: [], bodies: [{}]))}}",
             ron::to_string(&coord).unwrap(),
             entries.join(", ")
         ))
@@ -3298,7 +3321,13 @@ fn a_save_in_a_fight_keeps_the_raider_that_stands_and_not_the_one_destroyed() {
         kind: EncounterType::Ambush(nova_gameplay::prelude::EncounterSpawnOverrides::default()),
     }]);
     world.insert_resource(designs_.clone());
-    let cell = world.spawn(SectorRoot(SectorCoord::ORIGIN)).id();
+    let cell = world
+        .spawn((
+            SectorRoot(SectorCoord::ORIGIN),
+            SectorClusterTypes(Vec::new()),
+            SectorPlanetoids(Vec::new()),
+        ))
+        .id();
     let raiders =
         [0, 1].map(|index| GeneratedBodyId::new(SectorCoord::ORIGIN, "encounter_0_raider", index));
     let [destroyed, _standing] = [&raiders[0], &raiders[1]].map(|id| {
@@ -3417,7 +3446,13 @@ fn a_job_s_own_wreck_and_raider_ride_the_save_and_load_with_their_jobs() {
         .find(|job| matches!(job.kind, JobType::Bounty { .. }))
         .expect("the raid mix posts a neutralize")
         .clone();
-    let cell = world.spawn(SectorRoot(SectorCoord::ORIGIN)).id();
+    let cell = world
+        .spawn((
+            SectorRoot(SectorCoord::ORIGIN),
+            SectorClusterTypes(Vec::new()),
+            SectorPlanetoids(Vec::new()),
+        ))
+        .id();
     let mut targets = Vec::new();
     for (job, at) in [(&recover, 900.0), (&neutralize, -1_100.0)] {
         assert!(job.spawns_target(), "'{}' names its own target", job.id);
@@ -4036,7 +4071,13 @@ fn a_recovery_s_taken_count_is_saved_and_a_load_restores_it_exactly() {
         })
         .find(|job| matches!(job.kind, JobType::Salvage { .. }))
         .expect("the raid mix posts a recovery");
-    let cell = world.spawn(SectorRoot(SectorCoord::ORIGIN)).id();
+    let cell = world
+        .spawn((
+            SectorRoot(SectorCoord::ORIGIN),
+            SectorClusterTypes(Vec::new()),
+            SectorPlanetoids(Vec::new()),
+        ))
+        .id();
     let wreck = recover.spawned_bodies()[0].clone();
     world
         .spawn((
@@ -4083,7 +4124,11 @@ fn a_recovery_s_taken_count_is_saved_and_a_load_restores_it_exactly() {
         "the Load restores the taken count exactly"
     );
     // The resume holds the saved cell's transients until its root stands.
-    world.spawn(SectorRoot(SectorCoord::ORIGIN));
+    world.spawn((
+        SectorRoot(SectorCoord::ORIGIN),
+        SectorClusterTypes(Vec::new()),
+        SectorPlanetoids(Vec::new()),
+    ));
     frame(&mut world);
     let digest = leave_and_save(&mut world);
     drop(world);
@@ -4406,7 +4451,19 @@ fn load_as(root: &Path, digest: u64, roles: &GameStartRoles) -> World {
 
 /// [`load`] in `app`, which may hold the systems a test runs beside the
 /// restore.
-fn load_in(mut app: App, root: &Path, digest: u64, roles: &GameStartRoles) -> World {
+fn load_in(app: App, root: &Path, digest: u64, roles: &GameStartRoles) -> World {
+    load_edited_in(app, root, digest, roles, |_| {})
+}
+
+/// [`load_in`], with `edit` applied to the state the open read before the
+/// world resumes it: a state the read accepts, then changed in memory.
+fn load_edited_in(
+    mut app: App,
+    root: &Path,
+    digest: u64,
+    roles: &GameStartRoles,
+    edit: impl FnOnce(&mut WorldSaveState),
+) -> World {
     app.add_plugins(crate::test_support::WorldSaveTestPlugin);
     let mut world = std::mem::take(app.world_mut());
     crate::test_support::arm_save_fixture(&mut world);
@@ -4423,6 +4480,8 @@ fn load_in(mut app: App, root: &Path, digest: u64, roles: &GameStartRoles) -> Wo
         },
     )
     .unwrap();
+    let mut state = state;
+    edit(&mut state);
     resume_world(&mut world, folder, lock, &header, state);
     world.insert_resource(config);
     restore_resumed_world(&mut world);
@@ -4527,7 +4586,11 @@ fn a_load_holds_the_world_until_every_saved_sector_is_live() {
     );
 
     // One live sector for one desired, but not the desired one.
-    world.spawn(SectorRoot(SectorCoord::ORIGIN.offset(1, 0, 0)));
+    world.spawn((
+        SectorRoot(SectorCoord::ORIGIN.offset(1, 0, 0)),
+        SectorClusterTypes(Vec::new()),
+        SectorPlanetoids(Vec::new()),
+    ));
     frame(&mut world);
     assert!(
         held(&world),
@@ -4535,7 +4598,11 @@ fn a_load_holds_the_world_until_every_saved_sector_is_live() {
     );
     assert!(rounds(&mut world).is_empty());
 
-    world.spawn(SectorRoot(SectorCoord::ORIGIN));
+    world.spawn((
+        SectorRoot(SectorCoord::ORIGIN),
+        SectorClusterTypes(Vec::new()),
+        SectorPlanetoids(Vec::new()),
+    ));
     frame(&mut world);
     assert!(!held(&world), "the clocks run once the window is live");
     assert!(world.get_resource::<WorldResumeProgress>().is_none());
@@ -4586,7 +4653,11 @@ fn a_load_saves_nothing_until_its_transients_are_back() {
     assert_eq!(files(&folder), ["state.1.ron", "world.lock", "world.ron"]);
     assert_eq!(std::fs::read(folder.join("state.1.ron")).unwrap(), saved);
 
-    world.spawn(SectorRoot(SectorCoord::ORIGIN));
+    world.spawn((
+        SectorRoot(SectorCoord::ORIGIN),
+        SectorClusterTypes(Vec::new()),
+        SectorPlanetoids(Vec::new()),
+    ));
     run_until_idle(&mut world);
     assert_eq!(
         world.resource::<WorldSaveSession>().status(),
@@ -4865,7 +4936,11 @@ fn a_raking_slug_saved_mid_body_loads_with_its_clock_armed_and_charged_sets() {
     let mut world = load(root.path(), digest);
     let player = loaded_player(&mut world);
     let [hull, _, second_plate] = spawn_rake_hull(&mut world, player);
-    world.spawn(SectorRoot(SectorCoord::ORIGIN));
+    world.spawn((
+        SectorRoot(SectorCoord::ORIGIN),
+        SectorClusterTypes(Vec::new()),
+        SectorPlanetoids(Vec::new()),
+    ));
     frame(&mut world);
     assert!(
         !world.contains_resource::<ResumedTransients>(),
@@ -4958,7 +5033,11 @@ fn a_resumed_shot_still_belongs_to_its_shooter() {
         .collect();
     saved.sort();
     assert_eq!(saved, ["gone", "gone", "player", "player"]);
-    world.spawn(SectorRoot(SectorCoord::ORIGIN));
+    world.spawn((
+        SectorRoot(SectorCoord::ORIGIN),
+        SectorClusterTypes(Vec::new()),
+        SectorPlanetoids(Vec::new()),
+    ));
     frame(&mut world);
     let player = world
         .query_filtered::<Entity, With<PlayerSpaceshipMarker>>()
@@ -5057,7 +5136,11 @@ fn a_resumed_shot_still_belongs_to_its_shooter() {
                 },
                 body,
             });
-        world.spawn(SectorRoot(SectorCoord::ORIGIN));
+        world.spawn((
+            SectorRoot(SectorCoord::ORIGIN),
+            SectorClusterTypes(Vec::new()),
+            SectorPlanetoids(Vec::new()),
+        ));
         frame(&mut world);
         assert_eq!(
             world
@@ -5156,7 +5239,11 @@ fn a_moving_wreck_and_the_torpedo_tracking_it_come_back_together() {
             LinearVelocity(Vec3::new(1.0, 0.0, 0.0)),
         ))
         .id();
-    world.spawn(SectorRoot(SectorCoord::ORIGIN));
+    world.spawn((
+        SectorRoot(SectorCoord::ORIGIN),
+        SectorClusterTypes(Vec::new()),
+        SectorPlanetoids(Vec::new()),
+    ));
     frame(&mut world);
 
     let [torpedo] = torpedoes(&mut world)[..] else {
@@ -5226,7 +5313,11 @@ fn a_torpedo_tracking_a_torpedo_resumes_on_it() {
         );
     }
 
-    world.spawn(SectorRoot(SectorCoord::ORIGIN));
+    world.spawn((
+        SectorRoot(SectorCoord::ORIGIN),
+        SectorClusterTypes(Vec::new()),
+        SectorPlanetoids(Vec::new()),
+    ));
     frame(&mut world);
 
     let live = torpedoes(&mut world);
@@ -5288,7 +5379,11 @@ fn a_torpedo_tracking_a_torpedo_resumes_on_it() {
         assert_eq!(record.translation, translation);
         assert_eq!(record.linear, linear);
     }
-    world.spawn(SectorRoot(SectorCoord::ORIGIN));
+    world.spawn((
+        SectorRoot(SectorCoord::ORIGIN),
+        SectorClusterTypes(Vec::new()),
+        SectorPlanetoids(Vec::new()),
+    ));
     frame(&mut world);
     let [a] = torpedoes(&mut world)[..] else {
         panic!("A spawns once");
@@ -5397,7 +5492,11 @@ fn a_load_whose_piece_wears_an_unknown_style_or_palette_is_refused() {
             continue;
         }
         let mut world = load(root.path(), 7);
-        world.spawn(SectorRoot(SectorCoord::ORIGIN));
+        world.spawn((
+            SectorRoot(SectorCoord::ORIGIN),
+            SectorClusterTypes(Vec::new()),
+            SectorPlanetoids(Vec::new()),
+        ));
         frame(&mut world);
         assert_eq!(
             world
@@ -5440,7 +5539,7 @@ fn ledger(cells: &[(SectorCoord, &[&str])]) -> FrozenSectors {
                 })
                 .collect();
             format!(
-                "{}: Visited([{}])",
+                "{}: Visited((cluster_types: [], planets: [], bodies: [{}]))",
                 ron::to_string(coord).unwrap(),
                 bodies.join(", ")
             )
@@ -5748,7 +5847,7 @@ fn canister_ledger(cells: &[(SectorCoord, &[u64])]) -> FrozenSectors {
                 })
                 .collect();
             format!(
-                "{}: Visited([{}])",
+                "{}: Visited((cluster_types: [], planets: [], bodies: [{}]))",
                 ron::to_string(coord).unwrap(),
                 bodies.join(", ")
             )
@@ -5905,8 +6004,9 @@ fn ledger_with_item(id: &str, coord: SectorCoord, item: &ItemDesignId) -> Frozen
     let frozen = freeze_ship(&world, ship).expect("a bare ship is settled");
     let transform = ron::to_string(&Transform::IDENTITY).unwrap();
     ron::from_str(&format!(
-        "{{{}: Visited([(id: Some({id:?}), name: None, transform: {transform}, \
-         visibility: None, motion: None, body: Ship({}), frozen_at: 0.0)])}}",
+        "{{{}: Visited((cluster_types: [], planets: [], bodies: [(id: Some({id:?}), name: None, \
+         transform: {transform}, visibility: None, motion: None, body: Ship({}), \
+         frozen_at: 0.0)]))}}",
         ron::to_string(&coord).unwrap(),
         ron::to_string(&frozen).unwrap()
     ))
@@ -5933,8 +6033,9 @@ fn canister_ledger_with_item(coord: SectorCoord, id: u64, item: &ItemDesignId) -
         .id();
     let frozen = freeze_canister(&world, canister).expect("a whole canister");
     ron::from_str(&format!(
-        "{{{}: Visited([(id: None, name: None, transform: {transform}, \
-         visibility: None, motion: None, body: Canister({}), frozen_at: 0.0)])}}",
+        "{{{}: Visited((cluster_types: [], planets: [], bodies: [(id: None, name: None, \
+         transform: {transform}, visibility: None, motion: None, body: Canister({}), \
+         frozen_at: 0.0)]))}}",
         ron::to_string(&coord).unwrap(),
         ron::to_string(&frozen).unwrap()
     ))
@@ -5957,8 +6058,9 @@ fn ledger_holding_at(
 ) -> FrozenSectors {
     let transform = ron::to_string(&Transform::IDENTITY).unwrap();
     ron::from_str(&format!(
-        "{{{}: Visited([(id: {}, name: None, transform: {transform}, visibility: None, \
-         motion: None, body: {}, frozen_at: {})])}}",
+        "{{{}: Visited((cluster_types: [], planets: [], bodies: [(id: {}, name: None, \
+         transform: {transform}, visibility: None, motion: None, body: {}, \
+         frozen_at: {})]))}}",
         ron::to_string(&coord).unwrap(),
         ron::to_string(&id).unwrap(),
         ron::to_string(body).unwrap(),
@@ -6528,7 +6630,7 @@ fn a_kept_ore_on_idle_resumes_and_one_the_catalog_lacks_is_refused_on_open() {
             )
         };
         ron::from_str(&format!(
-            "{{{}: Visited([{}, {}])}}",
+            "{{{}: Visited((cluster_types: [], planets: [], bodies: [{}, {}]))}}",
             ron::to_string(&east).unwrap(),
             entry(&station_id.to_string(), &station),
             entry(&miner_id, &miner)
@@ -7338,7 +7440,7 @@ fn a_saved_field_rebuild_job_is_refused_on_open_and_left_on_disk() {
         panic!("a save with a field rebuild job opened");
     };
     assert!(
-        reason.starts_with("state.1.ron does not match the v0.19.0 layout")
+        reason.starts_with("state.1.ron does not match the v1 layout")
             && reason.contains("FieldRebuild"),
         "{reason}"
     );
@@ -7727,7 +7829,12 @@ fn a_load_restores_a_real_station_dock_through_a_real_physics_tick() {
     // real `SectorRoot` production ties it to a cell with, or the save's
     // retirement path refuses to close the window around it.
     let home_root = world
-        .spawn((SectorRoot(SectorCoord::ORIGIN), Transform::default()))
+        .spawn((
+            SectorRoot(SectorCoord::ORIGIN),
+            Transform::default(),
+            SectorClusterTypes(Vec::new()),
+            SectorPlanetoids(Vec::new()),
+        ))
         .id();
     hull_collider(&mut world, player);
     let player_port = spawn_port(&mut world, player, "player_port");
@@ -7782,7 +7889,12 @@ fn a_load_restores_a_real_station_dock_through_a_real_physics_tick() {
 
     let mut world = load_physics(unfinished_physics_app(), root.path(), digest, &roles());
     let load_root = world
-        .spawn((SectorRoot(SectorCoord::ORIGIN), Transform::default()))
+        .spawn((
+            SectorRoot(SectorCoord::ORIGIN),
+            Transform::default(),
+            SectorClusterTypes(Vec::new()),
+            SectorPlanetoids(Vec::new()),
+        ))
         .id();
     let player = loaded_player(&mut world);
     hull_collider(&mut world, player);
@@ -8265,7 +8377,12 @@ fn preview_and_open_refuse_an_off_window_dock_without_its_required_port() {
     let mut world = std::mem::take(app.world_mut());
 
     let home = world
-        .spawn((SectorRoot(SectorCoord::ORIGIN), Transform::default()))
+        .spawn((
+            SectorRoot(SectorCoord::ORIGIN),
+            Transform::default(),
+            SectorClusterTypes(Vec::new()),
+            SectorPlanetoids(Vec::new()),
+        ))
         .id();
 
     // Nose to nose, well inside the shipped 10 m capture distance, as the
@@ -8727,7 +8844,11 @@ fn a_fleet_escort_s_hold_order_loads_as_it_stood() {
     let [(escort, _)] = thaw_saved_fleet(&mut world, player)[..] else {
         panic!("one escort is saved");
     };
-    world.spawn(SectorRoot(SectorCoord::ORIGIN));
+    world.spawn((
+        SectorRoot(SectorCoord::ORIGIN),
+        SectorClusterTypes(Vec::new()),
+        SectorPlanetoids(Vec::new()),
+    ));
     frame(&mut world);
     let body = world.entity(escort);
     assert_eq!(
@@ -8795,7 +8916,11 @@ fn a_fleet_escort_s_undrained_order_report_loads_queued() {
     let [(escort, _)] = thaw_saved_fleet(&mut world, player)[..] else {
         panic!("one escort is saved");
     };
-    world.spawn(SectorRoot(SectorCoord::ORIGIN));
+    world.spawn((
+        SectorRoot(SectorCoord::ORIGIN),
+        SectorClusterTypes(Vec::new()),
+        SectorPlanetoids(Vec::new()),
+    ));
     frame(&mut world);
     assert_eq!(
         world
@@ -8825,7 +8950,12 @@ fn a_fleet_escort_docked_at_a_station_fails_the_save() {
     world.init_resource::<JointGraph>();
     let home = open_home_books(&mut world);
     let cell = world
-        .spawn((SectorRoot(SectorCoord::ORIGIN), Transform::default()))
+        .spawn((
+            SectorRoot(SectorCoord::ORIGIN),
+            Transform::default(),
+            SectorClusterTypes(Vec::new()),
+            SectorPlanetoids(Vec::new()),
+        ))
         .id();
     let at = Vec3::new(40.0, 0.0, -20.0);
     let (station, station_port) = spawn_owned_station(&mut world, &home, at, cell);
@@ -8985,7 +9115,12 @@ fn a_player_docked_to_a_fleet_escort_loads_docked_through_real_physics() {
     world.insert_resource(config);
     restore_resumed_world(&mut world);
     // The window of the Load: one empty cell.
-    world.spawn((SectorRoot(SectorCoord::ORIGIN), Transform::default()));
+    world.spawn((
+        SectorRoot(SectorCoord::ORIGIN),
+        Transform::default(),
+        SectorClusterTypes(Vec::new()),
+        SectorPlanetoids(Vec::new()),
+    ));
     // The player at its saved pose and motion, as the scenario's player
     // spawn thaws it from the record.
     let player = loaded_player(&mut world);
@@ -9117,7 +9252,11 @@ fn a_fleet_escort_under_a_script_order_saves_and_loads_under_it() {
     let [(escort, _)] = thaw_saved_fleet(&mut world, player)[..] else {
         panic!("one escort is saved");
     };
-    world.spawn(SectorRoot(SectorCoord::ORIGIN));
+    world.spawn((
+        SectorRoot(SectorCoord::ORIGIN),
+        SectorClusterTypes(Vec::new()),
+        SectorPlanetoids(Vec::new()),
+    ));
     frame(&mut world);
     let body = world.entity(escort);
     assert_eq!(
@@ -9274,7 +9413,11 @@ fn music_saved_mid_crossfade_loads_at_the_same_songs_fades_and_places() {
             ..SavedMusic::default()
         },
     );
-    world.spawn(SectorRoot(SectorCoord::ORIGIN));
+    world.spawn((
+        SectorRoot(SectorCoord::ORIGIN),
+        SectorClusterTypes(Vec::new()),
+        SectorPlanetoids(Vec::new()),
+    ));
     frame(&mut world);
     assert!(
         !world.contains_resource::<ResumedTransients>(),
@@ -9407,7 +9550,11 @@ fn save_files(root: &Path) -> Vec<(std::path::PathBuf, Vec<u8>)> {
 
 /// Run the Load of `world` under its cover until it resumes or refuses.
 fn resume_until_settled(world: &mut World) {
-    world.spawn(SectorRoot(SectorCoord::ORIGIN));
+    world.spawn((
+        SectorRoot(SectorCoord::ORIGIN),
+        SectorClusterTypes(Vec::new()),
+        SectorPlanetoids(Vec::new()),
+    ));
     for _ in 0..2_000 {
         frame(world);
         if !world.contains_resource::<ResumedTransients>() {
@@ -9557,7 +9704,11 @@ fn the_hud_eases_spheres_juice_throttle_and_map_codes_load_as_saved() {
     world.spawn(sphere(player));
     world.init_resource::<JuiceThrottle>();
     let minted = world.spawn(MapContactCode("AST-1".to_string())).id();
-    world.spawn(SectorRoot(SectorCoord::ORIGIN));
+    world.spawn((
+        SectorRoot(SectorCoord::ORIGIN),
+        SectorClusterTypes(Vec::new()),
+        SectorPlanetoids(Vec::new()),
+    ));
     frame(&mut world);
 
     let eases: Vec<_> = world
@@ -9642,7 +9793,11 @@ fn the_notice_column_loads_its_lines_in_order_at_their_ages() {
     assert_eq!(first.len(), 3);
 
     let mut world = load(root.path(), digest);
-    world.spawn(SectorRoot(SectorCoord::ORIGIN));
+    world.spawn((
+        SectorRoot(SectorCoord::ORIGIN),
+        SectorClusterTypes(Vec::new()),
+        SectorPlanetoids(Vec::new()),
+    ));
     frame(&mut world);
     assert!(
         world.contains_resource::<ResumedTransients>(),
@@ -9695,7 +9850,11 @@ fn the_ribbon_show_window_loads_with_its_time_left() {
 
     let mut world = load(root.path(), digest);
     world.insert_resource(RibbonShow::world_start());
-    world.spawn(SectorRoot(SectorCoord::ORIGIN));
+    world.spawn((
+        SectorRoot(SectorCoord::ORIGIN),
+        SectorClusterTypes(Vec::new()),
+        SectorPlanetoids(Vec::new()),
+    ));
     frame(&mut world);
     assert!(!world.contains_resource::<ResumedTransients>());
     assert_eq!(
@@ -9739,7 +9898,11 @@ fn a_half_charged_lock_dwell_loads_at_its_fill_on_its_target() {
     let first = format!("{:?}", saved_controls(root.path(), digest).radar);
 
     let mut world = load(root.path(), digest);
-    world.spawn(SectorRoot(SectorCoord::ORIGIN));
+    world.spawn((
+        SectorRoot(SectorCoord::ORIGIN),
+        SectorClusterTypes(Vec::new()),
+        SectorPlanetoids(Vec::new()),
+    ));
     frame(&mut world);
     assert!(
         world.contains_resource::<ResumedTransients>(),
@@ -9872,7 +10035,11 @@ fn a_load_puts_back_the_interface_the_player_left_with_its_pick_on_the_respawned
         drop(world);
 
         let mut world = load_in(App::new(), root.path(), digest, &roles());
-        world.spawn(SectorRoot(SectorCoord::ORIGIN));
+        world.spawn((
+            SectorRoot(SectorCoord::ORIGIN),
+            SectorClusterTypes(Vec::new()),
+            SectorPlanetoids(Vec::new()),
+        ));
         frame(&mut world);
         assert!(
             !world.contains_resource::<ResumedInterface>(),
@@ -10558,10 +10725,12 @@ fn nova_catalog(edit: Option<(&str, &str, &str)>) -> LoadedSectionPacks {
     app.world().resource::<LoadedSectionPacks>().clone()
 }
 
-/// A world saved on a `.nova` catalog opens after a description edit, and is
-/// refused, its files untouched, after a gameplay edit.
+/// A world saved on a `.nova` catalog opens after a gameplay edit that
+/// changes the catalog digest, as after a description edit that does not:
+/// a save holds world state, not the catalog that made it. The open writes
+/// nothing.
 #[test]
-fn load_refuses_a_world_saved_before_a_nova_gameplay_edit_and_not_a_description_edit() {
+fn a_world_opens_after_a_nova_gameplay_edit_of_the_catalog_it_was_saved_on() {
     let saved_on = nova_catalog(None);
     let redescribed = nova_catalog(Some((
         "base/items.nova",
@@ -10575,10 +10744,7 @@ fn load_refuses_a_world_saved_before_a_nova_gameplay_edit_and_not_a_description_
     )));
     let root = tempfile::tempdir().unwrap();
     let (folder, lock) = create_world(root.path(), "Nova").unwrap();
-    let header = WorldSaveHeader {
-        catalog: saved_on.digest.0,
-        ..header("Nova", 1)
-    };
+    let header = header("Nova", 1);
     write_world(&folder, &header, &state(1, 750)).unwrap();
     drop(lock);
     let open = |loaded: &LoadedSectionPacks| {
@@ -10603,15 +10769,439 @@ fn load_refuses_a_world_saved_before_a_nova_gameplay_edit_and_not_a_description_
     };
 
     assert_eq!(redescribed.digest, saved_on.digest);
-    assert_eq!(open(&redescribed).unwrap(), header);
+    assert_ne!(repriced.digest, saved_on.digest);
     let before = bytes();
-    let refusal = WorldRefusal::Catalog {
-        saved: saved_on.digest.0,
-        loaded: repriced.digest.0,
-        saved_mods: header.mods.clone(),
+    assert_eq!(open(&saved_on).unwrap(), header);
+    assert_eq!(open(&redescribed).unwrap(), header);
+    assert_eq!(open(&repriced).unwrap(), header);
+    let listed = list_worlds(root.path(), &roles()).unwrap();
+    assert_eq!(listed[0].header.as_ref().unwrap(), &header);
+    assert_eq!(bytes(), before, "an open does not rewrite the world");
+}
+
+/// A ledger of one visited cell at `coord` whose generation drew `planets`
+/// in an asteroid-rich cluster and that holds `bodies` back, each under its
+/// descriptor's id.
+fn held_ledger(
+    coord: SectorCoord,
+    planets: &[nova_world::prelude::SectorPlanet],
+    bodies: &[FrozenBodyType],
+) -> FrozenSectors {
+    let transform = ron::to_string(&Transform::IDENTITY).unwrap();
+    let bodies: Vec<String> = bodies
+        .iter()
+        .map(|body| {
+            let id = match body {
+                FrozenBodyType::PendingShip(ship) => ship.id.to_string(),
+                FrozenBodyType::PendingStation(station) => station.id.to_string(),
+                _ => unreachable!("the fixture holds bodies back only"),
+            };
+            format!(
+                "(id: Some({}), name: None, transform: {transform}, visibility: None, \
+                 motion: None, body: {}, frozen_at: 0.0)",
+                ron::to_string(&id).unwrap(),
+                ron::to_string(body).unwrap()
+            )
+        })
+        .collect();
+    let planets: Vec<String> = planets
+        .iter()
+        .map(|planet| ron::to_string(planet).unwrap())
+        .collect();
+    ron::from_str(&format!(
+        "{{{}: Visited((cluster_types: [AsteroidRich], planets: [{}], bodies: [{}]))}}",
+        ron::to_string(&coord).unwrap(),
+        planets.join(", "),
+        bodies.join(", ")
+    ))
+    .unwrap()
+}
+
+/// A visited cell's record keeps what generation wrote for it: its cluster
+/// types, its planetoids and the whole descriptor of each ship and station
+/// held back from spawning. A save reads them back as written. A record no
+/// generation writes is refused by preview and open alike, and the save is
+/// left as written: a held station whose design names a catalog prototype, a
+/// planetoid with no name and a worker of a station the save lacks as
+/// invalid; a section, a research node and a market target the loaded
+/// content lacks as missing, by id and holder.
+#[test]
+fn a_held_body_reads_back_as_its_descriptor_and_one_no_generation_writes_is_refused() {
+    use nova_gameplay::prelude::{StationAssignment, WorkerRunType};
+    use nova_scenario::prelude::{PlanetConfig, PlanetType, StationDesignSource};
+    use nova_world::prelude::SectorPlanet;
+
+    let root = tempfile::tempdir().unwrap();
+    let coord = SectorCoord::new(3, 0, 0);
+    let station_id = GeneratedBodyId::new(coord, "cluster_3_0_0_station", 0);
+    let ship_id = GeneratedBodyId::new(coord, "cluster_3_0_0_hull", 0);
+    let planet = SectorPlanet {
+        id: GeneratedBodyId::new(coord, "planet", 0),
+        position: Meters3::ZERO,
+        name: "Home I".to_string(),
+        config: PlanetConfig::new(
+            PlanetType::BarrenRock,
+            nova_events::prelude::Meters(800.0),
+            3,
+            5.0,
+        ),
     };
-    assert_eq!(open(&repriced).unwrap_err(), refusal);
-    let listed = list_worlds(root.path(), &repriced, &roles()).unwrap();
-    assert_eq!(listed[0].header.as_ref().unwrap_err(), &refusal);
-    assert_eq!(bytes(), before, "a refused load does not rewrite the world");
+    let station = crate::test_support::held_station(station_id.clone());
+    let mut ship = crate::test_support::held_ship(ship_id.clone());
+    ship.assignment = Some(StationAssignment {
+        station: station_id.clone(),
+        run: WorkerRunType::Trade,
+    });
+    let saved = |generation: u64,
+                 planet: &SectorPlanet,
+                 ship: &nova_world::prelude::SectorShip,
+                 station: &nova_world::prelude::SectorStation| WorldSaveState {
+        sectors: held_ledger(
+            coord,
+            std::slice::from_ref(planet),
+            &[
+                FrozenBodyType::PendingShip(Box::new(ship.clone())),
+                FrozenBodyType::PendingStation(Box::new(station.clone())),
+            ],
+        ),
+        ..state(generation, 750)
+    };
+    let invalid = |result: Result<(), WorldRefusal>, cause: &str| match result {
+        Err(WorldRefusal::Unreadable(reason)) => assert!(
+            reason.contains(cause),
+            "refused for '{cause}', not: {reason}"
+        ),
+        other => panic!("refused as unreadable for '{cause}', not: {other:?}"),
+    };
+    let missing = |family, id: &str, holder: &str| {
+        Err(WorldRefusal::Reference(UnresolvedReference {
+            family,
+            id: id.to_string(),
+            holder: holder.to_string(),
+        }))
+    };
+
+    let whole = saved(1, &planet, &ship, &station);
+    assert_eq!(read_refs(root.path(), &whole, &content(7)), Ok(()));
+    let (_, _, _, opened) = open_world(root.path(), "refs", &content(7)).unwrap();
+    assert_eq!(
+        ron::to_string(&opened.sectors).unwrap(),
+        ron::to_string(&whole.sectors).unwrap(),
+        "the record reads back as written: cluster types, planetoid and descriptors"
+    );
+
+    let mut prototype = station.clone();
+    prototype.spawn.design = StationDesignSource::Prototype("base/ring".into());
+    invalid(
+        read_refs(
+            root.path(),
+            &saved(2, &planet, &ship, &prototype),
+            &content(7),
+        ),
+        "the catalog design 'base/ring', not an inline design",
+    );
+    let blank = SectorPlanet {
+        name: String::new(),
+        ..planet.clone()
+    };
+    invalid(
+        read_refs(root.path(), &saved(3, &blank, &ship, &station), &content(7)),
+        "a planetoid of sector",
+    );
+    let mut stray = ship.clone();
+    stray.assignment = Some(StationAssignment {
+        station: GeneratedBodyId::new(coord, "cluster_3_0_0_station", 9),
+        run: WorkerRunType::Trade,
+    });
+    invalid(
+        read_refs(
+            root.path(),
+            &saved(4, &planet, &stray, &station),
+            &content(7),
+        ),
+        "which is no saved station",
+    );
+
+    let mut no_hull = content(7);
+    no_hull.packs.packs[0].sections.clear();
+    assert_eq!(
+        read_refs(root.path(), &saved(5, &planet, &ship, &station), &no_hull),
+        missing(
+            SavedReferenceType::SectionPrototype,
+            crate::test_support::HELD_HULL_SECTION,
+            &format!("section 'hull' of '{ship_id}'"),
+        )
+    );
+    let mut unknown_node = station.clone();
+    if let StationDesignSource::Inline(design) = &mut unknown_node.spawn.design {
+        design.research.push("gone/node".into());
+    }
+    assert_eq!(
+        read_refs(
+            root.path(),
+            &saved(6, &planet, &ship, &unknown_node),
+            &content(7)
+        ),
+        missing(
+            SavedReferenceType::ResearchNode,
+            "gone/node",
+            &format!("the station '{station_id}'"),
+        )
+    );
+    let mut gone_target = ship.clone();
+    gone_target
+        .market
+        .as_mut()
+        .unwrap()
+        .target
+        .insert("gone/Item".into(), 3);
+    assert_eq!(
+        read_refs(
+            root.path(),
+            &saved(7, &planet, &gone_target, &station),
+            &content(7)
+        ),
+        missing(
+            SavedReferenceType::Item,
+            "gone/Item",
+            &format!("'{ship_id}'")
+        )
+    );
+}
+
+/// A 1x1 PNG.
+const DOT_PNG: [u8; 70] = [
+    137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0,
+    0, 0, 31, 21, 196, 137, 0, 0, 0, 13, 73, 68, 65, 84, 120, 218, 99, 100, 96, 248, 95, 15, 0, 2,
+    135, 1, 128, 235, 71, 186, 146, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130,
+];
+
+/// An app that loads images as the game does, from a memory asset folder:
+/// `icons/dot.png` decodes and `icons/garbage.png` does not.
+fn image_app() -> App {
+    use bevy::asset::io::{
+        memory::{Dir, MemoryAssetReader},
+        AssetSourceBuilder, AssetSourceId,
+    };
+    let folder = Dir::default();
+    folder.insert_asset(Path::new("icons/dot.png"), DOT_PNG.to_vec());
+    folder.insert_asset(Path::new("icons/garbage.png"), b"not a png".to_vec());
+    let mut app = App::new();
+    app.register_asset_source(
+        AssetSourceId::Default,
+        AssetSourceBuilder::new(move || {
+            Box::new(MemoryAssetReader {
+                root: folder.clone(),
+            })
+        }),
+    )
+    .add_plugins((TaskPoolPlugin::default(), AssetPlugin::default()))
+    .init_asset::<Image>()
+    .register_asset_loader(bevy::image::ImageLoader::new(
+        bevy::image::CompressedImageFormats::NONE,
+    ));
+    app
+}
+
+/// Whether the asset at `path` and everything it depends on loaded.
+fn path_loaded(world: &World, path: &str) -> bool {
+    let server = world.resource::<AssetServer>();
+    server
+        .get_handle_untyped(path.to_string())
+        .is_some_and(|handle| server.is_loaded_with_dependencies(&handle))
+}
+
+/// A story line that shows `icon`.
+fn story_icon(icon: &str) -> nova_scenario::prelude::NarrativeCueActionConfig {
+    nova_scenario::prelude::NarrativeCueActionConfig {
+        speaker: "Alpha".to_string(),
+        text: "Hold.".to_string(),
+        dwell: None,
+        icon: Some(icon.into()),
+        accent: nova_gameplay::prelude::default_comms_accent(),
+    }
+}
+
+/// An asset file the resumed world shows on its first frame outside the
+/// cells' records, here a story icon, holds the Load's cover until it
+/// loaded whole. One that cannot load refuses the Load through the Load's
+/// own refusal by path, holder and cause, before the time limit: the attempt
+/// lets go of the world and its clocks, nothing is saved over the save, and
+/// the save stays as written.
+#[test]
+fn a_first_frame_asset_file_that_does_not_load_refuses_the_load_under_cover() {
+    for (icon, refused) in [("icons/garbage.png", true), ("icons/dot.png", false)] {
+        let root = tempfile::tempdir().unwrap();
+        let (mut world, _player) = armed_session(root.path());
+        run_until_idle(&mut world);
+        let digest = leave_and_save(&mut world);
+        drop(world);
+        let written = save_files(root.path());
+
+        let mut world = load_edited_in(image_app(), root.path(), digest, &roles(), |state| {
+            state.scenario.story.push(story_icon(icon));
+        });
+        resume_until_settled(&mut world);
+        let loaded = path_loaded(&world, icon);
+        if !refused {
+            assert!(
+                world.get_resource::<WorldResumeRefused>().is_none(),
+                "{:?}",
+                world
+                    .get_resource::<WorldResumeRefused>()
+                    .map(|refused| &refused.reason)
+            );
+            assert!(loaded, "the Load resumed once its icon loaded");
+            continue;
+        }
+        let refusal = world
+            .get_resource::<WorldResumeRefused>()
+            .unwrap_or_else(|| panic!("the Load showing '{icon}' is refused"));
+        assert!(
+            refusal.reason.contains(&format!(
+                "the saved asset file '{icon}' of the scenario '{FIXTURE_SCENARIO_ID}' did not \
+                 load: "
+            )),
+            "{}",
+            refusal.reason
+        );
+        assert!(
+            !refusal.reason.contains("did not come back within"),
+            "the fault refuses before the time limit: {}",
+            refusal.reason
+        );
+        assert!(!loaded);
+        assert!(!world.contains_resource::<super::transients::WorldResumeApplied>());
+        assert!(!world
+            .resource::<ClockFreeze>()
+            .is_held_by(FreezeOwner::WorldResume));
+        assert!(world.resource::<WorldSaveSession>().is_spent());
+        for _ in 0..10 {
+            frame(&mut world);
+        }
+        assert_eq!(
+            save_files(root.path()),
+            written,
+            "the refused Load leaves the save as written"
+        );
+    }
+}
+
+/// A cell that thaws after handback starts loading every asset file its
+/// record names, and does not wait on them: the cell is live at once. A file
+/// that loads whole ends its watch. One that does not load is a sector fault
+/// of its cell by path, body and cause, which stops the world as any sector
+/// fault does: the session saves nothing more and the menu gets the world,
+/// the cell and the cause.
+#[test]
+fn a_thawed_record_asset_file_that_does_not_load_stops_the_world_after_handback() {
+    use nova_world::prelude::{FrozenSector, SectorFault, SectorFaults, SectorThawed};
+    let mut app = image_app();
+    app.add_plugins(crate::test_support::WorldSaveTestPlugin);
+    let mut world = std::mem::take(app.world_mut());
+    crate::test_support::arm_save_fixture(&mut world);
+    let root = tempfile::tempdir().unwrap();
+    let (folder, lock) = create_world(root.path(), "Session").unwrap();
+    world.insert_resource(WorldSaveSession::created(
+        folder,
+        lock,
+        "Session".to_string(),
+        42,
+        FIXTURE_ROLE_ID.into(),
+    ));
+    run_until_idle(&mut world);
+    let before = file_bytes(&root.path().join("session"));
+
+    let record = |texture: &str| {
+        let mut rocks = World::new();
+        let rock = rocks
+            .spawn((
+                AsteroidMarker,
+                AsteroidSeed(1),
+                AsteroidRadius(1.0),
+                AsteroidKind(AsteroidKindId::from("rock")),
+                AsteroidDesignId::from("base/rock"),
+                AsteroidTexture(AssetRef::from(texture.to_string())),
+                DestroySound(None),
+                LockSignature(1.0),
+                BodyRadius(1.0),
+            ))
+            .id();
+        rocks.spawn((DamageMarks::default(), ChildOf(rock)));
+        let rock = FrozenBodyType::Asteroid(freeze_asteroid(&rocks, rock).unwrap());
+        let record: FrozenSector = ron::from_str(&format!(
+            "Visited((cluster_types: [], planets: [], bodies: [(id: Some(\"thawed_rock\"), \
+             name: None, transform: {}, visibility: None, motion: None, body: {}, \
+             frozen_at: 0.0)]))",
+            ron::to_string(&Transform::IDENTITY).unwrap(),
+            ron::to_string(&rock).unwrap()
+        ))
+        .unwrap();
+        std::sync::Arc::new(record)
+    };
+    let cell = SectorCoord::new(1, 0, 0);
+    world.spawn((
+        SectorRoot(cell),
+        SectorClusterTypes(Vec::new()),
+        SectorPlanetoids(Vec::new()),
+    ));
+    let settle = |world: &mut World, icon: &str| {
+        for _ in 0..2_000 {
+            frame(world);
+            if path_loaded(world, icon) || world.contains_resource::<super::WorldSectorFaulted>() {
+                frame(world);
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        panic!("'{icon}' neither loaded nor failed");
+    };
+
+    world.write_message(SectorThawed {
+        coord: cell,
+        record: record("icons/dot.png"),
+    });
+    settle(&mut world, "icons/dot.png");
+    assert!(world.resource::<SectorFaults>().0.is_empty());
+    assert!(world.get_resource::<super::WorldSectorFaulted>().is_none());
+    assert!(!world.resource::<WorldSaveSession>().is_spent());
+
+    world.write_message(SectorThawed {
+        coord: cell,
+        record: record("icons/garbage.png"),
+    });
+    settle(&mut world, "icons/garbage.png");
+    let fault = world.resource::<SectorFaults>().0.get(&cell).cloned();
+    let Some(SectorFault::AssetFile {
+        path,
+        holder,
+        cause,
+    }) = fault
+    else {
+        panic!("the cell faults on its asset file: {fault:?}");
+    };
+    assert_eq!(
+        (path.as_str(), holder.as_str()),
+        ("icons/garbage.png", "'thawed_rock'")
+    );
+    let faulted = world.resource::<super::WorldSectorFaulted>();
+    assert_eq!((faulted.slug.as_str(), faulted.coord), ("session", cell));
+    assert!(
+        faulted.cause.contains(&format!(
+            "the asset file 'icons/garbage.png' of 'thawed_rock' did not load: {cause}"
+        )),
+        "{}",
+        faulted.cause
+    );
+    assert!(world.get_resource::<WorldResumeRefused>().is_none());
+    assert!(world.resource::<WorldSaveSession>().is_spent());
+    for x in 2..5 {
+        world.insert_resource(CurrentSector(SectorCoord::new(x, 0, 0)));
+        frame(&mut world);
+    }
+    assert_eq!(
+        file_bytes(&root.path().join("session")),
+        before,
+        "nothing is written after the fault"
+    );
 }

@@ -182,13 +182,7 @@ fn files(dir: &Path) -> Vec<String> {
 /// The generation and credits the world's header on disk names. Read
 /// through the list, which takes no lock, so it reads under a live session.
 fn on_disk(app: &App, root: &Path) -> (u64, u32) {
-    let listed = list_worlds(
-        root,
-        app.world()
-            .resource::<nova_assets::prelude::LoadedSectionPacks>(),
-        app.world().resource::<GameStartRoles>(),
-    )
-    .unwrap();
+    let listed = list_worlds(root, app.world().resource::<GameStartRoles>()).unwrap();
     let [world] = &listed[..] else {
         panic!("one world is saved, not {}", listed.len());
     };

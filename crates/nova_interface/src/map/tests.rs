@@ -3876,8 +3876,8 @@ fn frozen_station_ledger(id: &GeneratedBodyId, at: Vec3) -> nova_world::prelude:
         Vec::new(),
     );
     ron::from_str(&format!(
-        "{{{}: Visited([(id: Some({}), name: None, transform: {}, visibility: None, \
-         motion: None, body: {}, frozen_at: 0.0)])}}",
+        "{{{}: Visited((cluster_types: [], planets: [], bodies: [(id: Some({}), name: None, \
+         transform: {}, visibility: None, motion: None, body: {}, frozen_at: 0.0)]))}}",
         ron::to_string(&id.origin).unwrap(),
         ron::to_string(&id.to_string()).unwrap(),
         ron::to_string(&Transform::from_translation(at)).unwrap(),

@@ -21,7 +21,10 @@
 //! [`WORLD_RESUME_SECONDS_MAX`] real seconds is refused
 //! ([`WorldResumeRefused`]).
 
-use std::{collections::HashMap, time::Duration};
+use std::{
+    collections::{BTreeSet, HashMap},
+    time::Duration,
+};
 
 use avian3d::prelude::RigidBody;
 use bevy::{
@@ -62,6 +65,7 @@ use nova_world::prelude::{
 use serde::{Deserialize, Serialize};
 
 use super::{
+    assets::{ThawedAssets, WatchedAsset, WatchedLoadType},
     collider_queries::{resolve_collider_queries, SavedColliderQueries},
     combat::{apply_combat, resolve_combat, SavedShipCombat},
     contacts::{apply_contacts, SavedContacts},
@@ -318,6 +322,10 @@ pub(crate) struct ResumedTransients {
     /// measured before the clocks are released: a voice waits for its
     /// clip's measure, and the world that never exited had measured them.
     music_clips: Vec<Handle<bevy::audio::AudioSource>>,
+    /// Every asset file the first frame shows outside the cells' records,
+    /// loaded at once and held: the clocks are released only once each one
+    /// loaded whole, and one that fails refuses the Load.
+    assets: Vec<WatchedAsset>,
     /// The interface record, its Map pick resolved on the release frame.
     pub(super) interface: SavedInterface,
     hull_section_codes: Vec<SavedHullSectionCodes>,
@@ -348,12 +356,19 @@ pub(crate) fn hold_resumed_transients(
         SavedCameraHandbackType,
         Vec<SavedHullSectionCodes>,
     ),
+    assets: Vec<(String, String)>,
 ) {
     let started = world.resource::<Time<Real>>().elapsed();
+    // A rig with no asset server loads nothing, and a save it resumes names
+    // no clip or file.
     let music_clips = music
         .clips()
         .into_iter()
         .map(|path| world.resource::<AssetServer>().load(path.to_owned()))
+        .collect();
+    let assets = assets
+        .into_iter()
+        .map(|(path, holder)| WatchedAsset::load(world.resource::<AssetServer>(), path, holder))
         .collect();
     world.insert_resource(ResumedTransients {
         transients,
@@ -368,6 +383,7 @@ pub(crate) fn hold_resumed_transients(
         rng,
         music,
         music_clips,
+        assets,
         interface,
         hull_section_codes,
         handback,
@@ -644,6 +660,13 @@ pub(crate) fn restore_resumed_transients(world: &mut World) {
             return;
         }
     };
+    let unloaded = match unloaded_assets(world) {
+        Ok(unloaded) => unloaded,
+        Err(reason) => {
+            refuse(world, slug, reason);
+            return;
+        }
+    };
     let window = window_still_missing(world);
     if let Some((missing, desired)) = &window {
         world.insert_resource(WorldResumeProgress {
@@ -661,6 +684,9 @@ pub(crate) fn restore_resumed_transients(world: &mut World) {
             vec![format!(
                 "{unmeasured} saved music clip(s) are not measured yet"
             )]
+        }
+        Some(_) if unloaded > 0 => {
+            vec![format!("{unloaded} saved asset file(s) are not loaded yet")]
         }
         Some(_) => {
             let resumed = world.resource::<ResumedTransients>();
@@ -833,6 +859,37 @@ fn unmeasured_music(world: &World) -> Result<usize, String> {
         }
     }
     Ok(unmeasured)
+}
+
+/// How many asset files the first frame shows are not loaded whole yet: the
+/// files outside the cells' records, and those the window's thawed records
+/// name ([`ThawedAssets`]). A window load that fails is a sector fault of
+/// its cell, which refuses the Load before this runs.
+///
+/// # Errors
+///
+/// A file outside the records whose load, or a dependency of it, failed, by
+/// path, holder and cause. A file still loading only waits.
+fn unloaded_assets(world: &mut World) -> Result<usize, String> {
+    let mut unloaded = 0;
+    for asset in &world.resource::<ResumedTransients>().assets {
+        match asset.state(world.resource::<AssetServer>()) {
+            WatchedLoadType::Loaded => {}
+            WatchedLoadType::Loading => unloaded += 1,
+            WatchedLoadType::Failed(cause) => return Err(asset.fault(&cause)),
+        }
+    }
+    let window = match (
+        world.get_resource::<WorldConfig<NovaLayeredWorld>>(),
+        world.get_resource::<CurrentSector>(),
+    ) {
+        (Some(config), Some(current)) => desired_sectors(current.0, config.active_radius),
+        _ => BTreeSet::new(),
+    };
+    Ok(unloaded
+        + world
+            .get_resource::<ThawedAssets>()
+            .map_or(0, |thawed| thawed.loading_in(&window)))
 }
 
 pub(super) enum Resolve {

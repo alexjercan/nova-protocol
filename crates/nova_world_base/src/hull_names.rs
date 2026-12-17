@@ -20,8 +20,7 @@
 //! saw at a station the player docked at ([`Chart::rename_station`]). The
 //! save writes each of them as it is. A live rename takes the hull's
 //! [`HullIdentity`] off, so readouts show the new name in place of
-//! `Faction / Ship`; a frozen hull's new name keeps its thaw from restoring
-//! one.
+//! `Faction / Ship`; a frozen hull's rename takes it off the record.
 
 use bevy::{ecs::system::SystemParam, prelude::*};
 use nova_events::prelude::GeneratedBodyId;

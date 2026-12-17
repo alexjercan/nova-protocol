@@ -311,8 +311,8 @@ pub fn fixture_styles() -> GameStyles {
     )
 }
 
-/// The production save systems, the transient restore and the sector-fault
-/// stop before them, in their production order, with no streaming before
+/// The production save systems, the transient restore, and the thawed-asset
+/// watch and sector-fault stop before them, in their production order, with no streaming before
 /// them, the end-of-frame snapshot, and the chase sync that solves the player
 /// camera a save keeps.
 pub struct WorldSaveTestPlugin;
@@ -321,9 +321,13 @@ impl Plugin for WorldSaveTestPlugin {
     fn build(&self, app: &mut App) {
         save::contacts_plugin(app);
         app.init_resource::<nova_world::prelude::SectorFaultOwner>();
+        app.init_resource::<nova_world::prelude::SectorFaults>();
+        app.init_resource::<save::ThawedAssets>();
+        app.add_message::<nova_world::prelude::SectorThawed>();
         app.add_systems(
             Update,
             (
+                save::watch_thawed_assets,
                 crate::stop_on_sector_fault
                     .run_if(resource_exists_and_changed::<nova_world::prelude::SectorFaults>),
                 save::restore_resumed_transients.run_if(resource_exists::<save::ResumedTransients>),
@@ -532,4 +536,106 @@ pub fn arm_save_fixture(world: &mut World) -> Entity {
         world.spawn((RngSeed::<WyRand>::from_seed(42u64.to_ne_bytes()), GlobalRng));
     }
     player
+}
+
+/// The section prototype a held fixture hull is made of: a hull cube of the
+/// fixture `base` pack.
+pub const HELD_HULL_SECTION: &str = "cube";
+
+/// A held fixture hull as generation writes one: one
+/// [`HELD_HULL_SECTION`] by prototype reference.
+fn held_hull() -> nova_scenario::prelude::ShipDesign {
+    use nova_scenario::prelude::{SectionSource, ShipDesign, SpaceshipSectionConfig};
+    ShipDesign {
+        sections: vec![SpaceshipSectionConfig {
+            id: "hull".into(),
+            position: Vec3::ZERO,
+            rotation: Quat::IDENTITY,
+            source: SectionSource::prototype(HELD_HULL_SECTION),
+        }],
+        ..default()
+    }
+}
+
+/// The market a held fixture body trades by: civilization zero's, in an
+/// asteroid-rich cluster, leaning civilian, with no stock targets.
+fn held_market() -> nova_gameplay::prelude::TraderMarket {
+    use nova_gameplay::prelude::{CivilizationId, ClusterType, TraderMarket};
+    TraderMarket {
+        cluster: ClusterType::AsteroidRich,
+        civilization: CivilizationId {
+            world_seed: 0,
+            node: [0, 0, 0],
+        },
+        role_preference: [1.0, 0.0, 0.0, 0.0],
+        target: Default::default(),
+    }
+}
+
+/// The descriptor a frozen record keeps for the generated ship `id` held
+/// back from spawning, as generation writes one: a [`held_hull`], a neutral
+/// civilian of civilization zero with no controller, trading by
+/// [`held_market`] and working for no station.
+pub fn held_ship(id: nova_events::prelude::GeneratedBodyId) -> nova_world::prelude::SectorShip {
+    use nova_events::prelude::{Meters, Meters3};
+    use nova_gameplay::prelude::{Allegiance, CivilizationId};
+    use nova_scenario::prelude::ShipDesignSource;
+
+    nova_world::prelude::SectorShip {
+        id,
+        position: Meters3::ZERO,
+        rotation: Quat::IDENTITY,
+        clearance: Meters(20.0),
+        condition: nova_world::prelude::SectorShipConditionType::Intact,
+        civilization: CivilizationId {
+            world_seed: 0,
+            node: [0, 0, 0],
+        },
+        role: ShipRoleType::Civilian,
+        spawn: SpaceshipConfig {
+            design: ShipDesignSource::Inline(held_hull()),
+            allegiance: Some(Allegiance::Neutral),
+            ..SpaceshipConfig::default()
+        },
+        market: Some(held_market()),
+        assignment: None,
+    }
+}
+
+/// The descriptor a frozen record keeps for the generated station `id` held
+/// back from spawning, as [`held_ship`] does for a ship: a [`held_hull`]
+/// holding the [`fixture_research`] root, living, of civilization zero,
+/// trading by [`held_market`].
+pub fn held_station(
+    id: nova_events::prelude::GeneratedBodyId,
+) -> nova_world::prelude::SectorStation {
+    use nova_events::prelude::{Meters, Meters3, MetersPerSecond3};
+    use nova_gameplay::prelude::{Allegiance, CivilizationId};
+    use nova_scenario::prelude::{StationConfig, StationDesign, StationDesignSource};
+
+    nova_world::prelude::SectorStation {
+        id,
+        position: Meters3::ZERO,
+        rotation: Quat::IDENTITY,
+        clearance: Meters(20.0),
+        civilization: CivilizationId {
+            world_seed: 0,
+            node: [0, 0, 0],
+        },
+        spawn: StationConfig {
+            market: None,
+            design: StationDesignSource::Inline(StationDesign {
+                hull: held_hull(),
+                research: vec!["fixture/root".into()],
+            }),
+            look: Default::default(),
+            advancement: 0.0,
+            inventory: ShipInventoryStock::default(),
+            credits: 0,
+            allegiance: Allegiance::Neutral,
+            derelict: false,
+            initial_velocity: MetersPerSecond3::ZERO,
+        },
+        market: Some(held_market()),
+    }
 }

@@ -40,18 +40,20 @@ use std::{collections::BTreeSet, sync::Arc};
 use bevy::{log::info_span, math::Quat};
 use nova_events::prelude::{GeneratedBodyId, Meters, Meters3, OWNED_HULL_STEM};
 use nova_gameplay::prelude::{
-    AssetRef, CivilizationId, ClusterType, ShipRoleType, StationAssignment, TraderMarket,
-    WorkerRunType,
+    AssetRef, CivilizationId, ClusterType, ItemDesignId, ShipRoleType, StationAssignment,
+    TraderMarket, WorkerRunType,
 };
 use nova_scenario::prelude::{
     is_asteroid_kind, patrol_stops_fault, prepare_asteroid_geometry, prepare_planet,
-    AIControllerConfig, AsteroidConfig, PlanetConfig, PreparedAsteroid, PreparedPlanet,
-    SectionSource, ShipDesign, ShipDesignSource, ShipVoice, SpaceshipConfig, SpaceshipController,
-    StationConfig, StationDesign, StationDesignSource, ASTEROID_GEOMETRIC_FACTOR_MAX,
+    resolve_ship_design, AIControllerConfig, AsteroidConfig, GameShipDesigns, PlanetConfig,
+    PreparedAsteroid, PreparedPlanet, SectionSource, ShipDesign, ShipDesignSource, ShipVoice,
+    SpaceshipConfig, SpaceshipController, StationConfig, StationDesign, StationDesignSource,
+    ASTEROID_GEOMETRIC_FACTOR_MAX,
 };
+use nova_ship::prelude::GameSections;
 
 use crate::{
-    frozen::{FrozenBody, FrozenSector, PreparedFrozenBody},
+    frozen::{with_docked, FrozenBody, FrozenSector, PreparedFrozenBody},
     SectorCoord, SectorFault, SectorGenerationInput, SectorGenerator, WorldConfig,
 };
 
@@ -87,8 +89,11 @@ impl SectorAsteroid {
     }
 }
 
-/// One generated planetoid: a real [`PlanetConfig`], not a big rock.
+/// One generated planetoid: a real [`PlanetConfig`], not a big rock. A
+/// visited cell's record keeps it as its generation described it.
 #[derive(Clone, Debug)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 pub struct SectorPlanet {
     /// The planetoid's scenario id.
     pub id: GeneratedBodyId,
@@ -100,6 +105,25 @@ pub struct SectorPlanet {
     pub name: String,
     /// The world it is, ready for `prepare_planet`.
     pub config: PlanetConfig,
+}
+
+impl SectorPlanet {
+    /// Refuse a planetoid that is wrong on its own, as [`validate_manifest`]
+    /// does for a generated one: a visited cell's saved planetoid reads
+    /// through this.
+    ///
+    /// # Errors
+    ///
+    /// A non-finite position, a blank name, a config
+    /// [`PlanetConfig::validate`] refuses, or no finite positive body radius.
+    pub fn check(&self) -> Result<(), SectorFault> {
+        if !position_is_finite(self.position) {
+            return Err(SectorFault::InvalidGeometry {
+                id: self.id.to_string(),
+            });
+        }
+        check_sector_planet(self).map(|_| ())
+    }
 }
 
 /// Whether a generated ship still works or is a derelict.
@@ -124,8 +148,10 @@ impl SectorShipConditionType {
 }
 
 /// One generated ship: where a hull stands, what it is, and the spawn that
-/// builds it.
+/// builds it. A held ship's record keeps it whole.
 #[derive(Clone, Debug)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 pub struct SectorShip {
     /// The ship's scenario id.
     pub id: GeneratedBodyId,
@@ -163,6 +189,28 @@ pub struct SectorShip {
 }
 
 impl SectorShip {
+    /// Refuse a ship that is wrong on its own, as [`validate_manifest`]
+    /// does for a generated one: a saved held ship's descriptor reads through
+    /// this.
+    ///
+    /// # Errors
+    ///
+    /// The first field [`validate_manifest`] refuses for the ship alone. Its
+    /// cell, overlap and assignment need the whole manifest.
+    pub fn check(&self) -> Result<(), SectorFault> {
+        check_sector_ship(self)
+    }
+
+    /// Every item id the ship names: its opening hold stock and its market's
+    /// targets.
+    pub fn item_ids(&self) -> impl Iterator<Item = &ItemDesignId> {
+        self.spawn
+            .inventory
+            .stacks()
+            .map(|(item, _)| item)
+            .chain(self.market.iter().flat_map(|market| market.target.keys()))
+    }
+
     /// The inline design.
     ///
     /// # Panics
@@ -182,8 +230,10 @@ impl SectorShip {
 }
 
 /// One generated station: a parked hull a civilization keeps, or the dead
-/// one an extinct civilization left.
+/// one an extinct civilization left. A held station's record keeps it whole.
 #[derive(Clone, Debug)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 pub struct SectorStation {
     /// The station's scenario id.
     pub id: GeneratedBodyId,
@@ -199,7 +249,8 @@ pub struct SectorStation {
     /// The spawn: the design inline and whole, so a worker resolves nothing,
     /// its hull checked like a ship's inline design; `derelict` marks a dead
     /// station, whose hull spawns inactive and lootable with no service.
-    /// [`validate_manifest`] refuses a catalog design.
+    /// [`validate_manifest`] refuses a catalog design and an authored
+    /// scarcity table (`spawn.market`).
     pub spawn: StationConfig,
     /// What it prices its trades by, `None` on a dead station, which does
     /// not trade. The spawn puts it on the root.
@@ -207,6 +258,27 @@ pub struct SectorStation {
 }
 
 impl SectorStation {
+    /// Refuse a station that is wrong on its own, as [`SectorShip::check`]
+    /// does for a ship.
+    ///
+    /// # Errors
+    ///
+    /// The first field [`validate_manifest`] refuses for the station alone,
+    /// a catalog design among them.
+    pub fn check(&self) -> Result<(), SectorFault> {
+        check_sector_station(self)
+    }
+
+    /// Every item id the station names: its opening hold stock and its
+    /// market's targets.
+    pub fn item_ids(&self) -> impl Iterator<Item = &ItemDesignId> {
+        self.spawn
+            .inventory
+            .stacks()
+            .map(|(item, _)| item)
+            .chain(self.market.iter().flat_map(|market| market.target.keys()))
+    }
+
     /// The inline design.
     ///
     /// # Panics
@@ -507,8 +579,8 @@ pub struct PreparedSector {
     pub(crate) coord: SectorCoord,
     /// The description's cluster types, for the cell's root.
     pub(crate) cluster_types: Vec<ClusterType>,
-    /// The description's planetoids. They never freeze, so a visited cell
-    /// spawns them again beside its record.
+    /// The planetoids: a visited cell's recorded ones, else the
+    /// description's.
     pub(crate) planets: Vec<PreparedSectorPlanet>,
     pub(crate) bodies: PreparedBodies,
 }
@@ -517,6 +589,58 @@ impl PreparedSector {
     /// The cell this was prepared for.
     pub fn coord(&self) -> SectorCoord {
         self.coord
+    }
+
+    /// Every inline design the cell spawns or holds resolves whole against
+    /// `sections`: each generated ship's design and station hull, and each
+    /// held ship's and station's descriptor. The spawn's resolver skips a
+    /// broken section and flies the rest, so a design is resolved strictly
+    /// first. The catalog is a main-thread resource, so the main thread is
+    /// the first place a design can be resolved.
+    ///
+    /// # Errors
+    ///
+    /// [`SectorFault::InvalidShipDesign`] for the first body whose design
+    /// does not resolve, with every resolver error.
+    pub fn check_designs(&self, sections: &GameSections) -> Result<(), SectorFault> {
+        let check = |id: &GeneratedBodyId, design: ShipDesignSource| {
+            let (_, errors) = resolve_ship_design(&design, &GameShipDesigns::default(), sections);
+            if errors.is_empty() {
+                Ok(())
+            } else {
+                Err(SectorFault::InvalidShipDesign {
+                    id: id.to_string(),
+                    errors,
+                })
+            }
+        };
+        let ship = |ship: &SectorShip| check(&ship.id, ship.spawn.design.clone());
+        let station = |station: &SectorStation| {
+            check(
+                &station.id,
+                ShipDesignSource::Inline(station.design().hull.clone()),
+            )
+        };
+        let held = |frozen: &[PreparedFrozenBody]| {
+            frozen.iter().try_for_each(|body| match body {
+                PreparedFrozenBody::HeldShip(held) => ship(held),
+                PreparedFrozenBody::HeldStation(held) => station(held),
+                PreparedFrozenBody::Body(_) => Ok(()),
+            })
+        };
+        match &self.bodies {
+            PreparedBodies::Fresh {
+                ships,
+                stations,
+                arrivals,
+                ..
+            } => {
+                ships.iter().try_for_each(ship)?;
+                stations.iter().try_for_each(station)?;
+                held(arrivals)
+            }
+            PreparedBodies::Thawed(frozen) => held(frozen),
+        }
     }
 
     /// A worker prepared assets from a snapshot. At spawn, use the ledger's
@@ -993,6 +1117,15 @@ fn check_sector_station(station: &SectorStation) -> Result<(), SectorFault> {
         }
     };
     check_ship_design(&design.hull).map_err(|value| refuse(&station.id, "design", value))?;
+    // A generated station prices by `market`. The spawn's authored scarcity
+    // table does not save, so a held station's record could not keep it.
+    if spawn.market.is_some() {
+        return Err(refuse(
+            &station.id,
+            "spawn.market",
+            "an authored scarcity table; a generated station prices by `market`".to_string(),
+        ));
+    }
     check_market(!station.is_dead(), station.market.as_ref())
         .map_err(|value| refuse(&station.id, "market", value))
 }
@@ -1266,38 +1399,68 @@ pub fn prepare_sector<G: SectorGenerator>(
 
 /// [`prepare_sector`] for a cell that may hold a frozen record.
 ///
-/// The one place the record rule is decided: a visited cell's record
-/// replaces its generated rocks, ships and stations, so they are neither
-/// meshed nor returned; a never-visited cell's arrivals join its generated
-/// bodies. The description is drawn either way, because planetoids never
-/// freeze and a held ship's or station's record names only its id. Each
-/// frozen rock is prepared from
-/// its record: its pristine geometry, and for a carved one the surface its
-/// field meshes to.
+/// The one place the record rule is decided: a visited cell's record is the
+/// whole cell, its cluster types, planetoids and bodies, so the generator is
+/// not asked for it; a never-visited cell's arrivals join its generated
+/// bodies. Each frozen rock is prepared from its record: its pristine
+/// geometry, and for a carved one the surface its field meshes to. A held
+/// ship or station thaws from the descriptor its record keeps.
 ///
 /// # Errors
 ///
-/// Whatever [`generate_sector`] refuses, and [`SectorFault::DuplicateId`]
-/// for an arrival, or a ship docked in one, under the id of a body the
-/// description places.
+/// For a cell with no visited record: whatever [`generate_sector`] refuses,
+/// and [`SectorFault::DuplicateId`] for an arrival, or a ship docked in one,
+/// under the id of a body the description places.
 pub(crate) fn prepare_cell<G: SectorGenerator>(
     config: WorldConfig<G>,
     coord: SectorCoord,
     record: Option<Arc<FrozenSector>>,
 ) -> Result<PreparedSector, SectorFault> {
     let _job = info_span!("nova_world::prepare_sector", cell = %coord).entered();
+    let thaw = |bodies: Vec<FrozenBody>| {
+        info_span!("nova_world::prepare_frozen_bodies").in_scope(|| {
+            bodies
+                .into_iter()
+                .map(PreparedFrozenBody::prepare)
+                .collect::<Vec<_>>()
+        })
+    };
+    let prepare_planets = |planets: Vec<SectorPlanet>| {
+        info_span!("nova_world::prepare_planets").in_scope(|| {
+            planets
+                .into_iter()
+                .map(|body| PreparedSectorPlanet {
+                    surface: prepare_planet(body.config.clone()),
+                    body,
+                })
+                .collect()
+        })
+    };
+    let record = record.map(Arc::unwrap_or_clone);
+    let arrivals = match record {
+        Some(FrozenSector::Visited(sector)) => {
+            let (cluster_types, planets, bodies) = sector.into_parts();
+            return Ok(PreparedSector {
+                coord,
+                cluster_types,
+                planets: prepare_planets(planets),
+                bodies: PreparedBodies::Thawed(thaw(bodies)),
+            });
+        }
+        Some(FrozenSector::Arrivals(bodies)) => bodies,
+        None => Vec::new(),
+    };
     let description = generate_sector(&config, coord)?;
     // Nothing mints an id in a cell before its first generation, so an
     // arrival under a generated id is a fault; spawning both would stand
     // two bodies one id names.
-    if let Some(arrivals) = record.as_deref().filter(|record| !record.is_visited()) {
+    if !arrivals.is_empty() {
         let generated: BTreeSet<String> = description
             .object_ids()
             .iter()
             .map(ToString::to_string)
             .collect();
-        if let Some(id) = arrivals
-            .each_body()
+        if let Some(id) = with_docked(&arrivals)
             .filter_map(FrozenBody::id)
             .find(|id| generated.contains(*id))
         {
@@ -1312,58 +1475,30 @@ pub(crate) fn prepare_cell<G: SectorGenerator>(
         ships,
         stations,
     } = description;
-    let planets = info_span!("nova_world::prepare_planets").in_scope(|| {
-        planets
+    let arrivals = thaw(arrivals);
+    let rocks = info_span!("nova_world::prepare_asteroids").in_scope(|| {
+        asteroids
             .into_iter()
-            .map(|body| PreparedSectorPlanet {
-                surface: prepare_planet(body.config.clone()),
+            .map(|body| PreparedSectorAsteroid {
+                geometry: prepare_asteroid_geometry(
+                    body.seed(),
+                    body.config.radius,
+                    &body.config.kind,
+                    &body.config.texture,
+                ),
                 body,
             })
             .collect()
     });
-    let thaw = |bodies: Vec<_>, ships: &[SectorShip], stations: &[SectorStation]| {
-        info_span!("nova_world::prepare_frozen_bodies").in_scope(|| {
-            bodies
-                .into_iter()
-                .map(|body| PreparedFrozenBody::prepare(coord, body, ships, stations))
-                .collect::<Vec<_>>()
-        })
-    };
-    let (visited, arrivals) = match record.map(Arc::unwrap_or_clone) {
-        None => (None, Vec::new()),
-        Some(FrozenSector::Visited(bodies)) => (Some(bodies), Vec::new()),
-        Some(FrozenSector::Arrivals(bodies)) => (None, bodies),
-    };
-    let bodies = match visited {
-        Some(bodies) => PreparedBodies::Thawed(thaw(bodies, &ships, &stations)),
-        None => {
-            let arrivals = thaw(arrivals, &ships, &stations);
-            let rocks = info_span!("nova_world::prepare_asteroids").in_scope(|| {
-                asteroids
-                    .into_iter()
-                    .map(|body| PreparedSectorAsteroid {
-                        geometry: prepare_asteroid_geometry(
-                            body.seed(),
-                            body.config.radius,
-                            &body.config.kind,
-                            &body.config.texture,
-                        ),
-                        body,
-                    })
-                    .collect()
-            });
-            PreparedBodies::Fresh {
-                rocks,
-                ships,
-                stations,
-                arrivals,
-            }
-        }
-    };
     Ok(PreparedSector {
         coord,
         cluster_types,
-        planets,
-        bodies,
+        planets: prepare_planets(planets),
+        bodies: PreparedBodies::Fresh {
+            rocks,
+            ships,
+            stations,
+            arrivals,
+        },
     })
 }

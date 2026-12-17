@@ -16,13 +16,15 @@
 //! [`delete_world`] removes the header first, so a world it removes only part
 //! of lists as unreadable and never loads.
 //!
-//! The format is strict: an unknown field, a format other than
-//! [`WORLD_SAVE_VERSION`], another catalog or a start role the loaded content
-//! does not hold refuses the world. Nothing is migrated. A missing or
-//! unknown field or variant names a save of another build under the same
-//! format, and refuses as one; there is no exception. A save of another
-//! format, v0.18.0 included, or of another content catalog is refused at
-//! its header, so no older save reaches a saved ship's repair jobs, rescue call or craft job. A
+//! The format is strict: an unknown field, a schema tag other than
+//! [`WORLD_SAVE_VERSION`] or a start role the loaded content does not hold
+//! refuses the world. Nothing is migrated. A missing or unknown field or
+//! variant names a save of another build under the same tag, and refuses as
+//! one; there is no exception. A save of another tag, a v0.18.0 release save
+//! included, is refused at its header, so no older save reaches a saved
+//! ship's repair jobs, rescue call or craft job. Changed content is not a
+//! refusal: a save holds world state, not the catalog that made it, and
+//! opens under the current content while every id it names resolves. A
 //! loaded job is checked like every other record: one naming a section the
 //! ship's design lacks or a recipe the loaded catalog lacks refuses the
 //! world. A station step waits for a dock at a station that crafts its
@@ -76,7 +78,7 @@ use std::{
 
 use bevy::prelude::*;
 use bevy_rand::prelude::WyRand;
-use nova_assets::{prelude::LoadedSectionPacks, storage::write_atomic};
+use nova_assets::storage::write_atomic;
 use nova_events::prelude::{EntityId, GeneratedBodyId, OWNED_HULL_STEM};
 use nova_gameplay::prelude::{
     ship_recipes, CargoCanister, CargoCanisterRuntimeId, Chart, CivilizationRelations, ClusterType,
@@ -84,7 +86,7 @@ use nova_gameplay::prelude::{
     GoalRecord, GoalRecordFault, HandlerDesignId, HeldResearchFault, ItemDesignId, ItemUseRules,
     JobPostings, Jobs, MineOreType, PlayerResearch, RecipeDesignId, ResearchNodeDesignId,
     RunCheats, SavedBodyRef, SavedOwner, SavedSectionRef, SavedTargetRef, StationVisits,
-    RESCUE_SECS,
+    TraderMarket, RESCUE_SECS,
 };
 use nova_scenario::prelude::{
     resolve_ship_design, EventConfig, FleetEscort, FlownTermsType, FrozenParkedBerthType,
@@ -95,7 +97,9 @@ use nova_ship::prelude::{
     CameraView, CraftQueueFault, GameSections, GameStyles, RcsBudget, SavedRepairWorkType,
     SavedTorpedoTarget, SectionKind, ShipPaletteConfig, ShipStyle, FLEET_SIDES,
 };
-use nova_world::prelude::{FrozenBody, FrozenBodyType, FrozenSectors, SectorCoord, WorldClock};
+use nova_world::prelude::{
+    FrozenBody, FrozenBodyType, FrozenSector, FrozenSectors, SectorCoord, WorldClock,
+};
 use serde::{Deserialize, Serialize};
 
 use crate::station_ledger::StationLedgers;
@@ -119,6 +123,7 @@ mod tests;
 mod transients;
 
 pub use assets::SaveAssetSources;
+pub(crate) use assets::{watch_thawed_assets, ThawedAssets};
 pub use collider_queries::SavedColliderQueries;
 pub use combat::{SavedAICombat, SavedShipCombat, SavedTurretAim};
 pub(crate) use contacts::plugin as contacts_plugin;
@@ -161,18 +166,19 @@ pub use transients::{
     WorldResumeRefused, WorldSectorFaulted, WORLD_RESUME_SECONDS_MAX,
 };
 
-/// The game release whose save layout this build reads and writes.
+/// The save schema tag this build reads and writes, on the header and the
+/// state alike.
 ///
-/// Set it once per game release, to the release being made; a change to the
-/// save layout, or to what the generator builds from a seed, on `master`
-/// within one release cycle keeps it, and a development save that no longer
-/// reads is refused, never migrated. A save records every cell the window
-/// held live as Visited, on each save, and never drops one; a body that moved
-/// into a cell nobody held live is recorded as an arrival there. Every cell
-/// the player never visited regenerates from the seed on Load, so another
-/// generator would change it silently. It is not `CARGO_PKG_VERSION`: the
-/// crates keep the last release's version until the release bump.
-pub const WORLD_SAVE_VERSION: &str = "v0.19.0";
+/// Versioned apart from game releases. A breaking change to the save layout
+/// bumps it; an addition whose absence has a defined meaning keeps it. A
+/// save of another tag, a release-version tag such as `v0.18.0` included,
+/// is refused, never read, aliased or migrated. A save records every cell
+/// the window held live as Visited, with its planetoids and held
+/// descriptors, on each save, and never drops one; a body that moved into a
+/// cell nobody held live is recorded as an arrival there. Every cell the
+/// player never visited generates from the seed and the current rules on
+/// Load. It is not `CARGO_PKG_VERSION`.
+pub const WORLD_SAVE_VERSION: &str = "v1";
 
 /// The most characters a world name has, after trimming.
 const WORLD_NAME_MAX: usize = 32;
@@ -196,10 +202,6 @@ pub struct WorldSaveHeader {
     /// The start role the player ship spawns as. A Load refuses a role the
     /// loaded content does not hold.
     pub role: StartRoleDesignId,
-    /// The digest of the catalog the world was saved with.
-    pub catalog: u64,
-    /// The mods of that catalog, in merge order, for the refusal text.
-    pub mods: Vec<String>,
     /// The game version that wrote it. Shown, never checked.
     pub game_version: String,
     /// When it was written, in seconds since the Unix epoch.
@@ -564,20 +566,11 @@ pub enum WorldRefusal {
     Locked,
     /// A save file is missing, corrupt, or names another generation.
     Unreadable(String),
-    /// The save was written by another release than this build.
+    /// The save was written under another schema tag than this build's.
     Format {
-        /// The format the save was written with: a release, or a number from
-        /// a development save before saves named their release.
+        /// The tag the save was written with, such as a release before the
+        /// save schema had its own tag.
         found: String,
-    },
-    /// The save was written with another catalog.
-    Catalog {
-        /// The digest it was saved with.
-        saved: u64,
-        /// The digest loaded now.
-        loaded: u64,
-        /// The mods it was saved with.
-        saved_mods: Vec<String>,
     },
     /// A file operation failed.
     Io(String),
@@ -610,9 +603,6 @@ impl std::fmt::Display for WorldRefusal {
                     f,
                     "save format {found}; this build reads {WORLD_SAVE_VERSION}"
                 )
-            }
-            Self::Catalog { saved_mods, .. } => {
-                write!(f, "content changed; saved with {}", saved_mods.join(", "))
             }
             Self::Scenario { saved } => {
                 write!(f, "its scenario '{saved}' is not in the loaded content")
@@ -683,14 +673,10 @@ impl RegisteredScenarios {
 }
 
 /// Every world folder under `root`, in folder-name order, each with its
-/// header checked against the `loaded` catalog and its start `roles`.
+/// header checked against the start `roles`.
 ///
 /// A missing root is no worlds. A root that cannot be read is an error.
-pub fn list_worlds(
-    root: &Path,
-    loaded: &LoadedSectionPacks,
-    roles: &GameStartRoles,
-) -> Result<Vec<WorldListing>, WorldRefusal> {
+pub fn list_worlds(root: &Path, roles: &GameStartRoles) -> Result<Vec<WorldListing>, WorldRefusal> {
     let entries = match std::fs::read_dir(root) {
         Ok(entries) => entries,
         Err(e) if e.kind() == ErrorKind::NotFound => return Ok(Vec::new()),
@@ -709,7 +695,7 @@ pub fn list_worlds(
             continue;
         }
         let slug = entry.file_name().to_string_lossy().into_owned();
-        let header = check_slug(&slug).and_then(|()| read_header(&entry.path(), loaded, roles));
+        let header = check_slug(&slug).and_then(|()| read_header(&entry.path(), roles));
         listings.push(WorldListing {
             folder: WorldFolder {
                 path: entry.path(),
@@ -759,7 +745,7 @@ pub fn open_world(
     check_slug(slug)?;
     let path = root.join(slug);
     let lock = lock_world(&path)?;
-    let header = read_header(&path, &content.packs, &content.roles)?;
+    let header = read_header(&path, &content.roles)?;
     let state = read_state(&path, &header, content)?;
     Ok((
         WorldFolder {
@@ -775,7 +761,7 @@ pub fn open_world(
 /// Read the save of the world `slug` under `root` and run every check
 /// [`open_world`] runs, without taking its lock.
 ///
-/// Refuses a header of another format or catalog or naming a start role
+/// Refuses a header of another schema tag or naming a start role
 /// `content` does not hold, and a state file that is missing, corrupt, of
 /// another generation, or holds a record [`read_state`] refuses: a saved
 /// content reference `content` does not resolve
@@ -785,7 +771,7 @@ pub fn open_world(
 pub fn check_world(root: &Path, slug: &str, content: &SaveContent) -> Result<(), WorldRefusal> {
     check_slug(slug)?;
     let path = root.join(slug);
-    let header = read_header(&path, &content.packs, &content.roles)?;
+    let header = read_header(&path, &content.roles)?;
     read_state(&path, &header, content).map(drop)
 }
 
@@ -808,7 +794,7 @@ fn read_state(
         ron::from_str(&text).map_err(|error| unreadable(&state_name, &error))?;
     if state.format != header.format || state.generation != header.generation {
         return Err(WorldRefusal::Unreadable(format!(
-            "{state_name} is format {} generation {}; {HEADER_FILE} names format {} generation {}",
+            "{state_name} is schema {} generation {}; {HEADER_FILE} names schema {} generation {}",
             state.format, state.generation, header.format, header.generation
         )));
     }
@@ -854,6 +840,7 @@ fn check_state(
             .map_err(|e| format!("transient {index}: {e}"))?;
     }
     check_saved_ids(state).map_err(|fault| fault.to_string())?;
+    check_saved_descriptors(state)?;
     // The linker puts each effective section in its winning pack only.
     let sections = GameSections(
         packs
@@ -1283,6 +1270,11 @@ pub(crate) fn check_saved_assignments(state: &WorldSaveState) -> Result<(), Stri
                     workers.push((body.id().unwrap_or_default(), assignment));
                 }
             }
+            FrozenBodyType::PendingShip(ship) => {
+                if let Some(assignment) = &ship.assignment {
+                    workers.push((body.id().unwrap_or_default(), assignment));
+                }
+            }
             _ => {}
         }
     }
@@ -1500,13 +1492,14 @@ fn check_saved_clock(state: &WorldSaveState) -> Result<(), String> {
             "the clock reads {clock} s of play, which no session wrote"
         ));
     }
-    let check_market = |ship: &FrozenShip, owner: &str| -> Result<(), String> {
-        ship.market().map_or(Ok(()), |market| {
+    let check_held_market = |market: Option<&TraderMarket>, owner: &str| -> Result<(), String> {
+        market.map_or(Ok(()), |market| {
             market
                 .validate()
                 .map_err(|fault| format!("{owner} prices by {fault}"))
         })
     };
+    let check_market = |ship: &FrozenShip, owner: &str| check_held_market(ship.market(), owner);
     if let Some((id, ship)) = state.player.controlled_ship() {
         check_market(ship, &format!("the player ship '{id}'"))?;
     }
@@ -1547,9 +1540,13 @@ fn check_saved_clock(state: &WorldSaveState) -> Result<(), String> {
                         check_market(parked.ship(), &format!("'{name}' parked at {owner}"))?;
                     }
                 }
+                FrozenBodyType::PendingShip(ship) => {
+                    check_held_market(ship.market.as_ref(), &owner)?;
+                }
+                FrozenBodyType::PendingStation(station) => {
+                    check_held_market(station.market.as_ref(), &owner)?;
+                }
                 FrozenBodyType::Asteroid(_)
-                | FrozenBodyType::PendingShip { .. }
-                | FrozenBodyType::PendingStation { .. }
                 | FrozenBodyType::Canister(_)
                 | FrozenBodyType::WreckFragment(_)
                 | FrozenBodyType::OreDrop(_) => {}
@@ -1562,8 +1559,8 @@ fn check_saved_clock(state: &WorldSaveState) -> Result<(), String> {
 /// Every item id the saved state holds is in `items`: the player's and its
 /// hull strip's, every ledger body's, every chart summary's, held job's and
 /// pickup notice's. A save checks before it
-/// writes; Load checks after the header's catalog digest has matched. A
-/// changed or missing mod normally fails at that earlier digest check.
+/// writes, and Load checks the same way: an item a changed or missing mod
+/// no longer holds refuses as a missing [`SavedReferenceType::Item`].
 fn check_saved_items(state: &WorldSaveState, items: &GameItems) -> Result<(), ReadFault> {
     let unknown = |mut ids: &mut dyn Iterator<Item = &ItemDesignId>| {
         Iterator::find(&mut ids, |item| items.get(item).is_none()).cloned()
@@ -1612,8 +1609,8 @@ fn check_saved_items(state: &WorldSaveState, items: &GameItems) -> Result<(), Re
                 FrozenBodyType::Asteroid(rock) => unknown(&mut rock.item_ids()),
                 FrozenBodyType::Ship(ship) => unknown(&mut ship.item_ids()),
                 FrozenBodyType::Station(station, _) => unknown(&mut station.item_ids()),
-                // A held ship or station is an id; its stock is regenerated.
-                FrozenBodyType::PendingShip { .. } | FrozenBodyType::PendingStation { .. } => None,
+                FrozenBodyType::PendingShip(ship) => unknown(&mut ship.item_ids()),
+                FrozenBodyType::PendingStation(station) => unknown(&mut station.item_ids()),
                 FrozenBodyType::Canister(canister) => unknown(&mut canister.item_ids()),
                 FrozenBodyType::WreckFragment(fragment) => unknown(&mut fragment.item_ids()),
                 FrozenBodyType::OreDrop(drop) => unknown(&mut drop.item_ids()),
@@ -1737,9 +1734,17 @@ fn check_saved_looks(state: &WorldSaveState, styles: &GameStyles) -> Result<(), 
                 FrozenBodyType::WreckFragment(fragment) => {
                     fragment.style().and_then(worn).map(|look| (owner(), look))
                 }
+                FrozenBodyType::PendingShip(ship) => missing(
+                    ship.spawn.look.style.as_ref(),
+                    ship.spawn.look.palette.as_ref(),
+                )
+                .map(|look| (owner(), look)),
+                FrozenBodyType::PendingStation(station) => missing(
+                    station.spawn.look.style.as_ref(),
+                    station.spawn.look.palette.as_ref(),
+                )
+                .map(|look| (owner(), look)),
                 FrozenBodyType::Asteroid(_)
-                | FrozenBodyType::PendingShip { .. }
-                | FrozenBodyType::PendingStation { .. }
                 | FrozenBodyType::Canister(_)
                 | FrozenBodyType::OreDrop(_) => None,
             };
@@ -1769,8 +1774,8 @@ fn check_saved_looks(state: &WorldSaveState, styles: &GameStyles) -> Result<(), 
 /// ([`PlayerResearch::fault`]), its grants are exactly the start role's
 /// `grants`, and it settled no later than the saved play clock, so a Load
 /// banks no time the save did not hold. A grant is held alone: no prerequisite of it
-/// is read as done. A save checks before it writes; Load checks after the
-/// header's catalog digest has matched. A node the tree lacks, as from a
+/// is read as done. A save checks before it writes, and Load checks the
+/// same way. A node the tree lacks, as from a
 /// mod the game no longer loads, refuses as a missing
 /// [`SavedReferenceType::ResearchNode`] with its holder, never dropped: the
 /// thaw derives the station's catalogue from it. Any other fault refuses
@@ -1788,14 +1793,26 @@ fn check_saved_research(
     };
     for (coord, record) in state.sectors.iter() {
         for body in record.each_body() {
-            let FrozenBodyType::Station(station, _) = body.body() else {
-                continue;
-            };
             let owner = body.id().map_or_else(
                 || format!("a station in sector {coord}"),
                 |id| format!("'{id}'"),
             );
-            let held = &station.research().0;
+            let listed;
+            let held = match body.body() {
+                FrozenBodyType::Station(station, _) => &station.research().0,
+                // `check_saved_descriptors` refused a catalog design.
+                FrozenBodyType::PendingStation(station) => {
+                    let nodes = &station.design().research;
+                    listed = nodes.iter().cloned().collect::<BTreeSet<_>>();
+                    if listed.len() != nodes.len() {
+                        return Err(ReadFault::Invalid(format!(
+                            "the held station {owner} lists a research node twice"
+                        )));
+                    }
+                    &listed
+                }
+                _ => continue,
+            };
             if let Some(fault) = research.set_fault(held) {
                 return Err(refuse(fault, format!("the station {owner}")));
             }
@@ -1903,6 +1920,10 @@ fn check_saved_stock(state: &WorldSaveState, items: &GameItems) -> Result<(), St
                         &format!("storage at '{id}'"),
                     )?;
                 }
+                FrozenBodyType::PendingStation(station) => check_stacks(
+                    &mut station.spawn.inventory.stacks(),
+                    &format!("the held station '{}'", station.id),
+                )?,
                 FrozenBodyType::Canister(canister) => check_stacks(
                     &mut canister.contents().stacks(),
                     &format!("the canister {}", canister.id().0),
@@ -1911,10 +1932,11 @@ fn check_saved_stock(state: &WorldSaveState, items: &GameItems) -> Result<(), St
                     &mut fragment.ejection_canisters(),
                     &format!("a wreck fragment in sector {coord}"),
                 )?,
-                FrozenBodyType::Asteroid(_)
-                | FrozenBodyType::PendingShip { .. }
-                | FrozenBodyType::PendingStation { .. }
-                | FrozenBodyType::OreDrop(_) => {}
+                FrozenBodyType::PendingShip(ship) => check_stacks(
+                    &mut ship.spawn.inventory.stacks(),
+                    &format!("the held ship '{}'", ship.id),
+                )?,
+                FrozenBodyType::Asteroid(_) | FrozenBodyType::OreDrop(_) => {}
             }
         }
     }
@@ -2348,6 +2370,44 @@ impl std::fmt::Display for SavedIdFault {
             Self::Dangling(reason) => f.write_str(reason),
         }
     }
+}
+
+/// Every generated record a visited cell keeps stands as generation wrote
+/// it: each planetoid ([`nova_world::prelude::SectorPlanet::check`]) and
+/// each held ship's and station's descriptor
+/// ([`nova_world::prelude::SectorShip::check`],
+/// [`nova_world::prelude::SectorStation::check`]),
+/// under the id its body is saved by. A thaw spawns them as they read, so a
+/// descriptor no generation writes, a station design that names a catalog
+/// prototype among them, is a save this build cannot drive.
+fn check_saved_descriptors(state: &WorldSaveState) -> Result<(), String> {
+    for (coord, record) in state.sectors.iter() {
+        if let FrozenSector::Visited(visited) = record {
+            for planet in visited.planets() {
+                planet
+                    .check()
+                    .map_err(|fault| format!("a planetoid of sector {coord}: {fault}"))?;
+            }
+        }
+        for body in record.each_body() {
+            let (id, fault) = match body.body() {
+                FrozenBodyType::PendingShip(ship) => (&ship.id, ship.check().err()),
+                FrozenBodyType::PendingStation(station) => (&station.id, station.check().err()),
+                _ => continue,
+            };
+            let id = id.to_string();
+            if body.id() != Some(id.as_str()) {
+                return Err(format!(
+                    "the held body '{id}' in sector {coord} is saved as {:?}",
+                    body.id()
+                ));
+            }
+            if let Some(fault) = fault {
+                return Err(format!("the held body '{id}': {fault}"));
+            }
+        }
+    }
+    Ok(())
 }
 
 /// Every saved body id, a parked hull's included, is well formed and names
@@ -3065,9 +3125,9 @@ fn lock_world(path: &Path) -> Result<WorldLock, WorldRefusal> {
 
 /// The refusal of `file`, which does not read as this build's layout. A
 /// missing or unknown field or variant is a save of another build under the
-/// same [`WORLD_SAVE_VERSION`], released or not, and the message says so; a
-/// layout change within one release keeps the format, so the format check
-/// cannot tell it apart. Any other fault reads as it is.
+/// same [`WORLD_SAVE_VERSION`], and the message says so: the tag check cannot
+/// tell a layout the tag does not name apart. Any other fault reads as it
+/// is.
 fn unreadable(file: &str, error: &ron::error::SpannedError) -> WorldRefusal {
     match error.code {
         ron::Error::MissingStructField { .. }
@@ -3080,43 +3140,28 @@ fn unreadable(file: &str, error: &ron::error::SpannedError) -> WorldRefusal {
     }
 }
 
-/// Only the format of a header, read before the whole header so a header of
-/// another layout refuses as [`WorldRefusal::Format`], not as unreadable. Any
-/// value is read, so a numbered development save names its number.
+/// Only the schema tag of a header, read before the whole header so a
+/// header of another layout refuses as [`WorldRefusal::Format`], not as
+/// unreadable. A tag is a string; a header with no tag, or a tag of another
+/// type, is bad data.
 #[derive(Deserialize)]
 struct HeaderFormat {
-    format: ron::Value,
+    format: String,
 }
 
-/// Read the header of the world folder `path` and check it against the
-/// `loaded` catalog and its start `roles`.
-fn read_header(
-    path: &Path,
-    loaded: &LoadedSectionPacks,
-    roles: &GameStartRoles,
-) -> Result<WorldSaveHeader, WorldRefusal> {
+/// Read the header of the world folder `path`, refuse a schema tag other
+/// than [`WORLD_SAVE_VERSION`] before the typed read, and check its start
+/// role against `roles`.
+fn read_header(path: &Path, roles: &GameStartRoles) -> Result<WorldSaveHeader, WorldRefusal> {
     let text = std::fs::read_to_string(path.join(HEADER_FILE))
         .map_err(|e| WorldRefusal::Unreadable(format!("{HEADER_FILE}: {e}")))?;
     let HeaderFormat { format } = ron::from_str(&text)
         .map_err(|e| WorldRefusal::Unreadable(format!("{HEADER_FILE}: {e}")))?;
-    match format {
-        ron::Value::String(found) if found == WORLD_SAVE_VERSION => {}
-        ron::Value::String(found) => return Err(WorldRefusal::Format { found }),
-        other => {
-            let found = ron::to_string(&other)
-                .map_err(|e| WorldRefusal::Unreadable(format!("{HEADER_FILE}: {e}")))?;
-            return Err(WorldRefusal::Format { found });
-        }
+    if format != WORLD_SAVE_VERSION {
+        return Err(WorldRefusal::Format { found: format });
     }
     let header: WorldSaveHeader =
         ron::from_str(&text).map_err(|error| unreadable(HEADER_FILE, &error))?;
-    if header.catalog != loaded.digest.0 {
-        return Err(WorldRefusal::Catalog {
-            saved: header.catalog,
-            loaded: loaded.digest.0,
-            saved_mods: header.mods,
-        });
-    }
     if roles.get_role(&header.role).is_none() {
         return Err(WorldRefusal::Role { saved: header.role });
     }

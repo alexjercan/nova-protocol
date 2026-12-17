@@ -199,7 +199,7 @@ Load restores it on the thawed sections. A save is refused when a job names
 a section the design lacks, a plate job one that is lost, a rebuild job one
 that is kept, a craft label no rebuild job of the ship, or a work kind this
 build does not have. The job fields are required; a v0.18.0
-save is refused at its catalog digest before they are read. The HUD speed
+save is refused at its schema tag before they are read. The HUD speed
 chip (`nova_hud/src/flight_status.rs`, `pick_ship_job` in
 `nova_hud/src/ship_jobs.rs`) shows the first plate job in flight as an icon in a
 progress ring, with `+n` for the other plate jobs.

@@ -31,7 +31,6 @@ use bevy::{
     ui::InteractionDisabled,
     ui_widgets::{observe, Activate, Button},
 };
-use nova_assets::prelude::LoadedSectionPacks;
 use nova_gameplay::prelude::*;
 use nova_hud::prelude::{
     ChartSceneCell, ChartSceneMark, ChartSceneMarkType, ChartSceneView, SectorVisitType,
@@ -162,7 +161,7 @@ fn read_listings(
     content: SaveContent,
     checks: &mut WorldChecks,
 ) -> Result<Vec<WorldListing>, WorldRefusal> {
-    let listings = list_worlds(root, &content.packs, &content.roles);
+    let listings = list_worlds(root, &content.roles);
     let content = Arc::new(content);
     checks.0 = listings
         .iter()
@@ -637,7 +636,6 @@ pub fn worlds_view(world: &mut World) -> Result<Vec<WorldRowView>, WorldLoadRefu
     world
         .run_system_once(
             |root: Res<WorldsRoot>,
-             packs: Res<LoadedSectionPacks>,
              roles: Res<GameStartRoles>,
              known: Res<WorldListings>,
              checks: Res<WorldChecks>,
@@ -645,7 +643,7 @@ pub fn worlds_view(world: &mut World) -> Result<Vec<WorldRowView>, WorldLoadRefu
                 let Some(root) = root.0.as_deref() else {
                     return Err(WorldLoadRefusalType::NoWorldsFolder);
                 };
-                let rows = list_worlds(root, &packs, &roles)
+                let rows = list_worlds(root, &roles)
                     .map_err(|refusal| WorldLoadRefusalType::Unlisted(refusal.to_string()))?;
                 let now = now_unix();
                 Ok(rows
@@ -1596,7 +1594,6 @@ fn refusal_tag(refusal: &WorldRefusal) -> &'static str {
         WorldRefusal::Locked => "Locked",
         WorldRefusal::Unreadable(_) => "Unreadable",
         WorldRefusal::Format { .. } => "Format",
-        WorldRefusal::Catalog { .. } => "Catalog",
         WorldRefusal::Io(_) => "Io",
         WorldRefusal::Unrestored(_) => "Unrestored",
         WorldRefusal::Scenario { .. } => "Scenario",

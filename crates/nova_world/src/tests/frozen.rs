@@ -5,28 +5,31 @@
 //! preparation a job runs, so a record goes through exactly the path a live
 //! session takes it through.
 
-use std::time::Duration;
+use std::{
+    sync::atomic::{AtomicBool, Ordering},
+    time::Duration,
+};
 
 use avian3d::prelude::*;
 use bevy::{ecs::system::RunSystemOnce, prelude::*};
 use nova_events::prelude::{EntityId, Meters, Meters3, ScenarioAddressableMarker};
 use nova_gameplay::{
     prelude::{
-        circular_orbit_speed, AssetRef, CargoCanister, CargoCanisterRuntimeId, DamageMark,
-        DamageMarks, DerelictShipMarker, GameRecipes, GameSalvageConsts, GravitySettings,
-        GravityWell, Health, HealthApplyDamage, IntegrityDestroyMarker, NovaGravityPlugin,
-        PlayerSpaceshipMarker, RecipeDesign, RecipeOutput, SectionMarker, ShipCredits,
-        ShipInventory, ShipInventoryStock, SpaceshipRootMarker, StationResearch, TempEntity,
-        TraderMarket,
+        circular_orbit_speed, AssetRef, CargoCanister, CargoCanisterRuntimeId, ClusterType,
+        DamageMark, DamageMarks, DerelictShipMarker, GameRecipes, GameSalvageConsts,
+        GravitySettings, GravityWell, Health, HealthApplyDamage, HullIdentity,
+        IntegrityDestroyMarker, NovaGravityPlugin, PlayerSpaceshipMarker, RecipeDesign,
+        RecipeOutput, SectionMarker, ShipCredits, ShipInventory, ShipInventoryStock,
+        SpaceshipRootMarker, StationResearch, TempEntity, TraderMarket,
     },
     test_support::{settle, test_items, unfinished_integrity_physics_app},
 };
 use nova_scenario::prelude::{
     freeze_ship, station_orbit_velocity, AsteroidCarvePlugin, AsteroidField, AsteroidMarker,
-    AsteroidPlugin, CurrentScenario, MinedCanisterQueue, MinedOreDrop, MiningPlugin, SectionSource,
-    ShipDesign, ShipDesignSource, SpaceshipController, SpaceshipDesign, SpaceshipPlugin,
-    SpaceshipSectionConfig, StationBuilds, StationDesignSource, StationMarker, StationStorage,
-    WreckCargoPlugin,
+    AsteroidPlugin, CurrentScenario, MinedCanisterQueue, MinedOreDrop, MiningPlugin, PlanetConfig,
+    PlanetType, SectionSource, ShipDesign, ShipDesignSource, SpaceshipController, SpaceshipDesign,
+    SpaceshipPlugin, SpaceshipSectionConfig, StationBuilds, StationDesignSource, StationMarker,
+    StationStorage, WreckCargoPlugin,
 };
 use nova_ship::prelude::{
     cargo_canister, docking_section, thruster_section, AINonCombatant, BaseSectionConfig,
@@ -42,11 +45,12 @@ use super::{
     test_sections, Answers, Rocks, TEST_HULL_SECTION_ID,
 };
 use crate::{
-    adopt_moving_bodies, clear_sector_work, frozen::SettlingBodies, generation::prepare_cell,
-    materialize_sector, retire_sectors, sector_id, streaming::ClearedConfig, CurrentSector,
-    FrozenBody, FrozenBodyType, FrozenSector, FrozenSectors, GeneratedBodyId, ObserverBody,
-    PendingSectorShip, PendingSectorStation, ReadySectors, SectorAsteroid, SectorCoord,
-    SectorGenerationInput, SectorGenerator, SectorJobStats, SectorManifest, SectorRoot,
+    adopt_moving_bodies, clear_sector_work, frozen::SettlingBodies, generate_sector,
+    generation::prepare_cell, materialize_sector, retire_sectors, sector_id,
+    streaming::ClearedConfig, CurrentSector, FrozenBody, FrozenBodyType, FrozenSector,
+    FrozenSectors, GeneratedBodyId, ObserverBody, PendingSectorShip, PendingSectorStation,
+    ReadySectors, SectorAsteroid, SectorClusterTypes, SectorCoord, SectorGenerationInput,
+    SectorGenerator, SectorJobStats, SectorManifest, SectorPlanet, SectorPlanetoids, SectorRoot,
     SectorSnapshotError, ThawedAfter, WorldClock, WorldConfig, WorldObserver,
 };
 
@@ -248,7 +252,12 @@ fn a_docked_partner_moves_to_the_cell_it_stands_in_when_its_home_cell_retires() 
     );
     let home_root = app
         .world_mut()
-        .spawn((SectorRoot(home), Transform::default()))
+        .spawn((
+            SectorRoot(home),
+            Transform::default(),
+            SectorClusterTypes(Vec::new()),
+            SectorPlanetoids(Vec::new()),
+        ))
         .id();
     let centre = home.centre(edge).to_engine();
     let player = docking_hull(&mut app, centre, Quat::IDENTITY, None);
@@ -305,7 +314,12 @@ fn a_docked_partner_moves_to_the_cell_it_stands_in_when_its_home_cell_retires() 
         if crossed.last() != Some(&cell) {
             crossed.push(cell);
             // Stand in for Materialize: the cell the player enters is live.
-            world.spawn((SectorRoot(cell), Transform::default()));
+            world.spawn((
+                SectorRoot(cell),
+                Transform::default(),
+                SectorClusterTypes(Vec::new()),
+                SectorPlanetoids(Vec::new()),
+            ));
         }
         walk_to::<Nothing>(world, cell);
         if world.get_entity(home_root).is_err() {
@@ -353,7 +367,7 @@ fn a_docked_partner_moves_to_the_cell_it_stands_in_when_its_home_cell_retires() 
         "the dock survives the crossing"
     );
     assert!(
-        matches!(world.resource::<FrozenSectors>().get(home), Some(FrozenSector::Visited(bodies)) if bodies.is_empty()),
+        matches!(world.resource::<FrozenSectors>().get(home), Some(record @ FrozenSector::Visited(_)) if record.bodies().is_empty()),
         "the home cell froze with nothing in it"
     );
 }
@@ -381,11 +395,21 @@ fn a_docked_partner_waits_out_a_retiring_cell_it_stands_in() {
     );
     let home_root = app
         .world_mut()
-        .spawn((SectorRoot(home), Transform::default()))
+        .spawn((
+            SectorRoot(home),
+            Transform::default(),
+            SectorClusterTypes(Vec::new()),
+            SectorPlanetoids(Vec::new()),
+        ))
         .id();
     let retiring_root = app
         .world_mut()
-        .spawn((SectorRoot(ahead), Transform::default()))
+        .spawn((
+            SectorRoot(ahead),
+            Transform::default(),
+            SectorClusterTypes(Vec::new()),
+            SectorPlanetoids(Vec::new()),
+        ))
         .id();
     let face = (home.centre(edge).to_engine() + ahead.centre(edge).to_engine()) * 0.5;
     let player = docking_hull(&mut app, face + Vec3::Z * 0.75, Quat::IDENTITY, None);
@@ -421,7 +445,7 @@ fn a_docked_partner_waits_out_a_retiring_cell_it_stands_in() {
     // The record already holds part of the cell, so its root is retiring.
     world
         .resource_mut::<FrozenSectors>()
-        .visit(ahead, Vec::new());
+        .visit(ahead, (&[], &[]), Vec::new());
     walk_to::<Nothing>(world, home);
     assert!(
         world.get_entity(retiring_root).is_err(),
@@ -719,6 +743,7 @@ fn a_body_retired_from_a_frozen_cell_does_not_thaw_with_it() {
 
     world.insert_resource(CurrentSector(home));
     world.init_resource::<GameSections>();
+    world.init_resource::<Messages<crate::SectorThawed>>();
     world.spawn((WorldObserver, GlobalTransform::from_xyz(0.0, 1.0e5, 0.0)));
     world
         .resource_mut::<ReadySectors>()
@@ -978,7 +1003,7 @@ fn a_mined_fought_and_looted_cell_returns_as_it_was_left() {
         record
             .bodies()
             .iter()
-            .any(|body| matches!(body.body(), FrozenBodyType::PendingShip { .. })),
+            .any(|body| matches!(body.body(), FrozenBodyType::PendingShip(_))),
         "the held ship froze held"
     );
 
@@ -1156,7 +1181,7 @@ fn a_generated_station_retires_and_thaws_with_its_cell() {
         .iter()
         .map(|body| match body.body() {
             FrozenBodyType::Station(..) => "station",
-            FrozenBodyType::PendingStation { .. } => "pending station",
+            FrozenBodyType::PendingStation(_) => "pending station",
             FrozenBodyType::Asteroid(_) => "rock",
             _ => "other",
         })
@@ -1365,7 +1390,12 @@ fn a_save_copies_the_observer_s_partner_and_leaves_their_dock_live() {
     );
     let home_root = app
         .world_mut()
-        .spawn((SectorRoot(home), Transform::default()))
+        .spawn((
+            SectorRoot(home),
+            Transform::default(),
+            SectorClusterTypes(Vec::new()),
+            SectorPlanetoids(Vec::new()),
+        ))
         .id();
     let centre = home.centre(edge).to_engine();
     let player = docking_hull(&mut app, centre, Quat::IDENTITY, None);
@@ -1482,7 +1512,12 @@ fn a_save_refuses_a_dock_the_observer_is_not_in() {
     );
     let home_root = app
         .world_mut()
-        .spawn((SectorRoot(home), Transform::default()))
+        .spawn((
+            SectorRoot(home),
+            Transform::default(),
+            SectorClusterTypes(Vec::new()),
+            SectorPlanetoids(Vec::new()),
+        ))
         .id();
     app.world_mut().spawn(WorldObserver);
     let centre = home.centre(edge).to_engine();
@@ -2799,4 +2834,478 @@ fn a_retiring_station_with_a_fleet_escort_docked_waits_unsettled() {
         docked.is_empty(),
         "the escort is not in the station's record"
     );
+}
+
+/// A manifest whose home cell holds a [`ship`] west of its centre and a
+/// [`station`] east of it; every other cell is empty.
+fn identity_home(input: SectorGenerationInput) -> SectorManifest {
+    let mut manifest = empty(input.coord, Vec::new());
+    if input.coord != SectorCoord::ORIGIN {
+        return manifest;
+    }
+    let centre = input.coord.centre(input.geometry.sector_edge);
+    let quarter = input.geometry.sector_edge.get() * 0.25;
+    manifest.ships.push(ship(
+        sector_id(input.coord, "ship", 0),
+        centre - Meters3::new(quarter, 0.0, 0.0),
+        TEST_HULL_SECTION_ID,
+    ));
+    manifest.stations.push(station(
+        sector_id(input.coord, "cluster_a_station", 0),
+        centre + Meters3::new(quarter, 0.0, 0.0),
+        TEST_HULL_SECTION_ID,
+    ));
+    manifest
+}
+
+/// A frozen hull thaws with the [`HullIdentity`] it froze with, and with
+/// none when it froze with none. A ship that drifts into a cell that never
+/// generated it keeps its civilization and role. A station that lost its
+/// identity while live, as a buy takes it, does not take one back from its
+/// regenerated entry although it keeps the generated name. A frozen hull
+/// the player renames loses its identity in the record.
+#[test]
+fn a_frozen_hull_thaws_with_the_identity_it_froze_with_and_no_other() {
+    let mut app = ship_app();
+    let home = SectorCoord::ORIGIN;
+    let far_cell = home.offset(5, 0, 0);
+    let config = answering(identity_home);
+    let edge = config.sector_edge;
+    let world = app.world_mut();
+    arm(world, config, home);
+    materialize::<Answers>(world, home, far());
+    settle(&mut app);
+
+    let ship_id = sector_id(home, "ship", 0);
+    let station_id = sector_id(home, "cluster_a_station", 0);
+    let one = |world: &mut World, id: &GeneratedBodyId| {
+        let [entity] = body_with_id(world, id)[..] else {
+            panic!("'{id}' stands once");
+        };
+        entity
+    };
+    let identity = |world: &World, entity: Entity| world.get::<HullIdentity>(entity).copied();
+    let world = app.world_mut();
+    let ship = one(world, &ship_id);
+    let station = one(world, &station_id);
+    let ship_identity = identity(world, ship).expect("a generated ship spawns with its identity");
+    assert!(
+        identity(world, station).is_some(),
+        "a generated station spawns with its identity"
+    );
+    let station_name = world.get::<Name>(station).unwrap().to_string();
+    world
+        .entity_mut(ship)
+        .insert(Position(far_cell.centre(edge).to_engine()));
+    world.entity_mut(station).remove::<HullIdentity>();
+
+    walk_to::<Answers>(world, home);
+    assert!(
+        world.get_entity(ship).is_err(),
+        "the ship froze out of the window"
+    );
+    assert_eq!(frozen_ids(world, far_cell), vec![ship_id.to_string()]);
+    walk_to::<Answers>(world, far_cell);
+    assert!(world.get_entity(station).is_err(), "home froze");
+    materialize::<Answers>(world, far_cell, far());
+    settle(&mut app);
+    let world = app.world_mut();
+    let ship = one(world, &ship_id);
+    assert_eq!(
+        identity(world, ship),
+        Some(ship_identity),
+        "the drifted ship thaws with the identity it froze with"
+    );
+
+    walk_to::<Answers>(world, home);
+    assert!(world.get_entity(ship).is_err(), "the far cell froze");
+    world
+        .resource_mut::<FrozenSectors>()
+        .rename_body(&ship_id.to_string(), "Kestrel".to_string())
+        .expect("the frozen ship takes the name");
+    materialize::<Answers>(world, home, far());
+    settle(&mut app);
+    let world = app.world_mut();
+    let station = one(world, &station_id);
+    assert_eq!(
+        world.get::<Name>(station).unwrap().to_string(),
+        station_name,
+        "the station keeps the generated name"
+    );
+    assert_eq!(
+        identity(world, station),
+        None,
+        "the station froze with no identity and thaws with none"
+    );
+
+    walk_to::<Answers>(world, far_cell);
+    materialize::<Answers>(world, far_cell, far());
+    settle(&mut app);
+    let world = app.world_mut();
+    let ship = one(world, &ship_id);
+    assert_eq!(world.get::<Name>(ship).unwrap().as_str(), "Kestrel");
+    assert_eq!(
+        identity(world, ship),
+        None,
+        "the renamed ship reads its own name"
+    );
+}
+
+/// Whether `drifting_home` describes its changed cell. Only
+/// `a_visited_cell_keeps_the_planetoids_and_cluster_types_it_was_generated_with`
+/// writes it.
+static HOME_DRIFTED: AtomicBool = AtomicBool::new(false);
+
+/// The origin cell: one planetoid in one cluster, both changed once
+/// [`HOME_DRIFTED`] is set, as a changed generator would draw them.
+fn drifting_home(input: SectorGenerationInput) -> SectorManifest {
+    let mut manifest = empty(input.coord, Vec::new());
+    if input.coord != SectorCoord::ORIGIN {
+        return manifest;
+    }
+    let drifted = HOME_DRIFTED.load(Ordering::SeqCst);
+    let (cluster, name, world) = if drifted {
+        (ClusterType::PlanetHeavy, "Drift I", PlanetType::IceWorld)
+    } else {
+        (ClusterType::AsteroidRich, "Home I", PlanetType::BarrenRock)
+    };
+    manifest.cluster_types = vec![cluster];
+    manifest.planets.push(SectorPlanet {
+        id: sector_id(input.coord, "planet", 0),
+        position: input.coord.centre(input.geometry.sector_edge),
+        name: name.to_string(),
+        config: PlanetConfig::new(world, Meters(800.0), 3, 5.0),
+    });
+    manifest
+}
+
+/// A visited cell's record keeps the cluster types and planetoids its
+/// generation drew. Its thaw spawns those, not what a changed generator
+/// draws for the cell now. A cell's root carries both, and the record copies
+/// them when the cell retires.
+#[test]
+fn a_visited_cell_keeps_the_planetoids_and_cluster_types_it_was_generated_with() {
+    let mut app = ship_app();
+    let home = SectorCoord::ORIGIN;
+    let away = home.offset(5, 0, 0);
+    let config = answering(drifting_home);
+    let world = app.world_mut();
+    arm(world, config.clone(), home);
+    let root = materialize::<Answers>(world, home, far());
+    let generated = |world: &World, root: Entity| {
+        let planets = &world.get::<SectorPlanetoids>(root).unwrap().0;
+        (
+            world.get::<SectorClusterTypes>(root).unwrap().0.clone(),
+            planets
+                .iter()
+                .map(|planet| (planet.id.to_string(), planet.name.clone()))
+                .collect::<Vec<_>>(),
+        )
+    };
+    let home_planet = vec![(
+        sector_id(home, "planet", 0).to_string(),
+        "Home I".to_string(),
+    )];
+    assert_eq!(
+        generated(world, root),
+        (vec![ClusterType::AsteroidRich], home_planet.clone())
+    );
+
+    walk_to::<Answers>(world, away);
+    let Some(FrozenSector::Visited(record)) = world.resource::<FrozenSectors>().get(home) else {
+        panic!("home retired into a visited record");
+    };
+    assert_eq!(record.cluster_types(), [ClusterType::AsteroidRich]);
+    assert_eq!(
+        record
+            .planets()
+            .iter()
+            .map(|planet| (planet.id.to_string(), planet.name.clone()))
+            .collect::<Vec<_>>(),
+        home_planet
+    );
+
+    HOME_DRIFTED.store(true, Ordering::SeqCst);
+    let now = generate_sector(&config, home).expect("the changed cell describes");
+    assert_eq!(
+        (now.cluster_types(), now.planets()[0].name.as_str()),
+        ([ClusterType::PlanetHeavy].as_slice(), "Drift I"),
+        "the generator now draws another cell"
+    );
+    walk_to::<Answers>(world, home);
+    let root = materialize::<Answers>(world, home, far());
+    assert_eq!(
+        generated(world, root),
+        (vec![ClusterType::AsteroidRich], home_planet.clone()),
+        "the visited cell thaws with what it was generated with"
+    );
+    let named: Vec<String> = world
+        .query_filtered::<&Name, With<GeneratedBodyId>>()
+        .iter(world)
+        .map(ToString::to_string)
+        .collect();
+    assert_eq!(
+        named,
+        vec!["Home I".to_string()],
+        "one planetoid stands, the recorded one"
+    );
+}
+
+/// Whether `drifting_worker` describes its changed cell. Only
+/// `a_held_worker_spawns_from_its_record_and_a_station_release_reaches_it`
+/// writes it.
+static WORKER_DRIFTED: AtomicBool = AtomicBool::new(false);
+
+/// The origin cell: a living station at its centre and, a quarter edge off,
+/// a trading worker of it with 120 credits. Once [`WORKER_DRIFTED`] is set
+/// the worker carries 999, as a changed generator would draw it.
+fn drifting_worker(input: SectorGenerationInput) -> SectorManifest {
+    let mut manifest = empty(input.coord, Vec::new());
+    if input.coord != SectorCoord::ORIGIN {
+        return manifest;
+    }
+    let centre = input.coord.centre(input.geometry.sector_edge);
+    let quarter = input.geometry.sector_edge.get() * 0.25;
+    let home = station(
+        sector_id(input.coord, "cluster_a_station", 0),
+        centre,
+        TEST_HULL_SECTION_ID,
+    );
+    let mut worker = ship(
+        sector_id(input.coord, "cluster_a_hull", 0),
+        centre + Meters3::new(quarter, 0.0, 0.0),
+        TEST_HULL_SECTION_ID,
+    );
+    if WORKER_DRIFTED.load(Ordering::SeqCst) {
+        worker.spawn.credits = 999;
+    }
+    worker.assignment = Some(nova_gameplay::prelude::StationAssignment {
+        station: home.id.clone(),
+        run: nova_gameplay::prelude::WorkerRunType::Trade,
+    });
+    manifest.stations = vec![home];
+    manifest.ships = vec![worker];
+    manifest
+}
+
+/// A ship held back from spawning freezes as its whole descriptor, and its
+/// cell's next thaw spawns that descriptor, not what a changed generator
+/// draws for it now. A release from its station reaches the stored
+/// descriptor, so the worker spawns as no station's worker.
+#[test]
+fn a_held_worker_spawns_from_its_record_and_a_station_release_reaches_it() {
+    let mut app = ship_app();
+    let home = SectorCoord::ORIGIN;
+    let config = answering(drifting_worker);
+    let edge = config.sector_edge;
+    let world = app.world_mut();
+    arm(world, config, home);
+    let station_id = sector_id(home, "cluster_a_station", 0);
+    let worker_id = sector_id(home, "cluster_a_hull", 0);
+    let on_worker = ObserverBody {
+        position: home.centre(edge) + Meters3::new(edge.get() * 0.25, 0.0, 0.0),
+        reach: Meters(15.0),
+    };
+    materialize::<Answers>(world, home, on_worker);
+    settle(&mut app);
+    let world = app.world_mut();
+    let held: Vec<(String, Option<String>)> = world
+        .query::<&PendingSectorShip>()
+        .iter(world)
+        .map(|held| {
+            let ship = held.ship();
+            let station = ship
+                .assignment
+                .as_ref()
+                .map(|work| work.station.to_string());
+            (ship.id.to_string(), station)
+        })
+        .collect();
+    assert_eq!(
+        held,
+        vec![(worker_id.to_string(), Some(station_id.to_string()))],
+        "the worker under the observer is held, at work"
+    );
+
+    walk_to::<Answers>(world, home.offset(5, 0, 0));
+    assert_eq!(
+        world
+            .query_filtered::<(), With<SectorRoot>>()
+            .iter(world)
+            .count(),
+        0,
+        "home retired whole"
+    );
+    let stored = |world: &World| {
+        world
+            .resource::<FrozenSectors>()
+            .get(home)
+            .expect("home froze")
+            .bodies()
+            .iter()
+            .find_map(|body| match body.body() {
+                FrozenBodyType::PendingShip(ship) => Some((
+                    ship.id.to_string(),
+                    ship.spawn.credits,
+                    ship.assignment
+                        .as_ref()
+                        .map(|work| work.station.to_string()),
+                )),
+                _ => None,
+            })
+    };
+    assert_eq!(
+        stored(world),
+        Some((worker_id.to_string(), 120, Some(station_id.to_string()))),
+        "the held worker froze as its descriptor"
+    );
+
+    WORKER_DRIFTED.store(true, Ordering::SeqCst);
+    world
+        .resource_mut::<FrozenSectors>()
+        .release_station_workers(&station_id);
+    assert_eq!(
+        stored(world),
+        Some((worker_id.to_string(), 120, None)),
+        "the release reaches the stored descriptor"
+    );
+
+    walk_to::<Answers>(world, home);
+    materialize::<Answers>(world, home, far());
+    // The thaw holds it again; it spawns once the observer stands clear.
+    world.spawn((
+        WorldObserver,
+        GlobalTransform::from_translation(far().position.to_engine()),
+        nova_gameplay::prelude::IntegrityEnvelope(far().reach.to_engine()),
+    ));
+    world
+        .run_system_once(crate::streaming::materialize_pending_bodies)
+        .expect("materialize_pending_bodies runs");
+    world.flush();
+    let [worker] = body_with_id(world, &worker_id)[..] else {
+        panic!("the worker spawns once");
+    };
+    assert_eq!(
+        world.get::<ShipCredits>(worker).copied(),
+        Some(ShipCredits(120)),
+        "the worker spawns as its record, not as the generator draws it now"
+    );
+    assert!(
+        world
+            .get::<nova_gameplay::prelude::StationAssignment>(worker)
+            .is_none(),
+        "the released worker spawns as no station's worker"
+    );
+}
+
+/// A live held ship's release clears its assignment to that station only.
+#[test]
+fn a_live_held_ship_releases_only_from_its_own_station() {
+    let coord = SectorCoord::ORIGIN;
+    let station_id = sector_id(coord, "cluster_a_station", 0);
+    let mut worker = ship(
+        sector_id(coord, "cluster_a_hull", 0),
+        Meters3::ZERO,
+        TEST_HULL_SECTION_ID,
+    );
+    worker.assignment = Some(nova_gameplay::prelude::StationAssignment {
+        station: station_id.clone(),
+        run: nova_gameplay::prelude::WorkerRunType::Trade,
+    });
+    let mut held = PendingSectorShip(worker);
+    held.release(&sector_id(coord, "cluster_b_station", 0));
+    assert!(
+        held.ship().assignment.is_some(),
+        "another station's release"
+    );
+    held.release(&station_id);
+    assert!(
+        held.ship().assignment.is_none(),
+        "its own station's release"
+    );
+}
+
+/// Under a fault owner, a visited cell whose held ship names a section the
+/// loaded catalog no longer holds spawns nothing: its fault goes to
+/// [`crate::SectorFaults`] by the cell, naming the ship, and its record stays
+/// whole for the session to report or a later Load to read.
+#[test]
+fn a_held_design_the_sections_lack_is_a_sector_fault_and_the_record_stays_whole() {
+    use crate::streaming::materialize_ready_sector;
+
+    let mut app = ship_app();
+    let home = SectorCoord::ORIGIN;
+    let config = answering(drifting_worker);
+    let edge = config.sector_edge;
+    let world = app.world_mut();
+    arm(world, config.clone(), home);
+    world.init_resource::<crate::SectorFaultOwner>();
+    let worker_id = sector_id(home, "cluster_a_hull", 0);
+    let on_worker = ObserverBody {
+        position: home.centre(edge) + Meters3::new(edge.get() * 0.25, 0.0, 0.0),
+        reach: Meters(15.0),
+    };
+    materialize::<Answers>(world, home, on_worker);
+    settle(&mut app);
+    let world = app.world_mut();
+    walk_to::<Answers>(world, home.offset(5, 0, 0));
+    assert_eq!(
+        world
+            .query_filtered::<(), With<SectorRoot>>()
+            .iter(world)
+            .count(),
+        0,
+        "home retired whole"
+    );
+    let held = |world: &World| {
+        world.resource::<FrozenSectors>().get(home).map(|record| {
+            record
+                .bodies()
+                .iter()
+                .filter(|body| matches!(body.body(), FrozenBodyType::PendingShip(_)))
+                .filter_map(|body| body.id().map(str::to_string))
+                .collect::<Vec<_>>()
+        })
+    };
+    assert_eq!(held(world), Some(vec![worker_id.to_string()]));
+    let bodies = frozen_ids(world, home);
+
+    // The content changed: the hull section is gone.
+    world.insert_resource(GameSections::default());
+    world.insert_resource(CurrentSector(home));
+    world.init_resource::<Messages<crate::SectorThawed>>();
+    world.spawn((WorldObserver, GlobalTransform::from_xyz(0.0, 1.0e5, 0.0)));
+    let record = world.resource::<FrozenSectors>().shared(home);
+    let prepared = prepare_cell(config, home, record).expect("the cell prepares");
+    world
+        .resource_mut::<ReadySectors>()
+        .0
+        .insert(home, prepared);
+    world
+        .run_system_once(materialize_ready_sector::<Answers>)
+        .expect("the ready cell is checked");
+    world.flush();
+    assert!(
+        world.resource::<Messages<crate::SectorThawed>>().is_empty(),
+        "a refused cell does not thaw"
+    );
+
+    let faults = &world.resource::<crate::SectorFaults>().0;
+    assert!(
+        matches!(
+            faults.get(&home),
+            Some(crate::SectorFault::InvalidShipDesign { id, .. }) if *id == worker_id.to_string()
+        ),
+        "the cell's fault names the held ship: {faults:?}"
+    );
+    assert_eq!(
+        world
+            .query_filtered::<(), With<SectorRoot>>()
+            .iter(world)
+            .count(),
+        0,
+        "nothing of the cell spawns"
+    );
+    assert_eq!(frozen_ids(world, home), bodies, "the record stays whole");
+    assert_eq!(held(world), Some(vec![worker_id.to_string()]));
 }

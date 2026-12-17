@@ -2374,7 +2374,7 @@ mod cleanup_idempotence {
     ) {
         if config.is_some_and(|config| config.is_added()) {
             clock.play_seconds = 123.0;
-            frozen.visit(SAVED_CELL, vec![]);
+            frozen.visit(SAVED_CELL, (&[], &[]), vec![]);
         }
     }
 
@@ -2425,7 +2425,7 @@ mod cleanup_idempotence {
             .expect("the arming frame clears the world it replaces");
         world
             .resource_mut::<FrozenSectors>()
-            .visit(SAVED_CELL, vec![]);
+            .visit(SAVED_CELL, (&[], &[]), vec![]);
         (world, cleanup)
     }
 

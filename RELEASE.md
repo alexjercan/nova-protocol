@@ -16,7 +16,7 @@ game version. See the [comic publishing procedure](web/src/comics/README.md#publ
 - [ ] Choose the next version from the scope of the changes.
 - [ ] Update `workspace.package.version` in `Cargo.toml`.
 - [ ] Refresh `Cargo.lock` and confirm the Nova packages use the new version.
-- [ ] Set `WORLD_SAVE_VERSION` in `crates/nova_world_base/src/save/mod.rs` to `vX.Y.Z`; verify both saved records use it. Change it once per game release, not for revisions on `master` within the cycle. Development saves may become unreadable; verify they refuse clearly rather than loading invalid state.
+- [ ] Do not change `WORLD_SAVE_VERSION` for the release: it is the save schema tag (`v1`), not a game version. A breaking save layout change bumps it on `master` when it lands; an addition whose absence has a defined meaning keeps it.
 
 ## Finish the release notes
 

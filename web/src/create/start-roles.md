@@ -163,8 +163,8 @@ nearest station of a civilization that begins as the player's Ally.
 
 The world save records the role id. A Load refuses a world whose role id
 the loaded content does not define, with
-`its start role '<id>' is not in the loaded content`. The content check runs
-first, so a role that a mod change removed shows `content changed`.
+`its start role '<id>' is not in the loaded content`, also when a mod change
+removed the role.
 
 ## Base start roles
 

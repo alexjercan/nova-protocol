@@ -30,7 +30,7 @@ use avian3d::prelude::{AngularVelocity, FixedJoint, LinearVelocity, Position, Ro
 use bevy::prelude::*;
 use nova_events::prelude::{EntityId, GeneratedBodyId, Meters3, ScenarioAddressableMarker};
 use nova_gameplay::prelude::{
-    CargoCanister, FrozenPhysicsBody, HullIdentity, HullIdentityType, PlayerFleetMarker,
+    CargoCanister, ClusterType, FrozenPhysicsBody, HullIdentity, PlayerFleetMarker,
     SpaceshipRootMarker, TempEntity, UnsettledBody, WorldClock,
 };
 use nova_scenario::prelude::{
@@ -48,12 +48,9 @@ use nova_ship::prelude::{
 
 use crate::{
     desired_sectors, live_sectors,
-    streaming::{
-        assert_world_was_cleared, freeze_sector_bodies, generated_ship_name,
-        generated_station_names, ClearedConfig,
-    },
+    streaming::{assert_world_was_cleared, freeze_sector_bodies, root_generation, ClearedConfig},
     CurrentSector, PendingSectorShip, PendingSectorStation, SectorCoord, SectorGenerator,
-    SectorRoot, SectorShip, SectorStation, WorldConfig, WorldObserver,
+    SectorPlanet, SectorRoot, SectorShip, SectorStation, WorldConfig, WorldObserver,
 };
 
 /// The frozen cells of this world, keyed by cell.
@@ -115,20 +112,19 @@ impl FrozenSectors {
     }
 
     /// Drop a cell's record on the frame the cell materializes: the job that
-    /// prepared the cell took the record's bodies with it. Returns how many
-    /// bodies the record held.
-    pub(crate) fn consume(&mut self, coord: SectorCoord) -> usize {
-        self.0
-            .remove(&coord)
-            .map_or(0, |record| record.bodies().len())
+    /// prepared the cell took the record's bodies with it. Returns the
+    /// record, if the cell held one.
+    pub(crate) fn consume(&mut self, coord: SectorCoord) -> Option<Arc<FrozenSector>> {
+        self.0.remove(&coord)
     }
 
     /// Keep the bodies a retiring cell froze this frame.
     ///
     /// A cell retires over as many frames as its last unsettled body needs.
-    /// Its first call creates the [`FrozenSector::Visited`] record, even with
-    /// no bodies, and each later call extends it: a live root whose cell holds
-    /// a record is still retiring.
+    /// Its first call creates the [`FrozenSector::Visited`] record with the
+    /// cell's generated cluster types and planetoids, even with no bodies,
+    /// and each later call extends its bodies: a live root whose cell holds a
+    /// record is still retiring, and its generated parts do not change.
     ///
     /// # Panics
     ///
@@ -136,20 +132,28 @@ impl FrozenSectors {
     /// cell's record was consumed when it materialized and a body bound for a
     /// live cell is adopted rather than frozen, so arrivals there are a lost
     /// body. And on two bodies with one id.
-    pub(crate) fn visit(&mut self, coord: SectorCoord, bodies: Vec<FrozenBody>) {
-        let record = Arc::make_mut(
-            self.0
-                .entry(coord)
-                .or_insert_with(|| Arc::new(FrozenSector::Visited(Vec::new()))),
-        );
+    pub(crate) fn visit(
+        &mut self,
+        coord: SectorCoord,
+        generated: (&[ClusterType], &[SectorPlanet]),
+        bodies: Vec<FrozenBody>,
+    ) {
+        let (cluster_types, planets) = generated;
+        let record = Arc::make_mut(self.0.entry(coord).or_insert_with(|| {
+            Arc::new(FrozenSector::Visited(VisitedSector {
+                cluster_types: cluster_types.to_vec(),
+                planets: planets.to_vec(),
+                bodies: Vec::new(),
+            }))
+        }));
         let FrozenSector::Visited(kept) = record else {
             panic!(
                 "nova_world: {coord} retired while it held {} frozen arrival(s)",
                 record.bodies().len()
             );
         };
-        kept.extend(bodies);
-        require_unique_ids(coord, kept);
+        kept.bodies.extend(bodies);
+        require_unique_ids(coord, &kept.bodies);
     }
 
     /// Keep a body that moved into an off-window cell nobody holds live, or
@@ -168,9 +172,7 @@ impl FrozenSectors {
                 .entry(coord)
                 .or_insert_with(|| Arc::new(FrozenSector::Arrivals(Vec::new()))),
         );
-        let bodies = match record {
-            FrozenSector::Visited(bodies) | FrozenSector::Arrivals(bodies) => bodies,
-        };
+        let bodies = record.bodies_mut();
         bodies.push(body);
         require_unique_ids(coord, bodies);
     }
@@ -195,8 +197,7 @@ impl FrozenSectors {
             if !record.each_body().any(named) {
                 continue;
             }
-            let (FrozenSector::Visited(bodies) | FrozenSector::Arrivals(bodies)) =
-                Arc::make_mut(record);
+            let bodies = Arc::make_mut(record).bodies_mut();
             bodies.retain(|body| {
                 let gone = named(body);
                 if gone {
@@ -220,7 +221,9 @@ impl FrozenSectors {
     }
 
     /// Clear former worker assignments wherever the records stand, including
-    /// nested visitors. A prepared thaw refreshes its hull records before spawn.
+    /// nested visitors and held ships ([`Self::release_held_workers`]), as an
+    /// adopted station's workers are released. A prepared thaw refreshes its
+    /// hull records and held descriptors before spawn.
     pub fn release_station_workers(&mut self, station: &GeneratedBodyId) {
         let assigned = |body: &FrozenBody| match &body.body {
             FrozenBodyType::Ship(ship) => ship
@@ -238,13 +241,39 @@ impl FrozenSectors {
             .values_mut()
             .filter(|record| record.each_body().any(assigned))
         {
-            let (FrozenSector::Visited(bodies) | FrozenSector::Arrivals(bodies)) =
-                Arc::make_mut(record);
-            for body in bodies {
+            for body in Arc::make_mut(record).bodies_mut() {
                 release(body);
                 if let FrozenBodyType::Station(_, docked) = &mut body.body {
                     for ship in docked {
                         release(&mut ship.body);
+                    }
+                }
+            }
+        }
+        self.release_held_workers(station);
+    }
+
+    /// Clear `station` from the assignment of every held ship a record
+    /// keeps, as a destroyed or adopted station releases its workers. A held
+    /// ship spawns from its descriptor, so a release that only reached live
+    /// entries would come back on its next thaw.
+    pub fn release_held_workers(&mut self, station: &GeneratedBodyId) {
+        let assigned = |body: &FrozenBody| match &body.body {
+            FrozenBodyType::PendingShip(ship) => ship
+                .assignment
+                .as_ref()
+                .is_some_and(|work| &work.station == station),
+            _ => false,
+        };
+        for record in self
+            .0
+            .values_mut()
+            .filter(|record| record.bodies().iter().any(assigned))
+        {
+            for body in Arc::make_mut(record).bodies_mut() {
+                if assigned(body) {
+                    if let FrozenBodyType::PendingShip(ship) = &mut body.body {
+                        ship.assignment = None;
                     }
                 }
             }
@@ -289,8 +318,7 @@ impl FrozenSectors {
             .0
             .values_mut()
             .find(|record| record.bodies().iter().any(|body| body.id() == Some(id)))?;
-        let (FrozenSector::Visited(bodies) | FrozenSector::Arrivals(bodies)) =
-            Arc::get_mut(record)?;
+        let bodies = Arc::get_mut(record)?.bodies_mut();
         bodies
             .iter_mut()
             .find(|body| body.id() == Some(id))
@@ -309,8 +337,7 @@ impl FrozenSectors {
             .0
             .values_mut()
             .find(|record| record.each_body().any(|body| body.id() == Some(id)))?;
-        let (FrozenSector::Visited(bodies) | FrozenSector::Arrivals(bodies)) =
-            Arc::get_mut(record)?;
+        let bodies = Arc::get_mut(record)?.bodies_mut();
         for body in bodies.iter_mut() {
             let found = if body.id() == Some(id) {
                 Some(body)
@@ -333,7 +360,8 @@ impl FrozenSectors {
     }
 
     /// Name the body `id`, standing alone or docked at a frozen station,
-    /// `name`, as the player renames a frozen hull of theirs. `None` when no
+    /// `name`, as the player renames a frozen hull of theirs. The name
+    /// replaces its [`HullIdentity`], as a live rename does. `None` when no
     /// record holds it, and when its cell's record is shared, as
     /// [`Self::station_mut`] says.
     pub fn rename_body(&mut self, id: &str, name: String) -> Option<()> {
@@ -341,8 +369,7 @@ impl FrozenSectors {
             .0
             .values_mut()
             .find(|record| record.each_body().any(|body| body.id() == Some(id)))?;
-        let (FrozenSector::Visited(bodies) | FrozenSector::Arrivals(bodies)) =
-            Arc::get_mut(record)?;
+        let bodies = Arc::get_mut(record)?.bodies_mut();
         let body = bodies.iter_mut().find_map(|body| {
             if body.id() == Some(id) {
                 return Some(body);
@@ -356,6 +383,7 @@ impl FrozenSectors {
             }
         })?;
         body.name = Some(name);
+        body.identity = None;
         Some(())
     }
 
@@ -464,10 +492,10 @@ pub(crate) fn hold_unsettled(
 #[derive(Debug, Clone)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum FrozenSector {
-    /// A cell that was generated and then retired. The bodies are the whole
-    /// truth of it: the generator is asked again only for its planetoids,
-    /// which never change.
-    Visited(Vec<FrozenBody>),
+    /// A cell that was generated and then retired. The record keeps what
+    /// its generation drew, its cluster types and planetoids, and the
+    /// bodies it froze, so a changed generator does not change it.
+    Visited(VisitedSector),
     /// A cell never generated, holding bodies that moved into it while it was
     /// off-window. Its first generation spawns them beside the generated
     /// bodies and removes neither.
@@ -478,7 +506,15 @@ impl FrozenSector {
     /// Every body the record holds, in the order it froze them.
     pub fn bodies(&self) -> &[FrozenBody] {
         match self {
-            Self::Visited(bodies) | Self::Arrivals(bodies) => bodies,
+            Self::Visited(sector) => &sector.bodies,
+            Self::Arrivals(bodies) => bodies,
+        }
+    }
+
+    fn bodies_mut(&mut self) -> &mut Vec<FrozenBody> {
+        match self {
+            Self::Visited(sector) => &mut sector.bodies,
+            Self::Arrivals(bodies) => bodies,
         }
     }
 
@@ -494,21 +530,45 @@ impl FrozenSector {
     }
 }
 
+/// A generated cell as it retired: the type of every cluster with a body in
+/// it and the planetoids its generation described, as its root held them,
+/// and every body it froze.
+#[derive(Debug, Clone)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
+pub struct VisitedSector {
+    cluster_types: Vec<ClusterType>,
+    planets: Vec<SectorPlanet>,
+    bodies: Vec<FrozenBody>,
+}
+
+impl VisitedSector {
+    /// The type of every cluster with at least one body in the cell.
+    pub fn cluster_types(&self) -> &[ClusterType] {
+        &self.cluster_types
+    }
+
+    /// The planetoids, in generation order.
+    pub fn planets(&self) -> &[SectorPlanet] {
+        &self.planets
+    }
+
+    /// Its cluster types, planetoids and bodies, for the cell's thaw.
+    pub(crate) fn into_parts(self) -> (Vec<ClusterType>, Vec<SectorPlanet>, Vec<FrozenBody>) {
+        (self.cluster_types, self.planets, self.bodies)
+    }
+}
+
 /// `bodies`, each station followed by the ships that froze docked at it.
-fn with_docked(bodies: &[FrozenBody]) -> impl Iterator<Item = &FrozenBody> {
+pub(crate) fn with_docked(bodies: &[FrozenBody]) -> impl Iterator<Item = &FrozenBody> {
     bodies.iter().flat_map(|body| {
         std::iter::once(body).chain(body.docked().iter().map(FrozenDockedShip::body))
     })
 }
 
-/// The [`HullIdentity`] of each frozen hull a thaw restores it to, by body
-/// id.
-pub type ThawIdentities = BTreeMap<String, HullIdentity>;
-
 /// One frozen body with what a worker prepared for it: a rock's geometry,
 /// pristine and, for a carved one, the surface its field meshes to; a held
-/// ship's or station's manifest entry, regenerated; the identity of the
-/// body and its docked ships ([`thaw_identities`]).
+/// ship's or station's descriptor, as its record keeps it.
 ///
 /// Built only by [`PreparedFrozenBody::prepare`], so a rock always travels
 /// with its geometry, a held body always with its entry, and nothing else
@@ -516,7 +576,7 @@ pub type ThawIdentities = BTreeMap<String, HullIdentity>;
 #[derive(Debug)]
 pub enum PreparedFrozenBody {
     /// A body that thaws where it froze.
-    Body(Box<(FrozenBody, Option<PreparedAsteroid>, ThawIdentities)>),
+    Body(Box<(FrozenBody, Option<PreparedAsteroid>)>),
     /// A ship still held back, to spawn once the observer is clear of it.
     HeldShip(Box<SectorShip>),
     /// A station still held back, to spawn once the observer is clear of it.
@@ -525,15 +585,18 @@ pub enum PreparedFrozenBody {
 
 impl PreparedFrozenBody {
     /// Replace the mutable hull record with the ledger's current copy, keeping
-    /// worker-prepared assets and generated identity data.
+    /// worker-prepared assets. A held ship or station takes its current
+    /// descriptor: a release may have cleared its assignment since.
     pub(crate) fn refresh_hull(&mut self, current: &FrozenBody) {
-        if let Self::Body(prepared) = self {
-            if matches!(
-                current.body(),
-                FrozenBodyType::Ship(_) | FrozenBodyType::Station(..)
-            ) {
+        match (self, current.body()) {
+            (Self::Body(prepared), FrozenBodyType::Ship(_) | FrozenBodyType::Station(..)) => {
                 prepared.0 = current.clone();
             }
+            (Self::HeldShip(held), FrozenBodyType::PendingShip(ship)) => held.clone_from(ship),
+            (Self::HeldStation(held), FrozenBodyType::PendingStation(station)) => {
+                held.clone_from(station);
+            }
+            _ => {}
         }
     }
 
@@ -546,94 +609,19 @@ impl PreparedFrozenBody {
         }
     }
 
-    /// Prepare `body` of `coord` for its thaw, `ships` and `stations` being
-    /// the cell's regenerated ships and stations. PURE, for the cell's
-    /// worker.
-    ///
-    /// # Panics
-    ///
-    /// When a held ship's or station's id names none of `ships` or
-    /// `stations`. The generator is pinned by the catalog digest the save
-    /// carries, so the cell cannot regenerate without it: an assembly fault,
-    /// not a runtime condition.
-    pub fn prepare(
-        coord: SectorCoord,
-        body: FrozenBody,
-        ships: &[SectorShip],
-        stations: &[SectorStation],
-    ) -> Self {
-        match &body.body {
-            FrozenBodyType::PendingShip { id } => {
-                let Some(ship) = ships.iter().find(|ship| ship.id.to_string() == *id) else {
-                    panic!(
-                        "nova_world: {coord} froze the held ship '{id}' but regenerates no ship \
-                         of that id"
-                    );
-                };
-                Self::HeldShip(Box::new(ship.clone()))
-            }
-            FrozenBodyType::PendingStation { id } => {
-                let Some(station) = stations
-                    .iter()
-                    .find(|station| station.id.to_string() == *id)
-                else {
-                    panic!(
-                        "nova_world: {coord} froze the held station '{id}' but regenerates no \
-                         station of that id"
-                    );
-                };
-                Self::HeldStation(Box::new(station.clone()))
-            }
-            FrozenBodyType::Asteroid(rock) => {
-                let geometry = prepare_frozen_asteroid(rock);
-                Self::Body(Box::new((body, Some(geometry), ThawIdentities::new())))
-            }
-            _ => {
-                let identities = thaw_identities(&body, ships, stations);
-                Self::Body(Box::new((body, None, identities)))
-            }
+    /// Prepare `body` for its thaw. PURE, for the cell's worker. A held
+    /// ship or station thaws from the descriptor its record keeps.
+    pub fn prepare(body: FrozenBody) -> Self {
+        let geometry = match &body.body {
+            FrozenBodyType::Asteroid(rock) => Some(prepare_frozen_asteroid(rock)),
+            _ => None,
+        };
+        match body.body {
+            FrozenBodyType::PendingShip(ship) => Self::HeldShip(ship),
+            FrozenBodyType::PendingStation(station) => Self::HeldStation(station),
+            _ => Self::Body(Box::new((body, geometry))),
         }
     }
-}
-
-/// The [`HullIdentity`] of `body` and of each ship docked at it, by id, from
-/// the cell's regenerated `ships` and `stations`: each hull that still
-/// carries the name the generator gave its entry. A hull the player renamed
-/// or bought, a ship that froze in a cell other than its own and a body
-/// with no entry get none, and read their own name.
-fn thaw_identities(
-    body: &FrozenBody,
-    ships: &[SectorShip],
-    stations: &[SectorStation],
-) -> ThawIdentities {
-    with_docked(std::slice::from_ref(body))
-        .filter_map(|each| {
-            let (id, name) = (each.id()?, each.name()?);
-            let identity = match each.body() {
-                FrozenBodyType::Ship(_) => ships
-                    .iter()
-                    .find(|ship| ship.id.to_string() == id && generated_ship_name(ship) == name)
-                    .map(|ship| HullIdentity {
-                        civilization: ship.civilization,
-                        kind: HullIdentityType::Ship(ship.role),
-                    }),
-                FrozenBodyType::Station(..) => stations
-                    .iter()
-                    .find(|station| {
-                        station.id.to_string() == id
-                            && generated_station_names(station)
-                                .iter()
-                                .any(|own| own == name)
-                    })
-                    .map(|station| HullIdentity {
-                        civilization: station.civilization,
-                        kind: HullIdentityType::Station,
-                    }),
-                _ => None,
-            }?;
-            Some((id.to_string(), identity))
-        })
-        .collect()
 }
 
 /// One persistent body, frozen.
@@ -643,6 +631,10 @@ fn thaw_identities(
 pub struct FrozenBody {
     id: Option<EntityId>,
     name: Option<String>,
+    /// The generated identity the hull carried live. `None` for a hull that
+    /// had none: a body that is no hull, a hull the player renamed or bought,
+    /// and a held ship or station, whose entry spawns it with its own.
+    identity: Option<HullIdentity>,
     /// World pose. A sector root stays at the origin with an identity
     /// transform, so a body's own transform is its world pose whether it was
     /// a root's child or top-level. A physics body's pose is its avian
@@ -773,20 +765,13 @@ pub enum FrozenBodyType {
     /// A station: its design id, its hull as a ship record, and its storage,
     /// with the ships docked at it that freeze inside its record.
     Station(Box<FrozenStation>, Vec<FrozenDockedShip>),
-    /// A ship held back because the observer overlapped it, by the id of
-    /// its manifest entry. The cell regenerates the entry on its worker:
-    /// the catalog digest a save carries pins the generator, so the same id
-    /// names the same ship.
-    PendingShip {
-        /// The held ship's generated id.
-        id: String,
-    },
-    /// A station held back because the observer overlapped it, by the id of
-    /// its manifest entry, regenerated like a held ship's.
-    PendingStation {
-        /// The held station's generated id.
-        id: String,
-    },
+    /// A ship held back because the observer overlapped it: its whole
+    /// manifest entry, as the generator described it and as releases since
+    /// changed it. The cell does not draw it again.
+    PendingShip(Box<SectorShip>),
+    /// A station held back because the observer overlapped it, kept whole
+    /// like a held ship.
+    PendingStation(Box<SectorStation>),
     /// A loose cargo canister with its own runtime id.
     Canister(FrozenCanister),
     /// Structure severed from a ship.
@@ -913,28 +898,28 @@ pub fn freeze_body(
     let frozen_at = clock.play_seconds;
     let body = world.entity(entity);
     if let Some(held) = body.get::<PendingSectorShip>() {
-        let id = held.ship().id.to_string();
         return Ok(FrozenBody {
-            id: Some(EntityId::new(id.clone())),
+            id: Some(EntityId::new(held.ship().id.to_string())),
             name: None,
+            identity: None,
             transform: Transform::IDENTITY,
             visibility: None,
             motion: None,
             physics: None,
-            body: FrozenBodyType::PendingShip { id },
+            body: FrozenBodyType::PendingShip(Box::new(held.ship().clone())),
             frozen_at,
         });
     }
     if let Some(held) = body.get::<PendingSectorStation>() {
-        let id = held.station().id.to_string();
         return Ok(FrozenBody {
-            id: Some(EntityId::new(id.clone())),
+            id: Some(EntityId::new(held.station().id.to_string())),
             name: None,
+            identity: None,
             transform: Transform::IDENTITY,
             visibility: None,
             motion: None,
             physics: None,
-            body: FrozenBodyType::PendingStation { id },
+            body: FrozenBodyType::PendingStation(Box::new(held.station().clone())),
             frozen_at,
         });
     }
@@ -1058,6 +1043,7 @@ fn frozen_body(
     FrozenBody {
         id: body.get::<EntityId>().cloned(),
         name: body.get::<Name>().map(ToString::to_string),
+        identity: body.get::<HullIdentity>().copied(),
         transform,
         visibility: body.get::<Visibility>().copied(),
         motion: body
@@ -1263,8 +1249,8 @@ fn kept_dock(world: &World, connection: &DockingConnection) -> bool {
 /// Spawn frozen `bodies` under `root`, each where and as it froze, with the
 /// geometry the cell's worker prepared for it. Each thawed body carries
 /// [`ThawedAfter`]: the play seconds between its freeze and `clock`, for its
-/// owner's catch-up rule. A held ship or station regenerates from its entry
-/// unchanged and carries none. A station's docked ships spawn beside it and
+/// owner's catch-up rule. A held ship or station is held again from its
+/// descriptor and carries none. A station's docked ships spawn beside it and
 /// dock again in the same command flush.
 pub fn thaw_record(
     commands: &mut Commands,
@@ -1273,7 +1259,7 @@ pub fn thaw_record(
     clock: &WorldClock,
 ) {
     for prepared in bodies {
-        let (body, geometry, identities) = match prepared {
+        let (body, geometry) = match prepared {
             PreparedFrozenBody::HeldShip(ship) => {
                 commands.spawn((PendingSectorShip(*ship), ChildOf(root)));
                 continue;
@@ -1284,24 +1270,24 @@ pub fn thaw_record(
             }
             PreparedFrozenBody::Body(prepared) => *prepared,
         };
-        thaw_body(commands, root, body, geometry, &identities, clock);
+        thaw_body(commands, root, body, geometry, clock);
     }
 }
 
 /// Spawn one frozen body under `root`, and a station's docked ships beside
 /// it, docked again by [`restore_station_docks`] in the same command flush.
-/// Each hull `identities` names takes its [`HullIdentity`] back.
+/// A hull takes back the [`HullIdentity`] it froze with.
 fn thaw_body(
     commands: &mut Commands,
     root: Entity,
     frozen: FrozenBody,
     geometry: Option<PreparedAsteroid>,
-    identities: &ThawIdentities,
     clock: &WorldClock,
 ) -> Entity {
     let FrozenBody {
         id,
         name,
+        identity,
         transform,
         visibility,
         motion,
@@ -1325,10 +1311,10 @@ fn thaw_body(
         if let Ok(generated) = id.0.parse::<GeneratedBodyId>() {
             entity.insert(generated);
         }
-        if let Some(identity) = identities.get(&id.0) {
-            entity.insert(*identity);
-        }
         entity.insert(id);
+    }
+    if let Some(identity) = identity {
+        entity.insert(identity);
     }
     if let Some(name) = name {
         entity.insert(Name::new(name));
@@ -1353,8 +1339,8 @@ fn thaw_body(
         FrozenBodyType::OreDrop(drop) => {
             entity.insert(thaw_ore_drop(drop));
         }
-        FrozenBodyType::PendingShip { .. } | FrozenBodyType::PendingStation { .. } => {
-            unreachable!("PreparedFrozenBody::prepare resolves a held body to its entry")
+        FrozenBodyType::PendingShip(_) | FrozenBodyType::PendingStation(_) => {
+            unreachable!("PreparedFrozenBody::prepare takes a held body's descriptor")
         }
     }
     // After the owner's thaw: a spawn bundle seeds the velocity and the
@@ -1378,10 +1364,7 @@ fn thaw_body(
                     matches!(body.body, FrozenBodyType::Ship(_)),
                     "nova_world: a station record holds a docked body that is no ship"
                 );
-                (
-                    thaw_body(commands, root, body, None, identities, clock),
-                    dock,
-                )
+                (thaw_body(commands, root, body, None, clock), dock)
             })
             .collect();
         // Queued after both hulls' spawns: each spawn's section observer
@@ -1819,7 +1802,12 @@ pub fn snapshot_sectors<G: SectorGenerator>(
                 reason,
             });
         }
-        ledger.visit(coord, frozen.into_iter().map(|(_, body)| body).collect());
+        let (cluster_types, planets) = root_generation(world, root);
+        ledger.visit(
+            coord,
+            (&cluster_types, &planets),
+            frozen.into_iter().map(|(_, body)| body).collect(),
+        );
     }
 
     let waiting: Vec<(Entity, Vec3)> = world

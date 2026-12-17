@@ -64,8 +64,9 @@
 //! Every standing body a held job sends the player to wears the HUD's
 //! objective chip as `JOB-n` ([`mark_held_job_targets`]). Every standing
 //! body a posting put in the world reads as its poster's civilization and
-//! its hull's role while it keeps the name the accept gave it, after a thaw
-//! and a Load too ([`identify_job_bodies`]).
+//! its hull's role while it keeps the name the accept gave it
+//! ([`identify_job_bodies`]); its sector record keeps that identity across a
+//! thaw and a Load.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -1411,11 +1412,11 @@ fn job_body_identity(
 /// ([`Job::spawned_bodies`]) the [`HullIdentity`] its accept built it with
 /// ([`job_body_identity`]), while it carries the name the accept gave it.
 /// The posting stands until the slot renews and takes its bodies out of the
-/// world ([`retire_job_bodies`]), and a save keeps the postings and each
-/// poster's market, so a thaw or a Load identifies the body again. A body
-/// the player renamed reads its own name. A body whose poster is frozen
-/// waits for the poster to thaw: the job's mark stays in the poster's cell.
-/// Runs again when the postings change or a generated body spawns or thaws.
+/// world ([`retire_job_bodies`]). A body's sector record keeps the identity
+/// it froze with, so a thawed or loaded body already carries it. A body the
+/// player renamed reads its own name. A body whose poster is frozen waits
+/// for the poster to thaw: the job's mark stays in the poster's cell. Runs
+/// again when the postings change or a generated body spawns or thaws.
 pub(crate) fn identify_job_bodies(
     mut commands: Commands,
     postings: Res<JobPostings>,
@@ -4246,7 +4247,7 @@ mod tests {
             app.world_mut().despawn(*ship);
         }
         let ledger: FrozenSectors = ron::from_str(&format!(
-            "{{{}: Visited([{}])}}",
+            "{{{}: Visited((cluster_types: [], planets: [], bodies: [{}]))}}",
             ron::to_string(&SectorCoord::ORIGIN).unwrap(),
             records.join(", ")
         ))

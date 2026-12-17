@@ -107,11 +107,12 @@ pub(crate) fn chart_visited_cell(
     let Some((_, clusters, planetoids)) = roots.iter().find(|(root, ..)| root.0 == coord) else {
         return;
     };
+    let planetoids = planetoids.0.len() as u32;
     info!(
-        "nova_world_base: the chart records {coord} with clusters {:?} and {} planetoids",
-        clusters.0, planetoids.0
+        "nova_world_base: the chart records {coord} with clusters {:?} and {planetoids} planetoids",
+        clusters.0
     );
-    chart.visit(coord, clusters.0.clone(), planetoids.0, clock.play_seconds);
+    chart.visit(coord, clusters.0.clone(), planetoids, clock.play_seconds);
 }
 
 /// Record every generated station and derelict hull the player's sensors

@@ -24,7 +24,6 @@ use bevy::{
     tasks::{block_on, poll_once, IoTaskPool, Task},
 };
 use bevy_rand::prelude::{GlobalRng, WyRand};
-use nova_assets::prelude::LoadedSectionPacks;
 use nova_events::prelude::GeneratedBodyId;
 use nova_gameplay::prelude::{
     open_objectives, CargoCanisterIdAllocator, CargoCanisterRuntimeId, Chart,
@@ -348,6 +347,7 @@ pub fn resume_world(
     state: WorldSaveState,
 ) {
     world.remove_resource::<WorldConfig<NovaLayeredWorld>>();
+    let first_frame_assets = super::assets::first_frame_asset_paths(&state);
     let WorldSaveState {
         player,
         sectors,
@@ -432,6 +432,7 @@ pub fn resume_world(
         ),
         rng,
         (music, interface, player.view.handback, hull_section_codes),
+        first_frame_assets,
     );
 }
 
@@ -752,17 +753,6 @@ pub(crate) fn snapshot_world(world: &mut World) {
                 .clone(),
         }),
     };
-    let catalog = world
-        .resource::<WorldConfig<NovaLayeredWorld>>()
-        .generator
-        .catalog()
-        .0;
-    let mods = world
-        .resource::<LoadedSectionPacks>()
-        .packs
-        .iter()
-        .map(|pack| pack.id.clone())
-        .collect();
     // The catalog the world armed over: the arming check refuses any other.
     let items = world
         .resource::<WorldConfig<NovaLayeredWorld>>()
@@ -864,8 +854,6 @@ pub(crate) fn snapshot_world(world: &mut World) {
         name: session.name.clone(),
         seed: session.seed,
         role: session.role.clone(),
-        catalog,
-        mods,
         game_version: env!("CARGO_PKG_VERSION").to_string(),
         saved_at_unix,
         generation,

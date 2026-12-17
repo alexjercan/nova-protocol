@@ -327,22 +327,14 @@ chips, hint verbs and story lines are saved whole. Civilization IDs are seed
 identities. Body, canister, bay and section references inside the save are
 checked by `check_saved_ids`, `check_saved_controls` and the dock checks.
 
-**Remaining gaps before the tag and gate cutover:**
+**Gaps at the v1 cutover:**
 
-- **Pending ships and stations.** `FrozenBodyType::PendingShip` and
-  `PendingStation` hold only a generated ID. `PreparedFrozenBody::prepare`
-  panics when the regenerated cell lacks it, and `thaw_identities` drops a
-  name mismatch to no identity (`crates/nova_world/src/frozen.rs:549-637`).
-  Only the digest pins the generator today. This is the #840 visited and
-  pending identity work; read cannot check it without generating the cell.
-- **Asset loads under cover.** Read refuses a file its source lacks (see
-  the gap (a) section). Saved music clips refuse under cover on a terminal
-  fault (see the under-cover section). One-shots, sound budget clips,
-  detached-piece scenes and section `AssetRef` meshes are not tracked by
-  covered readiness. Their label, decode and non-not-found read faults still
-  fail at asset load, after handback. Open decision: covered readiness
-  waits for these handles to reach `Loaded` or `Failed`, or they stay late
-  faults for #840.
+- **Pending ships and stations.** Closed by D4/D6 (see the cutover
+  sections below): the record keeps the whole descriptor, and read walks it.
+- **Asset loads under cover.** Closed (see "Asset readiness" below). Read
+  refuses a file its source lacks. Under the cover, a first-frame file and
+  every file of a window record wait for `Loaded` and refuse on `Failed`.
+  After handback, a thawed record's failed file is a sector fault.
 - **Area occupants.** `SavedScenario.areas` names runtime area and body IDs.
   Areas spawn from scenario actions, so read cannot resolve them. A pair
   whose area never spawns stays in `ResumedAreaOccupants` with no error
@@ -350,10 +342,11 @@ checked by `check_saved_ids`, `check_saved_controls` and the dock checks.
 - **Text-routed families.** None for content IDs. A section an inline
   design lacks stays `Unreadable`: the save holds that design whole, so the
   miss is a record no session wrote, not current content.
-- **Late thaw.** A fault found while a cell thaws still panics or logs
-  (`crates/nova_world/src/streaming.rs:815-838,1016-1050`). #840 owns it.
-- **Schema.** The `format` tag, catalog digest gate and writer version are
-  unchanged.
+- **Late thaw.** Closed for #839: a prepare, design or asset fault of a
+  thawing cell is a `SectorFault` (see "structured stream faults" and
+  "Asset readiness" below). Changed-rule policy stays #840.
+- **Schema.** Closed: the `v1` tag replaced the release tag and the digest
+  gate (see "v1 tag and digest gate removal" below).
 
 **Proof.** `crates/nova_world_base/src/save/tests.rs`:
 `preview_and_open_refuse_a_saved_job_whose_design_is_not_loaded`,
@@ -486,7 +479,7 @@ run behind the unchanged tag and digest gate with a fixed fixture digest.
   "... did not measure: <fault>".
 - **Measure owner:** `nova_sound::SoundLoudnessPlugin` holds
   `SoundLoudness` and `measure_loaded_sounds`; `NovaSoundPlugin` adds it.
-- **Not covered:** see "Asset loads under cover" above.
+- **Other files:** see "Asset readiness" below.
 - **Proof:** `crates/nova_world_base/src/save/tests.rs`
   `a_saved_music_clip_that_cannot_load_or_decode_refuses_the_load_under_cover`:
   a memory asset folder behind a real `AssetServer`, bevy's `AudioLoader`
@@ -497,3 +490,196 @@ run behind the unchanged tag and digest gate with a fixed fixture digest.
   file are byte-identical. `music/good.wav` resumes once measured and plays
   the saved music. With the refusal disabled the test fails: "the Load
   neither resumed nor refused".
+
+## #839 v1 cutover order (authorized 2026-12-17)
+
+The tag and the digest gate stay until every step below has landed with
+proof. Each step ends at a check boundary.
+
+1. D2 saved hull identity (see below).
+2. D3 visited planetoids and cluster types in the visited record.
+3. D4/D6 stored pending ship and station descriptors with the read walk,
+   replacing the ID-only `PendingShip` and `PendingStation`.
+4. Destroyed-station release on stored and held descriptors (needs 3).
+5. Structured stream faults: what is left of a prepare or materialization
+   miss becomes a `SectorFault` through the existing route. A visited cell
+   that holds 1 to 3 no longer draws its manifest. With the asset
+   readiness split.
+6. Last, together: the independent `v1` tag on both records, strict refusal
+   of old tags, and removal of the disk digest gate (`catalog`, `mods`,
+   `WorldRefusal::Catalog`). Landed with steps 1 to 5 in one commit (see
+   "v1 tag and digest gate removal" below).
+
+Steps 1 to 5 change the record layout, so they land only in the step 6
+commit, never under the old tag.
+
+## #839 D2 saved hull identity (landed with v1)
+
+- **Record:** `FrozenBody.identity: Option<HullIdentity>`
+  (`crates/nova_world/src/frozen.rs:600`). `frozen_body` copies the live
+  component (`:1018`); `None` is kept for a body that is no hull, a hull
+  renamed or bought, and a held ship or station (its entry spawns it with
+  its own). `HullIdentity` is seed-derived (`CivilizationId` plus a closed
+  role enum), not a catalog ID, so read has nothing to resolve.
+- **Thaw:** `thaw_body` puts back the recorded identity (`:1288`). The
+  regenerated-entry name match (`thaw_identities`, `ThawIdentities`,
+  `generated_ship_name`, `generated_station_names`) is deleted, so
+  `PreparedFrozenBody::Body` no longer needs the regenerated ships and
+  stations.
+- **Rename:** `FrozenSectors::rename_body` clears the record's identity, as a
+  live rename removes the component (`:357`).
+- **Unchanged:** `identify_job_bodies` still gives a fresh job body its
+  identity at spawn. Parked hulls (`FrozenParkedHull`) are not `FrozenBody`
+  records and keep no identity, as before.
+- **Proof:** `crates/nova_world/src/tests/frozen.rs`
+  `a_frozen_hull_thaws_with_the_identity_it_froze_with_and_no_other`: a
+  generated ship that drifts into a cell that never generated it thaws with
+  its identity (before: none); a station whose identity was removed live
+  thaws with none although it keeps the generated name (before: the
+  regenerated entry gave it back); a renamed frozen hull thaws with none.
+  Controls: `cargo test -p nova_world --features serde --lib` 66/66,
+  `nova_core --test save_continuity` 10/10.
+
+## #839 D3 visited planetoids (landed with v1)
+
+- **Record:** `FrozenSector::Visited(VisitedSector { cluster_types,
+  planets, bodies })` (`crates/nova_world/src/frozen.rs`). A retiring cell
+  copies `SectorClusterTypes` and `SectorPlanetoids` from its root. Every
+  root holds both; `root_generation` panics on a root without them.
+  `FrozenSector::Arrivals` keeps the bodies of a cell that never generated.
+- **Thaw:** `prepare_cell` returns a visited record as it was frozen, with
+  no `generate_sector` call (`crates/nova_world/src/generation.rs:1441`).
+  A pristine or arrivals-only cell still generates.
+- **Read:** `check_saved_descriptors`
+  (`crates/nova_world_base/src/save/mod.rs:2400`) runs each saved
+  planetoid's own check: "a planetoid of sector <coord>: <fault>" is
+  `Invalid`.
+- **Proof:** `crates/nova_world/src/tests/frozen.rs`
+  `a_visited_cell_keeps_the_planetoids_and_cluster_types_it_was_generated_with`.
+  With the early return removed the test fails.
+
+## #839 D4/D6 pending descriptors (landed with v1)
+
+- **Record:** `FrozenBodyType::PendingShip(Box<SectorShip>)` and
+  `PendingStation(Box<SectorStation>)` keep the whole generated descriptor:
+  inline design, allegiance, market, inventory and assignment. A held entry
+  freezes as its descriptor, and the next thaw holds the same descriptor
+  again (`PreparedFrozenBody::HeldShip` / `HeldStation`). Nothing
+  regenerates it.
+- **Release (D6):** `FrozenSectors::release_station_workers` clears matching
+  assignments on stored `PendingShip` descriptors and on live held
+  `PendingSectorShip` entries. The spawn-time adopted guard is retired.
+- **Read:** `check_saved_descriptors` refuses a held body whose record ID
+  differs from its descriptor ID and a descriptor that fails its own check
+  (`Invalid`). A station `Prototype` design is `Invalid`. The typed walks
+  cover the descriptors: inline sections (`SectionPrototype`), research
+  (`ResearchNode`), inventory and market items (`Item`), looks, stock,
+  markets and assignments (a worker of a station the save lacks is
+  `Invalid`).
+- **Proof:** `crates/nova_world_base/src/save/tests.rs`
+  `a_held_body_reads_back_as_its_descriptor_and_one_no_generation_writes_is_refused`
+  (round trip by RON equality; three `Invalid` and three `Missing` cases,
+  each by preview and open, save unchanged).
+  `crates/nova_world/src/tests/frozen.rs`
+  `a_held_worker_spawns_from_its_record_and_a_station_release_reaches_it`
+  and `a_live_held_ship_releases_only_from_its_own_station`.
+- **Open gap:** a frozen ship's own market targets are not item-checked
+  (before this change too). Descriptor targets are.
+
+## #839 destroyed-station release (landed with v1)
+
+- **Route:** `unassign_workers_on_loss`
+  (`crates/nova_world_base/src/station_fleet.rs`) releases live held
+  `PendingSectorShip` entries and stored `PendingShip` descriptors
+  (`FrozenSectors::release_held_workers`) of the destroyed station. A frozen,
+  already-spawned worker keeps its assignment (out of scope).
+- **Proof:** `crates/nova_core/tests/destroyed_station_release.rs`
+  `a_destroyed_station_releases_its_held_worker_across_a_save_and_load`. It
+  asserts the held entry is released, the save writes, the open gives the
+  stored `PendingShip` with no assignment and no saved station, the Load
+  hands back with the entry still released, the worker spawns with no
+  `StationAssignment`, and the next save writes a newer generation. Without
+  the release the test fails: "the worker is still held, released from its
+  station". Baseline before the change: the next save was refused.
+
+## #839 structured stream faults (landed with v1)
+
+- **Prepare:** a visited cell does not draw its manifest (D3), and a held
+  descriptor comes from the record (D4), so the regenerated-ID panic in
+  `PreparedFrozenBody::prepare` is gone.
+- **Materialize:** `materialize_ready_sector` runs
+  `PreparedSector::check_designs` on every fresh and held ship and station
+  design against the loaded sections. With a `SectorFaultOwner` a fault goes
+  to `SectorFaults` as `SectorFault::InvalidShipDesign`, nothing of the cell
+  spawns, and the ledger record stays whole. Without an owner it panics
+  with the cell and the cause.
+- **End:** `stop_on_sector_fault` refuses the Load under the cover, and
+  after handback stops saving and leaves `WorldSectorFaulted` for the menu.
+- **Proof:** `crates/nova_world/src/tests/frozen.rs`
+  `a_held_design_the_sections_lack_is_a_sector_fault_and_the_record_stays_whole`
+  (no root, no `SectorThawed`, record bodies unchanged).
+
+## #839 asset readiness (landed with v1)
+
+- **First frame, outside the records:** `first_frame_asset_paths`
+  (`crates/nova_world_base/src/save/assets.rs`) lists every asset path of
+  the player's ship or station, the escorts, the transients and their piece
+  scenes, the scenario run, the world one-shots and the sound budget, each
+  with its holder. `hold_resumed_transients` loads each one untyped
+  (`WatchedAsset`). `restore_resumed_transients` waits while one is not
+  `Loaded` with all dependencies, and refuses through `refuse()` when its
+  load or a dependency is `Failed`: "the saved asset file '<path>' of
+  <holder> did not load: <cause>". Music keeps its own measure wait.
+- **First frame, window records:** `materialize_ready_sector` posts
+  `SectorThawed { coord, record }` when it consumes a record.
+  `watch_thawed_assets` loads every asset path the record names
+  (`ThawedAssets`). Under the cover the Load waits for the loads of the
+  desired window. A failed load is `SectorFault::AssetFile { path, holder,
+  cause }` of its cell, so the Load is refused.
+- **Later thaws:** the same watch holds no stream work: the cell is live at
+  once. A failed load is a sector fault, which stops saving and leaves
+  `WorldSectorFaulted`. A watch ends when its load ends, its cell retires,
+  the world re-arms or the session ends.
+- **Limits:** no new wait and no new limit: `WORLD_RESUME_SECONDS_MAX`
+  bounds the covered wait. `Loading` only waits; only `Failed` refuses. A
+  rig with no `AssetServer` watches nothing.
+- **Proof:** `crates/nova_world_base/src/save/tests.rs`
+  `a_first_frame_asset_file_that_does_not_load_refuses_the_load_under_cover`
+  (a story icon that does not decode refuses by path, holder and cause
+  before the time limit, clocks released, save unchanged; a valid icon
+  resumes once loaded) and
+  `a_thawed_record_asset_file_that_does_not_load_stops_the_world_after_handback`
+  (a valid texture ends its watch with no fault; a bad one is
+  `AssetFile` of its cell, `WorldSectorFaulted` names it, nothing is
+  written after). With the refusal or the fault disabled, both tests fail.
+
+## #839 v1 tag and digest gate removal (landed)
+
+- **Tag:** `WORLD_SAVE_VERSION` is `"v1"`, the save schema tag, apart from
+  the game release (`crates/nova_world_base/src/save/mod.rs`). Both records
+  carry it: `WorldSaveHeader.format` and `WorldSaveState.format`. A breaking
+  layout change bumps it; an addition whose absence has a defined meaning
+  keeps it. `RELEASE.md` no longer sets it per release.
+- **Strict refusal:** `read_header` reads only the tag first. A string tag
+  other than `v1` refuses as `WorldRefusal::Format { found }` before the
+  typed read ("save format v0.18.0; this build reads v1"). A tag of another
+  type, or no tag, is `Unreadable`. A state whose tag or generation differs
+  from its header is `Unreadable`. Nothing is read, aliased or migrated
+  from a release-version save.
+- **Gate removed:** `WorldSaveHeader.catalog` and `.mods`,
+  `WorldRefusal::Catalog`, its Display text and the menu `CATALOG` tag are
+  deleted. `read_header` and `list_worlds` take only the start roles;
+  `SaveContentParam::packs` is deleted. `NovaLayeredWorld` keeps the
+  digest for the in-process arming check only. Changed content opens while
+  every saved reference resolves; a reference that does not resolve
+  refuses by family, id and holder.
+- **Proof:** `crates/nova_world_base/src/save/tests.rs`
+  `the_list_shows_why_each_refused_world_cannot_load` (`v0.18.0` and
+  `v0.19.0` refuse as `Format` by list and open, a numbered tag is
+  `Unreadable`, files unchanged; a world opens under catalog digests 7 and
+  8), `a_state_of_another_release_than_its_header_is_refused`,
+  `a_written_world_opens_as_it_was_saved` (both files start with
+  `format: "v1"`), and
+  `a_world_opens_after_a_nova_gameplay_edit_of_the_catalog_it_was_saved_on`
+  (a real merge digest change opens, no file is written).
+  `crates/nova_core/tests/save_continuity.rs` 10/10 under the v1 layout.

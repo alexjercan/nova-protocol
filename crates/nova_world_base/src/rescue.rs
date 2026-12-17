@@ -91,7 +91,7 @@ fn station_alive(world: &mut World, id: &GeneratedBodyId) -> bool {
         FrozenBodyType::Station(station, _) => {
             body.id() == Some(name.as_str()) && !station.ship().is_derelict()
         }
-        FrozenBodyType::PendingStation { id } => *id == name,
+        FrozenBodyType::PendingStation(station) => station.id.to_string() == name,
         _ => false,
     })
 }

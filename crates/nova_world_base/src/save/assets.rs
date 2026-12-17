@@ -19,11 +19,17 @@
 use std::collections::BTreeSet;
 
 use bevy::{
-    asset::{io::AssetReaderError, AssetPath},
+    asset::{
+        io::AssetReaderError, AssetPath, LoadState, LoadedUntypedAsset,
+        RecursiveDependencyLoadState,
+    },
     prelude::*,
     tasks::block_on,
 };
 use nova_gameplay::prelude::serialized_asset_paths;
+use nova_world::prelude::{
+    FrozenSector, SectorCoord, SectorFault, SectorFaults, SectorRoot, SectorThawed, WorldConfig,
+};
 use serde::Serialize;
 
 use super::{
@@ -31,6 +37,7 @@ use super::{
     transients::{FrozenTransient, FrozenTransientType},
     WorldSaveState,
 };
+use crate::NovaLayeredWorld;
 
 /// The asset sources a saved asset path must resolve in: the running game's
 /// [`AssetServer`], which holds the default source and `mods://`.
@@ -149,14 +156,30 @@ fn asset_holder(state: &WorldSaveState, path: &str) -> String {
         return format!("the escort '{}'", escort.id.0);
     }
     for (coord, record) in state.sectors.iter() {
-        for body in record.each_body() {
-            if writes(body.body(), path) {
-                return body.id().map_or_else(
-                    || format!("a body in sector {coord}"),
-                    |id| format!("'{id}'"),
-                );
-            }
+        if let Some(holder) = record_holder(coord, record, path) {
+            return holder;
         }
+    }
+    outside_sectors_holder(state, path)
+}
+
+/// The first body of `record` that names `path`, if one does.
+fn record_holder(coord: SectorCoord, record: &FrozenSector, path: &str) -> Option<String> {
+    record
+        .each_body()
+        .find(|body| writes(body.body(), path))
+        .map(|body| {
+            body.id().map_or_else(
+                || format!("a body in sector {coord}"),
+                |id| format!("'{id}'"),
+            )
+        })
+}
+
+/// [`asset_holder`] past the player's ship, the escorts and the cells.
+fn outside_sectors_holder(state: &WorldSaveState, path: &str) -> String {
+    if writes(&state.player.controlled, path) {
+        return "the player's station".to_string();
     }
     for (index, transient) in state.transients.iter().enumerate() {
         if piece_paths(transient).any(|named| named == path) || writes(&transient.body, path) {
@@ -218,5 +241,199 @@ struct Nowhere;
 impl std::fmt::Write for Nowhere {
     fn write_str(&mut self, _: &str) -> std::fmt::Result {
         Ok(())
+    }
+}
+
+/// The asset paths a resumed world shows on its first frame outside its
+/// cells' records, each with its holder: the player's ship or station, the
+/// escorts, the transients, the scenario run, the world one-shots and the
+/// sound budget. A record of the window names its own as it thaws
+/// ([`watch_thawed_assets`]); the music director's clips wait on their own
+/// measure.
+pub(super) fn first_frame_asset_paths(state: &WorldSaveState) -> Vec<(String, String)> {
+    let (_, refs) = serialized_asset_paths(|| {
+        ron::ser::to_writer(Nowhere, &state.player)
+            .and_then(|()| ron::ser::to_writer(Nowhere, &state.transients))
+            .and_then(|()| ron::ser::to_writer(Nowhere, &state.scenario))
+    });
+    let controls = &state.player.controls;
+    let named = refs
+        .iter()
+        .map(String::as_str)
+        .chain(
+            controls
+                .shown
+                .one_shots
+                .iter()
+                .map(|shot| shot.sound.as_str()),
+        )
+        .chain(
+            controls
+                .sound_repeat
+                .iter()
+                .map(|repeat| repeat.sound.as_str()),
+        )
+        .chain(state.transients.iter().flat_map(piece_paths));
+    let mut checked = BTreeSet::new();
+    named
+        .filter(|path| checked.insert(*path))
+        .map(|path| {
+            let holder = match state.player.controlled_ship() {
+                Some((id, ship)) if writes(ship, path) => format!("the player ship '{id}'"),
+                _ => state
+                    .player
+                    .fleet
+                    .iter()
+                    .find(|escort| writes(&escort.ship, path))
+                    .map_or_else(
+                        || outside_sectors_holder(state, path),
+                        |escort| format!("the escort '{}'", escort.id.0),
+                    ),
+            };
+            (path.to_string(), holder)
+        })
+        .collect()
+}
+
+/// One saved asset path a Load or a thaw started loading, with what it
+/// reports by.
+#[derive(Debug)]
+pub(crate) struct WatchedAsset {
+    /// The path, as the save wrote it.
+    pub(crate) path: String,
+    /// The saved record that names it.
+    pub(crate) holder: String,
+    /// The load. Held until it ends, so the asset stays loaded meanwhile.
+    pub(crate) handle: Handle<LoadedUntypedAsset>,
+}
+
+/// How far one [`WatchedAsset`] load got.
+pub(crate) enum WatchedLoadType {
+    /// The asset and everything it depends on loaded.
+    Loaded,
+    /// The load, or one of its dependencies, is still running.
+    Loading,
+    /// The load, or one of its dependencies, failed, with the cause.
+    Failed(String),
+}
+
+impl WatchedAsset {
+    /// Start loading `path` for `holder`. Untyped, so one load covers every
+    /// asset kind a save names: a scene label, a sound, an image.
+    pub(crate) fn load(server: &AssetServer, path: String, holder: String) -> Self {
+        let handle = server.load_builder().load_untyped(path.clone());
+        Self {
+            path,
+            holder,
+            handle,
+        }
+    }
+
+    /// How far the load got. A load the server has no record of waits: the
+    /// server keeps a path's record while a handle to it lives.
+    pub(crate) fn state(&self, server: &AssetServer) -> WatchedLoadType {
+        match server.get_load_states(&self.handle) {
+            Some((LoadState::Failed(fault), ..))
+            | Some((_, _, RecursiveDependencyLoadState::Failed(fault))) => {
+                WatchedLoadType::Failed(fault.to_string())
+            }
+            Some((LoadState::Loaded, _, RecursiveDependencyLoadState::Loaded)) => {
+                WatchedLoadType::Loaded
+            }
+            _ => WatchedLoadType::Loading,
+        }
+    }
+
+    /// The refusal text for a failed load.
+    pub(crate) fn fault(&self, cause: &str) -> String {
+        format!(
+            "the saved asset file '{}' of {} did not load: {cause}",
+            self.path, self.holder
+        )
+    }
+}
+
+/// The asset loads of the records that thawed in a save-backed world, by
+/// cell, until each one ends.
+#[derive(Resource, Default)]
+pub(crate) struct ThawedAssets(Vec<(SectorCoord, WatchedAsset)>);
+
+impl ThawedAssets {
+    /// How many loads of the cells in `window` still run.
+    pub(crate) fn loading_in(&self, window: &BTreeSet<SectorCoord>) -> usize {
+        self.0
+            .iter()
+            .filter(|(coord, _)| window.contains(coord))
+            .count()
+    }
+}
+
+/// Start loading every asset path a thawed record names, and report a load
+/// that fails as [`SectorFault::AssetFile`] of its cell. Under a Load's cover
+/// the fault refuses the Load; after handback it stops the world
+/// ([`super::transients::stop_on_sector_fault`]). A load that is still running
+/// holds nothing: the cell is live already.
+///
+/// A load is dropped when it ends, when its cell retires (the next thaw loads
+/// the record's paths again), and when the world is re-armed or the session
+/// ends. A rig with no asset server loads nothing, so it watches nothing.
+pub(crate) fn watch_thawed_assets(
+    mut thawed: MessageReader<SectorThawed>,
+    mut watched: ResMut<ThawedAssets>,
+    server: Option<Res<AssetServer>>,
+    session: Option<Res<super::WorldSaveSession>>,
+    config: Option<Res<WorldConfig<NovaLayeredWorld>>>,
+    roots: Query<&SectorRoot>,
+    mut faults: ResMut<SectorFaults>,
+) {
+    if session.is_none() || config.as_ref().is_none_or(|config| config.is_changed()) {
+        watched.0.clear();
+    }
+    let (Some(server), Some(_)) = (server, session) else {
+        thawed.clear();
+        return;
+    };
+    for SectorThawed { coord, record } in thawed.read() {
+        let (_, paths) = serialized_asset_paths(|| ron::ser::to_writer(Nowhere, record.as_ref()));
+        let mut started = BTreeSet::new();
+        for path in paths {
+            if !started.insert(path.clone()) {
+                continue;
+            }
+            let holder =
+                record_holder(*coord, record, &path).unwrap_or_else(|| format!("sector {coord}"));
+            watched
+                .0
+                .push((*coord, WatchedAsset::load(&server, path, holder)));
+        }
+    }
+    if watched.0.is_empty() {
+        return;
+    }
+    let live: BTreeSet<SectorCoord> = roots.iter().map(|root| root.0).collect();
+    let mut failed = Vec::new();
+    watched.0.retain(|(coord, asset)| {
+        if !live.contains(coord) {
+            return false;
+        }
+        match asset.state(&server) {
+            WatchedLoadType::Loading => true,
+            WatchedLoadType::Loaded => false,
+            WatchedLoadType::Failed(cause) => {
+                failed.push((
+                    *coord,
+                    SectorFault::AssetFile {
+                        path: asset.path.clone(),
+                        holder: asset.holder.clone(),
+                        cause,
+                    },
+                ));
+                false
+            }
+        }
+    });
+    for (coord, fault) in failed {
+        error!("nova_world_base: the cell {coord} faulted: {fault}");
+        faults.0.entry(coord).or_insert(fault);
     }
 }

@@ -174,12 +174,12 @@ impl CivilizationHostility {
 ///
 /// The generator puts it on a ship or station root beside the generated
 /// `Name`. A Rename and a station buy take it off, so a hull the player
-/// named reads that name. A sector record does not keep it: a thaw puts it
-/// back from the cell's regenerated entry while the body still carries the
-/// name the generator gave it, and a station job's body takes it from its
-/// standing posting and its poster. A hire keeps it on the escort it spawns
-/// again, and the fleet record keeps it across a Load. A wreck keeps it:
-/// its state reads apart from its identity.
+/// named reads that name. A station job's body takes it from its standing
+/// posting and its poster. A sector record keeps it as the hull carried it,
+/// and so does a save: a thaw and a Load put back the identity the hull
+/// froze with, or none. A hire keeps it on the escort it spawns again, and
+/// the fleet record keeps it across a Load. A wreck keeps it: its state
+/// reads apart from its identity.
 #[derive(Component, Clone, Copy, Debug, PartialEq, Eq, Reflect)]
 #[reflect(Component)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]

@@ -483,6 +483,19 @@ impl Plugin for NovaWorldBasePlugin {
                 .after(NovaWorldSystems::Retire)
                 .before(NovaWorldBaseSystems::Resume),
         );
+        // A thawed record's asset loads start on its materialize frame, and
+        // a failed one is a sector fault before this frame's restore and
+        // save request.
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            app.init_resource::<save::ThawedAssets>();
+            app.add_systems(
+                Update,
+                save::watch_thawed_assets
+                    .after(NovaWorldSystems::Materialize)
+                    .before(stop_on_sector_fault),
+            );
+        }
         // The saved world, native only. Restore runs on the arming frame,
         // after `Cleanup` cleared the ledger and before `Observe` asks the
         // first cells for their records. The request runs after `Retire`, so

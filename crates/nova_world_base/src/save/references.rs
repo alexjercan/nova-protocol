@@ -15,8 +15,8 @@ use nova_gameplay::prelude::{
     ItemUseRules, Job,
 };
 use nova_scenario::prelude::{
-    resolve_ship_design, FrozenShip, GameMusicTracks, GameScenarios, GameShipDesigns,
-    GameStartRoles, KnownAsteroidDesigns, ScenarioId, ShipDesignError,
+    resolve_ship_design, GameMusicTracks, GameScenarios, GameShipDesigns, GameStartRoles,
+    KnownAsteroidDesigns, ScenarioId, ShipDesignError, ShipDesignSource,
 };
 use nova_ship::prelude::{GameSections, GameStyles};
 use nova_world::prelude::FrozenBodyType;
@@ -27,8 +27,7 @@ use super::{RegisteredScenarios, SaveAssetSources, WorldSaveState};
 /// in.
 #[derive(Clone)]
 pub struct SaveContent {
-    /// The section packs: the catalog digest the header is checked against
-    /// and every section prototype a saved hull names.
+    /// The section packs: every section prototype a saved hull names.
     pub packs: LoadedSectionPacks,
     /// The start roles the header's role must name.
     pub roles: GameStartRoles,
@@ -157,11 +156,6 @@ impl SaveContentParam<'_> {
             &self.music,
             &self.assets,
         )
-    }
-
-    /// The section packs, for the header-only Load list read.
-    pub fn packs(&self) -> &LoadedSectionPacks {
-        &self.packs
     }
 
     /// The start roles, for the header-only Load list read.
@@ -308,14 +302,16 @@ impl From<UnresolvedReference> for ReadFault {
 /// section that takes it. A spawn logs a design that does not resolve and
 /// carries on without the missing sections, so Load refuses it instead,
 /// before anything thaws. Walks the player ship, its escorts, and every
-/// ship, station hull, docked visitor and parked hull of every saved cell.
+/// ship, station hull, docked visitor and parked hull of every saved cell,
+/// and the inline design of every held ship and station. A held station's
+/// catalog design refused as invalid first (`check_saved_descriptors`).
 pub(super) fn check_saved_ship_designs(
     state: &WorldSaveState,
     designs: &GameShipDesigns,
     sections: &GameSections,
 ) -> Result<(), ReadFault> {
-    let check = |ship: &FrozenShip, owner: &dyn Fn() -> String| -> Result<(), ReadFault> {
-        let (_, errors) = resolve_ship_design(ship.design(), designs, sections);
+    let check = |design: &ShipDesignSource, owner: &dyn Fn() -> String| -> Result<(), ReadFault> {
+        let (_, errors) = resolve_ship_design(design, designs, sections);
         let Some(error) = errors.into_iter().next() else {
             return Ok(());
         };
@@ -338,10 +334,12 @@ pub(super) fn check_saved_ship_designs(
         })
     };
     if let Some((id, ship)) = state.player.controlled_ship() {
-        check(ship, &|| format!("the player ship '{id}'"))?;
+        check(ship.design(), &|| format!("the player ship '{id}'"))?;
     }
     for escort in &state.player.fleet {
-        check(&escort.ship, &|| format!("the escort '{}'", escort.id.0))?;
+        check(escort.ship.design(), &|| {
+            format!("the escort '{}'", escort.id.0)
+        })?;
     }
     for (coord, record) in state.sectors.iter() {
         for body in record.each_body() {
@@ -352,18 +350,21 @@ pub(super) fn check_saved_ship_designs(
                 )
             };
             match body.body() {
-                FrozenBodyType::Ship(ship) => check(ship, &owner)?,
+                FrozenBodyType::Ship(ship) => check(ship.design(), &owner)?,
                 FrozenBodyType::Station(station, _) => {
-                    check(station.ship(), &owner)?;
+                    check(station.ship().design(), &owner)?;
                     for parked in station.parked() {
-                        check(parked.ship(), &|| {
+                        check(parked.ship().design(), &|| {
                             format!("the parked hull '{}'", parked.id())
                         })?;
                     }
                 }
+                FrozenBodyType::PendingShip(ship) => check(&ship.spawn.design, &owner)?,
+                FrozenBodyType::PendingStation(station) => check(
+                    &ShipDesignSource::Inline(station.design().hull.clone()),
+                    &owner,
+                )?,
                 FrozenBodyType::Asteroid(_)
-                | FrozenBodyType::PendingShip { .. }
-                | FrozenBodyType::PendingStation { .. }
                 | FrozenBodyType::Canister(_)
                 | FrozenBodyType::WreckFragment(_)
                 | FrozenBodyType::OreDrop(_) => {}

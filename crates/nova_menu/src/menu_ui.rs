@@ -5,8 +5,6 @@ use bevy::{
     prelude::*,
     ui_widgets::{observe, Activate},
 };
-#[cfg(not(target_arch = "wasm32"))]
-use nova_assets::prelude::LoadedSectionPacks;
 use nova_gameplay::prelude::*;
 use nova_info::prelude::*;
 use nova_scenario::prelude::{OpenWorldSession, *};
@@ -83,7 +81,6 @@ pub(crate) fn setup_menu_ui(
     mut rotation: ResMut<FieldNoteRotation>,
     time: Res<Time<Real>>,
     #[cfg(not(target_arch = "wasm32"))] root: Res<WorldsRoot>,
-    #[cfg(not(target_arch = "wasm32"))] packs: Res<LoadedSectionPacks>,
     #[cfg(not(target_arch = "wasm32"))] roles: Res<GameStartRoles>,
     #[cfg(not(target_arch = "wasm32"))] mut checks: ResMut<WorldChecks>,
 ) {
@@ -91,7 +88,7 @@ pub(crate) fn setup_menu_ui(
     let saves = root
         .0
         .as_deref()
-        .and_then(|root| list_worlds(root, &packs, &roles).ok())
+        .and_then(|root| list_worlds(root, &roles).ok())
         .unwrap_or_default();
     #[cfg(not(target_arch = "wasm32"))]
     checks.0.clear();
