@@ -667,7 +667,7 @@ cargo broken/broken_stock {
 section broken/port {
   name = "Port"
   description = "Docking port."
-  health = 100
+  integrity = 100
   density = 1.0
   collider = cuboid(1, 1, 1)
   link_points = all_six_faces()

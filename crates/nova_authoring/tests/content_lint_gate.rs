@@ -139,6 +139,108 @@ fn an_unknown_hull_repair_item_is_refused_at_the_declaration() {
     assert_eq!(errors[0].file.as_deref(), Some("mod.nova"));
 }
 
+/// A section's hit point pool is authored `integrity` in every `.nova` form
+/// that sets it. The old key `health` is one Error in each form, never a
+/// silently dropped field.
+#[test]
+fn the_old_section_health_key_is_refused_in_every_form() {
+    let section = r#"section NS/plate {
+  name = "Plate"
+  description = "Old key"
+  health = 140
+  density = 1
+  collider = cuboid(1, 1, 1)
+  link_points = all_six_faces()
+  kind = hull()
+}"#;
+    let placed = |source: &str| {
+        format!(
+            r#"inline(sections = [{{ id = "a", position = (0, 0, 0), rotation = (0, 0, 0, 1), source = {source} }}], voice = {{ warn_hull_fraction = 0.3 }})"#
+        )
+    };
+    let base = |key: &str| {
+        format!(
+            r#"inline(base = {{ id = "a", name = "A", description = "A", {key} = 80, density = 1, collider = cuboid(size = (1, 1, 1)), link_points = [{{ id = "positive_z", position = (0, 0, 0.5), normal = (0, 0, 1) }}] }}, kind = hull())"#
+        )
+    };
+    let cases = [
+        (
+            "old-section",
+            section.to_string(),
+            "unknown `section` field `health`",
+        ),
+        (
+            "old-config",
+            spawn_design(
+                r#"prototype(id = "base/training_picket", section_patches = { bridge = { config = { health = 1300 } } })"#,
+            ),
+            "config: unknown field `health`, expected one of integrity, kind",
+        ),
+        (
+            "old-patch",
+            spawn_design(&placed(
+                r#"prototype(id = "base/basic_controller_section", patch = { health = 600 })"#,
+            )),
+            "patch: unknown field `health`, expected one of integrity, kind",
+        ),
+        (
+            "old-inline",
+            spawn_design(&placed(&base("health"))),
+            "base: unknown field `health`",
+        ),
+    ];
+    let tmp = tempfile::tempdir().expect("tempdir");
+    for (id, content, needle) in cases {
+        let dir = tmp.path().join(id);
+        write_mod(
+            &dir,
+            &content.replace("NS/", &format!("{}/", id.replace('-', "_"))),
+            None,
+        );
+        let report = nova_authoring::lint_walk::collect_target(&dir);
+        let errors: Vec<_> = report
+            .findings
+            .iter()
+            .filter(|finding| finding.severity == nova_authoring::content_report::Severity::Error)
+            .collect();
+        assert_eq!(errors.len(), 1, "{id}: {report:?}");
+        assert!(errors[0].message.contains(needle), "{id}: {errors:?}");
+    }
+
+    let dir = tmp.path().join("new-inline");
+    let content = spawn_design(&placed(&base("integrity")));
+    write_mod(&dir, &content.replace("NS/", "new_inline/"), None);
+    let report = nova_authoring::lint_walk::collect_target(&dir);
+    assert_eq!(report.error_count(), 0, "{report:?}");
+}
+
+/// A one-scenario mod that spawns one AI ship of `design`. `NS` stands for
+/// the mod's namespace.
+fn spawn_design(design: &str) -> String {
+    format!(
+        r#"scenario NS/s {{
+  name = "S"
+  description = "Section key fixture"
+  role = chapter
+  cubemap = "dep://base/textures/cubemap.png"
+  world = void(interface = [map, hull, inventory])
+  on OnStart {{
+    spawn_scenario_object(
+      base = {{ id = "ship", name = "Ship", position = (0, 0, 0), rotation = (0, 0, 0, 1) }},
+      kind = spaceship(
+        design = {design},
+        controller = ai(),
+        initial_velocity = (0, 0, 0),
+        inventory = {{}},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+  }}
+}}"#
+    )
+}
+
 /// A mod from before `.nova` keeps its gameplay in RON. Lint reports that file
 /// as one Error that names the kind and `content migrate`, as the load refuses
 /// it, rather than stop the walk.

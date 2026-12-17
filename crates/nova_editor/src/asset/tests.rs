@@ -255,6 +255,50 @@ fn a_built_section_round_trips_through_save_and_reopen_equal() {
     );
 }
 
+/// A section's hit point pool is the Integrity row on the bench. An edit
+/// through that row is saved as `integrity` in the mod's `.nova` file, and
+/// the reopened section holds the edited value.
+#[test]
+fn the_integrity_row_edits_saves_as_integrity_and_reopens() {
+    let _disk = disk();
+    let mut app = project_app();
+    let id = section_mod(&mut app, "editor_integrity");
+    let rows = asset_rows(&lowered(&app), &Default::default());
+    let pool = rows
+        .iter()
+        .find(|row| row.path == [PathStep::Field("health".to_string())])
+        .expect("the section pool has a row");
+    assert_eq!(pool.label, "Integrity");
+    let path = pool.path.clone();
+    edit(&mut app, "Edit Integrity", |item| {
+        let base = content_reflect_mut(item).expect("a section form");
+        write_field(base, &path, false, "275").expect("a positive integrity");
+    });
+    assert_eq!(section(&app).base.health, 275.0);
+
+    save_project(app.world_mut());
+    let written: Vec<String> = crate::project::store::files_of("editor_integrity")
+        .into_iter()
+        .filter(|file| file.ends_with(".nova"))
+        .filter_map(|file| mod_cache::prelude::read_mod_file("editor_integrity", &file))
+        .map(|bytes| String::from_utf8(bytes).expect("a .nova file is text"))
+        .filter(|text| text.contains(&format!("section {id} {{")))
+        .collect();
+    assert_eq!(written.len(), 1, "one file declares the section");
+    assert!(
+        written[0].contains("\n  integrity = 275\n"),
+        "{}",
+        written[0]
+    );
+    assert!(!written[0].contains("\n  health = "), "{}", written[0]);
+
+    let saved = read_project("editor_integrity").expect("the mod reads back");
+    open(&mut app, saved);
+    open_asset(app.world_mut(), "section", &id);
+    app.update();
+    assert_eq!(section(&app).base.health, 275.0);
+}
+
 /// Lifting an item and lowering it again writes the same bytes, whatever a
 /// socket's normal rounds to through a rotation.
 #[test]

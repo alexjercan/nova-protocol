@@ -782,8 +782,8 @@ pub fn compile_world(packages: &[ModPackage]) -> Result<CompiledWorld, Vec<Compi
         let start = errors.len();
         if !sec.health.is_finite() || sec.health <= 0.0 {
             errors.push(CompileError::new(
-                "invalid_section_health",
-                format!("section `{}` health must be positive and finite", sec.id),
+                "invalid_section_integrity",
+                format!("section `{}` integrity must be positive and finite", sec.id),
             ));
         }
         if !sec.density.is_finite() || sec.density <= 0.0 {

@@ -2287,7 +2287,7 @@ mod tests {
 section base/plate {
   name = "Refit Plate"
   description = "A .nova hull plate."
-  health = 140
+  integrity = 140
   density = 1.0
   collider = cuboid(1, 1, 1)
   link_points = all_six_faces()
@@ -2428,7 +2428,7 @@ section base/plate {
             vec![],
             r#"
 item ore/raw { name = "Ore", description = "Raw ore", category = material, mass_g = 100, target_price_cr = 10 }
-section ore/drive { name = "Drive", description = "Drive", health = 10, density = 1.0, collider = cuboid(1, 1, 1), link_points = [socket(id = "positive_y", pos = (0, 0.5, 0), normal = (0, 1, 0))], kind = thruster(magnitude = 20) }
+section ore/drive { name = "Drive", description = "Drive", integrity = 10, density = 1.0, collider = cuboid(1, 1, 1), link_points = [socket(id = "positive_y", pos = (0, 0.5, 0), normal = (0, 1, 0))], kind = thruster(magnitude = 20) }
 "#,
         );
         let valid = r#"

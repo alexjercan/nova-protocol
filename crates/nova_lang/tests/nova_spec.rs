@@ -105,7 +105,7 @@ mod "base"
 section base/hull {
   name = "Hull"
   description = "Reinforced structural cargo frame."
-  health = 100
+  integrity = 100
   density = 1.0
   collider = cuboid(1, 1, 1)
   link_points = all_six_faces()
@@ -115,7 +115,7 @@ section base/hull {
 section base/controller {
   name = "Flight Controller"
   description = "Avionics core and reaction wheel."
-  health = 90
+  integrity = 90
   density = 1.1
   collider = cuboid(1, 1, 1)
   link_points = all_six_faces()
@@ -125,7 +125,7 @@ section base/controller {
 section base/thruster {
   name = "Main Thruster"
   description = "Chemical reaction engine."
-  health = 80
+  integrity = 80
   density = 1.2
   collider = cylinder(radius = 0.45, height = 1.0)
   link_points = [
@@ -139,7 +139,7 @@ section base/thruster {
 section base/docking {
   name = "Docking Collar"
   description = "Standard magnetic clamp."
-  health = 85
+  integrity = 85
   density = 1.0
   collider = cuboid(1, 1, 1)
   link_points = [
@@ -156,7 +156,7 @@ section base/docking {
 section base/mining_laser {
   name = "Mining Laser"
   description = "Industrial rock cutter."
-  health = 70
+  integrity = 70
   density = 1.0
   collider = cuboid(1, 1, 1)
   link_points = [
@@ -168,7 +168,7 @@ section base/mining_laser {
 section base/cargo_scoop {
   name = "Cargo Intake"
   description = "Tractor scoop for free-floating canisters."
-  health = 75
+  integrity = 75
   density = 0.9
   collider = cuboid(1, 1, 1)
   link_points = [
@@ -187,7 +187,7 @@ section base/cargo_scoop {
 section base/turret {
   name = "Point-Defense Turret"
   description = "Gimbaled ballistic turret."
-  health = 75
+  integrity = 75
   density = 1.15
   collider = cuboid(1, 1, 1)
   link_points = [
@@ -491,7 +491,7 @@ item frontier/ion_core {
 section frontier/ion_thruster {
   name = "Ion Thruster"
   description = "High-efficiency electrostatic drive."
-  health = 70
+  integrity = 70
   density = 1.05
   collider = cylinder(radius = 0.4, height = 1.1)
   link_points = [
@@ -755,6 +755,26 @@ fn an_item_with_the_removed_craft_only_key_fails_to_parse() {
         error
             .to_string()
             .contains("unknown `item` field `craft_only`"),
+        "{error}"
+    );
+}
+
+/// A section authors its hit point pool as `integrity`. The old key `health`
+/// is refused by name, and the formatter writes only the new key.
+#[test]
+fn a_section_authors_integrity_and_refuses_the_old_health_key() {
+    const POOL: &str = "  integrity = 100\n";
+    assert_eq!(BASE_SECTIONS_NOVA.matches(POOL).count(), 1);
+    let formatted = format_nova(&parse_nova(BASE_SECTIONS_NOVA).expect("parses"));
+    assert!(formatted.contains(POOL), "{formatted}");
+    assert!(!formatted.contains("\n  health = "), "{formatted}");
+
+    let error = parse_nova(&BASE_SECTIONS_NOVA.replace(POOL, "  health = 100\n"))
+        .expect_err("`health` must not parse");
+    assert!(
+        error
+            .to_string()
+            .contains("unknown `section` field `health`"),
         "{error}"
     );
 }
@@ -1314,7 +1334,7 @@ cargo base/market {
 section base/core {
   name = "Core"
   description = "Core"
-  health = 100
+  integrity = 100
   density = 1.0
   collider = cuboid(1, 1, 1)
   link_points = all_six_faces()
@@ -1323,7 +1343,7 @@ section base/core {
 section base/port {
   name = "Port"
   description = "Port"
-  health = 100
+  integrity = 100
   density = 1.0
   collider = cuboid(1, 1, 1)
   link_points = all_six_faces()
@@ -1373,7 +1393,7 @@ item base/plate {
 section base/hull {
   name = "Hull"
   description = "Hull"
-  health = 100
+  integrity = 100
   density = 1.0
   collider = cuboid(1, 1, 1)
   link_points = all_six_faces()
@@ -1409,7 +1429,7 @@ mod "base"
 section base/hull {
   name = "Hull"
   description = "Hull"
-  health = 100
+  integrity = 100
   density = 1.0
   collider = cuboid(1, 1, 1)
   link_points = all_six_faces()
@@ -1418,7 +1438,7 @@ section base/hull {
 section base/thruster {
   name = "Thruster"
   description = "Thruster"
-  health = 80
+  integrity = 80
   density = 1.0
   collider = cuboid(1, 1, 1)
   link_points = all_six_faces()
@@ -1463,7 +1483,7 @@ item base/heavy_ingot {
 section base/hull {
   name = "Hull"
   description = "Hull"
-  health = 100
+  integrity = 100
   density = 1.0
   collider = cuboid(1, 1, 1)
   link_points = all_six_faces()
@@ -1472,7 +1492,7 @@ section base/hull {
 section base/core {
   name = "Core"
   description = "Core"
-  health = 100
+  integrity = 100
   density = 1.0
   collider = cuboid(1, 1, 1)
   link_points = all_six_faces()
@@ -2008,27 +2028,27 @@ fn parser_rejects_removed_legacy_fields() {
         ),
         (
             "render_mesh on section",
-            r#"section base/h { name = "H", description = "D", health = 1, density = 1, collider = cuboid(1, 1, 1), link_points = all_six_faces(), render_mesh = "m.glb", kind = hull() }"#,
+            r#"section base/h { name = "H", description = "D", integrity = 1, density = 1, collider = cuboid(1, 1, 1), link_points = all_six_faces(), render_mesh = "m.glb", kind = hull() }"#,
         ),
         (
             "destroy_sound on section",
-            r#"section base/h { name = "H", description = "D", health = 1, density = 1, collider = cuboid(1, 1, 1), link_points = all_six_faces(), destroy_sound = "s.ogg", kind = hull() }"#,
+            r#"section base/h { name = "H", description = "D", integrity = 1, density = 1, collider = cuboid(1, 1, 1), link_points = all_six_faces(), destroy_sound = "s.ogg", kind = hull() }"#,
         ),
         (
             "section without collider",
-            r#"section base/h { name = "H", description = "D", health = 1, density = 1, link_points = all_six_faces(), kind = hull() }"#,
+            r#"section base/h { name = "H", description = "D", integrity = 1, density = 1, link_points = all_six_faces(), kind = hull() }"#,
         ),
         (
             "turret shorthand without arcs, damage or magazine",
-            r#"section base/t { name = "T", description = "D", health = 1, density = 1, collider = cuboid(1, 1, 1), link_points = all_six_faces(), kind = turret(ammo = base/a, rpm = 240, range_m = 600) }"#,
+            r#"section base/t { name = "T", description = "D", integrity = 1, density = 1, collider = cuboid(1, 1, 1), link_points = all_six_faces(), kind = turret(ammo = base/a, rpm = 240, range_m = 600) }"#,
         ),
         (
             "controller without steering_lag",
-            r#"section base/c { name = "C", description = "D", health = 1, density = 1, collider = cuboid(1, 1, 1), link_points = all_six_faces(), kind = controller(torque = 10) }"#,
+            r#"section base/c { name = "C", description = "D", integrity = 1, density = 1, collider = cuboid(1, 1, 1), link_points = all_six_faces(), kind = controller(torque = 10) }"#,
         ),
         (
             "unknown kind argument",
-            r#"section base/m { name = "M", description = "D", health = 1, density = 1, collider = cuboid(1, 1, 1), link_points = all_six_faces(), kind = mining(range_m = 1, pulse_interval = 1s, carve_radius_cells = 1, beam = "b") }"#,
+            r#"section base/m { name = "M", description = "D", integrity = 1, density = 1, collider = cuboid(1, 1, 1), link_points = all_six_faces(), kind = mining(range_m = 1, pulse_interval = 1s, carve_radius_cells = 1, beam = "b") }"#,
         ),
         (
             "style on ship",
@@ -2051,9 +2071,9 @@ fn parser_rejects_removed_legacy_fields() {
     // The section and asteroid cases differ from these by one field or argument.
     for valid in [
         r#"item base/x { name = "X", description = "X", category = contraband, mass_g = 10 }"#,
-        r#"section base/h { name = "H", description = "D", health = 1, density = 1, collider = cuboid(1, 1, 1), link_points = all_six_faces(), kind = hull() }"#,
-        r#"section base/c { name = "C", description = "D", health = 1, density = 1, collider = cuboid(1, 1, 1), link_points = all_six_faces(), kind = controller(torque = 10, steering_lag = 0.5s) }"#,
-        r#"section base/m { name = "M", description = "D", health = 1, density = 1, collider = cuboid(1, 1, 1), link_points = all_six_faces(), kind = mining(range_m = 1, pulse_interval = 1s, carve_radius_cells = 1) }"#,
+        r#"section base/h { name = "H", description = "D", integrity = 1, density = 1, collider = cuboid(1, 1, 1), link_points = all_six_faces(), kind = hull() }"#,
+        r#"section base/c { name = "C", description = "D", integrity = 1, density = 1, collider = cuboid(1, 1, 1), link_points = all_six_faces(), kind = controller(torque = 10, steering_lag = 0.5s) }"#,
+        r#"section base/m { name = "M", description = "D", integrity = 1, density = 1, collider = cuboid(1, 1, 1), link_points = all_six_faces(), kind = mining(range_m = 1, pulse_interval = 1s, carve_radius_cells = 1) }"#,
         r#"asteroid base/r { kind = rock }"#,
     ] {
         parse_nova(valid).unwrap_or_else(|error| panic!("{valid}: {error}"));

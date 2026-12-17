@@ -61,7 +61,7 @@ const HULL_OVERLAY: &str = r#"
 section base/hull {
   name = "Frontier Hull"
   description = "A frontier-refitted cargo frame."
-  health = 140
+  integrity = 140
   density = 1.0
   collider = cuboid(1, 1, 1)
   link_points = all_six_faces()

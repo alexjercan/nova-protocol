@@ -37,7 +37,7 @@ shared fields and one `kind`:
 section my_mod/thruster {
   name = "Compact Thruster"
   description = "A light engine for small ships."
-  health = 70
+  integrity = 70
   density = 1
   collider = cuboid(1, 1, 1)
   link_points = [
@@ -71,7 +71,7 @@ In the `.nova` declaration:
 | id | namespaced id | required | Prototype key used by `source = prototype(id = "<id>")`. A new id adds a part; a matching id replaces the earlier part. Use your mod namespace for a new id. |
 | `name` | string | required | Display name in the editor palette and ship UI. |
 | `description` | string | required | Editor and tooltip description. |
-| `health` | number | required | The section's integrity: hit points before it is destroyed. The game reads it as **Integrity**. Positive and finite. |
+| `integrity` | number | required | Hit points before the section is destroyed. The game shows it as **Integrity**. Positive and finite. |
 | `density` | number | required | Tonnes per cubic cell of the collider. The section's mass is the collider volume times this value; at `1` a 1 x 1 x 1 cell weighs 1 t. Content lint and the load refuse a value that is not finite and above 0, and a collider whose mass at it is not finite and above 0. |
 | `collider` | collider | required | Physics shape. |
 | `link_points` | socket list or `all_six_faces()` | required | Structural sockets. Multi-section ships must derive one connected graph from their mates. |
@@ -201,7 +201,7 @@ Base assembly recipes:
 ### Stats that content lint checks
 
 `content lint` checks each mod's full section catalog: base, every mod it
-depends on, and the mod itself. It rejects a section whose `health`, collider
+depends on, and the mod itself. It rejects a section whose `integrity`, collider
 dimension, thruster `magnitude`, controller `torque`, turret `damage` or
 muzzle `rpm`, torpedo `blast_damage` or `rpm`, railgun `damage`, or intake
 aperture is not positive and finite, and a railgun `charge` that is negative
@@ -568,7 +568,7 @@ Passive structure. `kind = hull()` takes no argument:
 section base/reinforced_hull_section {
   name = "Reinforced Hull Section"
   description = "A reinforced hull section for spaceships."
-  health = 200
+  integrity = 200
   density = 1
   collider = cuboid(1, 1, 1)
   link_points = all_six_faces()
@@ -751,7 +751,7 @@ of sight between fights:
 section base/pdc_kinetic_turret_section {
   name = "PDC Turret (Kinetic)"
   description = "A compact point-defense mount that fits any hull face."
-  health = 130
+  integrity = 130
   density = 1
   collider = cuboid(0.5, 0.5, 0.5)
   link_points = [
@@ -912,10 +912,10 @@ Section-wide fields (sounds and meshes in the presentation, the rest in `.nova`)
   - `pierce` is the rake. It deals `damage` in full to EVERY section it
     crosses, alive or dead, undiminished by depth, so its total legitimately
     exceeds one round's worth. It pays for travel out of a separate power
-    budget: crossing a section costs that section's `health` RATING (not its
-    remaining health), and closing speed divides that cost (clamped
-    0.5x..3.0x). POWER IS THE ONLY BOUND - there is no layer cap. A `health`
-    of zero or less fails lint, so every crossing costs power.
+    budget: crossing a section costs that section's `integrity` RATING (not
+    its remaining health), and closing speed divides that cost (clamped
+    0.5x..3.0x). POWER IS THE ONLY BOUND - there is no layer cap. An
+    `integrity` of zero or less fails lint, so every crossing costs power.
   - A torpedo blast is explosive and uses the pressure rule described below.
 
   Both curves read exactly 1.0 when the round closes at 1,000 m/s, a stock PDC's
@@ -1545,13 +1545,13 @@ parse. Offer no link point on the `-Z` face: that face is the emitter.
 
 The example mod (`assets/mods/example/example.nova`) overlays the base
 `base/reinforced_hull_section` - same id, so it REPLACES the base part everywhere
-(editor palette, ships) with more health and a renamed label:
+(editor palette, ships) with more integrity and a renamed label:
 
 ```nova
 section base/reinforced_hull_section {
   name = "Reinforced Hull Section (Example Mod)"
   description = "Base hull, up-armored by the example mod to show section overlay by id."
-  health = 400
+  integrity = 400
   density = 1
   collider = cuboid(1, 1, 1)
   link_points = all_six_faces()
@@ -1586,9 +1586,9 @@ carry any mesh paths: build one as a compact list of
 `(id, position, rotation, source: Prototype(id: "<base-part-id>"))` entries, and each
 prototype resolves the base's meshes and sounds for you. A mod that brings
 MODELLED craft brings their part prototypes with it, the way The Ledger does. Vary a ship by grade
-with a per-spawn `health` [patch](../ships/) on the parts you want
+with a per-spawn `integrity` [patch](../ships/) on the parts you want
 weaker - a scavenger flies the same `base/pdc_kinetic_turret_section` at 60 mount
-health - rather than re-authoring the parts. `SectionSource` is `Inline`
+integrity - rather than re-authoring the parts. `SectionSource` is `Inline`
 (the full config, for a one-off part) or `Prototype` (a catalog reference, the
 compact reusable form). Every prototype id base ships - with its kind, so you
 can tell structure from a gun - is tabled in the

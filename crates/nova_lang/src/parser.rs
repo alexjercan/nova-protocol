@@ -563,7 +563,7 @@ impl Parser {
             match field.as_str() {
                 "name" => name = Some(self.expect_str()?),
                 "description" => description = Some(self.expect_str()?),
-                "health" => health = Some(self.expect_f64()?),
+                "integrity" => health = Some(self.expect_f64()?),
                 "density" => density = Some(self.expect_f64()?),
                 "collider" => collider = Some(self.parse_collider()?),
                 "link_points" => link_points = Some(self.parse_link_points()?),
@@ -593,7 +593,7 @@ impl Parser {
             })?,
             health: health.ok_or_else(|| ParseError {
                 span,
-                message: "`section` requires `health`".to_string(),
+                message: "`section` requires `integrity`".to_string(),
             })?,
             density: density.ok_or_else(|| ParseError {
                 span,

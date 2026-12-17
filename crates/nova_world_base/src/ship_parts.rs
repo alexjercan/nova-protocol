@@ -802,7 +802,7 @@ fn check_stats(source: &str, config: &SectionConfig, faults: &mut Vec<ShipPartFa
             });
         }
     };
-    require("health", config.base.health, true);
+    require("integrity", config.base.health, true);
     match config.base.collider.unwrap_or_default() {
         SectionCollider::Cuboid { size } => {
             require("collider size.x", size.x, true);

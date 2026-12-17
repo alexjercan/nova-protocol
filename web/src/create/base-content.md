@@ -43,7 +43,7 @@ part serves every hull. Section kinds are `hull`, `thruster`, `controller`,
 
 ### Core sections (the editor palette)
 
-| id | kind | display name | integrity (`health`) | notes |
+| id | kind | display name | `integrity` | notes |
 |---|---|---|---|---|
 | `base/reinforced_hull_section` | Hull | Reinforced Hull Section | 200 | the structural workhorse |
 | `base/basic_thruster_section` | Thruster | Basic Thruster Section | 70 | magnitude 1.0; authored 1x1 shell bell; one socket on the `-Z` mounting face; cone plume starts at `Z = 0.51` with radius 0.24 and exits `+Z` |
@@ -135,7 +135,7 @@ installed; nothing in base references them.
 Turret MOUNTS are not prototypes either, in base or in a mod. A hull names where
 a gun goes; the gun is `base/pdc_kinetic_turret_section`, seated on the face it stands
 on, and a scavenger-grade craft flies the SAME gun with a
-`patch = { health = 60 }` on the mount.
+`patch = { integrity = 60 }` on the mount.
 
 ## Scenario ids
 

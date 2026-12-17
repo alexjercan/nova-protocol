@@ -24,7 +24,7 @@ const PLAYER_FLOW: &str = r#"
 section base/cargo_scoop {
   name = "Cargo Intake"
   description = "Canister scoop."
-  health = 75
+  integrity = 75
   density = 0.9
   collider = cuboid(1, 1, 1)
   link_points = [socket(id = "negative_y", pos = (0, -0.5, 0), normal = (0, -1, 0))]

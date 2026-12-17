@@ -703,7 +703,7 @@ fn write_decl(out: &mut String, decl: &Decl) {
             let _ = writeln!(out, "section {} {{", sec.id);
             let _ = writeln!(out, "  name = {}", quote_str(&sec.name));
             let _ = writeln!(out, "  description = {}", quote_str(&sec.description));
-            let _ = writeln!(out, "  health = {}", fmt_num(sec.health));
+            let _ = writeln!(out, "  integrity = {}", fmt_num(sec.health));
             let _ = writeln!(out, "  density = {}", fmt_num(sec.density));
             match &sec.collider {
                 ColliderShape::Cuboid(v) => {

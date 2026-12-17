@@ -1,7 +1,7 @@
 section base/reinforced_hull_section {
   name = "Reinforced Hull Section"
   description = "A reinforced hull section for spaceships."
-  health = 200
+  integrity = 200
   density = 1
   collider = cuboid(1, 1, 1)
   link_points = all_six_faces()
@@ -11,7 +11,7 @@ section base/reinforced_hull_section {
 section base/light_hull_section {
   name = "Light Hull Section"
   description = "A thin-walled hull section; scavenger grade."
-  health = 60
+  integrity = 60
   density = 1
   collider = cuboid(1, 1, 1)
   link_points = all_six_faces()
@@ -22,7 +22,7 @@ section base/light_hull_section {
 section base/cargo_hull_section {
   name = "Cargo Hull Section"
   description = "A hull section packed with caged freight; every face reads the same."
-  health = 200
+  integrity = 200
   density = 1
   collider = cuboid(1, 1, 1)
   link_points = all_six_faces()
@@ -32,7 +32,7 @@ section base/cargo_hull_section {
 section base/tank_hull_section {
   name = "Tank Hull Section"
   description = "A hull section carrying a pressure vessel in open frame rails."
-  health = 200
+  integrity = 200
   density = 1
   collider = cuboid(1, 1, 1)
   link_points = all_six_faces()
@@ -42,7 +42,7 @@ section base/tank_hull_section {
 section base/truss_hull_section {
   name = "Truss Section"
   description = "An open girder cell for station spokes and rings; it mates only at its two ends."
-  health = 120
+  integrity = 120
   density = 1
   collider = cuboid(1, 1, 1)
   link_points = [
@@ -55,7 +55,7 @@ section base/truss_hull_section {
 section base/solar_panel_section {
   name = "Solar Panel Section"
   description = "A thin solar panel one cell wide; panels chain side to side into a wing."
-  health = 40
+  integrity = 40
   density = 1
   collider = cuboid(1, 0.1, 1)
   link_points = [
@@ -68,7 +68,7 @@ section base/solar_panel_section {
 section base/capital_bulkhead_section {
   name = "Capital Bulkhead"
   description = "A reinforced hull section at half again the integrity and mass."
-  health = 300
+  integrity = 300
   density = 1.5
   collider = cuboid(1, 1, 1)
   link_points = all_six_faces()
@@ -78,7 +78,7 @@ section base/capital_bulkhead_section {
 section base/basic_thruster_section {
   name = "Basic Thruster Section"
   description = "A basic thruster section for spaceships."
-  health = 70
+  integrity = 70
   density = 1
   collider = cuboid(1, 1, 1)
   link_points = [
@@ -93,7 +93,7 @@ section base/basic_thruster_section {
 section base/vector_thruster_section {
   name = "Vector Thruster Section"
   description = "A 3x3x2 vectoring drive for larger ships."
-  health = 480
+  integrity = 480
   density = 1
   collider = cuboid(3, 3, 2)
   link_points = [
@@ -116,7 +116,7 @@ section base/vector_thruster_section {
 section base/capital_thruster_section {
   name = "Capital Thruster Section"
   description = "A 5x5x3 capital drive for the largest ships."
-  health = 1250
+  integrity = 1250
   density = 1
   collider = cuboid(5, 5, 3)
   link_points = [
@@ -155,7 +155,7 @@ section base/capital_thruster_section {
 section base/basic_controller_section {
   name = "Basic Controller Section"
   description = "A basic controller section for spaceships."
-  health = 100
+  integrity = 100
   density = 1
   collider = cuboid(1, 1, 1)
   link_points = all_six_faces()
@@ -168,7 +168,7 @@ section base/basic_controller_section {
 section base/armoured_controller_section {
   name = "Armoured Controller Section"
   description = "The same core in an armoured cell: it takes more damage before it fails and turns the hull harder, but it answers the stick more slowly."
-  health = 160
+  integrity = 160
   density = 1
   collider = cuboid(1, 1, 1)
   link_points = all_six_faces()
@@ -181,7 +181,7 @@ section base/armoured_controller_section {
 section base/pdc_kinetic_turret_section {
   name = "PDC Turret (Kinetic)"
   description = "A compact point-defense mount that fits any hull face. Slugs: the hardest single hit, harder still on a charge, and they stop at anything they cannot destroy."
-  health = 130
+  integrity = 130
   density = 1
   collider = cuboid(0.5, 0.5, 0.5)
   link_points = [
@@ -202,7 +202,7 @@ section base/pdc_kinetic_turret_section {
 section base/pdc_pierce_turret_section {
   name = "PDC Turret (Pierce)"
   description = "The same mount firing penetrators. Half the damage per hit, dealt to EVERY section the round rakes through - closing fast buys depth, not damage. Worse against one thin target, better against a deep one."
-  health = 130
+  integrity = 130
   density = 1
   collider = cuboid(0.5, 0.5, 0.5)
   link_points = [
@@ -223,7 +223,7 @@ section base/pdc_pierce_turret_section {
 section base/pdc_twin_kinetic_turret_section {
   name = "Twin PDC Turret (Kinetic)"
   description = "The same slugs from a two-barrel mount. Each tube fires at half the gatling's cadence, so the magazine drains no faster - the trade is two offset streams instead of one dense one."
-  health = 130
+  integrity = 130
   density = 1
   collider = cuboid(0.5, 0.5, 0.5)
   link_points = [
@@ -244,7 +244,7 @@ section base/pdc_twin_kinetic_turret_section {
 section base/pdc_twin_pierce_turret_section {
   name = "Twin PDC Turret (Pierce)"
   description = "Penetrators from the two-barrel mount: half per-hit damage dealt through every layer, split across two offset streams at the same total rate."
-  health = 130
+  integrity = 130
   density = 1
   collider = cuboid(0.5, 0.5, 0.5)
   link_points = [
@@ -265,7 +265,7 @@ section base/pdc_twin_pierce_turret_section {
 section base/torpedo_section {
   name = "Torpedo Bay (Serpent)"
   description = "The standard bay, loaded with Serpent assault torpedoes. They run in on a terminal weave, so point defense spends roughly three times the rounds to stop one and only kills it on the doorstep. The corkscrew is a longer path: a Serpent arrives later than a Lance and gains less on a target that is running."
-  health = 100
+  integrity = 100
   density = 1
   collider = cuboid(1, 1, 2)
   link_points = [
@@ -302,7 +302,7 @@ section base/torpedo_section {
 section base/lance_torpedo_section {
   name = "Torpedo Bay (Lance)"
   description = "The same bay and the same warhead, loaded with Lance bombardment torpedoes: no weave, the bare intercept. The shortest path there is - it arrives soonest and keeps closing on a runner - which is also the path point defense is built to solve. Ordnance for a target that will not shoot back."
-  health = 100
+  integrity = 100
   density = 1
   collider = cuboid(1, 1, 2)
   link_points = [
@@ -339,7 +339,7 @@ section base/lance_torpedo_section {
 section base/dart_torpedo_section {
   name = "Torpedo Bay (Dart)"
   description = "The same bay and the same warhead, loaded with Dart torpedoes: the Lance's straight run at a higher cruise. It arrives sooner and gains more on a runner. Point defense still solves it."
-  health = 100
+  integrity = 100
   density = 1
   collider = cuboid(1, 1, 2)
   link_points = [
@@ -376,7 +376,7 @@ section base/dart_torpedo_section {
 section base/railgun_lance_section {
   name = "Railgun Lance"
   description = "A spinal kinetic lance: no traverse, so the HULL aims it. Tapping the trigger COMMITS - the bolt walks the bore and the shot leaves when it arrives, whether or not the nose is still on the target. What leaves rakes through everything in the line, and shoves the ship that fired."
-  health = 180
+  integrity = 180
   density = 1
   collider = cuboid(1, 1, 3)
   link_points = [
@@ -410,7 +410,7 @@ section base/railgun_lance_section {
 section base/heavy_railgun_section {
   name = "Heavy Lance"
   description = "The same spinal lance with a heavier slug: the bolt walks the bore for 2 s, and what leaves deals half again the damage and bores half again as deep through everything in the line."
-  health = 180
+  integrity = 180
   density = 1
   collider = cuboid(1, 1, 3)
   link_points = [
@@ -444,7 +444,7 @@ section base/heavy_railgun_section {
 section base/docking_port_section {
   name = "Docking Port Section"
   description = "A sealed-hatch docking port. Lock the ship you want to dock with, close to within a cell of its port with your own port facing it, and DOCK clamps the two hulls together; the sleeves reach across once the clamp holds. The pair flies as one body: the other ship flies it until HELM takes it, and DOCK again from either side lets go."
-  health = 90
+  integrity = 90
   density = 1
   collider = cuboid(1, 1, 1)
   link_points = [
@@ -465,7 +465,7 @@ section base/docking_port_section {
 section base/wide_docking_port_section {
   name = "Wide-Gate Docking Port Section"
   description = "The same hatch with a wider capture gate: DOCK takes hold from 15 m out, 25 degrees off and at 8 m/s of closing speed, and the port takes more damage before it fails."
-  health = 110
+  integrity = 110
   density = 1
   collider = cuboid(1, 1, 1)
   link_points = [
@@ -486,7 +486,7 @@ section base/wide_docking_port_section {
 section base/cargo_intake_section {
   name = "Cargo Intake Section"
   description = "A cargo mouth behind an accordion door. It pulls a canister within 120 m in front of it in at 8 m/s and folds the door open for it. When a canister reaches into the 1 m in front of its opening, the intake takes, at any speed, every whole item that fits the cargo. The rest stays in the same canister. Jettison in the Inventory pane drops a canister out through the same door; it is not pulled back."
-  health = 90
+  integrity = 90
   density = 1
   collider = cuboid(3, 2, 1)
   link_points = [
@@ -520,7 +520,7 @@ section base/cargo_intake_section {
 section base/wide_intake_section {
   name = "Wide Intake Section"
   description = "The same door and cargo mouth with a wider trigger: it pulls a canister within 160 m in at 10 m/s, the take reaches 1.5 m out over a 28 x 18 m opening, and the machinery takes a third more damage before it fails."
-  health = 120
+  integrity = 120
   density = 1
   collider = cuboid(3, 2, 1)
   link_points = [
@@ -554,7 +554,7 @@ section base/wide_intake_section {
 section base/mining_beam_section {
   name = "Mining Beam Section"
   description = "A compact ore emitter behind sliding doors. Hold its key: the doors part, the tip runs out, and once a second the beam cuts the nearest rock straight ahead of the emitter face within 100 m, with no lock needed. A barren rock in front blocks ore behind it. The ore it cuts free leaves the rock as canisters. Release the key and the tip retracts before the doors shut."
-  health = 90
+  integrity = 90
   density = 1
   collider = cuboid(1, 1, 1)
   link_points = [
@@ -575,7 +575,7 @@ section base/mining_beam_section {
 section base/long_mining_beam_section {
   name = "Long Mining Beam Section"
   description = "The same emitter with a longer, faster beam: it cuts rock within 160 m, pulses every 0.8 s, and its casing takes more damage before it fails."
-  health = 110
+  integrity = 110
   density = 1
   collider = cuboid(1, 1, 1)
   link_points = [

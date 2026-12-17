@@ -917,7 +917,7 @@ fn a_tuned_section_is_saved_as_a_patch_on_the_part_it_names() {
     let (saved, read) = saved_and_read(&lower(&mut world));
 
     assert!(
-        saved.contains("section_patches = { hull_1 = { config = { health = 250 } } }"),
+        saved.contains("section_patches = { hull_1 = { config = { integrity = 250 } } }"),
         "the delta is written beside the id, not baked into a copy: {saved}"
     );
     let lifted = lift_content(&read).expect("the file carries a range");

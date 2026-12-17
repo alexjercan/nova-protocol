@@ -27,7 +27,7 @@ const REFIT_NOVA: &str = r#"mod "refit"
 section base/light_hull_section {
   name = "Refit Hull Section"
   description = "A .nova refit of the base hull section."
-  health = 260
+  integrity = 260
   density = 1.0
   collider = cuboid(1, 1, 1)
   link_points = all_six_faces()

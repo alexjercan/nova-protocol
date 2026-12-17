@@ -34,7 +34,7 @@ const BASE: &str = r#"
 section base/miner {
   name = "Mining Beam"
   description = "Cuts solid rock."
-  health = 70
+  integrity = 70
   density = 1
   collider = cuboid(1, 1, 1)
   link_points = [

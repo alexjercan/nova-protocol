@@ -86,7 +86,7 @@ scenario base/menu_duel {
                   id = "siege_bay",
                   name = "Siege Torpedo Bay Section",
                   description = "A capital-grade siege torpedo battery: slow salvo, armored ordnance, ship-killing blast.",
-                  health = 100,
+                  integrity = 100,
                   density = 1,
                   destroy_sound = "self://sounds/explosion.wav",
                   collider = cuboid(size = (1, 1, 2)),
@@ -203,7 +203,7 @@ scenario base/menu_duel {
         design = prototype(
           id = "base/interceptor",
           section_patches = {
-            bridge = { config = { health = 500 } },
+            bridge = { config = { integrity = 500 } },
             pdc_port = { config = { kind = turret(bullet_damage = 2, ammunition = limited(1000)) } },
             pdc_starboard = { config = { kind = turret(bullet_damage = 2, ammunition = limited(1000)) } },
           },
@@ -233,7 +233,7 @@ scenario base/menu_duel {
         design = prototype(
           id = "base/raider",
           section_patches = {
-            bridge = { config = { health = 500 } },
+            bridge = { config = { integrity = 500 } },
             pdc_port = { config = { kind = turret(bullet_damage = 0.25) } },
             pdc_starboard = { config = { kind = turret(bullet_damage = 0.25) } },
           },

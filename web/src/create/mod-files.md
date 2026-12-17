@@ -179,7 +179,7 @@ A `.nova` file is a list of declarations. Each id is
 section my_mod/hull {
   name = "My Hull"
   description = "A custom armor block."
-  health = 150
+  integrity = 150
   density = 1
   collider = cuboid(1, 1, 1)
   link_points = all_six_faces()

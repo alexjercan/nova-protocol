@@ -81,7 +81,7 @@ impl std::fmt::Display for SectionPatchError {
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(default))]
 pub struct SectionConfigPatch {
-    /// This section's starting health (current and max).
+    /// The section's starting integrity, both current and maximum.
     #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
     pub health: Option<f32>,
     /// The kind-specific delta. Must match the resolved kind.

@@ -787,7 +787,8 @@ pub struct SectionDecl {
     pub name: String,
     /// Player-facing description.
     pub description: String,
-    /// Hit points.
+    /// Hit points, authored as `integrity`. The field keeps its serde name
+    /// `health` because the catalog digest a save pins hashes this form.
     pub health: f64,
     /// Mass density in tonnes per cubic build cell.
     pub density: f64,

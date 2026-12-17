@@ -452,7 +452,7 @@ spawn_scenario_object(
     // computer hardened; every other interceptor is untouched.
     design = prototype(
       id = "base/interceptor",
-      section_patches = { bridge = { config = { health = 500 } } },
+      section_patches = { bridge = { config = { integrity = 500 } } },
     ),
     controller = player(input_mapping = { pdc_port = [mouse(left)] }),
     initial_velocity = (0, 0, 0),
@@ -593,7 +593,7 @@ say it simply says.
 
 | field | type | default | meaning |
 |---|---|---|---|
-| `health` | `Option` number | inherit | the section's starting integrity (current and max) |
+| `integrity` | `Option` number | inherit | the section's starting integrity (current and max) |
 | `kind` | `Option` kind patch | inherit | the kind-specific delta, tagged with the section's own kind: `turret(..)`, `torpedo(..)`, `railgun(..)`, `thruster(..)`, `controller(..)`, `hull()`. A kind that argues with the prototype is a lint error |
 
 What each kind patch reaches:
@@ -605,7 +605,7 @@ What each kind patch reaches:
 | `Turret` | `muzzle_speed`, `projectile_lifetime`, `bullet_damage`, `bullet_kind`, `ammunition`, `reload`, `muzzles` (per-barrel `fire_rate`, keyed by muzzle id) |
 | `Torpedo` | `fire_rate`, `spawner_speed`, `projectile_lifetime`, `arm_time`, `arm_distance`, `nav_constant`, `blast_radius`, `blast_damage`, `ammunition`, `reload` |
 | `Railgun` | `charge_seconds`, `slug_speed`, `slug_damage`, `slug_power`, `rake_radius`, `slug_lifetime`, `recoil_impulse`, `ammunition`, `reload` |
-| `Hull` | nothing of its own - a hull's integrity is the common `health` above |
+| `Hull` | nothing of its own - a hull's integrity is the common `integrity` above |
 
 Art, colliders, sockets, link points, the turret joint tree, the section kind
 and the source itself stay the prototype's. A patch that could move them would
@@ -628,7 +628,7 @@ keyed by. An edit no patch can say falls back to an `Inline` copy.
   source = prototype(
     id = "base/pdc_kinetic_turret_section",
     patch = {
-      health = 90,
+      integrity = 90,
       kind = turret(
         ammunition = limited(200),
         reload = disabled,

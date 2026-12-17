@@ -12,8 +12,8 @@ scenario base/season_one_chapter_one {
         design = prototype(
           id = "base/mining_tug",
           section_patches = {
-            bridge = { config = { health = 1800 } },
-            port_collar = { config = { health = 1800 } },
+            bridge = { config = { integrity = 1800 } },
+            port_collar = { config = { integrity = 1800 } },
           },
         ),
         look = { style = "base/industrial" },
@@ -30,7 +30,7 @@ scenario base/season_one_chapter_one {
       kind = spaceship(
         design = prototype(
           id = "base/freighter_derelict",
-          section_patches = { port_collar = { config = { health = 1800 } } },
+          section_patches = { port_collar = { config = { integrity = 1800 } } },
         ),
         look = { style = "base/civilian" },
         controller = none,

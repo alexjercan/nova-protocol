@@ -110,7 +110,7 @@ applied after the design's own, so the spawn wins:
 design = prototype(
   id = "base/interceptor",
   section_patches = {
-    bridge = { config = { health = 500 } },
+    bridge = { config = { integrity = 500 } },
     pdc_port = { config = { kind = turret(ammunition = limited(900)) } },
   },
 ),

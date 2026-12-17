@@ -550,7 +550,7 @@ pub fn lint_section_config(config: &SectionConfig, source: &str) -> Vec<LintIssu
     issues
 }
 
-/// Checks that health, density and collider mass permit a live physics body.
+/// Checks that integrity, density and collider mass permit a live physics body.
 fn check_section_stats(config: &SectionConfig, source: &str, issues: &mut Vec<LintIssue>) {
     let id = config.base.id.as_str();
     // Zero health spawns a part already destroyed.
@@ -558,7 +558,7 @@ fn check_section_stats(config: &SectionConfig, source: &str, issues: &mut Vec<Li
     if !(health.is_finite() && health > 0.0) {
         issues.push(LintIssue::error(
             source,
-            format!("section '{id}': health must be a finite positive number, got {health}"),
+            format!("section '{id}': integrity must be a finite positive number, got {health}"),
         ));
     }
     let density = config.base.density;
@@ -1423,9 +1423,9 @@ mod tests {
         assert!(errors(&lint_section_config(&tiered(1.0, 1.0), "plate")).is_empty());
         assert!(errors(&lint_section_config(&tiered(0.5, 1.5), "plate")).is_empty());
         for (health, density, needle) in [
-            (0.0, 1.0, "health"),
-            (-5.0, 1.0, "health"),
-            (f32::NAN, 1.0, "health"),
+            (0.0, 1.0, "integrity"),
+            (-5.0, 1.0, "integrity"),
+            (f32::NAN, 1.0, "integrity"),
             (1.0, 0.0, "density"),
             (1.0, -1.0, "density"),
             (1.0, f32::NAN, "density"),

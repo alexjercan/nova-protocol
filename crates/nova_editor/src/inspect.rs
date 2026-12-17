@@ -1133,6 +1133,15 @@ const DECLARED: &[&[FieldSpec]] = &[
     UNPICKED,
 ];
 
+/// `(owning type, field, label)`: a row whose label is the `.nova` name of
+/// its field, not the Rust name. A section's hit point pool is the Rust and
+/// save field `health`, authored `integrity`. A style fixture's `health` and
+/// a torpedo's `projectile_health` are other pools and keep their names.
+const OWNED_LABELS: &[(&str, &str, &str)] = &[
+    ("BaseSectionConfig", "health", "Integrity"),
+    ("SectionConfigPatch", "health", "Integrity"),
+];
+
 /// A content form's numbers, declared by the TYPE that owns each field rather
 /// than by its name at any depth: `count` is a job's size here and something
 /// else in a scenario.
@@ -1206,6 +1215,14 @@ fn declare_by_owner(owner: Option<&TypeInfo>, path: &[PathStep], rows: &mut [Ins
         return;
     };
     let owner = short_type(owner.type_path());
+    if let Some((.., label)) = OWNED_LABELS
+        .iter()
+        .find(|(owning, field, _)| *owning == owner && field == name)
+    {
+        for row in rows.iter_mut().filter(|row| row.path == path) {
+            (*label).clone_into(&mut row.label);
+        }
+    }
     for row in rows.iter_mut().filter(|row| row.path == path) {
         if let Some(catalog) = CatalogType::of_field(owner, name) {
             row.catalog = Some(catalog);

@@ -13,9 +13,9 @@ scenario the_ledger/ledger_03_blue_survey {
         design = prototype(
           id = "the_ledger/racer",
           section_patches = {
-            engine_port = { config = { health = 300 } },
-            engine_starboard = { config = { health = 300 } },
-            fuselage = { config = { health = 800 } },
+            engine_port = { config = { integrity = 300 } },
+            engine_starboard = { config = { integrity = 300 } },
+            fuselage = { config = { integrity = 800 } },
           },
         ),
         controller = player(),

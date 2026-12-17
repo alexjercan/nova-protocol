@@ -113,7 +113,7 @@ mod "base"
 section base/hull {
   name = "Hull"
   description = "Reinforced structural cargo frame."
-  health = 100
+  integrity = 100
   density = 1.0
   collider = cuboid(1, 1, 1)
   link_points = all_six_faces()
@@ -123,7 +123,7 @@ section base/hull {
 section base/controller {
   name = "Flight Controller"
   description = "Avionics core and reaction wheel."
-  health = 90
+  integrity = 90
   density = 1.1
   collider = cuboid(1, 1, 1)
   link_points = all_six_faces()
@@ -133,7 +133,7 @@ section base/controller {
 section base/thruster {
   name = "Main Thruster"
   description = "Chemical reaction engine."
-  health = 80
+  integrity = 80
   density = 1.2
   collider = cylinder(radius = 0.45, height = 1.0)
   link_points = [
@@ -151,7 +151,7 @@ mod "base"
 section base/turret {
   name = "Turret"
   description = "An autocannon mount."
-  health = 75
+  integrity = 75
   density = 1.0
   collider = cuboid(1, 1, 1)
   link_points = [
@@ -179,7 +179,7 @@ section base/turret {
 section base/docking {
   name = "Docking Collar"
   description = "An outpost port."
-  health = 50
+  integrity = 50
   density = 1.0
   collider = cuboid(1, 1, 1)
   link_points = [
@@ -195,7 +195,7 @@ section base/docking {
 section base/intake {
   name = "Cargo Intake"
   description = "The courier's cargo intake."
-  health = 50
+  integrity = 50
   density = 1.0
   collider = cuboid(1, 1, 1)
   link_points = [
@@ -413,7 +413,7 @@ item frontier/ion_core {
 section frontier/ion_thruster {
   name = "Ion Thruster"
   description = "High-efficiency electrostatic drive."
-  health = 70
+  integrity = 70
   density = 1.05
   collider = cylinder(radius = 0.4, height = 1.1)
   link_points = [

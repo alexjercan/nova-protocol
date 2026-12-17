@@ -27,6 +27,9 @@
 //! A [`VariantSurface`] gives a variant a `.nova` spelling other than its
 //! serde form - `objective(text = ...)` for a runtime `message` field - at
 //! every depth the variant is written, both ways.
+//! A [`StructSurface`] does the same for a struct's fields: a section patch
+//! writes the runtime `health` as `integrity`, and refuses `health`. Both
+//! live in the [`Surface`] a bridge call reads and writes with.
 
 use std::fmt;
 
@@ -190,14 +193,95 @@ impl VariantSurface {
     }
 }
 
-fn surface_of<'s>(
-    surface: &'s [VariantSurface],
-    enum_name: &str,
-    variant: &str,
-) -> Option<&'s VariantSurface> {
-    surface
-        .iter()
-        .find(|entry| entry.enum_name == enum_name && entry.variant == variant)
+/// The `.nova` spelling of one runtime struct's fields, where it is not their
+/// serde form, at every depth the struct is written. Field names here are the
+/// runtime ones.
+///
+/// The runtime name of a renamed field is refused where the struct is read,
+/// so the serde name never becomes a second spelling.
+#[derive(Clone, Copy, Debug)]
+pub struct StructSurface {
+    /// The serde name of the struct (`SectionConfigPatch`).
+    pub struct_name: &'static str,
+    /// `(runtime field, written name)`: `("health", "integrity")`.
+    pub renames: &'static [(&'static str, &'static str)],
+}
+
+impl StructSurface {
+    fn written<'a>(&'a self, field: &'a str) -> &'a str {
+        self.renames
+            .iter()
+            .find(|(runtime, _)| *runtime == field)
+            .map_or(field, |(_, written)| written)
+    }
+
+    /// `entries` as written, with each key renamed to its runtime field. A
+    /// key that is not a written field of `fields` is refused, the runtime
+    /// name of a renamed field included.
+    fn read(
+        &self,
+        entries: &[(String, CallArgValue)],
+        fields: &[&str],
+    ) -> Result<Vec<(String, CallArgValue)>, ValueError> {
+        entries
+            .iter()
+            .map(|(key, value)| {
+                let runtime = fields.iter().find(|field| self.written(field) == key);
+                match runtime {
+                    Some(runtime) => Ok(((*runtime).to_owned(), value.clone())),
+                    None => Err(unknown_field(
+                        key,
+                        fields.iter().map(|field| self.written(field)),
+                    )),
+                }
+            })
+            .collect()
+    }
+
+    /// `fields` of runtime names in their written spelling.
+    fn write(&self, fields: Vec<(String, CallArgValue)>) -> Vec<(String, CallArgValue)> {
+        fields
+            .into_iter()
+            .map(|(field, value)| (self.written(&field).to_owned(), value))
+            .collect()
+    }
+}
+
+/// Every `.nova` spelling a value bridge reads and writes where it is not the
+/// serde form: per enum variant and per struct.
+#[derive(Clone, Copy, Debug)]
+pub struct Surface {
+    /// Variant payload spellings.
+    pub variants: &'static [VariantSurface],
+    /// Struct field spellings.
+    pub structs: &'static [StructSurface],
+}
+
+impl Surface {
+    /// Every value in its serde form.
+    pub const SERDE: Self = Self {
+        variants: &[],
+        structs: &[],
+    };
+
+    fn variant(&self, enum_name: &str, variant: &str) -> Option<&'static VariantSurface> {
+        self.variants
+            .iter()
+            .find(|entry| entry.enum_name == enum_name && entry.variant == variant)
+    }
+
+    fn structure(&self, struct_name: &str) -> Option<&'static StructSurface> {
+        self.structs
+            .iter()
+            .find(|entry| entry.struct_name == struct_name)
+    }
+}
+
+fn unknown_field<'a>(key: &str, fields: impl Iterator<Item = &'a str>) -> ValueError {
+    ValueError(format!(
+        "unknown field `{key}`, expected one of {}",
+        fields.collect::<Vec<_>>().join(", ")
+    ))
 }
 
 /// The snake-case `.nova` name of a Rust variant name: `SetAILeash` is
@@ -241,7 +325,7 @@ fn is_bare_key(text: &str) -> bool {
 /// `i64`, or a map key that is not a string or a number.
 pub fn to_value<T: Serialize + ?Sized>(
     value: &T,
-    surface: &[VariantSurface],
+    surface: &Surface,
 ) -> Result<CallArgValue, ValueError> {
     value.serialize(ValueSerializer { surface })
 }
@@ -254,7 +338,7 @@ pub fn to_value<T: Serialize + ?Sized>(
 /// `value` has no `.nova` form ([`to_value`]) or is not an enum.
 pub fn to_variant_call<T: Serialize + ?Sized>(
     value: &T,
-    surface: &[VariantSurface],
+    surface: &Surface,
 ) -> Result<CallExpr, ValueError> {
     match to_value(value, surface)? {
         CallArgValue::Call(call) => Ok(call),
@@ -310,7 +394,7 @@ fn tuple(items: Vec<CallArgValue>) -> CallArgValue {
 }
 
 struct ValueSerializer<'s> {
-    surface: &'s [VariantSurface],
+    surface: &'s Surface,
 }
 
 impl<'s> ser::Serializer for ValueSerializer<'s> {
@@ -404,7 +488,7 @@ impl<'s> ser::Serializer for ValueSerializer<'s> {
     ) -> Result<CallArgValue, ValueError> {
         let payload = to_value(value, self.surface).map_err(|error| error.at(variant))?;
         let mut args = payload_args(payload);
-        if let Some(surface) = surface_of(self.surface, name, variant) {
+        if let Some(surface) = self.surface.variant(name, variant) {
             args = surface.write(args);
         }
         Ok(CallArgValue::Call(call(&snake_case(variant), args)))
@@ -440,10 +524,12 @@ impl<'s> ser::Serializer for ValueSerializer<'s> {
     }
     fn serialize_struct(
         self,
-        _: &'static str,
+        name: &'static str,
         len: usize,
     ) -> Result<RecordSerializer<'s>, ValueError> {
-        Ok(RecordSerializer::new(None, Some(len), false, self.surface))
+        let mut record = RecordSerializer::new(None, Some(len), false, self.surface);
+        record.structure = self.surface.structure(name);
+        Ok(record)
     }
     fn serialize_struct_variant(
         self,
@@ -470,11 +556,11 @@ enum SeqShape {
 struct SeqSerializer<'s> {
     shape: SeqShape,
     items: Vec<CallArgValue>,
-    surface: &'s [VariantSurface],
+    surface: &'s Surface,
 }
 
 impl<'s> SeqSerializer<'s> {
-    fn new(shape: SeqShape, len: Option<usize>, surface: &'s [VariantSurface]) -> Self {
+    fn new(shape: SeqShape, len: Option<usize>, surface: &'s Surface) -> Self {
         Self {
             shape,
             items: Vec::with_capacity(len.unwrap_or(0)),
@@ -550,12 +636,14 @@ impl ser::SerializeTupleVariant for SeqSerializer<'_> {
 
 struct RecordSerializer<'s> {
     variant: Option<(&'static str, &'static str)>,
+    /// The spelling of the struct this record is, if it has its own.
+    structure: Option<&'static StructSurface>,
     fields: Vec<(String, CallArgValue)>,
     key: Option<String>,
     // A map's entries are sorted by key, so a hash map writes the same
     // `.nova` every run; a struct keeps its declared field order.
     sorted: bool,
-    surface: &'s [VariantSurface],
+    surface: &'s Surface,
 }
 
 impl<'s> RecordSerializer<'s> {
@@ -563,10 +651,11 @@ impl<'s> RecordSerializer<'s> {
         variant: Option<(&'static str, &'static str)>,
         len: Option<usize>,
         sorted: bool,
-        surface: &'s [VariantSurface],
+        surface: &'s Surface,
     ) -> Self {
         Self {
             variant,
+            structure: None,
             fields: Vec::with_capacity(len.unwrap_or(0)),
             key: None,
             sorted,
@@ -585,7 +674,10 @@ impl<'s> RecordSerializer<'s> {
             self.fields.sort_by(|(a, _), (b, _)| a.cmp(b));
         }
         match self.variant {
-            None => CallArgValue::Record(self.fields),
+            None => CallArgValue::Record(match self.structure {
+                Some(structure) => structure.write(self.fields),
+                None => self.fields,
+            }),
             Some((name, variant)) => {
                 let mut args: Vec<CallArg> = self
                     .fields
@@ -595,7 +687,7 @@ impl<'s> RecordSerializer<'s> {
                         value,
                     })
                     .collect();
-                if let Some(surface) = surface_of(self.surface, name, variant) {
+                if let Some(surface) = self.surface.variant(name, variant) {
                     args = surface.write(args);
                 }
                 CallArgValue::Call(call(&snake_case(variant), args))
@@ -666,7 +758,7 @@ impl ser::SerializeStructVariant for RecordSerializer<'_> {
 /// `value` does not fit `T`; the message names the path to the field.
 pub fn from_value<T: de::DeserializeOwned>(
     value: &CallArgValue,
-    surface: &[VariantSurface],
+    surface: &Surface,
 ) -> Result<T, ValueError> {
     T::deserialize(ValueDeserializer {
         value,
@@ -706,7 +798,7 @@ struct Payload<'a> {
 impl Payload<'_> {
     /// The struct record of the call: positional arguments first, each the
     /// next field of `fields`, then the named ones, then left-out defaults.
-    fn record(&self, fields: &'static [&'static str]) -> Result<CallArgValue, ValueError> {
+    fn record(&self, fields: &[&str]) -> Result<CallArgValue, ValueError> {
         let mut entries: Vec<(String, CallArgValue)> = Vec::new();
         let mut named = false;
         for (index, arg) in self.call.args.iter().enumerate() {
@@ -773,7 +865,7 @@ fn kind(value: &CallArgValue) -> &'static str {
 #[derive(Clone, Copy)]
 struct ValueDeserializer<'a> {
     value: &'a CallArgValue,
-    surface: &'a [VariantSurface],
+    surface: &'a Surface,
     /// Set when `value` is a variant call's payload: a struct reads the call.
     payload: Option<Payload<'a>>,
 }
@@ -823,10 +915,7 @@ impl<'a> ValueDeserializer<'a> {
                 .iter()
                 .find(|(key, _)| !fields.contains(&key.as_str()))
             {
-                return Err(ValueError(format!(
-                    "unknown field `{key}`, expected one of {}",
-                    fields.join(", ")
-                )));
+                return Err(unknown_field(key, fields.iter().copied()));
             }
         }
         Ok(())
@@ -988,17 +1077,32 @@ impl<'de> de::Deserializer<'de> for ValueDeserializer<'_> {
 
     fn deserialize_struct<V: Visitor<'de>>(
         self,
-        _: &'static str,
+        name: &'static str,
         fields: &'static [&'static str],
         visitor: V,
     ) -> Result<V::Value, ValueError> {
-        let Some(payload) = self.payload else {
-            self.known_fields(fields)?;
-            return self.deserialize_map(visitor);
+        let structure = self.surface.structure(name);
+        let record = match self.payload {
+            None => None,
+            Some(payload) => {
+                // A positional argument takes the written name of its field,
+                // so the struct's own spelling reads it below like a named one.
+                let written: Vec<&str> = fields
+                    .iter()
+                    .map(|field| structure.map_or(*field, |structure| structure.written(field)))
+                    .collect();
+                Some(payload.record(&written)?)
+            }
         };
-        let record = payload.record(fields)?;
+        let value = record.as_ref().unwrap_or(self.value);
+        let renamed = match (structure, value) {
+            (Some(structure), CallArgValue::Record(entries)) => {
+                Some(CallArgValue::Record(structure.read(entries, fields)?))
+            }
+            _ => None,
+        };
         let reader = ValueDeserializer {
-            value: &record,
+            value: renamed.as_ref().unwrap_or(value),
             surface: self.surface,
             payload: None,
         };
@@ -1035,7 +1139,7 @@ impl<'de> de::Deserializer<'de> for ValueDeserializer<'_> {
                 )));
             }
         };
-        let variant_surface = surface_of(self.surface, name, variant);
+        let variant_surface = self.surface.variant(name, variant);
         let payload = payload.map(|call| match variant_surface {
             Some(surface) => CallExpr {
                 args: surface.read(&call.args),
@@ -1065,7 +1169,7 @@ impl<'de> de::Deserializer<'de> for ValueDeserializer<'_> {
 struct SeqReader<'a> {
     items: std::slice::Iter<'a, CallArgValue>,
     index: usize,
-    surface: &'a [VariantSurface],
+    surface: &'a Surface,
 }
 
 impl<'de> de::SeqAccess<'de> for SeqReader<'_> {
@@ -1097,7 +1201,7 @@ impl<'de> de::SeqAccess<'de> for SeqReader<'_> {
 struct RecordReader<'a> {
     fields: std::slice::Iter<'a, (String, CallArgValue)>,
     value: Option<&'a (String, CallArgValue)>,
-    surface: &'a [VariantSurface],
+    surface: &'a Surface,
 }
 
 impl<'de> de::MapAccess<'de> for RecordReader<'_> {
@@ -1145,7 +1249,7 @@ struct EnumReader<'a> {
     variant: &'static str,
     payload: Option<CallExpr>,
     variant_surface: Option<&'a VariantSurface>,
-    surface: &'a [VariantSurface],
+    surface: &'a Surface,
 }
 
 impl<'a, 'de> de::EnumAccess<'de> for EnumReader<'a> {
@@ -1171,7 +1275,7 @@ impl<'a, 'de> de::EnumAccess<'de> for EnumReader<'a> {
 struct PayloadReader<'a> {
     call: Option<CallExpr>,
     variant_surface: Option<&'a VariantSurface>,
-    surface: &'a [VariantSurface],
+    surface: &'a Surface,
 }
 
 impl PayloadReader<'_> {
@@ -1285,14 +1389,17 @@ mod tests {
         Defeat,
     }
 
-    const SURFACE: &[VariantSurface] = &[VariantSurface {
-        enum_name: "Action",
-        variant: "Cue",
-        renames: &[("message", "text")],
-        default_texts: &[("speaker", "")],
-        words: &[("hull", "ship", "spaceship")],
-        durations: &["dwell"],
-    }];
+    const SURFACE: &Surface = &Surface {
+        variants: &[VariantSurface {
+            enum_name: "Action",
+            variant: "Cue",
+            renames: &[("message", "text")],
+            default_texts: &[("speaker", "")],
+            words: &[("hull", "ship", "spaceship")],
+            durations: &["dwell"],
+        }],
+        structs: &[],
+    };
 
     fn named(name: &str, value: CallArgValue) -> CallArg {
         CallArg {
@@ -1326,8 +1433,8 @@ mod tests {
             Action::Halt,
         ];
 
-        let written = to_value(&actions, &[]).unwrap();
-        let read: Vec<Action> = from_value(&written, &[]).unwrap();
+        let written = to_value(&actions, &Surface::SERDE).unwrap();
+        let read: Vec<Action> = from_value(&written, &Surface::SERDE).unwrap();
 
         assert_eq!(read, actions);
         let CallArgValue::List(items) = &written else {
@@ -1404,7 +1511,7 @@ mod tests {
         ];
         let calls = actions
             .iter()
-            .map(|action| to_variant_call(action, &[]).unwrap())
+            .map(|action| to_variant_call(action, &Surface::SERDE).unwrap())
             .collect();
         let file = NovaFile {
             mod_header: None,
@@ -1417,7 +1524,7 @@ mod tests {
                 world: call("void", Vec::new()),
                 skybox_brightness: Some(2.5),
                 thumbnail: None,
-                watches: vec![to_value(&Kind::Defeat, &[]).unwrap()],
+                watches: vec![to_value(&Kind::Defeat, &Surface::SERDE).unwrap()],
                 handlers: vec![EventHandler {
                     event: "OnStart".to_owned(),
                     once: Some(SlashId::new("open")),
@@ -1446,7 +1553,7 @@ mod tests {
         let read: Vec<Action> = handler
             .actions
             .iter()
-            .map(|call| from_value(&CallArgValue::Call(call.clone()), &[]).unwrap())
+            .map(|call| from_value(&CallArgValue::Call(call.clone()), &Surface::SERDE).unwrap())
             .collect();
         assert_eq!(read, actions, "{text}");
         assert!(
@@ -1493,12 +1600,12 @@ mod tests {
             })
         );
         assert_eq!(
-            from_value::<Action>(&leash, &[]).unwrap(),
+            from_value::<Action>(&leash, &Surface::SERDE).unwrap(),
             Action::SetAILeash { meters: 5.0 }
         );
         let twice = from_value::<Action>(&twice, SURFACE).unwrap_err();
         assert!(twice.0.contains("`message` is given twice"), "{twice}");
-        let late = from_value::<Action>(&late, &[]).unwrap_err();
+        let late = from_value::<Action>(&late, &Surface::SERDE).unwrap_err();
         assert!(
             late.0.contains("a positional argument after a named one"),
             "{late}"
@@ -1516,8 +1623,8 @@ mod tests {
             vec![named("meter", CallArgValue::Int(5))],
         ));
 
-        let kind = from_value::<Action>(&bad_kind, &[]).unwrap_err();
-        let field = from_value::<Action>(&typo, &[]).unwrap_err();
+        let kind = from_value::<Action>(&bad_kind, &Surface::SERDE).unwrap_err();
+        let field = from_value::<Action>(&typo, &Surface::SERDE).unwrap_err();
 
         assert!(
             kind.0

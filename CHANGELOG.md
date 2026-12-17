@@ -190,6 +190,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - **(breaking)** Base items, sections, ships, styles, the waystation, start roles, palettes and scenarios take `base/` ids (`base/HullPlate`). Lint refuses a bare reference; overrides need `base/`.
 - A `.nova` `start_role` needs `difficulty = 1`, `2` or `3`, the filled stars its New Game row shows. Lint, then load, refuse a role without it.
 - `consts refurbishment` names the parts a refurbishment charges past its real repair. Each part needs a recipe; with none declared, no refurbishment is offered.
+- **(breaking)** A section's hit point pool is authored `integrity`, not `health`: in a `section` block, a `config` or `patch` override and an inline `base`. Lint and load refuse `health`.
 
 ### Interface & HUD
 

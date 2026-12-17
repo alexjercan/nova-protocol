@@ -4,7 +4,7 @@ use ast::CallArgValue::{
     self, Bool, Call, DurationSecs, Float, Ident, Int, SlashId, Str, Vec3 as Vector,
 };
 use nova_events::prelude::SPACESHIP_TYPE_NAME;
-use nova_lang::value::{from_value, VariantSurface};
+use nova_lang::value::{from_value, StructSurface, Surface, VariantSurface};
 use nova_scenario::variables::{
     VariableConditionNode, VariableExpressionNode, VariableFactorNode, VariableLiteral,
     VariableTermNode,
@@ -44,10 +44,28 @@ pub(super) fn global_event(
         .map_err(|message| format!("global `on {}`: {message}", handler.event))
 }
 
-/// The `.nova` spelling of the scenario variants whose authored form is not
-/// their serde form, at every depth they are written (a `sequence` step, a
-/// `conditional` filter).
-pub(crate) const SCENARIO_SURFACE: &[VariantSurface] = &[
+/// The `.nova` spelling of the scenario variants and structs whose authored
+/// form is not their serde form, at every depth they are written (a
+/// `sequence` step, a `conditional` filter, a spawn's section).
+///
+/// A section's hit point pool is written `integrity`, as in a `section`
+/// declaration. Its serde name stays `health`: a save writes a frozen ship's
+/// design with the serde names, so renaming the field would break saves.
+pub(crate) const SCENARIO_SURFACE: &Surface = &Surface {
+    variants: SCENARIO_VARIANTS,
+    structs: &[
+        StructSurface {
+            struct_name: "BaseSectionConfig",
+            renames: &[("health", "integrity")],
+        },
+        StructSurface {
+            struct_name: "SectionConfigPatch",
+            renames: &[("health", "integrity")],
+        },
+    ],
+};
+
+const SCENARIO_VARIANTS: &[VariantSurface] = &[
     VariantSurface {
         enum_name: "EventActionConfig",
         variant: "Objective",
