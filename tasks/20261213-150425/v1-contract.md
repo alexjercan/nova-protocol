@@ -686,3 +686,29 @@ commit, never under the old tag.
   `a_world_opens_after_a_nova_gameplay_edit_of_the_catalog_it_was_saved_on`
   (a real merge digest change opens, no file is written).
   `crates/nova_core/tests/save_continuity.rs` 10/10 under the v1 layout.
+
+## #840 acceptance results (from `9d7d54579`)
+
+Production-path runs: the shipped headless app over base content, the real
+leave save, `check_world`/`open_world`, `resume_world`, a later stream thaw,
+a re-save and a reopen. Changed content is a private asset-root view with
+one edited `.nova` file. Two env-gated generator and refit-rate edits were
+working-tree only and are not committed. Probe source, before/after logs and
+forged state files: `/tmp/claude-1000/m840-probe/artifacts/`.
+
+| Row | Status | Evidence and asserted values |
+| --- | --- | --- |
+| Continuity | Proved | At exact HEAD `save_continuity` 10/10, `world_resume_refusal` 1/1, `destroyed_station_release` 1/1 (`/tmp/claude-1000/m840-head/core-controls.log`); `save_continuity` 10/10 again after `65ea9ea04`. |
+| Visited / future spawn | Proved | Generator rule changed (each stem loses its first slot, the rest renumber down). X (6,8,8): 10 saved ids all live, worst pose drift 0.07 m, destroyed hull not live though the new draw names its id, 5 reused rock slots kept at their saved spots (810-3583 m from the new draw), no new-draw body joins X, mutated hold 2 kept, held worker respawns from its saved descriptor at 0.00 m. Pristine Y (16,8,8): saved arrival live 1.2 m from its spot, the other 11 live ids equal the new draw (old draw 14). Re-save and reopen keep all 10 X ids. Not covered: planetoids (X has none). |
+| Overweight | Proved | StoneOre x3 mass. Hold 195: used 6 700 000 of 2 800 000 g, free 0; distant storage 1320: used 39 600 000 of 13 200 000 g, free 0 after the thaw. Give, buy, Withdraw and Store refuse; sell 131 works; then Withdraw 2 refuses and 1 works. No automatic move at Load or thaw. Reopen: hold 65, storage 1319. Retry is not run separately. |
+| Refurbishment | Proved | Saved job 30 s, 25 s left, fit 3/2/2/3. Under `ship_min_units = 14` and a 2x rate, the handback keeps the job and hold, the pane shows the saved fit and 25 s, the current quote is 4/3/3/4 at 84 s. Completion debits 3/2/2/3 once and claims the hull; reopen keeps this. New work takes 4/3/3/4 at 84 s. A short hold cancels with no debit, hull unclaimed. A missing item, section or port refuses by check and open, pair byte-identical. |
+| Other tuning: research | Blocked | Dearer and slower node: loads, progress 2 and queue kept. Cost lowered below kept progress, or a done node gaining a need: check and open refuse as `Unreadable` (`PlayerResearch::fault`, `crates/nova_gameplay/src/research.rs`), pair byte-identical. This conflicts with "preserve earned progress" and needs an owner policy. |
+| Other tuning: caps, recipes, grants, postings | Not run | No probe in this pass. |
+
+- **Market targets:** typed `ItemDesignId`, now checked at read for every
+  frozen ship holder (see the #839 D4/D6 note above). Before `65ea9ea04`, a
+  forged frozen-trader target `m840/Gone` passed `check_world`, then the
+  thaw restock panicked in `GameItems::design` after 700 s frozen. After:
+  check and open refuse with the trader id and the item, pair unchanged.
+  A target removed from content is refused; a changed one resolves to the
+  current definition.
