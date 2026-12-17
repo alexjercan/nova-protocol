@@ -583,8 +583,11 @@ commit, never under the old tag.
   `crates/nova_world/src/tests/frozen.rs`
   `a_held_worker_spawns_from_its_record_and_a_station_release_reaches_it`
   and `a_live_held_ship_releases_only_from_its_own_station`.
-- **Open gap:** a frozen ship's own market targets are not item-checked
-  (before this change too). Descriptor targets are.
+- **Market targets (#840):** a frozen ship's market targets are
+  item-checked like a descriptor's: `FrozenShip::item_ids` names them, so
+  `check_saved_items` refuses an unknown target for a frozen ship, a
+  station hull, a parked hull, the player ship and escorts. Before, read
+  accepted one and the thaw restock panicked in `GameItems::design`.
 
 ## #839 destroyed-station release (landed with v1)
 

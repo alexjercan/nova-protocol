@@ -6069,8 +6069,8 @@ fn ledger_holding_at(
     .unwrap()
 }
 
-/// Every frozen body field that can hold an item, each holding `item` in
-/// that one field only, frozen by the production `freeze_*` paths over
+/// Every frozen body field that can hold or name an item (a trader's market
+/// target names one), each naming `item` in that one field only, frozen by the production `freeze_*` paths over
 /// [`items_with_lost_core`]: `(saved id, body, the holder a refusal names)`.
 /// The mined ore, the mined canister queue and a filled station storage have
 /// no public constructor, so they are read from RON, as a load reads them.
@@ -6161,6 +6161,22 @@ fn frozen_item_holders(
             [ejection.clone().unwrap_or_else(&canister)].into(),
         ));
     });
+    let trader = world
+        .spawn((
+            spaceship_scenario_object(SpaceshipConfig::default()),
+            ShipInventory::new(&extended, 10_000, []),
+            DamageMarks::default(),
+            RcsBudget::default(),
+            TraderMarket {
+                target: [(item.clone(), 1)].into(),
+                ..station_market()
+            },
+        ))
+        .id();
+    section(&mut world, trader, &|_| {});
+    let trading_ship = FrozenBodyType::Ship(Box::new(
+        freeze_ship(&world, trader).expect("a bare trader is settled"),
+    ));
     let fragment = world.spawn(ShipWreckFragmentMarker).id();
     section(&mut world, fragment, &|section| {
         section.insert(reload());
@@ -6223,6 +6239,7 @@ fn frozen_item_holders(
             ejecting_ship,
             quoted("ejecting_ship"),
         ),
+        (Some("trading_ship"), trading_ship, quoted("trading_ship")),
         (None, fragment, format!("a body in sector {east}")),
         (Some("mined_rock"), mined_rock, quoted("mined_rock")),
         (Some("queued_rock"), queued_rock, quoted("queued_rock")),

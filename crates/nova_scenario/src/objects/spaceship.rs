@@ -827,8 +827,9 @@ struct FrozenRcs {
 }
 
 impl FrozenShip {
-    /// Every item id the ship holds: its hold's stacks, its salvage pool and
-    /// what each surviving section holds, see [`FrozenSection::item_ids`].
+    /// Every item id the ship names: its hold's stacks, its salvage pool,
+    /// what each surviving section holds (see [`FrozenSection::item_ids`])
+    /// and its market's targets, which the thaw restock and pricing look up.
     pub fn item_ids(&self) -> impl Iterator<Item = &ItemDesignId> {
         self.state
             .inventory
@@ -841,6 +842,7 @@ impl FrozenShip {
                     .values()
                     .flat_map(FrozenSection::item_ids),
             )
+            .chain(self.market.iter().flat_map(|market| market.target.keys()))
     }
 
     /// Whether section `section` survived to freeze: whether it still has a
