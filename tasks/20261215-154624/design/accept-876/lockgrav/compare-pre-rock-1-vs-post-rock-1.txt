@@ -1,0 +1,33 @@
+before: /tmp/claude-1000/t876/runs/pre-rock-1
+after:  /tmp/claude-1000/t876/runs/post-rock-1
+matched stops: 71
+
+== Bodies at tick 1 (meters; radius_m is BodyRadius)
+  Kestrel      planet   pos before [1200.0, 0.0, -300.0] after [1200.0, 0.0, -300.0]  radius_m 632.9999 / 632.9999
+  Target Rock  terrain  pos before [35.0, -1.5, -198.0] after [35.0, -1.5, -198.0]  radius_m 73.1254 / 73.1254
+
+== Radar lock
+  before: first travel lock at tick 290 on Target Rock; dwell_needed 0.6089; locks held after: ['Target Rock']
+  after: first travel lock at tick 290 on Target Rock; dwell_needed 0.6089; locks held after: ['Target Rock']
+
+== Gravity: well owner and separation of each body, before vs after (m)
+  well present (before, after) over stops: [(False, False), (True, True)]
+  max |before - after| position, Kestrel: 0.000 m
+  max |before - after| position, Target Rock: 1.548 m
+  max |before - after| position, ship: 1.405 m
+
+== Ship motion (meters, m/s) at selected ticks
+  t  10 before pos [0.06, 0.0, -0.01] |v| 0.918 well PLN-1 lock None
+  t  10 after  pos [0.07, 0.0, -0.02] |v| 1.020 well PLN-1 lock None
+  t 100 before pos [8.49, -0.01, -2.13] |v| 10.758 well PLN-1 lock None
+  t 100 after  pos [8.64, -0.01, -2.17] |v| 10.862 well PLN-1 lock None
+  t 230 before pos [46.35, -0.07, -11.65] |v| 25.544 well PLN-1 lock None
+  t 230 after  pos [46.72, -0.07, -11.74] |v| 25.654 well PLN-1 lock None
+  t 300 before pos [79.92, -0.13, -20.09] |v| 33.940 well PLN-1 lock Target Rock
+  t 300 after  pos [80.4, -0.13, -20.21] |v| 34.058 well PLN-1 lock Target Rock
+  t 420 before pos [160.95, -0.26, -40.45] |v| 50.004 well PLN-1 lock Target Rock
+  t 420 after  pos [161.66, -0.26, -40.64] |v| 50.141 well PLN-1 lock Target Rock
+  t 600 before pos [349.04, -0.57, -87.73] |v| 81.350 well PLN-1 lock Target Rock
+  t 600 after  pos [350.19, -0.57, -88.03] |v| 81.555 well PLN-1 lock Target Rock
+  t 720 before pos [509.86, 0.67, -90.31] |v| 83.440 well PLN-1 lock Target Rock
+  t 720 after  pos [510.73, 0.86, -89.49] |v| 83.559 well PLN-1 lock Target Rock

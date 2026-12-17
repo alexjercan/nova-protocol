@@ -1,0 +1,2 @@
+label,frames,mean_ms,min_ms,max_ms,p50_ms,p95_ms,p99_ms,p999_ms,mean_fps,one_pct_low_fps,backend,adapter,resolution,quality,git_sha,host,profile,cluster_ms,cluster_share
+pre-roster-2,300,386.6075,343.2329,429.0281,387.0438,411.7016,420.0824,429.0281,2.59,2.38,vulkan,llvmpipe (LLVM 21.1.8  256 bits),1280x720,default,f9a323438,nixos,dev,387.0775,0.7800

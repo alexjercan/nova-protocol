@@ -1,0 +1,13 @@
+16:38:11 owner pipewire clients with run pids (3232414 ): 0
+16:38:16 owner pipewire clients with run pids (3232414 ): 0
+16:38:21 owner pipewire clients with run pids (3232414 ): 0
+16:38:26 owner pipewire clients with run pids (3232414 ): 0
+16:38:31 owner pipewire clients with run pids (3232414 ): 0
+16:38:36 owner pipewire clients with run pids (3232414 ): 0
+16:38:41 owner pipewire clients with run pids (3232414 ): 0
+16:38:46 owner pipewire clients with run pids (3232414 ): 0
+16:38:51 owner pipewire clients with run pids (3232414 ): 0
+16:38:56 owner pipewire clients with run pids (3232414 ): 0
+16:39:01 owner pipewire clients with run pids (3232414 ): 0
+16:39:06 owner pipewire clients with run pids (3232414 ): 0
+16:39:11 owner pipewire clients with run pids (3232414 ): 0

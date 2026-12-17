@@ -1,0 +1,21 @@
+before: /tmp/claude-1000/t876/runs/pre-planetclose
+after:  /tmp/claude-1000/t876/runs/post-planetclose
+matched stops: 11
+
+== Bodies at tick 1 (meters; radius_m is BodyRadius)
+  Kestrel      planet   pos before [-700.0, -250.0, -1500.0] after [-700.0, -250.0, -1500.0]  radius_m 632.9999 / 632.9999
+  Ocean        planet   pos before [1500.0, 300.0, -3200.0] after [1500.0, 300.0, -3200.0]  radius_m 944.9999 / 944.9999
+
+== Radar lock
+  before: first travel lock at tick None on None; dwell_needed None; locks held after: []
+  after: first travel lock at tick None on None; dwell_needed None; locks held after: []
+
+== Gravity: well owner and separation of each body, before vs after (m)
+  well present (before, after) over stops: [(False, False)]
+  max |before - after| position, Kestrel: 0.000 m
+  max |before - after| position, Ocean: 0.000 m
+  max |before - after| position, ship: 0.000 m
+
+== Ship motion (meters, m/s) at selected ticks
+  t 300 before pos [0.0, 0.0, 0.0] |v| 0.000 well None lock None
+  t 300 after  pos [0.0, 0.0, 0.0] |v| 0.000 well None lock None

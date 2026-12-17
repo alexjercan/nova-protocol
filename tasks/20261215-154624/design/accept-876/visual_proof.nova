@@ -1,0 +1,154 @@
+// #876 `.nova` twin of ../ingame/visual_proof.content.ron scenes vp_field
+// and vp_planet, for the current binary (it loads `.nova` only). Same bodies,
+// poses, seeds, radii, masses, kinds, light and cubemap as that file (quarry
+// at y 6 m). The pre-port salvage_hauler design carried style "salvage";
+// `.nova` moved style to the spawn, so `look` restates it. Not shipped. Meters.
+scenario accept/vp_field {
+  name = "Visual Proof: Field"
+  description = "A translated, rotated rock ahead, one rock per kind, two planets."
+  role = chapter
+  cubemap = "base/textures/cubemap.png"
+  world = void(interface = [map, hull, inventory])
+  on OnStart {
+    spawn_scenario_object(
+      base = {
+        id = "key_light",
+        name = "Key Light",
+        position = (-1500, 1250, -500),
+        rotation = (-0.24307884, -0.36920026, -0.10068656, 0.8913283),
+      },
+      kind = light(
+        directional(
+          illuminance = 11000,
+          color = srgba(red = 1, green = 0.96, blue = 0.9, alpha = 1),
+          shadows = true,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = { id = "player", name = "Proof Hauler", position = (0, 0, 0), rotation = (0, 0, 0, 1) },
+      kind = spaceship(
+        design = prototype(id = "base/salvage_hauler"),
+        look = { style = "base/salvage" },
+        controller = player(
+          input_mapping = { pdc_dorsal = [keyboard(key_u)], mining_beam = [keyboard(key_i)] },
+        ),
+        initial_velocity = (0, 0, 0),
+        inventory = { "base/PdcRound" = 4000 },
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = { id = "quarry", name = "Quarry", position = (9, 6, -120), rotation = (0.2391, 0.2391, 0, 0.9411) },
+      kind = asteroid(
+        design = "base/rock",
+        radius = 6,
+        initial_velocity = (0, 0, 0),
+        texture = "base/textures/asteroid.png",
+        kind = "rock",
+        destroy_sound = "base/sounds/destroy_rock.wav",
+        seed = 20261215,
+      ),
+    )
+    spawn_scenario_object(
+      base = { id = "far_metal", name = "Metal", position = (-150, 40, -500), rotation = (0, 0, 0, 1) },
+      kind = asteroid(
+        design = "base/metal",
+        radius = 8,
+        initial_velocity = (0, 0, 0),
+        texture = "base/textures/asteroid.png",
+        kind = "metal",
+        seed = 101,
+      ),
+    )
+    spawn_scenario_object(
+      base = { id = "far_ice", name = "Ice", position = (170, -50, -600), rotation = (0, 0, 0, 1) },
+      kind = asteroid(
+        design = "base/ice",
+        radius = 8,
+        initial_velocity = (0, 0, 0),
+        texture = "base/textures/asteroid.png",
+        kind = "ice",
+        seed = 202,
+      ),
+    )
+    spawn_scenario_object(
+      base = { id = "far_carbon", name = "Carbon", position = (-60, -95, -760), rotation = (0, 0, 0, 1) },
+      kind = asteroid(
+        design = "base/carbon",
+        radius = 8,
+        initial_velocity = (0, 0, 0),
+        texture = "base/textures/asteroid.png",
+        kind = "carbon",
+        seed = 303,
+      ),
+    )
+    spawn_scenario_object(
+      base = { id = "far_rock", name = "Rock", position = (60, 70, -900), rotation = (0, 0, 0, 1) },
+      kind = asteroid(
+        design = "base/rock",
+        radius = 8,
+        initial_velocity = (0, 0, 0),
+        texture = "base/textures/asteroid.png",
+        kind = "rock",
+        seed = 404,
+      ),
+    )
+    spawn_scenario_object(
+      base = { id = "ocean", name = "Ocean", position = (2600, 900, -9000), rotation = (0, 0, 0, 1) },
+      kind = planet(radius = 900, planet_type = temperate, seed = 7, mass = 40000),
+    )
+    spawn_scenario_object(
+      base = { id = "cinder", name = "Cinder", position = (-2400, -700, -8000), rotation = (0, 0, 0, 1) },
+      kind = planet(radius = 700, planet_type = volcanic, seed = 11, mass = 30000),
+    )
+  }
+}
+
+scenario accept/vp_planet {
+  name = "Visual Proof: Planet Close"
+  description = "A barren world and a temperate world close up."
+  role = chapter
+  cubemap = "base/textures/cubemap.png"
+  world = void(interface = [map, hull, inventory])
+  on OnStart {
+    spawn_scenario_object(
+      base = {
+        id = "key_light",
+        name = "Key Light",
+        position = (-1500, 1250, -500),
+        rotation = (-0.24307884, -0.36920026, -0.10068656, 0.8913283),
+      },
+      kind = light(
+        directional(
+          illuminance = 11000,
+          color = srgba(red = 1, green = 0.96, blue = 0.9, alpha = 1),
+          shadows = true,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = { id = "player", name = "Proof Hauler", position = (0, 0, 0), rotation = (0, 0, 0, 1) },
+      kind = spaceship(
+        design = prototype(id = "base/salvage_hauler"),
+        look = { style = "base/salvage" },
+        controller = player(
+          input_mapping = { pdc_dorsal = [keyboard(key_u)], mining_beam = [keyboard(key_i)] },
+        ),
+        initial_velocity = (0, 0, 0),
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = { id = "barren", name = "Kestrel", position = (-700, -250, -1500), rotation = (0, 0, 0, 1) },
+      kind = planet(radius = 600, planet_type = barren_rock, seed = 20260906, mass = 1),
+    )
+    spawn_scenario_object(
+      base = { id = "ocean", name = "Ocean", position = (1500, 300, -3200), rotation = (0, 0, 0, 1) },
+      kind = planet(radius = 900, planet_type = temperate, seed = 7, mass = 1),
+    )
+  }
+}

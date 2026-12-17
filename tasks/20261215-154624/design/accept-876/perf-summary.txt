@@ -1,0 +1,96 @@
+== post-field-1: exit=0 errors=0 steps=1:300@156.3ms
+   census {'mesh_instances': 731, 'distinct_meshes': 234, 'distinct_materials': 83, 'mesh_assets': 262, 'image_assets': 189}
+   frame mean 156.305 p50 156.428 p95 172.369 ms; framecost main 9.727 render 162.06 gpu 131.176 ms
+   rock build ms by seed {20261215: 3.4, 101: 3.7, 202: 4.0, 303: 4.6, 404: 6.4}; scene build window 2548.8 ms
+== post-field-2: exit=0 errors=0 steps=1:300@155.4ms
+   census {'mesh_instances': 731, 'distinct_meshes': 234, 'distinct_materials': 83, 'mesh_assets': 262, 'image_assets': 189}
+   frame mean 155.367 p50 154.597 p95 173.149 ms; framecost main 9.505 render 164.089 gpu 132.963 ms
+   rock build ms by seed {20261215: 3.4, 101: 3.8, 202: 4.1, 303: 4.0, 404: 4.0}; scene build window 2511.4 ms
+== post-field-3: exit=0 errors=0 steps=1:300@156.2ms
+   census {'mesh_instances': 731, 'distinct_meshes': 234, 'distinct_materials': 83, 'mesh_assets': 262, 'image_assets': 189}
+   frame mean 156.219 p50 154.931 p95 172.825 ms; framecost main 9.421 render 160.893 gpu 131.816 ms
+   rock build ms by seed {20261215: 3.4, 101: 3.8, 202: 4.0, 303: 4.0, 404: 4.0}; scene build window 2514.9 ms
+== post-roster-1: exit=0 errors=0 steps=1:300@284.0ms
+   census {'mesh_instances': 738, 'distinct_meshes': 241, 'distinct_materials': 83, 'mesh_assets': 269, 'image_assets': 189}
+   frame mean 283.959 p50 285.095 p95 304.02 ms; framecost main 11.609 render 283.79 gpu 261.587 ms
+   rock build ms by seed {900: 3.4, 901: 5.4, 902: 3.3, 903: 3.4, 904: 3.3, 905: 3.3, 31: 23.9, 32: 34.3, 33: 36.8}; scene build window 3470.0 ms
+   planet brackets ms {'p_tutorial 600 barren': 98.1, 'p_waystation 900 temperate': 1750.7, 'p_ice 1350 ice': 128.5, 'p_barren 1900 barren': 97.6, 'p_greenhouse 2600 greenhouse': 53.6}
+== post-roster-2: exit=0 errors=0 steps=1:300@297.3ms
+   census {'mesh_instances': 738, 'distinct_meshes': 241, 'distinct_materials': 83, 'mesh_assets': 269, 'image_assets': 189}
+   frame mean 297.292 p50 295.731 p95 322.024 ms; framecost main 11.941 render 294.994 gpu 272.88 ms
+   rock build ms by seed {900: 3.4, 901: 5.9, 902: 3.3, 903: 3.4, 904: 3.4, 905: 3.4, 31: 24.4, 32: 35.0, 33: 36.9}; scene build window 3647.5 ms
+   planet brackets ms {'p_tutorial 600 barren': 120.6, 'p_waystation 900 temperate': 1842.3, 'p_ice 1350 ice': 130.9, 'p_barren 1900 barren': 99.2, 'p_greenhouse 2600 greenhouse': 54.6}
+== post-roster-3: exit=0 errors=0 steps=1:300@286.7ms
+   census {'mesh_instances': 738, 'distinct_meshes': 241, 'distinct_materials': 83, 'mesh_assets': 269, 'image_assets': 189}
+   frame mean 286.679 p50 286.188 p95 308.678 ms; framecost main 11.508 render 283.353 gpu 263.197 ms
+   rock build ms by seed {900: 3.3, 901: 3.8, 902: 3.3, 903: 3.4, 904: 3.3, 905: 3.3, 31: 24.0, 32: 34.5, 33: 40.8}; scene build window 3470.7 ms
+   planet brackets ms {'p_tutorial 600 barren': 94.7, 'p_waystation 900 temperate': 1754.4, 'p_ice 1350 ice': 132.9, 'p_barren 1900 barren': 99.8, 'p_greenhouse 2600 greenhouse': 53.9}
+== pre-field-1: exit=0 errors=0 steps=1:300@163.1ms
+   census {'mesh_instances': 817, 'distinct_meshes': 245, 'distinct_materials': 77, 'mesh_assets': 273, 'image_assets': 189}
+   frame mean 163.081 p50 162.736 p95 178.96 ms; framecost main 8.795 render 168.211 gpu 139.84 ms
+   rock build ms by seed {20261215: 2.4, 101: 2.7, 202: 4.7, 303: 3.8, 404: 2.5}; scene build window 2476.9 ms
+== pre-field-2: exit=0 errors=0 steps=1:300@165.4ms
+   census {'mesh_instances': 817, 'distinct_meshes': 245, 'distinct_materials': 77, 'mesh_assets': 273, 'image_assets': 189}
+   frame mean 165.384 p50 165.289 p95 183.242 ms; framecost main 8.872 render 170.654 gpu 141.535 ms
+   rock build ms by seed {20261215: 2.4, 101: 2.7, 202: 4.6, 303: 3.4, 404: 2.5}; scene build window 2478.7 ms
+== pre-field-3: exit=0 errors=0 steps=1:300@163.8ms
+   census {'mesh_instances': 817, 'distinct_meshes': 245, 'distinct_materials': 77, 'mesh_assets': 273, 'image_assets': 189}
+   frame mean 163.79 p50 163.845 p95 179.496 ms; framecost main 8.81 render 168.312 gpu 139.774 ms
+   rock build ms by seed {20261215: 2.4, 101: 2.7, 202: 3.0, 303: 3.2, 404: 2.6}; scene build window 2467.5 ms
+== pre-roster-1: exit=0 errors=0 steps=1:300@369.9ms
+   census {'mesh_instances': 824, 'distinct_meshes': 252, 'distinct_materials': 77, 'mesh_assets': 280, 'image_assets': 189}
+   frame mean 369.855 p50 370.271 p95 392.243 ms; framecost main 10.442 render 357.592 gpu 347.832 ms
+   rock build ms by seed {900: 2.4, 901: 3.7, 902: 2.2, 903: 2.3, 904: 2.9, 905: 3.6, 31: 16.7, 32: 13.9, 33: 13.8}; scene build window 2972.6 ms
+   planet brackets ms {'p_tutorial 600 barren': 1383.2, 'p_waystation 900 temperate': 44.6, 'p_ice 1350 ice': 84.4, 'p_barren 1900 barren': 88.3, 'p_greenhouse 2600 greenhouse': 735.4}
+== pre-roster-2: exit=0 errors=0 steps=1:300@386.6ms
+   census {'mesh_instances': 824, 'distinct_meshes': 252, 'distinct_materials': 77, 'mesh_assets': 280, 'image_assets': 189}
+   frame mean 386.608 p50 387.044 p95 411.702 ms; framecost main 10.556 render 371.183 gpu 364.572 ms
+   rock build ms by seed {900: 2.4, 901: 2.5, 902: 2.2, 903: 2.2, 904: 2.3, 905: 3.4, 31: 14.2, 32: 14.1, 33: 13.7}; scene build window 3001.5 ms
+   planet brackets ms {'p_tutorial 600 barren': 1389.1, 'p_waystation 900 temperate': 44.8, 'p_ice 1350 ice': 84.1, 'p_barren 1900 barren': 89.1, 'p_greenhouse 2600 greenhouse': 742.9}
+== pre-roster-3: exit=0 errors=0 steps=1:300@371.7ms
+   census {'mesh_instances': 824, 'distinct_meshes': 252, 'distinct_materials': 77, 'mesh_assets': 280, 'image_assets': 189}
+   frame mean 371.67 p50 371.078 p95 395.884 ms; framecost main 10.442 render 358.611 gpu 347.831 ms
+   rock build ms by seed {900: 2.4, 901: 4.0, 902: 2.3, 903: 2.2, 904: 2.3, 905: 2.3, 31: 13.7, 32: 13.8, 33: 13.8}; scene build window 2972.8 ms
+   planet brackets ms {'p_tutorial 600 barren': 1384.6, 'p_waystation 900 temperate': 47.5, 'p_ice 1350 ice': 84.4, 'p_barren 1900 barren': 91.8, 'p_greenhouse 2600 greenhouse': 741.7}
+
+== Repeat sets (mean of per-run values; range)
+-- field post
+   frame mean ms 156.0 [155.4..156.3] n=3; p50 155.3 [154.6..156.4] n=3
+   framecost gpu ms 132.0 [131.2..133.0] n=3; main 9.6 [9.4..9.7] n=3
+   scene build window ms 2525.0 [2511.4..2548.8] n=3
+   rock seed 101 build ms 3.8 [3.7..3.8] n=3
+   rock seed 202 build ms 4.0 [4.0..4.1] n=3
+   rock seed 303 build ms 4.2 [4.0..4.6] n=3
+   rock seed 404 build ms 4.8 [4.0..6.4] n=3
+-- field pre
+   frame mean ms 164.1 [163.1..165.4] n=3; p50 164.0 [162.7..165.3] n=3
+   framecost gpu ms 140.4 [139.8..141.5] n=3; main 8.8 [8.8..8.9] n=3
+   scene build window ms 2474.4 [2467.5..2478.7] n=3
+   rock seed 101 build ms 2.7 [2.7..2.7] n=3
+   rock seed 202 build ms 4.1 [3.0..4.7] n=3
+   rock seed 303 build ms 3.5 [3.2..3.8] n=3
+   rock seed 404 build ms 2.5 [2.5..2.6] n=3
+-- roster post
+   frame mean ms 289.3 [284.0..297.3] n=3; p50 289.0 [285.1..295.7] n=3
+   framecost gpu ms 265.9 [261.6..272.9] n=3; main 11.7 [11.5..11.9] n=3
+   scene build window ms 3529.4 [3470.0..3647.5] n=3
+   rock seed 31 build ms 24.1 [23.9..24.4] n=3
+   rock seed 32 build ms 34.6 [34.3..35.0] n=3
+   rock seed 33 build ms 38.2 [36.8..40.8] n=3
+   bracket p_tutorial 600 barren ms 104.5 [94.7..120.6] n=3
+   bracket p_waystation 900 temperate ms 1782.5 [1750.7..1842.3] n=3
+   bracket p_ice 1350 ice ms 130.8 [128.5..132.9] n=3
+   bracket p_barren 1900 barren ms 98.9 [97.6..99.8] n=3
+   bracket p_greenhouse 2600 greenhouse ms 54.0 [53.6..54.6] n=3
+-- roster pre
+   frame mean ms 376.0 [369.9..386.6] n=3; p50 376.1 [370.3..387.0] n=3
+   framecost gpu ms 353.4 [347.8..364.6] n=3; main 10.5 [10.4..10.6] n=3
+   scene build window ms 2982.3 [2972.6..3001.5] n=3
+   rock seed 31 build ms 14.9 [13.7..16.7] n=3
+   rock seed 32 build ms 13.9 [13.8..14.1] n=3
+   rock seed 33 build ms 13.8 [13.7..13.8] n=3
+   bracket p_tutorial 600 barren ms 1385.6 [1383.2..1389.1] n=3
+   bracket p_waystation 900 temperate ms 45.6 [44.6..47.5] n=3
+   bracket p_ice 1350 ice ms 84.3 [84.1..84.4] n=3
+   bracket p_barren 1900 barren ms 89.7 [88.3..91.8] n=3
+   bracket p_greenhouse 2600 greenhouse ms 740.0 [735.4..742.9] n=3

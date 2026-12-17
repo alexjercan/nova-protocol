@@ -1,0 +1,1303 @@
+{
+ "schema": 2,
+ "reason": "step",
+ "frame": 438,
+ "t_game": 7.233478,
+ "applied": [
+  {
+   "line": 62,
+   "input": "targeting.radar_hold",
+   "phase": "stop",
+   "tick": 420
+  }
+ ],
+ "input": {
+  "live": [
+   "camera.camera_rotate",
+   "camera.camera_zoom_in",
+   "camera.camera_zoom_out",
+   "camera.free_look",
+   "flight.autopilot_goto",
+   "flight.autopilot_off",
+   "flight.autopilot_orbit",
+   "flight.autopilot_stop",
+   "flight.dock",
+   "flight.dock_helm",
+   "flight.main_drive",
+   "flight.rcs_aim",
+   "flight.rcs_modifier",
+   "flight.roll_left",
+   "flight.roll_right",
+   "scenario.cinematic_skip",
+   "scenario.scenario_advance",
+   "system.hud_cinematic",
+   "system.interface_toggle",
+   "targeting.combat_stance",
+   "targeting.component_next",
+   "targeting.component_prev",
+   "targeting.radar_clear",
+   "targeting.radar_hold"
+  ],
+  "contexts": [
+   "always",
+   "flight"
+  ],
+  "shared": [
+   [
+    "interface.viewer_orbit_down",
+    "hull.hull_part_socket"
+   ],
+   [
+    "interface.viewer_orbit_left",
+    "hull.hull_pick"
+   ],
+   [
+    "interface.viewer_orbit_up",
+    "hull.hull_part_roll"
+   ],
+   [
+    "scenario.scenario_advance",
+    "scenario.cinematic_skip"
+   ],
+   [
+    "targeting.radar_hold",
+    "targeting.radar_clear"
+   ]
+  ]
+ },
+ "player": {
+  "reason": "step",
+  "scenario": "lg_rock",
+  "game_state": "Playing",
+  "ui": {
+   "pause": "Unpaused",
+   "computer": null,
+   "targets": [
+    {
+     "name": "AutopilotDestinationHUD",
+     "rect": [
+      0,
+      0,
+      1280,
+      720
+     ],
+     "button": false
+    },
+    {
+     "name": "ComponentLockHUD",
+     "rect": [
+      0,
+      0,
+      1280,
+      720
+     ],
+     "button": false
+    },
+    {
+     "name": "EdgeIndicatorsHUD",
+     "rect": [
+      0,
+      0,
+      1280,
+      720
+     ],
+     "button": false
+    },
+    {
+     "name": "FlightStatusHUD",
+     "rect": [
+      0,
+      0,
+      1280,
+      720
+     ],
+     "button": false
+    },
+    {
+     "name": "GotoCueUI",
+     "rect": [
+      749,
+      634,
+      63,
+      30
+     ],
+     "button": false
+    },
+    {
+     "name": "InsetLockClosing",
+     "rect": [
+      1080,
+      277,
+      48,
+      15
+     ],
+     "button": false
+    },
+    {
+     "name": "InsetLockLine1",
+     "rect": [
+      1038,
+      260,
+      196,
+      15
+     ],
+     "button": false
+    },
+    {
+     "name": "InsetLockLine2",
+     "rect": [
+      1038,
+      277,
+      196,
+      15
+     ],
+     "button": false
+    },
+    {
+     "name": "InsetLockLines",
+     "rect": [
+      1030,
+      256,
+      212,
+      40
+     ],
+     "button": false
+    },
+    {
+     "name": "InsetLockName",
+     "rect": [
+      1038,
+      260,
+      66,
+      15
+     ],
+     "button": false
+    },
+    {
+     "name": "InsetLockRange",
+     "rect": [
+      1038,
+      277,
+      30,
+      15
+     ],
+     "button": false
+    },
+    {
+     "name": "InsetLockStatus",
+     "rect": [
+      1116,
+      260,
+      24,
+      15
+     ],
+     "button": false
+    },
+    {
+     "name": "KeybindDockHUD",
+     "rect": [
+      0,
+      672,
+      1280,
+      32
+     ],
+     "button": false
+    },
+    {
+     "name": "LockCrosshairsHUD",
+     "rect": [
+      0,
+      0,
+      1280,
+      720
+     ],
+     "button": false
+    },
+    {
+     "name": "LockDwellRingHUD",
+     "rect": [
+      0,
+      0,
+      1280,
+      720
+     ],
+     "button": false
+    },
+    {
+     "name": "ManeuverInstrumentsHUD",
+     "rect": [
+      0,
+      0,
+      1280,
+      720
+     ],
+     "button": false
+    },
+    {
+     "name": "RadarSight",
+     "rect": [
+      624,
+      344,
+      32,
+      32
+     ],
+     "button": false
+    },
+    {
+     "name": "SpeedChipUI",
+     "rect": [
+      1004,
+      361,
+      78,
+      28
+     ],
+     "button": false
+    },
+    {
+     "name": "SpeedChipValue",
+     "rect": [
+      1013,
+      366,
+      60,
+      18
+     ],
+     "button": false
+    },
+    {
+     "name": "StatusBarItem: -fps",
+     "rect": [
+      1032,
+      14,
+      71,
+      24
+     ],
+     "button": false
+    },
+    {
+     "name": "StatusBarItem: v-",
+     "rect": [
+      1111,
+      14,
+      155,
+      24
+     ],
+     "button": false
+    },
+    {
+     "name": "StatusBarItemIcon",
+     "rect": [
+      1032,
+      18,
+      16,
+      16
+     ],
+     "button": false
+    },
+    {
+     "name": "StatusBarItemIcon",
+     "rect": [
+      1111,
+      18,
+      16,
+      16
+     ],
+     "button": false
+    },
+    {
+     "name": "StatusBarItemPrefix",
+     "rect": [
+      1131,
+      18,
+      9,
+      17
+     ],
+     "button": false
+    },
+    {
+     "name": "StatusBarItemSuffix",
+     "rect": [
+      1077,
+      18,
+      26,
+      17
+     ],
+     "button": false
+    },
+    {
+     "name": "StatusBarItemValue",
+     "rect": [
+      1056,
+      18,
+      17,
+      17
+     ],
+     "button": false
+    },
+    {
+     "name": "StatusBarItemValue",
+     "rect": [
+      1144,
+      18,
+      118,
+      17
+     ],
+     "button": false
+    },
+    {
+     "name": "StatusBarUIRoot",
+     "rect": [
+      1028,
+      10,
+      242,
+      32
+     ],
+     "button": false
+    },
+    {
+     "name": "TargetInsetHUD",
+     "rect": [
+      1008,
+      46,
+      256,
+      256
+     ],
+     "button": false
+    },
+    {
+     "name": "TorpedoTargetHUD",
+     "rect": [
+      0,
+      0,
+      1280,
+      720
+     ],
+     "button": false
+    },
+    {
+     "name": "TravelCrosshair",
+     "rect": [
+      437,
+      30,
+      688,
+      689
+     ],
+     "button": false
+    },
+    {
+     "name": "VerbCuesHUD",
+     "rect": [
+      0,
+      0,
+      1280,
+      720
+     ],
+     "button": false
+    }
+   ],
+   "glass": [
+    {
+     "code": "AST-1",
+     "window_px": null
+    },
+    {
+     "code": "PLN-1",
+     "window_px": null
+    },
+    {
+     "code": "SELF",
+     "window_px": null
+    }
+   ]
+  },
+  "pane": null,
+  "mission": {
+   "objectives": [],
+   "outcome": null,
+   "comms": [],
+   "log": [],
+   "cinematic": {
+    "playing": null,
+    "skippable": null
+   },
+   "cheats": {
+    "armed": false,
+    "marked": false
+   }
+  },
+  "camera": {
+   "position": [
+    16.0489,
+    5.169,
+    16.129
+   ],
+   "rotation": [
+    -0.0621,
+    0.0,
+    0.0,
+    0.9981
+   ]
+  },
+  "ship": {
+   "id": "player",
+   "name": "Proof Hauler",
+   "position": [
+    16.0951,
+    -0.026,
+    -4.0455
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "linear_velocity": [
+    4.8495,
+    -0.0079,
+    -1.219
+   ],
+   "angular_velocity": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "health": {
+    "current": 4190.0,
+    "max": 4190.0
+   },
+   "collapsing": false,
+   "defeated": false,
+   "neutralized": false,
+   "weapons_hot": false,
+   "capabilities": {
+    "stop": true,
+    "goto": true,
+    "orbit": true,
+    "lock": true,
+    "rcs": true,
+    "point_defense": true,
+    "dock": true
+   },
+   "cargo": {
+    "capacity_g": 5400000,
+    "used_g": 800000,
+    "free_g": 4600000,
+    "credits": 0,
+    "items": [
+     {
+      "item": "PdcRound",
+      "count": 4000
+     }
+    ]
+   },
+   "travel_lock": "AST-1",
+   "combat_lock": null,
+   "gravity_well": "PLN-1",
+   "autopilot": {
+    "engaged": null,
+    "completed": null
+   },
+   "radar": null,
+   "docking": {
+    "docked": false,
+    "connection": null,
+    "pair": null
+   },
+   "sections": [
+    {
+     "id": "bridge",
+     "class": "Controller",
+     "health": {
+      "current": 100.0,
+      "max": 100.0
+     },
+     "alive": true,
+     "disabled": false,
+     "weapon": null
+    },
+    {
+     "id": "cargo_intake",
+     "class": "CargoIntake",
+     "health": {
+      "current": 90.0,
+      "max": 90.0
+     },
+     "alive": true,
+     "disabled": false,
+     "weapon": null
+    },
+    {
+     "id": "control_aft",
+     "class": "Controller",
+     "health": {
+      "current": 100.0,
+      "max": 100.0
+     },
+     "alive": true,
+     "disabled": false,
+     "weapon": null
+    },
+    {
+     "id": "drive_centre",
+     "class": "Thruster",
+     "health": {
+      "current": 70.0,
+      "max": 70.0
+     },
+     "alive": true,
+     "disabled": false,
+     "weapon": null
+    },
+    {
+     "id": "drive_port_dorsal",
+     "class": "Thruster",
+     "health": {
+      "current": 70.0,
+      "max": 70.0
+     },
+     "alive": true,
+     "disabled": false,
+     "weapon": null
+    },
+    {
+     "id": "drive_port_ventral",
+     "class": "Thruster",
+     "health": {
+      "current": 70.0,
+      "max": 70.0
+     },
+     "alive": true,
+     "disabled": false,
+     "weapon": null
+    },
+    {
+     "id": "drive_starboard_dorsal",
+     "class": "Thruster",
+     "health": {
+      "current": 70.0,
+      "max": 70.0
+     },
+     "alive": true,
+     "disabled": false,
+     "weapon": null
+    },
+    {
+     "id": "drive_starboard_ventral",
+     "class": "Thruster",
+     "health": {
+      "current": 70.0,
+      "max": 70.0
+     },
+     "alive": true,
+     "disabled": false,
+     "weapon": null
+    },
+    {
+     "id": "mining_beam",
+     "class": "Mining",
+     "health": {
+      "current": 90.0,
+      "max": 90.0
+     },
+     "alive": true,
+     "disabled": false,
+     "weapon": null
+    },
+    {
+     "id": "pdc_dorsal",
+     "class": "Turret",
+     "health": {
+      "current": 130.0,
+      "max": 130.0
+     },
+     "alive": true,
+     "disabled": false,
+     "weapon": {
+      "kind": "turret",
+      "firing": false,
+      "charge": null,
+      "aim_error_deg": 91.4768,
+      "on_target_gate_deg": 0.9167,
+      "on_target": false,
+      "ammo": {
+       "rounds": 500,
+       "capacity": 500
+      },
+      "reload": {
+       "elapsed": 0.0,
+       "delay": 3.0,
+       "amount": 200
+      },
+      "target": [
+       15.9769,
+       0.1691,
+       -103.8529
+      ],
+      "aim_point": [
+       11.0183,
+       0.1771,
+       -102.6066
+      ],
+      "defense_target": null,
+      "authority": "FlightComputer"
+     }
+    },
+    {
+     "id": "plate_0",
+     "class": "Hull",
+     "health": {
+      "current": 60.0,
+      "max": 60.0
+     },
+     "alive": true,
+     "disabled": false,
+     "weapon": null
+    },
+    {
+     "id": "plate_1",
+     "class": "Hull",
+     "health": {
+      "current": 60.0,
+      "max": 60.0
+     },
+     "alive": true,
+     "disabled": false,
+     "weapon": null
+    },
+    {
+     "id": "plate_10",
+     "class": "Hull",
+     "health": {
+      "current": 60.0,
+      "max": 60.0
+     },
+     "alive": true,
+     "disabled": false,
+     "weapon": null
+    },
+    {
+     "id": "plate_11",
+     "class": "Hull",
+     "health": {
+      "current": 60.0,
+      "max": 60.0
+     },
+     "alive": true,
+     "disabled": false,
+     "weapon": null
+    },
+    {
+     "id": "plate_12",
+     "class": "Hull",
+     "health": {
+      "current": 60.0,
+      "max": 60.0
+     },
+     "alive": true,
+     "disabled": false,
+     "weapon": null
+    },
+    {
+     "id": "plate_13",
+     "class": "Hull",
+     "health": {
+      "current": 60.0,
+      "max": 60.0
+     },
+     "alive": true,
+     "disabled": false,
+     "weapon": null
+    },
+    {
+     "id": "plate_14",
+     "class": "Hull",
+     "health": {
+      "current": 60.0,
+      "max": 60.0
+     },
+     "alive": true,
+     "disabled": false,
+     "weapon": null
+    },
+    {
+     "id": "plate_15",
+     "class": "Hull",
+     "health": {
+      "current": 60.0,
+      "max": 60.0
+     },
+     "alive": true,
+     "disabled": false,
+     "weapon": null
+    },
+    {
+     "id": "plate_16",
+     "class": "Hull",
+     "health": {
+      "current": 60.0,
+      "max": 60.0
+     },
+     "alive": true,
+     "disabled": false,
+     "weapon": null
+    },
+    {
+     "id": "plate_17",
+     "class": "Hull",
+     "health": {
+      "current": 60.0,
+      "max": 60.0
+     },
+     "alive": true,
+     "disabled": false,
+     "weapon": null
+    },
+    {
+     "id": "plate_18",
+     "class": "Hull",
+     "health": {
+      "current": 60.0,
+      "max": 60.0
+     },
+     "alive": true,
+     "disabled": false,
+     "weapon": null
+    },
+    {
+     "id": "plate_19",
+     "class": "Hull",
+     "health": {
+      "current": 60.0,
+      "max": 60.0
+     },
+     "alive": true,
+     "disabled": false,
+     "weapon": null
+    },
+    {
+     "id": "plate_2",
+     "class": "Hull",
+     "health": {
+      "current": 60.0,
+      "max": 60.0
+     },
+     "alive": true,
+     "disabled": false,
+     "weapon": null
+    },
+    {
+     "id": "plate_20",
+     "class": "Hull",
+     "health": {
+      "current": 60.0,
+      "max": 60.0
+     },
+     "alive": true,
+     "disabled": false,
+     "weapon": null
+    },
+    {
+     "id": "plate_21",
+     "class": "Hull",
+     "health": {
+      "current": 60.0,
+      "max": 60.0
+     },
+     "alive": true,
+     "disabled": false,
+     "weapon": null
+    },
+    {
+     "id": "plate_22",
+     "class": "Hull",
+     "health": {
+      "current": 60.0,
+      "max": 60.0
+     },
+     "alive": true,
+     "disabled": false,
+     "weapon": null
+    },
+    {
+     "id": "plate_23",
+     "class": "Hull",
+     "health": {
+      "current": 60.0,
+      "max": 60.0
+     },
+     "alive": true,
+     "disabled": false,
+     "weapon": null
+    },
+    {
+     "id": "plate_24",
+     "class": "Hull",
+     "health": {
+      "current": 60.0,
+      "max": 60.0
+     },
+     "alive": true,
+     "disabled": false,
+     "weapon": null
+    },
+    {
+     "id": "plate_25",
+     "class": "Hull",
+     "health": {
+      "current": 60.0,
+      "max": 60.0
+     },
+     "alive": true,
+     "disabled": false,
+     "weapon": null
+    },
+    {
+     "id": "plate_26",
+     "class": "Hull",
+     "health": {
+      "current": 60.0,
+      "max": 60.0
+     },
+     "alive": true,
+     "disabled": false,
+     "weapon": null
+    },
+    {
+     "id": "plate_27",
+     "class": "Hull",
+     "health": {
+      "current": 60.0,
+      "max": 60.0
+     },
+     "alive": true,
+     "disabled": false,
+     "weapon": null
+    },
+    {
+     "id": "plate_28",
+     "class": "Hull",
+     "health": {
+      "current": 60.0,
+      "max": 60.0
+     },
+     "alive": true,
+     "disabled": false,
+     "weapon": null
+    },
+    {
+     "id": "plate_29",
+     "class": "Hull",
+     "health": {
+      "current": 60.0,
+      "max": 60.0
+     },
+     "alive": true,
+     "disabled": false,
+     "weapon": null
+    },
+    {
+     "id": "plate_3",
+     "class": "Hull",
+     "health": {
+      "current": 60.0,
+      "max": 60.0
+     },
+     "alive": true,
+     "disabled": false,
+     "weapon": null
+    },
+    {
+     "id": "plate_30",
+     "class": "Hull",
+     "health": {
+      "current": 60.0,
+      "max": 60.0
+     },
+     "alive": true,
+     "disabled": false,
+     "weapon": null
+    },
+    {
+     "id": "plate_31",
+     "class": "Hull",
+     "health": {
+      "current": 60.0,
+      "max": 60.0
+     },
+     "alive": true,
+     "disabled": false,
+     "weapon": null
+    },
+    {
+     "id": "plate_32",
+     "class": "Hull",
+     "health": {
+      "current": 60.0,
+      "max": 60.0
+     },
+     "alive": true,
+     "disabled": false,
+     "weapon": null
+    },
+    {
+     "id": "plate_33",
+     "class": "Hull",
+     "health": {
+      "current": 60.0,
+      "max": 60.0
+     },
+     "alive": true,
+     "disabled": false,
+     "weapon": null
+    },
+    {
+     "id": "plate_34",
+     "class": "Hull",
+     "health": {
+      "current": 60.0,
+      "max": 60.0
+     },
+     "alive": true,
+     "disabled": false,
+     "weapon": null
+    },
+    {
+     "id": "plate_35",
+     "class": "Hull",
+     "health": {
+      "current": 60.0,
+      "max": 60.0
+     },
+     "alive": true,
+     "disabled": false,
+     "weapon": null
+    },
+    {
+     "id": "plate_36",
+     "class": "Hull",
+     "health": {
+      "current": 60.0,
+      "max": 60.0
+     },
+     "alive": true,
+     "disabled": false,
+     "weapon": null
+    },
+    {
+     "id": "plate_37",
+     "class": "Hull",
+     "health": {
+      "current": 60.0,
+      "max": 60.0
+     },
+     "alive": true,
+     "disabled": false,
+     "weapon": null
+    },
+    {
+     "id": "plate_38",
+     "class": "Hull",
+     "health": {
+      "current": 60.0,
+      "max": 60.0
+     },
+     "alive": true,
+     "disabled": false,
+     "weapon": null
+    },
+    {
+     "id": "plate_39",
+     "class": "Hull",
+     "health": {
+      "current": 60.0,
+      "max": 60.0
+     },
+     "alive": true,
+     "disabled": false,
+     "weapon": null
+    },
+    {
+     "id": "plate_4",
+     "class": "Hull",
+     "health": {
+      "current": 60.0,
+      "max": 60.0
+     },
+     "alive": true,
+     "disabled": false,
+     "weapon": null
+    },
+    {
+     "id": "plate_40",
+     "class": "Hull",
+     "health": {
+      "current": 60.0,
+      "max": 60.0
+     },
+     "alive": true,
+     "disabled": false,
+     "weapon": null
+    },
+    {
+     "id": "plate_41",
+     "class": "Hull",
+     "health": {
+      "current": 60.0,
+      "max": 60.0
+     },
+     "alive": true,
+     "disabled": false,
+     "weapon": null
+    },
+    {
+     "id": "plate_42",
+     "class": "Hull",
+     "health": {
+      "current": 60.0,
+      "max": 60.0
+     },
+     "alive": true,
+     "disabled": false,
+     "weapon": null
+    },
+    {
+     "id": "plate_43",
+     "class": "Hull",
+     "health": {
+      "current": 60.0,
+      "max": 60.0
+     },
+     "alive": true,
+     "disabled": false,
+     "weapon": null
+    },
+    {
+     "id": "plate_44",
+     "class": "Hull",
+     "health": {
+      "current": 60.0,
+      "max": 60.0
+     },
+     "alive": true,
+     "disabled": false,
+     "weapon": null
+    },
+    {
+     "id": "plate_45",
+     "class": "Hull",
+     "health": {
+      "current": 60.0,
+      "max": 60.0
+     },
+     "alive": true,
+     "disabled": false,
+     "weapon": null
+    },
+    {
+     "id": "plate_46",
+     "class": "Hull",
+     "health": {
+      "current": 60.0,
+      "max": 60.0
+     },
+     "alive": true,
+     "disabled": false,
+     "weapon": null
+    },
+    {
+     "id": "plate_47",
+     "class": "Hull",
+     "health": {
+      "current": 60.0,
+      "max": 60.0
+     },
+     "alive": true,
+     "disabled": false,
+     "weapon": null
+    },
+    {
+     "id": "plate_48",
+     "class": "Hull",
+     "health": {
+      "current": 60.0,
+      "max": 60.0
+     },
+     "alive": true,
+     "disabled": false,
+     "weapon": null
+    },
+    {
+     "id": "plate_49",
+     "class": "Hull",
+     "health": {
+      "current": 60.0,
+      "max": 60.0
+     },
+     "alive": true,
+     "disabled": false,
+     "weapon": null
+    },
+    {
+     "id": "plate_5",
+     "class": "Hull",
+     "health": {
+      "current": 60.0,
+      "max": 60.0
+     },
+     "alive": true,
+     "disabled": false,
+     "weapon": null
+    },
+    {
+     "id": "plate_50",
+     "class": "Hull",
+     "health": {
+      "current": 60.0,
+      "max": 60.0
+     },
+     "alive": true,
+     "disabled": false,
+     "weapon": null
+    },
+    {
+     "id": "plate_51",
+     "class": "Hull",
+     "health": {
+      "current": 60.0,
+      "max": 60.0
+     },
+     "alive": true,
+     "disabled": false,
+     "weapon": null
+    },
+    {
+     "id": "plate_52",
+     "class": "Hull",
+     "health": {
+      "current": 60.0,
+      "max": 60.0
+     },
+     "alive": true,
+     "disabled": false,
+     "weapon": null
+    },
+    {
+     "id": "plate_53",
+     "class": "Hull",
+     "health": {
+      "current": 60.0,
+      "max": 60.0
+     },
+     "alive": true,
+     "disabled": false,
+     "weapon": null
+    },
+    {
+     "id": "plate_6",
+     "class": "Hull",
+     "health": {
+      "current": 60.0,
+      "max": 60.0
+     },
+     "alive": true,
+     "disabled": false,
+     "weapon": null
+    },
+    {
+     "id": "plate_7",
+     "class": "Hull",
+     "health": {
+      "current": 60.0,
+      "max": 60.0
+     },
+     "alive": true,
+     "disabled": false,
+     "weapon": null
+    },
+    {
+     "id": "plate_8",
+     "class": "Hull",
+     "health": {
+      "current": 60.0,
+      "max": 60.0
+     },
+     "alive": true,
+     "disabled": false,
+     "weapon": null
+    },
+    {
+     "id": "plate_9",
+     "class": "Hull",
+     "health": {
+      "current": 60.0,
+      "max": 60.0
+     },
+     "alive": true,
+     "disabled": false,
+     "weapon": null
+    },
+    {
+     "id": "port_collar",
+     "class": "Docking",
+     "health": {
+      "current": 90.0,
+      "max": 90.0
+     },
+     "alive": true,
+     "disabled": false,
+     "weapon": null
+    }
+   ]
+  },
+  "contacts": [
+   {
+    "code": "AST-1",
+    "name": "Target Rock",
+    "kind": "terrain",
+    "wreck": false,
+    "position": [
+     22.2,
+     -0.1652,
+     -21.4207
+    ],
+    "range_m": 184.17,
+    "radius_m": 73.1254,
+    "closing_mps": 4.0402
+   },
+   {
+    "code": "PLN-1",
+    "name": "Kestrel",
+    "kind": "planet",
+    "wreck": false,
+    "position": [
+     120.0,
+     0.0,
+     -30.0
+    ],
+    "range_m": 1070.9742,
+    "radius_m": 632.9999,
+    "closing_mps": 50.0039
+   }
+  ],
+  "lock": {
+   "combat": null,
+   "travel": {
+    "code": "AST-1",
+    "name": "Target Rock",
+    "status": "ROCK",
+    "hull": null,
+    "range": "184 m",
+    "closing": "+4.0 m/s",
+    "timer": null
+   }
+  },
+  "notices": [],
+  "beacons": [],
+  "canisters": [],
+  "ordnance": [],
+  "chart": {
+   "cells": [],
+   "stations": []
+  }
+ }
+}

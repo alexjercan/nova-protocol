@@ -1,0 +1,106 @@
+// #876 production planet roster for build and draw cost, pre-port RON form.
+// Loaded loose by the pre-port binary; pp_roster.nova is the same scene for
+// the current binary. Both files were written from one table.
+// Planets: the five shipped scenario planets (radius, type, seed, mass from
+// assets/base/scenarios: tutorial, menu_waystation, season_one_chapter_one).
+// Rocks: three sizes across the generated-world band, 25 to 120 m. Each planet
+// spawns between two 1 m sentinel rocks behind the camera, so the sentinels'
+// build trace timestamps bracket the planet build. Meters.
+[
+    Scenario((
+        id: "pp_roster",
+        name: "Accept 876: Planet Roster",
+        description: "The shipped planet roster and three field rocks at flight range.",
+        cubemap: "base/textures/cubemap.png",
+        world: Void((interface: [Map, Hull, Inventory])),
+        events: [
+            (
+                name: OnStart,
+                actions: [
+                    SpawnScenarioObject((
+                        base: (id: "key_light", name: "Key Light", position: (-1500.0, 1250.0, -500.0),
+                            rotation: (-0.24307884, -0.36920026, -0.10068656, 0.8913283)),
+                        kind: Light(Directional(illuminance: 11000.0,
+                            color: Srgba((red: 1.0, green: 0.96, blue: 0.9, alpha: 1.0)), shadows: true)),
+                    )),
+                    SpawnScenarioObject((
+                        base: (id: "player", name: "Proof Hauler", position: (0.0, 0.0, 0.0), rotation: (0.0, 0.0, 0.0, 1.0)),
+                        kind: Spaceship((
+                            initial_velocity: (0.0, 0.0, 0.0),
+                            design: Prototype(id: "salvage_hauler"),
+                            controller: Player((input_mapping: {"pdc_dorsal": [Keyboard(KeyU)], "mining_beam": [Keyboard(KeyI)]})),
+                            inventory: {},
+                            lootable: false,
+                            credits: 0,
+                        )),
+                    )),
+                    SpawnScenarioObject((
+                        base: (id: "s0", name: "Sentinel 0", position: (0.0, -200.0, 3000.0), rotation: (0.0, 0.0, 0.0, 1.0)),
+                        kind: Asteroid((initial_velocity: (0.0, 0.0, 0.0), radius: 1.0,
+                            texture: "base/textures/asteroid.png", kind: "rock", destroy_sound: None, seed: Some(900))),
+                    )),
+                    SpawnScenarioObject((
+                        base: (id: "p_tutorial", name: "Range Planetoid", position: (-6000.0, 0.0, -12000.0), rotation: (0.0, 0.0, 0.0, 1.0)),
+                        kind: Planet((radius: 600.0, planet_type: BarrenRock, seed: 20260815, mass: 10000.0)),
+                    )),
+                    SpawnScenarioObject((
+                        base: (id: "s1", name: "Sentinel 1", position: (0.0, -200.0, 3050.0), rotation: (0.0, 0.0, 0.0, 1.0)),
+                        kind: Asteroid((initial_velocity: (0.0, 0.0, 0.0), radius: 1.0,
+                            texture: "base/textures/asteroid.png", kind: "rock", destroy_sound: None, seed: Some(901))),
+                    )),
+                    SpawnScenarioObject((
+                        base: (id: "p_waystation", name: "Waystation World", position: (-2500.0, 1500.0, -14000.0), rotation: (0.0, 0.0, 0.0, 1.0)),
+                        kind: Planet((radius: 900.0, planet_type: Temperate, seed: 7, mass: 30000.0)),
+                    )),
+                    SpawnScenarioObject((
+                        base: (id: "s2", name: "Sentinel 2", position: (0.0, -200.0, 3100.0), rotation: (0.0, 0.0, 0.0, 1.0)),
+                        kind: Asteroid((initial_velocity: (0.0, 0.0, 0.0), radius: 1.0,
+                            texture: "base/textures/asteroid.png", kind: "rock", destroy_sound: None, seed: Some(902))),
+                    )),
+                    SpawnScenarioObject((
+                        base: (id: "p_ice", name: "Season Ice", position: (1500.0, -1500.0, -16000.0), rotation: (0.0, 0.0, 0.0, 1.0)),
+                        kind: Planet((radius: 1350.0, planet_type: IceWorld, seed: 20780101, mass: 4000.0)),
+                    )),
+                    SpawnScenarioObject((
+                        base: (id: "s3", name: "Sentinel 3", position: (0.0, -200.0, 3150.0), rotation: (0.0, 0.0, 0.0, 1.0)),
+                        kind: Asteroid((initial_velocity: (0.0, 0.0, 0.0), radius: 1.0,
+                            texture: "base/textures/asteroid.png", kind: "rock", destroy_sound: None, seed: Some(903))),
+                    )),
+                    SpawnScenarioObject((
+                        base: (id: "p_barren", name: "Season Barren", position: (6500.0, 1000.0, -20000.0), rotation: (0.0, 0.0, 0.0, 1.0)),
+                        kind: Planet((radius: 1900.0, planet_type: BarrenRock, seed: 20780102, mass: 4000.0)),
+                    )),
+                    SpawnScenarioObject((
+                        base: (id: "s4", name: "Sentinel 4", position: (0.0, -200.0, 3200.0), rotation: (0.0, 0.0, 0.0, 1.0)),
+                        kind: Asteroid((initial_velocity: (0.0, 0.0, 0.0), radius: 1.0,
+                            texture: "base/textures/asteroid.png", kind: "rock", destroy_sound: None, seed: Some(904))),
+                    )),
+                    SpawnScenarioObject((
+                        base: (id: "p_greenhouse", name: "Season Greenhouse", position: (0.0, 4000.0, -26000.0), rotation: (0.0, 0.0, 0.0, 1.0)),
+                        kind: Planet((radius: 2600.0, planet_type: Greenhouse, seed: 20780103, mass: 4000.0)),
+                    )),
+                    SpawnScenarioObject((
+                        base: (id: "s5", name: "Sentinel 5", position: (0.0, -200.0, 3250.0), rotation: (0.0, 0.0, 0.0, 1.0)),
+                        kind: Asteroid((initial_velocity: (0.0, 0.0, 0.0), radius: 1.0,
+                            texture: "base/textures/asteroid.png", kind: "rock", destroy_sound: None, seed: Some(905))),
+                    )),
+                    SpawnScenarioObject((
+                        base: (id: "r_25", name: "Rock 25", position: (-300.0, -150.0, -1200.0), rotation: (0.0, 0.0, 0.0, 1.0)),
+                        kind: Asteroid((initial_velocity: (0.0, 0.0, 0.0), radius: 25.0,
+                            texture: "base/textures/asteroid.png", kind: "rock", destroy_sound: None, seed: Some(31))),
+                    )),
+                    SpawnScenarioObject((
+                        base: (id: "r_60", name: "Metal 60", position: (250.0, 120.0, -1600.0), rotation: (0.0, 0.0, 0.0, 1.0)),
+                        kind: Asteroid((initial_velocity: (0.0, 0.0, 0.0), radius: 60.0,
+                            texture: "base/textures/asteroid.png", kind: "metal", destroy_sound: None, seed: Some(32))),
+                    )),
+                    SpawnScenarioObject((
+                        base: (id: "r_120", name: "Ice 120", position: (-50.0, 350.0, -2600.0), rotation: (0.0, 0.0, 0.0, 1.0)),
+                        kind: Asteroid((initial_velocity: (0.0, 0.0, 0.0), radius: 120.0,
+                            texture: "base/textures/asteroid.png", kind: "ice", destroy_sound: None, seed: Some(33))),
+                    )),
+                ],
+            ),
+        ],
+    )),
+]

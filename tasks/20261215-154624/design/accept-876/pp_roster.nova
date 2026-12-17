@@ -1,0 +1,161 @@
+// #876 production planet roster for build and draw cost, `.nova` form for
+// the current binary. Same scene as pp_roster.content.ron (pre-port binary);
+// both were written from one table. The pre-port
+// salvage_hauler design carried style "salvage"; `look` restates it. Meters.
+scenario accept/pp_roster {
+  name = "Accept 876: Planet Roster"
+  description = "The shipped planet roster and three field rocks at flight range."
+  role = chapter
+  cubemap = "base/textures/cubemap.png"
+  world = void(interface = [map, hull, inventory])
+  on OnStart {
+    spawn_scenario_object(
+      base = {
+        id = "key_light",
+        name = "Key Light",
+        position = (-1500, 1250, -500),
+        rotation = (-0.24307884, -0.36920026, -0.10068656, 0.8913283),
+      },
+      kind = light(
+        directional(
+          illuminance = 11000,
+          color = srgba(red = 1, green = 0.96, blue = 0.9, alpha = 1),
+          shadows = true,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = { id = "player", name = "Proof Hauler", position = (0, 0, 0), rotation = (0, 0, 0, 1) },
+      kind = spaceship(
+        design = prototype(id = "base/salvage_hauler"),
+        look = { style = "base/salvage" },
+        controller = player(
+          input_mapping = { pdc_dorsal = [keyboard(key_u)], mining_beam = [keyboard(key_i)] },
+        ),
+        initial_velocity = (0, 0, 0),
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = { id = "s0", name = "Sentinel 0", position = (0, -200, 3000), rotation = (0, 0, 0, 1) },
+      kind = asteroid(
+        design = "base/rock",
+        radius = 1,
+        initial_velocity = (0, 0, 0),
+        texture = "base/textures/asteroid.png",
+        kind = "rock",
+        seed = 900,
+      ),
+    )
+    spawn_scenario_object(
+      base = { id = "p_tutorial", name = "Range Planetoid", position = (-6000, 0, -12000), rotation = (0, 0, 0, 1) },
+      kind = planet(radius = 600, planet_type = barren_rock, seed = 20260815, mass = 10000),
+    )
+    spawn_scenario_object(
+      base = { id = "s1", name = "Sentinel 1", position = (0, -200, 3050), rotation = (0, 0, 0, 1) },
+      kind = asteroid(
+        design = "base/rock",
+        radius = 1,
+        initial_velocity = (0, 0, 0),
+        texture = "base/textures/asteroid.png",
+        kind = "rock",
+        seed = 901,
+      ),
+    )
+    spawn_scenario_object(
+      base = { id = "p_waystation", name = "Waystation World", position = (-2500, 1500, -14000), rotation = (0, 0, 0, 1) },
+      kind = planet(radius = 900, planet_type = temperate, seed = 7, mass = 30000),
+    )
+    spawn_scenario_object(
+      base = { id = "s2", name = "Sentinel 2", position = (0, -200, 3100), rotation = (0, 0, 0, 1) },
+      kind = asteroid(
+        design = "base/rock",
+        radius = 1,
+        initial_velocity = (0, 0, 0),
+        texture = "base/textures/asteroid.png",
+        kind = "rock",
+        seed = 902,
+      ),
+    )
+    spawn_scenario_object(
+      base = { id = "p_ice", name = "Season Ice", position = (1500, -1500, -16000), rotation = (0, 0, 0, 1) },
+      kind = planet(radius = 1350, planet_type = ice_world, seed = 20780101, mass = 4000),
+    )
+    spawn_scenario_object(
+      base = { id = "s3", name = "Sentinel 3", position = (0, -200, 3150), rotation = (0, 0, 0, 1) },
+      kind = asteroid(
+        design = "base/rock",
+        radius = 1,
+        initial_velocity = (0, 0, 0),
+        texture = "base/textures/asteroid.png",
+        kind = "rock",
+        seed = 903,
+      ),
+    )
+    spawn_scenario_object(
+      base = { id = "p_barren", name = "Season Barren", position = (6500, 1000, -20000), rotation = (0, 0, 0, 1) },
+      kind = planet(radius = 1900, planet_type = barren_rock, seed = 20780102, mass = 4000),
+    )
+    spawn_scenario_object(
+      base = { id = "s4", name = "Sentinel 4", position = (0, -200, 3200), rotation = (0, 0, 0, 1) },
+      kind = asteroid(
+        design = "base/rock",
+        radius = 1,
+        initial_velocity = (0, 0, 0),
+        texture = "base/textures/asteroid.png",
+        kind = "rock",
+        seed = 904,
+      ),
+    )
+    spawn_scenario_object(
+      base = { id = "p_greenhouse", name = "Season Greenhouse", position = (0, 4000, -26000), rotation = (0, 0, 0, 1) },
+      kind = planet(radius = 2600, planet_type = greenhouse, seed = 20780103, mass = 4000),
+    )
+    spawn_scenario_object(
+      base = { id = "s5", name = "Sentinel 5", position = (0, -200, 3250), rotation = (0, 0, 0, 1) },
+      kind = asteroid(
+        design = "base/rock",
+        radius = 1,
+        initial_velocity = (0, 0, 0),
+        texture = "base/textures/asteroid.png",
+        kind = "rock",
+        seed = 905,
+      ),
+    )
+    spawn_scenario_object(
+      base = { id = "r_25", name = "Rock 25", position = (-300, -150, -1200), rotation = (0, 0, 0, 1) },
+      kind = asteroid(
+        design = "base/rock",
+        radius = 25,
+        initial_velocity = (0, 0, 0),
+        texture = "base/textures/asteroid.png",
+        kind = "rock",
+        seed = 31,
+      ),
+    )
+    spawn_scenario_object(
+      base = { id = "r_60", name = "Metal 60", position = (250, 120, -1600), rotation = (0, 0, 0, 1) },
+      kind = asteroid(
+        design = "base/metal",
+        radius = 60,
+        initial_velocity = (0, 0, 0),
+        texture = "base/textures/asteroid.png",
+        kind = "metal",
+        seed = 32,
+      ),
+    )
+    spawn_scenario_object(
+      base = { id = "r_120", name = "Ice 120", position = (-50, 350, -2600), rotation = (0, 0, 0, 1) },
+      kind = asteroid(
+        design = "base/ice",
+        radius = 120,
+        initial_velocity = (0, 0, 0),
+        texture = "base/textures/asteroid.png",
+        kind = "ice",
+        seed = 33,
+      ),
+    )
+  }
+}

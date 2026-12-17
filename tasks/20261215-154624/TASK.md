@@ -1,6 +1,6 @@
 # Overhaul in-game visuals in the Chunky Facet art style
 
-- STATUS: OPEN
+- STATUS: CLOSED
 - PRIORITY: 60
 - TAGS: v0.19.0
 
@@ -38,7 +38,7 @@
 ## Audit: asset families (2026-12-17)
 - Report: [asset-family audit](visual-port-status.html#families). New evidence: one real-game capture on `3812cd849` (binary sha256 `c8290d5cc1314bd1`), generated industrial world, a station, the hauler, AI ships and stock rocks under the world's own lights. Private Xvfb `:151`, Lavapipe, `NOVA_MUTE`, null ALSA, private profile; 0 panics, 0 shader or validation errors, 0 owner PipeWire clients in 46 checks. Provenance: `design/audit-874/`.
 - Fits: stock asteroids, craters, chips and sparks; the six planet types, as in the approved prototype frames; the player hauler and the signed-off start hulls; the skybox, tonemapping and three-point light, which the port did not change; effects whose emissive marks drives, signals or fresh damage.
-- Mismatch: stations. At 190 to 400 m the arms read as long single-colour boxes. The 390-plate skin (54 windows, 22 radiators, 6 beacons) does not read at flight range, and the station is the flattest object beside the rocks. The silhouette reads. Close-up detail is unverified because teleport refuses points under about 235 m.
+- Deferred mismatch: station skins. At 190 to 400 m the arms read as long single-colour boxes. The 390-plate skin (54 windows, 22 radiators, 6 beacons) does not read at flight range, but the silhouette does. Close-up detail is unverified because teleport refuses points under about 235 m. Keep station skins unchanged in #873. A separate station art pass can test broad secondary colour areas and detail at flight range while preserving faction colours.
 - Owner review: `rock` and `metal` accent and vein paint on 100 m-plus rocks reads busier than the prototype's broad regions. The style constants are the approved prototype's.
 - Deferred: the photographic `asteroid.png` on `plain` and custom keys (no shipped scenario or generated world spawns them); the gas giant (no production type); the flat-grey 1024 px textures embedded in the hull and turret glTF (a memory cost, not a look); wrecks, canisters, beacons and effects, which the port did not change and which have no current frame.
 - Budgets already in code: planet facet target 20 m with 12 to 79 subdivisions and no LOD; atmosphere only on temperate worlds; six types; asteroid body 2 to 5 subdivisions at an 8.5 m facet; carve field 16 to 40 cells; at most 260 chips. Measured: only the deep-crater worker cost.
@@ -48,6 +48,15 @@
 - Impact test `an_off_centre_round_sparks_at_the_rock_contact_but_at_the_ship_section_origin` passed on `b6b932a1c` (`3812cd849` code).
 - Rendered military Save/Load on `3812cd849` (audit binary `c8290d5cc1314bd1`, role `base/military`, private Xvfb `:153`, Lavapipe, startup mute logged, null ALSA, private profile, 0 owner PipeWire clients, 0 errors): field-drawn struck rock (18 marks) byte-equal after Load, 120 of 120 untouched rocks byte-equal; crater frames unchanged across Load. Not matched to the 2026-12-16 run: marks land at other points, and records now carry `design`. Kit: `design/ingame/world/world-3812-mil.*`; [report](visual-port-status.html#ingame).
 - Blast contact: new test `a_blast_on_a_rock_sparks_once_at_the_blast_centre` (`crates/nova_gameplay/src/juice.rs`) calls `apply_blast_damage` on a translated, rotated rock with the centre off the node origin. It asserts exactly one burst at the blast centre and one carve mark. It passes with the swept-PDC test (2 passed, 0 failed); `rustfmt --check` is clean. With `on_rock_impact_juice` removed from the test rig it fails: 0 bursts. Production code is unchanged.
+
+## Acceptance: radar lock, gravity, matched views and costs, #876 (2026-12-17)
+- Arms: pre-port `f9a323438` (binary sha256 `3536ebeda55bc506`) and `3812cd849` (`c8290d5cc1314bd1`). Private Xvfb `:176`, Lavapipe, 1280x720, `NOVA_MUTE`, null ALSA, private profile; 0 errors, 0 panics, 0 owner PipeWire clients in every run. RON scenes for pre-port, hand-written `.nova` twins for current; tick-1 positions and `BodyRadius` are equal in both. Kit and tables: `design/accept-876/README.md`; [report](visual-port-status.html#accept-876).
+- Radar lock and gravity (step channel, `radar_hold` ticks 240 to 420, 2 runs per arm): rock r 15 m locks at tick 290 (dwell 0.6089) and planet Kestrel 600 m at tick 295 (dwell 0.6582) in both arms. Well PLN-1 owns the ship from tick 10. Cross-arm ship separation is 0.020 m (planet) and 0.502 to 1.405 m (rock), close to the current arm's 1.398 m repeat spread (one run started one step early).
+- Matched views: vp_field flight range, vp_planet close, rock-lock and planet-lock close; same scene, light, seed, pose, tick and size. The earlier vp_field pair was not matched (quarry y 6 m vs 24 m); the new pair uses y 6 m in both.
+- Costs, Lavapipe CPU only, 3 interleaved reps, 1 fixed step per frame: frame mean field 164.1 to 156.0 ms, five production planets plus 3 rocks 376.0 to 289.3 ms, with no overlap in either set. Census: 1 instance per rock and planet in both arms, 2 for a temperate world (atmosphere); `image_assets` 189 in both. Rock build 25 to 120 m: 13.8 to 14.9 ms pre, 24.1 to 38.2 ms post. Planet and rock triangle counts derived from code: up to 128,000 per planet, 320 to 20,480 per rock.
+- Not measured: hardware GPU FPS (Lavapipe only, by constraint); per-planet build time (no timer in either binary; `samply` refused at `perf_event_paranoid=2`); runtime triangle counts and per-image GPU bytes (no counter without production code changes).
+
+- Closure: the software-rendered repeat sets, code-derived mesh counts and scene build times satisfy the cost record for this port. They do not establish hardware GPU performance. Rock mesh builds are slower; no optimization is included in this task.
 
 ## Done when
 - Asteroids and selected planet styles are in the game. Other audited mismatches are corrected or explicitly deferred.

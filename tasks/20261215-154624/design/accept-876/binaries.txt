@@ -1,0 +1,4 @@
+pre-port f9a323438  /tmp/claude-1000/vp/bin/preport
+3536ebeda55bc506720bcf0abf900b0e6c18153d84eb7d797bf77a5c920b3695
+current 3812cd849  /tmp/claude-1000/art884/bin/nova-protocol
+c8290d5cc1314bd10e6ff4f0ed42cdcb1e36422f2345f0f0b1cc716ecf5f8f8a

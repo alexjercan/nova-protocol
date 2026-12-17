@@ -1,0 +1,93 @@
+// #876 radar lock and gravity scenes, loaded loose with --scenario-file by
+// both the pre-port and the current binary. Not shipped. Meters.
+// The chase camera starts at (-0.5, 51.9, 201.7) m and looks 7.1 degrees
+// down -Z. Each lock target sits beside that centre ray, far enough off it
+// that its centre is outside the radar's anchor circle (about 1 degree), so
+// only the hull ray can pick it. Kestrel (mass 10000) has a 2 km sphere of
+// influence that holds the player and every rock here.
+[
+    Scenario((
+        id: "lg_rock",
+        name: "Accept 876: Rock Lock",
+        description: "A rock beside the centre ray; a massive planet off screen to the right.",
+        cubemap: "base/textures/cubemap.png",
+        world: Void((interface: [Map, Hull, Inventory])),
+        events: [
+            (
+                name: OnStart,
+                actions: [
+                    SpawnScenarioObject((
+                        base: (id: "key_light", name: "Key Light", position: (-1500.0, 1250.0, -500.0),
+                            rotation: (-0.24307884, -0.36920026, -0.10068656, 0.8913283)),
+                        kind: Light(Directional(illuminance: 11000.0,
+                            color: Srgba((red: 1.0, green: 0.96, blue: 0.9, alpha: 1.0)), shadows: true)),
+                    )),
+                    SpawnScenarioObject((
+                        base: (id: "player", name: "Proof Hauler", position: (0.0, 0.0, 0.0), rotation: (0.0, 0.0, 0.0, 1.0)),
+                        kind: Spaceship((
+                            initial_velocity: (0.0, 0.0, 0.0),
+                            design: Prototype(id: "salvage_hauler"),
+                            controller: Player((input_mapping: {"pdc_dorsal": [Keyboard(KeyU)], "mining_beam": [Keyboard(KeyI)]})),
+                            inventory: {"PdcRound": 4000},
+                            lootable: false,
+                            credits: 0,
+                        )),
+                    )),
+                    SpawnScenarioObject((
+                        base: (id: "target_rock", name: "Target Rock", position: (35.0, -1.5, -198.0),
+                            rotation: (0.2391, 0.2391, 0.0, 0.9411)),
+                        kind: Asteroid((initial_velocity: (0.0, 0.0, 0.0), radius: 15.0,
+                            texture: "base/textures/asteroid.png", kind: "rock",
+                            destroy_sound: None, seed: Some(20261217))),
+                    )),
+                    SpawnScenarioObject((
+                        base: (id: "kestrel", name: "Kestrel", position: (1200.0, 0.0, -300.0), rotation: (0.0, 0.0, 0.0, 1.0)),
+                        kind: Planet((radius: 600.0, planet_type: BarrenRock, seed: 20260906, mass: 10000.0)),
+                    )),
+                ],
+            ),
+        ],
+    )),
+    Scenario((
+        id: "lg_planet",
+        name: "Accept 876: Planet Lock",
+        description: "A massive planet beside the centre ray; a drifting rock off screen.",
+        cubemap: "base/textures/cubemap.png",
+        world: Void((interface: [Map, Hull, Inventory])),
+        events: [
+            (
+                name: OnStart,
+                actions: [
+                    SpawnScenarioObject((
+                        base: (id: "key_light", name: "Key Light", position: (-1500.0, 1250.0, -500.0),
+                            rotation: (-0.24307884, -0.36920026, -0.10068656, 0.8913283)),
+                        kind: Light(Directional(illuminance: 11000.0,
+                            color: Srgba((red: 1.0, green: 0.96, blue: 0.9, alpha: 1.0)), shadows: true)),
+                    )),
+                    SpawnScenarioObject((
+                        base: (id: "player", name: "Proof Hauler", position: (0.0, 0.0, 0.0), rotation: (0.0, 0.0, 0.0, 1.0)),
+                        kind: Spaceship((
+                            initial_velocity: (0.0, 0.0, 0.0),
+                            design: Prototype(id: "salvage_hauler"),
+                            controller: Player((input_mapping: {"pdc_dorsal": [Keyboard(KeyU)], "mining_beam": [Keyboard(KeyI)]})),
+                            inventory: {"PdcRound": 4000},
+                            lootable: false,
+                            credits: 0,
+                        )),
+                    )),
+                    SpawnScenarioObject((
+                        base: (id: "kestrel", name: "Kestrel", position: (350.0, -134.0, -1287.0), rotation: (0.0, 0.0, 0.0, 1.0)),
+                        kind: Planet((radius: 600.0, planet_type: BarrenRock, seed: 20260906, mass: 10000.0)),
+                    )),
+                    SpawnScenarioObject((
+                        base: (id: "drift_rock", name: "Drift Rock", position: (-300.0, 200.0, -900.0),
+                            rotation: (0.0, 0.0, 0.0, 1.0)),
+                        kind: Asteroid((initial_velocity: (0.0, 0.0, 0.0), radius: 8.0,
+                            texture: "base/textures/asteroid.png", kind: "metal",
+                            destroy_sound: None, seed: Some(101))),
+                    )),
+                ],
+            ),
+        ],
+    )),
+]

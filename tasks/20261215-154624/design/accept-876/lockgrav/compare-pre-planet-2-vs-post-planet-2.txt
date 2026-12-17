@@ -1,0 +1,33 @@
+before: /tmp/claude-1000/t876/runs/pre-planet-2
+after:  /tmp/claude-1000/t876/runs/post-planet-2
+matched stops: 71
+
+== Bodies at tick 1 (meters; radius_m is BodyRadius)
+  Drift Rock   terrain  pos before [-300.0, 200.0, -900.0] after [-300.0, 200.0, -900.0]  radius_m 40.6471 / 40.6471
+  Kestrel      planet   pos before [350.0, -134.0, -1287.0] after [350.0, -134.0, -1287.0]  radius_m 632.9999 / 632.9999
+
+== Radar lock
+  before: first travel lock at tick 295 on Kestrel; dwell_needed 0.6582; locks held after: ['Kestrel']
+  after: first travel lock at tick 295 on Kestrel; dwell_needed 0.6582; locks held after: ['Kestrel']
+
+== Gravity: well owner and separation of each body, before vs after (m)
+  well present (before, after) over stops: [(False, False), (True, True)]
+  max |before - after| position, Drift Rock: 0.000 m
+  max |before - after| position, Kestrel: 0.000 m
+  max |before - after| position, ship: 0.020 m
+
+== Ship motion (meters, m/s) at selected ticks
+  t  10 before pos [0.01, -0.01, -0.05] |v| 0.780 well PLN-1 lock None
+  t  10 after  pos [0.01, -0.01, -0.05] |v| 0.780 well PLN-1 lock None
+  t 100 before pos [1.94, -0.75, -7.14] |v| 9.137 well PLN-1 lock None
+  t 100 after  pos [1.94, -0.75, -7.14] |v| 9.137 well PLN-1 lock None
+  t 230 before pos [10.58, -4.1, -38.9] |v| 21.591 well PLN-1 lock None
+  t 230 after  pos [10.58, -4.1, -38.9] |v| 21.591 well PLN-1 lock None
+  t 300 before pos [18.2, -7.06, -66.92] |v| 28.561 well PLN-1 lock Kestrel
+  t 300 after  pos [18.2, -7.06, -66.92] |v| 28.561 well PLN-1 lock Kestrel
+  t 420 before pos [36.45, -14.14, -134.02] |v| 41.574 well PLN-1 lock Kestrel
+  t 420 after  pos [36.44, -14.14, -134.02] |v| 41.573 well PLN-1 lock Kestrel
+  t 600 before pos [77.83, -30.19, -286.18] |v| 65.192 well PLN-1 lock Kestrel
+  t 600 after  pos [77.82, -30.18, -286.18] |v| 65.190 well PLN-1 lock Kestrel
+  t 720 before pos [117.13, -45.43, -430.71] |v| 86.440 well PLN-1 lock Kestrel
+  t 720 after  pos [117.12, -45.43, -430.69] |v| 86.436 well PLN-1 lock Kestrel

@@ -1,0 +1,118 @@
+// #876 radar lock and gravity scenes for the current binary, which loads
+// `.nova` only. Same bodies, poses, seeds, radii, masses and light as
+// lockgrav.content.ron (the pre-port binary loads that RON file). Not shipped.
+// Meters. See lockgrav.content.ron for the layout reasons. The pre-port
+// salvage_hauler design carried style "salvage"; `.nova` moved style to the
+// spawn, so `look` restates it here.
+scenario accept/lg_rock {
+  name = "Accept 876: Rock Lock"
+  description = "A rock beside the centre ray; a massive planet off screen to the right."
+  role = chapter
+  cubemap = "base/textures/cubemap.png"
+  world = void(interface = [map, hull, inventory])
+  on OnStart {
+    spawn_scenario_object(
+      base = {
+        id = "key_light",
+        name = "Key Light",
+        position = (-1500, 1250, -500),
+        rotation = (-0.24307884, -0.36920026, -0.10068656, 0.8913283),
+      },
+      kind = light(
+        directional(
+          illuminance = 11000,
+          color = srgba(red = 1, green = 0.96, blue = 0.9, alpha = 1),
+          shadows = true,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = { id = "player", name = "Proof Hauler", position = (0, 0, 0), rotation = (0, 0, 0, 1) },
+      kind = spaceship(
+        design = prototype(id = "base/salvage_hauler"),
+        look = { style = "base/salvage" },
+        controller = player(
+          input_mapping = { pdc_dorsal = [keyboard(key_u)], mining_beam = [keyboard(key_i)] },
+        ),
+        initial_velocity = (0, 0, 0),
+        inventory = { "base/PdcRound" = 4000 },
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "target_rock",
+        name = "Target Rock",
+        position = (35, -1.5, -198),
+        rotation = (0.2391, 0.2391, 0, 0.9411),
+      },
+      kind = asteroid(
+        design = "base/rock",
+        radius = 15,
+        initial_velocity = (0, 0, 0),
+        texture = "base/textures/asteroid.png",
+        kind = "rock",
+        seed = 20261217,
+      ),
+    )
+    spawn_scenario_object(
+      base = { id = "kestrel", name = "Kestrel", position = (1200, 0, -300), rotation = (0, 0, 0, 1) },
+      kind = planet(radius = 600, planet_type = barren_rock, seed = 20260906, mass = 10000),
+    )
+  }
+}
+
+scenario accept/lg_planet {
+  name = "Accept 876: Planet Lock"
+  description = "A massive planet beside the centre ray; a drifting rock off screen."
+  role = chapter
+  cubemap = "base/textures/cubemap.png"
+  world = void(interface = [map, hull, inventory])
+  on OnStart {
+    spawn_scenario_object(
+      base = {
+        id = "key_light",
+        name = "Key Light",
+        position = (-1500, 1250, -500),
+        rotation = (-0.24307884, -0.36920026, -0.10068656, 0.8913283),
+      },
+      kind = light(
+        directional(
+          illuminance = 11000,
+          color = srgba(red = 1, green = 0.96, blue = 0.9, alpha = 1),
+          shadows = true,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = { id = "player", name = "Proof Hauler", position = (0, 0, 0), rotation = (0, 0, 0, 1) },
+      kind = spaceship(
+        design = prototype(id = "base/salvage_hauler"),
+        look = { style = "base/salvage" },
+        controller = player(
+          input_mapping = { pdc_dorsal = [keyboard(key_u)], mining_beam = [keyboard(key_i)] },
+        ),
+        initial_velocity = (0, 0, 0),
+        inventory = { "base/PdcRound" = 4000 },
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = { id = "kestrel", name = "Kestrel", position = (350, -134, -1287), rotation = (0, 0, 0, 1) },
+      kind = planet(radius = 600, planet_type = barren_rock, seed = 20260906, mass = 10000),
+    )
+    spawn_scenario_object(
+      base = { id = "drift_rock", name = "Drift Rock", position = (-300, 200, -900), rotation = (0, 0, 0, 1) },
+      kind = asteroid(
+        design = "base/metal",
+        radius = 8,
+        initial_velocity = (0, 0, 0),
+        texture = "base/textures/asteroid.png",
+        kind = "metal",
+        seed = 101,
+      ),
+    )
+  }
+}

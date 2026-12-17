@@ -1,0 +1,26 @@
+before: /tmp/claude-1000/t876/runs/pre-field
+after:  /tmp/claude-1000/t876/runs/post-field-b
+matched stops: 11
+
+== Bodies at tick 1 (meters; radius_m is BodyRadius)
+  Metal        terrain  pos before [-150.0, 40.0, -500.0] after [-150.0, 40.0, -500.0]  radius_m 40.6471 / 40.6471
+  Quarry       terrain  pos before [9.0, 6.0, -120.0] after [9.0, 6.0, -120.0]  radius_m 28.7764 / 28.7764
+
+== Radar lock
+  before: first travel lock at tick None on None; dwell_needed None; locks held after: []
+  after: first travel lock at tick None on None; dwell_needed None; locks held after: []
+
+== Gravity: well owner and separation of each body, before vs after (m)
+  well present (before, after) over stops: [(False, False)]
+  max |before - after| position, Carbon: 0.000 m
+  max |before - after| position, Cinder: 0.000 m
+  max |before - after| position, Ice: 0.000 m
+  max |before - after| position, Metal: 0.000 m
+  max |before - after| position, Ocean: 0.000 m
+  max |before - after| position, Quarry: 0.000 m
+  max |before - after| position, Rock: 0.000 m
+  max |before - after| position, ship: 0.000 m
+
+== Ship motion (meters, m/s) at selected ticks
+  t 300 before pos [0.0, 0.0, 0.0] |v| 0.000 well None lock None
+  t 300 after  pos [0.0, 0.0, 0.0] |v| 0.000 well None lock None

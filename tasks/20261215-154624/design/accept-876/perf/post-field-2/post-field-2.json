@@ -1,0 +1,33 @@
+{
+  "label": "post-field-2",
+  "frames": 300,
+  "total_ms": 46610.074,
+  "mean_ms": 155.3669,
+  "min_ms": 133.1053,
+  "max_ms": 183.1683,
+  "p50_ms": 154.5970,
+  "p95_ms": 173.1488,
+  "p99_ms": 176.5195,
+  "p999_ms": 183.1683,
+  "mean_fps": 6.44,
+  "one_pct_low_fps": 5.67,
+  "backend": "vulkan",
+  "adapter": "llvmpipe (LLVM 21.1.8, 256 bits)",
+  "resolution": "1280x720",
+  "quality": "default",
+  "git_sha": "3812cd849",
+  "host": "nixos",
+  "profile": "dev",
+  "cluster_median_ms": 154.7329,
+  "cluster_share": 0.5400,
+  "fixed_steps": {
+    "frames": 300,
+    "total_steps": 300,
+    "min_steps": 1,
+    "max_steps": 1,
+    "mean_steps": 1.0000,
+    "buckets": [
+      {"steps": 1, "frames": 300, "mean_frame_ms": 155.3669, "max_frame_ms": 183.1683}
+    ]
+  }
+}

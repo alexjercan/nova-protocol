@@ -1,0 +1,33 @@
+{
+  "label": "pre-roster-3",
+  "frames": 300,
+  "total_ms": 111501.078,
+  "mean_ms": 371.6703,
+  "min_ms": 333.5671,
+  "max_ms": 424.4951,
+  "p50_ms": 371.0776,
+  "p95_ms": 395.8836,
+  "p99_ms": 408.6374,
+  "p999_ms": 424.4951,
+  "mean_fps": 2.69,
+  "one_pct_low_fps": 2.45,
+  "backend": "vulkan",
+  "adapter": "llvmpipe (LLVM 21.1.8, 256 bits)",
+  "resolution": "1280x720",
+  "quality": "default",
+  "git_sha": "f9a323438",
+  "host": "nixos",
+  "profile": "dev",
+  "cluster_median_ms": 371.1941,
+  "cluster_share": 0.8000,
+  "fixed_steps": {
+    "frames": 300,
+    "total_steps": 300,
+    "min_steps": 1,
+    "max_steps": 1,
+    "mean_steps": 1.0000,
+    "buckets": [
+      {"steps": 1, "frames": 300, "mean_frame_ms": 371.6703, "max_frame_ms": 424.4951}
+    ]
+  }
+}
