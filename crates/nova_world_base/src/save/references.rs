@@ -183,6 +183,14 @@ pub enum SavedReferenceType {
     AsteroidDesign,
     /// A job design of [`GameJobDesigns`].
     JobDesign,
+    /// A research node of [`GameResearchTree`].
+    ResearchNode,
+    /// A step of the start role's goal.
+    GoalStep,
+    /// An encounter design of [`GameEncounters`].
+    EncounterDesign,
+    /// A section of the catalog ship design a saved hull is built from.
+    DesignSection,
     /// A music track of [`GameMusicTracks`].
     MusicTrack,
     /// A `once` handler of the saved scenario.
@@ -203,6 +211,10 @@ impl std::fmt::Display for SavedReferenceType {
             Self::FactionPalette => "faction palette",
             Self::AsteroidDesign => "asteroid design",
             Self::JobDesign => "job design",
+            Self::ResearchNode => "research node",
+            Self::GoalStep => "goal step",
+            Self::EncounterDesign => "encounter design",
+            Self::DesignSection => "design section",
             Self::MusicTrack => "music track",
             Self::ScenarioHandler => "scenario handler",
             Self::GlobalHandler => "global handler",

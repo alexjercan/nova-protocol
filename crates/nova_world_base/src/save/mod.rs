@@ -80,10 +80,11 @@ use nova_assets::{prelude::LoadedSectionPacks, storage::write_atomic};
 use nova_events::prelude::{EntityId, GeneratedBodyId, OWNED_HULL_STEM};
 use nova_gameplay::prelude::{
     ship_recipes, CargoCanister, CargoCanisterRuntimeId, Chart, CivilizationRelations, ClusterType,
-    Encounters, GameItems, GameNovaWorld, GameRecipes, GameResearchTree, GoalRecord,
-    HandlerDesignId, ItemDesignId, ItemUseRules, JobPostings, Jobs, MineOreType, PlayerResearch,
-    RecipeDesignId, ResearchNodeDesignId, RunCheats, SavedBodyRef, SavedOwner, SavedSectionRef,
-    SavedTargetRef, StationVisits, RESCUE_SECS,
+    Encounters, EncountersFault, GameItems, GameNovaWorld, GameRecipes, GameResearchTree,
+    GoalRecord, GoalRecordFault, HandlerDesignId, HeldResearchFault, ItemDesignId, ItemUseRules,
+    JobPostings, Jobs, MineOreType, PlayerResearch, RecipeDesignId, ResearchNodeDesignId,
+    RunCheats, SavedBodyRef, SavedOwner, SavedSectionRef, SavedTargetRef, StationVisits,
+    RESCUE_SECS,
 };
 use nova_scenario::prelude::{
     resolve_ship_design, EventConfig, FleetEscort, FlownTermsType, FrozenParkedBerthType,
@@ -91,8 +92,8 @@ use nova_scenario::prelude::{
     SavedScenario, ScenarioId, ShipDesignSource, StartRoleDesignId, StartingStation,
 };
 use nova_ship::prelude::{
-    CameraView, GameSections, GameStyles, RcsBudget, SavedRepairWorkType, SavedTorpedoTarget,
-    SectionKind, ShipPaletteConfig, ShipStyle, FLEET_SIDES,
+    CameraView, CraftQueueFault, GameSections, GameStyles, RcsBudget, SavedRepairWorkType,
+    SavedTorpedoTarget, SectionKind, ShipPaletteConfig, ShipStyle, FLEET_SIDES,
 };
 use nova_world::prelude::{FrozenBody, FrozenBodyType, FrozenSectors, SectorCoord, WorldClock};
 use serde::{Deserialize, Serialize};
@@ -882,13 +883,33 @@ fn check_state(
     // `read_header` refused a role the catalog does not hold.
     let role = roles.get_role(&header.role);
     let goal_steps = role.map_or(&[][..], |role| &role.goal.steps);
-    state.goal.validate(
-        goal_steps.iter().map(|step| &step.id),
-        state.clock.play_seconds,
-    )?;
+    state
+        .goal
+        .validate(
+            goal_steps.iter().map(|step| &step.id),
+            state.clock.play_seconds,
+        )
+        .map_err(|fault| match fault {
+            GoalRecordFault::UnknownStep(step) => UnresolvedReference::new(
+                SavedReferenceType::GoalStep,
+                step,
+                format!("the goal record of role '{}'", header.role),
+            )
+            .into(),
+            GoalRecordFault::Invalid(fault) => ReadFault::Invalid(fault),
+        })?;
     state
         .encounters
-        .validate(encounters, state.clock.play_seconds)?;
+        .validate(encounters, state.clock.play_seconds)
+        .map_err(|fault| match fault {
+            EncountersFault::UnknownDesign(design) => UnresolvedReference::new(
+                SavedReferenceType::EncounterDesign,
+                design,
+                "the live encounter",
+            )
+            .into(),
+            EncountersFault::Invalid(fault) => ReadFault::Invalid(fault),
+        })?;
     check_saved_encounters(state)?;
     check_saved_fleet(state)?;
     check_saved_controls(state)?;
@@ -1743,14 +1764,22 @@ fn check_saved_looks(state: &WorldSaveState, styles: &GameStyles) -> Result<(), 
 /// `grants`, and it settled no later than the saved play clock, so a Load
 /// banks no time the save did not hold. A grant is held alone: no prerequisite of it
 /// is read as done. A save checks before it writes; Load checks after the
-/// header's catalog digest has matched, so a set that names the node of a
-/// mod the game no longer loads is refused, never dropped: the thaw
-/// derives the station's catalogue from it.
-pub(crate) fn check_saved_research(
+/// header's catalog digest has matched. A node the tree lacks, as from a
+/// mod the game no longer loads, refuses as a missing
+/// [`SavedReferenceType::ResearchNode`] with its holder, never dropped: the
+/// thaw derives the station's catalogue from it. Any other fault refuses
+/// as invalid.
+fn check_saved_research(
     state: &WorldSaveState,
     research: &GameResearchTree,
     grants: &[ResearchNodeDesignId],
-) -> Result<(), String> {
+) -> Result<(), ReadFault> {
+    let refuse = |fault: HeldResearchFault, holder: String| match fault {
+        HeldResearchFault::Unknown(node) => {
+            UnresolvedReference::new(SavedReferenceType::ResearchNode, node, holder).into()
+        }
+        HeldResearchFault::Invalid(fault) => ReadFault::Invalid(format!("{holder} {fault}")),
+    };
     for (coord, record) in state.sectors.iter() {
         for body in record.each_body() {
             let FrozenBodyType::Station(station, _) = body.body() else {
@@ -1762,34 +1791,34 @@ pub(crate) fn check_saved_research(
             );
             let held = &station.research().0;
             if let Some(fault) = research.set_fault(held) {
-                return Err(format!("the station {owner} {fault}"));
+                return Err(refuse(fault, format!("the station {owner}")));
             }
             if let Some(root) = research
                 .starting_nodes()
                 .map(|node| &node.id)
                 .find(|root| !held.contains(*root))
             {
-                return Err(format!(
+                return Err(ReadFault::Invalid(format!(
                     "the station {owner} holds no research root '{root}'; every station holds it"
-                ));
+                )));
             }
         }
     }
     if let Some(fault) = state.research.fault(research) {
-        return Err(format!("the player's research {fault}"));
+        return Err(refuse(fault, "the player's research".to_string()));
     }
     let role_grants: BTreeSet<ResearchNodeDesignId> = grants.iter().cloned().collect();
     if state.research.granted != role_grants {
-        return Err(format!(
+        return Err(ReadFault::Invalid(format!(
             "the player's research grants {:?}, but the start role grants {role_grants:?}",
             state.research.granted
-        ));
+        )));
     }
     if state.research.settled_at > state.clock.play_seconds {
-        return Err(format!(
+        return Err(ReadFault::Invalid(format!(
             "the player's research settled at {} s, after the {} s of play the save holds",
             state.research.settled_at, state.clock.play_seconds
-        ));
+        )));
     }
     Ok(())
 }
@@ -1930,12 +1959,17 @@ fn check_saved_refurbishment(
     state: &WorldSaveState,
     designs: &GameShipDesigns,
     items: &GameItems,
-) -> Result<(), String> {
+) -> Result<(), ReadFault> {
     let Some(job) = &state.player.controls.refurbishment else {
         return Ok(());
     };
     if let Some(item) = job.fit.parts.keys().find(|item| items.get(item).is_none()) {
-        return Err(format!("refurbishment names unknown item '{item}'"));
+        return Err(UnresolvedReference::new(
+            SavedReferenceType::Item,
+            item,
+            "the refurbishment fit",
+        )
+        .into());
     }
     let target = &job.dock.target;
     let ship = state
@@ -1951,11 +1985,36 @@ fn check_saved_refurbishment(
         .ok_or_else(|| format!("refurbishment target '{target}' is not a saved wreck"))?;
     let ids = design_section_ids(ship.design(), designs)?;
     if let Some(id) = job.fit.systems.iter().find(|id| !ids.contains(id)) {
-        return Err(format!(
-            "refurbishment of '{target}' names unknown section '{id}'"
+        return Err(missing_design_section(
+            ship.design(),
+            id,
+            format!("the refurbishment of '{target}'"),
+            format!("refurbishment of '{target}' names unknown section '{id}'"),
         ));
     }
     Ok(())
+}
+
+/// A saved record names the section `section`, which the design `source`
+/// resolves to lacks. A catalog design's sections are current content, so
+/// the miss is a [`SavedReferenceType::DesignSection`] the loaded design
+/// lacks, by `holder`. An inline design is saved whole with the hull, so
+/// the miss is a record no session wrote: `invalid`.
+fn missing_design_section(
+    source: &ShipDesignSource,
+    section: &str,
+    holder: String,
+    invalid: String,
+) -> ReadFault {
+    match source {
+        ShipDesignSource::Prototype { id, .. } => UnresolvedReference::new(
+            SavedReferenceType::DesignSection,
+            section,
+            format!("{holder}, design '{id}'"),
+        )
+        .into(),
+        ShipDesignSource::Inline(_) => ReadFault::Invalid(invalid),
+    }
 }
 
 /// Every saved repair job, rescue call, craft queue and consumable effect
@@ -1983,10 +2042,25 @@ fn check_saved_jobs(
     let check = |ship: &FrozenShip, owner: &str| -> Result<(), ReadFault> {
         if let Some(queue) = ship.craft_queue() {
             let faults = queue.faults(recipes, aboard);
+            if let Some((step, recipe)) = faults.iter().find_map(|fault| match fault {
+                CraftQueueFault::UnknownRecipe { step, recipe } => Some((step, recipe)),
+                CraftQueueFault::Invalid(_) => None,
+            }) {
+                return Err(UnresolvedReference::new(
+                    SavedReferenceType::Recipe,
+                    recipe,
+                    format!("craft step {step} of {owner}"),
+                )
+                .into());
+            }
             if !faults.is_empty() {
                 return Err(ReadFault::Invalid(format!(
                     "{owner} has a craft queue no session wrote: {}",
-                    faults.join("; ")
+                    faults
+                        .iter()
+                        .map(ToString::to_string)
+                        .collect::<Vec<_>>()
+                        .join("; ")
                 )));
             }
         }
@@ -2039,10 +2113,15 @@ fn check_saved_jobs(
             let section = job.section.as_str();
             let code = &job.code;
             if !ids.iter().any(|id| id == section) {
-                return Err(ReadFault::Invalid(format!(
-                    "{owner} runs repair job {code} on section '{section}', which its design \
-                     lacks"
-                )));
+                return Err(missing_design_section(
+                    ship.design(),
+                    section,
+                    format!("repair job {code} of {owner}"),
+                    format!(
+                        "{owner} runs repair job {code} on section '{section}', which its design \
+                         lacks"
+                    ),
+                ));
             }
             if !seen.insert(section) {
                 return Err(ReadFault::Invalid(format!(
@@ -2095,11 +2174,16 @@ fn check_saved_jobs(
             }
             for rebuild in &call.chain {
                 if !ids.contains(&rebuild.section) {
-                    return Err(ReadFault::Invalid(format!(
-                        "{owner} carries a rescue call rebuilding section '{}', which its \
-                         design lacks",
-                        rebuild.section
-                    )));
+                    return Err(missing_design_section(
+                        ship.design(),
+                        &rebuild.section,
+                        format!("the rescue call of {owner}"),
+                        format!(
+                            "{owner} carries a rescue call rebuilding section '{}', which its \
+                             design lacks",
+                            rebuild.section
+                        ),
+                    ));
                 }
             }
         }

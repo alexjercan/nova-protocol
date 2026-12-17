@@ -300,9 +300,9 @@ that another crate owns.
 | Family | Saved in | Check | Refusal |
 | --- | --- | --- | --- |
 | Item | holds, storage, canisters, wreck fragments, ore drops, rocks, chart, jobs, postings, pickup notices, ledgers, hull strip | `check_saved_items`, `check_saved_ledger_catalogs` | Typed |
-| Item (interface) | Inventory and craft panes | `interface::validate_interface_designs` | Text |
+| Item (interface) | Inventory pane picks and draft | `interface::validate_interface_designs` | Typed |
 | Recipe | ledger slots | `check_saved_ledger_catalogs` | Typed |
-| Recipe | craft queues, interface | `ShipCraftQueue::faults`, interface | Text |
+| Recipe | craft queues, Inventory pick | `check_saved_jobs` (`ShipCraftQueue::faults`), `interface::validate_interface_designs` | Typed |
 | Consumable | running effects | `check_saved_jobs` | Typed |
 | Ship design | every saved hull | `references::check_saved_ship_designs` | Typed |
 | Section prototype | every saved hull, every section | `references::check_saved_ship_designs` | Typed |
@@ -313,10 +313,13 @@ that another crate owns.
 | Scenario handler, global handler | spent handler lists | `check_saved_spent_handlers` | Typed |
 | Scenario | run | scenario lookup | `Scenario` |
 | Start role | header | `read_header` | `Role` |
-| Goal step | paid steps | `GoalRecord::validate` | Text |
-| Encounter design | live encounters | `Encounters::validate` | Text |
-| Research node | station sets, player research, grants | `check_saved_research` | Text |
-| Refurbishment fit | running job | `check_saved_refurbishment` | Text |
+| Goal step | paid steps | `check_state` (`GoalRecord::validate`) | Typed |
+| Encounter design | live encounters | `check_state` (`Encounters::validate`) | Typed |
+| Research node | station sets, player research (done, levels, queue, progress), grants | `check_saved_research` | Typed |
+| Research node (interface) | Research pick | `interface::validate_interface_designs` | Typed |
+| Item (refurbishment) | running job fit parts | `check_saved_refurbishment` | Typed |
+| Design section | repair jobs, rescue calls, refurbishment fit systems on a catalog design | `missing_design_section` | Typed |
+| Design section (inline) | the same records on an inline design | `missing_design_section` | Text |
 
 **Not content references.** Sequence steps, comms, objectives, readouts,
 chips, hint verbs and story lines are saved whole. Civilization IDs are seed
@@ -340,10 +343,9 @@ checked by `check_saved_ids`, `check_saved_controls` and the dock checks.
   Areas spawn from scenario actions, so read cannot resolve them. A pair
   whose area never spawns stays in `ResumedAreaOccupants` with no error
   (`crates/nova_scenario/src/objects/area.rs:123-145`).
-- **Text-routed families.** Goal steps, encounters, research nodes, craft
-  queue recipes, interface designs and refurbishment fits refuse, but as
-  `Unreadable` text. Typing them needs the owning validators in
-  `nova_gameplay` and `nova_ship` to return a family and ID.
+- **Text-routed families.** None for content IDs. A section an inline
+  design lacks stays `Unreadable`: the save holds that design whole, so the
+  miss is a record no session wrote, not current content.
 - **Late thaw.** A fault found while a cell thaws still panics or logs
   (`crates/nova_world/src/streaming.rs:815-838,1016-1050`). #840 owns it.
 - **Schema.** The `format` tag, catalog digest gate and writer version are
@@ -358,3 +360,62 @@ the typed assertions in the item, look, rock, ledger, consumable and spent
 handler tests. Each case reads with preview and open, expects the same typed
 refusal, and checks that `world.ron` and the named state are unchanged. These
 run behind the unchanged tag and digest gate with a fixed fixture digest.
+
+## #839 typed research nodes (D5, landed)
+
+- **Owner:** `nova_gameplay` research validators return
+  `HeldResearchFault`: `Unknown(id)` for a node the tree lacks, `Invalid`
+  for every other fault. `GameResearchTree::set_fault`,
+  `PlayerResearch::fault` and `research_queue_fault` return it. Lint reads
+  the same text as before.
+- **Read:** `check_saved_research` maps `Unknown` to
+  `UnresolvedReference { ResearchNode, id, holder }`, holder "the station
+  '<id>'" or "the player's research". Needs-not-held, no root, grant
+  equality and the settle clock stay `Invalid` with the same text. The
+  writer reports the fault as text, as it does for items.
+- **Not covered:** held pending descriptors (they carry no research until
+  cutover). The interface Research pick is typed with gap (b).
+- **Proof:** `crates/nova_world_base/src/save/tests.rs`:
+  `a_frozen_station_research_set_round_trips_and_a_missing_mod_node_is_refused`
+  (preview and open agree on the typed refusal; `world.ron` and the named
+  state are byte-identical), `the_player_research_round_trips_and_invalid_saved_research_is_refused`
+  (done, levels, queue and progress each typed),
+  `a_saved_start_grant_is_held_alone_and_must_be_the_start_role_grant`
+  (grant typed). Runs behind the unchanged tag and digest gate.
+
+## #839 typed gap (b) references (landed)
+
+- **Owner:** each validator returns a typed fault whose `Display` keeps the
+  old text, so lint and the writer read the same text as before.
+  `GoalRecord::validate` returns `GoalRecordFault::UnknownStep(step)`,
+  `Encounters::validate` returns `EncountersFault::UnknownDesign(design)` and
+  `ShipCraftQueue::faults` returns `CraftQueueFault::UnknownRecipe { step,
+  recipe }`. Every other fault is `Invalid` with the same text.
+- **Read:** `SavedReferenceType` adds `GoalStep`, `EncounterDesign` and
+  `DesignSection`. Holders:
+  - goal step: "the goal record of role '<role>'";
+  - encounter design: "the live encounter";
+  - craft recipe: "craft step <n> of <owner>";
+  - Inventory item: "the Inventory pane"; Inventory recipe: "the Inventory
+    pick"; Research pick: "the Research pick";
+  - refurbishment item: "the refurbishment fit";
+  - design section: "repair job <code> of <owner>", "the rescue call of
+    <owner>" or "the refurbishment of '<target>'", each followed by ",
+    design '<id>'".
+- **Rule:** a section miss is typed only on a catalog design
+  (`ShipDesignSource::Prototype`). An inline design keeps `Invalid`.
+- **Not changed:** save schema, `format` tag, digest gate and pending
+  identities.
+- **Proof:** `crates/nova_world_base/src/save/tests.rs`:
+  `paid_goal_steps_and_the_met_stamp_survive_a_load_and_a_forged_record_is_refused`,
+  `a_pending_hail_offer_and_its_live_encounter_resume_and_a_bad_record_is_refused`,
+  `a_saved_job_on_a_section_the_design_lacks_or_of_an_unknown_recipe_is_refused_on_open`
+  (recipe, repair job and rescue call sections on a catalog design; inline
+  cases stay unreadable),
+  `a_world_whose_interface_record_names_what_it_does_not_keep_is_refused_on_open`
+  (item, recipe and Research pick) and
+  `a_saved_refurbishment_of_an_item_the_catalog_lacks_is_refused_as_missing`.
+  Each typed case reads with preview and open, expects the same refusal,
+  and checks that `world.ron` and the named state are byte-identical. Owner
+  tests: `a_paid_step_the_goal_lacks_or_paid_twice_refuses_the_save`, the
+  encounter unknown-design test and `a_queue_a_make_could_not_push_has_faults`.

@@ -27,7 +27,8 @@ use crate::inventory::prelude::{CreditChangeCauseType, ShipCredits, ShipInventor
 pub mod prelude {
     pub use super::{
         apply_goal_hand_in, plan_goal_hand_in, GoalHandInRefusalType, GoalLine, GoalPaidStep,
-        GoalProgress, GoalRecord, GoalStep, GoalStepDesignId, GoalStepDone, GoalStepHandedIn,
+        GoalProgress, GoalRecord, GoalRecordFault, GoalStep, GoalStepDesignId, GoalStepDone,
+        GoalStepHandedIn,
     };
 }
 
@@ -142,33 +143,57 @@ impl GoalRecord {
     ///
     /// # Errors
     ///
-    /// The step or the stamp that is not, named.
+    /// [`GoalRecordFault::UnknownStep`] for a paid step `steps` lacks; the
+    /// step paid twice or the stamp that is out of order, named, as
+    /// [`GoalRecordFault::Invalid`].
     pub fn validate<'a>(
         &self,
         steps: impl IntoIterator<Item = &'a GoalStepDesignId>,
         clock_seconds: f64,
-    ) -> Result<(), String> {
+    ) -> Result<(), GoalRecordFault> {
         let steps: BTreeSet<&GoalStepDesignId> = steps.into_iter().collect();
         let mut seen = BTreeSet::new();
         let mut before = 0.0;
         for GoalPaidStep { step, at } in &self.paid {
             if !steps.contains(step) {
-                return Err(format!(
-                    "the goal record pays the step '{step}', which the role's goal does not have"
-                ));
+                return Err(GoalRecordFault::UnknownStep(step.clone()));
             }
             if !seen.insert(step) {
-                return Err(format!("the goal record pays the step '{step}' twice"));
+                return Err(GoalRecordFault::Invalid(format!(
+                    "the goal record pays the step '{step}' twice"
+                )));
             }
             let at = *at;
             if !(at.is_finite() && at >= before && at <= clock_seconds) {
-                return Err(format!(
+                return Err(GoalRecordFault::Invalid(format!(
                     "goal step '{step}' is stamped paid at {at} s of play, outside {before}..={clock_seconds}"
-                ));
+                )));
             }
             before = at;
         }
         Ok(())
+    }
+}
+
+/// Why a saved [`GoalRecord`] does not fit the role's goal.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum GoalRecordFault {
+    /// A paid step the role's goal does not have. A save refuses it as a
+    /// missing reference.
+    UnknownStep(GoalStepDesignId),
+    /// A step paid twice or a stamp out of order: a record no session wrote.
+    Invalid(String),
+}
+
+impl std::fmt::Display for GoalRecordFault {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::UnknownStep(step) => write!(
+                f,
+                "the goal record pays the step '{step}', which the role's goal does not have"
+            ),
+            Self::Invalid(fault) => f.write_str(fault),
+        }
     }
 }
 
@@ -365,14 +390,18 @@ mod tests {
         assert!(record(&[("bounties", 5.0), ("station", 9.0)])
             .validate(&goal, 9.0)
             .is_ok());
-        let error = record(&[("bounties", 5.0), ("scout", 6.0)])
-            .validate(&goal, 9.0)
-            .expect_err("a step the goal does not have");
-        assert!(error.contains("'scout'"), "{error}");
-        let error = record(&[("bounties", 5.0), ("bounties", 6.0)])
-            .validate(&goal, 9.0)
-            .expect_err("one step paid twice");
-        assert!(error.contains("twice"), "{error}");
+        assert_eq!(
+            record(&[("bounties", 5.0), ("scout", 6.0)]).validate(&goal, 9.0),
+            Err(GoalRecordFault::UnknownStep("scout".into())),
+            "a step the goal does not have"
+        );
+        assert_eq!(
+            record(&[("bounties", 5.0), ("bounties", 6.0)]).validate(&goal, 9.0),
+            Err(GoalRecordFault::Invalid(
+                "the goal record pays the step 'bounties' twice".to_string()
+            )),
+            "one step paid twice"
+        );
     }
 
     /// A stamp ahead of the clock, below zero, not finite or earlier than
@@ -392,7 +421,8 @@ mod tests {
         }
         let error = record(&[("bounties", 4.0), ("station", 3.0)])
             .validate(&goal, 5.0)
-            .expect_err("handed in before the step before it");
+            .expect_err("handed in before the step before it")
+            .to_string();
         assert!(error.contains("goal step 'station'"), "{error}");
     }
 

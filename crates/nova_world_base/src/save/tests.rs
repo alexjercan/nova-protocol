@@ -66,7 +66,7 @@ use nova_world::{
 
 use super::{
     check_world, create_world, delete_world, list_worlds, open_world, restore_resumed_world,
-    resume_world, write_world, FrozenTransient, FrozenTransientType, InterfaceRecord,
+    resume_world, write_world, FrozenTransient, FrozenTransientType, InterfaceRecord, ReadFault,
     RegisteredScenarios, ResumedInterface, ResumedTransients, SaveContent, SavedAutopilot,
     SavedAutopilotAction, SavedBodyPickType, SavedChart, SavedChartCell, SavedChartMark,
     SavedChartMarkType, SavedComponentLock, SavedControlledShip, SavedControlledType,
@@ -3067,8 +3067,9 @@ fn a_pending_station_visit_resumes_and_a_bad_station_clock_or_layout_is_refused(
 }
 
 /// A standing hail offer and its live encounter are written with a save and
-/// come back on a Load; a live record whose body the save lacks, one under an
-/// unknown design, and a state with no encounter record are refused.
+/// come back on a Load; a live record whose body the save lacks and a state
+/// with no encounter record are refused, and one under a design the loaded
+/// content lacks is refused as a missing encounter design, save untouched.
 #[test]
 fn a_pending_hail_offer_and_its_live_encounter_resume_and_a_bad_record_is_refused() {
     use nova_gameplay::prelude::{
@@ -3185,19 +3186,20 @@ fn a_pending_hail_offer_and_its_live_encounter_resume_and_a_bad_record_is_refuse
         "a live encounter whose body the save lacks"
     );
 
-    write_world(
-        &folder,
-        &header("Session", 3),
-        &saved(3, &[&caller], &encounters),
-    )
-    .unwrap();
     assert_eq!(
-        open(&GameEncounters::default()).map(drop),
-        Err(WorldRefusal::Unreadable(
-            "state.3.ron: the live encounter names the design 'fixture/hail', which is no \
-             encounter"
-                .to_string()
-        )),
+        read_refs(
+            root.path(),
+            &saved(3, &[&caller], &encounters),
+            &SaveContent {
+                encounters: GameEncounters::default(),
+                ..content(7)
+            },
+        ),
+        Err(WorldRefusal::Reference(UnresolvedReference {
+            family: SavedReferenceType::EncounterDesign,
+            id: "fixture/hail".to_string(),
+            holder: "the live encounter".to_string(),
+        })),
         "a live encounter of a design the loaded content lacks"
     );
 
@@ -3476,9 +3478,10 @@ fn a_held_hail_job_with_no_live_encounter_fails_the_save_and_is_refused_on_open(
 /// Load with both paid steps, by id, and the met stamp. A role whose goal
 /// gained a step and changed its order opens the same record: the paid ids
 /// still name their steps, and the new step is the current one. A record of
-/// an older shape, a paid id the role's goal lacks, a step paid twice and a
-/// step stamped ahead of the saved clock are saves the Load refuses and
-/// leaves on disk.
+/// an older shape, a step paid twice and a step stamped ahead of the saved
+/// clock are saves the Load refuses as unreadable; a paid id the role's
+/// goal lacks refuses as a missing goal step. Each refusal leaves the save
+/// on disk.
 #[test]
 fn paid_goal_steps_and_the_met_stamp_survive_a_load_and_a_forged_record_is_refused() {
     let root = tempfile::tempdir().unwrap();
@@ -3594,11 +3597,30 @@ fn paid_goal_steps_and_the_met_stamp_survive_a_load_and_a_forged_record_is_refus
     // are refused, not migrated.
     refuse(text.replace(PAID, "met_at:Some(150.0)"), "met_at");
     refuse(text.replace(PAID, "paid_at:[100.0,150.0]"), "paid_at");
-    // The removed role step leaves a paid id no step of the goal has.
-    refuse(
-        text.replace(r#"step:"station""#, r#"step:"outpost""#),
-        "the goal record pays the step 'outpost', which the role's goal does not have",
+    // The removed role step leaves a paid id no step of the goal has: a
+    // missing goal step, by its record, in preview and open alike, and the
+    // committed pair stays as written.
+    let forged = text.replace(r#"step:"station""#, r#"step:"outpost""#);
+    std::fs::write(&path, &forged).unwrap();
+    let header_path = root.path().join("session/world.ron");
+    let header_bytes = std::fs::read(&header_path).unwrap();
+    let missing = Err(WorldRefusal::Reference(UnresolvedReference {
+        family: SavedReferenceType::GoalStep,
+        id: "outpost".to_string(),
+        holder: format!("the goal record of role '{FIXTURE_ROLE_ID}'"),
+    }));
+    let preview = check_world(
+        root.path(),
+        "session",
+        &SaveContent {
+            roles: roles(),
+            ..content(digest)
+        },
     );
+    assert_eq!(preview, missing, "preview");
+    assert_eq!(open(root.path()).map(drop), missing, "open");
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), forged);
+    assert_eq!(std::fs::read(&header_path).unwrap(), header_bytes);
     // One step paid twice is a second reward no session paid.
     refuse(
         text.replace(r#"step:"station""#, r#"step:"bounties""#),
@@ -6977,21 +6999,37 @@ fn a_saved_station_pdc_reserve_opens_as_it_froze_and_a_malformed_one_is_refused(
 /// past its batch count, over the batch cap or holding too little input,
 /// refuses the load, naming the ship and the fault, rather than drop the
 /// job. So does a free ship step of a recipe whose node the saved player
-/// research does not hold.
+/// research does not hold. A recipe the catalog lacks, and a section the
+/// loaded catalog design lacks, refuse as a missing recipe or design
+/// section by holder, in preview and open alike, with the save left as
+/// written; a section an inline design lacks stays unreadable.
 #[test]
 fn a_saved_job_on_a_section_the_design_lacks_or_of_an_unknown_recipe_is_refused_on_open() {
     let root = tempfile::tempdir().unwrap();
     let (folder, lock) = create_world(root.path(), "Jobs").unwrap();
     drop(lock);
     // A plate job on `ghost`, a section entity the empty design never
-    // spawned, the rescue call `call` and the craft queue `craft`.
-    let player_with = |plate_job: bool,
-                       call: Option<nova_ship::prelude::ShipRescueCall>,
-                       craft: Option<nova_ship::prelude::ShipCraftQueue>| {
+    // spawned, the rescue call `call` and the craft queue `craft`, on the
+    // inline empty design or the empty catalog design `test/hull`.
+    let player_on = |catalog: bool,
+                     plate_job: bool,
+                     call: Option<nova_ship::prelude::ShipRescueCall>,
+                     craft: Option<nova_ship::prelude::ShipCraftQueue>| {
         let mut world = World::new();
         let ghost = world.spawn(EntityId("ghost".to_string())).id();
+        let config = if catalog {
+            SpaceshipConfig {
+                design: nova_scenario::prelude::ShipDesignSource::Prototype {
+                    id: "test/hull".into(),
+                    section_patches: default(),
+                },
+                ..default()
+            }
+        } else {
+            SpaceshipConfig::default()
+        };
         let mut ship = world.spawn((
-            spaceship_scenario_object(SpaceshipConfig::default()),
+            spaceship_scenario_object(config),
             ShipInventory::new(&items(), 10_000, []),
             DamageMarks::default(),
             RcsBudget::default(),
@@ -7019,6 +7057,11 @@ fn a_saved_job_on_a_section_the_design_lacks_or_of_an_unknown_recipe_is_refused_
             freeze_ship(&world, ship).expect("a bare ship is settled"),
         )
     };
+    let player_with = |plate_job: bool,
+                       call: Option<nova_ship::prelude::ShipRescueCall>,
+                       craft: Option<nova_ship::prelude::ShipCraftQueue>| {
+        player_on(false, plate_job, call, craft)
+    };
     let call = nova_ship::prelude::ShipRescueCall::new(
         GeneratedBodyId::new(SectorCoord::new(1, 0, 0), "cluster_station", 0),
         CivilizationId {
@@ -7039,7 +7082,6 @@ fn a_saved_job_on_a_section_the_design_lacks_or_of_an_unknown_recipe_is_refused_
     let queue_fault = |fault: &str| {
         format!("the player ship 'player' has a craft queue no session wrote: {fault}")
     };
-    let unknown = queue_fault("craft step 0 names unknown recipe 'base/refine'");
     let past = queue_fault("craft step 0 has 2 of 2 batches done");
     let over_max = queue_fault(&format!(
         "craft step 0 has 0 of {} batches done",
@@ -7054,17 +7096,9 @@ fn a_saved_job_on_a_section_the_design_lacks_or_of_an_unknown_recipe_is_refused_
              design lacks",
         ),
         (
-            player_with(false, Some(call), None),
+            player_with(false, Some(call.clone()), None),
             "the player ship 'player' carries a rescue call rebuilding section 'ghost', which \
              its design lacks",
-        ),
-        (
-            player_with(
-                false,
-                None,
-                queue_with(&|step| step.recipe = "base/refine".into()),
-            ),
-            unknown.as_str(),
         ),
         (
             player_with(false, None, queue_with(&|step| step.done = 2)),
@@ -7098,6 +7132,64 @@ fn a_saved_job_on_a_section_the_design_lacks_or_of_an_unknown_recipe_is_refused_
                 "state.{generation}.ron: {fault}"
             ))),
             "case at generation {generation}"
+        );
+    }
+
+    let catalog = SaveContent {
+        designs: GameShipDesigns(vec![nova_scenario::prelude::ShipDesignPrototype {
+            id: "test/hull".into(),
+            name: "Test hull".to_string(),
+            design: default(),
+        }]),
+        ..content(7)
+    };
+    let missing = |family, id: &str, holder: &str| {
+        Err(WorldRefusal::Reference(UnresolvedReference {
+            family,
+            id: id.to_string(),
+            holder: holder.to_string(),
+        }))
+    };
+    let typed = [
+        (
+            player_on(
+                false,
+                false,
+                None,
+                queue_with(&|step| step.recipe = "base/refine".into()),
+            ),
+            missing(
+                SavedReferenceType::Recipe,
+                "base/refine",
+                "craft step 0 of the player ship 'player'",
+            ),
+        ),
+        (
+            player_on(true, true, None, None),
+            missing(
+                SavedReferenceType::DesignSection,
+                "ghost",
+                "repair job HULL-9 of the player ship 'player', design 'test/hull'",
+            ),
+        ),
+        (
+            player_on(true, false, Some(call.clone()), None),
+            missing(
+                SavedReferenceType::DesignSection,
+                "ghost",
+                "the rescue call of the player ship 'player', design 'test/hull'",
+            ),
+        ),
+    ];
+    for (generation, (player, expected)) in (200..).zip(typed) {
+        let saved_state = WorldSaveState {
+            player,
+            ..state(generation, 750)
+        };
+        assert_eq!(
+            read_refs(root.path(), &saved_state, &catalog),
+            expected,
+            "typed case at generation {generation}"
         );
     }
     // A node now opens the recipe, and the saved player does not hold it:
@@ -7896,6 +7988,39 @@ fn read_refs(
         "a read leaves the save as written"
     );
     preview
+}
+
+/// A running refurbishment whose accepted fit debits an item the loaded
+/// catalog lacks is refused by preview and open alike as a missing item
+/// held by the refurbishment fit, and the save is left as written.
+#[test]
+fn a_saved_refurbishment_of_an_item_the_catalog_lacks_is_refused_as_missing() {
+    use nova_gameplay::prelude::{RefurbishmentDock, RefurbishmentFit, RefurbishmentJob};
+    let root = tempfile::tempdir().unwrap();
+    let mut saved_state = state(1, 750);
+    saved_state.player.controls.refurbishment = Some(RefurbishmentJob {
+        dock: RefurbishmentDock {
+            payer: "player".to_string(),
+            target: "wreck".to_string(),
+            payer_port: "port".to_string(),
+            target_port: "port".to_string(),
+        },
+        fit: RefurbishmentFit {
+            work: default(),
+            systems: default(),
+            parts: [("base/Unobtainium".into(), 2)].into(),
+        },
+        total: 10.0,
+        remaining: 5.0,
+    });
+    assert_eq!(
+        read_refs(root.path(), &saved_state, &content(7)),
+        Err(WorldRefusal::Reference(UnresolvedReference {
+            family: SavedReferenceType::Item,
+            id: "base/Unobtainium".to_string(),
+            holder: "the refurbishment fit".to_string(),
+        }))
+    );
 }
 
 /// A held, completed or posted job that names a job design opens only while
@@ -9522,8 +9647,11 @@ fn a_save_drops_a_pick_the_world_no_longer_holds() {
 
 /// A save whose interface record names what it does not keep is refused on
 /// open: a picked body the save does not hold, a station the player does
-/// not own, a civilization not met, and an item or recipe the catalogs lack. A pick of
-/// a body the generator mints is kept: the window regenerates it.
+/// not own and a civilization not met as unreadable, and an item or recipe
+/// the catalogs lack and a Research pick the tree lacks as a missing item,
+/// recipe or research node by holder, in preview and open alike, with the
+/// save left as written. A pick of a body the
+/// generator mints is kept: the window regenerates it.
 #[test]
 fn a_world_whose_interface_record_names_what_it_does_not_keep_is_refused_on_open() {
     let root = tempfile::tempdir().unwrap();
@@ -9573,29 +9701,6 @@ fn a_world_whose_interface_record_names_what_it_does_not_keep_is_refused_on_open
             },
             format!("the Factions pick {MET:?} is not met"),
         ),
-        (
-            SavedInterface {
-                inventory: SavedInventoryPane {
-                    selected: Some(SavedInventoryPickType::Item(
-                        SavedInventorySideType::Own,
-                        "ghost_item".into(),
-                    )),
-                    ..SavedInventoryPane::default()
-                },
-                ..SavedInterface::default()
-            },
-            "the Inventory names the item 'ghost_item', which is not in the catalog".to_string(),
-        ),
-        (
-            SavedInterface {
-                inventory: SavedInventoryPane {
-                    selected: Some(SavedInventoryPickType::Recipe("ghost_recipe".into())),
-                    ..SavedInventoryPane::default()
-                },
-                ..SavedInterface::default()
-            },
-            "the Inventory pick 'ghost_recipe' is not in the recipe catalog".to_string(),
-        ),
     ];
     let open = || open_world(root.path(), "interface", &content(7)).map(|_| ());
     let count = cases.len() as u64;
@@ -9612,6 +9717,57 @@ fn a_world_whose_interface_record_names_what_it_does_not_keep_is_refused_on_open
         );
     }
 
+    let picked = |pick| SavedInterface {
+        inventory: SavedInventoryPane {
+            selected: Some(pick),
+            ..SavedInventoryPane::default()
+        },
+        ..SavedInterface::default()
+    };
+    let typed = [
+        (
+            picked(SavedInventoryPickType::Item(
+                SavedInventorySideType::Own,
+                "ghost_item".into(),
+            )),
+            SavedReferenceType::Item,
+            "ghost_item",
+            "the Inventory pane",
+        ),
+        (
+            picked(SavedInventoryPickType::Recipe("ghost_recipe".into())),
+            SavedReferenceType::Recipe,
+            "ghost_recipe",
+            "the Inventory pick",
+        ),
+        (
+            SavedInterface {
+                research: SavedResearchPane {
+                    picked: Some("ghost/node".into()),
+                },
+                ..SavedInterface::default()
+            },
+            SavedReferenceType::ResearchNode,
+            "ghost/node",
+            "the Research pick",
+        ),
+    ];
+    for (generation, (interface, family, id, holder)) in (100..).zip(typed) {
+        let saved_state = WorldSaveState {
+            interface,
+            ..state(generation, 750)
+        };
+        assert_eq!(
+            read_refs(root.path(), &saved_state, &content(7)),
+            Err(WorldRefusal::Reference(UnresolvedReference {
+                family,
+                id: id.to_string(),
+                holder: holder.to_string(),
+            })),
+            "typed case at generation {generation}"
+        );
+    }
+
     let generation = count + 1;
     let rock = GeneratedBodyId::new(SectorCoord::new(1, 0, 0), "rock", 0).to_string();
     let mut state = state(generation, 750);
@@ -9622,8 +9778,9 @@ fn a_world_whose_interface_record_names_what_it_does_not_keep_is_refused_on_open
 
 /// A frozen station's research set comes back from a save exactly. A save
 /// whose station holds the node of a mod the game no longer loads is
-/// refused by the Load list's check and by open, never dropped, and so is
-/// a set that lacks the root or a node a held one needs.
+/// refused by the Load list's check and by open as a missing research node
+/// with its holder, never dropped, and the save is left as written. A set
+/// that lacks the root or a node a held one needs is refused as invalid.
 #[test]
 fn a_frozen_station_research_set_round_trips_and_a_missing_mod_node_is_refused() {
     use nova_gameplay::prelude::{ResearchEffectType, ResearchNodeDesignId};
@@ -9698,13 +9855,18 @@ fn a_frozen_station_research_set_round_trips_and_a_missing_mod_node_is_refused()
     let root = tempfile::tempdir().unwrap();
     let (folder, lock) = create_world(root.path(), "Research").unwrap();
     let east = SectorCoord::new(1, 0, 0);
+    let saved_state = |generation: u64, held: &StationResearch| WorldSaveState {
+        sectors: ledger_holding(east, Some("lab_station"), &frozen_station(held)),
+        research: PlayerResearch::new(&modded, &[]),
+        ..state(generation, 750)
+    };
     let saved = |generation: u64, held: &StationResearch| {
-        let saved_state = WorldSaveState {
-            sectors: ledger_holding(east, Some("lab_station"), &frozen_station(held)),
-            research: PlayerResearch::new(&modded, &[]),
-            ..state(generation, 750)
-        };
-        write_world(&folder, &header("Research", generation), &saved_state).unwrap();
+        write_world(
+            &folder,
+            &header("Research", generation),
+            &saved_state(generation, held),
+        )
+        .unwrap();
     };
     let check = |research: &GameResearchTree| {
         check_world(
@@ -9745,22 +9907,21 @@ fn a_frozen_station_research_set_round_trips_and_a_missing_mod_node_is_refused()
     assert_eq!(stations, [&held]);
     drop(lock);
 
-    let missing = refused(
-        1,
-        "names the research node 'lab/plating', which is not in the tree",
-    );
-    assert_eq!(check(&base), missing);
     assert_eq!(
-        open_world(
+        read_refs(
             root.path(),
-            "research",
+            &saved_state(1, &held),
             &SaveContent {
                 research: base.clone(),
                 ..content(7)
             }
-        )
-        .map(|_| ()),
-        missing
+        ),
+        Err(WorldRefusal::Reference(UnresolvedReference {
+            family: SavedReferenceType::ResearchNode,
+            id: "lab/plating".to_string(),
+            holder: "the station 'lab_station'".to_string(),
+        })),
+        "a node the game no longer loads is a missing research node, by its holder"
     );
 
     saved(2, &set(&["base/t2"]));
@@ -9839,24 +10000,48 @@ fn the_player_research_round_trips_and_invalid_saved_research_is_refused() {
         },
         ..state(1, 750)
     };
-    assert_eq!(super::check_saved_research(&good(), &tree, &[]), Ok(()));
+    assert!(super::check_saved_research(&good(), &tree, &[]).is_ok());
     let text = ron::to_string(&research).unwrap();
     assert_eq!(ron::from_str::<PlayerResearch>(&text).unwrap(), research);
 
     let refused = |change: &dyn Fn(&mut WorldSaveState), fault: &str| {
         let mut bad = good();
         change(&mut bad);
-        assert_eq!(
-            super::check_saved_research(&bad, &tree, &[]),
-            Err(format!("the player's research {fault}")),
-        );
+        match super::check_saved_research(&bad, &tree, &[]) {
+            Err(ReadFault::Invalid(text)) => {
+                assert_eq!(text, format!("the player's research {fault}"));
+            }
+            other => panic!("expected the invalid research '{fault}', got {other:?}"),
+        }
     };
-    refused(
-        &|state| {
-            state.research.done.insert(id("lab/plating"));
-        },
-        "names the research node 'lab/plating', which is not in the tree",
-    );
+    let missing = |change: &dyn Fn(&mut WorldSaveState)| {
+        let mut bad = good();
+        change(&mut bad);
+        match super::check_saved_research(&bad, &tree, &[]) {
+            Err(ReadFault::Reference(reference)) => assert_eq!(
+                reference,
+                UnresolvedReference {
+                    family: SavedReferenceType::ResearchNode,
+                    id: "lab/plating".to_string(),
+                    holder: "the player's research".to_string(),
+                }
+            ),
+            other => panic!("expected the missing node 'lab/plating', got {other:?}"),
+        }
+    };
+    missing(&|state| {
+        state.research.done.insert(id("lab/plating"));
+    });
+    missing(&|state| {
+        state.research.levels.insert(id("lab/plating"), 1);
+    });
+    missing(&|state| state.research.queue.push(id("lab/plating")));
+    missing(&|state| {
+        state
+            .research
+            .progress
+            .insert(id("lab/plating"), [(pack.clone(), 1)].into());
+    });
     refused(
         &|state| {
             state.research.done.remove(&id("base/t1_core"));
@@ -9944,7 +10129,7 @@ fn a_saved_start_grant_is_held_alone_and_must_be_the_start_role_grant() {
         research: research.clone(),
         ..state(1, 750)
     };
-    assert_eq!(super::check_saved_research(&good(), &tree, &grants), Ok(()));
+    assert!(super::check_saved_research(&good(), &tree, &grants).is_ok());
     let text = ron::to_string(&research).unwrap();
     assert_eq!(ron::from_str::<PlayerResearch>(&text).unwrap(), research);
     let queued = WorldSaveState {
@@ -9954,34 +10139,41 @@ fn a_saved_start_grant_is_held_alone_and_must_be_the_start_role_grant() {
         },
         ..state(1, 750)
     };
-    assert_eq!(
-        super::check_saved_research(&queued, &tree, &grants),
-        Ok(()),
+    assert!(
+        super::check_saved_research(&queued, &tree, &grants).is_ok(),
         "the granted node's prerequisite is still the player's to research"
     );
 
+    let text = |checked: Result<(), ReadFault>| match checked {
+        Err(ReadFault::Invalid(text)) => text,
+        other => panic!("expected invalid research, got {other:?}"),
+    };
     assert_eq!(
-        super::check_saved_research(&good(), &tree, &[]),
-        Err(
-            "the player's research grants {ResearchNodeDesignId(\"base/t3\")}, but the start \
-             role grants {}"
-                .to_string()
-        )
+        text(super::check_saved_research(&good(), &tree, &[])),
+        "the player's research grants {ResearchNodeDesignId(\"base/t3\")}, but the start \
+         role grants {}"
     );
     let refused = |change: &dyn Fn(&mut WorldSaveState), fault: &str| {
         let mut bad = good();
         change(&mut bad);
         assert_eq!(
-            super::check_saved_research(&bad, &tree, &grants),
-            Err(format!("the player's research {fault}")),
+            text(super::check_saved_research(&bad, &tree, &grants)),
+            format!("the player's research {fault}"),
         );
     };
-    refused(
-        &|state| {
-            state.research.granted.insert(id("lab/plating"));
-        },
-        "grants the research node 'lab/plating', which is not in the tree",
-    );
+    let mut lost = good();
+    lost.research.granted.insert(id("lab/plating"));
+    match super::check_saved_research(&lost, &tree, &grants) {
+        Err(ReadFault::Reference(reference)) => assert_eq!(
+            reference,
+            UnresolvedReference {
+                family: SavedReferenceType::ResearchNode,
+                id: "lab/plating".to_string(),
+                holder: "the player's research".to_string(),
+            }
+        ),
+        other => panic!("expected the missing granted node 'lab/plating', got {other:?}"),
+    }
     refused(
         &|state| {
             state.research.done.insert(id("base/t3"));

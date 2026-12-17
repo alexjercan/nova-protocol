@@ -27,7 +27,9 @@ use serde::{Deserialize, Serialize};
 
 use super::{
     controls::{resolve_target, saved_target, Faults, LiveRef},
+    references::ReadFault,
     transients::Resolve,
+    SavedReferenceType, UnresolvedReference,
 };
 use crate::station_ledger::StationLedgers;
 
@@ -764,13 +766,14 @@ pub(super) fn validate_interface(
 ///
 /// # Errors
 ///
-/// The first design the catalogs do not hold.
+/// The first design the catalogs do not hold, as an [`UnresolvedReference`]
+/// of its family held by the pane that names it.
 pub(super) fn validate_interface_designs(
     interface: &SavedInterface,
     items: &GameItems,
     recipes: &GameRecipes,
     research: &GameResearchTree,
-) -> Result<(), String> {
+) -> Result<(), ReadFault> {
     let inventory = &interface.inventory;
     let named = inventory
         .selected
@@ -782,24 +785,32 @@ pub(super) fn validate_interface_designs(
         .chain(inventory.draft.iter().map(|draft| &draft.item));
     for item in named {
         if items.get(item).is_none() {
-            return Err(format!(
-                "the Inventory names the item '{item}', which is not in the catalog"
-            ));
+            return Err(UnresolvedReference::new(
+                SavedReferenceType::Item,
+                item,
+                "the Inventory pane",
+            )
+            .into());
         }
     }
     if let Some(SavedInventoryPickType::Recipe(recipe)) = &inventory.selected {
         if recipes.get(recipe).is_none() {
-            return Err(format!(
-                "the Inventory pick '{}' is not in the recipe catalog",
-                recipe.0
-            ));
+            return Err(UnresolvedReference::new(
+                SavedReferenceType::Recipe,
+                &recipe.0,
+                "the Inventory pick",
+            )
+            .into());
         }
     }
     if let Some(node) = &interface.research.picked {
         if !research.contains(node) {
-            return Err(format!(
-                "the Research pick '{node}' is not in the research tree"
-            ));
+            return Err(UnresolvedReference::new(
+                SavedReferenceType::ResearchNode,
+                node,
+                "the Research pick",
+            )
+            .into());
         }
     }
     Ok(())

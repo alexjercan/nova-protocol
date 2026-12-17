@@ -47,8 +47,8 @@ pub mod prelude {
     pub use super::{
         encounter_faults, plan_encounter_draw, plan_hail_offer, EncounterDesign, EncounterDesignId,
         EncounterDraw, EncounterFireCommand, EncounterLive, EncounterOffer, EncounterPlayerType,
-        EncounterSpawnOverrides, EncounterType, Encounters, GameEncounters, HailAnswerCommand,
-        HailAnswerType, HailAnswered, HailJobType, HailRaised, ENCOUNTER_GAP_S,
+        EncounterSpawnOverrides, EncounterType, Encounters, EncountersFault, GameEncounters,
+        HailAnswerCommand, HailAnswerType, HailAnswered, HailJobType, HailRaised, ENCOUNTER_GAP_S,
         HAIL_LINE_MAX_CHARS, HAIL_OFFER_SECONDS,
     };
 }
@@ -371,26 +371,54 @@ pub struct Encounters {
     pub look_seconds: f32,
 }
 
+/// Why a saved [`Encounters`] record does not fit the loaded designs.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum EncountersFault {
+    /// The live encounter names a design the catalog lacks. A save refuses
+    /// it as a missing reference.
+    UnknownDesign(EncounterDesignId),
+    /// Any other fault: a record no session wrote.
+    Invalid(String),
+}
+
+impl fmt::Display for EncountersFault {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::UnknownDesign(design) => write!(
+                f,
+                "the live encounter names the design '{design}', which is no encounter"
+            ),
+            Self::Invalid(fault) => f.write_str(fault),
+        }
+    }
+}
+
 impl Encounters {
     /// Refuse a record a Load could not have built, against the loaded
     /// `designs` and the clock at `clock_seconds`: travel, retry or look
     /// seconds that are not finite or are negative; a live record under a design the catalog
-    /// lacks, with no name, with no body, with a body listed twice or with a stamp that is
+    /// lacks ([`EncountersFault::UnknownDesign`]), with no name, with no body, with a body listed twice or with a stamp that is
     /// not finite, is negative or stands ahead of the clock; an offer with
     /// no live record, with an end that is not finite or is negative, whose
     /// job is no hail job or one [`Job::validate`] refuses, whose caller is
     /// no body of the live record, or whose live design does not hail with
     /// that kind of job.
-    pub fn validate(&self, designs: &GameEncounters, clock_seconds: f64) -> Result<(), String> {
+    pub fn validate(
+        &self,
+        designs: &GameEncounters,
+        clock_seconds: f64,
+    ) -> Result<(), EncountersFault> {
+        let invalid =
+            |fault: String| -> Result<(), EncountersFault> { Err(EncountersFault::Invalid(fault)) };
         if !self.travel_seconds.is_finite() || self.travel_seconds < 0.0 {
-            return Err(format!(
+            return invalid(format!(
                 "the encounters count {} s of travel, which is not a finite time from 0 up",
                 self.travel_seconds
             ));
         }
         for (seconds, what) in [(self.retry_seconds, "retry"), (self.look_seconds, "look")] {
             if !seconds.is_finite() || seconds < 0.0 {
-                return Err(format!(
+                return invalid(format!(
                     "the encounters {what} in {seconds} s, which is not a finite time from 0 up"
                 ));
             }
@@ -398,26 +426,23 @@ impl Encounters {
         let live = match &self.live {
             Some(live) => {
                 let Some(design) = designs.get(&live.design) else {
-                    return Err(format!(
-                        "the live encounter names the design '{}', which is no encounter",
-                        live.design
-                    ));
+                    return Err(EncountersFault::UnknownDesign(live.design.clone()));
                 };
                 if live.name.trim().is_empty() {
-                    return Err(format!(
+                    return invalid(format!(
                         "the live encounter '{}' names its first body with an empty name",
                         live.design
                     ));
                 }
                 if live.bodies.is_empty() {
-                    return Err(format!(
+                    return invalid(format!(
                         "the live encounter '{}' holds no body",
                         live.design
                     ));
                 }
                 for (index, body) in live.bodies.iter().enumerate() {
                     if live.bodies[..index].contains(body) {
-                        return Err(format!(
+                        return invalid(format!(
                             "the live encounter '{}' lists the body '{body}' twice",
                             live.design
                         ));
@@ -427,7 +452,7 @@ impl Encounters {
                     || live.started_at < 0.0
                     || live.started_at > clock_seconds
                 {
-                    return Err(format!(
+                    return invalid(format!(
                         "the live encounter '{}' is stamped at {} s of play but the clock reads \
                          {clock_seconds} s",
                         live.design, live.started_at
@@ -442,24 +467,24 @@ impl Encounters {
         };
         let id = &offer.job.id;
         if !id.is_hail() {
-            return Err(format!(
+            return invalid(format!(
                 "the encounters offer '{id}', which no hull hailed with"
             ));
         }
-        offer.job.validate()?;
+        offer.job.validate().map_err(EncountersFault::Invalid)?;
         if !offer.expires_at.is_finite() || offer.expires_at < 0.0 {
-            return Err(format!(
+            return invalid(format!(
                 "the hail offer '{id}' ends at {} s of play, which is not a finite time from 0 up",
                 offer.expires_at
             ));
         }
         let Some((live, design)) = live else {
-            return Err(format!(
+            return invalid(format!(
                 "the encounters offer '{id}' with no live encounter"
             ));
         };
         if !live.bodies.contains(&id.poster) {
-            return Err(format!(
+            return invalid(format!(
                 "the hail offer '{id}' names a caller that is no body of the live encounter '{}'",
                 live.design
             ));
@@ -469,7 +494,7 @@ impl Encounters {
             EncounterType::Hail { job, .. } if job.offers(&offer.job.kind)
         );
         if !hails {
-            return Err(format!(
+            return invalid(format!(
                 "the hail offer '{id}' is a {} job, which the live encounter '{}' does not hail \
                  with",
                 offer.job.kind.name(),
@@ -980,7 +1005,7 @@ mod tests {
         for seconds in [-0.5, f64::NAN, f64::INFINITY] {
             let mut bad = record.clone();
             bad.travel_seconds = seconds;
-            let refusal = bad.validate(&designs, 1_000.0).unwrap_err();
+            let refusal = bad.validate(&designs, 1_000.0).unwrap_err().to_string();
             assert!(refusal.contains("s of travel"), "{refusal}");
         }
     }
@@ -989,8 +1014,10 @@ mod tests {
     fn validate_refuses_a_live_record_under_an_unknown_design() {
         let (designs, mut record) = offered();
         record.live.as_mut().unwrap().design = "mod/gone".into();
-        let refusal = record.validate(&designs, 1_000.0).unwrap_err();
-        assert!(refusal.contains("which is no encounter"), "{refusal}");
+        assert_eq!(
+            record.validate(&designs, 1_000.0),
+            Err(EncountersFault::UnknownDesign("mod/gone".into()))
+        );
     }
 
     #[test]
@@ -998,13 +1025,13 @@ mod tests {
         let (designs, record) = offered();
         let mut none = record.clone();
         none.live.as_mut().unwrap().bodies.clear();
-        let refusal = none.validate(&designs, 1_000.0).unwrap_err();
+        let refusal = none.validate(&designs, 1_000.0).unwrap_err().to_string();
         assert!(refusal.contains("holds no body"), "{refusal}");
 
         let mut twice = record;
         let bodies = &mut twice.live.as_mut().unwrap().bodies;
         bodies.push(bodies[0].clone());
-        let refusal = twice.validate(&designs, 1_000.0).unwrap_err();
+        let refusal = twice.validate(&designs, 1_000.0).unwrap_err().to_string();
         assert!(refusal.ends_with("twice"), "{refusal}");
     }
 
@@ -1014,7 +1041,7 @@ mod tests {
         for stamp in [-1.0, f64::NAN, f64::INFINITY, 1_000.5] {
             let mut bad = record.clone();
             bad.live.as_mut().unwrap().started_at = stamp;
-            let refusal = bad.validate(&designs, 1_000.0).unwrap_err();
+            let refusal = bad.validate(&designs, 1_000.0).unwrap_err().to_string();
             assert!(refusal.contains("but the clock reads 1000 s"), "{refusal}");
         }
     }
@@ -1023,7 +1050,7 @@ mod tests {
     fn validate_refuses_an_offer_with_no_live_record() {
         let (designs, mut record) = offered();
         record.live = None;
-        let refusal = record.validate(&designs, 1_000.0).unwrap_err();
+        let refusal = record.validate(&designs, 1_000.0).unwrap_err().to_string();
         assert!(refusal.contains("with no live encounter"), "{refusal}");
     }
 
@@ -1032,7 +1059,7 @@ mod tests {
         let (designs, mut record) = offered();
         let caller = body("encounter_4_caller");
         record.offer.as_mut().unwrap().job.id = JobId::slot(caller, 0, 0);
-        let refusal = record.validate(&designs, 1_000.0).unwrap_err();
+        let refusal = record.validate(&designs, 1_000.0).unwrap_err().to_string();
         assert!(refusal.contains("which no hull hailed with"), "{refusal}");
     }
 
@@ -1040,7 +1067,7 @@ mod tests {
     fn validate_refuses_an_offer_whose_job_is_not_valid() {
         let (designs, mut record) = offered();
         record.offer.as_mut().unwrap().job.reward = JobReward::flat(0);
-        let refusal = record.validate(&designs, 1_000.0).unwrap_err();
+        let refusal = record.validate(&designs, 1_000.0).unwrap_err().to_string();
         assert!(refusal.contains("pays nothing"), "{refusal}");
 
         let (designs, mut record) = offered();
@@ -1048,7 +1075,7 @@ mod tests {
             item: "base/IronOre".into(),
             count: 2,
         };
-        let refusal = record.validate(&designs, 1_000.0).unwrap_err();
+        let refusal = record.validate(&designs, 1_000.0).unwrap_err().to_string();
         assert!(
             refusal.contains("not a distress call or a supply job"),
             "{refusal}"
@@ -1061,7 +1088,7 @@ mod tests {
         for end in [-1.0, f64::NAN, f64::NEG_INFINITY] {
             let mut bad = record.clone();
             bad.offer.as_mut().unwrap().expires_at = end;
-            let refusal = bad.validate(&designs, 1_000.0).unwrap_err();
+            let refusal = bad.validate(&designs, 1_000.0).unwrap_err().to_string();
             assert!(refusal.contains("ends at"), "{refusal}");
         }
         let mut past = record;
@@ -1074,7 +1101,7 @@ mod tests {
     fn validate_refuses_an_offer_from_a_caller_the_live_encounter_does_not_hold() {
         let (designs, mut record) = offered();
         record.live.as_mut().unwrap().bodies = vec![body("encounter_4_wreck")];
-        let refusal = record.validate(&designs, 1_000.0).unwrap_err();
+        let refusal = record.validate(&designs, 1_000.0).unwrap_err().to_string();
         assert!(
             refusal.contains("no body of the live encounter"),
             "{refusal}"
@@ -1087,7 +1114,7 @@ mod tests {
         for other in ["base/supply_call", "base/ambush"] {
             let mut bad = record.clone();
             bad.live.as_mut().unwrap().design = other.into();
-            let refusal = bad.validate(&designs, 1_000.0).unwrap_err();
+            let refusal = bad.validate(&designs, 1_000.0).unwrap_err().to_string();
             assert!(refusal.contains("does not hail with"), "{refusal}");
         }
     }

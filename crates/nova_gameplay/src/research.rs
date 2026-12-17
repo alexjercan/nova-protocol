@@ -31,8 +31,8 @@ use crate::{
 pub mod prelude {
     pub use super::{
         research_queue_adds, research_queue_cancel, research_queue_fault, research_queue_move,
-        research_tree_faults, GameResearchTree, PlayerResearch, ResearchCostLine,
-        ResearchEffectType, ResearchFault, ResearchMoveType, ResearchNodeDesign,
+        research_tree_faults, GameResearchTree, HeldResearchFault, PlayerResearch,
+        ResearchCostLine, ResearchEffectType, ResearchFault, ResearchMoveType, ResearchNodeDesign,
         ResearchNodeDesignId, ResearchNodePlace, ResearchSettle, ResearchStatType,
         ResearchUnlockRefusalType, SectionFitRefusalType, SectionFitting, StationResearch,
     };
@@ -426,18 +426,17 @@ impl GameResearchTree {
     }
 
     /// The first fault of `set` against the tree: a node the tree does not
-    /// hold, or a node whose need the set lacks.
-    pub fn set_fault(&self, set: &BTreeSet<ResearchNodeDesignId>) -> Option<String> {
+    /// hold ([`HeldResearchFault::Unknown`]), or a node whose need the set
+    /// lacks.
+    pub fn set_fault(&self, set: &BTreeSet<ResearchNodeDesignId>) -> Option<HeldResearchFault> {
         for id in set {
             let Some(node) = self.get(id) else {
-                return Some(format!(
-                    "names the research node '{id}', which is not in the tree"
-                ));
+                return Some(HeldResearchFault::Unknown(id.clone()));
             };
             if let Some(need) = node.needs.iter().find(|need| !set.contains(*need)) {
-                return Some(format!(
+                return Some(HeldResearchFault::Invalid(format!(
                     "holds the research node '{id}' without '{need}', which it needs"
-                ));
+                )));
             }
         }
         None
@@ -1069,8 +1068,10 @@ impl PlayerResearch {
         }
     }
 
-    /// The first fault of this research against `tree`: a grant of an
-    /// unknown or done node; a done set with an unknown node, a node whose
+    /// The first fault of this research against `tree`. A node the tree does
+    /// not hold, granted, done, levelled, queued or in progress, is
+    /// [`HeldResearchFault::Unknown`]. Every other fault is
+    /// [`HeldResearchFault::Invalid`]: a grant of a done node; a done set with an unknown node, a node whose
     /// need is neither done nor granted, or no root; levels of a node that
     /// is not done or does not repeat, a level count of 0 or a level whose
     /// costs do not fit a `u32`; a queue [`research_queue_fault`] refuses
@@ -1080,26 +1081,23 @@ impl PlayerResearch {
     /// line's target, or every line already complete; banked timers for a
     /// missing head, an unknown cost item, or non-finite/negative values; or
     /// a settle second that is not finite and non-negative.
-    pub fn fault(&self, tree: &GameResearchTree) -> Option<String> {
+    pub fn fault(&self, tree: &GameResearchTree) -> Option<HeldResearchFault> {
+        let invalid = |fault: String| Some(HeldResearchFault::Invalid(fault));
         for id in &self.granted {
             if !tree.contains(id) {
-                return Some(format!(
-                    "grants the research node '{id}', which is not in the tree"
-                ));
+                return Some(HeldResearchFault::Unknown(id.clone()));
             }
             if self.done.contains(id) {
-                return Some(format!("grants the research node '{id}', which is done"));
+                return invalid(format!("grants the research node '{id}', which is done"));
             }
         }
         let held = self.held();
         for id in &self.done {
             let Some(node) = tree.get(id) else {
-                return Some(format!(
-                    "names the research node '{id}', which is not in the tree"
-                ));
+                return Some(HeldResearchFault::Unknown(id.clone()));
             };
             if let Some(need) = node.needs.iter().find(|need| !held.contains(*need)) {
-                return Some(format!(
+                return invalid(format!(
                     "holds the research node '{id}' without '{need}', which it needs"
                 ));
             }
@@ -1108,26 +1106,22 @@ impl PlayerResearch {
             .starting_nodes()
             .find(|root| !self.done.contains(&root.id))
         {
-            return Some(format!("holds no research root '{}'", root.id));
+            return invalid(format!("holds no research root '{}'", root.id));
         }
         for (id, levels) in &self.levels {
             match tree.get(id) {
-                None => {
-                    return Some(format!(
-                        "keeps levels of the research node '{id}', which is not in the tree"
-                    ));
-                }
+                None => return Some(HeldResearchFault::Unknown(id.clone())),
                 Some(node) if !node.repeats => {
-                    return Some(format!("keeps levels of '{id}', which does not repeat"));
+                    return invalid(format!("keeps levels of '{id}', which does not repeat"));
                 }
                 Some(_) if !self.done.contains(id) => {
-                    return Some(format!("keeps levels of '{id}', which is not done"));
+                    return invalid(format!("keeps levels of '{id}', which is not done"));
                 }
-                Some(_) if *levels == 0 => return Some(format!("keeps 0 levels of '{id}'")),
+                Some(_) if *levels == 0 => return invalid(format!("keeps 0 levels of '{id}'")),
                 Some(node)
                     if levels.checked_add(1).is_none() || node.costs_at(*levels).is_none() =>
                 {
-                    return Some(format!(
+                    return invalid(format!(
                         "keeps {levels} levels of '{id}'; its level's costs do not fit"
                     ));
                 }
@@ -1138,7 +1132,7 @@ impl PlayerResearch {
             return Some(fault);
         }
         if let Some(id) = self.queue.iter().find(|id| self.granted.contains(*id)) {
-            return Some(format!(
+            return invalid(format!(
                 "queues the research node '{id}', which it is granted"
             ));
         }
@@ -1147,32 +1141,30 @@ impl PlayerResearch {
             .iter()
             .find(|id| self.next_costs(tree, id).is_none())
         {
-            return Some(format!(
+            return invalid(format!(
                 "queues the research node '{id}', whose next level's costs do not fit"
             ));
         }
         for (node, lines) in &self.progress {
             let Some(design) = tree.get(node) else {
-                return Some(format!(
-                    "keeps progress of the research node '{node}', which is not in the tree"
-                ));
+                return Some(HeldResearchFault::Unknown(node.clone()));
             };
             if held.contains(node) && !self.researchable_again(node, design) {
-                return Some(format!("keeps progress of '{node}', which it holds"));
+                return invalid(format!("keeps progress of '{node}', which it holds"));
             }
             let Some(targets) = self.next_costs(tree, node) else {
-                return Some(format!(
+                return invalid(format!(
                     "keeps progress of '{node}'; its next level's costs do not fit"
                 ));
             };
             for (item, count) in lines {
                 let Some(line) = targets.iter().find(|line| &line.item == item) else {
-                    return Some(format!(
+                    return invalid(format!(
                         "keeps progress of '{node}' for '{item}', which it does not spend"
                     ));
                 };
                 if *count > line.count {
-                    return Some(format!(
+                    return invalid(format!(
                         "keeps {count} of '{item}' for '{node}', whose next level takes {}",
                         line.count
                     ));
@@ -1183,34 +1175,34 @@ impl PlayerResearch {
                     .iter()
                     .all(|line| lines.get(&line.item).copied().unwrap_or(0) >= line.count)
             {
-                return Some(format!(
+                return invalid(format!(
                     "keeps completed progress for '{node}', which is not yet finished"
                 ));
             }
         }
         if !self.head_banked.is_empty() {
             let Some(head) = self.queue.first() else {
-                return Some("banks research time with an empty queue".to_string());
+                return invalid("banks research time with an empty queue".to_string());
             };
             let Some(targets) = self.next_costs(tree, head) else {
-                return Some(format!(
+                return invalid(format!(
                     "banks research time for '{head}', whose next level's costs do not fit"
                 ));
             };
             for (item, banked) in &self.head_banked {
                 if !targets.iter().any(|line| &line.item == item) {
-                    return Some(format!(
+                    return invalid(format!(
                         "banks research time for '{item}', which '{head}' does not spend"
                     ));
                 }
                 if !(banked.is_finite() && *banked >= 0.0) {
-                    return Some(format!("banks {banked} s of research for '{item}'"));
+                    return invalid(format!("banks {banked} s of research for '{item}'"));
                 }
             }
         }
         let settled = self.settled_at;
         if !(settled.is_finite() && settled >= 0.0) {
-            return Some(format!("settled at {settled} s of play"));
+            return invalid(format!("settled at {settled} s of play"));
         }
         None
     }
@@ -1506,37 +1498,62 @@ pub fn research_queue_move(
 }
 
 /// The first fault of a research `queue` at a station that holds `done`:
-/// a node the tree does not hold, a done node that does not repeat, a node
-/// listed twice, or a node ahead of a prerequisite that is neither done nor
-/// ahead of it.
+/// a node the tree does not hold ([`HeldResearchFault::Unknown`]), a done
+/// node that does not repeat, a node listed twice, or a node ahead of a
+/// prerequisite that is neither done nor ahead of it.
 pub fn research_queue_fault(
     tree: &GameResearchTree,
     done: &BTreeSet<ResearchNodeDesignId>,
     queue: &[ResearchNodeDesignId],
-) -> Option<String> {
+) -> Option<HeldResearchFault> {
+    let invalid = |fault: String| Some(HeldResearchFault::Invalid(fault));
     for (at, id) in queue.iter().enumerate() {
         let Some(node) = tree.get(id) else {
-            return Some(format!(
-                "queues the research node '{id}', which is not in the tree"
-            ));
+            return Some(HeldResearchFault::Unknown(id.clone()));
         };
         if done.contains(id) && !node.repeats {
-            return Some(format!("queues the research node '{id}', which it holds"));
+            return invalid(format!("queues the research node '{id}', which it holds"));
         }
         if queue[..at].contains(id) {
-            return Some(format!("queues the research node '{id}' twice"));
+            return invalid(format!("queues the research node '{id}' twice"));
         }
         if let Some(need) = node
             .needs
             .iter()
             .find(|need| !done.contains(*need) && !queue[..at].contains(*need))
         {
-            return Some(format!(
+            return invalid(format!(
                 "queues the research node '{id}' ahead of '{need}', which it needs"
             ));
         }
     }
     None
+}
+
+/// Why held research does not fit the tree: a station's set, or the
+/// player's grants, done set, levels, queue or progress. A save refuses an
+/// [`Self::Unknown`] node as a missing reference and anything else as a
+/// record no session wrote.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum HeldResearchFault {
+    /// It names a node the tree does not hold.
+    Unknown(ResearchNodeDesignId),
+    /// The tree holds every node it names, but its rules refuse it.
+    Invalid(String),
+}
+
+impl fmt::Display for HeldResearchFault {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Unknown(id) => {
+                write!(
+                    f,
+                    "names the research node '{id}', which is not in the tree"
+                )
+            }
+            Self::Invalid(fault) => f.write_str(fault),
+        }
+    }
 }
 
 /// One fault of the merged research tree, with what set it: the merge

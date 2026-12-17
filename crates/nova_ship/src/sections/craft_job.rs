@@ -53,8 +53,35 @@ use super::prelude::{DockedShip, DockingConnection};
 pub mod prelude {
     pub use super::{
         advance_ship_craft_queues, CraftJobCancelRequest, CraftJobEndType, CraftJobEnded,
-        CraftJobSystems, CraftQueueStep, CraftStations, ShipCraftQueue,
+        CraftJobSystems, CraftQueueFault, CraftQueueStep, CraftStations, ShipCraftQueue,
     };
+}
+
+/// One way a saved [`ShipCraftQueue`] breaks the rules a craft and the tick
+/// keep ([`ShipCraftQueue::faults`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum CraftQueueFault {
+    /// A step names a recipe the catalog lacks. A save refuses it as a
+    /// missing reference.
+    UnknownRecipe {
+        /// The step's id.
+        step: u32,
+        /// The recipe it names.
+        recipe: RecipeDesignId,
+    },
+    /// Any other rule broken: a queue no session wrote.
+    Invalid(String),
+}
+
+impl std::fmt::Display for CraftQueueFault {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::UnknownRecipe { step, recipe } => {
+                write!(f, "craft step {step} names unknown recipe '{recipe}'")
+            }
+            Self::Invalid(fault) => f.write_str(fault),
+        }
+    }
 }
 
 /// One queued step: `queued` batches of `recipe`.
@@ -245,60 +272,68 @@ impl ShipCraftQueue {
     /// step queued after the steps that feed it and taking their output,
     /// held items that are inputs, enough held and owed input for every
     /// unfinished batch, and a job label only on a top step. A free
-    /// ship-mode step is never read as a paid station step.
-    pub fn faults(&self, recipes: &GameRecipes, ship: &BTreeSet<RecipeDesignId>) -> Vec<String> {
+    /// ship-mode step is never read as a paid station step. An unknown
+    /// recipe is [`CraftQueueFault::UnknownRecipe`]; every other rule is
+    /// [`CraftQueueFault::Invalid`].
+    pub fn faults(
+        &self,
+        recipes: &GameRecipes,
+        ship: &BTreeSet<RecipeDesignId>,
+    ) -> Vec<CraftQueueFault> {
         let mut faults = Vec::new();
         if self.steps.is_empty() {
-            faults.push("craft queue holds no step".to_string());
+            faults.push(CraftQueueFault::Invalid(
+                "craft queue holds no step".to_string(),
+            ));
         }
         let mut seen = BTreeSet::new();
         for (index, step) in self.steps.iter().enumerate() {
             let id = step.id;
             if !seen.insert(id) || id >= self.next_id {
-                faults.push(format!(
+                faults.push(CraftQueueFault::Invalid(format!(
                     "craft step {id} repeats or is not below next id {}",
                     self.next_id
-                ));
+                )));
             }
             let Some(recipe) = recipes.get(&step.recipe) else {
-                faults.push(format!(
-                    "craft step {id} names unknown recipe '{}'",
-                    step.recipe
-                ));
+                faults.push(CraftQueueFault::UnknownRecipe {
+                    step: id,
+                    recipe: step.recipe.clone(),
+                });
                 continue;
             };
             if recipe.item_output().is_none() {
-                faults.push(format!(
+                faults.push(CraftQueueFault::Invalid(format!(
                     "craft step {id} names section recipe '{}'",
                     step.recipe
-                ));
+                )));
                 continue;
             }
             if step.mode == CraftModeType::Ship && !ship.contains(&step.recipe) {
-                faults.push(format!(
+                faults.push(CraftQueueFault::Invalid(format!(
                     "craft step {id} runs '{}' on the ship, which the player's research does \
                      not open on board",
                     step.recipe
-                ));
+                )));
             }
             if step.queued == 0 || step.queued > CRAFT_BATCHES_MAX || step.done >= step.queued {
-                faults.push(format!(
+                faults.push(CraftQueueFault::Invalid(format!(
                     "craft step {id} has {} of {} batches done",
                     step.done, step.queued
-                ));
+                )));
             }
             if !(0.0..=recipe.batch_secs()).contains(&step.elapsed_secs) {
-                faults.push(format!(
+                faults.push(CraftQueueFault::Invalid(format!(
                     "craft step {id} has {} s run of a {} s batch",
                     step.elapsed_secs,
                     recipe.batch_secs()
-                ));
+                )));
             }
             if step.job.is_some() && !step.is_top() {
-                faults.push(format!(
+                faults.push(CraftQueueFault::Invalid(format!(
                     "craft step {id} feeds another step but carries job label '{}'",
                     step.job.as_deref().unwrap_or_default()
-                ));
+                )));
             }
             for taker in step.feeds.keys() {
                 let later = self.steps[index + 1..].iter().find(|p| p.id == *taker);
@@ -308,11 +343,11 @@ impl ShipCraftQueue {
                             .inputs
                             .iter()
                             .any(|(item, _)| item == recipe.output_item()) => {}
-                    _ => faults.push(format!(
+                    _ => faults.push(CraftQueueFault::Invalid(format!(
                         "craft step {id} feeds step {taker}, which is not a later step taking \
                          '{}'",
                         recipe.output_item()
-                    )),
+                    ))),
                 }
             }
             let left = step.queued.saturating_sub(step.done);
@@ -332,18 +367,18 @@ impl ShipCraftQueue {
                     .sum();
                 let held = u64::from(step.held.get(item).copied().unwrap_or(0));
                 if held + owed < need {
-                    faults.push(format!(
+                    faults.push(CraftQueueFault::Invalid(format!(
                         "craft step {id} holds {held} and is owed {owed} of '{item}' but its \
                          batches take {need}"
-                    ));
+                    )));
                 }
             }
             for item in step.held.keys() {
                 if !recipe.inputs.iter().any(|(input, _)| input == item) {
-                    faults.push(format!(
+                    faults.push(CraftQueueFault::Invalid(format!(
                         "craft step {id} holds '{item}', which recipe '{}' does not take",
                         step.recipe
-                    ));
+                    )));
                 }
             }
         }
@@ -1287,7 +1322,10 @@ mod tests {
         }
         let queued = queue(&app, ship).unwrap().clone();
         assert_eq!(queued.steps.len(), 14);
-        assert_eq!(queued.faults(&recipes(), &aboard()), Vec::<String>::new());
+        assert_eq!(
+            queued.faults(&recipes(), &aboard()),
+            Vec::<CraftQueueFault>::new()
+        );
         for _ in 0..28 {
             app.update();
         }
@@ -1298,14 +1336,17 @@ mod tests {
     /// The save check's rules: a queue a craft pushed passes; one whose step
     /// holds too little, feeds no later step or repeats an id fails, and so
     /// do its ship-mode steps when the research no longer opens them on
-    /// board.
+    /// board. A step whose recipe the catalog lacks is an unknown recipe.
     #[test]
     fn a_queue_a_make_could_not_push_has_faults() {
         let (mut app, ship) = craft_app(8.0, 1_000_000, &[("base/IronOre", 4)]);
         make(&mut app, ship, "base/panel", 1);
         let recipes = recipes();
         let good = queue(&app, ship).unwrap().clone();
-        assert_eq!(good.faults(&recipes, &aboard()), Vec::<String>::new());
+        assert_eq!(
+            good.faults(&recipes, &aboard()),
+            Vec::<CraftQueueFault>::new()
+        );
         assert_eq!(good.faults(&recipes, &BTreeSet::new()).len(), 2);
         let mut short = good.clone();
         short.steps[0].held.clear();
@@ -1313,6 +1354,14 @@ mod tests {
         let mut orphan = good.clone();
         orphan.steps.swap(0, 1);
         assert!(!orphan.faults(&recipes, &aboard()).is_empty());
+        let mut lost = good.clone();
+        lost.steps[0].recipe = "lost/recipe".into();
+        assert!(lost
+            .faults(&recipes, &aboard())
+            .contains(&CraftQueueFault::UnknownRecipe {
+                step: lost.steps[0].id,
+                recipe: "lost/recipe".into(),
+            }));
         let mut twin = good;
         twin.steps[1].id = 0;
         assert!(!twin.faults(&recipes, &aboard()).is_empty());

@@ -941,17 +941,26 @@ pub(crate) fn snapshot_world(world: &mut World) {
                 .and_then(|()| check_saved_assignments(&state))
                 .and_then(|()| check_saved_ledgers(&state))
                 .and_then(|()| state.relations.validate(state.clock.play_seconds))
-                .and_then(|()| state.goal.validate(&goal_steps, state.clock.play_seconds))
+                .and_then(|()| {
+                    state
+                        .goal
+                        .validate(&goal_steps, state.clock.play_seconds)
+                        .map_err(|fault| fault.to_string())
+                })
                 .and_then(|()| {
                     state
                         .encounters
                         .validate(&encounter_designs, state.clock.play_seconds)
+                        .map_err(|fault| fault.to_string())
                 })
                 .and_then(|()| check_saved_encounters(&state))
                 .and_then(|()| check_saved_fleet(&state))
                 .and_then(|()| check_saved_controls(&state))
                 .and_then(|()| check_saved_items(&state, &items).map_err(|fault| fault.to_string()))
-                .and_then(|()| check_saved_research(&state, &research, &grants))
+                .and_then(|()| {
+                    check_saved_research(&state, &research, &grants)
+                        .map_err(|fault| fault.to_string())
+                })
                 .and_then(|()| check_saved_stock(&state, &items))
                 .and_then(|()| check_saved_rcs(&state, &designs))
                 .and_then(|()| {
