@@ -187,20 +187,16 @@ const FIXTURE_TIMER_SECS: f64 = 60.0;
 #[cfg(feature = "debug")]
 const FIXTURE_MARK_LABEL: &str = "FIXTURE";
 
-/// The fixture's once handlers, by index in `resume_fixture`'s event list:
-/// `OnStart`, the self-counting `OnUpdate` and the timer-starting `OnUpdate`
-/// fire in the create phase.
+/// The fixture's once handlers that fire in the create phase, by id in the
+/// order a save lists them: the self-counting `OnUpdate`, the open world's
+/// `OnStart` and the timer-starting `OnUpdate`.
 #[cfg(feature = "debug")]
-const SPENT_BY_THE_LEAVE: [usize; 3] = [0, 7, 9];
+const SPENT_BY_THE_LEAVE: [&str; 3] = ["count_once", "start", "start_fixture_timer"];
 
-/// The index of the `OnTimerEnd` handler, spent only once the timer ends.
+/// The id of the `OnTimerEnd` handler, spent only once the timer ends. The
+/// once `OnResume` handler is never spent: the next resume needs it.
 #[cfg(feature = "debug")]
-const TIMER_END_HANDLER: usize = 8;
-
-/// The index of the once `OnResume` handler: spent in the load phase's live
-/// record once it fires, never listed by a save (the next resume needs it).
-#[cfg(feature = "debug")]
-const ON_RESUME_HANDLER: usize = 1;
+const TIMER_END_HANDLER: &str = "fixture_timer_end";
 
 /// The variable the create phase raises to make the scenario start its
 /// timer: the lint wants the `TimerStart` authored beside the `Timer` filter.
@@ -394,9 +390,10 @@ fn register_fixture_scenario(mut scenarios: ResMut<GameScenarios>) {
         .iter_mut()
         .find(|event| event.name == EventConfig::OnStart)
         .expect("world_resume: the open world opens with OnStart");
-    assert!(
+    assert_eq!(
         start.once,
-        "world_resume: the open world's OnStart is a once handler"
+        Some("start".into()),
+        "world_resume: the open world's OnStart is the once handler `start`"
     );
     start.actions.extend([
         set_number("fixture_var", 42.0),
@@ -408,16 +405,11 @@ fn register_fixture_scenario(mut scenarios: ResMut<GameScenarios>) {
             "Fixture: survive the leave",
         )),
     ]);
-    assert_eq!(
-        scenario.events.len(),
-        SPENT_BY_THE_LEAVE[1],
-        "world_resume: the open world's event list grew; re-pin the fixture handler indexes"
-    );
     scenario.events.push(ScenarioEventConfig {
         label: Some("count once".to_string()),
         position: None,
         name: EventConfig::OnUpdate,
-        once: true,
+        once: Some("count_once".into()),
         filters: vec![],
         actions: vec![EventActionConfig::VariableSet(VariableSetActionConfig {
             key: "once_count".to_string(),
@@ -431,7 +423,7 @@ fn register_fixture_scenario(mut scenarios: ResMut<GameScenarios>) {
         label: Some("the fixture timer ends".to_string()),
         position: None,
         name: EventConfig::OnTimerEnd,
-        once: true,
+        once: Some(TIMER_END_HANDLER.into()),
         filters: vec![EventFilterConfig::Timer(TimerFilterConfig {
             key: FIXTURE_TIMER_KEY.to_string(),
         })],
@@ -442,12 +434,11 @@ fn register_fixture_scenario(mut scenarios: ResMut<GameScenarios>) {
             set_number("timer_ended", 1.0),
         ],
     });
-    assert_eq!(scenario.events.len(), TIMER_END_HANDLER + 1);
     scenario.events.push(ScenarioEventConfig {
         label: Some("start the fixture timer".to_string()),
         position: None,
         name: EventConfig::OnUpdate,
-        once: true,
+        once: Some("start_fixture_timer".into()),
         filters: vec![EventFilterConfig::Expression(ExpressionFilterConfig(
             VariableConditionNode::new_equals(
                 VariableExpressionNode::new_term(VariableTermNode::new_factor(
@@ -461,7 +452,6 @@ fn register_fixture_scenario(mut scenarios: ResMut<GameScenarios>) {
             seconds: number(FIXTURE_TIMER_SECS),
         })],
     });
-    assert_eq!(scenario.events.len(), SPENT_BY_THE_LEAVE[2] + 1);
     scenarios.insert(FIXTURE_SCENARIO_ID.to_string(), scenario);
 }
 
@@ -555,7 +545,7 @@ fn record_saved_scenario(world: &World, saved: &SavedScenario) -> serde_json::Va
     );
     assert_eq!(
         saved.spent_handlers,
-        SPENT_BY_THE_LEAVE.to_vec(),
+        SPENT_BY_THE_LEAVE.map(HandlerDesignId::from).to_vec(),
         "world_resume: the leave save lists the once handlers that fired"
     );
     assert_eq!(
@@ -630,25 +620,24 @@ fn assert_resumed_scenario(world: &mut World, saved: &serde_json::Value) {
     assert_eq!(current.as_deref(), Some(FIXTURE_SCENARIO_ID));
 
     let spent = world.resource::<SpentHandlers>().0.clone();
-    let mut expected_spent: std::collections::BTreeSet<usize> =
-        SPENT_BY_THE_LEAVE.into_iter().collect();
-    expected_spent.insert(ON_RESUME_HANDLER);
+    let expected_spent: std::collections::BTreeSet<HandlerDesignId> =
+        SPENT_BY_THE_LEAVE.map(HandlerDesignId::from).into();
     assert_eq!(
         spent, expected_spent,
-        "world_resume load: the spent record is the save's plus the OnResume handler that just \
-         fired"
+        "world_resume load: the spent record is the save's; the OnResume handler that just fired \
+         is never recorded"
     );
-    let rebuilt: std::collections::BTreeSet<usize> = world
-        .query::<&ScenarioHandlerIndex>()
+    let rebuilt: std::collections::BTreeSet<HandlerDesignId> = world
+        .query::<&ScenarioHandlerId>()
         .iter(world)
-        .map(|index| index.0)
+        .map(|id| id.0.clone())
         .collect();
     assert!(
         rebuilt.is_disjoint(&spent),
         "world_resume load: a spent handler was rebuilt: rebuilt {rebuilt:?}, spent {spent:?}"
     );
     assert!(
-        rebuilt.contains(&TIMER_END_HANDLER),
+        rebuilt.contains(&HandlerDesignId::from(TIMER_END_HANDLER)),
         "world_resume load: the unspent OnTimerEnd handler is live: {rebuilt:?}"
     );
 
@@ -766,7 +755,7 @@ fn assert_timer_end_handled(world: &mut World) {
     );
     let spent = world.resource::<SpentHandlers>().0.clone();
     assert!(
-        spent.contains(&TIMER_END_HANDLER),
+        spent.contains(&HandlerDesignId::from(TIMER_END_HANDLER)),
         "world_resume load: the OnTimerEnd handler retired into the spent record: {spent:?}"
     );
     info!(
@@ -1303,25 +1292,13 @@ fn fixture_transients_expired() -> std::sync::Arc<nova_protocol::nova_debug::har
 fn record_transient_fixture_state(world: &mut World) -> serde_json::Value {
     let root = nova_assets::storage::worlds_root()
         .expect("world_resume: the sandboxed CONFIG_ROOT must give a worlds root");
-    let (_folder, _lock, header, state) = open_world(
-        &root,
-        WORLD_SLUG,
-        world.resource::<LoadedSectionPacks>(),
-        world.resource::<GameStartRoles>(),
-        world.resource::<GameItems>(),
-        &RegisteredScenarios::of(world),
-        world.resource::<GameShipDesigns>(),
-        world.resource::<GameRecipes>(),
-        world.resource::<GameNovaWorld>().item_use_rules(),
-        world.resource::<GameEncounters>(),
-        world.resource::<GameResearchTree>(),
-    )
-    .unwrap_or_else(|e| {
-        panic!(
-            "world_resume: cannot open the just-saved '{WORLD_SLUG}' to read its leave save's \
+    let (_folder, _lock, header, state) = open_world(&root, WORLD_SLUG, &SaveContent::of(world))
+        .unwrap_or_else(|e| {
+            panic!(
+                "world_resume: cannot open the just-saved '{WORLD_SLUG}' to read its leave save's \
                  transients: {e}"
-        )
-    });
+            )
+        });
     // _lock drops at the end of this function, well before the load phase is
     // spawned as its own process, so it never contends with the real Load's
     // own lock on the same folder.

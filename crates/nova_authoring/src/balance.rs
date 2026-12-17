@@ -833,7 +833,7 @@ mod tests {
             label: None,
             position: None,
             name: EventConfig::OnStart,
-            once: false,
+            once: None,
             filters: vec![],
             actions,
         }
@@ -1036,7 +1036,7 @@ mod tests {
             label: None,
             position: None,
             name: EventConfig::OnUpdate,
-            once: false,
+            once: None,
             filters: vec![],
             actions: vec![
                 spawn_at(
@@ -1087,7 +1087,7 @@ mod tests {
                 label: None,
                 position: None,
                 name: EventConfig::OnUpdate,
-                once: false,
+                once: None,
                 filters: vec![],
                 actions: vec![spawn_at(
                     "approacher",

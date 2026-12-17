@@ -471,7 +471,7 @@ pub(crate) fn mass_pair(used: u64, capacity: u64) -> (String, String) {
 
 /// Grams as tonnes to the tenth, a whole tonne bare: `1.2`, `2`.
 pub(crate) fn tonnes(grams: u64) -> String {
-    let tenths = (grams + 50_000) / 100_000;
+    let tenths = grams / 100_000 + u64::from(grams % 100_000 >= 50_000);
     match tenths % 10 {
         0 => (tenths / 10).to_string(),
         tenth => format!("{}.{tenth}", tenths / 10),
@@ -837,9 +837,7 @@ impl ShipsReads<'_, '_> {
     fn hull_of(&self, ship: &LiveShip<'_>) -> (HullText, u64, u64, Option<f32>) {
         let (_, _, _, _, hold, design, health, _, style) = ship;
         let (cargo_g, capacity_g) = match (hold, self.items.as_deref()) {
-            (Some(hold), Some(items)) => {
-                (u64::from(hold.used_g(items)), u64::from(hold.capacity_g()))
-            }
+            (Some(hold), Some(items)) => (hold.used_g(items), u64::from(hold.capacity_g())),
             (Some(hold), None) => (0, u64::from(hold.capacity_g())),
             _ => (0, 0),
         };
@@ -1158,7 +1156,7 @@ impl ShipsReads<'_, '_> {
                 ship.assignment().map(|assignment| assignment.run.clone()),
                 self.items
                     .as_deref()
-                    .map_or(0, |items| u64::from(ship.inventory().used_g(items))),
+                    .map_or(0, |items| ship.inventory().used_g(items)),
                 u64::from(ship.inventory().capacity_g()),
                 if busy {
                     "On run"

@@ -22,16 +22,20 @@ pub mod prelude {
 pub struct RefurbishmentJob {
     /// Stable identities of the two hulls and their ports.
     pub dock: RefurbishmentDock,
-    /// The work and parts as quoted, not a mutable order for a different fit.
+    /// The work and parts accepted at the start. Completion debits these
+    /// parts; a later quote for the same hull does not change them.
     pub fit: RefurbishmentFit,
+    /// Game seconds of work accepted at the start. A later work rate does
+    /// not change it.
+    pub total: f64,
     /// Remaining game seconds, with no elapsed time while unloaded.
     pub remaining: f64,
 }
 
 impl RefurbishmentJob {
-    /// Share of the agreed work complete, using the same remainder as Save/Load.
+    /// Share of the accepted work complete, using the same remainder as Save/Load.
     pub fn progress(&self) -> f32 {
-        (1.0 - self.remaining / self.fit.seconds()).clamp(0.0, 1.0) as f32
+        (1.0 - self.remaining / self.total).clamp(0.0, 1.0) as f32
     }
 }
 
@@ -82,7 +86,9 @@ impl RefurbishmentFit {
         self.parts.values().sum()
     }
 
-    /// Game seconds of work. A valid plan always debits at least one unit.
+    /// Game seconds of new work for this fit at the current rate. A valid
+    /// plan always debits at least one unit. Running work keeps
+    /// [`RefurbishmentJob::total`].
     pub fn seconds(&self) -> f64 {
         REFURBISHMENT_SECONDS_PER_UNIT * f64::from(self.units())
     }

@@ -627,7 +627,7 @@ fn gallery(game_assets: &GameAssets, sections: &GameSections) -> ScenarioConfig 
             label: None,
             position: None,
             name: EventConfig::OnStart,
-            once: false,
+            once: None,
             filters: vec![],
             actions: [
                 ships,

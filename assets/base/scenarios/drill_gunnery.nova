@@ -4,7 +4,7 @@ scenario base/drill_gunnery {
   role = lesson
   cubemap = "self://textures/cubemap.png"
   world = void(interface = [map, hull, inventory])
-  on OnStart once {
+  on OnStart once start {
     spawn_scenario_object(
       base = { id = "trainer", name = "Your ship", position = (0, 0, 0), rotation = (0, 0, 0, 1) },
       kind = spaceship(
@@ -392,7 +392,7 @@ scenario base/drill_gunnery {
       text = "Five unarmed targets are on the range, and none of them shoot back. Find Target 1 with the radar, raise your weapons, and destroy it.",
     )
   }
-  on OnTravelLockStart once {
+  on OnTravelLockStart once target_1_travel_lock_nudge {
     filter entity(id = "target_1", other_id = "trainer"),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(1))))))
     narrative_cue(
@@ -400,7 +400,7 @@ scenario base/drill_gunnery {
       text = "That white lock is the travel lock and it does not feed the guns. Raise your weapons and take the lock again.",
     )
   }
-  on OnCombatLockStart once {
+  on OnCombatLockStart once target_1_combat_locked {
     filter entity(id = "target_1", other_id = "trainer"),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(1))))))
     variable_set(key = "beat", expression = term(factor(literal(number(2)))))
@@ -410,7 +410,7 @@ scenario base/drill_gunnery {
       text = "That red lock is the weapon lock. Raise your weapons and scroll the wheel to step the lock onto one section, such as a drive or a turret.",
     )
   }
-  on OnDestroyed once {
+  on OnDestroyed once target_1_down {
     filter entity(id = "target_1"),
            expression(less_than(term(factor(name("beat"))), term(factor(literal(number(90))))))
     objective_complete(id = "target")
@@ -429,13 +429,13 @@ scenario base/drill_gunnery {
       ],
     )
   }
-  on OnDestroyed once {
+  on OnDestroyed once trainer_destroyed {
     filter entity(id = "trainer"),
            expression(less_than(term(factor(name("beat"))), term(factor(literal(number(90))))))
     outcome(kind = defeat, message = "Your ship was destroyed. Starting again.")
     next_scenario(scenario_id = "base/drill_gunnery", linger = true)
   }
-  on OnNeutralized once {
+  on OnNeutralized once trainer_neutralized {
     filter entity(id = "trainer"),
            expression(less_than(term(factor(name("beat"))), term(factor(literal(number(90))))))
     outcome(kind = defeat, message = "Your ship was destroyed. Starting again.")

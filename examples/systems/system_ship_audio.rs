@@ -329,7 +329,7 @@ fn audio_range(game_assets: &GameAssets, sections: &GameSections) -> ScenarioCon
             label: None,
             position: None,
             name: EventConfig::OnStart,
-            once: false,
+            once: None,
             filters: vec![],
             actions: start_actions,
         }],

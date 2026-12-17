@@ -1251,9 +1251,9 @@ fn mixed_item_use_handlers_keep_order_omissions_and_digest_through_the_editor() 
     let id = "editor_item_use";
     let manifest = br#"(content: ["mixed.nova"], meta: (name: "Mixed", version: "0.1.0"))"#;
     let source = r#"
-item item_use/kit { name = "Kit", description = "Repair stock", category = repair, mass_g = 100 }
-item item_use/patch { name = "Patch", description = "Repair stock", category = repair, mass_g = 100 }
-on OnItemUsed once {
+item item_use/kit { name = "Kit", description = "Repair stock", category = repair, mass_g = 100, target_price_cr = 10 }
+item item_use/patch { name = "Patch", description = "Repair stock", category = repair, mass_g = 100, target_price_cr = 10 }
+on OnItemUsed once item_use/first_patch {
   filter item(id = item_use/kit)
   narrative_cue(text = "Patched.")
 }
@@ -1286,7 +1286,13 @@ on OnItemUsed {
         assert!(quarantine.disabled.is_empty(), "{:?}", quarantine.disabled);
         let nova = game.world().resource::<GameNovaWorld>();
         let ordered = &nova.global_events[nova.global_events.len() - 3..];
-        assert!(ordered[0].once);
+        assert_eq!(
+            ordered[0]
+                .once
+                .as_ref()
+                .map(nova_lang::ast::SlashId::as_str),
+            Some("item_use/first_patch")
+        );
         assert_eq!(
             ordered[1].item_use_repair().unwrap().0.as_str(),
             "item_use/kit"
@@ -1722,7 +1728,7 @@ fn with_a_layout(project: &ModProject) -> ModProject {
                 label: None,
                 position: None,
                 name: EventConfig::OnStart,
-                once: false,
+                once: None,
                 filters: vec![],
                 actions: spawns,
             },

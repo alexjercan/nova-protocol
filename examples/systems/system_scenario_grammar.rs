@@ -342,7 +342,7 @@ fn showcase(game_assets: &GameAssets, sections: &GameSections) -> ScenarioConfig
             label: None,
             position: None,
             name: EventConfig::OnStart,
-            once: false,
+            once: None,
             filters: vec![],
             actions: start_actions,
         },
@@ -350,7 +350,7 @@ fn showcase(game_assets: &GameAssets, sections: &GameSections) -> ScenarioConfig
             label: None,
             position: None,
             name: EventConfig::OnTimerEnd,
-            once: true,
+            once: Some("timer_end".into()),
             filters: vec![EventFilterConfig::Timer(TimerFilterConfig {
                 key: "grammar_delay".to_string(),
             })],
@@ -362,7 +362,7 @@ fn showcase(game_assets: &GameAssets, sections: &GameSections) -> ScenarioConfig
             label: None,
             position: None,
             name: EventConfig::OnDestroyed,
-            once: false,
+            once: None,
             filters: vec![EventFilterConfig::Entity(EntityFilterConfig {
                 id: None,
                 type_name: Some("asteroid".to_string()),
@@ -378,7 +378,7 @@ fn showcase(game_assets: &GameAssets, sections: &GameSections) -> ScenarioConfig
             label: None,
             position: None,
             name: EventConfig::OnDestroyed,
-            once: true,
+            once: Some("destroyed".into()),
             filters: vec![EventFilterConfig::Expression(ExpressionFilterConfig(
                 VariableConditionNode::new_greater_than(
                     variable("rocks_destroyed"),
@@ -393,7 +393,7 @@ fn showcase(game_assets: &GameAssets, sections: &GameSections) -> ScenarioConfig
             label: None,
             position: None,
             name: EventConfig::OnUpdate,
-            once: true,
+            once: Some("update".into()),
             filters: vec![EventFilterConfig::Expression(ExpressionFilterConfig(
                 VariableConditionNode::new_equals(variable("beat"), number(2.0)),
             ))],
@@ -408,7 +408,7 @@ fn showcase(game_assets: &GameAssets, sections: &GameSections) -> ScenarioConfig
             label: None,
             position: None,
             name: EventConfig::OnUpdate,
-            once: false,
+            once: None,
             filters: vec![EventFilterConfig::Expression(ExpressionFilterConfig(
                 VariableConditionNode::new_greater_than(
                     variable("rocks_destroyed"),
@@ -431,7 +431,7 @@ fn showcase(game_assets: &GameAssets, sections: &GameSections) -> ScenarioConfig
             label: None,
             position: None,
             name: EventConfig::OnEnter,
-            once: false,
+            once: None,
             filters: vec![EventFilterConfig::Entity(EntityFilterConfig {
                 id: Some(AREA_ID.to_string()),
                 other_id: Some(format!("rock_{AREA_ROCK}")),
@@ -443,7 +443,7 @@ fn showcase(game_assets: &GameAssets, sections: &GameSections) -> ScenarioConfig
             label: None,
             position: None,
             name: EventConfig::OnExit,
-            once: false,
+            once: None,
             filters: vec![EventFilterConfig::Entity(EntityFilterConfig {
                 id: Some(AREA_ID.to_string()),
                 other_id: Some(format!("rock_{AREA_ROCK}")),
@@ -458,7 +458,7 @@ fn showcase(game_assets: &GameAssets, sections: &GameSections) -> ScenarioConfig
             label: None,
             position: None,
             name: EventConfig::OnNeutralized,
-            once: true,
+            once: Some("neutralized".into()),
             filters: vec![EventFilterConfig::Entity(EntityFilterConfig {
                 id: Some(ESCORT_ID.to_string()),
                 ..default()
@@ -477,7 +477,7 @@ fn showcase(game_assets: &GameAssets, sections: &GameSections) -> ScenarioConfig
             label: None,
             position: None,
             name: EventConfig::OnUpdate,
-            once: true,
+            once: Some("update_2".into()),
             filters: vec![EventFilterConfig::Expression(ExpressionFilterConfig(
                 VariableConditionNode::new_greater_than(
                     variable("rocks_destroyed"),
@@ -498,7 +498,7 @@ fn showcase(game_assets: &GameAssets, sections: &GameSections) -> ScenarioConfig
             label: None,
             position: None,
             name: EventConfig::OnUpdate,
-            once: true,
+            once: Some("update_3".into()),
             filters: vec![],
             actions: vec![increment_variable("once_ticks")],
         },

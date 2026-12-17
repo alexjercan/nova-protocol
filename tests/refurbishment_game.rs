@@ -198,6 +198,8 @@ fn check_prior_save(world: &World, walk: &Walk, prior: &std::path::Path) {
             world.resource::<GameNovaWorld>().item_use_rules(),
             world.resource::<GameEncounters>(),
             world.resource::<GameResearchTree>(),
+            world.resource::<GameStyles>(),
+            &KnownAsteroidDesigns::from_world(&world.resource::<GameNovaWorld>().0),
         )
     };
     let copy = |slug: &str| {
@@ -270,6 +272,8 @@ fn read_checkpoint(
         world.resource::<GameNovaWorld>().item_use_rules(),
         world.resource::<GameEncounters>(),
         world.resource::<GameResearchTree>(),
+        world.resource::<GameStyles>(),
+        &KnownAsteroidDesigns::from_world(&world.resource::<GameNovaWorld>().0),
     )
     .expect("open the desktop checkpoint")
 }
@@ -413,7 +417,7 @@ fn claim(world: &mut World, walk: &mut Walk, payer: Entity) -> bool {
                 })
                 .sum::<u64>();
             assert_eq!(
-                quote.fit.seconds(),
+                quote.seconds,
                 REFURBISHMENT_SECONDS_PER_UNIT * f64::from(quote.fit.units())
             );
             if !walk.station || walk.tag == "assign" {
@@ -433,7 +437,7 @@ fn claim(world: &mut World, walk: &mut Walk, payer: Entity) -> bool {
                 "PROOF {} quote: {} units, {} s work, {materials_cr} cr of material at reference ask / {design_cr} cr full authored build, {:?}",
                 walk.tag,
                 quote.fit.units(),
-                quote.fit.seconds(),
+                quote.seconds,
                 quote.fit.parts
             );
             let mut hold = world.get_mut::<ShipInventory>(payer).unwrap();
@@ -443,7 +447,7 @@ fn claim(world: &mut World, walk: &mut Walk, payer: Entity) -> bool {
                     hold.add(&items, id, missing);
                 }
             }
-            walk.seconds = quote.fit.seconds();
+            walk.seconds = quote.seconds;
             walk.fit = quote.fit.parts;
             walk.payer = stacks(world, payer);
             walk.cargo = stacks(world, hull);
@@ -642,7 +646,7 @@ fn claim(world: &mut World, walk: &mut Walk, payer: Entity) -> bool {
                 walk.pending.as_ref(),
                 "load holds the exact unpaid work"
             );
-            assert!(job.remaining < job.fit.seconds() && job.fit.seconds() == walk.seconds);
+            assert!(job.remaining < job.total && job.total == walk.seconds);
             assert_eq!(stacks(world, payer), walk.payer);
             info!(
                 "PROOF {} Save/Load: same ports, plan and {:.3}s of {} s remaining, no payment yet",

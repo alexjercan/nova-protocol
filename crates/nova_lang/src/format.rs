@@ -574,8 +574,8 @@ fn write_cargo_body(out: &mut String, body: &CargoBody, indent: &str) {
 
 fn write_event_handler(out: &mut String, handler: &EventHandler, indent: &str) {
     let _ = write!(out, "{indent}on {}", handler.event);
-    if handler.once {
-        out.push_str(" once");
+    if let Some(id) = &handler.once {
+        let _ = write!(out, " once {id}");
     }
     if let Some(label) = &handler.label {
         let _ = write!(out, " label {}", quote_str(label));
@@ -696,9 +696,6 @@ fn write_decl(out: &mut String, decl: &Decl) {
             let _ = writeln!(out, "  mass_g = {}", item.mass_g);
             if let Some(price) = item.target_price_cr {
                 let _ = writeln!(out, "  target_price_cr = {price}");
-            }
-            if item.craft_only {
-                out.push_str("  craft_only = true\n");
             }
             out.push_str("}\n");
         }
@@ -936,7 +933,7 @@ fn write_decl(out: &mut String, decl: &Decl) {
                 if idx > 0 {
                     out.push_str(", ");
                 }
-                let _ = write!(out, "{} x {}", step.count, step.job);
+                let _ = write!(out, "{} = {} x {}", step.id, step.count, step.job);
             }
             out.push_str("]\n");
             out.push_str("  }\n");

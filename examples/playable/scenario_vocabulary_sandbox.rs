@@ -249,7 +249,7 @@ fn say(block: &str, text: &str) -> EventActionConfig {
 fn handler(
     label: &str,
     name: EventConfig,
-    once: bool,
+    once: Option<&str>,
     filters: Vec<EventFilterConfig>,
     actions: Vec<EventActionConfig>,
 ) -> ScenarioEventConfig {
@@ -257,7 +257,7 @@ fn handler(
         label: Some(label.to_string()),
         position: None,
         name,
-        once,
+        once: once.map(HandlerDesignId::from),
         filters,
         actions,
     }
@@ -270,7 +270,7 @@ fn the_handlers() -> Vec<ScenarioEventConfig> {
         handler(
             "post a job and give its goods on the first dock",
             EventConfig::OnDocked,
-            true,
+            Some("posted_job"),
             vec![by_the_player()],
             vec![
                 // Under `OnDocked` the hull docked with is `id`.
@@ -297,7 +297,7 @@ fn the_handlers() -> Vec<ScenarioEventConfig> {
         handler(
             "answer an accept",
             EventConfig::OnJobAccepted,
-            false,
+            None,
             vec![],
             vec![
                 count("accepted"),
@@ -307,7 +307,7 @@ fn the_handlers() -> Vec<ScenarioEventConfig> {
         handler(
             "answer a done",
             EventConfig::OnJobDone,
-            false,
+            None,
             vec![],
             vec![
                 count("done"),
@@ -317,7 +317,7 @@ fn the_handlers() -> Vec<ScenarioEventConfig> {
         handler(
             "answer a hand-in",
             EventConfig::OnJobHandedIn,
-            false,
+            None,
             vec![],
             vec![
                 count("handed_in"),
@@ -327,7 +327,7 @@ fn the_handlers() -> Vec<ScenarioEventConfig> {
         handler(
             "grant on the hand-in of the posted job",
             EventConfig::OnJobHandedIn,
-            true,
+            Some("posted_job_granted"),
             vec![only_if(&format!("event.post_key == \"{POST_KEY}\""))],
             vec![
                 EventActionConfig::GrantCredits(GrantCreditsActionConfig {
@@ -344,7 +344,7 @@ fn the_handlers() -> Vec<ScenarioEventConfig> {
         handler(
             "take more than the hold carries on the undock",
             EventConfig::OnUndocked,
-            false,
+            None,
             vec![by_the_player()],
             vec![EventActionConfig::TakeItems(TakeItemsActionConfig {
                 ship: PLAYER_ID.to_string(),
@@ -355,7 +355,7 @@ fn the_handlers() -> Vec<ScenarioEventConfig> {
         handler(
             "answer the refused take",
             EventConfig::OnActionRefused,
-            false,
+            None,
             vec![
                 only_if("event.action == \"TakeItems\""),
                 only_if("event.reason == \"short_items\""),
@@ -371,7 +371,7 @@ fn the_handlers() -> Vec<ScenarioEventConfig> {
         handler(
             "ask for a relation on the undock after a hand-in",
             EventConfig::OnUndocked,
-            true,
+            Some("relation_asked"),
             vec![by_the_player(), only_if("handed_in > 0")],
             vec![
                 // Under `OnUndocked` the hull let go of is `id`.
@@ -390,7 +390,7 @@ fn the_handlers() -> Vec<ScenarioEventConfig> {
         handler(
             "ask for the first relation again on the next dock",
             EventConfig::OnDocked,
-            true,
+            Some("relation_asked_again"),
             vec![by_the_player(), only_if("relation_asked > 0")],
             vec![
                 EventActionConfig::SetRelation(SetRelationActionConfig {
@@ -407,7 +407,7 @@ fn the_handlers() -> Vec<ScenarioEventConfig> {
         handler(
             "answer a sector crossing",
             EventConfig::OnSectorEntered,
-            false,
+            None,
             vec![],
             vec![
                 count("sectors"),
@@ -425,7 +425,7 @@ fn the_handlers() -> Vec<ScenarioEventConfig> {
         handlers.push(handler(
             &format!("answer a job dropped as {cause}"),
             EventConfig::OnJobDropped,
-            false,
+            None,
             vec![only_if(&format!("event.cause == \"{cause}\""))],
             vec![count("dropped"), say("OnJobDropped", text)],
         ));
@@ -434,7 +434,7 @@ fn the_handlers() -> Vec<ScenarioEventConfig> {
         handlers.push(handler(
             &format!("answer a relation that moved to {relation}"),
             EventConfig::OnRelationChanged,
-            false,
+            None,
             vec![only_if(&format!("event.to == \"{relation}\""))],
             vec![
                 count("relation_changed"),

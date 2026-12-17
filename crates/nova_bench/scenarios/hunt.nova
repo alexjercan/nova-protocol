@@ -268,16 +268,16 @@ scenario bench/hunt {
       ),
     )
   }
-  on OnDefeated once {
+  on OnDefeated once raider_down {
     filter entity(id = "raider")
     objective_complete(id = "hunt")
     outcome(kind = victory, message = "The raider is down.")
   }
-  on OnDefeated once {
+  on OnDefeated once player_lost {
     filter entity(id = "player")
     outcome(kind = defeat, message = "The warship broke up.")
   }
-  on OnNeutralized once {
+  on OnNeutralized once player_disarmed {
     filter entity(id = "player")
     outcome(kind = defeat, message = "The warship is disarmed.")
   }

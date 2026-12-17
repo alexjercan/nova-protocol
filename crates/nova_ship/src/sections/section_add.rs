@@ -981,10 +981,13 @@ mod tests {
             blueprints: vec![gun.base.id.clone()],
         };
         let price = u32::try_from(
-            items.design(&"base/Panel".into()).traded_price().buy_cr(1)
+            items
+                .design(&"base/Panel".into())
+                .reference_price()
+                .buy_cr(1)
                 + items
                     .design(&"base/Composite".into())
-                    .traded_price()
+                    .reference_price()
                     .buy_cr(1),
         )
         .expect("the test recipe's price fits");

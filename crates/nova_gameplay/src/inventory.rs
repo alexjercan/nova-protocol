@@ -26,8 +26,9 @@
 //! docked ship by the [`plan_item_storage`] rule, with no credits.
 //! A saved world keeps stock and credits across a Load; any other scenario
 //! returns them to their authored values when it loads again. A stack exists
-//! only while its count is above zero, and the mass of all stacks never passes
-//! the capacity. Mass is counted in grams; [`kg_text`] shows it in kilograms.
+//! only while its count is above zero. Tuning can make existing stock exceed
+//! capacity, but it does not remove stock or make room for additions. Mass is
+//! counted in grams; [`kg_text`] shows it in kilograms.
 
 use std::{collections::BTreeMap, sync::Arc};
 
@@ -103,7 +104,7 @@ impl std::fmt::Display for ItemDesignId {
 }
 
 /// One authored item: what it is called, what it is for, what it weighs and
-/// whether a market deals in it. Every field is required.
+/// what it is worth. Every field is required.
 #[derive(Clone, Debug, PartialEq, Eq, Reflect)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
@@ -119,24 +120,13 @@ pub struct ItemDesign {
     /// Fixed mass of one item in grams, above zero. Grams keep capacity and
     /// conservation arithmetic exact for items lighter than a kilogram.
     pub mass_g: u32,
-    /// Equilibrium credits per unit. `None` means no market price.
-    pub target_price_cr: Option<u32>,
-    /// Authored as never traded: no price, and `.nova` derives none from a
-    /// recipe. A price on a craft-only item fails lint and load.
-    pub craft_only: bool,
+    /// Equilibrium credits per unit, above zero: the anchor every market
+    /// quote and reference price moves around. `.nova` states it or derives
+    /// it from the item's one recipe; the load refuses an item without one.
+    pub target_price_cr: u32,
 }
 
 impl ItemDesign {
-    /// Whether this item has a market price.
-    pub fn is_traded(&self) -> bool {
-        self.target_price_cr.is_some()
-    }
-
-    /// Equilibrium credits per unit, if priced.
-    pub fn anchor_cr(&self) -> Option<u32> {
-        self.target_price_cr
-    }
-
     /// Mass of `count` of this item in grams. Wide so a count read from
     /// content or typed at the Command shell cannot overflow before a
     /// capacity check refuses it.
@@ -184,6 +174,23 @@ impl GameItems {
     pub fn iter(&self) -> impl Iterator<Item = &ItemDesign> {
         self.0.values()
     }
+}
+
+fn stock_mass_g<'a>(
+    items: &GameItems,
+    stacks: impl IntoIterator<Item = (&'a ItemDesignId, u32)>,
+) -> u64 {
+    stacks
+        .into_iter()
+        .try_fold(0_u64, |total, (item, count)| {
+            total.checked_add(items.design(item).stack_mass_g(count))
+        })
+        .expect("stock mass exceeds u64 grams")
+}
+
+fn free_mass_g(capacity_g: u32, used_g: u64) -> u32 {
+    u32::try_from(u64::from(capacity_g).saturating_sub(used_g))
+        .expect("free mass cannot exceed its u32 capacity")
 }
 
 /// `grams` as display kilograms: whole kilograms print bare (`10 kg`), a
@@ -240,6 +247,9 @@ pub enum ItemCategoryType {
     /// (`LawfulStationMarker`, [`market_deals_in`]): it neither buys nor
     /// sells one. Every other trader deals in them.
     Contraband,
+    /// A research pack, spent by a research node. Recipes make it: no
+    /// generated stock, cargo or job pool draws one.
+    Research,
 }
 
 impl ItemCategoryType {
@@ -254,15 +264,15 @@ impl ItemCategoryType {
             Self::Food => UiColorType::Accent,
             Self::Parts => UiColorType::AccentLight,
             Self::Contraband => UiColorType::DangerText,
+            Self::Research => UiColorType::Research,
         }
     }
 }
 
-/// Whether a trading partner's market deals in `design`. No market deals in
-/// an unpriced item. `lawful` is true for a
-/// station that carries `LawfulStationMarker`: its market neither buys nor
-/// sells an item of category [`ItemCategoryType::Contraband`]. Every other
-/// market deals in every other item.
+/// Whether a trading partner's market deals in `design`. `lawful` is true
+/// for a station that carries `LawfulStationMarker`: its market neither buys
+/// nor sells an item of category [`ItemCategoryType::Contraband`]. Every
+/// other market deals in every other item.
 ///
 /// The one statement of the rule: [`plan_item_trade`] refuses by it, the
 /// open world leaves such items out of a station's opening stock and its
@@ -270,7 +280,7 @@ impl ItemCategoryType {
 /// pools by it, and the interface hides the price of such an item by it.
 /// Storage is not a market: a lawful station stores anything.
 pub fn market_deals_in(design: &ItemDesign, lawful: bool) -> bool {
-    design.is_traded() && !(lawful && design.category == ItemCategoryType::Contraband)
+    !(lawful && design.category == ItemCategoryType::Contraband)
 }
 
 /// The items an authored ship carries at spawn, as a count per item id.
@@ -333,11 +343,9 @@ impl ShipInventoryStock {
     ///
     /// # Panics
     ///
-    /// When `items` lacks a stacked id; content lint refuses that stock first.
+    /// When `items` lacks a stacked id or the total exceeds `u64` grams.
     pub fn mass_g(&self, items: &GameItems) -> u64 {
-        self.stacks()
-            .map(|(item, count)| items.design(item).stack_mass_g(count))
-            .sum()
+        stock_mass_g(items, self.stacks())
     }
 }
 
@@ -369,18 +377,45 @@ impl ShipInventory {
         capacity_g: u32,
         stacks: impl IntoIterator<Item = (ItemDesignId, u32)>,
     ) -> Self {
-        let stock = ShipInventoryStock::new(stacks);
-        let mass_g = stock.mass_g(items);
+        let (hold, mass_g) = Self::checked_stock(items, capacity_g, stacks);
         assert!(
             mass_g <= u64::from(capacity_g),
             "ShipInventory holds {} but has capacity {}",
             kg_text(mass_g),
             kg_text(u64::from(capacity_g)),
         );
-        Self {
-            capacity_g,
-            stacks: stock.stacks,
-        }
+        hold
+    }
+
+    /// Restore existing stock without applying current capacity admission.
+    /// Use [`Self::new`] to admit new authored stock.
+    ///
+    /// # Panics
+    ///
+    /// On a zero quantity, a repeated or unknown item, or total mass that
+    /// exceeds `u64` grams. Saved stock must pass validation before restore.
+    pub fn restore(
+        items: &GameItems,
+        capacity_g: u32,
+        stacks: impl IntoIterator<Item = (ItemDesignId, u32)>,
+    ) -> Self {
+        Self::checked_stock(items, capacity_g, stacks).0
+    }
+
+    fn checked_stock(
+        items: &GameItems,
+        capacity_g: u32,
+        stacks: impl IntoIterator<Item = (ItemDesignId, u32)>,
+    ) -> (Self, u64) {
+        let stock = ShipInventoryStock::new(stacks);
+        let mass_g = stock.mass_g(items);
+        (
+            Self {
+                capacity_g,
+                stacks: stock.stacks,
+            },
+            mass_g,
+        )
     }
 
     /// How many grams the ship has room for across all stacks.
@@ -388,17 +423,18 @@ impl ShipInventory {
         self.capacity_g
     }
 
-    /// How many grams the ship carries across all stacks.
-    pub fn used_g(&self, items: &GameItems) -> u32 {
-        // The capacity bounds the sum, so each product and the sum fit.
-        self.stacks()
-            .map(|(item, count)| items.design(item).mass_g * count)
-            .sum()
+    /// How many grams the ship carries at current item masses.
+    ///
+    /// # Panics
+    ///
+    /// When a stacked item is missing or the total exceeds `u64` grams.
+    pub fn used_g(&self, items: &GameItems) -> u64 {
+        stock_mass_g(items, self.stacks())
     }
 
-    /// How many more grams the ship has room for.
+    /// How many more grams the ship has room for; zero when overweight.
     pub fn free_g(&self, items: &GameItems) -> u32 {
-        self.capacity_g - self.used_g(items)
+        free_mass_g(self.capacity_g, self.used_g(items))
     }
 
     /// How many of `item` the ship carries; zero when it has no stack.
@@ -430,8 +466,11 @@ impl ShipInventory {
             "ShipInventory adds {count} of '{item}' but has room for {}",
             kg_text(u64::from(free_g)),
         );
-        let held = self.count(item);
-        self.stacks.insert(item.clone(), held + count);
+        let total = self
+            .count(item)
+            .checked_add(count)
+            .expect("ship stack overflow");
+        self.stacks.insert(item.clone(), total);
     }
 
     /// Remove `count` of `item`; delete the stack when it empties.
@@ -464,7 +503,7 @@ impl ShipInventory {
 /// One store per station, shared by every ship that docks there; the player
 /// is the only depositor. Any item may be stored: sections are never items,
 /// so nothing is refused by category. A stack exists only while its count is
-/// above zero, and the mass of all stacks never passes the cap.
+/// above zero. Storage that is overweight after tuning retains its stock.
 #[derive(Component, Clone, Debug, Default, PartialEq, Eq, Reflect)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
@@ -492,8 +531,8 @@ impl StationStorage {
 
     /// Move the cap to a research storage bonus of `percent`: the cap
     /// without its bonus, rounded down, times `100 + percent` percent. A
-    /// station's bonus never falls while it stands, so the cap never drops
-    /// under what the store holds.
+    /// station's bonus never falls while it stands. Changing the cap does not
+    /// move stock.
     pub fn set_bonus(&mut self, percent: i32) {
         if percent == self.bonus_percent {
             return;
@@ -505,17 +544,18 @@ impl StationStorage {
         self.bonus_percent = percent;
     }
 
-    /// How many grams the store holds across all stacks.
-    pub fn used_g(&self, items: &GameItems) -> u32 {
-        // The cap bounds the sum, so each product and the sum fit.
-        self.stacks()
-            .map(|(item, count)| items.design(item).mass_g * count)
-            .sum()
+    /// How many grams the store holds at current item masses.
+    ///
+    /// # Panics
+    ///
+    /// When a stacked item is missing or the total exceeds `u64` grams.
+    pub fn used_g(&self, items: &GameItems) -> u64 {
+        stock_mass_g(items, self.stacks())
     }
 
-    /// How many more grams the store takes.
+    /// How many more grams the store takes; zero when overweight.
     pub fn free_g(&self, items: &GameItems) -> u32 {
-        self.cap_g - self.used_g(items)
+        free_mass_g(self.cap_g, self.used_g(items))
     }
 
     /// How many of `item` the store holds; zero when it has no stack.
@@ -552,8 +592,11 @@ impl StationStorage {
             "StationStorage adds {count} of '{item}' but has room for {}",
             kg_text(u64::from(free_g)),
         );
-        let held = self.count(item);
-        self.items.insert(item.clone(), held + count);
+        let total = self
+            .count(item)
+            .checked_add(count)
+            .expect("storage stack overflow");
+        self.items.insert(item.clone(), total);
     }
 
     /// Remove `count` of `item`; delete the stack when it empties.
@@ -868,8 +911,7 @@ pub enum ItemTradeRefusalType {
     /// trade.
     NotTrader,
     /// The partner's market does not deal in the item
-    /// ([`market_deals_in`]): a craft-only item anywhere, or a contraband
-    /// item at a lawful station.
+    /// ([`market_deals_in`]): a contraband item at a lawful station.
     NotDealt,
     /// The quantity text is not a whole number.
     NoQuantity,
@@ -941,8 +983,7 @@ pub fn trade_price_cr(trade: ItemTradeType, prices: TradePriceType<'_>, quantity
         ) => match side {
             ItemTradeType::Buy => quote_bulk_buy_cr(pricing, design, targets, stock, quantity),
             ItemTradeType::Sell => quote_bulk_sell_cr(pricing, design, targets, stock, quantity),
-        }
-        .expect("a scarcity order requires a priced item"),
+        },
         (_, TradePriceType::Owned) => 0,
     }
 }
@@ -953,8 +994,7 @@ pub fn trade_price_cr(trade: ItemTradeType, prices: TradePriceType<'_>, quantity
 /// `prices` is `None` when the partner does not trade: it is neutralized or
 /// carries [`LootableShipMarker`], or it is a dead station.
 /// `lawful` is true while the partner is a lawful station: it trades no
-/// contraband item either way, and no market trades a craft-only item
-/// ([`market_deals_in`]), whatever the quantity.
+/// contraband item either way ([`market_deals_in`]), whatever the quantity.
 /// A Buy moves items from the partner to the player at the ask, rounded up
 /// by [`ItemPrice::buy_cr`]; a Sell moves them from the player to the
 /// partner at the bid, rounded down by [`ItemPrice::sell_cr`]. Either moves
@@ -1068,8 +1108,8 @@ pub struct LootTake {
     pub taken_stored: BTreeMap<ItemDesignId, u32>,
     /// The count left behind of each stack the hold has no room for, the
     /// partner's hold and a dead station's storage summed, in id order; each
-    /// above zero.
-    pub stayed: BTreeMap<ItemDesignId, u32>,
+    /// above zero. Two source stacks can sum past `u32::MAX`.
+    pub stayed: BTreeMap<ItemDesignId, u64>,
     /// Credits to move: the partner's whole balance, or zero when it holds
     /// none or the ship's balance would overflow.
     pub taken_cr: u32,
@@ -1113,9 +1153,7 @@ pub fn plan_loot_take(
     let mut fit = |item: &ItemDesignId, held: u32, stored: bool| {
         let mass_g = u64::from(items.design(item).mass_g);
         // At most `held`, so the cast back to u32 is exact.
-        let fits = free_g
-            .checked_div(mass_g)
-            .map_or(held, |count| u64::from(held).min(count) as u32);
+        let fits = u64::from(held).min(free_g / mass_g) as u32;
         if fits > 0 {
             free_g -= u64::from(fits) * mass_g;
             *take.taken.entry(item.clone()).or_insert(0) += fits;
@@ -1124,7 +1162,7 @@ pub fn plan_loot_take(
             }
         }
         if fits < held {
-            *take.stayed.entry(item.clone()).or_insert(0) += held - fits;
+            *take.stayed.entry(item.clone()).or_insert(0) += u64::from(held - fits);
         }
     };
     for (item, held) in partner.stacks() {
@@ -1424,10 +1462,7 @@ impl CargoCanister {
             .filter(|(_, &count)| count > 0)
             .map(|(item, &count)| (item.clone(), count))
             .collect();
-        let total_g: u64 = rest
-            .iter()
-            .map(|(item, &count)| items.design(item).stack_mass_g(count))
-            .sum();
+        let total_g = stock_mass_g(items, rest.iter().map(|(item, &count)| (item, count)));
         let share_g = total_g
             .div_ceil(max_canisters as u64)
             .max(u64::from(CARGO_CANISTER_MAX_MASS_G));
@@ -1508,22 +1543,24 @@ impl CargoCanister {
         self.stacks.iter().map(|(item, &count)| (item, count))
     }
 
-    /// Total mass in grams.
-    pub fn total_mass_g(&self, items: &GameItems) -> u32 {
-        self.stacks()
-            .map(|(item, count)| items.design(item).mass_g * count)
-            .sum()
+    /// Total mass in grams at current item masses.
+    ///
+    /// # Panics
+    ///
+    /// When a stacked item is missing or the total exceeds `u64` grams.
+    pub fn total_mass_g(&self, items: &GameItems) -> u64 {
+        stock_mass_g(items, self.stacks())
     }
 
     /// Add a stack after the jettison rule has checked the resulting mass.
     pub fn add(&mut self, items: &GameItems, item: &ItemDesignId, count: u32) {
+        let room_g = free_mass_g(CARGO_CANISTER_MAX_MASS_G, self.total_mass_g(items));
         assert!(
-            count > 0
-                && u64::from(self.total_mass_g(items)) + items.design(item).stack_mass_g(count)
-                    <= u64::from(CARGO_CANISTER_MAX_MASS_G),
+            count > 0 && items.design(item).stack_mass_g(count) <= u64::from(room_g),
             "canister mass exceeded"
         );
-        *self.stacks.entry(item.clone()).or_default() += count;
+        let held = self.stacks.entry(item.clone()).or_default();
+        *held = held.checked_add(count).expect("canister stack overflow");
     }
 }
 
@@ -1642,7 +1679,7 @@ pub fn plan_item_jettison(
     }
     let mass_g = items.design(item).mass_g;
     let tail_room = tail.map_or(0, |tail| {
-        (CARGO_CANISTER_MAX_MASS_G - tail.total_mass_g(items)) / mass_g
+        free_mass_g(CARGO_CANISTER_MAX_MASS_G, tail.total_mass_g(items)) / mass_g
     });
     let merged = quantity.min(tail_room);
     Ok(ItemJettison {
@@ -1743,7 +1780,7 @@ pub fn plan_plate_step(
 pub fn section_parts_value_cr(inputs: &[(ItemDesignId, u32)], items: &GameItems) -> u64 {
     inputs
         .iter()
-        .map(|(item, count)| items.design(item).traded_price().buy_cr(*count))
+        .map(|(item, count)| items.design(item).reference_price().buy_cr(*count))
         .sum()
 }
 
@@ -1778,7 +1815,7 @@ pub fn section_strip_value_cr(
     items: &GameItems,
 ) -> u64 {
     section_strip_parts_at(inputs, strip_yield, strip_keep, 1.0)
-        .map(|(item, count)| items.design(item).traded_price().sell_cr(count))
+        .map(|(item, count)| items.design(item).reference_price().sell_cr(count))
         .sum()
 }
 
@@ -2045,7 +2082,7 @@ pub enum HullStripRefusalType {
 pub enum HullStripPauseType {
     /// The section's parts weigh more than the ship's hold has room for.
     HoldFull {
-        /// Grams the parts weigh.
+        /// Grams the parts weigh, capped at `u64::MAX` for the forecast.
         need_g: u64,
         /// Grams the hold has room for.
         free_g: u32,
@@ -2098,7 +2135,15 @@ pub fn plan_section_yield(
     target: StripTarget<'_>,
     own: &ShipInventory,
 ) -> Result<BTreeMap<ItemDesignId, u32>, HullStripPauseType> {
-    fit_strip_yield(items, target.parts(), own)
+    let parts = target.parts();
+    check_strip_yield(
+        items,
+        parts
+            .iter()
+            .map(|(item, &count)| items.design(item).stack_mass_g(count)),
+        own,
+    )?;
+    Ok(parts)
 }
 
 /// What one finished section of a whole-hull strip puts in the hold.
@@ -2129,36 +2174,43 @@ pub fn plan_strip_step(
     own: &ShipInventory,
 ) -> Result<StripStepYield, HullStripPauseType> {
     let mut parts = target.parts();
-    for (item, count) in salvage.into_iter().flat_map(ShipSalvage::stacks) {
-        *parts.entry(item.clone()).or_default() += count;
-    }
     let (recovery, recovered) = recovery.after(target.lost());
-    for (item, &count) in &recovered {
+    let extra = || {
+        salvage
+            .into_iter()
+            .flat_map(ShipSalvage::stacks)
+            .chain(recovered.iter().map(|(item, &count)| (item, count)))
+    };
+    check_strip_yield(
+        items,
+        parts
+            .iter()
+            .map(|(item, &count)| items.design(item).stack_mass_g(count))
+            .chain(extra().map(|(item, count)| items.design(item).stack_mass_g(count))),
+        own,
+    )?;
+    // With positive item masses, the u32 free mass bounds the combined counts.
+    for (item, count) in extra() {
         *parts.entry(item.clone()).or_default() += count;
     }
     Ok(StripStepYield {
-        parts: fit_strip_yield(items, parts, own)?,
+        parts,
         recovered,
         recovery,
     })
 }
 
-/// `parts`, or the pause they cause when they weigh more than `own` has
-/// room for.
-fn fit_strip_yield(
+fn check_strip_yield(
     items: &GameItems,
-    parts: BTreeMap<ItemDesignId, u32>,
+    masses_g: impl IntoIterator<Item = u64>,
     own: &ShipInventory,
-) -> Result<BTreeMap<ItemDesignId, u32>, HullStripPauseType> {
-    let need_g: u64 = parts
-        .iter()
-        .map(|(item, &count)| items.design(item).stack_mass_g(count))
-        .sum();
+) -> Result<(), HullStripPauseType> {
+    let need_g = masses_g.into_iter().fold(0_u64, u64::saturating_add);
     let free_g = own.free_g(items);
     if need_g > u64::from(free_g) {
         return Err(HullStripPauseType::HoldFull { need_g, free_g });
     }
-    Ok(parts)
+    Ok(())
 }
 
 /// The docked partner a station service reads: whether it is a living
@@ -2279,7 +2331,7 @@ pub fn plan_place_payment(
                 from_station.insert(item.clone(), missing);
             } else {
                 bought.insert(item.clone(), missing);
-                price += items.design(item).traded_price().buy_cr(missing);
+                price += items.design(item).reference_price().buy_cr(missing);
             }
         }
     }
@@ -2458,6 +2510,183 @@ mod tests {
             storage.cap_g, 150_000,
             "a second node scales the authored cap"
         );
+    }
+
+    #[test]
+    fn heavier_stock_stays_in_the_hold_and_store_until_unloaded() {
+        use ItemStorageType::{Store, Withdraw};
+
+        let original = crate::test_support::test_items();
+        let circuit = ItemDesignId::from("base/Circuit");
+        let plate = ItemDesignId::from("base/HullPlate");
+        let tuned = GameItems::new(original.iter().cloned().map(|mut design| {
+            if design.id == circuit {
+                design.mass_g = 15_000;
+            }
+            design
+        }));
+        let mut own = ShipInventory::new(&original, 70_000, [(circuit.clone(), 6)]);
+        let mut storage = StationStorage::new(70_000);
+        storage.add(&original, &circuit, 6);
+        let mut receiver = ShipInventory::new(&tuned, 100_000, [(plate.clone(), 2)]);
+        let plan = |direction,
+                    storage: &StationStorage,
+                    item: &ItemDesignId,
+                    count,
+                    hold: &ShipInventory| {
+            plan_item_storage(
+                &tuned,
+                direction,
+                true,
+                Some(storage),
+                item,
+                Some(count),
+                hold,
+            )
+        };
+
+        assert_eq!((own.count(&circuit), storage.count(&circuit)), (6, 6));
+        assert_eq!(
+            (own.used_g(&tuned), storage.used_g(&tuned)),
+            (90_000, 90_000)
+        );
+        assert_eq!((own.free_g(&tuned), storage.free_g(&tuned)), (0, 0));
+        assert_eq!(
+            plan(Store, &storage, &circuit, 1, &own),
+            Err(ItemStorageRefusalType::StorageFull { free_g: 0 })
+        );
+        assert_eq!(
+            plan(Withdraw, &storage, &circuit, 1, &own),
+            Err(ItemStorageRefusalType::HoldFull { free_g: 0 })
+        );
+
+        let count = plan_item_transfer(
+            &tuned,
+            ItemTransferType::Give,
+            false,
+            &circuit,
+            Some(2),
+            &own,
+            &receiver,
+        )
+        .expect("overweight hold can give stock to a hold with room");
+        own.remove(&circuit, count);
+        receiver.add(&tuned, &circuit, count);
+        let count = plan(Withdraw, &storage, &circuit, 2, &receiver)
+            .expect("overweight storage can withdraw stock into a hold with room");
+        storage.remove(&circuit, count);
+        receiver.add(&tuned, &circuit, count);
+        assert_eq!(
+            (own.used_g(&tuned), storage.used_g(&tuned)),
+            (60_000, 60_000)
+        );
+        assert_eq!(
+            (own.free_g(&tuned), storage.free_g(&tuned)),
+            (10_000, 10_000)
+        );
+        assert_eq!(
+            plan(Store, &storage, &circuit, 1, &receiver),
+            Err(ItemStorageRefusalType::StorageFull { free_g: 10_000 })
+        );
+        assert_eq!(
+            plan(Withdraw, &storage, &circuit, 1, &own),
+            Err(ItemStorageRefusalType::HoldFull { free_g: 10_000 })
+        );
+        assert_eq!(plan(Store, &storage, &plate, 1, &receiver), Ok(1));
+        receiver.remove(&plate, 1);
+        storage.add(&tuned, &plate, 1);
+        assert_eq!(plan(Withdraw, &storage, &plate, 1, &own), Ok(1));
+        storage.remove(&plate, 1);
+        own.add(&tuned, &plate, 1);
+        assert_eq!((own.free_g(&tuned), storage.free_g(&tuned)), (0, 10_000));
+    }
+
+    #[test]
+    fn take_all_reports_stock_left_in_both_sources_without_narrowing() {
+        let id = ItemDesignId::from("base/Circuit");
+        let mut design = crate::test_support::test_items().design(&id).clone();
+        design.mass_g = 1;
+        let original = GameItems::new([design.clone()]);
+        let own = ShipInventory::new(&original, 1, [(id.clone(), 1)]);
+        let partner = ShipInventory::new(&original, u32::MAX, [(id.clone(), u32::MAX)]);
+        let mut storage = StationStorage::new(u32::MAX);
+        storage.add(&original, &id, u32::MAX);
+        design.mass_g = 2;
+        let tuned = GameItems::new([design]);
+        let restored = ShipInventory::restore(&tuned, u32::MAX, [(id.clone(), u32::MAX)]);
+        assert_eq!(restored, partner);
+        let source_mass = 2 * u64::from(u32::MAX);
+        assert_eq!(
+            (partner.used_g(&tuned), storage.used_g(&tuned)),
+            (source_mass, source_mass)
+        );
+        assert_eq!((partner.free_g(&tuned), storage.free_g(&tuned)), (0, 0));
+        let plan = plan_loot_take(&tuned, &own, 0, &partner, 0, Some(&storage));
+        assert!(plan.is_empty());
+        assert_eq!(plan.stayed, [(id, source_mass)].into());
+    }
+
+    #[test]
+    fn strip_pauses_when_combined_yield_exceeds_the_mass_forecast_range() {
+        let mut template = crate::test_support::test_items()
+            .design(&"base/Circuit".into())
+            .clone();
+        template.mass_g = CARGO_CANISTER_MAX_MASS_G;
+        let count = u32::MAX;
+        let max_stacks = u64::MAX / template.stack_mass_g(count);
+        let items = GameItems::new((0..=max_stacks).map(|i| {
+            let mut design = template.clone();
+            design.id = ItemDesignId::from(format!("test/strip-{i}").as_str());
+            design
+        }));
+        let mut salvage = ShipSalvage::default();
+        let mut designs = items.iter();
+        let part = designs.next().unwrap();
+        for design in designs {
+            salvage.add(&design.id, count);
+        }
+        let inputs = [(part.id.clone(), count)];
+        let target = StripTarget {
+            inputs: &inputs,
+            strip_yield: 1.0,
+            strip_keep: None,
+            health_share: 1.0,
+        };
+        let own = ShipInventory::new(&items, 100, []);
+        assert_eq!(
+            plan_strip_step(
+                &items,
+                target,
+                Some(&salvage),
+                &StripRecovery::default(),
+                &own
+            ),
+            Err(HullStripPauseType::HoldFull {
+                need_g: u64::MAX,
+                free_g: 100
+            })
+        );
+    }
+
+    #[test]
+    fn jettison_does_not_merge_into_an_overweight_waiting_canister() {
+        let id = ItemDesignId::from("base/Circuit");
+        let mut design = crate::test_support::test_items().design(&id).clone();
+        design.mass_g = 1;
+        let original = GameItems::new([design.clone()]);
+        let mut tail = CargoCanister::new(&original, &id, CARGO_CANISTER_MAX_MASS_G);
+        let own = ShipInventory::new(&original, 1, [(id.clone(), 1)]);
+        design.mass_g = 15_000;
+        let tuned = GameItems::new([design]);
+        assert_eq!(tail.total_mass_g(&tuned), 15_000_000_000);
+        assert!(!tail.fits_any(&tuned, own.free_g(&tuned)));
+        assert!(tail.take_fitting(&tuned, own.free_g(&tuned)).is_empty());
+        let plan = plan_item_jettison(&tuned, false, true, Some(&tail), &id, Some(1), &own)
+            .expect("overweight hold can jettison stock into a new canister");
+        assert_eq!(plan.count, 1);
+        assert_eq!(plan.merged, 0);
+        assert_eq!(plan.canisters, vec![CargoCanister::new(&tuned, &id, 1)]);
+        assert_eq!(tail.stacks().next(), Some((&id, CARGO_CANISTER_MAX_MASS_G)));
     }
 
     /// A Store moves hold items into the storage and a Withdraw moves them
@@ -2769,7 +2998,7 @@ mod transfer_tests {
         let round = ItemDesignId::from("base/PdcRound");
         let price = items
             .design(&ItemDesignId::from("base/PdcRound"))
-            .traded_price();
+            .reference_price();
         let rounds = |count| ShipInventory::new(&items, 1_000_000, [(round.clone(), count)]);
         let (own, partner) = (rounds(150), rounds(3_000));
         let plan = |trade, prices, quantity| {
@@ -2860,7 +3089,7 @@ mod transfer_tests {
         // 400 kg of room; ore is 10 kg, ask 4 and bid 3 for stone.
         let stone_price = items
             .design(&ItemDesignId::from("base/StoneOre"))
-            .traded_price();
+            .reference_price();
         let ore =
             |count: u32| ShipInventory::new(&items, 400_000, [("base/StoneOre".into(), count)]);
         let plan = |trade,
@@ -3052,41 +3281,37 @@ mod transfer_tests {
         assert_eq!((own_cr, partner_cr), (100 - buy5, 7 + buy5));
     }
 
-    /// No market deals in a research pack, lawful or not: a Buy and a Sell
-    /// are refused before the price or the quantity is read, and the pack
-    /// has no reference price.
+    /// A research pack trades like any other item: a player who holds one
+    /// sells it at its reference bid, at a lawful station or not.
     #[test]
-    fn no_market_deals_in_a_research_pack() {
+    fn a_held_research_pack_sells_at_its_reference_bid() {
         let items = crate::test_support::test_items();
-        use ItemTradeType::{Buy, Sell};
         let pack = ItemDesignId::from("base/ResearchPack");
         let design = items.design(&pack);
-        assert_eq!(design.reference_price(), None);
-        let hold = || ShipInventory::new(&items, 400_000, [(pack.clone(), 2)]);
-        let (own, partner) = (hold(), hold());
-        let any_price = items
-            .design(&ItemDesignId::from("base/StoneOre"))
-            .traded_price();
+        let price = design.reference_price();
+        let own = ShipInventory::new(&items, 400_000, [(pack.clone(), 2)]);
+        let partner = ShipInventory::new(&items, 400_000, []);
         for lawful in [true, false] {
-            assert!(!market_deals_in(design, lawful));
-            for trade in [Buy, Sell] {
-                assert_eq!(
-                    plan_item_trade(
-                        &items,
-                        trade,
-                        Some(TradePriceType::Market(any_price)),
-                        lawful,
-                        &pack,
-                        Some(1),
-                        &own,
-                        1_000,
-                        &partner,
-                        1_000,
-                    ),
-                    Err(ItemTradeRefusalType::NotDealt),
-                    "a {trade:?} of a pack, lawful {lawful}"
-                );
-            }
+            assert!(market_deals_in(design, lawful));
+            assert_eq!(
+                plan_item_trade(
+                    &items,
+                    ItemTradeType::Sell,
+                    Some(TradePriceType::Market(price)),
+                    lawful,
+                    &pack,
+                    Some(2),
+                    &own,
+                    0,
+                    &partner,
+                    1_000,
+                ),
+                Ok(ItemTrade {
+                    count: 2,
+                    price_cr: u32::try_from(price.sell_cr(2)).unwrap(),
+                }),
+                "lawful {lawful}"
+            );
         }
     }
 
@@ -3109,7 +3334,7 @@ mod transfer_tests {
         };
         let (own, partner) = (hold(2), hold(2));
         let plan = |trade, lawful, item: &ItemDesignId, quantity| {
-            let price = items.design(item).traded_price();
+            let price = items.design(item).reference_price();
             plan_item_trade(
                 &items,
                 trade,
@@ -3137,7 +3362,7 @@ mod transfer_tests {
                 "a lawful market deals {trade:?} in ore"
             );
         }
-        let cores_price = items.design(&cores).traded_price();
+        let cores_price = items.design(&cores).reference_price();
         assert_eq!(
             plan(Sell, false, &cores, Some(1)),
             Ok(ItemTrade {
@@ -3356,7 +3581,10 @@ mod transfer_tests {
                 vec![("base/Composite", 1), ("base/Water", 1)],
             ]
         );
-        assert_eq!(packed[0].total_mass_g(&items), CARGO_CANISTER_MAX_MASS_G);
+        assert_eq!(
+            packed[0].total_mass_g(&items),
+            u64::from(CARGO_CANISTER_MAX_MASS_G)
+        );
         assert!(CargoCanister::pack(&items, &BTreeMap::new()).is_empty());
     }
 
@@ -3488,8 +3716,11 @@ mod rebuild_tests {
             rebuild.bought,
             [("base/Frame".into(), 1), ("base/Mechanism".into(), 2)].into()
         );
-        let frame_ask = items.design(&"base/Frame".into()).traded_price().ask_cr;
-        let mech_ask = items.design(&"base/Mechanism".into()).traded_price().ask_cr;
+        let frame_ask = items.design(&"base/Frame".into()).reference_price().ask_cr;
+        let mech_ask = items
+            .design(&"base/Mechanism".into())
+            .reference_price()
+            .ask_cr;
         assert_eq!(rebuild.price_cr, frame_ask + 2 * mech_ask);
     }
 
@@ -3574,8 +3805,8 @@ mod rebuild_tests {
     fn recipe_value_counts_the_work_and_strip_value_rounds_each_part_down() {
         let items = crate::test_support::test_items();
         let recipe = pdc_recipe();
-        let ask = |id: &str| u64::from(items.design(&id.into()).traded_price().ask_cr);
-        let bid = |id: &str| u64::from(items.design(&id.into()).traded_price().bid_cr);
+        let ask = |id: &str| u64::from(items.design(&id.into()).reference_price().ask_cr);
+        let bid = |id: &str| u64::from(items.design(&id.into()).reference_price().bid_cr);
         assert_eq!(
             section_parts_value_cr(&recipe, &items),
             ask("base/Frame") + 2 * ask("base/Mechanism") + ask("base/Panel")

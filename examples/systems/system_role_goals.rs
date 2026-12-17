@@ -254,7 +254,7 @@ mod walk {
     fn paid(world: &World) -> Vec<f64> {
         world
             .get_resource::<GoalRecord>()
-            .map(|record| record.paid_at.clone())
+            .map(|record| record.paid.iter().map(|paid| paid.at).collect())
             .unwrap_or_default()
     }
 
@@ -267,11 +267,21 @@ mod walk {
                 .is_some_and(|goal_step| goal_step.line.is_met())
     }
 
+    /// The base charter's step ids, in goal order: the role's own work, then
+    /// one owned station.
+    fn charter_steps() -> [GoalStepDesignId; 2] {
+        ["role_work".into(), "first_station".into()]
+    }
+
     fn progress_is_met(world: &World) -> bool {
         world
             .get_resource::<GoalProgress>()
             .zip(world.get_resource::<GoalRecord>())
-            .is_some_and(|(progress, record)| record.met_at(progress.steps.len()).is_some())
+            .is_some_and(|(progress, record)| {
+                record
+                    .met_at(progress.steps.iter().map(|step| &step.id))
+                    .is_some()
+            })
     }
 
     fn balance(world: &World) -> u32 {
@@ -962,7 +972,7 @@ mod walk {
         let at = assert_paid_step(world, 1);
         let met_at = world
             .resource::<GoalRecord>()
-            .met_at(2)
+            .met_at(&charter_steps())
             .expect("role goals: two paid steps meet the charter");
         assert_eq!(
             met_at, at,
@@ -1064,27 +1074,21 @@ mod walk {
         let root = nova_assets::storage::worlds_root()
             .expect("role goals: the sandboxed CONFIG_ROOT gives a worlds root");
         let slug = world_slug(WORLD_NAME).expect("role goals: world name has a slug");
-        let (_folder, lock, header, state) = open_world(
-            &root,
-            &slug,
-            world.resource::<LoadedSectionPacks>(),
-            world.resource::<GameStartRoles>(),
-            world.resource::<GameItems>(),
-            &RegisteredScenarios::of(world),
-            world.resource::<GameShipDesigns>(),
-            world.resource::<GameRecipes>(),
-            world.resource::<GameNovaWorld>().item_use_rules(),
-            world.resource::<GameEncounters>(),
-            world.resource::<GameResearchTree>(),
-        )
-        .unwrap_or_else(|refusal| panic!("role goals: cannot open the leave save: {refusal}"));
+        let (_folder, lock, header, state) = open_world(&root, &slug, &SaveContent::of(world))
+            .unwrap_or_else(|refusal| panic!("role goals: cannot open the leave save: {refusal}"));
         let stamps = world.resource::<GoalWatch>().paid_at.clone();
         assert_eq!(
-            state.goal.paid_at, stamps,
+            state
+                .goal
+                .paid
+                .iter()
+                .map(|paid| paid.at)
+                .collect::<Vec<_>>(),
+            stamps,
             "role goals: the leave save keeps both stamps"
         );
         assert_eq!(
-            state.goal.met_at(2),
+            state.goal.met_at(&charter_steps()),
             Some(expected),
             "role goals: the leave save records the charter met"
         );
@@ -1095,7 +1099,7 @@ mod walk {
                 "slug": slug,
                 "generation": header.generation,
                 "format": header.format,
-                "paid_at": state.goal.paid_at,
+                "paid": state.goal.paid.iter().map(|paid| (paid.step.as_str(), paid.at)).collect::<Vec<_>>(),
             }),
         );
         info!("role goals: leave save keeps the charter met at {expected} s");

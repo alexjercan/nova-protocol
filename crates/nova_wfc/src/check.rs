@@ -294,7 +294,7 @@ pub fn hull_errors(
             label: None,
             position: None,
             name: EventConfig::OnStart,
-            once: false,
+            once: None,
             filters: vec![],
             actions: vec![spawn],
         }],

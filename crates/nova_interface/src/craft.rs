@@ -1013,16 +1013,18 @@ fn hold_after_g(
     site: &CraftSite,
     pending_g: u64,
 ) -> u64 {
-    let made_g: u64 = plan
+    let made_g: u128 = plan
         .steps
         .iter()
         .map(|step| {
             let recipe = recipes.design(&step.recipe);
             let made = recipe.output_count().saturating_mul(step.batches);
             let fed: u32 = step.feeds.values().sum();
-            items
-                .design(recipe.output_item())
-                .stack_mass_g(made.saturating_sub(fed))
+            u128::from(
+                items
+                    .design(recipe.output_item())
+                    .stack_mass_g(made.saturating_sub(fed)),
+            )
         })
         .sum();
     let taken_g: u64 = plan
@@ -1030,7 +1032,9 @@ fn hold_after_g(
         .iter()
         .map(|take| items.design(&take.item).stack_mass_g(take.from[0]))
         .sum();
-    (site.load_g.0 + pending_g + made_g).saturating_sub(taken_g)
+    let remaining_g = site.load_g.0.saturating_sub(taken_g);
+    // Any projection past u64::MAX still exceeds the hold's u32 capacity.
+    u64::try_from(u128::from(remaining_g) + u128::from(pending_g) + made_g).unwrap_or(u64::MAX)
 }
 
 /// The grams of output the steps of `queue` still owe the hold: each
@@ -1040,19 +1044,17 @@ pub(crate) fn queue_pending_g(
     recipes: &GameRecipes,
     items: &GameItems,
 ) -> u64 {
-    queue
-        .steps
-        .iter()
-        .map(|step| {
-            let recipe = recipes.design(&step.recipe);
-            let left = recipe
-                .output_count()
-                .saturating_mul(step.queued.saturating_sub(step.done));
+    queue.steps.iter().fold(0_u64, |pending, step| {
+        let recipe = recipes.design(&step.recipe);
+        let left = recipe
+            .output_count()
+            .saturating_mul(step.queued.saturating_sub(step.done));
+        pending.saturating_add(
             items
                 .design(recipe.output_item())
-                .stack_mass_g(left.saturating_sub(step.owed()))
-        })
-        .sum()
+                .stack_mass_g(left.saturating_sub(step.owed())),
+        )
+    })
 }
 
 /// Whether a craft of `batches` batches of `recipe` may queue at `site`:
@@ -1907,11 +1909,11 @@ pub(crate) fn queue_view(
                 StepStateType::Waiting
             };
             let cancel = step.is_top().then(|| {
-                let refund_g: u64 = queue
+                let refund_g = queue
                     .refund_of(step.id)
                     .iter()
                     .map(|(item, count)| items.design(item).stack_mass_g(*count))
-                    .sum();
+                    .fold(0, u64::saturating_add);
                 if refund_g <= u64::from(site.free_g) {
                     VerbGate::Ready
                 } else {
@@ -2024,7 +2026,7 @@ pub(crate) fn player_site(
             own_cr,
         },
         speed: stations.speed(),
-        load_g: (u64::from(hold.used_g(items)), u64::from(hold.capacity_g())),
+        load_g: (hold.used_g(items), u64::from(hold.capacity_g())),
         free_g: hold.free_g(items),
         prices,
     })

@@ -280,7 +280,7 @@ pub(crate) fn menu_gauntlet(
             label: None,
             position: None,
             name: EventConfig::OnStart,
-            once: false,
+            once: None,
             filters: vec![],
             actions: stage
                 .into_iter()
@@ -319,7 +319,7 @@ pub(crate) fn menu_gauntlet(
             label: None,
             position: None,
             name: EventConfig::OnDefeated,
-            once: false,
+            once: None,
             filters: vec![entity(WARSHIP_ID)],
             actions: vec![timer(TIMER_RESET, 8.0)],
         },
@@ -330,7 +330,7 @@ pub(crate) fn menu_gauntlet(
             label: None,
             position: None,
             name: EventConfig::OnTimerEnd,
-            once: false,
+            once: None,
             filters: vec![EventFilterConfig::Timer(TimerFilterConfig {
                 key: TIMER_RESET.to_string(),
             })],
@@ -341,7 +341,7 @@ pub(crate) fn menu_gauntlet(
             label: None,
             position: None,
             name: EventConfig::OnTimerEnd,
-            once: false,
+            once: None,
             filters: vec![EventFilterConfig::Timer(TimerFilterConfig {
                 key: TIMER_WATCHDOG.to_string(),
             })],
@@ -360,7 +360,7 @@ pub(crate) fn menu_gauntlet(
             label: None,
             position: None,
             name: EventConfig::OnTimerEnd,
-            once: false,
+            once: None,
             filters: vec![EventFilterConfig::Timer(TimerFilterConfig {
                 key: format!("{id}_fire"),
             })],

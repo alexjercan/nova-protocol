@@ -201,7 +201,7 @@ fn refused_probe_live(game_assets: &GameAssets, sections: &GameSections) -> Scen
         label: None,
         position: None,
         name: EventConfig::OnStart,
-        once: false,
+        once: None,
         filters: vec![],
         actions: vec![
             EventActionConfig::SpawnScenarioObject(ScenarioObjectConfig {
@@ -264,7 +264,7 @@ fn refused_probe_broken(game_assets: &GameAssets) -> ScenarioConfig {
         label: None,
         position: None,
         name: EventConfig::OnStart,
-        once: false,
+        once: None,
         filters: vec![],
         actions: vec![EventActionConfig::NextScenario(NextScenarioActionConfig {
             scenario_id: MISSING.to_string(),

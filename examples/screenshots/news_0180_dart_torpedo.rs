@@ -195,7 +195,7 @@ fn dart_hollow(game_assets: &GameAssets, ships: &GameShipDesigns) -> ScenarioCon
             label: None,
             position: None,
             name: EventConfig::OnStart,
-            once: false,
+            once: None,
             filters: vec![],
             actions: [
                 vec![shell.action(game_assets), player, raider, boat],

@@ -898,7 +898,7 @@ fn merge_sweep_flags_bad_content_and_passes_the_shipped_tree() {
             label: None,
             position: None,
             name: nova_scenario::prelude::EventConfig::OnStart,
-            once: false,
+            once: None,
             filters: vec![],
             actions: vec![nova_scenario::prelude::EventActionConfig::NextScenario(
                 nova_scenario::prelude::NextScenarioActionConfig {
@@ -1001,7 +1001,7 @@ fn the_example_mod_item_merges_and_the_arena_stock_resolves_against_it() {
     );
     assert_eq!(design.category, ItemCategoryType::Parts);
     assert_eq!(design.mass_g, 5_000);
-    assert_eq!(design.target_price_cr, Some(52));
+    assert_eq!(design.target_price_cr, 52);
 
     // The arena's authored `player_spaceship` spawn carries the stock this test moves.
     let scenarios = app.world().resource::<GameScenarios>().clone();
@@ -1042,8 +1042,7 @@ fn fixture_item(id: &str) -> ItemDesign {
         about: format!("{id} fixture item."),
         category: ItemCategoryType::Parts,
         mass_g: 1_000,
-        target_price_cr: Some(7),
-        craft_only: false,
+        target_price_cr: 7,
     }
 }
 

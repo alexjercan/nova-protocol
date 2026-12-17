@@ -79,13 +79,7 @@ pub fn station_price_cr<'a>(
 ) -> u64 {
     let stock_cr: u64 = stock
         .stacks()
-        // A craft-only item has no price, so it adds nothing to the price.
-        .map(|(item, count)| {
-            items
-                .design(item)
-                .reference_price()
-                .map_or(0, |price| price.buy_cr(count))
-        })
+        .map(|(item, count)| items.design(item).reference_price().buy_cr(count))
         .sum();
     let (numerator, denominator) = STATION_OWNERSHIP_FACTOR;
     (hull_price_cr(items, recipes, sections) + stock_cr + u64::from(credits_cr))
@@ -182,7 +176,7 @@ mod tests {
         let items = items();
         let plate = ItemDesignId::from("plate");
         let recipes = recipes();
-        let ask = items.design(&plate).traded_price().buy_cr(1);
+        let ask = items.design(&plate).reference_price().buy_cr(1);
         let stock = ShipInventory::new(&items, 1_000_000, [(plate, 5)]);
         assert_eq!(
             station_price_cr(&items, &recipes, ["pdc", "pdc"], &stock, 400),

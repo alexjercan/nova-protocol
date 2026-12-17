@@ -235,7 +235,7 @@ start_role my_mod/courier {
   }
   goal {
     title = "Courier runs"
-    steps = [3 x base/freight_delivery]
+    steps = [freight = 3 x base/freight_delivery]
   }
 }
 
@@ -310,14 +310,15 @@ a `.nova` ship or station needs a `ShipPresentation` (see
 An `item` adds a new entry to the item catalog, or replaces one your mod
 depends on. `name`, `description`, `category` and `mass_g` are required, and
 `name` and `description` are not blank. `category` is one of `raw`,
-`material`, `repair`, `ammo`, `medical`, `food`, `parts` or `contraband`; a
-missing or unknown one fails to parse. A supply job for `medical` stock reads
+`material`, `repair`, `ammo`, `medical`, `food`, `parts`, `contraband` or
+`research`; a missing or unknown one fails to parse. No generated stock,
+cargo or job pool draws a `research` item. A supply job for `medical` stock reads
 as a rescue. A lawful market does not deal in `contraband`; see
 [Stations](../stations/). `mass_g` must be above 0 and no greater than
-`1000000`, so one item fits a canister. `target_price_cr` is an optional
-positive credit anchor. With no price, an item that one single-output recipe
-makes takes a derived price (see [Prices](../prices/)). `craft_only = true`
-marks an item no market deals in; it then must have no price.
+`1000000`, so one item fits a canister. `target_price_cr` is a positive
+credit anchor. With no price, an item that one single-output recipe of
+priced inputs makes takes a derived price (see [Prices](../prices/)); an
+item that resolves neither is an error. An unknown field fails to parse.
 
 Content references item IDs directly. A weapon authors its `ammo` ID, an
 asteroid kind names an [asteroid cargo table](../cargo/), and a hull repair
@@ -397,9 +398,7 @@ Lint, then load, refuse a recipe that:
 - has a nonpositive, nonfinite or absent item craft time, or a duration on a section assembly;
 - costs less than its output sells for: the inputs at their `ask_cr` must be
   at least the output's `bid_cr`, as a recipe may run on board. Otherwise a player buys the inputs, crafts and sells at a profit
-  from reference prices alone. A `CraftOnly` output has no bid, so this rule
-  does not judge it;
-- takes a `CraftOnly` item as an input;
+  from reference prices alone;
 - makes an output heavier than its inputs, so a batch always fits the cargo;
 The price and mass rules read the merged catalog. A mod that breaks a rule
 by replacing a recipe or item is refused.

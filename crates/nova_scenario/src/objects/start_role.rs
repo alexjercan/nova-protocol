@@ -21,8 +21,8 @@ use std::collections::BTreeMap;
 use bevy::prelude::*;
 use nova_events::prelude::{GeneratedBodyId, Meters3, SectorCoord, OWNED_HULL_STEM};
 use nova_gameplay::prelude::{
-    CargoDesign, GameJobDesigns, GoalLine, GoalProgress, GoalStep, Job, JobDesignId, JobKind,
-    ResearchNodeDesignId, RoleIconType, SectionClass, ShipInventoryStock,
+    CargoDesign, GameJobDesigns, GoalLine, GoalProgress, GoalStep, GoalStepDesignId, Job,
+    JobDesignId, JobKind, ResearchNodeDesignId, RoleIconType, SectionClass, ShipInventoryStock,
 };
 use nova_input::prelude::InputSource;
 use nova_ship::prelude::{section_default_bindings, MINING_KEYS};
@@ -350,6 +350,9 @@ pub struct RoleGoal {
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 pub struct RoleGoalStep {
+    /// The step's id, unique in its goal: a save records a paid step by it,
+    /// so a step keeps its paid stamp when steps are inserted or reordered.
+    pub id: GoalStepDesignId,
     /// Job definition that supplies the predicate and reward formula.
     pub job: JobDesignId,
     /// Required number of hand-ins or milestone units.
@@ -414,7 +417,11 @@ pub fn goal_progress(role: &str, goal: &RoleGoal, facts: &GoalFacts<'_>) -> Goal
                 } else {
                     0
                 };
-                GoalStep { line, reward_cr }
+                GoalStep {
+                    id: step.id.clone(),
+                    line,
+                    reward_cr,
+                }
             })
             .collect(),
     }

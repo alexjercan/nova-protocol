@@ -29,8 +29,9 @@ use nova_events::prelude::GeneratedBodyId;
 use nova_gameplay::prelude::{
     open_objectives, CargoCanisterIdAllocator, CargoCanisterRuntimeId, Chart,
     CivilizationRelations, ClockFreeze, Encounters, GameEncounters, GoalProgress, GoalRecord,
-    JobPostings, Jobs, OpenObjectiveType, OwnedShipMarker, PlayerFleetMarker, PlayerResearch,
-    PlayerSpaceshipMarker, RunCheats, ShipCredits, StationMarker, StationVisits, UnsettledBody,
+    GoalStepDesignId, JobPostings, Jobs, OpenObjectiveType, OwnedShipMarker, PlayerFleetMarker,
+    PlayerResearch, PlayerSpaceshipMarker, RunCheats, ShipCredits, StationMarker, StationVisits,
+    UnsettledBody,
 };
 use nova_hud::prelude::capture_comms_display;
 use nova_scenario::prelude::{
@@ -797,7 +798,9 @@ pub(crate) fn snapshot_world(world: &mut World) {
     let role = world
         .resource::<GameStartRoles>()
         .get_role(&world.resource::<OpenWorldSession>().role);
-    let goal_steps = role.map_or(0, |role| role.goal.steps.len());
+    let goal_steps: Vec<GoalStepDesignId> = role.map_or_else(Vec::new, |role| {
+        role.goal.steps.iter().map(|step| step.id.clone()).collect()
+    });
     let grants = role.map_or_else(Vec::new, |role| role.research_grants.clone());
     let start = world.resource::<OpenWorldSession>().start.clone();
     let encounters = world.resource::<Encounters>().clone();
@@ -938,7 +941,7 @@ pub(crate) fn snapshot_world(world: &mut World) {
                 .and_then(|()| check_saved_assignments(&state))
                 .and_then(|()| check_saved_ledgers(&state))
                 .and_then(|()| state.relations.validate(state.clock.play_seconds))
-                .and_then(|()| state.goal.validate(goal_steps, state.clock.play_seconds))
+                .and_then(|()| state.goal.validate(&goal_steps, state.clock.play_seconds))
                 .and_then(|()| {
                     state
                         .encounters
@@ -947,7 +950,7 @@ pub(crate) fn snapshot_world(world: &mut World) {
                 .and_then(|()| check_saved_encounters(&state))
                 .and_then(|()| check_saved_fleet(&state))
                 .and_then(|()| check_saved_controls(&state))
-                .and_then(|()| check_saved_items(&state, &items))
+                .and_then(|()| check_saved_items(&state, &items).map_err(|fault| fault.to_string()))
                 .and_then(|()| check_saved_research(&state, &research, &grants))
                 .and_then(|()| check_saved_stock(&state, &items))
                 .and_then(|()| check_saved_rcs(&state, &designs))

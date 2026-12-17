@@ -454,11 +454,8 @@ pub struct ItemDecl {
     pub mass_g: u64,
     /// Optional desired equilibrium credit price at 100% station stock.
     /// With no price, an item made by one single-output recipe takes a
-    /// derived anchor.
+    /// derived anchor. Compile refuses an item that resolves neither.
     pub target_price_cr: Option<u64>,
-    /// `craft_only = true`: no market deals in the item and no anchor is
-    /// derived for it. Contradicts an explicit `target_price_cr`.
-    pub craft_only: bool,
     /// Source span.
     pub span: Span,
 }
@@ -483,11 +480,13 @@ pub enum ItemCategoryType {
     Parts,
     /// `contraband`: a lawful market neither buys nor sells it.
     Contraband,
+    /// `research`: a research pack a research node spends.
+    Research,
 }
 
 impl ItemCategoryType {
     /// Every category, in authoring order.
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
         Self::Raw,
         Self::Material,
         Self::Repair,
@@ -496,6 +495,7 @@ impl ItemCategoryType {
         Self::Food,
         Self::Parts,
         Self::Contraband,
+        Self::Research,
     ];
 
     /// The `.nova` keyword.
@@ -509,6 +509,7 @@ impl ItemCategoryType {
             Self::Food => "food",
             Self::Parts => "parts",
             Self::Contraband => "contraband",
+            Self::Research => "research",
         }
     }
 
@@ -943,8 +944,11 @@ pub struct AsteroidDecl {
 pub struct EventHandler {
     /// Event trigger name (`OnStart`, `OnItemUsed`, `OnAsteroidMined`, `OnDestroyed`, `OnDamage`, `OnDefeated`, ...).
     pub event: String,
-    /// If true, retires the first time all filters pass.
-    pub once: bool,
+    /// `Some` retires the handler the first time all filters pass, and names
+    /// it in a save's spent set (`once <id>`): a global handler's id is
+    /// `<mod>/<name>` in its own mod's namespace, a scenario handler's is a
+    /// local name unique in its scenario. `None` runs every time.
+    pub once: Option<SlashId>,
     /// What the handler is for, in the author's words (`label "wake"`).
     pub label: Option<String>,
     /// Where the editor's script canvas draws the handler, in canvas pixels
@@ -972,7 +976,7 @@ impl EventHandler {
         };
         Self {
             event: "OnItemUsed".into(),
-            once: false,
+            once: None,
             label: None,
             at: None,
             filters: vec![call(
@@ -1183,10 +1187,13 @@ pub struct JobDecl {
     pub span: Span,
 }
 
-/// One milestone step in a [`StartRoleDecl`]'s goal chain (`3 x base/ore_delivery`).
+/// One milestone step in a [`StartRoleDecl`]'s goal chain
+/// (`ore = 3 x base/ore_delivery`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct GoalStep {
+    /// The step's id, unique in its goal: a save records a paid step by it.
+    pub id: String,
     /// Number of completions required.
     pub count: u64,
     /// Referenced [`JobDecl`] ID.

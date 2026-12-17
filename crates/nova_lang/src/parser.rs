@@ -144,6 +144,27 @@ impl Parser {
         }
     }
 
+    /// The id after `once`: `<mod>/<name>` for a global handler, a local name
+    /// for a scenario handler. The compiler and the scenario lint check
+    /// which one the owner takes.
+    fn expect_handler_id(&mut self) -> Result<SlashId, ParseError> {
+        match &self.peek().kind {
+            TokenKind::SlashId(s) => {
+                let id = SlashId(s.clone());
+                self.bump();
+                Ok(id)
+            }
+            TokenKind::Ident(s) if !matches!(s.as_str(), "label" | "at") => {
+                let id = SlashId(s.clone());
+                self.bump();
+                Ok(id)
+            }
+            other => self.err(format!(
+                "`once` needs the handler's id (`once <mod>/<name>` global, `once <name>` in a scenario), got {other:?}"
+            )),
+        }
+    }
+
     fn expect_id_pattern(&mut self) -> Result<IdPattern, ParseError> {
         match &self.peek().kind {
             TokenKind::Star => {
@@ -481,7 +502,6 @@ impl Parser {
         let mut category = None;
         let mut mass_g = None;
         let mut target_price_cr = None;
-        let mut craft_only = false;
         while self.peek().kind != TokenKind::RBrace && self.peek().kind != TokenKind::Eof {
             let (field, fsp) = self.expect_ident("item field")?;
             self.expect(&TokenKind::Eq, "`=`")?;
@@ -491,11 +511,10 @@ impl Parser {
                 "category" => category = Some(self.expect_item_category()?),
                 "mass_g" => mass_g = Some(self.expect_u64()?),
                 "target_price_cr" => target_price_cr = Some(self.expect_u64()?),
-                "craft_only" => craft_only = self.expect_bool()?,
                 other => {
                     return Err(ParseError {
                         span: fsp,
-                        message: format!("unknown `item` field `{other}` (items carry only name, description, category, mass_g, target_price_cr, craft_only)"),
+                        message: format!("unknown `item` field `{other}` (items carry only name, description, category, mass_g, target_price_cr)"),
                     });
                 }
             }
@@ -521,7 +540,6 @@ impl Parser {
                 message: "`item` requires `mass_g`".to_string(),
             })?,
             target_price_cr,
-            craft_only,
             span,
         })
     }
@@ -1067,9 +1085,9 @@ impl Parser {
         let (event, _) = self.expect_ident("event name (e.g. `OnStart`, `OnItemUsed`)")?;
         let once = if self.peek_keyword("once") {
             self.bump();
-            true
+            Some(self.expect_handler_id()?)
         } else {
-            false
+            None
         };
         let label = if self.peek_keyword("label") {
             self.bump();
@@ -1609,10 +1627,12 @@ impl Parser {
                     while self.peek().kind != TokenKind::RBracket
                         && self.peek().kind != TokenKind::Eof
                     {
+                        let (id, _) = self.expect_ident("goal step id (`ore = 3 x <job>`)")?;
+                        self.expect(&TokenKind::Eq, "`=`")?;
                         let count = self.expect_u64()?;
                         self.expect_keyword("x")?;
                         let job = self.expect_slash_id()?;
-                        steps.push(GoalStep { count, job });
+                        steps.push(GoalStep { id, count, job });
                         if !self.eat(&TokenKind::Comma) {
                             break;
                         }

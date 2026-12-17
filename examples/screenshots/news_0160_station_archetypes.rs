@@ -319,7 +319,7 @@ fn load_row(
             label: None,
             position: None,
             name: EventConfig::OnStart,
-            once: false,
+            once: None,
             filters: vec![],
             actions,
         }],

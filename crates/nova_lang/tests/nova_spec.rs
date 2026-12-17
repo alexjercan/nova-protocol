@@ -450,7 +450,7 @@ start_role base/prospector {
   }
   goal {
     title = "Establish Operations"
-    steps = [3 x base/ore_delivery, 1 x base/first_station]
+    steps = [ore = 3 x base/ore_delivery, station = 1 x base/first_station]
   }
   grants = [grant_research(base/metallurgy)]
 }
@@ -467,7 +467,7 @@ scenario base/skirmish {
   role = chapter
   cubemap = "skyboxes/belt.ktx2"
   world = void(interface = [inventory, hull])
-  on OnStart once {
+  on OnStart once start {
     spawn_ship(id = "raider_1", ship = base/raider, style = base/industrial, cargo = base/raider_hold, pos = (200, 0, 0))
   }
   on OnDamage {
@@ -742,72 +742,21 @@ fn anchor_prices_derive_from_unambiguous_single_output_recipes() {
     );
 }
 
-/// The base fixture with `base/research_pack` marked `craft_only`, plus
-/// `extra` appended to its items.
-fn base_with_craft_only_pack(extra: &str) -> Vec<ModPackage> {
+/// Every item has a price, so the parser refuses the obsolete `craft_only`
+/// key by name: content that still authors it fails loudly.
+#[test]
+fn an_item_with_the_removed_craft_only_key_fails_to_parse() {
     const PACK: &str = "  mass_g = 1500\n}";
     assert_eq!(BASE_ITEMS_NOVA.matches(PACK).count(), 1);
-    let items = format!(
-        "{}{extra}",
-        BASE_ITEMS_NOVA.replace(PACK, "  mass_g = 1500\n  craft_only = true\n}")
+    let error =
+        parse_nova(&BASE_ITEMS_NOVA.replace(PACK, "  mass_g = 1500\n  craft_only = true\n}"))
+            .expect_err("`craft_only` must not parse");
+    assert!(
+        error
+            .to_string()
+            .contains("unknown `item` field `craft_only`"),
+        "{error}"
     );
-    vec![ModPackage {
-        id: "base".to_string(),
-        namespace: "base".to_string(),
-        dependencies: vec![],
-        external: ron_styles(&["base/industrial"]),
-        files: parse_files(&[
-            BASE_CONSTS_NOVA,
-            &items,
-            BASE_SECTIONS_NOVA,
-            BASE_RECIPES_NOVA,
-            BASE_RESEARCH_NOVA,
-            BASE_CARGO_EVENTS_NOVA,
-            BASE_WORLD_NOVA,
-        ]),
-    }]
-}
-
-#[test]
-fn a_craft_only_item_takes_no_derived_anchor_while_other_items_still_derive() {
-    let world = compile_world(&base_with_craft_only_pack("")).expect("the world compiles");
-    assert_eq!(
-        world.anchor_prices.get(&SlashId::new("base/research_pack")),
-        None
-    );
-    assert_eq!(
-        world.anchor_prices.get(&SlashId::new("base/iron_plate")),
-        Some(&39)
-    );
-    assert_eq!(
-        world.anchor_prices.get(&SlashId::new("base/steel")),
-        Some(&67)
-    );
-    assert_eq!(
-        world.quote_station_price(&SlashId::new("base/research_pack"), 30.0, 30.0),
-        None
-    );
-    assert!(world
-        .quote_station_price(&SlashId::new("base/steel"), 30.0, 30.0)
-        .is_some());
-}
-
-#[test]
-fn a_craft_only_item_with_a_price_is_refused() {
-    let priced = r#"
-item base/priced_pack {
-  name = "Priced pack"
-  description = "Both."
-  category = material
-  mass_g = 100
-  target_price_cr = 5
-  craft_only = true
-}
-"#;
-    let errors = compile_world(&base_with_craft_only_pack(priced)).expect_err("refused");
-    let codes: Vec<_> = errors.iter().map(|error| error.code).collect();
-    assert_eq!(codes, ["craft_only_price"], "{errors:?}");
-    assert!(errors[0].to_string().contains("base/priced_pack"));
 }
 
 #[test]
@@ -1026,7 +975,7 @@ fn item_use_rules_keep_the_later_packages_winner_and_refuse_invalid_repairs() {
 }"#;
     let base = pack(
         "base",
-        &format!("item base/kit {{ name = \"Kit\", description = \"Repair stock\", category = repair, mass_g = 100 }}\n{rule}"),
+        &format!("item base/kit {{ name = \"Kit\", description = \"Repair stock\", category = repair, mass_g = 100, target_price_cr = 10 }}\n{rule}"),
     );
     let baseline = compile_world(&[base.clone()]).expect("base rule compiles");
     assert_eq!(
@@ -1076,7 +1025,7 @@ fn dispatched_use_and_mined_handlers_ride_beside_the_engine_forms() {
     files.push(
         parse_nova(
             r#"
-on OnItemUsed once {
+on OnItemUsed once base/first_patch {
   filter item(id = base/repair_kit)
   narrative_cue(text = "Patched.")
 }
@@ -1333,7 +1282,7 @@ item base/dup {
 }
 
 #[test]
-fn unpriced_station_stock_including_multi_recipe_ambiguity_fails_loudly() {
+fn an_item_with_two_recipes_and_no_price_fails_loudly() {
     let src = r##"
 mod "base"
 item base/ore {
@@ -1405,15 +1354,14 @@ faction_profile base/f {
         external: ron_styles(&["base/s"]),
         files: parse_files(&[src]),
     };
-    let errs = compile_world(&[pkg]).expect_err("ambiguous unpriced stock must fail");
-    assert!(
-        errs.iter().any(|e| e.code == "unpriced_stock"),
-        "expected unpriced_stock, got {errs:?}"
-    );
+    let errs = compile_world(&[pkg]).expect_err("an ambiguous unpriced item must fail");
+    let unpriced: Vec<_> = errs.iter().filter(|e| e.code == "unpriced_item").collect();
+    assert_eq!(unpriced.len(), 1, "{errs:?}");
+    assert!(unpriced[0].to_string().contains("base/alloy"), "{errs:?}");
 }
 
 #[test]
-fn a_section_recipe_requires_resolved_input_prices() {
+fn an_item_with_no_price_and_no_recipe_is_refused() {
     let src = r#"
 mod "base"
 item base/plate {
@@ -1445,10 +1393,13 @@ recipe base/assemble_hull {
             files: parse_files(&[src]),
         }])
     };
-    let errors = compile(src).expect_err("unpriced assembly inputs must be refused");
-    assert!(errors.iter().any(|e| e.code == "unpriced_section_input"));
+    let errors = compile(src).expect_err("an unpriced item must be refused");
+    assert!(
+        errors.iter().any(|e| e.code == "unpriced_item"),
+        "{errors:?}"
+    );
     let priced = src.replace("mass_g = 900", "mass_g = 900\n  target_price_cr = 15");
-    compile(&priced).expect("a priced input permits the same assembly recipe");
+    compile(&priced).expect("a priced item permits the same assembly recipe");
 }
 
 #[test]
@@ -1554,7 +1505,7 @@ start_role base/overloaded {
   }
   goal {
     title = "Goal"
-    steps = [1 x base/j]
+    steps = [j = 1 x base/j]
   }
 }
 "##;
@@ -1756,7 +1707,7 @@ fn global_handlers_the_runtime_cannot_run_fail_at_their_declaration() {
             "exactly one `filter item(id = <item>)`",
         ),
         (
-            "on OnAsteroidMined once {\n  filter asteroid(id = base/iron_rock)\n  spawn_canister(cargo = base/ore_drop)\n}",
+            "on OnAsteroidMined once base/first_cut {\n  filter asteroid(id = base/iron_rock)\n  spawn_canister(cargo = base/ore_drop)\n}",
             "unsupported_global_once",
             "`once` is only run for dispatched global handlers",
         ),
@@ -1834,6 +1785,15 @@ fn global_handlers_the_runtime_cannot_run_fail_at_their_declaration() {
             "on OnAsteroidMined {\n  filter timer(key = \"t\")\n  narrative_cue(text = \"Cut.\")\n}",
             "unsupported_global_filter",
             "or `asteroid(id = ...)`",
+        ),        (
+            "on OnItemUsed once first_patch {\n  filter item(id = base/repair_kit)\n  narrative_cue(text = \"Used.\")\n}",
+            "global_once_id_namespace",
+            "a global handler id is `base/<name>`",
+        ),
+        (
+            "on OnItemUsed once other/first_patch {\n  filter item(id = base/repair_kit)\n  narrative_cue(text = \"Used.\")\n}",
+            "global_once_id_namespace",
+            "a global handler id is `base/<name>`",
         ),
     ];
     for (handler, code, reason) in cases {
@@ -1866,6 +1826,47 @@ fn global_handlers_the_runtime_cannot_run_fail_at_their_declaration() {
             "{handler}: the refusal is charged to the handler"
         );
     }
+}
+
+/// A save names a spent global `once` handler by its id: two handlers of
+/// one id fail at the second declaration, and a `once` with no id does not
+/// parse.
+#[test]
+fn a_global_once_id_declared_twice_or_left_out_fails() {
+    let handler = "on OnItemUsed once base/first_patch {\n  filter item(id = base/repair_kit)\n  narrative_cue(text = \"Used.\")\n}\n";
+    let mut files = parse_files(&[
+        BASE_CONSTS_NOVA,
+        BASE_ITEMS_NOVA,
+        BASE_SECTIONS_NOVA,
+        BASE_RECIPES_NOVA,
+        BASE_RESEARCH_NOVA,
+        BASE_CARGO_EVENTS_NOVA,
+        BASE_WORLD_NOVA,
+    ]);
+    files.push(parse_nova(&handler.repeat(2)).expect("the handlers parse"));
+    let errs = compile_world(&[ModPackage {
+        id: "base".to_string(),
+        namespace: "base".to_string(),
+        dependencies: vec![],
+        external: ron_styles(&["base/industrial"]),
+        files,
+    }])
+    .expect_err("a doubled id");
+    assert_eq!(
+        errs.iter().map(|error| error.code).collect::<Vec<_>>(),
+        ["duplicate_handler_id"],
+        "{errs:?}"
+    );
+    assert_eq!(errs[0].location().span.line, 5, "{}", errs[0]);
+
+    let missing = parse_nova(&handler.replace("once base/first_patch ", "once "))
+        .expect_err("a `once` with no id must not parse");
+    assert!(
+        missing
+            .to_string()
+            .contains("`once` needs the handler's id"),
+        "{missing}"
+    );
 }
 
 /// The open world names civilizations from the seed and generates every
@@ -1943,7 +1944,7 @@ start_role base/bad_role {
   cargo = base/missing_cargo
   goal {
     title = "Bad"
-    steps = [1 x base/missing_job]
+    steps = [missing = 1 x base/missing_job, missing = 1 x base/missing_job]
   }
 }
 "#;
@@ -1965,6 +1966,7 @@ start_role base/bad_role {
         "unknown_style",
         "unknown_cargo",
         "unknown_job",
+        "duplicate_goal_step_id",
     ] {
         assert!(
             codes.contains(expected),
@@ -2182,11 +2184,11 @@ scenario base/open_world {
   role = chapter
   cubemap = "self://textures/cubemap.png"
   world = generated()
-  on OnDestroyed once {
+  on OnDestroyed once ship_destroyed {
     filter expr(controlled == true)
     outcome(defeat, message = "Ship destroyed.")
   }
-  on OnJobDropped once {
+  on OnJobDropped once job_lost {
     filter expr(cause == "Lost")
     narrative_cue(speaker = "Station Control", text = "Contract void.")
   }

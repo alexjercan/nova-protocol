@@ -317,7 +317,7 @@ fn ore_reference(world: &World) -> ItemPrice {
     world
         .resource::<GameItems>()
         .design(&ItemDesignId::from("base/IronOre"))
-        .traded_price()
+        .reference_price()
 }
 
 /// The price the station deals iron ore at now: `price` over its market and
@@ -328,7 +328,7 @@ fn ore_quote(world: &mut World) -> Option<PriceQuote> {
     let stock = world.get::<ShipInventory>(station)?.count(&ore);
     let items = world.get_resource::<GameItems>()?;
     let table = world.get_resource::<GamePricingConsts>()?;
-    price(table, items.design(&ore), &market.target, stock)
+    Some(price(table, items.design(&ore), &market.target, stock))
 }
 
 /// What the sandbox is for, for the diagnostics intro.

@@ -125,8 +125,8 @@ pub fn lint_station_design(
 ///
 /// Errors:
 /// - `advancement` is not a finite number in `[0, 1]`;
-/// - `inventory` names an item `items` does not hold or an unpriced item,
-///   which no station stock lists, or weighs more than the hold of `design`
+/// - `inventory` names an item `items` does not hold, or weighs more than
+///   the hold of `design`
 ///   (`None` when the design is unknown, which reports its own error).
 pub fn lint_station_spawn(
     id: &str,
@@ -145,14 +145,6 @@ pub fn lint_station_spawn(
                 station.advancement
             ),
         ));
-    }
-    for (item, _) in station.inventory.stacks() {
-        if items.get(item).is_some_and(|stocked| !stocked.is_traded()) {
-            issues.push(LintIssue::error(
-                source,
-                format!("station '{id}': stock lists unpriced item '{item}'"),
-            ));
-        }
     }
     let capacity_g = design.map(|design| {
         let (resolved, _) = resolve_ship_design(
@@ -243,26 +235,14 @@ mod tests {
     }
 
     fn items() -> GameItems {
-        GameItems::new([
-            ItemDesign {
-                id: ItemDesignId::from("crate"),
-                name: "Crate".to_string(),
-                about: String::new(),
-                category: ItemCategoryType::Parts,
-                mass_g: 50_000,
-                target_price_cr: Some(1),
-                craft_only: false,
-            },
-            ItemDesign {
-                id: ItemDesignId::from("pack"),
-                name: "Pack".to_string(),
-                about: String::new(),
-                category: ItemCategoryType::Material,
-                mass_g: 40_000,
-                target_price_cr: None,
-                craft_only: false,
-            },
-        ])
+        GameItems::new([ItemDesign {
+            id: ItemDesignId::from("crate"),
+            name: "Crate".to_string(),
+            about: String::new(),
+            category: ItemCategoryType::Parts,
+            mass_g: 50_000,
+            target_price_cr: 1,
+        }])
     }
 
     fn placed(id: &str, prototype: &str, z: f32) -> SpaceshipSectionConfig {
@@ -415,18 +395,6 @@ mod tests {
         assert!(spawn_errors(&sound(), unknown, 0.0)
             .iter()
             .any(|message| message.contains("unknown item 'ghost'")));
-    }
-
-    #[test]
-    fn an_unpriced_item_in_station_spawn_stock_is_refused() {
-        let pack = ShipInventoryStock::new([(ItemDesignId::from("pack"), 1)]);
-        let found = spawn_errors(&sound(), pack, 0.0);
-        assert!(
-            found
-                .iter()
-                .any(|message| message.contains("stock lists unpriced item 'pack'")),
-            "{found:?}"
-        );
     }
 
     #[test]

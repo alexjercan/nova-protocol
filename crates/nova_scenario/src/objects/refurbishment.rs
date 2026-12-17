@@ -16,7 +16,9 @@ use super::{
 
 /// Refurbishment's interface to the world transaction.
 pub mod prelude {
-    pub use super::{plan_refurbishment_fit, restore_refurbished_hull, OWNED_SHIP_NAME};
+    pub use super::{
+        check_refurbishment_fit, plan_refurbishment_fit, restore_refurbished_hull, OWNED_SHIP_NAME,
+    };
 }
 
 /// Add the commissioning parts `consts` names to the real repair `parts`:
@@ -56,11 +58,11 @@ struct Part {
     plate: Option<ItemDesignId>,
 }
 
-/// The credits `parts` cost at each item's traded price.
+/// The credits `parts` cost at each item's reference ask.
 fn price<'a>(items: &GameItems, parts: impl IntoIterator<Item = (&'a ItemDesignId, u32)>) -> u64 {
     parts
         .into_iter()
-        .map(|(id, count)| items.design(id).traded_price().buy_cr(count))
+        .map(|(id, count)| items.design(id).reference_price().buy_cr(count))
         .sum()
 }
 
@@ -180,7 +182,7 @@ pub fn plan_refurbishment_fit(
             plates,
             plate: Some(plate),
             ..
-        } => items.design(plate).traded_price().buy_cr(*plates),
+        } => items.design(plate).reference_price().buy_cr(*plates),
         Part { plate: None, .. } => 0,
     };
     // Search from the real berth. Only a replacement hull can bridge a gap.
@@ -345,6 +347,60 @@ pub fn plan_refurbishment_fit(
         parts,
         systems,
     })
+}
+
+/// Whether `target` still takes the accepted `fit` as it stands: the hull is
+/// settled and alive, every live section is sound, each section to replace
+/// is still lost, and each other selected system is still live. It reads
+/// topology and health only, not the current repair, recipe, thrust or
+/// commissioning terms, so tuning alone cannot end accepted work.
+///
+/// # Errors
+///
+/// A reference the current content cannot resolve: a target with no ship
+/// design, a fit section its design lacks, or a part the item catalog lacks.
+/// The caller refuses a Load on it; it is not lost readiness.
+pub fn check_refurbishment_fit(
+    world: &World,
+    target: Entity,
+    fit: &RefurbishmentFit,
+) -> Result<bool, String> {
+    let Ok(root) = world.get_entity(target) else {
+        return Ok(false);
+    };
+    let design = root
+        .get::<ShipDesignSections>()
+        .ok_or("the target has no ship design")?;
+    if let Some(id) = fit.systems.iter().find(|id| design.get(id).is_none()) {
+        return Err(format!("the target's design has no section '{id}'"));
+    }
+    let items = world.resource::<GameItems>();
+    if let Some(item) = fit.parts.keys().find(|item| items.get(item).is_none()) {
+        return Err(format!("the part '{item}' is not a loaded item"));
+    }
+    if unsettled_structure(world, target).is_some() || root.contains::<HealthZeroMarker>() {
+        return Ok(false);
+    }
+    let mut live = BTreeSet::new();
+    for child in root.get::<Children>().into_iter().flatten() {
+        let part = world.entity(*child);
+        if !part.contains::<SectionMarker>() {
+            continue;
+        }
+        let (Some(id), Some(health)) = (part.get::<EntityId>(), part.get::<Health>()) else {
+            return Ok(false);
+        };
+        if !(health.current > 0.0)
+            || part.contains::<IntegrityDisabledMarker>()
+            || !live.insert(id.0.as_str())
+        {
+            return Ok(false);
+        }
+    }
+    Ok(fit.systems.iter().all(|id| {
+        let lost = matches!(fit.work.get(id), Some(RefurbishmentSectionType::Replace));
+        live.contains(id.as_str()) != lost
+    }))
 }
 
 /// Apply the preflighted fit to the existing root, bring dormant systems

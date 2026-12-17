@@ -32,7 +32,8 @@ pub mod prelude {
     pub use nova_lang::compile::{ItemUseRules, RepairOnUse};
 
     pub use super::{
-        GameCargoConsts, GameHullRepairs, GameNovaWorld, GameSalvageConsts, SpentGlobalHandlers,
+        GameCargoConsts, GameHullRepairs, GameNovaWorld, GameSalvageConsts, HandlerDesignId,
+        SpentGlobalHandlers,
     };
 }
 
@@ -45,17 +46,52 @@ pub mod prelude {
 #[derive(Resource, Clone, Debug)]
 pub struct GameNovaWorld(pub CompiledWorld);
 
+/// The authored id of a `once` event handler (`once <id>`): what a save
+/// records a spent handler by. A global handler's id is `<mod>/<name>`,
+/// unique across the loaded mods; a scenario handler's is a local name,
+/// unique in its scenario. Inserting, removing or reordering other handlers
+/// does not change which handler an id names.
+#[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Reflect)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(transparent))]
+pub struct HandlerDesignId(pub String);
+
+impl HandlerDesignId {
+    /// The authored id.
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl From<&str> for HandlerDesignId {
+    fn from(id: &str) -> Self {
+        Self(id.to_owned())
+    }
+}
+
+impl From<String> for HandlerDesignId {
+    fn from(id: String) -> Self {
+        Self(id)
+    }
+}
+
+impl std::fmt::Display for HandlerDesignId {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
 /// The global `once` handlers that fired in the current scenario run, by
-/// index into [`CompiledWorld::global_events`].
+/// their authored [`HandlerDesignId`] in [`CompiledWorld::global_events`].
 ///
 /// Only the scenario dispatcher in `nova_scenario` runs a global `once`
 /// handler: it inserts into this set when one fires and skips a spent handler
 /// when it builds a run. The scenario loader
 /// owns its lifetime: it is emptied when a run opens fresh and at teardown,
-/// and set from the save when a run resumes. The catalog digest pins the
-/// ordered handler list, so a saved index names the same handler on Load.
+/// and set from the save when a run resumes. A Load refuses a saved id that
+/// names no loaded global `once` handler.
 #[derive(Resource, Clone, Debug, Default, PartialEq, Eq)]
-pub struct SpentGlobalHandlers(pub BTreeSet<usize>);
+pub struct SpentGlobalHandlers(pub BTreeSet<HandlerDesignId>);
 
 /// Salvage constants for the enabled world.
 #[derive(Resource, Clone, Debug, Default)]
@@ -321,8 +357,8 @@ mod tests {
     fn global_handlers_match_mined_asteroids_and_destroyed_ships() {
         let file = parse_nova(
             r#"
-item demo/ore { name = "Ore", description = "Ore", category = material, mass_g = 600 }
-item demo/gem { name = "Gem", description = "Gem", category = material, mass_g = 300 }
+item demo/ore { name = "Ore", description = "Ore", category = material, mass_g = 600, target_price_cr = 10 }
+item demo/gem { name = "Gem", description = "Gem", category = material, mass_g = 300, target_price_cr = 20 }
 asteroid demo/rock { kind = metal }
 cargo demo/drop {
   rolls = 2

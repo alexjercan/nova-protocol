@@ -42,16 +42,19 @@ use crate::base_content::items::{HULL_PLATE, PDC_ROUND, RATIONS, TORPEDO, WATER_
 /// median station at advancement 0, a refit after the big spend.
 
 /// A charter titled `title`: the role's own step of `kind`, then one owned
-/// station.
+/// station. A save records a paid step by its id, so the ids stay put when
+/// a step is added or the order changes.
 fn charter(title: &str, job: &str) -> RoleGoal {
     RoleGoal {
         title: title.into(),
         steps: vec![
             RoleGoalStep {
+                id: "role_work".into(),
                 job: job.into(),
                 count: 3,
             },
             RoleGoalStep {
+                id: "first_station".into(),
                 job: "base/first_station".into(),
                 count: 1,
             },

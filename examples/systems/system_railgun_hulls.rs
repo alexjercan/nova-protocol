@@ -468,7 +468,7 @@ fn hull_range(round: Round, game_assets: &GameAssets, sections: &GameSections) -
             label: None,
             position: None,
             name: EventConfig::OnStart,
-            once: false,
+            once: None,
             filters: vec![],
             actions: [
                 vec![

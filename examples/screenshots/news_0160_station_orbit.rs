@@ -450,7 +450,7 @@ fn orbit_stage(
             label: None,
             position: None,
             name: EventConfig::OnStart,
-            once: false,
+            once: None,
             filters: vec![],
             actions: [
                 vec![

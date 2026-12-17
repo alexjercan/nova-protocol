@@ -31,7 +31,7 @@ start_role my_mod/courier {
   }
   goal {
     title = "Courier runs"
-    steps = [3 x base/freight_delivery, 1 x base/first_station]
+    steps = [freight = 3 x base/freight_delivery, station = 1 x base/first_station]
   }
 }
 ```
@@ -76,10 +76,14 @@ required:
 | `title` | string | the name the New Game role step, the Jobs pane and the Load screen show |
 | `steps` | list of steps | the steps in the order they are handed in. At least one |
 
-A step is `<count> x <job>`: the number of hand-ins or milestone units
-needed, a positive whole number, and the exact job definition that supplies
-the step and its reward. For example,
-`steps = [3 x base/ore_delivery, 1 x base/first_station]`.
+A step is `<id> = <count> x <job>`: a local id, the number of hand-ins or
+milestone units needed (a positive whole number), and the exact job definition
+that supplies the step and its reward. For example,
+`steps = [ore = 3 x base/ore_delivery, station = 1 x base/first_station]`.
+The id is a local name and must be unique in the goal. The save records a paid
+step by its id, not by its position. You can insert or reorder steps and the
+saved progress still holds. If a save names a step id that the goal no longer
+has, the game refuses to load that save.
 A board step counts only hand-ins of that exact definition. A scripted job, trader
 visit, or hail does not count. An `own_station` step counts currently owned
 stations, including stations in frozen sectors. A `raid_ships` step counts saved
@@ -138,7 +142,7 @@ role that:
 - names a `style` no loaded style authors;
 - seeds its `cargo` with an unknown item;
 - seeds a kit heavier than the hull's cargo;
-- gives its `goal` no step, a step a count of zero or a job with a `reward_cr` of 0;
+- gives its `goal` no step, a duplicate step id, a step a count of zero or a job with a `reward_cr` of 0;
 - grants a research node the merged tree does not hold, the research root,
   which every run holds, or one node twice.
 

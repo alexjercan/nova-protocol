@@ -285,7 +285,8 @@ pub fn project<'w>(
     }
 
     for (item, source) in authored(world, "item", &world.items) {
-        let design = super::nova_item_design(item, world.anchor_prices.get(&item.id).copied());
+        // Compile refuses an item that resolves no anchor (`unpriced_item`).
+        let design = super::nova_item_design(item, world.anchor_prices[&item.id]);
         content.push(ProjectedAsset {
             content: GameplayAssetType::Item(design),
             source,
@@ -458,7 +459,7 @@ pub fn project<'w>(
         if global_handler_runner(handler) == GlobalHandlerRunnerType::Dispatcher {
             let config = scenario::global_event(&designs, handler)
                 .map_err(|message| ProjectionError { source, message })?;
-            global_events.push(GlobalEventHandler { index, config });
+            global_events.push(GlobalEventHandler { config });
         }
     }
     Ok(Projection {
@@ -590,6 +591,7 @@ pub(crate) fn start_role_of(
         .iter()
         .map(|step| {
             Ok(RoleGoalStep {
+                id: step.id.as_str().into(),
                 job: step.job.as_str().into(),
                 count: quantity(step.count, id)?,
             })

@@ -115,7 +115,7 @@ pub fn interface_range(game_assets: &GameAssets, sections: &GameSections) -> Sce
         label: None,
         position: None,
         name: EventConfig::OnStart,
-        once: false,
+        once: None,
         filters: vec![],
         // The scene lights itself: the engine spawns no light, so a
         // scenario that authors none renders black.

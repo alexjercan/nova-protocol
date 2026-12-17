@@ -706,7 +706,7 @@ pub struct RebuildCancel {
     /// claims it.
     relabel: Vec<(u32, String)>,
     /// The items the removed steps hold, back to the hold.
-    refund: BTreeMap<ItemDesignId, u32>,
+    refund: Vec<(ItemDesignId, u32)>,
 }
 
 /// Why a rebuild job's cancel is refused: its refund of `need_g` grams does
@@ -751,7 +751,7 @@ pub fn plan_rebuild_cancel(
         section: section.to_string(),
         removed: BTreeSet::new(),
         relabel: Vec::new(),
-        refund: BTreeMap::new(),
+        refund: Vec::new(),
     };
     let Some(queue) = queue else {
         return Ok(cancel);
@@ -779,20 +779,17 @@ pub fn plan_rebuild_cancel(
             }
         }
     }
-    for step in queue
+    cancel.refund = queue
         .steps
         .iter()
         .filter(|step| cancel.removed.contains(&step.id))
-    {
-        for (item, count) in &step.held {
-            *cancel.refund.entry(item.clone()).or_insert(0) += count;
-        }
-    }
-    let need_g: u64 = cancel
+        .flat_map(|step| step.held.iter().map(|(item, count)| (item.clone(), *count)))
+        .collect();
+    let need_g = cancel
         .refund
         .iter()
         .map(|(item, count)| items.design(item).stack_mass_g(*count))
-        .sum();
+        .fold(0, u64::saturating_add);
     let free_g = hold.free_g(items);
     if need_g > u64::from(free_g) {
         return Err(RebuildCancelRefusal { free_g, need_g });

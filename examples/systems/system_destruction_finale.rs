@@ -664,7 +664,7 @@ fn finale_rig(game_assets: &GameAssets, sections: &GameSections) -> ScenarioConf
                 label: None,
                 position: None,
                 name: EventConfig::OnStart,
-                once: false,
+                once: None,
                 filters: vec![],
                 actions: vec![EventActionConfig::VariableSet(VariableSetActionConfig {
                     key: "rock_destroyed".to_string(),
@@ -677,7 +677,7 @@ fn finale_rig(game_assets: &GameAssets, sections: &GameSections) -> ScenarioConf
                 label: None,
                 position: None,
                 name: EventConfig::OnStart,
-                once: false,
+                once: None,
                 filters: vec![],
                 actions: [
                     vec![
@@ -720,7 +720,7 @@ fn finale_rig(game_assets: &GameAssets, sections: &GameSections) -> ScenarioConf
                 label: None,
                 position: None,
                 name: EventConfig::OnDestroyed,
-                once: false,
+                once: None,
                 filters: vec![EventFilterConfig::Entity(EntityFilterConfig {
                     id: Some(ROCK.to_string()),
                     ..default()

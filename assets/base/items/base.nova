@@ -217,23 +217,23 @@ item base/RepairKit {
 item base/ResearchPack {
   name = "Research pack"
   description = "Basic research pack"
-  category = material
+  category = research
   mass_g = 1000
-  craft_only = true
+  target_price_cr = 64
 }
 
 item base/AdvancedResearchPack {
   name = "Advanced research pack"
   description = "Advanced research pack"
-  category = material
+  category = research
   mass_g = 1000
-  craft_only = true
+  target_price_cr = 162
 }
 
 item base/ExpertResearchPack {
   name = "Expert research pack"
   description = "Expert research pack"
-  category = material
+  category = research
   mass_g = 1000
-  craft_only = true
+  target_price_cr = 246
 }

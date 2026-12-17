@@ -554,7 +554,7 @@ pub(crate) fn menu_duel(assets: &BaseContentAssets) -> ScenarioConfig {
             label: None,
             position: None,
             name: EventConfig::OnStart,
-            once: false,
+            once: None,
             filters: vec![],
             actions: stage
                 .into_iter()
@@ -589,7 +589,7 @@ pub(crate) fn menu_duel(assets: &BaseContentAssets) -> ScenarioConfig {
             label: None,
             position: None,
             name: EventConfig::OnTimerEnd,
-            once: false,
+            once: None,
             filters: vec![EventFilterConfig::Timer(TimerFilterConfig {
                 key: TIMER_RESPAWN.to_string(),
             })],
@@ -609,7 +609,7 @@ pub(crate) fn menu_duel(assets: &BaseContentAssets) -> ScenarioConfig {
             label: None,
             position: None,
             name: EventConfig::OnShipOrderComplete,
-            once: false,
+            once: None,
             filters: vec![
                 EventFilterConfig::ShipOrder(ShipOrderFilterConfig {
                     order: Some(VICTOR_PATROL_ORDER.to_string()),
@@ -630,7 +630,7 @@ pub(crate) fn menu_duel(assets: &BaseContentAssets) -> ScenarioConfig {
             label: None,
             position: None,
             name: EventConfig::OnShipOrderComplete,
-            once: false,
+            once: None,
             filters: vec![EventFilterConfig::ShipOrder(ShipOrderFilterConfig {
                 order: Some(VICTOR_HOLD_ORDER.to_string()),
                 ship: Some(VICTOR_ID.to_string()),
@@ -647,7 +647,7 @@ pub(crate) fn menu_duel(assets: &BaseContentAssets) -> ScenarioConfig {
             label: None,
             position: None,
             name: EventConfig::OnShipOrderComplete,
-            once: false,
+            once: None,
             filters: vec![EventFilterConfig::ShipOrder(ShipOrderFilterConfig {
                 order: Some(RIVAL_PATROL_ORDER.to_string()),
                 ship: Some(RIVAL_ID.to_string()),
@@ -661,7 +661,7 @@ pub(crate) fn menu_duel(assets: &BaseContentAssets) -> ScenarioConfig {
             label: None,
             position: None,
             name: EventConfig::OnDamage,
-            once: true,
+            once: Some("rival_collapse".into()),
             filters: vec![
                 entity(RIVAL_ID),
                 EventFilterConfig::Expression(ExpressionFilterConfig(
@@ -684,7 +684,7 @@ pub(crate) fn menu_duel(assets: &BaseContentAssets) -> ScenarioConfig {
             label: None,
             position: None,
             name: EventConfig::OnDefeated,
-            once: false,
+            once: None,
             filters: vec![entity(RIVAL_ID), number_equals(VAR_DECIDED, 0.0)],
             actions: vec![
                 set_number(VAR_DECIDED, 1.0),
@@ -708,7 +708,7 @@ pub(crate) fn menu_duel(assets: &BaseContentAssets) -> ScenarioConfig {
             label: None,
             position: None,
             name: EventConfig::OnExit,
-            once: false,
+            once: None,
             filters: vec![
                 entity_pair(ARENA_ID, RIVAL_ID),
                 number_equals(VAR_DECIDED, 0.0),
@@ -729,7 +729,7 @@ pub(crate) fn menu_duel(assets: &BaseContentAssets) -> ScenarioConfig {
             label: None,
             position: None,
             name: EventConfig::OnExit,
-            once: false,
+            once: None,
             filters: vec![
                 entity_pair(ARENA_ID, VICTOR_ID),
                 number_equals(VAR_DECIDED, 0.0),
@@ -751,7 +751,7 @@ pub(crate) fn menu_duel(assets: &BaseContentAssets) -> ScenarioConfig {
             label: None,
             position: None,
             name: EventConfig::OnTimerEnd,
-            once: false,
+            once: None,
             filters: vec![EventFilterConfig::Timer(TimerFilterConfig {
                 key: TIMER_FINISHER_BEAT.to_string(),
             })],
@@ -778,7 +778,7 @@ pub(crate) fn menu_duel(assets: &BaseContentAssets) -> ScenarioConfig {
             label: None,
             position: None,
             name: EventConfig::OnDefeated,
-            once: false,
+            once: None,
             filters: vec![entity(VICTOR_ID), number_equals(VAR_DECIDED, 0.0)],
             actions: vec![set_number(VAR_DECIDED, 1.0), timer(TIMER_RESET, 8.0)],
         },
@@ -791,7 +791,7 @@ pub(crate) fn menu_duel(assets: &BaseContentAssets) -> ScenarioConfig {
             label: None,
             position: None,
             name: EventConfig::OnDestroyed,
-            once: false,
+            once: None,
             filters: vec![entity(VICTOR_ID)],
             actions: vec![
                 EventActionConfig::TimerCancel(TimerCancelActionConfig {
@@ -807,7 +807,7 @@ pub(crate) fn menu_duel(assets: &BaseContentAssets) -> ScenarioConfig {
             label: None,
             position: None,
             name: EventConfig::OnTimerEnd,
-            once: false,
+            once: None,
             filters: vec![EventFilterConfig::Timer(TimerFilterConfig {
                 key: TIMER_RESET.to_string(),
             })],
@@ -818,7 +818,7 @@ pub(crate) fn menu_duel(assets: &BaseContentAssets) -> ScenarioConfig {
             label: None,
             position: None,
             name: EventConfig::OnTimerEnd,
-            once: false,
+            once: None,
             filters: vec![EventFilterConfig::Timer(TimerFilterConfig {
                 key: TIMER_WATCHDOG.to_string(),
             })],
@@ -868,7 +868,7 @@ mod tests {
         assert_eq!(id.as_str(), ships::RAIDER_SHIP_ID);
         let has_early_collapse = scenario.events.iter().any(|event| {
             event.name == EventConfig::OnDamage
-                && event.once
+                && event.once.is_some()
                 && event.actions.iter().any(|action| {
                     matches!(
                         action,

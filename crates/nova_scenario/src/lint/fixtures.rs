@@ -265,7 +265,7 @@ pub(crate) fn scenario(
             label: None,
             position: None,
             name: EventConfig::OnStart,
-            once: false,
+            once: None,
             filters,
             actions,
         }],

@@ -287,7 +287,7 @@ pub fn ambush_hollow(
             label: None,
             position: None,
             name: EventConfig::OnStart,
-            once: false,
+            once: None,
             filters: vec![],
             // The photo rig is authored content rather than an example-side
             // observer swap: scale 1.0 around the origin reproduces the kit's
@@ -372,7 +372,7 @@ pub fn ordnance_hollow(game_assets: &GameAssets, ships: &GameShipDesigns) -> Sce
             label: None,
             position: None,
             name: EventConfig::OnStart,
-            once: false,
+            once: None,
             filters: vec![],
             actions: [
                 vec![shell.action(game_assets), player, raider, lance],
@@ -507,7 +507,7 @@ pub fn torpedo_types_hollow(game_assets: &GameAssets, ships: &GameShipDesigns) -
             label: None,
             position: None,
             name: EventConfig::OnStart,
-            once: false,
+            once: None,
             filters: vec![],
             actions: [
                 vec![shell.action(game_assets), player, raider, weaver, straight],
@@ -589,7 +589,7 @@ pub fn solo_hollow(game_assets: &GameAssets, ships: &GameShipDesigns) -> Scenari
             label: None,
             position: None,
             name: EventConfig::OnStart,
-            once: false,
+            once: None,
             filters: vec![],
             actions: [
                 vec![shell.action(game_assets), player],
@@ -654,7 +654,7 @@ pub fn duel_hollow(
             label: None,
             position: None,
             name: EventConfig::OnStart,
-            once: false,
+            once: None,
             filters: vec![],
             actions: [
                 vec![shell().action(game_assets), player, raider],
@@ -812,7 +812,7 @@ pub fn hunter_hollow(
             label: None,
             position: None,
             name: EventConfig::OnStart,
-            once: false,
+            once: None,
             filters: vec![],
             actions: [
                 vec![shell.action(game_assets), player, raider],
@@ -962,7 +962,7 @@ pub fn flight_hollow(game_assets: &GameAssets, ships: &GameShipDesigns) -> Scena
             label: None,
             position: None,
             name: EventConfig::OnStart,
-            once: false,
+            once: None,
             filters: vec![],
             actions: [
                 vec![shell().action(game_assets), player],

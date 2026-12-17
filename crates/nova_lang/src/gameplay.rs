@@ -150,7 +150,7 @@ fn handler(handler: &EventHandler) -> EventHandler {
     // A label and a canvas point are authoring notes the runtime never acts on.
     EventHandler {
         event: event.clone(),
-        once: *once,
+        once: once.clone(),
         label: None,
         at: None,
         filters: filters.iter().map(call).collect(),
@@ -188,7 +188,6 @@ fn item(decl: &ItemDecl) -> ItemDecl {
         category: _,
         mass_g: _,
         target_price_cr: _,
-        craft_only: _,
         span,
     } = &mut decl;
     description.clear();

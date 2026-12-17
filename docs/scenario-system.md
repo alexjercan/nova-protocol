@@ -44,7 +44,7 @@ it, because a save would otherwise drop the half-built block without a word.
   `world` (which world the scenario runs on, see below), `events`.
 - `ScenarioEventConfig` - one handler: `label` (optional, what the handler is
   for in the author's words - the editor's tree reads it beside the trigger),
-  `name: EventConfig`, `once`, `filters`, `actions`. `once` retires the handler the first time its filters PASS (not
+  `name: EventConfig`, `once` (an authored id, or none for a repeating handler), `filters`, `actions`. `once` retires the handler the first time its filters PASS (not
   the first time its event fires): the loader-spawned entity is despawned, and
   `ScenarioEventConfig::build_handler` is the single place a config becomes a
   runtime handler, so the loader and every headless rig honour the same fields.
@@ -180,18 +180,17 @@ to another scenario.
   inserted by `nova_world_base::resume_world` before the load. The load whose
   id it names takes it: `open_scenario_run` (`loader/lifecycle.rs`) skips the
   handlers `spent_handlers` lists (the `once` handlers that fired in the saved
-  run, recorded by `SpentHandlers` from the engine's `HandlerRetired`
-  trigger), calls `NovaEventWorld::restore` (clock, variables, objectives,
+  run, named by their authored ids and recorded by `SpentHandlers` from the
+  engine's `HandlerRetired` trigger), calls `NovaEventWorld::restore` (clock, variables, objectives,
   story, readouts, timers rebased from their REMAINING seconds), mirrors the
   objectives into `GameObjectives`, restores the story feed and its comms
   display checkpoint together, seeds `SpentHandlers` and `GeneratedMarks`,
   and fires `OnResume` instead of `OnStart`. Global `.nova` `once` handlers
-  spend per run in `SpentGlobalHandlers`, by index in the compiled global
-  handler list: only the dispatcher runs one, and it records a retired one.
+  spend per run in `SpentGlobalHandlers`, by their `<mod>/<name>` id: only the dispatcher runs one, and it records a retired one.
   A global `OnDamage` `destroy_ship` is dispatched too; the compiler requires
   its target to be the filtered ship. `spent_global_handlers` saves the set, a resume
   seeds it before building the global handlers, and a fresh run and teardown
-  empty it. Load refuses an index that is not a `once` global handler in the
+  empty it. Load refuses an id that is not a `once` global handler in the
   loaded `.nova` world (`WorldRefusal::Unreadable`). A resumed id that does not match
   the loading scenario is dropped with an error log and `OnStart` fires. A
   save naming a scenario that is not in `GameScenarios` is refused at Load

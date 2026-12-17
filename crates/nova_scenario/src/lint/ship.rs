@@ -351,13 +351,6 @@ pub fn lint_section_recipe(
                     ),
                 ));
             }
-            Some(design) if !design.is_traded() => {
-                priced = false;
-                issues.push(LintIssue::error(
-                    source,
-                    format!("section '{id}': build recipe input '{item}' has no market price"),
-                ));
-            }
             Some(_) => {}
         }
         if count == 0 {
@@ -2847,8 +2840,7 @@ mod tests {
             about: "Sells at what it costs.".to_string(),
             category: ItemCategoryType::Parts,
             mass_g: 1_000,
-            target_price_cr: Some(1),
-            craft_only: false,
+            target_price_cr: 1,
         }]);
         let partial = recipe_section(&[("Gold", 2)], 0.5);
         assert!(recipe_issues(&partial, &items).is_empty());

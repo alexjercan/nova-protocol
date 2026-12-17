@@ -644,8 +644,7 @@ mod economics {
         let quote = match world.get::<TraderMarket>(station) {
             Some(market) => price(pricing, design, &market.target, stock),
             None => PriceQuote::reference(pricing, design),
-        }
-        .expect("job ammo economics: PDC rounds are traded");
+        };
         (quote, stock)
     }
 
@@ -695,8 +694,8 @@ mod economics {
                 .and_then(|market| market.target.get(&pdc_round()).copied()),
             "ask_cr": ask,
             "bid_cr": quote.price.bid_cr,
-            "reference_ask_cr": design.traded_price().ask_cr,
-            "reference_bid_cr": design.traded_price().bid_cr,
+            "reference_ask_cr": design.reference_price().ask_cr,
+            "reference_bid_cr": design.reference_price().bid_cr,
             "scarcity_multiplier": quote.multiplier,
             "pane_row": row,
             "pane_row_texts": row_texts,

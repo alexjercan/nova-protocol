@@ -223,7 +223,7 @@ fn ledger_range(game_assets: &GameAssets, ships: &GameShipDesigns) -> ScenarioCo
             label: None,
             position: None,
             name: EventConfig::OnStart,
-            once: false,
+            once: None,
             filters: vec![],
             actions: vec![
                 station(

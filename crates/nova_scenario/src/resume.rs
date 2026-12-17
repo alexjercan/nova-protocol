@@ -15,7 +15,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use bevy::prelude::*;
 use nova_events::prelude::{GeneratedBodyId, HandlerRetired};
-use nova_gameplay::prelude::SpentGlobalHandlers;
+use nova_gameplay::prelude::{HandlerDesignId, SpentGlobalHandlers};
 use nova_hud::prelude::{
     HintEmphasis, ObjectiveChipHolds, ObjectiveNotifications, RibbonTabLatch, SavedCommsDisplay,
 };
@@ -27,9 +27,9 @@ use crate::prelude::*;
 /// saved scenario state and the resources around it into scope.
 pub mod prelude {
     pub use super::{
-        GlobalHandlerIndex, ResumedScenario, SavedAreaOccupant, SavedCinematic,
-        SavedCinematicEnding, SavedCinematicTitle, SavedObjectiveChip, SavedScenario,
-        SavedSequence, ScenarioHandlerIndex, SpentHandlers,
+        GlobalHandlerId, ResumedScenario, SavedAreaOccupant, SavedCinematic, SavedCinematicEnding,
+        SavedCinematicTitle, SavedObjectiveChip, SavedScenario, SavedSequence, ScenarioHandlerId,
+        SpentHandlers,
     };
 }
 
@@ -61,15 +61,16 @@ pub struct SavedScenario {
     /// Every running keyed timer and the seconds it had LEFT. A resumed load
     /// rebases each one on the restored clock.
     pub timers: BTreeMap<String, f64>,
-    /// The `once` handlers that fired, as indexes into the scenario's
-    /// `events`. A resumed load does not rebuild them. An `OnResume` handler
-    /// is never listed: it fires once per load.
-    pub spent_handlers: Vec<usize>,
-    /// The global `once` handlers that fired in this run, engine and
-    /// dispatched alike, as indexes into the compiled `.nova` global handler
-    /// list ([`SpentGlobalHandlers`]). The catalog digest pins that list; a
-    /// Load also refuses an index that is not a `once` handler in it.
-    pub spent_global_handlers: Vec<usize>,
+    /// The `once` handlers of the scenario that fired, by their authored
+    /// ids. A resumed load does not rebuild them, wherever they now stand in
+    /// the scenario's `events`. An `OnResume` handler is never listed: it
+    /// fires once per load. A Load refuses an id the scenario's `once`
+    /// handlers lack.
+    pub spent_handlers: Vec<HandlerDesignId>,
+    /// The global `once` handlers that fired in this run, by their authored
+    /// ids ([`SpentGlobalHandlers`]). A Load refuses an id that names no
+    /// loaded global `once` handler.
+    pub spent_global_handlers: Vec<HandlerDesignId>,
     /// The objective marks on generated bodies, by body id.
     pub marks: Vec<(GeneratedBodyId, String)>,
     /// Every sequence and cinematic run that holds its key, in start order:
@@ -240,8 +241,8 @@ impl SavedScenario {
             comms,
             readouts: world.hud_readouts().to_vec(),
             timers: world.timers_remaining().collect(),
-            spent_handlers: spent.0.iter().copied().collect(),
-            spent_global_handlers: spent_global.0.iter().copied().collect(),
+            spent_handlers: spent.0.iter().cloned().collect(),
+            spent_global_handlers: spent_global.0.iter().cloned().collect(),
             marks: marks
                 .iter()
                 .map(|(id, label)| (id.clone(), label.clone()))
@@ -271,41 +272,41 @@ impl SavedScenario {
 #[derive(Resource, Debug, Clone)]
 pub struct ResumedScenario(pub SavedScenario);
 
-/// The index of an authored handler in the loaded scenario's `events`, worn
-/// by the handler entity so a retired `once` handler can be named in the
-/// save. The engine's own gate handlers wear none.
-#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
-pub struct ScenarioHandlerIndex(pub usize);
+/// The authored id of a scenario `once` handler, worn by its handler entity
+/// so the retired handler can be named in the save. A repeating handler, an
+/// `OnResume` handler and the engine's own gate handlers wear none.
+#[derive(Component, Debug, Clone, PartialEq, Eq)]
+pub struct ScenarioHandlerId(pub HandlerDesignId);
 
-/// Which `once` handlers of the loaded scenario have fired, by index into
-/// its `events`. Seeded from the save on a resumed load, so a handler skipped
-/// at the rebuild is still listed on the next save. Cleared at teardown.
+/// Which `once` handlers of the loaded scenario have fired, by authored id.
+/// Seeded from the save on a resumed load, so a handler skipped at the
+/// rebuild is still listed on the next save. Cleared at teardown.
 #[derive(Resource, Debug, Clone, Default, PartialEq, Eq)]
-pub struct SpentHandlers(pub BTreeSet<usize>);
+pub struct SpentHandlers(pub BTreeSet<HandlerDesignId>);
 
-/// The index of a dispatched global handler in the compiled `.nova` global
-/// handler list, worn by its handler entity so a retired `once` one is
-/// recorded in [`SpentGlobalHandlers`].
-#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
-pub struct GlobalHandlerIndex(pub usize);
+/// The authored id of a dispatched global `once` handler, worn by its
+/// handler entity so the retired handler is recorded in
+/// [`SpentGlobalHandlers`].
+#[derive(Component, Debug, Clone, PartialEq, Eq)]
+pub struct GlobalHandlerId(pub HandlerDesignId);
 
 /// Record a retired `once` handler: a scenario handler in [`SpentHandlers`],
 /// a global one in [`SpentGlobalHandlers`]. Runs before the engine's despawn
-/// applies, so the index is still on the entity.
+/// applies, so the id is still on the entity.
 pub(crate) fn record_spent_handler(
     retired: On<HandlerRetired>,
-    handlers: Query<(Option<&ScenarioHandlerIndex>, Option<&GlobalHandlerIndex>)>,
+    handlers: Query<(Option<&ScenarioHandlerId>, Option<&GlobalHandlerId>)>,
     mut spent: ResMut<SpentHandlers>,
     mut spent_global: ResMut<SpentGlobalHandlers>,
 ) {
     let Ok((scenario, global)) = handlers.get(retired.handler) else {
         return;
     };
-    if let Some(index) = scenario {
-        spent.0.insert(index.0);
+    if let Some(id) = scenario {
+        spent.0.insert(id.0.clone());
     }
-    if let Some(index) = global {
-        spent_global.0.insert(index.0);
+    if let Some(id) = global {
+        spent_global.0.insert(id.0.clone());
     }
 }
 
@@ -339,8 +340,8 @@ mod tests {
             comms: default(),
             readouts: vec![HudReadoutActionConfig::new("left", "count")],
             timers: BTreeMap::from([("patrol".to_string(), 12.25)]),
-            spent_handlers: vec![0, 3],
-            spent_global_handlers: vec![1, 4],
+            spent_handlers: vec!["wake".into(), "debrief".into()],
+            spent_global_handlers: vec!["test/first_trade".into()],
             marks: vec![(
                 GeneratedBodyId::new(SectorCoord::new(-1, 0, 2), "background_rock", 4),
                 "WRECK".to_string(),

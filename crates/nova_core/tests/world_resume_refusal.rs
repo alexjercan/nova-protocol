@@ -24,17 +24,15 @@ use bevy::{
     ui_widgets::Activate,
 };
 use bevy_rand::prelude::{EntropyPlugin, WyRand};
-use nova_assets::prelude::LoadedSectionPacks;
 use nova_core::loading_screen::LoadingScreenPlugin;
 use nova_gameplay::prelude::{
-    resumed_lifetime, AssetRef, ClockFreeze, DamageType, FreezeOwner, FrozenRoundFlight,
-    GameEncounters, GameItems, GameMode, GameNovaWorld, GameRecipes, GameResearchTree, GameStates,
-    PauseStates, PlayerSpaceshipMarker, ProjectileDamage, SavedLifetime, SavedOwner,
+    resumed_lifetime, AssetRef, ClockFreeze, DamageType, FreezeOwner, FrozenRoundFlight, GameMode,
+    GameStates, PauseStates, PlayerSpaceshipMarker, ProjectileDamage, SavedLifetime, SavedOwner,
 };
 use nova_menu::prelude::NovaMenuPlugin;
 use nova_scenario::prelude::{
-    CurrentScenario, GameScenarios, GameShipDesigns, GameStartRoles, InterfaceFeatureType,
-    ScenarioConfig, ScenarioWorldType, TrainingStart,
+    CurrentScenario, GameScenarios, GameShipDesigns, InterfaceFeatureType, ScenarioConfig,
+    ScenarioWorldType, TrainingStart,
 };
 use nova_ship::prelude::{thaw_round, FrozenRound, GameSections, RoundSourceType};
 use nova_world::prelude::{
@@ -42,9 +40,9 @@ use nova_world::prelude::{
 };
 use nova_world_base::{
     prelude::{
-        create_world, open_world, NovaLayeredWorld, RegisteredScenarios, ResumedWorld,
-        WorldRefusal, WorldResumeProgress, WorldResumeRefused, WorldSaveSession, WorldSaveState,
-        WorldSaveStatus, WORLD_RESUME_SECONDS_MAX,
+        create_world, open_world, NovaLayeredWorld, ResumedWorld, SaveContent, WorldRefusal,
+        WorldResumeProgress, WorldResumeRefused, WorldSaveSession, WorldSaveState, WorldSaveStatus,
+        WORLD_RESUME_SECONDS_MAX,
     },
     test_support::{arm_save_fixture, WorldSaveTestPlugin, FIXTURE_ROLE_ID},
 };
@@ -234,7 +232,6 @@ fn a_load_that_cannot_fill_its_window_is_refused_and_releases_the_clocks() {
         .world()
         .resource::<WorldConfig<NovaLayeredWorld>>()
         .clone();
-    let packs = app.world().resource::<LoadedSectionPacks>().clone();
 
     let (folder, lock) = create_world(&worlds_root, "Resume").unwrap();
     let slug = folder.slug.clone();
@@ -390,19 +387,7 @@ fn a_load_that_cannot_fill_its_window_is_refused_and_releases_the_clocks() {
 
     // The lock is free: a fresh open succeeds (and is dropped at once).
     {
-        let opened = open_world(
-            &worlds_root,
-            &slug,
-            &packs,
-            app.world().resource::<GameStartRoles>(),
-            app.world().resource::<GameItems>(),
-            &RegisteredScenarios::of(app.world()),
-            app.world().resource::<GameShipDesigns>(),
-            app.world().resource::<GameRecipes>(),
-            app.world().resource::<GameNovaWorld>().item_use_rules(),
-            app.world().resource::<GameEncounters>(),
-            app.world().resource::<GameResearchTree>(),
-        );
+        let opened = open_world(&worlds_root, &slug, &SaveContent::of(app.world()));
         assert!(opened.is_ok(), "world.lock is free: {opened:?}");
     }
 
@@ -519,19 +504,7 @@ fn a_load_that_cannot_fill_its_window_is_refused_and_releases_the_clocks() {
     assert_eq!(refusal_tag(&app).as_deref(), Some("UNRESTORED"));
     assert!(app.world().get_resource::<WorldResumeRefused>().is_none());
     {
-        let opened = open_world(
-            &worlds_root,
-            &slug3,
-            &packs,
-            app.world().resource::<GameStartRoles>(),
-            app.world().resource::<GameItems>(),
-            &RegisteredScenarios::of(app.world()),
-            app.world().resource::<GameShipDesigns>(),
-            app.world().resource::<GameRecipes>(),
-            app.world().resource::<GameNovaWorld>().item_use_rules(),
-            app.world().resource::<GameEncounters>(),
-            app.world().resource::<GameResearchTree>(),
-        );
+        let opened = open_world(&worlds_root, &slug3, &SaveContent::of(app.world()));
         assert!(opened.is_ok(), "world.lock is free: {opened:?}");
     }
     assert_eq!(
@@ -705,19 +678,7 @@ fn a_load_that_cannot_fill_its_window_is_refused_and_releases_the_clocks() {
     );
     assert!(
         matches!(
-            open_world(
-                &worlds_root,
-                &slug4,
-                &packs,
-                app.world().resource::<GameStartRoles>(),
-                app.world().resource::<GameItems>(),
-                &RegisteredScenarios::of(app.world()),
-                app.world().resource::<GameShipDesigns>(),
-                app.world().resource::<GameRecipes>(),
-                app.world().resource::<GameNovaWorld>().item_use_rules(),
-                app.world().resource::<GameEncounters>(),
-                app.world().resource::<GameResearchTree>(),
-            ),
+            open_world(&worlds_root, &slug4, &SaveContent::of(app.world())),
             Err(WorldRefusal::Locked)
         ),
         "the write in flight keeps the world locked after the session is gone"
@@ -731,19 +692,7 @@ fn a_load_that_cannot_fill_its_window_is_refused_and_releases_the_clocks() {
     }
     let mut reopened = None;
     for _ in 0..10_000 {
-        match open_world(
-            &worlds_root,
-            &slug4,
-            &packs,
-            app.world().resource::<GameStartRoles>(),
-            app.world().resource::<GameItems>(),
-            &RegisteredScenarios::of(app.world()),
-            app.world().resource::<GameShipDesigns>(),
-            app.world().resource::<GameRecipes>(),
-            app.world().resource::<GameNovaWorld>().item_use_rules(),
-            app.world().resource::<GameEncounters>(),
-            app.world().resource::<GameResearchTree>(),
-        ) {
+        match open_world(&worlds_root, &slug4, &SaveContent::of(app.world())) {
             Ok((_, _, header, _)) => {
                 reopened = Some(header.generation);
                 break;
@@ -975,19 +924,7 @@ fn a_load_that_cannot_fill_its_window_is_refused_and_releases_the_clocks() {
 
     // The lock is free: a fresh open succeeds (and is dropped at once).
     {
-        let opened = open_world(
-            &worlds_root,
-            &slug2,
-            &packs,
-            app.world().resource::<GameStartRoles>(),
-            app.world().resource::<GameItems>(),
-            &RegisteredScenarios::of(app.world()),
-            app.world().resource::<GameShipDesigns>(),
-            app.world().resource::<GameRecipes>(),
-            app.world().resource::<GameNovaWorld>().item_use_rules(),
-            app.world().resource::<GameEncounters>(),
-            app.world().resource::<GameResearchTree>(),
-        );
+        let opened = open_world(&worlds_root, &slug2, &SaveContent::of(app.world()));
         assert!(opened.is_ok(), "world.lock is free: {opened:?}");
     }
 

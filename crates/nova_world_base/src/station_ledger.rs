@@ -850,14 +850,15 @@ fn batch_fits(recipe: &RecipeDesign, hold: &ShipInventory, items: &GameItems) ->
     if need.iter().any(|(item, count)| hold.count(item) < *count) {
         return false;
     }
-    let freed: u64 = need
-        .iter()
-        .map(|(item, count)| items.design(item).stack_mass_g(*count))
-        .sum();
+    let remaining = need.iter().fold(hold.used_g(items), |mass, (item, count)| {
+        mass - items.design(item).stack_mass_g(*count)
+    });
     let output = items
         .design(recipe.output_item())
         .stack_mass_g(recipe.output_count());
-    output <= u64::from(hold.free_g(items)) + freed
+    remaining
+        .checked_add(output)
+        .is_some_and(|mass| mass <= u64::from(hold.capacity_g()))
 }
 
 /// One step of a frozen station's runs at play second `at`: yield each run
@@ -965,9 +966,9 @@ fn yield_run(
     }
 }
 
-/// The remembered market's stock as a hold with room for any trade.
+/// Restore the remembered stock under the frozen trade admission cap.
 fn market_hold(items: &GameItems, memory: &MarketMemory) -> ShipInventory {
-    ShipInventory::new(
+    ShipInventory::restore(
         items,
         u32::MAX,
         memory
@@ -1000,11 +1001,6 @@ fn trade_frozen(
         (&stock, &memory.market),
         room_g,
     );
-    let mut cargo = ShipInventory::new(items, room_g, []);
-    for (item, count) in &load {
-        hold.remove(item, *count);
-        cargo.add(items, item, *count);
-    }
     let sells: Vec<MarketOrder> = load
         .into_iter()
         .map(|(item, quantity)| MarketOrder {
@@ -1013,6 +1009,8 @@ fn trade_frozen(
             quantity,
         })
         .collect();
+    // The load caps the orders. A refused sale must leave its stock in the
+    // home hold, which may have no room to take a return load.
     let mut earned = 0;
     apply_market_orders(
         items,
@@ -1020,19 +1018,11 @@ fn trade_frozen(
         &memory.market.target,
         memory.lawful,
         &sells,
-        &mut cargo,
+        hold,
         &mut earned,
         &mut stock,
         &mut market_cr,
     );
-    // What did not sell goes back where it came from.
-    for (item, count) in cargo
-        .stacks()
-        .map(|(item, count)| (item.clone(), count))
-        .collect::<Vec<_>>()
-    {
-        hold.add(items, &item, count);
-    }
     *credits = credits.saturating_add(earned);
     report.sold_cr += u64::from(earned);
 

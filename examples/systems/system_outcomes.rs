@@ -272,7 +272,7 @@ fn outcome_probe_a(game_assets: &GameAssets, sections: &GameSections) -> Scenari
             label: None,
             position: None,
             name: EventConfig::OnStart,
-            once: false,
+            once: None,
             filters: vec![],
             actions: vec![
                 EventActionConfig::SpawnScenarioObject(ScenarioObjectConfig {
@@ -320,7 +320,7 @@ fn outcome_probe_a(game_assets: &GameAssets, sections: &GameSections) -> Scenari
             label: None,
             position: None,
             name: EventConfig::OnDestroyed,
-            once: false,
+            once: None,
             filters: vec![by_id(PLAYER_ID)],
             actions: vec![
                 EventActionConfig::VariableSet(VariableSetActionConfig {
@@ -347,7 +347,7 @@ fn outcome_probe_a(game_assets: &GameAssets, sections: &GameSections) -> Scenari
             label: None,
             position: None,
             name: EventConfig::OnDestroyed,
-            once: false,
+            once: None,
             filters: vec![by_id(HOSTILE_ID)],
             actions: vec![
                 EventActionConfig::VariableSet(VariableSetActionConfig {
@@ -390,7 +390,7 @@ fn outcome_probe_b(game_assets: &GameAssets) -> ScenarioConfig {
         label: None,
         position: None,
         name: EventConfig::OnStart,
-        once: false,
+        once: None,
         filters: vec![],
         actions: vec![
             EventActionConfig::SpawnScenarioObject(ScenarioObjectConfig {

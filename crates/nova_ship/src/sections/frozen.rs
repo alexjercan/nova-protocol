@@ -18,8 +18,8 @@ use avian3d::prelude::{
 };
 use bevy::prelude::*;
 use nova_gameplay::prelude::{
-    collider_path, AssetRef, Cooldown, DerelictDormantMarker, FrozenPhysicsBody, Health,
-    HealthZeroMarker, HealthZeroedBy, IntegrityDestroyMarker, IntegrityDisabledMarker,
+    collider_path, AssetRef, CargoCanister, Cooldown, DerelictDormantMarker, FrozenPhysicsBody,
+    Health, HealthZeroMarker, HealthZeroedBy, IntegrityDestroyMarker, IntegrityDisabledMarker,
     ItemDesignId, SavedBodyKey, SavedColliderRef, SectionInactiveMarker, TransientFreezeFault,
     UnsettledBody,
 };
@@ -144,6 +144,11 @@ impl FrozenSection {
     pub fn working(&self) -> bool {
         !self.inactive && self.health.current > 0.0
     }
+    /// Each canister waiting on this section's intake, in ejection order.
+    pub fn ejection_canisters(&self) -> impl Iterator<Item = &CargoCanister> {
+        self.ejection_queue.iter().flat_map(|queue| queue.0.iter())
+    }
+
     /// Every item id the section holds: its reload's, a suspended reload's
     /// and each waiting ejection canister's. A save checks them against the
     /// loaded item catalog before it writes or opens.
@@ -157,9 +162,7 @@ impl FrozenSection {
             .chain(suspended)
             .map(|reload| &reload.item)
             .chain(
-                self.ejection_queue
-                    .iter()
-                    .flat_map(|queue| queue.0.iter())
+                self.ejection_canisters()
                     .flat_map(|canister| canister.stacks().map(|(item, _)| item)),
             )
     }

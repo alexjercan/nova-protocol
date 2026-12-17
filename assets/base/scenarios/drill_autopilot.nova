@@ -4,7 +4,7 @@ scenario base/drill_autopilot {
   role = lesson
   cubemap = "self://textures/cubemap.png"
   world = void(interface = [map, hull, inventory])
-  on OnStart once {
+  on OnStart once start {
     spawn_scenario_object(
       base = { id = "trainer", name = "Your ship", position = (0, 0, 0), rotation = (0, 0, 0, 1) },
       kind = spaceship(
@@ -151,7 +151,7 @@ scenario base/drill_autopilot {
       text = "Keep your weapons lowered for this flight. Hold radar on the planetoid until the white travel lock takes. The flight computer only flies to a white lock.",
     )
   }
-  on OnCombatLockStart once {
+  on OnCombatLockStart once combat_lock_nudge {
     filter entity(id = "range_planetoid", other_id = "trainer"),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(1))))))
     narrative_cue(
@@ -159,7 +159,7 @@ scenario base/drill_autopilot {
       text = "That red lock is the weapon lock. Lower your weapons and take the lock again. The flight computer will not fly to a red lock.",
     )
   }
-  on OnTravelLockStart once {
+  on OnTravelLockStart once planetoid_travel_locked {
     filter entity(id = "range_planetoid", other_id = "trainer"),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(1))))))
     variable_set(key = "beat", expression = term(factor(literal(number(2)))))
@@ -170,7 +170,7 @@ scenario base/drill_autopilot {
       text = "Travel lock set. Give the GOTO order and the flight computer flies the whole leg for you.",
     )
   }
-  on OnGotoComplete once {
+  on OnGotoComplete once goto_complete {
     filter entity(id = "range_planetoid", other_id = "trainer"),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(2))))))
     objective_complete(id = "out")
@@ -183,7 +183,7 @@ scenario base/drill_autopilot {
       text = "You have arrived, and you are inside the planetoid's gravity. ORBIT settles the ship into a circle and holds it.",
     )
   }
-  on OnOrbitStable once {
+  on OnOrbitStable once orbit_stable {
     filter entity(id = "range_planetoid", other_id = "trainer"),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(3))))))
     objective_complete(id = "orbit")
@@ -219,7 +219,7 @@ scenario base/drill_autopilot {
       text = "The orbit is stable. Mark CHARLIE next, then use GOTO to fly back to it.",
     )
   }
-  on OnEnter once {
+  on OnEnter once mark_charlie_reached {
     filter entity(id = "mark_charlie_gate", other_id = "trainer"),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(4))))))
     hint_emphasis_clear(verb = "GOTO")
@@ -242,13 +242,13 @@ scenario base/drill_autopilot {
       ],
     )
   }
-  on OnDestroyed once {
+  on OnDestroyed once trainer_destroyed {
     filter entity(id = "trainer"),
            expression(less_than(term(factor(name("beat"))), term(factor(literal(number(90))))))
     outcome(kind = defeat, message = "Your ship was destroyed. Starting again.")
     next_scenario(scenario_id = "base/drill_autopilot", linger = true)
   }
-  on OnNeutralized once {
+  on OnNeutralized once trainer_neutralized {
     filter entity(id = "trainer"),
            expression(less_than(term(factor(name("beat"))), term(factor(literal(number(90))))))
     outcome(kind = defeat, message = "Your ship was destroyed. Starting again.")

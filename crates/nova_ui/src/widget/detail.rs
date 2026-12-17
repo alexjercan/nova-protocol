@@ -486,7 +486,7 @@ pub struct NoteRun {
 pub struct FigureNote(pub Vec<NoteRun>);
 
 impl FigureNote {
-    /// One run in the label ink: `(craft only)`.
+    /// One run in the label ink.
     pub fn dim(text: impl Into<String>) -> Self {
         Self(vec![NoteRun {
             text: text.into(),

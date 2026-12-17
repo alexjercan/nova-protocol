@@ -109,13 +109,15 @@ A handler has three parts:
 - Every filter must pass.
 - The actions then run in order.
 
-A handler can also say `once`, which retires it the first time its
-filters pass - see [`once`](../scenarios/#once-a-beat-that-happens-one-time).
+A handler can also say `once <id>`, which retires it the first time its
+filters pass. The id is a local name, unique in the scenario. The save
+records the spent handler by that id. See
+[`once`](../scenarios/#once-a-beat-that-happens-one-time).
 
 This handler reacts only when the first target is destroyed:
 
 ```nova
-on OnDestroyed once {
+on OnDestroyed once target_one_down {
   filter entity(id = "example_target_1")
   variable_set(
     key = "destroyed",
@@ -162,7 +164,7 @@ The victory handler checks the counter every frame. It runs only after both
 rocks are gone and only once:
 
 ```nova
-on OnUpdate once {
+on OnUpdate once range_cleared {
   filter expression(greater_than(term(factor(name("destroyed"))), term(factor(literal(number(1))))))
   variable_set(key = "arena_done", expression = term(factor(literal(number(1)))))
   objective_complete(id = "clear_range")

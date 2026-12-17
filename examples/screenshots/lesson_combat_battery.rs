@@ -364,7 +364,7 @@ fn the_battery(
             label: None,
             position: None,
             name: EventConfig::OnStart,
-            once: false,
+            once: None,
             filters: vec![],
             actions: [
                 vec![backdrop().action(game_assets), player],

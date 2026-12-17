@@ -272,7 +272,7 @@ fn playable_run(game_assets: &GameAssets, sections: &GameSections) -> ScenarioCo
             label: None,
             position: None,
             name: EventConfig::OnStart,
-            once: false,
+            once: None,
             filters: vec![],
             actions: vec![
                 EventActionConfig::SpawnScenarioObject(ScenarioObjectConfig {
@@ -337,7 +337,7 @@ fn playable_run(game_assets: &GameAssets, sections: &GameSections) -> ScenarioCo
             label: None,
             position: None,
             name: EventConfig::OnDestroyed,
-            once: false,
+            once: None,
             filters: vec![EventFilterConfig::Entity(EntityFilterConfig {
                 id: Some("prey".to_string()),
                 type_name: None,
@@ -353,7 +353,7 @@ fn playable_run(game_assets: &GameAssets, sections: &GameSections) -> ScenarioCo
             label: None,
             position: None,
             name: EventConfig::OnTravelLockStart,
-            once: false,
+            once: None,
             filters: vec![EventFilterConfig::Entity(EntityFilterConfig {
                 id: Some("waypoint".to_string()),
                 type_name: None,
@@ -369,7 +369,7 @@ fn playable_run(game_assets: &GameAssets, sections: &GameSections) -> ScenarioCo
             label: None,
             position: None,
             name: EventConfig::OnEnter,
-            once: false,
+            once: None,
             filters: vec![EventFilterConfig::Entity(EntityFilterConfig {
                 id: Some("waypoint".to_string()),
                 type_name: None,

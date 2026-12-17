@@ -258,7 +258,7 @@ fn menu_fallback_probe_live(game_assets: &GameAssets, sections: &GameSections) -
         label: None,
         position: None,
         name: EventConfig::OnStart,
-        once: false,
+        once: None,
         filters: vec![],
         actions: vec![
             EventActionConfig::SpawnScenarioObject(ScenarioObjectConfig {

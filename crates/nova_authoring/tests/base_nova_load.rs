@@ -19,7 +19,6 @@ use nova_gameplay::prelude::{
     GameCargoTables, GameEncounters, GameHullRepairs, GameItems, GameJobDesigns, GameNovaWorld,
     GameRecipes, GameResearchTree, ItemCategoryType, ItemDesignId, RepairOnUse,
 };
-use nova_lang::ast::SlashId;
 use nova_scenario::prelude::{
     ContentIssues, GameScenarios, GameShipDesigns, GameStartRoles, GameStationDesigns, ShipDesign,
 };
@@ -173,18 +172,6 @@ fn the_shipped_base_loads_from_nova_with_every_builder_field() {
         .map(|item| (item.id.clone(), item))
         .collect();
     assert_eq!(loaded, built);
-
-    // The craft-only packs have a single-output recipe each, yet no anchor:
-    // neither the compiled world nor the live registry prices them.
-    for pack in [
-        "base/ResearchPack",
-        "base/AdvancedResearchPack",
-        "base/ExpertResearchPack",
-    ] {
-        assert_eq!(nova.anchor_price(&SlashId::new(pack)), None, "{pack}");
-        let design = &loaded[&ItemDesignId::from(pack)];
-        assert!(design.craft_only && !design.is_traded(), "{pack}");
-    }
 
     let recipes = world.resource::<GameRecipes>();
     let built: BTreeMap<_, _> = build_recipes()
@@ -374,12 +361,7 @@ fn a_nova_mod_overrides_a_base_item_and_adds_its_own() {
             plate.target_price_cr,
             plate.category
         ),
-        (
-            "Refit hull plate",
-            9_000,
-            Some(26),
-            ItemCategoryType::Repair
-        )
+        ("Refit hull plate", 9_000, 26, ItemCategoryType::Repair)
     );
     let bolt = items.design(&ItemDesignId::from("refit/Bolt"));
     assert_eq!(bolt.category, ItemCategoryType::Parts);

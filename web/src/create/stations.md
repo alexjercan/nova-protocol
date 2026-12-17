@@ -114,7 +114,7 @@ not a derelict.
 
 | rule | what happens |
 |---|---|
-| trade | the Inventory pane's Target select offers the station's market: its cargo, with Buy and Sell against both purses. A station a scenario places deals at the item's reference `ask_cr` and `bid_cr`; a generated one at its computed price, see [Market pricing](../prices/). No market deals in a `CraftOnly` item. A station you own offers no market: its rows read Give and Take |
+| trade | the Inventory pane's Target select offers the station's market: its cargo, with Buy and Sell against both purses. A station a scenario places deals at the item's reference `ask_cr` and `bid_cr`; a generated one at its computed price, see [Market pricing](../prices/). A station you own offers no market: its rows read Give and Take |
 | a lawful market | the seed draws half the civilizations of a generated world lawful. The market of a living generated station of a lawful civilization does not deal in an item of category `Contraband`: Buy and Sell are disabled and the item shows no price, the station stocks none, and a visiting trader trades none there and posts no job for it. Storage takes the item. A station a scenario places, a derelict and a station you own are never lawful |
 | storage | the Target select offers **Storage**: its used mass against the station's base Storage cap with the [`storage_cap`](../research/#effects) bonus applied. **Give** stores an item, **Take** withdraws one. No credits move |
 | one store | a station keeps one storage, for the player alone. Nothing else stores or takes from it |
@@ -385,7 +385,7 @@ The static lint and the load gate both refuse a station that:
   that repeats, that lacks the root `base/t1_core`, or that holds a node
   without one it needs;
 - is spawned with an `advancement` outside `0..=1`, or an `inventory` that
-  lists an unknown or unpriced item or more than the hull's cargo space takes.
+  lists an unknown item or more than the hull's cargo space takes.
 
 A spawn naming a station id no loaded content declares is an error, like an
 unknown ship design.
@@ -618,7 +618,7 @@ no leg and no threat.
 
 A `Supply` draws its item from its own pool: every `Medical`, `Food`, `Ammo`
 and `Repair` item, and a `Raw`, `Material` or `Parts` item that asks at most
-20 cr a unit, never `Contraband` or an item with no `target_price_cr`. It
+20 cr a unit, never `Contraband` or `Research`. It
 draws the framing first and then an item of that framing, so a cheap raw
 item never crowds out a rescue. The count is 2 to 8 units, capped at the
 units that fit in 200 kg, the smallest start cargo space, and at least one. The item frames the title and the
@@ -644,9 +644,9 @@ The fee is 50 to 250 cr. The sector's clusters pick the item categories a
 
 A `Delivery` draws a distinct item from those categories while the pool
 allows (a catalog with none of them draws from every item a lawful market
-deals in, so never a `Contraband` item or one with no `target_price_cr`) and a count of 2
+deals in, never a `Contraband` or `Research` item) and a count of 2
 to 8 units, or 2 to 8 lots of four units for a `Raw` item: 8 to 32. A `Salvage` names a derelict with cargo that is not empty in the cube and one
-of its stacks; a `Bounty` names an intact, un-neutralized Enemy hull in
+of its stacks, never a `Research` stack; a `Bounty` names an intact, un-neutralized Enemy hull in
 the cube. A new offer never names a wreck or hull that a held job, a body a
 held job spawned, or an unexpired offer on any board already names, so two
 boards never pay for one target; a slot with no candidate left names its

@@ -77,10 +77,12 @@ pub(crate) fn dummy_roles() -> GameStartRoles {
                     title: "A goal".to_string(),
                     steps: vec![
                         RoleGoalStep {
+                            id: "bounties".into(),
                             job: "base/raider_bounty".into(),
                             count: 6,
                         },
                         RoleGoalStep {
+                            id: "station".into(),
                             job: "base/first_station".into(),
                             count: 1,
                         },
@@ -209,6 +211,8 @@ pub(crate) fn app_storing_settings_at(root: impl Into<std::path::PathBuf>) -> Ap
     app.insert_resource(nova_world_base::test_support::fixture_recipes());
     app.insert_resource(nova_gameplay::test_support::test_nova_world());
     app.init_resource::<nova_gameplay::prelude::GameEncounters>();
+    // The music catalog Load checks a saved music director against.
+    app.init_resource::<nova_scenario::prelude::GameMusicTracks>();
     app.init_resource::<nova_ship::prelude::GameSections>();
     // Headless: no TimePlugin, so provide the clocks the pause systems and the
     // handbook's looping demonstrations touch. Nothing advances them, so a test

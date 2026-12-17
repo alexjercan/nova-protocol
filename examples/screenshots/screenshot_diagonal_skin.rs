@@ -309,7 +309,7 @@ fn load_ship(mut commands: Commands, game_assets: Res<GameAssets>, ships: Res<Ga
             label: None,
             position: None,
             name: EventConfig::OnStart,
-            once: false,
+            once: None,
             filters: vec![],
             actions,
         }],

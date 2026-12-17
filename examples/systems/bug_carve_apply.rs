@@ -328,7 +328,7 @@ fn range(game_assets: &GameAssets) -> ScenarioConfig {
             label: None,
             position: None,
             name: EventConfig::OnStart,
-            once: false,
+            once: None,
             filters: vec![],
             actions: [
                 vec![EventActionConfig::SpawnScenarioObject(rock(game_assets))],

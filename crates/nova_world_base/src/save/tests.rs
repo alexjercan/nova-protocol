@@ -23,23 +23,25 @@ use nova_gameplay::prelude::{
     CargoCanisterIdAllocator, CargoCanisterRuntimeId, Chart, CivilizationId, CivilizationRelations,
     ClockFreeze, ClusterType, DamageLevel, DamageMarks, DamageType, Encounters, FreezeOwner,
     FrozenRoundFlight, GameEncounters, GameItems, GameRecipes, GameResearchTree, GoalLine,
-    GoalProgress, GoalRecord, GoalStep, Health, ImpactSparkMarker, ImpactSparkPlugin, ImpactSparks,
-    IntegrityDestroyMarker, ItemCategoryType, ItemDesign, ItemDesignId, ItemUseRules, Job,
-    JobField, JobId, JobPostings, JobSpawns, JobType, Jobs, NeutralizedMarker, OwnedStationMarker,
-    PlayerFleetMarker, PlayerResearch, PlayerSpaceshipMarker, PointRotationOutput,
-    PresentationClock, ProjectileDamage, ProjectileOwner, RailgunSlugProjectileMarker,
-    RelationType, RoundRake, RunCheats, SavedBodyRef, SavedLifetime, SavedOwner, SavedSectionRef,
-    SavedTargetRef, SectionMarker, ShipCredits, ShipInventory, SpaceshipRootMarker,
-    StationResearch, StationSummary, StationVisits, TempEntity, TorpedoProjectileMarker,
-    TraderMarket, TurretBulletProjectileMarker, Waypoint, WaypointTargetType,
+    GoalPaidStep, GoalProgress, GoalRecord, GoalStep, GoalStepDesignId, HandlerDesignId, Health,
+    ImpactSparkMarker, ImpactSparkPlugin, ImpactSparks, IntegrityDestroyMarker, ItemCategoryType,
+    ItemDesign, ItemDesignId, ItemUseRules, Job, JobField, JobId, JobPostings, JobSpawns, JobType,
+    Jobs, NeutralizedMarker, OwnedStationMarker, PlayerFleetMarker, PlayerResearch,
+    PlayerSpaceshipMarker, PointRotationOutput, PresentationClock, ProjectileDamage,
+    ProjectileOwner, RailgunSlugProjectileMarker, RelationType, RoundRake, RunCheats, SavedBodyRef,
+    SavedLifetime, SavedOwner, SavedSectionRef, SavedTargetRef, SectionMarker, ShipCredits,
+    ShipInventory, SpaceshipRootMarker, StationResearch, StationSummary, StationVisits, TempEntity,
+    TorpedoProjectileMarker, TraderMarket, TurretBulletProjectileMarker, Waypoint,
+    WaypointTargetType,
 };
 use nova_scenario::prelude::{
     freeze_asteroid, freeze_fleet, freeze_ore_drop, freeze_ship, freeze_station, restore_music,
     save_music, spaceship_scenario_object, AsteroidDesignId, AsteroidKind, AsteroidKindId,
-    AsteroidMarker, AsteroidRadius, AsteroidSeed, AsteroidTexture, CurrentScenario, FlownTermsType,
-    GameShipDesigns, GameStartRoles, MinedCanisterQueue, MinedOre, MinedOreDrop, SavedMusic,
-    SpaceshipConfig, StartingStation, StationAdvancement, StationKeptPort, StationMarker,
-    StationStorage,
+    AsteroidMarker, AsteroidRadius, AsteroidSeed, AsteroidTexture, CurrentScenario, EventConfig,
+    FlownTermsType, GameMusicTracks, GameScenarios, GameShipDesigns, GameStartRoles,
+    MinedCanisterQueue, MinedOre, MinedOreDrop, RoleGoalStep, SavedMusic, ScenarioConfig,
+    ScenarioEventConfig, ScenarioWorldType, SpaceshipConfig, StartingStation, StationAdvancement,
+    StationKeptPort, StationMarker, StationStorage,
 };
 use nova_ship::prelude::{
     cargo_canister, docking_section, freeze_canister, freeze_wreck_fragment,
@@ -65,21 +67,25 @@ use nova_world::{
 use super::{
     check_world, create_world, delete_world, list_worlds, open_world, restore_resumed_world,
     resume_world, write_world, FrozenTransient, FrozenTransientType, InterfaceRecord,
-    RegisteredScenarios, ResumedInterface, ResumedTransients, SavedAutopilot, SavedAutopilotAction,
-    SavedBodyPickType, SavedChart, SavedChartCell, SavedChartMark, SavedChartMarkType,
-    SavedComponentLock, SavedControlledShip, SavedControlledType, SavedControls, SavedCraftPane,
-    SavedDock, SavedDockHelm, SavedFactionsPane, SavedFleet, SavedHullPane, SavedInterface,
-    SavedInterfaceState, SavedInventoryActionType, SavedInventoryDraft, SavedInventoryPane,
-    SavedInventoryPickType, SavedInventorySideType, SavedInventoryStoreType, SavedJobsPane,
-    SavedJobsPickType, SavedLock, SavedObjective, SavedObjectiveLine, SavedObjectiveType,
-    SavedPaneType, SavedPlayer, SavedProductionPane, SavedResearchPane, SavedScenario,
-    SavedShipJobFilterType, SavedShipKeyType, SavedShipsPane, SavedSlotKey, SavedSlotStateType,
-    SavedStationPickType, SavedStationsPane, SavedTableSort, SavedWaypoint, WorldRefusal,
-    WorldResumeProgress, WorldResumeRefused, WorldSaveHeader, WorldSaveSession, WorldSaveState,
-    WorldSaveStatus, WORLD_SAVE_VERSION,
+    RegisteredScenarios, ResumedInterface, ResumedTransients, SaveContent, SavedAutopilot,
+    SavedAutopilotAction, SavedBodyPickType, SavedChart, SavedChartCell, SavedChartMark,
+    SavedChartMarkType, SavedComponentLock, SavedControlledShip, SavedControlledType,
+    SavedControls, SavedCraftPane, SavedDock, SavedDockHelm, SavedFactionsPane, SavedFleet,
+    SavedHullPane, SavedInterface, SavedInterfaceState, SavedInventoryActionType,
+    SavedInventoryDraft, SavedInventoryPane, SavedInventoryPickType, SavedInventorySideType,
+    SavedInventoryStoreType, SavedJobsPane, SavedJobsPickType, SavedLock, SavedObjective,
+    SavedObjectiveLine, SavedObjectiveType, SavedPaneType, SavedPlayer, SavedProductionPane,
+    SavedReferenceType, SavedResearchPane, SavedScenario, SavedShipJobFilterType, SavedShipKeyType,
+    SavedShipsPane, SavedSlotKey, SavedSlotStateType, SavedStationPickType, SavedStationsPane,
+    SavedTableSort, SavedWaypoint, UnresolvedReference, WorldRefusal, WorldResumeProgress,
+    WorldResumeRefused, WorldSaveHeader, WorldSaveSession, WorldSaveState, WorldSaveStatus,
+    WORLD_SAVE_VERSION,
 };
 use crate::{
-    test_support::{fixture_research, fixture_roles, FIXTURE_ROLE_ID, FIXTURE_SCENARIO_ID},
+    test_support::{
+        fixture_asteroids, fixture_job_designs, fixture_research, fixture_roles, fixture_styles,
+        FIXTURE_ROLE_ID, FIXTURE_SCENARIO_ID,
+    },
     NovaLayeredWorld,
 };
 
@@ -122,6 +128,43 @@ fn catalog(digest: u64) -> LoadedSectionPacks {
     }
 }
 
+/// The content every opened world is read against, with the catalog of
+/// digest `digest`.
+fn content(digest: u64) -> SaveContent {
+    SaveContent {
+        packs: catalog(digest),
+        roles: roles(),
+        items: items(),
+        scenarios: scenarios(),
+        designs: designs(),
+        recipes: recipes(),
+        consumables: ItemUseRules::default(),
+        encounters: GameEncounters::default(),
+        research: fixture_research(),
+        styles: fixture_styles(),
+        asteroids: fixture_asteroids(),
+        jobs: fixture_job_designs(),
+        music: fixture_music(),
+    }
+}
+
+/// The fixture's one music track, `cruise_a`, which the crossfade save
+/// names.
+fn fixture_music() -> GameMusicTracks {
+    use nova_scenario::prelude::{
+        MusicContextType, MusicLicenceType, MusicTrackDesign, MusicTrackDesignId,
+    };
+    GameMusicTracks::new([MusicTrackDesign {
+        id: MusicTrackDesignId::from("cruise_a"),
+        sound: AssetRef::from("music/cruise_a.ogg".to_string()),
+        contexts: vec![MusicContextType::Cruise],
+        title: "Cruise A".to_string(),
+        artist: "Artist".to_string(),
+        licence: MusicLicenceType::Cc0,
+        credit: "Cruise A by Artist, CC0 1.0".to_string(),
+    }])
+}
+
 /// The item catalog every opened world is checked against.
 fn items() -> GameItems {
     nova_gameplay::test_support::test_items()
@@ -136,7 +179,7 @@ fn own_wreck_hold(_: &JobId) -> Vec<(ItemDesignId, u32)> {
 fn job_spawns() -> JobSpawns<'static> {
     JobSpawns {
         raider_sections: &|_| 4,
-        item_ask_cr: &|item| item.traded_price().ask_cr,
+        item_ask_cr: &|item| item.reference_price().ask_cr,
         wreck_name: "Vell derelict".to_string(),
         wreck_hold: &own_wreck_hold,
         raider_name: "Vell raider".to_string(),
@@ -153,7 +196,7 @@ fn any_leg(_: &Job) -> bool {
 /// fixture's session scenario alone.
 fn scenarios() -> RegisteredScenarios {
     RegisteredScenarios {
-        ids: BTreeSet::from([FIXTURE_SCENARIO_ID.to_string()]),
+        scenarios: BTreeMap::from([(FIXTURE_SCENARIO_ID.to_string(), BTreeSet::new())]),
         global_once: BTreeSet::new(),
     }
 }
@@ -359,37 +402,8 @@ fn a_world_requires_exact_section_code_rows_and_refuses_bad_checkpoints_without_
     let root = tempfile::tempdir().unwrap();
     let (folder, lock) = create_world(root.path(), "Codes").unwrap();
     drop(lock);
-    let open = || {
-        open_world(
-            root.path(),
-            "codes",
-            &catalog(7),
-            &roles(),
-            &items(),
-            &scenarios(),
-            &designs(),
-            &recipes(),
-            &ItemUseRules::default(),
-            &GameEncounters::default(),
-            &fixture_research(),
-        )
-        .map(|_| ())
-    };
-    let check = || {
-        super::check_world(
-            root.path(),
-            "codes",
-            &catalog(7),
-            &roles(),
-            &items(),
-            &scenarios(),
-            &designs(),
-            &recipes(),
-            &ItemUseRules::default(),
-            &GameEncounters::default(),
-            &fixture_research(),
-        )
-    };
+    let open = || open_world(root.path(), "codes", &content(7)).map(|_| ());
+    let check = || super::check_world(root.path(), "codes", &content(7));
     let row = |id: &str, codes: &[(&str, u32)]| super::SavedHullSectionCodes {
         hull: SavedBodyRef(EntityId(id.to_string())),
         sections: codes
@@ -500,19 +514,7 @@ fn a_world_requires_well_formed_prior_collider_queries_without_rewrite() {
     drop(lock);
     macro_rules! inspect_save {
         ($method:path) => {
-            $method(
-                root.path(),
-                "queries",
-                &catalog(7),
-                &roles(),
-                &items(),
-                &scenarios(),
-                &designs(),
-                &recipes(),
-                &ItemUseRules::default(),
-                &GameEncounters::default(),
-                &fixture_research(),
-            )
+            $method(root.path(), "queries", &content(7))
         };
     }
     let inspect = |open| {
@@ -661,37 +663,11 @@ fn a_world_another_game_holds_open_is_refused() {
     write_world(&folder, &header("Held", 1), &state(1, 750)).unwrap();
 
     assert_eq!(
-        open_world(
-            root.path(),
-            "held",
-            &catalog(7),
-            &roles(),
-            &items(),
-            &scenarios(),
-            &designs(),
-            &recipes(),
-            &ItemUseRules::default(),
-            &GameEncounters::default(),
-            &fixture_research()
-        )
-        .unwrap_err(),
+        open_world(root.path(), "held", &content(7)).unwrap_err(),
         WorldRefusal::Locked
     );
     drop(lock);
-    assert!(open_world(
-        root.path(),
-        "held",
-        &catalog(7),
-        &roles(),
-        &items(),
-        &scenarios(),
-        &designs(),
-        &recipes(),
-        &ItemUseRules::default(),
-        &GameEncounters::default(),
-        &fixture_research()
-    )
-    .is_ok());
+    assert!(open_world(root.path(), "held", &content(7)).is_ok());
 }
 
 /// The list shows every folder with the reason it cannot load: another
@@ -785,33 +761,12 @@ fn the_list_shows_why_each_refused_world_cannot_load() {
     );
 
     assert!(matches!(
-        open_world(
-            root.path(),
-            "good",
-            &catalog(8),
-            &roles(),
-            &items(),
-            &scenarios(),
-            &designs(),
-            &recipes(),
-            &ItemUseRules::default(),
-            &GameEncounters::default(),
-            &fixture_research()
-        ),
+        open_world(root.path(), "good", &content(8)),
         Err(WorldRefusal::Catalog { .. })
     ));
     for (slug, found) in [("old-format", "30"), ("other-release", "v0.17.0")] {
         assert!(matches!(
-            open_world(
-                root.path(),
-                slug,
-                &catalog(7),
-                &roles(),
-                &items(),
-                &scenarios(),
-                &designs(), &recipes(),
-                &ItemUseRules::default(), &GameEncounters::default()
-            , &fixture_research()),
+            open_world(root.path(), slug, &content(7)),
             Err(WorldRefusal::Format { found: refused }) if refused == found
         ));
     }
@@ -820,19 +775,7 @@ fn the_list_shows_why_each_refused_world_cannot_load() {
         before
     );
     assert!(matches!(
-        open_world(
-            root.path(),
-            "../good",
-            &catalog(7),
-            &roles(),
-            &items(),
-            &scenarios(),
-            &designs(),
-            &recipes(),
-            &ItemUseRules::default(),
-            &GameEncounters::default(),
-            &fixture_research()
-        ),
+        open_world(root.path(), "../good", &content(7)),
         Err(WorldRefusal::InvalidName(_))
     ));
     let good = list_worlds(root.path(), &catalog(7), &roles()).unwrap();
@@ -883,20 +826,7 @@ fn a_written_world_opens_as_it_was_saved() {
     assert!(on_disk("state.2.ron").starts_with("(format:\"v0.19.0\","));
     drop(lock);
 
-    let (opened, _lock, read, saved) = open_world(
-        root.path(),
-        "round-trip",
-        &catalog(7),
-        &roles(),
-        &items(),
-        &scenarios(),
-        &designs(),
-        &recipes(),
-        &ItemUseRules::default(),
-        &GameEncounters::default(),
-        &fixture_research(),
-    )
-    .unwrap();
+    let (opened, _lock, read, saved) = open_world(root.path(), "round-trip", &content(7)).unwrap();
     assert_eq!(opened, folder);
     assert_eq!(read, header("Round Trip", 2));
     assert_eq!(saved.generation, 2);
@@ -931,19 +861,8 @@ fn a_state_of_another_release_than_its_header_is_refused() {
     );
     std::fs::write(&path, &text).unwrap();
 
-    let Err(WorldRefusal::Unreadable(reason)) = open_world(
-        root.path(),
-        "mixed",
-        &catalog(7),
-        &roles(),
-        &items(),
-        &scenarios(),
-        &designs(),
-        &recipes(),
-        &ItemUseRules::default(),
-        &GameEncounters::default(),
-        &fixture_research(),
-    ) else {
+    let Err(WorldRefusal::Unreadable(reason)) = open_world(root.path(), "mixed", &content(7))
+    else {
         panic!("a mixed-release world opened");
     };
     assert_eq!(
@@ -953,88 +872,173 @@ fn a_state_of_another_release_than_its_header_is_refused() {
     assert_eq!(std::fs::read_to_string(&path).unwrap(), text);
 }
 
-/// A saved run lists a spent global handler only by the index of a `once`
-/// handler in the loaded `.nova` global handlers. An index that is not one,
-/// or a state written before the run kept the list, is refused as
-/// unreadable and left on disk; a listed `once` index opens.
+/// A saved run lists a spent handler by its authored `once` id: a scenario
+/// handler by a spendable `once` id of the saved scenario (not `OnResume`'s),
+/// a global handler by a `once` id of the loaded `.nova` global handlers.
+/// An id the loaded content lacks, or a state written before the run kept the
+/// list, is refused as unreadable and left on disk; listed ids open, the same
+/// after the handlers are reordered and a new one is inserted.
 #[test]
-fn a_saved_spent_global_handler_must_be_a_loaded_once_handler() {
+fn a_saved_spent_handler_id_must_name_a_loaded_once_handler() {
     let root = tempfile::tempdir().unwrap();
     let (folder, lock) = create_world(root.path(), "Spent").unwrap();
     let mut written = state(1, 750);
-    written.scenario.spent_global_handlers = vec![1];
+    written.scenario.spent_handlers = vec!["first_trade".into()];
+    written.scenario.spent_global_handlers = vec!["demo/collapse".into()];
     write_world(&folder, &header("Spent", 1), &written).unwrap();
     drop(lock);
     let open = |scenarios: &RegisteredScenarios| {
         open_world(
             root.path(),
             "spent",
-            &catalog(7),
-            &roles(),
-            &items(),
-            scenarios,
-            &designs(),
-            &recipes(),
-            &ItemUseRules::default(),
-            &GameEncounters::default(),
-            &fixture_research(),
+            &SaveContent {
+                scenarios: scenarios.clone(),
+                ..content(7)
+            },
         )
     };
     let path = folder.path.join("state.1.ron");
     let text = std::fs::read_to_string(&path).unwrap();
     let header_text = std::fs::read_to_string(folder.path.join("world.ron")).unwrap();
 
-    let not_once = RegisteredScenarios {
-        global_once: BTreeSet::from([0]),
-        ..scenarios()
+    // The loaded content: `order` lists the scenario's handlers and the
+    // global handlers, each a repeating one or `once` with its id.
+    let registered = |scenario: &[(EventConfig, Option<&str>)], globals: &[Option<&str>]| {
+        let handler = |(name, once): &(EventConfig, Option<&str>)| ScenarioEventConfig {
+            label: None,
+            position: None,
+            name: name.clone(),
+            once: once.map(HandlerDesignId::from),
+            filters: vec![],
+            actions: vec![],
+        };
+        let scenarios = GameScenarios(
+            [(
+                FIXTURE_SCENARIO_ID.to_string(),
+                ScenarioConfig {
+                    events: scenario.iter().map(handler).collect(),
+                    ..ScenarioConfig::new(
+                        FIXTURE_SCENARIO_ID,
+                        "Session",
+                        default(),
+                        ScenarioWorldType::void(&[]),
+                    )
+                },
+            )]
+            .into_iter()
+            .collect(),
+        );
+        let source = globals
+            .iter()
+            .map(|once| {
+                let once = once.map_or_else(String::new, |id| format!("once {id} "));
+                format!(
+                    "on OnDamage {once}{{\n  filter entity(type = ship, id = \"raider\"), \
+                     expr(hp_fraction < 0.5)\n  destroy_ship(id = \"raider\")\n}}\n"
+                )
+            })
+            .collect::<String>();
+        let nova = nova_gameplay::prelude::GameNovaWorld(
+            nova_lang::compile::compile_world(&[nova_lang::compile::ModPackage {
+                id: "demo".into(),
+                namespace: "demo".into(),
+                dependencies: vec![],
+                external: Vec::new(),
+                files: vec![nova_lang::parser::parse_nova(&source).unwrap()],
+            }])
+            .unwrap(),
+        );
+        RegisteredScenarios::new(&scenarios, Some(&nova))
     };
-    let Err(WorldRefusal::Unreadable(reason)) = open(&not_once) else {
-        panic!("a save spending a handler that is not a loaded once handler opened");
+    let refused = |scenarios: &RegisteredScenarios, expected: UnresolvedReference| {
+        assert_eq!(
+            open(scenarios).map(drop),
+            Err(WorldRefusal::Reference(expected)),
+            "a save spending a handler the content lacks is refused"
+        );
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), text);
+        assert_eq!(
+            std::fs::read_to_string(folder.path.join("world.ron")).unwrap(),
+            header_text
+        );
     };
-    assert_eq!(
-        reason,
-        "state.1.ron: spent global handler 1 is not a `once` handler in the loaded `.nova` global handlers"
-    );
-    assert_eq!(std::fs::read_to_string(&path).unwrap(), text);
-    assert_eq!(
-        std::fs::read_to_string(folder.path.join("world.ron")).unwrap(),
-        header_text
-    );
 
-    // Handler 1 of three identical collapses is the second `once` one.
-    let collapse = |once: &str| {
-        format!(
-            "on OnDamage {once} {{\n  filter entity(type = ship, id = \"raider\"), \
-             expr(hp_fraction < 0.5)\n  destroy_ship(id = \"raider\")\n}}\n"
-        )
-    };
-    let source = [collapse(""), collapse("once"), collapse("once")].concat();
-    let nova = nova_gameplay::prelude::GameNovaWorld(
-        nova_lang::compile::compile_world(&[nova_lang::compile::ModPackage {
-            id: "demo".into(),
-            namespace: "demo".into(),
-            dependencies: vec![],
-            external: Vec::new(),
-            files: vec![nova_lang::parser::parse_nova(&source).unwrap()],
-        }])
-        .unwrap(),
+    let shipped = registered(
+        &[
+            (EventConfig::OnStart, Some("start")),
+            (EventConfig::OnResume, Some("resume")),
+            (EventConfig::OnJobDone, Some("first_trade")),
+            (EventConfig::OnJobDone, None),
+        ],
+        &[None, Some("demo/collapse")],
     );
-    let once = RegisteredScenarios {
-        ids: scenarios().ids,
-        ..RegisteredScenarios::new(
-            &nova_scenario::prelude::GameScenarios::default(),
-            Some(&nova),
-        )
-    };
-    assert_eq!(once.global_once, BTreeSet::from([1, 2]));
-    let (_, lock, _, saved) = open(&once).expect("a listed once index opens");
+    assert_eq!(
+        shipped.scenarios[FIXTURE_SCENARIO_ID],
+        BTreeSet::from(["start".into(), "first_trade".into()]),
+        "an `OnResume` handler is never spent"
+    );
+    assert_eq!(
+        shipped.global_once,
+        BTreeSet::from(["demo/collapse".into()])
+    );
+    let (_, lock, _, saved) = open(&shipped).expect("listed once ids open");
     drop(lock);
-    assert_eq!(saved.scenario.spent_global_handlers, vec![1]);
+    assert_eq!(saved.scenario.spent_handlers, vec!["first_trade".into()]);
+    assert_eq!(
+        saved.scenario.spent_global_handlers,
+        vec!["demo/collapse".into()]
+    );
 
-    let older = text.replacen("spent_global_handlers:[1],", "", 1);
+    // A new handler ahead of the others, and the rest reordered: the saved
+    // ids still name their handlers.
+    let edited = registered(
+        &[
+            (EventConfig::OnJobDone, Some("bonus")),
+            (EventConfig::OnJobDone, Some("first_trade")),
+            (EventConfig::OnStart, Some("start")),
+        ],
+        &[Some("demo/warning"), Some("demo/collapse"), None],
+    );
+    let (_, lock, _, saved) = open(&edited).expect("an edit that keeps the ids opens");
+    drop(lock);
+    assert_eq!(saved.scenario.spent_handlers, vec!["first_trade".into()]);
+
+    refused(
+        &registered(
+            &[(EventConfig::OnStart, Some("start"))],
+            &[Some("demo/collapse")],
+        ),
+        UnresolvedReference {
+            family: SavedReferenceType::ScenarioHandler,
+            id: "first_trade".to_string(),
+            holder: "the spent handlers of scenario 'session'".to_string(),
+        },
+    );
+    refused(
+        &registered(
+            &[(EventConfig::OnJobDone, Some("first_trade"))],
+            &[None, Some("demo/collapse_2")],
+        ),
+        UnresolvedReference {
+            family: SavedReferenceType::GlobalHandler,
+            id: "demo/collapse".to_string(),
+            holder: "the spent global handlers".to_string(),
+        },
+    );
+    // A once id whose handler turned repeating is no longer spendable.
+    refused(
+        &registered(&[(EventConfig::OnJobDone, Some("first_trade"))], &[None]),
+        UnresolvedReference {
+            family: SavedReferenceType::GlobalHandler,
+            id: "demo/collapse".to_string(),
+            holder: "the spent global handlers".to_string(),
+        },
+    );
+
+    let older = text.replacen(r#"spent_global_handlers:["demo/collapse"],"#, "", 1);
     assert_ne!(older, text, "the state names its spent global handlers");
     std::fs::write(&path, &older).unwrap();
-    assert!(matches!(open(&once), Err(WorldRefusal::Unreadable(_))));
+    assert!(matches!(open(&shipped), Err(WorldRefusal::Unreadable(_))));
     assert_eq!(std::fs::read_to_string(&path).unwrap(), older);
 }
 
@@ -1080,20 +1084,7 @@ fn a_saved_fleet_opens_as_it_was_frozen_and_a_doubled_slot_is_refused() {
     let (folder, lock) = create_world(root.path(), "Fleet").unwrap();
     write_world(&folder, &header("Fleet", 1), &saved).unwrap();
     drop(lock);
-    let (_, lock, _, opened) = open_world(
-        root.path(),
-        "fleet",
-        &catalog(7),
-        &roles(),
-        &items(),
-        &scenarios(),
-        &designs(),
-        &recipes(),
-        &ItemUseRules::default(),
-        &GameEncounters::default(),
-        &fixture_research(),
-    )
-    .unwrap();
+    let (_, lock, _, opened) = open_world(root.path(), "fleet", &content(7)).unwrap();
     drop(lock);
     let [escort] = opened.player.fleet.as_slice() else {
         panic!("one escort was saved, {} opened", opened.player.fleet.len());
@@ -1115,19 +1106,8 @@ fn a_saved_fleet_opens_as_it_was_frozen_and_a_doubled_slot_is_refused() {
         let old_layout = current.replacen(field, old_field, 1);
         assert_ne!(old_layout, current, "the current save writes {field}");
         std::fs::write(&path, &old_layout).unwrap();
-        let Err(WorldRefusal::Unreadable(reason)) = open_world(
-            root.path(),
-            "fleet",
-            &catalog(7),
-            &roles(),
-            &items(),
-            &scenarios(),
-            &designs(),
-            &recipes(),
-            &ItemUseRules::default(),
-            &GameEncounters::default(),
-            &fixture_research(),
-        ) else {
+        let Err(WorldRefusal::Unreadable(reason)) = open_world(root.path(), "fleet", &content(7))
+        else {
             panic!("a record without {field} opened")
         };
         assert!(reason.contains(field.trim_end_matches(':')), "{reason}");
@@ -1143,21 +1123,9 @@ fn a_saved_fleet_opens_as_it_was_frozen_and_a_doubled_slot_is_refused() {
     twin.id = EntityId("c_0_0_0_cluster_station_0_escort_2".to_string());
     doubled.player.fleet = vec![saved.player.fleet[0].clone(), twin];
     write_world(&folder, &header("Fleet", 2), &doubled).unwrap();
-    let refusal = open_world(
-        root.path(),
-        "fleet",
-        &catalog(7),
-        &roles(),
-        &items(),
-        &scenarios(),
-        &designs(),
-        &recipes(),
-        &ItemUseRules::default(),
-        &GameEncounters::default(),
-        &fixture_research(),
-    )
-    .map(|_| ())
-    .unwrap_err();
+    let refusal = open_world(root.path(), "fleet", &content(7))
+        .map(|_| ())
+        .unwrap_err();
     assert!(
         matches!(&refusal, WorldRefusal::Unreadable(reason) if reason.contains("another escort holds")),
         "{refusal:?}"
@@ -1175,20 +1143,7 @@ fn a_failed_write_leaves_the_last_good_save() {
     assert!(write_world(&folder, &header("Kept", 2), &state(2, 990)).is_err());
     drop(lock);
 
-    let (_, _lock, read, saved) = open_world(
-        root.path(),
-        "kept",
-        &catalog(7),
-        &roles(),
-        &items(),
-        &scenarios(),
-        &designs(),
-        &recipes(),
-        &ItemUseRules::default(),
-        &GameEncounters::default(),
-        &fixture_research(),
-    )
-    .unwrap();
+    let (_, _lock, read, saved) = open_world(root.path(), "kept", &content(7)).unwrap();
     assert_eq!(read.generation, 1);
     assert_eq!(
         ron::to_string(&saved).unwrap(),
@@ -1196,35 +1151,25 @@ fn a_failed_write_leaves_the_last_good_save() {
     );
 }
 
-/// What an interrupted write leaves - a state the header does not name and a
-/// temp file - goes at the next open; the named state and the lock stay.
 #[test]
-fn opening_a_world_removes_the_files_its_header_does_not_name() {
+fn opening_leaves_the_save_folder_untouched_until_the_next_commit() {
     let root = tempfile::tempdir().unwrap();
     let (folder, lock) = create_world(root.path(), "Swept").unwrap();
     write_world(&folder, &header("Swept", 1), &state(1, 750)).unwrap();
     drop(lock);
-    std::fs::write(folder.path.join("state.2.ron"), "half").unwrap();
-    std::fs::write(folder.path.join(".world.ron.123.tmp"), "half").unwrap();
-    std::fs::write(folder.path.join("notes.txt"), "mine").unwrap();
+    std::fs::write(folder.path.join("state.3.ron"), "uncommitted").unwrap();
+    std::fs::write(folder.path.join(".world.ron.123.tmp"), "partial").unwrap();
+    std::fs::write(folder.path.join("state.notes.ron"), "mine").unwrap();
+    let before = files(&folder.path);
 
-    open_world(
-        root.path(),
-        "swept",
-        &catalog(7),
-        &roles(),
-        &items(),
-        &scenarios(),
-        &designs(),
-        &recipes(),
-        &ItemUseRules::default(),
-        &GameEncounters::default(),
-        &fixture_research(),
-    )
-    .unwrap();
+    let (_, _lock, opened, _) = open_world(root.path(), "swept", &content(7)).unwrap();
+    assert_eq!(opened.generation, 1, "only the named state opens");
+    assert_eq!(files(&folder.path), before, "live resume can still refuse");
+
+    write_world(&folder, &header("Swept", 2), &state(2, 750)).unwrap();
     assert_eq!(
         files(&folder.path),
-        ["notes.txt", "state.1.ron", "world.lock", "world.ron"]
+        ["state.2.ron", "state.notes.ron", "world.lock", "world.ron"]
     );
 }
 
@@ -1437,20 +1382,7 @@ fn the_first_frame_and_a_leave_each_write_a_save() {
     );
     let digest = world.resource::<LoadedSectionPacks>().digest.0;
     world.remove_resource::<WorldSaveSession>();
-    let (_, _lock, header, state) = open_world(
-        root.path(),
-        "session",
-        &catalog(digest),
-        &roles(),
-        &items(),
-        &scenarios(),
-        &designs(),
-        &recipes(),
-        &ItemUseRules::default(),
-        &GameEncounters::default(),
-        &fixture_research(),
-    )
-    .unwrap();
+    let (_, _lock, header, state) = open_world(root.path(), "session", &content(digest)).unwrap();
     assert_eq!((header.generation, header.credits), (2, 410));
     assert_eq!(flown(&state.player).id.0, "player");
 }
@@ -1732,20 +1664,7 @@ fn a_load_keeps_the_run_s_armed_cheats_and_mark() {
 
 /// The saved player autopilot of the world under `root`, as text.
 fn saved_autopilot(root: &Path, digest: u64) -> String {
-    let (_, lock, _, state) = open_world(
-        root,
-        "session",
-        &catalog(digest),
-        &roles(),
-        &items(),
-        &scenarios(),
-        &designs(),
-        &recipes(),
-        &ItemUseRules::default(),
-        &GameEncounters::default(),
-        &fixture_research(),
-    )
-    .unwrap();
+    let (_, lock, _, state) = open_world(root, "session", &content(digest)).unwrap();
     drop(lock);
     format!("{:#?}", state.player.controls.autopilot)
 }
@@ -1943,22 +1862,7 @@ fn a_world_whose_waypoint_the_chart_or_the_order_does_not_hold_is_refused_on_ope
             "the autopilot does not fly the waypoint".to_string(),
         ),
     ];
-    let open = || {
-        open_world(
-            root.path(),
-            "waypoint",
-            &catalog(7),
-            &roles(),
-            &items(),
-            &scenarios(),
-            &designs(),
-            &recipes(),
-            &ItemUseRules::default(),
-            &GameEncounters::default(),
-            &fixture_research(),
-        )
-        .map(|_| ())
-    };
+    let open = || open_world(root.path(), "waypoint", &content(7)).map(|_| ());
     for (generation, (controls, expected)) in (1..).zip(cases) {
         let mut state = state(generation, 750);
         state.player.controls = controls;
@@ -2049,20 +1953,7 @@ fn a_save_on_the_frame_a_docking_ship_is_despawned_writes_and_keeps_no_forecast(
     world.entity_mut(visitor).despawn();
     let digest = leave_and_save(&mut world);
     world.remove_resource::<WorldSaveSession>();
-    let (.., state) = open_world(
-        root.path(),
-        "session",
-        &catalog(digest),
-        &roles(),
-        &items(),
-        &scenarios(),
-        &designs(),
-        &recipes(),
-        &ItemUseRules::default(),
-        &GameEncounters::default(),
-        &fixture_research(),
-    )
-    .unwrap();
+    let (.., state) = open_world(root.path(), "session", &content(digest)).unwrap();
     assert!(
         state.dock_forecasts.is_empty(),
         "{:?}",
@@ -2213,20 +2104,7 @@ fn a_load_restores_the_player_s_dock_and_refuses_one_whose_port_is_taken() {
 
 /// The player's saved hull strip, as the save under `root` writes it.
 fn saved_strip(root: &Path, digest: u64) -> String {
-    let (_, _lock, _, state) = open_world(
-        root,
-        "session",
-        &catalog(digest),
-        &roles(),
-        &items(),
-        &scenarios(),
-        &designs(),
-        &recipes(),
-        &ItemUseRules::default(),
-        &GameEncounters::default(),
-        &fixture_research(),
-    )
-    .unwrap();
+    let (_, _lock, _, state) = open_world(root, "session", &content(digest)).unwrap();
     ron::to_string(&state.player.controls.strip).unwrap()
 }
 
@@ -2561,22 +2439,7 @@ fn a_world_whose_saved_controls_name_what_it_does_not_keep_is_refused_on_open() 
             "the dock with 'rock_1' has a joint frame no dock built",
         ),
     ];
-    let open = || {
-        open_world(
-            root.path(),
-            "controls",
-            &catalog(7),
-            &roles(),
-            &items(),
-            &scenarios(),
-            &designs(),
-            &recipes(),
-            &ItemUseRules::default(),
-            &GameEncounters::default(),
-            &fixture_research(),
-        )
-        .map(|_| ())
-    };
+    let open = || open_world(root.path(), "controls", &content(7)).map(|_| ());
     for (generation, (controls, expected)) in (1..).zip(cases) {
         let mut state = WorldSaveState {
             sectors: ledger(&[(east, &["rock_1"])]),
@@ -2630,10 +2493,12 @@ fn a_save_header_carries_the_play_time_hull_fleet_open_objectives_and_chart() {
         title: "Cargo runs".to_string(),
         steps: vec![
             GoalStep {
+                id: "bounties".into(),
                 line: GoalLine::new("Cargo runs", 1, 3),
                 reward_cr: 3_000,
             },
             GoalStep {
+                id: "station".into(),
                 line: GoalLine::new("Stations owned", 1, 1),
                 reward_cr: 10_000,
             },
@@ -2652,20 +2517,7 @@ fn a_save_header_carries_the_play_time_hull_fleet_open_objectives_and_chart() {
     ));
     let digest = world.resource::<LoadedSectionPacks>().digest.0;
     world.remove_resource::<WorldSaveSession>();
-    let (_, _lock, header, _) = open_world(
-        root.path(),
-        "session",
-        &catalog(digest),
-        &roles(),
-        &items(),
-        &scenarios(),
-        &designs(),
-        &recipes(),
-        &ItemUseRules::default(),
-        &GameEncounters::default(),
-        &fixture_research(),
-    )
-    .unwrap();
+    let (_, _lock, header, _) = open_world(root.path(), "session", &content(digest)).unwrap();
     assert_eq!(header.play_seconds, 90.0);
     assert_eq!(header.hull, "Fixture hull");
     assert_eq!(
@@ -2779,16 +2631,27 @@ fn a_met_goal_is_not_listed_among_a_save_header_s_open_objectives() {
         title: "Cargo runs".to_string(),
         steps: vec![
             GoalStep {
+                id: "bounties".into(),
                 line: GoalLine::new("Cargo runs", 3, 3),
                 reward_cr: 3_000,
             },
             GoalStep {
+                id: "station".into(),
                 line: GoalLine::new("Stations owned", 1, 1),
                 reward_cr: 10_000,
             },
         ],
     });
-    world.resource_mut::<GoalRecord>().paid_at = vec![30.0, 60.0];
+    world.resource_mut::<GoalRecord>().paid = vec![
+        GoalPaidStep {
+            step: "bounties".into(),
+            at: 30.0,
+        },
+        GoalPaidStep {
+            step: "station".into(),
+            at: 60.0,
+        },
+    ];
     frame(&mut world);
     frame(&mut world);
     world
@@ -2798,20 +2661,7 @@ fn a_met_goal_is_not_listed_among_a_save_header_s_open_objectives() {
     run_until_idle(&mut world);
     let digest = world.resource::<LoadedSectionPacks>().digest.0;
     world.remove_resource::<WorldSaveSession>();
-    let (_, _lock, header, _) = open_world(
-        root.path(),
-        "session",
-        &catalog(digest),
-        &roles(),
-        &items(),
-        &scenarios(),
-        &designs(),
-        &recipes(),
-        &ItemUseRules::default(),
-        &GameEncounters::default(),
-        &fixture_research(),
-    )
-    .unwrap();
+    let (_, _lock, header, _) = open_world(root.path(), "session", &content(digest)).unwrap();
     assert!(header.objectives.is_empty(), "{:?}", header.objectives);
 }
 
@@ -2839,20 +2689,7 @@ fn a_saved_clock_resumes_at_the_play_time_it_was_written_with() {
     );
     let digest = world.resource::<LoadedSectionPacks>().digest.0;
     world.remove_resource::<WorldSaveSession>();
-    let (_, lock, _, state) = open_world(
-        root.path(),
-        "session",
-        &catalog(digest),
-        &roles(),
-        &items(),
-        &scenarios(),
-        &designs(),
-        &recipes(),
-        &ItemUseRules::default(),
-        &GameEncounters::default(),
-        &fixture_research(),
-    )
-    .unwrap();
+    let (_, lock, _, state) = open_world(root.path(), "session", &content(digest)).unwrap();
     assert_eq!(
         state.clock,
         WorldClock {
@@ -2903,20 +2740,7 @@ fn a_saved_relation_table_resumes_and_a_stamp_ahead_of_the_clock_is_refused() {
     );
     let digest = world.resource::<LoadedSectionPacks>().digest.0;
     world.remove_resource::<WorldSaveSession>();
-    let (_, lock, _, state) = open_world(
-        root.path(),
-        "session",
-        &catalog(digest),
-        &roles(),
-        &items(),
-        &scenarios(),
-        &designs(),
-        &recipes(),
-        &ItemUseRules::default(),
-        &GameEncounters::default(),
-        &fixture_research(),
-    )
-    .unwrap();
+    let (_, lock, _, state) = open_world(root.path(), "session", &content(digest)).unwrap();
     assert_eq!(
         state
             .relations
@@ -2945,19 +2769,7 @@ fn a_saved_relation_table_resumes_and_a_stamp_ahead_of_the_clock_is_refused() {
         .provoke(robbed, RelationType::Neutral, 250.0);
     let text = ron::to_string(&state).unwrap();
     std::fs::write(root.path().join("session/state.2.ron"), text).unwrap();
-    let refused = open_world(
-        root.path(),
-        "session",
-        &catalog(digest),
-        &roles(),
-        &items(),
-        &scenarios(),
-        &designs(),
-        &recipes(),
-        &ItemUseRules::default(),
-        &GameEncounters::default(),
-        &fixture_research(),
-    );
+    let refused = open_world(root.path(), "session", &content(digest));
     assert!(
         matches!(refused, Err(WorldRefusal::Unreadable(ref reason)) if reason.contains("relation stamp")),
         "a stamp ahead of the clock refuses the save: {refused:?}"
@@ -3183,22 +2995,7 @@ fn a_pending_station_visit_resumes_and_a_bad_station_clock_or_layout_is_refused(
         clock: WorldClock { play_seconds },
         ..state(generation, 750)
     };
-    let open = || {
-        open_world(
-            root.path(),
-            "session",
-            &catalog(7),
-            &roles(),
-            &items(),
-            &scenarios(),
-            &designs(),
-            &recipes(),
-            &ItemUseRules::default(),
-            &GameEncounters::default(),
-            &fixture_research(),
-        )
-        .map(|_| ())
-    };
+    let open = || open_world(root.path(), "session", &content(7)).map(|_| ());
 
     write_world(
         &folder,
@@ -3346,15 +3143,10 @@ fn a_pending_hail_offer_and_its_live_encounter_resume_and_a_bad_record_is_refuse
         open_world(
             root.path(),
             "session",
-            &catalog(7),
-            &roles(),
-            &items(),
-            &scenarios(),
-            &designs(),
-            &recipes(),
-            &ItemUseRules::default(),
-            designs_,
-            &fixture_research(),
+            &SaveContent {
+                encounters: designs_.clone(),
+                ..content(7)
+            },
         )
     };
 
@@ -3508,15 +3300,10 @@ fn a_save_in_a_fight_keeps_the_raider_that_stands_and_not_the_one_destroyed() {
     let (opened, lock, header_, state_) = open_world(
         root.path(),
         "session",
-        &catalog(digest),
-        &roles(),
-        &items(),
-        &scenarios(),
-        &designs(),
-        &recipes(),
-        &ItemUseRules::default(),
-        &designs_,
-        &fixture_research(),
+        &SaveContent {
+            encounters: designs_.clone(),
+            ..content(digest)
+        },
     )
     .unwrap();
     assert_eq!(state_.encounters, left, "the save holds the record");
@@ -3601,20 +3388,8 @@ fn a_job_s_own_wreck_and_raider_ride_the_save_and_load_with_their_jobs() {
     let digest = leave_and_save(&mut world);
     world.remove_resource::<WorldSaveSession>();
     drop(world);
-    let (opened, lock, header_, state_) = open_world(
-        root.path(),
-        "session",
-        &catalog(digest),
-        &roles(),
-        &items(),
-        &scenarios(),
-        &designs(),
-        &recipes(),
-        &ItemUseRules::default(),
-        &GameEncounters::default(),
-        &fixture_research(),
-    )
-    .unwrap();
+    let (opened, lock, header_, state_) =
+        open_world(root.path(), "session", &content(digest)).unwrap();
     assert_eq!(state_.jobs, held, "the save holds both jobs");
     let frozen: Vec<String> = state_
         .sectors
@@ -3691,29 +3466,19 @@ fn a_held_hail_job_with_no_live_encounter_fails_the_save_and_is_refused_on_open(
     };
     write_world(&folder, &header("Session", 1), &saved).unwrap();
     assert_eq!(
-        open_world(
-            written.path(),
-            "session",
-            &catalog(7),
-            &roles(),
-            &items(),
-            &scenarios(),
-            &designs(),
-            &recipes(),
-            &ItemUseRules::default(),
-            &GameEncounters::default(),
-            &fixture_research(),
-        )
-        .map(drop),
+        open_world(written.path(), "session", &content(7)).map(drop),
         Err(WorldRefusal::Unreadable(format!("state.1.ron: {refusal}"))),
         "a Load refuses the job"
     );
 }
 
 /// The role goal's record is written with a leave save and comes back on a
-/// Load with both paid steps and the met stamp; a record of the shape that
-/// kept one stamp, a record paying more steps than the role has and a step
-/// stamped ahead of the saved clock are saves the Load refuses.
+/// Load with both paid steps, by id, and the met stamp. A role whose goal
+/// gained a step and changed its order opens the same record: the paid ids
+/// still name their steps, and the new step is the current one. A record of
+/// an older shape, a paid id the role's goal lacks, a step paid twice and a
+/// step stamped ahead of the saved clock are saves the Load refuses and
+/// leaves on disk.
 #[test]
 fn paid_goal_steps_and_the_met_stamp_survive_a_load_and_a_forged_record_is_refused() {
     let root = tempfile::tempdir().unwrap();
@@ -3726,7 +3491,16 @@ fn paid_goal_steps_and_the_met_stamp_survive_a_load_and_a_forged_record_is_refus
         play_seconds: 200.0,
     });
     let paid = GoalRecord {
-        paid_at: vec![100.0, 150.0],
+        paid: vec![
+            GoalPaidStep {
+                step: "bounties".into(),
+                at: 100.0,
+            },
+            GoalPaidStep {
+                step: "station".into(),
+                at: 150.0,
+            },
+        ],
         hulls_taken: 2,
     };
     *world.resource_mut::<GoalRecord>() = paid.clone();
@@ -3741,21 +3515,17 @@ fn paid_goal_steps_and_the_met_stamp_survive_a_load_and_a_forged_record_is_refus
     );
     let digest = world.resource::<LoadedSectionPacks>().digest.0;
     world.remove_resource::<WorldSaveSession>();
-    let open = |root: &Path| {
+    let open_with = |root: &Path, roles: &GameStartRoles| {
         open_world(
             root,
             "session",
-            &catalog(digest),
-            &roles(),
-            &items(),
-            &scenarios(),
-            &designs(),
-            &recipes(),
-            &ItemUseRules::default(),
-            &GameEncounters::default(),
-            &fixture_research(),
+            &SaveContent {
+                roles: roles.clone(),
+                ..content(digest)
+            },
         )
     };
+    let open = |root: &Path| open_with(root, &roles());
     let (_, lock, _, state) = open(root.path()).unwrap();
     assert_eq!(state.goal, paid, "the leave save wrote the record");
     drop(lock);
@@ -3766,42 +3536,78 @@ fn paid_goal_steps_and_the_met_stamp_survive_a_load_and_a_forged_record_is_refus
         paid,
         "the Load restored the record on the arming frame"
     );
+    let steps = |roles: &GameStartRoles| -> Vec<GoalStepDesignId> {
+        roles.0[0]
+            .goal
+            .steps
+            .iter()
+            .map(|step| step.id.clone())
+            .collect()
+    };
     assert_eq!(
-        resumed.resource::<GoalRecord>().met_at(2),
+        resumed.resource::<GoalRecord>().met_at(&steps(&roles())),
         Some(150.0),
         "the fixture role's two steps are paid: the goal is met"
     );
     drop(resumed);
 
-    // A record of the shape that kept one met stamp is refused, not
-    // migrated.
+    // The role's goal gains a step before the others and swaps their
+    // order: the record opens unchanged, both paid steps stay paid, and
+    // the new step is the one the player is on.
+    let mut edited = roles();
+    let goal = &mut edited.0[0].goal;
+    goal.steps.reverse();
+    goal.steps.insert(
+        0,
+        RoleGoalStep {
+            id: "patrols".into(),
+            job: "base/raider_bounty".into(),
+            count: 2,
+        },
+    );
+    let (_, lock, _, state) = open_with(root.path(), &edited).unwrap();
+    drop(lock);
+    assert_eq!(state.goal, paid, "an edited goal keeps the paid ids");
+    assert_eq!(state.goal.current(&steps(&edited)), 0);
+    assert_eq!(state.goal.met_at(&steps(&edited)), None);
+    assert_eq!(state.goal.paid_at(&"station".into()), Some(150.0));
+
+    let path = root.path().join("session/state.2.ron");
     let text = ron::to_string(&state).unwrap();
-    let old_shape = text.replace("paid_at:[100.0,150.0]", "met_at:Some(150.0)");
-    assert_ne!(old_shape, text, "the state names the stamps: {text}");
-    std::fs::write(root.path().join("session/state.2.ron"), old_shape).unwrap();
-    let refused = open(root.path());
+    const PAID: &str = r#"paid:[(step:"bounties",at:100.0),(step:"station",at:150.0)]"#;
     assert!(
-        matches!(refused, Err(WorldRefusal::Unreadable(ref reason)) if reason.contains("met_at")),
-        "a goal record with one met stamp refuses the save: {refused:?}"
+        text.contains(PAID),
+        "the state names the paid steps: {text}"
     );
+    let refuse = |forged: String, expected: &str| {
+        assert_ne!(forged, text);
+        std::fs::write(&path, &forged).unwrap();
+        let refused = open(root.path());
+        assert!(
+            matches!(refused, Err(WorldRefusal::Unreadable(ref reason)) if reason.contains(expected)),
+            "expected a refusal naming {expected:?}: {refused:?}"
+        );
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), forged);
+    };
 
-    // More paid steps than the fixture role's two is a record no session
-    // wrote.
-    let forged = text.replace("paid_at:[100.0,150.0]", "paid_at:[100.0,150.0,160.0]");
-    std::fs::write(root.path().join("session/state.2.ron"), forged).unwrap();
-    let refused = open(root.path());
-    assert!(
-        matches!(refused, Err(WorldRefusal::Unreadable(ref reason)) if reason.contains("pays 3 steps")),
-        "three paid steps on a two-step goal refuse the save: {refused:?}"
+    // Records of the shapes that kept one met stamp or stamps by position
+    // are refused, not migrated.
+    refuse(text.replace(PAID, "met_at:Some(150.0)"), "met_at");
+    refuse(text.replace(PAID, "paid_at:[100.0,150.0]"), "paid_at");
+    // The removed role step leaves a paid id no step of the goal has.
+    refuse(
+        text.replace(r#"step:"station""#, r#"step:"outpost""#),
+        "the goal record pays the step 'outpost', which the role's goal does not have",
     );
-
+    // One step paid twice is a second reward no session paid.
+    refuse(
+        text.replace(r#"step:"station""#, r#"step:"bounties""#),
+        "the goal record pays the step 'bounties' twice",
+    );
     // A step stamped after the saved clock is one no session wrote.
-    let forged = text.replace("paid_at:[100.0,150.0]", "paid_at:[100.0,250.0]");
-    std::fs::write(root.path().join("session/state.2.ron"), forged).unwrap();
-    let refused = open(root.path());
-    assert!(
-        matches!(refused, Err(WorldRefusal::Unreadable(ref reason)) if reason.contains("goal step 2 is stamped paid")),
-        "a stamp ahead of the clock refuses the save: {refused:?}"
+    refuse(
+        text.replace("at:150.0", "at:250.0"),
+        "goal step 'station' is stamped paid at 250",
     );
 }
 
@@ -3863,20 +3669,7 @@ fn a_saved_posting_record_resumes_with_its_offers_and_a_held_job_outlives_its_sl
     let digest = world.resource::<LoadedSectionPacks>().digest.0;
     let postings = world.resource::<JobPostings>().clone();
     world.remove_resource::<WorldSaveSession>();
-    let (_, lock, _, state) = open_world(
-        root.path(),
-        "session",
-        &catalog(digest),
-        &roles(),
-        &items(),
-        &scenarios(),
-        &designs(),
-        &recipes(),
-        &ItemUseRules::default(),
-        &GameEncounters::default(),
-        &fixture_research(),
-    )
-    .unwrap();
+    let (_, lock, _, state) = open_world(root.path(), "session", &content(digest)).unwrap();
     assert_eq!(
         state.postings, postings,
         "the leave save wrote the postings"
@@ -3910,19 +3703,7 @@ fn a_saved_posting_record_resumes_with_its_offers_and_a_held_job_outlives_its_sl
     let write = |state: &WorldSaveState| {
         let text = ron::to_string(state).unwrap();
         std::fs::write(root.path().join("session/state.2.ron"), text).unwrap();
-        open_world(
-            root.path(),
-            "session",
-            &catalog(digest),
-            &roles(),
-            &items(),
-            &scenarios(),
-            &designs(),
-            &recipes(),
-            &ItemUseRules::default(),
-            &GameEncounters::default(),
-            &fixture_research(),
-        )
+        open_world(root.path(), "session", &content(digest))
     };
     let mut state = state;
     let board = state.postings.clone();
@@ -3962,10 +3743,14 @@ fn a_saved_posting_record_resumes_with_its_offers_and_a_held_job_outlives_its_sl
         .collect(),
         50.0,
     );
-    let refused = write(&state);
-    assert!(
-        matches!(refused, Err(WorldRefusal::Unreadable(ref reason)) if reason.contains("named by a posted offer")),
-        "a posted offer naming an unknown item refuses the save: {refused:?}"
+    assert_eq!(
+        write(&state).map(|_| ()),
+        Err(WorldRefusal::Reference(UnresolvedReference {
+            family: SavedReferenceType::Item,
+            id: "Unobtainium".to_string(),
+            holder: "a posted offer".to_string(),
+        })),
+        "a posted offer naming an unknown item refuses the save"
     );
 }
 
@@ -4019,21 +3804,7 @@ fn a_scenario_posting_is_saved_and_a_load_restores_it_and_a_save_without_one_rea
     let digest = world.resource::<LoadedSectionPacks>().digest.0;
     let postings = world.resource::<JobPostings>().clone();
     world.remove_resource::<WorldSaveSession>();
-    let open_saved = || {
-        open_world(
-            root.path(),
-            "session",
-            &catalog(digest),
-            &roles(),
-            &items(),
-            &scenarios(),
-            &designs(),
-            &recipes(),
-            &ItemUseRules::default(),
-            &GameEncounters::default(),
-            &fixture_research(),
-        )
-    };
+    let open_saved = || open_world(root.path(), "session", &content(digest));
     let (_, lock, _, state) = open_saved().unwrap();
     assert_eq!(
         state.postings, postings,
@@ -4071,10 +3842,14 @@ fn a_scenario_posting_is_saved_and_a_load_restores_it_and_a_save_without_one_rea
         .post_scenario(job("open", "Unobtainium"), 50.0);
     let text = ron::to_string(&state).unwrap();
     std::fs::write(root.path().join("session/state.2.ron"), text).unwrap();
-    let refused = open_saved();
-    assert!(
-        matches!(refused, Err(WorldRefusal::Unreadable(ref reason)) if reason.contains("named by a posted offer")),
-        "a scenario posting naming an unknown item refuses the save: {refused:?}"
+    assert_eq!(
+        open_saved().map(|_| ()),
+        Err(WorldRefusal::Reference(UnresolvedReference {
+            family: SavedReferenceType::Item,
+            id: "Unobtainium".to_string(),
+            holder: "a posted offer".to_string(),
+        })),
+        "a scenario posting naming an unknown item refuses the save"
     );
 }
 
@@ -4131,20 +3906,7 @@ fn a_dropped_job_id_is_saved_and_load_restores_it() {
     );
     let digest = world.resource::<LoadedSectionPacks>().digest.0;
     world.remove_resource::<WorldSaveSession>();
-    let (_, lock, _, state) = open_world(
-        root.path(),
-        "session",
-        &catalog(digest),
-        &roles(),
-        &items(),
-        &scenarios(),
-        &designs(),
-        &recipes(),
-        &ItemUseRules::default(),
-        &GameEncounters::default(),
-        &fixture_research(),
-    )
-    .unwrap();
+    let (_, lock, _, state) = open_world(root.path(), "session", &content(digest)).unwrap();
     assert!(
         state.jobs.is_dropped(&held.id),
         "the leave save wrote the dropped id"
@@ -4165,20 +3927,7 @@ fn a_dropped_job_id_is_saved_and_load_restores_it() {
 
 /// The jobs the world under `root` saved.
 fn saved_jobs(root: &Path, digest: u64) -> Jobs {
-    let (_, _lock, _, state) = open_world(
-        root,
-        "session",
-        &catalog(digest),
-        &roles(),
-        &items(),
-        &scenarios(),
-        &designs(),
-        &recipes(),
-        &ItemUseRules::default(),
-        &GameEncounters::default(),
-        &fixture_research(),
-    )
-    .unwrap();
+    let (_, _lock, _, state) = open_world(root, "session", &content(digest)).unwrap();
     state.jobs
 }
 
@@ -4324,20 +4073,7 @@ fn a_world_that_disarms_and_rearms_never_overwrites_its_save() {
         ));
         let digest = world.resource::<LoadedSectionPacks>().digest.0;
         world.remove_resource::<WorldSaveSession>();
-        let (_, _lock, header, _) = open_world(
-            root.path(),
-            "session",
-            &catalog(digest),
-            &roles(),
-            &items(),
-            &scenarios(),
-            &designs(),
-            &recipes(),
-            &ItemUseRules::default(),
-            &GameEncounters::default(),
-            &fixture_research(),
-        )
-        .unwrap();
+        let (_, _lock, header, _) = open_world(root.path(), "session", &content(digest)).unwrap();
         assert_eq!((header.generation, header.credits), (1, 300));
     }
 }
@@ -4518,20 +4254,7 @@ fn a_save_waits_visibly_until_the_player_camera_is_ready() {
     );
     let digest = world.resource::<LoadedSectionPacks>().digest.0;
     world.remove_resource::<WorldSaveSession>();
-    let (_, _lock, _, saved) = open_world(
-        root.path(),
-        "session",
-        &catalog(digest),
-        &roles(),
-        &items(),
-        &scenarios(),
-        &designs(),
-        &recipes(),
-        &ItemUseRules::default(),
-        &GameEncounters::default(),
-        &fixture_research(),
-    )
-    .unwrap();
+    let (_, _lock, _, saved) = open_world(root.path(), "session", &content(digest)).unwrap();
     assert_eq!(saved.player.view, expected_view);
 }
 
@@ -4621,15 +4344,10 @@ fn load_in(mut app: App, root: &Path, digest: u64, roles: &GameStartRoles) -> Wo
     let (folder, lock, header, state) = open_world(
         root,
         "session",
-        &catalog(digest),
-        roles,
-        &items(),
-        &scenarios(),
-        &designs(),
-        &recipes(),
-        &ItemUseRules::default(),
-        &GameEncounters::default(),
-        &fixture_research(),
+        &SaveContent {
+            roles: roles.clone(),
+            ..content(digest)
+        },
     )
     .unwrap();
     resume_world(&mut world, folder, lock, &header, state);
@@ -4803,20 +4521,7 @@ fn a_load_saves_nothing_until_its_transients_are_back() {
     );
     let digest = world.resource::<LoadedSectionPacks>().digest.0;
     world.remove_resource::<WorldSaveSession>();
-    let (_, _lock, header, state) = open_world(
-        root.path(),
-        "session",
-        &catalog(digest),
-        &roles(),
-        &items(),
-        &scenarios(),
-        &designs(),
-        &recipes(),
-        &ItemUseRules::default(),
-        &GameEncounters::default(),
-        &fixture_research(),
-    )
-    .unwrap();
+    let (_, _lock, header, state) = open_world(root.path(), "session", &content(digest)).unwrap();
     assert_eq!(header.generation, 2);
     assert_eq!(state.transients.len(), 1, "the new save keeps the round");
 }
@@ -4892,20 +4597,7 @@ fn a_save_waits_out_a_live_blast_and_a_dying_torpedo_part() {
     );
     let digest = world.resource::<LoadedSectionPacks>().digest.0;
     world.remove_resource::<WorldSaveSession>();
-    let (_, _lock, _, state) = open_world(
-        root.path(),
-        "session",
-        &catalog(digest),
-        &roles(),
-        &items(),
-        &scenarios(),
-        &designs(),
-        &recipes(),
-        &ItemUseRules::default(),
-        &GameEncounters::default(),
-        &fixture_research(),
-    )
-    .unwrap();
+    let (_, _lock, _, state) = open_world(root.path(), "session", &content(digest)).unwrap();
     let [FrozenTransient {
         body: FrozenTransientType::Round(round),
         ..
@@ -4971,20 +4663,7 @@ fn a_damage_spark_does_not_fail_the_save() {
     );
     let digest = world.resource::<LoadedSectionPacks>().digest.0;
     world.remove_resource::<WorldSaveSession>();
-    let (_, _, _, saved) = open_world(
-        root.path(),
-        "sparking",
-        &catalog(digest),
-        &roles(),
-        &items(),
-        &scenarios(),
-        &designs(),
-        &recipes(),
-        &ItemUseRules::default(),
-        &GameEncounters::default(),
-        &fixture_research(),
-    )
-    .unwrap();
+    let (_, _, _, saved) = open_world(root.path(), "sparking", &content(digest)).unwrap();
     assert!(
         saved.transients.is_empty(),
         "a visual spark has no save record"
@@ -5081,20 +4760,7 @@ fn spawn_rake_hull(world: &mut World, ship: Entity) -> [Entity; 3] {
 
 /// The saved transients of the world under `root`, as RON.
 fn saved_transients(root: &Path, digest: u64) -> String {
-    let (_, _lock, _, state) = open_world(
-        root,
-        "session",
-        &catalog(digest),
-        &roles(),
-        &items(),
-        &scenarios(),
-        &designs(),
-        &recipes(),
-        &ItemUseRules::default(),
-        &GameEncounters::default(),
-        &fixture_research(),
-    )
-    .unwrap();
+    let (_, _lock, _, state) = open_world(root, "session", &content(digest)).unwrap();
     ron::to_string(&state.transients).unwrap()
 }
 
@@ -5561,11 +5227,11 @@ fn a_torpedo_tracking_a_torpedo_resumes_on_it() {
     );
 }
 
-/// A Load whose shed fixture or detached piece wears a style or palette the
-/// pinned catalog does not have is refused by that id, read back from the
-/// written save, before any transient spawns, and the clocks run. A piece
-/// with no style on a game with no render resources is refused by the
-/// missing resource's name.
+/// A shed fixture or detached piece that wears a style or palette the loaded
+/// styles lack is refused by that id at preview and at open, read back from
+/// the written save, which neither rewrites. A piece with no style on a game
+/// with no render resources opens, then is refused under the cover by the
+/// missing resource's name before any transient spawns, and the clocks run.
 #[test]
 fn a_load_whose_piece_wears_an_unknown_style_or_palette_is_refused() {
     let root = tempfile::tempdir().unwrap();
@@ -5610,22 +5276,10 @@ fn a_load_whose_piece_wears_an_unknown_style_or_palette_is_refused() {
     let lost_style = "(style: Some(\"lost_style\"), palette: None)";
     let lost_palette = "(style: None, palette: Some((id: \"lost_palette\", role: Industrial)))";
     let cases = [
-        (
-            shed(lost_style),
-            "transient 1 wears the style 'lost_style', which is not loaded",
-        ),
-        (
-            piece(lost_style),
-            "transient 1 wears the style 'lost_style', which is not loaded",
-        ),
-        (
-            shed(lost_palette),
-            "transient 1 wears the palette 'lost_palette', which is not loaded",
-        ),
-        (
-            piece(lost_palette),
-            "transient 1 wears the palette 'lost_palette', which is not loaded",
-        ),
+        (shed(lost_style), "style:lost_style"),
+        (piece(lost_style), "style:lost_style"),
+        (shed(lost_palette), "faction palette:lost_palette"),
+        (piece(lost_palette), "faction palette:lost_palette"),
         (
             piece("(style: None, palette: None)"),
             "this game has no AssetServer to rebuild the saved transients with",
@@ -5646,6 +5300,29 @@ fn a_load_whose_piece_wears_an_unknown_style_or_palette_is_refused() {
             ..state(generation, 750)
         };
         write_world(&folder, &header("Session", generation), &state).unwrap();
+        if !expected.contains("AssetServer") {
+            let files = [
+                folder.path.join("world.ron"),
+                folder.path.join(format!("state.{generation}.ron")),
+            ];
+            let written = files.each_ref().map(|file| std::fs::read(file).unwrap());
+            let preview = check_world(root.path(), "session", &content(7));
+            let (family, id) = expected.split_once(':').unwrap();
+            assert!(
+                matches!(&preview, Err(WorldRefusal::Reference(reference))
+                    if reference.family.to_string() == family
+                        && reference.id == id
+                        && reference.holder == "transient 1"),
+                "case at generation {generation}: {preview:?}"
+            );
+            let opened = open_world(root.path(), "session", &content(7)).map(drop);
+            assert_eq!(opened, preview);
+            assert_eq!(
+                files.each_ref().map(|file| std::fs::read(file).unwrap()),
+                written
+            );
+            continue;
+        }
         let mut world = load(root.path(), 7);
         world.spawn(SectorRoot(SectorCoord::ORIGIN));
         frame(&mut world);
@@ -5902,20 +5579,7 @@ fn a_world_with_a_duplicate_id_is_refused_on_open() {
         };
         write_world(&folder, &header("Ids", generation), &state).unwrap();
         assert_eq!(
-            open_world(
-                root.path(),
-                "ids",
-                &catalog(7),
-                &roles(),
-                &items(),
-                &scenarios(),
-                &designs(),
-                &recipes(),
-                &ItemUseRules::default(),
-                &GameEncounters::default(),
-                &fixture_research()
-            )
-            .map(|_| ()),
+            open_world(root.path(), "ids", &content(7)).map(|_| ()),
             Err(WorldRefusal::Unreadable(format!(
                 "state.{generation}.ron: {expected}"
             ))),
@@ -5937,20 +5601,7 @@ fn a_world_with_a_duplicate_id_is_refused_on_open() {
     };
     write_world(&folder, &header("Ids", frozen_generation), &frozen_target).unwrap();
     {
-        let (_, _lock, _, saved) = open_world(
-            root.path(),
-            "ids",
-            &catalog(7),
-            &roles(),
-            &items(),
-            &scenarios(),
-            &designs(),
-            &recipes(),
-            &ItemUseRules::default(),
-            &GameEncounters::default(),
-            &fixture_research(),
-        )
-        .unwrap();
+        let (_, _lock, _, saved) = open_world(root.path(), "ids", &content(7)).unwrap();
         assert_eq!(saved.transients.len(), 1);
     }
 
@@ -5973,20 +5624,7 @@ fn a_world_with_a_duplicate_id_is_refused_on_open() {
     )
     .unwrap();
     {
-        let (_, _lock, _, saved) = open_world(
-            root.path(),
-            "ids",
-            &catalog(7),
-            &roles(),
-            &items(),
-            &scenarios(),
-            &designs(),
-            &recipes(),
-            &ItemUseRules::default(),
-            &GameEncounters::default(),
-            &fixture_research(),
-        )
-        .unwrap();
+        let (_, _lock, _, saved) = open_world(root.path(), "ids", &content(7)).unwrap();
         assert_eq!(saved.transients.len(), 1);
     }
 
@@ -6000,20 +5638,7 @@ fn a_world_with_a_duplicate_id_is_refused_on_open() {
         ..state(final_generation, 750)
     };
     write_world(&folder, &header("Ids", final_generation), &state).unwrap();
-    let (_, _lock, _, saved) = open_world(
-        root.path(),
-        "ids",
-        &catalog(7),
-        &roles(),
-        &items(),
-        &scenarios(),
-        &designs(),
-        &recipes(),
-        &ItemUseRules::default(),
-        &GameEncounters::default(),
-        &fixture_research(),
-    )
-    .unwrap();
+    let (_, _lock, _, saved) = open_world(root.path(), "ids", &content(7)).unwrap();
     assert_eq!(saved.transients.len(), 2);
     assert_eq!(saved.sectors.len(), 1);
 }
@@ -6083,20 +5708,7 @@ fn a_world_with_a_duplicate_or_unminted_canister_is_refused_on_open() {
         assert_eq!(state.canister_ids_next, 12);
         write_world(&folder, &header("Canisters", generation), &state).unwrap();
         assert_eq!(
-            open_world(
-                root.path(),
-                "canisters",
-                &catalog(7),
-                &roles(),
-                &items(),
-                &scenarios(),
-                &designs(),
-                &recipes(),
-                &ItemUseRules::default(),
-                &GameEncounters::default(),
-                &fixture_research()
-            )
-            .map(|_| ()),
+            open_world(root.path(), "canisters", &content(7)).map(|_| ()),
             Err(WorldRefusal::Unreadable(format!(
                 "state.{generation}.ron: {expected}"
             ))),
@@ -6109,20 +5721,7 @@ fn a_world_with_a_duplicate_or_unminted_canister_is_refused_on_open() {
         ..state(3, 750)
     };
     write_world(&folder, &header("Canisters", 3), &state).unwrap();
-    let (_, _lock, _, saved) = open_world(
-        root.path(),
-        "canisters",
-        &catalog(7),
-        &roles(),
-        &items(),
-        &scenarios(),
-        &designs(),
-        &recipes(),
-        &ItemUseRules::default(),
-        &GameEncounters::default(),
-        &fixture_research(),
-    )
-    .unwrap();
+    let (_, _lock, _, saved) = open_world(root.path(), "canisters", &content(7)).unwrap();
     assert_eq!(saved.sectors.len(), 1);
 }
 
@@ -6184,8 +5783,7 @@ fn items_with_lost_core() -> GameItems {
         about: "Lost core for tests.".to_string(),
         category: ItemCategoryType::Parts,
         mass_g: 5_000,
-        target_price_cr: Some(52),
-        craft_only: false,
+        target_price_cr: 52,
     });
     GameItems::new(designs)
 }
@@ -6301,7 +5899,10 @@ fn ledger_holding_at(
 /// [`items_with_lost_core`]: `(saved id, body, the holder a refusal names)`.
 /// The mined ore, the mined canister queue and a filled station storage have
 /// no public constructor, so they are read from RON, as a load reads them.
-fn frozen_item_holders(item: &ItemDesignId) -> Vec<(Option<&'static str>, FrozenBodyType, String)> {
+fn frozen_item_holders(
+    item: &ItemDesignId,
+    ejection: Option<CargoCanister>,
+) -> Vec<(Option<&'static str>, FrozenBodyType, String)> {
     let extended = items_with_lost_core();
     let mut world = World::new();
     let canister = || CargoCanister::new(&extended, item, 1);
@@ -6381,7 +5982,9 @@ fn frozen_item_holders(item: &ItemDesignId) -> Vec<(Option<&'static str>, Frozen
         });
     });
     let ejecting_ship = ship(&mut world, &|section| {
-        section.insert(CargoIntakeEjectionQueue([canister()].into()));
+        section.insert(CargoIntakeEjectionQueue(
+            [ejection.clone().unwrap_or_else(&canister)].into(),
+        ));
     });
     let fragment = world.spawn(ShipWreckFragmentMarker).id();
     section(&mut world, fragment, &|section| {
@@ -6469,10 +6072,12 @@ fn a_world_holding_an_item_the_catalog_lacks_is_refused_by_check_and_open() {
     let extended = items_with_lost_core();
     let item = ItemDesignId::from("lost_core");
     let east = SectorCoord::new(1, 0, 0);
-    let refused = |generation: u64, owner: &str| {
-        Err(WorldRefusal::Unreadable(format!(
-            "state.{generation}.ron: unknown item 'lost_core' held by {owner}"
-        )))
+    let refused = |_generation: u64, owner: &str| {
+        Err(WorldRefusal::Reference(UnresolvedReference {
+            family: SavedReferenceType::Item,
+            id: "lost_core".to_string(),
+            holder: owner.to_string(),
+        }))
     };
 
     // Each generation's state file replaces the last (write_world removes
@@ -6495,37 +6100,12 @@ fn a_world_holding_an_item_the_catalog_lacks_is_refused_by_check_and_open() {
     let before = saved_files();
     // check_world takes no lock: it still answers while `lock` is held.
     assert_eq!(
-        check_world(
-            root.path(),
-            "items",
-            &catalog(7),
-            &roles(),
-            &items(),
-            &scenarios(),
-            &designs(),
-            &recipes(),
-            &ItemUseRules::default(),
-            &GameEncounters::default(),
-            &fixture_research()
-        ),
+        check_world(root.path(), "items", &content(7)),
         refused(1, "the player ship 'player'")
     );
     drop(lock);
     assert_eq!(
-        open_world(
-            root.path(),
-            "items",
-            &catalog(7),
-            &roles(),
-            &items(),
-            &scenarios(),
-            &designs(),
-            &recipes(),
-            &ItemUseRules::default(),
-            &GameEncounters::default(),
-            &fixture_research()
-        )
-        .map(|_| ()),
+        open_world(root.path(), "items", &content(7)).map(|_| ()),
         refused(1, "the player ship 'player'")
     );
     assert_eq!(saved_files(), before, "refusal leaves the save intact");
@@ -6541,7 +6121,7 @@ fn a_world_holding_an_item_the_catalog_lacks_is_refused_by_check_and_open() {
         ),
     ];
     cases.extend(
-        frozen_item_holders(&item)
+        frozen_item_holders(&item, None)
             .into_iter()
             .map(|(id, body, owner)| (ledger_holding(east, id, &body), owner)),
     );
@@ -6554,37 +6134,12 @@ fn a_world_holding_an_item_the_catalog_lacks_is_refused_by_check_and_open() {
         };
         write_world(&folder, &header("Items", generation), &saved_state).unwrap();
         assert_eq!(
-            check_world(
-                root.path(),
-                "items",
-                &catalog(7),
-                &roles(),
-                &items(),
-                &scenarios(),
-                &designs(),
-                &recipes(),
-                &ItemUseRules::default(),
-                &GameEncounters::default(),
-                &fixture_research()
-            ),
+            check_world(root.path(), "items", &content(7)),
             refused(generation, &owner),
             "check_world at generation {generation}"
         );
         assert_eq!(
-            open_world(
-                root.path(),
-                "items",
-                &catalog(7),
-                &roles(),
-                &items(),
-                &scenarios(),
-                &designs(),
-                &recipes(),
-                &ItemUseRules::default(),
-                &GameEncounters::default(),
-                &fixture_research()
-            )
-            .map(|_| ()),
+            open_world(root.path(), "items", &content(7)).map(|_| ()),
             refused(generation, &owner),
             "open_world at generation {generation}"
         );
@@ -6609,55 +6164,23 @@ fn a_world_holding_an_item_the_catalog_lacks_is_refused_by_check_and_open() {
         ..state(chart_generation, 750)
     };
     write_world(&folder, &header("Items", chart_generation), &saved_state).unwrap();
-    let chart_refused = Err(WorldRefusal::Unreadable(format!(
-        "state.{chart_generation}.ron: unknown item 'lost_core' named by the chart"
-    )));
+    let chart_refused = refused(chart_generation, "the chart");
     assert_eq!(
-        check_world(
-            root.path(),
-            "items",
-            &catalog(7),
-            &roles(),
-            &items(),
-            &scenarios(),
-            &designs(),
-            &recipes(),
-            &ItemUseRules::default(),
-            &GameEncounters::default(),
-            &fixture_research()
-        ),
+        check_world(root.path(), "items", &content(7)),
         chart_refused
     );
     assert_eq!(
-        open_world(
-            root.path(),
-            "items",
-            &catalog(7),
-            &roles(),
-            &items(),
-            &scenarios(),
-            &designs(),
-            &recipes(),
-            &ItemUseRules::default(),
-            &GameEncounters::default(),
-            &fixture_research()
-        )
-        .map(|_| ()),
+        open_world(root.path(), "items", &content(7)).map(|_| ()),
         chart_refused
     );
 
     let (_, _lock, _, saved) = open_world(
         root.path(),
         "items",
-        &catalog(7),
-        &roles(),
-        &extended,
-        &scenarios(),
-        &designs(),
-        &recipes(),
-        &ItemUseRules::default(),
-        &GameEncounters::default(),
-        &fixture_research(),
+        &SaveContent {
+            items: extended.clone(),
+            ..content(7)
+        },
     )
     .unwrap();
     assert_eq!(
@@ -6696,7 +6219,7 @@ fn a_save_holding_an_item_the_catalog_lacks_fails_and_keeps_the_last_save() {
             world.resource::<WorldSaveSession>().status()
         );
     };
-    assert!(reason.contains("unknown item 'lost_core'"), "{reason}");
+    assert!(reason.contains("the item 'lost_core'"), "{reason}");
     assert_eq!(files(&folder), ["state.1.ron", "world.lock", "world.ron"]);
     assert_eq!(std::fs::read(folder.join("state.1.ron")).unwrap(), saved);
 }
@@ -6741,16 +6264,11 @@ fn a_save_over_a_physics_transient_with_no_record_fails_and_keeps_the_last_save(
     assert_eq!(std::fs::read(folder.join("state.1.ron")).unwrap(), saved);
 }
 
-/// A saved world whose player hold or station storage weighs more than its
-/// capacity is refused on open with the holder and both masses; the same
-/// holds within their caps open, and so does a wreck canister of 4000 kg.
-/// The books of a station the player owns are written with the world and
-/// come back on a Load. A ledger whose station the save lacks, an owned
-/// station without a ledger, a ledger that keeps an item the catalog lacks
-/// and one settled ahead of the clock are saves the Load refuses.
+/// An owned station's books, including remembered stock and price targets,
+/// round-trip. Invalid ownership, item IDs, clocks and stock counts refuse.
 #[test]
 fn an_owned_stations_books_resume_and_a_ledger_without_its_station_or_catalog_is_refused() {
-    use crate::{StationLedger, StationLedgers};
+    use crate::{station_ledger::MarketMemory, StationLedger, StationLedgers};
     let root = tempfile::tempdir().unwrap();
     let (folder, lock) = create_world(root.path(), "Books").unwrap();
     drop(lock);
@@ -6786,10 +6304,22 @@ fn an_owned_stations_books_resume_and_a_ledger_without_its_station_or_catalog_is
             &FrozenBodyType::Station(Box::new(frozen), Vec::new()),
         )
     };
-    let books = |item: ItemDesignId, settled_at: f64| {
+    let market_id = GeneratedBodyId::new(east, "cluster_1_0_0_station", 1);
+    let iron = ItemDesignId::from("base/IronOre");
+    let books = |item: ItemDesignId, settled_at: f64, market_count: u32| {
         let mut ledgers = StationLedgers::default();
         let mut ledger = StationLedger::open(settled_at);
         ledger.keep = BTreeMap::from([(item, 3)]);
+        let mut market = station_market();
+        market.target.insert(iron.clone(), 0);
+        ledger.markets.insert(
+            market_id.clone(),
+            MarketMemory {
+                market,
+                lawful: true,
+                stock: BTreeMap::from([(iron.clone(), market_count)]),
+            },
+        );
         ledger.slots[0].make = Some(FIXTURE_RECIPE.into());
         ledgers.open(station_id.clone(), ledger);
         ledgers
@@ -6803,45 +6333,16 @@ fn an_owned_stations_books_resume_and_a_ledger_without_its_station_or_catalog_is
         },
         ..state(generation, 750)
     };
-    let open = || {
-        open_world(
-            root.path(),
-            "books",
-            &catalog(7),
-            &roles(),
-            &items(),
-            &scenarios(),
-            &designs(),
-            &recipes(),
-            &ItemUseRules::default(),
-            &GameEncounters::default(),
-            &fixture_research(),
-        )
-        .map(|_| ())
-    };
-    let iron = ItemDesignId::from("base/IronOre");
-
-    let kept = books(iron.clone(), 40.0);
+    let open = || open_world(root.path(), "books", &content(7)).map(|_| ());
+    let kept = books(iron.clone(), 40.0, 3);
     write_world(
         &folder,
         &header("Books", 1),
         &saved(1, owned_station(true), kept.clone()),
     )
     .unwrap();
-    let (_, lock, _, state) = open_world(
-        root.path(),
-        "books",
-        &catalog(7),
-        &roles(),
-        &items(),
-        &scenarios(),
-        &designs(),
-        &recipes(),
-        &ItemUseRules::default(),
-        &GameEncounters::default(),
-        &fixture_research(),
-    )
-    .expect("an owned station with its books opens");
+    let (_, lock, _, state) = open_world(root.path(), "books", &content(7))
+        .expect("an owned station with its books opens");
     drop(lock);
     assert_eq!(state.ledgers, kept, "the books come back as written");
     assert_eq!(
@@ -6850,41 +6351,43 @@ fn an_owned_stations_books_resume_and_a_ledger_without_its_station_or_catalog_is
         "the player's research comes back as written"
     );
 
+    let unreadable = |generation: u64, fault: String| {
+        WorldRefusal::Unreadable(format!("state.{generation}.ron: {fault}"))
+    };
     let cases = [
         (
             saved(2, FrozenSectors::default(), kept.clone()),
-            format!("the ledger of '{station_id}' books no saved station the player owns"),
+            unreadable(2, format!("the ledger of '{station_id}' books no saved station the player owns")),
         ),
         (
             saved(3, owned_station(false), kept.clone()),
-            format!("the ledger of '{station_id}' books no saved station the player owns"),
+            unreadable(3, format!("the ledger of '{station_id}' books no saved station the player owns")),
         ),
         (
             saved(4, owned_station(true), StationLedgers::default()),
-            format!("the station '{station_id}' is the player's but has no ledger"),
+            unreadable(4, format!("the station '{station_id}' is the player's but has no ledger")),
         ),
         (
-            saved(5, owned_station(true), books("lost_item".into(), 40.0)),
-            format!(
-                "the ledger of '{station_id}' names the item 'lost_item', which is not in the \
-                 catalog"
-            ),
+            saved(5, owned_station(true), books("lost_item".into(), 40.0, 3)),
+            WorldRefusal::Reference(UnresolvedReference {
+                family: SavedReferenceType::Item,
+                id: "lost_item".to_string(),
+                holder: format!("the ledger of '{station_id}'"),
+            }),
         ),
         (
-            saved(6, owned_station(true), books(iron.clone(), 150.0)),
-            format!("the ledger of '{station_id}' is settled to 150 s, past the clock's 100 s"),
+            saved(6, owned_station(true), books(iron.clone(), 150.0, 3)),
+            unreadable(6, format!("the ledger of '{station_id}' is settled to 150 s, past the clock's 100 s")),
+        ),
+        (
+            saved(7, owned_station(true), books(iron.clone(), 40.0, 0)),
+            unreadable(7, format!("the market '{market_id}' remembered by '{station_id}' holds a zero count of '{iron}'")),
         ),
     ];
     for (state, expected) in cases {
         let generation = state.generation;
         write_world(&folder, &header("Books", generation), &state).unwrap();
-        assert_eq!(
-            open(),
-            Err(WorldRefusal::Unreadable(format!(
-                "state.{generation}.ron: {expected}"
-            ))),
-            "case at generation {generation}"
-        );
+        assert_eq!(open(), Err(expected), "case at generation {generation}");
     }
 }
 
@@ -6973,21 +6476,7 @@ fn a_kept_ore_on_idle_resumes_and_one_the_catalog_lacks_is_refused_on_open() {
         ledgers.open(station_id.clone(), ledger);
         ledgers
     };
-    let open = || {
-        open_world(
-            root.path(),
-            "miner",
-            &catalog(7),
-            &roles(),
-            &items(),
-            &scenarios(),
-            &designs(),
-            &recipes(),
-            &ItemUseRules::default(),
-            &GameEncounters::default(),
-            &fixture_research(),
-        )
-    };
+    let open = || open_world(root.path(), "miner", &content(7));
 
     let research = PlayerResearch::new(&fixture_research(), &[]);
     let kept = WorldSaveState {
@@ -7013,28 +6502,30 @@ fn a_kept_ore_on_idle_resumes_and_one_the_catalog_lacks_is_refused_on_open() {
     write_world(&folder, &header("Miner", 2), &lost).unwrap();
     assert_eq!(
         open().map(|_| ()),
-        Err(WorldRefusal::Unreadable(format!(
-            "state.2.ron: the ledger of '{station_id}' names the item 'ghost_ore', which is not \
-             in the catalog"
-        )))
+        Err(WorldRefusal::Reference(UnresolvedReference {
+            family: SavedReferenceType::Item,
+            id: "ghost_ore".to_string(),
+            holder: format!("the ledger of '{station_id}'"),
+        }))
     );
 }
 
 #[test]
-fn a_world_whose_saved_stock_is_over_its_hold_or_storage_cap_is_refused_on_open() {
+fn saved_stock_keeps_counts_and_caps_but_refuses_zero_count_stacks() {
     let root = tempfile::tempdir().unwrap();
     let (folder, lock) = create_world(root.path(), "Stock").unwrap();
     drop(lock);
-    let east = SectorCoord::new(1, 0, 0);
-    let iron = ron::to_string(&ItemDesignId::from("base/IronOre")).unwrap();
-    // Read from RON, as a load reads them: the constructors refuse both.
-    let player_with_hold = |capacity_g: u32| {
+    let far = SectorCoord::new(30, 0, 0);
+    let item = ItemDesignId::from("base/IronOre");
+    let iron = ron::to_string(&item).unwrap();
+    // These records exercise save validation, not live admission.
+    let player_with_hold = |count: u32, capacity_g: u32| {
         let mut world = World::new();
         let ship = world
             .spawn((
                 spaceship_scenario_object(SpaceshipConfig::default()),
                 ron::from_str::<ShipInventory>(&format!(
-                    "(capacity_g: {capacity_g}, stacks: {{{iron}: 1}})"
+                    "(capacity_g: {capacity_g}, stacks: {{{iron}: {count}}})"
                 ))
                 .unwrap(),
                 DamageMarks::default(),
@@ -7061,7 +6552,7 @@ fn a_world_whose_saved_stock_is_over_its_hold_or_storage_cap_is_refused_on_open(
             ))
             .id();
         let frozen = freeze_canister(&world, canister).expect("a whole canister");
-        ledger_holding(east, None, &FrozenBodyType::Canister(frozen))
+        ledger_holding(far, None, &FrozenBodyType::Canister(frozen))
     };
     let station_storing = |ore: u32, cap_g: u32| {
         let mut world = World::new();
@@ -7088,77 +6579,97 @@ fn a_world_whose_saved_stock_is_over_its_hold_or_storage_cap_is_refused_on_open(
             .id();
         let frozen = freeze_station(&world, station).expect("a bare station is settled");
         ledger_holding(
-            east,
+            far,
             Some("post"),
             &FrozenBodyType::Station(Box::new(frozen), Vec::new()),
         )
     };
 
-    let cases = [
+    let check = || check_world(root.path(), "stock", &content(7));
+    let open = || open_world(root.path(), "stock", &content(7));
+
+    // The distant storage is over its saved cap. A wreck canister can also
+    // exceed the jettison cap. Neither changes the saved count or capacity.
+    for (generation, sectors) in [(1, station_storing(2, 15_000)), (2, canister_holding(400))] {
+        let checkpoint = WorldSaveState {
+            player: player_with_hold(1, 5_000),
+            sectors,
+            ..state(generation, 750)
+        };
+        write_world(&folder, &header("Stock", generation), &checkpoint).unwrap();
+        check().unwrap();
+        let (_, _lock, _, saved) = open().unwrap();
+        let hold = saved.player.controlled_ship().unwrap().1.inventory();
+        assert_eq!(hold.capacity_g(), 5_000);
+        assert_eq!(hold.stacks().collect::<Vec<_>>(), [(&item, 1)]);
+        let bodies: Vec<_> = saved
+            .sectors
+            .iter()
+            .flat_map(|(_, record)| record.each_body())
+            .collect();
+        match bodies.as_slice() {
+            [body] => match body.body() {
+                FrozenBodyType::Station(station, _) if generation == 1 => {
+                    assert_eq!(station.storage().cap_g(), 15_000);
+                    assert_eq!(station.storage().stacks().collect::<Vec<_>>(), [(&item, 2)]);
+                }
+                FrozenBodyType::Canister(canister) if generation == 2 => {
+                    assert_eq!(
+                        canister.contents().stacks().collect::<Vec<_>>(),
+                        [(&item, 400)]
+                    );
+                }
+                other => panic!("unexpected stock owner: {other:?}"),
+            },
+            _ => panic!("expected one distant stock owner"),
+        }
+    }
+
+    let waiting = ron::from_str::<CargoCanister>(&format!("(stacks: {{{iron}: 0}})")).unwrap();
+    let (id, body, _) = frozen_item_holders(&item, Some(waiting))
+        .into_iter()
+        .find(|(id, _, _)| *id == Some("ejecting_ship"))
+        .unwrap();
+    let malformed = [
         (
-            player_with_hold(5_000),
+            player_with_hold(0, 5_000),
             FrozenSectors::default(),
-            "the player ship 'player' holds 10 kg in a hold of 5 kg",
+            "the player ship 'player'",
         ),
         (
-            player_with_hold(10_000),
-            station_storing(2, 15_000),
-            "'post' stores 20 kg in a storage of 15 kg",
+            player_with_hold(1, 5_000),
+            station_storing(0, 15_000),
+            "storage at 'post'",
+        ),
+        (
+            player_with_hold(1, 5_000),
+            canister_holding(0),
+            "the canister 5",
+        ),
+        (
+            player_with_hold(1, 5_000),
+            ledger_holding(far, id, &body),
+            "an ejection canister on 'ejecting_ship'",
         ),
     ];
-    for (generation, (player, sectors, expected)) in (1..).zip(cases) {
-        let saved_state = WorldSaveState {
+    for (generation, (player, sectors, owner)) in (3..).zip(malformed) {
+        let checkpoint = WorldSaveState {
             player,
             sectors,
             ..state(generation, 750)
         };
-        write_world(&folder, &header("Stock", generation), &saved_state).unwrap();
-        assert_eq!(
-            open_world(
-                root.path(),
-                "stock",
-                &catalog(7),
-                &roles(),
-                &items(),
-                &scenarios(),
-                &designs(),
-                &recipes(),
-                &ItemUseRules::default(),
-                &GameEncounters::default(),
-                &fixture_research()
-            )
-            .map(|_| ()),
-            Err(WorldRefusal::Unreadable(format!(
-                "state.{generation}.ron: {expected}"
-            ))),
-            "case at generation {generation}"
-        );
-    }
-
-    // A wreck drop's canister may weigh more than the 1000 kg jettison cap.
-    for (generation, sectors) in [(4, canister_holding(400)), (5, station_storing(1, 10_000))] {
-        let within = WorldSaveState {
-            player: player_with_hold(10_000),
-            sectors,
-            ..state(generation, 750)
-        };
-        write_world(&folder, &header("Stock", generation), &within).unwrap();
-        let (_, lock, _, saved) = open_world(
-            root.path(),
-            "stock",
-            &catalog(7),
-            &roles(),
-            &items(),
-            &scenarios(),
-            &designs(),
-            &recipes(),
-            &ItemUseRules::default(),
-            &GameEncounters::default(),
-            &fixture_research(),
-        )
-        .unwrap();
-        assert_eq!(saved.generation, generation, "stock within its caps opens");
-        drop(lock);
+        write_world(&folder, &header("Stock", generation), &checkpoint).unwrap();
+        let path = folder.path.join(super::state_file(generation));
+        let state_bytes = std::fs::read(&path).unwrap();
+        let header_path = folder.path.join(super::HEADER_FILE);
+        let header_bytes = std::fs::read(&header_path).unwrap();
+        let refusal = WorldRefusal::Unreadable(format!(
+            "state.{generation}.ron: {owner} holds a zero count of '{item}'"
+        ));
+        assert_eq!(check(), Err(refusal.clone()));
+        assert_eq!(open().map(|_| ()), Err(refusal));
+        assert_eq!(std::fs::read(&path).unwrap(), state_bytes);
+        assert_eq!(std::fs::read(&header_path).unwrap(), header_bytes);
     }
 }
 
@@ -7210,21 +6721,7 @@ fn a_load_refuses_a_living_station_with_no_market_or_an_unpriceable_one() {
         role_preference,
         target: BTreeMap::new(),
     };
-    let open = || {
-        open_world(
-            root.path(),
-            "market",
-            &catalog(7),
-            &roles(),
-            &items(),
-            &scenarios(),
-            &designs(),
-            &recipes(),
-            &ItemUseRules::default(),
-            &GameEncounters::default(),
-            &fixture_research(),
-        )
-    };
+    let open = || open_world(root.path(), "market", &content(7));
     let cases = [
         (
             trading_station(None),
@@ -7275,20 +6772,7 @@ fn a_world_whose_clock_is_not_finite_or_negative_is_refused_on_open() {
         };
         write_world(&folder, &header("Clock", generation), &saved_state).unwrap();
         assert_eq!(
-            open_world(
-                root.path(),
-                "clock",
-                &catalog(7),
-                &roles(),
-                &items(),
-                &scenarios(),
-                &designs(),
-                &recipes(),
-                &ItemUseRules::default(),
-                &GameEncounters::default(),
-                &fixture_research()
-            )
-            .map(|_| ()),
+            open_world(root.path(), "clock", &content(7)).map(|_| ()),
             Err(WorldRefusal::Unreadable(format!(
                 "state.{generation}.ron: the clock reads {play_seconds} s of play, which no \
                  session wrote"
@@ -7316,20 +6800,7 @@ fn a_world_whose_body_froze_ahead_of_the_clock_is_refused_on_open() {
         };
         write_world(&folder, &header("Stamp", generation), &saved_state).unwrap();
         assert_eq!(
-            open_world(
-                root.path(),
-                "stamp",
-                &catalog(7),
-                &roles(),
-                &items(),
-                &scenarios(),
-                &designs(),
-                &recipes(),
-                &ItemUseRules::default(),
-                &GameEncounters::default(),
-                &fixture_research()
-            )
-            .map(|_| ()),
+            open_world(root.path(), "stamp", &content(7)).map(|_| ()),
             Err(WorldRefusal::Unreadable(format!(
                 "state.{generation}.ron: 'hauler' froze at {frozen_at} s of play, which the \
                  clock at 2 s never wrote"
@@ -7344,20 +6815,7 @@ fn a_world_whose_body_froze_ahead_of_the_clock_is_refused_on_open() {
         ..state(4, 750)
     };
     write_world(&folder, &header("Stamp", 4), &within).unwrap();
-    let (_, lock, _, saved) = open_world(
-        root.path(),
-        "stamp",
-        &catalog(7),
-        &roles(),
-        &items(),
-        &scenarios(),
-        &designs(),
-        &recipes(),
-        &ItemUseRules::default(),
-        &GameEncounters::default(),
-        &fixture_research(),
-    )
-    .unwrap();
+    let (_, lock, _, saved) = open_world(root.path(), "stamp", &content(7)).unwrap();
     assert_eq!(saved.generation, 4, "a body frozen at the clock opens");
     drop(lock);
 }
@@ -7405,20 +6863,7 @@ fn a_world_whose_trader_has_no_role_preference_is_refused_on_open() {
         };
         write_world(&folder, &header("Trader", generation), &saved_state).unwrap();
         assert_eq!(
-            open_world(
-                root.path(),
-                "trader",
-                &catalog(7),
-                &roles(),
-                &items(),
-                &scenarios(),
-                &designs(),
-                &recipes(),
-                &ItemUseRules::default(),
-                &GameEncounters::default(),
-                &fixture_research()
-            )
-            .map(|_| ()),
+            open_world(root.path(), "trader", &content(7)).map(|_| ()),
             Err(WorldRefusal::Unreadable(format!(
                 "state.{generation}.ron: 'trader' prices by role preferences \
                  {role_preference:?}; each finite and at least 0, summing above 0"
@@ -7432,20 +6877,7 @@ fn a_world_whose_trader_has_no_role_preference_is_refused_on_open() {
         ..state(4, 750)
     };
     write_world(&folder, &header("Trader", 4), &within).unwrap();
-    let (_, lock, _, saved) = open_world(
-        root.path(),
-        "trader",
-        &catalog(7),
-        &roles(),
-        &items(),
-        &scenarios(),
-        &designs(),
-        &recipes(),
-        &ItemUseRules::default(),
-        &GameEncounters::default(),
-        &fixture_research(),
-    )
-    .unwrap();
+    let (_, lock, _, saved) = open_world(root.path(), "trader", &content(7)).unwrap();
     assert_eq!(saved.generation, 4, "a trader with a preference opens");
     drop(lock);
 }
@@ -7512,20 +6944,7 @@ fn a_saved_station_pdc_reserve_opens_as_it_froze_and_a_malformed_one_is_refused(
         };
         write_world(&folder, &header("Reserve", generation), &saved_state).unwrap();
         assert_eq!(
-            open_world(
-                root.path(),
-                "reserve",
-                &catalog(7),
-                &roles(),
-                &items(),
-                &scenarios(),
-                &designs(),
-                &recipes(),
-                &ItemUseRules::default(),
-                &GameEncounters::default(),
-                &fixture_research()
-            )
-            .map(|_| ()),
+            open_world(root.path(), "reserve", &content(7)).map(|_| ()),
             Err(WorldRefusal::Unreadable(format!(
                 "state.{generation}.ron: 'post': {fault}"
             ))),
@@ -7539,20 +6958,7 @@ fn a_saved_station_pdc_reserve_opens_as_it_froze_and_a_malformed_one_is_refused(
         ..state(5, 750)
     };
     write_world(&folder, &header("Reserve", 5), &within).unwrap();
-    let (_, lock, _, saved) = open_world(
-        root.path(),
-        "reserve",
-        &catalog(7),
-        &roles(),
-        &items(),
-        &scenarios(),
-        &designs(),
-        &recipes(),
-        &ItemUseRules::default(),
-        &GameEncounters::default(),
-        &fixture_research(),
-    )
-    .unwrap();
+    let (_, lock, _, saved) = open_world(root.path(), "reserve", &content(7)).unwrap();
     let reserves: Vec<StationPdcReserve> = saved
         .sectors
         .iter()
@@ -7687,20 +7093,7 @@ fn a_saved_job_on_a_section_the_design_lacks_or_of_an_unknown_recipe_is_refused_
         };
         write_world(&folder, &header("Jobs", generation), &saved_state).unwrap();
         assert_eq!(
-            open_world(
-                root.path(),
-                "jobs",
-                &catalog(7),
-                &roles(),
-                &items(),
-                &scenarios(),
-                &designs(),
-                &recipes(),
-                &ItemUseRules::default(),
-                &GameEncounters::default(),
-                &fixture_research()
-            )
-            .map(|_| ()),
+            open_world(root.path(), "jobs", &content(7)).map(|_| ()),
             Err(WorldRefusal::Unreadable(format!(
                 "state.{generation}.ron: {fault}"
             ))),
@@ -7735,15 +7128,10 @@ fn a_saved_job_on_a_section_the_design_lacks_or_of_an_unknown_recipe_is_refused_
         open_world(
             root.path(),
             "jobs",
-            &catalog(7),
-            &roles(),
-            &items(),
-            &scenarios(),
-            &designs(),
-            &recipes(),
-            &ItemUseRules::default(),
-            &GameEncounters::default(),
-            &gated
+            &SaveContent {
+                research: gated.clone(),
+                ..content(7)
+            }
         )
         .map(|_| ()),
         Err(WorldRefusal::Unreadable(format!(
@@ -7801,20 +7189,9 @@ fn a_saved_field_rebuild_job_is_refused_on_open_and_left_on_disk() {
     std::fs::write(&path, &old).unwrap();
     let names = files(&folder.path);
 
-    let Err(WorldRefusal::Unreadable(reason)) = open_world(
-        root.path(),
-        "jobs",
-        &catalog(7),
-        &roles(),
-        &items(),
-        &scenarios(),
-        &designs(),
-        &recipes(),
-        &ItemUseRules::default(),
-        &GameEncounters::default(),
-        &fixture_research(),
-    )
-    .map(|_| ()) else {
+    let Err(WorldRefusal::Unreadable(reason)) =
+        open_world(root.path(), "jobs", &content(7)).map(|_| ())
+    else {
         panic!("a save with a field rebuild job opened");
     };
     assert!(
@@ -7865,13 +7242,19 @@ fn a_saved_consumable_effect_unknown_or_past_its_duration_is_refused_on_open() {
     let cases = [
         (
             player_with("base/Medkit", 1.0),
-            "the player ship 'player' runs a consumable effect of 'base/Medkit', which no consumable \
-             takes",
+            WorldRefusal::Reference(UnresolvedReference {
+                family: SavedReferenceType::Consumable,
+                id: "base/Medkit".to_string(),
+                holder: "the running effect of the player ship 'player'".to_string(),
+            }),
         ),
         (
             player_with("base/RepairKit", 10.0),
-            "the player ship 'player' runs a consumable effect of 'base/RepairKit' at 10 s of 10 s, \
-             which no session wrote",
+            WorldRefusal::Unreadable(
+                "state.2.ron: the player ship 'player' runs a consumable effect of \
+                 'base/RepairKit' at 10 s of 10 s, which no session wrote"
+                    .to_string(),
+            ),
         ),
     ];
     for (generation, (player, fault)) in (1..).zip(cases) {
@@ -7884,20 +7267,13 @@ fn a_saved_consumable_effect_unknown_or_past_its_duration_is_refused_on_open() {
             open_world(
                 root.path(),
                 "effects",
-                &catalog(7),
-                &roles(),
-                &items(),
-                &scenarios(),
-                &designs(),
-                &recipes(),
-                &consumables,
-                &GameEncounters::default(),
-                &fixture_research(),
+                &SaveContent {
+                    consumables: consumables.clone(),
+                    ..content(7)
+                }
             )
             .map(|_| ()),
-            Err(WorldRefusal::Unreadable(format!(
-                "state.{generation}.ron: {fault}"
-            ))),
+            Err(fault),
             "case at generation {generation}"
         );
     }
@@ -7909,15 +7285,10 @@ fn a_saved_consumable_effect_unknown_or_past_its_duration_is_refused_on_open() {
     let (_, _, _, read_back) = open_world(
         root.path(),
         "effects",
-        &catalog(7),
-        &roles(),
-        &items(),
-        &scenarios(),
-        &designs(),
-        &recipes(),
-        &consumables,
-        &GameEncounters::default(),
-        &fixture_research(),
+        &SaveContent {
+            consumables: consumables.clone(),
+            ..content(7)
+        },
     )
     .expect("a running repair on the same loaded rule opens");
     assert_eq!(
@@ -7988,20 +7359,7 @@ fn a_saved_ships_rcs_magazine_overspent_negative_non_finite_or_brakeless_is_refu
         };
         write_world(&folder, &header("Rcs", generation), &saved_state).unwrap();
         assert_eq!(
-            open_world(
-                root.path(),
-                "rcs",
-                &catalog(7),
-                &roles(),
-                &items(),
-                &scenarios(),
-                &designs(),
-                &recipes(),
-                &ItemUseRules::default(),
-                &GameEncounters::default(),
-                &fixture_research()
-            )
-            .map(|_| ()),
+            open_world(root.path(), "rcs", &content(7)).map(|_| ()),
             Err(WorldRefusal::Unreadable(format!(
                 "state.{generation}.ron: {fault}"
             ))),
@@ -8014,20 +7372,7 @@ fn a_saved_ships_rcs_magazine_overspent_negative_non_finite_or_brakeless_is_refu
         ..state(4, 750)
     };
     write_world(&folder, &header("Rcs", 4), &within).unwrap();
-    let (_, lock, _, saved) = open_world(
-        root.path(),
-        "rcs",
-        &catalog(7),
-        &roles(),
-        &items(),
-        &scenarios(),
-        &designs(),
-        &recipes(),
-        &ItemUseRules::default(),
-        &GameEncounters::default(),
-        &fixture_research(),
-    )
-    .unwrap();
+    let (_, lock, _, saved) = open_world(root.path(), "rcs", &content(7)).unwrap();
     assert_eq!(
         (
             flown(&saved.player).ship.rcs_spent(),
@@ -8068,20 +7413,7 @@ fn a_saved_ships_rcs_magazine_overspent_negative_non_finite_or_brakeless_is_refu
     };
     write_world(&folder, &header("Rcs", 5), &brakeless).unwrap();
     assert_eq!(
-        open_world(
-            root.path(),
-            "rcs",
-            &catalog(7),
-            &roles(),
-            &items(),
-            &scenarios(),
-            &designs(),
-            &recipes(),
-            &ItemUseRules::default(),
-            &GameEncounters::default(),
-            &fixture_research()
-        )
-        .map(|_| ()),
+        open_world(root.path(), "rcs", &content(7)).map(|_| ()),
         Err(WorldRefusal::Unreadable(
             "state.5.ron: 'hauler' froze neutralized with no RCS brake state, so a thaw would \
              restart its brake"
@@ -8094,20 +7426,7 @@ fn a_saved_ships_rcs_magazine_overspent_negative_non_finite_or_brakeless_is_refu
         ..state(6, 750)
     };
     write_world(&folder, &header("Rcs", 6), &rested).unwrap();
-    let (_, lock, _, saved) = open_world(
-        root.path(),
-        "rcs",
-        &catalog(7),
-        &roles(),
-        &items(),
-        &scenarios(),
-        &designs(),
-        &recipes(),
-        &ItemUseRules::default(),
-        &GameEncounters::default(),
-        &fixture_research(),
-    )
-    .unwrap();
+    let (_, lock, _, saved) = open_world(root.path(), "rcs", &content(7)).unwrap();
     let brakes: Vec<_> = saved
         .sectors
         .iter()
@@ -8233,15 +7552,10 @@ fn a_load_restores_a_real_station_dock_through_a_real_physics_tick() {
         let (folder, lock, header, state) = open_world(
             root,
             "session",
-            &catalog(digest),
-            roles,
-            &items(),
-            &scenarios(),
-            &designs(),
-            &recipes(),
-            &ItemUseRules::default(),
-            &GameEncounters::default(),
-            &fixture_research(),
+            &SaveContent {
+                roles: roles.clone(),
+                ..content(digest)
+            },
         )
         .unwrap();
         resume_world(&mut world, folder, lock, &header, state);
@@ -8441,17 +7755,250 @@ fn a_load_restores_a_real_station_dock_through_a_real_physics_tick() {
     );
 }
 
-/// A ship [`nova_world::frozen::station_dock`] names freezes inside its
-/// station's record ([`nova_world::prelude::FrozenDockedShip`]), captured
-/// through the real `DockingConnectionRequest` and frozen with the
-/// production `freeze_body`. A text corruption of the saved dock's
-/// `ship_port` to a section id the ship does not hold is `check_saved_ids`'s
-/// own [`SavedIdFault::Dangling`], named by the missing port in the Load's
-/// refusal; the uncorrupted save opens clean, so the refusal is caused by
-/// the port alone, not by the fixture.
+/// A rock frozen in a visited cell off the window opens only as a `.nova`
+/// asteroid the loaded content declares, shading as that asteroid's kind.
+/// The fixture content names no `OnAsteroidMined` handler, so the known
+/// designs open as barren rocks. An unknown design, by id or in a generated
+/// cell, or a kind its design no longer has, is refused alike by preview and
+/// open before any cell thaws, never opened barren, and neither rewrites the
+/// save.
 #[test]
-fn a_load_refuses_a_station_dock_that_names_a_port_its_ship_lacks() {
+fn preview_and_open_refuse_an_off_window_rock_whose_asteroid_is_not_loaded() {
+    let mut world = World::new();
+    let rock = world
+        .spawn((
+            AsteroidMarker,
+            AsteroidSeed(1),
+            AsteroidRadius(1.0),
+            AsteroidKind(AsteroidKindId::from("rock")),
+            AsteroidDesignId::from("base/rock"),
+            AsteroidTexture(AssetRef::from("asteroid.png".to_string())),
+            DestroySound(None),
+            LockSignature(1.0),
+            BodyRadius(1.0),
+        ))
+        .id();
+    world.spawn((DamageMarks::default(), ChildOf(rock)));
+    let rock =
+        FrozenBodyType::Asteroid(freeze_asteroid(&world, rock).expect("a bare rock is settled"));
+    let far = SectorCoord::new(30, 0, 0);
+
+    let root = tempfile::tempdir().unwrap();
+    let (folder, lock) = create_world(root.path(), "Rocks").unwrap();
+    drop(lock);
+    let state_path = folder.path.join("state.1.ron");
+    let header_path = folder.path.join("world.ron");
+    let read = |open: bool| {
+        if open {
+            open_world(root.path(), "rocks", &content(7)).map(drop)
+        } else {
+            check_world(root.path(), "rocks", &content(7))
+        }
+    };
+    let frozen = "design:\"base/rock\",kind:\"rock\"";
+    let cases = [
+        (Some("far_rock"), frozen, None),
+        (
+            Some("far_rock"),
+            "design:\"base/metal\",kind:\"metal\"",
+            None,
+        ),
+        (
+            Some("far_rock"),
+            "design:\"lost/rock\",kind:\"rock\"",
+            Some(WorldRefusal::Reference(UnresolvedReference {
+                family: SavedReferenceType::AsteroidDesign,
+                id: "lost/rock".to_string(),
+                holder: "the rock 'far_rock'".to_string(),
+            })),
+        ),
+        (
+            None,
+            "design:\"lost/rock\",kind:\"rock\"",
+            Some(WorldRefusal::Reference(UnresolvedReference {
+                family: SavedReferenceType::AsteroidDesign,
+                id: "lost/rock".to_string(),
+                holder: "a rock in sector (30, 0, 0)".to_string(),
+            })),
+        ),
+        (
+            Some("far_rock"),
+            "design:\"base/metal\",kind:\"rock\"",
+            Some(WorldRefusal::Unreadable(
+                "state.1.ron: the rock 'far_rock' shades as kind 'rock', but its asteroid \
+                 'base/metal' is kind 'metal'"
+                    .to_string(),
+            )),
+        ),
+    ];
+    for (id, fields, expected) in cases {
+        let state = WorldSaveState {
+            sectors: ledger_holding(far, id, &rock),
+            ..state(1, 750)
+        };
+        write_world(&folder, &header("Rocks", 1), &state).unwrap();
+        let written = std::fs::read_to_string(&state_path).unwrap();
+        assert_eq!(
+            written.matches(frozen).count(),
+            1,
+            "the frozen rock writes its design and kind once: {written}"
+        );
+        let text = written.replacen(frozen, fields, 1);
+        std::fs::write(&state_path, &text).unwrap();
+        let header_bytes = std::fs::read(&header_path).unwrap();
+
+        let preview = read(false);
+        assert_eq!(read(true), preview, "{fields}: preview and open agree");
+        match expected {
+            None => assert_eq!(preview, Ok(()), "{fields}: a loaded asteroid opens"),
+            Some(expected) => assert_eq!(preview, Err(expected), "{fields}"),
+        }
+        assert_eq!(std::fs::read_to_string(&state_path).unwrap(), text);
+        assert_eq!(std::fs::read(&header_path).unwrap(), header_bytes);
+    }
+}
+
+/// Write `state` as the world "Refs" under `root`, then read it with
+/// `content` by preview and by open: both answer `expected`, and neither
+/// rewrites the header or the state.
+fn read_refs(
+    root: &Path,
+    state: &WorldSaveState,
+    content: &SaveContent,
+) -> Result<(), WorldRefusal> {
+    let (folder, lock) = match create_world(root, "Refs") {
+        Ok(created) => created,
+        Err(WorldRefusal::NameTaken) => {
+            let path = root.join("refs");
+            (
+                super::WorldFolder {
+                    path: path.clone(),
+                    slug: "refs".to_string(),
+                },
+                super::lock_world(&path).unwrap(),
+            )
+        }
+        Err(refusal) => panic!("cannot create the world: {refusal}"),
+    };
+    write_world(&folder, &header("Refs", state.generation), state).unwrap();
+    drop(lock);
+    let files = [
+        folder.path.join("world.ron"),
+        folder.path.join(format!("state.{}.ron", state.generation)),
+    ];
+    let written = files.each_ref().map(|file| std::fs::read(file).unwrap());
+    let preview = check_world(root, "refs", content);
+    let opened = open_world(root, "refs", content).map(drop);
+    assert_eq!(opened, preview, "preview and open agree");
+    assert_eq!(
+        files.each_ref().map(|file| std::fs::read(file).unwrap()),
+        written,
+        "a read leaves the save as written"
+    );
+    preview
+}
+
+/// A held, completed or posted job that names a job design opens only while
+/// the loaded content holds that design. A missing design is refused by
+/// preview and open alike, by family, id and job, and the save is left as
+/// written. A job with no design opens.
+#[test]
+fn preview_and_open_refuse_a_saved_job_whose_design_is_not_loaded() {
+    let root = tempfile::tempdir().unwrap();
+    let station = GeneratedBodyId::new(SectorCoord::ORIGIN, "near", 0);
+    let id = JobId::slot(station.clone(), 0, 0);
+    let held = |design: Option<&str>| {
+        let mut jobs = Jobs::default();
+        jobs.accept(Job {
+            job_id: design.map(Into::into),
+            item_ask_cr: 0,
+            target_sections: 0,
+            id: id.clone(),
+            kind: JobType::Delivery {
+                item: "base/IronOre".into(),
+                count: 2,
+            },
+            target: station.clone(),
+            leg_m: 0,
+            threat: 0,
+            reward: nova_gameplay::prelude::JobReward::flat(40),
+        });
+        jobs
+    };
+    for (generation, (design, expected)) in (1..).zip([
+        (None, Ok(())),
+        (Some("test/0_delivery"), Ok(())),
+        (
+            Some("lost/delivery"),
+            Err(WorldRefusal::Reference(UnresolvedReference {
+                family: SavedReferenceType::JobDesign,
+                id: "lost/delivery".to_string(),
+                holder: format!("the job {id}"),
+            })),
+        ),
+    ]) {
+        let state = WorldSaveState {
+            jobs: held(design),
+            ..state(generation, 750)
+        };
+        assert_eq!(
+            read_refs(root.path(), &state, &content(7)),
+            expected,
+            "{design:?}"
+        );
+    }
+}
+
+/// The music director's saved songs name catalog tracks. Preview and open
+/// refuse a track the loaded catalog lacks, rather than let the director skip
+/// it, and leave the save as written; the same save opens once the catalog
+/// holds the track.
+#[test]
+fn preview_and_open_refuse_saved_music_whose_track_is_not_loaded() {
+    use nova_scenario::prelude::{
+        MusicContextType, MusicLicenceType, MusicTrackDesign, MusicTrackDesignId, SavedMusicSong,
+    };
+    let root = tempfile::tempdir().unwrap();
+    let mut saved = state(1, 750);
+    saved.music.current = Some(SavedMusicSong::Track(MusicTrackDesignId::from(
+        "mod/cruise",
+    )));
+    assert_eq!(
+        read_refs(root.path(), &saved, &content(7)),
+        Err(WorldRefusal::Reference(UnresolvedReference {
+            family: SavedReferenceType::MusicTrack,
+            id: "mod/cruise".to_string(),
+            holder: "the music director".to_string(),
+        }))
+    );
+    let music = GameMusicTracks::new([MusicTrackDesign {
+        id: MusicTrackDesignId::from("mod/cruise"),
+        sound: AssetRef::from("self://music/cruise.ogg".to_string()),
+        contexts: vec![MusicContextType::Cruise],
+        title: "Cruise".to_string(),
+        artist: "Artist".to_string(),
+        licence: MusicLicenceType::Cc0,
+        credit: "Cruise by Artist, CC0 1.0".to_string(),
+    }]);
+    assert_eq!(
+        read_refs(
+            root.path(),
+            &saved,
+            &SaveContent {
+                music,
+                ..content(7)
+            }
+        ),
+        Ok(())
+    );
+}
+
+#[test]
+fn preview_and_open_refuse_an_off_window_dock_without_its_required_port() {
     use avian3d::prelude::{Collider, ColliderDensity};
+    use nova_scenario::prelude::{
+        SectionSource, ShipDesign, ShipDesignSource, SpaceshipSectionConfig,
+    };
     use nova_ship::prelude::{DockingConnectionRequest, DockingSectionPlugin, HullRadius};
     use nova_world::prelude::{freeze_body, DockPolicy};
 
@@ -8478,9 +8025,21 @@ fn a_load_refuses_a_station_dock_that_names_a_port_its_ship_lacks() {
     // Nose to nose, well inside the shipped 10 m capture distance, as the
     // real-dock fixture above places the player and its station.
     let station_position = Vec3::new(5.0, 0.0, -3.5);
+    let dock_design = |id: &str| SpaceshipConfig {
+        design: ShipDesignSource::Inline(ShipDesign {
+            sections: vec![SpaceshipSectionConfig {
+                id: id.to_string(),
+                position: Vec3::ZERO,
+                rotation: Quat::IDENTITY,
+                source: SectionSource::prototype(id),
+            }],
+            ..default()
+        }),
+        ..default()
+    };
     let station = world
         .spawn((
-            spaceship_scenario_object(SpaceshipConfig::default()),
+            spaceship_scenario_object(dock_design("station_port")),
             StationMarker,
             ShipInventory::default(),
             DamageMarks::default(),
@@ -8505,7 +8064,7 @@ fn a_load_refuses_a_station_dock_that_names_a_port_its_ship_lacks() {
 
     let visitor = world
         .spawn((
-            spaceship_scenario_object(SpaceshipConfig::default()),
+            spaceship_scenario_object(dock_design("visitor_port")),
             ShipInventory::default(),
             DamageMarks::default(),
             RcsBudget::default(),
@@ -8515,7 +8074,13 @@ fn a_load_refuses_a_station_dock_that_names_a_port_its_ship_lacks() {
         ))
         .id();
     hull_collider(&mut world, visitor);
-    spawn_port(&mut world, visitor, "visitor_port");
+    let port = spawn_port(&mut world, visitor, "visitor_port");
+    let port_config = |id: &str| {
+        let mut config = world.get::<SectionBuildConfig>(port).unwrap().0.clone();
+        config.base.id = id.to_string();
+        config
+    };
+    let sections = vec![port_config("visitor_port"), port_config("station_port")];
 
     for _ in 0..4 {
         frame(&mut world);
@@ -8547,11 +8112,8 @@ fn a_load_refuses_a_station_dock_that_names_a_port_its_ship_lacks() {
         "the frozen dock names the visitor's own real port"
     );
 
-    let sectors = ledger_holding(
-        SectorCoord::ORIGIN,
-        frozen_station.id(),
-        frozen_station.body(),
-    );
+    let far = SectorCoord::new(30, 0, 0);
+    let sectors = ledger_holding(far, frozen_station.id(), frozen_station.body());
     let good_state = WorldSaveState {
         sectors,
         ..state(1, 750)
@@ -8560,23 +8122,31 @@ fn a_load_refuses_a_station_dock_that_names_a_port_its_ship_lacks() {
     let (folder, lock) = create_world(root.path(), "Dock").unwrap();
     write_world(&folder, &header("Dock", 1), &good_state).unwrap();
     drop(lock);
-    assert_eq!(
+    let preview = |loaded: &LoadedSectionPacks| {
         check_world(
             root.path(),
             "dock",
-            &catalog(7),
-            &roles(),
-            &items(),
-            &scenarios(),
-            &designs(),
-            &recipes(),
-            &ItemUseRules::default(),
-            &GameEncounters::default(),
-            &fixture_research(),
-        ),
-        Ok(()),
-        "the real dock's own ports open clean"
-    );
+            &SaveContent {
+                packs: loaded.clone(),
+                ..content(0)
+            },
+        )
+    };
+    let reopen = |loaded: &LoadedSectionPacks| {
+        open_world(
+            root.path(),
+            "dock",
+            &SaveContent {
+                packs: loaded.clone(),
+                ..content(0)
+            },
+        )
+        .map(drop)
+    };
+    let mut loaded = catalog(7);
+    loaded.packs[0].sections = sections;
+    assert_eq!(preview(&loaded), Ok(()));
+    assert_eq!(reopen(&loaded), Ok(()));
 
     // Corrupt only the dock's `ship_port` reference, not the visitor's own
     // section id it still names: the two must read alike for the real dock
@@ -8593,21 +8163,12 @@ fn a_load_refuses_a_station_dock_that_names_a_port_its_ship_lacks() {
         &format!("ship_port:{}", ron::to_string("no_such_port").unwrap()),
         1,
     );
-    std::fs::write(folder.path.join("state.1.ron"), corrupted).unwrap();
+    let state_path = folder.path.join("state.1.ron");
+    let header_path = folder.path.join("world.ron");
+    let header_bytes = std::fs::read(&header_path).unwrap();
+    std::fs::write(&state_path, &corrupted).unwrap();
 
-    let refused = check_world(
-        root.path(),
-        "dock",
-        &catalog(7),
-        &roles(),
-        &items(),
-        &scenarios(),
-        &designs(),
-        &recipes(),
-        &ItemUseRules::default(),
-        &GameEncounters::default(),
-        &fixture_research(),
-    );
+    let refused = preview(&loaded);
     assert!(
         matches!(
             &refused,
@@ -8616,6 +8177,140 @@ fn a_load_refuses_a_station_dock_that_names_a_port_its_ship_lacks() {
         ),
         "a ship_port the ship lacks refuses the Load, naming the missing port: {refused:?}"
     );
+    assert_eq!(reopen(&loaded), refused);
+    assert_eq!(std::fs::read_to_string(&state_path).unwrap(), corrupted);
+
+    // Hold the fixture digest fixed to exercise the resolver behind the gate.
+    std::fs::write(&state_path, &good_text).unwrap();
+    let mut wrong_kind = loaded.clone();
+    wrong_kind.packs[0].sections[0].kind = SectionKind::Hull(HullSectionConfig::default());
+    let refused = preview(&wrong_kind);
+    assert!(
+        matches!(&refused, Err(WorldRefusal::Unreadable(reason))
+            if reason.contains(&far.to_string()) && reason.contains("visitor")
+                && reason.contains("visitor_port") && reason.contains("not a docking port")),
+        "a surviving section of the wrong kind must refuse before thaw: {refused:?}"
+    );
+    assert_eq!(reopen(&wrong_kind), refused);
+    assert_eq!(std::fs::read_to_string(&state_path).unwrap(), good_text);
+    assert_eq!(std::fs::read(&header_path).unwrap(), header_bytes);
+    assert_eq!(reopen(&loaded), Ok(()), "refusal releases the lock");
+
+    // A look the loaded styles lack would panic when the far cell streams in
+    // and its skin resolves. Preview and open refuse it first, by owner and
+    // id, for the player ship, the station and its docked visitor alike, and
+    // leave the committed pair as written.
+    let loaded_style = crate::ship_layout::fixture::palettes()[0]
+        .styles
+        .station
+        .clone();
+    let unstyled = "look:()";
+    assert_eq!(
+        good_text.matches(unstyled).count(),
+        3,
+        "the player ship, the station and its docked visitor each freeze one unstyled look: {good_text}"
+    );
+    let looks = [
+        (
+            format!(
+                "look:(style:Some({}))",
+                ron::to_string(&loaded_style).unwrap()
+            ),
+            None,
+        ),
+        (
+            "look:(style:Some(\"lost_style\"))".to_string(),
+            Some((SavedReferenceType::Style, "lost_style")),
+        ),
+        (
+            format!(
+                "look:(style:Some({}),palette:Some((id:\"lost_palette\",role:Industrial)))",
+                ron::to_string(&loaded_style).unwrap()
+            ),
+            Some((SavedReferenceType::FactionPalette, "lost_palette")),
+        ),
+    ];
+    for (look, expected) in looks {
+        let mut owners = Vec::new();
+        for (at, _) in good_text.match_indices(unstyled) {
+            let text = format!(
+                "{}{look}{}",
+                &good_text[..at],
+                &good_text[at + unstyled.len()..]
+            );
+            std::fs::write(&state_path, &text).unwrap();
+            let refused = preview(&loaded);
+            assert_eq!(reopen(&loaded), refused);
+            assert_eq!(std::fs::read_to_string(&state_path).unwrap(), text);
+            assert_eq!(std::fs::read(&header_path).unwrap(), header_bytes);
+            let Some((family, id)) = expected else {
+                assert_eq!(refused, Ok(()), "a loaded style opens");
+                continue;
+            };
+            let Err(WorldRefusal::Reference(reference)) = refused else {
+                panic!("{look} must refuse as an unresolved reference: {refused:?}");
+            };
+            assert_eq!((reference.family, reference.id.as_str()), (family, id));
+            owners.push(reference.holder);
+        }
+        if expected.is_some() {
+            owners.sort_unstable();
+            assert_eq!(
+                owners,
+                ["'station'", "'visitor'", "the player ship 'player'"],
+                "{look}"
+            );
+        }
+    }
+    std::fs::write(&state_path, &good_text).unwrap();
+
+    // A section prototype the loaded packs lack would be skipped by the
+    // spawn, and a ship design they lack would spawn an empty hull. Preview
+    // and open refuse both by family, id and owner, before any cell thaws,
+    // and leave the committed pair as written.
+    let mut no_station_port = loaded.clone();
+    no_station_port.packs[0]
+        .sections
+        .retain(|section| section.base.id != "station_port");
+    let refused = preview(&no_station_port);
+    assert_eq!(
+        refused,
+        Err(WorldRefusal::Reference(UnresolvedReference {
+            family: SavedReferenceType::SectionPrototype,
+            id: "station_port".to_string(),
+            holder: "section 'station_port' of 'station'".to_string(),
+        }))
+    );
+    assert_eq!(reopen(&no_station_port), refused);
+    assert_eq!(std::fs::read_to_string(&state_path).unwrap(), good_text);
+    assert_eq!(std::fs::read(&header_path).unwrap(), header_bytes);
+
+    let inline = ron::to_string(&dock_design("visitor_port").design).unwrap();
+    assert_eq!(
+        good_text.matches(&inline).count(),
+        1,
+        "the docked visitor saves its inline design once: {good_text}"
+    );
+    let lost_design = ron::to_string(&ShipDesignSource::Prototype {
+        id: "lost/hull".into(),
+        section_patches: default(),
+    })
+    .unwrap();
+    let text = good_text.replacen(&inline, &lost_design, 1);
+    std::fs::write(&state_path, &text).unwrap();
+    let refused = preview(&loaded);
+    assert_eq!(
+        refused,
+        Err(WorldRefusal::Reference(UnresolvedReference {
+            family: SavedReferenceType::ShipDesign,
+            id: "lost/hull".to_string(),
+            holder: "'visitor'".to_string(),
+        }))
+    );
+    assert_eq!(reopen(&loaded), refused);
+    assert_eq!(std::fs::read_to_string(&state_path).unwrap(), text);
+    assert_eq!(std::fs::read(&header_path).unwrap(), header_bytes);
+    std::fs::write(&state_path, &good_text).unwrap();
 }
 
 /// The fleet escort `id` of `player` on `side` at `pose`: a scenario ship
@@ -8742,20 +8437,7 @@ fn open_home_books(world: &mut World) -> String {
 /// The fleet orders the world saved under `root` holds, read through the
 /// production open and RON decode, as text to compare.
 fn saved_fleet_orders(root: &Path, digest: u64) -> String {
-    let (_, lock, _, state) = open_world(
-        root,
-        "session",
-        &catalog(digest),
-        &roles(),
-        &items(),
-        &scenarios(),
-        &designs(),
-        &recipes(),
-        &ItemUseRules::default(),
-        &GameEncounters::default(),
-        &fixture_research(),
-    )
-    .unwrap();
+    let (_, lock, _, state) = open_world(root, "session", &content(digest)).unwrap();
     drop(lock);
     format!("{:#?}", state.player.fleet_orders)
 }
@@ -8841,20 +8523,7 @@ fn a_fleet_escort_s_undrained_order_report_loads_queued() {
     use crate::FLEET_HOLD_KEY;
 
     let saved_fleet = |root: &Path, digest: u64| {
-        let (_, lock, _, state) = open_world(
-            root,
-            "session",
-            &catalog(digest),
-            &roles(),
-            &items(),
-            &scenarios(),
-            &designs(),
-            &recipes(),
-            &ItemUseRules::default(),
-            &GameEncounters::default(),
-            &fixture_research(),
-        )
-        .unwrap();
+        let (_, lock, _, state) = open_world(root, "session", &content(digest)).unwrap();
         drop(lock);
         format!("{:#?}", state.player.fleet)
     };
@@ -8997,20 +8666,7 @@ fn a_player_docked_to_a_fleet_escort_loads_docked_through_real_physics() {
 
     /// The player's saved controls, as the Load reads them.
     fn saved_dock(root: &Path, digest: u64) -> String {
-        let (_, lock, _, state) = open_world(
-            root,
-            "session",
-            &catalog(digest),
-            &roles(),
-            &items(),
-            &scenarios(),
-            &designs(),
-            &recipes(),
-            &ItemUseRules::default(),
-            &GameEncounters::default(),
-            &fixture_research(),
-        )
-        .unwrap();
+        let (_, lock, _, state) = open_world(root, "session", &content(digest)).unwrap();
         drop(lock);
         format!("{:#?}", state.player.controls.dock)
     }
@@ -9077,20 +8733,8 @@ fn a_player_docked_to_a_fleet_escort_loads_docked_through_real_physics() {
         .remove_resource::<WorldConfig<NovaLayeredWorld>>()
         .unwrap();
     config.active_radius = 0;
-    let (folder, lock, header, state) = open_world(
-        root.path(),
-        "session",
-        &catalog(digest),
-        &roles(),
-        &items(),
-        &scenarios(),
-        &designs(),
-        &recipes(),
-        &ItemUseRules::default(),
-        &GameEncounters::default(),
-        &fixture_research(),
-    )
-    .unwrap();
+    let (folder, lock, header, state) =
+        open_world(root.path(), "session", &content(digest)).unwrap();
     resume_world(&mut world, folder, lock, &header, state);
     world.insert_resource(config);
     restore_resumed_world(&mut world);
@@ -9265,20 +8909,7 @@ fn a_save_mid_sequence_writes_with_the_sequence_on_its_step() {
     let digest = leave_and_save(&mut world);
     drop(world);
 
-    let (_, _, _, state) = open_world(
-        root.path(),
-        "session",
-        &catalog(digest),
-        &roles(),
-        &items(),
-        &scenarios(),
-        &designs(),
-        &recipes(),
-        &ItemUseRules::default(),
-        &GameEncounters::default(),
-        &fixture_research(),
-    )
-    .unwrap();
+    let (_, _, _, state) = open_world(root.path(), "session", &content(digest)).unwrap();
     let [saved] = &state.scenario.sequences[..] else {
         panic!("one sequence is saved: {:?}", state.scenario.sequences);
     };
@@ -9297,20 +8928,7 @@ fn asset_app() -> App {
 
 /// The saved music of the world under `root`, as RON.
 fn saved_music(root: &Path, digest: u64) -> String {
-    let (_, _lock, _, state) = open_world(
-        root,
-        "session",
-        &catalog(digest),
-        &roles(),
-        &items(),
-        &scenarios(),
-        &designs(),
-        &recipes(),
-        &ItemUseRules::default(),
-        &GameEncounters::default(),
-        &fixture_research(),
-    )
-    .unwrap();
+    let (_, _lock, _, state) = open_world(root, "session", &content(digest)).unwrap();
     ron::to_string(&state.music).unwrap()
 }
 
@@ -9520,20 +9138,7 @@ fn the_hud_eases_spheres_juice_throttle_and_map_codes_load_as_saved() {
 
 /// The saved player controls of the world under `root`.
 fn saved_controls(root: &Path, digest: u64) -> SavedControls {
-    let (_, _lock, _, state) = open_world(
-        root,
-        "session",
-        &catalog(digest),
-        &roles(),
-        &items(),
-        &scenarios(),
-        &designs(),
-        &recipes(),
-        &ItemUseRules::default(),
-        &GameEncounters::default(),
-        &fixture_research(),
-    )
-    .unwrap();
+    let (_, _lock, _, state) = open_world(root, "session", &content(digest)).unwrap();
     state.player.controls
 }
 
@@ -9894,20 +9499,7 @@ fn a_save_drops_a_pick_the_world_no_longer_holds() {
     });
     let digest = leave_and_save(&mut world);
     drop(world);
-    let (_, _lock, _, state) = open_world(
-        root.path(),
-        "session",
-        &catalog(digest),
-        &roles(),
-        &items(),
-        &scenarios(),
-        &designs(),
-        &recipes(),
-        &ItemUseRules::default(),
-        &GameEncounters::default(),
-        &fixture_research(),
-    )
-    .unwrap();
+    let (_, _lock, _, state) = open_world(root.path(), "session", &content(digest)).unwrap();
     let saved = state.interface;
     assert!(saved.inventory.source.is_none(), "the gone hold");
     assert!(saved.inventory.selected.is_none(), "the lost station's row");
@@ -10005,22 +9597,7 @@ fn a_world_whose_interface_record_names_what_it_does_not_keep_is_refused_on_open
             "the Inventory pick 'ghost_recipe' is not in the recipe catalog".to_string(),
         ),
     ];
-    let open = || {
-        open_world(
-            root.path(),
-            "interface",
-            &catalog(7),
-            &roles(),
-            &items(),
-            &scenarios(),
-            &designs(),
-            &recipes(),
-            &ItemUseRules::default(),
-            &GameEncounters::default(),
-            &fixture_research(),
-        )
-        .map(|_| ())
-    };
+    let open = || open_world(root.path(), "interface", &content(7)).map(|_| ());
     let count = cases.len() as u64;
     for (generation, (interface, expected)) in (1..).zip(cases) {
         let mut state = state(generation, 750);
@@ -10133,15 +9710,10 @@ fn a_frozen_station_research_set_round_trips_and_a_missing_mod_node_is_refused()
         check_world(
             root.path(),
             "research",
-            &catalog(7),
-            &roles(),
-            &items(),
-            &scenarios(),
-            &designs(),
-            &recipes(),
-            &ItemUseRules::default(),
-            &GameEncounters::default(),
-            research,
+            &SaveContent {
+                research: research.clone(),
+                ..content(7)
+            },
         )
     };
     let refused = |generation: u64, fault: &str| {
@@ -10155,15 +9727,10 @@ fn a_frozen_station_research_set_round_trips_and_a_missing_mod_node_is_refused()
     let (_, lock, _, opened) = open_world(
         root.path(),
         "research",
-        &catalog(7),
-        &roles(),
-        &items(),
-        &scenarios(),
-        &designs(),
-        &recipes(),
-        &ItemUseRules::default(),
-        &GameEncounters::default(),
-        &modded,
+        &SaveContent {
+            research: modded.clone(),
+            ..content(7)
+        },
     )
     .expect("the modded game opens the world");
     let stations: Vec<&StationResearch> = opened
@@ -10187,15 +9754,10 @@ fn a_frozen_station_research_set_round_trips_and_a_missing_mod_node_is_refused()
         open_world(
             root.path(),
             "research",
-            &catalog(7),
-            &roles(),
-            &items(),
-            &scenarios(),
-            &designs(),
-            &recipes(),
-            &ItemUseRules::default(),
-            &GameEncounters::default(),
-            &base,
+            &SaveContent {
+                research: base.clone(),
+                ..content(7)
+            }
         )
         .map(|_| ()),
         missing
@@ -10503,15 +10065,10 @@ fn load_refuses_a_world_saved_before_a_nova_gameplay_edit_and_not_a_description_
         open_world(
             root.path(),
             "nova",
-            loaded,
-            &roles(),
-            &items(),
-            &scenarios(),
-            &designs(),
-            &recipes(),
-            &ItemUseRules::default(),
-            &GameEncounters::default(),
-            &fixture_research(),
+            &SaveContent {
+                packs: loaded.clone(),
+                ..content(0)
+            },
         )
         .map(|(_, _, header, _)| header)
     };

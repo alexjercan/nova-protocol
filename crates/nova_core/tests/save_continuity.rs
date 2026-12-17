@@ -49,9 +49,9 @@ use nova_editor::EditorLogFeed;
 use nova_events::prelude::{EntityId, GeneratedBodyId, Meters3, SectorCoord, WorldExtentType};
 use nova_gameplay::prelude::{
     Chart, CivilizationRelations, EncounterFireCommand, Encounters, GameCargoTables,
-    GameEncounters, GameItems, GameMode, GameNovaWorld, GameRecipes, GameResearchTree, GameStates,
-    GoalRecord, HireContract, ItemDesignId, JobBoard, JobPostings, Jobs, OwnedStationMarker,
-    PauseStates, PlayerFleetMarker, PlayerResearch, PlayerSpaceshipMarker, ResearchMoveType,
+    GameEncounters, GameItems, GameMode, GameRecipes, GameResearchTree, GameStates, GoalRecord,
+    HireContract, ItemDesignId, JobBoard, JobPostings, Jobs, OwnedStationMarker, PauseStates,
+    PlayerFleetMarker, PlayerResearch, PlayerSpaceshipMarker, ResearchMoveType,
     ResearchNodeDesignId, RunCheats, ShipCredits, ShipInventory, SpaceshipRootMarker,
     StationAssignment, StationMarker, StationVisits,
 };
@@ -84,8 +84,8 @@ use nova_world::prelude::{
 };
 use nova_world_base::prelude::{
     create_world, open_world, resume_world, starting_station, HullRenameCommand,
-    HullRenameTargetType, InterfaceRecord, NovaLayeredWorld, RegisteredScenarios, ResearchCommand,
-    ResumedInterface, SavedCraftPane, SavedFactionsPane, SavedHullPane, SavedInterfaceState,
+    HullRenameTargetType, InterfaceRecord, NovaLayeredWorld, ResearchCommand, ResumedInterface,
+    SaveContent, SavedCraftPane, SavedFactionsPane, SavedHullPane, SavedInterfaceState,
     SavedInventoryActionType, SavedInventoryDraft, SavedInventoryPane, SavedInventoryPickType,
     SavedInventorySideType, SavedJobsPane, SavedJobsPickType, SavedPaneType, SavedProductionPane,
     SavedResearchPane, SavedShipJobFilterType, SavedShipKeyType, SavedShipsPane,
@@ -295,19 +295,7 @@ fn load_game_with(
     modify: impl FnOnce(&mut nova_world_base::prelude::WorldSaveState),
 ) {
     let world = app.world();
-    let opened = open_world(
-        worlds,
-        slug,
-        world.resource::<LoadedSectionPacks>(),
-        world.resource::<GameStartRoles>(),
-        world.resource::<GameItems>(),
-        &RegisteredScenarios::of(world),
-        world.resource::<GameShipDesigns>(),
-        world.resource::<GameRecipes>(),
-        world.resource::<GameNovaWorld>().item_use_rules(),
-        world.resource::<GameEncounters>(),
-        world.resource::<GameResearchTree>(),
-    );
+    let opened = open_world(worlds, slug, &SaveContent::of(world));
     let (folder, lock, header, mut state) = opened.unwrap_or_else(|refusal| {
         panic!("the saved world opens: {refusal}");
     });
@@ -1267,7 +1255,7 @@ fn by_value<'w>(entity_ref: &EntityRef<'w>, out: &mut Vec<(&'w str, String)>) {
         nova_world::prelude::SectorRoot,
         nova_world::prelude::SectorClusterTypes,
         nova_world::prelude::SectorPlanetoids,
-        nova_scenario::prelude::ScenarioHandlerIndex,
+        nova_scenario::prelude::ScenarioHandlerId,
         nova_scenario::prelude::PlanetRenderBody,
         nova_scenario::prelude::AsteroidField,
         nova_gameplay::prelude::WorkerRunProgress,

@@ -76,7 +76,7 @@ pub fn open_objectives(
             hand_in: chart.station_code(&job.target).unwrap_or_default(),
         }
     });
-    let step = record.current();
+    let step = record.current(goal.steps.iter().map(|step| &step.id));
     let milestone = goal
         .steps
         .get(step)
@@ -145,8 +145,7 @@ mod tests {
             about: String::new(),
             category: ItemCategoryType::Raw,
             mass_g: 1_000,
-            target_price_cr: Some(14),
-            craft_only: false,
+            target_price_cr: 14,
         }]);
         let hold = ShipInventory::new(&items, 10_000, [("base/IronOre".into(), 3)]);
         let progress = GoalProgress {
@@ -154,17 +153,25 @@ mod tests {
             title: "Cargo runs".to_string(),
             steps: vec![
                 GoalStep {
+                    id: "runs".into(),
                     line: GoalLine::new("Cargo runs", 3, 3),
                     reward_cr: 3_000,
                 },
                 GoalStep {
+                    id: "station".into(),
                     line: GoalLine::new("Stations owned", 0, 1),
                     reward_cr: 10_000,
                 },
             ],
         };
-        let paid = |paid_at: &[f64]| GoalRecord {
-            paid_at: paid_at.to_vec(),
+        let paid = |paid: &[(&str, f64)]| GoalRecord {
+            paid: paid
+                .iter()
+                .map(|(step, at)| crate::goal::prelude::GoalPaidStep {
+                    step: (*step).into(),
+                    at: *at,
+                })
+                .collect(),
             hulls_taken: 0,
         };
         let open = open_objectives(
@@ -210,7 +217,7 @@ mod tests {
                 Some(&items),
                 None,
                 &progress,
-                &paid(&[60.0]),
+                &paid(&[("runs", 60.0)]),
             ),
             vec![OpenObjectiveType::Milestone {
                 step: 1,
@@ -227,7 +234,7 @@ mod tests {
                 Some(&items),
                 None,
                 &progress,
-                &paid(&[60.0, 90.0]),
+                &paid(&[("runs", 60.0), ("station", 90.0)]),
             )
             .is_empty(),
             "a met goal lists no milestone"

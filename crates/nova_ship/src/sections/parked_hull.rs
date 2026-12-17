@@ -297,8 +297,7 @@ pub(crate) mod tests {
                 about: String::new(),
                 category: ItemCategoryType::Parts,
                 mass_g: 1_000,
-                target_price_cr: Some(8),
-                craft_only: false,
+                target_price_cr: 8,
             },
             ItemDesign {
                 id: "ore".into(),
@@ -306,8 +305,7 @@ pub(crate) mod tests {
                 about: String::new(),
                 category: ItemCategoryType::Raw,
                 mass_g: 2_000,
-                target_price_cr: Some(3),
-                craft_only: false,
+                target_price_cr: 3,
             },
         ])
     }
@@ -349,7 +347,7 @@ pub(crate) mod tests {
     fn the_price_is_every_recipe_at_ask() {
         let items = items();
         let offer = offer();
-        let ask = items.design(&"plate".into()).traded_price().buy_cr(1);
+        let ask = items.design(&"plate".into()).reference_price().buy_cr(1);
         assert_eq!(
             hull_price_cr(
                 &items,

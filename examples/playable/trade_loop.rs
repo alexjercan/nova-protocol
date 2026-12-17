@@ -214,7 +214,7 @@ fn trade(game_assets: &GameAssets) -> ScenarioConfig {
             label: None,
             position: None,
             name: EventConfig::OnStart,
-            once: false,
+            once: None,
             filters: vec![],
             actions: [
                 vec![tender, trader],

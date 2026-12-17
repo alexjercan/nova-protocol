@@ -255,7 +255,7 @@ pub(crate) fn cargo_meter(
     salvage_g: u64,
     capacity_g: u64,
 ) -> StripCargoMeter {
-    let total_g = onboard_g + target_g + salvage_g;
+    let total_g = onboard_g.saturating_add(target_g).saturating_add(salvage_g);
     StripCargoMeter {
         onboard_g,
         target_g,
@@ -265,6 +265,17 @@ pub(crate) fn cargo_meter(
         free_g: capacity_g.saturating_sub(total_g),
         over_g: total_g.saturating_sub(capacity_g),
     }
+}
+
+// The strip preview can combine several holders; even an unrepresentably
+// large projection is still over the receiving hold's capacity.
+fn projected_stock_g<'a>(
+    items: &GameItems,
+    stacks: impl Iterator<Item = (&'a ItemDesignId, u64)>,
+) -> u64 {
+    stacks.fold(0_u64, |total, (item, count)| {
+        total.saturating_add(u64::from(items.design(item).mass_g).saturating_mul(count))
+    })
 }
 
 /// A cell of the running section's row, shown while a strip job exists.
@@ -1226,18 +1237,21 @@ pub(crate) fn update_strip_block(
             UiColorType::Text,
         );
         let (_, own, _, _) = ships.ship(player);
-        let stacks_g = |stacks: &BTreeMap<ItemDesignId, u32>| -> u64 {
-            stacks
-                .iter()
-                .map(|(item, &count)| items.design(item).stack_mass_g(count))
-                .sum()
-        };
-        // The wreck's cargo now: what a Take all would move and what it
-        // would leave, which split its hold and storage.
+        // Take all's moved and retained stock together span the wreck's hold and storage.
+        let target = hull
+            .loot
+            .taken
+            .iter()
+            .map(|(item, &count)| (item, u64::from(count)))
+            .chain(hull.loot.stayed.iter().map(|(item, &count)| (item, count)));
+        let salvage = strip
+            .parts
+            .iter()
+            .map(|(item, &count)| (item, u64::from(count)));
         meter = cargo_meter(
-            u64::from(own.used_g(&items)),
-            stacks_g(&hull.loot.taken) + stacks_g(&hull.loot.stayed),
-            stacks_g(&strip.parts),
+            own.used_g(&items),
+            projected_stock_g(&items, target),
+            projected_stock_g(&items, salvage),
             u64::from(own.capacity_g()),
         );
         let over = meter.over_g > 0;
@@ -1258,8 +1272,10 @@ pub(crate) fn update_strip_block(
         if no_room {
             let mut causes = Vec::new();
             if !hull.loot.stayed.is_empty() {
-                let cargo_over_g =
-                    (meter.onboard_g + meter.target_g).saturating_sub(meter.capacity_g);
+                let cargo_over_g = meter
+                    .onboard_g
+                    .saturating_add(meter.target_g)
+                    .saturating_sub(meter.capacity_g);
                 causes.push(format!("Target cargo over by {}", kg_text(cargo_over_g)));
             }
             if hull.loot.stayed_cr > 0 {
@@ -1760,11 +1776,10 @@ pub(crate) fn advance_hull_strip(
         if !sweep.is_whole() {
             // Credits stay only when the player's balance would overflow;
             // the hold then reads full with only the items' mass to come.
-            let need_g = sweep
-                .stayed
-                .iter()
-                .map(|(item, &count)| items.design(item).stack_mass_g(count))
-                .sum();
+            let need_g = projected_stock_g(
+                &items,
+                sweep.stayed.iter().map(|(item, &count)| (item, count)),
+            );
             let free_g = ships.ship(player).1.free_g(&items);
             let pause = HullStripPauseType::HoldFull { need_g, free_g };
             if job.paused != Some(pause) {

@@ -254,7 +254,7 @@ fn scales_range(game_assets: &GameAssets, sections: &GameSections) -> ScenarioCo
         label: None,
         position: None,
         name: EventConfig::OnStart,
-        once: false,
+        once: None,
         filters: vec![],
         actions: [
             vec![

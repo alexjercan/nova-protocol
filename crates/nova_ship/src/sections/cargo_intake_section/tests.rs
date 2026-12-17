@@ -668,6 +668,48 @@ fn a_full_hold_takes_nothing_and_keeps_the_door_shut() {
         .any(|pair| pair.canister == thawed && !pair.ready));
 }
 
+#[test]
+fn pickup_waits_until_an_overweight_hold_has_room_for_a_whole_item() {
+    let (mut app, ship, _) = intake_app(40);
+    let plate = ItemDesignId::from("base/HullPlate");
+    let tuned = GameItems::new(app.world().resource::<GameItems>().iter().cloned().map(
+        |mut design| {
+            if design.id == plate {
+                design.mass_g = 15_000;
+            }
+            design
+        },
+    ));
+    app.insert_resource(tuned);
+    let canister = drifting_canister(
+        &mut app,
+        4,
+        Vec3::new(0.0, 0.0, in_front(CAPTURE_GAP.to_engine() * 0.5)),
+        Quat::IDENTITY,
+        Vec3::ZERO,
+    );
+    assert!(!run_until_gone(&mut app, canister, 30));
+    assert_eq!(plates(&app, ship), 40);
+    assert_eq!(contents(&app, canister), [(plate.to_string(), 4)]);
+    assert!(pickups(&app, ship).is_empty());
+
+    app.world_mut()
+        .get_mut::<ShipInventory>(ship)
+        .unwrap()
+        .remove(&plate, 14);
+    assert!(!run_until_gone(&mut app, canister, 30));
+    assert_eq!(plates(&app, ship), 26);
+    assert_eq!(contents(&app, canister), [(plate.to_string(), 4)]);
+
+    app.world_mut()
+        .get_mut::<ShipInventory>(ship)
+        .unwrap()
+        .remove(&plate, 4);
+    assert!(run_until_gone(&mut app, canister, 120));
+    assert_eq!(plates(&app, ship), 26);
+    assert_eq!(takes(&app), 1);
+}
+
 /// With 10 kg free, a 20 kg slug canister cannot give up an item, but a
 /// one-plate canister beside it can: the door opens for that one and pulls
 /// only it, and the slug canister stays where it was through the open door.
@@ -1149,8 +1191,7 @@ fn a_canister_of_a_catalog_only_item_is_taken_into_the_hold() {
         about: "A catalog-only item for tests.".into(),
         category: ItemCategoryType::Parts,
         mass_g: 5_000,
-        target_price_cr: Some(52),
-        craft_only: false,
+        target_price_cr: 52,
     };
     let fixture_id = ItemDesignId::from("fixture_core");
     // One plate, because a stock stack may not be zero.

@@ -11,7 +11,6 @@ A `.nova` station with `spawn_station(..., cargo = ...)` starts with rolled
 stock and credits. Its targets are the scaled midpoints from its cargo
 table, not the rolled quantities. A bulk Buy or Sell totals the unit quotes
 at successive stock levels. Partners without a market use reference prices.
-Craft-only items do not trade.
 
 ## Pricing constants
 
@@ -34,9 +33,14 @@ recipe-derived anchors in `.nova` content.
 
 A `.nova` item with no `target_price_cr` that one single-output recipe
 makes takes a derived anchor: the recipe's input anchors plus its labor,
-divided by its output count. An item marked `craft_only = true` takes no
-anchor, so no market buys, sells or stocks it. A craft-only item that also
-sets `target_price_cr` is an error (`craft_only_price`).
+divided by its output count. Every item needs an anchor: an item with no
+`target_price_cr` and no such recipe of priced inputs is an error
+(`unpriced_item`).
+
+A price is a reference value, not a promise of stock. No generated station
+stock, ship cargo or job pool draws an item of category `research`, so
+recipes alone make one; a market buys and sells one you hold like any other
+item.
 
 ## Station economy
 

@@ -19,10 +19,10 @@ scenario freight_wars/arrival {
   description = "Clear the shipping lane."
   cubemap = "dep://base/textures/cubemap.png"
   world = void(interface = [map, hull, inventory])
-  on OnStart once label "Opening" at (0, 120) {
+  on OnStart once start label "Opening" at (0, 120) {
     objective(id = "clear_lane", text = "Clear the shipping lane.")
   }
-  on OnDestroyed once {
+  on OnDestroyed once lane_cleared {
     filter entity(id = "lane_blocker")
     objective_complete(id = "clear_lane")
     outcome(kind = victory, message = "The shipping lane is open.")
@@ -34,7 +34,7 @@ List the file in the bundle manifest. See [Mod files](../mod-files/) for the
 folder and bundle shape.
 
 The optional scenario fields are `role`, `thumbnail`, `skybox_brightness` and
-`watches = [...]`. A handler is `on <Event> [once] [label "..."] [at (x, y)]`;
+`watches = [...]`. A handler is `on <Event> [once <id>] [label "..."] [at (x, y)]`;
 `label` and `at` place it in the Mod Editor graph. Each `filter` line and each
 action is one call.
 
@@ -238,18 +238,18 @@ and a `Generated` world with one.
 
 ## Handler shape
 
-Each `on` block is one handler: `on <Event> [once] [label "..."] [at (x, y)] { ... }`.
+Each `on` block is one handler: `on <Event> [once <id>] [label "..."] [at (x, y)] { ... }`.
 
 | part | default | meaning |
 |---|---|---|
 | event | required | Trigger such as `OnStart`, `OnUpdate`, or `OnDestroyed`. |
-| `once` | off | Retire this handler the first time its filters pass. |
+| `once <id>` | off | Retire this handler the first time its filters pass. The id is required. |
 | `filter ...` lines | none | Every filter must pass. No filter always passes. |
 | action calls | none | Commands run in written order after the filters pass. |
 | `label`, `at` | none | The editor's heading and graph position for the handler. |
 
 ```nova
-on OnDestroyed once {
+on OnDestroyed once lane_cleared {
   filter entity(id = "lane_blocker")
   objective_complete(id = "clear_lane")
   outcome(kind = victory, message = "The shipping lane is open.")
@@ -266,6 +266,16 @@ lines of ceremony that are about the machine, not about the game.
 `once` retires the handler the first time its filters PASS, not the first time
 its event fires. A refused event leaves it live, so a beat waiting on a
 condition still gets every later chance at it.
+
+`once` takes a stable id: `on OnDestroyed once lane_cleared { ... }`. A
+handler with no `once` repeats and has no id. Inside a scenario the id is a
+local name (`[A-Za-z_][A-Za-z0-9_]*`) and must be unique in that scenario. A
+global handler outside any scenario uses `<mod>/<name>`, for example
+`once example/raider_collapse`, and the id must be unique across the mod.
+
+A save records a spent handler by its id, not by its position. You can insert
+or reorder handlers and the saved progress still holds. If a save names an id
+that the content no longer has, the game refuses to load that save.
 
 <details class="explain">
 <summary>Show explanation</summary>
@@ -317,7 +327,8 @@ section items do not use them.
 1. The game tears down the previous scenario and loads the selected scenario.
 2. All handlers are registered, then `OnStart` fires.
 3. Events fire while the scenario is active. Filters gate actions, and a
-   `once` handler retires the first time its filters pass.
+   `once` handler retires the first time its filters pass. The save records
+   it by id.
 4. A switch or retry removes all scenario-scoped objects and clears variables,
    objectives, story messages, HUD readouts, and pending transitions.
 

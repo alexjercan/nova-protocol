@@ -167,7 +167,7 @@ pub(crate) fn menu_weave(
             label: None,
             position: None,
             name: EventConfig::OnStart,
-            once: false,
+            once: None,
             filters: vec![],
             actions: objects
                 .into_iter()
@@ -194,7 +194,7 @@ pub(crate) fn menu_weave(
             label: None,
             position: None,
             name: EventConfig::OnTimerEnd,
-            once: false,
+            once: None,
             filters: vec![EventFilterConfig::Timer(TimerFilterConfig {
                 key: TIMER_ROTATE.to_string(),
             })],
@@ -207,7 +207,7 @@ pub(crate) fn menu_weave(
             label: None,
             position: None,
             name: EventConfig::OnDefeated,
-            once: false,
+            once: None,
             filters: vec![crate::scenario_helpers::entity(RUNNER_ID)],
             actions: vec![EventActionConfig::TimerStart(TimerStartActionConfig {
                 key: TIMER_RESET.to_string(),
@@ -218,7 +218,7 @@ pub(crate) fn menu_weave(
             label: None,
             position: None,
             name: EventConfig::OnTimerEnd,
-            once: false,
+            once: None,
             filters: vec![EventFilterConfig::Timer(TimerFilterConfig {
                 key: TIMER_RESET.to_string(),
             })],

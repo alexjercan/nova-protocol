@@ -233,7 +233,7 @@ fn sandbox(world: &World) -> ScenarioConfig {
             label: None,
             position: None,
             name: EventConfig::OnStart,
-            once: false,
+            once: None,
             filters: vec![],
             actions: [
                 vec![

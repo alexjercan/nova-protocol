@@ -16,7 +16,7 @@
 //! crate - the base game's in `nova_world_base`, the uniform baseline with the
 //! examples - and are proved where they live.
 
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, sync::Arc};
 
 use avian3d::prelude::{LinearVelocity, RigidBody};
 use bevy::{ecs::system::RunSystemOnce, prelude::*};
@@ -44,12 +44,14 @@ use nova_ship::prelude::{
 mod frozen;
 
 use crate::{
-    generate_sector, materialize_pending_bodies, materialize_sector, prepare_sector, sector_id,
-    validate_manifest, GeneratedBodyId, NovaWorldPlugin, ObserverBody, PendingSectorShip,
-    SectorAsteroid, SectorCoord, SectorFault, SectorGenerationInput, SectorGenerator,
-    SectorManifest, SectorPlanet, SectorShip, SectorShipConditionType, SectorStation, WorldClock,
-    WorldConfig, WorldGeometry, WorldObserver, ACTIVE_WINDOW_SECTORS_MAX,
-    SECTOR_SHIP_CLEARANCE_MAX,
+    freeze_body, generate_sector,
+    generation::{prepare_cell, PreparedBodies},
+    materialize_pending_bodies, materialize_sector, prepare_sector, sector_id, validate_manifest,
+    DockPolicy, FrozenBody, FrozenSector, GeneratedBodyId, NovaWorldPlugin, ObserverBody,
+    PendingSectorShip, PreparedFrozenBody, SectorAsteroid, SectorCoord, SectorFault,
+    SectorGenerationInput, SectorGenerator, SectorManifest, SectorPlanet, SectorShip,
+    SectorShipConditionType, SectorStation, WorldClock, WorldConfig, WorldGeometry, WorldObserver,
+    ACTIVE_WINDOW_SECTORS_MAX, SECTOR_SHIP_CLEARANCE_MAX,
 };
 
 /// The texture path every test rock names. Never loaded: no test here renders.
@@ -1228,7 +1230,7 @@ fn a_streamed_planetoid_is_named_by_its_record_not_its_id() {
 }
 
 /// The record a freeze writes for [`rocks`]'s first rock in `coord`.
-fn frozen_first_rock(coord: SectorCoord) -> crate::FrozenBody {
+fn frozen_first_rock(coord: SectorCoord) -> FrozenBody {
     let prepared = prepare_sector(rocks(), coord).expect("the test rocks must prepare");
     let mut app = App::new();
     app.add_plugins(AsteroidPlugin { render: false });
@@ -1252,13 +1254,72 @@ fn frozen_first_rock(coord: SectorCoord) -> crate::FrozenBody {
         .iter(world)
         .find_map(|(entity, each)| (each.0 == id).then_some(entity))
         .expect("the first test rock must spawn");
-    crate::freeze_body(
-        world,
-        rock,
-        crate::DockPolicy::Refuse,
-        &WorldClock::default(),
-    )
-    .expect("a resting rock must freeze")
+    freeze_body(world, rock, DockPolicy::Refuse, &WorldClock::default())
+        .expect("a resting rock must freeze")
+}
+
+/// A cell's first generation may not place a body under an arrival's id,
+/// whether a rock or a planetoid: the cell would stand two bodies one id
+/// names. An arrival under another cell's id joins the generated bodies.
+#[test]
+fn an_arrival_under_a_generated_id_is_refused_and_another_joins_first_generation() {
+    let home = SectorCoord::ORIGIN;
+    let arrival = frozen_first_rock(home);
+    let taken = sector_id(home, "body", 0).to_string();
+    let arrivals = || Some(Arc::new(FrozenSector::Arrivals(vec![arrival.clone()])));
+    let planetoid = answering(|input| {
+        let mut manifest = empty(input.coord, Vec::new());
+        manifest.planets.push(SectorPlanet {
+            id: sector_id(input.coord, "body", 0),
+            position: input.coord.centre(input.geometry.sector_edge),
+            name: "Halmar I".to_string(),
+            config: PlanetConfig::new(PlanetType::BarrenRock, Meters(800.0), 3, 5.0),
+        });
+        manifest
+    });
+    for (what, prepared) in [
+        ("rock", prepare_cell(rocks(), home, arrivals()).map(|_| ())),
+        (
+            "planetoid",
+            prepare_cell(planetoid, home, arrivals()).map(|_| ()),
+        ),
+    ] {
+        assert_eq!(
+            prepared,
+            Err(SectorFault::DuplicateId { id: taken.clone() }),
+            "an arrival under a generated {what}'s id must be refused"
+        );
+    }
+
+    let next = home.offset(1, 0, 0);
+    let prepared =
+        prepare_cell(rocks(), next, arrivals()).expect("an arrival from home must join next");
+    let PreparedBodies::Fresh {
+        rocks: generated,
+        arrivals: joined,
+        ..
+    } = prepared.bodies
+    else {
+        panic!("a cell holding only arrivals is generated fresh");
+    };
+    assert_eq!(
+        generated
+            .iter()
+            .map(|rock| rock.body.id.to_string())
+            .collect::<Vec<_>>(),
+        (0..4)
+            .map(|index| sector_id(next, "body", index).to_string())
+            .collect::<Vec<_>>(),
+        "next generates its own rocks"
+    );
+    assert_eq!(
+        joined
+            .iter()
+            .map(PreparedFrozenBody::id)
+            .collect::<Vec<_>>(),
+        [Some(taken)],
+        "the arrival joins them"
+    );
 }
 
 /// The cell [`one_cell_faults`] refuses to describe.

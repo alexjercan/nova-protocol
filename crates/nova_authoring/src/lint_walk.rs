@@ -2113,7 +2113,7 @@ mod tests {
 
     #[test]
     fn nova_consumable_and_diagnostics_point_to_the_handler_file() {
-        let item = r#"item demo/kit { name = "Kit", description = "Repair kit", category = material, mass_g = 100 }"#;
+        let item = r#"item demo/kit { name = "Kit", description = "Repair kit", category = material, mass_g = 100, target_price_cr = 10 }"#;
         let handler = r#"on OnItemUsed {
   filter item(id = demo/kit)
   repair_section(target = most_damaged, amount = 40)
@@ -2166,7 +2166,7 @@ mod tests {
 
     #[test]
     fn nova_overrides_and_diagnostics_point_to_the_dependent_file() {
-        let item = r#"item dep/kit { name = "Kit", description = "Repair kit", category = material, mass_g = 100 }"#;
+        let item = r#"item dep/kit { name = "Kit", description = "Repair kit", category = material, mass_g = 100, target_price_cr = 10 }"#;
         let repair = "hull_repair * { item = dep/kit, health = 20, duration = 1s }";
         let (dep_dir, dep) =
             nova_bundle("dep", &[], &[("items.nova", item), ("repair.nova", repair)]);
@@ -2216,7 +2216,7 @@ mod tests {
     }
 
     /// A `.nova` item the cargo fixtures name.
-    const ORE_NOVA: &str = "mod \"base\"\nitem base/ore { name = \"Ore\", description = \"A fixture ore\", category = raw, mass_g = 500 }\n";
+    const ORE_NOVA: &str = "mod \"base\"\nitem base/ore { name = \"Ore\", description = \"A fixture ore\", category = raw, mass_g = 500, target_price_cr = 10 }\n";
 
     /// A `.nova` `<id>` cargo table with `qty` ore, in a file headed `mod`.
     fn hold_nova(header: &str, keyword: &str, id: &str, qty: u32) -> String {
@@ -2432,7 +2432,7 @@ section ore/drive { name = "Drive", description = "Drive", health = 10, density 
 "#,
         );
         let valid = r#"
-item works/plate { name = "Plate", description = "Metal plate", category = material, mass_g = 200 }
+item works/plate { name = "Plate", description = "Metal plate", category = material, mass_g = 200, target_price_cr = 10 }
 recipe works/plate { inputs { ore/raw = 2 }, outputs { item works/plate = 1 }, duration = 1s }
 "#;
         let check = |source| {
@@ -2812,8 +2812,7 @@ recipe works/plate { inputs { ore/raw = 2 }, outputs { item works/plate = 1 }, d
                 about: "A fixture item.".to_string(),
                 category: ItemCategoryType::Parts,
                 mass_g: 1_000,
-                target_price_cr: Some(7),
-                craft_only: false,
+                target_price_cr: 7,
             })
         };
         let all = vec![

@@ -270,7 +270,7 @@ that jumps the counter past `n` cannot skip a `>` gate, but sails clean over
 an `==` one.
 
 ```nova
-on OnUpdate once {
+on OnUpdate once count_reached {
   // fires at 2 or more
   filter expression(
     greater_than(term(factor(name("points_reached"))), term(factor(literal(number(1))))),
@@ -282,7 +282,7 @@ on OnUpdate once {
 A timed beat is the same shape - a clock threshold and `once`:
 
 ```nova
-on OnUpdate once {
+on OnUpdate once time_reached {
   filter expression(
     greater_than(term(factor(name("scenario_elapsed"))), term(factor(literal(number(30))))),
   )

@@ -1259,15 +1259,14 @@ pub fn register_bundles(
     commands.insert_resource(merged_items);
 }
 
-fn nova_item_design(decl: &nova_lang::ast::ItemDecl, price_cr: Option<u64>) -> ItemDesign {
+fn nova_item_design(decl: &nova_lang::ast::ItemDecl, price_cr: u64) -> ItemDesign {
     ItemDesign {
         id: ItemDesignId::from(decl.id.as_str()),
         name: decl.name.clone(),
         about: decl.description.clone(),
         category: item_category(decl.category),
         mass_g: decl.mass_g.min(u64::from(u32::MAX)) as u32,
-        target_price_cr: price_cr.map(|cr| cr.min(u64::from(u32::MAX)) as u32),
-        craft_only: decl.craft_only,
+        target_price_cr: price_cr.min(u64::from(u32::MAX)) as u32,
     }
 }
 
@@ -1283,6 +1282,7 @@ pub(crate) fn item_category(category: nova_lang::ast::ItemCategoryType) -> ItemC
         Nova::Food => ItemCategoryType::Food,
         Nova::Parts => ItemCategoryType::Parts,
         Nova::Contraband => ItemCategoryType::Contraband,
+        Nova::Research => ItemCategoryType::Research,
     }
 }
 

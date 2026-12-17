@@ -101,7 +101,7 @@ pub const INVENTORY_DRAFT_CONFIRM: &str = "InventoryDraftConfirm";
 const METER_W: f32 = 110.0;
 
 /// The categories the filter lists, in its order.
-pub(crate) const FILTER_ORDER: [ItemCategoryType; 8] = [
+pub(crate) const FILTER_ORDER: [ItemCategoryType; 9] = [
     ItemCategoryType::Raw,
     ItemCategoryType::Material,
     ItemCategoryType::Repair,
@@ -110,6 +110,7 @@ pub(crate) const FILTER_ORDER: [ItemCategoryType; 8] = [
     ItemCategoryType::Ammo,
     ItemCategoryType::Food,
     ItemCategoryType::Contraband,
+    ItemCategoryType::Research,
 ];
 
 /// The hold summary's category table: one row per category of
@@ -137,6 +138,7 @@ pub(crate) fn category_label(category: ItemCategoryType) -> &'static str {
         ItemCategoryType::Material => "Material",
         ItemCategoryType::Parts => "Parts",
         ItemCategoryType::Contraband => "Contraband",
+        ItemCategoryType::Research => "Research",
     }
 }
 
@@ -261,9 +263,8 @@ pub(crate) struct CategoryTally {
     pub(crate) items: usize,
     /// The mass of the stacks in grams.
     pub(crate) grams: u64,
-    /// The stacks at the reference bid; `None` while the category holds only
-    /// craft-only items, which have no price to sum.
-    pub(crate) value_cr: Option<u64>,
+    /// The stacks at the reference bid.
+    pub(crate) value_cr: u64,
 }
 
 /// The tally of `stacks` per category, in [`FILTER_ORDER`]: a category with
@@ -276,7 +277,7 @@ pub(crate) fn hold_tally<'a>(
         category,
         items: 0,
         grams: 0,
-        value_cr: Some(0),
+        value_cr: 0,
     });
     for (item, count) in stacks {
         let design = items.design(item);
@@ -284,13 +285,7 @@ pub(crate) fn hold_tally<'a>(
             .iter_mut()
             .filter(|row| row.category == design.category)
         {
-            let value = design.reference_price().map(|price| price.sell_cr(count));
-            row.value_cr = match (row.value_cr, value) {
-                // The first stack replaces the 0 of an empty category.
-                (_, value) if row.items == 0 => value,
-                (Some(sum), Some(value)) => Some(sum + value),
-                (sum, value) => sum.or(value),
-            };
+            row.value_cr += design.reference_price().sell_cr(count);
             row.items += 1;
             row.grams += design.stack_mass_g(count);
         }
@@ -858,16 +853,17 @@ pub(crate) fn update_inventory_view(
         descending: runtime.own_descending,
     };
     let own_rows = sorted_rows(own_rows, own_sort);
-    let used = u64::from(own_hold.used_g(items));
+    let used = own_hold.used_g(items);
     let capacity = u64::from(own_hold.capacity_g());
 
     // The partner's rows, from the shown source.
     let partner = source.as_ref().and_then(|source| {
         let (credits, capacity_g, stacks) = source_stacks(source, pair, &ships, &stocks)?;
-        let used_g: u64 = stacks
+        let used_g = stacks
             .iter()
             .map(|(item, count)| items.design(item).stack_mass_g(*count))
-            .sum();
+            .try_fold(0_u64, u64::checked_add)
+            .expect("inventory source mass exceeds u64 grams");
         let market = *source == InventorySideType::Partner
             && terms.as_ref().is_some_and(|terms| terms.trades);
         let rows: Vec<RowView> = stacks
@@ -936,7 +932,8 @@ pub(crate) fn update_inventory_view(
     let hold_meter = |used: u64, capacity: u64| {
         let (load, load_unit) = mass_pair(used, capacity);
         (
-            u32::try_from(used * 1000 / capacity.max(1)).unwrap_or(1000),
+            u32::try_from((u128::from(used) * 1000 / u128::from(capacity.max(1))).min(1000))
+                .expect("meter is at most 1000"),
             load,
             load_unit,
         )
@@ -1696,14 +1693,14 @@ fn spawn_hold(panel: &mut ChildSpawnerCommands, view: &HoldView, icons: &Interfa
                                 value_unit_toned(grams, grams_unit, UiColorType::TextBody),
                                 ink,
                             ));
-                            let mut value = cells.spawn(table_cell(&CATEGORY_COLUMNS[3]));
-                            match row.value_cr {
-                                Some(cr) => value.with_child((
-                                    value_unit_toned(cr_digits(cr), "cr", UiColorType::TextBody),
-                                    ink,
-                                )),
-                                None => value.with_child(cell_text("-", CellInkType::Dim)),
-                            };
+                            cells.spawn(table_cell(&CATEGORY_COLUMNS[3])).with_child((
+                                value_unit_toned(
+                                    cr_digits(row.value_cr),
+                                    "cr",
+                                    UiColorType::TextBody,
+                                ),
+                                ink,
+                            ));
                         });
                 }
             });
@@ -2281,9 +2278,7 @@ impl HoldView {
                         category: category_label(row.category),
                         items: cr_digits(row.items as u64),
                         weight: format!("{grams} {unit}"),
-                        value: row
-                            .value_cr
-                            .map_or_else(|| "-".to_string(), |cr| format!("{} cr", cr_digits(cr))),
+                        value: format!("{} cr", cr_digits(row.value_cr)),
                     }
                 })
                 .collect(),

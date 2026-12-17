@@ -6,7 +6,7 @@ scenario the_ledger/ledger_06_siege_line {
   world = void(interface = [map, hull, inventory])
   thumbnail = "self://thumbnails/ledger_06_siege_line.png"
   watches = [{ variable = "elapsed", query = scenario(property = elapsed) }]
-  on OnStart once {
+  on OnStart once start {
     spawn_scenario_object(
       base = {
         id = "player_spaceship",
@@ -564,14 +564,14 @@ scenario the_ledger/ledger_06_siege_line {
       seconds = 5,
     )
   }
-  on OnDefeated once {
+  on OnDefeated once outpost_down {
     filter entity(id = "outpost")
     objective_marker_detach(target_id = "outpost")
     objective_complete(id = "outpost")
     variable_set(key = "stage", expression = term(factor(literal(number(99)))))
     outcome(kind = victory, message = "Outpost disabled. Field trials complete.")
   }
-  on OnDefeated once {
+  on OnDefeated once player_lost {
     filter entity(id = "player_spaceship"),
            expression(less_than(term(factor(name("stage"))), term(factor(literal(number(98))))))
     variable_set(key = "stage", expression = term(factor(literal(number(98)))))

@@ -166,17 +166,22 @@ pub(super) fn save_fixture_world(app: &mut App, root: &Path, name: &str) {
         title: "Cargo runs".to_string(),
         steps: vec![
             GoalStep {
+                id: "bounties".into(),
                 line: GoalLine::new("Cargo runs", 3, 3),
                 reward_cr: 3_000,
             },
             GoalStep {
+                id: "station".into(),
                 line: GoalLine::new("Stations owned", 0, 1),
                 reward_cr: 10_000,
             },
         ],
     });
     // Step 1 handed in at 60 s, so the header lists step 2.
-    app.world_mut().resource_mut::<GoalRecord>().paid_at = vec![60.0];
+    app.world_mut().resource_mut::<GoalRecord>().paid = vec![GoalPaidStep {
+        step: "bounties".into(),
+        at: 60.0,
+    }];
     let (folder, lock) = create_world(root, name).expect("the root takes a new world");
     app.world_mut().insert_resource(WorldSaveSession::created(
         folder,
@@ -393,7 +398,7 @@ fn load_greys_a_world_while_its_check_runs_and_refuses_one_holding_an_unknown_it
     );
     assert_eq!(
         tag_word(&mut app, "Load World Details Refusal"),
-        "UNREADABLE",
+        "MISSING",
         "the details pane tags the refusal's kind"
     );
     let load_button = named(&mut app, "Load World Button");
@@ -448,7 +453,7 @@ fn load_greys_a_world_while_its_check_runs_and_refuses_one_holding_an_unknown_it
     );
     assert_eq!(
         tag_word(&mut app, "Load World Details Refusal"),
-        "UNREADABLE",
+        "MISSING",
         "the details pane tags the refusal after a refused Load"
     );
 }

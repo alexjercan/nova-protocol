@@ -239,6 +239,7 @@ fn resume_player_control() -> EventActionConfig {
 }
 
 fn once(
+    id: impl Into<HandlerDesignId>,
     name: EventConfig,
     filters: Vec<EventFilterConfig>,
     actions: Vec<EventActionConfig>,
@@ -247,7 +248,7 @@ fn once(
         label: None,
         position: None,
         name,
-        once: true,
+        once: Some(id.into()),
         filters,
         actions,
     }
@@ -269,8 +270,9 @@ fn line_setup() -> Vec<EventActionConfig> {
 
 /// The Defeat pair. The card can be failed by flying into a rock, or by
 /// losing the gun to a drone.
-fn defeat(message: &str, event: EventConfig) -> ScenarioEventConfig {
+fn defeat(id: &str, message: &str, event: EventConfig) -> ScenarioEventConfig {
     once(
+        id,
         event,
         vec![entity(ID_TRAINER), number_less_than(VAR_BEAT, BEAT_OUTRO)],
         vec![
@@ -381,12 +383,13 @@ pub(crate) fn tutorial(
             label: None,
             position: None,
             name: EventConfig::OnStart,
-            once: true,
+            once: Some("start".into()),
             filters: vec![],
             actions: start,
         },
         // ALPHA: the burn is done, and STOP is the next thing on the card.
         once(
+            "alpha_reached",
             EventConfig::OnEnter,
             vec![MARK_ALPHA.entered_by(ID_TRAINER), in_beat(BEAT_BRIEF)],
             [complete_objective(OBJ_BURN)]
@@ -409,6 +412,7 @@ pub(crate) fn tutorial(
         ),
         // At rest: the thrusters, across to BRAVO.
         once(
+            "stop_complete",
             EventConfig::OnStopComplete,
             vec![entity(ID_TRAINER), in_beat(BEAT_STOP)],
             vec![
@@ -433,6 +437,7 @@ pub(crate) fn tutorial(
         // BRAVO: the pattern is flown, and the flight computer is next. First
         // its designation: the white travel lock, on the planetoid.
         once(
+            "bravo_reached",
             EventConfig::OnEnter,
             vec![MARK_BRAVO.entered_by(ID_TRAINER), in_beat(BEAT_RCS)],
             [clear_hint_emphasis(HINT_RCS), complete_objective(OBJ_RCS)]
@@ -456,12 +461,14 @@ pub(crate) fn tutorial(
         ),
         // A red lock on the planetoid: the sweep landed with weapons raised.
         once(
+            "planetoid_combat_lock_nudge",
             EventConfig::OnCombatLockStart,
             vec![trainer_at(ID_PLANETOID), in_beat(BEAT_NAV)],
             vec![comms(RANGE_CONTROL, script::NAV_COMBAT_NUDGE)],
         ),
         // Travel-locked: GOTO has a place to fly to.
         once(
+            "planetoid_travel_locked",
             EventConfig::OnTravelLockStart,
             vec![trainer_at(ID_PLANETOID), in_beat(BEAT_NAV)],
             vec![
@@ -486,6 +493,7 @@ pub(crate) fn tutorial(
         // does not wait for its player. The trainer is falling from the moment
         // the line lands, and the rock is roughly nine seconds under it.
         once(
+            "goto_complete",
             EventConfig::OnGotoComplete,
             vec![trainer_at(ID_PLANETOID), in_beat(BEAT_GOTO)],
             vec![
@@ -508,6 +516,7 @@ pub(crate) fn tutorial(
         // gate, not the arrival, closes it: a player who flies home by hand is
         // home all the same.
         once(
+            "orbit_stable",
             EventConfig::OnOrbitStable,
             vec![trainer_at(ID_PLANETOID), in_beat(BEAT_ORBIT)],
             vec![
@@ -531,12 +540,14 @@ pub(crate) fn tutorial(
         ),
         // A red lock on CHARLIE from orbit: the computer flies only the white one.
         once(
+            "charlie_combat_lock_nudge",
             EventConfig::OnCombatLockStart,
             vec![trainer_at(MARK_CHARLIE.id), in_beat(BEAT_RETURN)],
             vec![comms(RANGE_CONTROL, script::RETURN_COMBAT_NUDGE)],
         ),
         // CHARLIE: back on the line, and the gun's lock is next.
         once(
+            "charlie_reached",
             EventConfig::OnEnter,
             vec![MARK_CHARLIE.entered_by(ID_TRAINER), in_beat(BEAT_RETURN)],
             [
@@ -562,12 +573,14 @@ pub(crate) fn tutorial(
         ),
         // A travel lock on Target 1: the sweep landed with weapons lowered.
         once(
+            "target_1_travel_lock_nudge",
             EventConfig::OnTravelLockStart,
             vec![trainer_at(target_id(1)), in_beat(BEAT_LOCK)],
             vec![comms(RANGE_CONTROL, script::LOCK_TRAVEL_NUDGE)],
         ),
         // Combat-locked: the range goes hot.
         once(
+            "target_1_combat_locked",
             EventConfig::OnCombatLockStart,
             vec![trainer_at(target_id(1)), in_beat(BEAT_LOCK)],
             vec![
@@ -588,6 +601,7 @@ pub(crate) fn tutorial(
         // Target 1 shot apart before the lock landed: the lock lesson is not
         // repeated on a target that no longer exists, and the card moves on.
         once(
+            "target_1_down_early",
             EventConfig::OnUpdate,
             vec![
                 in_beat(BEAT_LOCK),
@@ -603,6 +617,7 @@ pub(crate) fn tutorial(
         ),
         // Target 1 down: the rest of the line.
         once(
+            "target_1_down",
             EventConfig::OnUpdate,
             vec![
                 in_beat(BEAT_FIRE),
@@ -616,6 +631,7 @@ pub(crate) fn tutorial(
         ),
         // The line clear: the drones go live a reveal later.
         once(
+            "line_clear",
             EventConfig::OnUpdate,
             vec![
                 in_beat(BEAT_LINE),
@@ -642,6 +658,7 @@ pub(crate) fn tutorial(
         ),
         // Both drones down: the card is passed.
         once(
+            "drones_down",
             EventConfig::OnUpdate,
             vec![
                 in_beat(BEAT_LIVE),
@@ -667,6 +684,7 @@ pub(crate) fn tutorial(
             actions.push(set_number(VAR_TARGET_1_DOWN, 1.0));
         }
         events.push(once(
+            format!("target_{nth}_tally"),
             EventConfig::OnDestroyed,
             vec![entity(target_id(nth))],
             actions,
@@ -689,11 +707,13 @@ pub(crate) fn tutorial(
             .collect()
         };
         events.push(once(
+            format!("{id}_defeated"),
             EventConfig::OnDefeated,
             vec![entity(id), number_equals(&down, 0.0)],
             tally(vec![]),
         ));
         events.push(once(
+            format!("{id}_adrift"),
             EventConfig::OnExit,
             vec![
                 drone_left_range(id),
@@ -706,8 +726,13 @@ pub(crate) fn tutorial(
             ]),
         ));
     }
-    events.push(defeat(script::DEFEAT_DESTROYED, EventConfig::OnDestroyed));
     events.push(defeat(
+        "defeat_destroyed",
+        script::DEFEAT_DESTROYED,
+        EventConfig::OnDestroyed,
+    ));
+    events.push(defeat(
+        "defeat_neutralized",
         script::DEFEAT_NEUTRALIZED,
         EventConfig::OnNeutralized,
     ));

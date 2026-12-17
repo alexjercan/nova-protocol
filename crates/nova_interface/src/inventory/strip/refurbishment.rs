@@ -170,7 +170,7 @@ pub(crate) fn update_refurbishment(
     let Some(quote) = quote else {
         return;
     };
-    let duration = quote.fit.seconds();
+    let duration = quote.seconds;
     let line = match working {
         Some(left) => format!("{} left", duration_text(left as f32)),
         None => format!("{} total", duration_text(duration as f32)),

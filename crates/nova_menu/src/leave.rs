@@ -27,8 +27,8 @@ use bevy::{
 use nova_assets::prelude::LoadedSectionPacks;
 use nova_gameplay::prelude::*;
 use nova_scenario::prelude::{
-    GameScenarios, GameShipDesigns, GameStartRoles, LoadScenario, ResumedScenario,
-    ScenarioStartFailure, ScenarioStartFailureReport, UnloadScenario,
+    GameScenarios, LoadScenario, ResumedScenario, ScenarioStartFailure, ScenarioStartFailureReport,
+    UnloadScenario,
 };
 use nova_ui::{
     prelude::{window_root, PAUSE_Z},
@@ -36,7 +36,7 @@ use nova_ui::{
     widget::{panel, ButtonVariant, ThemedRadius, ThemedText},
 };
 use nova_world_base::prelude::{
-    open_world, resume_world, LeaveSaveType, RegisteredScenarios, WorldSaveSession,
+    open_world, resume_world, LeaveSaveType, SaveContent, WorldSaveSession,
 };
 
 use crate::{
@@ -160,28 +160,9 @@ pub(crate) fn drive_pending_leave(
                     world.get_resource::<LoadedSectionPacks>(),
                     world.get_resource::<GameItems>(),
                 ) {
-                    (Some(root), Some(packs), Some(items)) => {
-                        let scenarios = RegisteredScenarios::of(world);
-                        let roles = world.resource::<GameStartRoles>();
-                        let designs = world.resource::<GameShipDesigns>();
-                        let recipes = world.resource::<GameRecipes>();
-                        let consumables = world.resource::<GameNovaWorld>().item_use_rules();
-                        let encounters = world.resource::<GameEncounters>();
-                        let research = world.resource::<GameResearchTree>();
-                        open_world(
-                            root,
-                            &slug,
-                            packs,
-                            roles,
-                            items,
-                            &scenarios,
-                            designs,
-                            recipes,
-                            consumables,
-                            encounters,
-                            research,
-                        )
-                        .map_err(|refusal| refusal.to_string())
+                    (Some(root), Some(_), Some(_)) => {
+                        open_world(root, &slug, &SaveContent::of(world))
+                            .map_err(|refusal| refusal.to_string())
                     }
                     (None, ..) => Err("this system has no folder for saved worlds".to_string()),
                     (_, None, _) | (_, _, None) => Err("no content is loaded".to_string()),

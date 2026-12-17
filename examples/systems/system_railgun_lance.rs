@@ -264,7 +264,7 @@ fn lance_rig(game_assets: &GameAssets, sections: &GameSections) -> ScenarioConfi
             label: None,
             position: None,
             name: EventConfig::OnStart,
-            once: false,
+            once: None,
             filters: vec![],
             // The rig lights itself: the engine spawns no light, so a
             // scenario that authors none renders black.

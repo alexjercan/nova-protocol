@@ -374,7 +374,7 @@ impl StationsReads<'_, '_> {
             credits_cr: station.credits_cr,
             player_cr,
             hold_g: (
-                u64::from(station.hold.used_g(items)),
+                station.hold.used_g(items),
                 u64::from(station.hold.capacity_g()),
             ),
             heaviest,

@@ -85,29 +85,20 @@ impl ItemPriceType {
     }
 }
 
-/// The credits of one unit `design` is dealt at under `price`; `None` for a
-/// craft-only item or an owned holder.
+/// The credits of one unit `design` is dealt at under `price`; `None` for an
+/// owned holder.
 pub(crate) fn unit_price(design: &ItemDesign, price: &ItemPriceType) -> Option<u32> {
-    price.unit_cr(design.reference_price()?)
+    price.unit_cr(design.reference_price())
 }
 
 /// The Price fact of `design` in a view that prices it at `price`, its
-/// calculation on hover. A craft-only item has no price and says so. `None`
-/// where an owned station or ship holds it: no trade sets a price there.
+/// calculation on hover. `None` where an owned station or ship holds it: no
+/// trade sets a price there.
 pub(crate) fn price_fact(design: &ItemDesign, price: &ItemPriceType) -> Option<ItemFact> {
     if *price == ItemPriceType::Owned {
         return None;
     }
-    let Some(reference) = design.reference_price() else {
-        return Some(
-            ItemFact::new("Price", "None", "")
-                .note(FigureNote::dim("(craft only)"))
-                .tip(TooltipSheet::note(
-                    "Price",
-                    "No market trades this item; only a craft makes it.",
-                )),
-        );
-    };
+    let reference = design.reference_price();
     let (value, unit) = unit_text(price.unit_cr(reference)?);
     Some(
         ItemFact::new("Price", value, unit)
@@ -118,14 +109,13 @@ pub(crate) fn price_fact(design: &ItemDesign, price: &ItemPriceType) -> Option<I
 }
 
 /// The unit price row of a transaction hover, as the Price fact reads it:
-/// the credits of one unit and the quote note. `None` for a craft-only item
-/// or an owned holder.
+/// the credits of one unit and the quote note. `None` for an owned holder.
 pub(crate) fn unit_price_row(
     label: impl Into<String>,
     design: &ItemDesign,
     price: &ItemPriceType,
 ) -> Option<TooltipRow> {
-    let reference = design.reference_price()?;
+    let reference = design.reference_price();
     let (value, unit) = unit_text(price.unit_cr(reference)?);
     Some(TooltipRow {
         label: label.into(),

@@ -8,10 +8,10 @@
 //! - `state.<generation>.ron`: the [`WorldSaveState`] the header names.
 //! - `world.lock`: held by the one game that has the world open.
 //!
-//! [`write_world`] writes the new state, then the header, then removes the old
-//! state. Every file write is atomic, so a crash between two steps leaves the
-//! old header naming an old state that still exists. [`open_world`] removes
-//! the state and temp files the header does not name.
+//! [`write_world`] writes the new state, then the header, then removes orphan
+//! saves and temp files. A crash before publishing the new header leaves the
+//! old header naming an old state that still exists. [`open_world`] does not
+//! touch these files: live resume can still refuse the world.
 //!
 //! [`delete_world`] removes the header first, so a world it removes only part
 //! of lists as unreadable and never loads.
@@ -27,6 +27,8 @@
 //! ship's design lacks or a recipe the loaded catalog lacks refuses the
 //! world. A station step waits for a dock at a station that crafts its
 //! recipe.
+//! A saved content reference the loaded [`SaveContent`] does not resolve
+//! refuses as [`WorldRefusal::Reference`], by family, id and holder.
 //! Native only: the web build has no saved worlds.
 //!
 //! The prior collider query checkpoint holds child poses and proxy bounds
@@ -77,19 +79,20 @@ use bevy_rand::prelude::WyRand;
 use nova_assets::{prelude::LoadedSectionPacks, storage::write_atomic};
 use nova_events::prelude::{EntityId, GeneratedBodyId, OWNED_HULL_STEM};
 use nova_gameplay::prelude::{
-    kg_text, ship_recipes, CargoCanisterRuntimeId, Chart, CivilizationRelations, ClusterType,
-    Encounters, GameEncounters, GameItems, GameNovaWorld, GameRecipes, GameResearchTree,
-    GoalRecord, ItemDesignId, ItemUseRules, JobPostings, Jobs, MineOreType, PlayerResearch,
+    ship_recipes, CargoCanister, CargoCanisterRuntimeId, Chart, CivilizationRelations, ClusterType,
+    Encounters, GameItems, GameNovaWorld, GameRecipes, GameResearchTree, GoalRecord,
+    HandlerDesignId, ItemDesignId, ItemUseRules, JobPostings, Jobs, MineOreType, PlayerResearch,
     RecipeDesignId, ResearchNodeDesignId, RunCheats, SavedBodyRef, SavedOwner, SavedSectionRef,
     SavedTargetRef, StationVisits, RESCUE_SECS,
 };
 use nova_scenario::prelude::{
-    FleetEscort, FlownTermsType, FrozenParkedBerthType, FrozenShip, GameScenarios, GameShipDesigns,
-    GameStartRoles, SavedMusic, SavedScenario, ScenarioId, ShipDesignSource, StartRoleDesignId,
-    StartingStation,
+    resolve_ship_design, EventConfig, FleetEscort, FlownTermsType, FrozenParkedBerthType,
+    FrozenShip, GameScenarios, GameShipDesigns, GameStartRoles, KnownAsteroidDesigns, SavedMusic,
+    SavedScenario, ScenarioId, ShipDesignSource, StartRoleDesignId, StartingStation,
 };
 use nova_ship::prelude::{
-    CameraView, RcsBudget, SavedRepairWorkType, SavedTorpedoTarget, FLEET_SIDES,
+    CameraView, GameSections, GameStyles, RcsBudget, SavedRepairWorkType, SavedTorpedoTarget,
+    SectionKind, ShipPaletteConfig, ShipStyle, FLEET_SIDES,
 };
 use nova_world::prelude::{FrozenBody, FrozenBodyType, FrozenSectors, SectorCoord, WorldClock};
 use serde::{Deserialize, Serialize};
@@ -103,6 +106,7 @@ mod controls;
 mod dock_forecasts;
 mod fleet_orders;
 mod interface;
+mod references;
 mod section_codes;
 mod session;
 mod ship_legs;
@@ -132,6 +136,8 @@ pub use interface::{
     SavedResearchPane, SavedShipJobFilterType, SavedShipKeyType, SavedShipsPane, SavedSlotKey,
     SavedSlotStateType, SavedStationPickType, SavedStationsPane, SavedTableSort,
 };
+use references::ReadFault;
+pub use references::{SaveContent, SaveContentParam, SavedReferenceType, UnresolvedReference};
 pub use section_codes::SavedHullSectionCodes;
 pub(crate) use session::{restore_resumed_world, save_systems, snapshot_world};
 pub use session::{
@@ -585,6 +591,8 @@ pub enum WorldRefusal {
         /// The role id it was saved with.
         saved: StartRoleDesignId,
     },
+    /// The state names content the loaded content does not resolve.
+    Reference(UnresolvedReference),
 }
 
 impl std::fmt::Display for WorldRefusal {
@@ -609,6 +617,7 @@ impl std::fmt::Display for WorldRefusal {
             Self::Role { saved } => {
                 write!(f, "its start role '{saved}' is not in the loaded content")
             }
+            Self::Reference(reference) => reference.fmt(f),
             Self::Foreign(reason) | Self::Io(reason) | Self::Unrestored(reason) => {
                 f.write_str(reason)
             }
@@ -620,11 +629,13 @@ impl std::fmt::Display for WorldRefusal {
 /// scenario is checked against before the world opens.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct RegisteredScenarios {
-    /// The registered scenario ids.
-    pub ids: BTreeSet<ScenarioId>,
-    /// The indexes of the `once` handlers in the compiled `.nova` global
-    /// handler list: the only indexes a saved run may list as spent.
-    pub global_once: BTreeSet<usize>,
+    /// Each registered scenario, with the ids of the `once` handlers a run of
+    /// it can spend: every `once` handler but `OnResume`, which a run never
+    /// records. A saved run of the scenario may list only these as spent.
+    pub scenarios: BTreeMap<ScenarioId, BTreeSet<HandlerDesignId>>,
+    /// The ids of the `once` handlers in the compiled `.nova` global
+    /// handlers: the only global ids a saved run may list as spent.
+    pub global_once: BTreeSet<HandlerDesignId>,
 }
 
 impl RegisteredScenarios {
@@ -634,13 +645,23 @@ impl RegisteredScenarios {
         let global_once = nova.map_or_else(BTreeSet::new, |nova| {
             nova.global_events
                 .iter()
-                .enumerate()
-                .filter(|(_, handler)| handler.once)
-                .map(|(index, _)| index)
+                .filter_map(|handler| handler.once.as_ref())
+                .map(|id| HandlerDesignId::from(id.as_str()))
                 .collect()
         });
         Self {
-            ids: scenarios.keys().cloned().collect(),
+            scenarios: scenarios
+                .iter()
+                .map(|(id, scenario)| {
+                    let once = scenario
+                        .events
+                        .iter()
+                        .filter(|event| event.name != EventConfig::OnResume)
+                        .filter_map(|event| event.once.clone())
+                        .collect();
+                    (id.clone(), once)
+                })
+                .collect(),
             global_once,
         }
     }
@@ -725,39 +746,18 @@ pub fn create_world(root: &Path, name: &str) -> Result<(WorldFolder, WorldLock),
 /// Lock the world `slug` under `root` and read its save.
 ///
 /// Refuses a world another game has open and every save [`check_world`]
-/// refuses, and writes nothing then. On success it removes the state and temp
-/// files the header does not name.
+/// refuses. It leaves the save files untouched even on success, because the
+/// world can still refuse during live resume.
 pub fn open_world(
     root: &Path,
     slug: &str,
-    loaded: &LoadedSectionPacks,
-    roles: &GameStartRoles,
-    items: &GameItems,
-    scenarios: &RegisteredScenarios,
-    designs: &GameShipDesigns,
-    recipes: &GameRecipes,
-    consumables: &ItemUseRules,
-    encounters: &GameEncounters,
-    research: &GameResearchTree,
+    content: &SaveContent,
 ) -> Result<(WorldFolder, WorldLock, WorldSaveHeader, WorldSaveState), WorldRefusal> {
     check_slug(slug)?;
     let path = root.join(slug);
     let lock = lock_world(&path)?;
-    let header = read_header(&path, loaded, roles)?;
-    let state = read_state(
-        &path,
-        &header,
-        loaded,
-        roles,
-        items,
-        scenarios,
-        designs,
-        recipes,
-        consumables,
-        encounters,
-        research,
-    )?;
-    sweep_orphans(&path, &state_file(header.generation));
+    let header = read_header(&path, &content.packs, &content.roles)?;
+    let state = read_state(&path, &header, content)?;
     Ok((
         WorldFolder {
             path,
@@ -770,59 +770,33 @@ pub fn open_world(
 }
 
 /// Read the save of the world `slug` under `root` and run every check
-/// [`open_world`] runs, without its lock or its cleanup.
+/// [`open_world`] runs, without taking its lock.
 ///
 /// Refuses a header of another format or catalog or naming a start role
-/// `roles` does not hold, and a state file that is
-/// missing, corrupt, of another generation, holding a camera view or a
-/// transient that cannot open, an id [`check_saved_ids`] refuses, a chart
-/// [`Chart::validate`] or [`Jobs::validate`] refuses, or an item `items` does not hold. Reads the whole state, so run it off the main
-/// thread; the Load list does, before the player can pick the world.
-pub fn check_world(
-    root: &Path,
-    slug: &str,
-    loaded: &LoadedSectionPacks,
-    roles: &GameStartRoles,
-    items: &GameItems,
-    scenarios: &RegisteredScenarios,
-    designs: &GameShipDesigns,
-    recipes: &GameRecipes,
-    consumables: &ItemUseRules,
-    encounters: &GameEncounters,
-    research: &GameResearchTree,
-) -> Result<(), WorldRefusal> {
+/// `content` does not hold, and a state file that is missing, corrupt, of
+/// another generation, or holds a record [`read_state`] refuses: a saved
+/// content reference `content` does not resolve
+/// ([`WorldRefusal::Reference`]) or a record no session wrote. Reads the
+/// whole state, so run it off the main thread; the Load list does, before
+/// the player can pick the world.
+pub fn check_world(root: &Path, slug: &str, content: &SaveContent) -> Result<(), WorldRefusal> {
     check_slug(slug)?;
     let path = root.join(slug);
-    let header = read_header(&path, loaded, roles)?;
-    read_state(
-        &path,
-        &header,
-        loaded,
-        roles,
-        items,
-        scenarios,
-        designs,
-        recipes,
-        consumables,
-        encounters,
-        research,
-    )
-    .map(drop)
+    let header = read_header(&path, &content.packs, &content.roles)?;
+    read_state(&path, &header, content).map(drop)
 }
 
 /// Read and check the state file `header` names in the world folder `path`.
+///
+/// Every check routes its fault through one [`ReadFault`]: a content
+/// reference `content` does not resolve refuses as
+/// [`WorldRefusal::Reference`], an unregistered scenario as
+/// [`WorldRefusal::Scenario`], and any other fault as
+/// [`WorldRefusal::Unreadable`]. Nothing is written.
 fn read_state(
     path: &Path,
     header: &WorldSaveHeader,
-    loaded: &LoadedSectionPacks,
-    roles: &GameStartRoles,
-    items: &GameItems,
-    scenarios: &RegisteredScenarios,
-    designs: &GameShipDesigns,
-    recipes: &GameRecipes,
-    consumables: &ItemUseRules,
-    encounters: &GameEncounters,
-    research: &GameResearchTree,
+    content: &SaveContent,
 ) -> Result<WorldSaveState, WorldRefusal> {
     let state_name = state_file(header.generation);
     let text = std::fs::read_to_string(path.join(&state_name))
@@ -835,128 +809,142 @@ fn read_state(
             state.format, state.generation, header.format, header.generation
         )));
     }
+    check_state(&state, header, content).map_err(|fault| match fault {
+        ReadFault::Reference(reference) => WorldRefusal::Reference(reference),
+        ReadFault::Scenario(saved) => WorldRefusal::Scenario { saved },
+        ReadFault::Invalid(fault) => WorldRefusal::Unreadable(format!("{state_name}: {fault}")),
+    })?;
+    Ok(state)
+}
+
+/// Every check [`read_state`] runs on a parsed `state`, in order; the first
+/// fault refuses.
+fn check_state(
+    state: &WorldSaveState,
+    header: &WorldSaveHeader,
+    content: &SaveContent,
+) -> Result<(), ReadFault> {
+    let SaveContent {
+        packs,
+        roles,
+        items,
+        scenarios,
+        designs,
+        recipes,
+        consumables,
+        encounters,
+        research,
+        styles,
+        asteroids,
+        jobs,
+        music,
+    } = content;
     state
         .player
         .view
         .validate()
-        .map_err(|e| WorldRefusal::Unreadable(format!("{state_name}: camera view: {e}")))?;
+        .map_err(|e| format!("camera view: {e}"))?;
     for (index, transient) in state.transients.iter().enumerate() {
-        transient.validate().map_err(|e| {
-            WorldRefusal::Unreadable(format!("{state_name}: transient {index}: {e}"))
-        })?;
+        transient
+            .validate()
+            .map_err(|e| format!("transient {index}: {e}"))?;
     }
-    check_saved_ids(&state)
-        .map_err(|fault| WorldRefusal::Unreadable(format!("{state_name}: {fault}")))?;
-    if !state.hull_section_codes.is_empty() {
-        // The linker puts each effective section in its winning pack only.
-        let sections = nova_ship::prelude::GameSections(
-            loaded
-                .packs
-                .iter()
-                .flat_map(|pack| pack.sections.iter().cloned())
-                .collect(),
-        );
-        section_codes::check_section_codes(&state, designs, &sections)
-            .map_err(|fault| WorldRefusal::Unreadable(format!("{state_name}: {fault}")))?;
-    }
-    check_saved_clock(&state)
-        .map_err(|fault| WorldRefusal::Unreadable(format!("{state_name}: {fault}")))?;
-    check_saved_start(&state)
-        .map_err(|fault| WorldRefusal::Unreadable(format!("{state_name}: {fault}")))?;
+    check_saved_ids(state).map_err(|fault| fault.to_string())?;
+    // The linker puts each effective section in its winning pack only.
+    let sections = GameSections(
+        packs
+            .packs
+            .iter()
+            .flat_map(|pack| pack.sections.iter().cloned())
+            .collect(),
+    );
+    references::check_saved_ship_designs(state, designs, &sections)?;
+    check_saved_dock_ports(state, designs, &sections)?;
+    section_codes::check_section_codes(state, designs, &sections)?;
+    check_saved_clock(state)?;
+    check_saved_start(state)?;
     let story = &state.scenario.story;
     state
         .scenario
         .comms
         .validate(story.len(), |index| story[index].dwell)
-        .map_err(|fault| {
-            WorldRefusal::Unreadable(format!("{state_name}: comms display: {fault}"))
-        })?;
-    state
-        .chart
-        .validate()
-        .map_err(|fault| WorldRefusal::Unreadable(format!("{state_name}: {fault}")))?;
-    state
-        .jobs
-        .validate()
-        .map_err(|fault| WorldRefusal::Unreadable(format!("{state_name}: {fault}")))?;
-    state
-        .postings
-        .validate(state.clock.play_seconds)
-        .map_err(|fault| WorldRefusal::Unreadable(format!("{state_name}: {fault}")))?;
-    state
-        .station_visits
-        .validate(state.clock.play_seconds)
-        .and_then(|()| check_saved_visits(&state))
-        .and_then(|()| check_saved_assignments(&state))
-        .and_then(|()| check_saved_ledgers(&state))
-        .and_then(|()| check_saved_ledger_catalogs(&state, items, recipes))
-        .and_then(|()| check_saved_refurbishment(&state, designs, items))
-        .map_err(|fault| WorldRefusal::Unreadable(format!("{state_name}: {fault}")))?;
-    state
-        .relations
-        .validate(state.clock.play_seconds)
-        .map_err(|fault| WorldRefusal::Unreadable(format!("{state_name}: {fault}")))?;
+        .map_err(|fault| format!("comms display: {fault}"))?;
+    state.chart.validate()?;
+    state.jobs.validate()?;
+    state.postings.validate(state.clock.play_seconds)?;
+    state.station_visits.validate(state.clock.play_seconds)?;
+    check_saved_visits(state)?;
+    check_saved_assignments(state)?;
+    check_saved_ledgers(state)?;
+    check_saved_ledger_catalogs(state, items, recipes)?;
+    check_saved_refurbishment(state, designs, items)?;
+    state.relations.validate(state.clock.play_seconds)?;
     // `read_header` refused a role the catalog does not hold.
-    let goal_steps = roles
-        .get_role(&header.role)
-        .map_or(0, |role| role.goal.steps.len());
-    state
-        .goal
-        .validate(goal_steps, state.clock.play_seconds)
-        .map_err(|fault| WorldRefusal::Unreadable(format!("{state_name}: {fault}")))?;
+    let role = roles.get_role(&header.role);
+    let goal_steps = role.map_or(&[][..], |role| &role.goal.steps);
+    state.goal.validate(
+        goal_steps.iter().map(|step| &step.id),
+        state.clock.play_seconds,
+    )?;
     state
         .encounters
-        .validate(encounters, state.clock.play_seconds)
-        .and_then(|()| check_saved_encounters(&state))
-        .map_err(|fault| WorldRefusal::Unreadable(format!("{state_name}: {fault}")))?;
-    check_saved_fleet(&state)
-        .map_err(|fault| WorldRefusal::Unreadable(format!("{state_name}: {fault}")))?;
-    check_saved_controls(&state)
-        .map_err(|fault| WorldRefusal::Unreadable(format!("{state_name}: {fault}")))?;
-    check_saved_items(&state, items)
-        .map_err(|fault| WorldRefusal::Unreadable(format!("{state_name}: {fault}")))?;
-    // `read_header` refused a role the catalog does not hold.
-    let grants = roles
-        .get_role(&header.role)
-        .map_or(&[][..], |role| &role.research_grants);
-    check_saved_research(&state, research, grants)
-        .map_err(|fault| WorldRefusal::Unreadable(format!("{state_name}: {fault}")))?;
-    check_saved_stock(&state, items)
-        .map_err(|fault| WorldRefusal::Unreadable(format!("{state_name}: {fault}")))?;
-    check_saved_rcs(&state, designs)
-        .map_err(|fault| WorldRefusal::Unreadable(format!("{state_name}: {fault}")))?;
+        .validate(encounters, state.clock.play_seconds)?;
+    check_saved_encounters(state)?;
+    check_saved_fleet(state)?;
+    check_saved_controls(state)?;
+    check_saved_items(state, items)?;
+    check_saved_looks(state, styles)?;
+    check_saved_asteroids(state, asteroids)?;
+    let grants = role.map_or(&[][..], |role| &role.research_grants);
+    check_saved_research(state, research, grants)?;
+    check_saved_stock(state, items)?;
+    check_saved_rcs(state, designs)?;
     // `check_saved_research` refused a player research the tree rejects.
     let aboard = ship_recipes(recipes, research, &state.research.held());
-    check_saved_jobs(&state, designs, recipes, &aboard, consumables)
-        .map_err(|fault| WorldRefusal::Unreadable(format!("{state_name}: {fault}")))?;
-    interface::validate_interface_designs(&state.interface, items, recipes, research)
-        .map_err(|fault| WorldRefusal::Unreadable(format!("{state_name}: {fault}")))?;
-    if !scenarios.ids.contains(&state.scenario.scenario_id) {
-        return Err(WorldRefusal::Scenario {
-            saved: state.scenario.scenario_id.clone(),
-        });
-    }
-    check_saved_global_once(&state, &scenarios.global_once)
-        .map_err(|fault| WorldRefusal::Unreadable(format!("{state_name}: {fault}")))?;
-    Ok(state)
+    check_saved_jobs(state, designs, recipes, &aboard, consumables)?;
+    references::check_saved_job_designs(state, jobs)?;
+    references::check_saved_music(state, music)?;
+    interface::validate_interface_designs(&state.interface, items, recipes, research)?;
+    let Some(scenario_once) = scenarios.scenarios.get(&state.scenario.scenario_id) else {
+        return Err(ReadFault::Scenario(state.scenario.scenario_id.clone()));
+    };
+    check_saved_spent_handlers(state, scenario_once, &scenarios.global_once)
 }
 
-/// A saved run lists a global handler as spent only by the index of a `once`
-/// handler in the loaded `.nova` global handler list. The catalog digest pins
-/// that list, so a miss is a corrupt save, never content to migrate.
-fn check_saved_global_once(
+/// A saved run lists a spent handler by its authored `once` id: a scenario
+/// handler by a `once` id of the saved scenario, a global handler by a `once`
+/// id in the loaded `.nova` global handlers. A miss is a handler the loaded
+/// content no longer has, so the run's progress cannot be placed: the save
+/// is refused and left as it is, never rewritten.
+fn check_saved_spent_handlers(
     state: &WorldSaveState,
-    global_once: &BTreeSet<usize>,
-) -> Result<(), String> {
-    match state
-        .scenario
+    scenario_once: &BTreeSet<HandlerDesignId>,
+    global_once: &BTreeSet<HandlerDesignId>,
+) -> Result<(), ReadFault> {
+    let saved = &state.scenario;
+    if let Some(id) = saved
+        .spent_handlers
+        .iter()
+        .find(|id| !scenario_once.contains(*id))
+    {
+        return Err(UnresolvedReference::new(
+            SavedReferenceType::ScenarioHandler,
+            id,
+            format!("the spent handlers of scenario '{}'", saved.scenario_id),
+        )
+        .into());
+    }
+    match saved
         .spent_global_handlers
         .iter()
-        .find(|index| !global_once.contains(index))
+        .find(|id| !global_once.contains(*id))
     {
-        Some(index) => Err(format!(
-            "spent global handler {index} is not a `once` handler in the loaded `.nova` global handlers"
-        )),
+        Some(id) => Err(UnresolvedReference::new(
+            SavedReferenceType::GlobalHandler,
+            id,
+            "the spent global handlers",
+        )
+        .into()),
         None => Ok(()),
     }
 }
@@ -1394,7 +1382,7 @@ fn check_saved_ledger_catalogs(
     state: &WorldSaveState,
     items: &GameItems,
     recipes: &GameRecipes,
-) -> Result<(), String> {
+) -> Result<(), ReadFault> {
     for (station, ledger) in state.ledgers.iter() {
         let remembered = ledger
             .markets
@@ -1418,14 +1406,17 @@ fn check_saved_ledger_catalogs(
             .chain(mined)
             .find(|item| items.get(item).is_none())
         {
-            return Err(format!(
-                "the ledger of '{station}' names the item '{item}', which is not in the catalog"
-            ));
+            return Err(UnresolvedReference::new(
+                SavedReferenceType::Item,
+                item,
+                format!("the ledger of '{station}'"),
+            )
+            .into());
         }
         if ledger.slots.is_empty() {
-            return Err(format!(
+            return Err(ReadFault::Invalid(format!(
                 "the ledger of '{station}' runs no production slot; a ledger runs at least one"
-            ));
+            )));
         }
         if let Some(recipe) = ledger
             .slots
@@ -1433,10 +1424,12 @@ fn check_saved_ledger_catalogs(
             .filter_map(|slot| slot.make.as_ref())
             .find(|id| recipes.get(id).is_none())
         {
-            return Err(format!(
-                "the ledger of '{station}' makes the recipe '{recipe}', which is not in the \
-                 catalog"
-            ));
+            return Err(UnresolvedReference::new(
+                SavedReferenceType::Recipe,
+                recipe,
+                format!("the ledger of '{station}'"),
+            )
+            .into());
         }
     }
     Ok(())
@@ -1544,38 +1537,34 @@ fn check_saved_clock(state: &WorldSaveState) -> Result<(), String> {
 /// pickup notice's. A save checks before it
 /// writes; Load checks after the header's catalog digest has matched. A
 /// changed or missing mod normally fails at that earlier digest check.
-fn check_saved_items(state: &WorldSaveState, items: &GameItems) -> Result<(), String> {
+fn check_saved_items(state: &WorldSaveState, items: &GameItems) -> Result<(), ReadFault> {
     let unknown = |mut ids: &mut dyn Iterator<Item = &ItemDesignId>| {
         Iterator::find(&mut ids, |item| items.get(item).is_none()).cloned()
     };
+    let refuse = |item: ItemDesignId, holder: String| {
+        Err(UnresolvedReference::new(SavedReferenceType::Item, item, holder).into())
+    };
     if let Some((id, ship)) = state.player.controlled_ship() {
         if let Some(item) = unknown(&mut ship.item_ids()) {
-            return Err(format!(
-                "unknown item '{item}' held by the player ship '{id}'"
-            ));
+            return refuse(item, format!("the player ship '{id}'"));
         }
     }
     if let Some(item) = unknown(&mut state.player.controls.item_ids()) {
-        return Err(format!(
-            "unknown item '{item}' named by the player's hull strip"
-        ));
+        return refuse(item, "the player's hull strip".to_string());
     }
     for escort in &state.player.fleet {
         if let Some(item) = unknown(&mut escort.ship.item_ids()) {
-            return Err(format!(
-                "unknown item '{item}' held by the escort '{}'",
-                escort.id.0
-            ));
+            return refuse(item, format!("the escort '{}'", escort.id.0));
         }
     }
     if let Some(item) = unknown(&mut state.chart.item_ids()) {
-        return Err(format!("unknown item '{item}' named by the chart"));
+        return refuse(item, "the chart".to_string());
     }
     if let Some(item) = unknown(&mut state.jobs.item_ids()) {
-        return Err(format!("unknown item '{item}' named by a held job"));
+        return refuse(item, "a held job".to_string());
     }
     if let Some(item) = unknown(&mut state.postings.item_ids()) {
-        return Err(format!("unknown item '{item}' named by a posted offer"));
+        return refuse(item, "a posted offer".to_string());
     }
     let mut pickup_items = state
         .player
@@ -1588,7 +1577,7 @@ fn check_saved_items(state: &WorldSaveState, items: &GameItems) -> Result<(), St
             shown::SavedNoticeLineType::Text { .. } => None,
         });
     if let Some(item) = unknown(&mut pickup_items) {
-        return Err(format!("unknown item '{item}' named by a pickup notice"));
+        return refuse(item, "a pickup notice".to_string());
     }
     for (coord, record) in state.sectors.iter() {
         for body in record.each_body() {
@@ -1612,7 +1601,136 @@ fn check_saved_items(state: &WorldSaveState, items: &GameItems) -> Result<(), St
                 }
                 (None, _) => format!("a body in sector {coord}"),
             };
-            return Err(format!("unknown item '{item}' held by {owner}"));
+            return refuse(item, owner);
+        }
+    }
+    Ok(())
+}
+
+/// Every saved rock, in every visited cell, is a `.nova` asteroid `asteroids`
+/// declares, and shades as that design's kind. The design is required: it
+/// names the engine `OnAsteroidMined` handlers that set the rock's yield, and
+/// mining reads a design no handler names as barren. So Load refuses a design
+/// the current content lacks before anything thaws, rather than let a rock
+/// that once yielded ore open barren. A known design that no handler names
+/// stays a valid barren rock. Only the read path checks: a live rock took its
+/// design from linted content or the checked rock defaults.
+fn check_saved_asteroids(
+    state: &WorldSaveState,
+    asteroids: &KnownAsteroidDesigns,
+) -> Result<(), ReadFault> {
+    for (coord, record) in state.sectors.iter() {
+        for body in record.each_body() {
+            let FrozenBodyType::Asteroid(rock) = body.body() else {
+                continue;
+            };
+            let owner = || {
+                body.id().map_or_else(
+                    || format!("a rock in sector {coord}"),
+                    |id| format!("the rock '{id}'"),
+                )
+            };
+            let design = rock.design();
+            match asteroids.kind(design) {
+                None => {
+                    return Err(UnresolvedReference::new(
+                        SavedReferenceType::AsteroidDesign,
+                        design.as_str(),
+                        owner(),
+                    )
+                    .into());
+                }
+                Some(kind) if kind != rock.kind() => {
+                    return Err(ReadFault::Invalid(format!(
+                        "{} shades as kind '{}', but its asteroid '{}' is kind '{}'",
+                        owner(),
+                        rock.kind(),
+                        design.as_str(),
+                        kind
+                    )));
+                }
+                Some(_) => {}
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Every style and faction palette a saved hull, wreck fragment or
+/// transient wears is in `styles`, in every saved cell: the player ship, its
+/// escorts, ships, stations with their docked visitors and parked hulls,
+/// wreck fragments, shed fixtures and detached pieces. A skin resolves its
+/// look by these ids and panics on a miss (`ShipStyle::resolve`), so Load
+/// refuses a look the current content lacks before anything thaws, rather
+/// than when its cell later streams in. Only the read path checks: a live
+/// hull resolved its look against the same loaded styles as it spawned.
+fn check_saved_looks(state: &WorldSaveState, styles: &GameStyles) -> Result<(), ReadFault> {
+    let missing = |style: Option<&String>, palette: Option<&ShipPaletteConfig>| {
+        if let Some(style) = style.filter(|style| styles.get_style(style).is_none()) {
+            return Some((SavedReferenceType::Style, style.clone()));
+        }
+        palette
+            .filter(|palette| styles.get_palette(&palette.id).is_none())
+            .map(|palette| (SavedReferenceType::FactionPalette, palette.id.to_string()))
+    };
+    let hull =
+        |ship: &FrozenShip| missing(ship.look().style.as_ref(), ship.look().palette.as_ref());
+    let worn = |look: &ShipStyle| missing(look.style.as_ref(), look.palette.as_ref());
+    let refuse = |owner: String, (family, id): (SavedReferenceType, String)| {
+        Err(UnresolvedReference::new(family, id, owner).into())
+    };
+    if let Some((id, ship)) = state.player.controlled_ship() {
+        if let Some(look) = hull(ship) {
+            return refuse(format!("the player ship '{id}'"), look);
+        }
+    }
+    for escort in &state.player.fleet {
+        if let Some(look) = hull(&escort.ship) {
+            return refuse(format!("the escort '{}'", escort.id.0), look);
+        }
+    }
+    for (coord, record) in state.sectors.iter() {
+        for body in record.each_body() {
+            let owner = || {
+                body.id().map_or_else(
+                    || format!("a body in sector {coord}"),
+                    |id| format!("'{id}'"),
+                )
+            };
+            let found = match body.body() {
+                FrozenBodyType::Ship(ship) => hull(ship).map(|look| (owner(), look)),
+                FrozenBodyType::Station(station, _) => hull(station.ship())
+                    .map(|look| (owner(), look))
+                    .or_else(|| {
+                        station.parked().iter().find_map(|parked| {
+                            hull(parked.ship())
+                                .map(|look| (format!("the parked hull '{}'", parked.id()), look))
+                        })
+                    }),
+                FrozenBodyType::WreckFragment(fragment) => {
+                    fragment.style().and_then(worn).map(|look| (owner(), look))
+                }
+                FrozenBodyType::Asteroid(_)
+                | FrozenBodyType::PendingShip { .. }
+                | FrozenBodyType::PendingStation { .. }
+                | FrozenBodyType::Canister(_)
+                | FrozenBodyType::OreDrop(_) => None,
+            };
+            if let Some((owner, look)) = found {
+                return refuse(owner, look);
+            }
+        }
+    }
+    for (index, transient) in state.transients.iter().enumerate() {
+        let look = match &transient.body {
+            FrozenTransientType::ShedFixture(shed) => worn(&shed.style),
+            FrozenTransientType::DetachedPiece(piece) => worn(piece.style()),
+            FrozenTransientType::Round(_)
+            | FrozenTransientType::Torpedo(_)
+            | FrozenTransientType::RockChunk(_) => None,
+        };
+        if let Some(look) = look {
+            return refuse(format!("transient {index}"), look);
         }
     }
     Ok(())
@@ -1676,30 +1794,40 @@ pub(crate) fn check_saved_research(
     Ok(())
 }
 
-/// Every saved hold is within its cap: the player's and every ledger ship's
-/// stock weighs at most its hull capacity, and a ledger station's hull the
-/// same and its storage at most its own cap. Runs after [`check_saved_items`],
-/// so every stacked id has a mass. A save checks before it writes; Load
-/// checks on open, as a thaw would otherwise spawn a hold the game never
-/// lets a ship take.
+/// Saved inventory, storage, loose and ejection canisters, and remembered
+/// markets keep stock even above an admission cap. Stock needs known items,
+/// positive counts and a total that fits in `u64`.
 fn check_saved_stock(state: &WorldSaveState, items: &GameItems) -> Result<(), String> {
-    let mass_g = |stacks: &mut dyn Iterator<Item = (&ItemDesignId, u32)>| -> u64 {
-        stacks
-            .map(|(item, count)| items.design(item).stack_mass_g(count))
-            .sum()
-    };
-    let check_hold = |ship: &FrozenShip, owner: &str| -> Result<(), String> {
-        let hold = ship.inventory();
-        let held = mass_g(&mut hold.stacks());
-        let capacity = u64::from(hold.capacity_g());
-        if held > capacity {
-            return Err(format!(
-                "{owner} holds {} in a hold of {}",
-                kg_text(held),
-                kg_text(capacity)
-            ));
+    let check_stacks = |stacks: &mut dyn Iterator<Item = (&ItemDesignId, u32)>,
+                        owner: &str|
+     -> Result<(), String> {
+        let mut total_g = 0u64;
+        for (item, count) in stacks {
+            if count == 0 {
+                return Err(format!("{owner} holds a zero count of '{item}'"));
+            }
+            let design = items
+                .get(item)
+                .ok_or_else(|| format!("unknown item '{item}' held by {owner}"))?;
+            total_g = total_g
+                .checked_add(design.stack_mass_g(count))
+                .ok_or_else(|| format!("{owner} has stock mass that exceeds u64 grams"))?;
         }
         Ok(())
+    };
+    let check_ejection =
+        |canisters: &mut dyn Iterator<Item = &CargoCanister>, owner: &str| -> Result<(), String> {
+            for canister in canisters {
+                check_stacks(
+                    &mut canister.stacks(),
+                    &format!("an ejection canister on {owner}"),
+                )?;
+            }
+            Ok(())
+        };
+    let check_hold = |ship: &FrozenShip, owner: &str| {
+        check_stacks(&mut ship.inventory().stacks(), owner)?;
+        check_ejection(&mut ship.ejection_canisters(), owner)
     };
     if let Some((id, ship)) = state.player.controlled_ship() {
         check_hold(ship, &format!("the player ship '{id}'"))?;
@@ -1707,7 +1835,15 @@ fn check_saved_stock(state: &WorldSaveState, items: &GameItems) -> Result<(), St
     for escort in &state.player.fleet {
         check_hold(&escort.ship, &format!("the escort '{}'", escort.id.0))?;
     }
-    for (_, record) in state.sectors.iter() {
+    for (station, ledger) in state.ledgers.iter() {
+        for (market, memory) in &ledger.markets {
+            check_stacks(
+                &mut memory.stock.iter().map(|(item, &count)| (item, count)),
+                &format!("the market '{market}' remembered by '{station}'"),
+            )?;
+        }
+    }
+    for (coord, record) in state.sectors.iter() {
         for body in record.each_body() {
             match body.body() {
                 FrozenBodyType::Ship(ship) => {
@@ -1727,25 +1863,22 @@ fn check_saved_stock(state: &WorldSaveState, items: &GameItems) -> Result<(), St
                             &format!("'{}' parked at '{id}'", parked.name()),
                         )?;
                     }
-                    let storage = station.storage();
-                    let held = mass_g(&mut storage.stacks());
-                    let cap = u64::from(storage.cap_g());
-                    if held > cap {
-                        return Err(format!(
-                            "'{id}' stores {} in a storage of {}",
-                            kg_text(held),
-                            kg_text(cap)
-                        ));
-                    }
+                    check_stacks(
+                        &mut station.storage().stacks(),
+                        &format!("storage at '{id}'"),
+                    )?;
                 }
-                // A wreck drop's canister may weigh more than the jettison
-                // cap (`CargoCanister::pack_wreck`), so no canister mass is
-                // a broken save.
-                FrozenBodyType::Canister(_)
-                | FrozenBodyType::Asteroid(_)
+                FrozenBodyType::Canister(canister) => check_stacks(
+                    &mut canister.contents().stacks(),
+                    &format!("the canister {}", canister.id().0),
+                )?,
+                FrozenBodyType::WreckFragment(fragment) => check_ejection(
+                    &mut fragment.ejection_canisters(),
+                    &format!("a wreck fragment in sector {coord}"),
+                )?,
+                FrozenBodyType::Asteroid(_)
                 | FrozenBodyType::PendingShip { .. }
                 | FrozenBodyType::PendingStation { .. }
-                | FrozenBodyType::WreckFragment(_)
                 | FrozenBodyType::OreDrop(_) => {}
             }
         }
@@ -1846,34 +1979,36 @@ fn check_saved_jobs(
     recipes: &GameRecipes,
     aboard: &BTreeSet<RecipeDesignId>,
     consumables: &ItemUseRules,
-) -> Result<(), String> {
-    let check = |ship: &FrozenShip, owner: &str| -> Result<(), String> {
+) -> Result<(), ReadFault> {
+    let check = |ship: &FrozenShip, owner: &str| -> Result<(), ReadFault> {
         if let Some(queue) = ship.craft_queue() {
             let faults = queue.faults(recipes, aboard);
             if !faults.is_empty() {
-                return Err(format!(
+                return Err(ReadFault::Invalid(format!(
                     "{owner} has a craft queue no session wrote: {}",
                     faults.join("; ")
-                ));
+                )));
             }
         }
         if let Some(running) = ship.consumable_effect() {
             let Some(design) = consumables.get(running.item.as_str()) else {
-                return Err(format!(
-                    "{owner} runs a consumable effect of '{}', which no consumable takes",
-                    running.item
-                ));
+                return Err(UnresolvedReference::new(
+                    SavedReferenceType::Consumable,
+                    &running.item,
+                    format!("the running effect of {owner}"),
+                )
+                .into());
             };
             let duration = design.duration_secs;
             if !running.elapsed_secs.is_finite()
                 || running.elapsed_secs < 0.0
                 || running.elapsed_secs >= duration
             {
-                return Err(format!(
+                return Err(ReadFault::Invalid(format!(
                     "{owner} runs a consumable effect of '{}' at {} s of {duration} s, which no \
                      session wrote",
                     running.item, running.elapsed_secs
-                ));
+                )));
             }
         }
         if let Some(queue) = ship.craft_queue() {
@@ -1886,11 +2021,11 @@ fn check_saved_jobs(
                     .iter()
                     .any(|job| job.section == *label && job.work == SavedRepairWorkType::Rebuild);
                 if !rebuild {
-                    return Err(format!(
+                    return Err(ReadFault::Invalid(format!(
                         "{owner} has craft step {} labeled for section '{label}', which has no \
                          rebuild job",
                         step.id
-                    ));
+                    )));
                 }
             }
         }
@@ -1898,21 +2033,21 @@ fn check_saved_jobs(
             return Ok(());
         }
         let ids = design_section_ids(ship.design(), designs)
-            .map_err(|fault| format!("{owner} names a {fault}"))?;
+            .map_err(|fault| ReadFault::Invalid(format!("{owner} names a {fault}")))?;
         let mut seen = BTreeSet::new();
         for job in ship.repair_jobs() {
             let section = job.section.as_str();
             let code = &job.code;
             if !ids.iter().any(|id| id == section) {
-                return Err(format!(
+                return Err(ReadFault::Invalid(format!(
                     "{owner} runs repair job {code} on section '{section}', which its design \
                      lacks"
-                ));
+                )));
             }
             if !seen.insert(section) {
-                return Err(format!(
+                return Err(ReadFault::Invalid(format!(
                     "{owner} runs two repair jobs on section '{section}'"
-                ));
+                )));
             }
             match &job.work {
                 SavedRepairWorkType::Plates {
@@ -1921,27 +2056,27 @@ fn check_saved_jobs(
                     elapsed_secs,
                 } => {
                     if !ship.has_section(section) {
-                        return Err(format!(
+                        return Err(ReadFault::Invalid(format!(
                             "{owner} runs repair job {code} on section '{section}', which it lost"
-                        ));
+                        )));
                     }
                     if *queued == 0 || spent >= queued {
-                        return Err(format!(
+                        return Err(ReadFault::Invalid(format!(
                             "{owner} runs plate job {code} at {spent} of {queued} plates"
-                        ));
+                        )));
                     }
                     if !elapsed_secs.is_finite() || *elapsed_secs < 0.0 {
-                        return Err(format!(
+                        return Err(ReadFault::Invalid(format!(
                             "{owner} runs repair job {code} with invalid elapsed time {elapsed_secs} s"
-                        ));
+                        )));
                     }
                 }
                 SavedRepairWorkType::Rebuild => {
                     if ship.has_section(section) {
-                        return Err(format!(
+                        return Err(ReadFault::Invalid(format!(
                             "{owner} runs rebuild job {code} on section '{section}', which it \
                              kept"
-                        ));
+                        )));
                     }
                 }
             }
@@ -1952,19 +2087,19 @@ fn check_saved_jobs(
                 || call.elapsed_secs > RESCUE_SECS
                 || !call.spawn.get().is_finite()
             {
-                return Err(format!(
+                return Err(ReadFault::Invalid(format!(
                     "{owner} carries a rescue call at {} s to {:?}, which no session wrote",
                     call.elapsed_secs,
                     call.spawn.get()
-                ));
+                )));
             }
             for rebuild in &call.chain {
                 if !ids.contains(&rebuild.section) {
-                    return Err(format!(
+                    return Err(ReadFault::Invalid(format!(
                         "{owner} carries a rescue call rebuilding section '{}', which its \
                          design lacks",
                         rebuild.section
-                    ));
+                    )));
                 }
             }
         }
@@ -2384,12 +2519,79 @@ fn check_saved_ids(state: &WorldSaveState) -> Result<(), SavedIdFault> {
     Ok(())
 }
 
-/// Write `state` and then `header` into `folder`, and remove the state the
-/// previous generation wrote.
+/// Occupancy and survival are checked by `check_saved_ids`. Check the kind
+/// against the design thaw uses, including docks outside the live window.
+fn check_saved_dock_ports(
+    state: &WorldSaveState,
+    designs: &GameShipDesigns,
+    sections: &GameSections,
+) -> Result<(), String> {
+    for (coord, record) in state.sectors.iter() {
+        for body in record.bodies() {
+            let FrozenBodyType::Station(station, docked) = body.body() else {
+                continue;
+            };
+            let visitors = docked.iter().filter_map(|visitor| {
+                // The intrinsic check has already refused any other kind.
+                let FrozenBodyType::Ship(ship) = visitor.body().body() else {
+                    return None;
+                };
+                let dock = visitor.dock();
+                Some((
+                    visitor.body().id().unwrap_or("<no id>"),
+                    ship.as_ref(),
+                    dock.ship_port(),
+                    dock.station_port(),
+                ))
+            });
+            let parked = station.parked().iter().filter_map(|parked| {
+                let FrozenParkedBerthType::Docked(dock) = parked.berth() else {
+                    return None;
+                };
+                Some((
+                    parked.name(),
+                    parked.ship(),
+                    dock.hull_port(),
+                    dock.station_port(),
+                ))
+            });
+            let mut berths = visitors.chain(parked).peekable();
+            if berths.peek().is_none() {
+                continue;
+            }
+            let station_id = body.id().unwrap_or("<no id>");
+            let station_design = resolve_ship_design(station.ship().design(), designs, sections);
+            for (id, ship, ship_port, station_port) in berths {
+                let ship_design = resolve_ship_design(ship.design(), designs, sections);
+                for (owner, port, (design, faults)) in [
+                    (id, ship_port, &ship_design),
+                    (station_id, station_port, &station_design),
+                ] {
+                    let reason = match design.sections.iter().find(|section| section.id == port.0) {
+                        Some(section) if matches!(section.config.kind, SectionKind::Docking(_)) => {
+                            continue;
+                        }
+                        Some(_) => "is not a docking port".to_string(),
+                        None if faults.is_empty() => "is absent from its design".to_string(),
+                        None => format!("does not resolve in its design: {faults:?}"),
+                    };
+                    return Err(format!(
+                        "sector {coord}: dock between '{id}' and '{station_id}': section '{}' of \
+                         '{owner}' {reason}",
+                        port.0
+                    ));
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Write `state` and then `header` into the locked `folder`, then clean up
+/// saves and temp files the header does not name.
 ///
-/// Run off the main thread: it encodes and syncs the whole world. On an error
-/// the files of the last good save are unchanged. A leftover previous state
-/// is not an error: the next [`open_world`] removes it.
+/// Run off the main thread: it encodes and syncs the whole world. A failure
+/// before publishing the new header leaves the previous pair committed.
 ///
 /// # Panics
 ///
@@ -2412,15 +2614,7 @@ pub fn write_world(
         .map_err(|e| format!("cannot write {state_name}: {e}"))?;
     write_atomic(&folder.path.join(HEADER_FILE), header_ron.as_bytes())
         .map_err(|e| format!("cannot write {HEADER_FILE}: {e}"))?;
-    if let Some(previous) = state.generation.checked_sub(1) {
-        let previous = folder.path.join(state_file(previous));
-        match std::fs::remove_file(&previous) {
-            Err(e) if e.kind() != ErrorKind::NotFound => {
-                warn!("write_world: cannot remove {}: {e}", previous.display());
-            }
-            _ => {}
-        }
-    }
+    sweep_orphans(&folder.path, &state_name);
     Ok(())
 }
 
@@ -2849,20 +3043,23 @@ fn state_file(generation: u64) -> String {
 fn sweep_orphans(path: &Path, kept: &str) {
     let Ok(entries) = std::fs::read_dir(path) else {
         warn!(
-            "open_world: cannot read {} to remove old saves",
+            "write_world: cannot read {} to remove old saves",
             path.display()
         );
         return;
     };
     for entry in entries.flatten() {
         let name = entry.file_name().to_string_lossy().into_owned();
-        let state = name.starts_with("state.") && name.ends_with(".ron") && name != kept;
-        let temp = name.starts_with('.') && name.ends_with(".tmp");
-        if !(state || temp) {
+        if name == kept
+            || name == HEADER_FILE
+            || name == LOCK_FILE
+            || !is_save_file(&name)
+            || !entry.file_type().is_ok_and(|kind| kind.is_file())
+        {
             continue;
         }
         if let Err(e) = std::fs::remove_file(entry.path()) {
-            warn!("open_world: cannot remove {}: {e}", entry.path().display());
+            warn!("write_world: cannot remove {}: {e}", entry.path().display());
         }
     }
 }

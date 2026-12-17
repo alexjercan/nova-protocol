@@ -1075,10 +1075,12 @@ fn goal_app() -> (App, Entity) {
         title: "A kill list".to_string(),
         steps: vec![
             GoalStep {
+                id: "bounties".into(),
                 line: GoalLine::new("Bounties handed in", 3, 3),
                 reward_cr: 3_000,
             },
             GoalStep {
+                id: "station".into(),
                 line: GoalLine::new("Stations owned", 0, 1),
                 reward_cr: 10_000,
             },
@@ -1121,7 +1123,7 @@ fn the_goal_hand_in_pays_from_anywhere_with_cause_goal_reward_and_the_payout_cue
         app.world().get::<ShipCredits>(player),
         Some(&ShipCredits(2_000))
     );
-    assert!(app.world().resource::<GoalRecord>().paid_at.is_empty());
+    assert!(app.world().resource::<GoalRecord>().paid.is_empty());
     assert_eq!(
         take_cues(&mut app),
         [UiSfx::EditorDeny],
@@ -1147,7 +1149,13 @@ fn the_goal_hand_in_pays_from_anywhere_with_cause_goal_reward_and_the_payout_cue
         ),
         "the reward is one credit change, caused by the goal"
     );
-    assert_eq!(app.world().resource::<GoalRecord>().paid_at, vec![120.0]);
+    assert_eq!(
+        app.world().resource::<GoalRecord>().paid,
+        vec![GoalPaidStep {
+            step: "bounties".into(),
+            at: 120.0
+        }]
+    );
     assert_eq!(
         app.world().resource::<HeardHandIns>().0,
         vec![GoalStepHandedIn {
@@ -1174,7 +1182,13 @@ fn the_goal_hand_in_pays_from_anywhere_with_cause_goal_reward_and_the_payout_cue
         app.world().get::<ShipCredits>(player),
         Some(&ShipCredits(5_000))
     );
-    assert_eq!(app.world().resource::<GoalRecord>().paid_at, vec![120.0]);
+    assert_eq!(
+        app.world().resource::<GoalRecord>().paid,
+        vec![GoalPaidStep {
+            step: "bounties".into(),
+            at: 120.0
+        }]
+    );
     assert_eq!(app.world().resource::<HeardHandIns>().0.len(), 1);
 }
 
@@ -1188,17 +1202,26 @@ fn the_goal_section_reads_paid_current_and_later_steps() {
         title: "A kill list".to_string(),
         steps: vec![
             GoalStep {
+                id: "bounties".into(),
                 line: GoalLine::new("Bounties handed in", 3, 3),
                 reward_cr: 3_000,
             },
             GoalStep {
+                id: "station".into(),
                 line: GoalLine::new("Stations owned", stations, 1),
                 reward_cr: 10_000,
             },
         ],
     };
     let record = |paid_at: Vec<f64>| GoalRecord {
-        paid_at,
+        paid: ["bounties", "station"]
+            .into_iter()
+            .zip(paid_at)
+            .map(|(step, at)| GoalPaidStep {
+                step: step.into(),
+                at,
+            })
+            .collect(),
         hulls_taken: 0,
     };
     let view = |progress: &GoalProgress, record: &GoalRecord| {

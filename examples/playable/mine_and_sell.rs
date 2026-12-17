@@ -216,7 +216,7 @@ fn load_scene(mut commands: Commands, game_assets: Res<GameAssets>, ships: Res<G
             label: None,
             position: None,
             name: EventConfig::OnStart,
-            once: false,
+            once: None,
             filters: vec![],
             actions: [
                 vec![player, rock, trader],
@@ -427,7 +427,7 @@ mod walk {
     fn record_proof(world: &mut World) {
         let items = world.resource::<GameItems>().clone();
         let now = world.resource::<Time<Virtual>>().elapsed_secs_f64();
-        let seen: Vec<(Entity, u32, u32)> = world
+        let seen: Vec<(Entity, u32, u64)> = world
             .query::<(Entity, &CargoCanister)>()
             .iter(world)
             .map(|(entity, canister)| (entity, ore_in(canister), canister.total_mass_g(&items)))
@@ -435,7 +435,7 @@ mod walk {
         for (entity, ore, mass) in seen {
             assert_eq!(
                 mass,
-                ore * items.design(&ORE.into()).mass_g,
+                u64::from(ore * items.design(&ORE.into()).mass_g),
                 "mine_and_sell: a canister's mass is not its ore's"
             );
             let mut proof = world.resource_mut::<FlowProof>();
@@ -638,7 +638,7 @@ mod walk {
         );
         assert_eq!(
             hold.used_g(&items),
-            picked * items.design(&ore_id).mass_g,
+            u64::from(picked * items.design(&ore_id).mass_g),
             "the hold's mass is the picked-up ore's"
         );
         assert_eq!(credits(world, PLAYER_ID), PLAYER_CREDITS);
@@ -655,7 +655,7 @@ mod walk {
         assert_eq!(check_ledger(world, "after the Sell"), collected);
         let items = world.resource::<GameItems>().clone();
         let ore_id = ORE.into();
-        let price = u32::try_from(items.design(&ore_id).traded_price().sell_cr(collected))
+        let price = u32::try_from(items.design(&ore_id).reference_price().sell_cr(collected))
             .expect("mine_and_sell: the sale fits a u32 balance");
         let own = inventory(world, PLAYER_ID);
         let partner = inventory(world, TRADER_ID);

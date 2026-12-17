@@ -101,10 +101,7 @@ fn stock_within(capacity_g: u64, items: &GameItems) -> ShipInventoryStock {
         (ItemCategoryType::Food, 20),
         (ItemCategoryType::Parts, 10),
     ] {
-        for item in items
-            .iter()
-            .filter(|item| item.category == category && item.is_traded())
-        {
+        for item in items.iter().filter(|item| item.category == category) {
             let id = item.id.clone();
             let fits = free_g / u64::from(item.mass_g.max(1));
             let count = u32::try_from(fits.min(u64::from(wanted))).unwrap_or(wanted);

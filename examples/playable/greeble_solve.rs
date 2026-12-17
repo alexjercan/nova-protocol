@@ -216,7 +216,7 @@ fn load_scenario(
             label: None,
             position: None,
             name: EventConfig::OnStart,
-            once: false,
+            once: None,
             filters: vec![],
             actions: std::iter::once(hull).chain(rig).collect(),
         }],

@@ -210,7 +210,7 @@ pub(crate) fn menu_waystation(
             label: None,
             position: None,
             name: EventConfig::OnStart,
-            once: false,
+            once: None,
             filters: vec![],
             actions: objects
                 .into_iter()
@@ -242,7 +242,7 @@ pub(crate) fn menu_waystation(
             label: None,
             position: None,
             name: EventConfig::OnTimerEnd,
-            once: false,
+            once: None,
             filters: vec![EventFilterConfig::Timer(TimerFilterConfig {
                 key: TIMER_ROTATE.to_string(),
             })],

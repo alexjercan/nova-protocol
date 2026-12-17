@@ -140,7 +140,7 @@ fn nav_approach(game_assets: &GameAssets, ships: &GameShipDesigns) -> ScenarioCo
             label: None,
             position: None,
             name: EventConfig::OnStart,
-            once: false,
+            once: None,
             filters: vec![],
             // The photo rig is authored content rather than an example-side
             // observer swap: scale 1.0 around the origin reproduces the kit's

@@ -19,11 +19,11 @@ use nova_gameplay::prelude::{
     SpentGlobalHandlers, StationVisits,
 };
 use nova_scenario::prelude::{
-    spaceship_scenario_object, CurrentScenario, GameShipDesigns, GameStartRoles, GeneratedMarks,
-    InterfaceFeatureType, MusicDirector, MusicHits, NovaEventWorld, OpenWorldSession,
-    OwnedHullIdAllocator, RockDesigns, RoleGoal, RoleGoalStep, ScenarioConfig, ScenarioMusic,
-    ScenarioWorldType, SpaceshipConfig, SpentHandlers, StartKit, StartRole,
-    StartRoleDifficultyType,
+    spaceship_scenario_object, AsteroidDesignId, AsteroidKindId, CurrentScenario, GameShipDesigns,
+    GameStartRoles, GeneratedMarks, InterfaceFeatureType, KnownAsteroidDesigns, MusicDirector,
+    MusicHits, NovaEventWorld, OpenWorldSession, OwnedHullIdAllocator, RockDesigns, RoleGoal,
+    RoleGoalStep, ScenarioConfig, ScenarioMusic, ScenarioWorldType, SpaceshipConfig, SpentHandlers,
+    StartKit, StartRole, StartRoleDifficultyType,
 };
 use nova_ship::prelude::{
     targeting_state, BurnPush, ChaseCameraPlugin, ChaseZoom, RcsBudget, ShipStyleConfig,
@@ -126,6 +126,17 @@ pub fn fixture_rocks() -> RockDesigns {
     .expect("each fixture design names its own kind")
 }
 
+/// The `.nova` asteroids behind [`fixture_rocks`]: each base rock design
+/// with its own kind.
+pub fn fixture_asteroids() -> KnownAsteroidDesigns {
+    KnownAsteroidDesigns::new(["rock", "metal", "ice", "carbon"].map(|kind| {
+        (
+            AsteroidDesignId(format!("base/{kind}")),
+            AsteroidKindId::from(kind),
+        )
+    }))
+}
+
 /// A small, explicit cargo catalog for the generated-world fixture.
 pub fn fixture_cargo() -> GameCargoTables {
     use nova_gameplay::prelude::{CargoDesign, CargoItemEntry};
@@ -225,10 +236,12 @@ pub fn fixture_roles() -> GameStartRoles {
             title: "A goal".to_string(),
             steps: vec![
                 RoleGoalStep {
+                    id: "bounties".into(),
                     job: "base/raider_bounty".into(),
                     count: 6,
                 },
                 RoleGoalStep {
+                    id: "station".into(),
                     job: "base/first_station".into(),
                     count: 1,
                 },
@@ -453,7 +466,9 @@ pub fn arm_save_fixture(world: &mut World) -> Entity {
     // The catalog the save names a prototype hull by; the fixture ship is
     // inline, so the save names it by the ship.
     world.init_resource::<GameShipDesigns>();
-    // The music a save keeps: the director and the deck the game adds.
+    // The music a save keeps: the director, the deck the game adds, and the
+    // track catalog a Load checks the director's tracks against.
+    world.init_resource::<nova_scenario::prelude::GameMusicTracks>();
     world.init_resource::<MusicDirector>();
     world.init_resource::<ScenarioMusic>();
     world.init_resource::<MusicHits>();

@@ -1337,7 +1337,7 @@ mod tests {
     }
 
     #[test]
-    fn speed_chip_reads_only_its_ship_and_uses_the_refurbishment_remainder() {
+    fn speed_chip_reads_only_its_ship_and_fills_by_the_accepted_refurbishment_total() {
         use nova_gameplay::prelude::{RefurbishmentDock, RefurbishmentFit};
 
         let mut world = World::new();
@@ -1346,8 +1346,10 @@ mod tests {
             systems: Default::default(),
             parts: [("base/Frame".into(), 10)].into(),
         };
+        // Accepted at a slower rate than the current 30 s quote.
         let fresh = RefurbishmentJob {
-            remaining: fit.seconds(),
+            total: 40.0,
+            remaining: 40.0,
             fit,
             dock: RefurbishmentDock {
                 payer: "player".into(),
@@ -1377,7 +1379,7 @@ mod tests {
         assert_eq!(read(&mut world), None);
 
         world.entity_mut(ship).insert(RefurbishmentJob {
-            remaining: fresh.fit.seconds() * 0.25,
+            remaining: 10.0,
             ..fresh
         });
         assert_eq!(read(&mut world), Some(ShipJobIcon { ring: 0.75, ..icon }));

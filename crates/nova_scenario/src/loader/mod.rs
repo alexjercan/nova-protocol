@@ -111,10 +111,8 @@ pub struct GlobalEventHandlers(pub Vec<GlobalEventHandler>);
 /// One dispatched global handler.
 #[derive(Clone, Debug)]
 pub struct GlobalEventHandler {
-    /// Its index in the compiled `.nova` global handler list, the key a
-    /// spent `once` handler is saved under.
-    pub index: usize,
-    /// The handler, lowered with the scenario lowering.
+    /// The handler, lowered with the scenario lowering. A `once` handler's
+    /// id is the key its spent record is saved under.
     pub config: ScenarioEventConfig,
 }
 
@@ -615,13 +613,6 @@ impl ScenarioConfig {
     }
 }
 
-/// `skip_serializing_if` predicate for a `bool` that defaults to false: omit it
-/// from the serialized RON when it is false so unflagged scenarios stay clean.
-#[cfg(feature = "serde")]
-fn is_false(b: &bool) -> bool {
-    !*b
-}
-
 /// `skip_serializing_if` predicate for [`ScenarioConfig::role`]: a chapter is
 /// the default, so an ordinary scenario writes no `role` field at all.
 #[cfg(feature = "serde")]
@@ -673,18 +664,23 @@ pub struct ScenarioEventConfig {
     pub position: Option<Vec2>,
     /// The name of the event to listen for
     pub name: EventConfig,
-    /// Retire this handler the first time its filters pass.
+    /// `Some` retires this handler the first time its filters pass, under
+    /// this authored id; `None` runs it every time.
     ///
     /// The engine holds the "we have already done this" fact so content does
     /// not have to. Without it a beat that can only happen once still needs a
     /// latch variable of its own, a filter reading it and an action writing
     /// it - three lines of ceremony per beat, none of them about the game -
     /// and the handler is walked every frame for the rest of the scenario
-    /// anyway.
-    ///
-    /// Defaulted, so a file written before it existed parses unchanged.
-    #[cfg_attr(feature = "serde", serde(default, skip_serializing_if = "is_false"))]
-    pub once: bool,
+    /// anyway. A save records a spent handler by this id, so it is a local
+    /// name unique among the scenario's handlers (lint, then load, refuse a
+    /// duplicate), and other handlers can be inserted or reordered without
+    /// changing which handler it names.
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "Option::is_none")
+    )]
+    pub once: Option<HandlerDesignId>,
     /// Filters to apply to the event
     #[cfg_attr(
         feature = "serde",
@@ -706,7 +702,7 @@ impl ScenarioEventConfig {
     /// the config cannot be honoured by one and quietly dropped by the other.
     pub fn build_handler(&self) -> EventHandler<NovaEventWorld> {
         let mut handler = EventHandler::<NovaEventWorld>::from(self.name);
-        handler.set_once(self.once);
+        handler.set_once(self.once.is_some());
         for filter in &self.filters {
             handler.add_filter(filter.clone());
         }
@@ -999,7 +995,7 @@ mod tests {
             label: None,
             position: Some(Vec2::new(40.0, 60.0)),
             name: EventConfig::OnStart,
-            once: false,
+            once: None,
             filters: vec![],
             actions: vec![],
         };
@@ -1127,7 +1123,7 @@ mod tests {
                 label: None,
                 position: None,
                 name: EventConfig::OnStart,
-                once: false,
+                once: None,
                 filters: vec![],
                 actions: vec![
                     EventActionConfig::SpawnScenarioObject(ScenarioObjectConfig {

@@ -51,7 +51,7 @@ use nova_scenario::prelude::{
 };
 
 use crate::{
-    frozen::{FrozenSector, PreparedFrozenBody},
+    frozen::{FrozenBody, FrozenSector, PreparedFrozenBody},
     SectorCoord, SectorFault, SectorGenerationInput, SectorGenerator, WorldConfig,
 };
 
@@ -704,11 +704,6 @@ pub fn validate_manifest(
     if !position_is_finite(centre) {
         return Err(SectorFault::InvalidGeometry { id: coord.slug() });
     }
-    let refuse = |id: &GeneratedBodyId, field: &'static str, value: String| SectorFault::Manifest {
-        id: id.to_string(),
-        field,
-        value,
-    };
 
     if manifest.coord != coord {
         return Err(SectorFault::Manifest {
@@ -792,79 +787,12 @@ pub fn validate_manifest(
     }
     for planet in &manifest.planets {
         own(&planet.id)?;
-        if planet.name.trim().is_empty() {
-            return Err(refuse(&planet.id, "name", format!("{:?}", planet.name)));
-        }
-        planet
-            .config
-            .validate()
-            .map_err(|fault| refuse(&planet.id, fault.field, fault.value))?;
-        let clearance = planet.config.body_radius();
-        if !clearance.get().is_finite() || clearance.get() <= 0.0 {
-            return Err(SectorFault::InvalidGeometry {
-                id: planet.id.to_string(),
-            });
-        }
+        let clearance = check_sector_planet(planet)?;
         stand_inside(input, &mut standing, &planet.id, planet.position, clearance)?;
     }
     for ship in &manifest.ships {
         own(&ship.id)?;
-        let spawn = &ship.spawn;
-        if !spawn.initial_velocity.is_finite() {
-            return Err(refuse(
-                &ship.id,
-                "initial_velocity",
-                format!("{:?}", spawn.initial_velocity.get()),
-            ));
-        }
-        if !ship.rotation.is_finite()
-            || (ship.rotation.length() - 1.0).abs() > ROTATION_LENGTH_TOLERANCE
-        {
-            return Err(SectorFault::InvalidGeometry {
-                id: ship.id.to_string(),
-            });
-        }
-        let clearance = ship.clearance.get();
-        if !clearance.is_finite() || clearance <= 0.0 {
-            return Err(SectorFault::InvalidGeometry {
-                id: ship.id.to_string(),
-            });
-        }
-        if ship.clearance > SECTOR_SHIP_CLEARANCE_MAX {
-            return Err(refuse(
-                &ship.id,
-                "clearance",
-                format!(
-                    "{clearance} m, above the {} m maximum",
-                    SECTOR_SHIP_CLEARANCE_MAX.get()
-                ),
-            ));
-        }
-        let design = match &spawn.design {
-            ShipDesignSource::Inline(design) => design,
-            ShipDesignSource::Prototype { id, .. } => {
-                return Err(refuse(
-                    &ship.id,
-                    "design",
-                    format!("the catalog design '{id}', not an inline design"),
-                ));
-            }
-        };
-        check_ship_design(design).map_err(|value| refuse(&ship.id, "design", value))?;
-        if spawn.allegiance.is_none() {
-            return Err(refuse(
-                &ship.id,
-                "allegiance",
-                "none; a generated ship states its side".to_string(),
-            ));
-        }
-        check_ship_controller(ship.condition, &spawn.controller)
-            .map_err(|value| refuse(&ship.id, "controller", value))?;
-        check_market(
-            ship.condition == SectorShipConditionType::Intact,
-            ship.market.as_ref(),
-        )
-        .map_err(|value| refuse(&ship.id, "market", value))?;
+        check_sector_ship(ship)?;
         stand_inside(
             input,
             &mut standing,
@@ -886,50 +814,7 @@ pub fn validate_manifest(
                 ),
             ));
         }
-        let spawn = &station.spawn;
-        if !spawn.initial_velocity.is_finite() {
-            return Err(refuse(
-                &station.id,
-                "initial_velocity",
-                format!("{:?}", spawn.initial_velocity.get()),
-            ));
-        }
-        if !station.rotation.is_finite()
-            || (station.rotation.length() - 1.0).abs() > ROTATION_LENGTH_TOLERANCE
-        {
-            return Err(SectorFault::InvalidGeometry {
-                id: station.id.to_string(),
-            });
-        }
-        let clearance = station.clearance.get();
-        if !clearance.is_finite() || clearance <= 0.0 {
-            return Err(SectorFault::InvalidGeometry {
-                id: station.id.to_string(),
-            });
-        }
-        if station.clearance > SECTOR_STATION_CLEARANCE_MAX {
-            return Err(refuse(
-                &station.id,
-                "clearance",
-                format!(
-                    "{clearance} m, above the {} m maximum",
-                    SECTOR_STATION_CLEARANCE_MAX.get()
-                ),
-            ));
-        }
-        let design = match &spawn.design {
-            StationDesignSource::Inline(design) => design,
-            StationDesignSource::Prototype(id) => {
-                return Err(refuse(
-                    &station.id,
-                    "design",
-                    format!("the catalog design '{id}', not an inline design"),
-                ));
-            }
-        };
-        check_ship_design(&design.hull).map_err(|value| refuse(&station.id, "design", value))?;
-        check_market(!station.is_dead(), station.market.as_ref())
-            .map_err(|value| refuse(&station.id, "market", value))?;
+        check_sector_station(station)?;
         stand_inside(
             input,
             &mut standing,
@@ -960,6 +845,156 @@ pub fn validate_manifest(
         ships,
         stations,
     })
+}
+
+/// The [`SectorFault::Manifest`] that names `field` of the body `id`.
+fn refuse(id: &GeneratedBodyId, field: &'static str, value: String) -> SectorFault {
+    SectorFault::Manifest {
+        id: id.to_string(),
+        field,
+        value,
+    }
+}
+
+/// Refuse a planet that is wrong on its own: a blank name, a config
+/// [`PlanetConfig::validate`] refuses, or no finite positive body radius.
+/// Returns that radius, the clearance the planet stands inside its cell
+/// with. Its cell, id and overlap are checked against the whole manifest
+/// in [`validate_manifest`].
+fn check_sector_planet(planet: &SectorPlanet) -> Result<Meters, SectorFault> {
+    if planet.name.trim().is_empty() {
+        return Err(refuse(&planet.id, "name", format!("{:?}", planet.name)));
+    }
+    planet
+        .config
+        .validate()
+        .map_err(|fault| refuse(&planet.id, fault.field, fault.value))?;
+    let clearance = planet.config.body_radius();
+    if !clearance.get().is_finite() || clearance.get() <= 0.0 {
+        return Err(SectorFault::InvalidGeometry {
+            id: planet.id.to_string(),
+        });
+    }
+    Ok(clearance)
+}
+
+/// Refuse a ship that is wrong on its own: a non-finite initial velocity,
+/// a rotation that is not a finite unit quaternion, a clearance that is not
+/// positive or is above [`SECTOR_SHIP_CLEARANCE_MAX`], a catalog design or
+/// one [`check_ship_design`] refuses, no side, a controller
+/// [`check_ship_controller`] refuses, or a market [`check_market`] refuses.
+/// Its cell, id, overlap and assignment are checked against the whole
+/// manifest in [`validate_manifest`].
+fn check_sector_ship(ship: &SectorShip) -> Result<(), SectorFault> {
+    let spawn = &ship.spawn;
+    if !spawn.initial_velocity.is_finite() {
+        return Err(refuse(
+            &ship.id,
+            "initial_velocity",
+            format!("{:?}", spawn.initial_velocity.get()),
+        ));
+    }
+    if !ship.rotation.is_finite()
+        || (ship.rotation.length() - 1.0).abs() > ROTATION_LENGTH_TOLERANCE
+    {
+        return Err(SectorFault::InvalidGeometry {
+            id: ship.id.to_string(),
+        });
+    }
+    let clearance = ship.clearance.get();
+    if !clearance.is_finite() || clearance <= 0.0 {
+        return Err(SectorFault::InvalidGeometry {
+            id: ship.id.to_string(),
+        });
+    }
+    if ship.clearance > SECTOR_SHIP_CLEARANCE_MAX {
+        return Err(refuse(
+            &ship.id,
+            "clearance",
+            format!(
+                "{clearance} m, above the {} m maximum",
+                SECTOR_SHIP_CLEARANCE_MAX.get()
+            ),
+        ));
+    }
+    let design = match &spawn.design {
+        ShipDesignSource::Inline(design) => design,
+        ShipDesignSource::Prototype { id, .. } => {
+            return Err(refuse(
+                &ship.id,
+                "design",
+                format!("the catalog design '{id}', not an inline design"),
+            ));
+        }
+    };
+    check_ship_design(design).map_err(|value| refuse(&ship.id, "design", value))?;
+    if spawn.allegiance.is_none() {
+        return Err(refuse(
+            &ship.id,
+            "allegiance",
+            "none; a generated ship states its side".to_string(),
+        ));
+    }
+    check_ship_controller(ship.condition, &spawn.controller)
+        .map_err(|value| refuse(&ship.id, "controller", value))?;
+    check_market(
+        ship.condition == SectorShipConditionType::Intact,
+        ship.market.as_ref(),
+    )
+    .map_err(|value| refuse(&ship.id, "market", value))
+}
+
+/// Refuse a station that is wrong on its own: a non-finite initial
+/// velocity, a rotation that is not a finite unit quaternion, a clearance
+/// that is not positive or is above [`SECTOR_STATION_CLEARANCE_MAX`], a
+/// catalog design or a hull [`check_ship_design`] refuses, or a market
+/// [`check_market`] refuses. Its cell, id, cluster stem and overlap are
+/// checked against the whole manifest in [`validate_manifest`].
+fn check_sector_station(station: &SectorStation) -> Result<(), SectorFault> {
+    let spawn = &station.spawn;
+    if !spawn.initial_velocity.is_finite() {
+        return Err(refuse(
+            &station.id,
+            "initial_velocity",
+            format!("{:?}", spawn.initial_velocity.get()),
+        ));
+    }
+    if !station.rotation.is_finite()
+        || (station.rotation.length() - 1.0).abs() > ROTATION_LENGTH_TOLERANCE
+    {
+        return Err(SectorFault::InvalidGeometry {
+            id: station.id.to_string(),
+        });
+    }
+    let clearance = station.clearance.get();
+    if !clearance.is_finite() || clearance <= 0.0 {
+        return Err(SectorFault::InvalidGeometry {
+            id: station.id.to_string(),
+        });
+    }
+    if station.clearance > SECTOR_STATION_CLEARANCE_MAX {
+        return Err(refuse(
+            &station.id,
+            "clearance",
+            format!(
+                "{clearance} m, above the {} m maximum",
+                SECTOR_STATION_CLEARANCE_MAX.get()
+            ),
+        ));
+    }
+    let design = match &spawn.design {
+        StationDesignSource::Inline(design) => design,
+        StationDesignSource::Prototype(id) => {
+            return Err(refuse(
+                &station.id,
+                "design",
+                format!("the catalog design '{id}', not an inline design"),
+            ));
+        }
+    };
+    check_ship_design(&design.hull).map_err(|value| refuse(&station.id, "design", value))?;
+    check_market(!station.is_dead(), station.market.as_ref())
+        .map_err(|value| refuse(&station.id, "market", value))
 }
 
 /// Why a ship's station assignment is wrong: a derelict works for nobody,
@@ -1239,6 +1274,12 @@ pub fn prepare_sector<G: SectorGenerator>(
 /// frozen rock is prepared from
 /// its record: its pristine geometry, and for a carved one the surface its
 /// field meshes to.
+///
+/// # Errors
+///
+/// Whatever [`generate_sector`] refuses, and [`SectorFault::DuplicateId`]
+/// for an arrival, or a ship docked in one, under the id of a body the
+/// description places.
 pub(crate) fn prepare_cell<G: SectorGenerator>(
     config: WorldConfig<G>,
     coord: SectorCoord,
@@ -1246,6 +1287,23 @@ pub(crate) fn prepare_cell<G: SectorGenerator>(
 ) -> Result<PreparedSector, SectorFault> {
     let _job = info_span!("nova_world::prepare_sector", cell = %coord).entered();
     let description = generate_sector(&config, coord)?;
+    // Nothing mints an id in a cell before its first generation, so an
+    // arrival under a generated id is a fault; spawning both would stand
+    // two bodies one id names.
+    if let Some(arrivals) = record.as_deref().filter(|record| !record.is_visited()) {
+        let generated: BTreeSet<String> = description
+            .object_ids()
+            .iter()
+            .map(ToString::to_string)
+            .collect();
+        if let Some(id) = arrivals
+            .each_body()
+            .filter_map(FrozenBody::id)
+            .find(|id| generated.contains(*id))
+        {
+            return Err(SectorFault::DuplicateId { id: id.to_string() });
+        }
+    }
     let SectorDescription {
         coord,
         cluster_types,

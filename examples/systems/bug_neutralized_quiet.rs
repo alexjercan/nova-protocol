@@ -330,7 +330,7 @@ fn range_scenario(game_assets: &GameAssets, sections: &GameSections) -> Scenario
         label: None,
         position: None,
         name: EventConfig::OnNeutralized,
-        once: false,
+        once: None,
         filters: vec![EventFilterConfig::Entity(EntityFilterConfig {
             id: Some(RAIDER_ID.to_string()),
             type_name: None,

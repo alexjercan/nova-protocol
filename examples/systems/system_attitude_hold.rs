@@ -332,7 +332,7 @@ fn attitude_rig(
             label: None,
             position: None,
             name: EventConfig::OnStart,
-            once: false,
+            once: None,
             filters: vec![],
             // The rig lights itself: the engine spawns no light, so a
             // scenario that authors none renders black.

@@ -697,8 +697,8 @@ impl GoalView {
             .iter()
             .enumerate()
             .map(|(index, step)| {
-                let state = match (record.paid_at.get(index), current) {
-                    (Some(at), _) => GoalStepStateType::Paid(*at),
+                let state = match (record.paid_at(&step.id), current) {
+                    (Some(at), _) => GoalStepStateType::Paid(at),
                     (None, Some((current, ready))) if current == index => {
                         GoalStepStateType::Current {
                             hand_in: match ready {

@@ -850,11 +850,18 @@ impl FrozenShip {
         self.state.sections.contains_key(section)
     }
 
-    /// The hold the ship froze with, as the save checks it against its
-    /// capacity.
+    /// The saved hold, with its original capacity and stack counts.
     #[must_use]
     pub fn inventory(&self) -> &ShipInventory {
         &self.state.inventory
+    }
+
+    /// Each canister waiting on one of the hull's intakes.
+    pub fn ejection_canisters(&self) -> impl Iterator<Item = &CargoCanister> {
+        self.state
+            .sections
+            .values()
+            .flat_map(FrozenSection::ejection_canisters)
     }
 
     /// The hold and the balance the ship froze with, to change: an owned

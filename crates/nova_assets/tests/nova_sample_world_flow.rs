@@ -84,7 +84,7 @@ start_role base/prospector {
   }
   goal {
     title = "Establish Operations"
-    steps = [2 x base/ore_delivery, 3 x base/outlaw_raid, 1 x base/first_station]
+    steps = [ore = 2 x base/ore_delivery, raids = 3 x base/outlaw_raid, station = 1 x base/first_station]
   }
   grants = [grant_research(base/metallurgy)]
 }
@@ -105,7 +105,7 @@ start_role base/scout {
   cargo = base/scout_kit
   goal {
     title = "Establish Operations"
-    steps = [1 x base/first_station]
+    steps = [station = 1 x base/first_station]
   }
 }
 
@@ -416,19 +416,19 @@ fn a_pure_nova_world_supplies_live_player_flow_planners() {
     let pricing = world.resource::<GamePricingConsts>();
     let plate = items.design(&plate_id);
     let ore = items.design(&ore_id);
-    assert_eq!(plate.target_price_cr, Some(39));
+    assert_eq!(plate.target_price_cr, 39);
     let market = world.get::<TraderMarket>(station).unwrap();
     let inventory = world.get::<ShipInventory>(station).unwrap();
     let stock = inventory.count(&plate_id);
     let [scarce, equilibrium, glut] =
-        [5, stock, 40].map(|stock| price(pricing, plate, &market.target, stock).unwrap().price);
+        [5, stock, 40].map(|stock| price(pricing, plate, &market.target, stock).price);
     assert!(scarce.ask_cr > equilibrium.ask_cr && equilibrium.ask_cr > glut.ask_cr);
     assert!(scarce.bid_cr > equilibrium.bid_cr && equilibrium.bid_cr > glut.bid_cr);
     for quote in [scarce, equilibrium, glut] {
         assert!(quote.bid_cr < quote.ask_cr);
     }
-    let buy = quote_bulk_buy_cr(pricing, plate, &market.target, stock, 4).unwrap();
-    let sell = quote_bulk_sell_cr(pricing, plate, &market.target, stock - 4, 4).unwrap();
+    let buy = quote_bulk_buy_cr(pricing, plate, &market.target, stock, 4);
+    let sell = quote_bulk_sell_cr(pricing, plate, &market.target, stock - 4, 4);
     assert!(
         sell < buy,
         "round trip sold for {sell} after buying for {buy}"
@@ -498,10 +498,10 @@ fn a_pure_nova_world_supplies_live_player_flow_planners() {
     assert_eq!(hull.strip_keep, None);
     assert_eq!(
         section_parts_value_cr(&hull_recipe.inputs, items),
-        plate.traded_price().buy_cr(4)
+        plate.reference_price().buy_cr(4)
     );
 
-    let quote = price(pricing, ore, &market.target, inventory.count(&ore_id)).unwrap();
+    let quote = price(pricing, ore, &market.target, inventory.count(&ore_id));
     let ask = f64::from(quote.price.ask_cr);
     let designs = app.world().resource::<GameJobDesigns>();
     let raid = designs.get(&JobDesignId::from("base/outlaw_raid")).unwrap();

@@ -313,7 +313,7 @@ fn shell_range(
             label: None,
             position: None,
             name: EventConfig::OnStart,
-            once: false,
+            once: None,
             filters: vec![],
             actions: [
                 vec![ship, consort, beacon, objective],

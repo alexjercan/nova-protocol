@@ -1444,13 +1444,13 @@ fn a_scrub_of_an_empty_optional_says_to_type_one() {
 }
 
 /// A handler is its own config: the trigger is a choice over every event name
-/// and `once` is a checkbox, and this module names neither.
+/// and `once` is its id's box, and this module names neither.
 #[test]
 fn a_handler_shows_its_trigger_as_a_choice() {
     let rows = event_rows(&EventNode {
         label: None,
         trigger: EventConfig::OnDestroyed,
-        once: true,
+        once: Some("raider_down".to_string()),
         position: None,
     });
 
@@ -1472,7 +1472,10 @@ fn a_handler_shows_its_trigger_as_a_choice() {
         "every event is offered"
     );
     assert_eq!(options[*chosen], "OnDestroyed");
-    assert_eq!(row(&rows, "Once").value, RowValue::Flag(true));
+    assert_eq!(
+        row(&rows, "Once").value,
+        RowValue::Text("raider_down".to_string())
+    );
 }
 
 /// Switching the trigger is the same unit-variant write every other choice row
@@ -1843,7 +1846,7 @@ fn named_document() -> World {
             EventNode {
                 label: None,
                 trigger: EventConfig::OnStart,
-                once: true,
+                once: Some("start".to_string()),
                 position: None,
             },
             NodeId("event_1".to_string()),

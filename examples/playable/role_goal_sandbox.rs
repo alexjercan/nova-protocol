@@ -306,20 +306,21 @@ mod goal_overlay {
         let credits =
             the_player(world).and_then(|player| world.get::<ShipCredits>(player).map(|c| c.0));
         let mut panel = world.resource_mut::<diagnostics::DiagnosticsPanel>();
+        let current = record.current(progress.steps.iter().map(|step| &step.id));
         panel.line(format!(
             "Goal: {} ({} / {} paid)",
             progress.title,
-            record.current().min(progress.steps.len()),
+            record.paid.len(),
             progress.steps.len()
         ));
         if let Some(credits) = credits {
             panel.line(format!("Balance: {credits} cr"));
         }
         for (index, step) in progress.steps.iter().enumerate() {
-            let state = match record.paid_at.get(index) {
-                Some(at) => format!("paid at {}", play_time_text(*at)),
-                None if index == record.current() && step.line.is_met() => "ready".to_string(),
-                None if index == record.current() => "current".to_string(),
+            let state = match record.paid_at(&step.id) {
+                Some(at) => format!("paid at {}", play_time_text(at)),
+                None if index == current && step.line.is_met() => "ready".to_string(),
+                None if index == current => "current".to_string(),
                 None => "later".to_string(),
             };
             panel.detail(format!(
@@ -452,7 +453,12 @@ mod smoke {
     }
 
     fn paid(world: &World) -> Vec<f64> {
-        world.resource::<GoalRecord>().paid_at.clone()
+        world
+            .resource::<GoalRecord>()
+            .paid
+            .iter()
+            .map(|paid| paid.at)
+            .collect()
     }
 
     /// Whether step `step` is the current one and its line is met.
@@ -1146,7 +1152,13 @@ mod smoke {
                 let data = assert_paid_step(world, 1);
                 let stamps = paid(world);
                 assert_eq!(
-                    world.resource::<GoalRecord>().met_at(2),
+                    world.resource::<GoalRecord>().met_at(
+                        world
+                            .resource::<GoalProgress>()
+                            .steps
+                            .iter()
+                            .map(|step| &step.id)
+                    ),
                     stamps.last().copied(),
                     "role goal sandbox: the goal is met at the second stamp"
                 );

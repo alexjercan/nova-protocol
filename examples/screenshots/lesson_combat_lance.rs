@@ -691,7 +691,7 @@ fn lance_range(
             label: None,
             position: None,
             name: EventConfig::OnStart,
-            once: false,
+            once: None,
             filters: vec![],
             // The range lights itself: the engine spawns no light, so a
             // scenario that authors none renders black. THREE DIRECTIONAL

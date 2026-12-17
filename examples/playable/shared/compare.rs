@@ -260,7 +260,7 @@ pub fn compare_stage(game_assets: &GameAssets, id: &str, name: &str) -> Scenario
             label: None,
             position: None,
             name: EventConfig::OnStart,
-            once: false,
+            once: None,
             filters: vec![],
             actions: ThreePointRig::around("photo", Meters3::ZERO, 1.0).actions(),
         }],

@@ -594,9 +594,11 @@ impl SavedControls {
             {
                 return Err("refurbishment does not match the saved dock".into());
             }
-            if !(job.remaining.is_finite()
+            // The accepted total bounds the remainder, not today's work rate.
+            if !(job.total.is_finite()
+                && job.remaining.is_finite()
                 && job.remaining > 0.0
-                && job.remaining <= job.fit.seconds())
+                && job.remaining <= job.total)
                 || job.fit.systems.is_empty()
                 || job.fit.systems.contains("")
                 || job.fit.parts.is_empty()
@@ -1333,7 +1335,8 @@ pub(super) fn live_section(
 /// [`Resolve::Refuse`] for a reference that can never resolve: an ambiguous
 /// id, a component lock on a section that is not live, a dock whose port is
 /// taken or is no live docking port, a player ship or ship partner that is
-/// docked already.
+/// docked already, or refurbishment work naming a section or part the
+/// target's design or the item catalog lacks.
 pub(crate) fn resolve_controls(
     world: &mut World,
     controls: &SavedControls,
@@ -1422,6 +1425,10 @@ pub(crate) fn resolve_controls(
                 .map_err(|reason| faults.refuse(reason))
                 .ok()
         });
+    if let Some((job, target)) = controls.refurbishment.as_ref().zip(partner) {
+        crate::refurbishment::resolve_job(world, target, job)
+            .unwrap_or_else(|reason| faults.refuse(reason));
+    }
     let strip = controls
         .strip
         .as_ref()

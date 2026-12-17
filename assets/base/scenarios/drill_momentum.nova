@@ -4,7 +4,7 @@ scenario base/drill_momentum {
   role = lesson
   cubemap = "self://textures/cubemap.png"
   world = void(interface = [map, hull, inventory])
-  on OnStart once {
+  on OnStart once start {
     spawn_scenario_object(
       base = { id = "trainer", name = "Your ship", position = (0, 0, 0), rotation = (0, 0, 0, 1) },
       kind = spaceship(
@@ -162,7 +162,7 @@ scenario base/drill_momentum {
       text = "The flight computer is switched off for this flight. You have the nose and the main drive only. Fly out to mark ALPHA.",
     )
   }
-  on OnEnter once {
+  on OnEnter once mark_alpha_reached {
     filter entity(id = "mark_alpha_gate", other_id = "trainer"),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(1))))))
     objective_complete(id = "alpha")
@@ -193,7 +193,7 @@ scenario base/drill_momentum {
       text = "Mark ALPHA reached. BRAVO is off to your right. Turn to face it first, then thrust: the drive only pushes where the nose points.",
     )
   }
-  on OnEnter once {
+  on OnEnter once mark_bravo_reached {
     filter entity(id = "mark_bravo_gate", other_id = "trainer"),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(2))))))
     objective_marker_detach(target_id = "mark_bravo")
@@ -215,13 +215,13 @@ scenario base/drill_momentum {
       ],
     )
   }
-  on OnDestroyed once {
+  on OnDestroyed once trainer_destroyed {
     filter entity(id = "trainer"),
            expression(less_than(term(factor(name("beat"))), term(factor(literal(number(90))))))
     outcome(kind = defeat, message = "Your ship was destroyed. Starting again.")
     next_scenario(scenario_id = "base/drill_momentum", linger = true)
   }
-  on OnNeutralized once {
+  on OnNeutralized once trainer_neutralized {
     filter entity(id = "trainer"),
            expression(less_than(term(factor(name("beat"))), term(factor(literal(number(90))))))
     outcome(kind = defeat, message = "Your ship was destroyed. Starting again.")

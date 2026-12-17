@@ -991,7 +991,7 @@ fn resolve_shed(world: &mut World, shed: &FrozenShedFixture) -> Result<ResolvedS
 }
 
 /// The live bodies every saved transient points at, in order, and the
-/// render resources and styles the records need.
+/// render resources the records need.
 fn resolve_all(world: &mut World) -> Result<Vec<ResolvedRefs>, Resolve> {
     type Refs = (
         Option<SavedOwner>,
@@ -1033,37 +1033,18 @@ fn resolve_all(world: &mut World) -> Result<Vec<ResolvedRefs>, Resolve> {
             }
         })
         .collect();
-    // A saved style or palette the pinned catalog does not have is invalid
-    // authoring and refuses first; a missing render resource is this game's
-    // fault.
-    let styles = world.get_resource::<GameStyles>();
-    for (index, transient) in transients.iter().enumerate() {
+    // `read_state` refused a style or palette the loaded styles lack; a game
+    // with no styles at all to dress a styled piece is this game's fault.
+    let styled = transients.iter().any(|transient| {
         let look = match &transient.body {
-            FrozenTransientType::ShedFixture(shed) => Some(&shed.style),
-            FrozenTransientType::DetachedPiece(piece) => Some(piece.style()),
-            _ => None,
+            FrozenTransientType::ShedFixture(shed) => &shed.style,
+            FrozenTransientType::DetachedPiece(piece) => piece.style(),
+            _ => return false,
         };
-        let Some(look) = look else {
-            continue;
-        };
-        if let Some(style) = &look.style {
-            if styles.and_then(|styles| styles.get_style(style)).is_none() {
-                return Err(Resolve::Refuse(format!(
-                    "transient {index} wears the style '{style}', which is not loaded"
-                )));
-            }
-        }
-        if let Some(palette) = &look.palette {
-            if styles
-                .and_then(|styles| styles.get_palette(&palette.id))
-                .is_none()
-            {
-                return Err(Resolve::Refuse(format!(
-                    "transient {index} wears the palette '{}', which is not loaded",
-                    palette.id
-                )));
-            }
-        }
+        look.style.is_some()
+    });
+    if styled {
+        needs.push(("GameStyles", world.contains_resource::<GameStyles>()));
     }
     let has = |kind: fn(&FrozenTransientType) -> bool| {
         transients.iter().any(|transient| kind(&transient.body))

@@ -404,7 +404,7 @@ fn draw_the_strip(
     if let Some(items) = items.as_deref() {
         panel.line(format!(
             "hold {:.1} / {:.1} t",
-            f64::from(hold.used_g(items)) / 1.0e6,
+            hold.used_g(items) as f64 / 1.0e6,
             f64::from(hold.capacity_g()) / 1.0e6,
         ));
     }

@@ -569,17 +569,17 @@ pub(super) fn on_load_scenario(
     commands.queue(move |world: &mut World| open_scenario_run(world, &scenario, resumed));
 }
 
-/// Spawn the scenario's handlers into `world`: one per authored event,
-/// wearing its index, plus the engine's own gate handlers, plus one per
-/// [`GlobalEventHandlers`] entry that [`SpentGlobalHandlers`] does not list,
-/// wearing its [`GlobalHandlerIndex`]. Returns how many authored handlers
-/// were skipped.
+/// Spawn the scenario's handlers into `world`: one per authored event, a
+/// `once` one wearing its [`ScenarioHandlerId`], plus the engine's own gate
+/// handlers, plus one per [`GlobalEventHandlers`] entry that
+/// [`SpentGlobalHandlers`] does not list, a `once` one wearing its
+/// [`GlobalHandlerId`]. Returns how many authored handlers were skipped.
 ///
 /// `resumed` is the spent record of a resumed run, or `None` for a fresh
 /// one. A resumed run skips the handlers it lists. `OnResume` handlers are
 /// built only for a resumed run: only a Load fires `OnResume`, so a fresh
 /// run that kept one would hold a handler the Load of its own save does not.
-/// The lint makes each one `once`, and it wears no index, so it retires on
+/// The lint makes each one `once`, and it wears no id, so it retires on
 /// the Load that fired it and is never listed as spent: the next Load needs
 /// it again.
 ///
@@ -588,10 +588,10 @@ pub(super) fn on_load_scenario(
 pub(crate) fn spawn_scenario_handlers(
     world: &mut World,
     scenario: &ScenarioConfig,
-    resumed: Option<&BTreeSet<usize>>,
+    resumed: Option<&BTreeSet<HandlerDesignId>>,
 ) -> usize {
     let mut skipped = 0;
-    for (index, event) in scenario.events.iter().enumerate() {
+    for event in &scenario.events {
         if event.name == EventConfig::OnResume {
             if resumed.is_some() {
                 world.spawn((
@@ -602,19 +602,25 @@ pub(crate) fn spawn_scenario_handlers(
             }
         // A `once` handler the save lists as spent is not rebuilt: it fired
         // in the saved run, and what it did is in the saved state.
-        } else if resumed.is_some_and(|spent| spent.contains(&index)) {
+        } else if let Some(id) = event
+            .once
+            .as_ref()
+            .filter(|id| resumed.is_some_and(|spent| spent.contains(*id)))
+        {
             debug!(
-                "spawn_scenario_handlers: handler {index} ({:?}) is spent in the save; not rebuilt",
+                "spawn_scenario_handlers: handler '{id}' ({:?}) is spent in the save; not rebuilt",
                 event.name
             );
             skipped += 1;
         } else {
-            world.spawn((
+            let mut handler = world.spawn((
                 ScenarioScopedMarker,
                 Name::new(format!("Event Handler: {:?}", event.name)),
-                ScenarioHandlerIndex(index),
                 event.build_handler(),
             ));
+            if let Some(id) = &event.once {
+                handler.insert(ScenarioHandlerId(id.clone()));
+            }
         }
         // A gated `Sequence` step is woken by a handler of its own, registered
         // up front and live for the whole run: the step it belongs to may be
@@ -637,16 +643,21 @@ pub(crate) fn spawn_scenario_handlers(
         .get_resource::<SpentGlobalHandlers>()
         .map(|spent| spent.0.clone())
         .unwrap_or_default();
-    for global in globals
-        .iter()
-        .filter(|global| !spent.contains(&global.index))
-    {
-        world.spawn((
+    for global in globals.iter().filter(|global| {
+        global
+            .config
+            .once
+            .as_ref()
+            .is_none_or(|id| !spent.contains(id))
+    }) {
+        let mut handler = world.spawn((
             ScenarioScopedMarker,
             Name::new(format!("Global Event Handler: {:?}", global.config.name)),
-            GlobalHandlerIndex(global.index),
             global.config.build_handler(),
         ));
+        if let Some(id) = &global.config.once {
+            handler.insert(GlobalHandlerId(id.clone()));
+        }
     }
     skipped
 }
@@ -692,11 +703,11 @@ pub(crate) fn open_scenario_run(
             world.remove_resource::<super::ResumedCameraShot>();
         }
     }
-    let spent: BTreeSet<usize> = saved.spent_handlers.iter().copied().collect();
+    let spent: BTreeSet<HandlerDesignId> = saved.spent_handlers.iter().cloned().collect();
     // Before the spawn, which skips the global `once` handlers the save
     // spent. Required: without the set a resume would rebuild them.
     world.resource_mut::<SpentGlobalHandlers>().0 =
-        saved.spent_global_handlers.iter().copied().collect();
+        saved.spent_global_handlers.iter().cloned().collect();
     let skipped = spawn_scenario_handlers(world, scenario, Some(&spent));
     world.resource_mut::<NovaEventWorld>().restore(&saved);
     restore_comms_display(world, crate::world::story_feed(&saved.story), &saved.comms);
@@ -1033,7 +1044,7 @@ mod tests {
             label: None,
             position: None,
             name: EventConfig::OnStart,
-            once: false,
+            once: None,
             filters: vec![],
             actions: vec![EventActionConfig::SpawnScenarioObject(
                 ScenarioObjectConfig {
@@ -1436,7 +1447,7 @@ mod tests {
                 label: None,
                 position: None,
                 name: EventConfig::OnDestroyed,
-                once: false,
+                once: None,
                 filters: vec![EventFilterConfig::Entity(EntityFilterConfig {
                     id: Some("ghost_picket".to_string()),
                     ..default()
@@ -1513,7 +1524,7 @@ mod tests {
                 label: None,
                 position: None,
                 name: EventConfig::OnStart,
-                once: true,
+                once: Some("once_1".into()),
                 filters: vec![],
                 actions: vec![EventActionConfig::SpawnScenarioObject(rock)],
             }],
@@ -1568,7 +1579,7 @@ mod tests {
                 label: None,
                 position: None,
                 name: EventConfig::OnDestroyed,
-                once: false,
+                once: None,
                 filters: vec![],
                 actions: vec![EventActionConfig::NextScenario(NextScenarioActionConfig {
                     scenario_id: "sandbox".to_string(),
@@ -2634,28 +2645,35 @@ mod tests {
             })
         }
 
-        fn once(name: EventConfig, actions: Vec<EventActionConfig>) -> ScenarioEventConfig {
+        fn once(
+            id: &str,
+            name: EventConfig,
+            actions: Vec<EventActionConfig>,
+        ) -> ScenarioEventConfig {
             ScenarioEventConfig {
-                once: true,
+                once: Some(id.into()),
                 name,
                 ..event_with(actions)
             }
         }
 
+        let objective = once(
+            "objective",
+            EventConfig::OnStart,
+            vec![EventActionConfig::Objective(ObjectiveActionConfig::new(
+                "find_the_wreck",
+                "Find the wreck",
+            ))],
+        );
+        let resume = once("resume", EventConfig::OnResume, vec![set("resumes", 1.0)]);
+        let stage = once("stage", EventConfig::OnStart, vec![set("stage", 2.0)]);
         let scenario = scenario_with(
             "resumable",
-            vec![
-                once(
-                    EventConfig::OnStart,
-                    vec![EventActionConfig::Objective(ObjectiveActionConfig::new(
-                        "find_the_wreck",
-                        "Find the wreck",
-                    ))],
-                ),
-                once(EventConfig::OnResume, vec![set("resumes", 1.0)]),
-                once(EventConfig::OnStart, vec![set("stage", 2.0)]),
-            ],
+            vec![objective.clone(), resume.clone(), stage.clone()],
         );
+        let ids = |ids: &[&str]| -> BTreeSet<HandlerDesignId> {
+            ids.iter().map(|id| (*id).into()).collect()
+        };
 
         // The saved run: a fresh open, which fires OnStart and spends both
         // OnStart handlers.
@@ -2683,11 +2701,14 @@ mod tests {
         assert_eq!(app.world().resource::<Seen>().0, vec!["onstart"]);
         assert_eq!(
             app.world().resource::<SpentHandlers>().0,
-            BTreeSet::from([0, 2]),
-            "both once OnStart handlers retired and were recorded by index"
+            ids(&["objective", "stage"]),
+            "both once OnStart handlers retired and were recorded by id"
         );
         let saved = SavedScenario::capture(&scenario, app.world(), default());
-        assert_eq!(saved.spent_handlers, vec![0, 2]);
+        assert_eq!(
+            saved.spent_handlers,
+            Vec::from_iter(ids(&["objective", "stage"]))
+        );
         assert_eq!(saved.objectives.len(), 1);
 
         // The resumed run, in a fresh process.
@@ -2696,17 +2717,17 @@ mod tests {
             let mut world = app.world_mut().resource_mut::<NovaEventWorld>();
             super::super::configure_scenario_shape(&mut world, &scenario);
         }
-        open_scenario_run(app.world_mut(), &scenario, Some(saved));
-        let rebuilt: Vec<usize> = app
+        open_scenario_run(app.world_mut(), &scenario, Some(saved.clone()));
+        let rebuilt: Vec<HandlerDesignId> = app
             .world_mut()
-            .query::<&ScenarioHandlerIndex>()
+            .query::<&ScenarioHandlerId>()
             .iter(app.world())
-            .map(|index| index.0)
+            .map(|id| id.0.clone())
             .collect();
         assert_eq!(
             rebuilt,
-            Vec::<usize>::new(),
-            "no spent handler is rebuilt, and the OnResume handler wears no index"
+            Vec::<HandlerDesignId>::new(),
+            "no spent handler is rebuilt, and the OnResume handler wears no id"
         );
         assert_eq!(
             on_resume_handlers(&mut app),
@@ -2746,21 +2767,56 @@ mod tests {
         );
         assert_eq!(
             world.resource::<SpentHandlers>().0,
-            BTreeSet::from([0, 2]),
+            ids(&["objective", "stage"]),
             "the OnResume handler retired unrecorded"
         );
         let saved_again = SavedScenario::capture(&scenario, world, default());
         assert_eq!(
             saved_again.spent_handlers,
-            vec![0, 2],
+            Vec::from_iter(ids(&["objective", "stage"])),
             "a save of the resumed run never lists OnResume as spent: the next resume needs it"
+        );
+
+        // The same save under content that inserted a new `once` handler
+        // first and reordered the rest. Index keys would now skip the new
+        // handler and rebuild `stage`; ids skip exactly the spent handlers.
+        let fresh = once("fresh", EventConfig::OnStart, vec![set("fresh", 1.0)]);
+        let edited = scenario_with("resumable", vec![fresh, stage, resume, objective]);
+        let mut app = rig();
+        {
+            let mut world = app.world_mut().resource_mut::<NovaEventWorld>();
+            super::super::configure_scenario_shape(&mut world, &edited);
+        }
+        open_scenario_run(app.world_mut(), &edited, Some(saved));
+        let rebuilt: BTreeSet<HandlerDesignId> = app
+            .world_mut()
+            .query::<&ScenarioHandlerId>()
+            .iter(app.world())
+            .map(|id| id.0.clone())
+            .collect();
+        assert_eq!(
+            rebuilt,
+            ids(&["fresh"]),
+            "only the inserted handler is built; the spent ones stay spent wherever they moved"
+        );
+        app.update();
+        app.update();
+        assert_eq!(app.world().resource::<Seen>().0, vec!["onresume"]);
+        assert_eq!(
+            app.world().resource::<NovaEventWorld>().objectives().len(),
+            1,
+            "the spent objective handler did not post a second objective"
+        );
+        assert_eq!(
+            SavedScenario::capture(&edited, app.world(), default()).spent_handlers,
+            Vec::from_iter(ids(&["objective", "stage"]))
         );
     }
 
     /// A global `once` handler is spent for one scenario run, keyed by its
-    /// index in the compiled global handler list. Two identical `once`
-    /// handlers spend apart, a handler without `once` never spends, a save
-    /// keeps what was spent and a fresh run spends nothing.
+    /// authored id. Two identical `once` handlers spend apart, a handler
+    /// without `once` never spends, a save keeps what was spent wherever the
+    /// handlers then stand, and a fresh run spends nothing.
     ///
     /// Fail-first: a loader that rebuilt every global on a Load would count
     /// `first` twice; one that kept the spent set into a fresh run would
@@ -2803,13 +2859,10 @@ mod tests {
             )
         }
 
-        // Index 0 and 2 stand for engine-run globals: the dispatcher never
-        // builds them, so the dispatched indexes are not contiguous.
-        fn global(index: usize, once: bool, key: &str) -> GlobalEventHandler {
+        fn global(once: Option<&str>, key: &str) -> GlobalEventHandler {
             GlobalEventHandler {
-                index,
                 config: ScenarioEventConfig {
-                    once,
+                    once: once.map(HandlerDesignId::from),
                     name: EventConfig::OnDestroyed,
                     ..event_with(vec![bump(key)])
                 },
@@ -2840,13 +2893,25 @@ mod tests {
             app.update();
         }
 
-        fn built(app: &mut App) -> BTreeSet<usize> {
+        /// The ids of the `once` globals built, and how many globals were
+        /// built in all.
+        fn built(app: &mut App) -> (BTreeSet<&'static str>, usize) {
             let world = app.world_mut();
-            world
-                .query::<&GlobalHandlerIndex>()
+            let ids = world
+                .query::<&GlobalHandlerId>()
                 .iter(world)
-                .map(|index| index.0)
-                .collect()
+                .map(|id| match id.0.as_str() {
+                    "test/first" => "first",
+                    "test/second" => "second",
+                    other => panic!("unexpected global {other}"),
+                })
+                .collect();
+            let all = world
+                .query::<&Name>()
+                .iter(world)
+                .filter(|name| name.as_str().starts_with("Global Event Handler"))
+                .count();
+            (ids, all)
         }
 
         fn counts(app: &App) -> [Option<f64>; 3] {
@@ -2857,14 +2922,17 @@ mod tests {
             })
         }
 
-        fn spent(app: &App) -> BTreeSet<usize> {
+        fn spent(app: &App) -> BTreeSet<HandlerDesignId> {
             app.world().resource::<SpentGlobalHandlers>().0.clone()
         }
 
+        let both: BTreeSet<HandlerDesignId> = ["test/first", "test/second"]
+            .map(HandlerDesignId::from)
+            .into();
         let globals = GlobalEventHandlers(vec![
-            global(1, true, "first"),
-            global(3, true, "second"),
-            global(4, false, "every"),
+            global(Some("test/first"), "first"),
+            global(Some("test/second"), "second"),
+            global(None, "every"),
         ]);
         let scenario = scenario_with(
             "global_once",
@@ -2877,7 +2945,7 @@ mod tests {
 
         let mut app = rig(&globals);
         open(&mut app, &scenario, None);
-        assert_eq!(built(&mut app), BTreeSet::from([1, 3, 4]));
+        assert_eq!(built(&mut app), (BTreeSet::from(["first", "second"]), 3));
         let before_firing = SavedScenario::capture(&scenario, app.world(), default());
         assert!(before_firing.spent_global_handlers.is_empty());
 
@@ -2885,8 +2953,8 @@ mod tests {
         assert_eq!(counts(&app), [Some(1.0), Some(1.0), Some(1.0)]);
         assert_eq!(
             spent(&app),
-            BTreeSet::from([1, 3]),
-            "each identical once handler spends under its own index; the non-once one never"
+            both,
+            "each identical once handler spends under its own id; the non-once one never"
         );
         destroy(&mut app);
         assert_eq!(
@@ -2895,22 +2963,25 @@ mod tests {
             "a spent handler is gone for the run; the non-once one fires again"
         );
         let after_firing = SavedScenario::capture(&scenario, app.world(), default());
-        assert_eq!(after_firing.spent_global_handlers, vec![1, 3]);
+        assert_eq!(
+            after_firing.spent_global_handlers,
+            Vec::from_iter(both.clone())
+        );
 
         // A Load of the save taken before firing builds both once handlers.
         let mut app = rig(&globals);
         open(&mut app, &scenario, Some(before_firing));
         assert!(spent(&app).is_empty());
-        assert_eq!(built(&mut app), BTreeSet::from([1, 3, 4]));
+        assert_eq!(built(&mut app), (BTreeSet::from(["first", "second"]), 3));
         destroy(&mut app);
         assert_eq!(counts(&app), [Some(1.0), Some(1.0), Some(1.0)]);
-        assert_eq!(spent(&app), BTreeSet::from([1, 3]));
+        assert_eq!(spent(&app), both);
 
         // A Load of the save taken after firing builds only the non-once one.
         let mut app = rig(&globals);
-        open(&mut app, &scenario, Some(after_firing));
-        assert_eq!(spent(&app), BTreeSet::from([1, 3]));
-        assert_eq!(built(&mut app), BTreeSet::from([4]));
+        open(&mut app, &scenario, Some(after_firing.clone()));
+        assert_eq!(spent(&app), both);
+        assert_eq!(built(&mut app), (BTreeSet::new(), 1));
         destroy(&mut app);
         assert_eq!(
             counts(&app),
@@ -2919,7 +2990,26 @@ mod tests {
         );
         assert_eq!(
             SavedScenario::capture(&scenario, app.world(), default()).spent_global_handlers,
-            vec![1, 3]
+            Vec::from_iter(both.clone())
+        );
+
+        // The same save under content that reordered the globals and
+        // inserted a repeating one first still builds only the repeating
+        // ones: the ids, not the positions, name the spent handlers.
+        let reordered = GlobalEventHandlers(vec![
+            global(None, "every"),
+            global(Some("test/second"), "second"),
+            global(None, "every"),
+            global(Some("test/first"), "first"),
+        ]);
+        let mut moved = rig(&reordered);
+        open(&mut moved, &scenario, Some(after_firing.clone()));
+        assert_eq!(built(&mut moved), (BTreeSet::new(), 2));
+        destroy(&mut moved);
+        assert_eq!(
+            counts(&moved),
+            [Some(1.0), Some(1.0), Some(4.0)],
+            "neither spent global fires again after the reorder; both repeating ones do"
         );
 
         // A fresh run of the same app spends nothing, whatever the last run
@@ -2934,10 +3024,10 @@ mod tests {
         }
         open(&mut app, &scenario, None);
         assert_eq!(spent(&app), BTreeSet::new());
-        assert_eq!(built(&mut app), BTreeSet::from([1, 3, 4]));
+        assert_eq!(built(&mut app), (BTreeSet::from(["first", "second"]), 3));
         destroy(&mut app);
         assert_eq!(counts(&app), [Some(1.0), Some(1.0), Some(1.0)]);
-        assert_eq!(spent(&app), BTreeSet::from([1, 3]));
+        assert_eq!(spent(&app), both);
     }
 
     /// A resumed run keeps what the scenario's beats set on the HUD and the
@@ -2970,7 +3060,7 @@ mod tests {
         let scenario = scenario_with(
             "held",
             vec![ScenarioEventConfig {
-                once: true,
+                once: Some("once_2".into()),
                 name: EventConfig::OnStart,
                 ..event_with(vec![EventActionConfig::Objective(
                     ObjectiveActionConfig::new("dock", "Dock at the station"),

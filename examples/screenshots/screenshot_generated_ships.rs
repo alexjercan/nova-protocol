@@ -334,7 +334,7 @@ fn build_scenario(
             label: None,
             position: None,
             name: EventConfig::OnStart,
-            once: false,
+            once: None,
             filters: vec![],
             actions,
         }],

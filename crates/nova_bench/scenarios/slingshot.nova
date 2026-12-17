@@ -306,7 +306,7 @@ scenario bench/slingshot {
       ),
     )
   }
-  on OnDefeated once {
+  on OnDefeated once courier_lost {
     filter entity(id = "player")
     outcome(kind = defeat, message = "The courier broke up before reaching the exit.")
   }

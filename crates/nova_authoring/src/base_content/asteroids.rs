@@ -117,7 +117,7 @@ pub(crate) fn mined_handlers() -> Vec<EventHandler> {
         .filter(|(_, _, ore)| ore.is_some())
         .map(|&(id, _, _)| EventHandler {
             event: "OnAsteroidMined".to_string(),
-            once: false,
+            once: None,
             label: None,
             at: None,
             filters: vec![call(

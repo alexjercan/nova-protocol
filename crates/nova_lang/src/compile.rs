@@ -150,7 +150,7 @@ fn locate_errors(errors: &mut [CompileError], source: &DeclarationSource) {
 /// Semantic compilation / lint error.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CompileError {
-    /// Machine-readable error code (e.g. `"id_collision"`, `"unpriced_stock"`).
+    /// Machine-readable error code (e.g. `"id_collision"`, `"unpriced_item"`).
     pub code: &'static str,
     /// Human-readable diagnostic message.
     pub message: String,
@@ -254,7 +254,7 @@ pub struct CompiledWorld {
     pub research_advancement: BTreeMap<SlashId, f64>,
     /// Derived visual bands for the Research UI, ordered from lowest to highest complexity.
     pub research_bands: Vec<ResearchBand>,
-    /// Resolved equilibrium anchor prices (explicit `target_price_cr` or unambiguous single-recipe derivation).
+    /// Resolved equilibrium anchor price of every item (explicit `target_price_cr` or unambiguous single-recipe derivation).
     pub anchor_prices: BTreeMap<SlashId, u64>,
     /// Repairs that make their items usable from Inventory.
     pub item_uses: ItemUseRules,
@@ -517,6 +517,9 @@ pub fn compile_world(packages: &[ModPackage]) -> Result<CompiledWorld, Vec<Compi
     // Track owner mod per (kind, id) to detect unrelated collisions loudly.
     let mut owners = NamedSources::new();
     let mut global_event_sources = Vec::new();
+    // A save records a spent global `once` handler by this id, so it is
+    // unique across every loaded mod and owned by its mod's namespace.
+    let mut global_once_ids: BTreeSet<SlashId> = BTreeSet::new();
 
     // Kinds of each id that the mod named by its namespace declares itself, in
     // any format. A declaration in a foreign namespace may only override one
@@ -677,6 +680,25 @@ pub fn compile_world(packages: &[ModPackage]) -> Result<CompiledWorld, Vec<Compi
                         }
                     }
                     Decl::GlobalEvent(h) => {
+                        if let Some(id) = &h.once {
+                            let start = errors.len();
+                            let owned = own_namespace(&pkg.id);
+                            if id.namespace() != owned || id.split().is_none() {
+                                errors.push(CompileError::new(
+                                    "global_once_id_namespace",
+                                    format!(
+                                        "global `on {}` names `once {id}`; a global handler id is `{owned}/<name>` in its mod's namespace",
+                                        h.event
+                                    ),
+                                ));
+                            } else if !global_once_ids.insert(id.clone()) {
+                                errors.push(CompileError::new(
+                                    "duplicate_handler_id",
+                                    format!("global `once` handler id `{id}` is declared twice"),
+                                ));
+                            }
+                            locate_errors(&mut errors[start..], &source(h.span));
+                        }
                         global_events.push(h.clone());
                         global_event_sources.push(source(h.span));
                     }
@@ -751,15 +773,6 @@ pub fn compile_world(packages: &[ModPackage]) -> Result<CompiledWorld, Vec<Compi
                 format!(
                     "item `{}` mass_g ({}) must be in 1..={}",
                     item.id, item.mass_g, cargo_consts.canister_max_mass_g
-                ),
-            ));
-        }
-        if item.craft_only && item.target_price_cr.is_some() {
-            errors.push(CompileError::new(
-                "craft_only_price",
-                format!(
-                    "item `{}` is `craft_only` and also sets `target_price_cr`; a craft-only item has no market price",
-                    item.id
                 ),
             ));
         }
@@ -1138,7 +1151,6 @@ pub fn compile_world(packages: &[ModPackage]) -> Result<CompiledWorld, Vec<Compi
     }
 
     // ---- 8. Validate Faction Profiles ----
-    let mut station_cargo_ids: BTreeSet<SlashId> = BTreeSet::new();
     for profile in faction_profiles.values() {
         let start = errors.len();
         // The open world names civilizations from the seed and builds their
@@ -1183,8 +1195,6 @@ pub fn compile_world(packages: &[ModPackage]) -> Result<CompiledWorld, Vec<Compi
                             profile.id
                         ),
                     ));
-                } else if role_name == "station" {
-                    station_cargo_ids.insert(c_id.clone());
                 }
             }
         }
@@ -1194,16 +1204,14 @@ pub fn compile_world(packages: &[ModPackage]) -> Result<CompiledWorld, Vec<Compi
         );
     }
 
-    // Also include station spawns in scenarios when checking stocked items
+    // A scenario's station spawn names a cargo table too.
     for scen in scenarios.values() {
         let start = errors.len();
         for h in &scen.handlers {
             for act in &h.actions {
                 if act.name == "spawn_station" {
                     if let Some(CallArgValue::SlashId(c_id)) = act.arg("cargo", 3) {
-                        if cargo_tables.contains_key(c_id) {
-                            station_cargo_ids.insert(c_id.clone());
-                        } else {
+                        if !cargo_tables.contains_key(c_id) {
                             errors.push(CompileError::new(
                                 "unknown_cargo",
                                 format!(
@@ -1261,7 +1269,18 @@ pub fn compile_world(packages: &[ModPackage]) -> Result<CompiledWorld, Vec<Compi
                 ),
             ));
         }
+        // A save records a paid step by its id, so it is unique in the goal.
+        let mut step_ids = BTreeSet::new();
         for step in &role.goal.steps {
+            if !step_ids.insert(step.id.as_str()) {
+                errors.push(CompileError::new(
+                    "duplicate_goal_step_id",
+                    format!(
+                        "start_role `{}` goal names the step `{}` twice",
+                        role.id, step.id
+                    ),
+                ));
+            }
             if step.count == 0 || step.count > u64::from(u32::MAX) {
                 errors.push(CompileError::new(
                     "invalid_goal_count",
@@ -1419,43 +1438,21 @@ pub fn compile_world(packages: &[ModPackage]) -> Result<CompiledWorld, Vec<Compi
     let item_complexity = compute_item_complexity(&items, &recipes);
     let research_bands = compute_research_bands(&research, &item_complexity, &research_depth);
 
-    // ---- 11. Derive Anchor Prices & Require Prices for Station Stock and Section Inputs ----
+    // ---- 11. Derive Anchor Prices & Require One for Every Item ----
+    // Every quote, stock value, job reward and recipe value rule reads an
+    // item's anchor, so an item that resolves none is refused here.
     let anchor_prices = compute_anchor_prices(&items, &recipes, &pricing);
-    for recipe in recipes.values().filter(|recipe| {
-        recipe
-            .outputs
-            .iter()
-            .any(|output| output.kind == RecipeOutputKind::Section)
-    }) {
-        let start = errors.len();
-        for (item, _) in &recipe.inputs {
-            if items.contains_key(item) && !anchor_prices.contains_key(item) {
-                errors.push(CompileError::new(
-                    "unpriced_section_input",
-                    format!(
-                        "section recipe `{}` uses `{item}`, which has no resolved target price",
-                        recipe.id
-                    ),
-                ));
-            }
-        }
-        locate_errors(&mut errors[start..], source("recipe", recipe.id.as_str()));
-    }
-    for c_id in &station_cargo_ids {
-        let start = errors.len();
-        if let Some(tbl) = cargo_tables.get(c_id) {
-            for entry in &tbl.body.items {
-                if !anchor_prices.contains_key(&entry.item) {
-                    errors.push(CompileError::new(
-                        "unpriced_stock",
-                        format!(
-                            "station cargo `{c_id}` lists `{}`, which has no `target_price_cr` and no unambiguous single-output recipe",
-                            entry.item
-                        ),
-                    ));
-                }
-            }
-            locate_errors(&mut errors[start..], source("cargo", c_id.as_str()));
+    for item in items.values() {
+        if !anchor_prices.contains_key(&item.id) {
+            let start = errors.len();
+            errors.push(CompileError::new(
+                "unpriced_item",
+                format!(
+                    "item `{}` has no `target_price_cr` and no unambiguous single-output recipe of priced inputs",
+                    item.id
+                ),
+            ));
+            locate_errors(&mut errors[start..], source("item", item.id.as_str()));
         }
     }
 
@@ -1725,7 +1722,7 @@ pub fn compile_item_use(
             "expected an engine OnItemUsed repair",
         )]);
     }
-    if handler.once {
+    if handler.once.is_some() {
         found.push((
             "unsupported_global_once",
             "`once` is only run for dispatched global handlers".to_string(),
@@ -1845,7 +1842,7 @@ fn global_handler_errors(
         return errors;
     }
     let runner = global_handler_runner(handler);
-    if handler.once && runner == GlobalHandlerRunnerType::Engine {
+    if handler.once.is_some() && runner == GlobalHandlerRunnerType::Engine {
         refuse(
             "unsupported_global_once",
             "`once` is only run for dispatched global handlers".to_string(),
@@ -2576,7 +2573,7 @@ fn compute_anchor_prices(
     for _ in 0..=items.len() {
         let mut changed = false;
         for item in items.values() {
-            if item.craft_only || prices.contains_key(&item.id) {
+            if prices.contains_key(&item.id) {
                 continue;
             }
             let Some(recs) = producers.get(&item.id) else {

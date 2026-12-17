@@ -27,6 +27,8 @@ use crate::prelude::*;
 /// - the goal has no step: there is nothing to hand in;
 /// - a goal step asks for a zero count: it would read met before any work;
 /// - a goal step names an unknown job definition;
+/// - a goal step's id is blank or not a local name, or two steps share
+///   one: a save records a paid step by it;
 /// - a research grant names a node `research` does not hold, names its
 ///   root, which every run holds done, or is listed twice.
 pub fn lint_start_role(
@@ -194,8 +196,26 @@ fn check_goal(
             format!("start role '{id}': goal '{}' has no step", goal.title),
         ));
     }
+    let mut ids = std::collections::BTreeSet::new();
     for (index, step) in goal.steps.iter().enumerate() {
         let number = index + 1;
+        if !super::is_local_id(step.id.as_str()) {
+            issues.push(LintIssue::error(
+                source,
+                format!(
+                    "start role '{id}': goal step {number} has the id '{}'; a step id is a local name",
+                    step.id
+                ),
+            ));
+        } else if !ids.insert(&step.id) {
+            issues.push(LintIssue::error(
+                source,
+                format!(
+                    "start role '{id}': goal step id '{}' is listed twice",
+                    step.id
+                ),
+            ));
+        }
         if step.count == 0 {
             issues.push(LintIssue::error(
                 source,
@@ -274,6 +294,7 @@ mod tests {
         RoleGoal {
             title: "A goal".into(),
             steps: vec![RoleGoalStep {
+                id: "bounties".into(),
                 job: "test/bounty".into(),
                 count,
             }],
@@ -438,5 +459,36 @@ mod tests {
         assert_eq!(issues.len(), 2);
         assert!(issues[0].message.contains("asks for 0"));
         assert!(issues[1].message.contains("unknown job 'test/bounty'"));
+    }
+
+    /// A save records a paid step by its id, so a goal refuses a step id
+    /// that two steps share, or one that is blank or not a local name.
+    #[test]
+    fn charter_step_ids_are_unique_local_names() {
+        for (ids, expected) in [
+            (
+                ["bounties", "bounties"],
+                "goal step id 'bounties' is listed twice",
+            ),
+            (["bounties", ""], "goal step 2 has the id ''"),
+            (
+                ["bounties", "test/station"],
+                "goal step 2 has the id 'test/station'",
+            ),
+        ] {
+            let mut goal = one_step_goal(3);
+            goal.steps = ids
+                .iter()
+                .map(|id| RoleGoalStep {
+                    id: (*id).into(),
+                    job: "test/bounty".into(),
+                    count: 1,
+                })
+                .collect();
+            let mut issues = Vec::new();
+            check_goal("military", &goal, "test", &mut issues, |_| true);
+            assert_eq!(issues.len(), 1, "{ids:?}: {issues:?}");
+            assert!(issues[0].message.contains(expected), "{issues:?}");
+        }
     }
 }

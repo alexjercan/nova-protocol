@@ -1428,7 +1428,7 @@ fn wake_picket(picket: &Picket) -> Vec<ScenarioEventConfig> {
             label: None,
             position: None,
             name: EventConfig::OnCombatLockStart,
-            once: false,
+            once: None,
             filters: vec![
                 EventFilterConfig::Entity(EntityFilterConfig {
                     id: Some(picket.id.to_string()),
@@ -1444,7 +1444,7 @@ fn wake_picket(picket: &Picket) -> Vec<ScenarioEventConfig> {
             label: None,
             position: None,
             name: EventConfig::OnEnter,
-            once: false,
+            once: None,
             filters: vec![
                 EventFilterConfig::Entity(EntityFilterConfig {
                     id: Some(trip_area_id(picket)),
@@ -1482,7 +1482,7 @@ fn beacon_swaps_the_sky(beacon: &SkyBeacon) -> ScenarioEventConfig {
         label: None,
         position: None,
         name: EventConfig::OnEnter,
-        once: false,
+        once: None,
         filters: vec![EventFilterConfig::Entity(EntityFilterConfig {
             id: Some(beacon.id.to_string()),
             other_id: Some(PLAYER_ID.to_string()),
@@ -1524,7 +1524,7 @@ fn range_events(
         label: None,
         position: None,
         name: EventConfig::OnStart,
-        once: false,
+        once: None,
         filters: vec![],
         // The world's own lights come through `objects` - the engine spawns
         // none, so a scenario that authors none renders black. (The editor
@@ -1628,7 +1628,7 @@ pub(crate) fn default_script(rocks: Option<&RockDesigns>) -> Vec<ScenarioEventCo
             label: None,
             position: None,
             name: EventConfig::OnStart,
-            once: false,
+            once: None,
             filters: vec![],
             actions: rocks
                 .into_iter()
@@ -1648,7 +1648,7 @@ pub(crate) fn default_script(rocks: Option<&RockDesigns>) -> Vec<ScenarioEventCo
             label: None,
             position: None,
             name: EventConfig::OnStart,
-            once: false,
+            once: None,
             filters: vec![],
             actions: vec![
                 EventActionConfig::Objective(ObjectiveActionConfig::new(
@@ -1671,7 +1671,7 @@ pub(crate) fn default_script(rocks: Option<&RockDesigns>) -> Vec<ScenarioEventCo
             label: None,
             position: None,
             name: EventConfig::OnDestroyed,
-            once: false,
+            once: None,
             filters: player(PLAYER_ID),
             actions: [EventActionConfig::DebugMessage(DebugMessageActionConfig {
                 message: "The player's spaceship was destroyed!".to_string(),
@@ -1689,7 +1689,7 @@ pub(crate) fn default_script(rocks: Option<&RockDesigns>) -> Vec<ScenarioEventCo
             label: None,
             position: None,
             name: EventConfig::OnNeutralized,
-            once: false,
+            once: None,
             filters: player(PLAYER_ID),
             actions: retry("Nothing left to fight with - you drift the range dead."),
         },
@@ -1805,7 +1805,7 @@ mod tests {
             label: None,
             position: None,
             name: EventConfig::OnStart,
-            once: true,
+            once: Some("start".into()),
             filters: Vec::new(),
             actions: vec![EventActionConfig::SpawnScenarioObject(player_ship(
                 &flown,

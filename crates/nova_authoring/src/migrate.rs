@@ -821,7 +821,7 @@ mod tests {
             cubemap: "dep://base/textures/cubemap.png",
             world: Void((interface: [Map, Hull])),
             events: [(name: OnStart, actions: [{}]),
-            (name: OnDestroyed, once: true, filters: [Entity((id: Some("hulk")))],
+            (name: OnDestroyed, once: Some("hulk_down"), filters: [Entity((id: Some("hulk")))],
             actions: [])]))"#,
             spawns.join(",")
         )
@@ -879,7 +879,7 @@ mod tests {
                     ron::to_string(&rule).expect("serialize legacy rule")
                 ),
                 r#"Item((id: "plate", name: "Plate", about: "Repair stock", category: Repair,
-                mass_g: 100, target_price_cr: Some(5), craft_only: false))"#
+                mass_g: 100, target_price_cr: 5))"#
                     .to_owned(),
             ],
         );
@@ -899,7 +899,7 @@ mod tests {
             "old-mod",
             &[
                 r#"Item((id: "kit", name: "Kit", about: "Repair stock", category: Repair,
-                mass_g: 100, target_price_cr: Some(5), craft_only: false))"#
+                mass_g: 100, target_price_cr: 5))"#
                     .to_owned(),
                 r#"Consumable((item: "kit", effect: Repair(health: 80.0, duration_secs: 10.0)))"#
                     .to_owned(),

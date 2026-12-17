@@ -18,7 +18,7 @@ start_role base/industrial {
   }
   goal {
     title = "Ore to market"
-    steps = [3 x base/ore_delivery, 1 x base/first_station]
+    steps = [role_work = 3 x base/ore_delivery, first_station = 1 x base/first_station]
   }
   grants = [grant_research(base/mining_beam)]
 }
@@ -44,7 +44,7 @@ start_role base/transport {
   }
   goal {
     title = "A freight line"
-    steps = [3 x base/freight_delivery, 1 x base/first_station]
+    steps = [role_work = 3 x base/freight_delivery, first_station = 1 x base/first_station]
   }
 }
 
@@ -68,7 +68,7 @@ start_role base/scavenger {
   }
   goal {
     title = "A salvage run"
-    steps = [3 x base/salvage_run, 1 x base/first_station]
+    steps = [role_work = 3 x base/salvage_run, first_station = 1 x base/first_station]
   }
   grants = [grant_research(base/refit_cost_1)]
 }
@@ -93,7 +93,7 @@ start_role base/bounty_hunter {
   }
   goal {
     title = "A kill list"
-    steps = [3 x base/raider_bounty, 1 x base/first_station]
+    steps = [role_work = 3 x base/raider_bounty, first_station = 1 x base/first_station]
   }
   grants = [grant_research(base/pdc_ammo)]
 }
@@ -119,7 +119,7 @@ start_role base/military {
   }
   goal {
     title = "Patrol record"
-    steps = [3 x base/patrol_escort, 1 x base/first_station]
+    steps = [role_work = 3 x base/patrol_escort, first_station = 1 x base/first_station]
   }
 }
 
@@ -143,6 +143,6 @@ start_role base/pirate {
   }
   goal {
     title = "An outlaw's name"
-    steps = [3 x base/outlaw_raid, 1 x base/first_station]
+    steps = [role_work = 3 x base/outlaw_raid, first_station = 1 x base/first_station]
   }
 }

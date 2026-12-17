@@ -90,7 +90,7 @@ job base/raid {
   weight = 0
   reward_cr = count * 500
 }
-on OnDamage once {
+on OnDamage once base/raider_collapse {
   filter entity(id = "raider"), expr(hp_fraction < 0.5)
   narrative_cue(text = "Raider hull failing.")
   destroy_ship(id = "raider")
@@ -112,7 +112,7 @@ on OnItemUsed {
   filter item(id = base/repair_kit)
   narrative_cue(text = "Kit used.")
 }
-on OnItemUsed once {
+on OnItemUsed once base/first_kit_used {
   filter item(id = base/repair_kit)
   narrative_cue(text = "First kit used.")
 }
@@ -120,7 +120,7 @@ on OnAsteroidMined {
   filter asteroid(id = base/metal_asteroid)
   narrative_cue(text = "Rock cut.")
 }
-on OnAsteroidMined once {
+on OnAsteroidMined once base/first_rock_cut {
   filter asteroid(id = base/metal_asteroid)
   narrative_cue(text = "First rock cut.")
 }
@@ -147,7 +147,7 @@ start_role frontier/convoy_guard {
   cargo = base/convoy_kit
   goal {
     title = "Clear the Belt"
-    steps = [1 x base/raid]
+    steps = [raid = 1 x base/raid]
   }
 }
 scenario frontier/belt_convoy {
@@ -156,7 +156,7 @@ scenario frontier/belt_convoy {
   role = chapter
   cubemap = "skyboxes/belt.ktx2"
   world = void(interface = [map, inventory, hull])
-  on OnStart once {
+  on OnStart once start {
     spawn_ship(id = "player", ship = frontier/mining_courier, style = base/industrial, cargo = base/convoy_kit, controller = player, pos = (0, 0, 0))
     spawn_ship(id = "raider", ship = base/courier, style = base/industrial, cargo = base/raider_hold, controller = ai(engage_delay = 6s), pos = (600, 150, -3200))
     spawn_station(id = "foundry", station = base/outpost, style = base/industrial, cargo = base/foundry_cargo, pos = (0, 0, -2400))
@@ -249,7 +249,7 @@ research base/lab_speed {
         "only the dispatched global handlers reach the scenario dispatcher"
     );
     let damage = &globals[0].config;
-    assert!(damage.once);
+    assert_eq!(damage.once, Some("base/raider_collapse".into()));
     assert!(
         matches!(
             damage.actions.as_slice(),
@@ -499,12 +499,12 @@ fn a_pure_nova_chapter_plays_on_live_entities() {
         1,
         "the once OnDamage handler fired again on the collapse"
     );
-    let damage_index = damage_handler_index(app.world());
+    let damage = HandlerDesignId::from("base/raider_collapse");
     let scenario = app.world().resource::<GameScenarios>().0[SCENARIO].clone();
     let saved = SavedScenario::capture(&scenario, app.world(), Default::default());
     assert!(
-        saved.spent_global_handlers.contains(&damage_index),
-        "the fired once OnDamage handler is not spent: {:?}",
+        saved.spent_global_handlers.contains(&damage),
+        "the fired once OnDamage handler is not spent by its id: {:?}",
         saved.spent_global_handlers
     );
     drop(app);
@@ -512,15 +512,15 @@ fn a_pure_nova_chapter_plays_on_live_entities() {
     // A Load of that save does not build the spent handler: a hull pulse on
     // a ship it matches posts no cue.
     let (_assets, mut app) = load(Some(saved));
-    let built: BTreeSet<usize> = {
+    let built: BTreeSet<HandlerDesignId> = {
         let world = app.world_mut();
         world
-            .query::<&GlobalHandlerIndex>()
+            .query::<&GlobalHandlerId>()
             .iter(world)
-            .map(|index| index.0)
+            .map(|id| id.0.clone())
             .collect()
     };
-    assert!(!built.contains(&damage_index), "{built:?}");
+    assert!(!built.contains(&damage), "{built:?}");
     let failing = cues(app.world(), "Raider hull failing.");
     app.world_mut()
         .commands()
@@ -536,20 +536,6 @@ fn a_pure_nova_chapter_plays_on_live_entities() {
         failing,
         "the spent once OnDamage handler ran after the Load"
     );
-}
-
-/// The index of the one global `OnDamage` handler in the compiled list.
-fn damage_handler_index(world: &World) -> usize {
-    let globals = &world.resource::<GameNovaWorld>().global_events;
-    let [index] = globals
-        .iter()
-        .enumerate()
-        .filter_map(|(index, handler)| (handler.event == "OnDamage").then_some(index))
-        .collect::<Vec<_>>()[..]
-    else {
-        panic!("one global OnDamage handler");
-    };
-    index
 }
 
 /// Mining pulses of the player's beam that flipped corners.
@@ -753,13 +739,13 @@ fn trade(world: &mut World, player: Entity, station: Entity) {
         .clone();
     let plate = ItemDesignId::from("base/iron_plate");
     let design = items.design(&plate);
-    assert_eq!(design.anchor_cr(), Some(39));
-    assert_eq!(items.design(&"base/steel".into()).anchor_cr(), Some(67));
+    assert_eq!(design.target_price_cr, 39);
+    assert_eq!(items.design(&"base/steel".into()).target_price_cr, 67);
     let stock = count(world, station, "base/iron_plate");
-    let quote = price(&pricing, design, &targets, stock).unwrap();
+    let quote = price(&pricing, design, &targets, stock);
     assert!(quote.price.bid_cr < quote.price.ask_cr);
-    let buy = quote_bulk_buy_cr(&pricing, design, &targets, stock, 4).unwrap();
-    let sell = quote_bulk_sell_cr(&pricing, design, &targets, stock - 4, 4).unwrap();
+    let buy = quote_bulk_buy_cr(&pricing, design, &targets, stock, 4);
+    let sell = quote_bulk_sell_cr(&pricing, design, &targets, stock - 4, 4);
     assert!(sell < buy);
     let own_cr = credits(world, player);
     let station_cr = credits(world, station);
@@ -891,8 +877,7 @@ fn charter(world: &mut World, player: Entity, station: Entity, raider: Entity) {
         world.resource::<GameItems>().design(&ore),
         &market.0,
         count(world, station, "base/iron_ore"),
-    )
-    .unwrap();
+    );
     let ask = f64::from(quote.price.ask_cr);
     let delivery = designs.get(&"base/ore_delivery".into()).unwrap();
     assert_eq!(
@@ -933,7 +918,10 @@ fn charter(world: &mut World, player: Entity, station: Entity, raider: Entity) {
         Err(GoalHandInRefusalType::NotCurrent)
     );
     assert_eq!(balance.0, before + 500);
-    assert_eq!(record.met_at(progress.steps.len()), Some(at));
+    assert_eq!(
+        record.met_at(progress.steps.iter().map(|step| &step.id)),
+        Some(at)
+    );
     world.insert_resource(record);
     world.trigger(handed_in);
 }

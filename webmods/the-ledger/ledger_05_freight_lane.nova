@@ -6,7 +6,7 @@ scenario the_ledger/ledger_05_freight_lane {
   world = void(interface = [map, hull, inventory])
   thumbnail = "self://thumbnails/ledger_05_freight_lane.png"
   watches = [{ variable = "elapsed", query = scenario(property = elapsed) }]
-  on OnStart once {
+  on OnStart once start {
     spawn_scenario_object(
       base = {
         id = "player_spaceship",
@@ -423,7 +423,7 @@ scenario the_ledger/ledger_05_freight_lane {
       seconds = 5,
     )
   }
-  on OnEnter once {
+  on OnEnter once departure {
     filter entity(id = "departure", other_id = "player_spaceship"),
            expression(equal(term(factor(name("stage"))), term(factor(literal(number(0))))))
     despawn_scenario_object(id = "departure")
@@ -640,7 +640,7 @@ scenario the_ledger/ledger_05_freight_lane {
       ],
     )
   }
-  on OnShipOrderComplete once {
+  on OnShipOrderComplete once transport_a_late_leg {
     filter ship_order(order = "a_mid")
     move_ship_to(
       order = "a_late",
@@ -649,7 +649,7 @@ scenario the_ledger/ledger_05_freight_lane {
       arrival_standoff = 80,
     )
   }
-  on OnShipOrderComplete once {
+  on OnShipOrderComplete once transport_b_late_leg {
     filter ship_order(order = "b_mid")
     move_ship_to(
       order = "b_late",
@@ -658,7 +658,7 @@ scenario the_ledger/ledger_05_freight_lane {
       arrival_standoff = 80,
     )
   }
-  on OnShipOrderComplete once {
+  on OnShipOrderComplete once transport_a_dock_leg {
     filter ship_order(order = "a_late")
     move_ship_to(
       order = "a_dock",
@@ -667,7 +667,7 @@ scenario the_ledger/ledger_05_freight_lane {
       arrival_standoff = 80,
     )
   }
-  on OnShipOrderComplete once {
+  on OnShipOrderComplete once transport_b_dock_leg {
     filter ship_order(order = "b_late")
     move_ship_to(
       order = "b_dock",
@@ -676,7 +676,7 @@ scenario the_ledger/ledger_05_freight_lane {
       arrival_standoff = 80,
     )
   }
-  on OnShipOrderComplete once {
+  on OnShipOrderComplete once transport_a_arrived {
     filter ship_order(order = "a_dock")
     variable_set(
       key = "arrived",
@@ -684,7 +684,7 @@ scenario the_ledger/ledger_05_freight_lane {
     )
     objective_marker_detach(target_id = "transport_a")
   }
-  on OnShipOrderComplete once {
+  on OnShipOrderComplete once transport_b_arrived {
     filter ship_order(order = "b_dock")
     variable_set(
       key = "arrived",
@@ -692,7 +692,7 @@ scenario the_ledger/ledger_05_freight_lane {
     )
     objective_marker_detach(target_id = "transport_b")
   }
-  on OnUpdate once {
+  on OnUpdate once convoy_arrived {
     filter expression(greater_than(term(factor(name("arrived"))), term(factor(literal(number(1)))))),
            expression(equal(term(factor(name("stage"))), term(factor(literal(number(1))))))
     timer_cancel(key = "convoy_limit")
@@ -701,28 +701,28 @@ scenario the_ledger/ledger_05_freight_lane {
     outcome(kind = victory, message = "Both transports docked.")
     next_scenario(scenario_id = "the_ledger/ledger_06_siege_line", linger = true)
   }
-  on OnTimerEnd once {
+  on OnTimerEnd once convoy_timeout {
     filter timer(key = "convoy_limit"),
            expression(equal(term(factor(name("stage"))), term(factor(literal(number(1))))))
     variable_set(key = "stage", expression = term(factor(literal(number(98)))))
     outcome(kind = defeat, message = "The convoy could not reach its berths.")
     next_scenario(scenario_id = "the_ledger/ledger_05_freight_lane", linger = true)
   }
-  on OnDefeated once {
+  on OnDefeated once transport_a_lost {
     filter entity(id = "transport_a"),
            expression(less_than(term(factor(name("stage"))), term(factor(literal(number(98))))))
     variable_set(key = "stage", expression = term(factor(literal(number(98)))))
     outcome(kind = defeat, message = "Transport 1 lost.")
     next_scenario(scenario_id = "the_ledger/ledger_05_freight_lane", linger = true)
   }
-  on OnDefeated once {
+  on OnDefeated once transport_b_lost {
     filter entity(id = "transport_b"),
            expression(less_than(term(factor(name("stage"))), term(factor(literal(number(98))))))
     variable_set(key = "stage", expression = term(factor(literal(number(98)))))
     outcome(kind = defeat, message = "Transport 2 lost.")
     next_scenario(scenario_id = "the_ledger/ledger_05_freight_lane", linger = true)
   }
-  on OnDefeated once {
+  on OnDefeated once player_lost {
     filter entity(id = "player_spaceship"),
            expression(less_than(term(factor(name("stage"))), term(factor(literal(number(98))))))
     variable_set(key = "stage", expression = term(factor(literal(number(98)))))

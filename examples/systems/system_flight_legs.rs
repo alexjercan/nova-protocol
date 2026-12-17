@@ -376,7 +376,7 @@ fn lane(game_assets: &GameAssets, subject: Subject) -> ScenarioConfig {
             label: None,
             position: None,
             name: EventConfig::OnStart,
-            once: false,
+            once: None,
             filters: vec![],
             actions: [
                 vec![well, beacon, hull],

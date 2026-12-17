@@ -293,14 +293,36 @@ pub fn lint_scenario(
     if scenario
         .events
         .iter()
-        .any(|event| event.name == EventConfig::OnResume && !event.once)
+        .any(|event| event.name == EventConfig::OnResume && event.once.is_none())
     {
         issues.push(LintIssue::error(
             id,
-            "an OnResume handler must be `once: true`: a Load fires it once, and a handler \
+            "an OnResume handler must be `once`: a Load fires it once, and a handler \
              left after it differs from the world that never exited"
                 .to_string(),
         ));
+    }
+    // A save records a spent `once` handler by its id, so the id is a local
+    // name no other handler of the scenario shares.
+    let mut once_ids = std::collections::BTreeSet::new();
+    for event in &scenario.events {
+        let Some(once) = &event.once else {
+            continue;
+        };
+        if !super::is_local_id(once.as_str()) {
+            issues.push(LintIssue::error(
+                id,
+                format!(
+                    "the {:?} handler has the `once` id '{once}'; a scenario handler id is a local name",
+                    event.name
+                ),
+            ));
+        } else if !once_ids.insert(once) {
+            issues.push(LintIssue::error(
+                id,
+                format!("two handlers share the `once` id '{once}'"),
+            ));
+        }
     }
 
     // The start role comes from the session New Game's Create and Load
@@ -3620,7 +3642,7 @@ mod tests {
             label: None,
             position: None,
             name: EventConfig::OnExit,
-            once: true,
+            once: Some("once_1".into()),
             filters: vec![EventFilterConfig::Entity(EntityFilterConfig {
                 id: Some(BOUNDS_AREA_ID.to_string()),
                 other_id: Some("player".to_string()),
@@ -3723,7 +3745,7 @@ mod tests {
                 label: None,
                 position: None,
                 name: EventConfig::OnExit,
-                once: true,
+                once: Some("once_2".into()),
                 filters: vec![EventFilterConfig::Entity(EntityFilterConfig {
                     id: Some(BOUNDS_AREA_ID.to_string()),
                     other_id: Some("player".to_string()),
@@ -3957,7 +3979,7 @@ mod tests {
             label: None,
             position: None,
             name: EventConfig::OnResume,
-            once: true,
+            once: Some("once_3".into()),
             filters: vec![],
             actions,
         }
@@ -4046,15 +4068,60 @@ mod tests {
         let mut lingering = scenario(vec![player()], vec![]);
         lingering.world = generated(None);
         lingering.events.push(ScenarioEventConfig {
-            once: false,
+            once: None,
             ..on_resume(vec![player()])
         });
         let issues = lint(&lingering);
         assert!(
             errors(&issues)
                 .iter()
-                .any(|issue| issue.message.contains("must be `once: true`")),
+                .any(|issue| issue.message.contains("must be `once`")),
             "an OnResume handler that outlives its Load is an Error: {issues:?}"
+        );
+    }
+
+    /// A save records a spent `once` handler by its id, so two handlers of a
+    /// scenario cannot share one, and the id is a local name.
+    #[test]
+    fn a_once_handler_id_shared_or_not_a_local_name_is_an_error() {
+        let lint = |scenario: &ScenarioConfig| {
+            lint_scenario(
+                scenario,
+                &sections(&["hull"]),
+                &ships(&[]),
+                &stations(&[]),
+                &known(&["test_scenario"]),
+                &nova_gameplay::test_support::test_items(),
+                &GameStyles::default(),
+                &asteroids(),
+            )
+        };
+        let once = |id: &str| ScenarioEventConfig {
+            once: Some(id.into()),
+            ..scenario(vec![], vec![]).events[0].clone()
+        };
+        for (ids, expected) in [
+            (["wake", "wake"], "two handlers share the `once` id 'wake'"),
+            (["wake", "base/wake"], "the `once` id 'base/wake'"),
+            (["wake", "1st"], "the `once` id '1st'"),
+        ] {
+            let mut doubled = scenario(vec![], vec![]);
+            doubled.events = ids.iter().map(|id| once(id)).collect();
+            let issues = lint(&doubled);
+            assert!(
+                errors(&issues)
+                    .iter()
+                    .any(|issue| issue.message.contains(expected)),
+                "{ids:?}: {issues:?}"
+            );
+        }
+        let mut distinct = scenario(vec![], vec![]);
+        distinct.events = ["wake", "debrief"].iter().map(|id| once(id)).collect();
+        assert!(
+            !lint(&distinct)
+                .iter()
+                .any(|issue| issue.message.contains("`once` id")),
+            "distinct local ids pass"
         );
     }
 
@@ -5195,7 +5262,7 @@ mod tests {
             label: None,
             position: None,
             name: EventConfig::OnDestroyed,
-            once: false,
+            once: None,
             filters: vec![],
             actions: vec![spawn_object("boss")],
         });
@@ -5976,7 +6043,7 @@ mod tests {
                 label: None,
                 position: None,
                 name: EventConfig::OnStart,
-                once: false,
+                once: None,
                 filters: vec![],
                 actions: vec![l],
             });
@@ -6864,7 +6931,7 @@ mod tests {
             label: None,
             position: None,
             name: EventConfig::OnDestroyed,
-            once: true,
+            once: Some("once_4".into()),
             filters: vec![],
             actions: vec![sequence("outro", vec![SequenceStepConfig::default()])],
         });
@@ -7001,7 +7068,7 @@ mod tests {
             label: None,
             position: None,
             name: EventConfig::OnUpdate,
-            once: true,
+            once: Some("once_5".into()),
             filters: vec![EventFilterConfig::Expression(ExpressionFilterConfig(
                 VariableConditionNode::GreaterThan(
                     Box::new(name("elapsed")),
@@ -7044,7 +7111,7 @@ mod tests {
             label: None,
             position: None,
             name: EventConfig::OnUpdate,
-            once: true,
+            once: Some("once_6".into()),
             filters: vec![
                 EventFilterConfig::Expression(ExpressionFilterConfig(
                     VariableConditionNode::Equal(Box::new(name("armed")), Box::new(number(1.0))),
@@ -7091,7 +7158,7 @@ mod tests {
             label: None,
             position: None,
             name: EventConfig::OnUpdate,
-            once: true,
+            once: Some("once_7".into()),
             filters: vec![
                 EventFilterConfig::Expression(ExpressionFilterConfig(
                     VariableConditionNode::Equal(Box::new(name("armed")), Box::new(number(1.0))),
@@ -7141,7 +7208,7 @@ mod tests {
             label: None,
             position: None,
             name: EventConfig::OnUpdate,
-            once: true,
+            once: Some("once_8".into()),
             filters: vec![EventFilterConfig::Expression(ExpressionFilterConfig(
                 VariableConditionNode::LessThan(
                     Box::new(name("crates_left")),

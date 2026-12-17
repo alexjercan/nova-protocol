@@ -2727,7 +2727,7 @@ mod tests {
             label: None,
             position: None,
             name,
-            once: false,
+            once: None,
             filters: vec![EventFilterConfig::Entity(EntityFilterConfig {
                 id: Some(id.to_string()),
                 ..default()

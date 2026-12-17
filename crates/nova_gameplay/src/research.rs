@@ -24,7 +24,7 @@ use nova_lang::{ast::Expr, expr::eval_expr};
 
 use crate::{
     crafting::prelude::{CraftSpeed, GameRecipes, RecipeDesignId},
-    inventory::prelude::{GameItems, ItemDesignId, ShipInventory},
+    inventory::prelude::{GameItems, ItemCategoryType, ItemDesignId, ShipInventory},
 };
 
 /// Glob-import surface: `use nova_gameplay::research::prelude::*`.
@@ -1700,11 +1700,15 @@ pub fn research_tree_faults(
 
     for node in tree.iter() {
         for item in node.items() {
-            if items.get(item).is_none_or(|item| item.is_traded()) {
+            // No market stocks a research pack, so one whose only producers
+            // all depend on the node itself cannot be had. Any other item
+            // may be bought; `.nova` compile judges those by cargo tables.
+            if items
+                .get(item)
+                .is_none_or(|item| item.category != ItemCategoryType::Research)
+            {
                 continue;
             }
-            // Legacy content can buy priced packs. A non-traded pack whose
-            // only producers all depend on the node itself cannot be made.
             let mut producers = recipes
                 .item_recipes()
                 .filter(|recipe| recipe.output_item() == item)

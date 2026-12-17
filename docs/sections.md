@@ -654,13 +654,16 @@ shows Refurbish alongside Strip. The item list shows the whole cost;
 a short quantity reads `have/need`. No credits change hands. The work
 takes 3 game seconds per required item unit
 (`REFURBISHMENT_SECONDS_PER_UNIT` times the summed counts): a ship's
-10-unit minimum takes 30 s, a 7-unit station repair 21 s. The quote, the countdown and a saved remainder use
-this one rule. When you start, close Inventory to let the work run on the
+10-unit minimum takes 30 s, a 7-unit station repair 21 s. Start accepts
+the quoted parts and total time (`RefurbishmentJob::total`); running work,
+its countdown, a saved remainder and Inventory keep those accepted terms,
+and only new work takes the current quote. When you start, close Inventory to let the work run on the
 play clock. The wreck stays unowned until completion. A ship needs a free
 fleet slot: while both are taken, Refurbish reads `FLEET FULL`. Cancel,
-losing materials, undocking, destruction of either hull, or a change to
-the required work stops it without spending parts or repairing the
-wreck. Stop a partial strip before you refurbish. Its yield and its
+losing accepted materials, undocking, destruction of either hull, a full
+fleet, or a hull that no longer takes the accepted fit (a section to
+replace is back, or a selected system is lost or broken) stops it without
+spending parts or repairing the wreck. A changed current quote does not. Stop a partial strip before you refurbish. Its yield and its
 prior removals stay.
 
 Refurbish restores the minimum working fit, not a factory hull. A ship
@@ -689,9 +692,12 @@ station`, as a bought one. A held job on the claimed hull keeps its
 objective, reward and hand-in; claiming does not complete it. The hull
 loses its job chip and map job mark, and job cleanup no longer removes it.
 
-Save/Load keeps the remaining work, keyed by both hulls and ports. It
-resumes unpaid only when the dock and the same plan still hold and the
-materials are present. A claimed station opens the usual owner services
+Save/Load keeps the accepted fit, parts, total and remaining time, keyed by
+both hulls and ports, and spends no parts or play time under the Load
+cover. Load refuses work whose section the target's design lacks or whose
+part the item catalog lacks. Otherwise it resumes unpaid only when the
+same dock and the accepted terms still hold, and cancels without payment
+when they do not. A claimed station opens the usual owner services
 and counts for progression. It gains no public market, stock, credits,
 or workers. Its former workers leave the assignment on their own side
 with their own holds and balances.

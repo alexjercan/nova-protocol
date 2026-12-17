@@ -459,7 +459,7 @@ pub(super) fn assembly_payments(
                     design,
                     count,
                     &ItemPriceType::AtReference(ItemTradeType::Buy),
-                    design.traded_price().buy_cr(count),
+                    design.reference_price().buy_cr(count),
                 )
             })
             .collect(),
@@ -2000,7 +2000,7 @@ mod tests {
             Some(
                 items
                     .design(&"base/Composite".into())
-                    .traded_price()
+                    .reference_price()
                     .buy_cr(1)
             )
         );
@@ -2079,7 +2079,7 @@ mod tests {
             Some(
                 items
                     .design(&"base/Composite".into())
-                    .traded_price()
+                    .reference_price()
                     .buy_cr(1)
             )
         );

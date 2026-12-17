@@ -135,7 +135,7 @@ fn cargo_canister_chip_text(items: &GameItems, canister: &CargoCanister) -> (Str
         (Some((item, count)), None) => format!("{count} {}", items.design(item).name),
         _ => "Mixed cargo".to_string(),
     };
-    (label, kg_text(u64::from(canister.total_mass_g(items))))
+    (label, kg_text(canister.total_mass_g(items)))
 }
 
 /// One row of a list chip.
@@ -708,8 +708,7 @@ mod tests {
             about: "A catalog-only item for tests.".to_string(),
             category: ItemCategoryType::Parts,
             mass_g: 5_000,
-            target_price_cr: Some(52),
-            craft_only: false,
+            target_price_cr: 52,
         };
         let catalog = GameItems::new(
             nova_gameplay::test_support::test_items()

@@ -8,7 +8,8 @@
 //!
 //! The list reads only each world's header. Each world whose header reads is
 //! then checked whole off the main thread with [`check_world`]: its state
-//! file is read and every item it holds is looked up in the loaded catalog.
+//! file is read and every content ID it names is looked up in the loaded
+//! [`SaveContent`].
 //! Until that check ends the row shows `CHECKING` and Load is greyed; a
 //! refused check marks the row `INVALID` and the details tag the refusal's
 //! kind, with the full reason in the log. Load
@@ -36,7 +37,7 @@ use nova_hud::prelude::{
     ChartSceneCell, ChartSceneMark, ChartSceneMarkType, ChartSceneView, SectorVisitType,
 };
 use nova_interface::prelude::{icon_node, InterfaceIcons};
-use nova_scenario::prelude::{GameScenarios, GameShipDesigns, GameStartRoles};
+use nova_scenario::prelude::GameStartRoles;
 use nova_sound::prelude::*;
 use nova_ui::{
     screen::{scroll_bar, scroll_column, scroll_row, scroll_viewport, EllipsisText},
@@ -50,10 +51,10 @@ use nova_ui::{
     },
 };
 use nova_world_base::prelude::{
-    check_world, delete_world, list_worlds, open_world, resume_world, RegisteredScenarios,
-    SavedChart, SavedChartMarkType, SavedObjectiveLine, WorldFolder, WorldListing, WorldLock,
-    WorldRefusal, WorldResumeRefused, WorldSaveHeader, WorldSaveSession, WorldSaveState,
-    WorldSectorFaulted,
+    check_world, delete_world, list_worlds, open_world, resume_world, SaveContent,
+    SaveContentParam, SavedChart, SavedChartMarkType, SavedObjectiveLine, WorldFolder,
+    WorldListing, WorldLock, WorldRefusal, WorldResumeRefused, WorldSaveHeader, WorldSaveSession,
+    WorldSaveState, WorldSectorFaulted,
 };
 
 use crate::{
@@ -150,30 +151,6 @@ pub(crate) struct LoadWorldRow {
 #[derive(Component)]
 pub(crate) struct LoadWorldDetails;
 
-/// The crafting catalogs a save's craft job and consumable effects are
-/// checked against.
-#[derive(SystemParam)]
-pub(crate) struct CraftCatalogs<'w> {
-    recipes: Res<'w, GameRecipes>,
-    nova: Res<'w, GameNovaWorld>,
-    encounters: Res<'w, GameEncounters>,
-    research: Res<'w, GameResearchTree>,
-}
-
-/// The scenarios and compiled `.nova` world a save's scenario run is checked
-/// against.
-#[derive(SystemParam)]
-pub(crate) struct ScenarioCatalog<'w> {
-    scenarios: Res<'w, GameScenarios>,
-    nova: Option<Res<'w, GameNovaWorld>>,
-}
-
-impl ScenarioCatalog<'_> {
-    fn registered(&self) -> RegisteredScenarios {
-        RegisteredScenarios::new(&self.scenarios, self.nova.as_deref())
-    }
-}
-
 /// The details pane's Load button.
 #[derive(Component)]
 pub(crate) struct LoadWorldButton;
@@ -182,56 +159,19 @@ pub(crate) struct LoadWorldButton;
 /// world whose header read, replacing every check still running.
 fn read_listings(
     root: &Path,
-    packs: &LoadedSectionPacks,
-    roles: &GameStartRoles,
-    items: &GameItems,
-    scenarios: &RegisteredScenarios,
-    designs: &GameShipDesigns,
-    recipes: &GameRecipes,
-    consumables: &ItemUseRules,
-    encounters: &GameEncounters,
-    research: &GameResearchTree,
+    content: SaveContent,
     checks: &mut WorldChecks,
 ) -> Result<Vec<WorldListing>, WorldRefusal> {
-    let listings = list_worlds(root, packs, roles);
-    let packs = Arc::new(packs.clone());
-    let roles = Arc::new(roles.clone());
-    let items = Arc::new(items.clone());
-    let scenarios = Arc::new(scenarios.clone());
-    let designs = Arc::new(designs.clone());
-    let recipes = Arc::new(recipes.clone());
-    let consumables = Arc::new(consumables.clone());
-    let encounters = Arc::new(encounters.clone());
-    let research = Arc::new(research.clone());
+    let listings = list_worlds(root, &content.packs, &content.roles);
+    let content = Arc::new(content);
     checks.0 = listings
         .iter()
         .flatten()
         .filter(|listing| listing.header.is_ok())
         .map(|listing| {
             let (root, slug) = (root.to_path_buf(), listing.folder.slug.clone());
-            let (packs, roles, items) =
-                (Arc::clone(&packs), Arc::clone(&roles), Arc::clone(&items));
-            let scenarios = Arc::clone(&scenarios);
-            let designs = Arc::clone(&designs);
-            let recipes = Arc::clone(&recipes);
-            let consumables = Arc::clone(&consumables);
-            let encounters = Arc::clone(&encounters);
-            let research = Arc::clone(&research);
-            let task = IoTaskPool::get().spawn(async move {
-                check_world(
-                    &root,
-                    &slug,
-                    &packs,
-                    &roles,
-                    &items,
-                    &scenarios,
-                    &designs,
-                    &recipes,
-                    &consumables,
-                    &encounters,
-                    &research,
-                )
-            });
+            let content = Arc::clone(&content);
+            let task = IoTaskPool::get().spawn(async move { check_world(&root, &slug, &content) });
             (listing.folder.slug.clone(), task)
         })
         .collect();
@@ -272,12 +212,7 @@ pub(crate) fn poll_world_checks(
 pub(crate) fn on_load_screen(
     _activate: On<Activate>,
     root: Res<WorldsRoot>,
-    packs: Res<LoadedSectionPacks>,
-    roles: Res<GameStartRoles>,
-    items: Res<GameItems>,
-    scenarios: ScenarioCatalog,
-    designs: Res<GameShipDesigns>,
-    crafting: CraftCatalogs,
+    content: SaveContentParam,
     mut checks: ResMut<WorldChecks>,
     mut listings: ResMut<WorldListings>,
     mut selected: ResMut<SelectedWorldSlug>,
@@ -285,19 +220,7 @@ pub(crate) fn on_load_screen(
     mut panel: Single<&mut Visibility, With<LoadPanel>>,
 ) {
     listings.0 = match root.0.as_deref() {
-        Some(root) => read_listings(
-            root,
-            &packs,
-            &roles,
-            &items,
-            &scenarios.registered(),
-            &designs,
-            &crafting.recipes,
-            crafting.nova.item_use_rules(),
-            &crafting.encounters,
-            &crafting.research,
-            &mut checks,
-        ),
+        Some(root) => read_listings(root, content.content(), &mut checks),
         None => Ok(Vec::new()),
     };
     selected.0 = None;
@@ -363,12 +286,7 @@ pub(crate) fn on_delete_world_confirm(
     mut commands: Commands,
     bank: Option<Res<SoundBank<UiSfx>>>,
     root: Res<WorldsRoot>,
-    packs: Res<LoadedSectionPacks>,
-    roles: Res<GameStartRoles>,
-    items: Res<GameItems>,
-    scenarios: ScenarioCatalog,
-    designs: Res<GameShipDesigns>,
-    crafting: CraftCatalogs,
+    content: SaveContentParam,
     mut checks: ResMut<WorldChecks>,
     mut step: ResMut<WorldDeleteStep>,
     mut listings: ResMut<WorldListings>,
@@ -381,19 +299,7 @@ pub(crate) fn on_delete_world_confirm(
     };
     let slug = slug.clone();
     let result = delete_world(root, &slug);
-    listings.0 = read_listings(
-        root,
-        &packs,
-        &roles,
-        &items,
-        &scenarios.registered(),
-        &designs,
-        &crafting.recipes,
-        crafting.nova.item_use_rules(),
-        &crafting.encounters,
-        &crafting.research,
-        &mut checks,
-    );
+    listings.0 = read_listings(root, content.content(), &mut checks);
     // A refused delete leaves the row standing; the deny cue is the answer
     // and the reason goes to the log.
     match result {
@@ -408,41 +314,9 @@ pub(crate) fn on_delete_world_confirm(
 
 /// Open the world `slug` under `root` off the main thread, checked again as
 /// it opens; [`poll_world_open`] takes the result.
-pub(crate) fn open_world_task(
-    root: &Path,
-    slug: &str,
-    packs: &LoadedSectionPacks,
-    roles: &GameStartRoles,
-    items: &GameItems,
-    scenarios: &RegisteredScenarios,
-    designs: &GameShipDesigns,
-    recipes: &GameRecipes,
-    consumables: &ItemUseRules,
-    encounters: &GameEncounters,
-    research: &GameResearchTree,
-) -> Task<OpenedWorld> {
+pub(crate) fn open_world_task(root: &Path, slug: &str, content: SaveContent) -> Task<OpenedWorld> {
     let (root, slug) = (root.to_path_buf(), slug.to_string());
-    let (packs, roles, items) = (packs.clone(), roles.clone(), items.clone());
-    let scenarios = scenarios.clone();
-    let (designs, recipes) = (designs.clone(), recipes.clone());
-    let consumables = consumables.clone();
-    let encounters = encounters.clone();
-    let research = research.clone();
-    IoTaskPool::get().spawn(async move {
-        open_world(
-            &root,
-            &slug,
-            &packs,
-            &roles,
-            &items,
-            &scenarios,
-            &designs,
-            &recipes,
-            &consumables,
-            &encounters,
-            &research,
-        )
-    })
+    IoTaskPool::get().spawn(async move { open_world(&root, &slug, &content) })
 }
 
 /// Start opening the selected world off the main thread, checked again as
@@ -451,12 +325,7 @@ pub(crate) fn open_world_task(
 pub(crate) fn on_load_world(
     _activate: On<Activate>,
     root: Res<WorldsRoot>,
-    packs: Res<LoadedSectionPacks>,
-    roles: Res<GameStartRoles>,
-    items: Res<GameItems>,
-    scenarios: ScenarioCatalog,
-    designs: Res<GameShipDesigns>,
-    crafting: CraftCatalogs,
+    content: SaveContentParam,
     checks: Res<WorldChecks>,
     selected: Res<SelectedWorldSlug>,
     mut opening: ResMut<WorldOpen>,
@@ -471,19 +340,7 @@ pub(crate) fn on_load_world(
     // A Load drops a Delete asked about, so a refused resume does not bring
     // its prompt back.
     *step = WorldDeleteStep::Idle;
-    let task = open_world_task(
-        root,
-        slug,
-        &packs,
-        &roles,
-        &items,
-        &scenarios.registered(),
-        &designs,
-        &crafting.recipes,
-        crafting.nova.item_use_rules(),
-        &crafting.encounters,
-        &crafting.research,
-    );
+    let task = open_world_task(root, slug, content.content());
     opening.0 = Some((slug.to_string(), task));
 }
 
@@ -605,12 +462,7 @@ pub(crate) fn refresh_continue(
 #[derive(SystemParam)]
 pub(crate) struct WorldOpener<'w> {
     root: Res<'w, WorldsRoot>,
-    packs: Res<'w, LoadedSectionPacks>,
-    roles: Res<'w, GameStartRoles>,
-    items: Res<'w, GameItems>,
-    scenarios: ScenarioCatalog<'w>,
-    designs: Res<'w, GameShipDesigns>,
-    crafting: CraftCatalogs<'w>,
+    content: SaveContentParam<'w>,
     checks: ResMut<'w, WorldChecks>,
     listings: ResMut<'w, WorldListings>,
     selected: ResMut<'w, SelectedWorldSlug>,
@@ -634,38 +486,15 @@ impl WorldOpener<'_> {
         if self.opening.0.is_some() {
             return Err(WorldLoadRefusalType::Opening);
         }
-        self.listings.0 = read_listings(
-            &root,
-            &self.packs,
-            &self.roles,
-            &self.items,
-            &self.scenarios.registered(),
-            &self.designs,
-            &self.crafting.recipes,
-            self.crafting.nova.item_use_rules(),
-            &self.crafting.encounters,
-            &self.crafting.research,
-            &mut self.checks,
-        );
+        let content = self.content.content();
+        self.listings.0 = read_listings(&root, content.clone(), &mut self.checks);
         let slug = match &self.listings.0 {
             Ok(rows) => pick(rows)?,
             Err(refusal) => return Err(WorldLoadRefusalType::Unlisted(refusal.to_string())),
         };
         self.selected.0 = Some(slug.clone());
         *self.step = WorldDeleteStep::Idle;
-        let task = open_world_task(
-            &root,
-            &slug,
-            &self.packs,
-            &self.roles,
-            &self.items,
-            &self.scenarios.registered(),
-            &self.designs,
-            &self.crafting.recipes,
-            self.crafting.nova.item_use_rules(),
-            &self.crafting.encounters,
-            &self.crafting.research,
-        );
+        let task = open_world_task(&root, &slug, content);
         self.opening.0 = Some((slug.clone(), task));
         Ok(slug)
     }
@@ -924,12 +753,7 @@ pub(crate) fn refuse_resumed_world(
     mut commands: Commands,
     refused: Res<WorldResumeRefused>,
     root: Res<WorldsRoot>,
-    packs: Res<LoadedSectionPacks>,
-    roles: Res<GameStartRoles>,
-    items: Res<GameItems>,
-    scenarios: ScenarioCatalog,
-    designs: Res<GameShipDesigns>,
-    crafting: CraftCatalogs,
+    content: SaveContentParam,
     mut checks: ResMut<WorldChecks>,
     mut listings: ResMut<WorldListings>,
     mut selected: ResMut<SelectedWorldSlug>,
@@ -942,19 +766,7 @@ pub(crate) fn refuse_resumed_world(
         return;
     };
     listings.0 = match root.0.as_deref() {
-        Some(root) => read_listings(
-            root,
-            &packs,
-            &roles,
-            &items,
-            &scenarios.registered(),
-            &designs,
-            &crafting.recipes,
-            crafting.nova.item_use_rules(),
-            &crafting.encounters,
-            &crafting.research,
-            &mut checks,
-        ),
+        Some(root) => read_listings(root, content.content(), &mut checks),
         None => Ok(Vec::new()),
     };
     // The refusal stands over whatever the new check of the world finds.
@@ -1789,6 +1601,7 @@ fn refusal_tag(refusal: &WorldRefusal) -> &'static str {
         WorldRefusal::Unrestored(_) => "Unrestored",
         WorldRefusal::Scenario { .. } => "Scenario",
         WorldRefusal::Role { .. } => "Role",
+        WorldRefusal::Reference(_) => "Missing",
     }
 }
 

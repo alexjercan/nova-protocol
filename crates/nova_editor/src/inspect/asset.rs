@@ -242,14 +242,8 @@ pub(crate) fn content_reflect_mut(item: &mut AssetDraft) -> Option<&mut dyn Part
 pub(crate) fn form_fault(item: &AssetDraft) -> Option<String> {
     match item {
         AssetDraft::Item(ItemDesign {
-            target_price_cr: Some(0),
-            ..
+            target_price_cr: 0, ..
         }) => Some("price must be above 0".to_string()),
-        AssetDraft::Item(ItemDesign {
-            target_price_cr: Some(_),
-            craft_only: true,
-            ..
-        }) => Some("a craft-only item has no price".to_string()),
         _ => None,
     }
 }

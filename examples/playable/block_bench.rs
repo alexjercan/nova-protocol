@@ -434,7 +434,7 @@ fn bench_row(
             label: None,
             position: None,
             name: EventConfig::OnStart,
-            once: false,
+            once: None,
             filters: vec![],
             actions: ships
                 .chain(ThreePointRig::around("photo", Meters3::ZERO, 3.0).actions())

@@ -487,7 +487,7 @@ A hail job is a distress call or a supply run and pays by the same parts as a bo
 
 While docked to an eligible unowned wreck, choose **Refurbish** in the Inventory pane instead of **Strip**. The quote lists all parts. A ship needs a free fleet slot and costs at least 10 units. If its repairs use fewer, the quote adds Frame, Panel, Mechanism and Nozzle in turn until it reaches 10. An intact station costs one Frame; a damaged station pays only for the work it needs.
 
-Work takes 3 game seconds per unit. The HUD speed chip fills an up-arrow ring for Refurbish. If another activity takes priority, Refurbish counts toward `+n`. It spends nothing until it completes and you own the hull. If you undock or lose the required materials, the work stops without payment. A saved Open World resumes valid work after Load. The wreck keeps its cargo, credits and optional damage. Claiming a job wreck does not complete the job or pay its reward.
+Work takes 3 game seconds per unit. The HUD speed chip fills an up-arrow ring for Refurbish. If another activity takes priority, Refurbish counts toward `+n`. It spends nothing until it completes and you own the hull. Started work keeps the parts and time it was quoted. If you undock or lose the required materials, the work stops without payment. A saved Open World resumes valid work after Load. The wreck keeps its cargo, credits and optional damage. Claiming a job wreck does not complete the job or pay its reward.
 
 ## Stripping a wreck
 
@@ -570,7 +570,7 @@ In the open world your ship starts with its [start role](../getting-started/)'s 
 | **Ammo** | Weapon magazine supply. |
 | **Food** | Provisions carried for trade. |
 | **Contraband** | Goods a lawful station's market does not buy or sell. See [Buy and sell](#buy-and-sell). |
-| **Research** | Research packs. They are craft-only: no market buys or sells them. Their **Price** reads `None (craft only)` and their value in your cargo reads `-`, not `0 cr`. |
+| **Research** | Research packs. No market stocks them, but a market buys one you hold at its price. |
 
 A filter changes the rows of every list, never their columns. The pane opens with nothing picked, and the detail panel shows your cargo: your ship's name and hull class, then one row per filter with its items, weight and value at the reference bid. Click an item to show it in the detail panel, or step through the shown items with <kbd>[</kbd> / <kbd>]</kbd>. Double-click an item to pick it and move one by the detail's verb: **Buy**, **Sell**, **Give** or **Take**. <kbd>Shift</kbd>+click an item to pick it and move the most that verb allows. A gesture does nothing more than the verb would: where the verb is refused, or the detail offers no verb or only **Jettison**, it only picks the item. The pick stays until its row leaves the table, as when you sell the whole stack or filter it out, or until you click a table under its rows. Then the detail shows the cargo again. The detail panel separates the item identity and visible actions with a divider. The identity shows the item's icon, its name, the ship or place that holds it, its category, its description, **Weight** per unit (a PDC round weighs 0.2 kg) and its **Price** for the lot it names, such as `7 cr / 100`. The name and the place stay on one line: a long one ends in `...` and its hover names it whole. The action section shows only while the row offers a verb. **Quantity** heads the amount, slider and **Max**. **Total weight** follows and, for a trade, **Total cost** for a Buy or **Total income** for a Sell, then the action button across the panel, such as **Sell**. Hover a total for its calculation: the quantity, the weight per unit or the **Price** per lot with its reference and change, and the result. A lot past one rounds as the trade does. A move refused for room or credits turns that figure red with the limit beside it, such as `300 kg, room 280 kg` or `120 cr, balance 100`. **Use** for an item of your ship stands in the action box too. The verb buttons are only in the detail panel, never in the table rows. Under the detail, the column shows the craft queue while it holds a step: the [**In progress**](#crafting) panel, with **Cancel**. It takes at most half the column, and it and the detail scroll apart.
 
@@ -603,7 +603,7 @@ count pays its share, rounded up for a Buy and down for a Sell. A material or
 part that a recipe makes takes its price from that recipe: its bid is 1.25
 times the bids of its inputs for each unit made, rounded down, and its ask
 is 4/3 of its bid, rounded up. Iron plate, made from 2 iron ore, is 40 cr ask and 30 cr bid. A research
-pack has no price: no market buys or sells it.
+pack takes its price from its recipe too; no market stocks one.
 
 | Item | Buy (ask) | Sell (bid) |
 | --- | --- | --- |

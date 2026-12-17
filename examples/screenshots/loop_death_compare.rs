@@ -96,7 +96,7 @@ fn plate(game_assets: &GameAssets, sections: &GameSections) -> ScenarioConfig {
             label: None,
             position: None,
             name: EventConfig::OnStart,
-            once: false,
+            once: None,
             filters: vec![],
             actions: std::iter::once(EventActionConfig::SpawnScenarioObject(subject))
                 .chain(ThreePointRig::around("pyre", Meters3::ZERO, 1.0).actions())

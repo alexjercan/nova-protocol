@@ -220,7 +220,7 @@ fn the_lane_arms_one_mark_at_a_time() {
             "{} is heard only in its own beat",
             mark.label
         );
-        assert!(handler.once, "a mark is arrived at once");
+        assert!(handler.once.is_some(), "a mark is arrived at once");
 
         // The gate a handler arms belongs to the NEXT mark, never its own:
         // the player cannot stand in a volume that does not exist yet.
@@ -328,7 +328,7 @@ fn every_beat_of_the_evacuation_is_gated_on_the_clamp() {
             "the '{key}' beat only fires while the clamp is on"
         );
         assert!(
-            !event.once,
+            event.once.is_none(),
             "the '{key}' beat runs again when the player re-docks"
         );
     }
@@ -598,7 +598,7 @@ fn every_beat_a_clamp_can_land_in_is_heard() {
         .find(|event| gated_beat(event) == Some(BEAT_REGRIP))
         .expect("the regrip beat hears a clamp of its own");
     assert!(
-        !fast.once,
+        fast.once.is_none(),
         "the player may let go and come back more than once"
     );
     assert!(

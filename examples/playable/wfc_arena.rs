@@ -1550,7 +1550,7 @@ fn arena(
             label: None,
             position: None,
             name: EventConfig::OnStart,
-            once: false,
+            once: None,
             filters: vec![],
             actions: ships
                 .into_iter()
@@ -3501,7 +3501,7 @@ mod reserve_tests {
                 label: None,
                 position: None,
                 name: EventConfig::OnStart,
-                once: false,
+                once: None,
                 filters: vec![],
                 actions: vec![EventActionConfig::SpawnScenarioObject(config)],
             }],

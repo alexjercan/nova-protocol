@@ -107,7 +107,7 @@ fn a_sequences_steps_keep_the_order_they_were_written_in() {
         label: None,
         position: None,
         name: EventConfig::OnStart,
-        once: true,
+        once: Some("start".into()),
         filters: vec![],
         actions: vec![EventActionConfig::Sequence(SequenceActionConfig {
             key: "briefing".to_string(),
@@ -145,7 +145,7 @@ fn a_nested_condition_round_trips_through_operand_nodes() {
         label: None,
         position: None,
         name: EventConfig::OnEnter,
-        once: false,
+        once: None,
         filters: vec![EventFilterConfig::Conditional(
             ConditionalFilterConfig::And(
                 Box::new(EventFilterConfig::Conditional(
@@ -180,7 +180,7 @@ fn an_expression_filter_round_trips_through_operator_nodes() {
         label: None,
         position: None,
         name: EventConfig::OnStart,
-        once: false,
+        once: None,
         filters: vec![EventFilterConfig::Expression(ExpressionFilterConfig(
             VariableConditionNode::new_greater_than(
                 VariableExpressionNode::new_term(VariableTermNode::new_factor(
@@ -204,7 +204,7 @@ fn guarded(text: &str) -> Vec<ScenarioEventConfig> {
         label: None,
         position: None,
         name: EventConfig::OnUpdate,
-        once: false,
+        once: None,
         filters: vec![EventFilterConfig::Expression(ExpressionFilterConfig(
             text.parse().expect("the condition parses"),
         ))],
@@ -310,7 +310,7 @@ fn a_filter_switched_to_an_expression_arrives_with_a_condition() {
             label: None,
             position: None,
             name: EventConfig::OnStart,
-            once: false,
+            once: None,
             filters: vec![named("player")],
             actions: vec![],
         }],
@@ -339,7 +339,7 @@ fn an_operator_switched_to_a_value_drops_its_operands() {
             label: None,
             position: None,
             name: EventConfig::OnStart,
-            once: false,
+            once: None,
             filters: vec![EventFilterConfig::Expression(ExpressionFilterConfig(
                 VariableConditionNode::new_equals(
                     VariableExpressionNode::new_add(
@@ -384,7 +384,7 @@ fn a_variable_set_round_trips_through_operator_nodes() {
         label: None,
         position: None,
         name: EventConfig::OnUpdate,
-        once: false,
+        once: None,
         filters: vec![],
         actions: vec![EventActionConfig::VariableSet(VariableSetActionConfig {
             key: "score".to_string(),
@@ -416,7 +416,7 @@ fn an_action_switched_to_a_variable_set_arrives_writing_a_value() {
             label: None,
             position: None,
             name: EventConfig::OnStart,
-            once: false,
+            once: None,
             filters: vec![],
             actions: vec![message("noted")],
         }],
@@ -451,7 +451,7 @@ fn a_variable_set_reads_as_the_assignment_it_makes() {
             label: None,
             position: None,
             name: EventConfig::OnUpdate,
-            once: false,
+            once: None,
             filters: vec![],
             actions: vec![EventActionConfig::VariableSet(VariableSetActionConfig {
                 key: String::new(),
@@ -536,7 +536,7 @@ fn a_handler_names_what_it_places_and_what_it_expects() {
         label: None,
         position: None,
         name: EventConfig::OnStart,
-        once: false,
+        once: None,
         filters: vec![named("player")],
         actions: vec![
             EventActionConfig::SpawnScenarioObject(object),
@@ -571,7 +571,7 @@ fn a_scatter_declares_a_prefix_rather_than_an_id() {
         label: None,
         position: None,
         name: EventConfig::OnStart,
-        once: false,
+        once: None,
         filters: vec![],
         actions: vec![EventActionConfig::ScatterObjects(scatter)],
     };
@@ -589,7 +589,7 @@ fn one_handler() -> Vec<ScenarioEventConfig> {
         label: None,
         position: None,
         name: EventConfig::OnStart,
-        once: false,
+        once: None,
         filters: vec![named("player")],
         actions: vec![message("hello")],
     }]
@@ -609,7 +609,7 @@ fn switching_a_combinator_keeps_the_operands_it_can_hold() {
             label: None,
             position: None,
             name: EventConfig::OnStart,
-            once: false,
+            once: None,
             filters: vec![EventFilterConfig::Conditional(
                 ConditionalFilterConfig::and(named("first"), named("second")),
             )],
@@ -643,7 +643,7 @@ fn leaving_a_sequence_drops_its_beats() {
             label: None,
             position: None,
             name: EventConfig::OnStart,
-            once: false,
+            once: None,
             filters: vec![],
             actions: vec![EventActionConfig::Sequence(SequenceActionConfig {
                 key: "briefing".to_string(),
@@ -684,7 +684,7 @@ fn a_switched_filter_keeps_its_place_in_the_handler() {
             label: None,
             position: None,
             name: EventConfig::OnStart,
-            once: false,
+            once: None,
             filters: vec![
                 named("player"),
                 EventFilterConfig::Timer(TimerFilterConfig {
@@ -739,7 +739,7 @@ fn objective_set() -> Vec<ScenarioEventConfig> {
             label: None,
             position: None,
             name: EventConfig::OnStart,
-            once: true,
+            once: Some("start".into()),
             filters: vec![],
             actions: vec![
                 EventActionConfig::Objective(ObjectiveActionConfig::new(
@@ -764,7 +764,7 @@ fn objective_set() -> Vec<ScenarioEventConfig> {
             label: None,
             position: None,
             name: EventConfig::OnDestroyed,
-            once: true,
+            once: Some("hulk_down".into()),
             filters: vec![entity_named("hulk_1")],
             actions: vec![EventActionConfig::ObjectiveComplete(
                 ObjectiveCompleteActionConfig {
@@ -776,7 +776,7 @@ fn objective_set() -> Vec<ScenarioEventConfig> {
             label: None,
             position: None,
             name: EventConfig::OnEnter,
-            once: true,
+            once: Some("marker_reached".into()),
             filters: vec![entity_named("marker_area")],
             actions: vec![EventActionConfig::ObjectiveComplete(
                 ObjectiveCompleteActionConfig {
@@ -788,7 +788,7 @@ fn objective_set() -> Vec<ScenarioEventConfig> {
             label: None,
             position: None,
             name: EventConfig::OnTimerEnd,
-            once: true,
+            once: Some("hold_done".into()),
             filters: vec![EventFilterConfig::Timer(TimerFilterConfig {
                 key: "hold".to_string(),
             })],
@@ -937,7 +937,7 @@ fn a_named_handler_keeps_its_name() {
         label: Some("picket warden wakes".to_string()),
         position: None,
         name: EventConfig::OnEnter,
-        once: true,
+        once: Some("warden_wakes".into()),
         filters: vec![],
         actions: vec![],
     }]);
@@ -1018,7 +1018,7 @@ fn three_messages() -> Vec<ScenarioEventConfig> {
             label: None,
             position: None,
             name: EventConfig::OnStart,
-            once: false,
+            once: None,
             filters: Vec::new(),
             actions: vec![message("a"), message("b"), message("c")],
         },
@@ -1026,7 +1026,7 @@ fn three_messages() -> Vec<ScenarioEventConfig> {
             label: None,
             position: None,
             name: EventConfig::OnResume,
-            once: false,
+            once: None,
             filters: Vec::new(),
             actions: vec![message("x")],
         },

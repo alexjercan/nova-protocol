@@ -19,8 +19,8 @@ use nova_ship::prelude::{
 };
 use nova_world_base::{
     prelude::{
-        create_world, list_worlds, open_world, FrozenTransient, FrozenTransientType,
-        RegisteredScenarios, WorldRefusal, WorldSaveSession, WorldSaveStatus,
+        create_world, list_worlds, open_world, FrozenTransient, FrozenTransientType, SaveContent,
+        WorldRefusal, WorldSaveSession, WorldSaveStatus,
     },
     test_support::{arm_save_fixture, WorldSaveTestPlugin, FIXTURE_ROLE_ID},
 };
@@ -138,21 +138,8 @@ fn the_save_notice_shows_new_saves_for_three_real_seconds_and_keeps_failures() {
         WorldSaveStatus::Waiting(_)
     ));
     app.world_mut().remove_resource::<WorldSaveSession>();
-    let (folder, lock, header, _) = open_world(
-        root.path(),
-        "leave",
-        app.world()
-            .resource::<nova_assets::prelude::LoadedSectionPacks>(),
-        app.world().resource::<GameStartRoles>(),
-        app.world().resource::<GameItems>(),
-        &RegisteredScenarios::of(app.world()),
-        app.world().resource::<GameShipDesigns>(),
-        app.world().resource::<GameRecipes>(),
-        app.world().resource::<GameNovaWorld>().item_use_rules(),
-        app.world().resource::<GameEncounters>(),
-        app.world().resource::<GameResearchTree>(),
-    )
-    .unwrap();
+    let (folder, lock, header, _) =
+        open_world(root.path(), "leave", &SaveContent::of(app.world())).unwrap();
     app.insert_resource(WorldSaveSession::opened(folder, lock, &header));
     app.update();
     assert_eq!(
@@ -259,21 +246,7 @@ fn leaving_a_saved_world_waits_for_the_leave_save_with_the_world_held() {
         ["state.2.ron", "world.lock", "world.ron"]
     );
     assert_eq!(on_disk(&app, root.path()), (2, 410));
-    let (.., state) = open_world(
-        root.path(),
-        "leave",
-        app.world()
-            .resource::<nova_assets::prelude::LoadedSectionPacks>(),
-        app.world().resource::<GameStartRoles>(),
-        app.world().resource::<GameItems>(),
-        &RegisteredScenarios::of(app.world()),
-        app.world().resource::<GameShipDesigns>(),
-        app.world().resource::<GameRecipes>(),
-        app.world().resource::<GameNovaWorld>().item_use_rules(),
-        app.world().resource::<GameEncounters>(),
-        app.world().resource::<GameResearchTree>(),
-    )
-    .unwrap();
+    let (.., state) = open_world(root.path(), "leave", &SaveContent::of(app.world())).unwrap();
     let [FrozenTransient {
         body: FrozenTransientType::Torpedo(torpedo),
         ..
@@ -509,21 +482,7 @@ fn entering_the_menu_after_a_death_releases_the_world() {
 
     assert_eq!(game_state(&app), GameStates::MainMenu);
     assert!(session(&app).is_none(), "the session and its lock are gone");
-    open_world(
-        root.path(),
-        "leave",
-        app.world()
-            .resource::<nova_assets::prelude::LoadedSectionPacks>(),
-        app.world().resource::<GameStartRoles>(),
-        app.world().resource::<GameItems>(),
-        &RegisteredScenarios::of(app.world()),
-        app.world().resource::<GameShipDesigns>(),
-        app.world().resource::<GameRecipes>(),
-        app.world().resource::<GameNovaWorld>().item_use_rules(),
-        app.world().resource::<GameEncounters>(),
-        app.world().resource::<GameResearchTree>(),
-    )
-    .expect("the world opens again");
+    open_world(root.path(), "leave", &SaveContent::of(app.world())).expect("the world opens again");
     assert_eq!(on_disk(&app, root.path()), (1, 300));
 }
 
@@ -589,22 +548,7 @@ fn a_write_in_flight_keeps_the_world_locked_after_a_death_exit() {
 
     assert_eq!(game_state(&app), GameStates::MainMenu);
     assert!(session(&app).is_none(), "the spent session is dropped");
-    let reopen = |app: &App| {
-        open_world(
-            root.path(),
-            "leave",
-            app.world()
-                .resource::<nova_assets::prelude::LoadedSectionPacks>(),
-            app.world().resource::<GameStartRoles>(),
-            app.world().resource::<GameItems>(),
-            &RegisteredScenarios::of(app.world()),
-            app.world().resource::<GameShipDesigns>(),
-            app.world().resource::<GameRecipes>(),
-            app.world().resource::<GameNovaWorld>().item_use_rules(),
-            app.world().resource::<GameEncounters>(),
-            app.world().resource::<GameResearchTree>(),
-        )
-    };
+    let reopen = |app: &App| open_world(root.path(), "leave", &SaveContent::of(app.world()));
     assert!(
         matches!(reopen(&app), Err(WorldRefusal::Locked)),
         "the write in flight holds the world"

@@ -28,11 +28,11 @@ pub fn nova_item_category(category: ItemCategoryType) -> ast::ItemCategoryType {
         ItemCategoryType::Food => ast::ItemCategoryType::Food,
         ItemCategoryType::Parts => ast::ItemCategoryType::Parts,
         ItemCategoryType::Contraband => ast::ItemCategoryType::Contraband,
+        ItemCategoryType::Research => ast::ItemCategoryType::Research,
     }
 }
 
-/// The `.nova` declaration of an item design. The design's
-/// `target_price_cr` is written as authored.
+/// The `.nova` declaration of an item design, with its price stated.
 pub fn nova_item_decl(item: &ItemDesign) -> ItemDecl {
     ItemDecl {
         id: SlashId::new(item.id.as_str()),
@@ -40,16 +40,17 @@ pub fn nova_item_decl(item: &ItemDesign) -> ItemDecl {
         description: item.about.clone(),
         category: nova_item_category(item.category),
         mass_g: u64::from(item.mass_g),
-        target_price_cr: item.target_price_cr.map(u64::from),
-        craft_only: item.craft_only,
+        target_price_cr: Some(u64::from(item.target_price_cr)),
         span: Span::default(),
     }
 }
 
-/// The item design a `.nova` declaration authors, with its authored price
-/// only. The load fills a derived anchor price; an editor must not.
-pub fn authored_item_design(decl: &ItemDecl) -> ItemDesign {
-    super::nova_item_design(decl, decl.target_price_cr)
+/// The item design a `.nova` declaration authors, or `None` when it states
+/// no `target_price_cr`: the load derives that price from a recipe, and an
+/// editor must not write the derived value back as authored.
+pub fn authored_item_design(decl: &ItemDecl) -> Option<ItemDesign> {
+    decl.target_price_cr
+        .map(|price_cr| super::nova_item_design(decl, price_cr))
 }
 
 /// The `.nova` declaration of a cargo table.
@@ -157,6 +158,7 @@ pub fn nova_start_role_decl(
                 .steps
                 .iter()
                 .map(|step| ast::GoalStep {
+                    id: step.id.as_str().to_owned(),
                     count: u64::from(step.count),
                     job: SlashId::new(step.job.as_str()),
                 })
@@ -405,14 +407,14 @@ pub struct LiftedNovaFile {
 ///
 /// A recipe, research node, faction profile, start role or encounter lifts
 /// only as the projection reads it, so one the load refuses stays kept as
-/// written. A profile with a name pool or role blueprints stays kept; a
+/// written. An item with a derived price stays kept as written. A profile with a name pool or role blueprints stays kept; a
 /// palette carries its role cargo pools in its draft. A start
 /// role that names a cargo table stays kept: the lift holds no other file. Global handlers stay in the AST.
 pub fn lift_nova_file(file: &NovaFile) -> LiftedNovaFile {
     let mut lifted = LiftedNovaFile::default();
     for decl in &file.decls {
         let content = match decl {
-            Decl::Item(item) => Some(AssetDraft::Item(authored_item_design(item))),
+            Decl::Item(item) => authored_item_design(item).map(AssetDraft::Item),
             Decl::Recipe(recipe) => super::nova::recipe_design(recipe)
                 .ok()
                 .map(AssetDraft::Recipe),
@@ -1207,7 +1209,7 @@ pub fn nova_scenario_decl(
         .map(|event| {
             Ok(ast::EventHandler {
                 event: event.name.name().to_owned(),
-                once: event.once,
+                once: event.once.as_ref().map(|id| SlashId::new(id.as_str())),
                 label: event.label.clone(),
                 at: event.position.map(|at| [shortest(at.x), shortest(at.y)]),
                 filters: event

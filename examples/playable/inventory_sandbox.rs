@@ -14,8 +14,7 @@
 //!    hover. The Target select in the Target's head picks SHOP Market, SHOP
 //!    Storage or HOME. A filter changes the rows of every list. With nothing
 //!    picked, the detail shows your ship's name and hull class over one row
-//!    per category with its items, weight and value, `-` for the craft-only
-//!    research pack;
+//!    per category with its items, weight and value;
 //! 2. pick a row: the detail shows the item's identity box with its Ref
 //!    price, then the heading and its action on one row, followed by the
 //!    amount row, price and Weight. At SHOP
@@ -80,7 +79,7 @@ struct Cli;
 /// The fixture hold, put aboard once docked, each stack as far as it fits:
 /// 217 kg of the tender's 300 kg, in every category but Food and
 /// Contraband, so the hold summary's category table shows both counts and
-/// dim zero rows. The research pack is craft-only: it has no reference price.
+/// dim zero rows.
 /// No Iron plate is aboard, so a Hull plate refines the Iron ore first: a
 /// two-step chain. Twelve Iron ore cover the walk's three Hull plate
 /// batches and the Give.

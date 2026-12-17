@@ -152,18 +152,18 @@ scenario frontier/belt_convoy {
   role = chapter
   cubemap = "skyboxes/belt.ktx2"
   world = void(interface = [map, hull, inventory])
-  on OnStart once {
+  on OnStart once start {
     spawn_light(id = "sun", dir = (-0.4, -0.8, -0.4))
     spawn_ship(id = "player", ship = base/courier, style = base/industrial, controller = player, pos = (0, 0, 0))
     spawn_station(id = "outpost", station = base/outpost, style = base/industrial, cargo = frontier/test_stock, pos = (0, 0, -2400))
     spawn_ship(id = "raider", ship = base/courier, controller = ai(engage_delay = 6s), pos = (600, 150, -3200))
     spawn_station(id = "bare_outpost", station = base/outpost, pos = (2400, 0, -2400))
   }
-  on OnDamage once {
+  on OnDamage once raider_collapse {
     filter entity(id = "raider"), expr(hp_fraction <= 0.15)
     destroy_ship(id = "raider")
   }
-  on OnDestroyed once {
+  on OnDestroyed once raider_down {
     filter id("raider")
     outcome(victory, message = "Approach clear.")
   }
@@ -196,7 +196,7 @@ scenario frontier/belt_convoy {
         panic!("expected three ordered handlers")
     };
     assert_eq!(start.name, EventConfig::OnStart);
-    assert!(start.once);
+    assert_eq!(start.once, Some("start".into()));
     assert_eq!(damage.name, EventConfig::OnDamage);
     assert_eq!(damage.filters.len(), 2);
     assert!(matches!(
@@ -565,12 +565,12 @@ fn nova_bundles_load_through_asset_server_and_compile_game_nova_world() {
     let iron_plate = game_items
         .get(&ItemDesignId::from("base/iron_plate"))
         .expect("base/iron_plate should be projected into GameItems");
-    assert_eq!(iron_plate.target_price_cr, Some(39));
+    assert_eq!(iron_plate.target_price_cr, 39);
     assert_eq!(iron_plate.mass_g, 900);
     let steel = game_items
         .get(&ItemDesignId::from("base/steel"))
         .expect("base/steel should be projected into GameItems");
-    assert_eq!(steel.target_price_cr, Some(67));
+    assert_eq!(steel.target_price_cr, 67);
     assert_eq!(steel.mass_g, 1100);
 
     // Live scarcity Bid/Ask quotes for projected `.nova` items via `nova_gameplay::market::price`.
@@ -583,12 +583,9 @@ fn nova_bundles_load_through_asset_server_and_compile_game_nova_world() {
         role_preference: [1.0, 0.0, 0.0, 0.0],
         target: BTreeMap::from([(iron_plate.id.clone(), 20)]),
     };
-    let eq = nova_gameplay::market::price(pricing_consts, iron_plate, &market.target, 20)
-        .expect("priced item quotes at equilibrium");
-    let scarce = nova_gameplay::market::price(pricing_consts, iron_plate, &market.target, 5)
-        .expect("priced item quotes under scarcity");
-    let glut = nova_gameplay::market::price(pricing_consts, iron_plate, &market.target, 40)
-        .expect("priced item quotes under glut");
+    let eq = nova_gameplay::market::price(pricing_consts, iron_plate, &market.target, 20);
+    let scarce = nova_gameplay::market::price(pricing_consts, iron_plate, &market.target, 5);
+    let glut = nova_gameplay::market::price(pricing_consts, iron_plate, &market.target, 40);
     assert!(
         eq.price.bid_cr < eq.price.ask_cr,
         "equilibrium spread: {eq:?}"
@@ -636,7 +633,7 @@ fn nova_bundles_load_through_asset_server_and_compile_game_nova_world() {
 }
 
 #[test]
-fn a_nova_mod_with_unpriced_stock_is_refused_and_the_base_world_loads() {
+fn a_nova_mod_with_an_unpriced_item_is_refused_and_the_base_world_loads() {
     let tmp = TempDir::new().expect("create temp asset dir");
     write_base_nova_bundle(tmp.path());
     write_asset(
@@ -708,7 +705,7 @@ faction_profile broken/market {
 
     let app = load_catalog_and_merge(tmp.path(), &["base", "broken"]);
 
-    assert_refused(&app, "broken", "unpriced_stock");
+    assert_refused(&app, "broken", "unpriced_item");
     let world = app.world().resource::<GameNovaWorld>();
     assert!(world
         .items
@@ -795,5 +792,5 @@ item base/iron_ore {
         .resource::<GameItems>()
         .design(&ItemDesignId::from("base/iron_ore"))
         .clone();
-    assert_eq!(ore.target_price_cr, Some(18), "the base item stays");
+    assert_eq!(ore.target_price_cr, 18, "the base item stays");
 }

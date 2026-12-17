@@ -218,6 +218,69 @@ fn a_frozen_miner_whose_balance_runs_short_goes_idle_and_is_reported_once() {
 }
 
 #[test]
+fn production_waits_until_its_net_batch_fits_in_an_overweight_hold() {
+    let mut station = hold(70_000, &[(iron(), 3), (stone(), 3)]);
+    let items = GameItems::new(test_items().iter().cloned().map(|mut item| {
+        if item.id == iron() || item.id == stone() {
+            item.mass_g = 15_000;
+        }
+        item
+    }));
+    let recipe = rounds_recipe();
+    let recipes = GameRecipes::new([recipe.clone()]);
+    let world = SettleWorld {
+        items: &items,
+        recipes: &recipes,
+        tree: &NO_TREE,
+        pricing: &pricing(),
+        economy: &rule(),
+    };
+    let mut slot = ProductionSlot {
+        make: Some(recipe.id.clone()),
+        ..default()
+    };
+    let held = BTreeSet::new();
+    let levels = BTreeMap::new();
+    let mut report = SettleReport::default();
+    let duration = f64::from(recipe.batch_secs());
+
+    assert_eq!(
+        slot_block(&recipe, &station, &items),
+        Some(SlotBlockType::Full)
+    );
+    produce_slot(
+        &mut slot,
+        &mut station,
+        (&held, &levels),
+        duration,
+        world,
+        &mut report,
+    );
+    assert_eq!(report.batches, 0);
+    assert_eq!(
+        (
+            station.count(&iron()),
+            station.count(&stone()),
+            station.count(&rounds())
+        ),
+        (3, 3, 0)
+    );
+
+    station.remove(&iron(), 1);
+    assert_eq!(slot_block(&recipe, &station, &items), None);
+    produce_slot(
+        &mut slot,
+        &mut station,
+        (&held, &levels),
+        duration,
+        world,
+        &mut report,
+    );
+    assert_eq!(report.batches, 1);
+    assert_eq!(station.used_g(&items), 65_000);
+}
+
+#[test]
 fn the_line_runs_one_batch_at_a_time_from_the_hold_and_banks_no_idle_time() {
     let items = test_items();
     let recipes = GameRecipes::new([rounds_recipe()]);
@@ -638,8 +701,8 @@ fn a_frozen_trade_run_sells_the_surplus_and_buys_the_keep_shortfall_at_its_marke
 
     // With no scarcity or spread, the ask is the anchor and the bid is
     // one credit lower. The station sells 20 iron above KEEP.
-    let sold = 20 * u64::from(items.design(&iron()).anchor_cr().unwrap() - 1);
-    let bought = 10 * u64::from(items.design(&rations).anchor_cr().unwrap());
+    let sold = 20 * u64::from(items.design(&iron()).target_price_cr - 1);
+    let bought = 10 * u64::from(items.design(&rations).target_price_cr);
     assert_eq!(report.runs, 1);
     assert_eq!(station.count(&iron()), 5);
     assert_eq!(station.count(&rations), 10);
@@ -649,6 +712,82 @@ fn a_frozen_trade_run_sells_the_surplus_and_buys_the_keep_shortfall_at_its_marke
     let memory = &ledger.markets[&market_id()];
     assert_eq!(memory.stock.get(&iron()), Some(&20));
     assert_eq!(memory.stock.get(&rations), Some(&10));
+}
+
+#[test]
+fn a_frozen_market_over_its_admission_cap_can_sell_but_cannot_buy() {
+    let rations = ItemDesignId::from("base/Rations");
+    let mut station = hold(2_000_000, &[(iron(), 1)]);
+    let items = GameItems::new(test_items().iter().cloned().map(|mut item| {
+        if item.id == rations {
+            item.mass_g = 1_000_000;
+        }
+        item
+    }));
+    let mut memory = MarketMemory {
+        market: market(&[(iron(), 10), (rations.clone(), 20)]),
+        lawful: true,
+        stock: BTreeMap::from([(rations.clone(), 5_000)]),
+    };
+    let mut credits = 100;
+    let mut report = SettleReport::default();
+    trade_frozen(
+        &BTreeMap::from([(iron(), 0), (rations.clone(), 1)]),
+        &mut memory,
+        1_000_000,
+        &mut station,
+        &mut credits,
+        SettleWorld {
+            items: &items,
+            recipes: &GameRecipes::default(),
+            tree: &NO_TREE,
+            pricing: &pricing(),
+            economy: &rule(),
+        },
+        &mut report,
+    );
+    assert_eq!(station.count(&iron()), 1);
+    assert_eq!(station.count(&rations), 1);
+    assert_eq!(memory.stock, BTreeMap::from([(rations, 4_999)]));
+    assert_eq!(report.sold_cr, 0);
+    assert!(report.bought_cr > 0);
+}
+
+#[test]
+fn a_refused_frozen_sale_leaves_overweight_stock_in_the_home_hold() {
+    let cores = ItemDesignId::from("base/UnmarkedCores");
+    let mut station = hold(70_000, &[(cores.clone(), 6)]);
+    let items = GameItems::new(test_items().iter().cloned().map(|mut item| {
+        if item.id == cores {
+            item.mass_g = 15_000;
+        }
+        item
+    }));
+    let mut memory = MarketMemory {
+        market: market(&[(cores.clone(), 10)]),
+        lawful: true,
+        stock: BTreeMap::new(),
+    };
+    let mut credits = 0;
+    let mut report = SettleReport::default();
+    trade_frozen(
+        &BTreeMap::from([(cores.clone(), 4)]),
+        &mut memory,
+        30_000,
+        &mut station,
+        &mut credits,
+        SettleWorld {
+            items: &items,
+            recipes: &GameRecipes::default(),
+            tree: &NO_TREE,
+            pricing: &pricing(),
+            economy: &rule(),
+        },
+        &mut report,
+    );
+    assert_eq!(station.count(&cores), 6);
+    assert!(memory.stock.is_empty());
+    assert_eq!((credits, report.sold_cr), (0, 0));
 }
 
 /// An item off the station's target list is ignored: a frozen trade run

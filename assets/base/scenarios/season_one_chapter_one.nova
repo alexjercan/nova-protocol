@@ -5,7 +5,7 @@ scenario base/season_one_chapter_one {
   cubemap = "self://textures/cubemap.png"
   world = void(interface = [map, hull, inventory])
   thumbnail = "self://thumbnails/season_one_chapter_one.png"
-  on OnStart once {
+  on OnStart once start {
     spawn_scenario_object(
       base = { id = "kaveri", name = "Kaveri", position = (0, 0, 0), rotation = (0, 0, 0, 1) },
       kind = spaceship(
@@ -316,7 +316,7 @@ scenario base/season_one_chapter_one {
       ],
     )
   }
-  on OnCinematicFinished once {
+  on OnCinematicFinished once opening_scene_done {
     filter cinematic(key = "open")
     release_camera(())
     resume_player_control(())
@@ -341,7 +341,7 @@ scenario base/season_one_chapter_one {
     )
     hint_emphasis_set(verb = "RCS")
   }
-  on OnEnter once {
+  on OnEnter once lane_one_reached {
     filter entity(id = "lane_one_gate", other_id = "kaveri"),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(2))))))
     objective_marker_detach(target_id = "lane_one")
@@ -387,7 +387,7 @@ scenario base/season_one_chapter_one {
       ],
     )
   }
-  on OnEnter once {
+  on OnEnter once lane_two_reached {
     filter entity(id = "lane_two_gate", other_id = "kaveri"),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(3))))))
     objective_marker_detach(target_id = "lane_two")
@@ -433,7 +433,7 @@ scenario base/season_one_chapter_one {
       ],
     )
   }
-  on OnEnter once {
+  on OnEnter once lane_three_reached {
     filter entity(id = "lane_three_gate", other_id = "kaveri"),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(4))))))
     objective_marker_detach(target_id = "lane_three")
@@ -479,7 +479,7 @@ scenario base/season_one_chapter_one {
       ],
     )
   }
-  on OnEnter once {
+  on OnEnter once lane_four_reached {
     filter entity(id = "lane_four_gate", other_id = "kaveri"),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(5))))))
     objective_marker_detach(target_id = "lane_four")
@@ -637,7 +637,7 @@ scenario base/season_one_chapter_one {
       ],
     )
   }
-  on OnCinematicFinished once {
+  on OnCinematicFinished once call_scene_done {
     filter cinematic(key = "call")
     release_camera(())
     resume_player_control(())
@@ -653,7 +653,7 @@ scenario base/season_one_chapter_one {
     )
     hint_emphasis_set(verb = "RADAR")
   }
-  on OnEnter once {
+  on OnEnter once approach_reached {
     filter entity(id = "gantry_approach_gate", other_id = "kaveri"),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(7))))))
     objective_complete(id = "reach")
@@ -672,7 +672,7 @@ scenario base/season_one_chapter_one {
       radius = 450,
     )
   }
-  on OnEnter once {
+  on OnEnter once standoff_reached {
     filter entity(id = "gantry_standoff_gate", other_id = "kaveri"),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(7))))))
     despawn_scenario_object(id = "gantry_standoff_gate")
@@ -715,7 +715,7 @@ scenario base/season_one_chapter_one {
       ],
     )
   }
-  on OnTimerEnd once {
+  on OnTimerEnd once dock_card {
     filter timer(key = "dock_card"),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(7))))))
     variable_set(key = "beat", expression = term(factor(literal(number(8)))))
@@ -723,7 +723,7 @@ scenario base/season_one_chapter_one {
     hint_emphasis_set(verb = "DOCK")
     hint_emphasis_set(verb = "RCS")
   }
-  on OnDocked once {
+  on OnDocked once docked_before_card {
     filter entity(id = "gantry", other_id = "kaveri"),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(7))))))
     hint_emphasis_clear(verb = "RADAR")
@@ -843,7 +843,7 @@ scenario base/season_one_chapter_one {
     )
     timer_start(key = "transfer_start", seconds = term(factor(literal(number(4)))))
   }
-  on OnUndocked once {
+  on OnUndocked once released_with_all_aboard {
     filter entity(id = "gantry", other_id = "kaveri"),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(11))))))
     hint_emphasis_clear(verb = "DOCK")
@@ -880,13 +880,13 @@ scenario base/season_one_chapter_one {
       ],
     )
   }
-  on OnDestroyed once {
+  on OnDestroyed once kaveri_destroyed {
     filter entity(id = "kaveri"),
            expression(less_than(term(factor(name("beat"))), term(factor(literal(number(12))))))
     outcome(kind = defeat, message = "Kaveri broke up in the rock, with the assembly aboard.")
     next_scenario(scenario_id = "base/season_one_chapter_one", linger = true)
   }
-  on OnDestroyed once {
+  on OnDestroyed once gantry_destroyed {
     filter entity(id = "gantry"),
            expression(less_than(term(factor(name("beat"))), term(factor(literal(number(12))))))
     outcome(kind = defeat, message = "Gantry came apart with its crew still on it.")

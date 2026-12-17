@@ -535,7 +535,7 @@ pub fn post_station_boards(
                     }
                     None => nova_gameplay::prelude::PriceQuote::reference(&pricing, item),
                 };
-                quote.expect("board item is traded").price.ask_cr
+                quote.price.ask_cr
             };
             let offers = station_job_offers(
                 config.seed,
@@ -2302,13 +2302,16 @@ mod tests {
         GeneratedBodyId::new(SectorCoord::new(1, 0, 0), "cluster_1_0_0_hull", 0)
     }
 
-    /// The first fixture item a market prices: a wreck's goods a board
-    /// posts as a job, which a craft-only research pack never is.
+    /// The first fixture item a board may post as a wreck's goods: one a
+    /// lawful market deals in, and no research pack, which no job asks for.
     fn item() -> ItemDesignId {
         test_items()
             .iter()
-            .find(|design| nova_gameplay::prelude::market_deals_in(design, true))
-            .expect("the fixture catalog has a traded item")
+            .find(|design| {
+                nova_gameplay::prelude::market_deals_in(design, true)
+                    && design.category != nova_gameplay::prelude::ItemCategoryType::Research
+            })
+            .expect("the fixture catalog has a job item")
             .id
             .clone()
     }

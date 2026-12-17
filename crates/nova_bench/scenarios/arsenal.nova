@@ -227,7 +227,7 @@ scenario bench/arsenal {
       ),
     )
   }
-  on OnDefeated once {
+  on OnDefeated once player_lost {
     filter entity(id = "player")
     outcome(kind = defeat, message = "The borrowed warship failed its safety inspection.")
   }

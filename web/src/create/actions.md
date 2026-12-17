@@ -1694,7 +1694,7 @@ authoring faults fail lint, then load.
 Post one procurement on the job board of a station of a generated world.
 
 ```nova
-on OnDocked once {
+on OnDocked once ore_run_posted {
   post_job(
     station = "$id",
     key = "ore_run",

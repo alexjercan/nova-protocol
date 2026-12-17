@@ -53,8 +53,10 @@ Most saves should load, including after ordinary tuning.
   separately proven exception. There is no blanket permission to discard caches.
 
 The [v1 contract and proof matrix](v1-contract.md) is the #838 handoff for
-#839/#840. The accepted #738 continuity repairs and proof are still in isolated
-Sprout, not proof on `master`.
+#839/#840. The integrated .nova baseline is clean `master` at `122b8b0ad`:
+continuity 10/10, save validation 99/99, and position/contact carry 5/5.
+Evidence: `/tmp/claude-1000/m888-landed-122b8b0ad`. This clears the old
+integration blocker, not the v1 release gate.
 
 ## Done when
 

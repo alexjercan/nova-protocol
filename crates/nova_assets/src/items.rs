@@ -75,10 +75,6 @@ pub struct ItemPack<'a> {
 /// that set one making an output an earlier one makes is refused
 /// ([`recipe_output_faults`]).
 ///
-/// A craft-only item a kept section takes as a build
-/// part refuses the last pack that set the section or the item, since a
-/// build pays its missing parts at their market price.
-///
 /// An encounter reads no other content, so each pack is refused for every
 /// [`encounter_faults`] finding of an encounter it defines, kept by the
 /// merge or not, and for an encounter id it defines twice. A pack with no
@@ -387,31 +383,6 @@ fn catalog_faults(packs: &[ItemPack<'_>]) -> BTreeMap<String, Vec<String>> {
     // later recipe that makes an earlier one's output refuses the pack that
     // set it, since a Make picks its sub-craft by output.
     let kept_recipes = kept_recipes(packs);
-    for (owner, recipe) in &kept_recipes {
-        if !matches!(recipe.output, RecipeOutput::Section(_)) {
-            continue;
-        }
-        for (input, _) in &recipe.inputs {
-            let Some((item_owner, item)) = effective.get(input.as_str()) else {
-                continue;
-            };
-            if item.is_traded() {
-                continue;
-            }
-            let setters: BTreeSet<&str> = [*owner, *item_owner].into_iter().collect();
-            for setter in &setters {
-                if !setters.iter().any(|later| depends(later, setter)) {
-                    fault(
-                        setter,
-                        format!(
-                            "section recipe '{}': input '{input}' has no resolved target price",
-                            recipe.id
-                        ),
-                    );
-                }
-            }
-        }
-    }
     for (id, message) in recipe_output_faults(kept_recipes.iter().map(|(_, recipe)| *recipe)) {
         if let Some((owner, _)) = kept_recipes.iter().find(|(_, recipe)| recipe.id == id) {
             fault(owner, message);
@@ -452,9 +423,10 @@ fn catalog_faults(packs: &[ItemPack<'_>]) -> BTreeMap<String, Vec<String>> {
             continue;
         };
         if !valid_yield
-            || recipe.inputs.iter().any(|(item, count)| {
-                *count == 0 || !catalog.get(item).is_some_and(ItemDesign::is_traded)
-            })
+            || recipe
+                .inputs
+                .iter()
+                .any(|(item, count)| *count == 0 || catalog.get(item).is_none())
         {
             continue;
         }
@@ -532,13 +504,8 @@ fn item_faults(item: &ItemDesign) -> Vec<String> {
             item.mass_g
         ));
     }
-    if item.target_price_cr == Some(0) {
+    if item.target_price_cr == 0 {
         faults.push(format!("item '{id}' has a target_price_cr of 0"));
-    }
-    if item.craft_only && item.target_price_cr.is_some() {
-        faults.push(format!(
-            "item '{id}' is craft_only and has a target_price_cr; a craft-only item has no market price"
-        ));
     }
     faults
 }
@@ -587,14 +554,13 @@ mod tests {
             about: format!("{id} for tests."),
             category,
             mass_g,
-            target_price_cr: Some(7),
-            craft_only: false,
+            target_price_cr: 7,
         }
     }
 
     /// `item` at equilibrium `target_price_cr`.
     fn priced(mut item: ItemDesign, target_price_cr: u32) -> ItemDesign {
-        item.target_price_cr = Some(target_price_cr);
+        item.target_price_cr = target_price_cr;
         item
     }
 
@@ -796,37 +762,10 @@ mod tests {
     }
 
     #[test]
-    fn a_pack_that_removes_a_section_input_price_is_refused() {
-        let mut items = base_items();
-        let spar = item("Spar", 1_000);
-        items.push(spar.clone());
-        let lance = railgun("base/lance");
-        let assembly = RecipeDesign {
-            output: RecipeOutput::Section(lance.base.id.clone()),
-            duration_secs: None,
-            ..recipe("base/assemble_lance", &[("Spar", 2)], "unused")
-        };
-        let mut base = pack(BASE_MOD_ID, &[], &items);
-        base.sections = vec![&lance];
-        base.recipes = vec![&assembly];
-        let deps = [BASE_MOD_ID.to_string()];
-        let unpriced = [ItemDesign {
-            target_price_cr: None,
-            craft_only: false,
-            ..spar
-        }];
-        let faults = catalog_faults(&[base, pack("no-price", &deps, &unpriced)]);
-        assert_eq!(faults.keys().collect::<Vec<_>>(), ["no-price"]);
-        assert!(faults["no-price"].iter().any(|message| message
-            == "section recipe 'base/assemble_lance': input 'Spar' has no resolved target price"));
-    }
-
-    #[test]
     fn a_section_cannot_strip_for_its_assembly_cost() {
         let mut items = base_items();
         items.push(ItemDesign {
-            target_price_cr: Some(1),
-            craft_only: false,
+            target_price_cr: 1,
             ..item("Spar", 1_000)
         });
         let mut lance = railgun("base/lance");

@@ -24,9 +24,9 @@
 //! The unmarked cores are the one contraband item: a lawful station's
 //! market neither buys nor sells them (`nova_gameplay`'s `market_deals_in`).
 //!
-//! The three research packs are `craft_only`: no market buys or sells them,
-//! no station stocks them, and `.nova` derives no price from their recipes.
-//! Recipes make them.
+//! The three research packs take a price from their recipes like any
+//! crafted item. Recipes alone make them: no generated stock, cargo or job
+//! pool draws an item of category `Research`.
 
 pub(crate) const HULL_PLATE: &str = "base/HullPlate";
 pub(crate) const PDC_ROUND: &str = "base/PdcRound";
@@ -83,8 +83,8 @@ pub(crate) const ADVANCED_RESEARCH_PACK: &str = "base/AdvancedResearchPack";
 /// The T3 research pack, crafted at a T3 station.
 pub(crate) const EXPERT_RESEARCH_PACK: &str = "base/ExpertResearchPack";
 
-/// A material or a part with no role, as the catalog authors it: id, name,
-/// about, category and mass in grams. Its price comes from its recipe
+/// A crafted item with no role, as the catalog authors it: id, name, about,
+/// category and mass in grams. Its price comes from its recipe
 /// ([`derived_price`]).
 type CraftedRow = (
     &'static str,
@@ -98,7 +98,9 @@ type CraftedRow = (
 /// items, the materials and parts in tree order, the contraband, the repair
 /// kit, then the research packs.
 pub(crate) fn item_catalog() -> Vec<ItemDesign> {
-    use ItemCategoryType::{Ammo, Contraband, Food, Material, Medical, Parts, Raw, Repair};
+    use ItemCategoryType::{
+        Ammo, Contraband, Food, Material, Medical, Parts, Raw, Repair, Research,
+    };
     let authored = |(id, name, about, category, mass_g, target_price_cr): (
         &str,
         &str,
@@ -112,8 +114,7 @@ pub(crate) fn item_catalog() -> Vec<ItemDesign> {
         about: about.to_string(),
         category,
         mass_g,
-        target_price_cr: Some(target_price_cr),
-        craft_only: false,
+        target_price_cr,
     };
     let mut catalog: Vec<ItemDesign> = [
         (
@@ -298,17 +299,9 @@ pub(crate) fn item_catalog() -> Vec<ItemDesign> {
         ),
     ];
     let recipes = super::recipes::recipe_catalog();
-    for (id, name, about, category, mass_g) in crafted {
-        let target_price_cr = derived_price(id, &catalog, &recipes);
-        catalog.push(ItemDesign {
-            id: ItemDesignId::from(id),
-            name: name.to_string(),
-            about: about.to_string(),
-            category,
-            mass_g,
-            target_price_cr: Some(target_price_cr),
-            craft_only: false,
-        });
+    for row in crafted {
+        let design = crafted_design(row, &catalog, &recipes);
+        catalog.push(design);
     }
     catalog.extend(
         [
@@ -330,34 +323,50 @@ pub(crate) fn item_catalog() -> Vec<ItemDesign> {
         .into_iter()
         .map(authored),
     );
-    catalog.extend(
-        [
-            (RESEARCH_PACK, "Research pack", "Basic research pack", 1_000),
-            (
-                ADVANCED_RESEARCH_PACK,
-                "Advanced research pack",
-                "Advanced research pack",
-                1_000,
-            ),
-            (
-                EXPERT_RESEARCH_PACK,
-                "Expert research pack",
-                "Expert research pack",
-                1_000,
-            ),
-        ]
-        .into_iter()
-        .map(|(id, name, about, mass_g)| ItemDesign {
-            id: ItemDesignId::from(id),
-            name: name.to_string(),
-            about: about.to_string(),
-            category: Material,
-            mass_g,
-            target_price_cr: None,
-            craft_only: true,
-        }),
-    );
+    let packs: [CraftedRow; 3] = [
+        (
+            RESEARCH_PACK,
+            "Research pack",
+            "Basic research pack",
+            Research,
+            1_000,
+        ),
+        (
+            ADVANCED_RESEARCH_PACK,
+            "Advanced research pack",
+            "Advanced research pack",
+            Research,
+            1_000,
+        ),
+        (
+            EXPERT_RESEARCH_PACK,
+            "Expert research pack",
+            "Expert research pack",
+            Research,
+            1_000,
+        ),
+    ];
+    for row in packs {
+        let design = crafted_design(row, &catalog, &recipes);
+        catalog.push(design);
+    }
     catalog
+}
+
+/// The design of a crafted `row`, priced from the items in `priced`.
+fn crafted_design(
+    (id, name, about, category, mass_g): CraftedRow,
+    priced: &[ItemDesign],
+    recipes: &[RecipeDesign],
+) -> ItemDesign {
+    ItemDesign {
+        id: ItemDesignId::from(id),
+        name: name.to_string(),
+        about: about.to_string(),
+        category,
+        mass_g,
+        target_price_cr: derived_price(id, priced, recipes),
+    }
 }
 
 /// The per-unit anchor from the anchors of the inputs in recipe order.
@@ -377,7 +386,7 @@ fn derived_price(id: &str, priced: &[ItemDesign], recipes: &[RecipeDesign]) -> u
             let anchor = priced
                 .iter()
                 .find(|design| design.id == *input)
-                .and_then(ItemDesign::anchor_cr)
+                .map(|design| design.target_price_cr)
                 .unwrap_or_else(|| panic!("'{id}' takes '{input}', which is not priced before it"));
             anchor * count
         })

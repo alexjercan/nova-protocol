@@ -127,7 +127,7 @@ fn range(sections: &GameSections, assets: &GameAssets) -> ScenarioConfig {
                 label: None,
                 position: None,
                 name: EventConfig::OnStart,
-                once: true,
+                once: Some("start".into()),
                 filters: vec![],
                 actions: start,
             },
@@ -135,7 +135,7 @@ fn range(sections: &GameSections, assets: &GameAssets) -> ScenarioConfig {
                 label: None,
                 position: None,
                 name: EventConfig::OnInterfaceOpened,
-                once: true,
+                once: Some("interface_opened".into()),
                 filters: vec![],
                 actions: vec![EventActionConfig::ObjectiveComplete(
                     ObjectiveCompleteActionConfig {

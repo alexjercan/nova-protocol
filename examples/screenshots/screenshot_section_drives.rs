@@ -193,7 +193,7 @@ fn drive_bench(game_assets: &GameAssets, sections: &GameSections) -> ScenarioCon
             label: None,
             position: None,
             name: EventConfig::OnStart,
-            once: false,
+            once: None,
             filters: vec![],
             // The scene lights itself: the engine spawns no light, so a
             // scenario that authors none renders black.

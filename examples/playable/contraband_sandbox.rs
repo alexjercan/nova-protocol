@@ -337,7 +337,7 @@ mod smoke {
             );
             let cores = world.resource::<GameItems>().design(&CORES.into()).clone();
             assert_eq!(
-                (cores.category, cores.traded_price().bid_cr),
+                (cores.category, cores.reference_price().bid_cr),
                 (ItemCategoryType::Contraband, CORES_BID),
                 "contraband_sandbox: the base unmarked cores are contraband at a {CORES_BID} cr bid"
             );

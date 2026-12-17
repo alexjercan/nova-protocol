@@ -106,7 +106,7 @@ Rations have no recipe: buy them, or take them from a wreck.
 
 ### Research
 
-A research pack is craft-only: no market buys, sells or stocks it, and no job asks for it. Craft it from parts you carry or buy.
+No market stocks a research pack and no job asks for one: craft it from parts you carry or buy. A pack has a price from its recipe, and a market buys one you hold.
 
 | Recipe | One batch takes | Craft | Time | Tier | From ore |
 | --- | --- | --- | --- | --- | --- |

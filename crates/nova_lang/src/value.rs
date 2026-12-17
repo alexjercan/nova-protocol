@@ -1420,7 +1420,7 @@ mod tests {
                 watches: vec![to_value(&Kind::Defeat, &[]).unwrap()],
                 handlers: vec![EventHandler {
                     event: "OnStart".to_owned(),
-                    once: true,
+                    once: Some(SlashId::new("open")),
                     label: Some("open".to_owned()),
                     at: Some([120.0, -40.5]),
                     filters: Vec::new(),

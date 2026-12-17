@@ -202,7 +202,7 @@ fn outcome_pause_probe_a(game_assets: &GameAssets, sections: &GameSections) -> S
             label: None,
             position: None,
             name: EventConfig::OnStart,
-            once: false,
+            once: None,
             filters: vec![],
             actions: vec![
                 EventActionConfig::SpawnScenarioObject(ScenarioObjectConfig {
@@ -229,7 +229,7 @@ fn outcome_pause_probe_a(game_assets: &GameAssets, sections: &GameSections) -> S
             label: None,
             position: None,
             name: EventConfig::OnDestroyed,
-            once: false,
+            once: None,
             filters: vec![EventFilterConfig::Entity(EntityFilterConfig {
                 id: Some(PLAYER_ID.to_string()),
                 type_name: None,
@@ -270,7 +270,7 @@ fn outcome_pause_probe_b(game_assets: &GameAssets, sections: &GameSections) -> S
         label: None,
         position: None,
         name: EventConfig::OnStart,
-        once: false,
+        once: None,
         filters: vec![],
         actions: vec![
             EventActionConfig::SpawnScenarioObject(ScenarioObjectConfig {

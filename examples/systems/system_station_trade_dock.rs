@@ -185,7 +185,7 @@ fn trade_range(game_assets: &GameAssets, ships: &GameShipDesigns) -> ScenarioCon
             label: None,
             position: None,
             name: EventConfig::OnStart,
-            once: false,
+            once: None,
             filters: vec![],
             actions: [
                 vec![

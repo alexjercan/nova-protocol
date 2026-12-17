@@ -416,9 +416,6 @@ fn draw_the_station(
                 (None, Some(table)) => PriceQuote::reference(table, design),
                 (None, None) => PriceQuote::reference(&GamePricingConsts::default(), design),
             };
-            let Some(quote) = quote else {
-                return format!("{item} is craft-only: no market prices it");
-            };
             let (prices, pays) = if owned {
                 (TradePriceType::Owned, 0)
             } else {

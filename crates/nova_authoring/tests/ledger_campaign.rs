@@ -401,7 +401,7 @@ fn the_racer_course_arms_only_the_next_gate_and_freezes_its_clock_at_finish() {
                     })
             })
             .unwrap();
-        assert!(gate.once);
+        assert!(gate.once.is_some());
         assert!(gate
             .actions
             .iter()
@@ -484,7 +484,7 @@ fn survey_sites_can_restart_without_repeating_completed_sites() {
                 })
                 .unwrap();
             assert!(
-                !event.once,
+                event.once.is_none(),
                 "site {id} permits an interrupted scan to restart"
             );
             assert!(event
@@ -510,7 +510,7 @@ fn survey_sites_can_restart_without_repeating_completed_sites() {
                         .any(|f| matches!(f, EventFilterConfig::Timer(t) if t.key == id))
             })
             .unwrap();
-        assert!(timer.once);
+        assert!(timer.once.is_some());
         assert!(timer
             .actions
             .iter()

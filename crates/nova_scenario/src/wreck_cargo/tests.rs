@@ -248,7 +248,7 @@ fn the_engine_runs_no_damage_handler_and_destroyed_controls_the_cargo() {
         let mut app = wreck_app();
         let mut source = String::from(
             r#"
-on OnDamage once {
+on OnDamage once demo/raider_collapse {
   filter entity(type = ship, id = "raider"), expr(hp_fraction < 0.5)
   destroy_ship(id = "raider")
 }

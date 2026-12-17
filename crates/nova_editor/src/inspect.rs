@@ -3526,11 +3526,12 @@ pub(crate) fn object_rows(object: &ObjectNode, pose: &Transform) -> Vec<Inspecto
     rows
 }
 
-/// The rows a handler shows: what it listens for, and whether it retires.
+/// The rows a handler shows: what it listens for, and the id it retires
+/// under.
 ///
 /// Walked off [`EventNode`] itself rather than listed here: the node IS the
 /// authored handler minus its children, so the trigger becomes a choice and
-/// `once` a checkbox without this module naming either.
+/// `once` an optional id box without this module naming either.
 pub(crate) fn event_rows(event: &EventNode) -> Vec<InspectorRow> {
     let mut rows = Vec::new();
     walk(event, FieldRoot::Config, Vec::new(), &mut rows);

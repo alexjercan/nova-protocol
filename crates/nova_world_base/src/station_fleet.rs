@@ -1518,7 +1518,10 @@ mod tests {
     /// An app that runs only the run driver, with fixed prices.
     fn driver_app(items: &GameItems) -> App {
         let mut app = App::new();
-        let ask = items.design(&"base/Rations".into()).traded_price().ask_cr;
+        let ask = items
+            .design(&"base/Rations".into())
+            .reference_price()
+            .ask_cr;
         app.insert_resource(GameRecipes::new([
             nova_gameplay::test_support::test_section_recipe(
                 "plate",

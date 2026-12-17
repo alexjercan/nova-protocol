@@ -46,8 +46,7 @@ fn items() -> GameItems {
         about: String::new(),
         category,
         mass_g,
-        target_price_cr: Some(1),
-        craft_only: false,
+        target_price_cr: 1,
     };
     GameItems::new([
         item("base/HullPlate", ItemCategoryType::Repair, 10_000),

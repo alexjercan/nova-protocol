@@ -35,7 +35,7 @@
 //! outcome that actually asserts the skill.
 
 use bevy::prelude::*;
-use nova_gameplay::prelude::AssetRef;
+use nova_gameplay::prelude::{AssetRef, HandlerDesignId};
 use nova_scenario::prelude::*;
 use nova_ship::prelude::ShipCapabilities;
 
@@ -101,6 +101,7 @@ fn in_beat(beat: f64) -> EventFilterConfig {
 
 /// A handler that fires once, for the beat it belongs to.
 fn once(
+    id: impl Into<HandlerDesignId>,
     event: EventConfig,
     filters: Vec<EventFilterConfig>,
     actions: Vec<EventActionConfig>,
@@ -109,19 +110,20 @@ fn once(
         label: None,
         position: None,
         name: event,
-        once: true,
+        once: Some(id.into()),
         filters,
         actions,
     }
 }
 
 fn on_start(actions: Vec<EventActionConfig>) -> ScenarioEventConfig {
-    once(EventConfig::OnStart, vec![], actions)
+    once("start", EventConfig::OnStart, vec![], actions)
 }
 
 /// The handler that fires once when the trainer reaches `mark` on `beat`.
 fn on_arrival(mark: &Mark, beat: f64, actions: Vec<EventActionConfig>) -> ScenarioEventConfig {
     once(
+        format!("{}_reached", mark.id),
         EventConfig::OnEnter,
         vec![mark.entered_by(ID_TRAINER), in_beat(beat)],
         actions,
@@ -161,8 +163,9 @@ fn win(objective: &str, line: &str, banner: &str) -> Vec<EventActionConfig> {
 /// The other ending: the trainer is gone. DEFEAT queues the drill itself, so
 /// the overlay's Retry is another run at the same range rather than a trip
 /// back through the menu.
-fn lose(id: &str, message: &str, event: EventConfig) -> ScenarioEventConfig {
+fn lose(handler: &str, id: &str, message: &str, event: EventConfig) -> ScenarioEventConfig {
     once(
+        handler,
         event,
         vec![entity(ID_TRAINER), number_less_than(VAR_BEAT, BEAT_DONE)],
         vec![
@@ -190,8 +193,18 @@ fn drill(
     lost: &str,
     mut events: Vec<ScenarioEventConfig>,
 ) -> ScenarioConfig {
-    events.push(lose(id, lost, EventConfig::OnDestroyed));
-    events.push(lose(id, lost, EventConfig::OnNeutralized));
+    events.push(lose(
+        "trainer_destroyed",
+        id,
+        lost,
+        EventConfig::OnDestroyed,
+    ));
+    events.push(lose(
+        "trainer_neutralized",
+        id,
+        lost,
+        EventConfig::OnNeutralized,
+    ));
     ScenarioConfig {
         description: description.to_string(),
         role: ScenarioRole::Lesson,
@@ -375,6 +388,7 @@ fn stop(assets: &BaseContentAssets) -> ScenarioConfig {
             // The stop itself, and only after the mark: a player who parks at
             // the start line has stopped, but not on anything.
             once(
+                "stop_complete",
                 EventConfig::OnStopComplete,
                 vec![entity(ID_TRAINER), in_beat(2.0)],
                 at_rest,
@@ -424,6 +438,7 @@ fn autopilot(assets: &BaseContentAssets) -> ScenarioConfig {
             // The player who sweeps with weapons raised: the red lock is the
             // gun's, and the computer will not fly it.
             once(
+                "combat_lock_nudge",
                 EventConfig::OnCombatLockStart,
                 vec![trainer_at(ID_PLANETOID), in_beat(1.0)],
                 vec![comms(
@@ -433,6 +448,7 @@ fn autopilot(assets: &BaseContentAssets) -> ScenarioConfig {
                 )],
             ),
             once(
+                "planetoid_travel_locked",
                 EventConfig::OnTravelLockStart,
                 vec![trainer_at(ID_PLANETOID), in_beat(1.0)],
                 vec![
@@ -447,6 +463,7 @@ fn autopilot(assets: &BaseContentAssets) -> ScenarioConfig {
                 ],
             ),
             once(
+                "goto_complete",
                 EventConfig::OnGotoComplete,
                 vec![trainer_at(ID_PLANETOID), in_beat(2.0)],
                 vec![
@@ -466,6 +483,7 @@ fn autopilot(assets: &BaseContentAssets) -> ScenarioConfig {
             // arrival, and not a mark raised at the start, either of which
             // would end the drill before the autopilot had flown anything.
             once(
+                "orbit_stable",
                 EventConfig::OnOrbitStable,
                 vec![trainer_at(ID_PLANETOID), in_beat(3.0)],
                 {
@@ -545,6 +563,7 @@ fn gunnery(assets: &BaseContentAssets) -> ScenarioConfig {
             // The player who sweeps with weapons lowered: the white lock is
             // real, and it feeds no gun.
             once(
+                "target_1_travel_lock_nudge",
                 EventConfig::OnTravelLockStart,
                 vec![trainer_at(target_id(1)), in_beat(1.0)],
                 vec![comms(
@@ -554,6 +573,7 @@ fn gunnery(assets: &BaseContentAssets) -> ScenarioConfig {
                 )],
             ),
             once(
+                "target_1_combat_locked",
                 EventConfig::OnCombatLockStart,
                 vec![trainer_at(target_id(1)), in_beat(1.0)],
                 vec![
@@ -570,6 +590,7 @@ fn gunnery(assets: &BaseContentAssets) -> ScenarioConfig {
             // belt rocks, and an unfiltered handler would call the drill done
             // the first time the player clipped one.
             once(
+                "target_1_down",
                 EventConfig::OnDestroyed,
                 vec![entity(target_id(1)), number_less_than(VAR_BEAT, BEAT_DONE)],
                 win(

@@ -137,7 +137,7 @@ pub fn section_ship(game_assets: &GameAssets, sections: &GameSections) -> Scenar
             label: None,
             position: None,
             name: EventConfig::OnStart,
-            once: false,
+            once: None,
             filters: vec![],
             // The scene lights itself: the engine spawns no light, so a
             // scenario that authors none renders black.

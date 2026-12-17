@@ -28,7 +28,7 @@ fn call(name: &str, args: Vec<(&str, CallArgValue)>) -> CallExpr {
 pub(crate) fn global_handlers() -> Vec<EventHandler> {
     vec![EventHandler {
         event: "OnDestroyed".to_string(),
-        once: false,
+        once: None,
         label: None,
         at: None,
         filters: vec![call(

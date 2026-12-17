@@ -466,7 +466,7 @@ start_role frontier/hunter {
   cargo { credits = 250 }
   goal {
     title = "Frontier Patrol"
-    steps = [3 x frontier/raider_bounty]
+    steps = [bounties = 3 x frontier/raider_bounty]
   }
 }
 

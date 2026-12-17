@@ -143,8 +143,7 @@ fn open_by_research(app: &mut App, hull: &str, parent: Option<&str>) {
             about: "A plain plate.".to_string(),
             category: ItemCategoryType::Parts,
             mass_g: 1_000,
-            target_price_cr: Some(10),
-            craft_only: false,
+            target_price_cr: 10,
         })));
     }
     file.items.push(Arc::new(AssetDraft::Recipe(recipe)));
@@ -1353,15 +1352,15 @@ fn a_form_number_wears_what_its_owning_type_declares() {
 #[test]
 fn a_zero_item_target_price_is_a_fault() {
     let mut item = shipped("item");
-    let set_price = |item: &mut AssetDraft, price: Option<u32>| {
+    let set_price = |item: &mut AssetDraft, price: u32| {
         let AssetDraft::Item(design) = item else {
             unreachable!("an item");
         };
         design.target_price_cr = price;
     };
-    set_price(&mut item, Some(10));
+    set_price(&mut item, 10);
     assert_eq!(form_fault(&item), None);
-    set_price(&mut item, Some(0));
+    set_price(&mut item, 0);
     assert_eq!(form_fault(&item), Some("price must be above 0".to_string()));
 }
 

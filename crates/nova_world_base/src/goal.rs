@@ -123,7 +123,7 @@ pub(crate) fn track_role_goal(
             hulls_taken: u64::from(record.hulls_taken),
         },
     );
-    let current = record.current();
+    let current = record.current(next.steps.iter().map(|step| &step.id));
     let ready = next
         .steps
         .get(current)
@@ -156,7 +156,8 @@ mod tests {
 
     use nova_events::prelude::SectorCoord;
     use nova_gameplay::prelude::{
-        CivilizationId, ClusterType, GoalLine, Job, JobId, JobReward, JobType, TraderMarket,
+        CivilizationId, ClusterType, GoalLine, GoalPaidStep, Job, JobId, JobReward, JobType,
+        TraderMarket,
     };
 
     use super::*;
@@ -422,8 +423,11 @@ mod tests {
         // The pane hands step 1 in; step 2 reads met already.
         app.world_mut()
             .resource_mut::<GoalRecord>()
-            .paid_at
-            .push(0.0);
+            .paid
+            .push(GoalPaidStep {
+                step: "bounties".into(),
+                at: 0.0,
+            });
         app.update();
         assert_eq!(heard(&app), [0, 1]);
         assert_eq!(
@@ -435,7 +439,7 @@ mod tests {
         // nothing paid, then the first derived frame reads step 1 met.
         app.world_mut().resource_mut::<Announced>().0.clear();
         *app.world_mut().resource_mut::<GoalProgress>() = GoalProgress::default();
-        app.world_mut().resource_mut::<GoalRecord>().paid_at.clear();
+        app.world_mut().resource_mut::<GoalRecord>().paid.clear();
         app.update();
         app.update();
         assert!(heard(&app).is_empty(), "a Load announces nothing");
@@ -451,8 +455,11 @@ mod tests {
         app.world_mut().despawn(station);
         app.world_mut()
             .resource_mut::<GoalRecord>()
-            .paid_at
-            .push(1.0);
+            .paid
+            .push(GoalPaidStep {
+                step: "bounties".into(),
+                at: 1.0,
+            });
         app.update();
         assert!(heard(&app).is_empty(), "step 2 reads 0 / 1");
         app.world_mut().spawn(OwnedStationMarker);

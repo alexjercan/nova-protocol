@@ -210,7 +210,7 @@ fn open_the_section_gate(mut commands: Commands, game_assets: Res<GameAssets>) {
         label: Some("seed the docking tallies".to_string()),
         position: None,
         name: EventConfig::OnStart,
-        once: false,
+        once: None,
         filters: vec![],
         actions: vec![set_tally(DOCKED_TALLY, 0.0), set_tally(UNDOCKED_TALLY, 0.0)],
     });
@@ -222,7 +222,7 @@ fn open_the_section_gate(mut commands: Commands, game_assets: Res<GameAssets>) {
             label: Some(format!("count {tally}")),
             position: None,
             name: event,
-            once: false,
+            once: None,
             // Matched on the ACTING hull's type name rather than the two
             // ids: an `Entity` filter's ids are lint-checked against what the
             // scenario SPAWNS, and these hulls are hand-built. The field is

@@ -6,7 +6,7 @@ scenario the_ledger/ledger_04_cold_patrol {
   world = void(interface = [map, hull, inventory])
   thumbnail = "self://thumbnails/ledger_04_cold_patrol.png"
   watches = [{ variable = "elapsed", query = scenario(property = elapsed) }]
-  on OnStart once {
+  on OnStart once start {
     spawn_scenario_object(
       base = {
         id = "player_spaceship",
@@ -673,7 +673,7 @@ scenario the_ledger/ledger_04_cold_patrol {
       seconds = 5,
     )
   }
-  on OnEnter once {
+  on OnEnter once relay_a_reached {
     filter entity(id = "relay_a", other_id = "player_spaceship")
     despawn_scenario_object(id = "relay_a")
     variable_set(
@@ -681,7 +681,7 @@ scenario the_ledger/ledger_04_cold_patrol {
       expression = add(factor(name("inspected")), term(factor(literal(number(1))))),
     )
   }
-  on OnEnter once {
+  on OnEnter once relay_b_reached {
     filter entity(id = "relay_b", other_id = "player_spaceship")
     despawn_scenario_object(id = "relay_b")
     variable_set(
@@ -689,21 +689,21 @@ scenario the_ledger/ledger_04_cold_patrol {
       expression = add(factor(name("inspected")), term(factor(literal(number(1))))),
     )
   }
-  on OnDefeated once {
+  on OnDefeated once picket_a_down {
     filter entity(id = "picket_a")
     variable_set(
       key = "cleared",
       expression = add(factor(name("cleared")), term(factor(literal(number(1))))),
     )
   }
-  on OnDefeated once {
+  on OnDefeated once picket_b_down {
     filter entity(id = "picket_b")
     variable_set(
       key = "cleared",
       expression = add(factor(name("cleared")), term(factor(literal(number(1))))),
     )
   }
-  on OnUpdate once {
+  on OnUpdate once patrol_complete {
     filter expression(greater_than(term(factor(name("inspected"))), term(factor(literal(number(1)))))),
            expression(greater_than(term(factor(name("cleared"))), term(factor(literal(number(1))))))
     objective_complete(id = "patrol")
@@ -711,7 +711,7 @@ scenario the_ledger/ledger_04_cold_patrol {
     outcome(kind = victory, message = "Sector clear.")
     next_scenario(scenario_id = "the_ledger/ledger_05_freight_lane", linger = true)
   }
-  on OnDefeated once {
+  on OnDefeated once player_lost {
     filter entity(id = "player_spaceship"),
            expression(less_than(term(factor(name("stage"))), term(factor(literal(number(98))))))
     variable_set(key = "stage", expression = term(factor(literal(number(98)))))

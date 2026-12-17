@@ -31,6 +31,7 @@ pub fn test_asteroid_world() -> crate::nova_world::GameNovaWorld {
         compile::{compile_world, ModPackage},
         parser::parse_nova,
     };
+    let items = test_items();
     let mut source = String::new();
     for (kind, ore) in [
         ("rock", Some("StoneOre")),
@@ -41,9 +42,12 @@ pub fn test_asteroid_world() -> crate::nova_world::GameNovaWorld {
     ] {
         source += &format!("asteroid base/{kind} {{ kind = {kind} }}\n");
         if let Some(ore) = ore {
+            let price = items
+                .design(&format!("base/{ore}").as_str().into())
+                .target_price_cr;
             source += &format!(
                 "item base/{ore} {{ name = \"{ore}\", description = \"{ore}\", category = raw, \
-                 mass_g = 10000 }}\n\
+                 mass_g = 10000, target_price_cr = {price} }}\n\
                  cargo base/{kind}_ore {{ items = [{{ item = base/{ore}, qty = 1 }}] }}\n\
                  on OnAsteroidMined {{\n  filter asteroid(id = base/{kind})\n  \
                  spawn_canister(cargo = base/{kind}_ore)\n}}\n"
@@ -201,17 +205,7 @@ pub fn test_items() -> crate::inventory::GameItems {
         about: format!("{name} for tests."),
         category,
         mass_g,
-        target_price_cr: Some(target_price_cr),
-        craft_only: false,
-    };
-    let pack = |id: &str, name: &str, mass_g| ItemDesign {
-        id: ItemDesignId::from(id),
-        name: name.to_string(),
-        about: format!("{name} for tests."),
-        category: Material,
-        mass_g,
-        target_price_cr: None,
-        craft_only: true,
+        target_price_cr,
     };
     GameItems::new([
         item("base/HullPlate", "Hull plate", Repair, 10_000, 28),
@@ -247,9 +241,21 @@ pub fn test_items() -> crate::inventory::GameItems {
             270,
         ),
         item("base/RepairKit", "Repair kit", Repair, 20_000, 100),
-        pack("base/ResearchPack", "Research pack", 1_000),
-        pack("base/AdvancedResearchPack", "Advanced research pack", 1_000),
-        pack("base/ExpertResearchPack", "Expert research pack", 1_000),
+        item("base/ResearchPack", "Research pack", Research, 1_000, 64),
+        item(
+            "base/AdvancedResearchPack",
+            "Advanced research pack",
+            Research,
+            1_000,
+            162,
+        ),
+        item(
+            "base/ExpertResearchPack",
+            "Expert research pack",
+            Research,
+            1_000,
+            246,
+        ),
     ])
 }
 

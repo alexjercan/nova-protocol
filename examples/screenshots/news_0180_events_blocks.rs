@@ -59,16 +59,16 @@ const CONTENT: &str = r#"scenario editor_events_blocks/events_blocks {
   description = "A bonus on a hand-in, and a job posted by the station docked with."
   cubemap = "dep://base/textures/cubemap.png"
   world = generated(seed = none, bounds = none, extent = unbounded)
-  on OnStart once {
+  on OnStart once start {
     spawn_start_role(())
   }
-  on OnResume once {
+  on OnResume once resume {
     spawn_start_role(())
   }
   on OnJobHandedIn {
     grant_credits(ship = "$other_id", amount = 50)
   }
-  on OnDocked once {
+  on OnDocked once first_dock {
     post_job(station = "$id", key = "ore_run", item = "base/IronOre", count = 4, reward_cr = 250)
   }
 }

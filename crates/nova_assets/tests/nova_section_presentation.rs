@@ -42,7 +42,7 @@ scenario base/belt {
   role = chapter
   cubemap = "skyboxes/belt.ktx2"
   world = void(interface = [map, inventory, hull])
-  on OnStart once {
+  on OnStart once start {
     spawn_asteroid(id = "rock", asteroid = base/rock, radius_m = 30, pos = (0, 0, -85))
   }
 }
@@ -441,7 +441,7 @@ fn a_section_presentation_in_a_world_without_nova_sections_refuses_its_mod() {
     write_asset(
         root,
         "base/ore.nova",
-        "mod \"base\"\n\nitem base/ore {\n  name = \"Ore\"\n  description = \"A fixture ore.\"\n  category = raw\n  mass_g = 500\n}\n",
+        "mod \"base\"\n\nitem base/ore {\n  name = \"Ore\"\n  description = \"A fixture ore.\"\n  category = raw\n  mass_g = 500\n  target_price_cr = 10\n}\n",
     );
     write_asset(
         root,

@@ -1369,7 +1369,7 @@ mod tests {
         };
         let file = parse_nova(
             r#"
-item demo/ore { name = "Ore", description = "Ore", category = material, mass_g = 600 }
+item demo/ore { name = "Ore", description = "Ore", category = material, mass_g = 600, target_price_cr = 10 }
 asteroid demo/rock { kind = rock }
 cargo demo/drop { items = [{ item = demo/ore, qty = 4 }] }
 on OnAsteroidMined {

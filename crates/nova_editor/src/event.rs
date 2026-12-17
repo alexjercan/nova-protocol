@@ -25,7 +25,7 @@
 use bevy::{ecs::system::SystemParam, prelude::*};
 use nova_events::units::prelude::*;
 use nova_gameplay::prelude::{
-    default_comms_accent, Allegiance, AssetRef, ItemDesignId, RelationType,
+    default_comms_accent, Allegiance, AssetRef, HandlerDesignId, ItemDesignId, RelationType,
 };
 use nova_scenario::prelude::*;
 use nova_ship::prelude::WellTargetType;
@@ -35,7 +35,8 @@ use crate::{
     scenario::DEFAULT_SKY,
 };
 
-/// One authored handler: the event it listens for, and whether it retires.
+/// One authored handler: the event it listens for, and the id it retires
+/// under.
 ///
 /// Its filters and actions are its children.
 #[derive(Component, Debug, Clone, Reflect)]
@@ -47,8 +48,10 @@ pub(crate) struct EventNode {
     pub(crate) label: Option<String>,
     /// The event this handler reacts to.
     pub(crate) trigger: EventConfig,
-    /// Retire the handler the first time its filters pass.
-    pub(crate) once: bool,
+    /// The handler's `once` id: it retires the first time its filters pass,
+    /// and a save names it spent by this id. A local name, unique in the
+    /// scenario; lint refuses a duplicate. `None` runs every time.
+    pub(crate) once: Option<String>,
     /// Where the handler stands on the script canvas. `None` lets the canvas
     /// lay it out. Out of the reflection walk: a position is dragged, never
     /// typed into a row.
@@ -61,7 +64,7 @@ impl Default for EventNode {
         Self {
             label: None,
             trigger: EventConfig::OnStart,
-            once: false,
+            once: None,
             position: None,
         }
     }
@@ -1131,7 +1134,7 @@ fn lift_event(
             EventNode {
                 label: event.label,
                 trigger: event.name,
-                once: event.once,
+                once: event.once.map(|id| id.as_str().to_owned()),
                 position: event.position,
             },
             NodeId(format!("event_{ordinal}")),
@@ -1611,7 +1614,7 @@ impl ScriptNodes<'_, '_> {
                     label: event.label.clone(),
                     position: event.position,
                     name: event.trigger,
-                    once: event.once,
+                    once: event.once.as_deref().map(HandlerDesignId::from),
                     filters: self.lower_filters(node),
                     actions: self.lower_actions(node),
                 })
@@ -2180,7 +2183,7 @@ mod name_coverage {
                     label: None,
                     position: None,
                     name: EventConfig::OnStart,
-                    once: false,
+                    once: None,
                     filters: Vec::new(),
                     actions: vec![action.clone()],
                 }],

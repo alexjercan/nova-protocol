@@ -427,7 +427,7 @@ fn range(game_assets: &GameAssets, sections: &GameSections) -> ScenarioConfig {
             label: None,
             position: None,
             name: EventConfig::OnStart,
-            once: false,
+            once: None,
             filters: vec![],
             // The range lights itself: the engine spawns no light, so a
             // scenario that authors none renders black.

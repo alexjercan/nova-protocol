@@ -470,7 +470,7 @@ pub struct HoldCategoryView {
     pub items: String,
     /// The Weight cell: `40 kg`.
     pub weight: String,
-    /// The Value cell: `1,200 cr`, or `-` for craft-only items.
+    /// The Value cell: `1,200 cr`.
     pub value: String,
 }
 

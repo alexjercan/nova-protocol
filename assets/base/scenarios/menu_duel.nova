@@ -288,7 +288,7 @@ scenario base/menu_duel {
       waypoints = [(550, 300, -500), (-850, 350, 500), (-150, 250, -700)],
     )
   }
-  on OnDamage once {
+  on OnDamage once rival_collapse {
     filter entity(id = "duel_rival"),
            expression(
       less_than(

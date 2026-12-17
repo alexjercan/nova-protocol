@@ -296,21 +296,9 @@ impl ItemPrice {
 }
 
 impl ItemDesign {
-    /// The equilibrium quote under the default pricing rules, if priced.
-    pub fn reference_price(&self) -> Option<ItemPrice> {
-        Some(PriceQuote::reference(&GamePricingConsts::default(), self)?.price)
-    }
-
-    /// The authored reference price of an item lint already holds traded:
-    /// a recipe input, a section build part or a job's goods.
-    ///
-    /// # Panics
-    ///
-    /// On a craft-only item: lint refuses one as a recipe input or a build
-    /// part, and a job pool never draws one.
-    pub fn traded_price(&self) -> ItemPrice {
-        self.reference_price()
-            .unwrap_or_else(|| panic!("item '{}' is craft-only; no market prices it", self.id))
+    /// The equilibrium quote under the default pricing rules.
+    pub fn reference_price(&self) -> ItemPrice {
+        PriceQuote::reference(&GamePricingConsts::default(), self).price
     }
 }
 
@@ -324,31 +312,21 @@ pub struct PriceQuote {
 }
 
 impl PriceQuote {
-    /// The price for a trader without a market, or `None` for a craft-only item.
-    pub fn reference(pricing: &GamePricingConsts, design: &ItemDesign) -> Option<Self> {
-        Some(price_with_anchor(
-            pricing,
-            u64::from(design.anchor_cr()?),
-            1,
-            1,
-        ))
+    /// The price for a trader without a market.
+    pub fn reference(pricing: &GamePricingConsts, design: &ItemDesign) -> Self {
+        price_with_anchor(pricing, u64::from(design.target_price_cr), 1, 1)
     }
 }
 
-/// Quote an item's per-unit price at the trader's live stock, if priced.
+/// Quote an item's per-unit price at the trader's live stock.
 pub fn price(
     pricing: &GamePricingConsts,
     design: &ItemDesign,
     targets: &BTreeMap<ItemDesignId, u32>,
     stock: u32,
-) -> Option<PriceQuote> {
+) -> PriceQuote {
     let target = targets.get(&design.id).copied().unwrap_or(0);
-    Some(price_with_anchor(
-        pricing,
-        u64::from(design.anchor_cr()?),
-        stock,
-        target,
-    ))
+    price_with_anchor(pricing, u64::from(design.target_price_cr), stock, target)
 }
 
 /// Quote one unit from its equilibrium anchor. Zero target uses the unkept baseline.
@@ -380,19 +358,16 @@ pub fn quote_bulk_buy_cr(
     targets: &BTreeMap<ItemDesignId, u32>,
     stock: u32,
     count: u32,
-) -> Option<u64> {
-    design.anchor_cr()?;
-    let total: u64 = (0..count.min(stock))
+) -> u64 {
+    (0..count.min(stock))
         .map(|offset| {
             u64::from(
                 price(pricing, design, targets, stock - offset - 1)
-                    .unwrap()
                     .price
                     .ask_cr,
             )
         })
-        .sum();
-    Some(total)
+        .sum()
 }
 
 /// Proceeds of selling up to `count` units at successive stock levels.
@@ -402,19 +377,10 @@ pub fn quote_bulk_sell_cr(
     targets: &BTreeMap<ItemDesignId, u32>,
     stock: u32,
     count: u32,
-) -> Option<u64> {
-    design.anchor_cr()?;
-    let total: u64 = (0..count.min(u32::MAX - stock))
-        .map(|offset| {
-            u64::from(
-                price(pricing, design, targets, stock + offset)
-                    .unwrap()
-                    .price
-                    .bid_cr,
-            )
-        })
-        .sum();
-    Some(total)
+) -> u64 {
+    (0..count.min(u32::MAX - stock))
+        .map(|offset| u64::from(price(pricing, design, targets, stock + offset).price.bid_cr))
+        .sum()
 }
 
 /// A live trade request from one hold to another.
@@ -526,7 +492,7 @@ pub fn apply_market_orders(
             let Ok(trade) = plan_item_trade(
                 items,
                 side,
-                quote.map(|q| TradePriceType::Market(q.price)),
+                Some(TradePriceType::Market(quote.price)),
                 lawful,
                 item,
                 Some(1),
@@ -676,7 +642,7 @@ pub struct MarketSummary {
 /// priced by [`price`] at the `stock` the trader holds of it. The trader
 /// buys any traded catalog item, so every such design competes for
 /// `pays_most`; it sells only what it holds, so `sells_cheapest` reads
-/// stocked designs. A craft-only item has no price and no lead.
+/// stocked designs.
 pub fn market_summary<'a>(
     pricing: &GamePricingConsts,
     market: &TraderMarket,
@@ -686,13 +652,9 @@ pub fn market_summary<'a>(
     let mut pays = Vec::new();
     let mut sells = Vec::new();
     for design in designs {
-        let Some(reference) = PriceQuote::reference(pricing, design).map(|quote| quote.price)
-        else {
-            continue;
-        };
+        let reference = PriceQuote::reference(pricing, design).price;
         let held = stock(&design.id);
-        let quote = price(pricing, design, &market.target, held)
-            .expect("a traded item has a reference price, so a market prices it");
+        let quote = price(pricing, design, &market.target, held);
         pays.push(MarketLead {
             item: design.id.clone(),
             price_cr: quote.price.bid_cr,
@@ -818,8 +780,7 @@ mod tests {
             about: String::new(),
             category,
             mass_g: 1_000,
-            target_price_cr: Some((ask_cr + bid_cr) / 2),
-            craft_only: false,
+            target_price_cr: (ask_cr + bid_cr) / 2,
         }
     }
 
@@ -844,8 +805,7 @@ mod tests {
         let item = design("ore", ItemCategoryType::Raw, 100, 80);
         let unkept = market(ClusterType::RockOnly, &[]);
         let kept = market(ClusterType::RockOnly, &[("ore", UNKEPT_TARGET)]);
-        let at =
-            |market: &TraderMarket, stock| price(&pricing, &item, &market.target, stock).unwrap();
+        let at = |market: &TraderMarket, stock| price(&pricing, &item, &market.target, stock);
         assert_eq!(at(&unkept, 25), at(&kept, 25));
         assert!(at(&unkept, 0).price.ask_cr > at(&unkept, 25).price.ask_cr);
         assert!(at(&unkept, 25).price.bid_cr > at(&unkept, 50).price.bid_cr);
@@ -857,12 +817,12 @@ mod tests {
         let pricing = GamePricingConsts::default();
         let rounds = design("rounds", ItemCategoryType::Ammo, 10, 7);
         let market = market(ClusterType::RockOnly, &[("rounds", 200)]);
-        let quote = price(&pricing, &rounds, &market.target, 200).unwrap();
-        assert_eq!(quote, PriceQuote::reference(&pricing, &rounds).unwrap());
+        let quote = price(&pricing, &rounds, &market.target, 200);
+        assert_eq!(quote, PriceQuote::reference(&pricing, &rounds));
         assert_eq!(quote.price.buy_cr(3), u64::from(quote.price.ask_cr) * 3);
         assert_eq!(quote.price.sell_cr(3), u64::from(quote.price.bid_cr) * 3);
-        let buy = quote_bulk_buy_cr(&pricing, &rounds, &market.target, 200, 100).unwrap();
-        let sell = quote_bulk_sell_cr(&pricing, &rounds, &market.target, 100, 100).unwrap();
+        let buy = quote_bulk_buy_cr(&pricing, &rounds, &market.target, 200, 100);
+        let sell = quote_bulk_sell_cr(&pricing, &rounds, &market.target, 100, 100);
         assert!(sell < buy);
     }
 

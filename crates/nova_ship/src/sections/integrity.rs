@@ -184,6 +184,18 @@ pub struct FrozenWreckFragment {
 }
 
 impl FrozenWreckFragment {
+    /// The style its plates dress in, if the ship it was cut from wore one.
+    pub fn style(&self) -> Option<&ShipStyle> {
+        self.style.as_ref()
+    }
+
+    /// Each canister waiting on one of the fragment's intakes.
+    pub fn ejection_canisters(&self) -> impl Iterator<Item = &CargoCanister> {
+        self.sections
+            .iter()
+            .flat_map(|section| section.state.ejection_canisters())
+    }
+
     /// Every item id its salvage pool and its sections hold, see
     /// [`FrozenSection::item_ids`].
     pub fn item_ids(&self) -> impl Iterator<Item = &ItemDesignId> {

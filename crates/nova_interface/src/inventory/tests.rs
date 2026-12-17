@@ -867,7 +867,7 @@ fn the_inventory_pane_waits_for_the_merged_item_catalog() {
     });
     rig.app.update();
     assert_eq!(plates(rig.app.world(), player), 8);
-    let queued: Vec<u32> = rig
+    let queued: Vec<u64> = rig
         .app
         .world()
         .get::<CargoIntakeEjectionQueue>(intake)
@@ -893,8 +893,7 @@ fn a_catalog_only_item_jettisons_sells_and_buys_through_the_pane_commands() {
         about: "A catalog-only item for tests.".to_string(),
         category: ItemCategoryType::Parts,
         mass_g: 5_000,
-        target_price_cr: Some(52),
-        craft_only: false,
+        target_price_cr: 52,
     }]));
     let mut app = App::new();
     app.add_plugins((MinimalPlugins, AssetPlugin::default()));
@@ -934,7 +933,7 @@ fn a_catalog_only_item_jettisons_sells_and_buys_through_the_pane_commands() {
         let credits = app.world().get::<ShipCredits>(ship).unwrap().0;
         (hold.count(&core), hold.used_g(&items), credits)
     };
-    let queued = |app: &App| -> Vec<(Vec<(ItemDesignId, u32)>, u32)> {
+    let queued = |app: &App| -> Vec<(Vec<(ItemDesignId, u32)>, u64)> {
         app.world()
             .get::<CargoIntakeEjectionQueue>(intake)
             .expect("a jettison queues on the intake")
@@ -1494,11 +1493,7 @@ fn a_filter_changes_the_rows_and_a_row_hovers_its_figures() {
         hover.blocks.is_empty(),
         "a row hovers no Stack or price block"
     );
-    let ask = test_items()
-        .design(&plate)
-        .reference_price()
-        .expect("a hull plate trades")
-        .ask_cr;
+    let ask = test_items().design(&plate).reference_price().ask_cr;
     let price = hover
         .item
         .facts
@@ -1811,9 +1806,12 @@ fn a_new_target_or_a_confirmed_move_never_flickers_the_amount_meter_full() {
 /// no stack reads zeros.
 #[test]
 fn the_hold_tally_sums_each_category_in_filter_order() {
-    use ItemCategoryType::{Ammo, Contraband, Food, Material, Medical, Parts, Raw, Repair};
+    use ItemCategoryType::{
+        Ammo, Contraband, Food, Material, Medical, Parts, Raw, Repair, Research,
+    };
 
     let items = test_items();
+    let pack = ItemDesignId::from("base/ResearchPack");
     let hold = ShipInventory::new(
         &items,
         2_400_000,
@@ -1823,34 +1821,39 @@ fn the_hold_tally_sums_each_category_in_filter_order() {
             (ItemDesignId::from("base/IronOre"), 60),
             (ItemDesignId::from("base/CarbonOre"), 20),
             (ItemDesignId::from("base/PdcRound"), 400),
-            (ItemDesignId::from("base/ResearchPack"), 2),
+            (pack.clone(), 2),
         ],
     );
     let tally = hold_tally(&items, hold.stacks());
-    let rows: Vec<(ItemCategoryType, usize, u64, Option<u64>)> = tally
+    let rows: Vec<(ItemCategoryType, usize, u64, u64)> = tally
         .iter()
         .map(|row| (row.category, row.items, row.grams, row.value_cr))
         .collect();
     assert_eq!(
         rows,
         [
-            (Raw, 2, 800_000, Some(60 * 13 + 20 * 6)),
-            // A craft-only pack has mass and no price, not a price of 0.
-            (Material, 1, 2_000, None),
-            (Repair, 1, 120_000, Some(12 * 27)),
-            (Medical, 0, 0, Some(0)),
-            (Parts, 0, 0, Some(0)),
-            (Ammo, 1, 80_000, Some(400)),
-            (Food, 1, 10_000, Some(5 * 6)),
-            (Contraband, 0, 0, Some(0)),
+            (Raw, 2, 800_000, 60 * 13 + 20 * 6),
+            (Material, 0, 0, 0),
+            (Repair, 1, 120_000, 12 * 27),
+            (Medical, 0, 0, 0),
+            (Parts, 0, 0, 0),
+            (Ammo, 1, 80_000, 400),
+            (Food, 1, 10_000, 5 * 6),
+            (Contraband, 0, 0, 0),
+            (
+                Research,
+                1,
+                2_000,
+                items.design(&pack).reference_price().sell_cr(2)
+            ),
         ]
     );
 }
 
 /// With no trader quoting it, the Price reads one unit at the reference bid
-/// alone, a price of 0 as `0 cr`, and a craft-only item as no price at all.
+/// alone, and a research pack reads its price like any item.
 #[test]
-fn the_price_tells_a_craft_only_item_from_a_price_of_zero() {
+fn the_price_reads_the_reference_bid_of_any_item() {
     use crate::price::{price_fact, ItemPriceType};
 
     let items = test_items();
@@ -1866,12 +1869,10 @@ fn the_price_tells_a_craft_only_item_from_a_price_of_zero() {
     };
     let rounds = items.design(&ItemDesignId::from("base/PdcRound"));
     assert_eq!(read(rounds), "1 cr");
-    let mut plate = items.design(&ItemDesignId::from("base/HullPlate")).clone();
-    assert_eq!(read(&plate), "27 cr");
-    plate.target_price_cr = Some(0);
-    assert_eq!(read(&plate), "0 cr");
+    let plate = items.design(&ItemDesignId::from("base/HullPlate"));
+    assert_eq!(read(plate), "27 cr");
     let pack = items.design(&ItemDesignId::from("base/ResearchPack"));
-    assert_eq!(read(pack), "None (craft only)");
+    assert_eq!(read(pack), format!("{} cr", pack.reference_price().bid_cr));
 }
 
 /// Decision 35: the view opens with nothing picked and the detail shows the

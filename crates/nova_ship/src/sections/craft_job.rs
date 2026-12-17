@@ -214,17 +214,15 @@ impl ShipCraftQueue {
         chain
     }
 
-    /// The items a cancel of top step `id` refunds: everything it and the
-    /// steps that feed it hold.
-    pub fn refund_of(&self, id: u32) -> BTreeMap<ItemDesignId, u32> {
+    /// The stacks a cancel of top step `id` refunds, including its feeders.
+    /// Keep each step's stacks separate until the refund is known to fit.
+    pub fn refund_of(&self, id: u32) -> Vec<(ItemDesignId, u32)> {
         let chain = self.chain_of(id);
-        let mut refund = BTreeMap::new();
-        for step in self.steps.iter().filter(|step| chain.contains(&step.id)) {
-            for (item, count) in &step.held {
-                *refund.entry(item.clone()).or_insert(0) += count;
-            }
-        }
-        refund
+        self.steps
+            .iter()
+            .filter(|step| chain.contains(&step.id))
+            .flat_map(|step| step.held.iter().map(|(item, count)| (item.clone(), *count)))
+            .collect()
     }
 
     /// Game seconds every queued step has left, one after another.
@@ -662,10 +660,10 @@ pub(crate) fn cancel_craft_step(
     let (recipe, batches) = (top.recipe.clone(), top.done);
     let items = items.expect("craft queue: a step is queued only after the item catalog loads");
     let refund = queue.refund_of(request.step);
-    let mass: u64 = refund
+    let mass = refund
         .iter()
         .map(|(item, count)| items.design(item).stack_mass_g(*count))
-        .sum();
+        .fold(0, u64::saturating_add);
     if mass > u64::from(hold.free_g(&items)) {
         warn!(
             "craft queue: cancel of step {} on {ship:?} refused, the refund does not fit",
@@ -1035,6 +1033,27 @@ mod tests {
             ends(&mut app),
             vec![CraftJobEndType::Cancelled { batches: 0 }]
         );
+    }
+
+    #[test]
+    fn cancel_preserves_the_chain_when_its_refund_exceeds_one_stacks_count() {
+        let (mut app, ship) = craft_app(8.0, 1_000_000, &[("base/IronOre", 6)]);
+        make(&mut app, ship, "base/repair_kit", 1);
+        let plate = ItemDesignId::from("base/HullPlate");
+        let before = {
+            let mut queue = app.world_mut().get_mut::<ShipCraftQueue>(ship).unwrap();
+            queue.steps[1].held.insert(plate.clone(), u32::MAX);
+            queue.steps[2].held.insert(plate, 2);
+            queue.clone()
+        };
+        app.world_mut().trigger(CraftJobCancelRequest {
+            entity: ship,
+            step: 2,
+        });
+        app.world_mut().flush();
+        assert_eq!(queue(&app, ship), Some(&before));
+        assert_eq!(count(&app, ship, "base/HullPlate"), 0);
+        assert!(ends(&mut app).is_empty());
     }
 
     /// Docks `ship` at a new living station at the advancement floor

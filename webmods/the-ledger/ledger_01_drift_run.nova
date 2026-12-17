@@ -6,7 +6,7 @@ scenario the_ledger/ledger_01_drift_run {
   world = void(interface = [map, hull, inventory])
   thumbnail = "self://thumbnails/ledger_01_drift_run.png"
   watches = [{ variable = "elapsed", query = scenario(property = elapsed) }]
-  on OnStart once {
+  on OnStart once start {
     spawn_scenario_object(
       base = { id = "player_spaceship", name = "Racer", position = (0, 0, 0), rotation = (0, 0, 0, 1) },
       kind = spaceship(
@@ -370,7 +370,7 @@ scenario the_ledger/ledger_01_drift_run {
       seconds = 5,
     )
   }
-  on OnEnter once {
+  on OnEnter once start_gate {
     filter entity(id = "start", other_id = "player_spaceship"),
            expression(equal(term(factor(name("gate"))), term(factor(literal(number(0))))))
     despawn_scenario_object(id = "start")
@@ -388,7 +388,7 @@ scenario the_ledger/ledger_01_drift_run {
       ),
     )
   }
-  on OnEnter once {
+  on OnEnter once gate_one {
     filter entity(id = "gate_1", other_id = "player_spaceship"),
            expression(equal(term(factor(name("gate"))), term(factor(literal(number(1))))))
     despawn_scenario_object(id = "gate_1")
@@ -404,7 +404,7 @@ scenario the_ledger/ledger_01_drift_run {
       ),
     )
   }
-  on OnEnter once {
+  on OnEnter once gate_two {
     filter entity(id = "gate_2", other_id = "player_spaceship"),
            expression(equal(term(factor(name("gate"))), term(factor(literal(number(2))))))
     despawn_scenario_object(id = "gate_2")
@@ -420,7 +420,7 @@ scenario the_ledger/ledger_01_drift_run {
       ),
     )
   }
-  on OnEnter once {
+  on OnEnter once gate_three {
     filter entity(id = "gate_3", other_id = "player_spaceship"),
            expression(equal(term(factor(name("gate"))), term(factor(literal(number(3))))))
     despawn_scenario_object(id = "gate_3")
@@ -436,7 +436,7 @@ scenario the_ledger/ledger_01_drift_run {
       ),
     )
   }
-  on OnEnter once {
+  on OnEnter once gate_four {
     filter entity(id = "gate_4", other_id = "player_spaceship"),
            expression(equal(term(factor(name("gate"))), term(factor(literal(number(4))))))
     despawn_scenario_object(id = "gate_4")
@@ -452,7 +452,7 @@ scenario the_ledger/ledger_01_drift_run {
       ),
     )
   }
-  on OnEnter once {
+  on OnEnter once finish_line {
     filter entity(id = "finish", other_id = "player_spaceship"),
            expression(equal(term(factor(name("gate"))), term(factor(literal(number(5))))))
     despawn_scenario_object(id = "finish")
@@ -473,7 +473,7 @@ scenario the_ledger/ledger_01_drift_run {
       expression = subtract(factor(name("elapsed")), term(factor(name("started_at")))),
     )
   }
-  on OnDefeated once {
+  on OnDefeated once player_lost {
     filter entity(id = "player_spaceship"),
            expression(less_than(term(factor(name("stage"))), term(factor(literal(number(98))))))
     variable_set(key = "stage", expression = term(factor(literal(number(98)))))

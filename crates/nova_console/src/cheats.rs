@@ -318,7 +318,7 @@ impl HoldChange {
         let held = hold.count(&self.design.id);
         let load = format!(
             "{} / {}",
-            kg_text(u64::from(hold.used_g(&self.items))),
+            kg_text(hold.used_g(&self.items)),
             kg_text(u64::from(hold.capacity_g())),
         );
         CommandResult::ok(

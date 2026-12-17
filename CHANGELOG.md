@@ -109,6 +109,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 ### Scenarios & Objectives
 
 - **(breaking)** Load keeps active and waiting comms cards without replaying expired cards or cues for cards already shown. Saves without a comms checkpoint are refused.
+- **(breaking)** A save names spent `once` handlers and paid goal steps by id, so new or reordered ones keep progress. Load refuses an id the content lacks; older saves are refused.
 - Basic Training now ends by pointing you at New Game for your first posting. Before, it pointed at the Scenarios board.
 - A new world's Take a job chip now shows the interface key beside it and leaves on your first interface open, also after a Load. Before, it stayed until your first accepted job.
 - New `OnInterfaceOpened` scenario event fires when the player opens the interface from flight. An `ObjectiveChipHold` chip now shows the interface key in place of its diamond.
@@ -120,7 +121,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - **(breaking)** Item `base/SalvagedParts` is removed; ship holds and station goods use `base/Frame` in its place.
 - **(breaking)** `SetStance(body, stance)` is now `SetRelation(body, relation)`, and the event `OnStanceChanged` is `OnRelationChanged`. A mod with an old name does not load.
 - **(breaking)** Stations hold research nodes: a station's `research` set decides the sections it builds and the recipes it crafts. A section is built only from a `Section` recipe.
-- **(breaking)** An `OnResume` handler must be `once: true`: lint refuses one that is not. A Load fires it once, so a handler left after it made the loaded world differ.
+- **(breaking)** An `OnResume` handler must be `once`: lint refuses one that is not. A Load fires it once, so a handler left after it made the loaded world differ.
 - Each item has at most one recipe: lint, then load, refuse a mod recipe for an output another recipe makes. Replace a base recipe by its id.
 - **(breaking)** A `CargoIntake` section replaces `detection_range` with `pull_range` (m) and needs `pull_speed` (m/s). Lint requires `capture_gap < pull_range`.
 - `OnRepaired` now fires when a repair job ends, with every plate it fitted.
@@ -144,7 +145,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - `OnJobHandedIn` carries `other_id`, and `GrantCredits` takes `$other_id` there: it pays the hull that handed the job in, after a Switch too. The Open World pays its first-delivery bonus so.
 - **(breaking)** A start role drops `jobs`. Boards draw from new content kind `Job`: `kind`, draw `weight`, `player_filter`, item and target pools and a `reward_cr` formula.
 - **(breaking)** A start role needs `research_grants`: nodes held from New Game on, alone, not their needs. `[]` grants none. Lint refuses an unknown node, the root or a node listed twice.
-- **(breaking)** A role `goal` is `steps: [(job, count)]`: each step names a `Job` and pays its `reward_cr`. Kinds `OwnStation` and `RaidShips` count owned stations and ships raided.
+- **(breaking)** A role `goal` is `steps = [id = count x job]`: each step has an id unique in its goal and pays its job's `reward_cr`. `OwnStation` and `RaidShips` count stations and ships raided.
 - New events `OnGoalStepDone` and `OnGoalStepHandedIn` carry `step` and `reward_cr`; a goal step's pay fires `OnCreditsChanged` with cause `GoalReward`.
 - **(breaking)** `OnEscortHired` now fires per paid shift with `price_cr` the job fee. Event `OnShipBought` and `OnCreditsChanged` cause `ShipBuy` are removed: no station sells a ship.
 - A UiTheme's `segmented` border colour is no longer painted: the options draw the control's only line. A box takes its corner from the theme's `radius` or `panel_radius`.
@@ -153,7 +154,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - **(breaking)** Content kinds `PriceTable` and `TradeProfile` are gone: station economy numbers are engine constants. New kind `Cargo` holds rolled item and credit tables.
 - A lesson may carry a `cue` (`shown_on`, `done_on`): the signals that show it on a card in the open world and complete it. Lessons gain a seventh category, `OpenWorld`.
 - **(breaking)** Every scenario needs `world`. A void lists its interface tabs, `Void((interface: [Map, Hull, Inventory, Craft]))` or fewer; it hides the rest. A generated world shows all.
-- **(breaking)** An `Item` states `target_price_cr` in place of `price_lot`, `ask_cr` and `bid_cr`: a station's bid and ask move round it with scarcity. `None` means no market price.
+- **(breaking)** An `Item` states `target_price_cr` in place of `price_lot`, `ask_cr` and `bid_cr`: a station's bid and ask move round it with scarcity.
 - New content kind `ResearchNode`: needs, `costs` (item, count, time), effects, repeats, `repeat_scale`. Lint checks the merged tree; a recipe opens once any of its nodes is held. A save needs its mod.
 - `ResearchNode` effects: `Bonus`, `Approach` on `CraftTime`, `AmmoTime`, `ResearchTime`, `StorageCap`, `RailRecoil`, `RailReload`; `SalvageRecovery`. A repeating node opens nothing.
 - **(breaking)** UiTheme palettes add `research`, the violet of research packs. A root theme sets it.
@@ -163,10 +164,11 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - **(breaking)** Lint and the editor's id field refuse the object ids `@player` and `@lock`: the terminal reserves them.
 - **(breaking)** A ship design drops `integrity`: a ship collapses at 10% of its built integrity, a station at 50%.
 - Mods may list `.nova` files in the manifest, beside RON. A `.nova` fault refuses only its mod and dependents. Base gameplay and scenarios are `.nova`.
-- **(breaking)** A `.nova` `item` needs a `category`; a `craft_only = true` item gets no price. The Mod Editor writes `.nova` gameplay kinds as `<namespace>/<name>`.
+- **(breaking)** A `.nova` `item` needs a `category` and a price: `target_price_cr` or one recipe of priced inputs. The Mod Editor writes `.nova` gameplay kinds as `<namespace>/<name>`.
 - A `.nova` `ship` or `station` blueprint is a name and its sections. Style, cargo, controller and position come from the spawn or the start role.
-- `.nova` global `on` handlers run in every scenario: repair, mined drops, wreck cargo, objective, comms, outcome, timer and destroy actions. A `once` handler fires once per run, kept across Load.
+- `.nova` global `on` handlers run in every scenario: repair, mined drops, wreck cargo, objective, comms, outcome, timer and destroy actions. `once <mod>/<id>` fires once per run, kept across Load.
 - A `.nova` `scenario` takes every filter and action as a snake-case call, with `{}` records, tuples and `none`. A handler may carry `label` and `at` for the editor graph.
+- **(breaking)** A `once` handler needs an id: `once <name>` unique in its scenario, `once <mod>/<name>` for a global one. Lint and load refuse a missing or shared id.
 - **(breaking)** The Mod Editor saves scenarios and ships as `.nova`. A ship a scenario made is `<scenario>__<node>`. A station is saved whole in its spawn.
 - New `OnItemUsed` event fires when an item use starts its effect. `.nova` global `OnItemUsed` and `OnAsteroidMined` handlers may also run comms, objective, outcome, timer and destroy actions.
 - **(breaking)** `OnMined` carries `asteroid`, the rock's `.nova` design, and no `item`. It fires once per pulse that cuts the rock, with `count` the corners cut.
@@ -310,7 +312,6 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - UiTheme glows and shadows draw at the width a web page draws the same `blur`; they drew twice as wide, a halo round lit buttons.
 - New Game draws the seed chart on a worker thread, so the menu and its backdrop keep running through Randomize and Create. Next stays greyed until the typed seed's chart lands.
 - A distress or supply caller is named `Vell civilian`, not `Vell civilian, adrift`, on the HUD, Map, Jobs pane and notices. Its state chip already shows the wreck.
-- Inventory pane: an item with no target price, such as a research pack, reads Price `None (craft only)`, and its cargo value `-`.
 - Rename a ship or station you own with the pen by its name in the Ships, Stations or Hull head: Enter renames, Esc keeps the old name. 1 to 24 characters, unique among yours.
 - Ships detail head: the ship's name, a `Hired` tag on a hire and its state. Switch ends the Info row. Stations: Switch by Show on map.
 - Map: the view tilts from straight below to straight overhead and turns all the way round at any tilt. Before, it stayed above the plane, short of overhead.

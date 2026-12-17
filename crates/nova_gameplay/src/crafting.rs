@@ -384,11 +384,8 @@ pub fn recipe_shape_faults(recipe: &RecipeDesign, items: &GameItems) -> Vec<Stri
 }
 
 /// The faults of `recipe` that the market forms, prices and masses of its
-/// items cause: an unpriced input, which
-/// has no ask to price a batch by; a batch whose inputs at ask are worth
-/// less than its output at bid; a rule a craft-only
-/// output is exempt from, since no market buys it; and an output heavier
-/// than the inputs. Empty when an input or the output is no item in
+/// items cause: a batch whose inputs at ask are worth less than its output
+/// at bid, and an output heavier than the inputs. Empty when an input or the output is no item in
 /// `items`. A pack that last set one of those items can cause them as well
 /// as the pack that defines the recipe.
 pub fn recipe_value_faults(recipe: &RecipeDesign, items: &GameItems) -> Vec<String> {
@@ -408,24 +405,17 @@ pub fn recipe_value_faults(recipe: &RecipeDesign, items: &GameItems) -> Vec<Stri
         return Vec::new();
     };
     let mut faults = Vec::new();
-    let mut priced_inputs = Vec::new();
-    for (design, count) in &inputs {
-        match design.reference_price() {
-            Some(price) => priced_inputs.push((price, *count)),
-            None => faults.push(format!(
-                "the recipe '{id}' takes '{}', a craft-only item; a recipe must not take an item \
-                 no market prices",
-                design.id
-            )),
-        }
-    }
-    if let (Some(output_price), true) = (
+    let priced_inputs: Vec<_> = inputs
+        .iter()
+        .map(|(design, count)| (design.reference_price(), *count))
+        .collect();
+    if let Some(message) = price_fault(
+        id,
         output_design.reference_price(),
-        priced_inputs.len() == inputs.len(),
+        output_count,
+        &priced_inputs,
     ) {
-        if let Some(message) = price_fault(id, output_price, output_count, &priced_inputs) {
-            faults.push(message);
-        }
+        faults.push(message);
     }
     let mass_in: u64 = inputs
         .iter()
@@ -1407,50 +1397,18 @@ mod tests {
         };
         let cost = items
             .design(&"base/Ceramic".into())
-            .traded_price()
+            .reference_price()
             .buy_cr(2);
-        let earns = items.design(&"base/Steel".into()).traded_price().sell_cr(1);
+        let earns = items
+            .design(&"base/Steel".into())
+            .reference_price()
+            .sell_cr(1);
         assert_eq!(
             recipe_faults(&cheap, &items),
             [format!(
                 "the recipe 'base/steel' costs {cost} cr (its inputs at ask) and its output sells \
                  for {earns} cr at bid; a recipe must not cost less than its output sells for"
             )]
-        );
-    }
-
-    /// No market buys a craft-only output, so the value rule does not judge
-    /// it: the research pack's 103 cr of inputs at ask make an item with no
-    /// bid, and the recipe is clean.
-    #[test]
-    fn a_craft_only_output_passes_the_value_rule() {
-        let pack = recipe(
-            "base/research_pack",
-            &[
-                ("base/IronPlate", 1),
-                ("base/Ceramic", 1),
-                ("base/Silicon", 1),
-            ],
-            ("base/ResearchPack", 1),
-        );
-        assert_eq!(recipe_faults(&pack, &test_items()), Vec::<String>::new());
-    }
-
-    /// A craft-only item has no ask to cost a recipe with, so no recipe may
-    /// take one.
-    #[test]
-    fn a_recipe_that_takes_a_craft_only_item_is_refused() {
-        let spend = recipe(
-            "mod/spend_pack",
-            &[("base/ResearchPack", 16)],
-            ("base/IronPlate", 1),
-        );
-        assert_eq!(
-            recipe_faults(&spend, &test_items()),
-            [
-                "the recipe 'mod/spend_pack' takes 'base/ResearchPack', a craft-only item; a recipe \
-                 must not take an item no market prices"
-            ]
         );
     }
 
@@ -1522,7 +1480,7 @@ mod tests {
 
     fn offer(item: &str, stock: u32) -> (ItemDesignId, CraftOffer) {
         let item = ItemDesignId::from(item);
-        let price = test_items().get(&item).unwrap().traded_price();
+        let price = test_items().get(&item).unwrap().reference_price();
         (item, CraftOffer { price, stock })
     }
 
@@ -1640,7 +1598,7 @@ mod tests {
             plan.buy_cr,
             test_items()
                 .design(&"base/IronPlate".into())
-                .traded_price()
+                .reference_price()
                 .buy_cr(1)
         );
     }

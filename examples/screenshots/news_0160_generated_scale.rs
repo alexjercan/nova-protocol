@@ -418,7 +418,7 @@ fn load_row(mut commands: Commands, game_assets: Res<GameAssets>, stands: Res<St
             label: None,
             position: None,
             name: EventConfig::OnStart,
-            once: false,
+            once: None,
             filters: vec![],
             actions,
         }],

@@ -248,14 +248,14 @@ impl InventoryShips<'_, '_> {
     }
 
     /// The docked partner's price for `item` and the factors that made it, or
-    /// `None` while it does not trade or for a craft-only item, which no
-    /// market prices. Stations and ships with scarcity targets price against
-    /// their live holds. Partners without targets deal at reference.
+    /// `None` while it does not trade. Stations and ships with scarcity
+    /// targets price against their live holds. Partners without targets
+    /// deal at reference.
     pub(crate) fn quote(&self, pair: InventoryPair, item: &ItemDesignId) -> Option<PriceQuote> {
         let partner = pair.partner?;
         self.partner_terms(pair)?.trades.then_some(())?;
         let design = self.items.design(item);
-        match self.market_targets(partner) {
+        Some(match self.market_targets(partner) {
             Some(targets) => price(
                 self.market_pricing(),
                 design,
@@ -266,7 +266,7 @@ impl InventoryShips<'_, '_> {
                 &self.pricing.as_deref().cloned().unwrap_or_default(),
                 design,
             ),
-        }
+        })
     }
 
     /// What the docked partner deals `item` at for `trade`: its quote while
@@ -320,8 +320,8 @@ impl InventoryShips<'_, '_> {
     }
 
     /// Whether the docked partner's market deals in `item`
-    /// ([`market_deals_in`]): no market shows a price for a craft-only item,
-    /// and a lawful station's shows none for a contraband item.
+    /// ([`market_deals_in`]): a lawful station's shows no price for a
+    /// contraband item.
     pub(crate) fn deals_in(&self, pair: InventoryPair, item: &ItemDesignId) -> bool {
         market_deals_in(self.items.design(item), self.lawful(pair))
     }
@@ -337,7 +337,6 @@ impl InventoryShips<'_, '_> {
         let partner = pair.partner?;
         self.partner_terms(pair)?.trades.then_some(())?;
         let design = self.items.design(item);
-        design.anchor_cr()?;
         match self.market_targets(partner) {
             Some(targets) => Some(TradePriceType::Scarcity {
                 pricing: self.market_pricing(),

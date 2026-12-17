@@ -448,7 +448,7 @@ mod tests {
                     label: None,
                     position: None,
                     name: EventConfig::OnTimerEnd,
-                    once: false,
+                    once: None,
                     filters: vec![],
                     actions: vec![spawn_ship("late", ShipDesignSource::prototype("late_ship"))],
                 },

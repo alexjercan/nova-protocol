@@ -700,7 +700,6 @@ mod walk {
             &market.target,
             stock_of(&stock, PLATE),
         )
-        .expect("station storage: hull plates are traded")
         .price
         .ask_cr;
         let ration_bid = price(
@@ -709,7 +708,6 @@ mod walk {
             &market.target,
             stock_of(&stock, RATIONS),
         )
-        .expect("station storage: rations are traded")
         .price
         .bid_cr;
         assert!(
@@ -1064,20 +1062,10 @@ mod walk {
         let root = nova_assets::storage::worlds_root()
             .expect("station storage: the sandboxed CONFIG_ROOT gives a worlds root");
         let slug = world_slug(WORLD_NAME).expect("the world name has a slug");
-        let (_folder, _lock, header, state) = open_world(
-            &root,
-            &slug,
-            world.resource::<LoadedSectionPacks>(),
-            world.resource::<GameStartRoles>(),
-            world.resource::<GameItems>(),
-            &RegisteredScenarios::of(world),
-            world.resource::<GameShipDesigns>(),
-            world.resource::<GameRecipes>(),
-            world.resource::<GameNovaWorld>().item_use_rules(),
-            world.resource::<GameEncounters>(),
-            world.resource::<GameResearchTree>(),
-        )
-        .unwrap_or_else(|refusal| panic!("station storage: cannot open the leave save: {refusal}"));
+        let (_folder, _lock, header, state) = open_world(&root, &slug, &SaveContent::of(world))
+            .unwrap_or_else(|refusal| {
+                panic!("station storage: cannot open the leave save: {refusal}")
+            });
         let saved = match state.sectors.get(cell) {
             Some(FrozenSector::Visited(bodies)) => bodies
                 .iter()

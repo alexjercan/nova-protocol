@@ -112,7 +112,7 @@ fn lower(
         label: handler.label.clone(),
         position: handler.at.map(|[x, y]| Vec2::new(x as f32, y as f32)),
         name,
-        once: handler.once,
+        once: handler.once.as_ref().map(|id| id.as_str().into()),
         filters: handler
             .filters
             .iter()

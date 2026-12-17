@@ -182,7 +182,7 @@ fn arena_script(rocks: &RockDesigns) -> Vec<ScenarioEventConfig> {
         label: None,
         position: None,
         name: EventConfig::OnStart,
-        once: false,
+        once: None,
         filters: vec![],
         actions: ARENA_RINGS
             .iter()

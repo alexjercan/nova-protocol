@@ -753,20 +753,8 @@ mod walk {
         let root = nova_assets::storage::worlds_root()
             .expect("restock: the sandboxed CONFIG_ROOT gives a worlds root");
         let slug = world_slug(WORLD_NAME).expect("the world name has a slug");
-        let (_folder, _lock, header, state) = open_world(
-            &root,
-            &slug,
-            world.resource::<LoadedSectionPacks>(),
-            world.resource::<GameStartRoles>(),
-            world.resource::<GameItems>(),
-            &RegisteredScenarios::of(world),
-            world.resource::<GameShipDesigns>(),
-            world.resource::<GameRecipes>(),
-            world.resource::<GameNovaWorld>().item_use_rules(),
-            world.resource::<GameEncounters>(),
-            world.resource::<GameResearchTree>(),
-        )
-        .unwrap_or_else(|refusal| panic!("restock: cannot open the leave save: {refusal}"));
+        let (_folder, _lock, header, state) = open_world(&root, &slug, &SaveContent::of(world))
+            .unwrap_or_else(|refusal| panic!("restock: cannot open the leave save: {refusal}"));
         let body = the_station_record(state.sectors.get(cell), &id, cell);
         assert_eq!(
             station_stock(&body, &item_x),

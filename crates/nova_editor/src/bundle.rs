@@ -308,7 +308,7 @@ pub(crate) fn spawned_in_layout(
 /// company.
 pub(crate) fn is_layout(event: &ScenarioEventConfig) -> bool {
     matches!(event.name, EventConfig::OnStart)
-        && !event.once
+        && event.once.is_none()
         && event.filters.is_empty()
         && event
             .actions

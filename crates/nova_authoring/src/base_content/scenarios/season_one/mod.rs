@@ -19,7 +19,7 @@
 
 use bevy::prelude::Image;
 use nova_events::prelude::Meters3;
-use nova_gameplay::prelude::AssetRef;
+use nova_gameplay::prelude::{AssetRef, HandlerDesignId};
 use nova_scenario::prelude::*;
 
 mod script;
@@ -193,6 +193,7 @@ fn in_beat(beat: f64) -> EventFilterConfig {
 }
 
 fn once(
+    id: impl Into<HandlerDesignId>,
     name: EventConfig,
     filters: Vec<EventFilterConfig>,
     actions: Vec<EventActionConfig>,
@@ -201,7 +202,7 @@ fn once(
         label: None,
         position: None,
         name,
-        once: true,
+        once: Some(id.into()),
         filters,
         actions,
     }
@@ -240,7 +241,7 @@ fn repeatable(
         label: None,
         position: None,
         name,
-        once: false,
+        once: None,
         filters,
         actions,
     }
@@ -307,6 +308,7 @@ fn early_release(beat: f64, posted: Vec<EventActionConfig>) -> ScenarioEventConf
 /// to fly the tug into something: a rock, or Gantry.
 fn defeat(id: &str, message: &str) -> ScenarioEventConfig {
     once(
+        format!("{id}_destroyed"),
         EventConfig::OnDestroyed,
         vec![entity(id), number_less_than(VAR_BEAT, BEAT_OUTRO)],
         vec![
@@ -386,13 +388,14 @@ pub(crate) fn chapter_one(
             label: None,
             position: None,
             name: EventConfig::OnStart,
-            once: true,
+            once: Some("start".into()),
             filters: vec![],
             actions: start,
         },
         // Every way out of the opening scene ends here: the camera and the
         // helm come back, and the lane's first mark is up.
         once(
+            "opening_scene_done",
             EventConfig::OnCinematicFinished,
             vec![scene(SCENE_OPEN)],
             [
@@ -420,6 +423,7 @@ pub(crate) fn chapter_one(
     for index in 0..LANE.len() - 1 {
         let next = index + 1;
         events.push(once(
+            format!("{}_reached", LANE[index].id),
             EventConfig::OnEnter,
             vec![
                 LANE[index].entered_by(ID_KAVERI),
@@ -450,6 +454,7 @@ pub(crate) fn chapter_one(
         // competes with it - the next thing the player is asked for is the
         // course change at the end of the chain.
         once(
+            format!("{}_reached", LANE[last].id),
             EventConfig::OnEnter,
             vec![LANE[last].entered_by(ID_KAVERI), in_beat(LANE_BEATS[last])],
             LANE[last]
@@ -508,6 +513,7 @@ pub(crate) fn chapter_one(
         // ship's speed off: handing the helm back mid-lane at the full manual
         // cap would leave the player braking instead of turning.
         once(
+            "call_scene_done",
             EventConfig::OnCinematicFinished,
             vec![scene(SCENE_CALL)],
             vec![
@@ -524,6 +530,7 @@ pub(crate) fn chapter_one(
         // one line runs. The collar dialogue waits for the ring inside this
         // one, where the ship is slow enough to read four cards.
         once(
+            "approach_reached",
             EventConfig::OnEnter,
             vec![APPROACH.entered_by(ID_KAVERI), in_beat(BEAT_REACH)],
             vec![
@@ -537,6 +544,7 @@ pub(crate) fn chapter_one(
         // The card itself is not the last STEP of this chain but a timer the
         // last step arms - see `TIMER_DOCK`.
         once(
+            "standoff_reached",
             EventConfig::OnEnter,
             vec![STANDOFF.entered_by(ID_KAVERI), in_beat(BEAT_REACH)],
             vec![
@@ -560,6 +568,7 @@ pub(crate) fn chapter_one(
         // The docking card, a breath behind the order that commits to it, and
         // only while the collar is still empty.
         once(
+            "dock_card",
             EventConfig::OnTimerEnd,
             vec![timer(TIMER_DOCK), in_beat(BEAT_REACH)],
             vec![
@@ -577,6 +586,7 @@ pub(crate) fn chapter_one(
         // beat that has moved and says nothing, which is the whole reason the
         // card is a timer.
         once(
+            "docked_before_card",
             EventConfig::OnDocked,
             vec![clamp(), in_beat(BEAT_REACH)],
             vec![
@@ -677,6 +687,7 @@ pub(crate) fn chapter_one(
         // Letting go with all three aboard: the chapter is won, and the run
         // home is the epilogue's to tell.
         once(
+            "released_with_all_aboard",
             EventConfig::OnUndocked,
             vec![clamp(), in_beat(BEAT_RELEASE)],
             vec![

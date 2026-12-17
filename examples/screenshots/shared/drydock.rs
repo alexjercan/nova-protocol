@@ -115,7 +115,7 @@ pub fn drydock_drift(game_assets: &GameAssets, ships: &GameShipDesigns) -> Scena
             label: None,
             position: None,
             name: EventConfig::OnStart,
-            once: false,
+            once: None,
             filters: vec![],
             // The photo rig, authored content rather than an example-side
             // observer swap: scale 1.0 around the origin reproduces the kit's

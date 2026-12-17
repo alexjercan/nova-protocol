@@ -8,13 +8,16 @@
 //! player raided, the one fact the record itself counts) and a
 //! reward. The open world crate derives the progress every frame and raises
 //! [`GoalStepDone`] when the current step turns met; the Jobs pane hands the
-//! step in from anywhere, pays its reward and stamps the record. The step
-//! after the last paid one is the current step; with every step paid the
-//! goal is met. The Map's chart view, the Jobs pane and the save header read
+//! step in from anywhere, pays its reward and stamps the record with the
+//! step's authored [`GoalStepDesignId`]. The first step in goal order that is
+//! not paid is the current step; with every step paid the goal is met. A
+//! paid step stays paid when the goal's steps are inserted or reordered. The Map's chart view, the Jobs pane and the save header read
 //! both resources. They live here, below the world crates, for the same
 //! reason the chart and the jobs do: the interface cannot depend on the
 //! world crates. A world save carries the record beside the jobs, a Load
 //! puts it back on the arming frame, and both clear with the frozen ledger.
+
+use std::collections::BTreeSet;
 
 use bevy::prelude::*;
 
@@ -23,27 +26,70 @@ use crate::inventory::prelude::{CreditChangeCauseType, ShipCredits, ShipInventor
 /// Glob-import surface: `use nova_gameplay::goal::prelude::*`.
 pub mod prelude {
     pub use super::{
-        apply_goal_hand_in, plan_goal_hand_in, GoalHandInRefusalType, GoalLine, GoalProgress,
-        GoalRecord, GoalStep, GoalStepDone, GoalStepHandedIn,
+        apply_goal_hand_in, plan_goal_hand_in, GoalHandInRefusalType, GoalLine, GoalPaidStep,
+        GoalProgress, GoalRecord, GoalStep, GoalStepDesignId, GoalStepDone, GoalStepHandedIn,
     };
 }
 
-/// The saved facts of the role goal: the play-time stamp of each paid step,
-/// and the ships the player raided.
+/// The authored id of one step of a start role's goal, unique in that goal:
+/// what the [`GoalRecord`] records a paid step by.
+#[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Reflect)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(transparent))]
+pub struct GoalStepDesignId(pub String);
+
+impl GoalStepDesignId {
+    /// The authored id.
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl From<&str> for GoalStepDesignId {
+    fn from(id: &str) -> Self {
+        Self(id.to_owned())
+    }
+}
+
+impl From<String> for GoalStepDesignId {
+    fn from(id: String) -> Self {
+        Self(id)
+    }
+}
+
+impl std::fmt::Display for GoalStepDesignId {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+/// One paid goal step: which step, and when it was handed in.
+#[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
+pub struct GoalPaidStep {
+    /// The step's authored id.
+    pub step: GoalStepDesignId,
+    /// Play seconds on the world clock at its hand-in.
+    pub at: f64,
+}
+
+/// The saved facts of the role goal: each paid step by its id with its
+/// play-time stamp, and the ships the player raided.
 ///
-/// The Jobs pane pushes one stamp per step hand-in, with the world clock's
+/// The Jobs pane pushes one entry per step hand-in, with the world clock's
 /// reading, and nothing takes one back while the world stands: a hand-in
 /// cannot be undone, and a station sold later does not unmake a paid step.
-/// A save whose stamps outnumber the role's steps, run backwards, or stand
-/// ahead of its clock is refused. The record is saved and shown only: the
-/// world does not react to a met goal.
+/// A save that pays a step the role's goal lacks or pays one twice, whose
+/// stamps run backwards in hand-in order, or stand ahead of its clock is
+/// refused. The record is saved and shown only: the world does not react to
+/// a met goal.
 #[derive(Resource, Clone, Debug, Default, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 pub struct GoalRecord {
-    /// Play seconds on the world clock when each step was handed in, in
-    /// step order: its length is the number of steps paid.
-    pub paid_at: Vec<f64>,
+    /// Each paid step, in hand-in order.
+    pub paid: Vec<GoalPaidStep>,
     /// Ships the player or a fleet escort neutralized, on any side, of any
     /// civilization or none, but never a station or a ship of the player's
     /// own: the count an outlaw step reads. Counted for every role, so
@@ -52,18 +98,36 @@ pub struct GoalRecord {
 }
 
 impl GoalRecord {
-    /// The index of the current step: the first one not paid.
-    pub fn current(&self) -> usize {
-        self.paid_at.len()
+    /// When the step `step` was handed in, or `None` while it is not paid.
+    pub fn paid_at(&self, step: &GoalStepDesignId) -> Option<f64> {
+        self.paid
+            .iter()
+            .find(|paid| paid.step == *step)
+            .map(|paid| paid.at)
     }
 
-    /// The play time the goal of `steps` steps was met at: the last step's
-    /// stamp once every step is paid; `None` while one stands, and for a
-    /// goal of no step.
-    pub fn met_at(&self, steps: usize) -> Option<f64> {
-        (steps > 0 && self.paid_at.len() >= steps)
-            .then(|| self.paid_at.last().copied())
-            .flatten()
+    /// The index of the current step in `steps`, the goal's steps in order:
+    /// the first one not paid, or `steps`' length once every step is paid.
+    pub fn current<'a>(&self, steps: impl IntoIterator<Item = &'a GoalStepDesignId>) -> usize {
+        let mut count = 0;
+        for step in steps {
+            if self.paid_at(step).is_none() {
+                return count;
+            }
+            count += 1;
+        }
+        count
+    }
+
+    /// The play time the goal of `steps` was met at: the latest stamp once
+    /// every step is paid; `None` while one stands, and for a goal of no step.
+    pub fn met_at<'a>(&self, steps: impl IntoIterator<Item = &'a GoalStepDesignId>) -> Option<f64> {
+        let mut met = None;
+        for step in steps {
+            let at = self.paid_at(step)?;
+            met = Some(met.map_or(at, |before: f64| before.max(at)));
+        }
+        met
     }
 
     /// Forget the stamps and the count: the world on hand is gone.
@@ -72,26 +136,34 @@ impl GoalRecord {
     }
 
     /// Whether a saved record is one a session could have written for a
-    /// goal of `steps` steps: at most `steps` stamps, each finite, at least
-    /// zero, at least the one before it and at most `clock_seconds`, the
-    /// saved clock.
+    /// goal of `steps`: each paid step is one of `steps`, paid once, and its
+    /// stamp is finite, at least zero, at least the one handed in before it
+    /// and at most `clock_seconds`, the saved clock.
     ///
     /// # Errors
     ///
-    /// The count or the stamp that is not, named.
-    pub fn validate(&self, steps: usize, clock_seconds: f64) -> Result<(), String> {
-        if self.paid_at.len() > steps {
-            return Err(format!(
-                "the goal record pays {} steps; the role's goal has {steps}",
-                self.paid_at.len()
-            ));
-        }
+    /// The step or the stamp that is not, named.
+    pub fn validate<'a>(
+        &self,
+        steps: impl IntoIterator<Item = &'a GoalStepDesignId>,
+        clock_seconds: f64,
+    ) -> Result<(), String> {
+        let steps: BTreeSet<&GoalStepDesignId> = steps.into_iter().collect();
+        let mut seen = BTreeSet::new();
         let mut before = 0.0;
-        for (index, at) in self.paid_at.iter().copied().enumerate() {
+        for GoalPaidStep { step, at } in &self.paid {
+            if !steps.contains(step) {
+                return Err(format!(
+                    "the goal record pays the step '{step}', which the role's goal does not have"
+                ));
+            }
+            if !seen.insert(step) {
+                return Err(format!("the goal record pays the step '{step}' twice"));
+            }
+            let at = *at;
             if !(at.is_finite() && at >= before && at <= clock_seconds) {
                 return Err(format!(
-                    "goal step {} is stamped paid at {at} s of play, outside {before}..={clock_seconds}",
-                    index + 1
+                    "goal step '{step}' is stamped paid at {at} s of play, outside {before}..={clock_seconds}"
                 ));
             }
             before = at;
@@ -121,9 +193,11 @@ impl GoalProgress {
     }
 }
 
-/// One step of a goal as the save shows it: its line and its reward.
+/// One step of a goal as the save shows it: its id, line and reward.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct GoalStep {
+    /// The step's authored id.
+    pub id: GoalStepDesignId,
     /// What the step counts.
     pub line: GoalLine,
     /// What its hand-in pays.
@@ -184,7 +258,7 @@ pub fn plan_goal_hand_in(
     let Some(goal_step) = progress.steps.get(step) else {
         return Err(GoalHandInRefusalType::NoGoal);
     };
-    if step != record.current() {
+    if step != record.current(progress.steps.iter().map(|step| &step.id)) {
         return Err(GoalHandInRefusalType::NotCurrent);
     }
     if !goal_step.line.is_met() {
@@ -212,7 +286,10 @@ pub fn apply_goal_hand_in(
         .checked_add(reward_cr)
         .ok_or(GoalHandInRefusalType::CreditOverflow)?;
     reports.change_credits(credits, paid_cr, CreditChangeCauseType::GoalReward);
-    record.paid_at.push(play_seconds);
+    record.paid.push(GoalPaidStep {
+        step: progress.steps[step].id.clone(),
+        at: play_seconds,
+    });
     Ok(GoalStepHandedIn { step, reward_cr })
 }
 
@@ -241,11 +318,22 @@ pub struct GoalStepHandedIn {
 mod tests {
     use super::*;
 
-    fn record(paid_at: &[f64]) -> GoalRecord {
+    /// A record paying `paid`, each `(step, stamp)` in hand-in order.
+    fn record(paid: &[(&str, f64)]) -> GoalRecord {
         GoalRecord {
-            paid_at: paid_at.to_vec(),
+            paid: paid
+                .iter()
+                .map(|(step, at)| GoalPaidStep {
+                    step: (*step).into(),
+                    at: *at,
+                })
+                .collect(),
             hulls_taken: 0,
         }
+    }
+
+    fn ids(steps: &[&str]) -> Vec<GoalStepDesignId> {
+        steps.iter().map(|step| (*step).into()).collect()
     }
 
     /// A two-step kill list: three bounties for 3,000 cr, then one station
@@ -256,10 +344,12 @@ mod tests {
             title: "A kill list".to_string(),
             steps: vec![
                 GoalStep {
+                    id: "bounties".into(),
                     line: GoalLine::new("Bounties handed in", bounties, 3),
                     reward_cr: 3_000,
                 },
                 GoalStep {
+                    id: "station".into(),
                     line: GoalLine::new("Stations owned", stations, 1),
                     reward_cr: 10_000,
                 },
@@ -267,37 +357,72 @@ mod tests {
         }
     }
 
+    /// A paid step the goal lacks, or a step paid twice, refuses the save.
     #[test]
-    fn more_paid_steps_than_the_role_has_refuse_the_save() {
-        assert!(record(&[]).validate(2, 0.0).is_ok());
-        assert!(record(&[5.0, 9.0]).validate(2, 9.0).is_ok());
-        let error = record(&[5.0, 6.0, 7.0])
-            .validate(2, 9.0)
-            .expect_err("three stamps on a two-step goal");
-        assert!(error.contains("pays 3 steps"), "{error}");
+    fn a_paid_step_the_goal_lacks_or_paid_twice_refuses_the_save() {
+        let goal = ids(&["bounties", "station"]);
+        assert!(record(&[]).validate(&goal, 0.0).is_ok());
+        assert!(record(&[("bounties", 5.0), ("station", 9.0)])
+            .validate(&goal, 9.0)
+            .is_ok());
+        let error = record(&[("bounties", 5.0), ("scout", 6.0)])
+            .validate(&goal, 9.0)
+            .expect_err("a step the goal does not have");
+        assert!(error.contains("'scout'"), "{error}");
+        let error = record(&[("bounties", 5.0), ("bounties", 6.0)])
+            .validate(&goal, 9.0)
+            .expect_err("one step paid twice");
+        assert!(error.contains("twice"), "{error}");
     }
 
     /// A stamp ahead of the clock, below zero, not finite or earlier than
-    /// the step before it is refused; stamps in order within the clock pass.
+    /// the hand-in before it is refused; stamps in order within the clock
+    /// pass.
     #[test]
     fn an_out_of_order_or_ahead_of_clock_stamp_refuses_the_save() {
-        assert!(record(&[5.0, 5.0]).validate(2, 5.0).is_ok());
+        let goal = ids(&["bounties", "station"]);
+        assert!(record(&[("bounties", 5.0), ("station", 5.0)])
+            .validate(&goal, 5.0)
+            .is_ok());
         for at in [5.5, -1.0, f64::NAN, f64::INFINITY] {
-            assert!(record(&[at]).validate(2, 5.0).is_err(), "{at}");
+            assert!(
+                record(&[("bounties", at)]).validate(&goal, 5.0).is_err(),
+                "{at}"
+            );
         }
-        let error = record(&[4.0, 3.0])
-            .validate(2, 5.0)
-            .expect_err("step 2 paid before step 1");
-        assert!(error.contains("goal step 2"), "{error}");
+        let error = record(&[("bounties", 4.0), ("station", 3.0)])
+            .validate(&goal, 5.0)
+            .expect_err("handed in before the step before it");
+        assert!(error.contains("goal step 'station'"), "{error}");
     }
 
-    /// The goal is met at the last step's stamp once every step is paid,
-    /// and a goal of no step is never met.
+    /// The goal is met at the latest stamp once every step is paid, and a
+    /// goal of no step is never met.
     #[test]
-    fn the_goal_is_met_at_the_last_paid_steps_stamp() {
-        assert_eq!(record(&[5.0]).met_at(2), None);
-        assert_eq!(record(&[5.0, 9.0]).met_at(2), Some(9.0));
-        assert_eq!(record(&[]).met_at(0), None);
+    fn the_goal_is_met_at_the_latest_paid_stamp() {
+        let goal = ids(&["bounties", "station"]);
+        assert_eq!(record(&[("bounties", 5.0)]).met_at(&goal), None);
+        assert_eq!(
+            record(&[("bounties", 5.0), ("station", 9.0)]).met_at(&goal),
+            Some(9.0)
+        );
+        assert_eq!(record(&[]).met_at(&ids(&[])), None);
+    }
+
+    /// Paid steps keep by id when the goal is reordered or gains a step: the
+    /// current step is the first unpaid one in the new order, a paid step
+    /// is never current again, and the goal is met only once every step is.
+    #[test]
+    fn paid_steps_survive_an_inserted_or_reordered_step() {
+        let paid = record(&[("bounties", 5.0)]);
+        assert_eq!(paid.current(&ids(&["bounties", "station"])), 1);
+        assert_eq!(paid.current(&ids(&["station", "bounties"])), 0);
+        assert_eq!(paid.current(&ids(&["scout", "bounties", "station"])), 0);
+        let both = record(&[("bounties", 5.0), ("station", 9.0)]);
+        assert_eq!(both.current(&ids(&["station", "bounties"])), 2);
+        assert_eq!(both.met_at(&ids(&["station", "bounties"])), Some(9.0));
+        assert_eq!(both.met_at(&ids(&["bounties", "scout", "station"])), None);
+        assert_eq!(both.current(&ids(&["bounties", "scout", "station"])), 1);
     }
 
     #[test]
@@ -307,7 +432,7 @@ mod tests {
             Ok(3_000)
         );
         assert_eq!(
-            plan_goal_hand_in(&kill_list(3, 1), &record(&[5.0]), 1),
+            plan_goal_hand_in(&kill_list(3, 1), &record(&[("bounties", 5.0)]), 1),
             Ok(10_000)
         );
     }
@@ -321,7 +446,7 @@ mod tests {
             Err(GoalHandInRefusalType::NotMet)
         );
         assert_eq!(
-            plan_goal_hand_in(&kill_list(3, 1), &record(&[5.0]), 0),
+            plan_goal_hand_in(&kill_list(3, 1), &record(&[("bounties", 5.0)]), 0),
             Err(GoalHandInRefusalType::NotCurrent)
         );
         assert_eq!(
@@ -329,7 +454,11 @@ mod tests {
             Err(GoalHandInRefusalType::NotCurrent)
         );
         assert_eq!(
-            plan_goal_hand_in(&kill_list(3, 1), &record(&[5.0, 6.0]), 2),
+            plan_goal_hand_in(
+                &kill_list(3, 1),
+                &record(&[("bounties", 5.0), ("station", 6.0)]),
+                2
+            ),
             Err(GoalHandInRefusalType::NoGoal)
         );
         assert_eq!(

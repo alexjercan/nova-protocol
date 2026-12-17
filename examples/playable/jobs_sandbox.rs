@@ -320,21 +320,27 @@ fn stage_the_jobs(world: &mut World) {
         title: "Build an industry".to_string(),
         steps: vec![
             GoalStep {
+                id: "ore".into(),
                 line: GoalLine::new("Ore deliveries", 3, 3),
                 reward_cr: 2_000,
             },
             GoalStep {
+                id: "cargo_runs".into(),
                 line: GoalLine::new("Cargo runs", 1, 3),
                 reward_cr: 4_000,
             },
             GoalStep {
+                id: "station".into(),
                 line: GoalLine::new("Stations owned", 0, 1),
                 reward_cr: 10_000,
             },
         ],
     });
     world.insert_resource(GoalRecord {
-        paid_at: vec![now],
+        paid: vec![GoalPaidStep {
+            step: "ore".into(),
+            at: now,
+        }],
         hulls_taken: 0,
     });
     info!("jobs_sandbox: the board, the held jobs and the goal are staged");

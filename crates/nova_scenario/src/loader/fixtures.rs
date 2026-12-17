@@ -32,7 +32,7 @@ pub(crate) fn event_with(actions: Vec<EventActionConfig>) -> ScenarioEventConfig
         label: None,
         position: None,
         name: EventConfig::OnStart,
-        once: false,
+        once: None,
         filters: vec![],
         actions,
     }

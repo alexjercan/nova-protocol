@@ -877,6 +877,29 @@ pub struct SavedMusic {
     pub deck: SavedMusicDeck,
 }
 
+#[cfg(feature = "serde")]
+impl SavedMusic {
+    /// Every catalog track the save names: the current and the leaving song,
+    /// and each playlist's bag and last track.
+    pub fn track_ids(&self) -> impl Iterator<Item = &MusicTrackDesignId> {
+        fn song(song: &SavedMusicSong) -> Option<&MusicTrackDesignId> {
+            match song {
+                SavedMusicSong::Track(id) => Some(id),
+                SavedMusicSong::Scenario(_) => None,
+            }
+        }
+        self.current
+            .iter()
+            .filter_map(song)
+            .chain(self.leaving.iter().filter_map(|(_, left, _)| song(left)))
+            .chain(
+                self.playlists
+                    .iter()
+                    .flat_map(|(_, playlist)| playlist.bag.iter().chain(playlist.last.iter())),
+            )
+    }
+}
+
 /// A [`MusicSong`] as a save keeps it: a scenario song by its asset path.
 #[cfg(feature = "serde")]
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]

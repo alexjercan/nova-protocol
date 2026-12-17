@@ -239,7 +239,7 @@ fn the_range(game_assets: &GameAssets, sections: &GameSections) -> ScenarioConfi
             label: None,
             position: None,
             name: EventConfig::OnStart,
-            once: false,
+            once: None,
             filters: vec![],
             actions: [
                 objects

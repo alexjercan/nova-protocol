@@ -118,7 +118,7 @@ pub(crate) fn open_world(assets: &BaseContentAssets) -> ScenarioConfig {
                 label: None,
                 position: None,
                 name: EventConfig::OnStart,
-                once: true,
+                once: Some("start".into()),
                 filters: vec![],
                 actions: fresh_start,
             },
@@ -126,7 +126,7 @@ pub(crate) fn open_world(assets: &BaseContentAssets) -> ScenarioConfig {
                 label: None,
                 position: None,
                 name: EventConfig::OnResume,
-                once: true,
+                once: Some("resume".into()),
                 filters: vec![],
                 actions: start,
             },
@@ -134,22 +134,19 @@ pub(crate) fn open_world(assets: &BaseContentAssets) -> ScenarioConfig {
                 label: None,
                 position: None,
                 name: EventConfig::OnDestroyed,
-                once: true,
+                once: Some("ship_destroyed".into()),
                 filters: vec![controlled_hull()],
                 actions: vec![EventActionConfig::Outcome(OutcomeActionConfig::new(
                     ScenarioOutcomeKind::Defeat,
                     "Your ship was destroyed.",
                 ))],
             },
-            // From here on the list only grows at its end: a save names its
-            // spent `once` handlers by index, so a handler added before any
-            // of these would move them.
             // The first interface open, the key the held chip shows.
             ScenarioEventConfig {
                 label: None,
                 position: None,
                 name: EventConfig::OnInterfaceOpened,
-                once: true,
+                once: Some("first_interface_open".into()),
                 filters: vec![],
                 actions: vec![EventActionConfig::ObjectiveComplete(
                     ObjectiveCompleteActionConfig {
@@ -161,7 +158,7 @@ pub(crate) fn open_world(assets: &BaseContentAssets) -> ScenarioConfig {
                 label: None,
                 position: None,
                 name: EventConfig::OnJobDone,
-                once: true,
+                once: Some("first_job_done".into()),
                 filters: vec![],
                 actions: vec![comms(
                     STATION_CONTROL,
@@ -172,7 +169,7 @@ pub(crate) fn open_world(assets: &BaseContentAssets) -> ScenarioConfig {
                 label: None,
                 position: None,
                 name: EventConfig::OnJobHandedIn,
-                once: true,
+                once: Some("first_job_handed_in".into()),
                 filters: vec![],
                 // The hull that handed the job in, even if the player
                 // switches away before the grant runs.
@@ -185,20 +182,19 @@ pub(crate) fn open_world(assets: &BaseContentAssets) -> ScenarioConfig {
                 label: None,
                 position: None,
                 name: EventConfig::OnJobDropped,
-                once: true,
+                once: Some("first_job_dropped".into()),
                 filters: vec![job_lost()],
                 actions: vec![comms(
                     STATION_CONTROL,
                     "Contract void. The target of the job is lost. The board has other work.",
                 )],
             },
-            // Last, so the handlers above keep the indexes a save names. A
-            // refused bonus moves no credits and posts no line.
+            // A refused bonus moves no credits and posts no line.
             ScenarioEventConfig {
                 label: None,
                 position: None,
                 name: EventConfig::OnCreditsChanged,
-                once: true,
+                once: Some("first_delivery_bonus".into()),
                 filters: vec![bonus_paid()],
                 actions: vec![comms(
                     STATION_CONTROL,
@@ -239,7 +235,7 @@ mod tests {
 
     /// The open world with only its objective actions: the start role, the
     /// lights, the comms and the credits need a generated world this rig has
-    /// not got. The handler list keeps its indexes, which the save names.
+    /// not got. The handlers keep the ids a save names.
     fn objective_handlers() -> ScenarioConfig {
         let mut scenario = open_world(&BaseContentAssets::from_paths());
         for event in &mut scenario.events {

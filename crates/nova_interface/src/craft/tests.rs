@@ -1228,7 +1228,7 @@ fn a_chain_step_uses_its_recipe_inputs_times_its_batches() {
             market: [(
                 ore.clone(),
                 CraftOffer {
-                    price: items.get(&ore).unwrap().traded_price(),
+                    price: items.get(&ore).unwrap().reference_price(),
                     stock: 100,
                 },
             )]
@@ -1345,7 +1345,7 @@ fn a_priced_plan_that_cannot_queue_keeps_its_blocker_and_unpriced_buys() {
     let stone = ItemDesignId::from("base/StoneOre");
     let mut site = hold_site(&recipes, &[(stone.clone(), 1)]);
     let offer = CraftOffer {
-        price: items.design(&ore).traded_price(),
+        price: items.design(&ore).reference_price(),
         stock: 1,
     };
     site.stocks.market.insert(ore.clone(), offer);

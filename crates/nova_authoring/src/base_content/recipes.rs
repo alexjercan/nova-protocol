@@ -125,7 +125,6 @@ pub(crate) fn recipe_catalog() -> Vec<RecipeDesign> {
             30.0,
         ),
         recipe("base/rail_slug", &[(STEEL, 1)], (RAIL_SLUG, 2), 10.0),
-        // Packs are not traded, so the value rule does not price their output.
         recipe(
             "base/research_pack",
             &[(IRON_PLATE, 1), (CERAMIC, 1), (SILICON, 1)],

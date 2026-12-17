@@ -156,7 +156,7 @@ fn turn_range(game_assets: &GameAssets, sections: &GameSections) -> ScenarioConf
             label: None,
             position: None,
             name: EventConfig::OnStart,
-            once: false,
+            once: None,
             filters: vec![],
             actions: [
                 vec![

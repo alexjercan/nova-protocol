@@ -91,6 +91,17 @@ impl KnownSections {
     }
 }
 
+/// Whether `id` is a `.nova` local name: a letter or `_`, then letters,
+/// digits or `_`. A goal step id and a scenario handler's `once` id are
+/// local names, unique in their goal or scenario.
+pub(crate) fn is_local_id(id: &str) -> bool {
+    let mut chars = id.chars();
+    chars
+        .next()
+        .is_some_and(|first| first.is_ascii_alphabetic() || first == '_')
+        && chars.all(|rest| rest.is_ascii_alphanumeric() || rest == '_')
+}
+
 /// The `.nova` asteroids a scenario's rocks may name, each with the kind it
 /// shades as.
 #[derive(Clone, Debug, Default)]

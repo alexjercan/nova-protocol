@@ -212,7 +212,7 @@ fn scenario_spawning(id: &str, ship: &str) -> AssetDraft {
             label: None,
             position: None,
             name: EventConfig::OnStart,
-            once: true,
+            once: Some("start".into()),
             filters: vec![],
             actions: vec![EventActionConfig::SpawnScenarioObject(
                 ScenarioObjectConfig {

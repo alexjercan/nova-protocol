@@ -6,7 +6,7 @@ and so on. When the event fires, the handler's [filters](../filters/) gate it
 and its [actions](../actions/) run.
 
 A handler that describes a beat happening ONCE says
-[`once`](../scenarios/#once-a-beat-that-happens-one-time) after its
+[`once <id>`](../scenarios/#once-a-beat-that-happens-one-time) after its
 event, and the engine retires it the first time its filters pass. Every
 repeating event below composes with it.
 
@@ -118,7 +118,7 @@ Fires exactly once, instead of `OnStart`, when a saved world loads. By then
 the saved scenario state is already back: the variables, the objectives, the
 story log, the readouts, the running timers and the generated marks. A `once`
 handler that fired before the save is not rebuilt, so what it did is not
-done twice. Carries no payload.
+done twice. The save names each spent handler by its id. Carries no payload.
 
 Only a scenario with `world = generated(seed = none)` saves, and lint
 requires its `OnResume` to spawn exactly one player ship. Hang the same
@@ -126,7 +126,7 @@ spawn list on both openings - the ship and the lights - and keep the seeds
 and the first objective on `OnStart` alone: the save brings those back.
 
 ```nova
-on OnResume once {
+on OnResume once resume {
   // ... the same player spawn and lights as OnStart ...
 }
 ```
@@ -164,7 +164,7 @@ not depend on handler order. Gate it with `Expression` filters, and add
 happens one time - then the only filter left is the one about the game:
 
 ```nova
-on OnUpdate once {
+on OnUpdate once ten_seconds {
   filter expression(
     greater_than(term(factor(name("scenario_elapsed"))), term(factor(literal(number(10))))),
   )
@@ -172,7 +172,7 @@ on OnUpdate once {
 }
 ```
 
-A beat that genuinely repeats leaves `once` off and re-arms itself in its own
+A beat that genuinely repeats leaves `once <id>` off and re-arms itself in its own
 actions - see the [recipes](../expressions/#recipes).
 
 </details>
@@ -459,7 +459,7 @@ every id, so the loss of the player's hull is a `controlled` read, not an
 id:
 
 ```nova
-on OnDestroyed once {
+on OnDestroyed once player_lost {
   filter expression(equal(term(factor(event("controlled"))), term(factor(literal(boolean(true))))))
   outcome(kind = defeat, message = "Your ship was destroyed.")
 }
@@ -605,7 +605,7 @@ Scripted and AI ship orders use the separate
 so this is the safe event on which to remove a temporary navigation beacon:
 
 ```nova
-on OnGotoComplete once {
+on OnGotoComplete once transit_reached {
   filter entity(id = "transit_mark", other_id = "cutter")
   objective_complete(id = "transit")
   despawn_scenario_object(id = "transit_mark")
@@ -619,7 +619,7 @@ the hull genuinely still should gate on a
 [`Speed` query](../expressions/#queries-and-watched-variables) as well:
 
 ```nova
-on OnStopComplete once {
+on OnStopComplete once came_to_rest {
   filter entity(id = "cutter")
   objective_complete(id = "come_to_rest")
 }
@@ -663,7 +663,7 @@ edge first.
 A mission that requires one physical lap listens directly:
 
 ```nova
-on OnOrbitLap once {
+on OnOrbitLap once orbit_lap {
   filter entity(id = "planetoid", other_id = "player_spaceship")
   objective_complete(id = "orbit_once")
 }
@@ -746,7 +746,7 @@ That is how a beat asks for "any living station" in a generated world, where
 no author can write the station's id:
 
 ```nova
-on OnUndocked once {
+on OnUndocked once left_station {
   filter entity(type = "living_station", other_id = "player")
   objective(id = "find_help", text = "Find another living station")
 }
@@ -770,7 +770,7 @@ A delivery beat that opens when the player clamps on and closes when it lets
 go:
 
 ```nova
-on OnDocked once {
+on OnDocked once contact_made {
   filter entity(id = "supply_tender", other_id = "player_spaceship")
   objective_complete(id = "make_contact")
   objective(id = "carry_cargo", text = "Objective: Run the cargo home")
@@ -863,17 +863,17 @@ closes. Intake and mining events arrive the frame the cargo changes.
 A prospecting berth that wants one of each:
 
 ```nova
-on OnTraded once {
+on OnTraded once trade_done {
   filter entity(id = "example_tender", other_id = "player_spaceship")
   objective_complete(id = "prospect_trade")
 }
 
-on OnMined once {
+on OnMined once mine_done {
   filter entity(id = "example_ore_rock", other_id = "player_spaceship")
   objective_complete(id = "prospect_mine")
 }
 
-on OnRepaired once {
+on OnRepaired once repair_done {
   filter entity(id = "player_spaceship")
   objective_complete(id = "prospect_repair")
 }
@@ -943,7 +943,7 @@ Fires once per successful accept from the Jobs pane, after the job is held.
 A refused accept fires nothing.
 
 ```nova
-on OnJobAccepted once {
+on OnJobAccepted once first_contract {
   objective_complete(id = "first_contract")
 }
 ```
@@ -979,11 +979,11 @@ and post the line on the `OnCreditsChanged` it raises, so a refused grant
 posts nothing:
 
 ```nova
-on OnJobHandedIn once {
+on OnJobHandedIn once bonus_paid {
   grant_credits(ship = "$other_id", amount = 50)
 }
 
-on OnCreditsChanged once {
+on OnCreditsChanged once bonus_noted {
   filter expression(equal(term(factor(event("cause"))), term(factor(literal(string("Scenario"))))))
   narrative_cue(speaker = "Station Control", text = "Bonus paid.")
 }
@@ -1078,7 +1078,7 @@ world for another, the frame the HUD posts `SECTOR (x, y, z)`.
 | `from` | text | the sector left, as its id text |
 
 ```nova
-on OnSectorEntered once {
+on OnSectorEntered once went_east {
   filter expression(greater_than(term(factor(event("x"))), term(factor(literal(number(2))))))
   objective_complete(id = "go_east")
 }
@@ -1104,7 +1104,7 @@ Fires once each time the player opens the interface from flight. It carries
 no fields.
 
 ```nova
-on OnInterfaceOpened once {
+on OnInterfaceOpened once first_open {
   objective_complete(id = "take_a_job")
 }
 ```
@@ -1115,7 +1115,7 @@ on OnInterfaceOpened once {
 Only the step from flight into the interface counts. Coming back to the
 interface from a modal opened over it fires nothing, and neither does a Load.
 
-A `once` handler here is spent in the save, so a Load after the first open
+A `once` handler here is spent in the save, by its id, so a Load after the first open
 does not run it again. That is how the open world's held **Take a job** chip
 leaves on the first open and stays gone.
 

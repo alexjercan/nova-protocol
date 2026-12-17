@@ -273,7 +273,7 @@ mod tests {
     use std::collections::BTreeMap;
 
     use nova_events::prelude::SectorCoord;
-    use nova_gameplay::prelude::{ClusterType, Job, JobId, JobReward, JobType};
+    use nova_gameplay::prelude::{ClusterType, GoalStepDesignId, Job, JobId, JobReward, JobType};
     use nova_ship::prelude::DockedHelmType;
 
     use super::*;
@@ -395,7 +395,12 @@ mod tests {
         let mut jobs = world.resource_mut::<Jobs>();
         jobs.accept(dropped.clone());
         jobs.drop(&dropped.id);
-        assert_eq!(world.resource::<GoalRecord>().met_at(2), None);
+        assert_eq!(
+            world
+                .resource::<GoalRecord>()
+                .met_at(&[GoalStepDesignId::from("bounties")]),
+            None
+        );
 
         app.update();
 

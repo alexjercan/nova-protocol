@@ -170,7 +170,7 @@ fn hud_shell_set(game_assets: &GameAssets) -> ScenarioConfig {
             label: None,
             position: None,
             name: EventConfig::OnStart,
-            once: false,
+            once: None,
             filters: vec![],
             // The photo rig, authored content rather than an example-side
             // observer swap: scale 1.0 around the origin reproduces the kit's

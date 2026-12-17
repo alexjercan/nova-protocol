@@ -194,7 +194,7 @@ pub fn inventory(world: &mut World, target: Option<&str>) -> Resolved {
     };
     let load = format!(
         "{} / {}",
-        kg_text(u64::from(hold.used_g(items))),
+        kg_text(hold.used_g(items)),
         kg_text(u64::from(hold.capacity_g()))
     );
     let mut rows = vec![

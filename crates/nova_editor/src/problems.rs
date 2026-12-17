@@ -575,16 +575,16 @@ mod tests {
   description = "A bonus on a hand-in."
   cubemap = "base/textures/cubemap.png"
   {world_line}
-  on OnStart once {{
+  on OnStart once start {{
     spawn_start_role(())
   }}
-  on OnResume once {{
+  on OnResume once resume {{
     spawn_start_role(())
   }}
   on OnJobHandedIn {{
     grant_credits(ship = "$other_id", amount = 50)
   }}
-  on OnDocked once {{
+  on OnDocked once first_dock {{
     post_job(station = "$id", key = "ore_run", item = "base/IronOre", count = 4, reward_cr = 250)
   }}
 }}

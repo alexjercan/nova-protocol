@@ -256,7 +256,7 @@ scenario example/arena {
     objective_marker_attach(target_id = "example_target_1", label = "DERELICT")
     objective_marker_attach(target_id = "example_target_2", label = "DERELICT")
   }
-  on OnDestroyed once {
+  on OnDestroyed once target_one_down {
     filter entity(id = "example_target_1")
     variable_set(
       key = "destroyed",
@@ -264,7 +264,7 @@ scenario example/arena {
     )
     objective_marker_detach(target_id = "example_target_1")
   }
-  on OnDestroyed once {
+  on OnDestroyed once target_two_down {
     filter entity(id = "example_target_2")
     variable_set(
       key = "destroyed",
@@ -272,7 +272,7 @@ scenario example/arena {
     )
     objective_marker_detach(target_id = "example_target_2")
   }
-  on OnUpdate once {
+  on OnUpdate once range_cleared {
     filter expression(greater_than(term(factor(name("destroyed"))), term(factor(literal(number(1))))))
     variable_set(key = "arena_done", expression = term(factor(literal(number(1)))))
     objective_complete(id = "clear_range")
@@ -281,7 +281,7 @@ scenario example/arena {
       message = "Range cleared - both derelicts are scrap. Nice shooting: the range is yours.",
     )
   }
-  on OnUpdate once {
+  on OnUpdate once hint_early {
     filter expression(
       greater_than(term(factor(name("scenario_elapsed"))), term(factor(literal(number(25))))),
     ),
@@ -291,7 +291,7 @@ scenario example/arena {
       text = "Clock's running. Put your reticle on a derelict and hold the trigger.",
     )
   }
-  on OnUpdate once {
+  on OnUpdate once hint_late {
     filter expression(
       greater_than(term(factor(name("scenario_elapsed"))), term(factor(literal(number(45))))),
     ),
@@ -317,7 +317,7 @@ scenario example/arena {
       ),
     )
   }
-  on OnDestroyed once {
+  on OnDestroyed once player_lost {
     filter entity(id = "player_spaceship")
     outcome(kind = defeat, message = "Your ship broke apart on the range.")
   }
@@ -570,7 +570,7 @@ scenario example/bounds {
     )
     outcome(kind = defeat, message = "You crossed the line. Range closed.")
   }
-  on OnDestroyed once {
+  on OnDestroyed once player_lost {
     filter entity(id = "player_spaceship")
     outcome(kind = defeat, message = "Your ship broke apart on the range.")
   }
@@ -664,7 +664,7 @@ scenario example/prospect {
       ),
     )
   }
-  on OnTraded once {
+  on OnTraded once trade_done {
     filter entity(id = "example_tender", other_id = "player_spaceship")
     objective_complete(id = "prospect_trade")
     variable_set(
@@ -672,7 +672,7 @@ scenario example/prospect {
       expression = add(factor(name("prospect_done")), term(factor(literal(number(1))))),
     )
   }
-  on OnCreditsChanged once {
+  on OnCreditsChanged once credits_changed {
     filter entity(id = "player_spaceship")
     objective_complete(id = "prospect_credits")
     variable_set(
@@ -680,7 +680,7 @@ scenario example/prospect {
       expression = add(factor(name("prospect_done")), term(factor(literal(number(1))))),
     )
   }
-  on OnRepaired once {
+  on OnRepaired once repair_done {
     filter entity(id = "player_spaceship")
     objective_complete(id = "prospect_repair")
     variable_set(
@@ -688,7 +688,7 @@ scenario example/prospect {
       expression = add(factor(name("prospect_done")), term(factor(literal(number(1))))),
     )
   }
-  on OnJettisoned once {
+  on OnJettisoned once jettison_done {
     filter entity(id = "player_spaceship")
     objective_complete(id = "prospect_jettison")
     variable_set(
@@ -696,7 +696,7 @@ scenario example/prospect {
       expression = add(factor(name("prospect_done")), term(factor(literal(number(1))))),
     )
   }
-  on OnPickedUp once {
+  on OnPickedUp once pickup_done {
     filter entity(id = "player_spaceship")
     objective_complete(id = "prospect_pickup")
     variable_set(
@@ -704,7 +704,7 @@ scenario example/prospect {
       expression = add(factor(name("prospect_done")), term(factor(literal(number(1))))),
     )
   }
-  on OnMined once {
+  on OnMined once mine_done {
     filter entity(id = "example_ore_rock", other_id = "player_spaceship")
     objective_complete(id = "prospect_mine")
     variable_set(
@@ -712,7 +712,7 @@ scenario example/prospect {
       expression = add(factor(name("prospect_done")), term(factor(literal(number(1))))),
     )
   }
-  on OnUpdate once {
+  on OnUpdate once tour_complete {
     filter expression(
       greater_than(term(factor(name("prospect_done"))), term(factor(literal(number(5))))),
     )
@@ -721,7 +721,7 @@ scenario example/prospect {
       message = "Cargo tour complete: traded, patched, dropped, taken and mined.",
     )
   }
-  on OnDestroyed once {
+  on OnDestroyed once player_lost {
     filter entity(id = "player_spaceship")
     outcome(kind = defeat, message = "Your ship broke apart at the berth.")
   }
@@ -812,7 +812,7 @@ scenario example/survey {
       ),
     )
   }
-  on OnEnter once {
+  on OnEnter once contact_found {
     filter entity(id = "survey")
     objective_marker_attach(target_id = "$other_id", label = "CONTACT")
     variable_set(
@@ -821,7 +821,7 @@ scenario example/survey {
     )
     objective_complete(id = "survey_contact")
   }
-  on OnDestroyed once {
+  on OnDestroyed once player_lost {
     filter entity(id = "player_spaceship")
     outcome(kind = defeat, message = "Survey ship lost.")
   }
@@ -862,7 +862,7 @@ start_role example/surveyor {
   }
   goal {
     title = "Survey runs"
-    steps = [2 x base/freight_delivery, 1 x base/first_station]
+    steps = [freight = 2 x base/freight_delivery, station = 1 x base/first_station]
   }
 }
 

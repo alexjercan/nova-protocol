@@ -202,7 +202,7 @@ scenario bench/docking {
       ),
     )
   }
-  on OnDefeated once {
+  on OnDefeated once tender_lost {
     filter entity(id = "player")
     outcome(kind = defeat, message = "The tender broke up.")
   }

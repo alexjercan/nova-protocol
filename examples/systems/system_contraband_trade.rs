@@ -152,7 +152,7 @@ fn station_void(game_assets: &GameAssets) -> ScenarioConfig {
             label: None,
             position: None,
             name: EventConfig::OnStart,
-            once: false,
+            once: None,
             filters: vec![],
             actions: [
                 vec![
@@ -423,7 +423,7 @@ mod walk {
         assert_eq!(credits(world, player), PLAYER_CREDITS);
         let cores = world.resource::<GameItems>().design(&CORES.into()).clone();
         assert_eq!(
-            (cores.category, cores.traded_price().bid_cr),
+            (cores.category, cores.reference_price().bid_cr),
             (ItemCategoryType::Contraband, CORES_BID),
             "contraband trade probe: the base unmarked cores are contraband at a {CORES_BID} cr bid"
         );
