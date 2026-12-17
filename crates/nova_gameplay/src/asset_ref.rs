@@ -16,6 +16,8 @@ use bevy::{prelude::*, reflect::impl_reflect_opaque};
 
 /// The `AssetRef` handle-or-path asset reference.
 pub mod prelude {
+    #[cfg(feature = "serde")]
+    pub use super::serialized_asset_paths;
     pub use super::AssetRef;
 }
 
@@ -113,11 +115,54 @@ impl<A: Asset> AssetRef<A> {
     }
 }
 
+// An `AssetRef` serializes as a bare string, so no serializer can tell its
+// path from any other string. The serialize impl itself reports each path
+// while a `serialized_asset_paths` call runs on this thread. That keeps the
+// walk typed and complete: it reaches every field, including those a
+// `#[reflect(ignore)]` hides from reflection, with no per-field code.
+#[cfg(feature = "serde")]
+std::thread_local! {
+    static SERIALIZED_PATHS: std::cell::RefCell<Option<Vec<String>>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// Runs `serialize` and returns what it returned, with every path an
+/// [`AssetRef`] wrote while it ran on this thread, in write order.
+///
+/// A save is read back as text, so its asset paths are the paths these
+/// refs serialize. A nested call keeps its own paths: the outer call does
+/// not see them.
+#[cfg(feature = "serde")]
+pub fn serialized_asset_paths<R>(serialize: impl FnOnce() -> R) -> (R, Vec<String>) {
+    // Puts the outer collection back on return and on unwind, so a panic in
+    // `serialize` leaves no collection running on the thread.
+    struct Restore(Option<Vec<String>>);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            let outer = self.0.take();
+            SERIALIZED_PATHS.with(|paths| *paths.borrow_mut() = outer);
+        }
+    }
+    let _restore = Restore(SERIALIZED_PATHS.with(|paths| paths.replace(Some(Vec::new()))));
+    let result = serialize();
+    let paths = SERIALIZED_PATHS
+        .with(|paths| paths.borrow_mut().take())
+        .unwrap_or_default();
+    (result, paths)
+}
+
 #[cfg(feature = "serde")]
 impl<A: Asset> serde::Serialize for AssetRef<A> {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         match self {
-            AssetRef::Path(path) => serializer.serialize_str(path),
+            AssetRef::Path(path) => {
+                SERIALIZED_PATHS.with(|paths| {
+                    if let Some(paths) = paths.borrow_mut().as_mut() {
+                        paths.push(path.clone());
+                    }
+                });
+                serializer.serialize_str(path)
+            }
             AssetRef::Handle(_) => Err(serde::ser::Error::custom(
                 "AssetRef::Handle has no authorable path; only path-authored asset refs serialize",
             )),
@@ -176,6 +221,32 @@ mod tests {
         assert_eq!(ron, "\"scenarios/space.cube.png\"");
         let back: AssetRef<Image> = ron::from_str(&ron).expect("deserialize");
         assert_eq!(back, original);
+    }
+
+    /// The collector reports each path an `AssetRef` writes, not a string
+    /// that only looks like one, leaves the written text as it was, and keeps
+    /// a nested call's paths to that call.
+    #[cfg(feature = "serde")]
+    #[test]
+    fn serialized_asset_paths_reports_only_asset_refs() {
+        let record: (AssetRef<Image>, String, Vec<AssetRef<AudioSource>>) = (
+            "sky.png".into(),
+            "not_an_asset.png".to_string(),
+            vec!["a.ogg".into(), "b.ogg".into()],
+        );
+        let (text, paths) = serialized_asset_paths(|| ron::to_string(&record).unwrap());
+        assert_eq!(text, ron::to_string(&record).unwrap());
+        assert_eq!(paths, ["sky.png", "a.ogg", "b.ogg"]);
+
+        let ((_, inner), outer) = serialized_asset_paths(|| {
+            let first = ron::to_string(&record.0).unwrap();
+            (
+                first,
+                serialized_asset_paths(|| ron::to_string(&record.2)).1,
+            )
+        });
+        assert_eq!(outer, ["sky.png"]);
+        assert_eq!(inner, ["a.ogg", "b.ogg"]);
     }
 
     #[cfg(feature = "serde")]

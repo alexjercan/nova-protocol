@@ -21,9 +21,10 @@ use nova_scenario::prelude::{
 use nova_ship::prelude::{GameSections, GameStyles};
 use nova_world::prelude::FrozenBodyType;
 
-use super::{RegisteredScenarios, WorldSaveState};
+use super::{RegisteredScenarios, SaveAssetSources, WorldSaveState};
 
-/// Every catalog a saved world's references must resolve in.
+/// Every catalog and asset source a saved world's references must resolve
+/// in.
 #[derive(Clone)]
 pub struct SaveContent {
     /// The section packs: the catalog digest the header is checked against
@@ -53,6 +54,8 @@ pub struct SaveContent {
     pub jobs: GameJobDesigns,
     /// The music tracks the saved director names.
     pub music: GameMusicTracks,
+    /// The asset sources every saved asset path must resolve in.
+    pub assets: SaveAssetSources,
 }
 
 impl SaveContent {
@@ -76,6 +79,7 @@ impl SaveContent {
             world.resource::<GameStyles>(),
             world.resource::<GameJobDesigns>(),
             world.resource::<GameMusicTracks>(),
+            world.resource::<AssetServer>(),
         )
     }
 
@@ -96,6 +100,7 @@ impl SaveContent {
         styles: &GameStyles,
         jobs: &GameJobDesigns,
         music: &GameMusicTracks,
+        assets: &AssetServer,
     ) -> Self {
         Self {
             packs: packs.clone(),
@@ -111,6 +116,7 @@ impl SaveContent {
             asteroids: KnownAsteroidDesigns::from_world(&nova.0),
             jobs: jobs.clone(),
             music: music.clone(),
+            assets: SaveAssetSources::new(assets),
         }
     }
 }
@@ -130,6 +136,7 @@ pub struct SaveContentParam<'w> {
     styles: Res<'w, GameStyles>,
     jobs: Res<'w, GameJobDesigns>,
     music: Res<'w, GameMusicTracks>,
+    assets: Res<'w, AssetServer>,
 }
 
 impl SaveContentParam<'_> {
@@ -148,6 +155,7 @@ impl SaveContentParam<'_> {
             &self.styles,
             &self.jobs,
             &self.music,
+            &self.assets,
         )
     }
 
@@ -193,6 +201,8 @@ pub enum SavedReferenceType {
     DesignSection,
     /// A music track of [`GameMusicTracks`].
     MusicTrack,
+    /// A file of an asset source: the asset folder or a downloaded mod.
+    AssetFile,
     /// A `once` handler of the saved scenario.
     ScenarioHandler,
     /// A `once` handler of the compiled `.nova` global handlers.
@@ -216,6 +226,7 @@ impl std::fmt::Display for SavedReferenceType {
             Self::EncounterDesign => "encounter design",
             Self::DesignSection => "design section",
             Self::MusicTrack => "music track",
+            Self::AssetFile => "asset file",
             Self::ScenarioHandler => "scenario handler",
             Self::GlobalHandler => "global handler",
         })

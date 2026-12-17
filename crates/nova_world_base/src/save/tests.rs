@@ -145,7 +145,58 @@ fn content(digest: u64) -> SaveContent {
         asteroids: fixture_asteroids(),
         jobs: fixture_job_designs(),
         music: fixture_music(),
+        assets: fixture_assets(),
     }
+}
+
+/// The downloaded mod whose song the fixture `mods://` source holds.
+const FIXTURE_MOD_SONG: &str = "mods://fixture_mod/music/song.ogg";
+
+/// The asset sources the fixture saves load from, as the game registers
+/// them: an asset folder with every file a fixture save names, and a
+/// `mods://` source with one downloaded mod's song. Both are memory sources
+/// behind a real [`AssetServer`], so a read takes the reader a load takes.
+fn fixture_assets() -> super::SaveAssetSources {
+    use bevy::asset::io::{
+        memory::{Dir, MemoryAssetReader},
+        AssetSourceBuilder, AssetSourceId,
+    };
+    static SERVER: std::sync::OnceLock<AssetServer> = std::sync::OnceLock::new();
+    let server = SERVER.get_or_init(|| {
+        let folder = Dir::default();
+        for file in [
+            "asteroid.png",
+            "beam.glb",
+            "canister.glb",
+            "intake.glb",
+            "sky.png",
+            "close.wav",
+            "deny.wav",
+            "door.wav",
+            "eject.wav",
+            "open.wav",
+            "pulse.wav",
+            "take.wav",
+            "music/beat.ogg",
+            "music/cruise_a.ogg",
+            "music/garbage.wav",
+            "music/good.wav",
+            "music/theme.ogg",
+        ] {
+            folder.insert_asset(Path::new(file), Vec::new());
+        }
+        let mods = Dir::default();
+        mods.insert_asset(Path::new("fixture_mod/music/song.ogg"), Vec::new());
+        let source = |root: Dir| {
+            AssetSourceBuilder::new(move || Box::new(MemoryAssetReader { root: root.clone() }))
+        };
+        let mut app = App::new();
+        app.register_asset_source(AssetSourceId::Default, source(folder))
+            .register_asset_source(nova_assets::mod_cache::prelude::MODS_SOURCE, source(mods))
+            .add_plugins((TaskPoolPlugin::default(), AssetPlugin::default()));
+        app.world().resource::<AssetServer>().clone()
+    });
+    super::SaveAssetSources::new(server)
 }
 
 /// The fixture's one music track, `cruise_a`, which the crossfade save
@@ -8020,6 +8071,76 @@ fn a_saved_refurbishment_of_an_item_the_catalog_lacks_is_refused_as_missing() {
             id: "base/Unobtainium".to_string(),
             holder: "the refurbishment fit".to_string(),
         }))
+    );
+}
+
+/// A saved asset path loads from the source the game loads it from: a file
+/// of the asset folder and a downloaded mod's file under `mods://` both
+/// open. A file a source no longer holds is refused by preview and open
+/// alike as a missing asset file, by path and holder, whether a story icon
+/// names it through an asset ref or a world one-shot by its path, and the
+/// save is left as written.
+#[test]
+fn a_saved_asset_path_the_sources_lack_is_refused_as_a_missing_file() {
+    use nova_scenario::prelude::NarrativeCueActionConfig;
+    let root = tempfile::tempdir().unwrap();
+    let saved = |generation: u64, icon: &str, song: &str| {
+        let mut saved_state = state(generation, 750);
+        saved_state.scenario.story.push(NarrativeCueActionConfig {
+            speaker: "Alpha".to_string(),
+            text: "Hold.".to_string(),
+            dwell: None,
+            icon: Some(icon.into()),
+            accent: nova_gameplay::prelude::default_comms_accent(),
+        });
+        saved_state
+            .player
+            .controls
+            .shown
+            .one_shots
+            .push(super::shown::SavedOneShot {
+                sound: song.to_string(),
+                category: nova_sound::prelude::SoundCategoryType::Launch,
+                place: super::shown::SavedVoicePlace::At(Vec3::ZERO),
+                group: super::shown::SavedOneShotGroup::Gone,
+                intensity: 1.0,
+                rate: 1.0,
+                position: Duration::ZERO,
+                age: Duration::ZERO,
+            });
+        saved_state
+    };
+    let missing = |path: &str, holder: String| {
+        Err(WorldRefusal::Reference(UnresolvedReference {
+            family: SavedReferenceType::AssetFile,
+            id: path.to_string(),
+            holder,
+        }))
+    };
+
+    assert_eq!(
+        read_refs(
+            root.path(),
+            &saved(1, "sky.png", FIXTURE_MOD_SONG),
+            &content(7)
+        ),
+        Ok(()),
+        "an asset folder file and a downloaded mod's file"
+    );
+    assert_eq!(
+        read_refs(
+            root.path(),
+            &saved(2, "gone.png", FIXTURE_MOD_SONG),
+            &content(7)
+        ),
+        missing("gone.png", format!("the scenario '{FIXTURE_SCENARIO_ID}'")),
+        "a story icon the asset folder lacks"
+    );
+    let removed = "mods://fixture_mod/music/removed.ogg";
+    assert_eq!(
+        read_refs(root.path(), &saved(3, "sky.png", removed), &content(7)),
+        missing(removed, "a world one-shot".to_string()),
+        "a one-shot the downloaded mod no longer ships"
     );
 }
 

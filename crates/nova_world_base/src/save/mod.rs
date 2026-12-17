@@ -100,6 +100,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::station_ledger::StationLedgers;
 
+mod assets;
 mod collider_queries;
 mod combat;
 mod contacts;
@@ -117,6 +118,7 @@ mod shown;
 mod tests;
 mod transients;
 
+pub use assets::SaveAssetSources;
 pub use collider_queries::SavedColliderQueries;
 pub use combat::{SavedAICombat, SavedShipCombat, SavedTurretAim};
 pub(crate) use contacts::plugin as contacts_plugin;
@@ -839,6 +841,7 @@ fn check_state(
         asteroids,
         jobs,
         music,
+        assets,
     } = content;
     state
         .player
@@ -929,7 +932,10 @@ fn check_state(
     let Some(scenario_once) = scenarios.scenarios.get(&state.scenario.scenario_id) else {
         return Err(ReadFault::Scenario(state.scenario.scenario_id.clone()));
     };
-    check_saved_spent_handlers(state, scenario_once, &scenarios.global_once)
+    check_saved_spent_handlers(state, scenario_once, &scenarios.global_once)?;
+    // Last: a save of a mod the game no longer loads names its content ids
+    // first, and those refusals say more than the files they would load.
+    assets::check_saved_asset_files(state, assets)
 }
 
 /// A saved run lists a spent handler by its authored `once` id: a scenario

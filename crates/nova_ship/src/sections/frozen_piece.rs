@@ -63,6 +63,22 @@ impl FrozenDetachedPiece {
         &self.style
     }
 
+    /// The asset path of every scene and decoration node, in node order: the
+    /// files a thaw loads by path. A Load checks they still exist before a
+    /// thaw.
+    pub fn asset_paths(&self) -> impl Iterator<Item = &str> {
+        self.nodes.iter().filter_map(|node| match &node.art {
+            FrozenArtType::Scene { asset, .. } | FrozenArtType::Decor { asset, .. } => {
+                Some(asset.as_str())
+            }
+            FrozenArtType::Group
+            | FrozenArtType::Placeholder { .. }
+            | FrozenArtType::SkinPlate(_)
+            | FrozenArtType::Exhaust(_)
+            | FrozenArtType::Light { .. } => None,
+        })
+    }
+
     /// The saved world translation of the piece's body, so a Load can check
     /// the thawed body against its record.
     pub fn translation(&self) -> Vec3 {

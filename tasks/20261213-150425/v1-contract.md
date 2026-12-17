@@ -320,6 +320,7 @@ that another crate owns.
 | Item (refurbishment) | running job fit parts | `check_saved_refurbishment` | Typed |
 | Design section | repair jobs, rescue calls, refurbishment fit systems on a catalog design | `missing_design_section` | Typed |
 | Design section (inline) | the same records on an inline design | `missing_design_section` | Text |
+| Asset file | every `AssetRef` path a record serializes (inline designs and patches, fixtures, rounds, torpedo configs, rock and story images), detached piece scene and decor nodes, world one-shots, sound budget, music clips | `assets::check_saved_asset_files` | Typed |
 
 **Not content references.** Sequence steps, comms, objectives, readouts,
 chips, hint verbs and story lines are saved whole. Civilization IDs are seed
@@ -334,11 +335,10 @@ checked by `check_saved_ids`, `check_saved_controls` and the dock checks.
   name mismatch to no identity (`crates/nova_world/src/frozen.rs:549-637`).
   Only the digest pins the generator today. This is the #840 visited and
   pending identity work; read cannot check it without generating the cell.
-- **Asset paths.** Saved inline section configs, art nodes, shed fixtures and
-  music clips (`SavedMusicVoice.sound`, `SavedScenarioSong.sound`) name asset
-  paths. A missing asset fails at asset load, not at read. Needs a policy:
-  refuse at read against an asset inventory, or accept a missing asset as a
-  load-time fault.
+- **Asset loads under cover.** Read refuses a file its source lacks (see
+  the gap (a) section). Label, decode and non-not-found read faults still
+  fail at asset load. A saved music clip with such a fault waits under
+  cover until the time limit. Needs a policy for terminal load faults.
 - **Area occupants.** `SavedScenario.areas` names runtime area and body IDs.
   Areas spawn from scenario actions, so read cannot resolve them. A pair
   whose area never spawns stays in `ResumedAreaOccupants` with no error
@@ -419,3 +419,45 @@ run behind the unchanged tag and digest gate with a fixed fixture digest.
   and checks that `world.ron` and the named state are byte-identical. Owner
   tests: `a_paid_step_the_goal_lacks_or_paid_twice_refuses_the_save`, the
   encounter unknown-design test and `a_queue_a_make_could_not_push_has_faults`.
+
+## #839 saved asset files (gap (a), landed)
+
+- **Policy:** the saved music refusal policy applies to every explicit asset
+  path a save holds: refuse a known missing path at preview and open; no
+  rewrite and no silent skip.
+- **Resolution:** the same as a load. `SaveContent.assets` holds the running
+  `AssetServer`. A path parses as an `AssetPath`. An empty or unapproved path
+  (`UnapprovedPathMode::Forbid`, the `assets_plugin` default) refuses as
+  `Unreadable`, as a load refuses it. Its source is the default asset folder
+  or `mods://` (`register_mods_source`); a source the server lacks is a
+  missing file. The source's own reader reads the file part, as a load does
+  first: `NotFound` is a missing file, other read faults are not a known
+  miss. Saves are native only, so the reader is the file reader and the
+  sandboxed `mods://` reader. The label is not checked at read.
+- **Read:** `assets::check_saved_asset_files` runs last in `check_state`, so
+  a missing content ID refuses first. A miss refuses as
+  `UnresolvedReference { AssetFile, path, holder }`. The holder is the first
+  record that names the path: "the player ship '<id>'", "the escort '<id>'",
+  "'<body id>'" or "a body in sector <coord>", "transient <n>", "the scenario
+  '<id>'", "a world one-shot", "the world sound budget", "the music
+  director", else "the saved world".
+- **Inventory:** `AssetRef` paths are collected by
+  `nova_gameplay::serialized_asset_paths` while the state serializes to no
+  output, so every field is covered, including fields reflection ignores.
+  String paths come from their owners: `FrozenDetachedPiece::asset_paths`,
+  `SavedOneShot.sound`, `SavedSoundRepeat.sound` and `SavedMusic::clips`.
+- **Disabled mod (owner decision):** a disabled mod does not make a file
+  missing if the runtime can still resolve it. The read check stays as it
+  is: it asks the running sources, not the mod list. A required catalog ID
+  that does not resolve still refuses on its own, through the typed
+  reference checks that run before the file check.
+- **Not changed:** save schema, `format` tag, digest gate, pending
+  identities and the writer.
+- **Proof:** `crates/nova_world_base/src/save/tests.rs`
+  `a_saved_asset_path_the_sources_lack_is_refused_as_a_missing_file`: an
+  asset folder file and a `mods://` file open; a story icon and a world
+  one-shot the sources lack refuse in preview and open alike with path and
+  holder; `world.ron` and the state file are byte-identical. The fixture
+  sources are memory sources behind a real `AssetServer`. Collector proof:
+  `crates/nova_gameplay/src/asset_ref.rs`
+  `serialized_asset_paths_reports_only_asset_refs`.
