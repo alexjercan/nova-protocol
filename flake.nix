@@ -97,6 +97,23 @@
           name = "nova-protocol-icon.svg";
         };
 
+        # `.nova` filetype and syntax, as a runtimepath root.
+        novaNvimRuntime = builtins.path {
+          path = ./tools/nvim;
+          name = "nova-nvim-runtime";
+        };
+
+        # `nvim` for the devshell only. It prepends the runtime above at
+        # startup and keeps the user's config, plugins and data dirs. It runs
+        # the next `nvim` on PATH, so a plugin-wrapped user build still finds
+        # its plugins; nixpkgs neovim is the fallback when there is none.
+        novaNvim = pkgs.writeShellScriptBin "nvim" ''
+          self=$(dirname "$(readlink -f "$0")")
+          rest=$(printf %s "$PATH" | tr : '\n' | grep -vxF "$self" | paste -sd:)
+          real=$(PATH=$rest command -v nvim || true)
+          exec "''${real:-${lib.getExe pkgs.neovim}}" --cmd "set runtimepath^=${novaNvimRuntime}" "$@"
+        '';
+
         desktopItem = pkgs.makeDesktopItem {
           name = "nova-protocol";
           desktopName = "Nova Protocol";
@@ -234,6 +251,7 @@
             # renderer stays pure stdlib and does not use this.
             (python3.withPackages (ps: with ps; [numpy scipy]))
             butler
+            novaNvim # `nvim` with .nova highlighting from tools/nvim
           ];
 
           buildInputs = gameLibs;
