@@ -1,0 +1,14 @@
+Reference save: world-final-mil first save (binary f7d36e7a23af286b, 2026-12-16). New: world-3812-mil first save (binary c8290d5cc1314bd1, 3812cd849).
+Raw compare_saves.py:
+A /tmp/claude-1000/vp/runs/world-final-mil/saves-first/worlds/vp-load/state.2.ron: 121 rocks
+B run-mil2/saves-first/worlds/vp-load/state.2.ron: 121 rocks
+rock 4096387969
+  A: marks 18 carved True landed True drawn True mined_ore None bytes 4164127
+  B: marks 18 carved True landed True drawn True mined_ore None bytes 4160593
+  byte-equal: False; sha256 A 824e7717c66021d3 B 0fc6897927fec9b1
+  first difference at byte 29 after key `radius`: 'kind:"ice",texture:"base/textures/asteroid.png",destroy_soun' vs 'design:"base/ice",kind:"ice",texture:"base/textures/asteroid'
+untouched rocks present in both and byte-equal: 0 of 120
+After dropping the new design:"base/<kind>" field from each new record (strip_design.py):
+rocks 121 vs 121; equal after dropping B's design field: 120; differ: 1
+4096387969 4164127 4160575 first diff 167 after at '81604,-0.012084961,3.9086914),radius:0.5346018),(at:(1.318573,-0.009521484,3.523' | '95947,-0.0107421875,3.9082031),radius:0.5346018),(at:(1.3197479,-0.01184082,3.52'
+The struck rock's marks differ in position (real round arrival), so the two craters are not a matched pair.

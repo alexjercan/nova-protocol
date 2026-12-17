@@ -1,0 +1,29 @@
+Rendered military world Save/Load on 3812cd849 (#876 gameplay check), 2026-12-17.
+
+Tree: master b6b932a1c (3812cd849 plus task docs only); working tree held only a TASK.md edit.
+Binary: target/debug/nova-protocol from the #874 audit build of clean 3812cd849
+  (nix develop --command cargo build --locked --features debug --bin nova-protocol),
+  copied unchanged; sha256 c8290d5cc1314bd10e6ff4f0ed42cdcb1e36422f2345f0f0b1cc716ecf5f8f8a. No rebuild.
+Driver: python3 -I world/drive3.py <bin> <out> load base/military inside nix develop
+  (the role id is base/military since #738; the 2026-12-16 run used military; the first
+  attempt with military was refused at world new and is not counted).
+Isolation from startup: private Xvfb :153 (PID 3176256, 1280x720x24, -nolisten tcp);
+  NOVA_MUTE=1, log line "nova audio: output muted for this run" once; null ALSA
+  (ingame/alsa-null.conf); PULSE_SERVER=unix:/nonexistent; PIPEWIRE_REMOTE=/nonexistent;
+  private HOME, XDG_*, NOVA_CONFIG_ROOT, NOVA_MODDING_CACHE_ROOT; Lavapipe ICD mesa-26.1.4.
+Result: driver and game exit 0; ticks 1-921; first save state.2.ron 5603014 bytes,
+  second save state.4.ron 5602314 bytes.
+Log: panics 0, "failed to process shader" 0, Vulkan validation 0, ERROR 0.
+Audio: 4 audits, 0 owner PipeWire clients with the game PID each time.
+Save/Load: struck rock AST-1 (ice, 118.8 m, seed 4096387969): 18 marks, carved, landed,
+  drawn (field-drawn); byte-equal after Load (4160593 bytes, sha256 0fc6897927fec9b1);
+  120 of 120 untouched rocks byte-equal (world-3812-mil.compare.txt).
+Frames (rec frame index = tick): 572 (before leaving) vs 891 (after Load), crater crop
+  360x300+460+150: 70 of 108000 px differ at 2% fuzz (turret pose, debris); the 2026-12-16
+  run gives 58 px for the same crop. Whole frame 133 px. Crater geometry and paint unchanged.
+Against 2026-12-16 (f7d36e7a): not matched. Same seed, role, driver and pose; the struck
+  rock's mark positions differ, and 3812cd849 adds design to each record. Untouched rocks
+  equal after dropping design (world-final-vs-3812-mil.compare.txt). The crater interior
+  is brighter: the 4f0b8d45e fresh and scorch paint on field-drawn meshes.
+Raw frames, saves and logs: /tmp/claude-1000/art884/ (not kept in the repository).
+Cleanup: Xvfb stopped by recorded PID.

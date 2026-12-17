@@ -43,6 +43,12 @@
 - Deferred: the photographic `asteroid.png` on `plain` and custom keys (no shipped scenario or generated world spawns them); the gas giant (no production type); the flat-grey 1024 px textures embedded in the hull and turret glTF (a memory cost, not a look); wrecks, canisters, beacons and effects, which the port did not change and which have no current frame.
 - Budgets already in code: planet facet target 20 m with 12 to 79 subdivisions and no LOD; atmosphere only on temperate worlds; six types; asteroid body 2 to 5 subdivisions at an 8.5 m facet; carve field 16 to 40 cells; at most 260 chips. Measured: only the deep-crater worker cost.
 
+## Progress: port proof on 3812cd849, #884/#885 (2026-12-17)
+- Source: `1a906e17b` (contact sparks, crater paint, chips) and `4f0b8d45e` (crater-wall finish) are ancestors of `3812cd849`. From `4f0b8d45e` to `3812cd849`, the rock draw changes are: the field-drawn mesh is also written to `AsteroidRenderMesh` for a thaw; the new `design` field; renames. `juice.rs` and the planet path are unchanged.
+- Impact test `an_off_centre_round_sparks_at_the_rock_contact_but_at_the_ship_section_origin` passed on `b6b932a1c` (`3812cd849` code).
+- Rendered military Save/Load on `3812cd849` (audit binary `c8290d5cc1314bd1`, role `base/military`, private Xvfb `:153`, Lavapipe, startup mute logged, null ALSA, private profile, 0 owner PipeWire clients, 0 errors): field-drawn struck rock (18 marks) byte-equal after Load, 120 of 120 untouched rocks byte-equal; crater frames unchanged across Load. Not matched to the 2026-12-16 run: marks land at other points, and records now carry `design`. Kit: `design/ingame/world/world-3812-mil.*`; [report](visual-port-status.html#ingame).
+- Blast contact: new test `a_blast_on_a_rock_sparks_once_at_the_blast_centre` (`crates/nova_gameplay/src/juice.rs`) calls `apply_blast_damage` on a translated, rotated rock with the centre off the node origin. It asserts exactly one burst at the blast centre and one carve mark. It passes with the swept-PDC test (2 passed, 0 failed); `rustfmt --check` is clean. With `on_rock_impact_juice` removed from the test rig it fails: 0 bursts. Production code is unchanged.
+
 ## Done when
 - Asteroids and selected planet styles are in the game. Other audited mismatches are corrected or explicitly deferred.
 - Matched in-game before/after views show the changed assets at flight distance and close up under the same lighting. Capture on isolated Xvfb with audio muted from startup. Record asset and build costs and any visual limits.

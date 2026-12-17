@@ -972,6 +972,57 @@ mod tests {
     }
 
     #[test]
+    fn a_blast_on_a_rock_sparks_once_at_the_blast_centre() {
+        let mut app = juice_test_app();
+        let rock_frame = GlobalTransform::from(
+            Transform::from_translation(Vec3::new(12.0, -7.0, 4.0))
+                .with_rotation(Quat::from_rotation_y(0.55)),
+        );
+        let rock = app
+            .world_mut()
+            .spawn((
+                RigidBody::Dynamic,
+                ComputedCenterOfMass::default(),
+                CarveDebris::Rock,
+                rock_frame,
+            ))
+            .id();
+        // A rock's collider node sits on the rock's centre, so a cue placed at
+        // the struck collider would land a whole radius from the blast.
+        let node = app
+            .world_mut()
+            .spawn((ChildOf(rock), DamageMarks::default(), rock_frame))
+            .id();
+        let centre = rock_frame.translation() + Vec3::new(1.5, 0.75, 2.0);
+
+        let mut commands = app.world_mut().commands();
+        apply_blast_damage(
+            &mut commands,
+            centre,
+            4.0,
+            None,
+            &[(node, 30.0)],
+            DamageType::Explosive,
+        );
+
+        let asked = bursts(&mut app).to_vec();
+        let [burst] = asked.as_slice() else {
+            panic!("a blast on one rock must ask for exactly one burst, got {asked:?}");
+        };
+        assert_eq!(
+            burst.at,
+            centre,
+            "rock sparks must sit at the blast centre, not the node origin {:?}",
+            rock_frame.translation()
+        );
+        assert_eq!(
+            app.world().get::<DamageMarks>(node).unwrap().0.len(),
+            1,
+            "the same blast carves the rock"
+        );
+    }
+
+    #[test]
     fn distinct_cells_both_fire() {
         let mut app = juice_test_app();
         let _sink = spawn_shake_sink(&mut app);
