@@ -1,0 +1,45 @@
+Asset-family audit capture (#874), 2026-12-17
+
+Tree: master 3812cd84974e5e3f1f4a54e7cd1149a26b29cc8a, git status clean before and after.
+Build: nix develop --command cargo build --locked --features debug --bin nova-protocol
+  (main checkout, normal target/, only build on the checkout, 5m 24s)
+Binary: target/debug/nova-protocol sha256 c8290d5cc1314bd10e6ff4f0ed42cdcb1e36422f2345f0f0b1cc716ecf5f8f8a
+Run: nova-protocol --norender --channel step --cheats --record <rec>
+  One run, ticks 1-1070, real generated world, no loose scenario.
+Isolation from startup: private Xvfb :151; NOVA_MUTE=1; null ALSA config;
+  PULSE_SERVER=unix:/nonexistent; PIPEWIRE_REMOTE=/nonexistent; private HOME,
+  XDG_CONFIG_HOME, XDG_DATA_HOME, XDG_RUNTIME_DIR (0700), NOVA_CONFIG_ROOT and
+  NOVA_MODDING_CACHE_ROOT under /tmp/claude-1000/art874/capture/run1/;
+  Lavapipe ICD /nix/store/g30agk6fz47x0kyfpvapm8ddhp8fvn4y-mesa-26.1.4/share/vulkan/icd.d/lvp_icd.x86_64.json
+  (llvmpipe, LLVM 21.1.8), WGPU_BACKEND=vulkan. Owner display, profile and GPU not used.
+Console: world new 424242 base/industrial Art Audit; cheats enable; undock @player;
+  where; teleport @player to sector_0_1_n6 <x y z>. Camera: system.hud_cinematic,
+  camera.free_look and camera.camera_rotate lines.
+Scene: docked at living_station sector_0_1_n6_cluster_0_1_n4_station_0; the world's
+  own lights; stock rock, metal, ice and carbon rocks; AI ships ALLY-1 Industrial,
+  ALLY-2 Civilian, ALLY-3 Armored. No planet, wreck, beacon or canister in view.
+  Station skin from the log: 390 plates over 28 shapes; decoration station_antenna 3,
+  station_windows 54, station_radiator 22, station_beacon 6.
+
+Frames (1280x720 JPEG q85; inline in visual-port-status.html#families):
+e1505f25e856137aa15e312e7e588b9e2c4bc320a63b3adf02fe087f35b0102a  01-docked-ship-station-arm-rocks.jpg
+5562742329b5828b6e12b502d48476e3f3adb44be231a2d361c03926b100c9b7  02-docked-orbit-station-truss-ship-rocks.jpg
+e841422d21e5f7660095035a1904a3dba2122de7570fe3af1121fbcd31731016  03-flight-400m-ship-station-rocks.jpg
+0b034680e6e7fdf0b16fd2e7bec4fbcad3abf3d2b3c5985c051bcdf0db9fe4d1  04-flight-400m-station-endon-behind-ship.jpg
+e47d39bd513d10acb3ae745a03dacc4215d6439510d498c586bdfe9dd84b2836  05-station-arm-foreground-ship-rocks.jpg
+9ffee19cd7f5b74335683fa875be6841ccda78e5498e3c5d5cf20e994886ab50  06-ice-rock-188m-chase.jpg
+9a920d72f75714875591c07f22a5805914e1e437ef5634b56084412a9b3c093d  07-ice-rock-188m-profile.jpg
+5d4295e5d13b4240a08a4c59176da7b0f0add8b25386d9d9d84476f47bb2e914  08-ai-ship-960m-rocks.jpg
+
+Log (game.log): panics 0; "failed to process shader" 0; Vulkan validation 0; ERROR 0.
+Audio: 46 pw-dump checks every 10 s, 14:52:50-15:00:20 (ticks 1-1070): 0 owner
+  PipeWire clients with the game PID each time (audio-audit.txt). After quit the
+  game spent about 10 min writing frames and bench.webm; no audit ran in that window
+  and the exit code was not recorded. The game exited on its own at 15:10:37.
+Cleanup: game, driver and Xvfb stopped (Xvfb by recorded PID 3152993).
+
+Limits: teleport refuses points within about 235 m of the station centre; the
+  closest station framing is about 190 m (frame 05). The step channel refuses
+  camera zoom lines. Console commands applied one line late in this run (not
+  investigated). Raw PNGs, driver, logs and recording stay under
+  /tmp/claude-1000/art874/capture/ and are not kept in the repository.
