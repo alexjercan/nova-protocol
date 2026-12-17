@@ -1,0 +1,575 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Remaining RON audit (#893-#895) | Nova Protocol</title>
+<style>
+:root {
+  color-scheme: dark;
+  --canvas: #03060b;
+  --text: #e2ebe5;
+  --muted: #a2b8ab;
+  --ink: #b9ffc9;
+  --accent: #36ff79;
+  --focus: #4de6ff;
+  --rule: #284637;
+  --review: #0d1914;
+  --warn: #ffb84a;
+  --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--canvas); color: var(--text); font: 15px/1.53 system-ui, sans-serif; overflow-wrap: anywhere; }
+a { color: var(--ink); text-underline-offset: .2em; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+.report { width: min(72rem, 100%); margin: auto; padding: 2.4rem clamp(1rem, 4vw, 3rem) 4rem; }
+.report header > p, .prose { max-width: 70ch; }
+.report header > p:not(.eyebrow) { color: var(--muted); }
+.report :is(h1, h2, h3, h4, p) { margin: 0 0 .65rem; }
+.report h1 { font-size: clamp(2rem, 6vw, 3.4rem); line-height: 1.04; letter-spacing: -.04em; }
+.report h2 { font-size: clamp(1.45rem, 3vw, 2rem); line-height: 1.17; }
+.report h3 { font-size: 1.15rem; margin-top: 1.4rem; }
+.report h4 { font-size: 1rem; color: var(--ink); margin-top: 1rem; }
+.report section { margin-top: 2.8rem; scroll-margin-top: 1rem; }
+.report nav { display: flex; flex-wrap: wrap; gap: .45rem 1.15rem; margin-top: 1.4rem; padding-top: .85rem; border-top: 1px solid var(--rule); font-size: .87rem; }
+.report :is(ul, ol) { margin: .4rem 0 .8rem; padding-left: 1.4rem; max-width: 76ch; }
+.report li + li { margin-top: .4rem; }
+.eyebrow, .label { font: 13px/1.3 var(--mono); }
+.eyebrow { color: var(--accent); }
+.label { color: var(--ink); }
+.aside, caption, figcaption { color: var(--muted); font-size: .89rem; }
+.contract { border-left: 3px solid #267a48; padding-left: 1rem; margin: 1rem 0; }
+.caution { border-left: 3px solid var(--warn); padding-left: 1rem; margin: 1rem 0; }
+code { color: var(--ink); font: .86em/1.4 var(--mono); }
+pre { background: var(--review); border: 1px solid var(--rule); padding: .7rem .9rem; overflow-x: auto; margin: .6rem 0 1rem; font: 12.5px/1.45 var(--mono); color: var(--ink); max-width: 100%; white-space: pre; overflow-wrap: normal; }
+pre code { font: inherit; }
+.tag { display: inline-block; font: 12px/1.2 var(--mono); padding: .1rem .4rem; border: 1px solid var(--rule); color: var(--ink); margin-right: .4rem; vertical-align: baseline; }
+.tag.proposed { border-color: var(--warn); color: var(--warn); }
+.tag.source { border-color: #267a48; }
+.tbl { width: 100%; border-collapse: collapse; margin: .6rem 0 1.2rem; font-size: .92rem; }
+.tbl caption { caption-side: top; text-align: left; padding-bottom: .5rem; }
+.tbl :is(th, td) { border-top: 1px solid var(--rule); padding: .45rem .5rem; text-align: left; vertical-align: top; }
+.tbl thead th { color: var(--ink); border-top: 0; border-bottom: 1px solid var(--rule); }
+.tbl tbody th { color: var(--ink); font-weight: 600; overflow-wrap: normal; min-width: 6.5rem; }
+.tbl .n { white-space: nowrap; }
+.scroll { overflow-x: auto; }
+.scroll .tbl { min-width: 46rem; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: .6rem; margin: .8rem 0 1rem; }
+.stat { background: var(--review); border: 1px solid var(--rule); padding: .6rem .8rem; }
+.stat b { display: block; font: 600 1.4rem/1.2 var(--mono); color: var(--accent); }
+.stat span { color: var(--muted); font-size: .85rem; }
+@media (max-width: 43rem) { .tbl { font-size: .85rem; } .tbl :is(th, td) { padding: .35rem .25rem; } }
+</style>
+</head>
+<body>
+<main class="report">
+<header>
+  <p class="eyebrow">Nova Protocol / Source audit / tasks #893, #894, #895</p>
+  <h1>Remaining RON audit</h1>
+  <p><strong>Question.</strong> What public or authorable RON is left at landed <code>.nova</code> master, why does each file exist, and in what order can the owner retire it?</p>
+  <p><strong>Scope.</strong> Research and report only. Master at <code>122b8b0ad</code>. No build, no game run, no content or runtime edit. All findings are <span class="tag source">Source</span> unless marked <span class="tag proposed">Proposed</span>. Nothing here is an approved contract. Other lanes (Save, Neovim) have uncommitted edits in the tree. I did not use them as evidence, except the Save task text.</p>
+  <nav aria-label="Report sections">
+    <a href="#summary">Summary</a>
+    <a href="#scope">RON scope map</a>
+    <a href="#repairs">1 Refurbishment</a>
+    <a href="#roles">2 Research grant</a>
+    <a href="#presentation">3 Presentation files</a>
+    <a href="#asteroid-png">4 asteroid.png</a>
+    <a href="#manifests">5 Manifests</a>
+    <a href="#precedents">Precedents</a>
+    <a href="#plan">Retirement plan</a>
+    <a href="#decisions">Open decisions</a>
+    <a href="#evidence">Evidence</a>
+    <a href="#limits">Limitations</a>
+  </nav>
+</header>
+
+<section id="summary" aria-labelledby="summary-title">
+  <h2 id="summary-title">Summary</h2>
+  <div class="stats" role="list">
+    <div class="stat" role="listitem"><b>13</b><span>RON files under <code>assets/</code>, 9,430 lines</span></div>
+    <div class="stat" role="listitem"><b>8</b><span>RON content kinds the loader still accepts</span></div>
+    <div class="stat" role="listitem"><b>11 of 11</b><span>ship and station voice blocks are identical</span></div>
+    <div class="stat" role="listitem"><b>5 of 5</b><span>asteroid looks are identical</span></div>
+  </div>
+  <ul class="prose">
+    <li><strong>The prior split is not a reason to keep RON.</strong> The base RON is write-only output of Rust builders. Only external mods hand-author RON. The owner goal (no public RON) is reachable. It conflicts with one approved line (the 2026-12-14 note "Asset-only formats stay RON"). The owner must lift that line first.</li>
+    <li><strong>Refurbishment</strong> is a last-wins singleton with a hand-ordered item list. <code>hull_repair</code> is a pattern rule with specificity. The engine can own the mechanic. Items can declare eligibility. Reordering the list by item ID changes what an intact ship pays, so the rank must be explicit.</li>
+    <li><strong><code>grant_research</code></strong> holds the node alone and does not complete its prerequisites. Industrial holds <code>base/mining_beam</code> without <code>base/electronics</code>. An opt-in prerequisite flag is small and compatible.</li>
+    <li><strong>Presentation RON</strong> (asteroids, sections, ships, stations) is a join by ID, checked at load. Voice and asteroid look are pure duplication. A sibling <code>.nova</code> declaration plus <code>*</code> and <code>mod/*</code> defaults removes 207 lines of RON at once.</li>
+    <li><strong>Ship styles and UI themes are different assets.</strong> Styles (7) are hull cladding with greeble fixtures and WFC link rules. Themes (2) are UI palette and widget metrics. They are 5,805 of the 9,430 lines. They are the real cost of the goal.</li>
+    <li><strong><code>textures/asteroid.png</code> is live.</strong> The game loads it at start and uses its path as the stock-paint key. It is not safe to delete.</li>
+    <li><strong>Manifests</strong> (<code>*.bundle.ron</code>, <code>mods.catalog.ron</code>) should leave RON last. The portal script ships a hand-written RON parser. That is a strong reason to move them.</li>
+    <li><strong>Keep out of scope:</strong> save state, settings and enabled-mods stores are private player data, not authorable.</li>
+  </ul>
+</section>
+
+<section id="scope" aria-labelledby="scope-title">
+  <h2 id="scope-title">RON scope map</h2>
+  <p class="prose">The owner goal says "public/authorable". I split the remaining RON into five classes. Only A and B are in the goal.</p>
+  <div class="scroll">
+  <table class="tbl">
+    <caption>RON by class. <span class="tag source">Source</span></caption>
+    <thead><tr><th>Class</th><th>Files and readers</th><th>Who writes it</th><th>Proposal</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">A. Authorable content</th><td><code>*.content.ron</code> items. Eight kinds: SectionPresentation, AsteroidPresentation, ShipPresentation, Campaign, Style, Lesson, UiTheme, MusicTrack (<code>crates/nova_modding/src/lib.rs:66-124</code>). Loader extension <code>content.ron</code> (<code>:387-408</code>).</td><td>Base: Rust builders through <code>content gen</code> (<code>crates/nova_authoring/src/generation.rs:565-632</code>). Mods: by hand (<code>assets/mods/example/example.content.ron</code>, <code>webmods/the-ledger/*.content.ron</code>).</td><td>Move to <code>.nova</code>. Stages R4-R7.</td></tr>
+      <tr><th scope="row">B. Authorable manifests</th><td><code>*.bundle.ron</code> (<code>BundleManifest</code>, <code>crates/nova_mod_format/src/lib.rs</code>, loader <code>nova_modding/src/lib.rs:412-492</code>). <code>mods.catalog.ron</code> (<code>:549-605</code>). <code>balance_acks.ron</code> beside a bundle (<code>webmods/the-ledger/balance_acks.ron</code>, read by <code>nova_authoring</code>).</td><td>By hand. Not in the <code>content gen</code> file list.</td><td>Move or generate. Stage R8.</td></tr>
+      <tr><th scope="row">C. Generated interchange</th><td>The files in class A that <code>content gen</code> writes. Portal <code>catalog.json</code> is already JSON (<code>PORTAL_SCHEMA_VERSION = 1</code>).</td><td>Machine.</td><td>Follows A. The builder target changes from RON to the <code>.nova</code> formatter. The gameplay half already did this (<code>generation.rs:65-80</code>).</td></tr>
+      <tr><th scope="row">D. Private player data</th><td>Save header and state (<code>crates/nova_world_base/src/save/mod.rs:831, 2488-2489, 2877-2901</code>). <code>settings.ron</code>, <code>enabled_mods.ron</code>, <code>installed.mods.ron</code> (<code>crates/nova_assets/src/storage.rs:12, 126-129</code>).</td><td>The game.</td><td>Out of scope. Not authorable. The Save lane owns save format. Do not touch.</td></tr>
+      <tr><th scope="row">E. Engine sidecars</th><td>Bevy <code>.meta</code> files next to the cubemap PNGs (<code>assets/base/textures/cubemap.png.meta</code>). Contents not inspected.</td><td>Bevy.</td><td>Keep.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p class="prose"><strong>Binary stays binary:</strong> PNG, WebP, GLB, WAV, OGG. Sidecars in class E stay. Everything else in this report is text.</p>
+  <p class="prose"><strong>Two populations.</strong> For base, Rust is the single source and RON is generated. AGENTS.md already forbids hand edits. So retiring base RON is a change of serializer, not of authoring. For external mods, RON is hand-written. Those need <code>content migrate</code> (<code>crates/nova_authoring/src/migrate.rs</code>, <code>migrate/legacy_look.rs</code>) and docs.</p>
+</section>
+
+<section id="repairs" aria-labelledby="repairs-title">
+  <h2 id="repairs-title">1. <code>repairs/base.nova:13-17</code> - <code>consts refurbishment</code></h2>
+  <h3>Claim</h3>
+  <p class="prose">The block holds item IDs in a numbers block. The mechanic is engine code. Item eligibility should live on the items, not in a singleton.</p>
+  <h3>Evidence</h3>
+  <pre><code>consts refurbishment {          // assets/base/repairs/base.nova:13-17
+  ship_min_units = 10
+  ship_basket = [base/Frame, base/Panel, base/Mechanism, base/Nozzle]
+  station_part = base/Frame
+}</code></pre>
+  <div class="scroll">
+  <table class="tbl">
+    <caption>Top-level <code>consts refurbishment</code> against <code>hull_repair</code>. <span class="tag source">Source</span></caption>
+    <thead><tr><th></th><th><code>consts refurbishment</code></th><th><code>hull_repair &lt;pattern&gt;</code></th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Key</th><td>None. One value per world. <code>Option</code> in the compiled world (<code>nova_lang/src/compile.rs:210-211</code>).</td><td>Section pattern: <code>*</code>, <code>mod/*</code>, exact (<code>ast.rs:425-439</code>).</td></tr>
+      <tr><th scope="row">Merge</th><td>"Last loaded declaration wins" (<code>compile.rs:637-639</code>; <code>web/src/create/mod-files.md:344-352</code>).</td><td>Registered by pattern key (<code>compile.rs:640-645</code>). Resolved by <code>max_by_key(specificity)</code> (<code>compile.rs:299</code>).</td></tr>
+      <tr><th scope="row">Names items</th><td>Yes, five IDs, in order.</td><td>One item (<code>item = base/HullPlate</code>).</td></tr>
+      <tr><th scope="row">Reader</th><td><code>commission</code> in <code>nova_scenario/src/objects/refurbishment.rs:26-47</code>. A missing block means no refurbishment (<code>:71-72</code>).</td><td><code>plan_refurbishment_fit</code> reads <code>repairs.resolve(section id)</code> (<code>refurbishment.rs:109</code>). Hull pane repair too.</td></tr>
+      <tr><th scope="row">Lint</th><td>Basket not empty. Items exist. Each has a recipe (<code>compile.rs:867-895</code>).</td><td>Pattern and item checks.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p class="prose">The mechanic is already engine-owned. Patches use the plate from <code>hull_repair</code>. Replacements use the section recipe. Only the commissioning top-up has authored IDs. It fills a small repair up to <code>ship_min_units</code>. An intact station takes one part (<code>refurbishment.rs:26-47</code>).</p>
+  <div class="caution">
+    <p><strong>Trap.</strong> The basket order is gameplay. The docs say an intact ship pays 3 Frame, 3 Panel, 2 Mechanism, 2 Nozzle (<code>docs/sections.md:667-678</code>). If the engine sorted eligible items by ID, the cycle would be Frame, Mechanism, Nozzle, Panel. The debit would become 3 Frame, 3 Mechanism, 2 Nozzle, 2 Panel. The owner said gameplay values do not change in the cutover. So the rank must be authored.</p>
+  </div>
+  <h3>Distinct from the Save work</h3>
+  <p class="prose">The Save task (<code>tasks/20261213-150425</code>) makes save validity independent of catalog edits. A saved <code>RefurbishmentJob</code> stores the resolved <code>RefurbishmentFit.parts</code> as item IDs (<code>nova_gameplay/src/refurbishment.rs:57-64</code>; <code>nova_world_base/src/save/controls.rs:89, 1092</code>). It does not store the basket. So a change in how eligibility is authored does not change the save. Keep the two lanes apart on these files: <code>nova_gameplay/src/refurbishment.rs</code>, <code>save/controls.rs</code>, <code>nova_ship/src/sections/repair_jobs.rs</code> (the Save lane has uncommitted edits there). <span class="tag source">Source</span> That the Save lane will not need basket data is <strong>unverified</strong>.</p>
+
+  <h3>Proposal <span class="tag proposed">Proposed</span></h3>
+  <h4>Option B (recommended): eligibility on the item, number in consts</h4>
+<pre><code>item base/Frame {
+  // name, description, mass_g unchanged
+  commission = { ship = 1, station = true }   // ship = fill rank (1 first)
+}
+item base/Panel     { commission = { ship = 2 } }
+item base/Mechanism { commission = { ship = 3 } }
+item base/Nozzle    { commission = { ship = 4 } }
+
+consts refurbishment {
+  ship_min_units = 10
+}</code></pre>
+  <p class="prose">Rules. The engine builds the fill cycle by ascending <code>ship</code> rank. It takes the one <code>station = true</code> item as the station part.</p>
+  <ul class="prose">
+    <li>Lint and load error: two items with the same ship rank.</li>
+    <li>Error: <code>consts refurbishment</code> present and no ship-eligible item.</li>
+    <li>Error: zero or more than one station-eligible item (a dependent mod must move the flag with an item override).</li>
+    <li>Keep the existing rule that each eligible item has a recipe.</li>
+    <li>Error: <code>commission</code> on an item with no recipe, or an unknown key.</li>
+    <li>Override note: an item override replaces the whole declaration. A mod that overrides <code>base/Frame</code> for another reason must copy <code>commission</code>. If it does not, the station-part rule fails loudly. This is correct, but the message should name the item.</li>
+  </ul>
+  <h4>Option C: a pattern-keyed declaration like <code>hull_repair</code></h4>
+<pre><code>refurbish ship * {
+  min_units = 10
+  fill = [base/Frame, base/Panel, base/Mechanism, base/Nozzle]
+}
+refurbish station * { part = base/Frame }</code></pre>
+  <p class="prose">This gives per-hull override with <code>exact &gt; mod/* &gt; *</code>, the same rule as <code>hull_repair</code>. It keeps the ordered list explicit. It still names IDs outside the items. It is the smaller change. It does not meet "item eligibility".</p>
+  <h4>Option A: keep as is</h4>
+  <p class="prose">Valid. Nothing is hardcoded in the engine. The singleton is a style outlier only. Choose this if the owner wants no new surface.</p>
+</section>
+
+<section id="roles" aria-labelledby="roles-title">
+  <h2 id="roles-title">2. <code>roles/base.nova:23</code> - <code>grant_research</code></h2>
+  <h3>Current semantics</h3>
+<pre><code>grants = [grant_research(base/mining_beam)]   // assets/base/roles/base.nova:23</code></pre>
+  <ul class="prose">
+    <li>A grant is held <strong>alone</strong>. It goes in <code>PlayerResearch.granted</code>, not <code>done</code> (<code>crates/nova_gameplay/src/research.rs:735-749</code>). The doc comment says it "holds none of the node's prerequisites".</li>
+    <li><code>holds()</code> is <code>done</code> union <code>granted</code> (<code>research.rs:793-795</code>). Recipes and bonuses use the held set. A granted node has level 1 and cannot be researched again (<code>research.rs:804, 884-886</code>).</li>
+    <li>A node that needs the granted node can use it (<code>web/src/create/start-roles.md:104-118</code>).</li>
+    <li>Lint refuses an unknown node, the research root, and a repeat (<code>nova_scenario/src/lint/start_role.rs:159-180</code>). The compiler refuses an unknown node (<code>nova_lang/src/compile.rs:1017-1030</code>).</li>
+    <li>A Load refuses a save whose <code>granted</code> is not exactly the role list (<code>start-roles.md:111-112</code>).</li>
+    <li>Example. <code>base/mining_beam</code> needs <code>base/electronics</code> (<code>assets/base/research/base.nova:64-68</code>). Industrial holds the beam but not <code>electronics</code>. <code>electronics</code> stays a research task. Three base roles grant (<code>mining_beam</code>, <code>pdc_ammo</code>, <code>refit_cost_1</code>).</li>
+  </ul>
+  <h3>Back-completion exists, but not for grants</h3>
+  <p class="prose"><code>PlayerResearch::unlock</code> completes a node and every missing prerequisite with no pack cost. Only the console cheat calls it at runtime (<code>crates/nova_console/src/cheats.rs:553</code>; <code>research.rs:1016-1050</code>). The closure helper is <code>GameResearchTree::closure</code> (<code>research.rs:411-425</code>). So the mechanism is ready. No authoring switch reaches it.</p>
+  <h3>Proposal <span class="tag proposed">Proposed</span></h3>
+<pre><code>grants = [
+  grant_research(base/mining_beam),                              // today: alone
+  grant_research(base/mining_beam, prerequisites = complete),    // opt in
+]</code></pre>
+  <ul class="prose">
+    <li>Default stays <code>alone</code>. Base content does not change.</li>
+    <li><code>complete</code> puts the node and its closure in <code>done</code>, as <code>unlock</code> does. The node itself stays in <code>granted</code> so the save check holds.</li>
+    <li>Lint: <code>prerequisites</code> accepts <code>alone</code> or <code>complete</code> only. Any other argument is an error.</li>
+    <li><strong>Gap found.</strong> The two readers I looked at (<code>merge/nova.rs:574-576</code>, <code>compile.rs:1017-1030</code>) read only the first argument. I found no arity or unknown-name check there. A typo such as <code>prerequisite = complete</code> may be dropped silently. <strong>Unverified</strong>: another check may exist. It must fail loudly before this option ships.</li>
+    <li>Alternative: a separate verb <code>grant_research_with_needs(...)</code>. It is clearer to grep. It adds a second name for one concept.</li>
+    <li>Open: do back-completed nodes in <code>done</code> change what a station inherits at start? The docs say a grant never changes a station's tier. I did not verify the same for <code>done</code> nodes (research tiers are removed in the task, so likely safe).</li>
+  </ul>
+</section>
+
+<section id="presentation" aria-labelledby="presentation-title">
+  <h2 id="presentation-title">3. <code>base.content.ron</code> in asteroids, sections, ships, stations, styles</h2>
+  <h3>Why they are separate today</h3>
+  <ul class="prose">
+    <li><strong>Decision history.</strong> TASK.md owner decisions of 2026-12-14: gameplay to <code>.nova</code>, presentation stays separate; D1 (section meshes, sounds, rigs to RON), D2 (WFC styles RON only; the <code>.nova</code> <code>style</code> declaration is removed), D3 (ship sounds and hull alarm in a RON ship presentation keyed by ship id). So this is policy, not a technical limit.</li>
+    <li><strong>Mechanism.</strong> A presentation is joined to its <code>.nova</code> declaration by ID at merge (<code>crates/nova_assets/src/merge/overrides.rs:52-83, 124</code>; <code>merge/lift.rs:439-461</code>; <code>merge/nova.rs:256</code>). A section, ship or station with no presentation fails lint and load (<code>nova_ship/src/sections/section_presentation.rs:6</code>; <code>assets/mods/example/example.content.ron:1-5</code> header). An asteroid with none is refused (<code>merge/nova/scenario.rs:370</code>).</li>
+    <li><strong>Editor coupling.</strong> The editor writes a paired RON file for each <code>.nova</code> file and refuses to save a mod without one (<code>crates/nova_editor/src/project/store.rs:60-108</code>). The base manifest lists each pair (<code>assets/base/base.bundle.ron:41-53</code>).</li>
+    <li><strong>Authoring source.</strong> Rust builders generate both halves (<code>generation.rs:565-610</code>). The split costs nothing to authors of base. It costs mod authors a second file and a second syntax.</li>
+  </ul>
+
+  <h3>Duplication, measured</h3>
+  <div class="scroll">
+  <table class="tbl">
+    <caption>Presentation RON in base. Counts from a line scan, not a parser. <span class="tag source">Source</span></caption>
+    <thead><tr><th>File</th><th class="n">Lines</th><th class="n">Entries</th><th>What repeats</th></tr></thead>
+    <tbody>
+      <tr><th scope="row"><code>asteroids/base.content.ron</code></th><td class="n">27</td><td class="n">5</td><td>All 5 are the same texture and the same destroy sound. Only the ID differs.</td></tr>
+      <tr><th scope="row"><code>ships/base.content.ron</code></th><td class="n">162</td><td class="n">10</td><td>All 10 share one body: <code>warn_hull_fraction: 0.3</code> and the same 12 sound paths. I counted 1 distinct body.</td></tr>
+      <tr><th scope="row"><code>stations/base.content.ron</code></th><td class="n">18</td><td class="n">1</td><td>Same body as the ships.</td></tr>
+      <tr><th scope="row"><code>sections/base.content.ron</code></th><td class="n">1,276</td><td class="n">27</td><td>All 27 use <code>destroy_sound: explosion.wav</code>. Meshes, rigs, loops, exhaust and animations vary by kind (7 Hull, 4 Turret, 3 Thruster, 3 Torpedo, and others).</td></tr>
+      <tr><th scope="row"><code>styles/base.content.ron</code></th><td class="n">2,723</td><td class="n">7</td><td>Palette, fixtures, greeble link rules. Large, not duplicated.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p class="prose">The engine also hardcodes the same 12 voice paths. <code>ShipVoice::base_voice()</code> builds <code>base/sounds/*.wav</code> refs for Rust-built rigs (<code>nova_scenario/src/objects/ship_design.rs:242-258</code>; 4 callers). A default declared in base content would replace that table. That removes one "base path in engine" site. <span class="tag source">Source</span> Whether builder rigs can load without the merge is <strong>unverified</strong>.</p>
+
+  <h3>Should the fields move into the <code>.nova</code> declaration?</h3>
+  <p class="prose">I compared three shapes. The current approved shape is C.</p>
+  <div class="scroll">
+  <table class="tbl">
+    <caption>Shapes for presentation in <code>.nova</code>. <span class="tag proposed">Proposed</span></caption>
+    <thead><tr><th>Shape</th><th>For</th><th>Against</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">A. Inline <code>look { }</code> block inside the <code>ship</code>, <code>section</code> or <code>asteroid</code></th><td>One declaration. No ID join. Easiest to read.</td><td>A dependent mod that overrides a section for a new mesh must repeat all gameplay fields. Overriding gameplay forces a copy of the look. The ship blueprint is "name + sections only" in the approved v5 contract, so a <code>look</code> would widen it.</td></tr>
+      <tr><th scope="row">B. Sibling declaration with the same ID: <code>section_look</code>, <code>voice</code>, <code>asteroid_look</code> (recommended)</th><td>Keeps blueprint pure. A mod can reskin without touching gameplay. Same file and syntax. Same ID join and checks as today. Takes wildcards. Deletes the second file kind.</td><td>Still a join by ID. A missing <code>look</code> fails at load, not at parse.</td></tr>
+      <tr><th scope="row">C. Keep RON</th><td>No work.</td><td>Conflicts with the owner goal. Two syntaxes. The editor pairing stays.</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h3>Shared defaults for ships and stations <span class="tag proposed">Proposed</span></h3>
+  <p class="prose">Use the wildcard shape that <code>hull_repair</code> already has. Only voice and asteroid look need it now.</p>
+<pre><code>// base: one block replaces 11 ship/station blocks (about 160 lines of RON)
+voice * {
+  warn_hull_fraction = 0.3
+  collapse        = "self://sounds/destroy_ship.wav"
+  lock_on         = "self://sounds/lock_on.wav"
+  lock_off        = "self://sounds/lock_off.wav"
+  radar_deny      = "self://sounds/radar_deny.wav"
+  radar_retarget  = "self://sounds/radar_retarget.wav"
+  safety_on       = "self://sounds/safety_on.wav"
+  warn_lock       = "self://sounds/warn_lock.wav"
+  ammo_dry        = "self://sounds/ammo_dry.wav"
+  warn_hull       = "self://sounds/warn_hull.wav"
+  kill_confirm    = "self://sounds/kill_confirm.wav"
+  torpedo_closing = "self://sounds/torpedo_closing.wav"
+  rcs_loop        = "self://sounds/rcs_loop.wav"
+}
+
+asteroid_look * {
+  texture       = "self://textures/asteroid.png"
+  destroy_sound = "self://sounds/destroy_rock.wav"
+}
+
+// a mod: default for its own ids, then one exact exception
+voice example/* { warn_hull_fraction = 0.4  inherit = base/* }   // see Q3
+voice example/outpost { silent = true }
+
+// a mod that only reskins a base section, gameplay untouched
+section_look base/light_hull_section {
+  render_mesh = "self://gltf/light_hull.glb#Scene0"
+}</code></pre>
+
+  <h4>Resolution and precedence</h4>
+  <ol class="prose">
+    <li>For ID <code>N</code> in namespace <code>M</code>, pick the most specific match: exact <code>N</code>, then <code>M/*</code>, then <code>*</code>. This is the existing <code>hull_repair</code> order (<code>compile.rs:299</code>).</li>
+    <li>Inside one level, the package nearest the leaf of the dependency chain wins. A dependent package over its dependency. Never the reverse.</li>
+    <li>Two packages with no dependency between them at the same level and pattern: error at lint and load. Same for two declarations in one package. This matches the ID collision rule in the task.</li>
+    <li>Who may write which pattern. Exact <code>X/name</code> and <code>X/*</code> follow the approved ownership rule: package <code>X</code> may declare them, and a dependent may override them only if <code>X</code> declares the same pattern. Bare <code>*</code>: <strong>open (Q3)</strong>.</li>
+    <li>Fallback is by whole declaration, not by field, unless Q3 says otherwise.</li>
+  </ol>
+
+  <h4>Failure rules</h4>
+  <div class="scroll">
+  <table class="tbl">
+    <caption>Fail loudly at lint and at load. <span class="tag proposed">Proposed</span></caption>
+    <thead><tr><th>Situation</th><th>Rule</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">A ship or station resolves to no <code>voice</code></th><td>Error. Keep "authored or silent". Silence is written, <code>silent = true</code>.</td></tr>
+      <tr><th scope="row">An exact <code>voice N</code> where <code>N</code> is not a ship or station</th><td>Error. Same for <code>section_look</code> and <code>asteroid_look</code>.</td></tr>
+      <tr><th scope="row">An exact look for an ID nobody declares</th><td>Error. A wildcard that matches nothing is allowed.</td></tr>
+      <tr><th scope="row">A field of the wrong section kind (for example <code>exhaust</code> on a hull)</th><td>Error. The kind comes from the target <code>section</code>.</td></tr>
+      <tr><th scope="row">Unknown field</th><td>Error. Same as <code>deny_unknown_fields</code> today.</td></tr>
+      <tr><th scope="row">A <code>self://</code> or <code>dep://</code> ref not listed in <code>resources</code> or not in a declared dependency</th><td>Error. The gate exists for RON content. Extend it to <code>.nova</code> strings.</td></tr>
+      <tr><th scope="row">Same pattern, unrelated packages</th><td>Error (rule 3).</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h3>Ship styles are not UI themes</h3>
+  <div class="scroll">
+  <table class="tbl">
+    <caption>The two are different assets. <span class="tag source">Source</span></caption>
+    <thead><tr><th></th><th>Ship style (<code>Style</code>)</th><th>UI theme (<code>UiTheme</code>)</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Count in base</th><td>7 (<code>industrial, armoured, civilian, salvage, scrap, patrol, station</code>)</td><td>2 (<code>base/phosphor</code>, <code>base/hardware</code>)</td></tr>
+      <tr><th scope="row">Content</th><td>Plate palette (top, wall), greeble fixtures with model and collider, WFC link-type rules (<code>styles/base.content.ron:1-30, 175-200</code>)</td><td>Hex palette for text, surfaces, accents. Widget paints and metrics. <code>inherit</code> (<code>ui_themes/base.content.ron:1-25</code>)</td></tr>
+      <tr><th scope="row">Consumer</th><td>Hull cladding at spawn. Named by <code>style = base/armoured</code> in start roles, faction profiles and spawns. <code>.nova</code> only references it (<code>compile.rs:1168-1173, 1255-1260</code>; <code>compile.rs:228</code>).</td><td>Settings picker and every UI widget (<code>nova_ui/src/theme/config.rs:56-62</code>).</td></tr>
+      <tr><th scope="row">Lines</th><td class="n">2,723</td><td class="n">3,082</td></tr>
+      <tr><th scope="row">Share with presentation?</th><td>No. A style is a catalog entry with its own greeble assets.</td><td>No. No gameplay or hull link.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p class="prose">I do not propose a shared schema. They can share syntax rules: the <code>("#hex", roughness, metallic)</code> colour tuple already used by <code>faction_profile</code> (<code>assets/base/palettes/base.nova:7-12</code>). A style palette in RON is linear RGBA floats (<code>0.23, 0.172, 0.085</code>). A hex literal is sRGB. A move would either change the stored values or add an exact conversion. That is an open point (Q9), not a detail.</p>
+<pre><code>style base/industrial {
+  name = "Industrial"
+  palette { top = ("#...", 0.9, 0.15), wall = ("#...", 0.95, 0.1) }   // values from a lossless conversion
+  fixture industrial_stack {
+    model = "self://gltf/greebles/industrial_stack.glb#Scene0"
+    collider = (0.46, 0.07, 0.42)
+    tint = baked
+  }
+  link any   { connects = [any, empty] }
+  link empty { connects = [any, empty, spaced] }
+}
+
+ui_theme base/phosphor {
+  name = "Phosphor"
+  palette { text = "#36ff79", text_body = "#b9ffc9", surface = "#001304" }
+}
+
+ui_theme example/amber { inherit = base/phosphor  palette { text = "#ffb84a" } }</code></pre>
+  <p class="prose">Styles reverse decision D2. Themes were never in the v5 scope (TASK.md: "Non-gameplay asset families ... until explicitly scoped"). Both need a scope decision (Q1, Q9).</p>
+</section>
+
+<section id="asteroid-png" aria-labelledby="asteroid-png-title">
+  <h2 id="asteroid-png-title">4. <code>assets/base/textures/asteroid.png</code></h2>
+  <h3>Verdict</h3>
+  <p class="prose"><strong>Do not delete.</strong> It has direct and indirect live consumers. None of them is an archive or a fixture alone.</p>
+  <div class="scroll">
+  <table class="tbl">
+    <caption>Consumers found by repo search (excluding <code>target/</code>, <code>node_modules/</code>, <code>web/dist</code>). <span class="tag source">Source</span></caption>
+    <thead><tr><th>Kind</th><th>Where</th><th>Use</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Direct, startup</th><td><code>crates/nova_assets/src/collections.rs:193</code> (<code>GameAssets.asteroid_texture</code>)</td><td>Loaded by the asset collection before the game runs.</td></tr>
+      <tr><th scope="row">Indirect, identity</th><td><code>nova_scenario/src/objects/asteroid_surface.rs:51, 61</code> (<code>ASTEROID_TEXTURE_PATH</code>, <code>asteroid_painted</code>)</td><td>The path is the key. A stock kind on this key gets seeded faceted paint. <code>plain</code> samples the image.</td></tr>
+      <tr><th scope="row">Runtime content</th><td><code>nova_world_base/src/clusters.rs:1115</code>; <code>nova_editor/src/node.rs:69</code>, <code>template.rs:242</code>, <code>scenario.rs:1356</code>; <code>nova_probe/src/fixtures.rs:129</code></td><td>Generated worlds, editor rocks, probe rocks.</td></tr>
+      <tr><th scope="row">Base content</th><td>Builders <code>nova_authoring/src/base_content/assets.rs:238</code>, <code>asteroids.rs:144</code>; <code>asteroids/base.content.ron</code> (5 uses); <code>scenarios/drill_momentum.nova:90, 120</code>; <code>base.bundle.ron:88</code></td><td>Looks and resource listing.</td></tr>
+      <tr><th scope="row">Public API</th><td><code>web/src/create/actions.md:93, 205</code>, <code>objects.md:70-107</code>, <code>base-content.md:317</code>; <code>docs/scenario-system.md:895</code></td><td>Docs tell mods to use <code>dep://base/textures/asteroid.png</code> as the stock look.</td></tr>
+      <tr><th scope="row">Bench</th><td><code>nova_bench/scenarios/{range,slingshot,arsenal}.nova</code></td><td>Scenario rocks.</td></tr>
+      <tr><th scope="row">Calibration</th><td><code>nova_scenario/src/objects/asteroid_kind.rs:242</code> (doc)</td><td>A luminance constant was measured from this file.</td></tr>
+      <tr><th scope="row">Tests</th><td><code>nova_scenario</code> (<code>spawn.rs:1900</code>, <code>asteroid.rs:1626</code>, <code>mining.rs:1584</code>), <code>nova_world_base/tests/base_manifest_entries.rs:197</code></td><td>Fixtures only. Not a reason to keep it.</td></tr>
+      <tr><th scope="row">Archive</th><td><code>tasks/20260715-220011/*</code>, <code>tasks/20261215-154624/TASK.md:22</code></td><td>Text only. No load.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <h3>Prerequisites for a safe delete <span class="tag proposed">Proposed</span></h3>
+  <ol class="prose">
+    <li>Decide how stock paint is keyed. Today it is "stock kind and this image path". Candidate: a field on the asteroid look (<code>paint = stock</code>) that no longer depends on a file.</li>
+    <li>Decide what <code>plain</code> samples (a flat colour or another asset).</li>
+    <li>Remove the <code>GameAssets</code> handle and update every <code>GameAssets { .. }</code> test rig (8 files in <code>crates/nova_assets/</code> build one, for example <code>src/plugin.rs:567</code>).</li>
+    <li>Rewrite each <code>texture =</code> use in base scenarios, bench scenarios, editor nodes and the world generator.</li>
+    <li>Re-measure the luminance constant (<code>asteroid_kind.rs:242</code>) against the new source.</li>
+    <li>Remove the <code>base.bundle.ron</code> resource line and update the docs that name the path (public API break for mods that reference it).</li>
+  </ol>
+  <p class="prose">The better outcome may be to keep the file. It is a small binary. The owner goal covers RON, not binary assets.</p>
+</section>
+
+<section id="manifests" aria-labelledby="manifests-title">
+  <h2 id="manifests-title">5. Bundles, catalog and the example mod</h2>
+  <h3>Schema roles</h3>
+  <div class="scroll">
+  <table class="tbl">
+    <caption>Role of each manifest file. <span class="tag source">Source</span></caption>
+    <thead><tr><th>File</th><th>Role</th><th>Source today</th><th>Readers</th></tr></thead>
+    <tbody>
+      <tr><th scope="row"><code>assets/mods.catalog.ron</code> (23 lines)</th><td>Installed-mods index in load order. Per entry: <code>id</code>, <code>bundle</code> path, <code>base</code> flag. Wasm-safe because it replaces a directory scan. Metadata is not here (<code>nova_mod_format/src/lib.rs</code> <code>ModEntry</code>, <code>deny_unknown_fields</code>).</td><td>Hand. Not in the generated list.</td><td>Bevy loader (<code>nova_modding:549-605</code>), asset collection (<code>collections.rs</code>), portal script (collision check), menu.</td></tr>
+      <tr><th scope="row"><code>assets/base/base.bundle.ron</code> (386 lines)</th><td>Mod manifest: ordered <code>content</code> list (reading order, not dependency order), <code>resources</code> list (234 binary paths, every <code>self://</code> ref must be listed), <code>meta</code>, and base-only <code>new_game_scenario</code>, <code>training_scenario</code>, <code>rock_designs</code>.</td><td>Hand. 386 lines is mostly the resource list and comments.</td><td>Bundle loader (<code>:412-492</code>), merge, lint, portal script, editor (<code>project/package.rs</code>, <code>store.rs</code>), loose folder detection (<code>nova_assets/src/loose.rs:93-115</code>).</td></tr>
+      <tr><th scope="row"><code>assets/mods/example/example.bundle.ron</code> (46 lines)</th><td>The copy-me manifest. Lists two content files, two resources, meta. No dependencies.</td><td>Hand, and the public template.</td><td>As above. Docs: <code>web/src/create/mod-files.md</code>.</td></tr>
+      <tr><th scope="row"><code>assets/mods/example/example.content.ron</code> (33 lines)</th><td>Presentation for 2 sections and 1 station, plus one <code>MusicTrack</code>. One entry overrides <code>base/reinforced_hull_section</code> and copies a base mesh path.</td><td>Hand.</td><td><code>nova_assets</code> merge. Tests in <code>crates/nova_assets/tests/example_scenario.rs</code>.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p class="prose"><strong>Bootstrap.</strong> The catalog lists bundles. Each bundle lists its files. A directory scan cannot be used on wasm (<code>load_folder</code> is broken there, per the comment in <code>nova_mod_format/src/lib.rs</code>). The loader needs one fixed-schema entry file per mod. That schema can be simple. It must not need the content language to load itself.</p>
+  <p class="prose"><strong>Portal.</strong> <code>scripts/gen-portal.py</code> contains a hand-written "minimal RON reader" (<code>:73, :422</code>) because it is stdlib-only. It parses every bundle and every <code>.content.ron</code> to walk resource refs (<code>:553, :605, :656</code>). For <code>.nova</code> files it uses a string scan (<code>nova_strings</code>, <code>:426</code>). Removing RON from manifests and content deletes the RON reader. The wire catalog is already JSON.</p>
+
+  <h3>Options for the manifest <span class="tag proposed">Proposed</span></h3>
+  <div class="scroll">
+  <table class="tbl">
+    <caption>Manifest syntax.</caption>
+    <thead><tr><th>Option</th><th>For</th><th>Against</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">M1. <code>&lt;id&gt;.mod.nova</code>, a fixed <code>mod</code> declaration in the <code>.nova</code> lexer (recommended)</th><td>One syntax for authors. The portal script already scans <code>.nova</code>. The lexer exists (<code>mod "ns"</code> header is parsed, <code>nova_lang/src/parser.rs:283-291</code>). Comments allowed.</td><td>The bootstrap parser reads a restricted subset. The loader needs a new extension and naming rule (RON has <code>bundle.ron</code> because Bevy matches the full extension; see the comment at <code>nova_modding:420-426</code>).</td></tr>
+      <tr><th scope="row">M2. JSON</th><td>Matches the portal wire format. Every tool reads it.</td><td>No comments. A hand-edited 234-line resource list is harsh. Second syntax for authors.</td></tr>
+      <tr><th scope="row">M3. Keep RON for manifests only</th><td>No work. Narrow schema, strict.</td><td>Fails the owner goal for mod authors. Keeps the Python RON reader.</td></tr>
+    </tbody>
+  </table>
+  </div>
+<pre><code>// example/example.mod.nova   (Proposed, illustrative)
+mod example {
+  name = "Example Mod"
+  description = "The copy-me tutorial mod."
+  author = "Nova Protocol"
+  version = "2.0.0"
+  dependencies = []                 // base is implicit
+
+  content = ["example.nova"]
+  resources = ["textures/nebula.png", "textures/rock.png"]
+}
+
+// base/base.mod.nova adds the three base-only fields
+mod base {
+  // name, author, content, resources ...
+  new_game_scenario = base/open_world
+  training_scenario = base/tutorial
+  rock_designs = { rock = base/rock, metal = base/metal, ice = base/ice, carbon = base/carbon }
+}</code></pre>
+  <p class="prose">Rules. The mod ID is the file stem and must equal the folder name. <code>new_game_scenario</code>, <code>training_scenario</code> and <code>rock_designs</code> outside base: warn and ignore today (<code>nova_mod_format</code> docs). Make them a lint error instead. Unknown key: error. A <code>content</code> path that escapes the folder: error (existing rule, <code>EscapingContentPath</code>).</p>
+
+  <h4>The resource list</h4>
+  <p class="prose">The base list is 234 hand-kept paths. The lint gate already checks every ref against it. Two options. R-a: keep the explicit list in the manifest. R-b: have <code>content gen</code> or a pack step write the list from the refs and the folder, and let the committed manifest hold only globs. The runtime still needs an explicit list for wasm. So R-b means a generated artifact (JSON) beside the source manifest. Recommend R-a for mods and R-b for base only if the owner wants less churn (Q6).</p>
+
+  <h4>The catalog</h4>
+  <p class="prose">It is a pure function of <code>assets/mods/*</code> plus the one rule "base is the entry named <code>base</code>" (<code>BASE_MOD_ID</code> exists in <code>nova_mod_format</code>). Load order can be dependency order, with ties by ID. So the catalog can be <strong>generated interchange</strong> (JSON, written by <code>content gen</code>) rather than authored. Alternative: keep it authored, in <code>.nova</code>:</p>
+<pre><code>catalog {
+  mod base    at "base/base.mod.nova"        base
+  mod example at "mods/example/example.mod.nova"
+}</code></pre>
+  <p class="prose">The comment in the file today says every installed entry gets a player-facing row. A generated list keeps that rule if the generator lints it (Q5).</p>
+
+  <h4><code>balance_acks.ron</code></h4>
+  <p class="prose">A hand-authored RON file beside a mod (<code>webmods/the-ledger/balance_acks.ron</code>). It is a public authoring file that the grep for <code>*.content.ron</code> and <code>*.bundle.ron</code> would miss. A <code>.nova</code> <code>ack</code> declaration, or fields on the scenario, would remove it. <strong>Unverified</strong>: its schema. I only read the consumer description in <code>nova_authoring/src/cli.rs:23</code>.</p>
+</section>
+
+<section id="precedents" aria-labelledby="precedents-title">
+  <h2 id="precedents-title">Primary-source precedents</h2>
+  <p class="prose">Network worked. I fetched five pages. I list only what each page said. Where a fetch failed or was cut, I say so.</p>
+  <div class="scroll">
+  <table class="tbl">
+    <caption>Precedents for wildcard defaults and prefab or prototype composition. <span class="tag source">Source (web)</span></caption>
+    <thead><tr><th>Source</th><th>What it says (fetched)</th><th>Use here</th></tr></thead>
+    <tbody>
+      <tr><th scope="row"><a href="https://www.w3.org/TR/css-cascade-4/">W3C CSS Cascading and Inheritance Level 4</a></th><td>Cascade sorts by origin and importance, then context, then specificity ("the declaration with the highest specificity wins"), then order of appearance ("the last declaration in document order wins") (section 6.1). Defaulting: <code>initial</code> and <code>inherit</code> (section 7).</td><td>Matches <code>exact &gt; mod/* &gt; *</code>, then dependency order as the tie break. Supports an explicit <code>inherit</code> keyword instead of silent field merge. <strong>Not confirmed:</strong> the specificity of the universal selector. That fetch of Selectors 4 was cut before section 15.</td></tr>
+      <tr><th scope="row"><a href="https://docs.unity.com/en-us/engine/current/manual/working-with-gameobjects/prefabs/prefab-variants">Unity Manual, Prefab Variants</a></th><td>A variant inherits from a base prefab, which can itself be a variant. Edits are saved as overrides. "Overrides take precedence over base values." Overrides cover property values, added or removed components and child objects. Variants nest.</td><td>Supports sibling override declarations that touch only the look. Supports a named base look reused by id, if a second user appears (not now).</td></tr>
+      <tr><th scope="row"><a href="https://kubectl.docs.kubernetes.io/references/kustomize/glossary/">Kustomize glossary</a></th><td>A base "has no knowledge of the overlays that refer to it". An overlay depends on bases. A strategic merge patch "replaces values" by default.</td><td>Same direction as the namespace ownership rule: dependent overrides dependency, never the reverse. Default replace, not deep merge.</td></tr>
+      <tr><th scope="row"><a href="https://lua-api.factorio.com/latest/auxiliary/data-lifecycle.html">Factorio data lifecycle</a></th><td>Prototypes go through <code>data.lua</code>, <code>data-updates.lua</code>, <code>data-final-fixes.lua</code>. Mods can change each other's prototypes. Changes are tracked, with a history of which mod changed which prototype. A missing property takes a default or raises an error. Extra properties are ignored.</td><td>Supports provenance in diagnostics. Contrast: Factorio ignores extra properties. Nova should not. <strong>Not confirmed:</strong> <code>data:extend</code> and deep copy. That page does not mention them. The prototype-definitions URL returned 404.</td></tr>
+      <tr><th scope="row">Godot inherited scenes</th><td>The one page I fetched (scene tree tutorial) did not cover it.</td><td>No claim. No source review done.</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section id="plan" aria-labelledby="plan-title">
+  <h2 id="plan-title">Dependency-ordered retirement plan <span class="tag proposed">Proposed</span></h2>
+  <p class="prose">Each stage ends with a clean cut: delete the old path, its tests and its docs. Stages R2 and R3 are independent and can run in parallel with R4. Compiler errors lead each caller update (AGENTS.md change policy).</p>
+  <div class="scroll">
+  <table class="tbl">
+    <caption>Stages. Line counts are today's RON. "Needs" means a blocking earlier stage.</caption>
+    <thead><tr><th>Stage</th><th>Do</th><th>Deletes</th><th>Needs</th><th>Fail-loud proof</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">R0</th><td>Owner decisions Q1-Q12.</td><td>-</td><td>-</td><td>Task file updated by the owner.</td></tr>
+      <tr><th scope="row">R1</th><td>No stage for <code>asteroid.png</code>. Do not delete. Revisit under R4 step 1 of section 4.</td><td>-</td><td>Q11</td><td>-</td></tr>
+      <tr><th scope="row">R2</th><td><code>grant_research</code> <code>prerequisites</code> argument. Add an arity and name check on call arguments.</td><td>-</td><td>Q8</td><td>Unit test: unknown argument is a lint error. Asserted ECS example: <code>complete</code> yields a closed <code>done</code> set and the save check passes.</td></tr>
+      <tr><th scope="row">R3</th><td>Item <code>commission</code> field. Engine builds the fill cycle by rank. Update <code>consts refurbishment</code>, lint, <code>generation</code> builder (<code>repairs</code>), docs.</td><td>Basket and part lists in <code>repairs/base.nova</code>. <code>web/src/create/mod-files.md:342-358</code>. <code>docs/sections.md</code> paragraph.</td><td>Q7. Coordinate with the Save lane on three files.</td><td>Unit test: duplicate rank, no station part, two station parts. Check that an intact ship still pays 3/3/2/2 (<code>docs/sections.md</code> figures).</td></tr>
+      <tr><th scope="row">R4</th><td>Add <code>voice</code>, <code>asteroid_look</code> and wildcard resolution to <code>nova_lang</code> (parser, AST, formatter, compile, specificity). Extend the resource-ref gate to <code>.nova</code> strings. Move base builders. Update editor <code>store.rs</code> pairing, <code>content migrate</code> (<code>legacy_look.rs</code>), example mod, docs.</td><td><code>ships/</code>, <code>stations/</code>, <code>asteroids/base.content.ron</code> (207 lines). <code>RonAssetType::{ShipPresentation, AsteroidPresentation}</code>. <code>ShipVoice::base_voice()</code> if builder rigs can load the default.</td><td>Q1, Q2, Q3.</td><td>Unit tests for precedence and each failure row. <code>nova-probe</code> flow: a ship with no voice fails load. Asserted example for <code>example/*</code> over <code>*</code>.</td></tr>
+      <tr><th scope="row">R5</th><td><code>section_look</code>. Kind-shaped payload (rig roles, exhaust, animations). Depends on how D1 keys joint speed and arc to rig roles.</td><td><code>sections/base.content.ron</code> (1,276 lines). <code>example.content.ron</code> section entries. <code>RonAssetType::SectionPresentation</code>.</td><td>R4.</td><td>Existing section load gate tests (<code>nova_assets/tests/section_load_gate.rs</code>, <code>nova_section_presentation.rs</code>). Rendered frames before and after for at least one hull, turret and thruster.</td></tr>
+      <tr><th scope="row">R6</th><td><code>campaign</code>, <code>track</code> (music), <code>lesson</code> declarations.</td><td><code>campaigns/</code> (9), <code>music/</code> (112), <code>training/</code> (1,533 lines). Their <code>RonAssetType</code> arms.</td><td>R4 grammar. Q1.</td><td>Lesson wiki-link and media tests (<code>nova_authoring/tests/lesson_*.rs</code>). Campaign membership test.</td></tr>
+      <tr><th scope="row">R7</th><td><code>style</code> and <code>ui_theme</code>. Needs a nested-block grammar, a colour rule, and the <code>.nova</code> style resolver switching from "RON IDs" (<code>compile.rs:228</code>) to <code>.nova</code> IDs.</td><td><code>styles/</code> (2,723), <code>ui_themes/</code> (3,082). Remaining <code>RonAssetType</code> variants. The <code>content.ron</code> loader.</td><td>R4-R6. Q9.</td><td>Hull greeble tests (<code>nova_authoring/tests/base_hull_greebles.rs</code>). Rendered cladding frames under the same lighting. A theme parity check, key by key.</td></tr>
+      <tr><th scope="row">R8</th><td>Manifests: <code>*.mod.nova</code>, catalog, <code>balance_acks</code>. Update <code>BundleAssetLoader</code>, <code>loose.rs</code>, editor <code>package.rs</code> and <code>store.rs</code>, <code>mod_cache.rs</code>, portal installer, <code>gen-portal.py</code> (delete the RON reader), <code>PORTAL_SCHEMA_VERSION</code> if the wire catalog changes.</td><td><code>base.bundle.ron</code> (386), <code>mods.catalog.ron</code> (23), <code>example.bundle.ron</code> (46). <code>balance_acks.ron</code>. All three RON loaders.</td><td>R4-R7 (so the content list is written once). Q4-Q6.</td><td>Python portal tests (<code>scripts/test_gen_portal.py</code>), <code>gen_portal_gate</code>, <code>portal_install</code>, <code>mod_cache_install</code> tests. A mod with an old manifest is refused by name.</td></tr>
+      <tr><th scope="row">R9</th><td>Remove <code>content migrate</code> RON readers after the last shipped RON mod (<code>webmods/*</code>) is migrated. Docs sweep.</td><td><code>nova_authoring/src/migrate*</code>, the <code>ron</code> dependency from authoring crates if nothing else uses it.</td><td>Q10.</td><td>Search finds no <code>.ron</code> under <code>assets/</code> or <code>webmods/</code> except class D and E.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <h3>Blast radius</h3>
+  <ul class="prose">
+    <li>Crates: <code>nova_lang</code>, <code>nova_mod_format</code>, <code>nova_modding</code>, <code>nova_assets</code>, <code>nova_authoring</code>, <code>nova_editor</code>, <code>nova_scenario</code>, <code>nova_ship</code>, <code>nova_ui</code>, <code>nova_training</code>, <code>nova_menu</code>, <code>nova_world_base</code>.</li>
+    <li>Scripts and web: <code>scripts/gen-portal.py</code>, <code>scripts/test_gen_portal.py</code>, <code>web/src/create/*.md</code> (16 pages mention RON; <code>mod-files.md</code> 26 times, <code>sections.md</code> 11), the changelog (a breaking entry per stage).</li>
+    <li>Published mods: <code>webmods/the-ledger</code> and <code>webmods/gauntlet</code> need migration.</li>
+    <li>Stale doc seen in passing: <code>web/src/create/styles.md</code> still shows <code>style: Some("raider")</code> on a hull, but a hull names no style now. <strong>Unverified</strong> whether other pages drift the same way.</li>
+  </ul>
+</section>
+
+<section id="decisions" aria-labelledby="decisions-title">
+  <h2 id="decisions-title">Open decisions</h2>
+  <p class="prose">None of these is approved. Each has a recommendation.</p>
+  <div class="scroll">
+  <table class="tbl">
+    <caption>Decisions for the owner.</caption>
+    <thead><tr><th>#</th><th>Question</th><th>Recommendation</th><th>Alternative</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Q1</th><td>Lift "asset-only formats stay RON" (2026-12-14) for all of class A and B?</td><td>Yes, in stages R4-R8. Keep class D and E.</td><td>Keep RON for lessons, music, campaigns, themes only (R6, R7 skipped).</td></tr>
+      <tr><th scope="row">Q2</th><td>Presentation shape.</td><td>B, sibling declarations (<code>voice</code>, <code>section_look</code>, <code>asteroid_look</code>).</td><td>A inline. Both keep the ID join check.</td></tr>
+      <tr><th scope="row">Q3</th><td>Wildcards. Who may declare bare <code>*</code>? Whole-declaration or per-field fallback? Is there an <code>inherit</code> keyword?</td><td>Any package may declare <code>*</code>. Dependent-most wins. Unrelated packages at one level collide. Whole-declaration fallback, plus an explicit <code>inherit = base/*</code> line to take the parent block and change fields.</td><td>Only base may declare <code>*</code>. Or silent per-field merge (more terse, harder to debug).</td></tr>
+      <tr><th scope="row">Q4</th><td>Manifest syntax.</td><td>M1, <code>.mod.nova</code>.</td><td>M2 JSON. M3 keep RON.</td></tr>
+      <tr><th scope="row">Q5</th><td>Catalog: authored or generated?</td><td>Generated by <code>content gen</code> from <code>assets/mods/*</code>, with a lint that every entry has a Mods row.</td><td>Authored <code>.nova</code> block.</td></tr>
+      <tr><th scope="row">Q6</th><td>Resources list: explicit or derived?</td><td>Explicit for mods. Revisit for base.</td><td>Derived list generated at pack time.</td></tr>
+      <tr><th scope="row">Q7</th><td>Refurbishment shape.</td><td>B, item <code>commission</code> with explicit ship rank.</td><td>C <code>refurbish</code> declaration. A keep.</td></tr>
+      <tr><th scope="row">Q8</th><td><code>grant_research</code> prerequisites: default, name, and where the closure goes.</td><td>Default <code>alone</code>. Opt-in <code>prerequisites = complete</code>. Closure in <code>done</code>, node also in <code>granted</code>.</td><td>A separate verb.</td></tr>
+      <tr><th scope="row">Q9</th><td>Style and theme grammar and colour exactness.</td><td>Decide after R4. Prefer a lossless conversion or accept a one-time visual re-baseline with rendered proof.</td><td>Leave both in RON and accept the goal gap.</td></tr>
+      <tr><th scope="row">Q10</th><td>How long does <code>content migrate</code> keep its RON reader?</td><td>Until <code>webmods/*</code> are migrated, then delete.</td><td>Keep as a tool.</td></tr>
+      <tr><th scope="row">Q11</th><td>Delete <code>asteroid.png</code>?</td><td>No. Keep. Revisit only if stock paint is rekeyed.</td><td>The six-step path in section 4.</td></tr>
+      <tr><th scope="row">Q12</th><td>Save and settings RON.</td><td>Out of scope. Save lane owns it.</td><td>-</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section id="evidence" aria-labelledby="evidence-title">
+  <h2 id="evidence-title">Evidence</h2>
+  <div class="scroll">
+  <table class="tbl">
+    <caption>Claims tied to artifacts. All rows are source reading unless stated. Nothing was built or run.</caption>
+    <thead><tr><th>Claim</th><th>Status</th><th>Artifact</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Refurbishment is a last-wins singleton</th><td>Source</td><td><code>nova_lang/src/compile.rs:637-639</code>, <code>ast.rs:413-423</code></td></tr>
+      <tr><th scope="row">Basket order sets the intact-ship debit (3/3/2/2)</th><td>Source (doc). The ID-order result is my arithmetic, not a run.</td><td><code>docs/sections.md</code> refurbish paragraph; <code>refurbishment.rs:26-47</code></td></tr>
+      <tr><th scope="row">Save stores resolved parts, not the basket</th><td>Source</td><td><code>nova_gameplay/src/refurbishment.rs:57-64</code>, <code>save/controls.rs:89</code></td></tr>
+      <tr><th scope="row">Grant holds a node alone</th><td>Source</td><td><code>research.rs:735-749, 793-795, 884-886</code>; <code>start-roles.md:104-118</code></td></tr>
+      <tr><th scope="row">Back-completion exists but no authoring path</th><td>Source</td><td><code>research.rs:1016-1050</code>; <code>nova_console/src/cheats.rs:553</code></td></tr>
+      <tr><th scope="row">Voice blocks identical (11), asteroid looks identical (5), 27 destroy sounds identical</th><td>Source, line scan</td><td><code>assets/base/{ships,stations,asteroids,sections}/base.content.ron</code></td></tr>
+      <tr><th scope="row"><code>asteroid.png</code> is loaded at startup and keys stock paint</th><td>Source</td><td><code>collections.rs:193</code>, <code>asteroid_surface.rs:51, 61</code></td></tr>
+      <tr><th scope="row">Base RON is generated from Rust builders</th><td>Source</td><td><code>generation.rs:565-632</code>; AGENTS.md "never hand-edit generated base RON"</td></tr>
+      <tr><th scope="row">Portal script has a hand-written RON parser</th><td>Source</td><td><code>scripts/gen-portal.py:73, 422</code></td></tr>
+      <tr><th scope="row">Precedent summaries</th><td>Source (web), partial</td><td>Five fetches in the table above. Two items stated as not confirmed.</td></tr>
+      <tr><th scope="row">Rendered or runtime behaviour</th><td>Not measured</td><td>No game run, no frame. No mock in this report.</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section id="limits" aria-labelledby="limits-title">
+  <h2 id="limits-title">Limitations</h2>
+  <ul class="prose">
+    <li>Source audit only. I ran no build, test, lint or game. Every proposal is untested.</li>
+    <li>Line counts come from <code>wc</code> and regex scans. The "one distinct body" counts for ships and stations come from a text compare after removing the ID line.</li>
+    <li>I did not read <code>lint_walk.rs</code> (3,673 lines), the editor <code>AssetDraft</code> code, or the full merge. Their RON coupling may be wider than listed.</li>
+    <li>I did not inspect <code>balance_acks.ron</code> content, the <code>.meta</code> sidecars, or the Neovim lane output.</li>
+    <li>Other lanes had uncommitted edits to <code>repair_jobs.rs</code>, <code>integrity.rs</code>, <code>save/*</code> and more. I read the working tree. A finding that touches those files may change when that lane lands.</li>
+    <li>Web precedents: partial, as stated. The page fetcher summarises pages, so quotes are short phrases as returned, not full-text checks.</li>
+    <li>The two "might silently drop an argument" and "builder rigs can load the default" points are unverified.</li>
+  </ul>
+</section>
+
+<section id="verification" aria-labelledby="verification-title">
+  <h2 id="verification-title">Verification of this file</h2>
+  <ul class="prose">
+    <li><strong>HTML.</strong> Parsed with the Python standard library parser: tags balanced, no duplicate IDs, all 27 anchors resolve. All text is ASCII.</li>
+    <li><strong>Self-contained.</strong> One file. Inline CSS. No script, no image, no font, no import, no external request. External links appear only as plain anchors in the precedents table.</li>
+    <li><strong>Browser.</strong> Headless Chromium screenshots at 1280 px and 320 px wide. Read at 1280 px: header, summary, scope map, section 1, the section 3 tables and code, and the manifest tables. I did not view every part of the page. At 320 px I measured an iframe 320 px wide: page scroll width equalled client width, so no page-level overflow. Wide tables and code scroll inside their own boxes.</li>
+    <li><strong>Fixed after viewing.</strong> Narrow label cells broke words. Numeric columns wrapped. Both now keep their width.</li>
+    <li><strong>Not checked.</strong> Keyboard walk of the page (there is no range or script, so only links and scroll boxes take focus). Print layout. Screen reader output. No owner display or audio was used.</li>
+  </ul>
+</section>
+</main>
+</body>
+</html>
