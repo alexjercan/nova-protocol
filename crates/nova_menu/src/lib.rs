@@ -84,6 +84,8 @@ mod training;
 mod training_store;
 mod widgets;
 mod world_setup;
+#[cfg(not(target_arch = "wasm32"))]
+mod world_stopped;
 
 #[cfg(test)]
 mod tests;
@@ -95,9 +97,9 @@ use ambience::{
 use back_out::back_out_of_the_menu_screen;
 #[cfg(not(target_arch = "wasm32"))]
 use load_screen::{
-    poll_world_checks, poll_world_open, refresh_continue, refresh_load_details, refresh_load_list,
-    refuse_resumed_world, SelectedWorldSlug, WorldChecks, WorldDeleteStep, WorldListings,
-    WorldOpen,
+    end_faulted_world, poll_world_checks, poll_world_open, refresh_continue, refresh_load_details,
+    refresh_load_list, refuse_resumed_world, SelectedWorldSlug, WorldChecks, WorldDeleteStep,
+    WorldListings, WorldOpen,
 };
 use menu_ui::{setup_menu_ui, start_new_game_scenario};
 use mods::{
@@ -106,7 +108,7 @@ use mods::{
 };
 use nova_training::prelude::{FieldNoteRotation, TrainingCatalog};
 #[cfg(not(target_arch = "wasm32"))]
-use nova_world_base::prelude::{WorldResumeRefused, WorldSaveSession};
+use nova_world_base::prelude::{WorldResumeRefused, WorldSaveSession, WorldSectorFaulted};
 use outcome::{
     auto_advance_outcome, clear_start_failure, refresh_outcome_keys, regrab_cursor_on_player_spawn,
     sync_outcome_cursor, sync_outcome_overlay, sync_outcome_pause, sync_start_failure_cursor,
@@ -429,15 +431,25 @@ impl Plugin for NovaMenuPlugin {
                 .chain()
                 .run_if(in_state(GameStates::MainMenu)),
         );
-        // Ungated by menu state: a Load resume can be refused while still
-        // `Playing` (nova_world_base's restore holds the clocks past
-        // `WORLD_RESUME_SECONDS_MAX`), and the teardown that lands the
-        // player in `MainMenu` has to run from there.
+        // Ungated by menu state: a Load resume can be refused, or a sector
+        // can fault after handback, while still `Playing`, and the teardown
+        // that lands the player in `MainMenu` has to run from there.
         #[cfg(not(target_arch = "wasm32"))]
         app.add_systems(
             Update,
-            refuse_resumed_world.run_if(resource_exists::<WorldResumeRefused>),
+            (
+                refuse_resumed_world.run_if(resource_exists::<WorldResumeRefused>),
+                end_faulted_world.run_if(resource_exists::<WorldSectorFaulted>),
+            ),
         );
+        // The World stopped report a faulted world owes, drawn once the
+        // teardown above lands on the menu.
+        #[cfg(not(target_arch = "wasm32"))]
+        app.init_resource::<world_stopped::WorldStoppedReport>()
+            .add_systems(
+                Update,
+                world_stopped::sync_world_stopped_overlay.run_if(in_state(GameStates::MainMenu)),
+            );
         // Same same-frame chain rule again: the list writes the default
         // selection, the details pane renders it in the same frame.
         app.add_systems(

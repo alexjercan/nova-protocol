@@ -388,6 +388,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Gravity pulls a hull at its centre of mass, and a station holds its centre of mass on its post. Before, a rammed station that turned was pushed off its orbit and burned RCS to return.
 - Mod editor: an Inspector hint stays on screen at 125% and 150% UI scale. Before, it hung past the right edge of the window.
 - Mod editor: Play adds no placeholder ship when the scenario script spawns a player-flown ship. Before, the flown scenario had two player ships.
+- A sector fault now refuses Load, or ends an active saved world with a menu report of the world, sector and cause. No new snapshot is taken after the fault.
 
 ### Internals & Tooling
 

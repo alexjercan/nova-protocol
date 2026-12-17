@@ -78,8 +78,11 @@
 //!    the task pool has threads. The rest of the window stays unrequested -
 //!    not queued and not deferred - until a slot opens.
 //! 4. [`NovaWorldSystems::Collect`] polls WITHOUT blocking. A [`SectorFault`]
-//!    from a worker is fatal here, on the main thread, where it can name
-//!    itself; a completion for a cell nobody wants any more is dropped.
+//!    from a worker is fatal here, on the main thread, where it can name its
+//!    cell. An app with a [`SectorFaultOwner`] gets it in [`SectorFaults`]
+//!    instead: the cell is never spawned or asked for again, and the app
+//!    decides what the fault ends. A completion for a cell nobody wants any
+//!    more is dropped.
 //! 5. [`NovaWorldSystems::Materialize`] spawns AT MOST ONE prepared sector,
 //!    nearest first, so a large window costs one frame of spawning per cell
 //!    instead of one frame of all of it. A cell that holds a frozen record
@@ -216,8 +219,8 @@ pub use crate::{
         loaded_sectors, materialize_pending_bodies, materialize_ready_sector, materialize_sector,
         request_sectors, retire_sectors, sample_current_sector, sector_spot, track_current_sector,
         CurrentSector, ObserverBody, PendingSectorShip, PendingSectorStation, ReadySectors,
-        SectorClusterTypes, SectorCrossed, SectorJob, SectorJobStats, SectorPlanetoids, SectorRoot,
-        SectorSpotFaultType, WorldObserver,
+        SectorClusterTypes, SectorCrossed, SectorFaultOwner, SectorFaults, SectorJob,
+        SectorJobStats, SectorPlanetoids, SectorRoot, SectorSpotFaultType, WorldObserver,
     },
 };
 
@@ -242,8 +245,8 @@ pub mod prelude {
         streaming::{
             desired_sectors, live_sectors, loaded_sectors, sector_spot, CurrentSector,
             PendingSectorShip, PendingSectorStation, ReadySectors, SectorClusterTypes,
-            SectorCrossed, SectorJob, SectorJobStats, SectorPlanetoids, SectorRoot,
-            SectorSpotFaultType, WorldObserver,
+            SectorCrossed, SectorFaultOwner, SectorFaults, SectorJob, SectorJobStats,
+            SectorPlanetoids, SectorRoot, SectorSpotFaultType, WorldObserver,
         },
     };
 }
@@ -505,8 +508,8 @@ impl<G: SectorGenerator> WorldConfig<G> {
         // part of it the config fixes - where the observer stands is runtime,
         // and `generate_sector` refuses a far cell on its own. What must not
         // happen is arming a config whose very first window has no
-        // representable centre: `collect_sector_jobs` panics on a fault, so
-        // by the time the overflow is seen the session is already streaming.
+        // representable centre: `collect_sector_jobs` only sees a fault
+        // after the session is already streaming.
         let reach =
             self.active_radius as f32 * self.sector_edge.get() + self.sector_edge.get() * 0.5;
         if !reach.is_finite() {
@@ -774,6 +777,7 @@ impl<G: SectorGenerator> Plugin for NovaWorldPlugin<G> {
         }
         app.insert_resource(InstalledGenerator(type_name::<G>()));
         app.init_resource::<ReadySectors>();
+        app.init_resource::<SectorFaults>();
         app.init_resource::<SectorJobStats>();
         app.init_resource::<FrozenSectors>();
         app.init_resource::<WorldClock>();

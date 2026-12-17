@@ -844,6 +844,24 @@ impl SectorJob {
 #[derive(Resource, Default, Debug)]
 pub struct ReadySectors(pub BTreeMap<SectorCoord, PreparedSector>);
 
+/// The cells a worker could not prepare, each with its first
+/// [`SectorFault`]. Filled only while a [`SectorFaultOwner`] exists.
+///
+/// Such a cell is neither spawned nor asked for again while the world stays
+/// armed: the same config and record would fail the same way. Streaming only
+/// stops; the owner decides what the fault ends.
+/// [`crate::NovaWorldSystems::Cleanup`] drops the faults with the rest of the
+/// session's work.
+#[derive(Resource, Default, Debug)]
+pub struct SectorFaults(pub BTreeMap<SectorCoord, SectorFault>);
+
+/// The opt-in of an app that handles a worker's [`SectorFault`] itself.
+/// Without it, [`collect_sector_jobs`] panics with the cell and the cause;
+/// with it, the fault goes to [`SectorFaults`] and the app must end the world
+/// on it.
+#[derive(Resource, Default, Debug)]
+pub struct SectorFaultOwner;
+
 /// The [`WorldConfig`] version [`clear_sector_work`] last cleared the world
 /// for.
 ///
@@ -968,6 +986,7 @@ pub fn request_sectors<G: SectorGenerator>(
     roots: Query<(Entity, &SectorRoot)>,
     jobs: Query<&SectorJob>,
     ready: Res<ReadySectors>,
+    faults: Res<SectorFaults>,
     frozen: Res<FrozenSectors>,
     mut stats: ResMut<SectorJobStats>,
 ) {
@@ -983,7 +1002,10 @@ pub fn request_sectors<G: SectorGenerator>(
     let mut missing: Vec<SectorCoord> = desired_sectors(centre, config.active_radius)
         .into_iter()
         .filter(|coord| {
-            !live.contains_key(coord) && !running.contains(coord) && !ready.0.contains_key(coord)
+            !live.contains_key(coord)
+                && !running.contains(coord)
+                && !ready.0.contains_key(coord)
+                && !faults.0.contains_key(coord)
         })
         .collect();
     missing.sort_by_key(|coord| nearest_first(centre, *coord));
@@ -1004,11 +1026,15 @@ pub fn request_sectors<G: SectorGenerator>(
 /// than kept: the observer moved while the job was in the air, and spawning it
 /// now would put a sector behind the player that the next frame has to retire.
 ///
+/// A [`SectorFault`] a worker returns, desired cell or not, crosses back to
+/// the main thread as a value. Under a [`SectorFaultOwner`] it is kept in
+/// [`SectorFaults`] under its cell: nothing of the cell is spawned, and its
+/// [`FrozenSectors`] record stays whole.
+///
 /// # Panics
 ///
-/// On any [`SectorFault`] a worker returns. The fault crosses back to the main
-/// thread as a value and fails HERE, where it can name the cell, rather than
-/// poisoning a pool thread.
+/// On a [`SectorFault`] with no [`SectorFaultOwner`], naming the cell and the
+/// cause.
 ///
 /// When a caller wrote [`WorldConfig`] after
 /// [`crate::NovaWorldSystems::Cleanup`] had already gone, so the world the old
@@ -1025,6 +1051,8 @@ pub fn collect_sector_jobs<G: SectorGenerator>(
     current: Res<CurrentSector>,
     mut jobs: Query<(Entity, &mut SectorJob)>,
     mut ready: ResMut<ReadySectors>,
+    mut faults: ResMut<SectorFaults>,
+    owner: Option<Res<SectorFaultOwner>>,
     mut stats: ResMut<SectorJobStats>,
 ) {
     assert_world_was_cleared(config.last_changed(), &cleared);
@@ -1039,7 +1067,17 @@ pub fn collect_sector_jobs<G: SectorGenerator>(
         commands.entity(entity).despawn();
         stats.completed += 1;
 
-        let prepared = result.unwrap_or_else(|fault| panic!("nova_world: {fault}"));
+        let prepared = match result {
+            Ok(prepared) => prepared,
+            Err(fault) => {
+                if owner.is_none() {
+                    panic!("nova_world: {coord} cannot be prepared: {fault}");
+                }
+                error!("nova_world: {coord} cannot be prepared: {fault}");
+                faults.0.entry(coord).or_insert(fault);
+                continue;
+            }
+        };
         if !desired.contains(&coord) {
             trace!("nova_world: dropping the finished job for {coord}, it is no longer desired");
             stats.discarded += 1;
@@ -1354,9 +1392,10 @@ pub(crate) fn freeze_sector_bodies(
 ///   belongs to the player's record, and a Load thaws it with the player
 ///   before the world arms.
 ///
-/// Every [`FrozenSectors`] record, the [`WorldClock`] and every
-/// unsettled-body wait go on each of those frames too: a record is the state
-/// of the world that froze it, and the session is the most it outlives.
+/// Every [`FrozenSectors`] record, the [`WorldClock`], every
+/// unsettled-body wait and every [`SectorFaults`] entry go on each of those
+/// frames too: a record is the state of the world that froze it, and the
+/// session is the most it outlives.
 ///
 /// It runs before the streaming stages, so a world that is replaced and
 /// re-armed in one frame cannot spawn the old world's prepared sectors into
@@ -1383,6 +1422,7 @@ pub fn clear_sector_work<G: SectorGenerator>(
     >,
     jobs: Query<Entity, With<SectorJob>>,
     mut ready: ResMut<ReadySectors>,
+    mut faults: ResMut<SectorFaults>,
     mut frozen: ResMut<FrozenSectors>,
     mut clock: ResMut<WorldClock>,
     mut settling: ResMut<SettlingBodies>,
@@ -1422,6 +1462,9 @@ pub fn clear_sector_work<G: SectorGenerator>(
         *clock = WorldClock::default();
     }
     let waits = settling.clear();
+    if !faults.0.is_empty() {
+        faults.0.clear();
+    }
     if jobs.is_empty()
         && ready.0.is_empty()
         && retiring == 0

@@ -144,12 +144,12 @@ pub use ship_orders::{
     SavedShipOrder, SavedShipOrderType,
 };
 pub(crate) use transients::{
-    release_uncovered_resume, restore_resumed_transients, settle_applied_resume, ResumedTransients,
-    WorldResumeApplied, WorldResumeUncovering,
+    release_uncovered_resume, restore_resumed_transients, settle_applied_resume,
+    stop_on_sector_fault, ResumedTransients, WorldResumeApplied, WorldResumeUncovering,
 };
 pub use transients::{
     FrozenTransient, FrozenTransientType, WorldResumeCoverMarker, WorldResumeProgress,
-    WorldResumeRefused, WORLD_RESUME_SECONDS_MAX,
+    WorldResumeRefused, WorldSectorFaulted, WORLD_RESUME_SECONDS_MAX,
 };
 
 /// The game release whose save layout this build reads and writes.

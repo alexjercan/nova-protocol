@@ -1,14 +1,21 @@
 //! A Load whose window never fills is refused past
 //! `WORLD_RESUME_SECONDS_MAX`, releasing the clocks instead of holding it
 //! forever. Case one is an unfilled sector window; case two is a saved
-//! owner id with no live ship.
+//! owner id with no live ship. Between them, a sector that faults under the
+//! cover refuses the Load on that frame instead of at the bound, and a sector
+//! that faults after the Load handed the world back ends it: the write
+//! started before the fault commits, nothing after it is written, and the
+//! lock is held until that write ends.
 //!
 //! The rig is the production path (`NovaMenuPlugin`'s Retry pipeline,
 //! `LoadingScreenPlugin`'s progress line, `nova_world_base`'s real restore)
 //! through its `test_support` fixture, reaching the `pub(crate)` `WorldsRoot`
 //! via `NOVA_CONFIG_ROOT`, the lever `NovaMenuPlugin::build` reads first.
 
-use std::time::Duration;
+use std::{
+    sync::{mpsc, Arc, Condvar, Mutex},
+    time::Duration,
+};
 
 use bevy::{
     prelude::*,
@@ -30,12 +37,14 @@ use nova_scenario::prelude::{
     ScenarioConfig, ScenarioWorldType, TrainingStart,
 };
 use nova_ship::prelude::{thaw_round, FrozenRound, GameSections, RoundSourceType};
-use nova_world::prelude::{CurrentSector, SectorCoord, SectorRoot, WorldConfig};
+use nova_world::prelude::{
+    CurrentSector, SectorCoord, SectorFault, SectorFaults, SectorRoot, WorldConfig,
+};
 use nova_world_base::{
     prelude::{
         create_world, open_world, NovaLayeredWorld, RegisteredScenarios, ResumedWorld,
-        WorldResumeProgress, WorldResumeRefused, WorldSaveSession, WorldSaveState, WorldSaveStatus,
-        WORLD_RESUME_SECONDS_MAX,
+        WorldRefusal, WorldResumeProgress, WorldResumeRefused, WorldSaveSession, WorldSaveState,
+        WorldSaveStatus, WORLD_RESUME_SECONDS_MAX,
     },
     test_support::{arm_save_fixture, WorldSaveTestPlugin, FIXTURE_ROLE_ID},
 };
@@ -214,6 +223,9 @@ fn a_load_that_cannot_fill_its_window_is_refused_and_releases_the_clocks() {
     app.insert_resource(CurrentScenario(Some(dummy_scenario("open_world"))));
 
     app.add_plugins(WorldSaveTestPlugin);
+    // `NovaWorldPlugin` owns this; the rig has no streaming, so the fault
+    // case below writes the one a worker would.
+    app.init_resource::<SectorFaults>();
     arm_save_fixture(app.world_mut());
     // Captured before Retry removes it: `resume_world` always clears
     // `WorldConfig<NovaLayeredWorld>`, and the scenario loader that would
@@ -399,6 +411,361 @@ fn a_load_that_cannot_fill_its_window_is_refused_and_releases_the_clocks() {
         files_bytes(&worlds_root.join(&slug)),
         "nothing was written by the refused Load"
     );
+
+    // === A sector fault under the cover ===
+    //
+    // The same unfilled window as case one, but a worker refuses the origin
+    // cell while the Load still holds the clocks: the Load is refused on
+    // that frame, naming the cell and the cause, not at the bound.
+    app.world_mut()
+        .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(
+            16,
+        )));
+    let (folder3, lock3) = create_world(&worlds_root, "Faulted").unwrap();
+    let slug3 = folder3.slug.clone();
+    app.insert_resource(WorldSaveSession::created(
+        folder3,
+        lock3,
+        "Faulted".to_string(),
+        42,
+        FIXTURE_ROLE_ID.into(),
+    ));
+    app.world_mut()
+        .insert_resource(CurrentSector(SectorCoord::ORIGIN));
+    app.world_mut()
+        .resource_mut::<NextState<GameStates>>()
+        .set(GameStates::Playing);
+    app.update();
+    update_until(&mut app, "the faulted world's save", |app| {
+        session(app).is_some_and(|session| {
+            session.is_idle() && *session.status() == WorldSaveStatus::Saved { generation: 1 }
+        })
+    });
+    let before3 = files_bytes(&worlds_root.join(&slug3));
+
+    app.world_mut()
+        .resource_mut::<ButtonInput<KeyCode>>()
+        .press(KeyCode::Escape);
+    app.update();
+    {
+        let mut keys = app.world_mut().resource_mut::<ButtonInput<KeyCode>>();
+        keys.release(KeyCode::Escape);
+        keys.clear();
+    }
+    app.update();
+    assert_eq!(pause_state(&app), PauseStates::Paused);
+    press(&mut app, "Pause Retry Button");
+    update_until(&mut app, "the retry to resume the faulted world", |app| {
+        app.world().get_resource::<ResumedWorld>().is_some()
+    });
+    app.world_mut().remove_resource::<ResumedWorld>();
+    app.world_mut().insert_resource(WorldConfig {
+        active_radius: 0,
+        ..armed_config.clone()
+    });
+    app.update();
+    update_until(&mut app, "the faulted world's progress line", |app| {
+        texts_now(app)
+            .iter()
+            .any(|text| text == "RESTORING SECTORS 0 / 1")
+    });
+    assert!(
+        app.world()
+            .resource::<ClockFreeze>()
+            .is_held_by(FreezeOwner::WorldResume),
+        "the Load holds the clocks before the fault"
+    );
+
+    // What `collect_sector_jobs` keeps when the origin's worker refuses it.
+    app.world_mut().resource_mut::<SectorFaults>().0.insert(
+        SectorCoord::ORIGIN,
+        SectorFault::Manifest {
+            id: SectorCoord::ORIGIN.slug(),
+            field: "coord",
+            value: "(9, 9, 9), not the requested (0, 0, 0)".to_string(),
+        },
+    );
+    app.update();
+    assert_eq!(game_state(&app), GameStates::Playing);
+    let reason = refused_reason(&app);
+    assert!(
+        reason.starts_with("the sector (0, 0, 0) could not be prepared: ")
+            && reason.contains("has coord (9, 9, 9), not the requested (0, 0, 0)"),
+        "the refusal names the cell and the cause: {reason}"
+    );
+    assert!(
+        !app.world()
+            .resource::<ClockFreeze>()
+            .is_held_by(FreezeOwner::WorldResume),
+        "the refusal releases the clocks on the fault's frame"
+    );
+    assert!(!app.world().resource::<Time<Virtual>>().is_paused());
+    assert!(
+        app.world().get_resource::<WorldResumeProgress>().is_none(),
+        "the cover comes down"
+    );
+    assert!(
+        session(&app).is_none_or(WorldSaveSession::is_spent),
+        "the refused Load saves nothing more"
+    );
+
+    update_until(&mut app, "the faulted MainMenu transition", |app| {
+        game_state(app) == GameStates::MainMenu
+            && app.world().get_resource::<WorldSaveSession>().is_none()
+    });
+    update_until(&mut app, "the faulted Load row to render", |app| {
+        row_invalid(app) && refusal_tag(app).is_some()
+    });
+    assert_eq!(refusal_tag(&app).as_deref(), Some("UNRESTORED"));
+    assert!(app.world().get_resource::<WorldResumeRefused>().is_none());
+    {
+        let opened = open_world(
+            &worlds_root,
+            &slug3,
+            &packs,
+            app.world().resource::<GameStartRoles>(),
+            app.world().resource::<GameItems>(),
+            &RegisteredScenarios::of(app.world()),
+            app.world().resource::<GameShipDesigns>(),
+            app.world().resource::<GameRecipes>(),
+            app.world().resource::<GameNovaWorld>().item_use_rules(),
+            app.world().resource::<GameEncounters>(),
+            app.world().resource::<GameResearchTree>(),
+        );
+        assert!(opened.is_ok(), "world.lock is free: {opened:?}");
+    }
+    assert_eq!(
+        before3,
+        files_bytes(&worlds_root.join(&slug3)),
+        "nothing was written over the save by the faulted Load"
+    );
+    // Standing in for `Cleanup`, which drops the faults on the next arm.
+    app.world_mut().resource_mut::<SectorFaults>().0.clear();
+    app.update();
+
+    // === A sector fault after handback ===
+    //
+    // A Load that comes back hands the world over; then every IO thread is
+    // held, so the next save's writer is in flight but cannot finish, and a
+    // second crossing's snapshot waits for it. The fault spends the session
+    // before that frame's save request; the menu then drops the session with
+    // the writer still in flight.
+    let (folder4, lock4) = create_world(&worlds_root, "Handback").unwrap();
+    let slug4 = folder4.slug.clone();
+    app.insert_resource(WorldSaveSession::created(
+        folder4,
+        lock4,
+        "Handback".to_string(),
+        42,
+        FIXTURE_ROLE_ID.into(),
+    ));
+    app.world_mut()
+        .insert_resource(CurrentSector(SectorCoord::ORIGIN));
+    app.world_mut()
+        .resource_mut::<NextState<GameStates>>()
+        .set(GameStates::Playing);
+    app.update();
+    update_until(&mut app, "the handback world's save", |app| {
+        session(app).is_some_and(|session| {
+            session.is_idle() && *session.status() == WorldSaveStatus::Saved { generation: 1 }
+        })
+    });
+    app.world_mut()
+        .resource_mut::<ButtonInput<KeyCode>>()
+        .press(KeyCode::Escape);
+    app.update();
+    {
+        let mut keys = app.world_mut().resource_mut::<ButtonInput<KeyCode>>();
+        keys.release(KeyCode::Escape);
+        keys.clear();
+    }
+    app.update();
+    press(&mut app, "Pause Retry Button");
+    update_until(&mut app, "the retry to resume the handback world", |app| {
+        app.world().get_resource::<ResumedWorld>().is_some()
+    });
+    app.world_mut().remove_resource::<ResumedWorld>();
+    app.world_mut().insert_resource(WorldConfig {
+        active_radius: 0,
+        ..armed_config.clone()
+    });
+    let root4 = app.world_mut().spawn(SectorRoot(SectorCoord::ORIGIN)).id();
+    app.update();
+    update_until(&mut app, "the Load to hand the world back", |app| {
+        !app.world()
+            .resource::<ClockFreeze>()
+            .is_held_by(FreezeOwner::WorldResume)
+            && app.world().get_resource::<WorldResumeProgress>().is_none()
+            && session(app).is_some_and(WorldSaveSession::is_idle)
+    });
+    assert!(app.world().get_resource::<WorldResumeRefused>().is_none());
+    let WorldSaveStatus::Saved {
+        generation: committed,
+    } = *session(&app).expect("the Load's session").status()
+    else {
+        panic!("the Load's session has a save");
+    };
+
+    let pool = bevy::tasks::IoTaskPool::get();
+    let gate = Arc::new((Mutex::new(false), Condvar::new()));
+    let (started, held) = mpsc::channel();
+    for _ in 0..pool.thread_num() {
+        let gate = Arc::clone(&gate);
+        let started = started.clone();
+        pool.spawn(async move {
+            started.send(()).unwrap();
+            let (open, opened) = &*gate;
+            let mut open = open.lock().unwrap();
+            while !*open {
+                open = opened.wait(open).unwrap();
+            }
+        })
+        .detach();
+    }
+    for _ in 0..pool.thread_num() {
+        held.recv_timeout(Duration::from_secs(10))
+            .expect("every IO thread takes a hold");
+    }
+
+    let next = format!("state.{}.ron", committed + 1);
+    let later = format!("state.{}.ron", committed + 2);
+    let folder4 = worlds_root.join(&slug4);
+    app.world_mut()
+        .insert_resource(CurrentSector(SectorCoord::new(1, 0, 0)));
+    app.update();
+    assert!(
+        session(&app).is_some_and(WorldSaveSession::is_writing),
+        "the crossing's writer is in flight"
+    );
+    app.world_mut()
+        .insert_resource(CurrentSector(SectorCoord::new(2, 0, 0)));
+    app.update();
+    assert!(
+        session(&app).is_some_and(WorldSaveSession::is_writing),
+        "the second crossing waits for the writer"
+    );
+
+    let cell = SectorCoord::new(3, 0, 0);
+    let fault = SectorFault::Manifest {
+        id: cell.slug(),
+        field: "coord",
+        value: "(9, 9, 9), not the requested (3, 0, 0)".to_string(),
+    };
+    app.world_mut()
+        .resource_mut::<SectorFaults>()
+        .0
+        .insert(cell, fault.clone());
+    app.world_mut().insert_resource(CurrentSector(cell));
+    app.update();
+    assert!(
+        session(&app).is_none_or(WorldSaveSession::is_spent),
+        "the fault spends the session on its frame"
+    );
+    assert!(app.world().get_resource::<WorldResumeRefused>().is_none());
+    update_until(&mut app, "the faulted world to end", |app| {
+        game_state(app) == GameStates::MainMenu
+            && app.world().get_resource::<WorldSaveSession>().is_none()
+    });
+    assert!(app.world().get_resource::<WorldResumeRefused>().is_none());
+    // The menu reports the world, the sector and the cause, says earlier
+    // saves are kept, and marks no Load row Unrestored.
+    app.update();
+    let report: Vec<String> = [
+        "World Stopped Banner",
+        "World Stopped World",
+        "World Stopped Sector",
+        "World Stopped Cause",
+        "World Stopped Saves",
+    ]
+    .into_iter()
+    .map(|name| {
+        let line = find_named(&mut app, name).unwrap_or_else(|| panic!("no '{name}'"));
+        app.world().get::<Text>(line).unwrap().0.clone()
+    })
+    .collect();
+    assert_eq!(
+        report,
+        [
+            "WORLD STOPPED".to_string(),
+            "Handback".to_string(),
+            "Sector (3, 0, 0) could not be prepared.".to_string(),
+            fault.to_string(),
+            "Saves written before this are kept.".to_string(),
+        ],
+        "the World stopped report"
+    );
+    assert!(
+        !all_texts(&mut app).iter().any(|text| text == "Unrestored"),
+        "the faulted world's Load row is not marked Unrestored"
+    );
+    press(&mut app, "World Stopped Acknowledge Button");
+    assert!(
+        find_named(&mut app, "World Stopped Overlay").is_none(),
+        "OK dismisses the report"
+    );
+    assert!(
+        matches!(
+            open_world(
+                &worlds_root,
+                &slug4,
+                &packs,
+                app.world().resource::<GameStartRoles>(),
+                app.world().resource::<GameItems>(),
+                &RegisteredScenarios::of(app.world()),
+                app.world().resource::<GameShipDesigns>(),
+                app.world().resource::<GameRecipes>(),
+                app.world().resource::<GameNovaWorld>().item_use_rules(),
+                app.world().resource::<GameEncounters>(),
+                app.world().resource::<GameResearchTree>(),
+            ),
+            Err(WorldRefusal::Locked)
+        ),
+        "the write in flight keeps the world locked after the session is gone"
+    );
+    assert!(!folder4.join(&next).exists());
+
+    {
+        let (open, opened) = &*gate;
+        *open.lock().unwrap() = true;
+        opened.notify_all();
+    }
+    let mut reopened = None;
+    for _ in 0..10_000 {
+        match open_world(
+            &worlds_root,
+            &slug4,
+            &packs,
+            app.world().resource::<GameStartRoles>(),
+            app.world().resource::<GameItems>(),
+            &RegisteredScenarios::of(app.world()),
+            app.world().resource::<GameShipDesigns>(),
+            app.world().resource::<GameRecipes>(),
+            app.world().resource::<GameNovaWorld>().item_use_rules(),
+            app.world().resource::<GameEncounters>(),
+            app.world().resource::<GameResearchTree>(),
+        ) {
+            Ok((_, _, header, _)) => {
+                reopened = Some(header.generation);
+                break;
+            }
+            Err(WorldRefusal::Locked) => std::thread::sleep(Duration::from_millis(1)),
+            Err(refusal) => panic!("the handback world reopens: {refusal:?}"),
+        }
+    }
+    assert_eq!(
+        reopened,
+        Some(committed + 1),
+        "the write started before the fault commits, and frees the lock when it ends"
+    );
+    assert!(folder4.join(&next).exists());
+    assert!(
+        !folder4.join(&later).exists(),
+        "the snapshot that waited and the fault's crossing are never written"
+    );
+
+    app.world_mut().despawn(root4);
+    app.world_mut().resource_mut::<SectorFaults>().0.clear();
+    app.update();
 
     // === Case two: a saved owner id with no live ship ===
     //

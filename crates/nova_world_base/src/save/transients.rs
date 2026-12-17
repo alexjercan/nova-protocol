@@ -55,8 +55,8 @@ use nova_ship::prelude::{
 };
 use nova_sound::prelude::SoundLoudness;
 use nova_world::prelude::{
-    desired_sectors, live_sectors, CurrentSector, SectorCoord, SectorRoot, SectorSnapshotError,
-    WorldConfig,
+    desired_sectors, live_sectors, CurrentSector, SectorCoord, SectorFault, SectorRoot,
+    SectorSnapshotError, WorldConfig,
 };
 use serde::{Deserialize, Serialize};
 
@@ -273,6 +273,23 @@ pub struct WorldResumeRefused {
     pub slug: String,
     /// What did not come back.
     pub reason: String,
+}
+
+/// A save-backed world whose sector could not be prepared after the Load
+/// handed it back: saving stopped before the snapshot of that frame, and no
+/// save after the fault is written. The menu ends the session and reports
+/// the world, the sector and the cause; the Load row is not marked, because
+/// the save loaded.
+#[derive(Resource, Debug, Clone, PartialEq, Eq)]
+pub struct WorldSectorFaulted {
+    /// The world folder.
+    pub slug: String,
+    /// The name the player gave the world.
+    pub name: String,
+    /// The sector that could not be prepared.
+    pub coord: SectorCoord,
+    /// Why it could not be prepared.
+    pub cause: String,
 }
 
 /// The saved transients, player controls and fleet orders of a Load,
@@ -1383,6 +1400,46 @@ fn resume_sheds(
             .insert((ShedFixtureMarker(shed_from), HealthZeroedBy(zeroed_by)));
     }
     Ok(())
+}
+
+/// End the save-backed world over `fault` in `coord`. Under the Load's
+/// cover, refuse the Load; after handback, stop saving and leave
+/// [`WorldSectorFaulted`] for the menu. Return `false` when no session is
+/// open, so the caller fails loudly.
+///
+/// Runs before [`restore_resumed_transients`] and the save request of its
+/// frame, so neither a restore nor a save follows the fault.
+pub(crate) fn stop_on_sector_fault(
+    world: &mut World,
+    coord: SectorCoord,
+    fault: &SectorFault,
+) -> bool {
+    let Some((slug, name)) = world
+        .get_resource::<WorldSaveSession>()
+        .map(|session| (session.folder().slug.clone(), session.name().to_string()))
+    else {
+        return false;
+    };
+    if world.contains_resource::<WorldResumeRefused>() {
+        return true;
+    }
+    let reason = format!("the sector {coord} could not be prepared: {fault}");
+    let covered = world.contains_resource::<ResumedTransients>()
+        || world.contains_resource::<WorldResumeApplied>()
+        || world.contains_resource::<WorldResumeUncovering>();
+    if covered {
+        refuse(world, slug, reason);
+        return true;
+    }
+    error!("nova_world_base: '{slug}' stops saving: {reason}");
+    world.resource_mut::<WorldSaveSession>().stop_saving();
+    world.insert_resource(WorldSectorFaulted {
+        slug,
+        name,
+        coord,
+        cause: fault.to_string(),
+    });
+    true
 }
 
 /// Refuse the Load without a follow-up save. Release the hold so the menu

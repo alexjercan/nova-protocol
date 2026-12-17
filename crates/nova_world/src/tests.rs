@@ -1227,6 +1227,180 @@ fn a_streamed_planetoid_is_named_by_its_record_not_its_id() {
     assert_eq!(names, ["Halmar I"]);
 }
 
+/// The record a freeze writes for [`rocks`]'s first rock in `coord`.
+fn frozen_first_rock(coord: SectorCoord) -> crate::FrozenBody {
+    let prepared = prepare_sector(rocks(), coord).expect("the test rocks must prepare");
+    let mut app = App::new();
+    app.add_plugins(AsteroidPlugin { render: false });
+    let world = app.world_mut();
+    materialize_sector(
+        &mut world.commands(),
+        prepared,
+        &GameSections::default(),
+        ObserverBody {
+            position: Meters3::new(0.0, 0.0, 0.0),
+            reach: Meters::ZERO,
+        },
+        &WorldClock::default(),
+    );
+    world.flush();
+    app.update();
+    let id = sector_id(coord, "body", 0).to_string();
+    let world = app.world_mut();
+    let rock = world
+        .query::<(Entity, &EntityId)>()
+        .iter(world)
+        .find_map(|(entity, each)| (each.0 == id).then_some(entity))
+        .expect("the first test rock must spawn");
+    crate::freeze_body(
+        world,
+        rock,
+        crate::DockPolicy::Refuse,
+        &WorldClock::default(),
+    )
+    .expect("a resting rock must freeze")
+}
+
+/// The cell [`one_cell_faults`] refuses to describe.
+const FAULTING_CELL: SectorCoord = SectorCoord::new(1, 0, 0);
+
+/// Answers an empty manifest, except for [`FAULTING_CELL`], whose manifest
+/// names another cell.
+fn one_cell_faults(input: SectorGenerationInput) -> SectorManifest {
+    let coord = if input.coord == FAULTING_CELL {
+        SectorCoord::new(9, 9, 9)
+    } else {
+        input.coord
+    };
+    empty(coord, Vec::new())
+}
+
+/// Run [`crate::NovaWorldSystems::Request`] and, once every job it started
+/// is done, [`crate::NovaWorldSystems::Collect`].
+fn request_and_collect(world: &mut World) {
+    world
+        .run_system_once(crate::streaming::request_sectors::<Answers>)
+        .expect("the request stage runs");
+    let mut jobs = world.query::<&crate::SectorJob>();
+    while !jobs.iter(world).all(crate::SectorJob::is_finished) {
+        std::thread::yield_now();
+    }
+    world
+        .run_system_once(crate::streaming::collect_sector_jobs::<Answers>)
+        .expect("the collect stage runs");
+}
+
+/// With no fault owner, the default streaming app fails loudly on the first
+/// cell its worker could not prepare, naming the cell and the cause.
+#[test]
+#[should_panic(
+    expected = "nova_world: (1, 0, 0) cannot be prepared: sector object 'sector_1_0_0' has \
+                coord (9, 9, 9), not the requested (1, 0, 0)"
+)]
+fn a_cell_that_cannot_be_prepared_panics_without_a_fault_owner() {
+    let mut app = App::new();
+    app.add_plugins(MinimalPlugins);
+    app.insert_resource(nova_scenario::prelude::CurrentScenario(Some(
+        nova_scenario::prelude::ScenarioConfig::new(
+            "probe",
+            "Probe",
+            nova_gameplay::prelude::AssetRef::Path(String::new()),
+            nova_scenario::prelude::ScenarioWorldType::void(
+                &nova_gameplay::prelude::InterfaceFeatureType::VOID_WORLD,
+            ),
+        ),
+    )));
+    app.insert_resource(GameSections::default());
+    app.add_plugins(NovaWorldPlugin::<Answers>::default());
+    app.insert_resource(answering(one_cell_faults));
+    app.world_mut()
+        .spawn((WorldObserver, GlobalTransform::default()));
+    for _ in 0..10_000 {
+        app.update();
+        std::thread::yield_now();
+    }
+}
+
+/// Under a fault owner, a cell its worker could not prepare is kept as a
+/// fault, never panics the frame, is not asked for again, and keeps its
+/// frozen record; every other cell of the window prepares.
+#[test]
+fn a_cell_that_cannot_be_prepared_is_kept_as_a_fault_and_not_asked_for_again() {
+    bevy::tasks::AsyncComputeTaskPool::get_or_init(bevy::tasks::TaskPool::default);
+    let arrival = frozen_first_rock(SectorCoord::ORIGIN);
+    let mut world = World::new();
+    world.insert_resource(answering(one_cell_faults));
+    world.init_resource::<crate::SectorFaultOwner>();
+    world.init_resource::<nova_scenario::prelude::CurrentScenario>();
+    world.init_resource::<crate::streaming::ReadySectors>();
+    world.init_resource::<crate::SectorFaults>();
+    world.init_resource::<crate::SectorJobStats>();
+    world.init_resource::<crate::streaming::ClearedConfig>();
+    world.init_resource::<crate::FrozenSectors>();
+    world.init_resource::<crate::frozen::SettlingBodies>();
+    world.init_resource::<WorldClock>();
+    world
+        .run_system_once(crate::streaming::clear_sector_work::<Answers>)
+        .expect("the arming frame clears");
+    world.insert_resource(crate::CurrentSector(SectorCoord::ORIGIN));
+    world
+        .resource_mut::<crate::FrozenSectors>()
+        .arrive(FAULTING_CELL, arrival);
+
+    let radius = world
+        .resource::<crate::WorldConfig<Answers>>()
+        .active_radius;
+    let window = crate::desired_sectors(SectorCoord::ORIGIN, radius);
+    while world.resource::<crate::SectorJobStats>().requested < window.len() {
+        request_and_collect(&mut world);
+    }
+    request_and_collect(&mut world);
+
+    let ready: Vec<SectorCoord> = world
+        .resource::<crate::streaming::ReadySectors>()
+        .0
+        .keys()
+        .copied()
+        .collect();
+    let others: Vec<SectorCoord> = window
+        .iter()
+        .copied()
+        .filter(|coord| *coord != FAULTING_CELL)
+        .collect();
+    assert_eq!(ready, others, "every other cell prepares");
+    assert_eq!(
+        world.resource::<crate::SectorJobStats>().requested,
+        window.len(),
+        "the faulting cell is asked for once"
+    );
+    assert_eq!(
+        world
+            .resource::<crate::FrozenSectors>()
+            .get(FAULTING_CELL)
+            .map(|record| record
+                .each_body()
+                .filter_map(crate::FrozenBody::id)
+                .map(str::to_string)
+                .collect::<Vec<_>>()),
+        Some(vec![sector_id(SectorCoord::ORIGIN, "body", 0).to_string()]),
+        "the faulting cell keeps its record"
+    );
+    let faults = &world.resource::<crate::SectorFaults>().0;
+    assert_eq!(
+        faults.keys().copied().collect::<Vec<_>>(),
+        vec![FAULTING_CELL],
+        "only the faulting cell is kept as a fault"
+    );
+    assert!(
+        matches!(
+            faults[&FAULTING_CELL],
+            SectorFault::Manifest { field: "coord", .. }
+        ),
+        "the fault names its cause: {:?}",
+        faults[&FAULTING_CELL]
+    );
+}
+
 /// The observer's body where it overlaps [`one_ship`]'s clearance, and where
 /// it is clear of it.
 fn observer_at(input: SectorGenerationInput, offset: f32) -> ObserverBody {
@@ -1758,6 +1932,7 @@ mod arming {
         world.init_resource::<Messages<crate::SectorCrossed>>();
         world.init_resource::<nova_scenario::prelude::CurrentScenario>();
         world.init_resource::<crate::streaming::ReadySectors>();
+        world.init_resource::<crate::SectorFaults>();
         world.init_resource::<crate::SectorJobStats>();
         world.init_resource::<crate::streaming::ClearedConfig>();
         world.init_resource::<crate::FrozenSectors>();
@@ -1839,6 +2014,7 @@ mod observer {
         world.init_resource::<Messages<SectorCrossed>>();
         world.init_resource::<nova_scenario::prelude::CurrentScenario>();
         world.init_resource::<crate::streaming::ReadySectors>();
+        world.init_resource::<crate::SectorFaults>();
         world.init_resource::<crate::SectorJobStats>();
         world.init_resource::<crate::streaming::ClearedConfig>();
         world.init_resource::<crate::FrozenSectors>();
@@ -2176,6 +2352,7 @@ mod cleanup_idempotence {
         world.insert_resource(CurrentScenario(Some(live())));
         world.insert_resource(rocks());
         world.init_resource::<crate::streaming::ReadySectors>();
+        world.init_resource::<crate::SectorFaults>();
         world.init_resource::<crate::SectorJobStats>();
         world.init_resource::<crate::streaming::ClearedConfig>();
         world.init_resource::<FrozenSectors>();

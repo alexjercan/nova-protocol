@@ -126,7 +126,7 @@ pub use crate::save::{
     SavedStationPickType, SavedStationsPane, SavedTableSort, SavedTurretAim, SavedWaypoint,
     WorldFolder, WorldListing, WorldLock, WorldRefusal, WorldResumeCoverMarker,
     WorldResumeProgress, WorldResumeRefused, WorldSaveHeader, WorldSaveSession, WorldSaveState,
-    WorldSaveStatus, WORLD_RESUME_SECONDS_MAX, WORLD_SAVE_VERSION,
+    WorldSaveStatus, WorldSectorFaulted, WORLD_RESUME_SECONDS_MAX, WORLD_SAVE_VERSION,
 };
 pub use crate::{
     build_doctrine::{BuildDoctrine, CubePatternType},
@@ -246,8 +246,8 @@ pub mod prelude {
         SavedStationBerthType, SavedStationPickType, SavedStationsPane, SavedTableSort,
         SavedTurretAim, SavedWaypoint, WorldFolder, WorldListing, WorldLock, WorldRefusal,
         WorldResumeCoverMarker, WorldResumeProgress, WorldResumeRefused, WorldSaveHeader,
-        WorldSaveSession, WorldSaveState, WorldSaveStatus, WORLD_RESUME_SECONDS_MAX,
-        WORLD_SAVE_VERSION,
+        WorldSaveSession, WorldSaveState, WorldSaveStatus, WorldSectorFaulted,
+        WORLD_RESUME_SECONDS_MAX, WORLD_SAVE_VERSION,
     };
     pub use crate::refurbishment::{press_refurbishment, refurbishment_quote, RefurbishmentQuote};
 }
@@ -470,6 +470,17 @@ impl Plugin for NovaWorldBasePlugin {
                     .run_if(resource_exists::<WorldConfig<NovaLayeredWorld>>),
             ),
         );
+        // A sector fault ends a save-backed world before this frame's
+        // restore and save request, so neither runs over it. Without a
+        // session it fails loudly.
+        app.init_resource::<SectorFaultOwner>();
+        app.add_systems(
+            Update,
+            stop_on_sector_fault
+                .run_if(resource_exists_and_changed::<SectorFaults>)
+                .after(NovaWorldSystems::Retire)
+                .before(NovaWorldBaseSystems::Resume),
+        );
         // The saved world, native only. Restore runs on the arming frame,
         // after `Cleanup` cleared the ledger and before `Observe` asks the
         // first cells for their records. The request runs after `Retire`, so
@@ -532,6 +543,37 @@ impl Plugin for NovaWorldBasePlugin {
                 .after(NovaWorldBaseSystems::Checkpoint),
         );
     }
+}
+
+/// End the world on the first sector a worker could not prepare. A
+/// save-backed world refuses its Load under the cover and stops saving after
+/// handback; a world with no session panics with the cell and the cause.
+///
+/// `stopped` holds until the faults are cleared, so a later fault in the same
+/// session does not end it twice.
+///
+/// # Panics
+///
+/// When no world save session is open.
+pub(crate) fn stop_on_sector_fault(world: &mut World, mut stopped: Local<bool>) {
+    let Some((coord, fault)) = world
+        .resource::<SectorFaults>()
+        .0
+        .first_key_value()
+        .map(|(coord, fault)| (*coord, fault.clone()))
+    else {
+        *stopped = false;
+        return;
+    };
+    if *stopped {
+        return;
+    }
+    *stopped = true;
+    #[cfg(not(target_arch = "wasm32"))]
+    if save::stop_on_sector_fault(world, coord, &fault) {
+        return;
+    }
+    panic!("nova_world_base: the sector {coord} could not be prepared: {fault}");
 }
 
 /// Whether the live scenario declares a generated world, so the arming system

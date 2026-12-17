@@ -53,6 +53,7 @@ use nova_world_base::prelude::{
     check_world, delete_world, list_worlds, open_world, resume_world, RegisteredScenarios,
     SavedChart, SavedChartMarkType, SavedObjectiveLine, WorldFolder, WorldListing, WorldLock,
     WorldRefusal, WorldResumeRefused, WorldSaveHeader, WorldSaveSession, WorldSaveState,
+    WorldSectorFaulted,
 };
 
 use crate::{
@@ -63,6 +64,7 @@ use crate::{
         fitted_button_slot, row_group, LABEL_LINE_GAP, MAIN_SLOT_W, SIDE_SLOT_W,
     },
     world_setup::{new_game_button, WorldsRoot, ROLE_ICON_PX},
+    world_stopped::WorldStoppedReport,
 };
 
 /// How many cells the Load preview reaches out from the save's cell.
@@ -935,9 +937,7 @@ pub(crate) fn refuse_resumed_world(
     mut pause: ResMut<NextState<PauseStates>>,
     panel: Option<Single<&mut Visibility, With<LoadPanel>>>,
 ) {
-    commands.remove_resource::<WorldSaveSession>();
-    state.set(GameStates::MainMenu);
-    pause.set(PauseStates::Unpaused);
+    leave_to_menu(&mut commands, &mut state, &mut pause);
     let Some(mut panel) = panel else {
         return;
     };
@@ -971,6 +971,38 @@ pub(crate) fn refuse_resumed_world(
     selected.0 = Some(refused.slug.clone());
     **panel = Visibility::Visible;
     commands.remove_resource::<WorldResumeRefused>();
+}
+
+/// End a world whose sector faulted after its Load handed it back
+/// ([`WorldSectorFaulted`]) with the teardown of "Leave without saving", and
+/// owe the menu its World stopped report ([`WorldStoppedReport`]). The Load
+/// row is not marked: the save loaded.
+pub(crate) fn end_faulted_world(
+    mut commands: Commands,
+    faulted: Res<WorldSectorFaulted>,
+    mut report: ResMut<WorldStoppedReport>,
+    mut state: ResMut<NextState<GameStates>>,
+    mut pause: ResMut<NextState<PauseStates>>,
+) {
+    warn!(
+        "end_faulted_world: '{}' ends: the sector {} could not be prepared: {}",
+        faulted.slug, faulted.coord, faulted.cause
+    );
+    report.0 = Some(faulted.clone());
+    leave_to_menu(&mut commands, &mut state, &mut pause);
+    commands.remove_resource::<WorldSectorFaulted>();
+}
+
+/// Drop [`WorldSaveSession`], and with it the lock once no write is in
+/// flight, and ask for `MainMenu` unpaused.
+fn leave_to_menu(
+    commands: &mut Commands,
+    state: &mut NextState<GameStates>,
+    pause: &mut NextState<PauseStates>,
+) {
+    commands.remove_resource::<WorldSaveSession>();
+    state.set(GameStates::MainMenu);
+    pause.set(PauseStates::Unpaused);
 }
 
 /// Rebuild the world list from [`WorldListings`]: one line when the platform

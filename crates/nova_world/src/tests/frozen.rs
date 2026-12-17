@@ -56,6 +56,7 @@ fn arm<G: SectorGenerator>(world: &mut World, config: WorldConfig<G>, centre: Se
     world.insert_resource(config);
     world.init_resource::<CurrentScenario>();
     world.init_resource::<ReadySectors>();
+    world.init_resource::<crate::SectorFaults>();
     world.init_resource::<SectorJobStats>();
     world.init_resource::<ClearedConfig>();
     world.init_resource::<FrozenSectors>();

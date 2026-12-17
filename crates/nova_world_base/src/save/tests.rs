@@ -1455,6 +1455,97 @@ fn the_first_frame_and_a_leave_each_write_a_save() {
     assert_eq!(flown(&state.player).id.0, "player");
 }
 
+/// Each file of `dir` by name, with its bytes.
+fn file_bytes(dir: &Path) -> Vec<(String, Vec<u8>)> {
+    files(dir)
+        .into_iter()
+        .map(|name| {
+            let bytes = std::fs::read(dir.join(&name)).unwrap();
+            (name, bytes)
+        })
+        .collect()
+}
+
+/// The fault a worker returns for `coord` when its manifest names another
+/// cell.
+fn misplaced_cell(coord: SectorCoord) -> nova_world::prelude::SectorFault {
+    nova_world::prelude::SectorFault::Manifest {
+        id: coord.slug(),
+        field: "coord",
+        value: format!("(9, 9, 9), not the requested {coord}"),
+    }
+}
+
+/// A sector that faults with no Load cover stops the session before that
+/// frame's save request and snapshot: the crossing of the fault's frame and
+/// every later one write nothing, the Load is not refused, and the menu gets
+/// the cell and the cause.
+#[test]
+fn a_sector_fault_after_handback_stops_saving_before_the_next_snapshot() {
+    let root = tempfile::tempdir().unwrap();
+    let (mut world, _player) = armed_session(root.path());
+    world.init_resource::<nova_world::prelude::SectorFaults>();
+    frame(&mut world);
+    frame(&mut world);
+    run_until_idle(&mut world);
+    assert_eq!(
+        world.resource::<WorldSaveSession>().status(),
+        &WorldSaveStatus::Saved { generation: 1 }
+    );
+    let folder = root.path().join("session");
+    let before = file_bytes(&folder);
+
+    let cell = SectorCoord::new(1, 0, 0);
+    let fault = misplaced_cell(cell);
+    world
+        .resource_mut::<nova_world::prelude::SectorFaults>()
+        .0
+        .insert(cell, fault.clone());
+    world.insert_resource(CurrentSector(cell));
+    frame(&mut world);
+
+    let session = world.resource::<WorldSaveSession>();
+    assert!(session.is_spent(), "the fault spends the session");
+    assert!(session.is_idle(), "the fault's crossing is not wanted");
+    assert_eq!(
+        world.get_resource::<super::WorldSectorFaulted>(),
+        Some(&super::WorldSectorFaulted {
+            slug: "session".to_string(),
+            name: "Session".to_string(),
+            coord: cell,
+            cause: fault.to_string(),
+        })
+    );
+    assert!(world.get_resource::<WorldResumeRefused>().is_none());
+
+    for x in 2..5 {
+        world.insert_resource(CurrentSector(SectorCoord::new(x, 0, 0)));
+        frame(&mut world);
+    }
+    let after = file_bytes(&folder);
+    assert_eq!(before, after, "nothing is written after the fault");
+    assert_eq!(
+        world.resource::<WorldSaveSession>().status(),
+        &WorldSaveStatus::Saved { generation: 1 }
+    );
+}
+
+/// A world with no save session has no owner to end it on a sector fault:
+/// the fault fails loudly with the cell and the cause.
+#[test]
+#[should_panic(
+    expected = "the sector (1, 0, 0) could not be prepared: sector object 'sector_1_0_0'"
+)]
+fn a_sector_fault_without_a_world_save_session_panics_with_the_cell() {
+    let mut world = World::new();
+    let cell = SectorCoord::new(1, 0, 0);
+    let mut faults = nova_world::prelude::SectorFaults::default();
+    faults.0.insert(cell, misplaced_cell(cell));
+    world.insert_resource(faults);
+    bevy::ecs::system::RunSystemOnce::run_system_once(&mut world, crate::stop_on_sector_fault)
+        .expect("the stop runs");
+}
+
 /// The body `id` a saved control points at, standing where the window
 /// streams it back: a plain rigid body with no sector parent.
 fn spawn_target(world: &mut World, id: &str) -> Entity {

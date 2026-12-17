@@ -298,17 +298,21 @@ pub fn fixture_styles() -> GameStyles {
     )
 }
 
-/// The production save systems and the transient restore before them, in
-/// their production order, with no streaming before them, the end-of-frame
-/// snapshot, and the chase sync that solves the player camera a save keeps.
+/// The production save systems, the transient restore and the sector-fault
+/// stop before them, in their production order, with no streaming before
+/// them, the end-of-frame snapshot, and the chase sync that solves the player
+/// camera a save keeps.
 pub struct WorldSaveTestPlugin;
 
 impl Plugin for WorldSaveTestPlugin {
     fn build(&self, app: &mut App) {
         save::contacts_plugin(app);
+        app.init_resource::<nova_world::prelude::SectorFaultOwner>();
         app.add_systems(
             Update,
             (
+                crate::stop_on_sector_fault
+                    .run_if(resource_exists_and_changed::<nova_world::prelude::SectorFaults>),
                 save::restore_resumed_transients.run_if(resource_exists::<save::ResumedTransients>),
                 save::save_systems(),
             )
