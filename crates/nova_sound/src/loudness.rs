@@ -343,10 +343,13 @@ impl ClipLoudness {
 /// The measured loudness of every loaded [`AudioSource`], keyed by asset id.
 ///
 /// Filled by the engine as each clip's measure finishes, a few frames after
-/// it loads, and emptied as it unloads.
+/// it loads, and emptied as it unloads. A clip whose measure failed keeps
+/// its fault instead, so a Load that waits for it can refuse rather than
+/// wait for a measure that never comes.
 #[derive(Resource, Default, Debug)]
 pub struct SoundLoudness {
     clips: HashMap<AssetId<AudioSource>, ClipLoudness>,
+    faults: HashMap<AssetId<AudioSource>, String>,
 }
 
 impl SoundLoudness {
@@ -354,6 +357,12 @@ impl SoundLoudness {
     /// failed to measure.
     pub fn get(&self, id: impl Into<AssetId<AudioSource>>) -> Option<ClipLoudness> {
         self.clips.get(&id.into()).copied()
+    }
+
+    /// Why a loaded clip failed to measure, or `None` while it is measured,
+    /// not loaded, or still measuring. A reload clears it.
+    pub fn fault(&self, id: impl Into<AssetId<AudioSource>>) -> Option<&str> {
+        self.faults.get(&id.into()).map(String::as_str)
     }
 
     /// How many clips are measured.
@@ -370,6 +379,20 @@ impl SoundLoudness {
     #[cfg(test)]
     pub(crate) fn insert(&mut self, id: AssetId<AudioSource>, clip: ClipLoudness) {
         self.clips.insert(id, clip);
+    }
+}
+
+/// Measures every [`AudioSource`] as it loads into [`SoundLoudness`]
+/// ([`measure_loaded_sounds`]). Part of the sound plugin; an app that only
+/// needs the measure, such as a Load test, adds it alone.
+pub struct SoundLoudnessPlugin;
+
+impl Plugin for SoundLoudnessPlugin {
+    fn build(&self, app: &mut App) {
+        app.init_resource::<SoundLoudness>();
+        // Every clip is measured once as it loads. Playback reads the table
+        // in `PostUpdate`, and a voice whose clip is not measured yet waits.
+        app.add_systems(Update, measure_loaded_sounds);
     }
 }
 
@@ -406,6 +429,7 @@ pub(crate) fn measure_loaded_sounds(
             AssetEvent::Added { id } | AssetEvent::Modified { id } => id,
             AssetEvent::Removed { id } | AssetEvent::Unused { id } => {
                 loudness.clips.remove(&id);
+                loudness.faults.remove(&id);
                 pending.remove(&id);
                 continue;
             }
@@ -418,6 +442,7 @@ pub(crate) fn measure_loaded_sounds(
             .as_ref()
             .and_then(|server| server.get_path(id))
             .map_or_else(|| format!("{id}"), |path| path.to_string());
+        loudness.faults.remove(&id);
         let bytes = source.bytes.clone();
         let task = AsyncComputeTaskPool::get().spawn(async move { measure_clip(bytes) });
         pending.insert(id, (name, task));
@@ -443,6 +468,7 @@ pub(crate) fn measure_loaded_sounds(
             Err(error) => {
                 loudness.clips.remove(id);
                 error!("nova audio: `{name}` {error}");
+                loudness.faults.insert(*id, error.to_string());
             }
         }
     }

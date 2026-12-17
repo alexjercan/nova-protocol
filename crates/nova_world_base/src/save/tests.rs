@@ -9295,6 +9295,213 @@ fn music_saved_mid_crossfade_loads_at_the_same_songs_fades_and_places() {
     );
 }
 
+/// One second of a quiet 1 kHz sine as a 16-bit mono PCM WAV file: a clip
+/// that loads and measures.
+fn sine_wav() -> Vec<u8> {
+    let rate: u32 = 44_100;
+    let samples: Vec<i16> = (0..rate)
+        .map(|n| {
+            let phase = std::f32::consts::TAU * 1000.0 * n as f32 / rate as f32;
+            (0.1 * phase.sin() * f32::from(i16::MAX)) as i16
+        })
+        .collect();
+    let data_len = (samples.len() * 2) as u32;
+    let mut bytes = Vec::new();
+    bytes.extend_from_slice(b"RIFF");
+    bytes.extend_from_slice(&(36 + data_len).to_le_bytes());
+    bytes.extend_from_slice(b"WAVEfmt ");
+    bytes.extend_from_slice(&16u32.to_le_bytes());
+    bytes.extend_from_slice(&1u16.to_le_bytes());
+    bytes.extend_from_slice(&1u16.to_le_bytes());
+    bytes.extend_from_slice(&rate.to_le_bytes());
+    bytes.extend_from_slice(&(rate * 2).to_le_bytes());
+    bytes.extend_from_slice(&2u16.to_le_bytes());
+    bytes.extend_from_slice(&16u16.to_le_bytes());
+    bytes.extend_from_slice(b"data");
+    bytes.extend_from_slice(&data_len.to_le_bytes());
+    for sample in samples {
+        bytes.extend_from_slice(&sample.to_le_bytes());
+    }
+    bytes
+}
+
+/// An app that loads and measures clips as the game does, from a memory
+/// asset folder: `music/good.wav` decodes, `music/garbage.wav` loads but
+/// does not decode.
+fn measuring_app() -> App {
+    use bevy::asset::io::{
+        memory::{Dir, MemoryAssetReader},
+        AssetSourceBuilder, AssetSourceId,
+    };
+    let folder = Dir::default();
+    folder.insert_asset(Path::new("music/good.wav"), sine_wav());
+    folder.insert_asset(Path::new("music/garbage.wav"), b"not a wave file".to_vec());
+    let mut app = App::new();
+    app.register_asset_source(
+        AssetSourceId::Default,
+        AssetSourceBuilder::new(move || {
+            Box::new(MemoryAssetReader {
+                root: folder.clone(),
+            })
+        }),
+    )
+    .add_plugins((TaskPoolPlugin::default(), AssetPlugin::default()))
+    .init_asset::<bevy::audio::AudioSource>()
+    .init_asset_loader::<bevy::audio::AudioLoader>()
+    .add_plugins(nova_sound::prelude::SoundLoudnessPlugin);
+    app
+}
+
+/// Music with one deck voice that plays `clip`.
+fn one_voice(clip: &str) -> SavedMusic {
+    SavedMusic {
+        deck: nova_sound::prelude::SavedMusicDeck {
+            voices: vec![nova_sound::prelude::SavedMusicVoice {
+                sound: clip.to_string(),
+                fade: (1.0, 1.0, 0.5),
+                serial: 0,
+                since_built: Some(Duration::from_millis(500)),
+                position: Duration::from_millis(500),
+            }],
+            next_serial: 1,
+            ..default()
+        },
+        ..SavedMusic::default()
+    }
+}
+
+/// Save a world under `root` whose music plays `clip`, and return the
+/// catalog digest.
+fn saved_with_clip(root: &Path, clip: &str) -> u64 {
+    let mut app = asset_app();
+    app.add_plugins(crate::test_support::WorldSaveTestPlugin);
+    let mut world = std::mem::take(app.world_mut());
+    crate::test_support::arm_save_fixture(&mut world);
+    let (folder, lock) = create_world(root, "Session").unwrap();
+    world.insert_resource(WorldSaveSession::created(
+        folder,
+        lock,
+        "Session".to_string(),
+        42,
+        FIXTURE_ROLE_ID.into(),
+    ));
+    run_until_idle(&mut world);
+    restore_music(&mut world, one_voice(clip));
+    leave_and_save(&mut world)
+}
+
+/// The header and state files of the world under `root`, by path.
+fn save_files(root: &Path) -> Vec<(std::path::PathBuf, Vec<u8>)> {
+    let mut files: Vec<_> = std::fs::read_dir(root.join("session"))
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .filter(|path| path.extension().is_some_and(|extension| extension == "ron"))
+        .map(|path| {
+            let bytes = std::fs::read(&path).unwrap();
+            (path, bytes)
+        })
+        .collect();
+    files.sort();
+    files
+}
+
+/// Run the Load of `world` under its cover until it resumes or refuses.
+fn resume_until_settled(world: &mut World) {
+    world.spawn(SectorRoot(SectorCoord::ORIGIN));
+    for _ in 0..2_000 {
+        frame(world);
+        if !world.contains_resource::<ResumedTransients>() {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    panic!("the Load neither resumed nor refused");
+}
+
+/// A saved music clip that can never play refuses the Load under its cover
+/// through the Load's own refusal, by path and cause, and does not wait for
+/// the time limit: a label the file lacks fails its load, and a file that is
+/// not audio fails its measure. The attempt lets go of the world and its
+/// clocks, no world is handed back, nothing is saved over the save, and the
+/// save stays as written. A clip that loads and measures resumes the Load.
+#[test]
+fn a_saved_music_clip_that_cannot_load_or_decode_refuses_the_load_under_cover() {
+    for (clip, cause) in [
+        ("music/good.wav#Nope", "did not load"),
+        ("music/garbage.wav", "did not measure: cannot be decoded"),
+    ] {
+        let root = tempfile::tempdir().unwrap();
+        let digest = saved_with_clip(root.path(), clip);
+        let written = save_files(root.path());
+        assert_eq!(
+            written
+                .iter()
+                .map(|(path, _)| path.file_name().unwrap().to_str().unwrap())
+                .filter(|name| *name == "world.ron" || name.starts_with("state."))
+                .count(),
+            2,
+            "the save is a header and its state: {written:?}"
+        );
+
+        let mut world = load_in(measuring_app(), root.path(), digest, &roles());
+        resume_until_settled(&mut world);
+        let refused = world
+            .get_resource::<WorldResumeRefused>()
+            .unwrap_or_else(|| panic!("the Load of '{clip}' is refused"));
+        assert_eq!(refused.slug, "session");
+        assert!(
+            refused
+                .reason
+                .contains(&format!("the music director's clip '{clip}' {cause}")),
+            "{}",
+            refused.reason
+        );
+        assert!(
+            !refused.reason.contains("did not come back within"),
+            "the fault refuses before the time limit: {}",
+            refused.reason
+        );
+        assert!(!world.contains_resource::<super::transients::WorldResumeApplied>());
+        assert!(!world.contains_resource::<super::transients::WorldResumeUncovering>());
+        assert!(!world.contains_resource::<ResumedInterface>());
+        assert!(!world
+            .resource::<ClockFreeze>()
+            .is_held_by(FreezeOwner::WorldResume));
+        assert!(world.resource::<WorldSaveSession>().is_spent());
+        for _ in 0..10 {
+            frame(&mut world);
+        }
+        assert!(world.resource::<WorldSaveSession>().is_idle());
+        assert_eq!(
+            save_files(root.path()),
+            written,
+            "the refused Load leaves the save as written"
+        );
+    }
+
+    let root = tempfile::tempdir().unwrap();
+    let digest = saved_with_clip(root.path(), "music/good.wav");
+    let mut world = load_in(measuring_app(), root.path(), digest, &roles());
+    resume_until_settled(&mut world);
+    assert!(
+        world.get_resource::<WorldResumeRefused>().is_none(),
+        "{:?}",
+        world
+            .get_resource::<WorldResumeRefused>()
+            .map(|refused| &refused.reason)
+    );
+    assert_eq!(
+        world.resource::<nova_sound::prelude::SoundLoudness>().len(),
+        1,
+        "the Load resumed once its clip was measured"
+    );
+    assert_eq!(
+        save_music(&mut world).unwrap(),
+        one_voice("music/good.wav"),
+        "the loaded world plays the saved music"
+    );
+}
+
 /// What the saved frame showed comes back on the Load's apply frame as it
 /// stood: a HUD ease halfway, a velocity sphere mid-orbit, a juice cue
 /// inside its repeat interval and the map codes, with no code the Load

@@ -336,9 +336,13 @@ checked by `check_saved_ids`, `check_saved_controls` and the dock checks.
   Only the digest pins the generator today. This is the #840 visited and
   pending identity work; read cannot check it without generating the cell.
 - **Asset loads under cover.** Read refuses a file its source lacks (see
-  the gap (a) section). Label, decode and non-not-found read faults still
-  fail at asset load. A saved music clip with such a fault waits under
-  cover until the time limit. Needs a policy for terminal load faults.
+  the gap (a) section). Saved music clips refuse under cover on a terminal
+  fault (see the under-cover section). One-shots, sound budget clips,
+  detached-piece scenes and section `AssetRef` meshes are not tracked by
+  covered readiness. Their label, decode and non-not-found read faults still
+  fail at asset load, after handback. Open decision: covered readiness
+  waits for these handles to reach `Loaded` or `Failed`, or they stay late
+  faults for #840.
 - **Area occupants.** `SavedScenario.areas` names runtime area and body IDs.
   Areas spawn from scenario actions, so read cannot resolve them. A pair
   whose area never spawns stays in `ResumedAreaOccupants` with no error
@@ -461,3 +465,35 @@ run behind the unchanged tag and digest gate with a fixed fixture digest.
   sources are memory sources behind a real `AssetServer`. Collector proof:
   `crates/nova_gameplay/src/asset_ref.rs`
   `serialized_asset_paths_reports_only_asset_refs`.
+
+## #839 saved music clips under cover (landed)
+
+- **Route:** `restore_resumed_transients` already waits for every saved
+  music clip it holds (`ResumedTransients.music_clips`) to be measured.
+  `unmeasured_music` now returns `Err` for a clip that will never measure,
+  and the Load refuses through `refuse()`: `WorldResumeRefused { slug,
+  reason }`, `stop_saving`, `end_resume` (drops the resume resources and
+  releases `FreezeOwner::WorldResume`). The menu's `refuse_resumed_world`
+  leaves to the menu and marks the row `Unrestored(reason)`. The check runs
+  before the window check, so a fault refuses at once.
+- **Terminal:** the clip's `LoadState::Failed` or
+  `RecursiveDependencyLoadState::Failed` (a missing label, a read fault, no
+  loader), or a measure fault kept by `SoundLoudness::fault` (bevy's
+  `AudioLoader` only reads bytes, so decode faults show in the measure).
+  `Loading` and a running measure only wait. No new wait and no new limit:
+  the existing `WORLD_RESUME_SECONDS_MAX` is unchanged.
+- **Reason:** "the music director's clip '<path>' did not load: <fault>" or
+  "... did not measure: <fault>".
+- **Measure owner:** `nova_sound::SoundLoudnessPlugin` holds
+  `SoundLoudness` and `measure_loaded_sounds`; `NovaSoundPlugin` adds it.
+- **Not covered:** see "Asset loads under cover" above.
+- **Proof:** `crates/nova_world_base/src/save/tests.rs`
+  `a_saved_music_clip_that_cannot_load_or_decode_refuses_the_load_under_cover`:
+  a memory asset folder behind a real `AssetServer`, bevy's `AudioLoader`
+  and the measure. `music/good.wav#Nope` refuses with "did not load",
+  `music/garbage.wav` with "did not measure: cannot be decoded", both before
+  the time limit. No apply state, no `ResumedInterface`, the clocks are
+  released, the session is spent and idle, and `world.ron` and the state
+  file are byte-identical. `music/good.wav` resumes once measured and plays
+  the saved music. With the refusal disabled the test fails: "the Load
+  neither resumed nor refused".

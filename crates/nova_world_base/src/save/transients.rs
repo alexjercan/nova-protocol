@@ -25,6 +25,7 @@ use std::{collections::HashMap, time::Duration};
 
 use avian3d::prelude::RigidBody;
 use bevy::{
+    asset::{LoadState, RecursiveDependencyLoadState},
     ecs::{
         query::QueryFilter,
         system::{RunSystemOnce, SystemState},
@@ -634,6 +635,15 @@ pub(crate) fn restore_resumed_transients(world: &mut World) {
         end_resume(world);
         return;
     };
+    // A clip that can never play refuses at once, whether or not the window
+    // is live yet: waiting on it could only end at the time limit.
+    let unmeasured = match unmeasured_music(world) {
+        Ok(unmeasured) => unmeasured,
+        Err(reason) => {
+            refuse(world, slug, reason);
+            return;
+        }
+    };
     let window = window_still_missing(world);
     if let Some((missing, desired)) = &window {
         world.insert_resource(WorldResumeProgress {
@@ -647,10 +657,9 @@ pub(crate) fn restore_resumed_transients(world: &mut World) {
             let cells: Vec<String> = missing.iter().map(ToString::to_string).collect();
             vec![format!("the sectors {} are not live", cells.join(", "))]
         }
-        Some(_) if unmeasured_music(world) > 0 => {
+        Some(_) if unmeasured > 0 => {
             vec![format!(
-                "{} saved music clip(s) are not measured yet",
-                unmeasured_music(world)
+                "{unmeasured} saved music clip(s) are not measured yet"
             )]
         }
         Some(_) => {
@@ -783,17 +792,47 @@ pub(crate) fn restore_resumed_transients(world: &mut World) {
 
 /// How many clips the saved music names that [`SoundLoudness`] has not
 /// measured. None in an app without the sound plugin, whose voices never
-/// play.
-fn unmeasured_music(world: &World) -> usize {
+/// play and so wait on no clip.
+///
+/// # Errors
+///
+/// A clip that will never be measured, by path, holder and cause: its load
+/// or a dependency of it failed (a missing label, an unread file, no
+/// loader), or it loaded but failed to measure (a decode fault). A clip
+/// still loading or measuring only waits.
+fn unmeasured_music(world: &World) -> Result<usize, String> {
     let Some(loudness) = world.get_resource::<SoundLoudness>() else {
-        return 0;
+        return Ok(0);
     };
-    world
-        .resource::<ResumedTransients>()
-        .music_clips
-        .iter()
-        .filter(|clip| loudness.get(*clip).is_none())
-        .count()
+    let server = world.resource::<AssetServer>();
+    let mut unmeasured = 0;
+    for clip in &world.resource::<ResumedTransients>().music_clips {
+        if loudness.get(clip).is_some() {
+            continue;
+        }
+        let path = || {
+            server
+                .get_path(clip)
+                .map_or_else(|| format!("{:?}", clip.id()), |path| path.to_string())
+        };
+        if let Some(fault) = loudness.fault(clip) {
+            return Err(format!(
+                "the music director's clip '{}' did not measure: {fault}",
+                path()
+            ));
+        }
+        match server.get_load_states(clip) {
+            Some((LoadState::Failed(fault), ..))
+            | Some((_, _, RecursiveDependencyLoadState::Failed(fault))) => {
+                return Err(format!(
+                    "the music director's clip '{}' did not load: {fault}",
+                    path()
+                ));
+            }
+            _ => unmeasured += 1,
+        }
+    }
+    Ok(unmeasured)
 }
 
 pub(super) enum Resolve {

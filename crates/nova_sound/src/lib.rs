@@ -102,9 +102,9 @@ pub mod prelude {
         ClipLoudness, HarnessMute, InterfaceVolume, LoopVoice, MasterVolume, MusicDeck,
         MusicDeckStatusType, MusicDeckSystems, MusicVoice, MusicVolume, NovaSoundPlugin,
         OneShotState, PlaySound, SfxAudioMarker, SfxListenerMarker, SoundAt, SoundBank, SoundBus,
-        SoundCategoryType, SoundFreeze, SoundListenerAnchor, SoundLoop, SoundLoudness, SoundRepeat,
-        SoundSystems, SoundVoice, UiSfx, VoiceGroup, VoiceMix, VoicePlace, WorldVolume, MUTE_ENV,
-        UI_SFX_FILES,
+        SoundCategoryType, SoundFreeze, SoundListenerAnchor, SoundLoop, SoundLoudness,
+        SoundLoudnessPlugin, SoundRepeat, SoundSystems, SoundVoice, UiSfx, VoiceGroup, VoiceMix,
+        VoicePlace, WorldVolume, MUTE_ENV, UI_SFX_FILES,
     };
     #[cfg(feature = "serde")]
     pub use super::{
@@ -123,7 +123,8 @@ pub use self::{
     category::{db_to_gain, SoundBus, SoundCategory, SoundCategoryType},
     listener::{resolve_hearing, Hearing, SoundListenerAnchor},
     loudness::{
-        ClipLoudness, LoudnessError, SoundLoudness, LOUDNESS_TARGET_LUFS, SILENT_BELOW_LUFS,
+        ClipLoudness, LoudnessError, SoundLoudness, SoundLoudnessPlugin, LOUDNESS_TARGET_LUFS,
+        SILENT_BELOW_LUFS,
     },
     master::{HarnessMute, MasterVolume, MUTE_ENV},
     mixing::{
@@ -148,7 +149,6 @@ pub use self::{
     },
 };
 use self::{
-    loudness::measure_loaded_sounds,
     master::{apply_master_volume, report_harness_mute},
     music::{apply_music_requests, drive_music_voices, start_music_voices},
     play::{on_play_sound, on_remove_sound_loop, prune_sound_repeat, sync_sound_loops},
@@ -299,7 +299,6 @@ impl Plugin for NovaSoundPlugin {
         app.init_resource::<MusicVolume>();
         app.init_resource::<MusicDeck>();
         app.init_resource::<SoundFreeze>();
-        app.init_resource::<SoundLoudness>();
         app.init_resource::<SoundRepeat>();
         app.register_type::<MasterVolume>();
         app.register_type::<InterfaceVolume>();
@@ -359,9 +358,7 @@ impl Plugin for NovaSoundPlugin {
 
         // Pure map cleanup; harmless to run always and keeps memory bounded.
         app.add_systems(Update, prune_sound_repeat);
-        // Every clip is measured once as it loads. Playback reads the table in
-        // `PostUpdate`, and a voice whose clip is not measured yet waits.
-        app.add_systems(Update, measure_loaded_sounds);
+        app.add_plugins(SoundLoudnessPlugin);
     }
 }
 
