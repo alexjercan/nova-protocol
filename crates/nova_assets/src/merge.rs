@@ -1685,10 +1685,15 @@ fn merge_draft_item(item: &AssetDraft, into: &mut MergeOutcome) {
         // order, and overlaying in place keeps a mod's restyle where the base
         // one stood.
         AssetDraft::Style(cfg) => overlay(&mut into.styles, cfg, |s| &s.id),
-        AssetDraft::Palette(cfg) => match into.palettes.iter_mut().find(|p| p.id == cfg.id) {
-            Some(existing) => *existing = cfg.clone(),
-            None => into.palettes.push(cfg.clone()),
-        },
+        // The merge keeps palettes only: the role cargo pools reach the world
+        // through the compiled `.nova` profiles.
+        AssetDraft::Palette(draft) => {
+            let cfg = &draft.palette;
+            match into.palettes.iter_mut().find(|p| p.id == cfg.id) {
+                Some(existing) => *existing = cfg.clone(),
+                None => into.palettes.push(cfg.clone()),
+            }
+        }
         // A Vec for the same reason again: the ship catalog has an order a
         // picker reads, and overlaying in place keeps a mod's rebuild where the
         // base hull stood.

@@ -190,7 +190,7 @@ pub(crate) fn content_reflect(item: &AssetDraft) -> Option<&dyn PartialReflect> 
     Some(match item {
         AssetDraft::Section(config) => &config.base,
         AssetDraft::Style(config) => config,
-        AssetDraft::Palette(config) => config,
+        AssetDraft::Palette(draft) => &draft.palette,
         AssetDraft::StartRole(config) => config,
         AssetDraft::Item(config) => config,
         AssetDraft::Cargo(config) => config,
@@ -216,7 +216,7 @@ pub(crate) fn content_reflect_mut(item: &mut AssetDraft) -> Option<&mut dyn Part
     Some(match item {
         AssetDraft::Section(config) => &mut config.base,
         AssetDraft::Style(config) => config,
-        AssetDraft::Palette(config) => config,
+        AssetDraft::Palette(draft) => &mut draft.palette,
         AssetDraft::StartRole(config) => config,
         AssetDraft::Item(config) => config,
         AssetDraft::Cargo(config) => config,

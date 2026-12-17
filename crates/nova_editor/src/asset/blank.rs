@@ -131,7 +131,11 @@ fn blank_content(kind: &str, section: Option<&str>) -> Result<AssetDraft, String
         }),
         "campaign" => AssetDraft::Campaign(blank()?),
         "style" => AssetDraft::Style(blank()?),
-        "palette" => AssetDraft::Palette(blank()?),
+        // A new palette's profile names no cargo: its hulls roll no stock.
+        "palette" => AssetDraft::Palette(nova_assets::draft::prelude::PaletteDraft {
+            palette: blank()?,
+            cargo: nova_assets::draft::prelude::RoleCargoPools::default(),
+        }),
         "ui theme" => AssetDraft::UiTheme(Box::new(blank()?)),
         "item" => AssetDraft::Item(blank()?),
         "start role" => AssetDraft::StartRole(blank()?),

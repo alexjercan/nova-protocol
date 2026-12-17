@@ -184,7 +184,9 @@ pub fn build_style_content() -> Vec<RonAssetType> {
 }
 
 /// The palette catalog as the `faction_profile` source of the committed
-/// `assets/base/palettes/base.nova` file. One file for every palette.
+/// `assets/base/palettes/base.nova` file. One file for every palette. Each
+/// profile's roles name the base cargo pools: the world generator stocks a
+/// generated ship or station only from its faction role's pool.
 pub fn build_palette_nova() -> String {
     nova_lang::format::format_nova(&nova_lang::ast::NovaFile {
         mod_header: None,
@@ -192,7 +194,10 @@ pub fn build_palette_nova() -> String {
             .iter()
             .map(|palette| {
                 nova_lang::ast::Decl::FactionProfile(nova_assets::nova_faction_profile_decl(
-                    palette,
+                    &nova_assets::draft::prelude::PaletteDraft {
+                        palette: palette.clone(),
+                        cargo: base_content::cargo::faction_role_cargo(),
+                    },
                 ))
             })
             .collect(),

@@ -5,7 +5,7 @@
 //! decode [`nova_modding::prelude::RonAssetType`], which has no gameplay kind,
 //! so this enum stays private to the offline tool.
 
-use nova_assets::draft::prelude::AssetDraft;
+use nova_assets::draft::prelude::{AssetDraft, PaletteDraft, RoleCargoPools};
 use nova_gameplay::prelude::{
     CargoDesign, EncounterDesign, ItemDesign, ItemDesignId, JobDesign, RecipeDesign,
     ResearchNodeDesign,
@@ -76,7 +76,11 @@ impl From<LegacyContent> for MigrationItem {
             LegacyContent::Scenario(payload) => AssetDraft::Scenario(payload),
             LegacyContent::Campaign(payload) => AssetDraft::Campaign(payload),
             LegacyContent::Style(payload) => AssetDraft::Style(payload),
-            LegacyContent::Palette(payload) => AssetDraft::Palette(payload),
+            // A RON palette had no role cargo: its profile rolls no stock.
+            LegacyContent::Palette(payload) => AssetDraft::Palette(PaletteDraft {
+                palette: payload,
+                cargo: RoleCargoPools::default(),
+            }),
             LegacyContent::Ship(payload) => AssetDraft::Ship(payload),
             LegacyContent::Lesson(payload) => AssetDraft::Lesson(payload),
             LegacyContent::UiTheme(payload) => AssetDraft::UiTheme(payload),

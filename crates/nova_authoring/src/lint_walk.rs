@@ -2557,7 +2557,7 @@ recipe works/plate { inputs { ore/raw = 2 }, outputs { item works/plate = 1 }, d
         LintAsset::Gameplay(match draft {
             AssetDraft::Section(value) => GameplayAssetType::Section(value),
             AssetDraft::Scenario(value) => GameplayAssetType::Scenario(value),
-            AssetDraft::Palette(value) => GameplayAssetType::Palette(value),
+            AssetDraft::Palette(value) => GameplayAssetType::Palette(value.palette),
             AssetDraft::Ship(value) => GameplayAssetType::Ship(value),
             AssetDraft::Item(value) => GameplayAssetType::Item(value),
             AssetDraft::Station(value) => GameplayAssetType::Station(value),

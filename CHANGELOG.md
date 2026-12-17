@@ -170,7 +170,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - **(breaking)** The Mod Editor saves scenarios and ships as `.nova`. A ship a scenario made is `<scenario>__<node>`. A station is saved whole in its spawn.
 - New `OnItemUsed` event fires when an item use starts its effect. `.nova` global `OnItemUsed` and `OnAsteroidMined` handlers may also run comms, objective, outcome, timer and destroy actions.
 - **(breaking)** `OnMined` carries `asteroid`, the rock's `.nova` design, and no `item`. It fires once per pulse that cuts the rock, with `count` the corners cut.
-- A `.nova` `faction_profile` names a RON style per ship role and for stations, worn by its generated hulls. `.nova` declares no styles. Role `blueprints` and `name_variants` are refused.
+- A `.nova` `faction_profile` names a RON style and cargo tables per ship role and for stations, for its generated hulls. `.nova` declares no styles. Role `blueprints` and `name_variants` are refused.
 - **(breaking)** A saved world pins its `.nova` gameplay: Load refuses it after a `.nova` value changes, not after formatting, comments or descriptions. Older saves are refused.
 - A mod owns the `.nova` namespace of its id, `-` as `_`; an editor mod owns its publish id's. Another namespace may only override a dependency's same-kind id. Lint and load refuse the rest.
 - **(breaking)** `.nova` sections build generated ships, credited to the mod that wins the id. Each socket needs an `id` unique in its section. Load refuses a socket on the exit face.

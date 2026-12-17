@@ -2,11 +2,12 @@
 
 /// Draft types shared by the editor and offline authoring tools.
 pub mod prelude {
-    pub use super::AssetDraft;
+    pub use super::{AssetDraft, PaletteDraft, RoleCargoPools};
 }
 
 use nova_gameplay::prelude::{
-    CargoDesign, EncounterDesign, ItemDesign, JobDesign, RecipeDesign, ResearchNodeDesign,
+    CargoDesign, CargoDesignId, EncounterDesign, ItemDesign, JobDesign, RecipeDesign,
+    ResearchNodeDesign,
 };
 use nova_modding::prelude::RonAssetType;
 use nova_scenario::prelude::{
@@ -57,15 +58,16 @@ pub enum AssetDraft {
     /// ship names one and its derived skin wears it, so a mod can ship a look
     /// and a scenario can put it on the enemies without any code changing.
     Style(ShipStyleConfig),
-    /// A [`FactionPaletteConfig`] - registers into `GameStyles` keyed by its
-    /// id. One civilization's hull colours per role;
+    /// A [`PaletteDraft`]: a [`FactionPaletteConfig`], which registers into
+    /// `GameStyles` keyed by its id, and the cargo pools of its profile's
+    /// roles. One civilization's hull colours per role;
     /// the world generator deals one to each civilization.
     ///
     /// A mod adds a palette by declaring a new id and recolours a base one by
     /// declaring its id. A hue in the greeble key magenta band, a greeble
     /// density out of range and an unknown accent piece fail at lint and drop
     /// the palette at load.
-    Palette(FactionPaletteConfig),
+    Palette(PaletteDraft),
     /// A [`ShipDesignPrototype`] - registers into `GameShipDesigns` keyed by its id. A whole
     /// hull (its section list, its skin and style, its collapse threshold),
     /// authored once and spawned by id, so a scenario names a corvette instead
@@ -173,6 +175,37 @@ pub enum AssetDraft {
     MusicTrack(MusicTrackDesign),
 }
 
+/// A `faction_profile` the editor edits as a palette: the [`FactionPaletteConfig`]
+/// its form shows, and the cargo pools of its roles. No editor control writes
+/// `cargo`; lift, copy, rename and lower carry it unchanged, so a saved
+/// profile keeps the tables its generated hulls roll from.
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PaletteDraft {
+    /// The colours, name and role styles.
+    pub palette: FactionPaletteConfig,
+    /// The cargo table ids each generated role rolls from.
+    pub cargo: RoleCargoPools,
+}
+
+/// The cargo table ids of each generated role of a `faction_profile`. The
+/// world generator rolls one table of a role's pool per hull; an empty pool
+/// gives that role's hulls no stock and no credits.
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RoleCargoPools {
+    /// Civilian hulls.
+    pub civilian: Vec<CargoDesignId>,
+    /// Industrial hulls.
+    pub industrial: Vec<CargoDesignId>,
+    /// Scavenger hulls.
+    pub scavenger: Vec<CargoDesignId>,
+    /// Armored hulls.
+    pub armored: Vec<CargoDesignId>,
+    /// Generated stations, of every archetype.
+    pub station: Vec<CargoDesignId>,
+}
+
 impl AssetDraft {
     /// What kind of item this is, as the word the authoring messages use.
     ///
@@ -216,7 +249,7 @@ impl AssetDraft {
             AssetDraft::Scenario(cfg) => &cfg.id,
             AssetDraft::Campaign(cfg) => &cfg.id,
             AssetDraft::Style(cfg) => &cfg.id,
-            AssetDraft::Palette(cfg) => cfg.id.as_str(),
+            AssetDraft::Palette(draft) => draft.palette.id.as_str(),
             AssetDraft::Ship(cfg) => cfg.id.as_str(),
             AssetDraft::Lesson(lesson) => &lesson.id,
             AssetDraft::UiTheme(cfg) => &cfg.id,

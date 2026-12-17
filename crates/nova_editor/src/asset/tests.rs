@@ -4,7 +4,11 @@
 use std::sync::Arc;
 
 use bevy::{ecs::system::RunSystemOnce, prelude::*};
-use nova_assets::{draft::prelude::AssetDraft, mod_cache, prelude::ModQuarantine};
+use nova_assets::{
+    draft::prelude::{AssetDraft, PaletteDraft},
+    mod_cache,
+    prelude::ModQuarantine,
+};
 use nova_gameplay::prelude::{
     ItemCategoryType, ItemDesign, ItemDesignId, RecipeDesign, RecipeOutput, ResearchEffectType,
     ResearchNodeDesign, ResearchNodeDesignId,
@@ -23,6 +27,7 @@ use super::{
     AssetNode, AssetPartType, SocketNode,
 };
 use crate::{
+    asset_index::prelude::AssetIndex,
     history::{
         commit_edit_now,
         tests::{assert_one_step_of, depth, first_with, undo},
@@ -39,8 +44,8 @@ use crate::{
         package::{asset_faults, package_files, unzip_bytes, zip_bytes},
         store::{read_project, renamed_copy},
         tests::{
-            data, disk, load_bundle, merged, new_mod, one_of_every_other_kind, open, project_app,
-            saved_and_read,
+            data, disk, load_bundle, load_bundle_with_nova, merged, new_mod,
+            one_of_every_other_kind, open, project_app, saved_and_read,
         },
         verbs::{lower_open_document, open_asset, save_project},
         ModProject, KINDS, SCENARIO_KIND,
@@ -707,6 +712,61 @@ fn a_ship_part_fault_is_a_problem_at_edit_time() {
 
     assert!(
         faults.iter().any(|fault| fault.contains("(editor_lanes)")),
+        "{faults:?}"
+    );
+}
+
+/// The base faction profiles name role cargo pools. Each must still lift as a
+/// palette, or the editor's world check counts too few palettes and refuses a
+/// mod that adds one.
+#[test]
+fn a_mod_palette_arms_the_world_beside_the_base_profiles_with_cargo_pools() {
+    let _disk = disk();
+    let text = std::fs::read_to_string("../../assets/base/palettes/base.nova")
+        .expect("the base palettes read");
+    let file = nova_lang::prelude::parse_nova(&text).expect("the base palettes parse");
+    let mut app = project_app();
+    load_bundle_with_nova(&mut app, "base", &[], vec![file]);
+    new_mod(&mut app, "editor_palettes");
+    let base: Vec<PaletteDraft> = app
+        .world_mut()
+        .run_system_once(|index: AssetIndex| {
+            index
+                .visible_packs(&[])
+                .iter()
+                .flat_map(|pack| pack.contents())
+                .filter_map(|item| match item {
+                    AssetDraft::Palette(draft) => Some(draft.clone()),
+                    _ => None,
+                })
+                .collect::<Vec<_>>()
+        })
+        .expect("the index reads");
+    assert_eq!(base.len(), 15, "every base profile lifts as a palette");
+    let station: Vec<&str> = base[0].cargo.station.iter().map(|id| id.as_str()).collect();
+    assert_eq!(
+        station,
+        [
+            "base/station_ring",
+            "base/station_spire",
+            "base/station_yard"
+        ]
+    );
+    let mut copy = base[0].clone();
+    copy.palette.id = "editor_palettes/dune".into();
+    add_and_open(
+        app.world_mut(),
+        "Add Palette".to_string(),
+        AssetDraft::Palette(copy),
+    );
+    app.update();
+
+    let faults = asset_faults(app.world_mut());
+
+    assert!(
+        !faults
+            .iter()
+            .any(|fault| fault.contains("faction palettes are loaded")),
         "{faults:?}"
     );
 }

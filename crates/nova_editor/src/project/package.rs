@@ -250,11 +250,12 @@ fn lint_judged(
                     );
                 }
             }
-            AssetDraft::Palette(palette) => found.extend(
-                palette
+            AssetDraft::Palette(draft) => found.extend(
+                draft
+                    .palette
                     .faults()
                     .iter()
-                    .map(|fault| error(format!("palette {}: {fault}", palette.id))),
+                    .map(|fault| error(format!("palette {}: {fault}", draft.palette.id))),
             ),
             AssetDraft::Ship(ship) => issues.extend(lint_ship_design_config(
                 ship,
@@ -381,7 +382,8 @@ fn ship_part_findings(own: &str, data: &ProjectData, packs: &[VisiblePack]) -> V
     // arms only over enough of them.
     let overlay = |palettes: &mut Vec<FactionPaletteConfig>, items: &[&AssetDraft]| {
         for item in items {
-            if let AssetDraft::Palette(palette) = item {
+            if let AssetDraft::Palette(draft) = item {
+                let palette = &draft.palette;
                 match palettes.iter_mut().find(|held| held.id == palette.id) {
                     Some(held) => *held = palette.clone(),
                     None => palettes.push(palette.clone()),

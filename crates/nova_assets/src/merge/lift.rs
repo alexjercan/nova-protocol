@@ -15,7 +15,7 @@ use nova_lang::{
 use nova_modding::prelude::RonAssetType;
 use nova_ship::prelude::*;
 
-use crate::draft::prelude::AssetDraft;
+use crate::draft::prelude::{AssetDraft, PaletteDraft, RoleCargoPools};
 
 /// The `.nova` category of a runtime item category.
 pub fn nova_item_category(category: ItemCategoryType) -> ast::ItemCategoryType {
@@ -229,38 +229,58 @@ pub fn nova_encounter_decl(encounter: &EncounterDesign) -> ast::EncounterDecl {
     }
 }
 
-/// The `.nova` declaration of a faction palette: a profile whose roles name
-/// no blueprints or cargo. A colour lifts as its 8-bit sRGB hex, the
-/// precision the projection reads.
-pub fn nova_faction_profile_decl(palette: &FactionPaletteConfig) -> ast::FactionProfileDecl {
+/// The `.nova` declaration of a palette draft: a profile whose roles name no
+/// blueprints and name the draft's cargo pools. A colour lifts as its 8-bit
+/// sRGB hex, the precision the projection reads.
+pub fn nova_faction_profile_decl(draft: &PaletteDraft) -> ast::FactionProfileDecl {
     let surface = |finish: &SurfaceFinish| ast::SurfaceFinish {
         color: Srgba::from(finish.color).to_hex(),
         roughness: num(finish.roughness),
         metallic: num(finish.metallic),
     };
-    let role = |colors: &StylePalette, style: &str| ast::FactionRoleProfile {
-        top: surface(&colors.top),
-        wall: surface(&colors.wall),
-        style: SlashId::new(style),
-        blueprints: Vec::new(),
-        cargo: Vec::new(),
-    };
-    let FactionPaletteConfig {
-        id,
-        name,
-        roles,
-        styles,
-    } = palette;
+    let role =
+        |colors: &StylePalette, style: &str, cargo: &[CargoDesignId]| ast::FactionRoleProfile {
+            top: surface(&colors.top),
+            wall: surface(&colors.wall),
+            style: SlashId::new(style),
+            blueprints: Vec::new(),
+            cargo: cargo.iter().map(|id| SlashId::new(id.as_str())).collect(),
+        };
+    let PaletteDraft {
+        palette:
+            FactionPaletteConfig {
+                id,
+                name,
+                roles,
+                styles,
+            },
+        cargo,
+    } = draft;
     ast::FactionProfileDecl {
         id: SlashId::new(id.as_str()),
         name: name.clone(),
         name_variants: Vec::new(),
         roles: [
-            ("civilian", role(&roles.civilian, &styles.civilian)),
-            ("industrial", role(&roles.industrial, &styles.industrial)),
-            ("scavenger", role(&roles.scavenger, &styles.scavenger)),
-            ("armored", role(&roles.armored, &styles.armored)),
-            ("station", role(&roles.station, &styles.station)),
+            (
+                "civilian",
+                role(&roles.civilian, &styles.civilian, &cargo.civilian),
+            ),
+            (
+                "industrial",
+                role(&roles.industrial, &styles.industrial, &cargo.industrial),
+            ),
+            (
+                "scavenger",
+                role(&roles.scavenger, &styles.scavenger, &cargo.scavenger),
+            ),
+            (
+                "armored",
+                role(&roles.armored, &styles.armored, &cargo.armored),
+            ),
+            (
+                "station",
+                role(&roles.station, &styles.station, &cargo.station),
+            ),
         ]
         .into_iter()
         .map(|(name, role)| (name.to_string(), role))
@@ -385,7 +405,8 @@ pub struct LiftedNovaFile {
 ///
 /// A recipe, research node, faction profile, start role or encounter lifts
 /// only as the projection reads it, so one the load refuses stays kept as
-/// written. A profile with role cargo stays kept: a palette has none. A start
+/// written. A profile with a name pool or role blueprints stays kept; a
+/// palette carries its role cargo pools in its draft. A start
 /// role that names a cargo table stays kept: the lift holds no other file. Global handlers stay in the AST.
 pub fn lift_nova_file(file: &NovaFile) -> LiftedNovaFile {
     let mut lifted = LiftedNovaFile::default();
@@ -400,7 +421,7 @@ pub fn lift_nova_file(file: &NovaFile) -> LiftedNovaFile {
                 .ok()
                 .map(AssetDraft::ResearchNode),
             Decl::FactionProfile(profile) if is_palette(profile) => {
-                super::nova::palette(profile).ok().map(AssetDraft::Palette)
+                palette_draft(profile).ok().map(AssetDraft::Palette)
             }
             Decl::Job(job) => Some(AssetDraft::Job(super::nova::job_design(job))),
             Decl::StartRole(role) => match &role.cargo {
@@ -425,14 +446,36 @@ pub fn lift_nova_file(file: &NovaFile) -> LiftedNovaFile {
     lifted
 }
 
-/// Whether `profile` is a palette: no name pool and no role blueprints or
-/// cargo, so [`nova_faction_profile_decl`] lowers its palette back to it.
+/// Whether `profile` is a palette: no name pool and no role blueprints, so
+/// [`nova_faction_profile_decl`] lowers its [`palette_draft`] back to it.
 fn is_palette(profile: &ast::FactionProfileDecl) -> bool {
     profile.name_variants.is_empty()
         && profile
             .roles
             .values()
-            .all(|role| role.blueprints.is_empty() && role.cargo.is_empty())
+            .all(|role| role.blueprints.is_empty())
+}
+
+/// The palette draft of `profile`: the palette the load projects, and each
+/// role's cargo pool as written.
+fn palette_draft(profile: &ast::FactionProfileDecl) -> Result<PaletteDraft, String> {
+    let pool = |name: &str| -> Result<Vec<CargoDesignId>, String> {
+        let role = profile
+            .roles
+            .get(name)
+            .ok_or_else(|| format!("faction profile '{}': missing {name} role", profile.id))?;
+        Ok(role.cargo.iter().map(|id| id.as_str().into()).collect())
+    };
+    Ok(PaletteDraft {
+        palette: super::nova::palette(profile)?,
+        cargo: RoleCargoPools {
+            civilian: pool("civilian")?,
+            industrial: pool("industrial")?,
+            scavenger: pool("scavenger")?,
+            armored: pool("armored")?,
+            station: pool("station")?,
+        },
+    })
 }
 
 /// Lifts the kept section declarations of `lifted` that `presentation` dresses

@@ -316,6 +316,85 @@ fn a_new_item_saves_as_nova_in_its_publish_namespace_and_reads_back() {
     assert_eq!(written(&back.data), written(&data(&app)));
 }
 
+/// A faction profile whose roles name cargo pools lifts as a palette. Each pool
+/// rides unchanged through a palette edit, a cargo table rename, a save and a
+/// read, though no editor control shows it. A profile with role blueprints
+/// still stays a kept declaration.
+#[test]
+fn a_palette_keeps_its_role_cargo_pools_through_lift_edit_rename_save_and_read() {
+    let role = |style: &str, blueprints: &str, cargo: &str| {
+        format!(
+            "{{ colors = {{ top = (\"#3A1C1B\", 0.6, 0.5), wall = (\"#130909\", 0.65, 0.5) }} \
+             style = {style} blueprints = [{blueprints}] cargo = [{cargo}] }}"
+        )
+    };
+    let profile = |id: &str, blueprints: &str| {
+        format!(
+            "faction_profile {id} {{ name = \"Dune\" roles {{ armored = {} civilian = {} \
+             industrial = {} scavenger = {} station = {} }} }}\n",
+            role("base/armoured", "", "red_run/armored_hold"),
+            role("base/civilian", "", "red_run/civilian_hold"),
+            role("base/industrial", blueprints, "red_run/industrial_hold"),
+            role("base/salvage", "", ""),
+            role("base/station", "", "red_run/ring, red_run/yard"),
+        )
+    };
+    let text = profile("red_run/dune", "") + &profile("red_run/fleet", "red_run/hull");
+    let parsed = nova_lang::prelude::parse_nova(&text).expect("the profiles parse");
+    let lifted = nova_assets::lift_nova_file(&parsed);
+    let [AssetDraft::Palette(draft)] = lifted.content.as_slice() else {
+        panic!("one palette lifts: {:?}", lifted.content);
+    };
+    assert!(
+        matches!(lifted.kept.as_slice(), [nova_lang::ast::Decl::FactionProfile(kept)] if kept.id.as_str() == "red_run/fleet"),
+        "a profile with role blueprints stays kept: {:?}",
+        lifted.kept
+    );
+    let ids = |ids: &[&str]| ids.iter().map(|id| (*id).into()).collect::<Vec<_>>();
+    assert_eq!(
+        draft.cargo,
+        nova_assets::draft::prelude::RoleCargoPools {
+            civilian: ids(&["red_run/civilian_hold"]),
+            industrial: ids(&["red_run/industrial_hold"]),
+            scavenger: ids(&[]),
+            armored: ids(&["red_run/armored_hold"]),
+            station: ids(&["red_run/ring", "red_run/yard"]),
+        }
+    );
+
+    let mut edited = draft.clone();
+    edited.palette.name = "Dune Reach".to_string();
+    let item = AssetDraft::Palette(edited);
+    assert!(
+        nova_assets::mod_refs::names_string(&item, "red_run/yard"),
+        "a pool names its table, so the table is in use"
+    );
+    let renamed = nova_assets::mod_refs::map_string_leaves(&item, &|leaf| {
+        (leaf == "red_run/ring").then(|| "red_run/ring_hold".to_string())
+    })
+    .expect("the rename walks the draft");
+    let AssetDraft::Palette(renamed_draft) = &renamed else {
+        panic!("a palette stays a palette");
+    };
+    let mut expected = draft.cargo.clone();
+    expected.station = ids(&["red_run/ring_hold", "red_run/yard"]);
+    assert_eq!(
+        renamed_draft.cargo, expected,
+        "the rename follows into the pool"
+    );
+
+    let (saved, read) = saved_and_read(&[renamed]);
+    assert!(
+        saved.contains("cargo = [red_run/ring_hold, red_run/yard]"),
+        "{saved}"
+    );
+    let [AssetDraft::Palette(back)] = read.as_slice() else {
+        panic!("one palette reads back: {read:?}");
+    };
+    assert_eq!(back.palette.name, "Dune Reach");
+    assert_eq!(back.cargo, expected);
+}
+
 /// Kinds the editor cannot edit ride through a save untouched: a mod holding one
 /// of each comes back with all of them, and the file nothing edited keeps its
 /// bytes, hand-written comments included.
@@ -779,11 +858,26 @@ fn point_at(app: &mut App, file: &str) {
 
 /// One bundle, enabled, the way [`crate::asset_index`]'s rig loads one.
 pub(crate) fn load_bundle(app: &mut App, id: &str, resources: &[&str]) {
+    load_bundle_with_nova(app, id, resources, vec![]);
+}
+
+/// [`load_bundle`] with `nova` as the bundle's loaded `.nova` files.
+pub(crate) fn load_bundle_with_nova(
+    app: &mut App,
+    id: &str,
+    resources: &[&str],
+    nova: Vec<nova_lang::ast::NovaFile>,
+) {
     let world = app.world_mut();
+    let mut nova_assets = Assets::<nova_modding::prelude::NovaFileAsset>::default();
+    let nova_files = nova
+        .into_iter()
+        .map(|file| nova_assets.add(nova_modding::prelude::NovaFileAsset(file)))
+        .collect();
     let mut bundles = Assets::<BundleAsset>::default();
     let bundle = bundles.add(BundleAsset {
         content: vec![],
-        nova_files: vec![],
+        nova_files,
         meta: ModMeta::default(),
         new_game_scenario: None,
         training_scenario: None,
@@ -802,6 +896,7 @@ pub(crate) fn load_bundle(app: &mut App, id: &str, resources: &[&str]) {
             bundle: Some(bundle),
         }],
     });
+    world.insert_resource(nova_assets);
     world.insert_resource(bundles);
     world.insert_resource(catalogs);
     world.insert_resource(EnabledMods([id.to_string()].into_iter().collect()));

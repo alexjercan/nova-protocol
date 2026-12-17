@@ -8,7 +8,10 @@
      Style lint:
      crates/nova_authoring/src/lint_walk.rs.
      Key tint: crates/nova_ship/src/sections/skin_decor.rs `tint_decor_keys`.
-     Base palettes: crates/nova_authoring/src/base_content/palettes.rs. -->
+     Base palettes: crates/nova_authoring/src/base_content/palettes.rs.
+     Role cargo pools: crates/nova_authoring/src/base_content/cargo.rs
+     `faction_role_cargo`; roll: crates/nova_world_base/src/layered.rs
+     `CargoInput::select`. -->
 
 A palette defines the plate finishes for a civilization and the style each
 generated ship role wears. In a New Game world
@@ -22,9 +25,10 @@ carries and where they go. A generated station of every archetype wears the
 palette's station style.
 
 A palette is a `.nova` `faction_profile`. The base palettes are in
-`assets/base/palettes/base.nova`. A profile with empty role `blueprints` and
-`cargo` is a palette: each role holds `colors` (a `top` and a `wall` finish,
-each `("<hex sRGB>", roughness, metallic)`) and a `style`.
+`assets/base/palettes/base.nova`. A profile with no `name_variants` and empty
+role `blueprints` is a palette: each role holds `colors` (a `top` and a `wall`
+finish, each `("<hex sRGB>", roughness, metallic)`), a `style` and a `cargo`
+pool.
 
 ## How the world picks a palette
 
@@ -65,31 +69,31 @@ faction_profile my_mod/rust_belt {
       colors = { top = ("#47402A", 0.6, 0.5), wall = ("#17140D", 0.65, 0.5) }
       style = base/armoured
       blueprints = []
-      cargo = []
+      cargo = [base/ship_armored]
     }
     civilian = {
       colors = { top = ("#9E8C66", 0.45, 0.1), wall = ("#362E21", 0.50, 0.1) }
       style = base/civilian
       blueprints = []
-      cargo = []
+      cargo = [base/ship_civilian]
     }
     industrial = {
       colors = { top = ("#7A663D", 0.9, 0.15), wall = ("#292114", 0.95, 0.15) }
       style = base/industrial
       blueprints = []
-      cargo = []
+      cargo = [base/ship_industrial]
     }
     scavenger = {
       colors = { top = ("#544D3D", 0.95, 0.2), wall = ("#1C1A14", 1.00, 0.2) }
       style = base/salvage
       blueprints = []
-      cargo = []
+      cargo = [base/ship_scavenger]
     }
     station = {
       colors = { top = ("#80735C", 0.7, 0.3), wall = ("#2B261F", 0.75, 0.3) }
       style = base/station
       blueprints = []
-      cargo = []
+      cargo = [base/station_ring, base/station_spire, base/station_yard]
     }
   }
 }
@@ -107,9 +111,20 @@ Each role entry holds:
 |---|---|---|
 | `colors` | finish pair | the `top` and `wall` plate finish, each `("<hex sRGB>", roughness, metallic)` |
 | `style` | style id | the style the role wears |
-| `blueprints`, `cargo` | list | empty for a palette |
+| `blueprints` | list | empty for a palette |
+| `cargo` | list of [cargo table](../cargo/) ids | the pool a generated hull of the role draws one table from |
 
 Every field is required. There is no default palette and no default finish.
+
+### Role cargo
+
+A generated ship or station draws one table from its role's `cargo` pool with
+the world seed. The table sets its opening stock and credits and, for a
+station, its trade targets. A role with an empty pool gives its hulls no
+stock, no credits and no targets, so a station with an empty pool has nothing
+to trade. The base profiles name one table per ship role and
+`base/station_ring`, `base/station_spire` and `base/station_yard` for stations.
+The Mod Editor keeps a palette's pools as written; it has no control for them.
 
 ### Role colors
 
