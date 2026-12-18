@@ -286,9 +286,9 @@ using the docked station's own research read through
 `CraftStationAt::new` with no grant. The player's `PlayerResearch` adds no
 recipe here, even at a station the player owns: only owned-station
 Production (`make_fault` and the Production rows) passes it as the grant. Each step keeps its `CraftModeType`; a
-`Ship` step whose recipe leaves `ship_recipes` waits, and Load refuses one,
-while a `Station` step of a recipe the player now holds still waits for a
-station), one step per recipe in the chain, child steps
+queued `Ship` step runs on even when its recipe leaves `ship_recipes`, after
+a Load too, because the research opened it at Craft, while a `Station` step
+of a recipe the player now holds still waits for a station), one step per recipe in the chain, child steps
 first; the queue holds any number of steps. Each step keeps
 `CraftQueueStep::terms`, the per-batch inputs and output the plan read from
 the recipe at Craft. Every batch of that step takes and pays those terms,

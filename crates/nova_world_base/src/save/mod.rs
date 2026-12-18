@@ -28,7 +28,8 @@
 //! loaded job is checked like every other record: one naming a section the
 //! ship's design lacks or a recipe the loaded catalog lacks refuses the
 //! world. A station step waits for a dock at a station that crafts its
-//! recipe.
+//! recipe. A ship step runs on board even when the player's research no
+//! longer opens its recipe there: the research opened it at Craft.
 //! A saved content reference the loaded [`SaveContent`] does not resolve
 //! refuses as [`WorldRefusal::Reference`], by family, id and holder.
 //! Native only: the web build has no saved worlds.
@@ -81,11 +82,11 @@ use bevy_rand::prelude::WyRand;
 use nova_assets::storage::write_atomic;
 use nova_events::prelude::{EntityId, GeneratedBodyId, OWNED_HULL_STEM};
 use nova_gameplay::prelude::{
-    ship_recipes, CargoCanister, CargoCanisterRuntimeId, Chart, CivilizationRelations, ClusterType,
-    Encounters, EncountersFault, GameItems, GameNovaWorld, GameRecipes, GameResearchTree,
-    GoalRecord, GoalRecordFault, HandlerDesignId, HeldResearchFault, ItemDesignId, ItemUseRules,
-    JobPostings, Jobs, MineOreType, PlayerResearch, RecipeDesignId, RunCheats, SavedBodyRef,
-    SavedOwner, SavedSectionRef, SavedTargetRef, StationVisits, TraderMarket, RESCUE_SECS,
+    CargoCanister, CargoCanisterRuntimeId, Chart, CivilizationRelations, ClusterType, Encounters,
+    EncountersFault, GameItems, GameNovaWorld, GameRecipes, GameResearchTree, GoalRecord,
+    GoalRecordFault, HandlerDesignId, HeldResearchFault, ItemDesignId, ItemUseRules, JobPostings,
+    Jobs, MineOreType, PlayerResearch, RunCheats, SavedBodyRef, SavedOwner, SavedSectionRef,
+    SavedTargetRef, StationVisits, TraderMarket, RESCUE_SECS,
 };
 use nova_scenario::prelude::{
     resolve_ship_design, EventConfig, FleetEscort, FlownTermsType, FrozenParkedBerthType,
@@ -908,9 +909,7 @@ fn check_state(
     check_saved_research(state, research)?;
     check_saved_stock(state, items)?;
     check_saved_rcs(state, designs)?;
-    // `check_saved_research` refused a player research the tree rejects.
-    let aboard = ship_recipes(recipes, research, &state.research.held());
-    check_saved_jobs(state, designs, recipes, &aboard, consumables)?;
+    check_saved_jobs(state, designs, recipes, consumables)?;
     references::check_saved_job_designs(state, jobs)?;
     references::check_saved_music(state, music)?;
     interface::validate_interface_designs(&state.interface, items, recipes, research)?;
@@ -2046,10 +2045,10 @@ fn missing_design_section(
 /// job on a section of its design the ship lost, a rescue chain on sections
 /// its design names, at most one job a section, a craft queue a Make could
 /// push (every rule of `ShipCraftQueue::faults`: loaded recipes, the entry
-/// and batch caps, a ship-mode step only of a recipe in `aboard`, the ship
-/// recipes the saved player research runs on board, parents after their
-/// children, enough held input for the terms each step accepted at Craft,
-/// not the recipe's current ones, a job label only on a top step) whose labels
+/// and batch caps, parents after their children, enough held input for the
+/// terms each step accepted at Craft, not the recipe's current ones, a job
+/// label only on a top step; a ship-mode step runs on whatever the player's
+/// research opens now) whose labels
 /// each name a saved rebuild job of the ship, a running consumable effect of
 /// a loaded consumable, and finite clocks within their spans.
 /// Only the read path checks: Load runs it on open, so a job naming a
@@ -2061,12 +2060,11 @@ fn check_saved_jobs(
     state: &WorldSaveState,
     designs: &GameShipDesigns,
     recipes: &GameRecipes,
-    aboard: &BTreeSet<RecipeDesignId>,
     consumables: &ItemUseRules,
 ) -> Result<(), ReadFault> {
     let check = |ship: &FrozenShip, owner: &str| -> Result<(), ReadFault> {
         if let Some(queue) = ship.craft_queue() {
-            let faults = queue.faults(recipes, aboard);
+            let faults = queue.faults(recipes);
             if let Some((step, recipe)) = faults.iter().find_map(|fault| match fault {
                 CraftQueueFault::UnknownRecipe { step, recipe } => Some((step, recipe)),
                 CraftQueueFault::Invalid(_) => None,

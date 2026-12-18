@@ -1883,7 +1883,10 @@ pub(crate) fn queue_view(
         .map(|(index, step)| {
             let recipe = recipes.design(&step.recipe);
             let depth = depths.get(&step.id).copied().unwrap_or(0);
-            let state = if !runs_here(recipe, site) {
+            // A queued ship step runs on board whatever the research opens
+            // now, as the craft tick runs it.
+            let runs = step.mode == CraftModeType::Ship || runs_here(recipe, site);
+            let state = if !runs {
                 StepStateType::Dock
             } else if index == 0 {
                 StepStateType::Run

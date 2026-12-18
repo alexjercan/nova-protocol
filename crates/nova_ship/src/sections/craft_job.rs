@@ -22,9 +22,10 @@
 //! the hold. A craft queues one step per recipe, so a step may feed several. A batch whose rest does not fit the
 //! hold waits at its end until room frees. Every hull runs its queue, ship
 //! or station. Each step runs in the mode the craft picked
-//! ([`CraftQueueStep::mode`]). A ship-mode step runs only while the
-//! player's research lets the hull run its recipe on board
-//! ([`CraftStations::ship_recipes`]). A station-mode step runs only while
+//! ([`CraftQueueStep::mode`]). A ship-mode step runs on board: the
+//! player's research opened its recipe there at Craft
+//! ([`CraftStations::ship_recipes`]), and a later research or content
+//! change does not stop a queued step. A station-mode step runs only while
 //! the hull is docked at, or is, a living station that crafts the recipe
 //! ([`CraftStations::site`], `RecipeDesign::runs_at`).
 //! At any other time the step waits, and the steps behind it wait with it.
@@ -290,23 +291,19 @@ impl ShipCraftQueue {
 
     /// Every way this queue breaks the rules a craft and the tick keep, for
     /// the save check: a step at least, unique ids below `next_id`, a known
-    /// item recipe and batch range per step, a ship-mode step only of a
-    /// recipe in `ship` (the [`ship_recipes`] of the player's research),
-    /// finite run time at or above zero (more than a batch is earned work
+    /// item recipe and batch range per step, finite run time at or above zero (more than a batch is earned work
     /// under a lowered duration), accepted terms that take and make units
     /// above zero, every fed step queued after the steps that feed it and
     /// taking their output, held items that are accepted inputs, enough
     /// held and owed input for every unfinished batch under its accepted
     /// terms, and a job label only on a top step. The recipe's current
     /// inputs and output are not read: a step keeps the terms it accepted.
-    /// A free ship-mode step is never read as a paid station step. An
+    /// The player's research is not read either: a ship-mode step the
+    /// research opened at Craft runs on. A free ship-mode step is never
+    /// read as a paid station step. An
     /// unknown recipe is [`CraftQueueFault::UnknownRecipe`]; every other
     /// rule is [`CraftQueueFault::Invalid`].
-    pub fn faults(
-        &self,
-        recipes: &GameRecipes,
-        ship: &BTreeSet<RecipeDesignId>,
-    ) -> Vec<CraftQueueFault> {
+    pub fn faults(&self, recipes: &GameRecipes) -> Vec<CraftQueueFault> {
         let mut faults = Vec::new();
         if self.steps.is_empty() {
             faults.push(CraftQueueFault::Invalid(
@@ -335,13 +332,6 @@ impl ShipCraftQueue {
                     step.recipe
                 )));
                 continue;
-            }
-            if step.mode == CraftModeType::Ship && !ship.contains(&step.recipe) {
-                faults.push(CraftQueueFault::Invalid(format!(
-                    "craft step {id} runs '{}' on the ship, which the player's research does \
-                     not open on board",
-                    step.recipe
-                )));
             }
             if step.queued == 0 || step.queued > CRAFT_BATCHES_MAX || step.done >= step.queued {
                 faults.push(CraftQueueFault::Invalid(format!(
@@ -589,12 +579,11 @@ pub fn advance_ship_craft_queues(
             .as_deref()
             .expect("craft queue: a step runs only after the item catalog loads");
         let site = sites.site(ship, docked).map(|(_, at)| at);
-        let aboard = sites.ship_recipes();
         let mut budget = dt;
         while let Some(front) = queue.steps.first() {
             let recipe = recipes.design(&front.recipe);
             let runs = match front.mode {
-                CraftModeType::Ship => aboard.contains(&recipe.id),
+                CraftModeType::Ship => true,
                 CraftModeType::Station => site.as_ref().is_some_and(|at| recipe.runs_at(at)),
             };
             if !runs {
@@ -1220,11 +1209,12 @@ mod tests {
         );
     }
 
-    /// A ship-mode step runs only while the player's research opens its
-    /// recipe on board: it waits without the node and runs on once the
-    /// player holds it.
+    /// A queued ship-mode step is a commitment the research accepted at
+    /// Craft: it runs on board to its end without the node that opens its
+    /// recipe there, and the save check passes it. A new craft needs the
+    /// node: without it the recipe has no ship mode.
     #[test]
-    fn a_ship_mode_step_waits_until_the_player_holds_the_node_that_opens_it() {
+    fn a_queued_ship_mode_step_runs_without_the_node_that_opened_it() {
         let (mut app, ship) = craft_app(4.0, 1_000_000, &[]);
         let mut nodes: Vec<ResearchNodeDesign> = test_spine_tree().iter().cloned().collect();
         nodes.push(ResearchNodeDesign {
@@ -1254,12 +1244,18 @@ mod tests {
             }],
             next_id: 1,
         });
-        app.update();
-        assert_eq!(queue(&app, ship).unwrap().steps[0].elapsed_secs, 0.0);
-        app.world_mut()
-            .resource_mut::<PlayerResearch>()
-            .done
-            .insert("point_defence".into());
+        let tree = app.world().resource::<GameResearchTree>().clone();
+        let held = app.world().resource::<PlayerResearch>().held();
+        let recipes = recipes();
+        let pdc = recipes.design(&RecipeDesignId::from("base/pdc_round"));
+        assert_eq!(
+            pdc.mode_at(&ship_recipes(&recipes, &tree, &held), None),
+            None
+        );
+        assert_eq!(
+            queue(&app, ship).unwrap().faults(&recipes),
+            Vec::<CraftQueueFault>::new()
+        );
         app.update();
         app.update();
         assert_eq!(count(&app, ship, "base/PdcRound"), 100);
@@ -1359,10 +1355,7 @@ mod tests {
         }
         let queued = queue(&app, ship).unwrap().clone();
         assert_eq!(queued.steps.len(), 14);
-        assert_eq!(
-            queued.faults(&recipes(), &aboard()),
-            Vec::<CraftQueueFault>::new()
-        );
+        assert_eq!(queued.faults(&recipes()), Vec::<CraftQueueFault>::new());
         for _ in 0..28 {
             app.update();
         }
@@ -1396,7 +1389,7 @@ mod tests {
             }],
             next_id: 1,
         };
-        assert_eq!(saved.faults(&recipes(), &aboard()), Vec::new());
+        assert_eq!(saved.faults(&recipes()), Vec::new());
         app.world_mut().entity_mut(ship).insert(saved);
         app.update();
         let step = queue(&app, ship).unwrap().steps[0].clone();
@@ -1431,7 +1424,7 @@ mod tests {
         }));
         let saved = queue(&app, ship).unwrap().clone();
         assert_eq!(saved.steps[0].terms, accepted);
-        assert_eq!(saved.faults(&changed, &aboard()), Vec::new());
+        assert_eq!(saved.faults(&changed), Vec::new());
         app.insert_resource(changed.clone());
         for batch in 1..=3u32 {
             app.update();
@@ -1460,39 +1453,32 @@ mod tests {
     }
 
     /// The save check's rules: a queue a craft pushed passes; one whose step
-    /// holds too little, feeds no later step or repeats an id fails, and so
-    /// do its ship-mode steps when the research no longer opens them on
-    /// board. A step whose recipe the catalog lacks is an unknown recipe.
+    /// holds too little, feeds no later step or repeats an id fails. A step
+    /// whose recipe the catalog lacks is an unknown recipe.
     #[test]
     fn a_queue_a_make_could_not_push_has_faults() {
         let (mut app, ship) = craft_app(8.0, 1_000_000, &[("base/IronOre", 4)]);
         make(&mut app, ship, "base/panel", 1);
         let recipes = recipes();
         let good = queue(&app, ship).unwrap().clone();
-        assert_eq!(
-            good.faults(&recipes, &aboard()),
-            Vec::<CraftQueueFault>::new()
-        );
-        assert_eq!(good.faults(&recipes, &BTreeSet::new()).len(), 2);
+        assert_eq!(good.faults(&recipes), Vec::<CraftQueueFault>::new());
         let mut short = good.clone();
         short.steps[0].held.clear();
-        assert_eq!(short.faults(&recipes, &aboard()).len(), 1);
+        assert_eq!(short.faults(&recipes).len(), 1);
         let mut orphan = good.clone();
         orphan.steps.swap(0, 1);
-        assert!(!orphan.faults(&recipes, &aboard()).is_empty());
+        assert!(!orphan.faults(&recipes).is_empty());
         let mut lost = good.clone();
         lost.steps[0].recipe = "lost/recipe".into();
         assert!(lost
-            .faults(&recipes, &aboard())
+            .faults(&recipes)
             .contains(&CraftQueueFault::UnknownRecipe {
                 step: lost.steps[0].id,
                 recipe: "lost/recipe".into(),
             }));
         let mut twin = good;
         twin.steps[1].id = 0;
-        assert!(!twin.faults(&recipes, &aboard()).is_empty());
-        assert!(!ShipCraftQueue::default()
-            .faults(&recipes, &aboard())
-            .is_empty());
+        assert!(!twin.faults(&recipes).is_empty());
+        assert!(!ShipCraftQueue::default().faults(&recipes).is_empty());
     }
 }

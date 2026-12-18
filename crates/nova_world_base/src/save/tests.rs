@@ -7172,8 +7172,9 @@ fn a_saved_station_pdc_reserve_opens_as_it_froze_and_a_malformed_one_is_refused(
 /// design lacks, and a craft queue with a recipe the catalog lacks, a step
 /// past its batch count, over the batch cap or holding too little input,
 /// refuses the load, naming the ship and the fault, rather than drop the
-/// job. So does a free ship step of a recipe whose node the saved player
-/// research does not hold. A recipe the catalog lacks, an item a step's
+/// job. A free ship step of a recipe whose node the saved player research
+/// does not hold loads: the research opened it at Craft. A recipe the
+/// catalog lacks, an item a step's
 /// accepted terms name that the catalog lacks, and a section the loaded
 /// catalog design lacks, refuse as a missing recipe, item or design
 /// section by holder, in preview and open alike, with the save left as
@@ -7381,8 +7382,8 @@ fn a_saved_job_on_a_section_the_design_lacks_or_of_an_unknown_recipe_is_refused_
         );
     }
     // A node now opens the recipe, and the saved player does not hold it:
-    // the free ship step of the saved queue is refused, not run, and not
-    // turned into a paid station step.
+    // the free ship step of the saved queue loads as it was saved, still a
+    // ship step, not a paid station step.
     let mut nodes: Vec<_> = fixture_research().iter().cloned().collect();
     let spine = fixture_research()
         .starting_nodes()
@@ -7404,23 +7405,18 @@ fn a_saved_job_on_a_section_the_design_lacks_or_of_an_unknown_recipe_is_refused_
         ..state(generation, 750)
     };
     write_world(&folder, &header("Jobs", generation), &saved_state).unwrap();
+    let (_, _, _, opened) = open_world(
+        root.path(),
+        "jobs",
+        &SaveContent {
+            research: gated.clone(),
+            ..content(7)
+        },
+    )
+    .expect("a ship step the research no longer opens on board loads");
     assert_eq!(
-        open_world(
-            root.path(),
-            "jobs",
-            &SaveContent {
-                research: gated.clone(),
-                ..content(7)
-            }
-        )
-        .map(|_| ()),
-        Err(WorldRefusal::Unreadable(format!(
-            "state.{generation}.ron: {}",
-            queue_fault(&format!(
-                "craft step 0 runs '{FIXTURE_RECIPE}' on the ship, which the player's research \
-                 does not open on board"
-            ))
-        ))),
+        flown(&opened.player).ship.craft_queue(),
+        flown(&saved_state.player).ship.craft_queue()
     );
 }
 
