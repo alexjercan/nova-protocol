@@ -25,3 +25,9 @@ Research and design only. Compare routes from New Game to the first owned statio
 ## Done when
 
 A report presents attributable baseline runs for both routes, states whether competent combat play can fund a station without mandatory mining, and explains the observed research bottleneck. Recommend the smallest measurable next experiment or explain why evidence is insufficient. No implementation is authorized.
+
+## Disposition: OPEN after #936
+
+[Report](REPORT-936.html) and [measurement handoff](MEASURE-935.md) record the bounded baseline. No route reached station ownership. The paid docked Delivery does not demonstrate a paid repeat combat route, and the neutralization stopped before bounty hand-in. The Industrial comparison has one real sale and no repeat sale. The live Heavy Railgun prefix separates first-pack crafting, research and pack starvation; the supplied model isolates the timer. Neither ranks the full live path's delays or observes a live unlock or fit.
+
+First complete the seed-6 bounty return and hand-in with Pirate, then match Military and record net credits after ammo and repair. Follow it through to station ownership or an attributable stop before judging whether it can fund a station without mining. On the research arm, start with one complete live pack-supply cycle at Belquelpra, timing exclusive blockers before extending to unlock. No balance change follows from these runs.

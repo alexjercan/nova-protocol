@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <title>Starter progression and Heavy Railgun | Nova Protocol #936</title>
+  <style>
+    :root { color-scheme: dark; --rule: #284637; --muted: #a2b8ab; --ink: #b9ffc9; }
+    *, *::before, *::after { box-sizing: border-box; }
+    body { margin: 0; background: #03060b; color: #e2ebe5; font: 15px/1.53 system-ui, sans-serif; overflow-wrap: anywhere; }
+    main { width: min(72rem, 100%); margin: auto; padding: 2.4rem clamp(1rem, 4vw, 3rem) 4rem; }
+    a { color: var(--ink); text-underline-offset: .2em; }
+    :focus-visible { outline: 2px solid #4de6ff; outline-offset: 3px; }
+    h1, h2, p { margin: 0 0 .65rem; }
+    h1 { font-size: clamp(2rem, 5vw, 3.75rem); line-height: 1.04; letter-spacing: -.05em; }
+    h2 { font-size: clamp(1.45rem, 3vw, 2rem); line-height: 1.17; }
+    p, ol { max-width: 76ch; }
+    section { margin-top: 2.3rem; scroll-margin-top: 1rem; }
+    nav { display: flex; flex-wrap: wrap; gap: .45rem 1.15rem; margin-top: 1.1rem; padding-top: .75rem; border-top: 1px solid var(--rule); }
+    ol { margin: 0 0 .65rem; padding-left: 1.4rem; }
+    li + li { margin-top: .45rem; }
+    .label { color: #36ff79; font: 13px/1.3 ui-monospace, monospace; }
+    .note { border-left: 3px solid #267a48; padding-left: .85rem; }
+    .aside, caption { color: var(--muted); font-size: .89rem; }
+    table { width: 100%; margin: .85rem 0; border-collapse: collapse; table-layout: fixed; }
+    caption { text-align: left; padding-bottom: .35rem; }
+    th, td { border-top: 1px solid var(--rule); padding: .5rem; text-align: left; vertical-align: top; }
+    th { color: var(--ink); }
+    th:first-child { width: 26%; }
+    td p { margin-bottom: .35rem; }
+    td p:last-child { margin-bottom: 0; }
+    @media (max-width: 38rem) {
+      table { font-size: .875rem; }
+      th, td { padding: .4rem .3rem; }
+      th:first-child { width: 37%; }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <p class="label">NOVA PROTOCOL / RESEARCH #936</p>
+    <h1>Starter progression and Heavy Railgun</h1>
+    <p>Can a combat starter buy a station without mining, and what delays Heavy Railgun research?</p>
+    <p class="note"><strong>Disposition: keep the research open. No balance change.</strong> No route reached station ownership or completed a paid combat loop. The live research opening shows both crafting and timer work, but does not identify the main delay to unlock.</p>
+    <nav aria-label="Report sections">
+      <a href="#routes">Starter routes</a><a href="#repair">Repair basket</a><a href="#railgun">Heavy Railgun</a><a href="#next">Next experiments</a><a href="#evidence">Evidence</a>
+    </nav>
+  </header>
+
+  <section id="routes" aria-labelledby="routes-title">
+    <p class="label">RUNTIME EVIDENCE / MEASURED</p>
+    <h2 id="routes-title">Delivery paid, bounty unpaid</h2>
+    <p>Same job and approach policy within each Military/Pirate pair. The production channel attempts had a 36,000-tick / 180-wall-second ceiling and could stop earlier at a route failure. No mining or save reloads on either combat route. <a href="MEASURE-935.md#first-owned-station-endpoint-not-reached">Run IDs, stops and receipts</a>.</p>
+    <table>
+      <caption>Opening public station quotes in credits (cr); buy was disabled for lack of funds.</caption>
+      <thead><tr><th scope="col">Start / quote</th><th scope="col">Matched outcomes</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">6 / Garsol<br>82,952 cr</th><td><p><strong>Military / Pirate:</strong> Both lost the 6,950 cr bounty fight with late braking. Earlier braking: Military still lost; Pirate neutralized the target but stopped undocked, unable to hand in.</p><p><strong>Industrial:</strong> Channel approach collected nothing. Scripted helm collected 16 Stone Ore but hit the return cap; a longer return allowed one 17 cr sale. Repeat trip picked up nothing.</p></td></tr>
+        <tr><th scope="row">42 / Belquelpra<br>81,510 cr</th><td><p><strong>Military / Pirate:</strong> Both stopped short of capture on the 842 cr Circuit recovery. Neither recovered cargo or got paid.</p><p><strong>Industrial:</strong> Neither the channel approach nor the scripted helm gathered ore into the hold. No return or sale.</p></td></tr>
+      </tbody>
+    </table>
+    <p><strong>Paid docked control:</strong> At Garsol each combat role bought eight Water Ice for 100 cr, then handed in Delivery without departing. The 346 cr receipt gave 246 cr net before the separate <a href="../../assets/base/scenarios/open_world.nova#L119-L121">50 cr first-hand-in bonus</a>: 1,800 to 2,096 cr. This was one stock-backed job, not a repeat income rate.</p>
+    <p><strong>Unpaid victory:</strong> Pirate spent 804 PDC rounds and lost 430 HP. The bounty showed Done, but no docked hand-in, pay, reload, ammo purchase or repair spend was recorded. Both combat starters ended the bounty/recovery attempts at 1,800 cr. Industrial started at 2,200 cr. No purchase-time credits, costs, elapsed time or research were observed; no station attempt advanced research beyond the starting grants.</p>
+    <p><strong>Scripted helm limit:</strong> The fixture issued shipped <a href="../../crates/nova_ship/src/flight/order.rs#L950-L977">Mine and Dock orders</a> and a <a href="../../crates/nova_interface/src/inventory/act.rs#L1049">live trade</a>, without injected ore, cargo, stock or credits. The extended seed-6 run took 27.469 s out, 75.000 s gathering and 150.219 s back: 252.688 play s to its first sale (2,200 to 2,217 cr). The first repeat departure hit a fixture assertion; the corrected run attempted a second trip without a pickup. This is not manual-pilot throughput, a repeat-sale test to capacity, or evidence of market refusal. The quotes are not world-wide minima. Do not extrapolate income or time to buy.</p>
+  </section>
+
+  <section id="repair" aria-labelledby="repair-title">
+    <p class="label">RUNTIME EVIDENCE / STAGED DAMAGE, LIVE PURCHASE</p>
+    <h2 id="repair-title">Both repair items at the starting dock</h2>
+    <p>Belquelpra had zero Water Ice rocks within 18 km; the nearest loaded one was 36.327 km away. The market still held five Water Ice. The runs do not establish that this gap caused the Stone pickup or wreck approach failures. Both roles repeated the <a href="../20261214-134231/REPORT-930.html#repair">#930 repair study</a>: 104 HP missing across four plates, no lost sections, and drives still enabled. One Hull Plate and one Repair Kit restored the damage.</p>
+    <table>
+      <caption>Measured at an already connected public dock, from 1,800 cr per role. <a href="MEASURE-935.md#gap-and-repair-basket">#935 repair runs</a>.</caption>
+      <thead><tr><th scope="col">Evidence</th><th scope="col">Stock and cost</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">#935<br>Belquelpra</th><td><p><strong>Available:</strong> 20 Plates, 8 Kits. No stock wait or flight from spawn.</p><p><strong>Affordable:</strong> 122 cr shown, 132 paid, 1,668 left.</p></td></tr>
+        <tr><th scope="row">Prior #930<br>Garsol</th><td><p><strong>Available:</strong> 23 Plates, 10 Kits. No stock wait or flight from spawn.</p><p><strong>Affordable:</strong> 107 cr shown, 114 paid, 1,686 left.</p></td></tr>
+      </tbody>
+    </table>
+    <p class="aside">The quote uses <a href="../../crates/nova_interface/src/inventory/act.rs#L921">current stock</a>; the <a href="../../crates/nova_gameplay/src/market.rs#L355">buy calculation</a> prices each unit after removal. The #935 extended stock watch hit its wall cap. Neither purchase measures travel after combat or replenishment from depleted stock.</p>
+  </section>
+
+  <section id="railgun" aria-labelledby="railgun-title">
+    <h2 id="railgun-title">First pack live; full timer only in the model</h2>
+    <p><strong>Runtime evidence, measured:</strong> At Belquelpra the seed-42 Industrial opening queued 12 nodes toward Heavy Railgun. The trader sold no packs. A request to craft six Basic packs failed: 12 Iron Ore needed, 9 available. One batch bought missing inputs for 74 cr. A fixed-step fixture used the live queue and real craft with unchanged opening stock. <a href="MEASURE-935.md#heavy-railgun-live-opening-versus-supplied-clock-calculation">Opening and model evidence</a>.</p>
+    <table>
+      <caption>Exclusive intervals from queue/craft acceptance. Elapsed play time: 65.0000 s.</caption>
+      <thead><tr><th scope="col">Interval (s)</th><th scope="col">Critical activity or blocker</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">0-44.0000</th><td>Crafted the first pack recursively. The queued research had no pack to spend.</td></tr>
+        <tr><th scope="row">44.0000-63.9844</th><td>Researched one PDC Ammo unit: 19.9844 s sampled, about 20 s. No node completed.</td></tr>
+        <tr><th scope="row">63.9844-65.0000</th><td>Short of the next pack: 1.0156 s until stop, not a measured restock wait.</td></tr>
+      </tbody>
+    </table>
+    <p>No gathering, hauling or travel in this docked prefix. Those durations, later crafting and stock waits are <strong>unknown on the full path</strong>. Do not add the separate Stone trip or count parallel crafting and research twice.</p>
+    <p><strong>Supplied model, not elapsed play:</strong> With 188 Basic, 135 Advanced and 50 Expert packs staged up front, no speed upgrades and no live world stepping, <a href="../../crates/nova_gameplay/src/research.rs#L1225-L1323">shipped research settlement</a> reached Railgun at 6,685 s and Heavy Railgun at 8,485 s (2 h 21 m 25 s). The 7,200 s cap stopped short; a separate 9,000 s cap reached it. The final node's two 30-pack lines run concurrently, adding 1,800 s once. Do not add the model to the live prefix or treat it as the owner's roughly two-hour run. Neither evidence ranks gathering, crafting, stock waits and timer work over the full route.</p>
+    <p><strong>Unlock is not fit:</strong> The <a href="../../assets/base/research/base.nova#L566-L577">node unlocks a recipe</a>. <a href="../../assets/base/recipes/base.nova#L488-L498">Assembly</a> needs 3 Capacitors, 2 Composites, 2 Frames and 2 Panels, and fitting needs a hull/refit step. No live Heavy Railgun unlock, acquisition, assembly or fitting was observed.</p>
+  </section>
+
+  <section id="next" aria-labelledby="next-title">
+    <h2 id="next-title">Smallest next experiments</h2>
+    <ol>
+      <li><strong>Close one paid combat loop.</strong> Resume the seed-6 Pirate approach policy in a fresh bounded run, return to Garsol and hand in the bounty; then match Military. Record pay, any one-time bonus, ammo replaced, a modest repair, net credits and the new station quote. Only extend to repeat jobs or station ownership after a paid loop.</li>
+      <li><strong>Close one live pack-supply cycle.</strong> At Belquelpra, time a named pack from the first shortage through one restock or trade trip, craft and actual research spend. Record gathering/hauling, travel, stock wait, craft and timer as exclusive blocking intervals. Keep unlock and fit as separate later checkpoints.</li>
+      <li><strong>Resolve the comparison stops.</strong> At Garsol, record a second physical ore pickup and sale attempt before testing market capacity. For repair access, repeat the intact damage case starting undocked; record time to dock, stock wait and paid cost separately.</li>
+    </ol>
+  </section>
+
+  <section id="evidence" aria-labelledby="evidence-title">
+    <h2 id="evidence-title">Evidence and reproducibility</h2>
+    <p><a href="MEASURE-935.md">MEASURE-935.md</a> identifies the exact runs and archive manifest. Runtime baseline: <code>fe20720db6cddb45de4f8054223d7a5c32c9985e</code>, shipped <code>base/open_world</code>, world seeds 6 and 42, gameplay RNG 7. Raw inputs, bounds and traces remain local at <code>probe-runs/research-935/</code>; they are not in Git. The <a href="../20261214-134231/REPORT-930.html">prior repair and ore-sale study</a> used staged sale loads, not repeat mining trips.</p>
+    <p class="aside">No scripts, remote assets or sidecars are required to read this report. Source links resolve from the repository copy. No new game runs for #936.</p>
+  </section>
+</main>
+</body>
+</html>
