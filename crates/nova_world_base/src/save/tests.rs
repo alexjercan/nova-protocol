@@ -10626,6 +10626,50 @@ fn the_player_research_round_trips_and_invalid_saved_research_is_refused() {
         &|state| state.research.settled_at = 100.25,
         "settled at 100.25 s, after the 100 s of play the save holds",
     );
+
+    // Units and banked time of a known item the cost no longer spends are
+    // inert earned state; an item the catalog lacks refuses as a reference.
+    let items = nova_gameplay::test_support::test_items();
+    let frame = ItemDesignId::from("base/Frame");
+    let mut inert = good();
+    inert
+        .research
+        .progress
+        .get_mut(&id("lab/speed"))
+        .unwrap()
+        .insert(frame.clone(), 4);
+    inert.research.head_banked.insert(frame.clone(), 0.25);
+    assert!(super::check_saved_items(&inert, &items).is_ok());
+    assert!(super::check_saved_research(&inert, &tree).is_ok());
+    let gone = |change: &dyn Fn(&mut WorldSaveState)| {
+        let mut bad = good();
+        change(&mut bad);
+        match super::check_saved_items(&bad, &items) {
+            Err(ReadFault::Reference(reference)) => assert_eq!(
+                reference,
+                UnresolvedReference {
+                    family: SavedReferenceType::Item,
+                    id: "base/Gone".to_string(),
+                    holder: "the player's research".to_string(),
+                }
+            ),
+            other => panic!("expected the missing item 'base/Gone', got {other:?}"),
+        }
+    };
+    gone(&|state| {
+        state
+            .research
+            .progress
+            .get_mut(&id("lab/speed"))
+            .unwrap()
+            .insert(ItemDesignId::from("base/Gone"), 1);
+    });
+    gone(&|state| {
+        state
+            .research
+            .head_banked
+            .insert(ItemDesignId::from("base/Gone"), 0.5);
+    });
 }
 
 /// A start grant comes back from a save held alone: `base/t3` granted

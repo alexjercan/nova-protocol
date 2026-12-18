@@ -752,14 +752,18 @@ pub struct PlayerResearch {
     /// head and runs. Every node's prerequisites are done or ahead of it.
     pub queue: Vec<ResearchNodeDesignId>,
     /// Units done per cost item toward each node's next level, kept through a
-    /// Cancel, a move, a pause or a Switch.
+    /// Cancel, a move, a pause or a Switch. Units of an item the level's cost
+    /// no longer spends, as after changed content, stay inert: no cost,
+    /// readiness or units total reads them until the cost spends the item
+    /// again. A completion clears the node's units, inert ones too.
     pub progress: BTreeMap<ResearchNodeDesignId, BTreeMap<ItemDesignId, u32>>,
     /// The levels done past the first, per done node that repeats. A node
     /// with none is absent.
     pub levels: BTreeMap<ResearchNodeDesignId, u32>,
     /// Play seconds banked per active cost item toward the head's next unit.
     /// Kept through a pause; cleared when the head changes or the queue
-    /// empties.
+    /// empties. Time banked for an item the head's cost no longer spends
+    /// stays inert, as [`Self::progress`] units do.
     pub head_banked: BTreeMap<ItemDesignId, f64>,
     /// The play second the queue last settled to ([`Self::settle`]): never
     /// after the play clock, so a Load banks no time the save did not hold.
@@ -870,16 +874,33 @@ impl PlayerResearch {
     }
 
     /// Total units done across all cost lines toward `node`'s next level.
+    /// Inert units of an item the level does not spend do not count.
     pub fn units_of(&self, tree: &GameResearchTree, node: &ResearchNodeDesignId) -> u32 {
         match tree.get(node) {
             Some(design) if !self.researchable_again(node, design) && self.holds(node) => {
                 design.total_units()
             }
-            _ => self
-                .progress
-                .get(node)
-                .map_or(0, |lines| lines.values().copied().sum()),
+            _ => {
+                let (Some(lines), Some(targets)) =
+                    (self.progress.get(node), self.next_costs(tree, node))
+                else {
+                    return 0;
+                };
+                lines
+                    .iter()
+                    .filter(|(item, _)| targets.iter().any(|line| &line.item == *item))
+                    .map(|(_, units)| units)
+                    .sum()
+            }
         }
+    }
+
+    /// Every item the research keeps units or banked time of, inert ones too.
+    pub fn item_ids(&self) -> impl Iterator<Item = &ItemDesignId> {
+        self.progress
+            .values()
+            .flat_map(BTreeMap::keys)
+            .chain(self.head_banked.keys())
     }
 
     /// Whether held or not, `node` may take more levels: not granted, and
@@ -1076,15 +1097,17 @@ impl PlayerResearch {
     /// level count of 0 or a level whose costs do not fit a `u32`; a queue
     /// [`research_queue_fault`] refuses against the held nodes, or that
     /// queues a grant or a node whose next level's costs do not fit;
-    /// progress of a grant, a done node that does not repeat, or an item its
-    /// next level does not spend; banked timers for a missing head, an
-    /// unknown cost item, or non-finite/negative values; or a settle second
-    /// that is not finite and non-negative.
+    /// progress of a grant, a done node that does not repeat, or a node whose
+    /// next level's costs do not fit; banked timers with no head, for a head
+    /// whose next level's costs do not fit, or of non-finite/negative values;
+    /// or a settle second that is not finite and non-negative.
     ///
-    /// Changed content may leave a done node without a need, or progress at
-    /// or past a lowered count: both are earned state, not faults. A need
-    /// gates only research not yet done; [`Self::settle`] finishes a level
-    /// its kept units cover.
+    /// Changed content may leave a done node without a need, progress at or
+    /// past a lowered count, or units and banked time of an item the cost no
+    /// longer spends: all are earned state, not faults. A need gates only
+    /// research not yet done; [`Self::settle`] finishes a level its kept
+    /// units cover and leaves units of an unspent item inert. The caller
+    /// checks each kept item against the item catalog ([`Self::item_ids`]).
     pub fn fault(&self, tree: &GameResearchTree) -> Option<HeldResearchFault> {
         let invalid = |fault: String| Some(HeldResearchFault::Invalid(fault));
         for id in &self.granted {
@@ -1145,27 +1168,16 @@ impl PlayerResearch {
                 "queues the research node '{id}', whose next level's costs do not fit"
             ));
         }
-        for (node, lines) in &self.progress {
+        for node in self.progress.keys() {
             let Some(design) = tree.get(node) else {
                 return Some(HeldResearchFault::Unknown(node.clone()));
             };
             if held.contains(node) && !self.researchable_again(node, design) {
                 return invalid(format!("keeps progress of '{node}', which it holds"));
             }
-            let Some(targets) = self.next_costs(tree, node) else {
+            if self.next_costs(tree, node).is_none() {
                 return invalid(format!(
                     "keeps progress of '{node}'; its next level's costs do not fit"
-                ));
-            };
-            // Units at or past a line's count are earned progress under a
-            // lowered cost: `settle` finishes the level from them. A unit of
-            // an item the level no longer spends has no approved policy.
-            if let Some(item) = lines
-                .keys()
-                .find(|item| !targets.iter().any(|line| &line.item == *item))
-            {
-                return invalid(format!(
-                    "keeps progress of '{node}' for '{item}', which it does not spend"
                 ));
             }
         }
@@ -1173,17 +1185,12 @@ impl PlayerResearch {
             let Some(head) = self.queue.first() else {
                 return invalid("banks research time with an empty queue".to_string());
             };
-            let Some(targets) = self.next_costs(tree, head) else {
+            if self.next_costs(tree, head).is_none() {
                 return invalid(format!(
                     "banks research time for '{head}', whose next level's costs do not fit"
                 ));
-            };
+            }
             for (item, banked) in &self.head_banked {
-                if !targets.iter().any(|line| &line.item == item) {
-                    return invalid(format!(
-                        "banks research time for '{item}', which '{head}' does not spend"
-                    ));
-                }
                 if !(banked.is_finite() && *banked >= 0.0) {
                     return invalid(format!("banks {banked} s of research for '{item}'"));
                 }
@@ -1207,7 +1214,9 @@ impl PlayerResearch {
     /// gains a repeat level), and any remaining time runs the next head. A
     /// head whose kept units already cover a cost lowered by changed content
     /// completes once on the first settle that runs time, paying no pack;
-    /// its units past the lowered count go with the level.
+    /// its units past the lowered count go with the level. Units and banked
+    /// time of an item the head's cost does not spend stay inert: no line
+    /// reads them, no pack of that item moves, and they go with the level.
     ///
     /// # Panics
     ///
@@ -2220,6 +2229,123 @@ mod tests {
     }
 
     #[test]
+    fn units_of_an_item_the_cost_no_longer_spends_stay_inert_until_the_cost_spends_it_again() {
+        let items = crate::test_support::test_items();
+        let pack = pack_id();
+        let frame = ItemDesignId::from("base/Frame");
+        let a: ResearchNodeDesignId = "base/a".into();
+        let spent = pack_tree();
+        let swapped = GameResearchTree::new(spent.iter().cloned().map(|mut node| {
+            if node.id == a {
+                node.costs[0].item = frame.clone();
+            }
+            node
+        }));
+        // A save kept 2 'pack' units and 0.5 s toward the next; the content
+        // now asks 'base/a' for 3 'frame' units instead.
+        let kept = PlayerResearch {
+            done: ids(&["base/t1_core"]),
+            queue: vec![a.clone()],
+            progress: [(a.clone(), [(pack.clone(), 2)].into())].into(),
+            head_banked: [(pack.clone(), 0.5)].into(),
+            ..PlayerResearch::default()
+        };
+        assert_eq!(kept.fault(&swapped), None, "inert units are not a fault");
+        let packs_only = ShipInventory::new(&items, 1_000_000, [(pack.clone(), 4)]);
+        assert_eq!(
+            (
+                kept.units_of(&swapped, &a),
+                kept.line_done(&swapped, &a, &frame),
+                kept.next_units(&swapped, &a),
+                kept.node_fraction(0.0, &swapped, &a, Some(&packs_only)),
+                kept.node_left_secs(0.0, &swapped, &a, Some(&packs_only)),
+                kept.head_can_advance(&swapped, Some(&packs_only)),
+            ),
+            (0, 0, Some(3), 0.0, 3.0, false),
+            "no cost, readiness or units total reads the 'pack' units"
+        );
+
+        let mut research = kept.clone();
+        let mut hold = packs_only.clone();
+        let idle = research.settle(5.0, &swapped, Some(&mut hold));
+        assert_eq!((idle.completed.len(), idle.units), (0, 0));
+        assert_eq!(
+            (hold.count(&pack), &research.progress, &research.head_banked),
+            (4, &kept.progress, &kept.head_banked),
+            "no 'pack' moves and the kept units and time stay"
+        );
+
+        hold.add(&items, &frame, 5);
+        let first = research.settle(6.0, &swapped, Some(&mut hold));
+        assert_eq!((first.completed.len(), first.units), (0, 1));
+        assert_eq!(
+            (
+                research.progress.get(&a),
+                research.head_banked.get(&pack),
+                research.units_of(&swapped, &a),
+            ),
+            (
+                Some(&[(pack.clone(), 2), (frame.clone(), 1)].into()),
+                Some(&0.5),
+                1
+            ),
+        );
+        let last = research.settle(20.0, &swapped, Some(&mut hold));
+        assert_eq!((last.completed, last.units), (vec![a.clone()], 2));
+        assert_eq!(
+            (
+                hold.count(&pack),
+                hold.count(&frame),
+                research.done.contains(&a),
+                research.progress.is_empty(),
+                research.head_banked.is_empty(),
+            ),
+            (4, 2, true, true, true),
+            "only 'frame' packs pay; the inert units go with the level"
+        );
+        assert_eq!(research.fault(&swapped), None);
+
+        // The content spends 'pack' again: the kept units and time count.
+        let mut back = kept.clone();
+        back.progress.get_mut(&a).unwrap().insert(frame.clone(), 1);
+        assert_eq!(back.fault(&spent), None);
+        let mut hold = ShipInventory::new(&items, 1_000_000, [(pack.clone(), 4)]);
+        assert_eq!(
+            (
+                back.units_of(&spent, &a),
+                back.node_left_secs(0.0, &spent, &a, Some(&hold))
+            ),
+            (2, 0.5)
+        );
+        let resumed = back.settle(0.5, &spent, Some(&mut hold));
+        assert_eq!((resumed.completed, resumed.units), (vec![a.clone()], 1));
+        assert_eq!(
+            (hold.count(&pack), back.progress.is_empty()),
+            (3, true),
+            "one 'pack' pays the last unit; the 'frame' unit goes with the level"
+        );
+
+        // Kept units past the returned cost finish the level once, no pack.
+        let mut over = PlayerResearch {
+            progress: [(a.clone(), [(pack.clone(), 5)].into())].into(),
+            head_banked: BTreeMap::new(),
+            ..kept
+        };
+        assert_eq!(over.units_of(&swapped, &a), 0);
+        let covered = over.settle(1.0, &spent, Some(&mut hold));
+        assert_eq!((covered.completed, covered.units), (vec![a.clone()], 0));
+        let after = over.settle(9.0, &spent, Some(&mut hold));
+        assert_eq!(
+            (
+                after.completed.len(),
+                hold.count(&pack),
+                over.progress.is_empty()
+            ),
+            (0, 3, true)
+        );
+    }
+
+    #[test]
     fn a_done_node_keeps_a_need_the_content_added_but_a_queue_ahead_of_one_is_refused() {
         let mut tree_nodes: Vec<ResearchNodeDesign> = pack_tree().iter().cloned().collect();
         let gained = ResearchNodeDesign {
@@ -2247,20 +2373,6 @@ mod tests {
         assert!(matches!(
             queued.fault(&tree),
             Some(HeldResearchFault::Invalid(fault)) if fault.contains("ahead of 'base/a'")
-        ));
-        let unspent = PlayerResearch {
-            done: ids(&["base/t1_core"]),
-            queue: vec!["base/a".into()],
-            progress: [(
-                "base/a".into(),
-                [(ItemDesignId::from("base/Other"), 1)].into(),
-            )]
-            .into(),
-            ..PlayerResearch::default()
-        };
-        assert!(matches!(
-            unspent.fault(&tree),
-            Some(HeldResearchFault::Invalid(fault)) if fault.contains("which it does not spend")
         ));
         let unknown = PlayerResearch {
             done: ids(&["base/t1_core", "base/gone"]),

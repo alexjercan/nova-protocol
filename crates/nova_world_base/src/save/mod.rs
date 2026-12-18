@@ -1554,9 +1554,9 @@ fn check_saved_clock(state: &WorldSaveState) -> Result<(), String> {
 }
 
 /// Every item id the saved state holds is in `items`: the player's and its
-/// hull strip's, every ledger body's, every chart summary's, held job's and
-/// pickup notice's. A save checks before it
-/// writes, and Load checks the same way: an item a changed or missing mod
+/// hull strip's, its research's kept units and banked time, every ledger
+/// body's, every chart summary's, held job's and pickup notice's. A save
+/// checks before it writes, and Load checks the same way: an item a changed or missing mod
 /// no longer holds refuses as a missing [`SavedReferenceType::Item`].
 fn check_saved_items(state: &WorldSaveState, items: &GameItems) -> Result<(), ReadFault> {
     let unknown = |mut ids: &mut dyn Iterator<Item = &ItemDesignId>| {
@@ -1577,6 +1577,9 @@ fn check_saved_items(state: &WorldSaveState, items: &GameItems) -> Result<(), Re
         if let Some(item) = unknown(&mut escort.ship.item_ids()) {
             return refuse(item, format!("the escort '{}'", escort.id.0));
         }
+    }
+    if let Some(item) = unknown(&mut state.research.item_ids()) {
+        return refuse(item, "the player's research".to_string());
     }
     if let Some(item) = unknown(&mut state.chart.item_ids()) {
         return refuse(item, "the chart".to_string());
