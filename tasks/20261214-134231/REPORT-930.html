@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <title>Starter repair supply and ore sales | Nova Protocol #930</title>
+  <style>
+    :root { color-scheme: dark; --canvas: #03060b; --text: #e2ebe5; --muted: #a2b8ab; --ink: #b9ffc9; --rule: #284637; --panel: #0d1914; }
+    *, *::before, *::after { box-sizing: border-box; }
+    body { margin: 0; background: var(--canvas); color: var(--text); font: 15px/1.53 system-ui, sans-serif; overflow-wrap: anywhere; }
+    main { width: min(72rem, 100%); margin: auto; padding: 2.4rem clamp(1rem, 4vw, 3rem) 4rem; }
+    p, ul, ol { max-width: 70ch; }
+    h1, h2, h3, p { margin: 0 0 .65rem; }
+    h1 { font-size: clamp(2rem, 5.2vw, 4rem); line-height: 1.04; letter-spacing: -.05em; max-width: 19ch; }
+    h2 { font-size: clamp(1.45rem, 3vw, 2rem); line-height: 1.17; }
+    h3 { font-size: 1.05rem; }
+    a { color: var(--ink); text-underline-offset: .2em; }
+    :focus-visible { outline: 2px solid #4de6ff; outline-offset: 3px; }
+    section { margin-top: 2.6rem; scroll-margin-top: 1rem; }
+    nav { display: flex; flex-wrap: wrap; gap: .45rem 1.15rem; margin-top: 1.4rem; padding-top: .85rem; border-top: 1px solid var(--rule); font-size: .9rem; }
+    .label { color: #b9ffc9; font: 13px/1.3 ui-monospace, monospace; }
+    .muted, caption { color: var(--muted); }
+    .verdict { border-left: 3px solid #439765; background: var(--panel); padding: .7rem .85rem; margin: .95rem 0 0; }
+    .cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .9rem 1.4rem; margin: .9rem 0; }
+    .note { border-top: 1px solid var(--rule); padding-top: .65rem; }
+    :is(ul, ol) { margin: .4rem 0 .8rem; padding-left: 1.4rem; }
+    li + li { margin-top: .5rem; }
+    table { width: 100%; max-width: 54rem; table-layout: fixed; border-collapse: collapse; margin: .85rem 0; font-variant-numeric: tabular-nums; }
+    caption { text-align: left; padding-bottom: .45rem; }
+    th, td { border-top: 1px solid var(--rule); padding: .45rem .5rem; text-align: left; vertical-align: top; }
+    th { color: var(--ink); }
+    code { color: var(--ink); font: .9em/1.4 ui-monospace, monospace; }
+    @media (max-width: 43rem) {
+      .cols { grid-template-columns: minmax(0, 1fr); }
+      table { font-size: .875rem; }
+      th, td { padding: .4rem .23rem; }
+      #repair table:first-of-type th:first-child { width: 34%; }
+      #industrial th:last-child { width: 30%; }
+      #industrial td:last-child { white-space: nowrap; }
+      #candidate th:first-child { width: 35%; }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <p class="label">NOVA PROTOCOL / RESEARCH #930</p>
+    <h1>Starter repairs and repeat ore sales</h1>
+    <p class="muted">Can the approved supply direction keep a starter repair basket within reach without crowding out repeat player sales? Compare the shipped baseline with the #929 offline model. No gameplay or balance change.</p>
+    <p class="verdict"><strong>Disposition: close the research without tuning.</strong> Opening stock passed the sampled repair cases. The models expose failure modes but do not measure recovery or justify a reserve, delivery cap, or restock rate.</p>
+    <nav aria-label="Report sections">
+      <a href="#repair">Repair baseline</a>
+      <a href="#industrial">Industrial control</a>
+      <a href="#candidate">Candidate model</a>
+      <a href="#next">Next measurements</a>
+      <a href="#sources">Evidence</a>
+    </nav>
+  </header>
+
+  <section id="repair" aria-labelledby="repair-title">
+    <p class="label">RUNTIME EVIDENCE / MEASURED</p>
+    <h2 id="repair-title">Four purchases, two starting docks</h2>
+    <p>Military and Pirate used the same staged damage rule within each world seed (6 and 42; harness RNG 7). The fixture spent the original 10 Hull Plates and 3 Repair Kits through the live repair systems, then reduced four live plates from 60 to 34 HP each. No sections were lost; Military kept 3 enabled drives and Pirate kept 4. One plate repaired one section and one kit cleared the remaining 78 HP. That is a smallest mixed basket, not the only two-item repair.</p>
+    <table>
+      <caption>Measured at the starting dock. Quotes are Hull Plate + Repair Kit, in credits. Each row represents two matching role runs.</caption>
+      <thead><tr><th scope="col">Seed / dock</th><th scope="col">Full basket in stock</th><th scope="col">Shown ask</th><th scope="col">Paid</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">6 / Garsol</th><td>Yes: 23 plates, 10 kits</td><td>25 + 82 = 107</td><td>26 + 88 = 114</td></tr>
+        <tr><th scope="row">42 / Belquelpra</th><td>Yes: 20 plates, 8 kits</td><td>27 + 95 = 122</td><td>28 + 104 = 132</td></tr>
+      </tbody>
+    </table>
+    <div class="cols">
+      <div class="note"><h3>Availability</h3><p>One reachable public station had both items immediately in each run. Stock wait was 0 s; plate and kit counts did not change during the 90 play-second watch. Travel to the already-connected dock was 0 s. No alternate public market was loaded and no flight was measured.</p></div>
+      <div class="note"><h3>Affordability</h3><p>Both roles could pay. Each started with 1,800 cr and ended at 1,686 cr (seed 6) or 1,668 cr (seed 42) after buying the basket at watch end. The <a href="../../crates/nova_interface/src/inventory/act.rs#L921">market display</a> quotes current stock; the <a href="../../crates/nova_gameplay/src/market.rs#L355">bulk buy</a> uses post-removal stock per unit.</p></div>
+    </div>
+    <table>
+      <caption>Measured ore stock at each public market and loaded ore rocks within 18 km.</caption>
+      <thead><tr><th scope="col">Ore</th><th scope="col">Garsol<br>stock / rocks</th><th scope="col">Belquelpra<br>stock / rocks</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Stone Ore</th><td>9 / 1</td><td>5 / 4</td></tr>
+        <tr><th scope="row">Iron Ore</th><td>10 / 2</td><td>9 / 2</td></tr>
+        <tr><th scope="row">Water Ice</th><td>11 / 5</td><td><strong>5 / 0</strong></td></tr>
+        <tr><th scope="row">Carbon Ore</th><td>5 / 5</td><td>4 / 6</td></tr>
+      </tbody>
+    </table>
+    <p><strong>Local source gap:</strong> At seed 42 the live census and a generator check of the 12 cells covering the mining radius agreed: no Water Ice rock in reach. The nearest loaded one was 36,327.484 m away. Water Ice feeds Water, Ceramic and Panel in the Repair Kit chain. Iron Ore feeds Hull Plates via Iron Plate. The station still had 5 Water Ice and both finished goods. Neither the stock's origin nor world-wide ore absence was established.</p>
+  </section>
+
+  <section id="industrial" aria-labelledby="industrial-title">
+    <p class="label">RUNTIME EVIDENCE / STAGED LOADS</p>
+    <h2 id="industrial-title">Three docked sales fit at Garsol</h2>
+    <p>Seed 6. The fixture supplied each full hold of 175 Stone Ore (1,750,000 g). Actual trades took place at 0, 60 and 120 play seconds from the first sale. All 525 units sold; none stayed aboard. This measures a loaded market, not mining pace or trip flight time.</p>
+    <table>
+      <caption>Current control: receipts and measured station balances after each sale. Opening station: 10,285 cr and 7,149,400 g free.</caption>
+      <thead><tr><th scope="col">Play s</th><th scope="col">Paid (cr)</th><th scope="col">Station cr</th><th scope="col">Free mass (g)</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">0</th><td>176</td><td>10,109</td><td>5,399,400</td></tr>
+        <tr><th scope="row">60</th><td>175</td><td>9,934</td><td>3,649,400</td></tr>
+        <tr><th scope="row">120</th><td>175</td><td>9,759</td><td>1,899,400</td></tr>
+      </tbody>
+    </table>
+    <p>Player credit went from 2,200 to 2,726 cr (+526). The <a href="../20261208-171337/TASK.md#outcome">prior seed-6 study</a> reported 350/175/0 cr (<code>NoRoom</code>) in its reference and 350/175/175 cr under its cap, with 500 Water Ice left on its docked miner. The exact route, cadence, load and station ledger were not recovered. The new control did not replicate that failure or validate the old cap.</p>
+  </section>
+
+  <section id="candidate" aria-labelledby="candidate-title">
+    <p class="label">OFFLINE MODEL / COUNTERFACTUAL FIXTURES</p>
+    <h2 id="candidate-title">What the candidate can and cannot cover</h2>
+    <p>The replay adds no unobserved visits. It matches the two opening basket prices and availability, and the Industrial receipts, cash and free room. It is not a simulation of the shipped fleet. Separate depleted overlays remove the finished repairs, preserve the damage and ore stock, and assume no alternative seller or arriving trader. No full basket returns by 90 s at either seed. The seed-42 Water Ice gap is measured; the seed-6 omission of local Iron Ore is synthetic. The overlays use a 1,800 s recovery parameter. The separate mechanism stress uses 300 s, a frozen interval [41, 71) s and fixed docking opportunities. These are fixture settings, not measured rates or flight times.</p>
+    <table>
+      <caption>Synthetic repair stress: same basket and 1,800 cr, but assumed depletion, a 25 s nominal dock route, no local Iron Ore and a 260 s window.</caption>
+      <thead><tr><th scope="col">Model arm</th><th scope="col">Result at one reachable station</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">No policy / mining only</th><td>Neither arm supplies a full basket. In the mining arm, incoming cargo reduces the next planned load; mined ore is not a repair item.</td></tr>
+        <tr><th scope="row">Trader exchange only</th><td>No full basket. At a modeled dock at 100 s, trade one Kit for 14 surplus Carbon Ore (100 vs 98 cr reference value). Protected stock is not exported.</td></tr>
+        <tr><th scope="row">Ordinary backstop only</th><td>No full basket. The separate additive restock supplies a Plate at 181 s in this fixture. This is not the shipped thaw rule.</td></tr>
+        <tr><th scope="row">Full candidate</th><td>Full basket at 181 s: 156 s after nominal earliest dock. Modeled 73 + 260 = 333 cr, affordable at 1,800 cr. Removing exchange or restock prevents success in the window.</td></tr>
+      </tbody>
+    </table>
+    <ul>
+      <li><strong>Surplus is separate:</strong> The assumed 80 Water Ice hand-in accepts 10; the worker holds 70 clear of the port. No buyer means retry without dumping or mining again. With a buyer, 70 sell at its modeled dock at 110 s. The modeled trader opportunity at 50 s cannot settle while home is unloaded; pending legs resume after thaw.</li>
+      <li><strong>Stock is not access or credit:</strong> Partial stock at separate stations and a full basket at an unreachable station do not count. A separate low-credit case has one full basket at 193 cr but only 100 cr to spend.</li>
+      <li><strong>Repeat-sale trade-off:</strong> Insert a preassigned 500 Water Ice load at 30 s into the measured Industrial cadence and assume station demand. Reserving one player-load footprint blocks sale three (9,400 g free, 175 Stone Ore still aboard, 136 Ice held by the miner). Reserving two fits sale three but leaves 311 Ice with the miner, with no modeled buyer. These inputs expose a trade-off; they are not reserve recommendations.</li>
+    </ul>
+  </section>
+
+  <section id="next" aria-labelledby="next-title">
+    <h2 id="next-title">Two bounded follow-ups before tuning</h2>
+    <ol>
+      <li><strong>Measure one depleted repair route.</strong> Use the seed-42 basket and credit baseline. Start the intact damaged ship undocked on a fixed route to Belquelpra. Remove only finished repair supply in a disclosed fixture. Measure dock time, first full-basket time and executed cost. For the same opening stock, compare a loaded watch with a matched leave/thaw watch. Record actor, arrival, item and amount for each change. Keep route failure and stock timeout separate.</li>
+      <li><strong>Measure one real three-trip Industrial route near the capacity limit.</strong> Match ore, hold, route and observed cadence within the comparison. Keep one opening ledger that can show a third-sale refusal. Capture cash, stock, free mass, credits and unsold units at each sale; log NPC arrival, remaining ore and port clearance separately. Use the measured cadence and ledgers to constrain the next model, not to choose a cap from one run.</li>
+    </ol>
+    <p>These are unrun measurements, not implementation authorization. The current evidence does not establish typical supply, recovery after depletion, flight from combat, or a safe sustained turnover rate.</p>
+  </section>
+
+  <section id="sources" aria-labelledby="sources-title">
+    <h2 id="sources-title">Evidence and source checks</h2>
+    <ul>
+      <li><a href="MEASURE-929.md">MEASURE-929.md</a>: exact runs, stock and quote tables, model cases and hashed archive index. Runtime baseline <code>1c00fdf149ae91d7107b8948bd85fbed7e5878b3</code>. Raw traces and model inputs are local to <code>probe-runs/research-929/</code>; this page does not load them.</li>
+      <li>Source evidence: <a href="../../crates/nova_world_base/src/start.rs#L143-L168">seeded start selection</a>, <a href="../../assets/base/repairs/base.nova#L1-L11">repair rules</a>, <a href="../../crates/nova_world_base/src/clusters.rs#L187-L194">ore reach</a>, and <a href="../../assets/base/recipes/base.nova#L21-L41">Water and Ceramic</a>, <a href="../../assets/base/recipes/base.nova#L84-L93">Panel</a>, <a href="../../assets/base/recipes/base.nova#L161-L169">Hull Plate</a> and <a href="../../assets/base/recipes/base.nova#L182-L191">Repair Kit</a> recipes.</li>
+      <li>Shipped mechanisms: <a href="../../crates/nova_world_base/src/station_fleet.rs#L1011-L1039">hand-in can wait docked</a>, <a href="../../crates/nova_world_base/src/station_visits.rs#L570-L600">visitor docking executes credit trades</a>, and <a href="../../crates/nova_world_base/src/economy.rs#L41-L110">ordinary recovery on thaw</a>. Candidate diversion, barter and the loaded-time backstop are fixtures, not observed changes to these rules.</li>
+    </ul>
+    <p class="muted">All results and limitations are readable offline without scripts or sidecar files. Citation links resolve from the repository copy; they are optional for reading the comparison.</p>
+  </section>
+</main>
+</body>
+</html>

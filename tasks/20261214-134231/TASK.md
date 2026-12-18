@@ -1,6 +1,6 @@
 # Study NPC ore deliveries and starter repair supply
 
-- STATUS: OPEN
+- STATUS: CLOSED
 - PRIORITY: 65
 - TAGS: v0.19.0
 
@@ -26,3 +26,11 @@ Research and design only. Establish a matched baseline and model the approved di
 ## Done when
 
 A reviewable report gives the matched baseline, candidate results and limits, and recommends measured reserve sizes, delivery caps and tuning ranges or explains why the evidence is insufficient. No implementation is authorized by this task.
+
+## Outcome
+
+Research complete. See the [comparative report](REPORT-930.html) and the [measurement handoff](MEASURE-929.md). Both matched starter pairs could buy the full basket at their starting docks; seed 42 had no mineable Water Ice in range. The staged Industrial control accepted all three loads and did not reproduce the prior capacity failure. The separate model shows trade, restock and retained-cargo counterexamples; it does not establish a recovery rate or a safe capacity limit.
+
+No reserve size, delivery cap, or tuning range is recommended. Before tuning, measure one depleted repair route with matched active and thaw watches, then one real near-capacity three-trip ore route. These are unrun follow-ups, not implementation authorization.
+
+Verified the arithmetic against the raw run logs and model arms, checked report citations, and inspected standalone Chromium renders at 1,440 and 320 CSS px with scripts disabled, no external requests and no horizontal overflow. Browser evidence is local to `probe-runs/research-930/`. No new game runs or balance changes.
