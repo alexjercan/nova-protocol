@@ -20,10 +20,10 @@ pub mod prelude {
     pub use super::{
         craft_batches_max, plan_craft, plan_craft_preview, plan_craft_short,
         plan_recipe_requirements, recipe_faults, recipe_making, recipe_output_faults,
-        recipe_shape_faults, recipe_value_faults, ship_recipes, CraftInputSource, CraftModeType,
-        CraftOffer, CraftPlan, CraftPlanStep, CraftRefusalType, CraftSpeed, CraftStationAt,
-        CraftStocks, CraftTake, CraftTiming, GameRecipes, RecipeDesign, RecipeDesignId,
-        RecipeOutput, RecipeRequirements, CRAFT_BATCHES_MAX,
+        recipe_shape_faults, recipe_value_faults, ship_recipes, CraftBatchTerms, CraftInputSource,
+        CraftModeType, CraftOffer, CraftPlan, CraftPlanStep, CraftRefusalType, CraftSpeed,
+        CraftStationAt, CraftStocks, CraftTake, CraftTiming, GameRecipes, RecipeDesign,
+        RecipeDesignId, RecipeOutput, RecipeRequirements, CRAFT_BATCHES_MAX,
     };
 }
 
@@ -550,12 +550,54 @@ pub struct CraftStocks {
     pub own_cr: u32,
 }
 
+/// What one batch of a craft step takes and makes, as the plan read it from
+/// the recipe at Craft. A queued step keeps it when content later changes
+/// the recipe.
+#[derive(Clone, Debug, PartialEq, Eq, Reflect)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
+pub struct CraftBatchTerms {
+    /// The units of each input one batch takes, each above zero.
+    pub inputs: BTreeMap<ItemDesignId, u32>,
+    /// The item one batch makes.
+    pub output: ItemDesignId,
+    /// The units of [`output`](Self::output) one batch makes, above zero.
+    pub count: u32,
+}
+
+impl CraftBatchTerms {
+    /// The current terms of item recipe `recipe`.
+    ///
+    /// # Panics
+    ///
+    /// On a section recipe: a craft plans item recipes only.
+    pub fn of(recipe: &RecipeDesign) -> Self {
+        let (output, count) = recipe.item_output().unwrap_or_else(|| {
+            panic!(
+                "craft queue: section recipe '{}' has no batch terms",
+                recipe.id
+            )
+        });
+        let mut inputs = BTreeMap::new();
+        for (item, units) in &recipe.inputs {
+            *inputs.entry(item.clone()).or_insert(0) += units;
+        }
+        Self {
+            inputs,
+            output: output.clone(),
+            count,
+        }
+    }
+}
+
 /// One step a craft queues: `batches` batches of `recipe`, the only step of
 /// that recipe in the chain.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CraftPlanStep {
     /// The recipe.
     pub recipe: RecipeDesignId,
+    /// What each batch takes and makes: the recipe's terms at plan time.
+    pub terms: CraftBatchTerms,
     /// How it runs.
     pub mode: CraftModeType,
     /// Batches, above zero: what every step it feeds takes, summed.
@@ -879,24 +921,24 @@ impl CraftPlanner<'_> {
 ///
 /// When the recipes feed each other in a loop: [`CraftPlanner::source`]
 /// crafts no maker its taker already feeds.
-fn merge_steps(sourced: &[SourcedStep]) -> Vec<CraftPlanStep> {
-    let mut recipes: Vec<&RecipeDesignId> = Vec::new();
+fn merge_steps(recipes: &GameRecipes, sourced: &[SourcedStep]) -> Vec<CraftPlanStep> {
+    let mut ids: Vec<&RecipeDesignId> = Vec::new();
     let group: Vec<usize> = sourced
         .iter()
         .map(|step| {
-            recipes
-                .iter()
+            ids.iter()
                 .position(|recipe| **recipe == step.recipe)
                 .unwrap_or_else(|| {
-                    recipes.push(&step.recipe);
-                    recipes.len() - 1
+                    ids.push(&step.recipe);
+                    ids.len() - 1
                 })
         })
         .collect();
-    let mut merged: Vec<CraftPlanStep> = recipes
+    let mut merged: Vec<CraftPlanStep> = ids
         .iter()
         .map(|recipe| CraftPlanStep {
             recipe: (*recipe).clone(),
+            terms: CraftBatchTerms::of(recipes.design(recipe)),
             mode: CraftModeType::Station,
             batches: 0,
             feeds: BTreeMap::new(),
@@ -1112,7 +1154,7 @@ fn plan_chain(
     for ((recipe, batches), mode) in asks.iter().zip(modes) {
         planner.step(recipe, mode, *batches, preview.as_deref_mut())?;
     }
-    let steps = merge_steps(&planner.steps);
+    let steps = merge_steps(recipes, &planner.steps);
     if steps.iter().any(|step| step.batches > CRAFT_BATCHES_MAX) {
         return Err(CraftRefusalType::BadBatches);
     }

@@ -718,10 +718,10 @@ fn shown_recipes<'a>(
     shown
 }
 
-/// The output's name, with the count one batch makes past one.
-fn makes_name(recipe: &RecipeDesign, items: &GameItems) -> String {
-    let name = &items.design(recipe.output_item()).name;
-    match recipe.output_count() {
+/// The name of `output`, with the `count` one batch makes past one.
+fn makes_name(output: &ItemDesignId, count: u32, items: &GameItems) -> String {
+    let name = &items.design(output).name;
+    match count {
         1 => name.clone(),
         count => format!("{name} x{count}"),
     }
@@ -1038,21 +1038,14 @@ fn hold_after_g(
 }
 
 /// The grams of output the steps of `queue` still owe the hold: each
-/// step's unmade batches past what it owes the steps it feeds.
-pub(crate) fn queue_pending_g(
-    queue: &ShipCraftQueue,
-    recipes: &GameRecipes,
-    items: &GameItems,
-) -> u64 {
+/// step's unmade batches under its accepted terms past what it owes the
+/// steps it feeds.
+pub(crate) fn queue_pending_g(queue: &ShipCraftQueue, items: &GameItems) -> u64 {
     queue.steps.iter().fold(0_u64, |pending, step| {
-        let recipe = recipes.design(&step.recipe);
-        let left = recipe
-            .output_count()
-            .saturating_mul(step.queued.saturating_sub(step.done));
         pending.saturating_add(
             items
-                .design(recipe.output_item())
-                .stack_mass_g(left.saturating_sub(step.owed())),
+                .design(&step.terms.output)
+                .stack_mass_g(step.unowed_output()),
         )
     })
 }
@@ -1203,23 +1196,12 @@ pub(crate) fn craft_most(
 /// makes it, its unmade output past what it owes the steps it feeds. The
 /// queue's own estimate, the one [`queue_pending_g`] weighs; a later craft
 /// may still take them.
-pub(crate) fn queue_output_units(
-    queue: &ShipCraftQueue,
-    recipes: &GameRecipes,
-    item: &ItemDesignId,
-) -> u32 {
+pub(crate) fn queue_output_units(queue: &ShipCraftQueue, item: &ItemDesignId) -> u32 {
     queue
         .steps
         .iter()
-        .filter_map(|step| {
-            let recipe = recipes.design(&step.recipe);
-            (recipe.output_item() == item).then(|| {
-                recipe
-                    .output_count()
-                    .saturating_mul(step.queued.saturating_sub(step.done))
-                    .saturating_sub(step.owed())
-            })
-        })
+        .filter(|step| step.terms.output == *item)
+        .map(CraftQueueStep::unowed_output)
         .fold(0, u32::saturating_add)
 }
 
@@ -1282,7 +1264,7 @@ pub(crate) fn parts_build<'r>(
             offer.stock = offer.stock.saturating_sub(from_stock);
         }
         let short = count - from_own - from_storage - from_stock;
-        let pending = queue.map_or(0, |queue| queue_output_units(queue, recipes, item));
+        let pending = queue.map_or(0, |queue| queue_output_units(queue, item));
         let build = short.saturating_sub(pending);
         if build == 0 {
             continue;
@@ -1922,8 +1904,8 @@ pub(crate) fn queue_view(
             });
             StepView {
                 id: step.id,
-                name: makes_name(recipe, items),
-                category: items.design(recipe.output_item()).category,
+                name: makes_name(&step.terms.output, step.terms.count, items),
+                category: items.design(&step.terms.output).category,
                 depth,
                 done: step.done,
                 queued: step.queued,
@@ -2584,7 +2566,7 @@ pub(crate) fn update_craft_view(
         descending: runtime.descending,
     };
     let player_queue = q_player.get(site.ship).ok().and_then(|(_, queue, _)| queue);
-    let pending_g = player_queue.map_or(0, |queue| queue_pending_g(queue, recipes, items));
+    let pending_g = player_queue.map_or(0, |queue| queue_pending_g(queue, items));
     runtime.most.observe(CraftMostKey {
         recipes_changed,
         items_changed,
@@ -2888,7 +2870,7 @@ fn start_craft(
         return;
     };
     let queue = q_player.get(site.ship).ok().and_then(|(_, queue, _)| queue);
-    let pending_g = queue.map_or(0, |queue| queue_pending_g(queue, recipes, items));
+    let pending_g = queue.map_or(0, |queue| queue_pending_g(queue, items));
     let batches = match batches {
         Some(batches) => {
             craft_fits(recipes, design, items, site, pending_g, batches).then_some(batches)
@@ -3018,8 +3000,7 @@ impl CraftStartOps<'_, '_> {
                     .get(recipe)
                     .ok_or_else(|| format!("unknown recipe '{recipe}'"))?;
                 let queue = q_player.get(site.ship).ok().and_then(|(_, queue, _)| queue);
-                let pending_g =
-                    queue.map_or(0, |queue| queue_pending_g(queue, recipes, ships.items()));
+                let pending_g = queue.map_or(0, |queue| queue_pending_g(queue, ships.items()));
                 // The one plan the command reads: the hold check and the
                 // queue below take this plan, as `craft_fits` would.
                 match plan_craft(recipes, &[(recipe, *batches)], &site.stocks) {
@@ -3051,8 +3032,7 @@ impl CraftStartOps<'_, '_> {
                     return Ok(false);
                 }
                 let queue = q_player.get(site.ship).ok().and_then(|(_, queue, _)| queue);
-                let pending_g =
-                    queue.map_or(0, |queue| queue_pending_g(queue, recipes, ships.items()));
+                let pending_g = queue.map_or(0, |queue| queue_pending_g(queue, ships.items()));
                 build
                     .plan(recipes, ships.items(), &site, pending_g)
                     .map_err(|refusal| format!("the parts of {prototype} refused: {refusal:?}"))

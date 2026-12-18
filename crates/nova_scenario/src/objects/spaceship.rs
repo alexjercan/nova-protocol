@@ -828,8 +828,10 @@ struct FrozenRcs {
 
 impl FrozenShip {
     /// Every item id the ship names: its hold's stacks, its salvage pool,
-    /// what each surviving section holds (see [`FrozenSection::item_ids`])
-    /// and its market's targets, which the thaw restock and pricing look up.
+    /// what each surviving section holds (see [`FrozenSection::item_ids`]),
+    /// its craft queue's accepted terms and held inputs
+    /// ([`ShipCraftQueue::item_ids`]), which its tick adds to the hold, and
+    /// its market's targets, which the thaw restock and pricing look up.
     pub fn item_ids(&self) -> impl Iterator<Item = &ItemDesignId> {
         self.state
             .inventory
@@ -841,6 +843,11 @@ impl FrozenShip {
                     .sections
                     .values()
                     .flat_map(FrozenSection::item_ids),
+            )
+            .chain(
+                self.craft_queue()
+                    .into_iter()
+                    .flat_map(ShipCraftQueue::item_ids),
             )
             .chain(self.market.iter().flat_map(|market| market.target.keys()))
     }
@@ -1794,8 +1801,8 @@ fn drop_design_section(
 ///
 /// On a root with no authored design, or a section that is live or not in the
 /// design: the pane removes only a lost section of the player's ship. With a
-/// pending rebuild job and no hold, item catalog or recipe catalog: a rebuild
-/// job starts only on a ship with a hold, after both catalogs load.
+/// pending rebuild job and no hold or item catalog: a rebuild job starts
+/// only on a ship with a hold, after the item catalog loads.
 #[expect(
     clippy::type_complexity,
     reason = "the root's design, controller, magazine, pool, jobs, hold and queue in one query"
@@ -1805,7 +1812,6 @@ fn remove_lost_design_section(
     mut commands: Commands,
     game_designs: Res<GameShipDesigns>,
     items: Option<Res<GameItems>>,
-    recipes: Option<Res<GameRecipes>>,
     mut q_ship: Query<
         (
             &SpaceshipDesign,
@@ -1854,16 +1860,8 @@ fn remove_lost_design_section(
     });
     if let Some(mut jobs) = pending {
         let items = items.expect("a rebuild job starts after the item catalog loads");
-        let recipes = recipes.expect("a rebuild job starts after the recipe catalog loads");
         let mut hold = hold.expect("a rebuild job starts on a ship with a hold");
-        match plan_rebuild_cancel(
-            &jobs,
-            &request.section,
-            &hold,
-            queue.as_deref(),
-            &items,
-            &recipes,
-        ) {
+        match plan_rebuild_cancel(&jobs, &request.section, &hold, queue.as_deref(), &items) {
             Ok(cancel) => {
                 let had_queue = queue.is_some();
                 let empty = cancel.apply(&mut jobs, &mut hold, queue.as_deref_mut(), &items);
@@ -2988,6 +2986,7 @@ mod tests {
         const PLATE_REPAIR_SECS: f32 = 4.0;
 
         use bevy::{ecs::message::Messages, time::TimeUpdateStrategy};
+        use nova_gameplay::prelude::CraftBatchTerms;
 
         let mut app = App::new();
         app.add_plugins(MinimalPlugins);
@@ -3115,6 +3114,7 @@ mod tests {
                 id: 4,
                 recipe: recipe.id.clone(),
                 mode: CraftModeType::Ship,
+                terms: CraftBatchTerms::of(&recipe),
                 queued: 2,
                 done: 1,
                 elapsed_secs: recipe.batch_secs() - PLATE_REPAIR_SECS,

@@ -330,6 +330,7 @@ fn fixture_queue(recipe: &str, queued: u32) -> nova_ship::prelude::ShipCraftQueu
             } else {
                 nova_gameplay::prelude::CraftModeType::Ship
             },
+            terms: nova_gameplay::prelude::CraftBatchTerms::of(recipes().design(&recipe.into())),
             queued,
             done: 0,
             elapsed_secs: 0.0,
@@ -2315,6 +2316,9 @@ fn a_craft_queue_round_trips_a_save_and_a_station_step_finishes_after_load() {
     saved_job.push(
         &[nova_gameplay::prelude::CraftPlanStep {
             recipe: FIXTURE_RECIPE.into(),
+            terms: nova_gameplay::prelude::CraftBatchTerms::of(
+                recipes().design(&FIXTURE_RECIPE.into()),
+            ),
             mode: nova_gameplay::prelude::CraftModeType::Ship,
             batches: 1,
             feeds: Default::default(),
@@ -7169,8 +7173,9 @@ fn a_saved_station_pdc_reserve_opens_as_it_froze_and_a_malformed_one_is_refused(
 /// past its batch count, over the batch cap or holding too little input,
 /// refuses the load, naming the ship and the fault, rather than drop the
 /// job. So does a free ship step of a recipe whose node the saved player
-/// research does not hold. A recipe the catalog lacks, and a section the
-/// loaded catalog design lacks, refuse as a missing recipe or design
+/// research does not hold. A recipe the catalog lacks, an item a step's
+/// accepted terms name that the catalog lacks, and a section the loaded
+/// catalog design lacks, refuse as a missing recipe, item or design
 /// section by holder, in preview and open alike, with the save left as
 /// written; a section an inline design lacks stays unreadable.
 #[test]
@@ -7332,6 +7337,19 @@ fn a_saved_job_on_a_section_the_design_lacks_or_of_an_unknown_recipe_is_refused_
                 SavedReferenceType::Recipe,
                 "base/refine",
                 "craft step 0 of the player ship 'player'",
+            ),
+        ),
+        (
+            player_on(
+                false,
+                false,
+                None,
+                queue_with(&|step| step.terms.output = "base/Gone".into()),
+            ),
+            missing(
+                SavedReferenceType::Item,
+                "base/Gone",
+                "the player ship 'player'",
             ),
         ),
         (

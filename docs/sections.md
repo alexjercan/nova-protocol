@@ -289,7 +289,12 @@ Production (`make_fault` and the Production rows) passes it as the grant. Each s
 `Ship` step whose recipe leaves `ship_recipes` waits, and Load refuses one,
 while a `Station` step of a recipe the player now holds still waits for a
 station), one step per recipe in the chain, child steps
-first; the queue holds any number of steps. `advance_ship_craft_queues` (`CraftJobSystems`, after
+first; the queue holds any number of steps. Each step keeps
+`CraftQueueStep::terms`, the per-batch inputs and output the plan read from
+the recipe at Craft. Every batch of that step takes and pays those terms,
+also after content changes the recipe; a new step takes the current recipe.
+The batch duration is always the recipe's current one.
+`advance_ship_craft_queues` (`CraftJobSystems`, after
 `RepairJobSystems`, `Update`) runs only the front step on `Time<Virtual>`,
 so the TAB interface holds it. `CraftSpeed` reads the player's held research
 in either mode. It compounds `CraftTime` with `AmmoTime` only for Ammo outputs.

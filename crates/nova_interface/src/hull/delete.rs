@@ -227,15 +227,14 @@ pub(crate) fn lost_remove_reason(refusal: LostSectionRemoveRefusalType) -> Strin
 ///
 /// # Panics
 ///
-/// With a pending rebuild job and no item or recipe catalog: a rebuild job
-/// starts only after both load.
+/// With a pending rebuild job and no item catalog: a rebuild job starts
+/// only after it loads.
 pub(crate) fn lost_remove_cancel_refusal(
     section: &str,
     jobs: Option<&ShipRepairJobs>,
     hold: &ShipInventory,
     queue: Option<&ShipCraftQueue>,
     items: Option<&GameItems>,
-    recipes: Option<&GameRecipes>,
 ) -> Option<RebuildCancelRefusal> {
     let jobs = jobs.filter(|jobs| {
         jobs.0
@@ -243,8 +242,7 @@ pub(crate) fn lost_remove_cancel_refusal(
             .any(|job| job.section == section && matches!(job.work, RepairWorkType::Rebuild { .. }))
     })?;
     let items = items.expect("a rebuild job starts after the item catalog loads");
-    let recipes = recipes.expect("a rebuild job starts after the recipe catalog loads");
-    plan_rebuild_cancel(jobs, section, hold, queue, items, recipes).err()
+    plan_rebuild_cancel(jobs, section, hold, queue, items).err()
 }
 
 /// The one word for an add that would leave the ship with the post-build
@@ -574,7 +572,7 @@ pub(crate) fn apply_hull_lost_remove_commands(
     mut runtime: ResMut<HullRuntime>,
     mut commands: Commands,
     site: StationSite,
-    (items, recipes): (Option<Res<GameItems>>, Option<Res<GameRecipes>>),
+    items: Option<Res<GameItems>>,
     q_player: Query<
         (
             Option<&ShipRescueCall>,
@@ -605,14 +603,7 @@ pub(crate) fn apply_hull_lost_remove_commands(
             continue;
         }
         let cancel = hold.and_then(|hold| {
-            lost_remove_cancel_refusal(
-                section,
-                jobs,
-                hold,
-                queue,
-                items.as_deref(),
-                recipes.as_deref(),
-            )
+            lost_remove_cancel_refusal(section, jobs, hold, queue, items.as_deref())
         });
         if let Some(refusal) = resolved.lost_remove_refusal(call, cancel, section) {
             info!("lost remove: '{section}' stays: {refusal:?}");

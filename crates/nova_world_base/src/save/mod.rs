@@ -2048,7 +2048,8 @@ fn missing_design_section(
 /// push (every rule of `ShipCraftQueue::faults`: loaded recipes, the entry
 /// and batch caps, a ship-mode step only of a recipe in `aboard`, the ship
 /// recipes the saved player research runs on board, parents after their
-/// children, enough held input, a job label only on a top step) whose labels
+/// children, enough held input for the terms each step accepted at Craft,
+/// not the recipe's current ones, a job label only on a top step) whose labels
 /// each name a saved rebuild job of the ship, a running consumable effect of
 /// a loaded consumable, and finite clocks within their spans.
 /// Only the read path checks: Load runs it on open, so a job naming a

@@ -318,7 +318,7 @@ pub(super) fn card_craft(
     let recipes = &*planner.recipes;
     let items = planner.ships.items();
     let build = parts_build(recipes, parts, (&own, stock, None), queue, &site);
-    let pending_g = queue.map_or(0, |queue| queue_pending_g(queue, recipes, items));
+    let pending_g = queue.map_or(0, |queue| queue_pending_g(queue, items));
     let plan = build
         .wants()
         .then(|| build.plan(recipes, items, &site, pending_g));
@@ -330,7 +330,7 @@ pub(super) fn card_craft(
                 .saturating_sub(own.count(item))
                 .saturating_sub(stock.count(item));
             let queued = queue
-                .map_or(0, |queue| queue_output_units(queue, recipes, item))
+                .map_or(0, |queue| queue_output_units(queue, item))
                 .min(short);
             let craft = if craftable {
                 build.units(item).0.min(short - queued)
@@ -369,10 +369,7 @@ impl CardPlanner<'_, '_> {
                 let short = need
                     .saturating_sub(free.count(item))
                     .saturating_sub(stock.map_or(0, |stock| stock.count(item)));
-                (
-                    item.clone(),
-                    queue_output_units(queue, &self.recipes, item).min(short),
-                )
+                (item.clone(), queue_output_units(queue, item).min(short))
             })
             .collect()
     }
@@ -438,7 +435,7 @@ impl CardPlanner<'_, '_> {
         let recipes = &*self.recipes;
         let mut jobs = repairs.cloned().unwrap_or_default();
         jobs.push(job.clone());
-        let claim = claim_parts(&jobs, hold, queue, recipes, None)
+        let claim = claim_parts(&jobs, hold, queue, None)
             .pop()
             .expect("one claim per job");
         if claim.short.is_empty() {
@@ -454,7 +451,7 @@ impl CardPlanner<'_, '_> {
             return Ok(None);
         }
         let items = self.ships.items();
-        let pending_g = queue.map_or(0, |queue| queue_pending_g(queue, recipes, items));
+        let pending_g = queue.map_or(0, |queue| queue_pending_g(queue, items));
         let plan = build.plan(recipes, items, &site, pending_g)?;
         Ok(Some((site, plan)))
     }
@@ -470,8 +467,7 @@ impl CardPlanner<'_, '_> {
             return BTreeMap::new();
         };
         let (_, hold, ..) = self.ships.ship(ship);
-        let recipes = &*self.recipes;
-        let claim = claim_parts(jobs, hold, Some(queue), recipes, None).swap_remove(index);
+        let claim = claim_parts(jobs, hold, Some(queue), None).swap_remove(index);
         let mut queued = BTreeMap::new();
         for (id, units) in claim.steps {
             let step = queue
@@ -479,9 +475,7 @@ impl CardPlanner<'_, '_> {
                 .iter()
                 .find(|step| step.id == id)
                 .expect("a claim names a step of the queue");
-            *queued
-                .entry(recipes.design(&step.recipe).output_item().clone())
-                .or_insert(0) += units;
+            *queued.entry(step.terms.output.clone()).or_insert(0) += units;
         }
         queued
     }
@@ -1182,11 +1176,7 @@ pub(crate) fn update_hull_panel(
         ),
         With<PlayerSpaceshipMarker>,
     >,
-    (site, items, recipes): (
-        StationSite,
-        Option<Res<GameItems>>,
-        Option<Res<GameRecipes>>,
-    ),
+    (site, items): (StationSite, Option<Res<GameItems>>),
     held: Res<HeldPart>,
 ) {
     if !runtime.active {
@@ -1303,14 +1293,7 @@ pub(crate) fn update_hull_panel(
             still_lost.then(|| {
                 let call = inventory.and_then(|(_, _, call, _)| call);
                 let cancel = inventory.and_then(|(hold, jobs, _, queue)| {
-                    lost_remove_cancel_refusal(
-                        picked,
-                        jobs,
-                        hold,
-                        queue,
-                        items.as_deref(),
-                        recipes.as_deref(),
-                    )
+                    lost_remove_cancel_refusal(picked, jobs, hold, queue, items.as_deref())
                 });
                 resolved.lost_remove_refusal(call, cancel, picked)
             })

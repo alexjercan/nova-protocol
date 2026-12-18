@@ -10,6 +10,12 @@
 //! step on the game clock, so the TAB interface and the pause menu, which
 //! stop `Time<Virtual>`, hold it. A ship flies and fights while it crafts.
 //!
+//! Each step keeps the per-batch inputs and output it accepted at Craft
+//! ([`CraftQueueStep::terms`]). Content that later retunes the recipe does
+//! not change them: every batch of that step takes and makes its accepted
+//! terms, and a new step takes the recipe's current terms. The batch
+//! duration is the recipe's current one.
+//!
 //! At each batch end the front step takes one batch from its held inputs,
 //! gives the steps it feeds the units it owes them, the earliest queued
 //! first ([`CraftQueueStep::feeds`]), and adds the rest of the output to
@@ -41,10 +47,10 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use bevy::{ecs::system::SystemParam, prelude::*};
 use nova_gameplay::prelude::{
-    ship_recipes, CraftModeType, CraftPlanStep, CraftSpeed, CraftStationAt, DerelictShipMarker,
-    GameItems, GameRecipes, GameResearchTree, ItemDesignId, OwnedStationMarker, PlayerResearch,
-    RecipeDesign, RecipeDesignId, ShipInventory, SpaceshipRootMarker, StationMarker,
-    StationResearch, CRAFT_BATCHES_MAX,
+    ship_recipes, CraftBatchTerms, CraftModeType, CraftPlanStep, CraftSpeed, CraftStationAt,
+    DerelictShipMarker, GameItems, GameRecipes, GameResearchTree, ItemDesignId, OwnedStationMarker,
+    PlayerResearch, RecipeDesign, RecipeDesignId, ShipInventory, SpaceshipRootMarker,
+    StationMarker, StationResearch, CRAFT_BATCHES_MAX,
 };
 
 use super::prelude::{DockedShip, DockingConnection};
@@ -95,6 +101,8 @@ pub struct CraftQueueStep {
     pub recipe: RecipeDesignId,
     /// How it runs: the mode the craft picked, and paid for.
     pub mode: CraftModeType,
+    /// What each of its batches takes and makes, accepted at Craft.
+    pub terms: CraftBatchTerms,
     /// Batches asked for, above zero.
     pub queued: u32,
     /// Batches finished, below `queued` while the step is queued.
@@ -148,15 +156,14 @@ impl CraftQueueStep {
         self.feeds.values().sum()
     }
 
-    /// Units of the output its unfinished batches add to the hold: what
-    /// they make less what the step owes the steps it feeds.
-    ///
-    /// # Panics
-    ///
-    /// When `recipes` lacks the step's recipe.
-    pub fn unowed_output(&self, recipes: &GameRecipes) -> u32 {
-        let made =
-            recipes.design(&self.recipe).output_count() * self.queued.saturating_sub(self.done);
+    /// Units of its output its unfinished batches add to the hold: what
+    /// they make under its accepted terms less what the step owes the steps
+    /// it feeds.
+    pub fn unowed_output(&self) -> u32 {
+        let made = self
+            .terms
+            .count
+            .saturating_mul(self.queued.saturating_sub(self.done));
         made.saturating_sub(self.owed())
     }
 }
@@ -176,8 +183,9 @@ pub struct ShipCraftQueue {
 
 impl ShipCraftQueue {
     /// Push a planned chain behind the queued steps, as
-    /// [`plan_craft`](nova_gameplay::prelude::plan_craft) ordered it. Its
-    /// top steps carry the label `job` ([`CraftQueueStep::job`]).
+    /// [`plan_craft`](nova_gameplay::prelude::plan_craft) ordered it. Each
+    /// step keeps the terms the plan accepted ([`CraftQueueStep::terms`]).
+    /// Its top steps carry the label `job` ([`CraftQueueStep::job`]).
     ///
     /// # Panics
     ///
@@ -201,6 +209,7 @@ impl ShipCraftQueue {
                 id: base + index as u32,
                 recipe: step.recipe.clone(),
                 mode: step.mode,
+                terms: step.terms.clone(),
                 queued: step.batches,
                 done: 0,
                 elapsed_secs: 0.0,
@@ -267,18 +276,32 @@ impl ShipCraftQueue {
             .sum()
     }
 
+    /// Every item id the queue names: each step's accepted terms and held
+    /// inputs. A save checks them against the loaded item catalog.
+    pub fn item_ids(&self) -> impl Iterator<Item = &ItemDesignId> {
+        self.steps.iter().flat_map(|step| {
+            step.terms
+                .inputs
+                .keys()
+                .chain(std::iter::once(&step.terms.output))
+                .chain(step.held.keys())
+        })
+    }
+
     /// Every way this queue breaks the rules a craft and the tick keep, for
     /// the save check: a step at least, unique ids below `next_id`, a known
-    /// recipe and batch range per step, a ship-mode step only of a recipe in
-    /// `ship` (the [`ship_recipes`] of the player's research), finite run
-    /// time at or above zero (more than a batch is earned work under a
-    /// lowered duration), every fed
-    /// step queued after the steps that feed it and taking their output,
-    /// held items that are inputs, enough held and owed input for every
-    /// unfinished batch, and a job label only on a top step. A free
-    /// ship-mode step is never read as a paid station step. An unknown
-    /// recipe is [`CraftQueueFault::UnknownRecipe`]; every other rule is
-    /// [`CraftQueueFault::Invalid`].
+    /// item recipe and batch range per step, a ship-mode step only of a
+    /// recipe in `ship` (the [`ship_recipes`] of the player's research),
+    /// finite run time at or above zero (more than a batch is earned work
+    /// under a lowered duration), accepted terms that take and make units
+    /// above zero, every fed step queued after the steps that feed it and
+    /// taking their output, held items that are accepted inputs, enough
+    /// held and owed input for every unfinished batch under its accepted
+    /// terms, and a job label only on a top step. The recipe's current
+    /// inputs and output are not read: a step keeps the terms it accepted.
+    /// A free ship-mode step is never read as a paid station step. An
+    /// unknown recipe is [`CraftQueueFault::UnknownRecipe`]; every other
+    /// rule is [`CraftQueueFault::Invalid`].
     pub fn faults(
         &self,
         recipes: &GameRecipes,
@@ -338,33 +361,28 @@ impl ShipCraftQueue {
                     step.job.as_deref().unwrap_or_default()
                 )));
             }
+            if step.terms.count == 0 || step.terms.inputs.values().any(|units| *units == 0) {
+                faults.push(CraftQueueFault::Invalid(format!(
+                    "craft step {id} accepted a batch that takes or makes 0 units"
+                )));
+            }
+            let output = &step.terms.output;
             for taker in step.feeds.keys() {
                 let later = self.steps[index + 1..].iter().find(|p| p.id == *taker);
-                match later.and_then(|taker| recipes.get(&taker.recipe)) {
-                    Some(taker_recipe)
-                        if taker_recipe
-                            .inputs
-                            .iter()
-                            .any(|(item, _)| item == recipe.output_item()) => {}
-                    _ => faults.push(CraftQueueFault::Invalid(format!(
+                if !later.is_some_and(|taker| taker.terms.inputs.contains_key(output)) {
+                    faults.push(CraftQueueFault::Invalid(format!(
                         "craft step {id} feeds step {taker}, which is not a later step taking \
-                         '{}'",
-                        recipe.output_item()
-                    ))),
+                         '{output}'"
+                    )));
                 }
             }
             let left = step.queued.saturating_sub(step.done);
-            for (item, count) in &recipe.inputs {
+            for (item, count) in &step.terms.inputs {
                 let need = u64::from(*count) * u64::from(left);
                 let owed: u64 = self
                     .steps
                     .iter()
-                    .filter(|child| {
-                        recipes
-                            .get(&child.recipe)
-                            .and_then(RecipeDesign::item_output)
-                            .is_some_and(|(output, _)| output == item)
-                    })
+                    .filter(|child| child.terms.output == *item)
                     .filter_map(|child| child.feeds.get(&id))
                     .map(|units| u64::from(*units))
                     .sum();
@@ -377,10 +395,9 @@ impl ShipCraftQueue {
                 }
             }
             for item in step.held.keys() {
-                if !recipe.inputs.iter().any(|(input, _)| input == item) {
+                if !step.terms.inputs.contains_key(item) {
                     faults.push(CraftQueueFault::Invalid(format!(
-                        "craft step {id} holds '{item}', which recipe '{}' does not take",
-                        step.recipe
+                        "craft step {id} holds '{item}', which its batch does not take"
                     )));
                 }
             }
@@ -605,9 +622,16 @@ pub fn advance_ship_craft_queues(
     }
 }
 
-/// Run the front step for `budget` game seconds. Returns the seconds left
-/// over, and `Some` when the step finished and left the queue: with its
-/// batch count when it was a top step.
+/// Run the front step for `budget` game seconds, each batch `recipe`'s
+/// current duration under the step's accepted terms. Returns the seconds
+/// left over, and `Some` when the step finished and left the queue: with
+/// its batch count when it was a top step.
+///
+/// # Panics
+///
+/// When the step holds less of an accepted input than a batch takes: a
+/// craft takes every input at Craft, and the save check refuses a queue
+/// that holds and is owed less than its batches take.
 fn run_front_step(
     queue: &mut ShipCraftQueue,
     recipe: &RecipeDesign,
@@ -617,7 +641,8 @@ fn run_front_step(
     scale: f64,
 ) -> (f64, Option<Option<u32>>) {
     let duration = f64::from(recipe.batch_secs());
-    let output = recipe.output_item();
+    let terms = queue.steps[0].terms.clone();
+    let output = &terms.output;
     // Convert only this tick's time to work. A research change does not
     // rescale work already done or add time while a batch waits for room.
     // Work kept past a duration changed content lowered pays this batch
@@ -629,14 +654,14 @@ fn run_front_step(
             front.elapsed_secs = work as f32;
             return (0.0, None);
         }
-        let made = recipe.output_count();
+        let made = terms.count;
         let rest = made - made.min(front.owed());
         if rest > 0 && items.design(output).stack_mass_g(rest) > u64::from(hold.free_g(items)) {
             front.elapsed_secs = recipe.batch_secs();
             return (0.0, None);
         }
         work -= duration;
-        for (item, count) in &recipe.inputs {
+        for (item, count) in &terms.inputs {
             let held = front.held.get_mut(item).filter(|held| **held >= *count);
             let Some(held) = held else {
                 panic!(
@@ -832,6 +857,11 @@ mod tests {
 
     /// The recipes of [`recipes`] a hull runs on board: all of them,
     /// since [`test_spine_tree`] opens none.
+    /// The current terms of `recipe` in [`recipes`].
+    fn terms(recipe: &str) -> CraftBatchTerms {
+        CraftBatchTerms::of(recipes().design(&RecipeDesignId::from(recipe)))
+    }
+
     fn aboard() -> BTreeSet<RecipeDesignId> {
         ship_recipes(&recipes(), &test_spine_tree(), &BTreeSet::new())
     }
@@ -1151,6 +1181,7 @@ mod tests {
                 id: 0,
                 recipe: "base/armor_plate".into(),
                 mode: CraftModeType::Station,
+                terms: terms("base/armor_plate"),
                 queued: 1,
                 done: 0,
                 elapsed_secs: 7.0,
@@ -1210,6 +1241,7 @@ mod tests {
                 id: 0,
                 recipe: "base/pdc_round".into(),
                 mode: CraftModeType::Ship,
+                terms: terms("base/pdc_round"),
                 queued: 1,
                 done: 0,
                 elapsed_secs: 0.0,
@@ -1353,6 +1385,7 @@ mod tests {
                 id: 0,
                 recipe: "base/pdc_round".into(),
                 mode: CraftModeType::Ship,
+                terms: terms("base/pdc_round"),
                 queued: 3,
                 done: 0,
                 // 20 s kept of a batch that now takes 8 s.
@@ -1371,6 +1404,59 @@ mod tests {
         assert!(step.elapsed_secs <= 0.5, "{} s carried", step.elapsed_secs);
         assert_eq!(count(&app, ship, "base/PdcRound"), 100);
         assert_eq!(step.held.values().copied().collect::<Vec<_>>(), vec![2, 2]);
+    }
+
+    /// A queued step keeps the per-batch terms it accepted at Craft when
+    /// content makes the recipe dearer and smaller: the check passes, and
+    /// each of its batches takes and pays the accepted terms. A step queued
+    /// after the change takes the recipe's new terms.
+    #[test]
+    fn a_queued_step_keeps_its_accepted_terms_and_a_new_step_takes_the_changed_recipe() {
+        let (mut app, ship) =
+            craft_app(8.0, 1_000_000, &[("base/IronOre", 3), ("base/StoneOre", 3)]);
+        make(&mut app, ship, "base/pdc_round", 3);
+        let accepted = terms("base/pdc_round");
+        let changed = GameRecipes::new(recipes().iter().cloned().map(|mut recipe| {
+            if recipe.id.as_str() == "base/pdc_round" {
+                recipe.inputs = vec![
+                    (ItemDesignId::from("base/IronOre"), 2),
+                    (ItemDesignId::from("base/StoneOre"), 1),
+                ];
+                recipe.output = nova_gameplay::prelude::RecipeOutput::Item(
+                    ItemDesignId::from("base/PdcRound"),
+                    50,
+                );
+            }
+            recipe
+        }));
+        let saved = queue(&app, ship).unwrap().clone();
+        assert_eq!(saved.steps[0].terms, accepted);
+        assert_eq!(saved.faults(&changed, &aboard()), Vec::new());
+        app.insert_resource(changed.clone());
+        for batch in 1..=3u32 {
+            app.update();
+            assert_eq!(count(&app, ship, "base/PdcRound"), 100 * batch);
+        }
+        assert!(queue(&app, ship).is_none());
+
+        app.world_mut().get_mut::<ShipInventory>(ship).unwrap().add(
+            &test_items(),
+            &ItemDesignId::from("base/IronOre"),
+            2,
+        );
+        app.world_mut().get_mut::<ShipInventory>(ship).unwrap().add(
+            &test_items(),
+            &ItemDesignId::from("base/StoneOre"),
+            1,
+        );
+        make(&mut app, ship, "base/pdc_round", 1);
+        assert_eq!(
+            queue(&app, ship).unwrap().steps[0].terms,
+            CraftBatchTerms::of(changed.design(&RecipeDesignId::from("base/pdc_round")))
+        );
+        assert_eq!(count(&app, ship, "base/IronOre"), 0);
+        app.update();
+        assert_eq!(count(&app, ship, "base/PdcRound"), 350);
     }
 
     /// The save check's rules: a queue a craft pushed passes; one whose step

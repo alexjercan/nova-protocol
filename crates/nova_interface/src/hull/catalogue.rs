@@ -591,7 +591,7 @@ fn station_rows(
             return Some(rows.clone());
         }
     }
-    let pending_g = queue.map_or(0, |queue| queue_pending_g(queue, recipes, items));
+    let pending_g = queue.map_or(0, |queue| queue_pending_g(queue, items));
     let rows: Vec<PartRow> = fitting
         .blueprints
         .iter()
@@ -1042,7 +1042,7 @@ fn build_view(
     else {
         return (BTreeMap::new(), None);
     };
-    let pending_g = queue.map_or(0, |queue| queue_pending_g(queue, recipes, items));
+    let pending_g = queue.map_or(0, |queue| queue_pending_g(queue, items));
     let plan = parts
         .wants()
         .then(|| parts.plan(recipes, items, site, pending_g));
@@ -1052,7 +1052,7 @@ fn build_view(
         .map(|(item, _, _, need, own, stock)| {
             let short = need.saturating_sub(*own).saturating_sub(*stock);
             let queued = queue
-                .map_or(0, |queue| queue_output_units(queue, recipes, item))
+                .map_or(0, |queue| queue_output_units(queue, item))
                 .min(short);
             let craft = if matches!(plan, Some(Ok(_))) {
                 parts.units(item).0.min(short - queued)

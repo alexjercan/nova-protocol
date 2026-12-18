@@ -36,8 +36,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use bevy::prelude::*;
 use nova_gameplay::prelude::{
-    plan_plate_step, GameHullRepairs, GameItems, GameRecipes, Health, IntegrityDisabledMarker,
-    ItemDesignId, PlateRepairRefusalType, SectionMarker, ShipInventory, ShipInventoryReport,
+    plan_plate_step, GameHullRepairs, GameItems, Health, IntegrityDisabledMarker, ItemDesignId,
+    PlateRepairRefusalType, SectionMarker, ShipInventory, ShipInventoryReport,
     ShipInventoryReports, SpaceshipRootMarker,
 };
 
@@ -314,23 +314,20 @@ pub struct JobClaim {
 /// learns which of its crafts the other jobs still need. Nothing is stored:
 /// the claims are read again whenever the hold or the queue changes.
 ///
-/// # Panics
-///
-/// When a step names a recipe `recipes` lacks: the save check and the craft
-/// planner take only loaded recipes.
+/// A step's output and units are its accepted terms
+/// ([`CraftQueueStep::terms`]).
 pub fn claim_parts(
     jobs: &ShipRepairJobs,
     own: &ShipInventory,
     queue: Option<&ShipCraftQueue>,
-    recipes: &GameRecipes,
     last: Option<&str>,
 ) -> Vec<JobClaim> {
     let steps = queue.map_or(&[][..], |queue| queue.steps.as_slice());
     let mut output: BTreeMap<u32, u32> = steps
         .iter()
-        .map(|step| (step.id, step.unowed_output(recipes)))
+        .map(|step| (step.id, step.unowed_output()))
         .collect();
-    let made = |step: &CraftQueueStep| recipes.design(&step.recipe).output_item().clone();
+    let made = |step: &CraftQueueStep| step.terms.output.clone();
     let mut held = own
         .stacks()
         .map(|(item, count)| (item.clone(), count))
@@ -738,7 +735,6 @@ pub fn plan_rebuild_cancel(
     hold: &ShipInventory,
     queue: Option<&ShipCraftQueue>,
     items: &GameItems,
-    recipes: &GameRecipes,
 ) -> Result<RebuildCancel, RebuildCancelRefusal> {
     let index = jobs
         .0
@@ -758,7 +754,7 @@ pub fn plan_rebuild_cancel(
     };
     let mut others = jobs.clone();
     others.0.remove(index);
-    let claims = claim_parts(&others, hold, Some(queue), recipes, Some(section));
+    let claims = claim_parts(&others, hold, Some(queue), Some(section));
     let claimant = |top: u32| {
         others
             .0
@@ -843,12 +839,11 @@ impl RebuildCancel {
 ///
 /// # Panics
 ///
-/// On a rebuild job's cancel before the item and recipe catalogs loaded: a
-/// rebuild job is started only after both.
+/// On a rebuild job's cancel before the item catalog loaded: a rebuild job
+/// is started only after it.
 pub(crate) fn cancel_repair_job(
     request: On<RepairJobCancelRequest>,
     items: Option<Res<GameItems>>,
-    recipes: Option<Res<GameRecipes>>,
     mut commands: Commands,
     mut q_ship: Query<(
         &mut ShipRepairJobs,
@@ -878,15 +873,8 @@ pub(crate) fn cancel_repair_job(
         }
         RepairWorkType::Rebuild { .. } => {
             let items = items.expect("a rebuild job starts after the item catalog loads");
-            let recipes = recipes.expect("a rebuild job starts after the recipe catalog loads");
-            let planned = plan_rebuild_cancel(
-                &jobs,
-                &request.section,
-                &hold,
-                queue.as_deref(),
-                &items,
-                &recipes,
-            );
+            let planned =
+                plan_rebuild_cancel(&jobs, &request.section, &hold, queue.as_deref(), &items);
             match planned {
                 Ok(cancel) => {
                     let had_queue = queue.is_some();
