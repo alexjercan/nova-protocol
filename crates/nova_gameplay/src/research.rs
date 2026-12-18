@@ -1071,16 +1071,20 @@ impl PlayerResearch {
     /// The first fault of this research against `tree`. A node the tree does
     /// not hold, granted, done, levelled, queued or in progress, is
     /// [`HeldResearchFault::Unknown`]. Every other fault is
-    /// [`HeldResearchFault::Invalid`]: a grant of a done node; a done set with an unknown node, a node whose
-    /// need is neither done nor granted, or no root; levels of a node that
-    /// is not done or does not repeat, a level count of 0 or a level whose
-    /// costs do not fit a `u32`; a queue [`research_queue_fault`] refuses
-    /// against the held nodes, or that queues a grant or a node whose next
-    /// level's costs do not fit; progress of an unknown node, a grant, a done
-    /// node that does not repeat, an unknown cost item, a count past that
-    /// line's target, or every line already complete; banked timers for a
-    /// missing head, an unknown cost item, or non-finite/negative values; or
-    /// a settle second that is not finite and non-negative.
+    /// [`HeldResearchFault::Invalid`]: a grant of a done node; a done set
+    /// with no root; levels of a node that is not done or does not repeat, a
+    /// level count of 0 or a level whose costs do not fit a `u32`; a queue
+    /// [`research_queue_fault`] refuses against the held nodes, or that
+    /// queues a grant or a node whose next level's costs do not fit;
+    /// progress of a grant, a done node that does not repeat, or an item its
+    /// next level does not spend; banked timers for a missing head, an
+    /// unknown cost item, or non-finite/negative values; or a settle second
+    /// that is not finite and non-negative.
+    ///
+    /// Changed content may leave a done node without a need, or progress at
+    /// or past a lowered count: both are earned state, not faults. A need
+    /// gates only research not yet done; [`Self::settle`] finishes a level
+    /// its kept units cover.
     pub fn fault(&self, tree: &GameResearchTree) -> Option<HeldResearchFault> {
         let invalid = |fault: String| Some(HeldResearchFault::Invalid(fault));
         for id in &self.granted {
@@ -1092,15 +1096,11 @@ impl PlayerResearch {
             }
         }
         let held = self.held();
-        for id in &self.done {
-            let Some(node) = tree.get(id) else {
-                return Some(HeldResearchFault::Unknown(id.clone()));
-            };
-            if let Some(need) = node.needs.iter().find(|need| !held.contains(*need)) {
-                return invalid(format!(
-                    "holds the research node '{id}' without '{need}', which it needs"
-                ));
-            }
+        // A done node whose content gained a need stays done: a need gates
+        // only research not yet done, and the queue check below still
+        // refuses a queued node ahead of a need it lacks.
+        if let Some(id) = self.done.iter().find(|id| !tree.contains(id)) {
+            return Some(HeldResearchFault::Unknown(id.clone()));
         }
         if let Some(root) = tree
             .starting_nodes()
@@ -1157,26 +1157,15 @@ impl PlayerResearch {
                     "keeps progress of '{node}'; its next level's costs do not fit"
                 ));
             };
-            for (item, count) in lines {
-                let Some(line) = targets.iter().find(|line| &line.item == item) else {
-                    return invalid(format!(
-                        "keeps progress of '{node}' for '{item}', which it does not spend"
-                    ));
-                };
-                if *count > line.count {
-                    return invalid(format!(
-                        "keeps {count} of '{item}' for '{node}', whose next level takes {}",
-                        line.count
-                    ));
-                }
-            }
-            if !targets.is_empty()
-                && targets
-                    .iter()
-                    .all(|line| lines.get(&line.item).copied().unwrap_or(0) >= line.count)
+            // Units at or past a line's count are earned progress under a
+            // lowered cost: `settle` finishes the level from them. A unit of
+            // an item the level no longer spends has no approved policy.
+            if let Some(item) = lines
+                .keys()
+                .find(|item| !targets.iter().any(|line| &line.item == *item))
             {
                 return invalid(format!(
-                    "keeps completed progress for '{node}', which is not yet finished"
+                    "keeps progress of '{node}' for '{item}', which it does not spend"
                 ));
             }
         }
@@ -1215,7 +1204,10 @@ impl PlayerResearch {
     /// A line whose pack is missing pauses and keeps its banked time while
     /// other supplied lines of the same node keep running. When every line of
     /// the head completes, the node leaves the queue and joins `done` (or
-    /// gains a repeat level), and any remaining time runs the next head.
+    /// gains a repeat level), and any remaining time runs the next head. A
+    /// head whose kept units already cover a cost lowered by changed content
+    /// completes once on the first settle that runs time, paying no pack;
+    /// its units past the lowered count go with the level.
     ///
     /// # Panics
     ///
@@ -1254,6 +1246,15 @@ impl PlayerResearch {
             }
             if left <= 0.0 {
                 return done;
+            }
+            if self.progress_covers(&id, &targets) {
+                // A cost lowered under kept units: the level is paid. Finish
+                // it without packs; the next level starts from no units.
+                self.queue.remove(0);
+                self.head_banked.clear();
+                self.complete_level(&id);
+                done.completed.push(id);
+                continue;
             }
             let Some(hold_ref) = hold.as_deref_mut() else {
                 return done;
@@ -1304,21 +1305,25 @@ impl PlayerResearch {
                     self.head_banked.insert(item, banked + step);
                 }
             }
-            let finished = targets.iter().all(|line| {
-                self.progress
-                    .get(&id)
-                    .and_then(|lines| lines.get(&line.item))
-                    .copied()
-                    .unwrap_or(0)
-                    >= line.count
-            });
-            if finished {
+            if self.progress_covers(&id, &targets) {
                 self.queue.remove(0);
                 self.head_banked.clear();
                 self.complete_level(&id);
                 done.completed.push(id);
             }
         }
+    }
+
+    /// Whether the units kept toward `node` reach every line of `targets`.
+    fn progress_covers(&self, node: &ResearchNodeDesignId, targets: &[ResearchCostLine]) -> bool {
+        targets.iter().all(|line| {
+            self.progress
+                .get(node)
+                .and_then(|lines| lines.get(&line.item))
+                .copied()
+                .unwrap_or(0)
+                >= line.count
+        })
     }
 
     /// Overall completion fraction `[0, 1]` of the queue head at play second
@@ -2147,6 +2152,124 @@ mod tests {
             "the second unit pays the last pack; the rest of the jump is paused"
         );
         assert_eq!((hold.count(&pack), research.settled_at), (0, 10.0));
+    }
+
+    #[test]
+    fn kept_units_that_cover_a_lowered_cost_finish_the_level_once_without_packs() {
+        let tree = pack_tree();
+        let items = crate::test_support::test_items();
+        let pack = pack_id();
+        let a: ResearchNodeDesignId = "base/a".into();
+        let mut hold = ShipInventory::new(&items, 1_000_000, [(pack.clone(), 2)]);
+        // A save kept 5 units toward 'base/a'; the content now asks for 3.
+        let mut research = PlayerResearch {
+            done: ids(&["base/t1_core"]),
+            queue: vec![a.clone()],
+            progress: [(a.clone(), [(pack.clone(), 5)].into())].into(),
+            ..PlayerResearch::default()
+        };
+        assert_eq!(research.fault(&tree), None, "earned units are not a fault");
+        assert_eq!(research.node_left_secs(0.0, &tree, &a, Some(&hold)), 0.0);
+
+        let still = research.settle(0.0, &tree, Some(&mut hold));
+        assert!(
+            still.completed.is_empty(),
+            "no play time: nothing completes"
+        );
+        let first = research.settle(0.5, &tree, None);
+        assert_eq!((first.completed, first.units), (vec![a.clone()], 0));
+        assert_eq!(
+            (
+                research.done.contains(&a),
+                research.queue.is_empty(),
+                research.progress.is_empty(),
+                hold.count(&pack)
+            ),
+            (true, true, true, 2),
+            "the level finishes from kept units and pays no pack"
+        );
+        let after = research.settle(5.0, &tree, Some(&mut hold));
+        assert_eq!(
+            (after.completed.len(), after.units, hold.count(&pack)),
+            (0, 0, 2)
+        );
+        assert_eq!(research.fault(&tree), None);
+
+        // A repeat level takes one level per covered cost, never more.
+        let repeat = ResearchNodeDesign {
+            costs: vec![ResearchCostLine {
+                item: pack.clone(),
+                count: 2,
+                duration_secs: 1.0,
+            }],
+            ..node("base/r", true, Vec::new())
+        };
+        let tree = GameResearchTree::new(tree.iter().cloned().chain([repeat]));
+        let r: ResearchNodeDesignId = "base/r".into();
+        let mut research = PlayerResearch {
+            done: ids(&["base/t1_core", "base/r"]),
+            queue: vec![r.clone()],
+            progress: [(r.clone(), [(pack.clone(), 10)].into())].into(),
+            ..PlayerResearch::default()
+        };
+        assert_eq!(research.fault(&tree), None);
+        let settled = research.settle(1.0, &tree, Some(&mut hold));
+        assert_eq!((settled.completed, settled.units), (vec![r.clone()], 0));
+        assert_eq!((research.level(&r), research.progress.get(&r)), (2, None));
+        assert_eq!(hold.count(&pack), 2);
+    }
+
+    #[test]
+    fn a_done_node_keeps_a_need_the_content_added_but_a_queue_ahead_of_one_is_refused() {
+        let mut tree_nodes: Vec<ResearchNodeDesign> = pack_tree().iter().cloned().collect();
+        let gained = ResearchNodeDesign {
+            needs: vec!["base/t1_core".into(), "base/a".into()],
+            ..node("base/b", false, Vec::new())
+        };
+        tree_nodes.push(gained);
+        let tree = GameResearchTree::new(tree_nodes);
+        let research = PlayerResearch {
+            done: ids(&["base/t1_core", "base/b"]),
+            ..PlayerResearch::default()
+        };
+        assert_eq!(research.fault(&tree), None, "'base/b' stays done");
+        assert_eq!(
+            research_queue_adds(&tree, &research.done, &research.queue, &"base/a".into()),
+            vec![ResearchNodeDesignId::from("base/a")],
+            "the missing need is still researchable"
+        );
+
+        let queued = PlayerResearch {
+            done: ids(&["base/t1_core"]),
+            queue: vec!["base/b".into()],
+            ..PlayerResearch::default()
+        };
+        assert!(matches!(
+            queued.fault(&tree),
+            Some(HeldResearchFault::Invalid(fault)) if fault.contains("ahead of 'base/a'")
+        ));
+        let unspent = PlayerResearch {
+            done: ids(&["base/t1_core"]),
+            queue: vec!["base/a".into()],
+            progress: [(
+                "base/a".into(),
+                [(ItemDesignId::from("base/Other"), 1)].into(),
+            )]
+            .into(),
+            ..PlayerResearch::default()
+        };
+        assert!(matches!(
+            unspent.fault(&tree),
+            Some(HeldResearchFault::Invalid(fault)) if fault.contains("which it does not spend")
+        ));
+        let unknown = PlayerResearch {
+            done: ids(&["base/t1_core", "base/gone"]),
+            ..PlayerResearch::default()
+        };
+        assert_eq!(
+            unknown.fault(&tree),
+            Some(HeldResearchFault::Unknown("base/gone".into()))
+        );
     }
 
     #[test]

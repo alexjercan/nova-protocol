@@ -60,9 +60,9 @@ pub enum ResearchCommand {
 /// Settle the player's research to this frame over the controlled hull's
 /// hold, and post one `RESEARCHED <NAME>` [`HudNotice`] for each node or
 /// repeat level that completes. The research reads as changed only on a
-/// frame that did a unit, and the hold only on a frame that paid one, so
-/// their readers do not redo their work every frame. Cancel and Load do not
-/// settle, so they post no notice.
+/// frame that did a unit or completed a level, and the hold only on a frame
+/// that paid one, so their readers do not redo their work every frame.
+/// Cancel and Load do not settle, so they post no notice.
 ///
 /// # Panics
 ///
@@ -107,6 +107,10 @@ pub(crate) fn settle_player_research(
         if let Some(hold) = hold.as_mut() {
             hold.set_changed();
         }
+    } else if !settled.completed.is_empty() {
+        // A level whose kept units cover a lowered cost, or a free one,
+        // completes without a unit: its readers still see the new level.
+        research.set_changed();
     }
 }
 

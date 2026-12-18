@@ -10458,9 +10458,10 @@ fn a_frozen_station_research_set_round_trips_and_a_missing_mod_node_is_refused()
 /// levels, queue, kept units, banked time and settle second, with no owned
 /// station. Load refuses saved research the tree does not hold, levels of a
 /// node that does not repeat or is not done, 0 levels or a level whose
-/// units do not fit, a queued node with no next level, a queue or units the
-/// done set and levels contradict, and a settle second after the saved play
-/// clock.
+/// units do not fit, a queued node with no next level or ahead of a need it
+/// lacks, a queue or units the done set and levels contradict, and a settle
+/// second after the saved play clock. A done node without a need it holds
+/// is earned state, not a fault.
 #[test]
 fn the_player_research_round_trips_and_invalid_saved_research_is_refused() {
     use nova_gameplay::prelude::{
@@ -10556,9 +10557,9 @@ fn the_player_research_round_trips_and_invalid_saved_research_is_refused() {
     });
     refused(
         &|state| {
-            state.research.done.remove(&id("base/t1_core"));
+            state.research.done.remove(&id("base/t2"));
         },
-        "holds the research node 'base/t2' without 'base/t1_core', which it needs",
+        "queues the research node 'base/t3' ahead of 'base/t2', which it needs",
     );
     refused(
         &|state| {
@@ -10592,16 +10593,6 @@ fn the_player_research_round_trips_and_invalid_saved_research_is_refused() {
             state.research.levels.insert(id("lab/speed"), u32::MAX);
         },
         "keeps 4294967295 levels of 'lab/speed'; its level's costs do not fit",
-    );
-    refused(
-        &|state| {
-            // level() == 3 -> 6 * (1 + 3) = 24
-            state
-                .research
-                .progress
-                .insert(id("lab/speed"), [(pack.clone(), 24)].into());
-        },
-        "keeps completed progress for 'lab/speed', which is not yet finished",
     );
     refused(
         &|state| state.research.queue.push(id("lab/speed")),
