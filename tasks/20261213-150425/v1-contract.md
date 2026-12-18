@@ -689,6 +689,9 @@ commit, never under the old tag.
 
 ## #840 acceptance results (from `9d7d54579`)
 
+**Status: complete.** The owner confirmed on 2026-12-18 that this proof meets
+#840. No #840 decision is open.
+
 Production-path runs: the shipped headless app over base content, the real
 leave save, `check_world`/`open_world`, `resume_world`, a later stream thaw,
 a re-save and a reopen. Changed content is a private asset-root view with
@@ -729,7 +732,7 @@ the research cost item row `/tmp/claude-1000/m840-p4/`.
 
 ### Decisions
 
-No decision is open.
+No #840 decision is open.
 
 1. **Research progress for an item the level no longer spends.** Resolved:
    option (b), approved 2026-12-18, landed in `11f146d3f`. Units and
@@ -753,7 +756,14 @@ No decision is open.
    `Unreadable`. No lint, probe or debug view reads saved progress. When
    content spends the item again, the kept units count again up to the
    cost; units at or past it finish the level once on the next tick with
-   no pack (65485dffe rule). Original record: Evidence: content changes the
+   no pack (65485dffe rule).
+
+   **Final disposition (owner decision, 2026-12-18):** paid units belong
+   only to that pending level. When the level completes, inert units are
+   cleared with no refund and no carry to a later level. The implemented
+   rule stands.
+
+   Original record: Evidence: content changes the
    `base/structural_parts` cost item; check and open refuse with `the
    player's research keeps progress of 'base/structural_parts' for
    'base/ResearchPack', which it does not spend`, pair unchanged

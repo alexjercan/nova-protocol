@@ -1,6 +1,6 @@
 # Make save validity independent of catalog edits
 
-- STATUS: OPEN
+- STATUS: CLOSED
 - PRIORITY: 85
 - TAGS: v0.19.0
 
@@ -65,3 +65,15 @@ citations, examples, and a production proof plan. The later implementation must
 show a real save loading after cosmetic and ordinary gameplay tuning edits,
 while missing references, unsupported schema and corrupt or impossible state
 refuse clearly without rewriting the save.
+
+## Outcome
+
+Closed 2026-12-18; the owner accepted the #840 proof. Saves use schema `v1`
+with no catalog fingerprint gate. Changed content loads; a missing saved
+reference refuses as a typed reference and leaves the save unchanged.
+- v1 cutover: `7d5742ed7`, `e9f8aa2ff`, `daab3663c`, `9d7d54579`.
+- #840: `65ea9ea04`, `5871ae0c6`, `65485dffe`, `8a41387be`, `a1975f40b`,
+  `00e48e1d9`, `a1b5b7cb1`, `1821e6d0d`, `57120d0ef`, `11f146d3f`,
+  `1d239b361`.
+- Proof: the "#840 acceptance results" section of
+  [v1-contract.md](v1-contract.md). No #840 decision is open.
