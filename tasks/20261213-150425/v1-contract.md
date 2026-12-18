@@ -694,8 +694,9 @@ leave save, `check_world`/`open_world`, `resume_world`, a later stream thaw,
 a re-save and a reopen. Changed content is a private asset-root view with
 edited `.nova` files. Env-gated generator, planetoid and refit-rate edits
 were working-tree only and are not committed. Probe source, before/after
-logs and forged state files: `/tmp/claude-1000/m840-probe/artifacts/` and
-`/tmp/claude-1000/m840-p2/artifacts/`.
+logs and forged state files: `/tmp/claude-1000/m840-probe/artifacts/`,
+`/tmp/claude-1000/m840-p2/artifacts/` and, for the station research, grant,
+craft term and ship-mode rows, `/tmp/claude-1000/m840-p3/artifacts/`.
 
 | Row | Status | Evidence and asserted values |
 | --- | --- | --- |
@@ -705,12 +706,14 @@ logs and forged state files: `/tmp/claude-1000/m840-probe/artifacts/` and
 | Overweight | Proved | StoneOre x3 mass. Hold 195: used 6 700 000 of 2 800 000 g, free 0; distant storage 1320 over cap, free 0 after the thaw. Additions refuse, sale and fitting withdraw work, no automatic move. Retry ("Load last save" from the pause overlay) restores hold 195, cap 2 800 000 g, free 0, Unpaused. |
 | Retry refusal | Proved | Committed state forged to name `m840/Gone`, then Escape and Retry: FAILED TO START names the ship and the item, no session, no resume cover, pair byte-identical; its Main Menu button reaches the main menu; `check_world` returns the typed item reference. |
 | Refurbishment | Proved | Saved job keeps its accepted fit and time under `ship_min_units = 14` and a 2x rate; completion debits the accepted bill once; new work quotes current terms; a short hold cancels with no debit; a missing item, section or port refuses, pair byte-identical. |
-| Research | Proved after `65485dffe` | Before: a cost lowered below kept progress, or a done node gaining a need, refused as `Unreadable`. After: dearer, cheaper below and down to the kept 2 units, and a done node gaining a need all load with progress and done nodes kept; the next tick finishes a covered level once with no pack paid; re-save and reopen equal. Progress for an item the level no longer spends still refuses, pair unchanged. |
+| Research | Proved after `65485dffe` | Before: a cost lowered below kept progress, or a done node gaining a need, refused as `Unreadable`. After: dearer, cheaper below and down to the kept 2 units, and a done node gaining a need all load with progress and done nodes kept; the next tick finishes a covered level once with no pack paid; re-save and reopen equal. Progress for an item the level no longer spends still refuses, pair unchanged (open decision 1). |
+| Station research | Proved after `00e48e1d9` | Start station holds t1_core, pdc_ammo, structural_parts, gear_parts, steel_smelting; content makes `base/gear_parts` need `base/hull_repair`. Before: `Unreadable` (`holds the research node 'base/gear_parts' without 'base/hull_repair'`), pair unchanged. After: Load keeps the saved set; re-save and reopen equal. Lint keeps refusing such authored content (`GameResearchTree::set_fault`). A node the tree lacks still refuses as a typed `ResearchNode` reference with the station as holder. |
 | Hold cap | Proved | `consts cargo { hull_section_cargo_g = 50000 }`: the player keeps the saved 2 800 000 g cap through Load, re-save and reopen; fresh ships in (6,8,8) take exactly half their old caps. |
-| Recipe terms | Proved after `8a41387be` | Ship craft saved 4 s into an 8 s batch. Before: a 2 s duration refused (`4 s run of a 2 s batch`). After: one batch finishes on the first tick (+40 rounds, inputs 3 to 2), the next starts from that tick's time and finishes at the new 2 s. A 30 s duration or a smaller yield loads with 4 s kept. Re-save and reopen equal. |
+| Recipe terms | Proved after `8a41387be` and `a1b5b7cb1` | Ship craft of 3 x `base/pdc_round` saved 4 s into an 8 s batch. Duration: before, a 2 s duration refused (`4 s run of a 2 s batch`); after, one batch finishes on the first tick (+40 rounds, inputs 3 to 2), the next starts from that tick's time and finishes at the new 2 s; a 30 s duration loads with 4 s kept. Inputs and yield: each step now stores `CraftBatchTerms` (per-batch inputs and output) from the plan at Craft. Before: IronPlate 1 to 2 refused (`holds 3 and is owed 0 of 'base/IronPlate' but its batches take 6`), and with the read check bypassed the tick panicked (`holds less 'base/IronOre' than a batch takes`, disposable unit fixture); a yield of 40 to 20 loaded and paid +20 per accepted batch. After: both load; the 3 accepted batches take 1 plate and pay +40 each; a new step after Load takes the current terms (2 plates, or 20 rounds). Unchanged content: the same batch ends (+40 at 4 s and 12 s) and the same drain (+80) before and after. Re-save and reopen equal. An item the accepted terms name that the catalog lacks refuses as a typed `Item` reference. |
+| Ship-mode step | Proved after `1821e6d0d` | Content moves the `base/pdc_round` unlock from `base/pdc_ammo` to `base/twin_pdc`, which the player lacks. Before: `Unreadable` (`runs 'base/pdc_round' on the ship, which the player's research does not open on board`), pair unchanged. After: Load keeps the ship step; it finishes its 3 batches (+40 each); a new craft is refused (`NotAtCraftStation`); re-save and reopen equal. The tick and the queue view no longer gate a queued ship step on current research. |
 | Effect terms | Proved after `8a41387be` | Repair kit saved 4.03 s into 10 s. Before: a 2 s duration refused. After: the effect ends on the first tick with no repair; 30 s runs on. Re-save and reopen equal. |
 | Posting rules | Proved | Every catalog reward raised by 100 000 cr: the saved start board keeps its three offers as drawn (780, 842, 1068 cr); a fresh board posts 107 700, 101 749 and 101 633 cr. |
-| Grants | Refused (open) | A role grant added or removed refuses as `Unreadable` (`the player's research grants ..., but the start role grants ...`), pair byte-identical. |
+| Grants | Proved after `00e48e1d9` | Before: a role grant added or removed refused as `Unreadable` (`the player's research grants ..., but the start role grants ...`), pair byte-identical. After: both load with the saved grants (`base/pdc_ammo`); re-save and reopen keep them; a new world under the same content takes the current list (`pdc_ammo` + `structural_parts`, or none). A granted node the tree lacks refuses as a typed `ResearchNode` reference. |
 | Required link | Proved | The docking section kind renamed in content: check and open refuse as a typed `SectionPrototype` reference naming the section and ship, pair byte-identical. A catalog design's renamed port loads: the save keeps each ship's own layout. |
 | Cache exception | None needed | No case needed a cache omission. |
 
@@ -724,28 +727,19 @@ logs and forged state files: `/tmp/claude-1000/m840-probe/artifacts/` and
 
 ### Open decisions
 
-1. **Research progress for an item the level no longer spends.** Refused
-   at read (`crates/nova_gameplay/src/research.rs:1168`). Dropping it loses
-   paid packs; counting it toward another line changes the cost.
-   Recommendation: refund the units to the controlled hold at Load, then
-   apply the current cost.
-2. **A station research set that lacks a need the content added.**
-   `GameResearchTree::set_fault` (`crates/nova_gameplay/src/research.rs:431-438`)
-   still refuses it at read (`crates/nova_world_base/src/save/mod.rs:1816`);
-   lint shares the check. Recommendation: apply the player rule to saved
-   station sets at read only, and keep the lint check for authored content.
-3. **Role grants.** The read check requires the saved grants to equal the
-   current role list (`crates/nova_world_base/src/save/mod.rs:1834-1839`).
-   Recommendation: keep the saved grants as start terms of that world and
-   refuse only a grant the tree does not hold; the current list applies to
-   new worlds.
-4. **Dearer craft inputs.** The read check refuses a step whose held
-   inputs no longer cover its batches
-   (`crates/nova_ship/src/sections/craft_job.rs:356-378`), because the tick
-   would panic (`:643`). Recommendation: keep each step's accepted per-batch
-   inputs, as refurbishment keeps its accepted fit.
-5. **Running batch yield.** A batch pays the current output count when it
-   ends (`crates/nova_ship/src/sections/craft_job.rs:632`); the probe did
-   not run a batch to its end under a changed yield. Decide with 4.
-6. **A ship-mode step the research no longer opens on board** still
-   refuses (`crates/nova_ship/src/sections/craft_job.rs:313-318`). Not run.
+1. **Research progress for an item the level no longer spends.** Kept as
+   a refusal; not approved for change. Evidence: content changes the
+   `base/structural_parts` cost item; check and open refuse with `the
+   player's research keeps progress of 'base/structural_parts' for
+   'base/ResearchPack', which it does not spend`, pair unchanged
+   (`crates/nova_gameplay/src/research.rs:1168`;
+   `/tmp/claude-1000/m840-p2/artifacts/research-after.log:391-392`). A
+   refund to the hold at Load moves cargo automatically at Load, which the
+   overweight policy forbids. Options for the owner:
+   a. Keep the refusal (current).
+   b. Keep the units as inert progress for that item: no cargo moves; they
+      count again only if content spends the item again. Needs proof that
+      `settle` and the research view ignore such units.
+   c. Refund the units by a player action after Load (for example a
+      "reclaim" verb that respects hold room), not at Load.
+   d. Drop the units at Load: loses paid packs.
