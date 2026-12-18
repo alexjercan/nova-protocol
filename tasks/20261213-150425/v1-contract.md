@@ -299,7 +299,7 @@ that another crate owns.
 
 | Family | Saved in | Check | Refusal |
 | --- | --- | --- | --- |
-| Item | holds, storage, canisters, wreck fragments, ore drops, rocks, chart, jobs, postings, pickup notices, ledgers, hull strip | `check_saved_items`, `check_saved_ledger_catalogs` | Typed |
+| Item | holds, storage, canisters, wreck fragments, ore drops, rocks, chart, jobs, postings, pickup notices, ledgers, hull strip, player research units and banked time | `check_saved_items`, `check_saved_ledger_catalogs` | Typed |
 | Item (interface) | Inventory pane picks and draft | `interface::validate_interface_designs` | Typed |
 | Recipe | ledger slots | `check_saved_ledger_catalogs` | Typed |
 | Recipe | craft queues, Inventory pick | `check_saved_jobs` (`ShipCraftQueue::faults`), `interface::validate_interface_designs` | Typed |
@@ -695,8 +695,9 @@ a re-save and a reopen. Changed content is a private asset-root view with
 edited `.nova` files. Env-gated generator, planetoid and refit-rate edits
 were working-tree only and are not committed. Probe source, before/after
 logs and forged state files: `/tmp/claude-1000/m840-probe/artifacts/`,
-`/tmp/claude-1000/m840-p2/artifacts/` and, for the station research, grant,
-craft term and ship-mode rows, `/tmp/claude-1000/m840-p3/artifacts/`.
+`/tmp/claude-1000/m840-p2/artifacts/`, for the station research, grant,
+craft term and ship-mode rows `/tmp/claude-1000/m840-p3/artifacts/`, and for
+the research cost item row `/tmp/claude-1000/m840-p4/`.
 
 | Row | Status | Evidence and asserted values |
 | --- | --- | --- |
@@ -706,7 +707,8 @@ craft term and ship-mode rows, `/tmp/claude-1000/m840-p3/artifacts/`.
 | Overweight | Proved | StoneOre x3 mass. Hold 195: used 6 700 000 of 2 800 000 g, free 0; distant storage 1320 over cap, free 0 after the thaw. Additions refuse, sale and fitting withdraw work, no automatic move. Retry ("Load last save" from the pause overlay) restores hold 195, cap 2 800 000 g, free 0, Unpaused. |
 | Retry refusal | Proved | Committed state forged to name `m840/Gone`, then Escape and Retry: FAILED TO START names the ship and the item, no session, no resume cover, pair byte-identical; its Main Menu button reaches the main menu; `check_world` returns the typed item reference. |
 | Refurbishment | Proved | Saved job keeps its accepted fit and time under `ship_min_units = 14` and a 2x rate; completion debits the accepted bill once; new work quotes current terms; a short hold cancels with no debit; a missing item, section or port refuses, pair byte-identical. |
-| Research | Proved after `65485dffe` | Before: a cost lowered below kept progress, or a done node gaining a need, refused as `Unreadable`. After: dearer, cheaper below and down to the kept 2 units, and a done node gaining a need all load with progress and done nodes kept; the next tick finishes a covered level once with no pack paid; re-save and reopen equal. Progress for an item the level no longer spends still refuses, pair unchanged (open decision 1). |
+| Research | Proved after `65485dffe` | Before: a cost lowered below kept progress, or a done node gaining a need, refused as `Unreadable`. After: dearer, cheaper below and down to the kept 2 units, and a done node gaining a need all load with progress and done nodes kept; the next tick finishes a covered level once with no pack paid; re-save and reopen equal. Progress for an item the level no longer spends: see the next row. |
+| Research cost item | Proved after `11f146d3f` | `base/structural_parts` (8 x ResearchPack, 20 s) saved with 2 pack units and 10.016 s banked, 1 pack in hold. Before: content moving the cost to 8 x `base/Frame` refused as `Unreadable` (`keeps progress ... for 'base/ResearchPack', which it does not spend`), pair unchanged (`m840-p2/artifacts/research-after.log:391-392`). After (`m840-p4/inert-after.log`): check and Load succeed; units and banked time kept; units 0/8 in `units_of` and the console; 60 s with no Frame changes nothing and moves no pack; re-save and reopen keep 2 units and 10.016 s; 10 Frames then finish the level once (level 1, levels unchanged), take 8 Frames, no pack in or out, units cleared with the level. Cost back to 8 packs: units 2/8, the level takes exactly 6 packs, completes once. Cost back as 1 pack: completes once on the next tick, no pack, nothing carried. A progress item the catalog lacks (`base/Gone`) refuses as a typed `Item` reference (holder `the player's research`), `world.ron` and `state.4.ron` byte-identical. |
 | Station research | Proved after `00e48e1d9` | Start station holds t1_core, pdc_ammo, structural_parts, gear_parts, steel_smelting; content makes `base/gear_parts` need `base/hull_repair`. Before: `Unreadable` (`holds the research node 'base/gear_parts' without 'base/hull_repair'`), pair unchanged. After: Load keeps the saved set; re-save and reopen equal. Lint keeps refusing such authored content (`GameResearchTree::set_fault`). A node the tree lacks still refuses as a typed `ResearchNode` reference with the station as holder. |
 | Hold cap | Proved | `consts cargo { hull_section_cargo_g = 50000 }`: the player keeps the saved 2 800 000 g cap through Load, re-save and reopen; fresh ships in (6,8,8) take exactly half their old caps. |
 | Recipe terms | Proved after `8a41387be` and `a1b5b7cb1` | Ship craft of 3 x `base/pdc_round` saved 4 s into an 8 s batch. Duration: before, a 2 s duration refused (`4 s run of a 2 s batch`); after, one batch finishes on the first tick (+40 rounds, inputs 3 to 2), the next starts from that tick's time and finishes at the new 2 s; a 30 s duration loads with 4 s kept. Inputs and yield: each step now stores `CraftBatchTerms` (per-batch inputs and output) from the plan at Craft. Before: IronPlate 1 to 2 refused (`holds 3 and is owed 0 of 'base/IronPlate' but its batches take 6`), and with the read check bypassed the tick panicked (`holds less 'base/IronOre' than a batch takes`, disposable unit fixture); a yield of 40 to 20 loaded and paid +20 per accepted batch. After: both load; the 3 accepted batches take 1 plate and pay +40 each; a new step after Load takes the current terms (2 plates, or 20 rounds). Unchanged content: the same batch ends (+40 at 4 s and 12 s) and the same drain (+80) before and after. Re-save and reopen equal. An item the accepted terms name that the catalog lacks refuses as a typed `Item` reference. |
@@ -725,18 +727,41 @@ craft term and ship-mode rows, `/tmp/claude-1000/m840-p3/artifacts/`.
   A target removed from content is refused; a changed one resolves to the
   current definition.
 
-### Open decisions
+### Decisions
 
-1. **Research progress for an item the level no longer spends.** Kept as
-   a refusal; not approved for change. Evidence: content changes the
+No decision is open.
+
+1. **Research progress for an item the level no longer spends.** Resolved:
+   option (b), approved 2026-12-18, landed in `11f146d3f`. Units and
+   banked time of a known item the current cost does not spend are kept
+   in place as inert progress. Reader trace
+   (`crates/nova_gameplay/src/research.rs`): `line_done` :854,
+   `head_can_advance` :919, `node_left_secs` :934, `node_fraction` :975,
+   `settle` :1225 (active lines :1276-1282, pack take :1304) and
+   `progress_covers` :1327 read only the current cost lines, so inert
+   units never meet another cost and move no pack. `units_of` :878 summed
+   every line; it now sums only spent items (Research pane
+   `crates/nova_interface/src/research/view.rs:344`, console
+   `crates/nova_console/src/inspect.rs:385`). `complete_level` :1085
+   clears the node's units, inert ones too, as 65485dffe does for units past
+   a lowered count: no refund and no carry-over. `set_queue` :1033 clears
+   banked time on a head change, as before. `fault` :1111 no longer refuses
+   an unspent item. The save write (`save/session.rs:946`) and read
+   (`save/mod.rs:906`) run `check_saved_items`, which now reads
+   `PlayerResearch::item_ids` :899, so an unknown item refuses as a typed
+   `Item` before `fault`. Before this, such an item refused as
+   `Unreadable`. No lint, probe or debug view reads saved progress. When
+   content spends the item again, the kept units count again up to the
+   cost; units at or past it finish the level once on the next tick with
+   no pack (65485dffe rule). Original record: Evidence: content changes the
    `base/structural_parts` cost item; check and open refuse with `the
    player's research keeps progress of 'base/structural_parts' for
    'base/ResearchPack', which it does not spend`, pair unchanged
-   (`crates/nova_gameplay/src/research.rs:1168`;
+   (`crates/nova_gameplay/src/research.rs:1168` at `57120d0ef`;
    `/tmp/claude-1000/m840-p2/artifacts/research-after.log:391-392`). A
    refund to the hold at Load moves cargo automatically at Load, which the
    overweight policy forbids. Options for the owner:
-   a. Keep the refusal (current).
+   a. Keep the refusal (previous).
    b. Keep the units as inert progress for that item: no cargo moves; they
       count again only if content spends the item again. Needs proof that
       `settle` and the research view ignore such units.
