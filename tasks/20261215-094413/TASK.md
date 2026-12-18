@@ -26,8 +26,11 @@ Research and design only. Compare routes from New Game to the first owned statio
 
 A report presents attributable baseline runs for both routes, states whether competent combat play can fund a station without mandatory mining, and explains the observed research bottleneck. Recommend the smallest measurable next experiment or explain why evidence is insufficient. No implementation is authorized.
 
-## Disposition: OPEN after #936
+## Disposition: OPEN after #943
 
-[Report](REPORT-936.html) and [measurement handoff](MEASURE-935.md) record the bounded baseline. No route reached station ownership. The paid docked Delivery does not demonstrate a paid repeat combat route, and the neutralization stopped before bounty hand-in. The Industrial comparison has one real sale and no repeat sale. The live Heavy Railgun prefix separates first-pack crafting, research and pack starvation; the supplied model isolates the timer. Neither ranks the full live path's delays or observes a live unlock or fit.
+[Report](REPORT-936.html) and [measurement handoff](MEASURE-935.md) record the bounded baseline. No station purchase, paid combat loop, or live Heavy Railgun unlock or fit was observed. The Industrial comparison has one real sale and no repeat sale. The supplied model isolates the timer, not the full path's main delay.
 
-First complete the seed-6 bounty return and hand-in with Pirate, then match Military and record net credits after ammo and repair. Follow it through to station ownership or an attributable stop before judging whether it can fund a station without mining. On the research arm, start with one complete live pack-supply cycle at Belquelpra, timing exclusive blockers before extending to unlock. No balance change follows from these runs.
+- **Seed-6 Pirate:** Neutralized and returned to the Garsol approach. The driver did not get into the port capture envelope before the wall cap. No hand-in, pay, ammo purchase or repair; net 0 cr. Military did not start because Pirate did not get paid. Prove a controlled port capture before another paid-loop attempt.
+- **Belquelpra:** The second pack craft needed two Stone Ore at the blocking subrecipe; the market held one. No recovery was observed in the 165.003 play-s docked watch before the wall cap. Later craft and research spend remain unmeasured. Use a confirmed supply trip or thaw with an actual stock increase, not a longer docked watch.
+
+The #943 pre-run protocol, exact inputs and stopped runs are local at `probe-runs/research-943/`; the [report evidence index](REPORT-936.html#evidence-943) records the manifest digest. No balance change follows from either attempt.
