@@ -84,9 +84,8 @@ use nova_gameplay::prelude::{
     ship_recipes, CargoCanister, CargoCanisterRuntimeId, Chart, CivilizationRelations, ClusterType,
     Encounters, EncountersFault, GameItems, GameNovaWorld, GameRecipes, GameResearchTree,
     GoalRecord, GoalRecordFault, HandlerDesignId, HeldResearchFault, ItemDesignId, ItemUseRules,
-    JobPostings, Jobs, MineOreType, PlayerResearch, RecipeDesignId, ResearchNodeDesignId,
-    RunCheats, SavedBodyRef, SavedOwner, SavedSectionRef, SavedTargetRef, StationVisits,
-    TraderMarket, RESCUE_SECS,
+    JobPostings, Jobs, MineOreType, PlayerResearch, RecipeDesignId, RunCheats, SavedBodyRef,
+    SavedOwner, SavedSectionRef, SavedTargetRef, StationVisits, TraderMarket, RESCUE_SECS,
 };
 use nova_scenario::prelude::{
     resolve_ship_design, EventConfig, FleetEscort, FlownTermsType, FrozenParkedBerthType,
@@ -906,8 +905,7 @@ fn check_state(
     check_saved_items(state, items)?;
     check_saved_looks(state, styles)?;
     check_saved_asteroids(state, asteroids)?;
-    let grants = role.map_or(&[][..], |role| &role.research_grants);
-    check_saved_research(state, research, grants)?;
+    check_saved_research(state, research)?;
     check_saved_stock(state, items)?;
     check_saved_rcs(state, designs)?;
     // `check_saved_research` refused a player research the tree rejects.
@@ -1768,22 +1766,22 @@ fn check_saved_looks(state: &WorldSaveState, styles: &GameStyles) -> Result<(), 
     Ok(())
 }
 
-/// Every saved station's own research set is one the merged `research`
-/// tree holds: each node in the tree, the root among them, every node a held
-/// one needs held too. The player's research is one the tree holds
-/// ([`PlayerResearch::fault`]), its grants are exactly the start role's
-/// `grants`, and it settled no later than the saved play clock, so a Load
-/// banks no time the save did not hold. A grant is held alone: no prerequisite of it
-/// is read as done. A save checks before it writes, and Load checks the
-/// same way. A node the tree lacks, as from a
-/// mod the game no longer loads, refuses as a missing
-/// [`SavedReferenceType::ResearchNode`] with its holder, never dropped: the
-/// thaw derives the station's catalogue from it. Any other fault refuses
-/// as invalid.
+/// Every saved station's own research set names nodes the merged `research`
+/// tree holds, the root among them. A need the content added after the save
+/// is not refused: the station runtime reads only the held set, so a held
+/// node stays held. The player's research is one the tree holds
+/// ([`PlayerResearch::fault`]) and it settled no later than the saved play
+/// clock, so a Load banks no time the save did not hold. The saved grants
+/// are that world's start terms: a later change to the role's grants applies
+/// to new worlds only. A grant is held alone: no prerequisite of it is read
+/// as done. A save checks before it writes, and Load checks the same way. A
+/// node the tree lacks, as from a mod the game no longer loads, refuses as a
+/// missing [`SavedReferenceType::ResearchNode`] with its holder, never
+/// dropped: the thaw derives the station's catalogue from it. Any other
+/// fault refuses as invalid.
 fn check_saved_research(
     state: &WorldSaveState,
     research: &GameResearchTree,
-    grants: &[ResearchNodeDesignId],
 ) -> Result<(), ReadFault> {
     let refuse = |fault: HeldResearchFault, holder: String| match fault {
         HeldResearchFault::Unknown(node) => {
@@ -1813,8 +1811,13 @@ fn check_saved_research(
                 }
                 _ => continue,
             };
-            if let Some(fault) = research.set_fault(held) {
-                return Err(refuse(fault, format!("the station {owner}")));
+            if let Some(node) = held.iter().find(|node| !research.contains(node)) {
+                return Err(UnresolvedReference::new(
+                    SavedReferenceType::ResearchNode,
+                    node,
+                    format!("the station {owner}"),
+                )
+                .into());
             }
             if let Some(root) = research
                 .starting_nodes()
@@ -1829,13 +1832,6 @@ fn check_saved_research(
     }
     if let Some(fault) = state.research.fault(research) {
         return Err(refuse(fault, "the player's research".to_string()));
-    }
-    let role_grants: BTreeSet<ResearchNodeDesignId> = grants.iter().cloned().collect();
-    if state.research.granted != role_grants {
-        return Err(ReadFault::Invalid(format!(
-            "the player's research grants {:?}, but the start role grants {role_grants:?}",
-            state.research.granted
-        )));
     }
     if state.research.settled_at > state.clock.play_seconds {
         return Err(ReadFault::Invalid(format!(

@@ -10292,7 +10292,8 @@ fn a_world_whose_interface_record_names_what_it_does_not_keep_is_refused_on_open
 /// whose station holds the node of a mod the game no longer loads is
 /// refused by the Load list's check and by open as a missing research node
 /// with its holder, never dropped, and the save is left as written. A set
-/// that lacks the root or a node a held one needs is refused as invalid.
+/// that lacks the root is refused as invalid. A held node without a need
+/// the content added since is kept: the station runtime reads only the set.
 #[test]
 fn a_frozen_station_research_set_round_trips_and_a_missing_mod_node_is_refused() {
     use nova_gameplay::prelude::{ResearchEffectType, ResearchNodeDesignId};
@@ -10436,13 +10437,10 @@ fn a_frozen_station_research_set_round_trips_and_a_missing_mod_node_is_refused()
         "a node the game no longer loads is a missing research node, by its holder"
     );
 
-    saved(2, &set(&["base/t2"]));
-    assert_eq!(
-        check(&modded),
-        refused(
-            2,
-            "holds the research node 'base/t2' without 'base/t1_core', which it needs"
-        )
+    saved(2, &set(&["base/t1_core", "base/t3"]));
+    assert!(
+        check(&modded).is_ok(),
+        "a held 'base/t3' without its need 'base/t2' is kept"
     );
     saved(3, &set(&[]));
     assert_eq!(
@@ -10513,14 +10511,14 @@ fn the_player_research_round_trips_and_invalid_saved_research_is_refused() {
         },
         ..state(1, 750)
     };
-    assert!(super::check_saved_research(&good(), &tree, &[]).is_ok());
+    assert!(super::check_saved_research(&good(), &tree).is_ok());
     let text = ron::to_string(&research).unwrap();
     assert_eq!(ron::from_str::<PlayerResearch>(&text).unwrap(), research);
 
     let refused = |change: &dyn Fn(&mut WorldSaveState), fault: &str| {
         let mut bad = good();
         change(&mut bad);
-        match super::check_saved_research(&bad, &tree, &[]) {
+        match super::check_saved_research(&bad, &tree) {
             Err(ReadFault::Invalid(text)) => {
                 assert_eq!(text, format!("the player's research {fault}"));
             }
@@ -10530,7 +10528,7 @@ fn the_player_research_round_trips_and_invalid_saved_research_is_refused() {
     let missing = |change: &dyn Fn(&mut WorldSaveState)| {
         let mut bad = good();
         change(&mut bad);
-        match super::check_saved_research(&bad, &tree, &[]) {
+        match super::check_saved_research(&bad, &tree) {
             Err(ReadFault::Reference(reference)) => assert_eq!(
                 reference,
                 UnresolvedReference {
@@ -10617,11 +10615,12 @@ fn the_player_research_round_trips_and_invalid_saved_research_is_refused() {
 }
 
 /// A start grant comes back from a save held alone: `base/t3` granted
-/// without `base/t2`, which stays to research. Load refuses grants that
-/// are not exactly the start role's, a grant the tree does not hold or the
-/// player has done, and a queue that names a granted node.
+/// without `base/t2`, which stays to research. The saved grants are the
+/// world's start terms, kept whatever the role grants now. Load refuses a
+/// grant the tree does not hold or the player has done, and a queue that
+/// names a granted node.
 #[test]
-fn a_saved_start_grant_is_held_alone_and_must_be_the_start_role_grant() {
+fn a_saved_start_grant_is_held_alone_and_kept_as_the_world_start_terms() {
     use nova_gameplay::prelude::ResearchNodeDesignId;
     let tree = GameResearchTree::new(nova_gameplay::test_support::test_research_tree(&[]));
     let id = |id: &str| ResearchNodeDesignId::from(id);
@@ -10632,7 +10631,7 @@ fn a_saved_start_grant_is_held_alone_and_must_be_the_start_role_grant() {
         research: research.clone(),
         ..state(1, 750)
     };
-    assert!(super::check_saved_research(&good(), &tree, &grants).is_ok());
+    assert!(super::check_saved_research(&good(), &tree).is_ok());
     let text = ron::to_string(&research).unwrap();
     assert_eq!(ron::from_str::<PlayerResearch>(&text).unwrap(), research);
     let queued = WorldSaveState {
@@ -10643,7 +10642,7 @@ fn a_saved_start_grant_is_held_alone_and_must_be_the_start_role_grant() {
         ..state(1, 750)
     };
     assert!(
-        super::check_saved_research(&queued, &tree, &grants).is_ok(),
+        super::check_saved_research(&queued, &tree).is_ok(),
         "the granted node's prerequisite is still the player's to research"
     );
 
@@ -10651,22 +10650,17 @@ fn a_saved_start_grant_is_held_alone_and_must_be_the_start_role_grant() {
         Err(ReadFault::Invalid(text)) => text,
         other => panic!("expected invalid research, got {other:?}"),
     };
-    assert_eq!(
-        text(super::check_saved_research(&good(), &tree, &[])),
-        "the player's research grants {ResearchNodeDesignId(\"base/t3\")}, but the start \
-         role grants {}"
-    );
     let refused = |change: &dyn Fn(&mut WorldSaveState), fault: &str| {
         let mut bad = good();
         change(&mut bad);
         assert_eq!(
-            text(super::check_saved_research(&bad, &tree, &grants)),
+            text(super::check_saved_research(&bad, &tree)),
             format!("the player's research {fault}"),
         );
     };
     let mut lost = good();
     lost.research.granted.insert(id("lab/plating"));
-    match super::check_saved_research(&lost, &tree, &grants) {
+    match super::check_saved_research(&lost, &tree) {
         Err(ReadFault::Reference(reference)) => assert_eq!(
             reference,
             UnresolvedReference {

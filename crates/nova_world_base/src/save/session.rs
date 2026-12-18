@@ -791,7 +791,6 @@ pub(crate) fn snapshot_world(world: &mut World) {
     let goal_steps: Vec<GoalStepDesignId> = role.map_or_else(Vec::new, |role| {
         role.goal.steps.iter().map(|step| step.id.clone()).collect()
     });
-    let grants = role.map_or_else(Vec::new, |role| role.research_grants.clone());
     let start = world.resource::<OpenWorldSession>().start.clone();
     let encounters = world.resource::<Encounters>().clone();
     // A build with no command shell arms nothing: its run is clean.
@@ -946,8 +945,7 @@ pub(crate) fn snapshot_world(world: &mut World) {
                 .and_then(|()| check_saved_controls(&state))
                 .and_then(|()| check_saved_items(&state, &items).map_err(|fault| fault.to_string()))
                 .and_then(|()| {
-                    check_saved_research(&state, &research, &grants)
-                        .map_err(|fault| fault.to_string())
+                    check_saved_research(&state, &research).map_err(|fault| fault.to_string())
                 })
                 .and_then(|()| check_saved_stock(&state, &items))
                 .and_then(|()| check_saved_rcs(&state, &designs))
