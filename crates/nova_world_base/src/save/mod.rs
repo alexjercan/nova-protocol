@@ -2101,11 +2101,10 @@ fn check_saved_jobs(
                 )
                 .into());
             };
+            // A clock at or past a duration changed content lowered is a
+            // finished effect: its next tick ends it and repairs nothing.
             let duration = design.duration_secs;
-            if !running.elapsed_secs.is_finite()
-                || running.elapsed_secs < 0.0
-                || running.elapsed_secs >= duration
-            {
+            if !running.elapsed_secs.is_finite() || running.elapsed_secs < 0.0 {
                 return Err(ReadFault::Invalid(format!(
                     "{owner} runs a consumable effect of '{}' at {} s of {duration} s, which no \
                      session wrote",

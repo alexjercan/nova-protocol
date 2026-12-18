@@ -7465,10 +7465,10 @@ fn a_saved_field_rebuild_job_is_refused_on_open_and_left_on_disk() {
     assert_eq!(std::fs::read_to_string(&path).unwrap(), old);
 }
 
-/// A saved consumable effect of an item no consumable takes, or a clock at
-/// or past its duration, refuses the load, naming the ship and the item.
+/// A saved consumable effect of an item no consumable takes, or a clock
+/// below zero, refuses the load, naming the ship and the item.
 #[test]
-fn a_saved_consumable_effect_unknown_or_past_its_duration_is_refused_on_open() {
+fn a_saved_consumable_effect_unknown_or_below_zero_is_refused_on_open() {
     use nova_gameplay::prelude::RepairOnUse;
     use nova_ship::prelude::ShipConsumableEffect;
 
@@ -7511,10 +7511,10 @@ fn a_saved_consumable_effect_unknown_or_past_its_duration_is_refused_on_open() {
             }),
         ),
         (
-            player_with("base/RepairKit", 10.0),
+            player_with("base/RepairKit", -1.0),
             WorldRefusal::Unreadable(
                 "state.2.ron: the player ship 'player' runs a consumable effect of \
-                 'base/RepairKit' at 10 s of 10 s, which no session wrote"
+                 'base/RepairKit' at -1 s of 10 s, which no session wrote"
                     .to_string(),
             ),
         ),

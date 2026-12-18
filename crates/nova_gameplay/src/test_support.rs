@@ -172,7 +172,7 @@ pub fn item_use_world(
     };
     let (namespace, _) = item.split_once('/').expect("fixture id is namespaced");
     let mut file = nova_lang::parser::parse_nova(&format!(
-        "item {item} {{ name = \"Repair fixture\" description = \"Repair stock\" category = repair mass_g = 100 }}"
+        "item {item} {{ name = \"Repair fixture\" description = \"Repair stock\" category = repair mass_g = 100 target_price_cr = 10 }}"
     ))
     .expect("fixture item parses");
     file.decls

@@ -41,8 +41,10 @@ pub mod prelude {
 }
 
 /// The effect running on a ship root: the item whose consumable it is and
-/// the game seconds it has run, at least 0 and below its duration. Inserted
-/// by a use, removed when the effect ends.
+/// the game seconds it has run, at least 0 and below its duration. A save
+/// may keep a clock at or past a duration changed content lowered; the next
+/// tick then ends the effect and repairs nothing. Inserted by a use, removed
+/// when the effect ends.
 #[derive(Component, Clone, Debug, PartialEq, Reflect)]
 #[reflect(Component)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
@@ -330,6 +332,22 @@ mod tests {
             .get::<ShipInventory>(ship)
             .unwrap()
             .count(&ItemDesignId::from(KIT))
+    }
+
+    /// An effect saved past a duration changed content lowered ends on its
+    /// next tick and repairs nothing.
+    #[test]
+    fn an_effect_past_a_lowered_duration_ends_on_its_next_tick_with_no_repair() {
+        let (mut app, ship, section) = effect_app(1, 10.0);
+        app.world_mut()
+            .entity_mut(ship)
+            .insert(ShipConsumableEffect {
+                item: ItemDesignId::from(KIT),
+                elapsed_secs: 12.0,
+            });
+        app.update();
+        assert!(app.world().get::<ShipConsumableEffect>(ship).is_none());
+        assert_eq!(app.world().get::<Health>(section).unwrap().current, 10.0);
     }
 
     /// A kit heals 8 HP a second for 10 s; a second use while it runs is

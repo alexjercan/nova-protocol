@@ -101,7 +101,9 @@ pub struct CraftQueueStep {
     pub done: u32,
     /// Work done in the current batch, in unmodified recipe seconds.
     /// At the recipe's `duration_secs`, the batch waits for hold room.
-    /// Saves made at the old unmodified speed already use these units.
+    /// Saves made at the old unmodified speed already use these units. A
+    /// save may keep more than a duration changed content lowered: that
+    /// batch is then done, and the next tick finishes it.
     pub elapsed_secs: f32,
     /// The steps whose inputs this one makes, by id, each with the units of
     /// the output it is still owed; the rest goes to the hold. A paid step
@@ -268,7 +270,9 @@ impl ShipCraftQueue {
     /// Every way this queue breaks the rules a craft and the tick keep, for
     /// the save check: a step at least, unique ids below `next_id`, a known
     /// recipe and batch range per step, a ship-mode step only of a recipe in
-    /// `ship` (the [`ship_recipes`] of the player's research), every fed
+    /// `ship` (the [`ship_recipes`] of the player's research), finite run
+    /// time at or above zero (more than a batch is earned work under a
+    /// lowered duration), every fed
     /// step queued after the steps that feed it and taking their output,
     /// held items that are inputs, enough held and owed input for every
     /// unfinished batch, and a job label only on a top step. A free
@@ -322,11 +326,10 @@ impl ShipCraftQueue {
                     step.done, step.queued
                 )));
             }
-            if !(0.0..=recipe.batch_secs()).contains(&step.elapsed_secs) {
+            if !step.elapsed_secs.is_finite() || step.elapsed_secs < 0.0 {
                 faults.push(CraftQueueFault::Invalid(format!(
-                    "craft step {id} has {} s run of a {} s batch",
-                    step.elapsed_secs,
-                    recipe.batch_secs()
+                    "craft step {id} has {} s run of its batch",
+                    step.elapsed_secs
                 )));
             }
             if step.job.is_some() && !step.is_top() {
@@ -617,7 +620,9 @@ fn run_front_step(
     let output = recipe.output_item();
     // Convert only this tick's time to work. A research change does not
     // rescale work already done or add time while a batch waits for room.
-    let mut work = f64::from(queue.steps[0].elapsed_secs) + budget / scale;
+    // Work kept past a duration changed content lowered pays this batch
+    // only: it does not carry into the next one.
+    let mut work = f64::from(queue.steps[0].elapsed_secs).min(duration) + budget / scale;
     loop {
         let front = &mut queue.steps[0];
         if work < duration {
@@ -1331,6 +1336,41 @@ mod tests {
         }
         assert!(queue(&app, ship).is_none());
         assert_eq!(count(&app, ship, "base/Panel"), 7);
+    }
+
+    /// A step saved with more run time than a lowered duration finishes
+    /// that batch once on the next tick, and the next batch runs from that
+    /// tick's time alone.
+    #[test]
+    fn kept_run_time_past_a_lowered_duration_finishes_one_batch() {
+        let (mut app, ship) = craft_app(0.5, 1_000_000, &[]);
+        let held = BTreeMap::from([
+            (ItemDesignId::from("base/IronOre"), 3),
+            (ItemDesignId::from("base/StoneOre"), 3),
+        ]);
+        let saved = ShipCraftQueue {
+            steps: vec![CraftQueueStep {
+                id: 0,
+                recipe: "base/pdc_round".into(),
+                mode: CraftModeType::Ship,
+                queued: 3,
+                done: 0,
+                // 20 s kept of a batch that now takes 8 s.
+                elapsed_secs: 20.0,
+                feeds: BTreeMap::new(),
+                held,
+                job: None,
+            }],
+            next_id: 1,
+        };
+        assert_eq!(saved.faults(&recipes(), &aboard()), Vec::new());
+        app.world_mut().entity_mut(ship).insert(saved);
+        app.update();
+        let step = queue(&app, ship).unwrap().steps[0].clone();
+        assert_eq!(step.done, 1);
+        assert!(step.elapsed_secs <= 0.5, "{} s carried", step.elapsed_secs);
+        assert_eq!(count(&app, ship, "base/PdcRound"), 100);
+        assert_eq!(step.held.values().copied().collect::<Vec<_>>(), vec![2, 2]);
     }
 
     /// The save check's rules: a queue a craft pushed passes; one whose step
