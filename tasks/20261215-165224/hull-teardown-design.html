@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <title>Reference-safe hull teardown | Nova Protocol</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --canvas: #03060b;
+      --text: #e2ebe5;
+      --muted: #a2b8ab;
+      --ink: #b9ffc9;
+      --accent: #36ff79;
+      --focus: #4de6ff;
+      --rule: #284637;
+      --review: #0d1914;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    body { margin: 0; background: var(--canvas); color: var(--text); font: 15px/1.53 system-ui, sans-serif; overflow-wrap: anywhere; }
+    a { color: var(--ink); text-underline-offset: .2em; }
+    :focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+    .report { width: min(72rem, 100%); margin: auto; padding: 2.4rem clamp(1rem, 4vw, 3rem) 4rem; }
+    header > p, .prose { max-width: 70ch; }
+    header > p:not(.eyebrow), .aside, figcaption, caption { color: var(--muted); }
+    .report :is(h1, h2, h3, p) { margin: 0 0 .65rem; }
+    h1 { font-size: clamp(2rem, 6vw, 4rem); line-height: 1.04; letter-spacing: -.05em; }
+    h2 { font-size: clamp(1.45rem, 3vw, 2rem); line-height: 1.17; }
+    h3 { font-size: 1.05rem; }
+    section { margin-top: 2.6rem; }
+    [id] { scroll-margin-top: 1rem; }
+    nav { display: flex; flex-wrap: wrap; gap: .45rem 1.15rem; margin-top: 1.4rem; padding-top: .85rem; border-top: 1px solid var(--rule); font-size: .9rem; }
+    .report :is(ul, ol) { margin: .4rem 0 .8rem; padding-left: 1.4rem; }
+    .report li + li { margin-top: .45rem; }
+    .eyebrow { color: var(--accent); font: 13px/1.3 ui-monospace, monospace; }
+    .aside, caption, figcaption { font-size: .9rem; }
+    .contract { border-left: 3px solid #267a48; padding: .2rem 1rem; margin-block: 1rem; }
+    code { color: var(--ink); font: .9em/1.4 ui-monospace, monospace; }
+    figure { margin: 1rem 0; padding: .8rem 1rem; background: var(--review); border: 1px solid var(--rule); }
+    figure ol { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .6rem 1.8rem; }
+    .report figure li { margin: 0; }
+    table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+    caption { text-align: left; padding-bottom: .5rem; }
+    table :is(th, td) { border-top: 1px solid var(--rule); padding: .6rem; text-align: left; vertical-align: top; }
+    table th { color: var(--ink); }
+    table thead th:first-child { width: 25%; }
+    @media (max-width: 43rem) {
+      figure ol { grid-template-columns: minmax(0, 1fr); }
+      table { font-size: .875rem; }
+      table :is(th, td) { padding: .5rem .3rem; }
+      table thead th:first-child { width: 32%; }
+    }
+  </style>
+</head>
+<body>
+<main class="report">
+  <header>
+    <p class="eyebrow">Nova Protocol / #933 design review</p>
+    <h1>Reference-safe hull teardown</h1>
+    <p>Can a world owner remove one hull without counting it as a kill, breaking an existing reference, or letting the hull return on thaw or Load?</p>
+    <p class="aside"><strong>Proposed, not approved for implementation.</strong> Direct delete stays unavailable. This report uses source evidence from <code>15e124d81791c1daa7d711dfa0686daced49ecd6</code> on <code>master</code> (#932). The proof matrix is a plan. No runtime proof or game capture.</p>
+    <nav aria-label="Design sections">
+      <a href="#contract">Requirements</a>
+      <a href="#baseline">Existing paths</a>
+      <a href="#option">Narrow option</a>
+      <a href="#transaction">Transaction</a>
+      <a href="#owners">Owner checks</a>
+      <a href="#checkpoint">Save/Load</a>
+      <a href="#proof">Proof matrix</a>
+      <a href="#review">Open choices</a>
+      <a href="#sources">Sources</a>
+    </nav>
+  </header>
+
+  <section id="contract" aria-labelledby="contract-title">
+    <h2 id="contract-title">Owner-approved requirements</h2>
+    <ul class="prose">
+      <li>Direct delete is not destruction. No combat rewards, loot, or scenario or mission kill.</li>
+      <li>Refuse controlled hulls, stations, docked hulls, owned or assigned hulls, job or mission targets, and unresolved inbound durable references. A refusal changes neither the hull nor its referring state.</li>
+      <li>Ordinary Save/Load must still work. A deleted hull must not come back through a frozen sector or a save, or break references that survive it.</li>
+      <li>Require the authoritative owners in the same check and removal, or refuse. A component blacklist or save validation alone cannot prove safety. This task authorizes a design review only: no implementation, command, UI, content or format change.</li>
+    </ul>
+  </section>
+
+  <section id="baseline" aria-labelledby="baseline-title">
+    <h2 id="baseline-title">Keep the existing paths separate</h2>
+    <table>
+      <caption>Source evidence. These paths keep their own authority and effects.</caption>
+      <thead><tr><th scope="col">Path</th><th scope="col">Contract to preserve</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Damage and forced destruction</th><td>Damage enters integrity. Console <code>ship destroy</code> and authored <code>DestroyShip</code> latch structural collapse. Integrity emits applicable defeat and destruction events. Loot, kill credit and job rules consume their own inputs; forced destruction is not automatically a credited player kill. Neutralization can advance a bounty without removing the hull. <a href="#src-damage">Damage sources</a></td></tr>
+        <tr><th scope="row">Authored despawn</th><td><code>DespawnScenarioObject</code> queues recursive despawn of live matches for an authored ID. The tutorial counts an adrift drone in the script, then despawns it. Do not give the action generated-ID teardown authority or make it report another loss. <a href="#src-script">Scenario sources</a></td></tr>
+        <tr><th scope="row">Inventory Strip</th><td>Strip progressively takes salvage from a docked wreck. At the final berth it releases the dock and despawns the wreck. It keeps its gates and yield; docked wrecks do not become eligible for teardown. <a href="#src-strip">Strip source</a></td></tr>
+        <tr><th scope="row">Job retirement</th><td>Drop or renewal takes out the job's own spawned bodies, not arbitrary job targets. Live retirement uses queued despawn. Frozen retirement skips refurbished hulls and removes matched top-level bodies and matched ships nested under frozen stations. This is storage removal, not a check of inbound references. <a href="#src-jobs">Job and ledger sources</a></td></tr>
+        <tr><th scope="row">Streaming and scenario unload</th><td>Streaming moves a persistent body between representations; despawning a root does not mean the hull was removed. Unload discards the whole scenario scope and its pending work. Neither is permission to delete one hull in a running world. <a href="#src-stream">Streaming sources</a>; <a href="#src-script">scenario sources</a></td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section id="option" aria-labelledby="option-title">
+    <h2 id="option-title">Proposed: one ambient hull or refuse</h2>
+    <div class="contract prose">
+      <p><strong>Candidate end state:</strong> A private operation for the streamed open world removes one positively identified, settled, owner-free ambient hull. Nothing is paid out or counted as a kill. Only its hull subtree or frozen body record and explicitly approved local bookkeeping can go. No existing path is replaced.</p>
+    </div>
+    <ul class="prose">
+      <li><strong>Identity:</strong> Use the current world/run plus a typed <code>GeneratedBodyId</code>. Resolve it in the transaction, not at selection time. An ECS <code>Entity</code> is only the present incarnation. A name, authored ID, glyph, section ID, or park index is not a hull identity. For a live root, include all owned sections and colliders in the reference check. A saved key can refer to a section or a station-relative parked index; do not compare only the root handle. <a href="#src-identity">Identity sources</a></li>
+      <li><strong>Positive scope:</strong> Require the sector owner to prove one settled ordinary ship: a unique live ship owned by a sector root, or a unique top-level frozen ship in a visited cell. Also require proof that it is ambient and cannot be reissued by a job, encounter, script or fresh generation path. Do not infer this from a generated ID or missing markers. The frozen lane is an internal design candidate, not an unloaded-target selector.</li>
+      <li><strong>Refuse by default:</strong> No match, multiple representations, changed session, unsettled or collapsing hull, unattached arrival, pending descriptor, station-nested hull, or ambiguous reproduction path. Refuse all protected hulls even when an owner could mechanically detach an inbound edge. Never empty a queue, undock or unassign something to make it eligible.</li>
+      <li><strong>Persistence:</strong> Keep a visited record even when removal leaves it empty. For live removal, require the normal retire/snapshot path to preserve visited state without the hull. A ready sector that still holds old descriptors must refresh from the current record before spawn. If a sector already consumed that record and queued a spawn, the transaction must not run across that gap. Do not add a tombstone format to compensate for an unproven issuance path. <a href="#src-stream">Streaming sources</a></li>
+    </ul>
+  </section>
+
+  <section id="transaction" aria-labelledby="transaction-title">
+    <h2 id="transaction-title">One exclusive world transaction</h2>
+    <figure>
+      <figcaption><strong>Proposed flow (not code).</strong> No other world work runs between the last check and commit. Steps one and two can refuse.</figcaption>
+      <ol>
+        <li>Resolve one body at a settled boundary.</li>
+        <li>All owners check and prepare their exact changes.</li>
+        <li>Apply owner changes and remove the body.</li>
+        <li>Return success only when the world is coherent.</li>
+      </ol>
+    </figure>
+    <div class="prose">
+      <p><strong>Coordinator:</strong> Put the operation at the open-world assembly boundary that can order sector, scenario, gameplay and checkpoint work (candidate: <code>nova_world_base</code>). The console is not the owner. Each reference owner keeps its checks and writes. The sector ledger supplies storage, not general authority.</p>
+      <p><strong>Ordering:</strong> Enter at a named point after relevant command buffers have applied and before the next checkpoint capture. The actual schedule set is open. Do not flush, drain or run arbitrary work as part of a request to obtain eligibility. If a queue, sector transition, restore or observer is not at a known boundary, refuse. The real preflight runs here on the current incarnation, never earlier in an input system.</p>
+      <p><strong>Preflight:</strong> Read all owner state first, including live, frozen, prepared, and resume-held state as applicable. Each owner returns no dependency, an explicitly allowed and prevalidated local edit, or a refusal with its cause. Missing owner coverage or an unreadable edge is a refusal, not an empty list. No mutations, reports that enter gameplay, save requests, or enqueued cleanup on refusal.</p>
+      <p><strong>Commit:</strong> Under the same exclusive world access, apply only the agreed edits and remove the exact body from its authoritative representation. Synchronous removal hooks must be accounted for: they may not publish partial state, re-enter teardown, or produce an unaudited event or deferred edit. Do not rely on later schedule cleanup. Make fallible checks finish before the first write. A post-write invariant failure is a defect, not a late refusal; do not return success on a partial commit.</p>
+    </div>
+  </section>
+
+  <section id="owners" aria-labelledby="owners-title">
+    <h2 id="owners-title">What each owner must know</h2>
+    <table>
+      <caption>Candidate preflight and commit rules. This is a minimum map, not proof that all readers or future writers are covered.</caption>
+      <thead><tr><th scope="col">Owner</th><th scope="col">Proposed rule and current limit</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Scenario and missions</th><td>Check event-bound generated IDs, future handlers, timers, sequences, marks, objectives, area pairs and camera state. Generated IDs are not ordinarily authored targets, but a handler can receive them. Authored IDs can match multiple objects or be reused. Opaque closures already in the scenario queue or in deferred ECS work cannot certify what they touch. Refuse on unattributed pending work. Even an empty queue cannot prove future behavior: require a positive scenario-owner exclusion for the identity and its future acquisition paths, or refuse. Do not cancel scripted work, advance objectives, or erase mission marks. Include broad queries or future event bindings that can acquire the hull without naming it today. No claim that current scenario metadata can supply this exclusion. <a href="#src-script">Scenario sources</a>; <a href="#src-identity">identity sources</a></td></tr>
+        <tr><th scope="row">Jobs, postings, encounters</th><td>Check outstanding offers, active and hand-in endpoints, spawned members, encounter membership and hail callers by durable ID. Refuse if they name the hull or can issue that same instance later. Historical records can stay only when the owner proves they are inert and do not resolve to a body. Do not drop jobs, shrink an encounter, pay, or mark completion to remove a reference. <a href="#src-jobs">Job sources</a></td></tr>
+        <tr><th scope="row">Control, fleet, ownership, stations and docks</th><td>Check control and ownership terms, fleet and worker ledgers, live or frozen assignments, pending visits, parked hulls, and connections and ports on both sides. A hull can be owned on a station's books even without a live marker. Refuse affected protected hulls, active visits and dependent berth records. No dock release, reassignment, visit termination or reorder of parked indices. <a href="#src-station">Control and station sources</a></td></tr>
+        <tr><th scope="row">Flight, AI and combat</th><td>Check other hulls' orders, legs, follow links, forecasts, combat locks and threats, including frozen memory and pending restore references. Refuse actionable or unresolved inbound references. The candidate hull's own disposable execution data may go only if its owner proves it is local and silent. Do not issue cancel or lock-loss events or rely on next-tick loss handling. A forecast removed with its own root says nothing about references in other forecasts. <a href="#src-flight">Flight and combat sources</a></td></tr>
+        <tr><th scope="row">Projectiles and physics</th><td>Refuse surviving shots, launcher or bay provenance, guidance, shed-fixture refs, unresolved contact/overlap pairs, and surviving collider-query state that names this hull or its descendants, unless an owner proves an allowed local cleanup. For the narrow option, do not retarget, cancel, credit or orphan a shot. The hull's own collider entries must leave coherently with the hull; prove that no surviving cache row needs their paths at capture. Current Load can resolve populated keys; current lost-target or gone-owner behavior is not a teardown policy. <a href="#src-transient">Transient sources</a></td></tr>
+        <tr><th scope="row">Presentation and derived caches</th><td>Allow only explicit, owner-verified, non-gameplay edits, such as clearing an optional pane selection without emitting an event. Do not treat camera, area membership, HUD objective state or gameplay target caches as disposable by analogy. Refuse if clearing an edge changes behavior or needs a later tick to finish. <a href="#src-presentation">Presentation sources</a></td></tr>
+        <tr><th scope="row">Sector and checkpoint</th><td>Check identity uniqueness and all live, held, frozen and prepared representations, including inbound refs carried by other frozen hulls. Apply the exact storage change, keep the visited record, and require stale preparation to use the current ledger. The checkpoint owner verifies phase eligibility and sees the whole committed world, not a plan to filter keys out at serialization. <a href="#src-stream">Streaming sources</a>; <a href="#src-save">checkpoint sources</a></td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section id="checkpoint" aria-labelledby="checkpoint-title">
+    <h2 id="checkpoint-title">The next-checkpoint contract</h2>
+    <div class="prose">
+      <p><strong>Proposed guarantee:</strong> Starting at commit, the next ordinary snapshot captured from this run must describe the hull's absence and a coherent set of surviving references. The first valid capture can be that frame's <code>Last</code> checkpoint. Do not wait an extra physics, order or UI tick to clean up. Ordinary unrelated save-readiness checks and write failures still apply. Refuse during Load apply or terminal leave in this option, rather than edit a world already being replaced or left.</p>
+      <p><strong>Capture is not publication:</strong> A snapshot already captured, pending or writing, may still describe the earlier world. Do not rewrite it or imply it is a post-commit save. The save owner uses the normal writer queue; a later successful post-commit generation must load without the hull, even when an older writer was busy at capture. Check the generation that actually captured the change, not the first completion status. Earlier saves, or the last good save after a write failure, can still contain the hull. Teardown success is not a durability receipt. <a href="#src-save">Checkpoint sources</a></p>
+      <p><strong>Scope:</strong> No automatic save, back-edit of older saves, forced writer flush, or new serialization rule. A legitimate new body in a later run is outside this guarantee; reuse of the removed identity within this run is unsafe until separately designed.</p>
+    </div>
+  </section>
+
+  <section id="proof" aria-labelledby="proof-title">
+    <h2 id="proof-title">Proof matrix for later delivery</h2>
+    <table>
+      <caption>Planned assertions on disposable fixtures. Existing tests are nearby anchors, not teardown results. None was run for this report.</caption>
+      <thead><tr><th scope="col">Case</th><th scope="col">Assert state and effects, not exit status</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Refusal has no writes</th><td>Vary one blocker at a time: control, station, dock, ownership on books, assignment, posted or active job, mission/mark, visit, and inbound reference from an off-window holder. Compare hull/subtree, ledger, queues, owner records, save request and event/report outputs immediately before and after the call. Include a late owner veto after an earlier owner prepared a safe edit; that edit must not land. <a href="#src-proof">Existing close fixtures</a></td></tr>
+        <tr><th scope="row">Identity and ordering</th><td>Exercise stale incarnation, duplicate/ambiguous identity, pending descriptor and a scenario closure or ECS command that could bind or recreate the hull. Also try an empty queue with a later authored binding. Assert refusal with no drain or partial writes. Force a sector to be between consume and spawn: no transaction may pass in that gap. <a href="#src-script">Queue sources</a>; <a href="#src-stream">sector sources</a></td></tr>
+        <tr><th scope="row">Stale prepared thaw</th><td>Prepare a visited frozen cell while it still contains the eligible hull. Commit removal, then materialize that same prepared copy. Assert the hull ID does not spawn, neighbor IDs do, and a visited record emptied by removal does not become fresh generation. Test a nested docked hull as a refusal, then prove it still thaws as before. <a href="#src-proof">Frozen fixture anchors</a></td></tr>
+        <tr><th scope="row">Immediate Save/Load</th><td>For live and frozen successes, request ordinary capture at the first post-commit checkpoint on a save-ready world, with no repair tick in between. Read the actual written generation, Load it and revisit the cell. Assert absence from live and frozen state, intact neighbors and surviving references, no snapshot deferral or failure attributed to teardown. Repeat with an older writer active; ensure Load tests the post-commit generation, not the older completion. Inject a failed write to check that no current durability claim or older-file rewrite is made. <a href="#src-proof">Same-frame save anchor</a>; <a href="#src-save">writer sources</a></td></tr>
+        <tr><th scope="row">Transient owners</th><td>Independently exercise another hull's lock, order or forecast path, a shot launched by the target or its bay, a shot tracking it, and an active contact or surviving collider path. Assert refusal and unchanged owners; Save/Load still resolves their retained state. On an eligible case, assert allowed optional selection and hull-local cache entries are gone immediately, unrelated entries survive, and no loss notification fires. <a href="#src-proof">Forecast, area and torpedo anchors</a></td></tr>
+        <tr><th scope="row">No combat effects</th><td>Use matched disposable hulls and a credited damage control. Observe health and destruction events at emission, not just after a tick. The damage arm must exercise the applicable defeat/destroy, wreck cargo and credit outputs. The teardown arm must yield none: no damage, defeat, neutralization, destroy or kill signals, loot/debris spawning, credits, mission progress, job drop/completion or reward. Use a separate job/mission-target fixture for the required refusal; drive its ordinary kill to prove those observers are active. Also preserve authored despawn, Strip yield and dock release, and job-owned retirement in their own paths. <a href="#src-damage">Damage controls</a>; <a href="#src-proof">Nearby tests</a></td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section id="review" aria-labelledby="review-title">
+    <h2 id="review-title">Choices still open for review</h2>
+    <ul class="prose">
+      <li><strong>Recommend:</strong> Review the narrow option only. A generated ID and a save that loads are not an eligibility proof. If the scenario owner cannot exclude later bindings, or the sector owner cannot rule out reissue, keep direct delete unavailable. There is no positive runtime fixture yet.</li>
+      <li><strong>Smaller surface:</strong> Restrict requests to live targets. This avoids an unloaded selector but still needs all off-window inbound checks. Keep stale-prepared thaw proof for any storage removal the implementation actually uses. The frozen lane in this option instead tests removal against an already prepared record end to end.</li>
+      <li><strong>Wider surface (not recommended):</strong> Typed dependencies for queued/script work, explicit order cancellation or shot continuation, and a persistent identity retirement rule could widen eligibility. That changes authoring, side effects, or persistence. No approval here for those changes, the exact schedule/API, or any public command.</li>
+    </ul>
+  </section>
+
+  <section id="sources" aria-labelledby="sources-title">
+    <h2 id="sources-title">Pinned source index</h2>
+    <p class="prose aside">Paths are relative to the repository at the revision above. The links within this report jump here so the evidence remains readable in a standalone copy. These are source observations, not results from an executed test.</p>
+    <ul>
+      <li id="src-damage"><strong>Damage:</strong> <code>crates/nova_console/src/ship_edits.rs:81-105,175-201</code> (damage and destroy); <code>crates/nova_scenario/src/actions/spawn.rs:14-40</code> (forced collapse); <code>crates/nova_gameplay/src/integrity/explode.rs:217-237,259-308,509-533</code> (reap, events, event-order assertion); <code>crates/nova_scenario/src/wreck_cargo.rs:276</code> and <code>crates/nova_ship/src/kill_credit.rs:107-206</code> (cargo and credit); <code>crates/nova_world_base/src/jobs.rs:1796-1848,2135-2164</code> (loss and bounty rules).</li>
+      <li id="src-script"><strong>Scenario:</strong> <code>crates/nova_scenario/src/actions/spawn.rs:42-88</code> (raw despawn); <code>assets/base/scenarios/tutorial.nova:1066-1109</code> (adrift drones); <code>crates/nova_scenario/src/world.rs:183-192,502-546</code> (opaque queue and drain/reset); <code>crates/nova_scenario/src/resume.rs:44-105</code> (saved scenario progress); <code>crates/nova_scenario/src/marks.rs:33-53</code> (generated marks); <code>crates/nova_scenario/src/loader/lifecycle.rs:66-181</code> (unload).</li>
+      <li id="src-strip"><strong>Strip:</strong> <code>crates/nova_interface/src/inventory/strip/mod.rs:500-569,1736-1849</code> (gates, yields and final dock release/despawn).</li>
+      <li id="src-jobs"><strong>Jobs and encounters:</strong> <code>crates/nova_gameplay/src/jobs.rs:902,1098,1437</code> (job kinds, identity and spawned bodies); <code>crates/nova_world_base/src/jobs.rs:575-585,632-698</code> (renewal and drop authority); <code>crates/nova_world/src/frozen.rs:180-222</code> (retirement including nested records); <code>crates/nova_world_base/src/encounters.rs:1146-1252</code> and <code>crates/nova_world_base/src/save/mod.rs:1156-1194</code> (encounter loss and validation).</li>
+      <li id="src-identity"><strong>Identity:</strong> <code>crates/nova_scenario/src/actions/mod.rs:76-147</code> (authored scope, generated binding); <code>crates/nova_gameplay/src/saved_refs.rs:64-111</code> (saved target/section keys); <code>crates/nova_world_base/src/save/controls.rs:701-749</code> (parked target key).</li>
+      <li id="src-stream"><strong>Sector:</strong> <code>crates/nova_world/src/streaming.rs:1130-1200,1214-1256,1282</code> (refresh, consume, spawn, held descriptors and retire); <code>crates/nova_world/src/generation.rs:646-683</code> (refresh and fresh/visited split); <code>crates/nova_world/src/frozen.rs:180-222,590-600,1752-1848</code> (retirement, refresh and snapshot).</li>
+      <li id="src-station"><strong>Control and stations:</strong> <code>crates/nova_world_base/src/hull_names.rs:126-199</code> (ownership lookup); <code>crates/nova_ship/src/sections/parked_hull.rs:30-49</code> (linked hull); <code>crates/nova_world_base/src/save/mod.rs:460-515,1200-1297</code> (player/fleet, visits and assignments); <code>crates/nova_world_base/src/station_visits.rs:609-655</code> (loss handling); <code>crates/nova_ship/src/sections/docking_section/connection.rs:879-919</code> (broken endpoints and release).</li>
+      <li id="src-flight"><strong>Flight and combat:</strong> <code>crates/nova_ship/src/flight/order.rs:1057-1127</code> (execution retirement and cancellation); <code>crates/nova_ship/src/flight/dock_forecast.rs:247-283</code> (forecast store and root removal); <code>crates/nova_ship/src/input/ai/frozen.rs:82-153,245-325</code> (frozen combat memory); <code>crates/nova_ship/src/input/targeting/contacts.rs:52-128</code> (lock loss); <code>crates/nova_world_base/src/save/combat.rs:87-126,185-237</code> (saved picks).</li>
+      <li id="src-transient"><strong>Transients:</strong> <code>crates/nova_gameplay/src/saved_refs.rs:28-59</code> (gone source); <code>crates/nova_ship/src/sections/torpedo_section/frozen.rs:27-125,197-303</code> (saved launch and tracking); <code>crates/nova_ship/src/sections/frozen.rs:530-559</code> (shed fixtures); <code>crates/nova_world_base/src/save/contacts.rs:118-177</code> and <code>crates/nova_world_base/src/save/collider_queries.rs:64-144</code> (body/path capture).</li>
+      <li id="src-presentation"><strong>Presentation and areas:</strong> <code>crates/nova_world_base/src/save/interface.rs:635-687</code> (interface capture); <code>crates/nova_scenario/src/objects/area.rs:176-222</code> (area loss); <code>crates/nova_scenario/src/loader/camera.rs:190,378</code> (camera resolution).</li>
+      <li id="src-save"><strong>Checkpoint:</strong> <code>crates/nova_world_base/src/lib.rs:530-558</code> (<code>Last</code> and resume ordering); <code>crates/nova_world_base/src/save/session.rs:449-500,558-650,919-1002,1070-1109</code> (restore, capture, validation and writer queue).</li>
+      <li id="src-proof"><strong>Existing test anchors:</strong> <code>crates/nova_core/tests/save_continuity.rs:2913</code> (ship edit guards); <code>crates/nova_world/src/tests/frozen.rs:705,1912</code> (stale prepared rock and nested dock continuity); <code>crates/nova_world_base/src/jobs.rs:4263</code> (job-owned frozen bodies); <code>crates/nova_world_base/src/save/tests.rs:1991</code> (same-frame forecast removal); <code>crates/nova_scenario/src/objects/area.rs:518</code> (silent occupancy cleanup); <code>crates/nova_ship/src/sections/torpedo_section/projectile.rs:1004</code> (target loss).</li>
+    </ul>
+  </section>
+</main>
+</body>
+</html>

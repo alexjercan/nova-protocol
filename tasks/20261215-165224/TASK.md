@@ -16,9 +16,13 @@ The owner deferred direct ship delete from #828 in [Replace Nova Commands and ex
 
 ## Agent findings
 
-- `crates/nova_scenario/src/actions/spawn.rs:29` despawns a subtree. It cannot prove the absence of future scenario actions or references in queued closures (`crates/nova_scenario/src/world.rs:191`).
-- `crates/nova_world_base/src/jobs.rs:638` retires a job's own bodies. `crates/nova_world/src/frozen.rs:191` removes top-level frozen records only. Neither owns arbitrary inbound references.
-- Audit scenario and mission IDs, queued actions, jobs, station assignments and visits, orders, docks, locks, projectiles, and saved and frozen state. Require the authoritative owners to participate in the same check and removal, or refuse. Do not use a component blacklist or save validation alone as proof.
+- `crates/nova_scenario/src/actions/spawn.rs:42-88` despawns scoped subtrees. It cannot prove the absence of future scenario actions or references in queued closures (`crates/nova_scenario/src/world.rs:191`).
+- `crates/nova_world_base/src/jobs.rs:632-698` retires a job's own spawned bodies. `crates/nova_world/src/frozen.rs:180-222` removes matching non-refurbished top-level frozen bodies and ships nested under frozen stations. Neither owns arbitrary inbound references.
+- Scenario and mission IDs, queued actions, jobs, station assignments and visits, orders, docks, locks, projectiles, and saved and frozen state all need owner checks. Require the authoritative owners to participate in the same check and removal, or refuse. Do not use a component blacklist or save validation alone as proof.
+
+## Design review
+
+[Reference-safe hull teardown: proposed design and proof matrix](hull-teardown-design.html) records the #932 source evidence and the #933 fail-closed option. The design is open for review. The matrix is planned proof, not a runtime result.
 
 ## Verification to require before delivery
 
