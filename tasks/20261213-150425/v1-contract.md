@@ -692,18 +692,27 @@ commit, never under the old tag.
 Production-path runs: the shipped headless app over base content, the real
 leave save, `check_world`/`open_world`, `resume_world`, a later stream thaw,
 a re-save and a reopen. Changed content is a private asset-root view with
-one edited `.nova` file. Two env-gated generator and refit-rate edits were
-working-tree only and are not committed. Probe source, before/after logs and
-forged state files: `/tmp/claude-1000/m840-probe/artifacts/`.
+edited `.nova` files. Env-gated generator, planetoid and refit-rate edits
+were working-tree only and are not committed. Probe source, before/after
+logs and forged state files: `/tmp/claude-1000/m840-probe/artifacts/` and
+`/tmp/claude-1000/m840-p2/artifacts/`.
 
 | Row | Status | Evidence and asserted values |
 | --- | --- | --- |
-| Continuity | Proved | At exact HEAD `save_continuity` 10/10, `world_resume_refusal` 1/1, `destroyed_station_release` 1/1 (`/tmp/claude-1000/m840-head/core-controls.log`); `save_continuity` 10/10 again after `65ea9ea04`. |
-| Visited / future spawn | Proved | Generator rule changed (each stem loses its first slot, the rest renumber down). X (6,8,8): 10 saved ids all live, worst pose drift 0.07 m, destroyed hull not live though the new draw names its id, 5 reused rock slots kept at their saved spots (810-3583 m from the new draw), no new-draw body joins X, mutated hold 2 kept, held worker respawns from its saved descriptor at 0.00 m. Pristine Y (16,8,8): saved arrival live 1.2 m from its spot, the other 11 live ids equal the new draw (old draw 14). Re-save and reopen keep all 10 X ids. Not covered: planetoids (X has none). |
-| Overweight | Proved | StoneOre x3 mass. Hold 195: used 6 700 000 of 2 800 000 g, free 0; distant storage 1320: used 39 600 000 of 13 200 000 g, free 0 after the thaw. Give, buy, Withdraw and Store refuse; sell 131 works; then Withdraw 2 refuses and 1 works. No automatic move at Load or thaw. Reopen: hold 65, storage 1319. Retry is not run separately. |
-| Refurbishment | Proved | Saved job 30 s, 25 s left, fit 3/2/2/3. Under `ship_min_units = 14` and a 2x rate, the handback keeps the job and hold, the pane shows the saved fit and 25 s, the current quote is 4/3/3/4 at 84 s. Completion debits 3/2/2/3 once and claims the hull; reopen keeps this. New work takes 4/3/3/4 at 84 s. A short hold cancels with no debit, hull unclaimed. A missing item, section or port refuses by check and open, pair byte-identical. |
-| Other tuning: research | Blocked | Dearer and slower node: loads, progress 2 and queue kept. Cost lowered below kept progress, or a done node gaining a need: check and open refuse as `Unreadable` (`PlayerResearch::fault`, `crates/nova_gameplay/src/research.rs`), pair byte-identical. This conflicts with "preserve earned progress" and needs an owner policy. |
-| Other tuning: caps, recipes, grants, postings | Not run | No probe in this pass. |
+| Continuity | Proved | At exact HEAD `save_continuity` 10/10, `world_resume_refusal` 1/1, `destroyed_station_release` 1/1. `save_continuity` 10/10 again on the staged tree of every code commit below. |
+| Visited / future spawn | Proved | Generator rule changed (each stem loses its first slot, the rest renumber down). X (6,8,8): 10 saved ids all live, worst pose drift 0.07 m, destroyed hull not live though the new draw names its id, 5 reused rock slots kept at their saved spots, no new-draw body joins X, mutated hold kept, held worker respawns from its saved descriptor. Pristine Y (16,8,8): saved arrival live, the other 11 live ids equal the new draw. Re-save and reopen keep all 10 X ids. |
+| Visited planetoids | Proved | Rule changed: each planetoid keeps its id, halves radius and relief, moves 0.4 of its old body radius along +x, is renamed. Visited P (-3,4,4), 3 planetoids: saved record, live root and live bodies (within 1 m) keep A's ids, positions, names and radii; the new draw of P differs. Fresh Q (-3,6,13): live draw equals the new rule. Re-save and reopen: P keeps A's draw, Q the new one. A planetoid has no mutable state (`a_planet_takes_no_damage_state`, `crates/nova_scenario/src/objects/planet.rs`). |
+| Overweight | Proved | StoneOre x3 mass. Hold 195: used 6 700 000 of 2 800 000 g, free 0; distant storage 1320 over cap, free 0 after the thaw. Additions refuse, sale and fitting withdraw work, no automatic move. Retry ("Load last save" from the pause overlay) restores hold 195, cap 2 800 000 g, free 0, Unpaused. |
+| Retry refusal | Proved | Committed state forged to name `m840/Gone`, then Escape and Retry: FAILED TO START names the ship and the item, no session, no resume cover, pair byte-identical; its Main Menu button reaches the main menu; `check_world` returns the typed item reference. |
+| Refurbishment | Proved | Saved job keeps its accepted fit and time under `ship_min_units = 14` and a 2x rate; completion debits the accepted bill once; new work quotes current terms; a short hold cancels with no debit; a missing item, section or port refuses, pair byte-identical. |
+| Research | Proved after `65485dffe` | Before: a cost lowered below kept progress, or a done node gaining a need, refused as `Unreadable`. After: dearer, cheaper below and down to the kept 2 units, and a done node gaining a need all load with progress and done nodes kept; the next tick finishes a covered level once with no pack paid; re-save and reopen equal. Progress for an item the level no longer spends still refuses, pair unchanged. |
+| Hold cap | Proved | `consts cargo { hull_section_cargo_g = 50000 }`: the player keeps the saved 2 800 000 g cap through Load, re-save and reopen; fresh ships in (6,8,8) take exactly half their old caps. |
+| Recipe terms | Proved after `8a41387be` | Ship craft saved 4 s into an 8 s batch. Before: a 2 s duration refused (`4 s run of a 2 s batch`). After: one batch finishes on the first tick (+40 rounds, inputs 3 to 2), the next starts from that tick's time and finishes at the new 2 s. A 30 s duration or a smaller yield loads with 4 s kept. Re-save and reopen equal. |
+| Effect terms | Proved after `8a41387be` | Repair kit saved 4.03 s into 10 s. Before: a 2 s duration refused. After: the effect ends on the first tick with no repair; 30 s runs on. Re-save and reopen equal. |
+| Posting rules | Proved | Every catalog reward raised by 100 000 cr: the saved start board keeps its three offers as drawn (780, 842, 1068 cr); a fresh board posts 107 700, 101 749 and 101 633 cr. |
+| Grants | Refused (open) | A role grant added or removed refuses as `Unreadable` (`the player's research grants ..., but the start role grants ...`), pair byte-identical. |
+| Required link | Proved | The docking section kind renamed in content: check and open refuse as a typed `SectionPrototype` reference naming the section and ship, pair byte-identical. A catalog design's renamed port loads: the save keeps each ship's own layout. |
+| Cache exception | None needed | No case needed a cache omission. |
 
 - **Market targets:** typed `ItemDesignId`, now checked at read for every
   frozen ship holder (see the #839 D4/D6 note above). Before `65ea9ea04`, a
@@ -712,3 +721,31 @@ forged state files: `/tmp/claude-1000/m840-probe/artifacts/`.
   check and open refuse with the trader id and the item, pair unchanged.
   A target removed from content is refused; a changed one resolves to the
   current definition.
+
+### Open decisions
+
+1. **Research progress for an item the level no longer spends.** Refused
+   at read (`crates/nova_gameplay/src/research.rs:1168`). Dropping it loses
+   paid packs; counting it toward another line changes the cost.
+   Recommendation: refund the units to the controlled hold at Load, then
+   apply the current cost.
+2. **A station research set that lacks a need the content added.**
+   `GameResearchTree::set_fault` (`crates/nova_gameplay/src/research.rs:431-438`)
+   still refuses it at read (`crates/nova_world_base/src/save/mod.rs:1816`);
+   lint shares the check. Recommendation: apply the player rule to saved
+   station sets at read only, and keep the lint check for authored content.
+3. **Role grants.** The read check requires the saved grants to equal the
+   current role list (`crates/nova_world_base/src/save/mod.rs:1834-1839`).
+   Recommendation: keep the saved grants as start terms of that world and
+   refuse only a grant the tree does not hold; the current list applies to
+   new worlds.
+4. **Dearer craft inputs.** The read check refuses a step whose held
+   inputs no longer cover its batches
+   (`crates/nova_ship/src/sections/craft_job.rs:356-378`), because the tick
+   would panic (`:643`). Recommendation: keep each step's accepted per-batch
+   inputs, as refurbishment keeps its accepted fit.
+5. **Running batch yield.** A batch pays the current output count when it
+   ends (`crates/nova_ship/src/sections/craft_job.rs:632`); the probe did
+   not run a batch to its end under a changed yield. Decide with 4.
+6. **A ship-mode step the research no longer opens on board** still
+   refuses (`crates/nova_ship/src/sections/craft_job.rs:313-318`). Not run.
