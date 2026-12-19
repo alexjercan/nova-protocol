@@ -660,7 +660,8 @@ and 60.6% at 106 fps -- same scene, same seed, a six-fold difference in how
 strong point defence was. Moving the whole chain (solve, hinge controller, joint
 sync) onto the fixed clock made the trigger duty 0.811-0.817 across the same
 span. Nothing about the aim chain looked like sim work; the tell was that a
-`FixedUpdate` system branched on its output.
+`FixedUpdate` system branched on its output. Unlocked player-manual PDC fire
+skips the cone check, not the aim chain or the muzzle-pose sample.
 
 Cross-system communication goes through events and observers (Bevy `On<...>`
 observers, e.g. the integrity/destruction chain) rather than direct calls. Prefer

@@ -83,6 +83,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 
 ### Combat & Weapons
 
+- With weapons raised and no combat lock, held PDC fire follows the actual muzzle even while the turret slews. Locked and Flight Computer fire still wait for alignment.
 - Overlapping ship sections no longer shield each other from a blast when the shock wave enters both at the same point.
 - A neutralized enemy with no working docking port jettisons its cargo in canisters for your intake. Its credits and sections stay aboard; one with a port keeps its cargo until the port is lost.
 - **(breaking)** A section shot off drops nothing; its parts wait on the hull. A neutralize, kill or strip pays them; a ship's drops share 3 canisters, close together.

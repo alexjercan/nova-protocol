@@ -5721,7 +5721,6 @@ function initTurretArc(host: HTMLElement): void {
     const stats = el("div", "widget__stats");
     const bearsStat = stat(stats, "this mount");
     const slewStat = stat(stats, "swing takes");
-    const heldStat = stat(stats, "rounds not fired while slewing");
     const skyStat = stat(stats, "one mount covers");
     const readout = el("p", "widget__readout");
 
@@ -5746,7 +5745,6 @@ function initTurretArc(host: HTMLElement): void {
         const slew = turretSlewSecs(traverse, elevation);
         bearsStat.textContent = bears ? "bears" : "cannot bear";
         slewStat.textContent = `${slew.toFixed(2)} s`;
-        heldStat.textContent = `${Math.round(slew * PDC_FIRE_RATE)}`;
         skyStat.textContent = `${(turretSkyFraction() * 100).toFixed(1)}% of the sky`;
 
         readout.classList.remove("is-fault", "is-warn");
@@ -5763,11 +5761,9 @@ function initTurretArc(host: HTMLElement): void {
         }
         readout.textContent =
             `The mount can put its barrel there, and takes ${slew.toFixed(2)} ` +
-            `seconds to do it - ${Math.round(slew * PDC_FIRE_RATE)} rounds it ` +
-            "does not fire, because a gun shoots only while the barrel is " +
-            `already ON the aim point (within ${FIRE_GATE_DEG.toFixed(2)} ` +
-            "degrees). Wrenching the ship around mid-burst stops the guns " +
-            "until the barrels catch up.";
+            "seconds to do it. Locked and Flight Computer fire wait for " +
+            "alignment. Unlocked manual fire follows the actual barrel " +
+            "as it turns.";
     };
 
     const elevControl = control(

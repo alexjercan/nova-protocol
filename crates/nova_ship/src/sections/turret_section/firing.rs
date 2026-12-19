@@ -66,6 +66,7 @@ pub(super) fn shoot_spawn_projectile(
             &AngularVelocity,
             &ComputedCenterOfMass,
             Option<&Allegiance>,
+            Has<PlayerSpaceshipMarker>,
         ),
         With<SpaceshipRootMarker>,
     >,
@@ -82,6 +83,7 @@ pub(super) fn shoot_spawn_projectile(
             Option<&mut SectionAmmo>,
             Option<&mut SectionReload>,
             Option<&TurretStow>,
+            Option<&PointDefenseMount>,
             Option<&TurretDefenseTarget>,
         ),
         (With<TurretSectionMarker>, Without<SectionInactiveMarker>),
@@ -89,7 +91,6 @@ pub(super) fn shoot_spawn_projectile(
     mut q_muzzle: Query<&mut TurretSectionBarrelFireState, With<TurretSectionBarrelMuzzleMarker>>,
     q_chain: Query<(&Transform, &ChildOf)>,
     q_hot: Query<&WeaponsHot>,
-    q_defense: Query<(&PointDefenseMount, &TurretDefenseTarget)>,
     q_ai_ships: Query<
         (&AIBehaviorState, &AITarget, &AIPointDefenseTarget),
         With<AISpaceshipMarker>,
@@ -113,6 +114,7 @@ pub(super) fn shoot_spawn_projectile(
         mut ammo,
         mut reload,
         stow,
+        mount,
         turret_defense,
     ) in &mut q_turret
     {
@@ -149,11 +151,7 @@ pub(super) fn shoot_spawn_projectile(
         // construction - it needs the computer's ownership tier AND a live
         // assignment, and an assignment can only ever be an inbound hostile
         // torpedo.
-        let (mount, assignment) = match q_defense.get(turret) {
-            Ok((mount, assignment)) => (Some(mount), Some(assignment)),
-            Err(_) => (None, None),
-        };
-        if !flight_computer_works(mount, assignment)
+        if !flight_computer_works(mount, turret_defense)
             && q_hot.get(*spaceship).is_ok_and(|hot| !hot.0)
         {
             continue;
@@ -168,7 +166,7 @@ pub(super) fn shoot_spawn_projectile(
         // The spaceship pose is a per-TURRET quantity: every muzzle spawns
         // relative to the same root avian pose, so read it once before the
         // muzzle loop.
-        let Ok((position, rotation, lin_vel, ang_vel, center, allegiance)) =
+        let Ok((position, rotation, lin_vel, ang_vel, center, allegiance, player)) =
             q_spaceship.get(*spaceship)
         else {
             error!(
@@ -177,6 +175,11 @@ pub(super) fn shoot_spawn_projectile(
             );
             continue;
         };
+
+        let manual_fire = player
+            && mount.is_some_and(|mount| {
+                mount.authority == MountAuthority::PlayerManual && !mount.firing
+            });
 
         // Copy the muzzle Entity list out of the component BEFORE the inner
         // loop, so `q_muzzle` (fire timers) and `commands` are free to borrow
@@ -235,20 +238,10 @@ pub(super) fn shoot_spawn_projectile(
             let muzzle_position = position.0 + rotation.mul_vec3(muzzle_local_pos);
             let muzzle_direction = projectile_rotation * Vec3::NEG_Z;
 
-            // FIRE ONLY WHERE THE BARREL POINTS. The trigger is intent; this is
-            // the barrel's own answer, per MUZZLE, so a mount that cannot bear
-            // holds while its siblings keep shooting. It subsumes reachability:
-            // hinges that cannot swing onto the target never converge, so the
-            // muzzle is never inside the cone (see `muzzle_on_target`).
-            //
-            // Graded against the LEAD point the turret actually steers to, not
-            // the target's current position: a turret correctly leading a
-            // crossing target is by construction off the raw bearing.
-            //
-            // A turret with no aim point has been told nothing to hit and fires
-            // freely - the same fail-open as an unmanaged ship above, so bare
-            // rigs and example turrets are untouched.
-            if let Some(aim) = aim_point.and_then(|aim| **aim) {
+            // Unlocked manual fire can start while the muzzle still follows
+            // the camera. All other aimed fire waits per muzzle for the lead
+            // point, so a mount that cannot bear does not stop its siblings.
+            if let Some(aim) = aim_point.filter(|_| !manual_fire).and_then(|aim| **aim) {
                 // Graded on how big the thing at the aim point IS, at the
                 // range it is at: a carrier fills the sky at knife range and a
                 // torpedo across a gunfight is a needle. A commanded point

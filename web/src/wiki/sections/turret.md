@@ -26,7 +26,12 @@ The mount aims at your combat lock with **true intercept lead** - the solution f
 
 ## Barrel discipline
 
-A gun fires only while its barrel is actually **on** the thing it is aiming at.
+Raise your weapons with no combat lock and hold fire to shoot while the turret
+slews. Rounds leave along the actual barrel, not toward the crosshair. The
+turret still turns at its usual speed. It must be deployed and have ammunition.
+
+With a combat lock or under Flight Computer control, a gun waits until its
+barrel is actually **on** its aim point.
 The tolerance is **how big that thing looks from here** - so it opens as the
 target grows and tightens as the range does, exactly as a gunner would judge
 it. The development carrier fixture at a kilometer is eleven degrees wide and
@@ -34,14 +39,10 @@ its guns can hardly help hitting; the same hull is only three degrees wide to
 the development skiff fixture at that range, and a torpedo coming in at 800 m
 is under a degree. It never closes tighter than about **0.4 degrees**: what a
 settled barrel can point to plus the scatter of its rounds, so a gun held on a
-small mark at long range still fires. Point your
-mounts at empty space instead - the crosshair with nothing locked under it -
-and they fall back to a fixed degree of precision, because a mark you invented
-has no size to measure.
+small mark at long range still fires.
 
-So a mount shoots while it is tracking and **holds while it is slewing**, and
-three things follow. Wrenching the ship around mid-burst stops the guns until
-the barrels catch up. A mount that cannot train on your target at all - the
+Locked and computer-controlled mounts hold fire while their barrels catch up.
+A mount that cannot train on its target at all - the
 port gun ordered onto something off the starboard quarter, or anything under
 the keel - simply holds, while the mounts that CAN bear keep shooting. And
 your battery is looser against a freighter than against the torpedo aimed at
@@ -56,7 +57,7 @@ that were going to miss.
 The mount turns all the way round, so nothing is out of reach sideways. What bounds it is the barrel's floor: it stops ten degrees below level, because below that it would be pointing back through the ship it is bolted to.
 
 <div class="widget" data-widget="turret-arc">
-<p>Traverse is unlimited and the barrel elevates from 10 degrees below level to straight up, so one mount covers 58.7 percent of the sky and the rest is a blind cone under its own keel. Both hinges turn at 180 deg/s at once, so a swing costs the larger of the two angles rather than their sum - a 90 degree traverse takes half a second, which is 50 rounds the gun does not fire while it is moving. Reach is 2 km: muzzle speed times how long a round lives, not an authored range.</p>
+<p>Traverse is unlimited and the barrel elevates from 10 degrees below level to straight up, so one mount covers 58.7 percent of the sky and the rest is a blind cone under its own keel. Both hinges turn at 180 deg/s at once, so a swing costs the larger of the two angles rather than their sum - a 90 degree traverse takes half a second. Reach is 2 km: muzzle speed times how long a round lives, not an authored range.</p>
 </div>
 
 That blind cone is the whole reason [point defense](#point-defense) is assigned per mount rather than per battery, and the reason a salvo arriving from one side meets fewer guns than one across the beam.
