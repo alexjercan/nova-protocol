@@ -153,6 +153,13 @@ const ROSTER: &[&str] = &[
     "NOVA_PROBE_STEPDIAG_BODIES",
     // The probe host's own test re-exec marker.
     "NOVA_PROBE_SANDBOX_RESOLVER_CHILD",
+    // Integration test harnesses - start_role_census and refurbishment_game.
+    "NOVA_CENSUS_OUT",
+    "NOVA_CENSUS_ROWS",
+    "NOVA_REFURBISHMENT_PROOF",
+    "NOVA_REFURBISHMENT_CASE",
+    "NOVA_REFURBISHMENT_NARROW",
+    "NOVA_REFURBISHMENT_PRIOR_SAVE",
     // Outputs off - nova_core and nova_gameplay.
     "NOVA_NORENDER",
     "NOVA_MUTE",

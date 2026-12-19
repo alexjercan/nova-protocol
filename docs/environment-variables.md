@@ -138,6 +138,19 @@ The bench sets `NOVA_SEED` on the child game from `--seed`, and points the
 child at an empty profile under the run directory, so a play never reads or
 writes the settings on disk.
 
+## Test harnesses
+
+These variables are read by integration tests, not by the game.
+
+| Variable | Gates | Owner | For |
+| --- | --- | --- | --- |
+| `NOVA_CENSUS_OUT` | writes the start-role census Markdown report to this file, in addition to stdout | `nova_authoring` `start_role_census` test | harness |
+| `NOVA_CENSUS_ROWS` | writes the judged board rows to this file, one tab-separated line per row | `nova_authoring` `start_role_census` test | harness |
+| `NOVA_REFURBISHMENT_PROOF` | enables the desktop proof and gives the output directory for screenshots and scratch saves; unset, the runner returns without opening a window | `refurbishment_game` test (`debug` only) | harness |
+| `NOVA_REFURBISHMENT_CASE` | required when the proof is enabled: `job` claims a Salvage wreck; `station` claims a station and assigns it a refurbished ship | `refurbishment_game` test | harness |
+| `NOVA_REFURBISHMENT_NARROW` | if set, uses a 1000x760 window instead of 1920x1080 and opens the Inventory Target list before the screenshot if the list is present | `refurbishment_game` test | harness |
+| `NOVA_REFURBISHMENT_PRIOR_SAVE` | optional path to an earlier build's world folder; checks two copies for Load refusals and leaves the original unchanged | `refurbishment_game` test | harness |
+
 ## The replay seed
 
 Owned by `nova_gameplay`, next to the entropy plugin it seeds.
