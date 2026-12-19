@@ -20,9 +20,8 @@ use crate::prelude::*;
 ///
 /// Errors:
 /// - the hull's section list fails the ship design checks: an unknown
-///   prototype, a reserved or duplicate section id, any unmated overlap (a
-///   ship may carry one partial overlap, a station none), a broken link graph
-///   ([`check_design_sections`]);
+///   prototype, a reserved or duplicate section id, any unmated overlap, or
+///   a broken link graph. Station hulls are strict even in Editor Play;
 /// - the hull has no Docking section (nothing could dock), any Thruster
 ///   section (a station never flies) or no Controller section (nothing holds
 ///   its attitude);

@@ -23,11 +23,16 @@ use crate::prelude::{
 pub mod prelude {
     pub use super::{
         clear_pending_severs, freeze_wreck_fragment, thaw_wreck_fragment, unsettled_structure,
-        FrozenWreckFragment, ShipCollapseSound, ShipIntegrityPlugin, ShipWreckFragmentMarker,
-        StructuralCollapseMarker, StructuralCollapseThreshold,
+        FrozenWreckFragment, SandboxShipTopology, ShipCollapseSound, ShipIntegrityPlugin,
+        ShipWreckFragmentMarker, StructuralCollapseMarker, StructuralCollapseThreshold,
         DEFAULT_STRUCTURAL_COLLAPSE_THRESHOLD,
     };
 }
+
+/// A transient Editor Play hull. All sections start on one rigid body, but
+/// only mutually unique sockets carry structural connections for damage.
+#[derive(Component)]
+pub struct SandboxShipTopology;
 
 /// The structural-collapse fraction a ship gets when nothing is authored.
 ///
@@ -962,7 +967,7 @@ fn cleanup_empty_wreck_fragments(
 pub(crate) fn build_ship_integrity_graph(
     mut commands: Commands,
     q_added_sections: Query<&ChildOf, (With<SectionMarker>, Added<SectionLinkPoints>)>,
-    q_root: Query<(), With<SpaceshipRootMarker>>,
+    q_root: Query<Has<SandboxShipTopology>, With<SpaceshipRootMarker>>,
     q_sections: Query<
         (
             Entity,
@@ -1002,7 +1007,12 @@ pub(crate) fn build_ship_integrity_graph(
             .collect();
 
         let mut neighbors = vec![BTreeSet::new(); sections.len()];
-        match derive_link_point_graph(&placed) {
+        let graph = if q_root.get(root).expect("affected ship root") {
+            derive_link_point_topology(&placed).map(|(mates, _)| mates)
+        } else {
+            derive_link_point_graph(&placed)
+        };
+        match graph {
             Ok(mates) => {
                 for mate in mates {
                     let a = mate.a.section_index;

@@ -167,7 +167,7 @@ pub fn lint_scenario(
     )
 }
 
-/// [`lint_scenario`], with its inline ship hulls judged for the launch
+/// [`lint_scenario`], with its ship hulls judged for the launch
 /// `admission` names.
 pub fn lint_scenario_for_launch(
     scenario: &ScenarioConfig,
@@ -180,6 +180,12 @@ pub fn lint_scenario_for_launch(
     styles: &GameStyles,
     asteroids: &KnownAsteroidDesigns,
 ) -> Vec<LintIssue> {
+    if admission == HullAdmissionType::EditorPlay && scenario.world.is_generated() {
+        return vec![LintIssue::error(
+            &scenario.id,
+            "Editor Play requires a Void world".to_string(),
+        )];
+    }
     let catalog = Catalog {
         admission,
         asteroids,

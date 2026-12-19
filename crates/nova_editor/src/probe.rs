@@ -606,6 +606,7 @@ mod tests {
                     target: 0,
                     refusal,
                     overlaps: false,
+                    blocks_exit: false,
                 },
             }),
         }
@@ -1123,6 +1124,7 @@ mod tests {
                 target: 0,
                 refusal: None,
                 overlaps: false,
+                blocks_exit: false,
             },
         });
     }

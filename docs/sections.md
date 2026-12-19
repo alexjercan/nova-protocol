@@ -2004,27 +2004,18 @@ its `base/pdc_pierce_turret_section` twin, the same gun with a different round) 
 shipped example - one compact mount that fits every hull, replacing ten per-craft
 copies of the same gun.
 
-`candidate_link_point_mates` is
-the same pairing WITHOUT the ambiguity and connectivity gates, because a ship
-under assembly is legitimately disconnected; the editor uses it to see which
-sockets are taken and to refuse a placement that would leave one with two
-suitors. Collider bounds enter only as the overlap verdict, under the ship lint's
-rule (`judge_hull_overlaps`, `nova_ship/src/sections/overlap_admission.rs`):
-interpenetration is allowed where a mate says the interface is intentional, and
-an ordinary ship may carry ONE more, unmated, partial overlap, for Mod Editor
-Play only. The editor builds it with a callout line beside the ghost (`overlap -
-Play only, Package refuses it`), and the Play preflight and the Play load
-(`HullAdmissionType::EditorPlay`) take it as a warning. `content lint`,
-installed and loose loads, Package and the Problems tab for the file keep the
-pair an error (`HullAdmissionType::Strict`). It is admitted only on a hull whose
-socket graph derives, whose exits are clear, where the pair shares no footprint
-cell, where each part's rotated collider stays inside the cells it is read as
-(a non-whole, oversize or off-axis part is not proved), and where neither
-collider holds the other's centre. Anything else - a second pair, a stacked,
-embedded or unproved part, a broken graph, a blocked exit - keeps every unmated
-pair an error and a refused placement. A station hull carries no unmated
-overlap, under any admission. A placement is refused only for an overlap the
-ghost is part of.
+`candidate_link_point_mates` reports geometric candidates without requiring
+one mate per socket or a connected hull. Editor snap still needs a free,
+unambiguous socket. Collider overlap and newly blocked exits warn beside the
+ghost but do not stop the click.
+
+Editor Play starts ordinary ships with all authored sections on one compound
+body at their authored poses, even if some overlap or have no socket connection.
+Only mutually unique mates carry structural connections. Damage can still split
+the hull into wreck fragments. Play does not clear an exit, add a controller or
+add thrust. Package, installed and loose loads, content lint and file Problems
+keep their strict hull checks. Station checks, generation and live refit are
+unchanged.
 
 `scripts/cut-obj-into-parts.py` proposes candidates for freshly cut parts: two
 parts whose bounds meet at a seam and overlap across it get one socket each at

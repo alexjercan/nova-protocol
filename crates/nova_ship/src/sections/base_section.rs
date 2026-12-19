@@ -199,11 +199,8 @@ pub const SECTION_OVERLAP_EPSILON: f32 = 1e-3;
 /// Whether two posed section colliders interpenetrate on every axis by more
 /// than [`SECTION_OVERLAP_EPSILON`].
 ///
-/// ONE copy, shared by the ship lint and the editor's placement solve through
-/// [`judge_hull_overlaps`](crate::sections::overlap_admission::judge_hull_overlaps),
-/// and by the station lint directly. A builder who can assemble a hull the
-/// lint then throws out finds out only after the work is done, so the callers
-/// cannot hold separate arithmetic or separate tolerances.
+/// Shared by content lint and editor placement through
+/// [`unmated_overlaps`](crate::sections::hull_overlap::unmated_overlaps).
 ///
 /// Rotated AABBs, not narrow-phase geometry: this is a broad-phase AUTHORING
 /// check. Tight primitive colliders conservatively overlap wherever semantic

@@ -222,9 +222,8 @@ pub(crate) fn sync_placement_callout(
 }
 
 /// What the warning line says over a legal pose that overlaps a section it
-/// does not mate with: editor Play flies it, Package and every other load
-/// refuse it.
-pub(crate) const OVERLAP_WARNING: &str = "overlap - Play only, Package refuses it";
+/// does not mate with.
+pub(crate) const OVERLAP_WARNING: &str = "overlap - Package refuses it";
 
 /// The lines a solve calls for: the fault, the warning, then the mate.
 ///
@@ -240,7 +239,12 @@ fn callout_lines(
     if let Some(refusal) = placement.solve.refusal {
         return (Some(refusal.message()), None, None);
     }
-    let warning = placement.solve.overlaps.then_some(OVERLAP_WARNING);
+    let warning = match (placement.solve.overlaps, placement.solve.blocks_exit) {
+        (true, true) => Some("overlap and blocked exit"),
+        (true, false) => Some(OVERLAP_WARNING),
+        (false, true) => Some("blocked exit"),
+        (false, false) => None,
+    };
     // LABELLED, because a row of two ids is unreadable as either news or a
     // fault until something says which it is.
     let mate = format!(

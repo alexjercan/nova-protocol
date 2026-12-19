@@ -416,6 +416,7 @@ mod tests {
                 target: 0,
                 refusal,
                 overlaps: false,
+                blocks_exit: false,
             },
         });
     }

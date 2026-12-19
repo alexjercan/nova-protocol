@@ -11,10 +11,10 @@ use bevy::prelude::*;
 pub mod prelude {
     pub use super::{
         box_link_points, candidate_link_point_mates, cardinal_axis, derive_link_point_graph,
-        link_point_pose, link_point_up, natural_link_point, nearest_link_point, snap_placement,
-        unit_cube_link_points, LinkPoint, LinkPointGraphError, LinkPointMate, LinkPointRef,
-        MountPose, PlacedSectionLinkPoints, SectionLinkPoints, LINK_POINT_NORMAL_MIN_DOT,
-        LINK_POINT_POSITION_EPSILON,
+        derive_link_point_topology, link_point_pose, link_point_up, natural_link_point,
+        nearest_link_point, snap_placement, unit_cube_link_points, LinkPoint, LinkPointGraphError,
+        LinkPointMate, LinkPointRef, MountPose, PlacedSectionLinkPoints, SectionLinkPoints,
+        LINK_POINT_NORMAL_MIN_DOT, LINK_POINT_POSITION_EPSILON,
     };
 }
 
@@ -151,6 +151,22 @@ struct TransformedLinkPoint {
 pub fn derive_link_point_graph(
     sections: &[PlacedSectionLinkPoints<'_>],
 ) -> Result<Vec<LinkPointMate>, Vec<LinkPointGraphError>> {
+    let (mates, faults) = derive_link_point_topology(sections)?;
+    if faults.is_empty() {
+        Ok(mates)
+    } else {
+        Err(faults)
+    }
+}
+
+/// Derive mutually unique socket mates without requiring a connected hull.
+///
+/// Invalid poses and socket data are errors. Ambiguous mates are not joined;
+/// ambiguity and disconnection are returned as topology findings alongside the
+/// retained mates. Used by the transient editor sandbox.
+pub fn derive_link_point_topology(
+    sections: &[PlacedSectionLinkPoints<'_>],
+) -> Result<(Vec<LinkPointMate>, Vec<LinkPointGraphError>), Vec<LinkPointGraphError>> {
     let errors = validate_sections(sections);
     if !errors.is_empty() {
         return Err(errors);
@@ -158,18 +174,15 @@ pub fn derive_link_point_graph(
 
     let transformed = transform_link_points(sections);
     let candidates = candidate_mates(&transformed);
-    let ambiguity_errors = ambiguity_errors(&transformed, &candidates);
-    if !ambiguity_errors.is_empty() {
-        return Err(ambiguity_errors);
-    }
-
+    let mut faults = ambiguity_errors(&transformed, &candidates);
     let mates = unique_mates(&transformed, &candidates);
-    let components = connected_components(sections.len(), &mates);
-    if components.len() > 1 {
-        return Err(vec![LinkPointGraphError::Disconnected { components }]);
+    if faults.is_empty() {
+        let components = connected_components(sections.len(), &mates);
+        if components.len() > 1 {
+            faults.push(LinkPointGraphError::Disconnected { components });
+        }
     }
-
-    Ok(mates)
+    Ok((mates, faults))
 }
 
 fn validate_sections(sections: &[PlacedSectionLinkPoints<'_>]) -> Vec<LinkPointGraphError> {
@@ -299,9 +312,11 @@ fn unique_mates(points: &[TransformedLinkPoint], candidates: &[Vec<usize>]) -> V
     candidates
         .iter()
         .enumerate()
-        .filter_map(|(point, candidates)| {
-            let candidate = *candidates.first()?;
-            (point < candidate).then_some(LinkPointMate {
+        .filter_map(|(point, neighbors)| {
+            let &[candidate] = neighbors.as_slice() else {
+                return None;
+            };
+            (point < candidate && candidates[candidate].len() == 1).then_some(LinkPointMate {
                 a: points[point].reference,
                 b: points[candidate].reference,
             })
@@ -778,9 +793,15 @@ mod tests {
     }
 
     #[test]
-    fn one_socket_with_multiple_candidates_rejects_the_whole_graph() {
-        let a = [point("a", Vec3::ZERO, Vec3::X)];
-        let b = [point("b", Vec3::ZERO, Vec3::NEG_X)];
+    fn ambiguity_refuses_strict_topology_but_keeps_clear_sandbox_mates() {
+        let a = [
+            point("a", Vec3::ZERO, Vec3::X),
+            point("clear", Vec3::Y, Vec3::X),
+        ];
+        let b = [
+            point("b", Vec3::ZERO, Vec3::NEG_X),
+            point("clear", Vec3::Y, Vec3::NEG_X),
+        ];
         let c = [point("c", Vec3::ZERO, Vec3::NEG_X)];
         let sections = [
             placed(Vec3::ZERO, Quat::IDENTITY, &a),
@@ -797,6 +818,21 @@ mod tests {
                 candidates,
             } if candidates.len() == 2
         )));
+        let (mates, faults) = derive_link_point_topology(&sections).unwrap();
+        assert_eq!(faults, errors);
+        assert_eq!(
+            mates,
+            vec![LinkPointMate {
+                a: LinkPointRef {
+                    section_index: 0,
+                    link_point_index: 1
+                },
+                b: LinkPointRef {
+                    section_index: 1,
+                    link_point_index: 1
+                },
+            }]
+        );
     }
 
     #[test]

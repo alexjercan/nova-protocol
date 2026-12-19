@@ -40,6 +40,7 @@ fn placed_with(refusal: Option<Refusal>, overlaps: bool) -> Placement {
             target: 1,
             refusal,
             overlaps,
+            blocks_exit: false,
         },
     }
 }

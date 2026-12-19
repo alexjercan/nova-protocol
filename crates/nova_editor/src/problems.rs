@@ -4,8 +4,7 @@
 //! The lint runs on the lowered document: the range Play would load, on the
 //! world the open file states, so a problem here is one the start gate raises
 //! when the game loads the file. It is strict, as Package and every load
-//! outside the editor are: a ship's one partial overlap is an error here, and
-//! the error says only editor Play flies it. Play itself flies every range as
+//! outside the editor are. Play itself flies every range as
 //! a `Void` ([`crate::scenario::sandbox`]), and asks
 //! [`ProblemSources::play_blockers`] about that payload, judged as an editor
 //! Play launch, before it leaves the editor. The lint runs when the
@@ -872,12 +871,7 @@ mod tests {
             .collect();
         assert_eq!(tab.len(), 1, "{tab:#?}");
         assert_eq!(tab[0].severity, ProblemSeverityType::Error);
-        assert!(
-            tab[0]
-                .message
-                .contains("only Mod Editor Play flies one partial overlap"),
-            "{tab:#?}"
-        );
+        assert!(tab[0].message.contains("Editor Play allows it"), "{tab:#?}");
 
         let blockers = app
             .world_mut()

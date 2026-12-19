@@ -307,6 +307,15 @@ simulate behind the modal, which is the point - the report is a dead end, and
 the scenario it interrupted is not a fallback the player can be handed back.
 The campaign case is a chapter whose next chapter a mod removed.
 
+Mod Editor Play preflights the actual Void payload before leaving the editor.
+Its loader still validates required data, IDs and references, including ships
+from the editor's session catalog. Hull overlap and inferred topology faults
+warn instead of blocking ordinary ships. Retry keeps that launch admission.
+File Problems checks the authored world. Package and installed bundle lint
+check the project or bundle; loose scenario startup does not compile a bundle
+and still uses the strict loader. Editor admission cannot start a generated
+world and does not change saves.
+
 ## The vocabulary, and who documents it
 
 Three closed enums are the whole authored language, one dispatch match each:
@@ -924,14 +933,11 @@ Four engine facts the object configs do not show:
   both terms engine-side. The inspection planetoid's 27 000 buys a 328.6 u
   sphere of influence, and 328.6 u is the 3.29 km the HUD reads. A negative or
   non-finite mass is a `content lint` error and a spawn refusal.
-- **Ship section geometry is LINTED, not clamped.** Unmated collider overlaps
-  and a turret or torpedo mount whose base (local -Y under its rotation) faces
-  an empty neighbour cell are `content lint` ERRORS, so a bad hull fails
-  authoring rather than spawning wrong. One exception: Mod Editor Play
-  (`HullAdmissionType::EditorPlay`) may fly an ordinary ship with one partial
-  unmated overlap on a sound hull, as a WARNING. `content lint`, Package,
-  Problems and every other load keep it an ERROR, and a station hull may carry
-  none. See [Ship sections internals](sections.md).
+- **Ship section geometry is linted, not clamped.** Unmated collider overlaps
+  and broken socket topology are errors in strict content lanes. Mod Editor
+  Play (`HullAdmissionType::EditorPlay`) treats those findings as warnings on
+  ordinary ships and keeps their sections in place. Station hulls stay strict.
+  See [Ship section internals](sections.md).
 
 ### How an asteroid carves
 

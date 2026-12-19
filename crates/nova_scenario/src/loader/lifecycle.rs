@@ -1430,13 +1430,8 @@ mod tests {
         );
     }
 
-    /// The start gate judges a scenario's inline hulls for the launch its load
-    /// names. A hull with one partial overlap - a 1.4-cell pod reaching 0.2
-    /// cells into `arm` - is refused for a strict load, with a report that
-    /// names editor Play, and starts for an editor Play load, which the
-    /// loader records for that run's retries.
     #[test]
-    fn only_an_editor_play_load_starts_a_hull_with_one_partial_overlap() {
+    fn the_loader_allows_rough_editor_hulls_but_refuses_invalid_ids_and_refs() {
         let mut app = App::new();
         app.add_plugins((MinimalPlugins, bevy::asset::AssetPlugin::default()));
         app.init_asset::<Image>();
@@ -1482,6 +1477,8 @@ mod tests {
                     Vec3::ONE,
                     unit_cube_link_points(),
                 ),
+                section("embedded", Vec3::X, Vec3::ONE, vec![]),
+                section("detached", Vec3::X * 50.0, Vec3::ONE, vec![]),
             ],
             ..default()
         };
@@ -1526,17 +1523,28 @@ mod tests {
             .0
             .take()
             .expect("a strict load refuses the overlap");
-        assert_eq!(report.messages.len(), 1, "{:?}", report.messages);
+        assert_eq!(
+            report
+                .messages
+                .iter()
+                .filter(|message| message.contains("overlap (collider"))
+                .count(),
+            2,
+            "{:?}",
+            report.messages
+        );
         assert!(
-            report.messages[0].contains("'pod'")
-                && report.messages[0].contains("only Mod Editor Play"),
+            report
+                .messages
+                .iter()
+                .any(|message| message.contains("disconnected")),
             "{:?}",
             report.messages
         );
         assert!(app.world().resource::<CurrentScenario>().is_none());
 
         app.world_mut()
-            .trigger(LoadScenario(range, HullAdmissionType::EditorPlay));
+            .trigger(LoadScenario(range.clone(), HullAdmissionType::EditorPlay));
         app.world_mut().flush();
         assert!(
             app.world().resource::<ScenarioStartFailure>().0.is_none(),
@@ -1548,6 +1556,51 @@ mod tests {
             *app.world().resource::<LaunchAdmission>(),
             LaunchAdmission(HullAdmissionType::EditorPlay)
         );
+
+        for (mutate, expected) in [
+            (
+                |hull: &mut ShipDesign| hull.sections[1].id = hull.sections[0].id.clone(),
+                "section 'core' is used twice",
+            ),
+            (
+                |hull: &mut ShipDesign| {
+                    hull.sections[2].source = SectionSource::prototype("missing_part")
+                },
+                "missing_part",
+            ),
+        ] as [(fn(&mut ShipDesign), &str); 2]
+        {
+            let mut invalid = range.clone();
+            let EventActionConfig::SpawnScenarioObject(object) = &mut invalid.events[0].actions[0]
+            else {
+                unreachable!()
+            };
+            let ScenarioObjectKind::Spaceship(ship) = &mut object.kind else {
+                unreachable!()
+            };
+            let ShipDesignSource::Inline(hull) = &mut ship.design else {
+                unreachable!()
+            };
+            mutate(hull);
+            app.world_mut()
+                .trigger(LoadScenario(invalid, HullAdmissionType::EditorPlay));
+            app.world_mut().flush();
+            let report = app
+                .world_mut()
+                .resource_mut::<ScenarioStartFailure>()
+                .0
+                .take()
+                .expect("invalid payload is refused");
+            assert!(
+                report
+                    .messages
+                    .iter()
+                    .any(|message| message.contains(expected)),
+                "{:?}",
+                report.messages
+            );
+            assert!(app.world().resource::<CurrentScenario>().is_none());
+        }
     }
 
     /// The other half of the gate, and the one the editor needs. A scenario the

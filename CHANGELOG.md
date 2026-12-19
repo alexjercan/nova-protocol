@@ -193,7 +193,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - A `.nova` `start_role` needs `difficulty = 1`, `2` or `3`, the filled stars its New Game row shows. Lint, then load, refuse a role without it.
 - `consts refurbishment` names the parts a refurbishment charges past its real repair. Each part needs a recipe; with none declared, no refurbishment is offered.
 - **(breaking)** A section's hit point pool is authored `integrity`, not `health`: in a `section` block, a `config` or `patch` override and an inline `base`. Lint and load refuse `health`.
-- Mod Editor Play may fly a ship with one partial overlap of two unmated sections, built with a note. Problems, Package, lint and every other load still refuse it; stations take none.
+- Mod Editor Play keeps every part and pose on rough ships, including overlaps, disconnected sections, blocked exits and missing flight systems. Package and standalone load checks stay strict.
 - Mod Editor Play checks the void range it flies before it leaves the editor. A block the void cannot run stops Play on the status line, and the document stays open.
 
 ### Interface & HUD

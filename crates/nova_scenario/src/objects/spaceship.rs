@@ -22,7 +22,8 @@ use nova_input::prelude::InputSource;
 use nova_ship::prelude::*;
 
 use crate::{
-    loader::{freeze_orbit_echo, thaw_orbit_echo, FrozenOrbitEcho},
+    lint::prelude::HullAdmissionType,
+    loader::{freeze_orbit_echo, thaw_orbit_echo, FrozenOrbitEcho, LaunchAdmission},
     names::prelude::Names,
     objects::{
         ship_design::prelude::{
@@ -1986,6 +1987,7 @@ pub(crate) fn hull_components(design: &ResolvedShipDesign) -> impl Bundle {
 
 fn insert_spaceship_sections(
     add: On<Add<SpaceshipRootMarker>>,
+    launch: Option<Res<LaunchAdmission>>,
     hull_repairs: Option<Res<nova_gameplay::prelude::GameHullRepairs>>,
     recipes: Option<Res<nova_gameplay::prelude::GameRecipes>>,
     cargo_consts: Option<Res<nova_gameplay::prelude::GameCargoConsts>>,
@@ -2037,6 +2039,13 @@ fn insert_spaceship_sections(
     // spawns an empty root, and a section whose prototype went missing is
     // skipped - the same log-and-carry-on contract this observer always had.
     let (design, errors) = resolve_ship_design(design_source, &game_designs, &game_sections);
+    if launch.is_some_and(|launch| launch.0 == HullAdmissionType::EditorPlay) {
+        assert!(
+            errors.is_empty(),
+            "Editor Play ship {entity:?} failed to resolve: {errors:?}"
+        );
+        commands.entity(entity).insert(SandboxShipTopology);
+    }
     for error in &errors {
         error!("insert_spaceship_sections: entity {:?}: {}", entity, error);
     }

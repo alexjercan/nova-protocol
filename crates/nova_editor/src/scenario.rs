@@ -313,8 +313,7 @@ pub(crate) fn setup_scenario(
         scenarios.insert(scenario.id.clone(), scenario.clone());
     }
 
-    // The one launch that admits a partial hull overlap: the start gate judges
-    // the range as Play's preflight did (`ProblemSources::play_blockers`).
+    // Use the same admission as ProblemSources::play_blockers.
     commands.trigger(LoadScenario(scenario, HullAdmissionType::EditorPlay));
 }
 
@@ -2657,9 +2656,7 @@ mod tests {
         );
     }
 
-    /// Play hands the range to the loader as an editor Play launch: the one
-    /// launch whose start gate admits a hull's one partial overlap, as Play's
-    /// preflight judged it.
+    /// Play and Retry use the EditorPlay lane, not the standalone load gate.
     #[test]
     fn play_hands_off_an_editor_play_load() {
         use nova_assets::prelude::EnabledMods;
@@ -2690,6 +2687,214 @@ mod tests {
             world.resource::<Launches>().0,
             vec![HullAdmissionType::EditorPlay]
         );
+    }
+
+    #[test]
+    fn play_spawns_every_rough_section_at_its_editor_pose() {
+        use avian3d::prelude::{ColliderOf, ComputedMass, LinearVelocity};
+        use nova_events::{
+            engine::{EventAction, EventWorld},
+            prelude::{EntityId, GameEventInfo},
+        };
+        use nova_gameplay::{
+            prelude::{
+                CargoCanisterIdAllocator, ConnectedTo, ControllerSectionMarker, GameObjectives,
+                PlayerSpaceshipMarker, SectionMarker, ThrusterSectionMarker,
+            },
+            test_support::{settle, unfinished_integrity_physics_app},
+        };
+        use nova_scenario::objects::spaceship::SpaceshipPlugin;
+        use nova_ship::prelude::*;
+
+        use crate::node::{insert_ship_node, spawn_section_node, NextChildOrdinal};
+
+        let mut editor = crate::project::tests::project_app();
+        editor.init_resource::<Assets<nova_modding::prelude::BundleAsset>>();
+        editor.init_resource::<Assets<nova_modding::prelude::InstalledCatalog>>();
+        editor.init_resource::<nova_assets::prelude::EnabledMods>();
+        let scenario = editor.world().resource::<EditContext>().path[0];
+        editor
+            .world_mut()
+            .entity_mut(scenario)
+            .despawn_related::<Children>();
+        let port = SectionConfig {
+            base: BaseSectionConfig {
+                id: "port".into(),
+                health: 100.0,
+                link_points: unit_cube_link_points()
+                    .into_iter()
+                    .filter(|point| point.normal != Vec3::NEG_Z)
+                    .collect(),
+                ..default()
+            },
+            kind: SectionKind::Docking(DockingSectionConfig::default()),
+        };
+        let hull = SectionConfig {
+            base: BaseSectionConfig {
+                id: "plate".into(),
+                health: 100.0,
+                ..default()
+            },
+            kind: SectionKind::Hull(HullSectionConfig::default()),
+        };
+        let mut core = hull.clone();
+        core.base.id = "core".into();
+        core.base.link_points = unit_cube_link_points();
+        let mut catalog = range_test_catalog();
+        catalog.0.extend([port.clone(), hull.clone(), core.clone()]);
+        editor.insert_resource(catalog.clone());
+        let ship = editor
+            .world_mut()
+            .run_system_once(move |mut commands: Commands| {
+                insert_ship_node(
+                    &mut commands,
+                    scenario,
+                    NodeId("rough".into()),
+                    ShipNode {
+                        driver: ShipDriver::Player,
+                        ..default()
+                    },
+                    Transform::from_xyz(400.0, 0.0, 0.0),
+                )
+            })
+            .unwrap();
+        let expected = editor
+            .world_mut()
+            .run_system_once(
+                move |mut commands: Commands, mut ordinals: Query<&mut NextChildOrdinal>| {
+                    [&port, &core, &hull, &hull, &hull]
+                        .into_iter()
+                        .zip([
+                            Transform::IDENTITY,
+                            Transform::from_translation(Vec3::X),
+                            Transform::from_translation(Vec3::NEG_Z),
+                            Transform::from_translation(Vec3::new(0.25, 0.0, -0.5))
+                                .with_rotation(Quat::from_rotation_y(0.2)),
+                            Transform::from_translation(Vec3::X * 50.0),
+                        ])
+                        .map(|(config, pose)| {
+                            (
+                                spawn_section_node(
+                                    &mut commands,
+                                    &mut ordinals,
+                                    ship,
+                                    config,
+                                    pose,
+                                    vec![],
+                                ),
+                                pose,
+                            )
+                        })
+                        .collect::<Vec<_>>()
+                },
+            )
+            .unwrap();
+        let expected: std::collections::BTreeMap<_, _> = expected
+            .into_iter()
+            .map(|(entity, pose)| {
+                (
+                    editor.world().get::<NodeId>(entity).unwrap().0.clone(),
+                    pose,
+                )
+            })
+            .collect();
+        assert_eq!(expected.len(), 5, "fresh IDs for repeated parts");
+        editor.add_plugins(bevy::state::app::StatesPlugin);
+        editor.init_state::<crate::ExampleStates>();
+        editor.add_observer(crate::placement::continue_to_simulation);
+        let button = editor.world_mut().spawn_empty().id();
+        editor
+            .world_mut()
+            .trigger(bevy::ui_widgets::Activate { entity: button });
+        editor.world_mut().flush();
+        assert!(
+            matches!(
+                editor.world().resource::<NextState<crate::ExampleStates>>(),
+                NextState::Pending(crate::ExampleStates::Scenario)
+            ),
+            "{:?}",
+            editor
+                .world()
+                .resource::<crate::config::EditorStatus>()
+                .line()
+        );
+        editor.init_resource::<GameScenarios>();
+        editor.world_mut().run_system_once(setup_scenario).unwrap();
+        let range = editor.world().resource::<GameScenarios>()[SANDBOX_ID].clone();
+        let action = range.events.iter().flat_map(|event| &event.actions).find(|action| {
+            matches!(action, EventActionConfig::SpawnScenarioObject(object) if object.base.id == PLAYER_ID)
+        }).unwrap().clone();
+        let EventActionConfig::SpawnScenarioObject(object) = &action else {
+            unreachable!()
+        };
+        let ScenarioObjectKind::Spaceship(ship) = &object.kind else {
+            panic!("expected a ship")
+        };
+        assert!(matches!(ship.controller, SpaceshipController::Player(_)));
+        let (resolved, faults) =
+            resolve_ship_design(&ship.design, &GameShipDesigns::default(), &catalog);
+        assert!(faults.is_empty(), "{faults:?}");
+        let parts: Vec<_> = resolved
+            .sections
+            .iter()
+            .map(|section| PlacedPart {
+                position: section.position,
+                rotation: section.rotation,
+                link_points: &section.config.base.link_points,
+                footprint: *SectionFootprint::from_collider(
+                    section.config.base.collider.unwrap_or_default(),
+                ),
+                exit: exit_normal(&section.config.kind),
+            })
+            .collect();
+        let (structure, _, cells) = read_structure(&parts);
+        assert!(!blocked_exits(&structure, &ship_exits(&parts, &cells)).is_empty());
+
+        let mut runtime = unfinished_integrity_physics_app();
+        runtime.add_plugins((
+            PDControllerPlugin,
+            SpaceshipSectionPlugin { render: false },
+            SpaceshipPlugin,
+            NovaFlightPlugin,
+        ));
+        runtime.init_resource::<NovaEventWorld>();
+        runtime.init_resource::<GameObjectives>();
+        runtime.init_resource::<CargoCanisterIdAllocator>();
+        runtime.insert_resource(catalog);
+        runtime.insert_resource(LaunchAdmission(HullAdmissionType::EditorPlay));
+        runtime.finish();
+        action.action(
+            &mut runtime.world_mut().resource_mut::<NovaEventWorld>(),
+            &GameEventInfo::default(),
+        );
+        NovaEventWorld::state_to_world_system(runtime.world_mut());
+        settle(&mut runtime);
+        let world = runtime.world_mut();
+        let root = world
+            .query_filtered::<Entity, With<PlayerSpaceshipMarker>>()
+            .single(world)
+            .unwrap();
+        assert!(world.get::<SandboxShipTopology>(root).is_some());
+        assert!(world
+            .get::<ComputedMass>(root)
+            .is_some_and(|mass| mass.value().is_finite() && mass.value() > 0.0));
+        assert!(world.get::<LinearVelocity>(root).unwrap().0.is_finite());
+        let mut sections = world.query_filtered::<(&EntityId, &Transform, &ColliderOf, &ConnectedTo), With<SectionMarker>>();
+        let mut actual = std::collections::BTreeMap::new();
+        let mut degrees = Vec::new();
+        for (id, pose, collider, edges) in sections.iter(world) {
+            assert_eq!(collider.body, root);
+            assert!(actual.insert(id.0.clone(), *pose).is_none());
+            degrees.push(edges.len());
+        }
+        degrees.sort_unstable();
+        assert_eq!(
+            degrees,
+            [0, 0, 0, 1, 1],
+            "only the clear port-to-core joint is retained"
+        );
+        assert_eq!(actual, expected);
+        assert_eq!(world.query_filtered::<Entity, Or<(With<ControllerSectionMarker>, With<ThrusterSectionMarker>)>>().iter(world).count(), 0);
     }
 
     /// Every non-empty standing design in the document flies beside the

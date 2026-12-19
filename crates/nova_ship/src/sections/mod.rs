@@ -27,12 +27,12 @@ pub mod frozen_piece;
 pub mod frozen_rounds;
 pub mod greeble_solver;
 pub mod hull_move;
+pub mod hull_overlap;
 pub mod hull_radius;
 pub mod hull_section;
 pub mod integrity;
 pub mod link_points;
 pub mod mining_section;
-pub mod overlap_admission;
 pub mod parked_hull;
 pub mod patch;
 pub mod placeholder_art;
@@ -87,13 +87,13 @@ pub mod prelude {
         frozen_rounds::prelude::*,
         greeble_solver::prelude::*,
         hull_move::prelude::*,
+        hull_overlap::prelude::*,
         hull_radius::prelude::*,
         hull_section::prelude::*,
         integrity::prelude::*,
         link_points::prelude::*,
         live_structure_anchor,
         mining_section::prelude::*,
-        overlap_admission::prelude::*,
         parked_hull::prelude::*,
         patch::prelude::*,
         placeholder_art::prelude::*,

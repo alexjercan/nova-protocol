@@ -1,6 +1,6 @@
 # Define permissive sandbox authoring and concise editor feedback
 
-- STATUS: OPEN
+- STATUS: CLOSED
 - PRIORITY: 80
 - TAGS: v0.19.0
 
@@ -51,3 +51,26 @@ and copy as keep, remove, nonblocking feedback, or unresolved; distinguishes
 runtime safety, sandbox freedom, open-world fitting, and shipped quality; and
 specifies accept/refuse fixtures. Save and GOTO remain audit touchpoints, not
 authorization to change behavior.
+
+## Delivery and verification
+
+The owner subsequently authorized implementation on master. The research
+scope and proposed proof order above are historical. Editor Play now admits
+ordinary rough hulls without moving or dropping parts. Placement warns about
+overlaps and blocked exits. Preview lint still rejects invalid IDs and
+references. Station, Package, and standalone hull lint remain strict.
+
+- Before: focused overlap tests reproduced refusal for multiple overlaps, a
+  disconnected hull, and a blocked exit.
+- After: the headless Play-click fixture preserved five section IDs and exact
+  local poses after physics settled. It retained only the unambiguous joint,
+  kept the port blocked, and added no controller or thruster sections.
+- Loader tests accepted the rough hull only in Editor Play and separately
+  rejected a duplicate section ID and a missing prototype. Separate Retry
+  tests verified that Retry keeps the launch admission mode.
+- Passed focused ship lint, link topology and integrity, editor placement and
+  generation, New Game entry and shipped base merge, Package-to-installed
+  merge, and loose-file parser controls.
+- Not run: a rendered Play/Retry session, a full New Game run, loose CLI
+  startup, a rough-hull `.nova` and presentation round trip, or live refit
+  and save runtime regressions. No visual or end-to-end Retry claim.
