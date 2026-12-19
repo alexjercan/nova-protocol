@@ -1,8 +1,15 @@
 # Design reference-safe hull teardown
 
-- STATUS: OPEN
+- STATUS: CLOSED
 - PRIORITY: 60
 - TAGS: v0.19.0
+
+## Resolution
+
+Closed as dropped, not implemented. The owner does not need Delete and chose
+not to pursue a replacement Despawn command. The destroyed-slot proposal is
+also shelved here, without changing ordinary Hull Remove. The findings below
+are historical design notes, not an approved contract.
 
 ## Decision
 
