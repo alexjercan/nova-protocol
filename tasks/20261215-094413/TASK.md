@@ -1,6 +1,6 @@
 # Study Industrial and combat starter progression
 
-- STATUS: OPEN
+- STATUS: CLOSED
 - PRIORITY: 60
 - TAGS: v0.19.0
 
@@ -26,11 +26,12 @@ Research and design only. Compare routes from New Game to the first owned statio
 
 A report presents attributable baseline runs for both routes, states whether competent combat play can fund a station without mandatory mining, and explains the observed research bottleneck. Recommend the smallest measurable next experiment or explain why evidence is insufficient. No implementation is authorized.
 
-## Disposition: OPEN after #943
+## Disposition: closed with bounded evidence
 
-[Report](REPORT-936.html) and [measurement handoff](MEASURE-935.md) record the bounded baseline. No station purchase, paid combat loop, or live Heavy Railgun unlock or fit was observed. The Industrial comparison has one real sale and no repeat sale. The supplied model isolates the timer, not the full path's main delay.
+[Report](REPORT-936.html) and [measurement handoff](MEASURE-935.md) record the baseline. The resumed #943 run proved one paid Pirate loop. No repeat combat income, station purchase, or live Heavy Railgun unlock or fit was observed. The Industrial comparison has one real sale and no repeat sale. The supplied model isolates the timer, not the full path's main delay.
 
-- **Seed-6 Pirate:** Neutralized and returned to the Garsol approach. The driver did not get into the port capture envelope before the wall cap. No hand-in, pay, ammo purchase or repair; net 0 cr. Military did not start because Pirate did not get paid. Prove a controlled port capture before another paid-loop attempt.
-- **Belquelpra:** The second pack craft needed two Stone Ore at the blocking subrecipe; the market held one. No recovery was observed in the 165.003 play-s docked watch before the wall cap. Later craft and research spend remain unmeasured. Use a confirmed supply trip or thaw with an actual stock increase, not a longer docked watch.
+- **Seed-6 Pirate:** After the first return missed capture, yaw and roll aligned the side collar and RCS matched the port. Normal Dock and JOB-1 hand-in at Garsol took 160.320 play s from departure to pay. Credits rose from 1,800 to 8,800: 6,950 bounty and 50 first-hand-in bonus. The Pirate fired 800 rounds and reloaded from cargo. Damage was 430 HP; no ammo purchase or repair. The station still quoted 82,952 cr. Military was not rerun in this follow-up.
+- **Belquelpra:** The second pack again needed two Stone Ore and the market held one. The local miner carried 143 at refusal and reached 440 of 530, but never took a home Dock leg before the 420.008 play-s watch cap. Its site remained live, and it did not unload. No stock increase, player travel, second craft or second research spend. A longer unchanged docked watch is not proof of recovery.
+- **Bounded trade follow-up:** Confirmed four Stone Ore aboard allied trader ALLY-1 at 38.040 km before undocking. The contact listed but normal lock refused because it was not in sensor sight; GOTO refused without a lock. Stopped 0.033 play s after the shortage, with no powered travel. First pack inputs cost 74 cr. No follow-up debit or stock change; credits held at 2,126 cr. Neither organic restock nor trade sourcing occurred, and no second craft or spend was observed. This tests that departure, not whether all normal approaches fail. See the [trade evidence](REPORT-936.html#evidence-943-trade).
 
-The #943 pre-run protocol, exact inputs and stopped runs are local at `probe-runs/research-943/`; the [report evidence index](REPORT-936.html#evidence-943) records the manifest digest. No balance change follows from either attempt.
+Original #943 evidence is local at `probe-runs/research-943/`. The resumed drivers, bounds, raw wire, game logs, isolation traces and manifest are at `/tmp/claude-1000/nova-943-resume-03bc5b37d/`; see the [report evidence index](REPORT-936.html#evidence-943-resume). The owner accepted closure without a completed pack-supply recovery. No balance change follows.
