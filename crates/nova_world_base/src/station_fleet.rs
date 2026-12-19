@@ -94,7 +94,7 @@
 //! station the player does not own behaves like any other generated ship,
 //! station visits included.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use bevy::prelude::*;
 use nova_events::prelude::{
@@ -123,13 +123,17 @@ use nova_world::prelude::{FrozenSectors, PendingSectorShip};
 #[cfg(doc)]
 use crate::station_ledger::{StationLedgerCommand, WorkerRecord};
 use crate::{
-    clusters::{station_patrol_radius, station_patrol_route},
+    clusters::{station_patrol_radius, station_patrol_route, STATION_ROCK_REACH},
     jobs::event_subject,
     layered::CLEARANCE_MARGIN,
     sector_ships::{plan_patrol, worker_patrol_key},
     station_ledger::{
         idle_unpaid, mine_run, mine_site, patrol_run, start_run, trade_run, AbstractRun,
         MarketMemory, OreRock, RunStartType, StationLedger, StationLedgers,
+    },
+    supply_experiment::{
+        cuttable, deliver_supply, plan_supply_trip, pulse_allowance_g, supply_accept,
+        StationSupplyBook, SupplyExperiment, SupplyStation,
     },
 };
 
@@ -241,6 +245,8 @@ impl Plugin for StationFleetPlugin {
         crate::station_ledger::build(app);
         crate::fleet_orders::build(app);
         crate::hull_names::build(app);
+        #[cfg(feature = "debug")]
+        crate::supply_experiment::build(app);
         app.configure_sets(
             Update,
             crate::station_ledger::StationLedgerSystems.before(StationFleetSystems),
@@ -337,9 +343,20 @@ pub(crate) fn drive_worker_runs(
     mut holds: Query<&mut ShipInventory>,
     mut balances: Query<&mut ShipCredits>,
     mut ledgers: ResMut<StationLedgers>,
+    (experiment, book): (
+        Option<Res<SupplyExperiment>>,
+        Option<ResMut<StationSupplyBook>>,
+    ),
 ) {
     let now = clock.play_seconds;
     let table = &table;
+    // EXPERIMENT (#947): a fixture's switch turns the miners of public
+    // stations into Supply workers. See `supply_experiment`.
+    let mut supply = match (experiment, book) {
+        (None, _) => None,
+        (Some(experiment), Some(book)) => Some((experiment.reserve_g, book)),
+        (Some(_), None) => panic!("supply experiment: the switch is on with no StationSupplyBook"),
+    };
     let live_stations: BTreeMap<&GeneratedBodyId, LiveStation> = stations
         .iter()
         .map(
@@ -400,6 +417,12 @@ pub(crate) fn drive_worker_runs(
             }
             continue;
         }
+        // EXPERIMENT (#947): a miner of a public station with a market
+        // flies Supply trips.
+        let supplied = supply.is_some()
+            && !station.owned
+            && station.market.is_some()
+            && matches!(assignment.run, WorkerRunType::Mine { .. });
         // A station that turned owned since `open_owned_ledgers` last ran
         // has no books yet: its workers wait for them.
         if station.owned && ledgers.get(&assignment.station).is_none() {
@@ -496,7 +519,22 @@ pub(crate) fn drive_worker_runs(
             }
         });
         let state = &mut *progress;
+        // EXPERIMENT (#947): a Supply miner sells surplus at the markets a
+        // trader of its station would.
         let markets: Vec<(&GeneratedBodyId, &LiveStation)> = match assignment.run {
+            _ if supplied => live_stations
+                .iter()
+                .filter(|(_, market)| {
+                    market.entity != station.entity
+                        && market.settled
+                        && market.living
+                        && !market.owned
+                        && market.market.is_some()
+                        && market.at.distance(station.at).get() <= TRADE_REACH.get()
+                        && !admission.turns_away(worker, market.entity)
+                })
+                .map(|(id, market)| (*id, market))
+                .collect(),
             WorkerRunType::Trade => live_stations
                 .iter()
                 .filter(|(_, market)| {
@@ -538,7 +576,11 @@ pub(crate) fn drive_worker_runs(
             let host_owned = live_stations
                 .values()
                 .any(|each| each.entity == host && each.owned);
-            if !at_home && (assignment.run != WorkerRunType::Trade || host_owned) {
+            // EXPERIMENT (#947): a Supply miner stays to sell only where its
+            // own order docked it.
+            let supply_sale = supplied && order.is_some_and(|order| order.key == trade_key(id));
+            if !at_home && ((assignment.run != WorkerRunType::Trade && !supply_sale) || host_owned)
+            {
                 // Docked somewhere else, never by a run's own order: an owned
                 // station is no market. A move to another station or a new
                 // job left it there, or it thawed there: it lets go and
@@ -590,7 +632,46 @@ pub(crate) fn drive_worker_runs(
                 state.dwell_from = None;
             }
             if state.dwell_from.is_none() {
-                let done = if at_home {
+                let done = if let Some((reserve_g, book)) =
+                    supply.as_mut().filter(|_| supplied && at_home)
+                {
+                    // A Supply hand-in never keeps the worker docked: what
+                    // the station takes or has no room for stays aboard.
+                    let target = &station
+                        .market
+                        .expect("a Supply station has a market")
+                        .target;
+                    deliver_supply(
+                        &mut commands,
+                        &items,
+                        book,
+                        &mut holds,
+                        (worker, id),
+                        (station.entity, &assignment.station),
+                        target,
+                        *reserve_g,
+                    );
+                    if state.sold {
+                        // After a sale the worker's whole balance goes home,
+                        // as a trader's does.
+                        let Ok([mut own, mut home]) =
+                            balances.get_many_mut([worker, station.entity])
+                        else {
+                            panic!("supply experiment: '{id}' or its station has no balance");
+                        };
+                        let credits_cr = std::mem::take(&mut own.0);
+                        if credits_cr > 0 {
+                            home.0 = home.0.saturating_add(credits_cr);
+                            book.paid(&assignment.station, id, credits_cr);
+                            commands.trigger(WorkerTraded {
+                                worker,
+                                station: station.entity,
+                                trade: WorkerTradeType::Paid { credits_cr },
+                            });
+                        }
+                    }
+                    true
+                } else if at_home {
                     let room_g = holds.get(worker).map_or(0, |hold| hold.capacity_g());
                     let gate = station
                         .owned
@@ -687,7 +768,28 @@ pub(crate) fn drive_worker_runs(
             continue;
         };
         let under_fire = threat.is_some_and(AIThreat::under_fire);
+        let supply_leg = match supply.as_mut().filter(|_| supplied) {
+            Some((reserve_g, book)) => {
+                let Ok(home_hold) = holds.get(station.entity) else {
+                    unreachable!("a settled station carries its hold");
+                };
+                let StationAssignment { station: home, run } = &mut *assignment;
+                let seller = balances.contains(worker);
+                Some(supply_leg(
+                    &items,
+                    nova.as_deref(),
+                    (book, *reserve_g),
+                    (id, run, &mut *state, sections),
+                    (home, station, home_hold),
+                    (hold, &live_rocks),
+                    (&holds, &markets, seller),
+                    (now, under_fire, ours),
+                ))
+            }
+            None => None,
+        };
         let leg = match &assignment.run {
+            _ if supply_leg.is_some() => supply_leg.expect("matched Some"),
             WorkerRunType::Mine { site, .. } => {
                 // A rock of a kind that yields no ore is no site: the planner
                 // never picks one, and the run treats it as gone.
@@ -831,6 +933,172 @@ pub(crate) fn drive_worker_runs(
             }
         }
     }
+}
+
+/// EXPERIMENT (#947): the undocked leg of a Supply miner, by its open trip.
+///
+/// - With a trip it mines the trip's ore until the trip's progress
+///   ([`SupplyTrip::progress`]) reaches its count, the stop rule halts it
+///   ([`SupplyTrip::halted`]) or its hold is full, then flies home. A gone
+///   rock moves it to the nearest rock of that ore; with none left the trip
+///   is voided.
+/// - After a sale it flies home to hand in the price.
+/// - With surplus aboard and no trip it flies home when home would take one
+///   unit ([`supply_accept`]), else to the market of `markets` that buys the
+///   most ([`market_for_cargo`]).
+/// - Else it takes the station's next trip ([`plan_supply_trip`]) only when
+///   the load and [`pulse_allowance_g`] fit in its free grams.
+/// - Else it waits beside the station for [`WORKER_RETRY`].
+///
+/// [`SupplyTrip::progress`]: crate::supply_experiment::SupplyTrip::progress
+/// [`SupplyTrip::halted`]: crate::supply_experiment::SupplyTrip::halted
+#[expect(
+    clippy::too_many_arguments,
+    reason = "one leg reads the book, the worker, its home, the rocks and the markets"
+)]
+fn supply_leg(
+    items: &GameItems,
+    nova: Option<&nova_gameplay::prelude::GameNovaWorld>,
+    (book, reserve_g): (&mut StationSupplyBook, u32),
+    (id, run, state, sections): (
+        &GeneratedBodyId,
+        &mut WorkerRunType,
+        &mut WorkerRunProgress,
+        Option<&ShipDesignSections>,
+    ),
+    (home, station, home_hold): (&GeneratedBodyId, &LiveStation, &ShipInventory),
+    (hold, rocks): (
+        &ShipInventory,
+        &HashMap<&GeneratedBodyId, (Entity, &AsteroidDesignId, Meters3)>,
+    ),
+    (holds, markets, seller): (
+        &Query<&mut ShipInventory>,
+        &[(&GeneratedBodyId, &LiveStation)],
+        bool,
+    ),
+    (now, under_fire, ours): (f64, bool, bool),
+) -> LegType {
+    let WorkerRunType::Mine { site } = run else {
+        unreachable!("the driver flies Supply trips for miners only");
+    };
+    if under_fire {
+        return LegType::Home;
+    }
+    let target = &station
+        .market
+        .expect("the driver flies Supply trips for stations with a market")
+        .target;
+    let home_side = SupplyStation {
+        id: home,
+        target,
+        hold: home_hold,
+    };
+    if let Some(trip) = book.trip(home, id).cloned() {
+        if trip.progress() >= trip.count
+            || trip.halted
+            || hold.free_g(items) < items.design(&trip.ore).mass_g
+        {
+            return LegType::Home;
+        }
+        let site_rock = rocks.get(site).and_then(|&(rock, design, _)| {
+            (nova?.asteroid_ore(design.as_str())? == trip.ore).then_some(rock)
+        });
+        if let Some(rock) = site_rock {
+            return LegType::Mine(rock);
+        }
+        match mine_site(
+            station.at,
+            ore_rocks(rocks, nova),
+            &MineOreType::Ore(trip.ore),
+        ) {
+            Some(next) => {
+                info!("supply experiment: '{id}' moves from its gone rock '{site}' to '{next}'");
+                let rock = rocks[&next].0;
+                *site = next;
+                return LegType::Mine(rock);
+            }
+            None => book.void(home, id, "no rock of its ore is left in reach"),
+        }
+    }
+    if state.sold {
+        return LegType::Home;
+    }
+    if state.retry_at.is_some_and(|retry| now < retry) {
+        return LegType::Free;
+    }
+    let carrying = !hold.is_empty();
+    if carrying {
+        if !supply_accept(items, &home_side, book, id, hold, reserve_g).is_empty() {
+            state.logged_idle = false;
+            return LegType::Home;
+        }
+        if let Some(market) = seller
+            .then(|| market_for_cargo(holds, hold, markets))
+            .flatten()
+        {
+            info!("supply experiment: '{id}' flies its surplus to a market that buys it");
+            state.logged_idle = false;
+            return LegType::Market(market);
+        }
+        if !state.logged_idle {
+            info!("supply experiment: '{id}' keeps its surplus: no station in reach takes it");
+        }
+    }
+    if ours {
+        // An order from before the trip: it gives way first.
+        return LegType::Free;
+    }
+    let ores: BTreeSet<ItemDesignId> = ore_rocks(rocks, nova)
+        .filter(|(_, at, _)| at.distance(station.at).get() <= STATION_ROCK_REACH.get())
+        .map(|(_, _, ore)| ore)
+        .collect();
+    // The load and a full stop allowance at every rock a beam can cut must
+    // fit in the grams actually free, or no trip issues: the stop rule
+    // would halt it short of its count.
+    let free_g = hold.free_g(items);
+    let allowance_g = pulse_allowance_g(
+        items,
+        nova,
+        sections,
+        cuttable(nova, rocks.values().map(|(_, design, _)| *design)),
+    );
+    let room_g = allowance_g
+        .as_ref()
+        .ok()
+        .and_then(|allowance_g| u64::from(free_g).checked_sub(*allowance_g))
+        .map(|room_g| u32::try_from(room_g).expect("room under free_g fits u32"));
+    let planned = room_g
+        .and_then(|room_g| plan_supply_trip(items, &home_side, book, &ores, room_g, reserve_g));
+    if let Some((ore, count)) = planned.as_ref().filter(|_| carrying) {
+        info!(
+            "supply experiment: '{id}' carries surplus with {free_g} g free and a stop \
+             allowance of {allowance_g:?} g: {ore} x {count} fits"
+        );
+    }
+    if planned.is_none() {
+        if let Some(wanted) = plan_supply_trip(items, &home_side, book, &ores, free_g, reserve_g) {
+            book.refuse(home, id, wanted, free_g, allowance_g, state.logged_idle);
+        }
+    }
+    let Some((ore, count)) = planned else {
+        if !state.logged_idle {
+            info!("supply experiment: '{home}' has no trip for '{id}': it waits");
+            state.logged_idle = true;
+        }
+        state.retry_at = Some(now + WORKER_RETRY);
+        return LegType::Free;
+    };
+    let next = mine_site(
+        station.at,
+        ore_rocks(rocks, nova),
+        &MineOreType::Ore(ore.clone()),
+    )
+    .expect("ores_in_reach found a rock of the planned ore");
+    book.issue(items, home, id, (ore, count), hold);
+    state.logged_idle = false;
+    let rock = rocks[&next].0;
+    *site = next;
+    LegType::Mine(rock)
 }
 
 /// The run gate of a worker docked at a station the player owns: the

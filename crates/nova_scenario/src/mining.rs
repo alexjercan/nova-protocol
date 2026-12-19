@@ -39,7 +39,10 @@
 //! An AI ship's beam cuts straight into its own hold: the pulse's rolled
 //! cargo goes into the ship's [`ShipInventory`] item by item, in id order,
 //! while the hold has room for a whole item, and drops no canister. What
-//! the hold has no room for is owed to the rock like a player's.
+//! the hold has no room for is owed to the rock like a player's. A pulse
+//! that put any unit into the hold triggers [`MinedIntoHold`] on the ship
+//! with exactly those units: owed units are not in it, and a later intake
+//! pickup of their canister is not a cut.
 //!
 //! Owed cargo stays on the rock node as [`MinedOre`] until
 //! [`AsteroidRemeshed`] says the carve is drawn and collided with. Then it
@@ -95,8 +98,8 @@ use crate::{
 /// mined canister model.
 pub mod prelude {
     pub use super::{
-        freeze_ore_drop, thaw_ore_drop, FrozenOreDrop, MinedCanisterQueue, MinedOre, MinedOreDrop,
-        MiningBeamHit, MiningPlugin, MiningPulse, MiningRefusalType, MiningSystems,
+        freeze_ore_drop, thaw_ore_drop, FrozenOreDrop, MinedCanisterQueue, MinedIntoHold, MinedOre,
+        MinedOreDrop, MiningBeamHit, MiningPlugin, MiningPulse, MiningRefusalType, MiningSystems,
         MINED_CANISTER_MESH,
     };
 }
@@ -182,6 +185,17 @@ pub struct MiningPulse {
     pub entity: Entity,
     /// What the pulse did.
     pub outcome: Result<u32, MiningRefusalType>,
+}
+
+/// The units one pulse cut straight into an AI ship's hold, triggered on
+/// that ship. The units its hold had no room for are owed to the rock and
+/// are not in it.
+#[derive(EntityEvent, Clone, Debug, PartialEq, Eq)]
+pub struct MinedIntoHold {
+    /// The ship whose beam cut and whose hold took the units.
+    pub entity: Entity,
+    /// Per item, in id order, the units added; never zero.
+    pub stacks: Vec<(ItemDesignId, u32)>,
 }
 
 /// Where a deployed emitter's beam meets its target ore rock, in world
@@ -538,6 +552,7 @@ fn pulse_mining_beams(
         if !due {
             continue;
         }
+        let mut held = Vec::new();
         let outcome = aim.as_ref().map_err(|&refusal| refusal).map(|aim| {
             carve(
                 aim,
@@ -546,7 +561,7 @@ fn pulse_mining_beams(
                 &items,
                 &mut commands,
                 &mut q_nodes,
-                q_holds.get_mut(ship).ok().as_deref_mut(),
+                (q_holds.get_mut(ship).ok().as_deref_mut(), &mut held),
                 &mut owed,
                 nova.as_deref(),
                 rng.as_deref_mut().map(|rng| &mut **rng),
@@ -560,6 +575,12 @@ fn pulse_mining_beams(
             if *corners > 0 {
                 fire_on_mined(&mut commands, &q_ids, aim, ship, *corners);
             }
+        }
+        if !held.is_empty() {
+            commands.trigger(MinedIntoHold {
+                entity: ship,
+                stacks: held,
+            });
         }
         commands.trigger(MiningPulse {
             entity: section,
@@ -676,7 +697,8 @@ fn fire_on_mined(
 /// wait out a seed or a remesh, else march a sphere of `radius_cells` along
 /// the beam `direction` until it flips solid corners. Returns the corners
 /// flipped, and rolls the rock's cargo tables once per corner. An AI ship's
-/// `hold` takes what it has room for; the rest is owed in `owed`.
+/// `hold` takes what it has room for and `held` lists it; the rest is owed
+/// in `owed`.
 #[expect(
     clippy::too_many_arguments,
     reason = "the pulse, the rock, the cutting ship's hold and the cargo owed"
@@ -688,7 +710,7 @@ fn carve(
     items: &GameItems,
     commands: &mut Commands,
     q_nodes: &mut RockNodeQuery,
-    hold: Option<&mut ShipInventory>,
+    (hold, held): (Option<&mut ShipInventory>, &mut Vec<(ItemDesignId, u32)>),
     owed: &mut HashMap<Entity, MinedOre>,
     nova: Option<&GameNovaWorld>,
     rng: Option<&mut WyRand>,
@@ -748,12 +770,14 @@ fn carve(
         }
     }
     if let Some(hold) = hold {
+        let cut = held;
         for (item, count) in &mut stock {
             let room = hold.free_g(items) / items.design(item).mass_g.max(1);
             let held = (*count).min(room);
             if held > 0 {
                 hold.add(items, item, held);
                 *count -= held;
+                cut.push((item.clone(), held));
             }
         }
         stock.retain(|_, count| *count > 0);
@@ -1805,7 +1829,8 @@ on OnAsteroidMined {
     /// has room for one unit and the first cut flips more corners than that:
     /// at every frame the hold and the ore the world holds together equal
     /// what the pulses reported, no canister exists while the hold has room,
-    /// and the hold stops at one.
+    /// and the hold stops at one. `MinedIntoHold` reports exactly the units
+    /// the hold took, never the owed rest.
     #[test]
     fn an_ai_ships_beam_cuts_ore_into_its_hold_until_the_hold_is_full() {
         let mut app = mining_app();
@@ -1823,13 +1848,38 @@ on OnAsteroidMined {
         app.world_mut()
             .entity_mut(emitter)
             .insert(MiningSectionHeld(true));
+        #[derive(Resource, Default)]
+        struct Reported(Vec<MinedIntoHold>);
+        app.init_resource::<Reported>().add_observer(
+            |cut: On<MinedIntoHold>, mut log: ResMut<Reported>| {
+                log.0.push(cut.event().clone());
+            },
+        );
 
         let held = |world: &World| world.get::<ShipInventory>(ship).unwrap().count(&ore);
+        let reported = |world: &World| -> u32 {
+            world
+                .resource::<Reported>()
+                .0
+                .iter()
+                .inspect(|cut| assert_eq!(cut.entity, ship))
+                .flat_map(|cut| &cut.stacks)
+                .map(|(item, count)| {
+                    assert_eq!(item, &ore);
+                    *count
+                })
+                .sum()
+        };
         for _ in 0..FRAME_CAP {
             app.update();
             std::thread::sleep(std::time::Duration::from_millis(1));
             let paid = app.world().resource::<Pulses>().paid();
             let in_hold = held(app.world());
+            assert_eq!(
+                reported(app.world()),
+                in_hold,
+                "a report is what the hold took"
+            );
             let world = app.world_mut();
             assert_eq!(in_hold + ore_in_world(world, &ore), paid);
             if in_hold < room {

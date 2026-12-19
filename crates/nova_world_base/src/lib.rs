@@ -99,6 +99,7 @@ mod station_fleet;
 mod station_layout;
 mod station_ledger;
 mod station_visits;
+mod supply_experiment;
 mod waypoint;
 
 #[cfg(all(not(target_arch = "wasm32"), any(test, feature = "test-support")))]
@@ -251,7 +252,10 @@ pub mod prelude {
         WorldSaveSession, WorldSaveState, WorldSaveStatus, WorldSectorFaulted,
         WORLD_RESUME_SECONDS_MAX, WORLD_SAVE_VERSION,
     };
-    pub use crate::refurbishment::{press_refurbishment, refurbishment_quote, RefurbishmentQuote};
+    pub use crate::{
+        refurbishment::{press_refurbishment, refurbishment_quote, RefurbishmentQuote},
+        supply_experiment::SUPPLY_EXPERIMENT_ENV,
+    };
 }
 
 /// The open world's cell edge.

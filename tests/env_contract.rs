@@ -111,6 +111,16 @@ fn the_menu_backdrop_pin_is_the_documented_one() {
     assert_eq!(MENU_BACKDROP_ENV, "NOVA_MENU_BACKDROP");
 }
 
+/// EXPERIMENT (#947): the Supply candidate's debug-build switch. Remove with
+/// `nova_world_base`'s `supply_experiment` module.
+#[test]
+fn the_supply_experiment_switch_is_the_documented_one() {
+    assert_eq!(
+        nova_world_base::prelude::SUPPLY_EXPERIMENT_ENV,
+        "NOVA_EXPERIMENT_SUPPLY_RESERVE_G"
+    );
+}
+
 /// Every `NOVA_*` name the game reads or writes, and the crate that declares
 /// it. The ROSTER, in the sense `catalog_drift` uses the word: the scan below
 /// walks the source and fails on anything not listed here.
@@ -175,6 +185,8 @@ const ROSTER: &[&str] = &[
     // The agent bench - nova_bench.
     "NOVA_BENCH_SOCKET",
     "NOVA_BENCH_PI",
+    // EXPERIMENT (#947) - nova_world_base, debug builds only.
+    "NOVA_EXPERIMENT_SUPPLY_RESERVE_G",
 ];
 
 /// Walk `crates/` and `src/` and fail on any `NOVA_*` string the roster above

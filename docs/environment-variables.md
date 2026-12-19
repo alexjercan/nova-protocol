@@ -186,6 +186,15 @@ names its own root on `SettingsStorePlugin` instead.
 | --- | --- | --- | --- |
 | `NOVA_MENU_BACKDROP` | pins the first backdrop of each menu entry to one `role: Backdrop` scenario id; the rotation continues from there; an unknown id warns and falls back to the draw | `nova_menu` | harness |
 
+## Experiments
+
+Owned by `nova_world_base`. Read only by a build with its `debug` feature
+(`--features dev`); remove each row with its experiment.
+
+| Variable | Gates | For |
+| --- | --- | --- |
+| `NOVA_EXPERIMENT_SUPPLY_RESERVE_G` | EXPERIMENT (#947): arms Supply trips for the miners of public stations, keeping this many grams of station room free; a value that is no `u32` refuses the boot | harness |
+
 ## Not on the roster
 
 - **Example-local knobs.** `NOVA_STRESS_PD_*`, `NOVA_EDITOR_FRAMELOG`,
