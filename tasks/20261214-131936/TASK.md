@@ -1,6 +1,6 @@
 # Compare save_continuity flight drift to a pre-#737 baseline
 
-- STATUS: OPEN
+- STATUS: CLOSED
 - PRIORITY: 50
 - TAGS: v0.19.0
 
@@ -49,3 +49,9 @@
 - A baseline at a known pre-#737 commit is recorded next to the Sprout run.
 - Every key that does not match after normalization is either assigned to a cause or confirmed as existing before #737.
 - The result and any repair decision are recorded here.
+
+## Accepted disposition
+
+The owner accepted the bounded result instead of a new exact historical rerun. The pinned pre-#737 baseline `2bcc61c75` already failed the flight, docked, and controlled-station cases. Later comparisons reproduced the same failure classes, but did not use the exact C5u candidate `591f51ed5`. Recovery found the older 417-key report pinned to `70fc27701`, not `2bcc61c75`, and no raw exact C5u report. The unmatched historical raider-targeting and worker-drive keys remain unattributed; this is neither proof of a #737 regression nor proof of historical parity.
+
+The original flight and station assertions passed after the Load ordering, music, section-code, and prior-collider repairs. The landed `.nova` build `122b8b0ad` and Save v1 build `9d7d54579` each passed all 10 continuity cases using their own writer and reader. See the [cutover evidence](../20261212-090057/TASK.md) and [Save v1 contract and proof](../20261213-150425/v1-contract.md). This is same-revision proof, not cross-revision replay or migration proof. No rerun or save-policy change was made for this task.
