@@ -85,12 +85,15 @@ pub(super) fn shoot_spawn_projectile(
             Option<&TurretStow>,
             Option<&PointDefenseMount>,
             Option<&TurretDefenseTarget>,
+            Option<&LockedTurretLead>,
         ),
         (With<TurretSectionMarker>, Without<SectionInactiveMarker>),
     >,
     mut q_muzzle: Query<&mut TurretSectionBarrelFireState, With<TurretSectionBarrelMuzzleMarker>>,
     q_chain: Query<(&Transform, &ChildOf)>,
     q_hot: Query<&WeaponsHot>,
+    q_lock: Query<&CombatLock>,
+    q_entity: Query<Entity>,
     q_ai_ships: Query<
         (&AIBehaviorState, &AITarget, &AIPointDefenseTarget),
         With<AISpaceshipMarker>,
@@ -116,6 +119,7 @@ pub(super) fn shoot_spawn_projectile(
         stow,
         mount,
         turret_defense,
+        locked_lead,
     ) in &mut q_turret
     {
         // A mount that is not fully deployed cannot fire at all - a gun
@@ -181,6 +185,19 @@ pub(super) fn shoot_spawn_projectile(
                 mount.authority == MountAuthority::PlayerManual && !mount.firing
             });
 
+        let locked =
+            player && mount.is_some_and(|mount| mount.authority == MountAuthority::PlayerLock);
+        let blocked_lock = locked
+            && !q_lock
+                .get(*spaceship)
+                .ok()
+                .and_then(|lock| lock.0)
+                .is_some_and(|target| {
+                    q_entity.contains(target)
+                        && locked_lead.is_some_and(|lead| lead.matches(target, time.elapsed()))
+                        && aim_point.is_some_and(|aim| aim.0.is_some_and(Vec3::is_finite))
+                });
+
         // Copy the muzzle Entity list out of the component BEFORE the inner
         // loop, so `q_muzzle` (fire timers) and `commands` are free to borrow
         // while we iterate. Every muzzle draws from the ONE `SectionAmmo` below:
@@ -204,7 +221,7 @@ pub(super) fn shoot_spawn_projectile(
             let before = fire_state.elapsed_secs();
             fire_state.tick(Duration::from_secs_f32(dt));
 
-            if !deployed || !**input || !fire_state.is_finished() {
+            if !deployed || !**input || !fire_state.is_finished() || blocked_lock {
                 continue;
             }
 

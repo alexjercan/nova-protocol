@@ -84,6 +84,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 ### Combat & Weapons
 
 - With weapons raised and no combat lock, held PDC fire follows the actual muzzle even while the turret slews. Locked and Flight Computer fire still wait for alignment.
+- Player-locked PDCs track valid leads with less lag and hold fire when no intercept fits round lifetime. Hinge speed and the firing cone are unchanged.
 - Overlapping ship sections no longer shield each other from a blast when the shock wave enters both at the same point.
 - A neutralized enemy with no working docking port jettisons its cargo in canisters for your intake. Its credits and sections stay aboard; one with a port keeps its cargo until the port is lost.
 - **(breaking)** A section shot off drops nothing; its parts wait on the hull. A neutralize, kill or strip pays them; a ship's drops share 3 canisters, close together.
@@ -402,6 +403,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - A `--channel` session refuses every cheat, `cheats enable` and typed prompt lines included, unless launched with `--cheats`. A `command` line may start with `;`. Agent Bench opts in.
 - A `--channel` session's commands answer only about hulls you own: any other id reads as unknown, Tab offers owned ids only, and `variables`, `encounters` and `encounter start` are refused.
 - **(breaking)** `--channel` snapshot lines are schema 2: a `player` view of what the HUD and Map show. The raw world snapshot moved to `diagnostics`, only under `--channel-diagnostics`.
+- **(breaking)** Raw probe snapshots use schema 3: a player-locked turret is not `on_target` without a fresh, lifetime-valid intercept.
 - A `--channel` player view shows the open CRT's scrollback and Tab pane: Jobs, Inventory, Hull, Ships, Stations, Production, Research, Factions and Map list rows, verbs, gates and quotes by name.
 - A `--channel` command ack names the new class `action` for a pane-verb command. The `action` input lane stays refused.
 

@@ -109,7 +109,7 @@ pub fn muzzle_aim_error(forward: Vec3, muzzle: Vec3, aim: Vec3) -> f32 {
 /// the single "may this barrel shoot" predicate, used by the section fire path
 /// and by the AI trigger.
 ///
-/// This is the whole reachability rule as well as the alignment one: a mount
+/// This is the mechanical reachability rule as well as the alignment one: a mount
 /// whose hinges cannot swing onto its target never converges, so it is never
 /// within the cone, so it never fires. [`TurretSectionArc`] stays the ACQUIRE-
 /// time question (never assign a mount a target it cannot reach); this is the
@@ -118,31 +118,8 @@ pub fn muzzle_on_target(forward: Vec3, muzzle: Vec3, aim: Vec3, hit_radius: Opti
     muzzle_aim_error(forward, muzzle, aim) <= on_target_cone(hit_radius, muzzle.distance(aim))
 }
 
-/// The point a turret should aim at to hit a maneuvering target: the intercept
-/// point, where a round leaving the muzzle at `projectile_speed` meets a target
-/// at `target` moving at `target_vel` and accelerating at `target_accel`.
-/// Solves `|(target - shooter) + target_vel*t + target_accel*t^2/2| =
-/// projectile_speed*t` for the smallest positive `t` no later than `max_flight`
-/// and returns where the target is at that `t`.
-///
-/// The frames. A round inherits the muzzle velocity on launch and then flies
-/// straight, so the solve runs in the frame of the muzzle AT LAUNCH: the caller
-/// passes the target velocity RELATIVE to the muzzle, and the target's own WORLD
-/// acceleration. The shooter's acceleration after the round leaves moves the
-/// shooter, never the round, so it is not part of the lead.
-///
-/// The quartic has no closed form worth carrying, so the solve brackets its first
-/// sign change on [`INTERCEPT_SCAN_STEPS`] samples of the round's flight and
-/// bisects it. A round expires at `max_flight`, so an intercept after it is no
-/// intercept: with no root inside the flight - a target that out-accelerates the
-/// round, or one beyond its reach - the solve falls back to
-/// [`velocity_lead_point`], which keeps a sane aim on a target the gun cannot
-/// reach yet. A target with no acceleration takes that exact closed form.
-///
-/// `pub(crate)` because it is the solution the torpedo's terminal weave exists
-/// to break: the weave measurement in `torpedo_section` scores itself against
-/// THIS solve rather than a copy of it that could drift away from what turrets
-/// actually fire on.
+/// Steering point from the live solve, shared with the torpedo's weave proof.
+#[cfg(test)]
 pub(crate) fn lead_intercept_point(
     shooter: Vec3,
     target: Vec3,
@@ -151,8 +128,45 @@ pub(crate) fn lead_intercept_point(
     projectile_speed: f32,
     max_flight: f32,
 ) -> Vec3 {
-    if target_accel == Vec3::ZERO || !(max_flight > 0.0 && max_flight.is_finite()) {
-        return velocity_lead_point(shooter, target, target_vel, projectile_speed);
+    solve_lead(
+        shooter,
+        target,
+        target_vel,
+        target_accel,
+        projectile_speed,
+        max_flight,
+    )
+    .0
+}
+
+/// Return the steering point and whether the model found an intercept within round lifetime.
+/// Solve `|(target - shooter) + target_vel*t + target_accel*t^2/2| = projectile_speed*t`
+/// in the launch frame: target velocity is relative to the muzzle and target
+/// acceleration is in world space. A round inherits muzzle velocity at launch,
+/// not the shooter's later acceleration.
+///
+/// With acceleration, bracket the first crossing on [`INTERCEPT_SCAN_STEPS`]
+/// samples and bisect it. Without a bracket, the velocity-only point can still
+/// steer, but does not establish an intercept. With zero acceleration, the
+/// velocity-only solution is valid if its positive flight time fits the round's life.
+fn solve_lead(
+    shooter: Vec3,
+    target: Vec3,
+    target_vel: Vec3,
+    target_accel: Vec3,
+    projectile_speed: f32,
+    max_flight: f32,
+) -> (Vec3, bool) {
+    let velocity_lead = || velocity_lead_point(shooter, target, target_vel, projectile_speed);
+    if !(max_flight > 0.0 && max_flight.is_finite()) {
+        return (velocity_lead().0, false);
+    }
+    if target_accel == Vec3::ZERO {
+        let (point, time) = velocity_lead();
+        return (
+            point,
+            time.is_some_and(|time| time <= max_flight) && point.is_finite(),
+        );
     }
     let to_target = target - shooter;
     let half_accel = 0.5 * target_accel;
@@ -166,7 +180,7 @@ pub(crate) fn lead_intercept_point(
         .map(|k| step * k as f32)
         .find(|&t| gap(t) <= 0.0);
     let Some(mut late) = bracket else {
-        return velocity_lead_point(shooter, target, target_vel, projectile_speed);
+        return (velocity_lead().0, false);
     };
     let mut early = late - step;
     for _ in 0..INTERCEPT_BISECTIONS {
@@ -177,10 +191,11 @@ pub(crate) fn lead_intercept_point(
             late = mid;
         }
     }
-    shooter + at(late)
+    let point = shooter + at(late);
+    (point, point.is_finite())
 }
 
-/// Samples of the round's flight [`lead_intercept_point`] brackets its root on.
+/// Samples of the round's flight [`solve_lead`] brackets its root on.
 /// At the PDC's 2 s flight one sample is 62 ms, 62 m of round travel: two roots
 /// inside one sample are a target grazing the round's reach sphere, which a
 /// barrel cannot thread anyway.
@@ -190,10 +205,10 @@ const INTERCEPT_SCAN_STEPS: u32 = 32;
 /// `f32` flight time near one second can hold.
 const INTERCEPT_BISECTIONS: u32 = 24;
 
-/// The constant-velocity intercept: [`lead_intercept_point`] with no
+/// The constant-velocity intercept: [`solve_lead`] with no
 /// acceleration, in closed form. Solves `|(target - shooter) + target_vel*t| =
 /// projectile_speed*t` for the smallest positive `t` and returns
-/// `target + target_vel*t`.
+/// `target + target_vel*t` and the time `t` when a positive solution exists.
 ///
 /// Falls back to the target's current position when there is no valid intercept -
 /// a target with no relative motion resolves to the target itself, and a target
@@ -204,7 +219,7 @@ fn velocity_lead_point(
     target: Vec3,
     target_vel: Vec3,
     projectile_speed: f32,
-) -> Vec3 {
+) -> (Vec3, Option<f32>) {
     let to_target = target - shooter;
     // a*t^2 + b*t + c = 0
     let a = target_vel.length_squared() - projectile_speed * projectile_speed;
@@ -228,14 +243,14 @@ fn velocity_lead_point(
     };
 
     match time_to_intercept {
-        Some(t) if t > 0.0 && t.is_finite() => target + target_vel * t,
-        _ => target,
+        Some(t) if t > 0.0 && t.is_finite() => (target + target_vel * t, Some(t)),
+        _ => (target, None),
     }
 }
 
 /// Time constant (seconds) of the target-velocity track: the exponential
 /// low-pass every mount runs over the sample its aim feed leaves in
-/// [`TurretSectionTargetVelocity`], before [`lead_intercept_point`]
+/// [`TurretSectionTargetVelocity`], before [`solve_lead`]
 /// extrapolates it over a round's whole flight.
 ///
 /// DERIVED, not chosen. A one-pole filter following a target under constant
@@ -301,7 +316,7 @@ const TARGET_ACCEL_MAX: f32 = 40.0;
 /// One mount's filtered track of what it is shooting at: the mean course and
 /// the acceleration the intercept solve leads, and the entity they belong to.
 ///
-/// **Why a track at all.** [`lead_intercept_point`] extrapolates whatever
+/// **Why a track at all.** [`solve_lead`] extrapolates whatever
 /// velocity and acceleration it is handed over the whole flight. Handed the raw
 /// per-tick sample it chases a Serpent's corkscrew instead of predicting it:
 /// the aim point swings with the weave, and a barrel that is always slewing is
@@ -465,6 +480,11 @@ pub(crate) fn update_turret_aim_point(
             &TurretSectionMuzzleEntity,
             &ChildOf,
             &mut TurretSectionAimPoint,
+            Option<(
+                &PointDefenseMount,
+                &TurretSectionTargetEntity,
+                &mut LockedTurretLead,
+            )>,
         ),
         With<TurretSectionMarker>,
     >,
@@ -479,6 +499,7 @@ pub(crate) fn update_turret_aim_point(
         (&LinearVelocity, &AngularVelocity, &ComputedCenterOfMass),
         With<SpaceshipRootMarker>,
     >,
+    q_player_lock: Query<&CombatLock, (With<SpaceshipRootMarker>, With<PlayerSpaceshipMarker>)>,
     time: Res<Time>,
 ) {
     // A ROUND DOES NOT LEAVE WHEN THIS SOLVE RUNS. `shoot_spawn_projectile`
@@ -502,8 +523,12 @@ pub(crate) fn update_turret_aim_point(
         TurretSectionMuzzleEntity(muzzle),
         ChildOf(spaceship),
         mut aim_point,
+        mut locked,
     ) in &mut q_turret
     {
+        if let Some((_, _, status)) = locked.as_mut() {
+            status.0 = None;
+        }
         let Some(target_pos) = **target_input else {
             **aim_point = None;
             continue;
@@ -540,7 +565,7 @@ pub(crate) fn update_turret_aim_point(
         // velocity over the launch delay too, and keeps accelerating through
         // it.
         let target_velocity = target_velocity - shooter_velocity;
-        **aim_point = Some(lead_intercept_point(
+        let (point, intercept) = solve_lead(
             muzzle_pos,
             target_pos
                 + target_velocity * launch_delay
@@ -549,7 +574,20 @@ pub(crate) fn update_turret_aim_point(
             target_accel,
             figures.muzzle_speed,
             figures.reach / figures.muzzle_speed,
-        ));
+        );
+        **aim_point = Some(point);
+        if let Some((mount, tracked, mut status)) = locked {
+            if intercept && mount.authority == MountAuthority::PlayerLock {
+                status.0 = tracked
+                    .0
+                    .filter(|&target| {
+                        q_player_lock
+                            .get(*spaceship)
+                            .is_ok_and(|lock| lock.0 == Some(target))
+                    })
+                    .map(|target| (target, time.elapsed()));
+            }
+        }
     }
 }
 
@@ -642,6 +680,7 @@ pub(super) fn update_turret_target_joints_system(
             &TurretSectionAimPoint,
             &TurretSectionMuzzles,
             Option<&TurretStow>,
+            Option<&LockedTurretLead>,
         ),
         (With<TurretSectionMarker>, Without<SectionInactiveMarker>),
     >,
@@ -655,7 +694,16 @@ pub(super) fn update_turret_target_joints_system(
     // The error fraction each hinge corrects this frame; dt 0 (startup frame)
     // holds every joint. See AIM_CORRECTION_RATE for the derivation.
     let gain = 1.0 - (-AIM_CORRECTION_RATE * time.delta_secs()).exp();
-    for (aim_point, muzzles, stow) in &q_turret {
+    // Reduce lag on a valid player lock while retaining damping for the coupled hinges.
+    let locked_gain = 1.0 - (-2.0 * AIM_CORRECTION_RATE * time.delta_secs()).exp();
+    for (aim_point, muzzles, stow, locked) in &q_turret {
+        let gain = if locked
+            .is_some_and(|status| status.0.is_some_and(|(_, solved)| solved == time.elapsed()))
+        {
+            locked_gain
+        } else {
+            gain
+        };
         // A mount that is not fully deployed does not track: the stow
         // machine owns its hinges (the barrel-up attitude) until the phase
         // returns to Deployed. A turret with no stow machine always tracks.
@@ -1001,7 +1049,7 @@ mod tests {
             );
             // The control: the velocity-only lead misses the same target by
             // about half its acceleration over the flight squared.
-            let naive = velocity_lead_point(shooter, target, velocity, speed);
+            let naive = velocity_lead_point(shooter, target, velocity, speed).0;
             let naive_round = (naive - shooter).normalize() * speed;
             let naive_miss = (0..=20_000)
                 .map(|k| {
@@ -1023,12 +1071,29 @@ mod tests {
         // where it is now rather than returning a garbage/NaN point.
         let target = Vec3::new(0.0, 0.0, -50.0);
         let target_vel = Vec3::new(0.0, 0.0, -200.0); // fleeing at 200, bullet only 100
-        let aim = lead_intercept_point(Vec3::ZERO, target, target_vel, Vec3::ZERO, 100.0, 2.0);
+        let (aim, valid) = solve_lead(Vec3::ZERO, target, target_vel, Vec3::ZERO, 100.0, 2.0);
+        assert!(!valid);
         assert!(aim.is_finite());
         assert!(
             (aim - target).length() < 1e-3,
             "expected fallback to the target, got {aim:?}"
         );
+    }
+
+    #[test]
+    fn lead_beyond_round_lifetime_can_steer_but_is_not_valid() {
+        let solve = |distance| {
+            solve_lead(
+                Vec3::ZERO,
+                Vec3::Z * distance,
+                Vec3::ZERO,
+                Vec3::ZERO,
+                100.0,
+                2.0,
+            )
+        };
+        assert_eq!(solve(200.0), (Vec3::Z * 200.0, true));
+        assert_eq!(solve(201.0), (Vec3::Z * 201.0, false));
     }
 
     /// The track constant is arithmetic, not a taste call, and both of its

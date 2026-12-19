@@ -31,7 +31,10 @@ slews. Rounds leave along the actual barrel, not toward the crosshair. The
 turret still turns at its usual speed. It must be deployed and have ammunition.
 
 With a combat lock or under Flight Computer control, a gun waits until its
-barrel is actually **on** its aim point.
+barrel is actually **on** its aim point. With your combat lock, it also waits
+for an intercept the round can reach before it expires. The turret can still
+follow an unreachable target without firing. With a valid intercept, the turret
+responds faster to changes in lead but keeps its normal speed and travel limits.
 The tolerance is **how big that thing looks from here** - so it opens as the
 target grows and tightens as the range does, exactly as a gunner would judge
 it. The development carrier fixture at a kilometer is eleven degrees wide and

@@ -54,7 +54,7 @@ pub mod prelude {
     pub use super::{
         default_joint_speed, muzzle_aim_error, muzzle_on_target, on_target_cone,
         preview_turret_section, turret_section, FrozenTurretHinges, FrozenTurretMuzzles,
-        LoadedBullet, MuzzleConfig, RoundFired, TurretEngineFigures, TurretJoint,
+        LoadedBullet, LockedTurretLead, MuzzleConfig, RoundFired, TurretEngineFigures, TurretJoint,
         TurretSectionAimPoint, TurretSectionAimSystems, TurretSectionArc,
         TurretSectionBarrelMuzzleMarker, TurretSectionConfig, TurretSectionConfigHelper,
         TurretSectionInput, TurretSectionMuzzleEntity, TurretSectionPlugin, TurretSectionSystems,
@@ -93,6 +93,7 @@ pub fn turret_section(config: TurretSectionConfig) -> impl Bundle {
         TurretSectionTargetInput(None),
         TurretSectionTargetVelocity::default(),
         TurretSectionAimPoint::default(),
+        LockedTurretLead::default(),
         TurretSectionInput(false),
     )
 }
@@ -192,6 +193,17 @@ pub struct TurretSectionTargetRadius(pub Option<f32>);
 /// turret leads.
 #[derive(Component, Clone, Copy, Debug, Default, Deref, DerefMut, Reflect)]
 pub struct TurretSectionAimPoint(pub Option<Vec3>);
+
+/// The lock target and fixed tick for a lifetime-valid intercept, not a steering fallback.
+#[derive(Component, Default)]
+pub struct LockedTurretLead(Option<(Entity, std::time::Duration)>);
+
+impl LockedTurretLead {
+    /// Whether this result belongs to the current target and fixed tick.
+    pub fn matches(&self, target: Entity, tick: std::time::Duration) -> bool {
+        self.0 == Some((target, tick))
+    }
+}
 
 /// The Turret "parent" entity of the turret component.
 ///

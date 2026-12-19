@@ -141,9 +141,9 @@ use nova_gameplay::{
     prelude::{
         Allegiance, BeaconLabel, BeaconMarker, CargoCanister, CargoCanisterRuntimeId,
         DefeatedMarker, DominantWell, GameItems, GameObjectives, Health, HealthZeroMarker,
-        IntegrityDisabledMarker, MapContactCode, NeutralizedMarker, ProjectileDamage,
-        ProjectileOwner, RunCheats, SectionClass, SectionMarker, ShipCredits, ShipInventory,
-        SpaceshipRootMarker, TempEntity, TempEntityState, TorpedoProjectileMarker,
+        IntegrityDisabledMarker, MapContactCode, NeutralizedMarker, PlayerSpaceshipMarker,
+        ProjectileDamage, ProjectileOwner, RunCheats, SectionClass, SectionMarker, ShipCredits,
+        ShipInventory, SpaceshipRootMarker, TempEntity, TempEntityState, TorpedoProjectileMarker,
         TurretBulletProjectileMarker,
     },
     GameStates, PauseStates,
@@ -164,13 +164,14 @@ use nova_ship::prelude::{
     derive_skin, muzzle_aim_error, on_target_cone, read_plates, read_structure, section_cell,
     skin_report, skin_summary, solve_decor, AITarget, Autopilot, AutopilotAction, BodyRadius,
     CombatLock, DecorKeepOut, DockedHelmType, DockedShip, DockingConnection, DockingPair,
-    DockingPorts, GameStyles, PlacedPart, PlateReport, PlayerAutopilotCompleted, PointDefenseMount,
-    RadarState, RailgunCharge, RailgunSectionInput, SectionAmmo, SectionBuildConfig, SectionExit,
-    SectionFixture, SectionFootprint, SectionLinkPoints, SectionReload, ShipCapabilities,
-    ShipDecorMarker, ShipSkin, ShipSkinMarker, ShipStyle, SkinReport, StructuralCollapseMarker,
-    TorpedoArming, TorpedoBlast, TorpedoSectionInput, TorpedoTargetEntity, TorpedoTargetPosition,
-    TorpedoType, TravelLock, TurretDefenseTarget, TurretSectionAimPoint, TurretSectionInput,
-    TurretSectionMuzzleEntity, TurretSectionTargetInput, TurretSectionTargetRadius, WeaponsHot,
+    DockingPorts, GameStyles, LockedTurretLead, MountAuthority, PlacedPart, PlateReport,
+    PlayerAutopilotCompleted, PointDefenseMount, RadarState, RailgunCharge, RailgunSectionInput,
+    SectionAmmo, SectionBuildConfig, SectionExit, SectionFixture, SectionFootprint,
+    SectionLinkPoints, SectionReload, ShipCapabilities, ShipDecorMarker, ShipSkin, ShipSkinMarker,
+    ShipStyle, SkinReport, StructuralCollapseMarker, TorpedoArming, TorpedoBlast,
+    TorpedoSectionInput, TorpedoTargetEntity, TorpedoTargetPosition, TorpedoType, TravelLock,
+    TurretDefenseTarget, TurretSectionAimPoint, TurretSectionInput, TurretSectionMuzzleEntity,
+    TurretSectionTargetInput, TurretSectionTargetRadius, WeaponsHot,
 };
 
 use crate::capabilities::{frametime::prelude::*, timeline::stamp};
@@ -184,7 +185,8 @@ use crate::capabilities::{frametime::prelude::*, timeline::stamp};
 /// names. The `radar.dwell_fill` gate landed in the same commit and does NOT
 /// earn a bump - that field never shipped, so no reader outside this tree has
 /// seen the shape it replaced.
-pub const SNAPSHOT_SCHEMA: u32 = 2;
+/// `3` makes a player-locked turret's `on_target` false without a fresh intercept.
+pub const SNAPSHOT_SCHEMA: u32 = 3;
 
 /// Decimals every float in a snapshot is rounded to. See the module docs for
 /// why the number is fixed rather than "whatever the float prints as".
@@ -1519,11 +1521,36 @@ pub(crate) fn weapon(
                 .map(|input| input.0)
         });
     let aim_error = muzzle_aim_error_deg(world, entity);
+    let locked_intercept = world.get::<ChildOf>(entity).and_then(|parent| {
+        let ship = parent.parent();
+        let mount = world.get::<PointDefenseMount>(entity)?;
+        if mount.authority != MountAuthority::PlayerLock
+            || world.get::<PlayerSpaceshipMarker>(ship).is_none()
+        {
+            return None;
+        }
+        Some(
+            world
+                .get::<CombatLock>(ship)
+                .and_then(|lock| lock.0)
+                .is_some_and(|target| {
+                    world.entities().contains(target)
+                        && world
+                            .get::<LockedTurretLead>(entity)
+                            .zip(world.get_resource::<Time<Fixed>>())
+                            .is_some_and(|(lead, time)| lead.matches(target, time.elapsed()))
+                }),
+        )
+    });
+    let on_target = if locked_intercept == Some(false) {
+        Some(false)
+    } else {
+        aim_error.map(|(error, gate)| error <= gate)
+    };
     Some(serde_json::json!({
         "kind": kind,
-        // `firing` is the TRIGGER; `on_target` is whether the barrel bears.
-        // Rounds leave only when both hold, so the pair is what answers "did
-        // this mount fire while off target".
+        // `firing` is the trigger. `on_target` is the primary muzzle's aim gate,
+        // including intercept validity for a player lock. Neither reports a shot.
         "firing": firing,
         // Only a railgun has one. A lance that is charging has already
         // committed - the trigger is long released - so `firing` alone cannot
@@ -1534,7 +1561,8 @@ pub(crate) fn weapon(
         }),
         "aim_error_deg": aim_error.map(|(error, _)| num(error)),
         "on_target_gate_deg": aim_error.map(|(_, gate)| num(gate)),
-        "on_target": aim_error.map(|(error, gate)| error <= gate),
+        "on_target": on_target,
+        "locked_intercept_valid": locked_intercept,
         "ammo": world.get::<SectionAmmo>(entity).map(|ammo| serde_json::json!({
             "rounds": ammo.rounds,
             "capacity": ammo.capacity,
@@ -1750,6 +1778,47 @@ mod tests {
         app.init_resource::<FrameCount>();
         app.insert_resource(test_items());
         app
+    }
+
+    #[test]
+    fn an_aligned_locked_fallback_is_not_on_target() {
+        let mut world = World::new();
+        world.init_resource::<Time<Fixed>>();
+        let target = world.spawn_empty().id();
+        let ship = world
+            .spawn((PlayerSpaceshipMarker, CombatLock(Some(target))))
+            .id();
+        let muzzle = world.spawn(GlobalTransform::IDENTITY).id();
+        let turret = world
+            .spawn((
+                ChildOf(ship),
+                PointDefenseMount {
+                    authority: MountAuthority::PlayerLock,
+                    ..default()
+                },
+                TurretSectionMuzzleEntity(muzzle),
+                TurretSectionAimPoint(Some(Vec3::NEG_Z * 100.0)),
+                LockedTurretLead::default(),
+            ))
+            .id();
+        let read_weapon = |world: &World| {
+            weapon(world, turret, Some(&SectionClass::Turret), &|_, _| {
+                serde_json::Value::Null
+            })
+            .unwrap()
+        };
+        let locked = read_weapon(&world);
+        assert_eq!(locked["aim_error_deg"], 0.0);
+        assert_eq!(locked["on_target"], false);
+        assert_eq!(locked["locked_intercept_valid"], false);
+
+        world
+            .get_mut::<PointDefenseMount>(turret)
+            .unwrap()
+            .authority = MountAuthority::FlightComputer;
+        let computer = read_weapon(&world);
+        assert_eq!(computer["on_target"], true);
+        assert!(computer["locked_intercept_valid"].is_null());
     }
 
     /// A ship with one turret section carrying a magazine and one skin plate,
