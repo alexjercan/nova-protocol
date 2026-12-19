@@ -21,15 +21,20 @@ for design review. The audit is pinned to master `37d654850`. The page keeps
 the earlier research as historical evidence. No new runtime or game UI proof
 was produced. Production work is not authorized.
 
-## Recommended first slice (proposed)
+## Owner decision: sandbox Play is permissive
 
-Allow one unmated collider overlap on a connected, finite ordinary hull with
-clear exits. Keep the same IDs and poses through preview, commit, file round
-trip and spawn. Give local nonblocking overlap feedback. Keep meaningful snap
-refusals and hard field, reference, ID and representability checks. Do not
-change stations, disconnected or ambiguous graph policy, the fallback pilot,
-live refit, generator quality, compiler rules, Save, world persistence or GOTO.
-Broader copy and lesson changes are separate.
+Let players play with the ship they made, even if it is broken or unusable.
+Do not require a connected hull, clear exits, flight capability, or a limit on
+collider overlaps as a condition of Play. Show useful feedback without making
+players fix their design first. Keep the authored parts, IDs, and poses; do not
+silently fix the ship or omit parts. Keep genuine required fields and unique
+IDs. If the engine cannot represent a submitted hull, identify that boundary
+and design support for it instead of treating it as a hull quality rule.
+Shipped New Game hulls and generation quality gates are unchanged.
+
+This supersedes the earlier one-overlap slice in the linked design. Revise the
+design and proof plan before production work. Broader copy and lesson changes
+remain separate.
 
 ## Proof order (proposed)
 
@@ -45,12 +50,12 @@ Broader copy and lesson changes are separate.
 
 ## Done when
 
-Review the source-cited post-merge design and proof plan. Confirm the first
-slice and non-goals before any production work. The design classifies checks
-and copy as keep, remove, nonblocking feedback, or unresolved; distinguishes
-runtime safety, sandbox freedom, open-world fitting, and shipped quality; and
-specifies accept/refuse fixtures. Save and GOTO remain audit touchpoints, not
-authorization to change behavior.
+Review a revised design and proof plan for permissive sandbox Play. Cover
+multiple overlaps, disconnected sections, blocked exits, and missing flight
+capabilities. Separate genuine format and runtime representation limits from
+quality checks. Specify proof that the submitted ship spawns without losing
+or moving parts and that shipped New Game and generation remain unchanged.
+Save and GOTO remain audit touchpoints, not authorization to change behavior.
 
 ## Delivery and verification
 
