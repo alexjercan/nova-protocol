@@ -365,12 +365,9 @@ pub fn post_station_boards(
              play"
         );
     }
-    // One pass over the live bodies: a renewed slot looks its few possible
-    // ids up here instead of scanning every body again.
-    let worn: BTreeMap<&GeneratedBodyId, Entity> = bodies
-        .iter()
-        .map(|(body, body_id)| (body_id, body))
-        .collect();
+    // Built lazily on the first renewal that retires replaced slots:
+    // steady-state frames and initial draws never scan live bodies.
+    let mut worn: Option<BTreeMap<&GeneratedBodyId, Entity>> = None;
     // Id order: a board posted earlier this frame names its bodies before
     // the next station draws, the same in every process.
     let mut ordered: Vec<_> = stations.iter().collect();
@@ -388,15 +385,20 @@ pub fn post_station_boards(
         let Ok((_, root, clusters)) = roots.get(parent.parent()) else {
             continue;
         };
-        let around = cube_around(root.0);
-        let Some(around): Option<Vec<Entity>> = around
-            .iter()
-            .map(|coord| live.get(coord).copied())
-            .collect()
-        else {
-            continue;
-        };
-        if around.iter().any(|root| unsettled.contains(root)) {
+        let mut around = [Entity::PLACEHOLDER; 27];
+        let mut settled_cube = true;
+        for (slot, coord) in around.iter_mut().zip(cube_around(root.0)) {
+            let Some(&sector_root) = live.get(&coord) else {
+                settled_cube = false;
+                break;
+            };
+            if unsettled.contains(&sector_root) {
+                settled_cube = false;
+                break;
+            }
+            *slot = sector_root;
+        }
+        if !settled_cube {
             continue;
         }
         let starter = session
@@ -415,33 +417,39 @@ pub fn post_station_boards(
         if starter && draws && hull.entity().is_none() {
             continue;
         }
+        if !draws && board_matches(posted, &postings, id) {
+            continue;
+        }
         let mut renewing: Vec<JobId> = Vec::new();
         let mut standing: Vec<Job> = Vec::new();
         let mut replaced = Vec::new();
-        match board {
-            None => {
-                renewing.extend((0..JOBS_PER_BOARD).map(|slot| JobId::slot(id.clone(), slot, 0)))
-            }
-            Some(slots) => {
-                for (slot, posting) in slots.iter().enumerate() {
-                    let job_id = &posting.offer.id;
-                    if !slot_renews(&jobs, posting, rule, now) {
-                        standing.push(posting.offer.clone());
-                        continue;
+        if draws {
+            match board {
+                None => {
+                    renewing
+                        .extend((0..JOBS_PER_BOARD).map(|slot| JobId::slot(id.clone(), slot, 0)));
+                }
+                Some(slots) => {
+                    for (slot, posting) in slots.iter().enumerate() {
+                        let job_id = &posting.offer.id;
+                        if !slot_renews(&jobs, posting, rule, now) {
+                            standing.push(posting.offer.clone());
+                            continue;
+                        }
+                        let why = if jobs.is_completed(job_id) {
+                            "handed in"
+                        } else if posting.paid_refresh_requested {
+                            "paid refresh"
+                        } else if jobs.is_dropped(job_id) {
+                            "dropped"
+                        } else {
+                            "expired"
+                        };
+                        retired.extend(job_id.possible_bodies());
+                        replaced.push((slot, job_id.clone(), why));
+                        let next = job_id.next_posting();
+                        renewing.push(next);
                     }
-                    let why = if jobs.is_completed(job_id) {
-                        "handed in"
-                    } else if posting.paid_refresh_requested {
-                        "paid refresh"
-                    } else if jobs.is_dropped(job_id) {
-                        "dropped"
-                    } else {
-                        "expired"
-                    };
-                    retired.extend(job_id.possible_bodies());
-                    replaced.push((slot, job_id.clone(), why));
-                    let next = job_id.next_posting();
-                    renewing.push(next);
                 }
             }
         }
@@ -574,13 +582,27 @@ pub fn post_station_boards(
                     .join("; ")
             );
             if !offers.is_empty() {
-                for (slot, job_id, why) in replaced {
-                    let gone = job_id.possible_bodies();
-                    let taken_out = retire_job_bodies(&mut commands, &worn, &mut frozen, &gone);
-                    info!("nova_world_base: station '{id}' renews slot {slot} ({why}): '{job_id}', {taken_out} bodies retired");
+                if !replaced.is_empty() {
+                    let worn = worn.get_or_insert_with(|| {
+                        bodies
+                            .iter()
+                            .map(|(body, body_id)| (body_id, body))
+                            .collect()
+                    });
+                    for (slot, job_id, why) in replaced {
+                        let gone = job_id.possible_bodies();
+                        let taken_out = retire_job_bodies(&mut commands, worn, &mut frozen, &gone);
+                        info!("nova_world_base: station '{id}' renews slot {slot} ({why}): '{job_id}', {taken_out} bodies retired");
+                    }
                 }
                 postings.post(offers, now);
             }
+        }
+        // The board on the root changes only when a slot renewed or a
+        // scenario posting came or went: an unchanged insert would wake
+        // every reader of the board each frame.
+        if board_matches(posted, &postings, id) {
+            continue;
         }
         let board: Vec<Job> = postings
             .board(id)
@@ -594,12 +616,6 @@ pub fn post_station_boards(
                     .map(|posting| posting.offer.clone()),
             )
             .collect();
-        // The board on the root changes only when a slot renewed or a
-        // scenario posting came or went: an unchanged insert would wake
-        // every reader of the board each frame.
-        if posted.is_some_and(|posted| posted.0 == board) {
-            continue;
-        }
         let mut station = commands.entity(entity);
         station.insert(JobBoard(board));
         if starter {
@@ -610,6 +626,21 @@ pub fn post_station_boards(
     }
 }
 
+/// Whether the [`JobBoard`] already on `station` matches the offers in
+/// `postings`, without cloning the offers.
+fn board_matches(posted: Option<&JobBoard>, postings: &JobPostings, id: &GeneratedBodyId) -> bool {
+    let Some(posted) = posted else {
+        return false;
+    };
+    let slots = postings.board(id).unwrap_or_default();
+    let scenario = postings.scenario_postings(id);
+    posted.0.len() == slots.len() + scenario.len()
+        && posted.0.iter().eq(slots
+            .iter()
+            .map(|slot| &slot.offer)
+            .chain(scenario.iter().map(|posting| &posting.offer)))
+}
+
 /// One station's part of a board pass, between the renewals and the draws:
 /// the slots that renew, the offers that stand and what the draw reads off
 /// the station.
@@ -617,7 +648,7 @@ struct BoardPass<'a> {
     entity: Entity,
     id: &'a GeneratedBodyId,
     at: Meters3,
-    around: Vec<Entity>,
+    around: [Entity; 27],
     clusters: &'a SectorClusterTypes,
     posted: Option<&'a JobBoard>,
     market: Option<&'a TraderMarket>,
@@ -716,12 +747,14 @@ fn slot_renews(jobs: &Jobs, posting: &SlotPosting, rule: JobOfferRule, now: f64)
 }
 
 /// The cell `centre` and the 26 cells around it.
-fn cube_around(centre: SectorCoord) -> Vec<SectorCoord> {
-    let mut cube = Vec::with_capacity(27);
+fn cube_around(centre: SectorCoord) -> [SectorCoord; 27] {
+    let mut cube = [centre; 27];
+    let mut index = 0;
     for x in -1..=1 {
         for y in -1..=1 {
             for z in -1..=1 {
-                cube.push(centre.offset(x, y, z));
+                cube[index] = centre.offset(x, y, z);
+                index += 1;
             }
         }
     }

@@ -91,7 +91,10 @@
 //! its market per trip, and a patrol flies a loop the live driver fits
 //! round the station ([`WorkerRecord::refit_patrol`]).
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::{
+    borrow::Cow,
+    collections::{BTreeMap, BTreeSet},
+};
 
 use bevy::{
     ecs::system::{RunSystemOnce, SystemParam},
@@ -122,7 +125,7 @@ use crate::{
     clusters::STATION_ROCK_REACH,
     jobs::event_subject,
     player_research::{apply_research_commands, settle_player_research, ResearchCommand},
-    station_fleet::{run_owns, trade_key},
+    station_fleet::{is_trade_key, run_owns},
 };
 
 /// The credits the abstract market of a frozen trader's run holds: enough
@@ -292,25 +295,25 @@ pub fn slot_block(
     hold: &ShipInventory,
     items: &GameItems,
 ) -> Option<SlotBlockType> {
-    let need = batch_needs(recipe);
     if let Some((item, _)) = recipe
         .inputs
         .iter()
-        .find(|(item, _)| hold.count(item) < need[item])
+        .find(|(item, _)| hold.count(item) < input_need(recipe, item))
     {
         return Some(SlotBlockType::Short { item: item.clone() });
     }
     (!batch_fits(recipe, hold, items)).then_some(SlotBlockType::Full)
 }
 
-/// What one batch of `recipe` takes of each item: an item listed twice
+/// Total units of `item` one batch of `recipe` takes: an item listed twice
 /// counts both.
-fn batch_needs(recipe: &RecipeDesign) -> BTreeMap<&ItemDesignId, u32> {
-    let mut need: BTreeMap<&ItemDesignId, u32> = BTreeMap::new();
-    for (item, count) in &recipe.inputs {
-        *need.entry(item).or_insert(0) += count;
-    }
-    need
+fn input_need(recipe: &RecipeDesign, item: &ItemDesignId) -> u32 {
+    recipe
+        .inputs
+        .iter()
+        .filter(|(each, _)| each == item)
+        .map(|(_, count)| *count)
+        .sum()
 }
 
 /// Buy `ledger`'s next production slot from the player's `balance` at its
@@ -691,6 +694,31 @@ pub struct SettleResearch<'a> {
     pub player: &'a PlayerResearch,
 }
 
+/// The player's held research set, borrowing directly when either `done` or
+/// `granted` is empty so steady-state ticks skip allocating a union set.
+fn player_held(player: &PlayerResearch) -> Cow<'_, BTreeSet<ResearchNodeDesignId>> {
+    if player.granted.is_empty() {
+        Cow::Borrowed(&player.done)
+    } else if player.done.is_empty() {
+        Cow::Borrowed(&player.granted)
+    } else {
+        Cow::Owned(player.held())
+    }
+}
+
+/// The union of `player_held` and a station's own research, borrowing when
+/// `own` adds no node outside `player_held`.
+fn station_held<'a>(
+    player_held: &'a BTreeSet<ResearchNodeDesignId>,
+    own: &StationResearch,
+) -> Cow<'a, BTreeSet<ResearchNodeDesignId>> {
+    if own.0.is_empty() || own.0.is_subset(player_held) {
+        Cow::Borrowed(player_held)
+    } else {
+        Cow::Owned(own.0.union(player_held).cloned().collect())
+    }
+}
+
 /// Settle `ledger` to `now` over the station's `hold` and `credits`, and
 /// the `research` at it. See the module docs for what a step does.
 ///
@@ -707,44 +735,61 @@ pub fn settle_ledger(
     world: SettleWorld<'_>,
     mode: SettleModeType,
 ) -> SettleReport {
+    let SettleResearch { own, player } = research;
+    let held_by_player = player_held(player);
+    let held = station_held(&held_by_player, own);
+    settle_ledger_with_held(
+        ledger,
+        hold,
+        credits,
+        (&held, &player.levels),
+        now,
+        world,
+        mode,
+    )
+    .0
+}
+
+/// Settle `ledger` using a pre-merged station research set; returns the
+/// report and whether any production slot changed state.
+fn settle_ledger_with_held(
+    ledger: &mut StationLedger,
+    hold: &mut ShipInventory,
+    credits: &mut u32,
+    held: (
+        &BTreeSet<ResearchNodeDesignId>,
+        &BTreeMap<ResearchNodeDesignId, u32>,
+    ),
+    now: f64,
+    world: SettleWorld<'_>,
+    mode: SettleModeType,
+) -> (SettleReport, bool) {
     assert!(
         now >= ledger.settled_at,
         "station ledger: settling to {now} s, before its settle clock {} s",
         ledger.settled_at
     );
-    let SettleResearch { own, player } = research;
     let mut report = SettleReport::default();
     if mode == SettleModeType::Live {
         // The player can watch a live line, so it settles to `now` itself:
         // each batch lands on the frame its duration ends.
         let dt = now - ledger.settled_at;
-        produce(
-            ledger,
-            hold,
-            (&player.at_station(own), &player.levels),
-            dt,
-            world,
-            &mut report,
-        );
+        let slots_changed = produce(ledger, hold, held, dt, world, &mut report);
         ledger.settled_at = now;
-        return report;
+        return (report, slots_changed);
     }
     let step = f64::from(world.economy.settle_step_seconds);
+    let mut slots_changed = false;
     while ledger.settled_at + step <= now {
         let at = ledger.settled_at + step;
-        produce(
-            ledger,
-            hold,
-            (&player.at_station(own), &player.levels),
-            step,
-            world,
-            &mut report,
-        );
+        if produce(ledger, hold, held, step, world, &mut report) {
+            slots_changed = true;
+        }
         run_workers(ledger, hold, credits, at, world, &mut report);
         ledger.settled_at = at;
         report.steps += 1;
     }
-    report
+    (report, slots_changed)
 }
 
 /// End every frozen run still in flight at once, with its yield: the
@@ -787,7 +832,8 @@ fn yield_in_flight(
 }
 
 /// Run every slot for `dt` seconds, the first slot first: each banks the
-/// time, then makes each batch of its recipe the banked time covers.
+/// time, then makes each batch of its recipe the banked time covers. Returns
+/// whether any slot changed its banked time or produced a batch.
 fn produce(
     ledger: &mut StationLedger,
     hold: &mut ShipInventory,
@@ -798,13 +844,22 @@ fn produce(
     dt: f64,
     world: SettleWorld<'_>,
     report: &mut SettleReport,
-) {
-    for slot in &mut ledger.slots {
-        produce_slot(slot, hold, held, dt, world, report);
+) -> bool {
+    if dt == 0.0 && ledger.slots.iter().all(|slot| slot.banked_seconds == 0.0) {
+        return false;
     }
+    let mut speed: Option<CraftSpeed> = None;
+    let mut changed = false;
+    for slot in &mut ledger.slots {
+        if produce_slot(slot, hold, held, &mut speed, dt, world, report) {
+            changed = true;
+        }
+    }
+    changed
 }
 
-/// Run one slot for `dt` seconds.
+/// Run one slot for `dt` seconds. Returns whether the slot's banked time
+/// moved or a batch landed.
 fn produce_slot(
     slot: &mut ProductionSlot,
     hold: &mut ShipInventory,
@@ -812,27 +867,29 @@ fn produce_slot(
         &BTreeSet<ResearchNodeDesignId>,
         &BTreeMap<ResearchNodeDesignId, u32>,
     ),
+    speed: &mut Option<CraftSpeed>,
     dt: f64,
     world: SettleWorld<'_>,
     report: &mut SettleReport,
-) {
+) -> bool {
+    let before = slot.banked_seconds;
     let Some(id) = &slot.make else {
         slot.banked_seconds = 0.0;
-        return;
+        return before != 0.0;
     };
     let recipe = world.recipes.design(id);
-    let duration = CraftSpeed::from_research(world.tree, set, levels)
-        .timing(recipe, 1, world.items)
-        .seconds();
+    let speed = *speed.get_or_insert_with(|| CraftSpeed::from_research(world.tree, set, levels));
+    let duration = speed.timing(recipe, 1, world.items).seconds();
     slot.banked_seconds += dt;
+    let batches_before = report.batches;
     loop {
         if !batch_fits(recipe, hold, world.items) {
             // Nothing to run: the slot banks no time while it waits.
             slot.banked_seconds = 0.0;
-            return;
+            return before != 0.0 || report.batches != batches_before;
         }
         if slot.banked_seconds < duration {
-            return;
+            return slot.banked_seconds != before || report.batches != batches_before;
         }
         slot.banked_seconds -= duration;
         for (item, count) in &recipe.inputs {
@@ -846,13 +903,29 @@ fn produce_slot(
 /// Whether `hold` covers one batch of `recipe` and has room for its output
 /// once the inputs leave.
 fn batch_fits(recipe: &RecipeDesign, hold: &ShipInventory, items: &GameItems) -> bool {
-    let need = batch_needs(recipe);
-    if need.iter().any(|(item, count)| hold.count(item) < *count) {
+    if recipe.inputs.iter().enumerate().any(|(at, (item, count))| {
+        let need = if recipe.inputs[at + 1..]
+            .iter()
+            .any(|(other, _)| other == item)
+            || recipe.inputs[..at].iter().any(|(other, _)| other == item)
+        {
+            input_need(recipe, item)
+        } else {
+            *count
+        };
+        hold.count(item) < need
+    }) {
         return false;
     }
-    let remaining = need.iter().fold(hold.used_g(items), |mass, (item, count)| {
-        mass - items.design(item).stack_mass_g(*count)
-    });
+    // `ItemDesign::stack_mass_g` is linear (`count * mass_g`), so subtracting
+    // each entry equals subtracting the combined count per item even when an
+    // item appears twice.
+    let remaining = recipe
+        .inputs
+        .iter()
+        .fold(hold.used_g(items), |mass, (item, count)| {
+            mass - items.design(item).stack_mass_g(*count)
+        });
     let output = items
         .design(recipe.output_item())
         .stack_mass_g(recipe.output_count());
@@ -1486,9 +1559,10 @@ pub(crate) fn settle_thawed_ledgers(
 }
 
 /// Settle the line of each live owned station to this frame. The hold reads
-/// as changed only on a frame that made a batch and the storage only on one
-/// that moved its cap, so their readers (`chart_docked_station`) do not redo
-/// their work every frame.
+/// as changed only on a frame that made a batch, the storage only on one
+/// that moved its cap, and the ledgers only when at least one station's
+/// settle clock or slot state moved, so downstream readers do not redo their
+/// work on paused no-op frames.
 pub(crate) fn settle_live_ledgers(
     clock: Res<WorldClock>,
     items: Res<GameItems>,
@@ -1499,7 +1573,7 @@ pub(crate) fn settle_live_ledgers(
     player: Res<PlayerResearch>,
     mut stations: OwnedStations,
 ) {
-    if ledgers.is_empty() {
+    if ledgers.is_empty() || stations.is_empty() {
         return;
     }
     let no_tree = GameResearchTree::default();
@@ -1510,11 +1584,15 @@ pub(crate) fn settle_live_ledgers(
         pricing: &table,
         economy: &STATION_ECONOMY,
     };
+    let held_by_player = player_held(&player);
+    let mut ledgers_changed = false;
     for (id, mut hold, mut credits, own, mut storage, _) in &mut stations {
-        let Some(ledger) = ledgers.get_mut(id) else {
+        let Some(ledger) = ledgers.bypass_change_detection().get_mut(id) else {
             continue;
         };
+        let settled_before = ledger.settled_at;
         let cap_g = storage.cap_g();
+        let held = station_held(&held_by_player, own);
         // A live settle runs no worker, so it never touches the balance.
         let mut books = StationBooks {
             hold: Books::Frozen(hold.bypass_change_detection()),
@@ -1523,13 +1601,20 @@ pub(crate) fn settle_live_ledgers(
             storage: StorageRef::Frozen(storage.bypass_change_detection()),
             mode: SettleModeType::Live,
         };
-        let report = books.settle(ledger, &player, clock.play_seconds, world);
+        let (report, slots_changed) =
+            books.settle_with_held(ledger, &held, &player.levels, clock.play_seconds, world);
+        if ledger.settled_at != settled_before || slots_changed || report.batches > 0 {
+            ledgers_changed = true;
+        }
         if report.batches > 0 {
             hold.set_changed();
         }
         if storage.cap_g() != cap_g {
             storage.set_changed();
         }
+    }
+    if ledgers_changed {
+        ledgers.set_changed();
     }
 }
 
@@ -2133,7 +2218,7 @@ fn move_worker(
             // docked at its old station lets go there (`drive_worker_runs`).
             let carrying = hold.is_some_and(|hold| !hold.is_empty())
                 || credits.is_some_and(|credits| credits.0 > 0);
-            let to_market = order.is_some_and(|order| order.key == trade_key(id));
+            let to_market = order.is_some_and(|order| is_trade_key(id, &order.key));
             if order.is_some_and(|order| run_owns(id, &order.key)) && !(to_market && carrying) {
                 commands.queue(move |world: &mut World| cancel_ship_order(world, entity));
             }
@@ -2374,25 +2459,32 @@ impl StationBooks<'_> {
         now: f64,
         world: SettleWorld<'_>,
     ) -> SettleReport {
-        let report = settle_ledger(
+        let held_by_player = player_held(research);
+        let held = station_held(&held_by_player, self.research);
+        self.settle_with_held(ledger, &held, &research.levels, now, world)
+            .0
+    }
+
+    fn settle_with_held(
+        &mut self,
+        ledger: &mut StationLedger,
+        held: &BTreeSet<ResearchNodeDesignId>,
+        levels: &BTreeMap<ResearchNodeDesignId, u32>,
+        now: f64,
+        world: SettleWorld<'_>,
+    ) -> (SettleReport, bool) {
+        let (report, slots_changed) = settle_ledger_with_held(
             ledger,
             self.hold.get(),
             self.credits.get(),
-            SettleResearch {
-                own: self.research,
-                player: research,
-            },
+            (held, levels),
             now,
             world,
             self.mode,
         );
-        let bonus = world.tree.bonus(
-            &research.at_station(self.research),
-            &research.levels,
-            ResearchStatType::StorageCap,
-        );
+        let bonus = world.tree.bonus(held, levels, ResearchStatType::StorageCap);
         self.storage.get().set_bonus(bonus);
-        report
+        (report, slots_changed)
     }
 }
 

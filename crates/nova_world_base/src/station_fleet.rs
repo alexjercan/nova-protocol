@@ -170,9 +170,79 @@ pub(crate) fn trade_key(worker: &GeneratedBodyId) -> String {
     format!("{worker}_trade")
 }
 
+/// Whether `text` begins with the canonical decimal spelling of `value`,
+/// returning the remaining suffix.
+fn strip_u32(text: &str, value: u32) -> Option<&str> {
+    let mut buf = [0u8; 10];
+    let mut n = value;
+    let mut i = buf.len();
+    loop {
+        i -= 1;
+        buf[i] = b'0' + (n % 10) as u8;
+        n /= 10;
+        if n == 0 {
+            break;
+        }
+    }
+    let digits = std::str::from_utf8(&buf[i..]).expect("ascii digits");
+    text.strip_prefix(digits)
+}
+
+/// Whether `text` begins with `SectorCoord`'s signed index slug for `index`,
+/// returning the remaining suffix.
+fn strip_index_slug(text: &str, index: i32) -> Option<&str> {
+    let text = if index < 0 {
+        text.strip_prefix('n')?
+    } else {
+        text
+    };
+    strip_u32(text, index.unsigned_abs())
+}
+
+/// Whether `text` equals `worker.to_string()`, without allocating a `String`.
+fn matches_body_id(worker: &GeneratedBodyId, text: &str) -> bool {
+    let Some(rest) = text.strip_prefix("sector_") else {
+        return false;
+    };
+    let Some(rest) = strip_index_slug(rest, worker.origin.x).and_then(|s| s.strip_prefix('_'))
+    else {
+        return false;
+    };
+    let Some(rest) = strip_index_slug(rest, worker.origin.y).and_then(|s| s.strip_prefix('_'))
+    else {
+        return false;
+    };
+    let Some(rest) = strip_index_slug(rest, worker.origin.z).and_then(|s| s.strip_prefix('_'))
+    else {
+        return false;
+    };
+    let Some(rest) = rest
+        .strip_prefix(worker.stem.as_str())
+        .and_then(|s| s.strip_prefix('_'))
+    else {
+        return false;
+    };
+    strip_u32(rest, worker.index) == Some("")
+}
+
+/// Whether `key` equals `home_key(worker)` without allocating.
+pub(crate) fn is_home_key(worker: &GeneratedBodyId, key: &str) -> bool {
+    key.strip_suffix("_home")
+        .is_some_and(|prefix| matches_body_id(worker, prefix))
+}
+
+/// Whether `key` equals `trade_key(worker)` without allocating.
+pub(crate) fn is_trade_key(worker: &GeneratedBodyId, key: &str) -> bool {
+    key.strip_suffix("_trade")
+        .is_some_and(|prefix| matches_body_id(worker, prefix))
+}
+
 /// Whether `key` is one of the keys a worker's run orders carry.
 pub(crate) fn run_owns(worker: &GeneratedBodyId, key: &str) -> bool {
-    key == mine_key(worker) || key == home_key(worker) || key == trade_key(worker)
+    key.strip_suffix("_mine")
+        .or_else(|| key.strip_suffix("_home"))
+        .or_else(|| key.strip_suffix("_trade"))
+        .is_some_and(|prefix| matches_body_id(worker, prefix))
 }
 
 /// One live station a worker may work for or trade at.
@@ -357,6 +427,9 @@ pub(crate) fn drive_worker_runs(
         (Some(experiment), Some(book)) => Some((experiment.reserve_g, book)),
         (Some(_), None) => panic!("supply experiment: the switch is on with no StationSupplyBook"),
     };
+    if workers.is_empty() {
+        return;
+    }
     let live_stations: BTreeMap<&GeneratedBodyId, LiveStation> = stations
         .iter()
         .map(
@@ -376,12 +449,10 @@ pub(crate) fn drive_worker_runs(
             },
         )
         .collect();
-    let live_rocks: HashMap<&GeneratedBodyId, (Entity, &AsteroidDesignId, Meters3)> = rocks
-        .iter()
-        .map(|(entity, id, design, at)| {
-            (id, (entity, design, Meters3::from_engine(at.translation())))
-        })
-        .collect();
+    // Built lazily on the first mining worker that inspects rocks: frames with
+    // only traders/patrols/idle or docked miners skip hashing every asteroid.
+    let mut live_rocks: Option<HashMap<&GeneratedBodyId, (Entity, &AsteroidDesignId, Meters3)>> =
+        None;
 
     for (
         (worker, id, mut assignment, mut progress, settled, threat, sections),
@@ -404,7 +475,7 @@ pub(crate) fn drive_worker_runs(
             continue;
         }
         let ours = order.is_some_and(|order| run_owns(id, &order.key));
-        let flying_home = order.is_some_and(|order| order.key == home_key(id));
+        let flying_home = order.is_some_and(|order| is_home_key(id, &order.key));
         if !station.living {
             warn!(
                 "nova_world_base: worker '{id}' drops its assignment: '{}' is no longer a living \
@@ -449,38 +520,43 @@ pub(crate) fn drive_worker_runs(
             continue;
         }
         // Only a station the player owns keeps a picked ore, on its books.
-        let picked = station
-            .owned
-            .then(|| ledgers.get(&assignment.station))
-            .flatten()
-            .and_then(|ledger| ledger.workers.get(id))
-            .map(|record| record.ore.clone());
-        if let (WorkerRunType::Mine { site }, Some(ore @ MineOreType::Ore(_))) =
-            (&assignment.run, &picked)
-        {
-            if !live_rocks.contains_key(site) {
-                // Its rock is gone: it takes the next nearest rock of its
-                // ore. With none left in reach it turns Idle at once, even
-                // on its way to the home gate: it never takes another ore.
-                match mine_site(station.at, ore_rocks(&live_rocks, nova.as_deref()), ore) {
-                    Some(next) => {
-                        info!(
-                            "nova_world_base: miner '{id}' moves from its gone rock '{site}' to \
-                             '{next}'"
-                        );
-                        assignment.run = WorkerRunType::Mine { site: next };
-                    }
-                    None => {
-                        warn!(
-                            "nova_world_base: miner '{id}' stops mining: no rock of its ore is \
-                             left in reach; its run turns Idle"
-                        );
-                        assignment.run = WorkerRunType::Idle;
-                        if let Some(record) = ledgers
-                            .get_mut(&assignment.station)
-                            .and_then(|ledger| ledger.workers.get_mut(id))
-                        {
-                            record.take_job(&WorkerRunType::Idle);
+        if let WorkerRunType::Mine { site } = &assignment.run {
+            let picked_ore = station
+                .owned
+                .then(|| ledgers.get(&assignment.station))
+                .flatten()
+                .and_then(|ledger| ledger.workers.get(id))
+                .and_then(|record| match &record.ore {
+                    MineOreType::Ore(ore) => Some(ore),
+                    MineOreType::Nearest => None,
+                });
+            if let Some(ore) = picked_ore {
+                let rocks_map = live_rocks.get_or_insert_with(|| collect_live_rocks(&rocks));
+                if !rocks_map.contains_key(site) {
+                    // Its rock is gone: it takes the next nearest rock of its
+                    // ore. With none left in reach it turns Idle at once, even
+                    // on its way to the home gate: it never takes another ore.
+                    let ore = MineOreType::Ore(ore.clone());
+                    match mine_site(station.at, ore_rocks(rocks_map, nova.as_deref()), &ore) {
+                        Some(next) => {
+                            info!(
+                                "nova_world_base: miner '{id}' moves from its gone rock '{site}' \
+                                 to '{next}'"
+                            );
+                            assignment.run = WorkerRunType::Mine { site: next };
+                        }
+                        None => {
+                            warn!(
+                                "nova_world_base: miner '{id}' stops mining: no rock of its ore \
+                                 is left in reach; its run turns Idle"
+                            );
+                            assignment.run = WorkerRunType::Idle;
+                            if let Some(record) = ledgers
+                                .get_mut(&assignment.station)
+                                .and_then(|ledger| ledger.workers.get_mut(id))
+                            {
+                                record.take_job(&WorkerRunType::Idle);
+                            }
                         }
                     }
                 }
@@ -502,54 +578,7 @@ pub(crate) fn drive_worker_runs(
                 fit_station_patrol(world, (worker, &id), (at, &home))
             });
         }
-        // What the station keeps: its books when owned, else its market's
-        // target; a living station that prices by no market plans no trip.
-        let keep: Option<BTreeMap<ItemDesignId, u32>> = if station.owned {
-            ledgers
-                .get(&assignment.station)
-                .map(|ledger| ledger.keep.clone())
-        } else {
-            station.market.map(|market| market.target.clone())
-        };
-        let trade_keep = keep.as_ref().map(|keep| {
-            if station.owned {
-                TradeKeepType::Listed(keep)
-            } else {
-                TradeKeepType::Market(keep)
-            }
-        });
         let state = &mut *progress;
-        // EXPERIMENT (#947): a Supply miner sells surplus at the markets a
-        // trader of its station would.
-        let markets: Vec<(&GeneratedBodyId, &LiveStation)> = match assignment.run {
-            _ if supplied => live_stations
-                .iter()
-                .filter(|(_, market)| {
-                    market.entity != station.entity
-                        && market.settled
-                        && market.living
-                        && !market.owned
-                        && market.market.is_some()
-                        && market.at.distance(station.at).get() <= TRADE_REACH.get()
-                        && !admission.turns_away(worker, market.entity)
-                })
-                .map(|(id, market)| (*id, market))
-                .collect(),
-            WorkerRunType::Trade => live_stations
-                .iter()
-                .filter(|(_, market)| {
-                    market.entity != station.entity
-                        && market.settled
-                        && market.living
-                        && !market.owned
-                        && market.market.is_some()
-                        && market.at.distance(station.at).get() <= TRADE_REACH.get()
-                        && !admission.turns_away(worker, market.entity)
-                })
-                .map(|(id, market)| (*id, market))
-                .collect(),
-            _ => Vec::new(),
-        };
         let install = |commands: &mut Commands, key: String, directive: ShipOrderDirective| {
             if !has_reports {
                 commands.entity(worker).insert(ShipOrderReports::default());
@@ -578,7 +607,7 @@ pub(crate) fn drive_worker_runs(
                 .any(|each| each.entity == host && each.owned);
             // EXPERIMENT (#947): a Supply miner stays to sell only where its
             // own order docked it.
-            let supply_sale = supplied && order.is_some_and(|order| order.key == trade_key(id));
+            let supply_sale = supplied && order.is_some_and(|order| is_trade_key(id, &order.key));
             if !at_home && ((assignment.run != WorkerRunType::Trade && !supply_sale) || host_owned)
             {
                 // Docked somewhere else, never by a run's own order: an owned
@@ -677,25 +706,32 @@ pub(crate) fn drive_worker_runs(
                         .owned
                         .then(|| ledgers.get_mut(&assignment.station))
                         .flatten()
-                        .map(|ledger| OwnedGate {
-                            fee_cr: worker_fee_cr(&items, &recipes, id, sections),
-                            run: own_run(
-                                &items,
-                                nova.as_deref(),
-                                &assignment.run,
-                                station,
-                                &live_rocks,
-                                room_g,
-                            ),
-                            ledger,
+                        .map(|ledger| {
+                            let run = match &assignment.run {
+                                WorkerRunType::Mine { .. } => own_run(
+                                    &items,
+                                    nova.as_deref(),
+                                    &assignment.run,
+                                    station,
+                                    live_rocks.get_or_insert_with(|| collect_live_rocks(&rocks)),
+                                    room_g,
+                                ),
+                                WorkerRunType::Patrol => Some(patrol_run(&STATION_ECONOMY)),
+                                WorkerRunType::Trade | WorkerRunType::Idle => None,
+                            };
+                            OwnedGate {
+                                fee_cr: worker_fee_cr(&items, &recipes, id, sections),
+                                run,
+                                ledger,
+                            }
                         });
                     hand_in(
                         &mut commands,
                         &items,
                         (&mut holds, &mut balances),
                         (worker, id, &assignment, &mut *state),
-                        (station, trade_keep, gate),
-                        &markets,
+                        (station, gate),
+                        (&live_stations, &admission),
                     )
                 } else {
                     let market = live_stations
@@ -705,9 +741,9 @@ pub(crate) fn drive_worker_runs(
                     if let Some(market) = market {
                         let keep_buy = station
                             .owned
-                            .then_some(keep.as_ref())
+                            .then(|| ledgers.get(&assignment.station))
                             .flatten()
-                            .map(|keep| (station.entity, keep));
+                            .map(|ledger| (station.entity, &ledger.keep));
                         sell(
                             &mut commands,
                             &items,
@@ -775,14 +811,15 @@ pub(crate) fn drive_worker_runs(
                 };
                 let StationAssignment { station: home, run } = &mut *assignment;
                 let seller = balances.contains(worker);
+                let rocks_map = live_rocks.get_or_insert_with(|| collect_live_rocks(&rocks));
                 Some(supply_leg(
                     &items,
                     nova.as_deref(),
                     (book, *reserve_g),
-                    (id, run, &mut *state, sections),
+                    (worker, id, run, &mut *state, sections),
                     (home, station, home_hold),
-                    (hold, &live_rocks),
-                    (&holds, &markets, seller),
+                    (hold, rocks_map),
+                    (&holds, &live_stations, &admission, seller),
                     (now, under_fire, ours),
                 ))
             }
@@ -793,7 +830,8 @@ pub(crate) fn drive_worker_runs(
             WorkerRunType::Mine { site, .. } => {
                 // A rock of a kind that yields no ore is no site: the planner
                 // never picks one, and the run treats it as gone.
-                let site_rock = live_rocks.get(site).and_then(|&(rock, design, _)| {
+                let rocks_map = live_rocks.get_or_insert_with(|| collect_live_rocks(&rocks));
+                let site_rock = rocks_map.get(site).and_then(|&(rock, design, _)| {
                     nova.as_deref()?
                         .asteroid_ore(design.as_str())
                         .map(|ore| (rock, ore))
@@ -815,21 +853,36 @@ pub(crate) fn drive_worker_runs(
                 if credits > 0 || (carrying && (state.sold || under_fire)) {
                     LegType::Home
                 } else if carrying {
-                    market_for_cargo(&holds, hold, &markets).map_or(LegType::Home, LegType::Market)
+                    market_for_cargo(
+                        &holds,
+                        hold,
+                        reachable_markets(&live_stations, &admission, worker, station),
+                    )
+                    .map_or(LegType::Home, LegType::Market)
                 } else if under_fire || state.retry_at.is_some_and(|retry| now < retry) {
                     LegType::Free
-                } else if trade_keep
-                    .and_then(|keep| {
-                        plan_trip(
-                            &items,
-                            &holds,
-                            (station, keep),
-                            &markets,
-                            hold.free_g(&items),
-                        )
-                    })
-                    .is_some()
-                {
+                } else if {
+                    let trade_keep = if station.owned {
+                        ledgers
+                            .get(&assignment.station)
+                            .map(|ledger| TradeKeepType::Listed(&ledger.keep))
+                    } else {
+                        station
+                            .market
+                            .map(|market| TradeKeepType::Market(&market.target))
+                    };
+                    trade_keep
+                        .and_then(|keep| {
+                            plan_trip(
+                                &items,
+                                &holds,
+                                (station, keep),
+                                reachable_markets(&live_stations, &admission, worker, station),
+                                hold.free_g(&items),
+                            )
+                        })
+                        .is_some()
+                } {
                     state.logged_idle = false;
                     LegType::Home
                 } else {
@@ -952,6 +1005,48 @@ pub(crate) fn drive_worker_runs(
 ///
 /// [`SupplyTrip::progress`]: crate::supply_experiment::SupplyTrip::progress
 /// [`SupplyTrip::halted`]: crate::supply_experiment::SupplyTrip::halted
+/// Index live asteroids by generated id when a mining worker needs them.
+fn collect_live_rocks<'a>(
+    rocks: &'a Query<
+        (
+            Entity,
+            &GeneratedBodyId,
+            &AsteroidDesignId,
+            &GlobalTransform,
+        ),
+        With<AsteroidMarker>,
+    >,
+) -> HashMap<&'a GeneratedBodyId, (Entity, &'a AsteroidDesignId, Meters3)> {
+    rocks
+        .iter()
+        .map(|(entity, id, design, at)| {
+            (id, (entity, design, Meters3::from_engine(at.translation())))
+        })
+        .collect()
+}
+
+/// Markets in [`TRADE_REACH`] of `station` that `worker` may dock at, in
+/// station id order.
+fn reachable_markets<'a>(
+    live_stations: &'a BTreeMap<&'a GeneratedBodyId, LiveStation<'a>>,
+    admission: &'a DockAdmission,
+    worker: Entity,
+    station: &'a LiveStation<'a>,
+) -> impl Iterator<Item = (&'a GeneratedBodyId, &'a LiveStation<'a>)> + 'a {
+    live_stations
+        .iter()
+        .filter(move |(_, market)| {
+            market.entity != station.entity
+                && market.settled
+                && market.living
+                && !market.owned
+                && market.market.is_some()
+                && market.at.distance(station.at).get() <= TRADE_REACH.get()
+                && !admission.turns_away(worker, market.entity)
+        })
+        .map(|(id, market)| (*id, market))
+}
+
 #[expect(
     clippy::too_many_arguments,
     reason = "one leg reads the book, the worker, its home, the rocks and the markets"
@@ -960,7 +1055,8 @@ fn supply_leg(
     items: &GameItems,
     nova: Option<&nova_gameplay::prelude::GameNovaWorld>,
     (book, reserve_g): (&mut StationSupplyBook, u32),
-    (id, run, state, sections): (
+    (worker, id, run, state, sections): (
+        Entity,
         &GeneratedBodyId,
         &mut WorkerRunType,
         &mut WorkerRunProgress,
@@ -971,9 +1067,10 @@ fn supply_leg(
         &ShipInventory,
         &HashMap<&GeneratedBodyId, (Entity, &AsteroidDesignId, Meters3)>,
     ),
-    (holds, markets, seller): (
+    (holds, live_stations, admission, seller): (
         &Query<&mut ShipInventory>,
-        &[(&GeneratedBodyId, &LiveStation)],
+        &BTreeMap<&GeneratedBodyId, LiveStation<'_>>,
+        &DockAdmission,
         bool,
     ),
     (now, under_fire, ours): (f64, bool, bool),
@@ -1001,7 +1098,7 @@ fn supply_leg(
             return LegType::Home;
         }
         let site_rock = rocks.get(site).and_then(|&(rock, design, _)| {
-            (nova?.asteroid_ore(design.as_str())? == trip.ore).then_some(rock)
+            (nova?.asteroid_ore_id(design.as_str())? == trip.ore.as_str()).then_some(rock)
         });
         if let Some(rock) = site_rock {
             return LegType::Mine(rock);
@@ -1033,7 +1130,13 @@ fn supply_leg(
             return LegType::Home;
         }
         if let Some(market) = seller
-            .then(|| market_for_cargo(holds, hold, markets))
+            .then(|| {
+                market_for_cargo(
+                    holds,
+                    hold,
+                    reachable_markets(live_stations, admission, worker, station),
+                )
+            })
             .flatten()
         {
             info!("supply experiment: '{id}' flies its surplus to a market that buys it");
@@ -1286,8 +1389,8 @@ fn hand_in(
         &StationAssignment,
         &mut WorkerRunProgress,
     ),
-    (station, keep, gate): (&LiveStation, Option<TradeKeepType<'_>>, Option<OwnedGate>),
-    markets: &[(&GeneratedBodyId, &LiveStation)],
+    (station, gate): (&LiveStation, Option<OwnedGate>),
+    (live_stations, admission): (&BTreeMap<&GeneratedBodyId, LiveStation<'_>>, &DockAdmission),
 ) -> bool {
     let moved = unload(commands, items, holds, worker, station.entity);
     if moved > 0 {
@@ -1330,7 +1433,22 @@ fn hand_in(
     }
     let trip = if assignment.run == WorkerRunType::Trade {
         let room_g = holds.get(worker).map_or(0, |hold| hold.free_g(items));
-        keep.and_then(|keep| plan_trip(items, holds, (station, keep), markets, room_g))
+        let keep = if let Some(gate) = gate.as_ref() {
+            Some(TradeKeepType::Listed(&gate.ledger.keep))
+        } else {
+            station
+                .market
+                .map(|market| TradeKeepType::Market(&market.target))
+        };
+        keep.and_then(|keep| {
+            plan_trip(
+                items,
+                holds,
+                (station, keep),
+                reachable_markets(live_stations, admission, worker, station),
+                room_g,
+            )
+        })
     } else {
         None
     };
@@ -1345,10 +1463,9 @@ fn hand_in(
         }
         let run = match &trip {
             Some((market_id, _)) => {
-                let (_, market) = markets
-                    .iter()
-                    .find(|(each, _)| each == market_id)
-                    .expect("plan_trip picks one of the markets");
+                let market = live_stations
+                    .get(market_id)
+                    .expect("plan_trip picks one of the live stations");
                 let (Some(keeps), Ok(stock)) = (market.market, holds.get(market.entity)) else {
                     unreachable!("plan_trip read the market's target and hold");
                 };
@@ -1458,7 +1575,7 @@ fn plan_trip<'a>(
     items: &GameItems,
     holds: &Query<&mut ShipInventory>,
     (home, keep): (&LiveStation, TradeKeepType<'_>),
-    markets: &[(&'a GeneratedBodyId, &LiveStation)],
+    markets: impl IntoIterator<Item = (&'a GeneratedBodyId, &'a LiveStation<'a>)>,
     room_g: u32,
 ) -> Option<(&'a GeneratedBodyId, Vec<(ItemDesignId, u32)>)> {
     let home_hold = holds.get(home.entity).ok()?;
@@ -1478,10 +1595,10 @@ fn plan_trip<'a>(
 
 /// The market of `markets` that takes the most units of `cargo`
 /// ([`market_demand`]), first by id on a tie; `None` when none takes any.
-fn market_for_cargo(
+fn market_for_cargo<'a>(
     holds: &Query<&mut ShipInventory>,
     cargo: &ShipInventory,
-    markets: &[(&GeneratedBodyId, &LiveStation)],
+    markets: impl IntoIterator<Item = (&'a GeneratedBodyId, &'a LiveStation<'a>)>,
 ) -> Option<Entity> {
     let mut best: Option<(Entity, u32)> = None;
     for (_, market) in markets {
@@ -3176,5 +3293,45 @@ mod tests {
             !worker_record(&mut app, &worker_id).refit_patrol,
             "the fit runs once"
         );
+    }
+
+    #[test]
+    fn worker_order_key_matchers_match_formatted_keys_across_signs_and_stems() {
+        let coords = [
+            SectorCoord::ORIGIN,
+            SectorCoord::new(-1, 0, 17),
+            SectorCoord::new(i32::MIN, -42, i32::MAX),
+        ];
+        let stems = ["worker", "cluster_1_0_n1_hull_0_escort", "owned_hull"];
+        let indices = [0, 1, 99, u32::MAX];
+        for origin in coords {
+            for stem in stems {
+                for index in indices {
+                    let id = GeneratedBodyId::new(origin, stem, index);
+                    let mine = mine_key(&id);
+                    let home = home_key(&id);
+                    let trade = trade_key(&id);
+                    assert!(run_owns(&id, &mine), "run_owns accepts {mine}");
+                    assert!(run_owns(&id, &home), "run_owns accepts {home}");
+                    assert!(run_owns(&id, &trade), "run_owns accepts {trade}");
+                    assert!(is_home_key(&id, &home), "is_home_key accepts {home}");
+                    assert!(!is_home_key(&id, &mine));
+                    assert!(!is_home_key(&id, &trade));
+                    assert!(is_trade_key(&id, &trade), "is_trade_key accepts {trade}");
+                    assert!(!is_trade_key(&id, &mine));
+                    assert!(!is_trade_key(&id, &home));
+                    assert!(!run_owns(&id, &format!("{id}_patrol")));
+                    assert!(!run_owns(&id, &format!("x{home}")));
+                    assert!(!run_owns(&id, &format!("{home}_extra")));
+                    assert!(!run_owns(&id, &id.to_string()));
+                }
+            }
+        }
+        let a = GeneratedBodyId::new(SectorCoord::ORIGIN, "worker", 1);
+        let b = GeneratedBodyId::new(SectorCoord::ORIGIN, "worker", 10);
+        assert!(!run_owns(&a, &home_key(&b)));
+        assert!(!run_owns(&b, &home_key(&a)));
+        assert!(!run_owns(&a, "sector_0_0_0_worker_01_home"));
+        assert!(!run_owns(&a, "sector_n0_0_0_worker_1_home"));
     }
 }

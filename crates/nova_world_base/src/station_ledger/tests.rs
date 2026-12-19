@@ -248,10 +248,12 @@ fn production_waits_until_its_net_batch_fits_in_an_overweight_hold() {
         slot_block(&recipe, &station, &items),
         Some(SlotBlockType::Full)
     );
+    let mut speed = None;
     produce_slot(
         &mut slot,
         &mut station,
         (&held, &levels),
+        &mut speed,
         duration,
         world,
         &mut report,
@@ -272,6 +274,7 @@ fn production_waits_until_its_net_batch_fits_in_an_overweight_hold() {
         &mut slot,
         &mut station,
         (&held, &levels),
+        &mut speed,
         duration,
         world,
         &mut report,
@@ -2788,5 +2791,142 @@ fn line_speed_one_moves_every_production_batch_and_leaves_the_unit_time() {
         player.node_left_secs(0.0, &tree, &node("torpedo_bays"), None),
         75.0,
         "three units still take 75 s"
+    );
+}
+
+#[test]
+fn batch_fits_and_slot_block_sum_duplicate_recipe_inputs() {
+    let items = test_items();
+    let dup = RecipeDesign {
+        id: RecipeDesignId::from("test/dup"),
+        inputs: vec![(iron(), 2), (stone(), 1), (iron(), 3)],
+        output: RecipeOutput::Item(rounds(), 100),
+        duration_secs: Some(10.0),
+    };
+    let short_hold = hold(1_000_000, &[(iron(), 4), (stone(), 1)]);
+    assert!(!batch_fits(&dup, &short_hold, &items));
+    assert_eq!(
+        slot_block(&dup, &short_hold, &items),
+        Some(SlotBlockType::Short { item: iron() })
+    );
+    let ready_hold = hold(1_000_000, &[(iron(), 5), (stone(), 1)]);
+    assert!(batch_fits(&dup, &ready_hold, &items));
+    assert_eq!(slot_block(&dup, &ready_hold, &items), None);
+}
+
+#[test]
+fn paused_live_settle_skips_noop_change_ticks_and_still_applies_paused_commands_and_research() {
+    let mut app = ledger_app(10.0);
+    let tree = research_tree();
+    app.insert_resource(tree.clone());
+    app.insert_resource(PlayerResearch::new(&tree, &[]));
+    let station = app
+        .world_mut()
+        .spawn((
+            station_id(),
+            StationMarker,
+            OwnedStationMarker,
+            StationResearch::default(),
+            StationAdvancement(0.0),
+            StationStorage::new(100_000),
+            hold(1_000_000, &[(iron(), 2), (stone(), 2)]),
+            ShipCredits(0),
+        ))
+        .id();
+    let mut ledger = StationLedger::open(10.0);
+    ledger.slots[0].make = Some(rounds_recipe().id);
+    app.world_mut()
+        .resource_mut::<StationLedgers>()
+        .open(station_id(), ledger);
+
+    // Warmup initial tick at t = 10.0.
+    app.update();
+    app.update();
+
+    // Paused frame (dt == 0.0, banked == 0.0): StationLedgers must not be marked changed.
+    let tick_before = app.world().resource_ref::<StationLedgers>().last_changed();
+    app.update();
+    assert_eq!(
+        app.world().resource_ref::<StationLedgers>().last_changed(),
+        tick_before,
+        "paused no-op frame does not dirty StationLedgers"
+    );
+
+    // Advance play clock by 85 s: banks 85 s (< 90 s base duration) and marks changed.
+    app.world_mut().resource_mut::<WorldClock>().play_seconds = 95.0;
+    app.update();
+    assert_ne!(
+        app.world().resource_ref::<StationLedgers>().last_changed(),
+        tick_before,
+        "advancing live settle marks StationLedgers changed"
+    );
+    assert_eq!(
+        app.world()
+            .resource::<StationLedgers>()
+            .get(&station_id())
+            .unwrap()
+            .slots[0]
+            .banked_seconds,
+        85.0
+    );
+
+    // Paused frame with active banked_seconds (85 < 90) and intact inputs: still no-op.
+    let tick_paused = app.world().resource_ref::<StationLedgers>().last_changed();
+    app.update();
+    assert_eq!(
+        app.world().resource_ref::<StationLedgers>().last_changed(),
+        tick_paused,
+        "paused frame with unchanged banked_seconds does not dirty StationLedgers"
+    );
+
+    // Complete line_speed_1 while paused: duration drops from 90 s to 81 s, so 85 s lands 1 batch!
+    app.world_mut()
+        .resource_mut::<PlayerResearch>()
+        .done
+        .insert(node("line_speed_1"));
+    app.update();
+    assert_ne!(
+        app.world().resource_ref::<StationLedgers>().last_changed(),
+        tick_paused,
+        "paused research completion landing a batch marks StationLedgers changed"
+    );
+    assert_eq!(
+        app.world()
+            .get::<ShipInventory>(station)
+            .unwrap()
+            .count(&rounds()),
+        100,
+        "paused research speedup lands the ready batch on the same frame"
+    );
+    assert_eq!(
+        app.world()
+            .resource::<StationLedgers>()
+            .get(&station_id())
+            .unwrap()
+            .slots[0]
+            .banked_seconds,
+        4.0
+    );
+
+    // Remove remaining inputs while paused: banked_seconds (4.0) must reset to 0.0 and mark changed.
+    let tick_before_clear = app.world().resource_ref::<StationLedgers>().last_changed();
+    {
+        let mut inv = app.world_mut().get_mut::<ShipInventory>(station).unwrap();
+        inv.remove(&iron(), 1);
+    }
+    app.update();
+    assert_ne!(
+        app.world().resource_ref::<StationLedgers>().last_changed(),
+        tick_before_clear,
+        "paused input removal resetting banked_seconds marks StationLedgers changed"
+    );
+    assert_eq!(
+        app.world()
+            .resource::<StationLedgers>()
+            .get(&station_id())
+            .unwrap()
+            .slots[0]
+            .banked_seconds,
+        0.0
     );
 }

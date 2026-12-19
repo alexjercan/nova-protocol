@@ -14,8 +14,8 @@ use std::{
 use bevy::prelude::*;
 use nova_lang::{
     ast::{
-        CallArgValue, CallExpr, CargoConsts, CargoDecl, HullRepairDecl, IdPattern, SalvageConsts,
-        SlashId,
+        CallArgValue, CallExpr, CargoConsts, CargoDecl, EventHandler, HullRepairDecl, IdPattern,
+        SalvageConsts, SlashId,
     },
     compile::{global_handler_runner, CompiledWorld, GlobalHandlerRunnerType},
 };
@@ -124,28 +124,62 @@ impl GameNovaWorld {
         self.0.anchor_prices.get(item_id).copied()
     }
 
+    fn asteroid_mined_handlers<'a, 'b>(
+        &'a self,
+        asteroid_id: &'b str,
+    ) -> impl Iterator<Item = &'a EventHandler> + use<'a, 'b> {
+        self.0
+            .global_events
+            .iter()
+            .filter(|handler| handler.event == "OnAsteroidMined")
+            .filter(|handler| global_handler_runner(handler) == GlobalHandlerRunnerType::Engine)
+            .filter(move |handler| {
+                handler.filters.iter().all(|filter| {
+                    filter.name == "asteroid"
+                        && matches!(
+                            filter.arg("id", 0),
+                            Some(CallArgValue::SlashId(id)) if id.as_str() == asteroid_id
+                        )
+                })
+            })
+    }
+
+    fn handler_cargo_tables<'a>(
+        &'a self,
+        handler: &'a EventHandler,
+    ) -> impl Iterator<Item = &'a CargoDecl> {
+        handler
+            .actions
+            .iter()
+            .filter(|action| action.name == "spawn_canister")
+            .filter_map(|action| match action.arg("cargo", 0) {
+                Some(CallArgValue::SlashId(id)) => Some(&self.0.cargo_tables[id]),
+                _ => None,
+            })
+    }
+
     /// Returns cargo tables spawned by matching engine `OnAsteroidMined`
     /// handlers. A matching handler with no cargo actions returns `Some` of an
     /// empty vector. A dispatched handler never matches: it runs after a pulse
     /// and decides nothing about its yield.
     pub fn asteroid_mined_tables(&self, asteroid_id: &str) -> Option<Vec<&CargoDecl>> {
         let mut matched = false;
-        let tables = self.0.global_events.iter()
-            .filter(|handler| handler.event == "OnAsteroidMined")
-            .filter(|handler| global_handler_runner(handler) == GlobalHandlerRunnerType::Engine)
-            .filter(|handler| handler.filters.iter().all(|filter| {
-                filter.name == "asteroid"
-                    && matches!(filter.arg("id", 0), Some(CallArgValue::SlashId(id)) if id.as_str() == asteroid_id)
-            }))
+        let tables = self
+            .asteroid_mined_handlers(asteroid_id)
             .inspect(|_| matched = true)
-            .flat_map(|handler| &handler.actions)
-            .filter(|action| action.name == "spawn_canister")
-            .filter_map(|action| match action.arg("cargo", 0) {
-                Some(CallArgValue::SlashId(id)) => Some(&self.0.cargo_tables[id]),
-                _ => None,
-            })
+            .flat_map(|handler| self.handler_cargo_tables(handler))
             .collect();
         matched.then_some(tables)
+    }
+
+    /// The item id a rock of `asteroid_id` yields per cut corner, without
+    /// allocating an [`ItemDesignId`]: the first item of the first table its
+    /// engine `OnAsteroidMined` handlers roll. `None` for a barren rock.
+    pub fn asteroid_ore_id(&self, asteroid_id: &str) -> Option<&str> {
+        self.asteroid_mined_handlers(asteroid_id)
+            .flat_map(|handler| self.handler_cargo_tables(handler))
+            .find_map(|table| table.body.items.first())
+            .map(|entry| entry.item.as_str())
     }
 
     /// The item a rock of `asteroid_id` yields per cut corner, for a planner
@@ -153,10 +187,7 @@ impl GameNovaWorld {
     /// `OnAsteroidMined` handlers roll. `None` for a barren rock: no engine
     /// handler names it, or its tables list no item.
     pub fn asteroid_ore(&self, asteroid_id: &str) -> Option<ItemDesignId> {
-        self.asteroid_mined_tables(asteroid_id)?
-            .into_iter()
-            .find_map(|table| table.body.items.first())
-            .map(|entry| entry.item.as_str().into())
+        self.asteroid_ore_id(asteroid_id).map(ItemDesignId::from)
     }
 
     /// Rolls guaranteed items and weighted draws from the given cargo table.
@@ -299,7 +330,66 @@ on OnDestroyed {
             ])
         );
         assert!(world.asteroid_mined_tables("demo/other").is_none());
+        assert_eq!(
+            world.asteroid_ore("demo/rock"),
+            Some(ItemDesignId::from("demo/ore"))
+        );
+        assert_eq!(world.asteroid_ore_id("demo/rock"), Some("demo/ore"));
+        assert!(world.asteroid_ore("demo/other").is_none());
         assert!(world.ejects_ship_cargo_on_destroy(Some("raider")));
         assert!(!world.ejects_ship_cargo_on_destroy(Some("merchant")));
+    }
+
+    #[test]
+    fn asteroid_ore_skips_empty_tables_and_returns_none_for_barren_handlers() {
+        let file = parse_nova(
+            r#"
+item demo/ore { name = "Ore", description = "Ore", category = material, mass_g = 600, target_price_cr = 10 }
+asteroid demo/mixed { kind = metal }
+asteroid demo/empty_handler { kind = rock }
+cargo demo/empty {
+  rolls = 0
+  items = []
+}
+cargo demo/drop {
+  rolls = 0
+  items = [{ item = demo/ore, qty = 2 }]
+}
+on OnAsteroidMined {
+  filter asteroid(id = demo/mixed)
+  spawn_canister(cargo = demo/empty)
+}
+on OnAsteroidMined {
+  filter asteroid(id = demo/mixed)
+  spawn_canister(cargo = demo/drop)
+}
+on OnAsteroidMined {
+  filter asteroid(id = demo/empty_handler)
+}
+"#,
+        )
+        .unwrap();
+        let world = GameNovaWorld(
+            compile_world(&[ModPackage {
+                id: "demo".into(),
+                namespace: "demo".into(),
+                dependencies: vec![],
+                external: Vec::new(),
+                files: vec![file],
+            }])
+            .unwrap(),
+        );
+        assert_eq!(world.asteroid_mined_tables("demo/mixed").unwrap().len(), 2);
+        assert_eq!(world.asteroid_ore_id("demo/mixed"), Some("demo/ore"));
+        assert_eq!(
+            world.asteroid_ore("demo/mixed"),
+            Some(ItemDesignId::from("demo/ore"))
+        );
+        assert_eq!(
+            world.asteroid_mined_tables("demo/empty_handler"),
+            Some(Vec::new())
+        );
+        assert_eq!(world.asteroid_ore_id("demo/empty_handler"), None);
+        assert_eq!(world.asteroid_ore("demo/empty_handler"), None);
     }
 }
