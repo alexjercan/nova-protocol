@@ -17,6 +17,8 @@
 //!
 //! Touch this module when adding a kind of thing the map can show.
 
+use std::borrow::Cow;
+
 use bevy::{ecs::system::SystemParam, platform::collections::HashMap, prelude::*};
 use nova_events::{
     prelude::{EntityId, EntityTypeName, GeneratedBodyId, ASTEROID_TYPE_NAME, PLANET_TYPE_NAME},
@@ -260,10 +262,25 @@ impl MapContacts<'_, '_> {
             .and_then(|job| self.jobs.mark_code(&job.id))
     }
 
+    /// Whether any held job currently marks `entity`, using the hoisted player
+    /// `hold` without allocating the `JOB-n` label.
+    fn has_job_mark(&self, entity: Entity, hold: Option<&ShipInventory>) -> bool {
+        if self.jobs.held().is_empty() {
+            return false;
+        }
+        let Ok(id) = self.generated.get(entity) else {
+            return false;
+        };
+        self.jobs
+            .held()
+            .iter()
+            .any(|job| self.jobs.marked_body(job, hold) == Some(id))
+    }
+
     /// Whether `entity` reads as an Objective: it wears a marker or a held
     /// job marks it.
-    fn is_objective(&self, entity: Entity) -> bool {
-        self.markers.contains(entity) || self.job_code(entity).is_some()
+    fn is_objective(&self, entity: Entity, hold: Option<&ShipInventory>) -> bool {
+        self.markers.contains(entity) || self.has_job_mark(entity, hold)
     }
 
     /// Whether the own-ship, relation or terrain loop plots `entity`, so the
@@ -305,30 +322,30 @@ impl MapContacts<'_, '_> {
     }
 
     /// A stable sort key for an entity: its authored [`EntityId`] when present,
-    /// else its bits, so minted indices are deterministic within a session.
-    pub(crate) fn sort_key(&self, entity: Entity) -> String {
+    /// else its debug form, so minted indices are deterministic within a session.
+    pub(crate) fn sort_key(&self, entity: Entity) -> Cow<'_, str> {
         self.ids
             .get(entity)
             .ok()
-            .map(|id| id.0.clone())
-            .unwrap_or_else(|| format!("{entity:?}"))
+            .map(|id| Cow::Borrowed(id.0.as_str()))
+            .unwrap_or_else(|| Cow::Owned(format!("{entity:?}")))
     }
 
-    /// Every contact entity with its kind + stable sort key, for the code-minting
-    /// pass. Uses the SAME classification as [`Self::collect`] (via
-    /// [`ship_contact_kind`]) so labels never disagree with the rendered list.
-    pub(crate) fn classified(&self) -> Vec<(Entity, MapContactKind, String)> {
-        let mut out = Vec::new();
+    /// Visit every contact entity with its kind in the deterministic
+    /// classification order used by [`Self::collect`] (via
+    /// [`ship_contact_kind`]), without allocating sort keys or a scratch list.
+    pub(crate) fn visit_classified(&self, mut visit: impl FnMut(Entity, MapContactKind)) {
         let player = self.player_frame().map(|(player, _)| player);
+        let hold = self.player_hold();
         if let Some(player) = player {
-            out.push((player, MapContactKind::OwnShip, self.sort_key(player)));
+            visit(player, MapContactKind::OwnShip);
         }
         for (entity, _, _, allegiance, retaliation, _, station, ..) in &self.ships {
             // A station reads its chart code, so it takes no ship index.
             if station {
                 continue;
             }
-            let kind = if self.is_objective(entity) {
+            let kind = if self.is_objective(entity, hold) {
                 MapContactKind::Objective
             } else {
                 ship_contact_kind(
@@ -341,26 +358,25 @@ impl MapContacts<'_, '_> {
                     },
                 )
             };
-            out.push((entity, kind, self.sort_key(entity)));
+            visit(entity, kind);
         }
         for (entity, _, _) in &self.objectives {
             if self.plots_as_body(entity) {
                 continue;
             }
-            out.push((entity, MapContactKind::Objective, self.sort_key(entity)));
+            visit(entity, MapContactKind::Objective);
         }
         for (entity, _, type_name, _) in &self.terrain {
             if !is_terrain(type_name) {
                 continue;
             }
-            let kind = if self.is_objective(entity) {
+            let kind = if self.is_objective(entity, hold) {
                 MapContactKind::Objective
             } else {
                 terrain_kind(type_name)
             };
-            out.push((entity, kind, self.sort_key(entity)));
+            visit(entity, kind);
         }
-        out
     }
 
     /// The focus point the map orbits (the player, or the world origin).
@@ -549,6 +565,46 @@ pub(crate) fn body_jobs<'a>(
         .collect()
 }
 
+/// Whether `existing` lacks a code or crosses the OwnShip or Objective
+/// boundary for `kind`. Avoids parsing numeric suffixes on steady-state
+/// contacts whose prefix already agrees with `kind`.
+fn needs_code_assignment(existing: Option<&MapContactCode>, kind: MapContactKind) -> bool {
+    let Some(existing) = existing else {
+        return true;
+    };
+    let own = MapContactKind::OwnShip.code_prefix();
+    // A Switch moves the own ship: the hull taken and the hull left
+    // each cross the own-ship boundary.
+    if (kind == MapContactKind::OwnShip) != (existing.0 == own) {
+        return true;
+    }
+    let Some((prefix, tail)) = existing.0.rsplit_once('-') else {
+        return false;
+    };
+    let objective = MapContactKind::Objective.code_prefix();
+    if (kind == MapContactKind::Objective) == (prefix == objective) {
+        return false;
+    }
+    tail.parse::<u32>().is_ok()
+}
+
+fn insert_contact_code<'a>(
+    commands: &mut Commands,
+    next: &mut HashMap<&'a str, u32>,
+    entity: Entity,
+    kind: MapContactKind,
+) {
+    let code = if kind == MapContactKind::OwnShip {
+        // Exactly one own ship: the bare prefix, no index.
+        kind.code_prefix().to_string()
+    } else {
+        let slot = next.entry(kind.code_prefix()).or_default();
+        *slot += 1;
+        format!("{}-{}", kind.code_prefix(), *slot)
+    };
+    commands.entity(entity).insert(MapContactCode(code));
+}
+
 /// Mint a stable [`MapContactCode`] for every contact that lacks one. Runs as a
 /// system (like `assign_section_codes`) so it sees entities spawned this frame;
 /// a new contact takes the next free index for its prefix. An existing code
@@ -558,51 +614,58 @@ pub(crate) fn body_jobs<'a>(
 /// still reads `SELF`. The own ship is always the bare `SELF` prefix (exactly one);
 /// every other kind gets `PREFIX-n`.
 pub fn assign_map_contact_codes(mut commands: Commands, contacts: MapContacts) {
-    // The highest index already handed out per prefix, so new contacts continue
-    // the sequence rather than colliding. Counted by the stored prefix, not the
-    // live kind: a retaliating Neutral reads Enemy but keeps its `NEU-n`.
-    let mut next: HashMap<&str, u32> = HashMap::new();
-    let mut unassigned: Vec<(Entity, MapContactKind, String)> = Vec::new();
-    let objective = MapContactKind::Objective.code_prefix();
-    let own = MapContactKind::OwnShip.code_prefix();
-    for (entity, kind, sort_key) in contacts.classified() {
-        let Ok(existing) = contacts.codes.get(entity) else {
-            unassigned.push((entity, kind, sort_key));
-            continue;
-        };
-        // A Switch moves the own ship: the hull taken and the hull left
-        // each cross the own-ship boundary.
-        if (kind == MapContactKind::OwnShip) != (existing.0 == own) {
-            unassigned.push((entity, kind, sort_key));
-            continue;
+    let mut unassigned: Vec<(Entity, MapContactKind)> = Vec::new();
+    contacts.visit_classified(|entity, kind| {
+        if needs_code_assignment(contacts.codes.get(entity).ok(), kind) {
+            unassigned.push((entity, kind));
         }
-        if let Some((prefix, index)) = existing
-            .0
-            .rsplit_once('-')
-            .and_then(|(prefix, tail)| Some((prefix, tail.parse::<u32>().ok()?)))
-        {
-            let slot = next.entry(prefix).or_default();
-            *slot = (*slot).max(index);
-            if (kind == MapContactKind::Objective) != (prefix == objective) {
-                unassigned.push((entity, kind, sort_key));
-            }
-        }
-    }
+    });
     if unassigned.is_empty() {
         return;
     }
-    // Deterministic order: by the stable authored id, so indices match across runs.
-    unassigned.sort_by(|a, b| a.2.cmp(&b.2));
-    for (entity, kind, _) in unassigned {
-        let code = if kind == MapContactKind::OwnShip {
-            // Exactly one own ship: the bare prefix, no index.
-            kind.code_prefix().to_string()
-        } else {
-            let slot = next.entry(kind.code_prefix()).or_default();
-            *slot += 1;
-            format!("{}-{}", kind.code_prefix(), *slot)
-        };
-        commands.entity(entity).insert(MapContactCode(code));
+
+    // The highest index already handed out per prefix among live contacts, so
+    // new contacts continue the sequence rather than colliding. Deferred to
+    // frames that assign or recode at least one non-OwnShip contact, and
+    // counted by the stored prefix, not the live kind: a retaliating Neutral
+    // reads Enemy but keeps its `NEU-n`.
+    let mut next: HashMap<&str, u32> = HashMap::new();
+    if unassigned
+        .iter()
+        .any(|(_, kind)| *kind != MapContactKind::OwnShip)
+    {
+        let own = MapContactKind::OwnShip.code_prefix();
+        contacts.visit_classified(|entity, kind| {
+            let Ok(existing) = contacts.codes.get(entity) else {
+                return;
+            };
+            if (kind == MapContactKind::OwnShip) != (existing.0 == own) {
+                return;
+            }
+            if let Some((prefix, index)) = existing
+                .0
+                .rsplit_once('-')
+                .and_then(|(prefix, tail)| Some((prefix, tail.parse::<u32>().ok()?)))
+            {
+                let slot = next.entry(prefix).or_default();
+                *slot = (*slot).max(index);
+            }
+        });
+    }
+
+    if unassigned.len() > 1 {
+        // Deterministic order: by the stable authored id, so indices match across runs.
+        let mut keyed: Vec<(Entity, MapContactKind, Cow<'_, str>)> = unassigned
+            .into_iter()
+            .map(|(entity, kind)| (entity, kind, contacts.sort_key(entity)))
+            .collect();
+        keyed.sort_by(|a, b| a.2.cmp(&b.2));
+        for (entity, kind, _) in keyed {
+            insert_contact_code(&mut commands, &mut next, entity, kind);
+        }
+    } else {
+        let (entity, kind) = unassigned[0];
+        insert_contact_code(&mut commands, &mut next, entity, kind);
     }
 }
 

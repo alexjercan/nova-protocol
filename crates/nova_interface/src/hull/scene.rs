@@ -517,6 +517,10 @@ pub(crate) fn manage_hull_scene(
         runtime.view = HullViewType::Sections;
         runtime.selected_lost = None;
         runtime.catalogue.picked = None;
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            runtime.rescue = None;
+        }
         if !active {
             return;
         }

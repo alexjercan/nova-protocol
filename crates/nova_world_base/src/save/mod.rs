@@ -147,7 +147,7 @@ pub use interface::{
 use references::ReadFault;
 pub use references::{SaveContent, SaveContentParam, SavedReferenceType, UnresolvedReference};
 pub use section_codes::SavedHullSectionCodes;
-pub(crate) use session::{restore_resumed_world, save_systems, snapshot_world};
+pub(crate) use session::{restore_resumed_world, save_systems, save_wanted, snapshot_world};
 pub use session::{
     resume_world, LeaveRefusal, LeaveSaveType, ResumedWorld, SaveReason, WorldSaveSession,
     WorldSaveStatus,

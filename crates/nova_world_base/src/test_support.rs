@@ -338,7 +338,7 @@ impl Plugin for WorldSaveTestPlugin {
         app.add_systems(
             Last,
             (
-                save::snapshot_world.run_if(resource_exists::<save::WorldSaveSession>),
+                save::snapshot_world.run_if(save::save_wanted),
                 save::settle_applied_resume.run_if(resource_exists::<save::WorldResumeApplied>),
                 save::release_uncovered_resume
                     .run_if(resource_exists::<save::WorldResumeUncovering>),

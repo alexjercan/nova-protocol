@@ -4287,3 +4287,185 @@ fn the_hull_catalogue_export_lists_the_drawn_blueprints_and_place_gate() {
     );
     assert_no_entity(&app, ship, &hull);
 }
+
+/// The HUD `CALL SOS` chip tracks open-world stranding on the same frame
+/// without building rescue bills, matches `rescue_quote` across driveless,
+/// docked, berthing and active-call states, and clears immediately on player
+/// loss and session exit before going idle.
+#[test]
+fn sos_objective_tracks_stranding_and_clears_on_player_loss_and_session_exit() {
+    use nova_events::prelude::{GeneratedBodyId, Meters3, SectorCoord};
+    use nova_hud::prelude::CallSosObjective;
+    use nova_scenario::prelude::{
+        OpenWorldSession, StartRoleDesignId, StartingStation, StationBerth, StationBerthType,
+    };
+
+    #[derive(Resource, Default)]
+    struct SosRuns(u32);
+
+    let (mut app, ship) = thruster_trio_app();
+    // `thruster_trio_app` has hull, docking port and thrusters; mark `core` as
+    // a flight controller so the ship starts healthy.
+    let core = live_of(&mut app, ship, "core");
+    app.world_mut()
+        .entity_mut(core)
+        .insert(ControllerSectionMarker);
+    app.init_resource::<CallSosObjective>();
+    app.init_resource::<SosRuns>();
+    app.add_systems(
+        Update,
+        (
+            rescue::show_call_sos_objective,
+            |mut runs: ResMut<SosRuns>| runs.0 += 1,
+        )
+            .chain()
+            .run_if(rescue::sos_objective_active),
+    );
+
+    // Outside an open-world session with the chip hidden, the system is idle.
+    let before_runs = app.world().resource::<SosRuns>().0;
+    app.update();
+    app.update();
+    assert_eq!(
+        app.world().resource::<SosRuns>().0,
+        before_runs,
+        "idle outside open world when CALL SOS is hidden"
+    );
+    assert!(!app.world().resource::<CallSosObjective>().shown());
+
+    let session = OpenWorldSession {
+        seed: 7,
+        role: StartRoleDesignId::from("industrial"),
+        start: StartingStation {
+            id: GeneratedBodyId::new(SectorCoord::ORIGIN, "start_station", 0),
+            position: Meters3::ZERO,
+            spawn: Meters3::ZERO,
+        },
+    };
+    app.insert_resource(session.clone());
+    // Healthy ship (has thrusters, controller, free docking port): hidden.
+    app.update();
+    assert!(!app.world().resource::<CallSosObjective>().shown());
+    assert!(rescue_quote(app.world(), ship).is_none());
+
+    // Disable all three thrusters -> stranded on the same frame.
+    let thrusters: Vec<Entity> = ["thr_a", "thr_b", "thr_c"]
+        .into_iter()
+        .map(|id| live_of(&mut app, ship, id))
+        .collect();
+    for thr in &thrusters {
+        app.world_mut()
+            .entity_mut(*thr)
+            .insert(SectionInactiveMarker);
+    }
+    app.update();
+    assert!(
+        app.world().resource::<CallSosObjective>().shown(),
+        "CALL SOS shows on the same frame the ship becomes stranded"
+    );
+    assert!(rescue_quote(app.world(), ship).is_some());
+
+    // Active rescue call hides the chip on the same frame.
+    app.world_mut().entity_mut(ship).insert(ShipRescueCall::new(
+        GeneratedBodyId::new(SectorCoord::ORIGIN, "start_station", 0),
+        CivilizationId {
+            world_seed: 7,
+            node: [0, 0, 0],
+        },
+        Meters3::ZERO,
+        Vec::new(),
+    ));
+    app.update();
+    assert!(!app.world().resource::<CallSosObjective>().shown());
+    app.world_mut().entity_mut(ship).remove::<ShipRescueCall>();
+    app.update();
+    assert!(app.world().resource::<CallSosObjective>().shown());
+
+    // Station berth hides the chip on the same frame.
+    app.world_mut().entity_mut(ship).insert(StationBerth {
+        station: GeneratedBodyId::new(SectorCoord::ORIGIN, "start_station", 0),
+        purpose: StationBerthType::Start,
+    });
+    app.update();
+    assert!(!app.world().resource::<CallSosObjective>().shown());
+    app.world_mut().entity_mut(ship).remove::<StationBerth>();
+    app.update();
+    assert!(app.world().resource::<CallSosObjective>().shown());
+
+    // Driveless design (e.g. owned station) with no working thrusters is not stranded.
+    let saved_design = app
+        .world()
+        .get::<ShipDesignSections>(ship)
+        .expect("design")
+        .clone();
+    let mut driveless = saved_design.clone();
+    driveless
+        .0
+        .retain(|section| section.config.kind.class() != SectionClass::Thruster);
+    app.world_mut().entity_mut(ship).insert(driveless);
+    app.update();
+    assert!(
+        !app.world().resource::<CallSosObjective>().shown(),
+        "driveless design matches rescue_quote"
+    );
+    assert!(rescue_quote(app.world(), ship).is_none());
+    app.world_mut().entity_mut(ship).insert(saved_design);
+    app.update();
+    assert!(app.world().resource::<CallSosObjective>().shown());
+
+    // Session exit clears the shown chip in one pass, then goes idle.
+    app.world_mut().remove_resource::<OpenWorldSession>();
+    app.update();
+    assert!(
+        !app.world().resource::<CallSosObjective>().shown(),
+        "session exit clears CALL SOS"
+    );
+    let runs_after_exit = app.world().resource::<SosRuns>().0;
+    app.update();
+    app.update();
+    assert_eq!(
+        app.world().resource::<SosRuns>().0,
+        runs_after_exit,
+        "after clearing on session exit, no further runs occur outside open world"
+    );
+
+    // Re-enter session while stranded, then lose the player ship -> clears same frame.
+    app.insert_resource(session);
+    app.update();
+    assert!(app.world().resource::<CallSosObjective>().shown());
+    app.world_mut().entity_mut(ship).despawn();
+    app.update();
+    assert!(
+        !app.world().resource::<CallSosObjective>().shown(),
+        "player loss clears CALL SOS"
+    );
+}
+
+/// `hull_rescue_active` skips `update_hull_rescue` while the Hull pane is
+/// closed or on Catalogue, unless a `NO STATION` refusal is held and must
+/// clear once the offer ends.
+#[test]
+fn hull_rescue_active_gates_closed_pane_except_pending_refusal() {
+    let mut world = World::new();
+    world.init_resource::<HullRuntime>();
+    let active = |world: &mut World| world.run_system_once(rescue::hull_rescue_active).unwrap();
+
+    assert!(!active(&mut world), "closed pane with no refusal is idle");
+
+    world.resource_mut::<HullRuntime>().active = true;
+    assert!(active(&mut world), "open Sections view updates Distress");
+
+    world.resource_mut::<HullRuntime>().view = HullViewType::Catalogue;
+    assert!(
+        !active(&mut world),
+        "Catalogue view with no refusal skips Distress"
+    );
+
+    world.resource_mut::<HullRuntime>().active = false;
+    world.resource_mut::<HullRuntime>().view = HullViewType::Sections;
+    world.resource_mut::<HullRuntime>().rescue_refused = Some(rescue::RESCUE_NO_STATION);
+    assert!(
+        active(&mut world),
+        "a held NO STATION refusal stays active until cleared"
+    );
+}

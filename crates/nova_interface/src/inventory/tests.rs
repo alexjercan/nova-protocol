@@ -2394,3 +2394,60 @@ fn the_market_lists_both_holds_at_the_trade_prices_and_a_trade_names_listed_good
         Err(TradeRefusalType::NotDocked)
     );
 }
+
+/// With the Inventory pane closed (no `ItemsHead`), `update_inventory_view`
+/// clears a populated view once and leaves `InventoryRuntime` unchanged on
+/// subsequent closed frames.
+#[test]
+fn closed_inventory_view_clears_once_without_marking_runtime_changed() {
+    let mut rig = pane_pointer_rig();
+    let app = &mut rig.app;
+    app.insert_resource(InterfaceIcons::blank());
+    app.insert_resource(test_items());
+    app.init_resource::<OwnedStocks>();
+    app.init_resource::<InventoryRuntime>();
+    app.add_systems(Update, items::update_inventory_view);
+
+    spawn_player(app.world_mut(), 4);
+    let body = app.world_mut().spawn(Node::default()).id();
+    spawn_inventory_body(app, body);
+    app.update();
+    assert!(
+        app.world()
+            .resource::<InventoryRuntime>()
+            .view
+            .body
+            .is_some(),
+        "open pane populates the view cache"
+    );
+
+    // Closing the pane despawns ItemsHead; the first closed update clears view.
+    app.world_mut().entity_mut(body).despawn();
+    app.update();
+    assert!(
+        app.world()
+            .resource::<InventoryRuntime>()
+            .view
+            .body
+            .is_none(),
+        "closing clears the cached view"
+    );
+
+    // Subsequent closed frames must not mark InventoryRuntime changed.
+    let changed_before = app
+        .world()
+        .get_resource_ref::<InventoryRuntime>()
+        .unwrap()
+        .last_changed();
+    app.update();
+    app.update();
+    let changed_after = app
+        .world()
+        .get_resource_ref::<InventoryRuntime>()
+        .unwrap()
+        .last_changed();
+    assert_eq!(
+        changed_after, changed_before,
+        "closed frames do not write InventoryRuntime::view again"
+    );
+}

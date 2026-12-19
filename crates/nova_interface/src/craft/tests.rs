@@ -1718,3 +1718,51 @@ fn the_craft_export_omits_a_recipe_the_list_does_not_show() {
     );
     assert_eq!(card, None);
 }
+
+/// With the Craft view closed (no `CraftHead`), `update_craft_view` clears a
+/// populated view once and leaves `CraftRuntime` unchanged on subsequent
+/// closed frames.
+#[test]
+fn closed_craft_view_clears_once_without_marking_runtime_changed() {
+    let mut app = craft_app();
+    spawn_player(app.world_mut());
+    app.update();
+    assert!(
+        app.world().resource::<CraftRuntime>().view.body.is_some(),
+        "open Craft view populates the view cache"
+    );
+
+    let heads: Vec<Entity> = app
+        .world_mut()
+        .query_filtered::<Entity, With<CraftHead>>()
+        .iter(app.world())
+        .collect();
+    for head in heads {
+        app.world_mut().entity_mut(head).despawn();
+    }
+
+    // First closed update clears the cached CraftView.
+    app.update();
+    assert!(
+        app.world().resource::<CraftRuntime>().view.body.is_none(),
+        "closing clears the cached CraftView"
+    );
+
+    // Subsequent closed frames must not mark CraftRuntime changed.
+    let changed_before = app
+        .world()
+        .get_resource_ref::<CraftRuntime>()
+        .unwrap()
+        .last_changed();
+    app.update();
+    app.update();
+    let changed_after = app
+        .world()
+        .get_resource_ref::<CraftRuntime>()
+        .unwrap()
+        .last_changed();
+    assert_eq!(
+        changed_after, changed_before,
+        "closed frames do not write CraftRuntime::view again"
+    );
+}

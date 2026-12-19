@@ -620,6 +620,13 @@ pub(crate) struct CraftView {
     card: Option<Option<CardView>>,
 }
 
+impl CraftView {
+    /// Whether no part of the Craft view is cached as built.
+    fn is_empty(&self) -> bool {
+        self.body.is_none() && self.table.is_none() && self.queue.is_none() && self.card.is_none()
+    }
+}
+
 /// The Craft panel: the picked recipe's card in the detail column, shown
 /// by `inventory::fit_inventory_pane` in place of the item detail.
 #[derive(Component)]
@@ -2542,7 +2549,9 @@ pub(crate) fn update_craft_view(
         inventory.selected = None;
     }
     let Ok(head) = parts.head.single() else {
-        runtime.view = CraftView::default();
+        if !runtime.view.is_empty() {
+            runtime.view = CraftView::default();
+        }
         return;
     };
     if runtime.view.body != Some(head) {

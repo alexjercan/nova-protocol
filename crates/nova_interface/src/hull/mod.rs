@@ -278,7 +278,9 @@ impl Plugin for HullPanePlugin {
                     update_hull_section_job,
                     update_hull_queue.run_if(resource_exists::<GameItems>),
                     #[cfg(not(target_arch = "wasm32"))]
-                    update_hull_rescue.run_if(hull_view_editable),
+                    update_hull_rescue
+                        .run_if(hull_view_editable)
+                        .run_if(hull_rescue_active),
                     update_hull_catalogue
                         .run_if(resource_exists::<GameItems>)
                         .run_if(resource_exists::<GameRecipes>),
@@ -293,12 +295,14 @@ impl Plugin for HullPanePlugin {
         );
         // Reads the sections this frame lost or got back; the HUD draws the
         // chip it sets in the same frame. The HUD plugin owns the resource;
-        // a headless rig without it draws no chip.
+        // a headless rig without it draws no chip. Outside an open-world
+        // session the system runs only while the chip is still shown, so
+        // session exit clears it in one pass and idle frames skip it.
         #[cfg(not(target_arch = "wasm32"))]
         app.add_systems(
             Update,
             show_call_sos_objective
-                .run_if(resource_exists::<nova_hud::prelude::CallSosObjective>)
+                .run_if(sos_objective_active)
                 .after(nova_ship::prelude::SpaceshipSectionSystems)
                 .before(nova_hud::prelude::NovaHudSystems),
         );

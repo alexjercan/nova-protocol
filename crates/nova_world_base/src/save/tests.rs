@@ -11265,3 +11265,48 @@ fn a_thawed_record_asset_file_that_does_not_load_stops_the_world_after_handback(
         "nothing is written after the fault"
     );
 }
+
+/// `save_wanted` gates the `Last` checkpoint while no save is requested and
+/// opens immediately when arming, crossing or leave wants a snapshot.
+#[test]
+fn save_wanted_gates_checkpoint_when_no_save_is_requested() {
+    use bevy::ecs::system::RunSystemOnce;
+
+    let root = tempfile::tempdir().unwrap();
+    let mut empty = World::new();
+    assert!(
+        !empty.run_system_once(super::save_wanted).unwrap(),
+        "no session wants no checkpoint"
+    );
+
+    let (mut world, _player) = armed_session(root.path());
+    assert!(
+        !world.run_system_once(super::save_wanted).unwrap(),
+        "before the first Update request, no checkpoint is wanted yet"
+    );
+    // Run until the initial arming save completes and the session is idle.
+    run_until_idle(&mut world);
+    assert!(
+        !world.run_system_once(super::save_wanted).unwrap(),
+        "an idle session does not trigger the Last checkpoint"
+    );
+
+    // A leave request opens the checkpoint gate immediately.
+    world
+        .resource_mut::<WorldSaveSession>()
+        .request_leave()
+        .expect("no leave save is live");
+    assert!(
+        world.run_system_once(super::save_wanted).unwrap(),
+        "a leave request wants a checkpoint"
+    );
+    run_until_idle(&mut world);
+    assert!(
+        !world.run_system_once(super::save_wanted).unwrap(),
+        "once the leave save finishes, the checkpoint gate closes again"
+    );
+    assert_eq!(
+        world.resource::<WorldSaveSession>().status(),
+        &WorldSaveStatus::Saved { generation: 2 }
+    );
+}

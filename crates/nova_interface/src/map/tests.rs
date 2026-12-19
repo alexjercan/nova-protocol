@@ -4538,3 +4538,175 @@ fn a_non_owned_pick_exports_no_id_entity_or_health() {
         assert!(!block.contains(&unseen), "{unseen} in {block}");
     }
 }
+
+/// Code minting tracks the live maximum per prefix rather than a cached
+/// high-water mark, preserves deterministic `EntityId` sort order and tie
+/// breaking, respects thawed codes, and handles held-job Objective and
+/// OwnShip Switch crossings identically to an uncached full scan.
+#[test]
+fn assign_map_contact_codes_preserves_live_max_ties_thaw_and_crossings() {
+    let mut world = World::new();
+    world.init_resource::<Chart>();
+    world.init_resource::<Jobs>();
+    world.init_resource::<Encounters>();
+    let player = world
+        .spawn((
+            SpaceshipRootMarker,
+            PlayerSpaceshipMarker,
+            EntityId::new("player"),
+            GlobalTransform::default(),
+        ))
+        .id();
+    let rock_b = world
+        .spawn((
+            EntityTypeName::new(ASTEROID_TYPE_NAME),
+            EntityId::new("rock_b"),
+            GlobalTransform::default(),
+        ))
+        .id();
+    let rock_a = world
+        .spawn((
+            EntityTypeName::new(ASTEROID_TYPE_NAME),
+            EntityId::new("rock_a"),
+            GlobalTransform::default(),
+        ))
+        .id();
+    let rock_c = world
+        .spawn((
+            EntityTypeName::new(ASTEROID_TYPE_NAME),
+            EntityId::new("rock_c"),
+            GlobalTransform::default(),
+        ))
+        .id();
+
+    let code = |world: &World, entity: Entity| {
+        world
+            .get::<MapContactCode>(entity)
+            .expect("contact code minted")
+            .0
+            .clone()
+    };
+
+    world.run_system_once(assign_map_contact_codes).unwrap();
+    assert_eq!(code(&world, player), "SELF");
+    assert_eq!(code(&world, rock_a), "AST-1");
+    assert_eq!(code(&world, rock_b), "AST-2");
+    assert_eq!(code(&world, rock_c), "AST-3");
+
+    // Despawning AST-3 lowers the live maximum to 2; a fresh rock takes AST-3
+    // (exact live-max semantics, not a monotonic high-water mark).
+    world.entity_mut(rock_c).despawn();
+    let rock_d = world
+        .spawn((
+            EntityTypeName::new(ASTEROID_TYPE_NAME),
+            EntityId::new("rock_d"),
+            GlobalTransform::default(),
+        ))
+        .id();
+    world.run_system_once(assign_map_contact_codes).unwrap();
+    assert_eq!(code(&world, rock_d), "AST-3");
+
+    // Thawing an asteroid that already carries AST-7 pushes the live max to 7,
+    // so a subsequent uncoded rock takes AST-8.
+    let thawed = world
+        .spawn((
+            EntityTypeName::new(ASTEROID_TYPE_NAME),
+            EntityId::new("rock_thawed"),
+            MapContactCode("AST-7".to_string()),
+            GlobalTransform::default(),
+        ))
+        .id();
+    // Steady-state pass with only already-coded bodies changes nothing.
+    world.run_system_once(assign_map_contact_codes).unwrap();
+    assert_eq!(code(&world, thawed), "AST-7");
+
+    let rock_after_thaw = world
+        .spawn((
+            EntityTypeName::new(ASTEROID_TYPE_NAME),
+            EntityId::new("rock_after_thaw"),
+            GlobalTransform::default(),
+        ))
+        .id();
+    world.run_system_once(assign_map_contact_codes).unwrap();
+    assert_eq!(code(&world, rock_after_thaw), "AST-8");
+
+    // Held-job Objective crossing: marking a generated body via Jobs recodes
+    // it to OBJ-1, and dropping the job recodes it back to the next AST index.
+    let job_rock_id = GeneratedBodyId::new(SectorCoord::ORIGIN, "job_rock", 0);
+    let poster_id = GeneratedBodyId::new(SectorCoord::ORIGIN, "poster_stn", 0);
+    let job_rock = world
+        .spawn((
+            EntityTypeName::new(ASTEROID_TYPE_NAME),
+            EntityId::new("rock_job"),
+            job_rock_id.clone(),
+            GlobalTransform::default(),
+        ))
+        .id();
+    world.run_system_once(assign_map_contact_codes).unwrap();
+    assert_eq!(code(&world, job_rock), "AST-9");
+
+    let job_id = JobId::slot(poster_id.clone(), 0, 0);
+    world.resource_mut::<Jobs>().accept(Job {
+        job_id: None,
+        item_ask_cr: 0,
+        target_sections: 0,
+        id: job_id.clone(),
+        kind: JobType::Salvage {
+            wreck: job_rock_id,
+            wreck_name: "Drifting rock".to_string(),
+            item: ItemDesignId::from("base/HullPlate"),
+            count: 1,
+        },
+        target: poster_id,
+        leg_m: 0,
+        threat: 0,
+        reward: JobReward::flat(100),
+    });
+    world.run_system_once(assign_map_contact_codes).unwrap();
+    assert_eq!(code(&world, job_rock), "OBJ-1");
+
+    world.resource_mut::<Jobs>().drop(&job_id);
+    world.run_system_once(assign_map_contact_codes).unwrap();
+    assert_eq!(code(&world, job_rock), "AST-9");
+
+    // Tie-breaking: equal sort keys preserve visit_classified order deterministically.
+    let tie_first = world
+        .spawn((
+            EntityTypeName::new(ASTEROID_TYPE_NAME),
+            EntityId::new("tied"),
+            GlobalTransform::default(),
+        ))
+        .id();
+    let tie_second = world
+        .spawn((
+            EntityTypeName::new(ASTEROID_TYPE_NAME),
+            EntityId::new("tied"),
+            GlobalTransform::default(),
+        ))
+        .id();
+    world.run_system_once(assign_map_contact_codes).unwrap();
+    assert_eq!(code(&world, tie_first), "AST-10");
+    assert_eq!(code(&world, tie_second), "AST-11");
+
+    // OwnShip Switch: taking a NEU-1 hull drops its NEU-1 from the live max,
+    // matching the original continue on OwnShip boundary crossings.
+    let taken = world
+        .spawn((
+            SpaceshipRootMarker,
+            Allegiance::Neutral,
+            EntityId::new("taken_hull"),
+            GlobalTransform::default(),
+        ))
+        .id();
+    world.run_system_once(assign_map_contact_codes).unwrap();
+    assert_eq!(code(&world, taken), "NEU-1");
+
+    world
+        .entity_mut(player)
+        .remove::<PlayerSpaceshipMarker>()
+        .insert(Allegiance::Neutral);
+    world.entity_mut(taken).insert(PlayerSpaceshipMarker);
+    world.run_system_once(assign_map_contact_codes).unwrap();
+    assert_eq!(code(&world, taken), "SELF");
+    assert_eq!(code(&world, player), "NEU-1");
+}

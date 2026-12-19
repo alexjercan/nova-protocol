@@ -535,6 +535,12 @@ pub(crate) fn request_world_save(
     }
 }
 
+/// Run condition: a save session is open and currently wants a snapshot at the
+/// end of this frame.
+pub(crate) fn save_wanted(session: Option<Res<WorldSaveSession>>) -> bool {
+    session.is_some_and(|session| session.wanted.is_some())
+}
+
 /// Take the snapshot of the wanted save at the end of this frame, and start
 /// its writer or keep it for the writer that runs.
 ///

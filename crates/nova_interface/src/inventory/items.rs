@@ -337,6 +337,18 @@ pub(crate) struct ItemsView {
     pub(crate) switch: Option<SwitchView>,
 }
 
+impl ItemsView {
+    /// Whether no part of the pane is cached as built.
+    fn is_empty(&self) -> bool {
+        self.body.is_none()
+            && self.head.is_none()
+            && self.own.is_none()
+            && self.partner.is_none()
+            && self.detail.is_none()
+            && self.switch.is_none()
+    }
+}
+
 /// Which table a section holds.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum TableSideType {
@@ -781,7 +793,9 @@ pub(crate) fn update_inventory_view(
     )>,
 ) {
     let Ok(head) = q_parts.p0().single() else {
-        runtime.view = ItemsView::default();
+        if !runtime.view.is_empty() {
+            runtime.view = ItemsView::default();
+        }
         return;
     };
     if runtime.view.body != Some(head) {

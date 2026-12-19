@@ -45,7 +45,7 @@ use nova_ui::{
 };
 use nova_world_base::prelude::find_rescue_station;
 
-use super::HullRuntime;
+use super::{HullRuntime, HullViewType};
 use crate::observe::{DistressView, VerbView};
 
 /// The Distress block, hidden unless the player ship is stranded or runs a
@@ -262,12 +262,87 @@ fn rescue_offer(world: &World, player: Entity) -> Option<RescueQuote> {
     .flatten()
 }
 
+/// Run condition: the Hull pane's Sections view is on screen (where the
+/// Distress block lives), or a `NO STATION` refusal is held and must clear
+/// when the offer ends.
+pub(crate) fn hull_rescue_active(runtime: Res<HullRuntime>) -> bool {
+    (runtime.active && runtime.view() == HullViewType::Sections) || runtime.rescue_refused.is_some()
+}
+
+/// Run condition: the HUD owns [`CallSosObjective`] and either an open-world
+/// session is active or the chip is still shown and must clear on exit.
+pub(crate) fn sos_objective_active(
+    session: Option<Res<OpenWorldSession>>,
+    sos: Option<Res<CallSosObjective>>,
+) -> bool {
+    sos.is_some_and(|sos| session.is_some() || sos.shown())
+}
+
+type SosPlayerQuery<'w, 's> = Query<
+    'w,
+    's,
+    (
+        Option<&'static ShipDesignSections>,
+        Option<&'static Children>,
+        Has<ShipRescueCall>,
+        Has<StationBerth>,
+        Has<DockedShip>,
+    ),
+    (With<SpaceshipRootMarker>, With<PlayerSpaceshipMarker>),
+>;
+
+type SosSectionQuery<'w, 's> = Query<
+    'w,
+    's,
+    (
+        Has<ThrusterSectionMarker>,
+        Has<ControllerSectionMarker>,
+        Has<DockingSectionMarker>,
+        Has<DockedPort>,
+    ),
+    (With<SectionMarker>, Without<SectionInactiveMarker>),
+>;
+
 /// Show the HUD's `CALL SOS` chip while the player ship has an SOS offer
-/// ([`rescue_offer`]), and hide it otherwise.
-pub(crate) fn show_call_sos_objective(world: &mut World) {
-    let shown = player_ship(world).is_some_and(|player| rescue_offer(world, player).is_some());
-    if world.resource::<CallSosObjective>().shown() != shown {
-        world.resource_mut::<CallSosObjective>().show(shown);
+/// ([`rescue_offer`]), and hide it otherwise. Runs without building the
+/// rebuild chain or rescue bill, matching [`rescue_offer`]'s availability rule.
+pub(crate) fn show_call_sos_objective(
+    session: Option<Res<OpenWorldSession>>,
+    q_player: SosPlayerQuery,
+    q_sections: SosSectionQuery,
+    mut sos: ResMut<CallSosObjective>,
+) {
+    let shown = session.is_some()
+        && q_player.iter().next().is_some_and(
+            |(design, children, has_call, has_berth, has_docked)| {
+                if has_call || has_berth || has_docked {
+                    return false;
+                }
+                let Some(design) = design else {
+                    return false;
+                };
+                let mut facts = StrandedFacts::default();
+                for child in children.into_iter().flatten() {
+                    if let Ok((thruster, computer, docking, docked)) = q_sections.get(*child) {
+                        facts.working_thruster |= thruster;
+                        facts.working_computer |= computer;
+                        facts.free_port |= docking && !docked;
+                        if facts.working_thruster && facts.working_computer && facts.free_port {
+                            return false;
+                        }
+                    }
+                }
+                if !facts.working_thruster {
+                    facts.driveless_design = design
+                        .0
+                        .iter()
+                        .all(|section| section.config.kind.class() != SectionClass::Thruster);
+                }
+                !stranded_reasons(facts).is_empty()
+            },
+        );
+    if sos.shown() != shown {
+        sos.show(shown);
     }
 }
 

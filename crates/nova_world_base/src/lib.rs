@@ -534,12 +534,13 @@ impl Plugin for NovaWorldBasePlugin {
             ),
         );
         // The snapshot is the end of the frame: it sees what this frame's
-        // writers left, before the frame is drawn.
+        // writers left, before the frame is drawn. Gated on a wanted request
+        // so idle frames do not hit this exclusive `Last` barrier.
         #[cfg(not(target_arch = "wasm32"))]
         app.add_systems(
             Last,
             save::snapshot_world
-                .run_if(resource_exists::<save::WorldSaveSession>)
+                .run_if(save::save_wanted)
                 .in_set(NovaWorldBaseSystems::Checkpoint),
         );
         // A Load puts avian's saved contacts back in its first physics step.
