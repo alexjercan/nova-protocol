@@ -524,6 +524,17 @@ pub fn representative_kinetic_damage(mass: f32, speed: f32) -> f32 {
     impact_damage(impulse, energy, 0.0)
 }
 
+/// How close the ray entries of a blocker and its target may be, in engine
+/// units, and still count as one shared entry surface for
+/// [`pressure_at_target`].
+///
+/// Two colliders that interpenetrate (a mated seam the hull lint exempts, or a
+/// sandbox overlap) can be entered at the same point. Their ray distances then
+/// differ only by float error, so the comparison needs a margin; 1e-3 is one
+/// centimetre against a ten-metre cell. Damage-local on purpose: it decides
+/// blast shielding, not authoring overlap.
+const BLAST_SHARED_ENTRY_TOLERANCE: f32 = 1.0e-3;
+
 /// Fraction of explosive pressure left after it destroys one structural layer.
 ///
 /// Explosive owns one global travel rule for now. Warhead composition can expose
@@ -536,6 +547,8 @@ const EXPLOSIVE_SECTION_TRANSMISSION: f32 = 0.65;
 /// Pressure follows the centre ray from the blast to every target, stops at the
 /// first ship section it cannot destroy, and retains
 /// [`EXPLOSIVE_SECTION_TRANSMISSION`] through each section it does destroy.
+/// A section that occupies the point where the ray enters the target is not in
+/// front of it and does not shield it.
 /// Cladding and fixtures can be shielded but never consume penetration.
 /// Pair the volume with a short `TempEntity`; its collision shell supplies the
 /// overlap set while the resolver applies all hits from one fixed tick against
@@ -623,20 +636,33 @@ fn collect_nova_blast_collision(
     });
 }
 
-/// World-space centre of one collider from Avian's current physics pose.
-fn collider_center(
+/// World-space centre, rotation and shape of one collider from Avian's
+/// current physics pose.
+fn collider_pose<'a>(
     collider: Entity,
-    q_collider: &Query<(&ColliderOf, &ColliderTransform)>,
+    q_collider: &'a Query<(&ColliderOf, &ColliderTransform, &Collider)>,
     q_body: &Query<(&Position, &Rotation), With<RigidBody>>,
-) -> Option<Vec3> {
-    let (collider_of, local) = q_collider.get(collider).ok()?;
+) -> Option<(Vec3, Quat, &'a Collider)> {
+    let (collider_of, local, shape) = q_collider.get(collider).ok()?;
     let (position, rotation) = q_body.get(collider_of.body).ok()?;
-    Some(position.0 + rotation.0 * local.translation)
+    Some((
+        position.0 + rotation.0 * local.translation,
+        rotation.0 * local.rotation,
+        shape,
+    ))
 }
 
 /// Pressure reaching one target through the live sections on its centre ray.
 /// Health is read-only: every call in the resolver sees the same pre-damage
 /// snapshot. The target need not itself be structural.
+///
+/// A live section shields the target unless BOTH hold: the ray enters it no
+/// earlier than it enters the target (within [`BLAST_SHARED_ENTRY_TOLERANCE`]),
+/// and it contains the point just past the target's entry. Only colliders that
+/// interpenetrate the target meet both. Either test alone also changes flush
+/// hulls: entry order alone drops a section the ray only grazes at the
+/// target's edge, and containment alone drops a section that lies in front of
+/// the target and also reaches into it.
 fn pressure_at_target(
     spatial: &SpatialQuery,
     blast_collider: Entity,
@@ -644,7 +670,7 @@ fn pressure_at_target(
     blast: NovaBlast,
     target: Entity,
     target_position: Vec3,
-    q_collider: &Query<(&ColliderOf, &ColliderTransform)>,
+    q_collider: &Query<(&ColliderOf, &ColliderTransform, &Collider)>,
     q_body: &Query<(&Position, &Rotation), With<RigidBody>>,
     q_section: &Query<(&Health, Has<HealthZeroMarker>), With<SectionMarker>>,
 ) -> f32 {
@@ -661,6 +687,13 @@ fn pressure_at_target(
             .total_cmp(&right.distance)
             .then_with(|| left.entity.to_bits().cmp(&right.entity.to_bits()))
     });
+    // A convex target is always on the ray to its own centre; a target the ray
+    // misses keeps every blocker up to its centre.
+    let target_entry = hits
+        .iter()
+        .find(|hit| hit.entity == target)
+        .map_or(distance, |hit| hit.distance);
+    let inside_target = blast_position + direction * (target_entry + BLAST_SHARED_ENTRY_TOLERANCE);
 
     let mut destroyed_layers = 0i32;
     let mut last = None;
@@ -675,9 +708,16 @@ fn pressure_at_target(
         if zero || health.current <= 0.0 {
             continue;
         }
-        let Some(blocker_position) = collider_center(hit.entity, q_collider, q_body) else {
+        let Some((blocker_position, blocker_rotation, blocker_shape)) =
+            collider_pose(hit.entity, q_collider, q_body)
+        else {
             continue;
         };
+        if hit.distance + BLAST_SHARED_ENTRY_TOLERANCE >= target_entry
+            && blocker_shape.contains_point(blocker_position, blocker_rotation, inside_target)
+        {
+            continue;
+        }
         let free_pressure = blast_falloff(
             blast_position.distance(blocker_position),
             blast.radius,
@@ -718,7 +758,7 @@ fn resolve_nova_blast_hits(
     mut pending: ResMut<PendingBlastHits>,
     spatial: SpatialQuery,
     q_blast: Query<(&Position, &NovaBlast)>,
-    q_collider: Query<(&ColliderOf, &ColliderTransform)>,
+    q_collider: Query<(&ColliderOf, &ColliderTransform, &Collider)>,
     q_body: Query<(&Position, &Rotation), With<RigidBody>>,
     q_section: Query<(&Health, Has<HealthZeroMarker>), With<SectionMarker>>,
 ) {
@@ -733,7 +773,7 @@ fn resolve_nova_blast_hits(
         let Ok((blast_position, blast)) = q_blast.get(hit.blast) else {
             continue;
         };
-        let Some(target_position) = collider_center(hit.target_collider, &q_collider, &q_body)
+        let Some((target_position, ..)) = collider_pose(hit.target_collider, &q_collider, &q_body)
         else {
             continue;
         };
