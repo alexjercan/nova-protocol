@@ -819,44 +819,8 @@ fn a_socket_without_an_id_fails_to_parse() {
 }
 
 #[test]
-fn item_crafting_complexity_and_research_ui_bands_derive_automatically() {
+fn research_advancement_derives_from_dag_depth() {
     let world = compile_base_and_frontier();
-    assert_eq!(world.item_complexity[&SlashId::new("base/iron_ore")], 0);
-    assert_eq!(world.item_complexity[&SlashId::new("base/carbon")], 0);
-    assert_eq!(world.item_complexity[&SlashId::new("base/iron_plate")], 1);
-    assert_eq!(world.item_complexity[&SlashId::new("base/steel")], 2);
-    assert_eq!(
-        world.item_complexity[&SlashId::new("base/thruster_nozzle")],
-        3
-    );
-    assert_eq!(
-        world.item_complexity[&SlashId::new("base/research_pack")],
-        3
-    );
-
-    // Band 1: metallurgy (max consumed complexity 1: iron_plate)
-    // Band 2: propulsion, drive_tuning, ion_drives (max consumed complexity 3: research_pack)
-    assert_eq!(world.research_bands.len(), 2);
-    assert_eq!(world.research_bands[0].band, 1);
-    assert_eq!(world.research_bands[0].item_complexity, 1);
-    assert_eq!(
-        world.research_bands[0].nodes,
-        vec![SlashId::new("base/metallurgy")]
-    );
-    assert_eq!(world.research_bands[1].band, 2);
-    assert_eq!(world.research_bands[1].item_complexity, 3);
-    // Within Band 2, propulsion (depth 1) precedes depth-2 nodes drive_tuning & ion_drives.
-    assert_eq!(
-        world.research_bands[1].nodes[0],
-        SlashId::new("base/propulsion")
-    );
-    assert_eq!(world.research_depth[&SlashId::new("base/metallurgy")], 0);
-    assert_eq!(world.research_depth[&SlashId::new("base/propulsion")], 1);
-    assert_eq!(world.research_depth[&SlashId::new("base/drive_tuning")], 2);
-    assert_eq!(
-        world.research_depth[&SlashId::new("frontier/ion_drives")],
-        2
-    );
 
     // Normalized DAG advancement in [0.0, 1.0]
     assert_eq!(
@@ -871,107 +835,110 @@ fn item_crafting_complexity_and_research_ui_bands_derive_automatically() {
         world.research_advancement[&SlashId::new("base/drive_tuning")],
         1.0
     );
+    assert_eq!(
+        world.research_advancement[&SlashId::new("frontier/ion_drives")],
+        1.0
+    );
 }
 
 #[test]
-fn recipe_locks_infer_from_unlock_effects_with_any_or_semantics() {
+fn item_recipes_require_strictly_positive_duration_while_section_recipes_forbid_it() {
     let world = compile_base_and_frontier();
-    let iron_plate = SlashId::new("base/iron_plate");
-    let assemble_hull = SlashId::new("base/assemble_hull");
-    let steel = SlashId::new("base/steel");
-    let nozzle = SlashId::new("base/thruster_nozzle");
+    assert!(world.recipes[&SlashId::new("base/assemble_hull")]
+        .duration_secs
+        .is_none());
+    assert_eq!(
+        world.recipes[&SlashId::new("base/iron_plate")].duration_secs,
+        Some(6.0)
+    );
 
-    // Unlocked at New Game when nothing targets them.
-    assert!(!world.is_recipe_locked_at_start(&iron_plate));
-    assert!(!world.is_recipe_locked_at_start(&assemble_hull));
-    assert!(world.recipes[&assemble_hull].duration_secs.is_none());
-    assert_eq!(world.recipes[&iron_plate].duration_secs, Some(6.0));
+    let compile = |recipe_block: &str| {
+        let src = format!(
+            r#"
+mod "base"
+item base/ore {{
+  name = "Ore"
+  description = "Raw ore"
+  category = material
+  mass_g = 100
+  target_price_cr = 10
+}}
+item base/plate {{
+  name = "Plate"
+  description = "Plate"
+  category = material
+  mass_g = 100
+  target_price_cr = 20
+}}
+section base/hull {{
+  name = "Hull"
+  description = "Hull"
+  integrity = 100
+  density = 1.0
+  collider = cuboid(1, 1, 1)
+  link_points = all_six_faces()
+  kind = hull()
+}}
+{recipe_block}
+"#
+        );
+        compile_world(&[ModPackage {
+            id: "base".to_string(),
+            namespace: "base".to_string(),
+            dependencies: vec![],
+            external: Vec::new(),
+            files: parse_files(&[src.as_str()]),
+        }])
+    };
 
-    // Locked when targeted by one or more unlock_recipe effects.
-    assert!(world.is_recipe_locked_at_start(&steel));
-    assert!(world.is_recipe_locked_at_start(&nozzle));
+    // Positive item recipe duration compiles.
+    compile(
+        r#"recipe base/make_plate { inputs { base/ore = 1 }, outputs { item base/plate = 1 }, duration = 0.5s }"#,
+    )
+    .expect("positive item recipe duration compiles");
 
-    let empty = BTreeSet::new();
-    assert!(!world.is_recipe_unlocked(&nozzle, &empty));
-
-    // Either base/propulsion OR frontier/ion_drives unlocks base/thruster_nozzle.
-    let mut only_frontier = BTreeSet::new();
-    only_frontier.insert(UnlockerSource::Research(SlashId::new(
-        "frontier/ion_drives",
-    )));
-    assert!(world.is_recipe_unlocked(&nozzle, &only_frontier));
-
-    let mut only_propulsion = BTreeSet::new();
-    only_propulsion.insert(UnlockerSource::Research(SlashId::new("base/propulsion")));
-    assert!(world.is_recipe_unlocked(&nozzle, &only_propulsion));
-}
-
-#[test]
-fn research_parallel_duration_and_repeat_scale_evaluate_accurately() {
-    let world = compile_base_and_frontier();
-    // base/propulsion: 12 x research_pack @ 20s = 240s.
-    let prop_dur = world
-        .research_parallel_duration_secs(&SlashId::new("base/propulsion"), 0)
-        .expect("propulsion duration");
-    assert_eq!(prop_dur, 240.0);
-
-    // frontier/ion_drives: max(10 * 20s = 200s, 4 * 30s = 120s) = 200s.
-    let ion_dur = world
-        .research_parallel_duration_secs(&SlashId::new("frontier/ion_drives"), 0)
-        .expect("ion drives duration");
-    assert_eq!(ion_dur, 200.0);
-
-    // base/drive_tuning: 10 * (1.0 + 0.5 * level) => 10, 15, 20, 25.
-    let expected = [10u64, 15, 20, 25];
-    for (level, want) in expected.into_iter().enumerate() {
-        let lines = world
-            .research_cost_at_level(&SlashId::new("base/drive_tuning"), level as u64)
-            .expect("repeat cost");
-        assert_eq!(lines[0].1, want, "level {level} pack count");
+    // Zero or omitted item recipe duration is rejected with invalid_duration.
+    for (label, block) in [
+        (
+            "zero duration",
+            r#"recipe base/make_plate { inputs { base/ore = 1 }, outputs { item base/plate = 1 }, duration = 0s }"#,
+        ),
+        (
+            "omitted duration",
+            r#"recipe base/make_plate { inputs { base/ore = 1 }, outputs { item base/plate = 1 } }"#,
+        ),
+    ] {
+        let errs = compile(block).expect_err(label);
+        assert!(
+            errs.iter().any(|e| e.code == "invalid_duration"),
+            "{label}: expected invalid_duration, got {errs:?}"
+        );
     }
+
+    // Section recipe rules are unchanged: untimed compiles, timed fails with timed_section_recipe.
+    compile(
+        r#"recipe base/assemble_hull { inputs { base/plate = 1 }, outputs { section base/hull = 1 } }"#,
+    )
+    .expect("untimed section recipe compiles");
+
+    let errs = compile(
+        r#"recipe base/assemble_hull { inputs { base/plate = 1 }, outputs { section base/hull = 1 }, duration = 0s }"#,
+    )
+    .expect_err("timed section recipe must fail");
+    assert!(
+        errs.iter().any(|e| e.code == "timed_section_recipe"),
+        "expected timed_section_recipe, got {errs:?}"
+    );
 }
 
 #[test]
-fn hull_repair_resolves_exact_before_namespace_before_wildcard() {
-    let world = compile_base_and_frontier();
-
-    let base_hull = world
-        .resolve_hull_repair(&SlashId::new("base/hull"))
-        .expect("wildcard match");
-    assert_eq!(base_hull.target, IdPattern::Any);
-    assert_eq!(base_hull.item, SlashId::new("base/iron_plate"));
-
-    let frontier_other = world
-        .resolve_hull_repair(&SlashId::new("frontier/some_hull"))
-        .expect("namespace match");
-    assert_eq!(
-        frontier_other.target,
-        IdPattern::Namespace("frontier".to_string())
-    );
-    assert_eq!(frontier_other.item, SlashId::new("base/steel"));
-
-    let ion_thruster = world
-        .resolve_hull_repair(&SlashId::new("frontier/ion_thruster"))
-        .expect("exact match");
-    assert_eq!(
-        ion_thruster.target,
-        IdPattern::Exact(SlashId::new("frontier/ion_thruster"))
-    );
-    assert_eq!(ion_thruster.item, SlashId::new("frontier/ion_core"));
-}
-
-#[test]
-fn usable_items_derive_from_global_on_item_used_and_cargo_adv_scales() {
+fn usable_items_derive_from_global_on_item_used() {
     let world = compile_base_and_frontier();
     assert!(world
         .item_uses
         .contains_key(&SlashId::new("base/repair_kit")));
     assert!(!world.item_uses.contains_key(&SlashId::new("base/iron_ore")));
     assert!(!world.item_uses.contains_key(&SlashId::new("base/steel")));
-
-    assert_eq!(world.cargo_adv_multipliers(0.0).unwrap(), (1.0, 1.0));
-    assert_eq!(world.cargo_adv_multipliers(0.5).unwrap(), (2.5, 1.5));
-    assert_eq!(world.cargo_adv_multipliers(1.0).unwrap(), (4.0, 2.0));
 }
 
 #[test]
@@ -1092,30 +1059,22 @@ on OnAsteroidMined {
 }
 
 #[test]
-fn scarcity_pricing_and_bulk_trades_prevent_arbitrage() {
+fn scarcity_pricing_quotes_stay_bounded_with_bid_below_ask() {
     let world = compile_base_and_frontier();
     let plate = SlashId::new("base/iron_plate");
+    let anchor = world.anchor_prices[&plate];
 
-    let eq = world.quote_station_price(&plate, 30.0, 30.0).unwrap();
+    let eq = quote_price_with_consts(anchor, 30.0, 30.0, &world.pricing);
     assert_eq!(eq.anchor_cr, 39);
     assert!((eq.multiplier - 1.0).abs() < 1e-9);
     assert!(eq.ask_cr > eq.bid_cr);
 
-    let scarce = world.quote_station_price(&plate, 0.0, 30.0).unwrap();
-    let surplus = world.quote_station_price(&plate, 120.0, 30.0).unwrap();
+    let scarce = quote_price_with_consts(anchor, 0.0, 30.0, &world.pricing);
+    let surplus = quote_price_with_consts(anchor, 120.0, 30.0, &world.pricing);
     assert!(scarce.ask_cr > eq.ask_cr);
     assert!(surplus.ask_cr < eq.ask_cr);
     assert!(scarce.multiplier <= 2.5 + 1e-9);
     assert!(surplus.multiplier >= 0.4 - 1e-9);
-
-    // Buying 10 units starting at q=30, then selling 10 units starting at q=20,
-    // must strictly lose money (no buy-low / sell-high arbitrage loop).
-    let buy_cost = world.quote_bulk_buy(&plate, 30, 30.0, 10).unwrap();
-    let sell_back = world.quote_bulk_sell(&plate, 20, 30.0, 10).unwrap();
-    assert!(
-        sell_back < buy_cost,
-        "round-trip bulk sell ({sell_back}) must be strictly less than bulk buy ({buy_cost})"
-    );
 }
 
 fn widget(header: &str, name: &str) -> String {

@@ -2,7 +2,7 @@
 
 use std::{collections::BTreeMap, fmt};
 
-use crate::ast::{BinaryOp, Expr, SlashId};
+use crate::ast::{BinaryOp, Expr};
 
 /// Typed value produced or bound when evaluating general `.nova` filter expressions.
 #[derive(Clone, Debug, PartialEq)]
@@ -20,8 +20,6 @@ pub enum ExprValue {
 pub enum EvalError {
     /// Expression referenced an unbound variable.
     UnknownVar(String),
-    /// A reward query named a job absent from the compiled world.
-    UnknownJob(SlashId),
     /// Expression invoked an unknown built-in function.
     UnknownFunction(String),
     /// Built-in function received the wrong number of arguments.
@@ -43,7 +41,6 @@ impl fmt::Display for EvalError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             EvalError::UnknownVar(v) => write!(f, "unknown formula variable `{v}`"),
-            EvalError::UnknownJob(id) => write!(f, "unknown job `{id}`"),
             EvalError::UnknownFunction(name) => write!(f, "unknown formula function `{name}`"),
             EvalError::WrongArity {
                 name,

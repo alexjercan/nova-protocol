@@ -17,11 +17,7 @@ use nova_lang::{
         CallArgValue, CallExpr, CargoConsts, CargoDecl, HullRepairDecl, IdPattern, SalvageConsts,
         SlashId,
     },
-    compile::{
-        global_handler_runner, CompiledWorld, GlobalHandlerRunnerType, PriceQuote, ResearchBand,
-        UnlockerSource,
-    },
-    expr::{eval_expr, EvalError},
+    compile::{global_handler_runner, CompiledWorld, GlobalHandlerRunnerType},
 };
 
 use crate::inventory::ItemDesignId;
@@ -215,23 +211,6 @@ impl GameNovaWorld {
         })
     }
 
-    /// Evaluates a job's credit reward, clamps it to zero and rounds to credits.
-    ///
-    /// # Errors
-    /// Returns an error for an unknown job, an invalid formula or missing bindings.
-    pub fn eval_job_reward(
-        &self,
-        job_id: &SlashId,
-        vars: &BTreeMap<&str, f64>,
-    ) -> Result<u64, EvalError> {
-        let job = self
-            .0
-            .jobs
-            .get(job_id)
-            .ok_or_else(|| EvalError::UnknownJob(job_id.clone()))?;
-        Ok(eval_expr(&job.reward_cr, vars)?.max(0.0).round() as u64)
-    }
-
     /// The effective repair rule that makes `item` usable from Inventory.
     pub fn item_use(&self, item: &ItemDesignId) -> Option<&nova_lang::compile::RepairOnUse> {
         self.0.item_uses.get(item.as_str())
@@ -240,85 +219,6 @@ impl GameNovaWorld {
     /// The rules used by Load to validate a frozen effect before thaw.
     pub fn item_use_rules(&self) -> &nova_lang::compile::ItemUseRules {
         &self.0.item_uses
-    }
-
-    /// Returns true if `recipe_id` is locked at New Game (at least one unlocker targets it).
-    pub fn is_recipe_locked_at_start(&self, recipe_id: &SlashId) -> bool {
-        self.0.is_recipe_locked_at_start(recipe_id)
-    }
-
-    /// Returns true if `recipe_id` is unlocked given `completed` unlockers (`any` / OR rule).
-    pub fn is_recipe_unlocked(
-        &self,
-        recipe_id: &SlashId,
-        completed: &BTreeSet<UnlockerSource>,
-    ) -> bool {
-        self.0.is_recipe_unlocked(recipe_id, completed)
-    }
-
-    /// Resolves the most specific `hull_repair` rule for `section_id` (`exact > mod/* > *`).
-    pub fn resolve_hull_repair(&self, section_id: &SlashId) -> Option<&HullRepairDecl> {
-        self.0.resolve_hull_repair(section_id)
-    }
-
-    /// Returns the derived visual bands for the Research UI, ordered from lowest to highest complexity.
-    pub fn research_bands(&self) -> &[ResearchBand] {
-        &self.0.research_bands
-    }
-
-    /// Computes required units for a repeating (or non-repeating) research node at 0-based `level`.
-    pub fn research_cost_at_level(
-        &self,
-        node_id: &SlashId,
-        level: u64,
-    ) -> Result<Vec<(SlashId, u64, f64)>, EvalError> {
-        self.0.research_cost_at_level(node_id, level)
-    }
-
-    /// Computes total parallel wall-clock duration for a research node at `level` when fully supplied.
-    pub fn research_parallel_duration_secs(
-        &self,
-        node_id: &SlashId,
-        level: u64,
-    ) -> Result<f64, EvalError> {
-        self.0.research_parallel_duration_secs(node_id, level)
-    }
-
-    /// Evaluates the credit and item quantity advancement multipliers at `adv` (`0.0..=1.0`).
-    pub fn cargo_adv_multipliers(&self, adv: f64) -> Result<(f64, f64), EvalError> {
-        self.0.cargo_adv_multipliers(adv)
-    }
-
-    /// Computes a single-unit station price quote for `item_id` at live stock `q` and target `target`.
-    pub fn quote_station_price(
-        &self,
-        item_id: &SlashId,
-        q: f64,
-        target: f64,
-    ) -> Option<PriceQuote> {
-        self.0.quote_station_price(item_id, q, target)
-    }
-
-    /// Computes total credits paid by a player buying `count` units from a station starting at stock `q_start`.
-    pub fn quote_bulk_buy(
-        &self,
-        item_id: &SlashId,
-        q_start: u64,
-        target: f64,
-        count: u64,
-    ) -> Option<u64> {
-        self.0.quote_bulk_buy(item_id, q_start, target, count)
-    }
-
-    /// Computes total credits received by a player selling `count` units to a station starting at stock `q_start`.
-    pub fn quote_bulk_sell(
-        &self,
-        item_id: &SlashId,
-        q_start: u64,
-        target: f64,
-        count: u64,
-    ) -> Option<u64> {
-        self.0.quote_bulk_sell(item_id, q_start, target, count)
     }
 }
 

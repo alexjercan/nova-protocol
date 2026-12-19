@@ -5,11 +5,7 @@ use std::{
     fmt,
 };
 
-use crate::{
-    ast::*,
-    expr::{eval_expr, EvalError},
-    lexer::Span,
-};
+use crate::{ast::*, expr::eval_expr, lexer::Span};
 
 /// A single mod package consisting of its mod ID, declared dependencies, and parsed `.nova` files.
 #[derive(Clone, Debug)]
@@ -93,26 +89,13 @@ pub struct ExternalDeclaration {
     pub id: String,
 }
 
-/// Source that unlocks a recipe via `unlock_recipe(<recipe>)`.
+/// Source that unlocks a recipe via `unlock_recipe(<recipe>)`, used during
+/// compilation to detect self-locked research deadlocks.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub enum UnlockerSource {
-    /// Research node ID.
+enum UnlockerSource {
     Research(SlashId),
-    /// Scenario ID.
     Scenario(SlashId),
-    /// Start role grant ID.
     StartRole(SlashId),
-}
-
-/// One visual band derived automatically for the Research UI from item crafting complexity.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ResearchBand {
-    /// 1-based visual band number (Band 1, Band 2, ...).
-    pub band: usize,
-    /// Maximum item crafting complexity consumed by nodes in this band.
-    pub item_complexity: usize,
-    /// Research node IDs in this band, ordered by topological `needs` DAG depth then ID.
-    pub nodes: Vec<SlashId>,
 }
 
 /// A unit price quote at a station for one item at current stock `q` and baseline `target`.
@@ -244,16 +227,8 @@ pub struct CompiledWorld {
     pub scenarios: BTreeMap<SlashId, ScenarioDecl>,
 
     // ---- Derived read-only indexes ----
-    /// Recipes unlocked by at least one source (`unlock_recipe`). Empty => open at start.
-    pub lock_index: BTreeMap<SlashId, BTreeSet<UnlockerSource>>,
-    /// Derived crafting complexity per item (`0` = raw, `1 + max(input)` = crafted).
-    pub item_complexity: BTreeMap<SlashId, usize>,
-    /// Topological `needs` depth per research node (`0` = root).
-    pub research_depth: BTreeMap<SlashId, usize>,
     /// Normalized civilization advancement threshold (`0.0..=1.0`) per research node.
     pub research_advancement: BTreeMap<SlashId, f64>,
-    /// Derived visual bands for the Research UI, ordered from lowest to highest complexity.
-    pub research_bands: Vec<ResearchBand>,
     /// Resolved equilibrium anchor price of every item (explicit `target_price_cr` or unambiguous single-recipe derivation).
     pub anchor_prices: BTreeMap<SlashId, u64>,
     /// Repairs that make their items usable from Inventory.
@@ -269,133 +244,6 @@ impl CompiledWorld {
     /// Source of the global handler at this index in [`Self::global_events`].
     pub fn global_event_source(&self, index: usize) -> &DeclarationSource {
         &self.global_event_sources[index]
-    }
-
-    /// Returns true if `recipe_id` is locked at New Game (at least one unlocker targets it).
-    pub fn is_recipe_locked_at_start(&self, recipe_id: &SlashId) -> bool {
-        self.lock_index
-            .get(recipe_id)
-            .is_some_and(|u| !u.is_empty())
-    }
-
-    /// Returns true if `recipe_id` is unlocked given `completed` unlockers (`any` / OR rule).
-    pub fn is_recipe_unlocked(
-        &self,
-        recipe_id: &SlashId,
-        completed: &BTreeSet<UnlockerSource>,
-    ) -> bool {
-        match self.lock_index.get(recipe_id) {
-            None => true,
-            Some(unlockers) if unlockers.is_empty() => true,
-            Some(unlockers) => unlockers.iter().any(|src| completed.contains(src)),
-        }
-    }
-
-    /// Resolves the most specific `hull_repair` rule for `section_id` (`exact > mod/* > *`).
-    pub fn resolve_hull_repair(&self, section_id: &SlashId) -> Option<&HullRepairDecl> {
-        self.hull_repairs
-            .values()
-            .filter(|rule| rule.target.matches(section_id))
-            .max_by_key(|rule| rule.target.specificity())
-    }
-
-    /// Computes required units for a repeating (or non-repeating) research node at 0-based `level`.
-    pub fn research_cost_at_level(
-        &self,
-        node_id: &SlashId,
-        level: u64,
-    ) -> Result<Vec<(SlashId, u64, f64)>, EvalError> {
-        let node = &self.research[node_id];
-        let scale = if node.repeats {
-            if let Some(formula) = &node.repeat_scale {
-                let mut vars = BTreeMap::new();
-                vars.insert("level", level as f64);
-                eval_expr(formula, &vars)?
-            } else {
-                1.0
-            }
-        } else {
-            1.0
-        };
-        Ok(node
-            .cost
-            .iter()
-            .map(|line| {
-                let qty = ((line.count as f64) * scale).ceil().max(1.0) as u64;
-                (line.item.clone(), qty, line.duration_secs)
-            })
-            .collect())
-    }
-
-    /// Computes total parallel wall-clock duration for a research node at `level` when fully supplied.
-    pub fn research_parallel_duration_secs(
-        &self,
-        node_id: &SlashId,
-        level: u64,
-    ) -> Result<f64, EvalError> {
-        let lines = self.research_cost_at_level(node_id, level)?;
-        Ok(lines
-            .into_iter()
-            .map(|(_, qty, dur)| (qty as f64) * dur)
-            .fold(0.0_f64, f64::max))
-    }
-
-    /// Evaluates the credit and item quantity advancement multipliers at `adv` (`0.0..=1.0`).
-    pub fn cargo_adv_multipliers(&self, adv: f64) -> Result<(f64, f64), EvalError> {
-        let mut vars = BTreeMap::new();
-        vars.insert("adv", adv.clamp(0.0, 1.0));
-        let cr_scale = eval_expr(&self.cargo_consts.credits_adv_scale, &vars)?;
-        let qty_scale = eval_expr(&self.cargo_consts.item_qty_adv_scale, &vars)?;
-        Ok((cr_scale.max(0.0), qty_scale.max(0.0)))
-    }
-
-    /// Computes a single-unit station price quote for `item_id` at live stock `q` and target `target`.
-    pub fn quote_station_price(
-        &self,
-        item_id: &SlashId,
-        q: f64,
-        target: f64,
-    ) -> Option<PriceQuote> {
-        let anchor = *self.anchor_prices.get(item_id)?;
-        Some(quote_price_with_consts(anchor, q, target, &self.pricing))
-    }
-
-    /// Computes total credits paid by a player buying `count` units from a station starting at stock `q_start`.
-    /// Steps `q` downward unit-by-unit along the scarcity curve.
-    pub fn quote_bulk_buy(
-        &self,
-        item_id: &SlashId,
-        q_start: u64,
-        target: f64,
-        count: u64,
-    ) -> Option<u64> {
-        let anchor = *self.anchor_prices.get(item_id)?;
-        let mut total = 0u64;
-        for step in 0..count {
-            let q = q_start.saturating_sub(step) as f64;
-            total = total
-                .saturating_add(quote_price_with_consts(anchor, q, target, &self.pricing).ask_cr);
-        }
-        Some(total)
-    }
-
-    /// Computes total credits received by a player selling `count` units to a station starting at stock `q_start`.
-    /// Steps `q` upward unit-by-unit along the scarcity curve.
-    pub fn quote_bulk_sell(
-        &self,
-        item_id: &SlashId,
-        q_start: u64,
-        target: f64,
-        count: u64,
-    ) -> Option<u64> {
-        let anchor = *self.anchor_prices.get(item_id)?;
-        let mut total = 0u64;
-        for step in 0..count {
-            let q = q_start.saturating_add(step) as f64;
-            total = total
-                .saturating_add(quote_price_with_consts(anchor, q, target, &self.pricing).bid_cr);
-        }
-        Some(total)
     }
 }
 
@@ -924,13 +772,37 @@ pub fn compile_world(packages: &[ModPackage]) -> Result<CompiledWorld, Vec<Compi
                 format!("recipe `{}` must declare at least one output", recipe.id),
             ));
         }
-        if let Some(dur) = recipe.duration_secs {
-            if !dur.is_finite() || dur < 0.0 {
+        let has_item = recipe
+            .outputs
+            .iter()
+            .any(|out| out.kind == RecipeOutputKind::Item);
+        let has_section = recipe
+            .outputs
+            .iter()
+            .any(|out| out.kind == RecipeOutputKind::Section);
+        match recipe.duration_secs {
+            Some(dur) if !has_section => {
+                let runtime = dur as f32;
+                if !runtime.is_finite() || runtime <= 0.0 {
+                    errors.push(CompileError::new(
+                        "invalid_duration",
+                        format!(
+                            "recipe `{}` duration must be finite and > 0s in the engine",
+                            recipe.id
+                        ),
+                    ));
+                }
+            }
+            None if has_item => {
                 errors.push(CompileError::new(
                     "invalid_duration",
-                    format!("recipe `{}` duration must be finite and >= 0s", recipe.id),
+                    format!(
+                        "item recipe `{}` requires a finite, positive duration",
+                        recipe.id
+                    ),
                 ));
             }
+            _ => {}
         }
         for (in_id, qty) in &recipe.inputs {
             if *qty == 0 {
@@ -1434,11 +1306,7 @@ pub fn compile_world(packages: &[ModPackage]) -> Result<CompiledWorld, Vec<Compi
         locate_errors(&mut errors[start..], source("encounter", enc.id.as_str()));
     }
 
-    // ---- 10. Compute Item Crafting Complexity & Research UI Bands ----
-    let item_complexity = compute_item_complexity(&items, &recipes);
-    let research_bands = compute_research_bands(&research, &item_complexity, &research_depth);
-
-    // ---- 11. Derive Anchor Prices & Require One for Every Item ----
+    // ---- 10. Derive Anchor Prices & Require One for Every Item ----
     // Every quote, stock value, job reward and recipe value rule reads an
     // item's anchor, so an item that resolves none is refused here.
     let anchor_prices = compute_anchor_prices(&items, &recipes, &pricing);
@@ -1602,11 +1470,7 @@ pub fn compile_world(packages: &[ModPackage]) -> Result<CompiledWorld, Vec<Compi
         start_roles,
         encounters,
         scenarios,
-        lock_index,
-        item_complexity,
-        research_depth,
         research_advancement,
-        research_bands,
         anchor_prices,
         item_uses,
     })
@@ -2447,105 +2311,6 @@ fn compute_research_depths(
         dfs(id, research, &mut state, &mut depths, sources, errors);
     }
     depths
-}
-
-fn compute_item_complexity(
-    items: &BTreeMap<SlashId, ItemDecl>,
-    recipes: &BTreeMap<SlashId, RecipeDecl>,
-) -> BTreeMap<SlashId, usize> {
-    // Group recipes producing each item.
-    let mut producers: BTreeMap<&SlashId, Vec<&RecipeDecl>> = BTreeMap::new();
-    for recipe in recipes.values() {
-        for out in &recipe.outputs {
-            if out.kind == RecipeOutputKind::Item {
-                producers.entry(&out.id).or_default().push(recipe);
-            }
-        }
-    }
-
-    // Fixed-point relaxation (safe even if recycling cycles exist): raw items = 0.
-    let mut comp: BTreeMap<SlashId, Option<usize>> = items
-        .keys()
-        .map(|id| {
-            let init = if producers.contains_key(id) {
-                None
-            } else {
-                Some(0)
-            };
-            (id.clone(), init)
-        })
-        .collect();
-
-    for _ in 0..=items.len() {
-        let mut changed = false;
-        for id in items.keys() {
-            if let Some(recs) = producers.get(id) {
-                let mut best: Option<usize> = comp[id];
-                for r in recs {
-                    let mut all_known = true;
-                    let mut max_in = 0usize;
-                    for (in_id, _) in &r.inputs {
-                        if let Some(Some(c)) = comp.get(in_id) {
-                            max_in = max_in.max(*c);
-                        } else {
-                            all_known = false;
-                            break;
-                        }
-                    }
-                    if all_known {
-                        let cand = max_in + 1;
-                        if best.is_none_or(|b| cand < b) {
-                            best = Some(cand);
-                        }
-                    }
-                }
-                if best != comp[id] {
-                    comp.insert(id.clone(), best);
-                    changed = true;
-                }
-            }
-        }
-        if !changed {
-            break;
-        }
-    }
-
-    comp.into_iter()
-        .map(|(id, c)| (id, c.unwrap_or(0)))
-        .collect()
-}
-
-fn compute_research_bands(
-    research: &BTreeMap<SlashId, ResearchDecl>,
-    item_complexity: &BTreeMap<SlashId, usize>,
-    research_depth: &BTreeMap<SlashId, usize>,
-) -> Vec<ResearchBand> {
-    let mut grouped: BTreeMap<usize, Vec<SlashId>> = BTreeMap::new();
-    for node in research.values() {
-        let max_c = node
-            .cost
-            .iter()
-            .filter_map(|line| item_complexity.get(&line.item).copied())
-            .max()
-            .unwrap_or(0);
-        grouped.entry(max_c).or_default().push(node.id.clone());
-    }
-    grouped
-        .into_iter()
-        .enumerate()
-        .map(|(idx, (item_complexity, mut nodes))| {
-            nodes.sort_by(|a, b| {
-                let da = research_depth.get(a).copied().unwrap_or(0);
-                let db = research_depth.get(b).copied().unwrap_or(0);
-                da.cmp(&db).then_with(|| a.cmp(b))
-            });
-            ResearchBand {
-                band: idx + 1,
-                item_complexity,
-                nodes,
-            }
-        })
-        .collect()
 }
 
 fn compute_anchor_prices(

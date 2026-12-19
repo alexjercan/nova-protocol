@@ -2455,6 +2455,16 @@ recipe works/plate { inputs { ore/raw = 2 }, outputs { item works/plate = 1 }, d
             bundles[0].file_of("recipe", "works/plate"),
             Some("content.nova")
         );
+        let zero_duration = valid.replace("duration = 1s", "duration = 0s");
+        let (_, issues) = check(&zero_duration);
+        assert!(
+            issues
+                .iter()
+                .any(|(_, _, issue)| issue.severity == super::LintSeverity::Error
+                    && issue.scenario == "content.nova"
+                    && issue.message.contains("ERR[invalid_duration]")),
+            "zero item recipe duration must fail lint: {issues:?}"
+        );
         let (_, issues) = check(
             r#"station works/bad {
   name = "Bad", sections = [{ id = "drive", section = ore/drive, pos = (0, 0, 0) }]

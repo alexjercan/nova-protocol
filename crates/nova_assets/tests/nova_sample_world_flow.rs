@@ -13,7 +13,6 @@ use nova_gameplay::{
     market::{price, quote_bulk_buy_cr, quote_bulk_sell_cr},
     prelude::*,
 };
-use nova_lang::prelude::SlashId;
 use nova_scenario::prelude::*;
 use nova_ship::prelude::*;
 
@@ -368,7 +367,6 @@ fn a_pure_nova_world_supplies_live_player_flow_planners() {
     }
     let steel = recipes.get(&"base/steel".into()).unwrap();
     let nozzle = "base/thruster_nozzle".into();
-    assert!(nova.is_recipe_locked_at_start(&SlashId::new("base/steel")));
     let initial = ship_recipes(recipes, research, &BTreeSet::new());
     assert!(!initial.contains(&steel.id) && !initial.contains(&nozzle));
     let known = ship_recipes(
@@ -520,10 +518,5 @@ fn a_pure_nova_world_supplies_live_player_flow_planners() {
     assert_eq!(
         delivery.reward(&facts).unwrap(),
         (17.0 * ask * 1.35).round() as u32
-    );
-    assert_eq!(
-        nova.eval_job_reward(&SlashId::new("base/ore_delivery"), &facts)
-            .unwrap(),
-        u64::from(delivery.reward(&facts).unwrap())
     );
 }

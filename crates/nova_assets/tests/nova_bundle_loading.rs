@@ -2,7 +2,7 @@
 //! real `AssetServer` (`CatalogLoader` -> `BundleAssetLoader` ->
 //! `NovaAssetLoader`) and `nova_assets`'s production `register_bundles` merge.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 use bevy::prelude::*;
 use nova_assets::prelude::*;
@@ -13,7 +13,7 @@ use nova_gameplay::prelude::{
     GameRecipes, GameResearchTree, ItemDesignId, Job, JobId, JobReward, JobType, RecipeOutput,
     RepairOnUse, ResearchCostLine, ResearchEffectType, ResearchStatType, TraderMarket,
 };
-use nova_lang::prelude::{SlashId, UnlockerSource};
+use nova_lang::prelude::SlashId;
 use nova_scenario::prelude::{
     goal_progress, resolve_ship_design, ContentIssues, EventActionConfig, EventConfig,
     GameScenarios, GameShipDesigns, GameStartRoles, GameStationDesigns, GoalFacts,
@@ -299,6 +299,77 @@ fn a_timed_section_recipe_refuses_its_mod() {
 }
 
 #[test]
+fn a_zero_or_missing_item_recipe_duration_refuses_its_mod_while_positive_loads() {
+    let alloy_item = r#"
+item frontier/alloy_bar {
+  name = "Alloy Bar"
+  description = "Bar"
+  category = material
+  mass_g = 200
+  target_price_cr = 10
+}
+"#;
+    for (label, recipe_block) in [
+        (
+            "zero duration",
+            r#"recipe frontier/alloy_bar {
+  inputs { base/iron_ore = 2 }
+  outputs { item frontier/alloy_bar = 1 }
+  duration = 0s
+}"#,
+        ),
+        (
+            "missing duration",
+            r#"recipe frontier/alloy_bar {
+  inputs { base/iron_ore = 2 }
+  outputs { item frontier/alloy_bar = 1 }
+}"#,
+        ),
+    ] {
+        let tmp = TempDir::new().expect("create temp asset dir");
+        write_base_and_frontier(tmp.path());
+        let path = "mods/frontier/frontier.nova";
+        let authored = std::fs::read_to_string(tmp.path().join(path)).unwrap();
+        write_asset(
+            tmp.path(),
+            path,
+            &format!("{authored}\n{alloy_item}\n{recipe_block}\n"),
+        );
+
+        let app = load_catalog_and_merge(tmp.path(), &["base", "frontier"]);
+        assert_refused(&app, "frontier", "invalid_duration");
+        assert!(
+            !app.world()
+                .resource::<GameNovaWorld>()
+                .recipes
+                .keys()
+                .any(|id| id.as_str().starts_with("frontier/")),
+            "{label}: refused mod recipes stay out of GameNovaWorld"
+        );
+    }
+
+    let tmp = TempDir::new().expect("create temp asset dir");
+    write_base_and_frontier(tmp.path());
+    let path = "mods/frontier/frontier.nova";
+    let authored = std::fs::read_to_string(tmp.path().join(path)).unwrap();
+    write_asset(
+        tmp.path(),
+        path,
+        &format!(
+            "{authored}\n{alloy_item}\nrecipe frontier/alloy_bar {{\n  inputs {{ base/iron_ore = 2 }}\n  outputs {{ item frontier/alloy_bar = 1 }}\n  duration = 2s\n}}\n"
+        ),
+    );
+    let app = load_catalog_and_merge(tmp.path(), &["base", "frontier"]);
+    assert!(
+        app.world()
+            .resource::<GameRecipes>()
+            .get(&"frontier/alloy_bar".into())
+            .is_some_and(|recipe| recipe.duration_secs == Some(2.0)),
+        "positive item recipe duration loads into GameRecipes"
+    );
+}
+
+#[test]
 fn nova_bundles_load_through_asset_server_and_compile_game_nova_world() {
     let tmp = TempDir::new().expect("create temp asset dir");
     write_base_and_frontier(tmp.path());
@@ -512,45 +583,6 @@ fn nova_bundles_load_through_asset_server_and_compile_game_nova_world() {
         nova_world.anchor_price(&SlashId::new("frontier/ion_core")),
         Some(420),
         "frontier/ion_core explicit anchor price should survive compilation"
-    );
-
-    // Derived research bands ordered by item crafting complexity.
-    assert_eq!(
-        nova_world.research_bands().len(),
-        2,
-        "expected 2 research bands (iron_plate complexity 1, research_pack complexity 3)"
-    );
-    assert_eq!(
-        nova_world.research_bands()[0].nodes,
-        vec![SlashId::new("base/metallurgy")]
-    );
-    assert_eq!(
-        nova_world.research_bands()[1].nodes,
-        vec![
-            SlashId::new("base/propulsion"),
-            SlashId::new("frontier/ion_drives"),
-        ]
-    );
-
-    // Derived lock index and OR-unlocker rule across base and frontier.
-    assert!(
-        !nova_world.is_recipe_locked_at_start(&SlashId::new("base/iron_plate")),
-        "untargeted base/iron_plate recipe is open at start"
-    );
-    assert!(
-        nova_world.is_recipe_locked_at_start(&SlashId::new("base/thruster_nozzle")),
-        "base/thruster_nozzle is locked at start"
-    );
-    let thruster_unlockers = nova_world
-        .lock_index
-        .get(&SlashId::new("base/thruster_nozzle"))
-        .expect("base/thruster_nozzle has unlockers");
-    assert_eq!(
-        thruster_unlockers,
-        &BTreeSet::from([
-            UnlockerSource::Research(SlashId::new("base/propulsion")),
-            UnlockerSource::Research(SlashId::new("frontier/ion_drives")),
-        ])
     );
 
     let pricing_consts = app.world().resource::<GamePricingConsts>();

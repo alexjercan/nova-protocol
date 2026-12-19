@@ -838,7 +838,7 @@ pub struct RecipeDecl {
     pub inputs: Vec<(SlashId, u64)>,
     /// Output items or sections.
     pub outputs: Vec<RecipeOutput>,
-    /// Optional crafting duration in seconds (`None` = instant assembly).
+    /// Crafting duration in seconds (`Some(> 0)` for item recipes, `None` for section assembly).
     pub duration_secs: Option<f64>,
     /// Source span.
     pub span: Span,
