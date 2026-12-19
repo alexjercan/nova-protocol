@@ -201,7 +201,7 @@ fn setup_probe(
     let b = outcome_probe_b(&game_assets);
     scenarios.insert(a.id.clone(), a.clone());
     scenarios.insert(b.id.clone(), b);
-    commands.trigger(LoadScenario(a));
+    commands.trigger(LoadScenario::strict(a));
 }
 
 /// Filter an event down to one scenario object id.
@@ -442,7 +442,10 @@ fn reload_the_probe(world: &mut World) {
         return;
     };
     nova_probe::capture_reload_begin(world);
-    world.trigger(LoadScenario(outcome_probe_a(&game_assets, &sections)));
+    world.trigger(LoadScenario::strict(outcome_probe_a(
+        &game_assets,
+        &sections,
+    )));
 }
 
 /// The live outcome kind, if one is declared.

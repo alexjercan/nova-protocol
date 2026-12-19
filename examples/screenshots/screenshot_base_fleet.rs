@@ -346,7 +346,7 @@ fn load_scene(
     });
     // One rig: its lights are directional, so a rig per hull would stack.
     let rigs = ThreePointRig::around("photo", Meters3::ZERO, 1.0).actions();
-    commands.trigger(LoadScenario(ScenarioConfig {
+    commands.trigger(LoadScenario::strict(ScenarioConfig {
         description: "The base fleet in a row, for review.".to_string(),
         events: vec![ScenarioEventConfig {
             label: None,

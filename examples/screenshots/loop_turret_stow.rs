@@ -108,7 +108,7 @@ fn custom_plugin(app: &mut App) {
 }
 
 fn load_scene(mut commands: Commands, game_assets: Res<GameAssets>, sections: Res<GameSections>) {
-    commands.trigger(LoadScenario(stow_bench(&game_assets, &sections)));
+    commands.trigger(LoadScenario::strict(stow_bench(&game_assets, &sections)));
 }
 
 /// The bench: a flight computer, a hull cell either side of it, and one mount

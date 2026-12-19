@@ -278,7 +278,7 @@ fn load_the_void(
         pairs.pairs[2][0].name(),
         pairs.pairs[2][1].name(),
     );
-    commands.trigger(LoadScenario(config));
+    commands.trigger(LoadScenario::strict(config));
 }
 
 /// The scenario object with this id, off a borrowed world.

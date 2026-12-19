@@ -412,7 +412,7 @@ fn load_row(mut commands: Commands, game_assets: Res<GameAssets>, stands: Res<St
         size,
         hulls: stands.len(),
     });
-    commands.trigger(LoadScenario(ScenarioConfig {
+    commands.trigger(LoadScenario::strict(ScenarioConfig {
         description: "Three generated armored hulls from three distances at one scale.".to_string(),
         events: vec![ScenarioEventConfig {
             label: None,

@@ -165,7 +165,10 @@ fn setup_structure(
     game_assets: Res<GameAssets>,
     sections: Res<GameSections>,
 ) {
-    commands.trigger(LoadScenario(structure_scenario(&game_assets, &sections)));
+    commands.trigger(LoadScenario::strict(structure_scenario(
+        &game_assets,
+        &sections,
+    )));
 }
 
 /// The mount points for the hull: the `count` integer-lattice cells closest to
@@ -397,5 +400,8 @@ fn reassemble_the_hull(world: &mut World) {
         return;
     };
     nova_probe::capture_reload_begin(world);
-    world.trigger(LoadScenario(structure_scenario(&game_assets, &sections)));
+    world.trigger(LoadScenario::strict(structure_scenario(
+        &game_assets,
+        &sections,
+    )));
 }

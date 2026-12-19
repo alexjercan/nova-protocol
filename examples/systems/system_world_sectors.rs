@@ -211,7 +211,7 @@ fn range_plugin(app: &mut App) {
 /// is about a session that has a camera and a sky and nothing else, and arming
 /// it in the same breath would spawn 125 sectors before anything could look.
 fn boot_free_play(mut commands: Commands, game_assets: Res<GameAssets>) {
-    commands.trigger(LoadScenario(free_play_scenario(
+    commands.trigger(LoadScenario::strict(free_play_scenario(
         &game_assets,
         SCENARIO_ID,
         "World Sectors Free Play",

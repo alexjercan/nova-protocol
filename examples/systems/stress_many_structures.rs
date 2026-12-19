@@ -176,7 +176,10 @@ fn main() -> bevy::app::AppExit {
 }
 
 fn setup_fleet(mut commands: Commands, game_assets: Res<GameAssets>, sections: Res<GameSections>) {
-    commands.trigger(LoadScenario(fleet_scenario(&game_assets, &sections)));
+    commands.trigger(LoadScenario::strict(fleet_scenario(
+        &game_assets,
+        &sections,
+    )));
 }
 
 /// One hull: a flight computer, eight hull blocks and a turret, in a contiguous
@@ -460,7 +463,10 @@ fn respawn_the_fleet(world: &mut World) {
     ) else {
         return;
     };
-    world.trigger(LoadScenario(fleet_scenario(&game_assets, &sections)));
+    world.trigger(LoadScenario::strict(fleet_scenario(
+        &game_assets,
+        &sections,
+    )));
 }
 
 /// The same rebuild at the capture loop point, with the reload interval opened

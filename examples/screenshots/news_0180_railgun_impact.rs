@@ -124,7 +124,11 @@ fn setup_range(
     sections: Res<GameSections>,
     ships: Res<GameShipDesigns>,
 ) {
-    commands.trigger(LoadScenario(lance_range(&game_assets, &sections, &ships)));
+    commands.trigger(LoadScenario::strict(lance_range(
+        &game_assets,
+        &sections,
+        &ships,
+    )));
 }
 
 /// The gunboat of `screenshot_railgun`: a lance on the spine of a thirteen

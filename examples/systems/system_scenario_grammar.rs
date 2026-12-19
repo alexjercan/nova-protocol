@@ -223,7 +223,7 @@ fn setup_showcase(
     game_assets: Res<GameAssets>,
     sections: Res<GameSections>,
 ) {
-    commands.trigger(LoadScenario(showcase(&game_assets, &sections)));
+    commands.trigger(LoadScenario::strict(showcase(&game_assets, &sections)));
 }
 
 /// Where ring member `i` sits: a deterministic ring, not random - the probe
@@ -531,7 +531,7 @@ fn reload_the_showcase(world: &mut World) {
         return;
     };
     nova_probe::capture_reload_begin(world);
-    world.trigger(LoadScenario(showcase(&game_assets, &sections)));
+    world.trigger(LoadScenario::strict(showcase(&game_assets, &sections)));
 }
 
 /// Read a Number variable from the live event world, or panic with context.

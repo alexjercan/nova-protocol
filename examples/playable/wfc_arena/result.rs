@@ -698,7 +698,7 @@ fn on_result_action(
     match action {
         ResultAction::Restart => {
             unpause(&mut virtual_time, &mut physics_time);
-            commands.trigger(LoadScenario(arena(
+            commands.trigger(LoadScenario::strict(arena(
                 &game_assets,
                 &sections,
                 &items,

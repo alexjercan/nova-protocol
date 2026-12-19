@@ -209,7 +209,10 @@ fn setup_encounters(
     game_assets: Res<GameAssets>,
     sections: Res<GameSections>,
 ) {
-    commands.trigger(LoadScenario(encounters_scenario(&game_assets, &sections)));
+    commands.trigger(LoadScenario::strict(encounters_scenario(
+        &game_assets,
+        &sections,
+    )));
 }
 
 /// Build one hull for `role` at the snapshot's lowest eligible advancement.

@@ -205,7 +205,7 @@ fn hold_the_lane_clock(mut time: ResMut<Time<Virtual>>) {
 }
 
 fn setup_range(mut commands: Commands, game_assets: Res<GameAssets>) {
-    commands.trigger(LoadScenario(lane(&game_assets)));
+    commands.trigger(LoadScenario::strict(lane(&game_assets)));
 }
 
 /// The lane: the beacon out along -Z, the rock dead on the line at half the

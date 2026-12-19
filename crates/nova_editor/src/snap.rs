@@ -3,9 +3,9 @@
 //!
 //! Link points are the sole source of structural adjacency, so this module
 //! never invents one from geometry; collider bounds appear only in the overlap
-//! refusal, which is `nova_ship`'s `section_colliders_overlap` - the same rule
-//! the ship lint judges the saved hull by. Pure over its inputs, so the ghost
-//! the builder sees and the click that commits share one answer.
+//! verdict, which is `nova_ship`'s `judge_hull_overlaps` - the same rule the
+//! ship lint judges the saved hull by. Pure over its inputs, so the ghost the
+//! builder sees and the click that commits share one answer.
 
 use bevy::prelude::*;
 use nova_ship::prelude::*;
@@ -19,7 +19,7 @@ pub(crate) struct PlacedSection {
     pub(crate) rotation: Quat,
     /// Section-local sockets.
     pub(crate) link_points: Vec<LinkPoint>,
-    /// Authored collider, for the overlap refusal only.
+    /// Authored collider, for the overlap verdict only.
     pub(crate) collider: SectionCollider,
     /// The direction the section fires, launches or exhausts, in its own frame,
     /// for the clearance refusal only. `None` for a part that does none of
@@ -39,8 +39,9 @@ pub(crate) enum Refusal {
     /// The placement would leave a socket with two suitors, which the runtime
     /// graph rejects for the whole ship.
     Ambiguous,
-    /// The part would interpenetrate a section it does not mate with.
-    Overlap,
+    /// The part would interpenetrate a section it does not mate with, and the
+    /// hull cannot carry that overlap.
+    Overlap(OverlapRefusalType),
     /// The part would stand in the space something has to fire, launch or
     /// exhaust through - its own, or one already on the ship.
     BlockedExit,
@@ -59,7 +60,19 @@ impl Refusal {
             Self::NoPartSockets => "this part has no sockets - P picks another",
             Self::Occupied => "socket occupied - F cycles to a free one",
             Self::Ambiguous => "two sockets are equally close - F picks one",
-            Self::Overlap => "parts would overlap - R rolls it clear",
+            Self::Overlap(OverlapRefusalType::Several) => "one overlap per hull - R rolls it clear",
+            Self::Overlap(OverlapRefusalType::SharedCell | OverlapRefusalType::Embedded) => {
+                "part would sit inside another - R rolls it clear"
+            }
+            Self::Overlap(OverlapRefusalType::UnprovedFootprint) => {
+                "part reaches past its cells - R rolls it clear"
+            }
+            Self::Overlap(OverlapRefusalType::Graph) => {
+                "overlap needs a connected hull - R rolls it clear"
+            }
+            Self::Overlap(OverlapRefusalType::BlockedExit) => {
+                "overlap needs clear exits - R rolls it clear"
+            }
             Self::BlockedExit => "this blocks an exit - R rolls it clear",
         }
     }
@@ -76,6 +89,26 @@ pub(crate) struct Placement {
     pub(crate) target: usize,
     /// `None` when the placement is legal.
     pub(crate) refusal: Option<Refusal>,
+    /// Whether a legal placement reaches into one section it does not mate
+    /// with. The hull may carry that one overlap, so this is said beside the
+    /// ghost and does not stop the click.
+    pub(crate) overlaps: bool,
+}
+
+/// What [`solve`] says about one pose: why it is refused, or whether it is a
+/// legal pose that overlaps.
+struct Verdict {
+    refusal: Option<Refusal>,
+    overlaps: bool,
+}
+
+impl Verdict {
+    fn refused(refusal: Refusal) -> Self {
+        Self {
+            refusal: Some(refusal),
+            overlaps: false,
+        }
+    }
 }
 
 /// Solve the placement of a part with `part_link_points` onto the section
@@ -106,6 +139,7 @@ pub(crate) fn solve(
             source: 0,
             target: 0,
             refusal: Some(Refusal::NoTargetSockets),
+            overlaps: false,
         };
     };
     let (target_position, target_normal) = link_point_pose(
@@ -119,6 +153,7 @@ pub(crate) fn solve(
             source: 0,
             target,
             refusal: Some(Refusal::NoPartSockets),
+            overlaps: false,
         };
     }
 
@@ -131,25 +166,27 @@ pub(crate) fn solve(
         .snap(target_position, target_normal, part_link_points)
         .expect("a part with sockets has a mating socket");
     let transform = Transform::from_translation(position).with_rotation(rotation);
+    let verdict = judge(
+        ship,
+        hovered,
+        target,
+        part_link_points,
+        part_collider,
+        part_exit,
+        transform,
+    );
 
     Placement {
         transform,
         source,
         target,
-        refusal: refuse(
-            ship,
-            hovered,
-            target,
-            part_link_points,
-            part_collider,
-            part_exit,
-            transform,
-        ),
+        refusal: verdict.refusal,
+        overlaps: verdict.overlaps,
     }
 }
 
-/// Why this pose cannot be committed, if it cannot.
-fn refuse(
+/// Why this pose cannot be committed, if it cannot, and whether it overlaps.
+fn judge(
     ship: &[PlacedSection],
     hovered: usize,
     target: usize,
@@ -157,7 +194,7 @@ fn refuse(
     part_collider: SectionCollider,
     part_exit: Option<Vec3>,
     transform: Transform,
-) -> Option<Refusal> {
+) -> Verdict {
     // A socket already mated to a neighbour cannot take a second part.
     let existing: Vec<PlacedSectionLinkPoints<'_>> = ship.iter().map(placed).collect();
     let taken = candidate_link_point_mates(&existing)
@@ -168,7 +205,7 @@ fn refuse(
             })
         });
     if taken {
-        return Some(Refusal::Occupied);
+        return Verdict::refused(Refusal::Occupied);
     }
 
     // With the part in place, no socket may have more than one suitor: the
@@ -197,26 +234,27 @@ fn refuse(
         .into_values()
         .any(|count| count > 1);
     if ambiguous {
-        return Some(Refusal::Ambiguous);
+        return Verdict::refused(Refusal::Ambiguous);
     }
 
-    // Bounds are allowed to interpenetrate exactly where a mate says the
-    // interface is intentional - the same rule the ship lint applies.
-    let ghost_index = assembled.len() - 1;
-    let mated: Vec<usize> = mates
-        .iter()
-        .filter_map(|mate| match (mate.a.section_index, mate.b.section_index) {
-            (a, b) if a == ghost_index => Some(b),
-            (a, b) if b == ghost_index => Some(a),
-            _ => None,
-        })
-        .collect();
-    let overlapping = ship.iter().enumerate().any(|(index, section)| {
-        !mated.contains(&index) && section_colliders_overlap(bounds(section), bounds(&ghost))
-    });
-    if overlapping {
-        return Some(Refusal::Overlap);
-    }
+    // Bounds may interpenetrate where a mate says the interface is
+    // intentional, and once more on a hull that can carry it - the rule the
+    // ship lint judges the saved hull by. Only an overlap the ghost is part of
+    // is the ghost's: a hull that already carries a bad one is not made worse
+    // by a part that touches nothing.
+    let ghost_index = ship.len();
+    let mut hull: Vec<HullSection<'_>> = ship.iter().map(hull_section).collect();
+    hull.push(hull_section(&ghost));
+    let overlaps = match judge_hull_overlaps(&hull) {
+        HullOverlapType::Clear => false,
+        HullOverlapType::Admitted((_, higher)) => higher == ghost_index,
+        HullOverlapType::Refused { pairs, reason } => {
+            if pairs.iter().any(|&(_, higher)| higher == ghost_index) {
+                return Verdict::refused(Refusal::Overlap(reason));
+            }
+            false
+        }
+    };
 
     // And the rule the GENERATOR is held to, from the other side. A muzzle, a
     // nozzle and a bay's mouth all need the space in front of them, and a part
@@ -225,7 +263,13 @@ fn refuse(
     // `nova_ship`'s, so a hull the collapse may not draw is one a builder may
     // not build either.
     let firing: Vec<PlacedPart<'_>> = ship.iter().map(clearing).collect();
-    placement_blocks_an_exit(&firing, &clearing(&ghost)).then_some(Refusal::BlockedExit)
+    if placement_blocks_an_exit(&firing, &clearing(&ghost)) {
+        return Verdict::refused(Refusal::BlockedExit);
+    }
+    Verdict {
+        refusal: None,
+        overlaps,
+    }
 }
 
 /// One placed section as the shared clearance rule reads it.
@@ -248,11 +292,13 @@ fn placed(section: &PlacedSection) -> PlacedSectionLinkPoints<'_> {
 }
 
 /// One placed section as the shared overlap rule reads it.
-fn bounds(section: &PlacedSection) -> PlacedSectionCollider {
-    PlacedSectionCollider {
+fn hull_section(section: &PlacedSection) -> HullSection<'_> {
+    HullSection {
         position: section.position,
         rotation: section.rotation,
+        link_points: &section.link_points,
         collider: section.collider,
+        exit: section.exit,
     }
 }
 
@@ -525,9 +571,10 @@ mod tests {
     /// Bounds refuse a part that would sit inside another section it does not
     /// mate with; a mated interface is intentional and stays allowed.
     #[test]
-    fn overlap_is_refused_but_a_mated_interface_is_not() {
+    fn an_embedded_part_is_refused_but_a_mated_interface_is_not() {
         // A long part whose socket is on its face: mating it onto +X puts its
-        // far end through the cube standing at +2X, which it does not mate.
+        // far end through the cube standing at +3X, which it does not mate. The
+        // bridge over the top keeps that cube on the hull.
         let long = SectionCollider::Cuboid {
             size: Vec3::new(4.0, 1.0, 1.0),
         };
@@ -536,7 +583,14 @@ mod tests {
             position: Vec3::NEG_X * 2.0,
             normal: Vec3::NEG_X,
         }];
-        let ship = [cube(Vec3::ZERO), cube(Vec3::X * 3.0)];
+        let ship = [
+            cube(Vec3::ZERO),
+            cube(Vec3::Y),
+            cube(Vec3::new(1.0, 1.0, 0.0)),
+            cube(Vec3::new(2.0, 1.0, 0.0)),
+            cube(Vec3::new(3.0, 1.0, 0.0)),
+            cube(Vec3::X * 3.0),
+        ];
         let placement = solve(
             &ship,
             0,
@@ -546,14 +600,146 @@ mod tests {
             None,
             MountPose { source: 0, roll: 0 },
         );
-        assert_eq!(placement.refusal, Some(Refusal::Overlap));
+        assert_eq!(
+            placement.refusal,
+            Some(Refusal::Overlap(OverlapRefusalType::SharedCell))
+        );
+        assert!(!placement.overlaps);
 
         // The ordinary neighbour case - boxes meeting exactly at the seam - is
         // not overlap.
         let ship = [cube(Vec3::ZERO)];
+        let placement = solve_on(&ship, 0, Vec3::new(0.5, 0.0, 0.0), 0);
+        assert_eq!(placement.refusal, None);
+        assert!(!placement.overlaps);
+    }
+
+    /// One part reaching a little into a section it does not mate with is
+    /// built, with a warning beside the ghost. The ship lint judged for an
+    /// editor Play launch lets the hull fly with a warning of its own; the
+    /// strict lint every other lane runs refuses it. A second such part, and
+    /// a pod too long for its one-cell reading, are refused.
+    #[test]
+    fn one_partial_overlap_is_built_for_play_and_refused_by_the_strict_lint() {
+        use nova_scenario::prelude::{
+            lint_ship_design_config, lint_ship_design_for_launch, HullAdmissionType, KnownSections,
+            LintSeverity, SectionSource, ShipDesign, ShipDesignPrototype, SpaceshipSectionConfig,
+        };
+
+        // A pod 1.4 cells long, bolted on by its -X face only.
+        let pod = SectionCollider::Cuboid {
+            size: Vec3::new(1.0, 1.0, 1.4),
+        };
+        let pod_socket = vec![LinkPoint {
+            id: "negative_x".to_string(),
+            position: Vec3::NEG_X * 0.5,
+            normal: Vec3::NEG_X,
+        }];
+        // `core` and `aft` down the spine, `arm` off `aft`'s +X.
+        let ship = [
+            cube(Vec3::ZERO),
+            cube(Vec3::Z),
+            cube(Vec3::new(1.0, 0.0, 1.0)),
+        ];
+        let placement = solve(
+            &ship,
+            0,
+            Vec3::new(0.5, 0.0, 0.0),
+            &pod_socket,
+            pod,
+            None,
+            MountPose { source: 0, roll: 0 },
+        );
+        assert_eq!(placement.refusal, None);
+        assert!(placement.overlaps, "the pod reaches 0.2 cells into `arm`");
+        assert!(placement.transform.translation.abs_diff_eq(Vec3::X, 1e-5));
+
+        let prototype =
+            |id: &str, collider: SectionCollider, link_points: Vec<LinkPoint>| SectionConfig {
+                base: BaseSectionConfig {
+                    id: id.to_string(),
+                    collider: Some(collider),
+                    link_points,
+                    ..default()
+                },
+                kind: SectionKind::Hull(HullSectionConfig::default()),
+            };
+        let configs = [
+            prototype("cube", SectionCollider::default(), unit_cube_link_points()),
+            prototype("pod", pod, pod_socket.clone()),
+        ];
+        let placed = |id: &str, position: Vec3, source: &str| SpaceshipSectionConfig {
+            id: id.to_string(),
+            position,
+            rotation: Quat::IDENTITY,
+            source: SectionSource::prototype(source),
+        };
+        let saved = ShipDesignPrototype {
+            id: "pod_ship".into(),
+            name: "Pod Ship".to_string(),
+            design: ShipDesign {
+                sections: vec![
+                    placed("core", ship[0].position, "cube"),
+                    placed("aft", ship[1].position, "cube"),
+                    placed("arm", ship[2].position, "cube"),
+                    placed("pod", placement.transform.translation, "pod"),
+                ],
+                ..default()
+            },
+        };
+        let known = KnownSections::from_configs(&configs);
+        let items = nova_gameplay::prelude::GameItems::default();
+        let play = lint_ship_design_for_launch(
+            &saved,
+            HullAdmissionType::EditorPlay,
+            &known,
+            &items,
+            "editor",
+        );
+        assert_eq!(play.len(), 1, "{play:?}");
+        assert_eq!(play[0].severity, LintSeverity::Warn, "{play:?}");
+        let strict = lint_ship_design_config(&saved, &known, &items, "editor");
+        assert_eq!(strict.len(), 1, "{strict:?}");
+        assert_eq!(strict[0].severity, LintSeverity::Error, "{strict:?}");
+
+        // 3.2 cells long is read as one cell, and the pod fills more than it.
+        let long = solve(
+            &ship,
+            0,
+            Vec3::new(0.5, 0.0, 0.0),
+            &pod_socket,
+            SectionCollider::Cuboid {
+                size: Vec3::new(1.0, 1.0, 3.2),
+            },
+            None,
+            MountPose { source: 0, roll: 0 },
+        );
         assert_eq!(
-            solve_on(&ship, 0, Vec3::new(0.5, 0.0, 0.0), 0).refusal,
-            None
+            long.refusal,
+            Some(Refusal::Overlap(OverlapRefusalType::UnprovedFootprint))
+        );
+
+        // A fore section and its own arm: a second pod there would reach into
+        // `fore_arm` as well, and a hull carries one overlap.
+        let mut ship = ship.to_vec();
+        ship.push(PlacedSection {
+            collider: pod,
+            link_points: pod_socket.clone(),
+            ..cube(Vec3::X)
+        });
+        ship.push(cube(Vec3::NEG_Z));
+        let placement = solve(
+            &ship,
+            4,
+            Vec3::new(0.5, 0.0, -1.0),
+            &unit_cube_link_points(),
+            SectionCollider::default(),
+            None,
+            MountPose { source: 0, roll: 0 },
+        );
+        assert_eq!(
+            placement.refusal,
+            Some(Refusal::Overlap(OverlapRefusalType::Several))
         );
     }
 

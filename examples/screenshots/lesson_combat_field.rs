@@ -314,7 +314,11 @@ fn load_scene(
     sections: Res<GameSections>,
     ships: Res<GameShipDesigns>,
 ) {
-    commands.trigger(LoadScenario(the_field(&game_assets, &sections, &ships)));
+    commands.trigger(LoadScenario::strict(the_field(
+        &game_assets,
+        &sections,
+        &ships,
+    )));
 }
 
 /// The set: an armed player at the origin, a rock on its firing line with a

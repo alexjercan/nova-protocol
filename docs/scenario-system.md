@@ -163,9 +163,12 @@ to another scenario.
 
 ## Loading / unloading (`loader/`)
 
-- `LoadScenario(ScenarioConfig)` - trigger to load: look one up in
-  `GameScenarios`, `commands.trigger(LoadScenario(cfg.clone()))` (see
-  `examples/systems/system_scenario_grammar.rs`). Load tears down the previous
+- `LoadScenario(ScenarioConfig, HullAdmissionType)` - trigger to load: look
+  one up in `GameScenarios`, `commands.trigger(LoadScenario::strict(cfg.clone()))`
+  (see `examples/systems/system_scenario_grammar.rs`). Only Mod Editor Play
+  sends `HullAdmissionType::EditorPlay`; every other load is `Strict`. The
+  loader records the load's admission in `LaunchAdmission`, and pause Retry and
+  a `NextScenario` switch reload with it. Load tears down the previous
   scenario, spawns the camera, input context, one handler per event (each
   wearing its `ScenarioHandlerIndex`), fires `OnStart`. The camera opens on the
   authored PLAYER spawn, in the chase rig's
@@ -294,7 +297,8 @@ through `UnloadScenario` is the one path out of `Failed`, and it drops the
 hold with the scenario that took it.
 
 A load the content GATE refuses never takes a hold at all - `on_load_scenario`
-lints the config in hand (`start_errors`) and returns before `ScenarioLoaded`
+lints the config in hand under the load's admission (`start_errors`) and
+returns before `ScenarioLoaded`
 fires. A refusal ENDS the scenario it was asked to replace: the teardown runs
 and `CurrentScenario` is cleared BEFORE the report is published, the LOADING
 panel comes down on the spot, and the report is drawn on a 2D camera of its
@@ -920,11 +924,14 @@ Four engine facts the object configs do not show:
   both terms engine-side. The inspection planetoid's 27 000 buys a 328.6 u
   sphere of influence, and 328.6 u is the 3.29 km the HUD reads. A negative or
   non-finite mass is a `content lint` error and a spawn refusal.
-- **Ship section geometry is LINTED, not clamped.** Overlapping unit-cube cells
+- **Ship section geometry is LINTED, not clamped.** Unmated collider overlaps
   and a turret or torpedo mount whose base (local -Y under its rotation) faces
   an empty neighbour cell are `content lint` ERRORS, so a bad hull fails
-  authoring rather than spawning wrong. See
-  [Ship sections internals](sections.md).
+  authoring rather than spawning wrong. One exception: Mod Editor Play
+  (`HullAdmissionType::EditorPlay`) may fly an ordinary ship with one partial
+  unmated overlap on a sound hull, as a WARNING. `content lint`, Package,
+  Problems and every other load keep it an ERROR, and a station hull may carry
+  none. See [Ship sections internals](sections.md).
 
 ### How an asteroid carves
 

@@ -496,7 +496,7 @@ pub fn scenario_load(world: &mut World, id: &str) -> CommandResult {
     {
         world.resource_mut::<ScenarioStartFailure>().0 = None;
     }
-    world.trigger(LoadScenario(config));
+    world.trigger(LoadScenario::strict(config));
     // The loader refuses a scenario with Error-level findings and files the
     // report instead of tearing anything down, so the ack has to read what the
     // trigger actually did rather than assume it started.

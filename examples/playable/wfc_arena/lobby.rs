@@ -161,7 +161,7 @@ fn start_match(
     nova: &GameNovaWorld,
     roster: &mut Roster,
 ) {
-    commands.trigger(LoadScenario(arena(
+    commands.trigger(LoadScenario::strict(arena(
         game_assets,
         sections,
         items,

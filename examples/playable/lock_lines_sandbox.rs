@@ -169,7 +169,7 @@ fn load_the_void(mut commands: Commands, game_assets: Res<GameAssets>) {
     {
         actions.extend(ThreePointRig::around(&format!("rig_{index}"), at, 1.0).actions());
     }
-    commands.trigger(LoadScenario(ScenarioConfig {
+    commands.trigger(LoadScenario::strict(ScenarioConfig {
         description: "Lock Lines Sandbox".to_string(),
         events: vec![ScenarioEventConfig {
             label: None,

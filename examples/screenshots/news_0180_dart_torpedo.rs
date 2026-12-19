@@ -117,7 +117,7 @@ fn custom_plugin(app: &mut App) {
 }
 
 fn load_scene(mut commands: Commands, game_assets: Res<GameAssets>, ships: Res<GameShipDesigns>) {
-    commands.trigger(LoadScenario(dart_hollow(&game_assets, &ships)));
+    commands.trigger(LoadScenario::strict(dart_hollow(&game_assets, &ships)));
 }
 
 /// The cleanup leader with its one Serpent bay swapped for the Dart bay.

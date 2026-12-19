@@ -171,7 +171,7 @@ fn boot_observer(
     styles: Res<GameStyles>,
     items: Res<GameItems>,
 ) {
-    commands.trigger(LoadScenario(free_play_scenario(
+    commands.trigger(LoadScenario::strict(free_play_scenario(
         &game_assets,
         SCENARIO_ID,
         "World Features Observer",

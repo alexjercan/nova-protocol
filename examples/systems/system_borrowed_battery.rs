@@ -166,7 +166,10 @@ fn custom_plugin(app: &mut App) {
 }
 
 fn setup_range(mut commands: Commands, game_assets: Res<GameAssets>, sections: Res<GameSections>) {
-    commands.trigger(LoadScenario(range_scenario(&game_assets, &sections)));
+    commands.trigger(LoadScenario::strict(range_scenario(
+        &game_assets,
+        &sections,
+    )));
 }
 
 /// Commit every fresh torpedo to the fly-by lane.
@@ -734,5 +737,5 @@ fn respawn_the_range(world: &mut World) {
         let sections = world.resource::<GameSections>().clone();
         range_scenario(&game_assets, &sections)
     };
-    world.trigger(LoadScenario(scenario));
+    world.trigger(LoadScenario::strict(scenario));
 }

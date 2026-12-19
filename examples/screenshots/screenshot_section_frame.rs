@@ -76,7 +76,7 @@ fn custom_plugin(app: &mut App) {
 }
 
 fn setup_ship(mut commands: Commands, game_assets: Res<GameAssets>, sections: Res<GameSections>) {
-    commands.trigger(LoadScenario(section_ship(&game_assets, &sections)));
+    commands.trigger(LoadScenario::strict(section_ship(&game_assets, &sections)));
 }
 
 /// The flight frame: the parts a ship needs to be a ship. Mount points match the

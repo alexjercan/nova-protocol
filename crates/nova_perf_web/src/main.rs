@@ -52,7 +52,7 @@ fn main() {
                         return;
                     };
                     match scenarios.get(id).cloned() {
-                        Some(config) => commands.trigger(LoadScenario(config)),
+                        Some(config) => commands.trigger(LoadScenario::strict(config)),
                         // A browser panic is a dead canvas; log and let the
                         // capture time out visibly instead.
                         None => error!("perf_web: scenario '{id}' not found in GameScenarios"),

@@ -110,7 +110,7 @@ fn custom_plugin(app: &mut App) {
 }
 
 fn setup_void(mut commands: Commands, game_assets: Res<GameAssets>) {
-    commands.trigger(LoadScenario(station_void(&game_assets)));
+    commands.trigger(LoadScenario::strict(station_void(&game_assets)));
 }
 
 /// The void: the two living waystations and the player off the lawful one's

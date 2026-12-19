@@ -156,7 +156,7 @@ fn custom_plugin(app: &mut App) {
 }
 
 fn setup_rig(mut commands: Commands, game_assets: Res<GameAssets>, sections: Res<GameSections>) {
-    commands.trigger(LoadScenario(burn_rig(&game_assets, &sections)));
+    commands.trigger(LoadScenario::strict(burn_rig(&game_assets, &sections)));
 }
 
 /// The rig scenario: one sectioned ship, no player and no AI - throttle

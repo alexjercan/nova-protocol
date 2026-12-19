@@ -517,7 +517,7 @@ fn load_roster(
         }
     }
     let style = style_at(&styles, roster.style);
-    commands.trigger(LoadScenario(bench_row(
+    commands.trigger(LoadScenario::strict(bench_row(
         &game_assets,
         &sections,
         &items,
@@ -552,7 +552,7 @@ fn restyle_on_key(
         return;
     }
     let style = style_at(&styles, roster.style);
-    commands.trigger(LoadScenario(bench_row(
+    commands.trigger(LoadScenario::strict(bench_row(
         &game_assets,
         &sections,
         &items,

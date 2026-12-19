@@ -111,7 +111,7 @@ fn observer_plugin(app: &mut App) {
 /// to land ahead of `NovaWorldSystems::Cleanup`, and a state transition runs
 /// before `Update` at all.
 fn boot_observer(mut commands: Commands, game_assets: Res<GameAssets>) {
-    commands.trigger(LoadScenario(free_play_scenario(
+    commands.trigger(LoadScenario::strict(free_play_scenario(
         &game_assets,
         SCENARIO_ID,
         "World Sectors Observer",

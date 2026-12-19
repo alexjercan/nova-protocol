@@ -537,7 +537,7 @@ fn load_row(
         })
         .chain(ThreePointRig::around("gallery", Meters3::ZERO, reach.max(1.0) * 0.5).actions())
         .collect();
-    commands.trigger(LoadScenario(ScenarioConfig {
+    commands.trigger(LoadScenario::strict(ScenarioConfig {
         description: "The world's generated ships and stations in two rows.".to_string(),
         events: vec![ScenarioEventConfig {
             label: None,

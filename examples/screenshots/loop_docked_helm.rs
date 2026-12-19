@@ -152,7 +152,7 @@ fn load_scene(mut commands: Commands, game_assets: Res<GameAssets>, ships: Res<G
             lock_signature: Some(BEACON_LOCK_SIGNATURE),
         }),
     });
-    commands.trigger(LoadScenario(ScenarioConfig {
+    commands.trigger(LoadScenario::strict(ScenarioConfig {
         description: "The mining tug docked to a light freighter, flown by the HELM.".to_string(),
         events: vec![ScenarioEventConfig {
             label: None,

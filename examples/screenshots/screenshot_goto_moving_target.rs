@@ -186,7 +186,7 @@ fn load_scene(mut commands: Commands, game_assets: Res<GameAssets>, ships: Res<G
             ..default()
         }),
     });
-    commands.trigger(LoadScenario(ScenarioConfig {
+    commands.trigger(LoadScenario::strict(ScenarioConfig {
         description: "A planetoid well and a GOTO at a hauler on its orbit.".to_string(),
         events: vec![ScenarioEventConfig {
             label: None,

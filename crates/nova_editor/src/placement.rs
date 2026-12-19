@@ -38,6 +38,7 @@ use crate::{
         SectionNode, SectionNodes, ShipDriver, ShipNode,
     },
     palette,
+    problems::ProblemSources,
     project::{
         package::play_faults,
         ship::owner_scenario,
@@ -652,8 +653,9 @@ pub(crate) fn continue_to_simulation(
 }
 
 /// Lower the document and start Play, unless the merge gate would refuse the
-/// mod: a refusal while Playing is fatal, so one is stopped here, as a Problems
-/// row and a line on the status bar.
+/// mod or the start gate would refuse the `Void` range Play flies: a refusal
+/// while Playing is fatal, so one is stopped here, as a line on the status bar,
+/// with the document still open.
 fn play_or_refuse(world: &mut World) {
     if on_bench(world) {
         refuse(world, "open a scenario to play it");
@@ -668,6 +670,22 @@ fn play_or_refuse(world: &mut World) {
         let line = match faults.len() {
             1 => format!("Play stopped: {first}"),
             more => format!("Play stopped: {first} (+{} more)", more - 1),
+        };
+        refuse(world, line);
+        return;
+    }
+    // The range Play flies, read the way the start gate reads it. A refusal
+    // there comes after the editor is gone, so it is asked here instead.
+    let blockers = world
+        .run_system_once(|sources: ProblemSources| sources.play_blockers())
+        .unwrap_or_else(|fault| vec![format!("the check did not run: {fault}")]);
+    if let Some(first) = blockers.first() {
+        let line = match blockers.len() {
+            1 => format!("Play's void preview cannot start: {first}"),
+            more => format!(
+                "Play's void preview cannot start: {first} (+{} more)",
+                more - 1
+            ),
         };
         refuse(world, line);
         return;
@@ -2471,6 +2489,7 @@ mod tests {
                     source: 0,
                     target: 0,
                     refusal: None,
+                    overlaps: false,
                 },
             }),
         });

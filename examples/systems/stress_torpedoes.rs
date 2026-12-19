@@ -233,7 +233,10 @@ fn main() -> bevy::app::AppExit {
 }
 
 fn setup_range(mut commands: Commands, game_assets: Res<GameAssets>, sections: Res<GameSections>) {
-    commands.trigger(LoadScenario(range_scenario(&game_assets, &sections)));
+    commands.trigger(LoadScenario::strict(range_scenario(
+        &game_assets,
+        &sections,
+    )));
 }
 
 /// Where bay `i` sits: a flat 10-wide wall of tubes, centered on the hull's
@@ -570,5 +573,8 @@ fn respawn_the_range(world: &mut World) {
     };
     world.resource_mut::<PeakTorpedoes>().0 = 0;
     nova_probe::capture_reload_begin(world);
-    world.trigger(LoadScenario(range_scenario(&game_assets, &sections)));
+    world.trigger(LoadScenario::strict(range_scenario(
+        &game_assets,
+        &sections,
+    )));
 }

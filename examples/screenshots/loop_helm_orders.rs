@@ -81,7 +81,7 @@ fn load_orders(
 ) {
     let scenario = orders(&game_assets);
     refuse_broken(&scenario, &sections, &ships, &items, &styles);
-    commands.trigger(LoadScenario(scenario));
+    commands.trigger(LoadScenario::strict(scenario));
 }
 
 fn orders(game_assets: &GameAssets) -> ScenarioConfig {

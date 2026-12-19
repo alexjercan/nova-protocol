@@ -174,7 +174,7 @@ pub(crate) fn drive_pending_leave(
                         // open above refused a save naming an unregistered one.
                         let saved = world.resource::<ResumedScenario>().0.scenario_id.clone();
                         if let Some(scenario) = world.resource::<GameScenarios>().get(&saved) {
-                            world.trigger(LoadScenario(scenario.clone()));
+                            world.trigger(LoadScenario::strict(scenario.clone()));
                         }
                         world
                             .resource_mut::<NextState<PauseStates>>()

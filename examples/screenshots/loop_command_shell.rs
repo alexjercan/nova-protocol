@@ -114,7 +114,7 @@ fn custom_plugin(app: &mut App) {
 }
 
 fn load_scene(mut commands: Commands, game_assets: Res<GameAssets>, ships: Res<GameShipDesigns>) {
-    commands.trigger(LoadScenario(ring::the_ring(&game_assets, &ships)));
+    commands.trigger(LoadScenario::strict(ring::the_ring(&game_assets, &ships)));
 }
 
 /// A command being typed, one character per [`FRAMES_PER_CHARACTER`] frames.

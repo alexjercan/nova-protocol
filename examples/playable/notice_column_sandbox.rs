@@ -110,7 +110,7 @@ fn load_the_void(mut commands: Commands, game_assets: Res<GameAssets>) {
             id: HELD_ID.to_string(),
         }),
     ]);
-    commands.trigger(LoadScenario(ScenarioConfig {
+    commands.trigger(LoadScenario::strict(ScenarioConfig {
         description: "Notice Column Sandbox".to_string(),
         events: vec![ScenarioEventConfig {
             label: None,

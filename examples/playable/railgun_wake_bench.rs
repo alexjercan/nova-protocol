@@ -548,7 +548,7 @@ fn load_scene(
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
 ) {
-    commands.trigger(LoadScenario(bench_stage(&game_assets)));
+    commands.trigger(LoadScenario::strict(bench_stage(&game_assets)));
 
     // Dark, a little metallic: what a hull is when nothing lights it. The
     // point light is judged by the highlight it puts on these.

@@ -109,7 +109,7 @@ fn load_the_void(mut commands: Commands, game_assets: Res<GameAssets>) {
     };
     let mut actions = vec![EventActionConfig::SpawnScenarioObject(player)];
     actions.extend(ThreePointRig::around("rig", Meters3::ZERO, 1.0).actions());
-    commands.trigger(LoadScenario(ScenarioConfig {
+    commands.trigger(LoadScenario::strict(ScenarioConfig {
         description: "Ribbon Sandbox".to_string(),
         events: vec![ScenarioEventConfig {
             label: None,

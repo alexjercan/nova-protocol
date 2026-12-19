@@ -319,7 +319,7 @@ fn custom_plugin(app: &mut App) {
 }
 
 fn setup_void(mut commands: Commands, game_assets: Res<GameAssets>, sections: Res<GameSections>) {
-    commands.trigger(LoadScenario(station_void(&game_assets, &sections)));
+    commands.trigger(LoadScenario::strict(station_void(&game_assets, &sections)));
 }
 
 /// One base waystation parked at `position` as `allegiance` and dead or not.

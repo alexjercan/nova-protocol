@@ -154,7 +154,7 @@ fn load(world: &mut World) {
         "scenario_interface_sandbox: loading {set:?}: {:?}",
         set.list()
     );
-    world.trigger(LoadScenario(scenario));
+    world.trigger(LoadScenario::strict(scenario));
 }
 
 /// The `every` set's stand-in for a generated world: every feature, each

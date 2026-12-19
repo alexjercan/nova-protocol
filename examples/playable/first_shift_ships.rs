@@ -77,7 +77,7 @@ fn load_showcase(
 ) {
     let scenario = showcase(&game_assets);
     refuse_broken(&scenario, &sections, &ships, &items, &styles);
-    commands.trigger(LoadScenario(scenario));
+    commands.trigger(LoadScenario::strict(scenario));
 }
 
 fn showcase(game_assets: &GameAssets) -> ScenarioConfig {

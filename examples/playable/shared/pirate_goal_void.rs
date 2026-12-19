@@ -267,7 +267,7 @@ fn load_the_void(world: &mut World) {
         civilizations.neutral.name(),
         civilizations.ally.name()
     );
-    world.trigger(LoadScenario(config));
+    world.trigger(LoadScenario::strict(config));
 }
 
 /// The scenario root with this id, off a borrowed world.

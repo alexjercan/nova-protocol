@@ -964,7 +964,7 @@ mod tests {
         let mut app = screen_app();
         app.update();
 
-        app.world_mut().trigger(LoadScenario(scenario()));
+        app.world_mut().trigger(LoadScenario::strict(scenario()));
         app.update();
         assert_eq!(
             count::<ScenarioLoadScreenMarker>(&mut app),
@@ -976,7 +976,7 @@ mod tests {
             .resource_mut::<NextState<GameStates>>()
             .set(GameStates::Playing);
         app.update();
-        app.world_mut().trigger(LoadScenario(scenario()));
+        app.world_mut().trigger(LoadScenario::strict(scenario()));
         app.update();
         assert_eq!(
             count::<ScenarioLoadScreenMarker>(&mut app),
@@ -986,7 +986,7 @@ mod tests {
 
         // A second load under the same screen restarts the hold instead of
         // stacking a second panel.
-        app.world_mut().trigger(LoadScenario(scenario()));
+        app.world_mut().trigger(LoadScenario::strict(scenario()));
         app.update();
         assert_eq!(
             count::<ScenarioLoadScreenMarker>(&mut app),
@@ -1012,7 +1012,7 @@ mod tests {
             .set(GameStates::Playing);
         app.update();
 
-        app.world_mut().trigger(LoadScenario(scenario()));
+        app.world_mut().trigger(LoadScenario::strict(scenario()));
         app.update();
 
         let drawn = texts(&mut app);
@@ -1043,7 +1043,7 @@ mod tests {
             .set(GameStates::Playing);
         app.update();
 
-        app.world_mut().trigger(LoadScenario(scenario()));
+        app.world_mut().trigger(LoadScenario::strict(scenario()));
         app.update();
 
         let drawn = texts(&mut app);
@@ -1071,7 +1071,7 @@ mod tests {
             .set(GameStates::Playing);
         app.update();
 
-        app.world_mut().trigger(LoadScenario(scenario()));
+        app.world_mut().trigger(LoadScenario::strict(scenario()));
         app.update();
 
         let drawn = texts(&mut app);
@@ -1101,7 +1101,7 @@ mod tests {
             .set(GameStates::Playing);
         app.update();
 
-        app.world_mut().trigger(LoadScenario(scenario()));
+        app.world_mut().trigger(LoadScenario::strict(scenario()));
         app.update();
         let slot = app
             .world_mut()
@@ -1138,7 +1138,7 @@ mod tests {
             .set(GameStates::Playing);
         app.update();
 
-        app.world_mut().trigger(LoadScenario(scenario()));
+        app.world_mut().trigger(LoadScenario::strict(scenario()));
         app.update();
         assert_eq!(
             count::<ScenarioLoadScreenMarker>(&mut app),
@@ -1179,7 +1179,7 @@ mod tests {
             .set(GameStates::Playing);
         app.update();
 
-        app.world_mut().trigger(LoadScenario(scenario()));
+        app.world_mut().trigger(LoadScenario::strict(scenario()));
         app.update();
         assert_eq!(
             count::<ScenarioLoadScreenMarker>(&mut app),
@@ -1220,7 +1220,7 @@ mod tests {
         app.world_mut()
             .resource_mut::<NovaEventWorld>()
             .push_command(|_: &mut Commands| {});
-        app.world_mut().trigger(LoadScenario(scenario()));
+        app.world_mut().trigger(LoadScenario::strict(scenario()));
         app.update();
         assert_eq!(
             count::<ScenarioLoadScreenMarker>(&mut app),

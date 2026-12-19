@@ -147,7 +147,7 @@ fn load_scene(mut commands: Commands, game_assets: Res<GameAssets>, ships: Res<G
             ..default()
         }),
     });
-    commands.trigger(LoadScenario(ScenarioConfig {
+    commands.trigger(LoadScenario::strict(ScenarioConfig {
         description: "The mining tug at the Derelict Freighter's berth.".to_string(),
         events: vec![ScenarioEventConfig {
             label: None,

@@ -163,7 +163,7 @@ fn load_scene(
     sections: Res<GameSections>,
     ships: Res<GameShipDesigns>,
 ) {
-    commands.trigger(LoadScenario(hollow::duel_hollow(
+    commands.trigger(LoadScenario::strict(hollow::duel_hollow(
         &game_assets,
         &sections,
         &ships,

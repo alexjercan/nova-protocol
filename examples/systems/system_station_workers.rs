@@ -189,7 +189,7 @@ fn setup_range(mut commands: Commands, game_assets: Res<GameAssets>, ships: Res<
             ..default()
         },
     );
-    commands.trigger(LoadScenario(station_void::void(
+    commands.trigger(LoadScenario::strict(station_void::void(
         SCENARIO_ID,
         "Station Workers Range",
         vec![

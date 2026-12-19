@@ -12,7 +12,8 @@ use nova_ship::prelude::GameStyles;
 use nova_sound::prelude::SoundBus;
 
 use super::{
-    ship::check_object_prototypes, KnownSections, KnownShipDesigns, KnownStationDesigns, LintIssue,
+    ship::check_object_prototypes, HullAdmissionType, KnownSections, KnownShipDesigns,
+    KnownStationDesigns, LintIssue,
 };
 use crate::prelude::*;
 
@@ -48,6 +49,8 @@ struct Declared {
 /// scenario's own declarations live in [`Declared`]; these are the ids it can
 /// only borrow.
 struct Catalog<'a> {
+    /// The launch the scenario's inline ship hulls are judged for.
+    admission: HullAdmissionType,
     asteroids: &'a KnownAsteroidDesigns,
     sections: &'a KnownSections,
     ships: &'a KnownShipDesigns,
@@ -137,6 +140,10 @@ pub fn lint_campaign(
 /// (every `.nova` asteroid a rock may be).
 /// They are normally
 /// base + all installed bundles.
+///
+/// Strict ([`HullAdmissionType::Strict`]): the rule every content gate, merge,
+/// Package and non-editor load applies. [`lint_scenario_for_launch`] judges
+/// the scenario's inline ship hulls for one named launch.
 pub fn lint_scenario(
     scenario: &ScenarioConfig,
     sections: &KnownSections,
@@ -147,7 +154,34 @@ pub fn lint_scenario(
     styles: &GameStyles,
     asteroids: &KnownAsteroidDesigns,
 ) -> Vec<LintIssue> {
+    lint_scenario_for_launch(
+        scenario,
+        HullAdmissionType::Strict,
+        sections,
+        ships,
+        stations,
+        known_scenarios,
+        items,
+        styles,
+        asteroids,
+    )
+}
+
+/// [`lint_scenario`], with its inline ship hulls judged for the launch
+/// `admission` names.
+pub fn lint_scenario_for_launch(
+    scenario: &ScenarioConfig,
+    admission: HullAdmissionType,
+    sections: &KnownSections,
+    ships: &KnownShipDesigns,
+    stations: &KnownStationDesigns,
+    known_scenarios: &HashSet<String>,
+    items: &GameItems,
+    styles: &GameStyles,
+    asteroids: &KnownAsteroidDesigns,
+) -> Vec<LintIssue> {
     let catalog = Catalog {
+        admission,
         asteroids,
         sections,
         ships,
@@ -1220,6 +1254,7 @@ fn check_action(
         EventActionConfig::SpawnScenarioObject(config) => {
             check_object_prototypes(
                 config,
+                catalog.admission,
                 scenario,
                 catalog.sections,
                 catalog.ships,
@@ -1240,6 +1275,7 @@ fn check_action(
             // a bad prototype is the same bug one wrapper deeper.
             check_object_prototypes(
                 &config.template,
+                catalog.admission,
                 scenario,
                 catalog.sections,
                 catalog.ships,

@@ -264,7 +264,7 @@ struct RangeMovingTarget;
 struct StatusTimer(Timer);
 
 fn setup_range(mut commands: Commands, game_assets: Res<GameAssets>, sections: Res<GameSections>) {
-    commands.trigger(LoadScenario(turret_range(
+    commands.trigger(LoadScenario::strict(turret_range(
         &game_assets,
         &sections,
         RANGE_ID,
@@ -1248,7 +1248,7 @@ fn reload_range(world: &mut World) {
         .resource_mut::<ButtonInput<KeyCode>>()
         .release(KeyCode::Space);
     info!("range: reloading the range");
-    world.trigger(LoadScenario(config));
+    world.trigger(LoadScenario::strict(config));
 }
 
 /// The player ship's weapons safety has gone hot.

@@ -267,7 +267,7 @@ fn load_lineup(
     styles: Res<GameStyles>,
     game_assets: Res<GameAssets>,
 ) {
-    commands.trigger(LoadScenario(build_scenario(
+    commands.trigger(LoadScenario::strict(build_scenario(
         &game_assets,
         &sections,
         &styles,

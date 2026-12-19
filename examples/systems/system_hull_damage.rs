@@ -334,7 +334,7 @@ fn attached_to(q_sections: &Query<&ChildOf, With<SectionMarker>>, root: Entity) 
 }
 
 fn setup_rig(mut commands: Commands, game_assets: Res<GameAssets>, sections: Res<GameSections>) {
-    commands.trigger(LoadScenario(hull_rig(&game_assets, &sections)));
+    commands.trigger(LoadScenario::strict(hull_rig(&game_assets, &sections)));
 }
 
 /// The rig scenario: a single PLAYER ship, five sections in a line.
@@ -944,5 +944,5 @@ fn reload_rig(world: &mut World) {
     world.resource_mut::<HullProbe>().target = None;
     world.resource_mut::<SpawnLocalCom>().0 = None;
     info!("hull probe: reloading the rig");
-    world.trigger(LoadScenario(config));
+    world.trigger(LoadScenario::strict(config));
 }

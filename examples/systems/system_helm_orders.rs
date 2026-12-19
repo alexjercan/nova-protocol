@@ -171,7 +171,11 @@ fn setup_range(
     ships: Res<GameShipDesigns>,
     sections: Res<GameSections>,
 ) {
-    commands.trigger(LoadScenario(orders_range(&game_assets, &ships, &sections)));
+    commands.trigger(LoadScenario::strict(orders_range(
+        &game_assets,
+        &ships,
+        &sections,
+    )));
 }
 
 /// The route the scenario orders the interceptor round, in the order it is flown.

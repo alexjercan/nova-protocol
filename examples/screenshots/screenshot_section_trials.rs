@@ -149,7 +149,7 @@ fn load_scene(mut commands: Commands, game_assets: Res<GameAssets>, sections: Re
         bay_stand(&sections),
         bay_column(&sections),
     ];
-    commands.trigger(LoadScenario(ScenarioConfig {
+    commands.trigger(LoadScenario::strict(ScenarioConfig {
         description: "Live-fire trials for the remodelled sections.".to_string(),
         events: vec![ScenarioEventConfig {
             label: None,

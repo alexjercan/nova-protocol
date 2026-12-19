@@ -45,7 +45,7 @@ fn custom_plugin(app: &mut App) {
 }
 
 fn load_scene(mut commands: Commands, game_assets: Res<GameAssets>, sections: Res<GameSections>) {
-    commands.trigger(LoadScenario(showcase::section_ship(
+    commands.trigger(LoadScenario::strict(showcase::section_ship(
         &game_assets,
         &sections,
     )));

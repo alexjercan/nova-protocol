@@ -70,7 +70,7 @@ fn plate_plugin(app: &mut App) {
 }
 
 fn load_plate(mut commands: Commands, game_assets: Res<GameAssets>, sections: Res<GameSections>) {
-    commands.trigger(LoadScenario(plate(&game_assets, &sections)));
+    commands.trigger(LoadScenario::strict(plate(&game_assets, &sections)));
 }
 
 fn plate(game_assets: &GameAssets, sections: &GameSections) -> ScenarioConfig {

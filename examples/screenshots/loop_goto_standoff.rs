@@ -90,7 +90,7 @@ fn load_standoff(
 ) {
     let scenario = standoff(&game_assets);
     refuse_broken(&scenario, &sections, &ships, &items, &styles);
-    commands.trigger(LoadScenario(scenario));
+    commands.trigger(LoadScenario::strict(scenario));
 }
 
 fn standoff(game_assets: &GameAssets) -> ScenarioConfig {

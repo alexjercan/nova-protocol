@@ -163,7 +163,7 @@ fn eligible_backdrops(
 /// brick the menu.
 fn start_backdrop(commands: &mut Commands, scenarios: &GameScenarios, pick: Option<ScenarioId>) {
     match pick.and_then(|id| scenarios.get(&id)) {
-        Some(config) => commands.trigger(LoadScenario(config.clone())),
+        Some(config) => commands.trigger(LoadScenario::strict(config.clone())),
         None => {
             warn!(
                 "no registered scenario is a clean `role: Backdrop`; the menu renders without \

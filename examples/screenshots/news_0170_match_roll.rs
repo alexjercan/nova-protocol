@@ -138,7 +138,7 @@ fn load_scene(mut commands: Commands, game_assets: Res<GameAssets>, ships: Res<G
             ..default()
         }),
     });
-    commands.trigger(LoadScenario(ScenarioConfig {
+    commands.trigger(LoadScenario::strict(ScenarioConfig {
         description: "A warship beside a hauler on an orbit, for the roll and MATCH loop."
             .to_string(),
         events: vec![ScenarioEventConfig {

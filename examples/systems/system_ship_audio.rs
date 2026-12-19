@@ -235,7 +235,7 @@ fn range_plugin(app: &mut App) {
 }
 
 fn setup_range(mut commands: Commands, game_assets: Res<GameAssets>, sections: Res<GameSections>) {
-    commands.trigger(LoadScenario(audio_range(&game_assets, &sections)));
+    commands.trigger(LoadScenario::strict(audio_range(&game_assets, &sections)));
 }
 
 /// The scene: the player's hull with a drive and a gun, and a second hull off

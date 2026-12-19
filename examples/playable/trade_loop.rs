@@ -149,7 +149,7 @@ fn trade_plugin(app: &mut App) {
 }
 
 fn load_trade(mut commands: Commands, game_assets: Res<GameAssets>) {
-    commands.trigger(LoadScenario(trade(&game_assets)));
+    commands.trigger(LoadScenario::strict(trade(&game_assets)));
 }
 
 fn ship_object(

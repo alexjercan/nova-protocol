@@ -244,7 +244,7 @@ fn open_the_section_gate(mut commands: Commands, game_assets: Res<GameAssets>) {
             })],
         });
     }
-    commands.trigger(LoadScenario(scenario));
+    commands.trigger(LoadScenario::strict(scenario));
 }
 
 /// A `VariableSet` that parks one tally on a literal.

@@ -52,7 +52,7 @@ fn load_scene(mut commands: Commands, game_assets: Res<GameAssets>, sections: Re
         layered_target(&sections, "kinetic_target", "Kinetic Target", KINETIC_X),
         layered_target(&sections, "pierce_target", "Pierce Target", PIERCE_X),
     ];
-    commands.trigger(LoadScenario(ScenarioConfig {
+    commands.trigger(LoadScenario::strict(ScenarioConfig {
         description: "Two identical layered targets for the round-type comparison.".to_string(),
         events: vec![ScenarioEventConfig {
             label: None,

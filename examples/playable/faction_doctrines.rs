@@ -400,7 +400,7 @@ fn load_scenario(
         "faction_doctrines: a stand is content the game would refuse:\n  {}",
         errors.join("\n  ")
     );
-    commands.trigger(LoadScenario(scenario));
+    commands.trigger(LoadScenario::strict(scenario));
 }
 
 /// Stand the wreck as the open world spawns a derelict: with

@@ -163,7 +163,7 @@ fn range_plugin(app: &mut App) {
 }
 
 fn setup_range(mut commands: Commands, game_assets: Res<GameAssets>, sections: Res<GameSections>) {
-    commands.trigger(LoadScenario(scales_range(&game_assets, &sections)));
+    commands.trigger(LoadScenario::strict(scales_range(&game_assets, &sections)));
 }
 
 /// The scene: a gunship at the origin, the minimum hull off one bow and the

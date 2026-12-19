@@ -169,7 +169,11 @@ fn setup_range(
     ships: Res<GameShipDesigns>,
     sections: Res<GameSections>,
 ) {
-    commands.trigger(LoadScenario(patrol_range(&game_assets, &ships, &sections)));
+    commands.trigger(LoadScenario::strict(patrol_range(
+        &game_assets,
+        &ships,
+        &sections,
+    )));
 }
 
 /// The beat's four marks, in the order the route flies them.

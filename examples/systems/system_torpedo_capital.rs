@@ -198,7 +198,7 @@ fn range_plugin(app: &mut App) {
 }
 
 fn setup_range(mut commands: Commands, game_assets: Res<GameAssets>, sections: Res<GameSections>) {
-    commands.trigger(LoadScenario(capital_range(&game_assets, &sections)));
+    commands.trigger(LoadScenario::strict(capital_range(&game_assets, &sections)));
 }
 
 /// The scene: one battery at the origin, a capital off one bow and the minimum

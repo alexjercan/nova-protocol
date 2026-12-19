@@ -424,7 +424,7 @@ fn load_gallery(
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
 ) {
-    commands.trigger(LoadScenario(gallery_stage(&game_assets)));
+    commands.trigger(LoadScenario::strict(gallery_stage(&game_assets)));
 
     // The shells wear the shipped drive's own two colours, so the size row
     // reads as "the drive, grown" rather than as a new look.

@@ -484,7 +484,13 @@ impl EventWorld for NovaEventWorld {
                             "state_to_world: switching to next scenario '{}'",
                             request.scenario_id
                         );
-                        world.trigger(LoadScenario(config));
+                        // A switch stays inside the launch that started the
+                        // live scenario: an editor Play range's Retry is one.
+                        let launch = world
+                            .get_resource::<LaunchAdmission>()
+                            .copied()
+                            .unwrap_or_default();
+                        world.trigger(LoadScenario(config, launch.0));
                     }
                     None => {
                         error!(
@@ -1521,6 +1527,65 @@ mod tests {
                 .is_none(),
             "the request was consumed"
         );
+    }
+
+    /// A `NextScenario` switch loads with the launch the live scenario was
+    /// started for: an editor Play range's Retry stays an editor Play load,
+    /// and with no launch recorded the switch is strict.
+    #[test]
+    fn a_next_scenario_switch_keeps_the_launch_it_runs_in() {
+        #[derive(Resource, Default)]
+        struct Launches(Vec<HullAdmissionType>);
+
+        let switch = |launch: Option<LaunchAdmission>| {
+            let mut app = App::new();
+            app.add_plugins(MinimalPlugins);
+            app.init_resource::<NovaEventWorld>();
+            app.init_resource::<nova_gameplay::prelude::GameObjectives>();
+            app.init_resource::<Launches>();
+            if let Some(launch) = launch {
+                app.insert_resource(launch);
+            }
+            let mut scenarios = GameScenarios::default();
+            scenarios.insert(
+                "range".to_string(),
+                crate::loader::ScenarioConfig::new(
+                    "range".to_string(),
+                    "Range".to_string(),
+                    "self://sky.png".into(),
+                    crate::loader::ScenarioWorldType::void(
+                        &nova_gameplay::prelude::InterfaceFeatureType::VOID_WORLD,
+                    ),
+                ),
+            );
+            app.insert_resource(scenarios);
+            app.add_observer(|load: On<LoadScenario>, mut launches: ResMut<Launches>| {
+                launches.0.push(load.1);
+            });
+            app.add_systems(Update, NovaEventWorld::state_to_world_system);
+            {
+                let mut world = app.world_mut().resource_mut::<NovaEventWorld>();
+                let action = NextScenarioActionConfig {
+                    scenario_id: "range".to_string(),
+                    linger: false,
+                    delay: None,
+                };
+                use nova_events::prelude::EventAction;
+                action.action(&mut world, &default());
+            }
+            app.update();
+            app.world_mut().remove_resource::<Launches>().unwrap().0
+        };
+
+        assert_eq!(
+            switch(Some(LaunchAdmission(HullAdmissionType::EditorPlay))),
+            vec![HullAdmissionType::EditorPlay]
+        );
+        assert_eq!(
+            switch(Some(LaunchAdmission(HullAdmissionType::Strict))),
+            vec![HullAdmissionType::Strict]
+        );
+        assert_eq!(switch(None), vec![HullAdmissionType::Strict]);
     }
 
     /// the command flush must keep RUNNING through the delay window (the tick

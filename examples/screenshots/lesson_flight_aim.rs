@@ -95,7 +95,10 @@ fn custom_plugin(app: &mut App) {
 }
 
 fn load_scene(mut commands: Commands, game_assets: Res<GameAssets>, ships: Res<GameShipDesigns>) {
-    commands.trigger(LoadScenario(hollow::ordnance_hollow(&game_assets, &ships)));
+    commands.trigger(LoadScenario::strict(hollow::ordnance_hollow(
+        &game_assets,
+        &ships,
+    )));
 }
 
 /// Light the drive, then record one period of the sweep across it.

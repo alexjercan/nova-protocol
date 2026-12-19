@@ -325,7 +325,7 @@ fn custom_plugin(app: &mut App) {
 }
 
 fn setup_range(mut commands: Commands, game_assets: Res<GameAssets>, sections: Res<GameSections>) {
-    commands.trigger(LoadScenario(range(&game_assets, &sections)));
+    commands.trigger(LoadScenario::strict(range(&game_assets, &sections)));
 }
 
 /// Keep every drop the run produces, so a later beat can read the branch.

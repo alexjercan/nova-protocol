@@ -210,7 +210,7 @@ fn load_scenario(
         }),
     });
     let rig = ThreePointRig::around("photo", Meters3::ZERO, 1.0).actions();
-    commands.trigger(LoadScenario(ScenarioConfig {
+    commands.trigger(LoadScenario::strict(ScenarioConfig {
         description: "One base hull with its greeble solve drawn over it.".to_string(),
         events: vec![ScenarioEventConfig {
             label: None,

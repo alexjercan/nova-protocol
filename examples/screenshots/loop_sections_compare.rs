@@ -93,7 +93,7 @@ fn bench_plugin(app: &mut App) {
 struct TurnClock(Option<f32>);
 
 fn load_bench(mut commands: Commands, game_assets: Res<GameAssets>, sections: Res<GameSections>) {
-    commands.trigger(LoadScenario(bench(&game_assets, &sections)));
+    commands.trigger(LoadScenario::strict(bench(&game_assets, &sections)));
 }
 
 fn bench(game_assets: &GameAssets, sections: &GameSections) -> ScenarioConfig {

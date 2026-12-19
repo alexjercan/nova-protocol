@@ -164,7 +164,7 @@ fn count_idle_notices(mut posted: MessageReader<HudNotice>, mut seen: ResMut<Idl
 }
 
 fn setup_range(mut commands: Commands, game_assets: Res<GameAssets>, ships: Res<GameShipDesigns>) {
-    commands.trigger(LoadScenario(ledger_range(&game_assets, &ships)));
+    commands.trigger(LoadScenario::strict(ledger_range(&game_assets, &ships)));
 }
 
 /// A waystation hold of `stock`.

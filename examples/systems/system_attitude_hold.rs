@@ -258,7 +258,7 @@ fn track_rig_epoch(
 }
 
 fn setup_rig(mut commands: Commands, game_assets: Res<GameAssets>, sections: Res<GameSections>) {
-    commands.trigger(LoadScenario(attitude_rig(
+    commands.trigger(LoadScenario::strict(attitude_rig(
         &game_assets,
         &sections,
         Layout::A,
@@ -281,7 +281,7 @@ fn load_layout(world: &mut World, layout: Layout) {
     let mut epoch = world.resource_mut::<RigEpoch>();
     epoch.replacing = epoch.root;
     info!("attitude probe: loading {}", layout.scenario_id());
-    world.trigger(LoadScenario(config));
+    world.trigger(LoadScenario::strict(config));
 }
 
 /// The rig scenario: one sectioned ship with no player and no AI - rotation

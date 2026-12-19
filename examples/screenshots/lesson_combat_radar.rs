@@ -139,7 +139,10 @@ fn load_scene(mut commands: Commands, game_assets: Res<GameAssets>, ships: Res<G
     // The QUIET set, not the fighting one: the lesson is that a sweep marks a
     // contact, and a battle in the frame puts wreckage and tracers over the
     // one bracket the cell has room to show.
-    commands.trigger(LoadScenario(hollow::ordnance_hollow(&game_assets, &ships)));
+    commands.trigger(LoadScenario::strict(hollow::ordnance_hollow(
+        &game_assets,
+        &ships,
+    )));
 }
 
 /// Advance once the player has marked THE RAIDER.

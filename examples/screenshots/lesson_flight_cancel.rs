@@ -102,7 +102,7 @@ fn custom_plugin(app: &mut App) {
 }
 
 fn load_scene(mut commands: Commands, game_assets: Res<GameAssets>, ships: Res<GameShipDesigns>) {
-    commands.trigger(LoadScenario(cancel_range(&game_assets, &ships)));
+    commands.trigger(LoadScenario::strict(cancel_range(&game_assets, &ships)));
 }
 
 /// One player interceptor in a rock shell wide enough for the run-up.

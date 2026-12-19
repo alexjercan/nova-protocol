@@ -252,7 +252,7 @@ fn load_scene(mut commands: Commands, game_assets: Res<GameAssets>, sections: Re
         target(&sections),
         lance_platform(&sections),
     ];
-    commands.trigger(LoadScenario(ScenarioConfig {
+    commands.trigger(LoadScenario::strict(ScenarioConfig {
         description: "Every combat effect, fired once per cycle at a target that survives it."
             .to_string(),
         events: vec![ScenarioEventConfig {

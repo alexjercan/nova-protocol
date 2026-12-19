@@ -358,7 +358,11 @@ fn hold_combat_stance(mut mouse: ResMut<ButtonInput<MouseButton>>) {
 }
 
 fn setup_range(mut commands: Commands, game_assets: Res<GameAssets>, sections: Res<GameSections>) {
-    commands.trigger(LoadScenario(hull_range(LIGHT, &game_assets, &sections)));
+    commands.trigger(LoadScenario::strict(hull_range(
+        LIGHT,
+        &game_assets,
+        &sections,
+    )));
 }
 
 /// The round's hull, plus the pylon that carries the lance to [`MOUNT`].
@@ -811,7 +815,7 @@ fn load_round(world: &mut World, round: Round) {
         "railgun hulls: loading the {} hull ({})",
         round.key, round.hull
     );
-    world.trigger(LoadScenario(config));
+    world.trigger(LoadScenario::strict(config));
 }
 
 /// Commit the shot, and record the heading the computer is holding as it does.

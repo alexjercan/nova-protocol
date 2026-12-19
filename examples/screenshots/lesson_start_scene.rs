@@ -157,7 +157,10 @@ fn load_scene(mut commands: Commands, game_assets: Res<GameAssets>, ships: Res<G
     // The SOLO set: both lessons point at the player's own hull - the glow on
     // its shell, then the camera going round it - so a second ship parked in
     // frame is something for the eye to go to instead.
-    commands.trigger(LoadScenario(hollow::solo_hollow(&game_assets, &ships)));
+    commands.trigger(LoadScenario::strict(hollow::solo_hollow(
+        &game_assets,
+        &ships,
+    )));
 }
 
 /// Write the ship's cruise every frame, AFTER the pin has zeroed it.

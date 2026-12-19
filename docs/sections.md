@@ -2008,9 +2008,23 @@ copies of the same gun.
 the same pairing WITHOUT the ambiguity and connectivity gates, because a ship
 under assembly is legitimately disconnected; the editor uses it to see which
 sockets are taken and to refuse a placement that would leave one with two
-suitors. Collider bounds enter only as the overlap refusal, under the ship lint's
-rule: interpenetration is allowed exactly where a mate says the interface is
-intentional.
+suitors. Collider bounds enter only as the overlap verdict, under the ship lint's
+rule (`judge_hull_overlaps`, `nova_ship/src/sections/overlap_admission.rs`):
+interpenetration is allowed where a mate says the interface is intentional, and
+an ordinary ship may carry ONE more, unmated, partial overlap, for Mod Editor
+Play only. The editor builds it with a callout line beside the ghost (`overlap -
+Play only, Package refuses it`), and the Play preflight and the Play load
+(`HullAdmissionType::EditorPlay`) take it as a warning. `content lint`,
+installed and loose loads, Package and the Problems tab for the file keep the
+pair an error (`HullAdmissionType::Strict`). It is admitted only on a hull whose
+socket graph derives, whose exits are clear, where the pair shares no footprint
+cell, where each part's rotated collider stays inside the cells it is read as
+(a non-whole, oversize or off-axis part is not proved), and where neither
+collider holds the other's centre. Anything else - a second pair, a stacked,
+embedded or unproved part, a broken graph, a blocked exit - keeps every unmated
+pair an error and a refused placement. A station hull carries no unmated
+overlap, under any admission. A placement is refused only for an overlap the
+ghost is part of.
 
 `scripts/cut-obj-into-parts.py` proposes candidates for freshly cut parts: two
 parts whose bounds meet at a seam and overlap across it get one socket each at

@@ -235,7 +235,7 @@ fn custom_plugin(app: &mut App) {
 }
 
 fn setup_range(mut commands: Commands, game_assets: Res<GameAssets>, sections: Res<GameSections>) {
-    commands.trigger(LoadScenario(hud_indicators_scenario(
+    commands.trigger(LoadScenario::strict(hud_indicators_scenario(
         &game_assets,
         &sections,
     )));

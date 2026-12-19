@@ -252,7 +252,7 @@ fn custom_plugin(app: &mut App) {
 }
 
 fn setup_gallery(mut commands: Commands, game_assets: Res<GameAssets>) {
-    commands.trigger(LoadScenario(gallery(&game_assets)));
+    commands.trigger(LoadScenario::strict(gallery(&game_assets)));
 }
 
 /// Where a rock's surface actually is along `direction`, in engine world units

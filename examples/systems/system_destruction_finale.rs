@@ -585,7 +585,7 @@ fn assert_one_finale_per_death(world: &mut World) {
 }
 
 fn setup_rig(mut commands: Commands, game_assets: Res<GameAssets>, sections: Res<GameSections>) {
-    commands.trigger(LoadScenario(finale_rig(&game_assets, &sections)));
+    commands.trigger(LoadScenario::strict(finale_rig(&game_assets, &sections)));
 }
 
 /// The rig: one ship carrying every section kind whose art comes from a

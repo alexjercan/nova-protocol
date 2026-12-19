@@ -359,7 +359,7 @@ fn range_plugin(app: &mut App) {
 }
 
 fn setup_range(mut commands: Commands, game_assets: Res<GameAssets>) {
-    commands.trigger(LoadScenario(ram_range(&game_assets)));
+    commands.trigger(LoadScenario::strict(ram_range(&game_assets)));
 }
 
 /// The range: four pairs of hulls in four lanes of flat space, none of them

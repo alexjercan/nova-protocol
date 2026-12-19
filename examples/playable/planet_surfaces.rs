@@ -331,7 +331,7 @@ fn load_scene(mut commands: Commands, game_assets: Res<GameAssets>, ships: Res<G
             kind: ScenarioObjectKind::Planet(spec.config(false)),
         })
     });
-    commands.trigger(LoadScenario(ScenarioConfig {
+    commands.trigger(LoadScenario::strict(ScenarioConfig {
         description: "Fly past six candidate planets".to_string(),
         events: vec![ScenarioEventConfig {
             label: None,

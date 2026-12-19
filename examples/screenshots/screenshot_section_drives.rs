@@ -104,7 +104,7 @@ fn custom_plugin(app: &mut App) {
 }
 
 fn setup_bench(mut commands: Commands, game_assets: Res<GameAssets>, sections: Res<GameSections>) {
-    commands.trigger(LoadScenario(drive_bench(&game_assets, &sections)));
+    commands.trigger(LoadScenario::strict(drive_bench(&game_assets, &sections)));
 }
 
 /// One drive on the hull cell it mounts to, as a whole ship standing at `x`.

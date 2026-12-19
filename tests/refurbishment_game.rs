@@ -319,7 +319,7 @@ fn load(world: &mut World, walk: &Walk, check: impl FnOnce(&WorldSaveState)) {
     resume_world(world, folder, lock, &header, state);
     let id = world.resource::<ResumedScenario>().0.scenario_id.clone();
     let scenario = world.resource::<GameScenarios>().get(&id).unwrap().clone();
-    world.trigger(LoadScenario(scenario));
+    world.trigger(LoadScenario::strict(scenario));
 }
 
 fn target(world: &mut World, walk: &Walk) -> Option<Entity> {

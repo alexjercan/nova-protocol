@@ -224,7 +224,7 @@ fn custom_plugin(app: &mut App) {
 }
 
 fn setup_run(mut commands: Commands, game_assets: Res<GameAssets>, sections: Res<GameSections>) {
-    commands.trigger(LoadScenario(playable_run(&game_assets, &sections)));
+    commands.trigger(LoadScenario::strict(playable_run(&game_assets, &sections)));
 }
 
 /// The run: an armed player ship, a hostile rock dead ahead, a nav beacon
@@ -431,7 +431,7 @@ fn reload_the_run(world: &mut World) {
         return;
     };
     nova_probe::capture_reload_begin(world);
-    world.trigger(LoadScenario(playable_run(&game_assets, &sections)));
+    world.trigger(LoadScenario::strict(playable_run(&game_assets, &sections)));
 }
 
 /// Wrap a gesture so it also pushes a timeline marker under `label` - the run

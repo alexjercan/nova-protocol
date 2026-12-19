@@ -213,7 +213,7 @@ fn setup_range(
         "station probe: the yard has {} port(s) and a {:.0} m clearance",
         layout.ports, layout.clearance.0
     );
-    commands.trigger(LoadScenario(orbit_range(
+    commands.trigger(LoadScenario::strict(orbit_range(
         &game_assets,
         &sections,
         yard,

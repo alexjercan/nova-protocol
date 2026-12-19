@@ -303,7 +303,7 @@ fn load_ship(mut commands: Commands, game_assets: Res<GameAssets>, ships: Res<Ga
     )];
     actions.extend(ThreePointRig::around("rig", frame.hull, 4.0).actions());
     commands.insert_resource(frame);
-    commands.trigger(LoadScenario(ScenarioConfig {
+    commands.trigger(LoadScenario::strict(ScenarioConfig {
         description: "The derived skin over a staircase and a step block.".to_string(),
         events: vec![ScenarioEventConfig {
             label: None,

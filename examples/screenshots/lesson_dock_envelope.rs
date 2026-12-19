@@ -424,7 +424,7 @@ fn envelope_plugin(app: &mut App) {
 }
 
 fn load_envelope(mut commands: Commands, game_assets: Res<GameAssets>) {
-    commands.trigger(LoadScenario(envelope_scene(&game_assets)));
+    commands.trigger(LoadScenario::strict(envelope_scene(&game_assets)));
 }
 
 /// One prototype section at a build cell, square with the hull.

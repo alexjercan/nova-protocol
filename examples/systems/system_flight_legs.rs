@@ -311,7 +311,7 @@ fn hold_the_lane_clock(mut time: ResMut<Time<Virtual>>) {
 }
 
 fn setup_range(mut commands: Commands, game_assets: Res<GameAssets>) {
-    commands.trigger(LoadScenario(lane(&game_assets, Subject::Skiff)));
+    commands.trigger(LoadScenario::strict(lane(&game_assets, Subject::Skiff)));
 }
 
 /// One lane: the well at the origin, the beacon out along +X, and the subject
@@ -684,7 +684,7 @@ fn open_lane(world: &mut World, subject: Subject) {
         legs.marks = Marks::default();
     }
     info!("flight legs: loading the {} lane", subject.ship());
-    world.trigger(LoadScenario(config));
+    world.trigger(LoadScenario::strict(config));
 }
 
 /// The lane's hull, for a beat that cannot run without one.

@@ -171,7 +171,7 @@ fn on_pause_action(
     match action {
         PauseAction::Resume => next.set(PauseStates::Unpaused),
         PauseAction::Restart => {
-            commands.trigger(LoadScenario(arena(
+            commands.trigger(LoadScenario::strict(arena(
                 &game_assets,
                 &sections,
                 &items,

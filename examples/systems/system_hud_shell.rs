@@ -230,7 +230,7 @@ fn custom_plugin(app: &mut App) {
 }
 
 fn setup_range(mut commands: Commands, game_assets: Res<GameAssets>, ships: Res<GameShipDesigns>) {
-    commands.trigger(LoadScenario(shell_range(
+    commands.trigger(LoadScenario::strict(shell_range(
         &game_assets,
         &ships,
         dev_fixtures::carrier(),
@@ -467,7 +467,7 @@ fn reload_as_skiff(world: &mut World) {
     };
     world.resource_mut::<ShellProbe>().before = None;
     info!("shell range: reloading as the skiff");
-    world.trigger(LoadScenario(config));
+    world.trigger(LoadScenario::strict(config));
 }
 
 /// The player ship root. Mandatory: every assertion below is about it.

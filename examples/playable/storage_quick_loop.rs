@@ -132,7 +132,7 @@ fn storage_plugin(app: &mut App) {
 }
 
 fn load_storage(mut commands: Commands, game_assets: Res<GameAssets>) {
-    commands.trigger(LoadScenario(storage(&game_assets)));
+    commands.trigger(LoadScenario::strict(storage(&game_assets)));
 }
 
 fn ship_object(

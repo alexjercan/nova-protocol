@@ -93,7 +93,7 @@ fn load_the_void(mut commands: Commands, game_assets: Res<GameAssets>) {
         },
         kind: ScenarioObjectKind::Spaceship(player_ship()),
     };
-    commands.trigger(LoadScenario(ScenarioConfig {
+    commands.trigger(LoadScenario::strict(ScenarioConfig {
         description: "Consumables Sandbox".to_string(),
         events: vec![ScenarioEventConfig {
             label: None,

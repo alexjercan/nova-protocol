@@ -158,7 +158,7 @@ fn range_plugin(app: &mut App) {
 }
 
 fn setup_range(mut commands: Commands, game_assets: Res<GameAssets>) {
-    commands.trigger(LoadScenario(crossing_range(&game_assets)));
+    commands.trigger(LoadScenario::strict(crossing_range(&game_assets)));
 }
 
 /// The range: two invisible equal wells on one line, and a piloted skiff on the

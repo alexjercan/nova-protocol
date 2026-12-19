@@ -229,7 +229,7 @@ fn setup_gallery(
     game_assets: Res<GameAssets>,
     sections: Res<GameSections>,
 ) {
-    commands.trigger(LoadScenario(gallery(&game_assets, &sections)));
+    commands.trigger(LoadScenario::strict(gallery(&game_assets, &sections)));
 }
 
 /// Put every body in a column at that column's level, by SETTING health.

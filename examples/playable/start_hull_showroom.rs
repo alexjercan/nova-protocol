@@ -155,7 +155,7 @@ fn load_hull(
         }),
     });
     let rig = ThreePointRig::around("photo", Meters3::ZERO, 1.0).actions();
-    commands.trigger(LoadScenario(ScenarioConfig {
+    commands.trigger(LoadScenario::strict(ScenarioConfig {
         description: "One start hull, alone, under the photo rig.".to_string(),
         events: vec![ScenarioEventConfig {
             label: None,

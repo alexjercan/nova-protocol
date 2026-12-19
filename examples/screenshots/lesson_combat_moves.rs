@@ -269,7 +269,7 @@ fn load_scene(
     // The DUEL set: an armed player and one target. Every frame here points at
     // exactly one thing, and `ambush_hollow`'s four AI craft put tracers and
     // banking hulls over all three of them.
-    commands.trigger(LoadScenario(hollow::duel_hollow(
+    commands.trigger(LoadScenario::strict(hollow::duel_hollow(
         &game_assets,
         &sections,
         &ships,

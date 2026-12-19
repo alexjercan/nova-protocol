@@ -173,7 +173,7 @@ fn custom_plugin(app: &mut App) {
 }
 
 fn load_scene(mut commands: Commands, game_assets: Res<GameAssets>, ships: Res<GameShipDesigns>) {
-    commands.trigger(LoadScenario(blast_range(&game_assets, &ships)));
+    commands.trigger(LoadScenario::strict(blast_range(&game_assets, &ships)));
 }
 
 /// The set: the parked target, the boat above its quarter, the proven rock

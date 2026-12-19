@@ -187,7 +187,7 @@ fn load_scene(mut commands: Commands, game_assets: Res<GameAssets>, ships: Res<G
             lock_signature: Some(BEACON_SIGNATURE),
         }),
     });
-    commands.trigger(LoadScenario(ScenarioConfig {
+    commands.trigger(LoadScenario::strict(ScenarioConfig {
         description: "A planetoid well and a ship flying its GOTO forecast past it.".to_string(),
         events: vec![ScenarioEventConfig {
             label: None,

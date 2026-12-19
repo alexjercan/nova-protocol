@@ -316,7 +316,7 @@ fn load_the_void(
     if let Some(extras) = extras {
         objects.extend(extras.0.iter().cloned());
     }
-    commands.trigger(LoadScenario(station_void::void(
+    commands.trigger(LoadScenario::strict(station_void::void(
         "ships_stations_void",
         "Ships Stations Void",
         objects,

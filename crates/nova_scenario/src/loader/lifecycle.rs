@@ -226,7 +226,8 @@ pub(super) struct ContentGate<'w> {
 }
 
 /// The Error-level findings against a scenario about to start: what the merge
-/// filed under this id, and a lint of the config in hand.
+/// filed under this id, and a lint of the config in hand, judged for the
+/// launch `admission` names.
 ///
 /// Two sources because they cover different callers. The merge's table is the
 /// only place a finding about a SHIP or a campaign is filed, and it is filled
@@ -234,7 +235,11 @@ pub(super) struct ContentGate<'w> {
 /// sees a scenario which never went through the merge - the editor builds one
 /// and triggers `LoadScenario` with it, so a table lookup alone passes content
 /// the same bytes would be refused for after a save.
-fn start_errors(scenario: &ScenarioConfig, gate: &ContentGate) -> Vec<String> {
+fn start_errors(
+    scenario: &ScenarioConfig,
+    admission: HullAdmissionType,
+    gate: &ContentGate,
+) -> Vec<String> {
     let mut messages: Vec<String> = gate
         .issues
         .as_deref()
@@ -284,8 +289,9 @@ fn start_errors(scenario: &ScenarioConfig, gate: &ContentGate) -> Vec<String> {
         .map(|nova| KnownAsteroidDesigns::from_world(&nova.0))
         .unwrap_or_default();
     messages.extend(
-        lint_scenario(
+        lint_scenario_for_launch(
             scenario,
+            admission,
             &known_sections,
             &known_ships,
             &known_stations,
@@ -439,7 +445,9 @@ pub(super) fn on_load_scenario(
     // ticking under a blocking modal, with the cursor still grabbed for a ship
     // the player can neither see nor fly. The teardown also clears the stale
     // outcome, so the FAILED TO START modal cannot stack under a Victory one.
-    let messages = start_errors(&load.0, &gate);
+    // Recorded before the gate, so a retry from either outcome keeps it.
+    commands.insert_resource(LaunchAdmission(load.1));
+    let messages = start_errors(&load.0, load.1, &gate);
     if !messages.is_empty() {
         error!(
             "on_load_scenario: refusing to start '{}' ({} content error(s)):",
@@ -1281,7 +1289,9 @@ mod tests {
 
         // Control: no issues -> the scenario loads (scoped entities exist).
         let mut clean = build_app(ContentIssues::default());
-        clean.world_mut().trigger(LoadScenario(scenario.clone()));
+        clean
+            .world_mut()
+            .trigger(LoadScenario::strict(scenario.clone()));
         clean.update();
         let loaded = clean
             .world_mut()
@@ -1304,7 +1314,7 @@ mod tests {
             }],
         );
         let mut app = build_app(issues);
-        app.world_mut().trigger(LoadScenario(scenario));
+        app.world_mut().trigger(LoadScenario::strict(scenario));
         app.update();
 
         let spawned = app
@@ -1368,7 +1378,7 @@ mod tests {
 
         // The leg the player is on: live, with a HUD mirror of its own.
         app.world_mut()
-            .trigger(LoadScenario(chapter("live", "Live Chapter")));
+            .trigger(LoadScenario::strict(chapter("live", "Live Chapter")));
         app.update();
         let live = app
             .world_mut()
@@ -1386,7 +1396,7 @@ mod tests {
 
         // ...and the chapter it chains to is refused.
         app.world_mut()
-            .trigger(LoadScenario(chapter("broken", "Broken Chapter")));
+            .trigger(LoadScenario::strict(chapter("broken", "Broken Chapter")));
         app.update();
 
         let left = app
@@ -1417,6 +1427,126 @@ mod tests {
         assert!(
             app.world().resource::<ScenarioStartFailure>().0.is_some(),
             "and the player is told why"
+        );
+    }
+
+    /// The start gate judges a scenario's inline hulls for the launch its load
+    /// names. A hull with one partial overlap - a 1.4-cell pod reaching 0.2
+    /// cells into `arm` - is refused for a strict load, with a report that
+    /// names editor Play, and starts for an editor Play load, which the
+    /// loader records for that run's retries.
+    #[test]
+    fn only_an_editor_play_load_starts_a_hull_with_one_partial_overlap() {
+        let mut app = App::new();
+        app.add_plugins((MinimalPlugins, bevy::asset::AssetPlugin::default()));
+        app.init_asset::<Image>();
+        app.add_plugins(GameEventsPlugin::<NovaEventWorld>::default());
+        app.init_resource::<NovaEventWorld>();
+        app.init_resource::<CurrentScenario>();
+        app.init_resource::<GameObjectives>();
+        app.init_resource::<ScenarioStartFailure>();
+        app.init_resource::<LaunchAdmission>();
+        app.register_input_actions(scenario_bindings());
+        app.add_observer(on_load_scenario);
+
+        let section = |id: &str, position: Vec3, size: Vec3, link_points: Vec<LinkPoint>| {
+            SpaceshipSectionConfig {
+                id: id.to_string(),
+                position,
+                rotation: Quat::IDENTITY,
+                source: SectionSource::Inline(SectionConfig {
+                    base: BaseSectionConfig {
+                        id: id.to_string(),
+                        collider: Some(SectionCollider::Cuboid { size }),
+                        link_points,
+                        health: 1.0,
+                        ..default()
+                    },
+                    kind: SectionKind::Hull(HullSectionConfig::default()),
+                }),
+            }
+        };
+        let pod_socket = vec![LinkPoint {
+            id: "negative_x".to_string(),
+            position: Vec3::NEG_X * 0.5,
+            normal: Vec3::NEG_X,
+        }];
+        let hull = ShipDesign {
+            sections: vec![
+                section("core", Vec3::ZERO, Vec3::ONE, unit_cube_link_points()),
+                section("aft", Vec3::Z, Vec3::ONE, unit_cube_link_points()),
+                section("pod", Vec3::X, Vec3::new(1.0, 1.0, 1.4), pod_socket),
+                section(
+                    "arm",
+                    Vec3::new(1.0, 0.0, 1.0),
+                    Vec3::ONE,
+                    unit_cube_link_points(),
+                ),
+            ],
+            ..default()
+        };
+        let range = ScenarioConfig {
+            description: "a range with a rough hull".to_string(),
+            events: vec![ScenarioEventConfig {
+                label: None,
+                position: None,
+                name: EventConfig::OnStart,
+                once: None,
+                filters: vec![],
+                actions: vec![EventActionConfig::SpawnScenarioObject(
+                    ScenarioObjectConfig {
+                        base: BaseScenarioObjectConfig {
+                            id: "pod_ship".to_string(),
+                            name: "Pod Ship".to_string(),
+                            position: Meters3::ZERO,
+                            rotation: Quat::IDENTITY,
+                        },
+                        kind: ScenarioObjectKind::Spaceship(SpaceshipConfig {
+                            design: ShipDesignSource::Inline(hull),
+                            ..default()
+                        }),
+                    },
+                )],
+            }],
+            ..ScenarioConfig::new(
+                "rough_range".to_string(),
+                "Rough Range".to_string(),
+                AssetRef::from("textures/x.png".to_string()),
+                ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
+            )
+        };
+
+        // No update: the gate's verdict and the recorded launch are all this
+        // asks about, and the OnStart spawn needs a ship rig this app lacks.
+        app.world_mut().trigger(LoadScenario::strict(range.clone()));
+        app.world_mut().flush();
+        let report = app
+            .world_mut()
+            .resource_mut::<ScenarioStartFailure>()
+            .0
+            .take()
+            .expect("a strict load refuses the overlap");
+        assert_eq!(report.messages.len(), 1, "{:?}", report.messages);
+        assert!(
+            report.messages[0].contains("'pod'")
+                && report.messages[0].contains("only Mod Editor Play"),
+            "{:?}",
+            report.messages
+        );
+        assert!(app.world().resource::<CurrentScenario>().is_none());
+
+        app.world_mut()
+            .trigger(LoadScenario(range, HullAdmissionType::EditorPlay));
+        app.world_mut().flush();
+        assert!(
+            app.world().resource::<ScenarioStartFailure>().0.is_none(),
+            "{:?}",
+            app.world().resource::<ScenarioStartFailure>().0
+        );
+        assert!(app.world().resource::<CurrentScenario>().is_some());
+        assert_eq!(
+            *app.world().resource::<LaunchAdmission>(),
+            LaunchAdmission(HullAdmissionType::EditorPlay)
         );
     }
 
@@ -1462,7 +1592,7 @@ mod tests {
             )
         };
 
-        app.world_mut().trigger(LoadScenario(scenario));
+        app.world_mut().trigger(LoadScenario::strict(scenario));
         app.update();
 
         let spawned = app
@@ -1536,7 +1666,7 @@ mod tests {
             )
         };
 
-        app.world_mut().trigger(LoadScenario(scenario));
+        app.world_mut().trigger(LoadScenario::strict(scenario));
         app.update();
 
         let spawned = app
@@ -1595,7 +1725,7 @@ mod tests {
             )
         };
 
-        app.world_mut().trigger(LoadScenario(scenario));
+        app.world_mut().trigger(LoadScenario::strict(scenario));
         app.update();
 
         assert!(
@@ -1623,16 +1753,17 @@ mod tests {
         app.register_input_actions(scenario_bindings());
         app.add_observer(on_load_scenario);
 
-        app.world_mut().trigger(LoadScenario(ScenarioConfig {
-            description: "deferred skybox pin".to_string(),
-            events: vec![],
-            ..ScenarioConfig::new(
-                "sky_test".to_string(),
-                "Sky Test".to_string(),
-                AssetRef::from("textures/never_preloaded.png".to_string()),
-                ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
-            )
-        }));
+        app.world_mut()
+            .trigger(LoadScenario::strict(ScenarioConfig {
+                description: "deferred skybox pin".to_string(),
+                events: vec![],
+                ..ScenarioConfig::new(
+                    "sky_test".to_string(),
+                    "Sky Test".to_string(),
+                    AssetRef::from("textures/never_preloaded.png".to_string()),
+                    ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
+                )
+            }));
         app.update();
 
         let mut q = app.world_mut().query_filtered::<(
@@ -1665,7 +1796,7 @@ mod tests {
             app.init_resource::<GameObjectives>();
             app.register_input_actions(scenario_bindings());
             app.add_observer(on_load_scenario);
-            app.world_mut().trigger(LoadScenario(config));
+            app.world_mut().trigger(LoadScenario::strict(config));
             app.update();
 
             let mut q = app
@@ -1892,7 +2023,7 @@ mod tests {
         app.finish();
 
         app.world_mut()
-            .trigger(LoadScenario(scenario_with("rust_tally", vec![])));
+            .trigger(LoadScenario::strict(scenario_with("rust_tally", vec![])));
         settle(&mut app);
 
         // An armed torpedo sitting on its target: the production fuze detonates
@@ -1938,7 +2069,7 @@ mod tests {
 
         // Retry: the same scenario loads again, tearing the old one down.
         app.world_mut()
-            .trigger(LoadScenario(scenario_with("rust_tally", vec![])));
+            .trigger(LoadScenario::strict(scenario_with("rust_tally", vec![])));
         app.update();
 
         // The reloaded scenario spawns its asteroid where the player died.
@@ -2023,7 +2154,7 @@ mod tests {
             .expect("delivery guard: the plugin spawned the menu one-shot");
 
         app.world_mut()
-            .trigger(LoadScenario(scenario_with("sfx_scope", vec![])));
+            .trigger(LoadScenario::strict(scenario_with("sfx_scope", vec![])));
         app.update();
         assert!(
             app.world().get_entity(menu_sfx).is_ok(),
@@ -2043,7 +2174,7 @@ mod tests {
 
         // Retry: the same scenario loads again, tearing the old one down.
         app.world_mut()
-            .trigger(LoadScenario(scenario_with("sfx_scope", vec![])));
+            .trigger(LoadScenario::strict(scenario_with("sfx_scope", vec![])));
         app.update();
 
         assert!(
@@ -2079,7 +2210,7 @@ mod tests {
         app.update();
 
         app.world_mut()
-            .trigger(LoadScenario(scenario_with("repeat_scope", vec![])));
+            .trigger(LoadScenario::strict(scenario_with("repeat_scope", vec![])));
         app.update();
         let clip = app
             .world()
@@ -2096,7 +2227,7 @@ mod tests {
         );
 
         app.world_mut()
-            .trigger(LoadScenario(scenario_with("next_world", vec![])));
+            .trigger(LoadScenario::strict(scenario_with("next_world", vec![])));
         app.update();
 
         let now = app.world().resource::<Time<Virtual>>().elapsed();
@@ -2306,7 +2437,8 @@ mod tests {
         );
 
         // Fresh load: the OnStart objective syncs into GameObjectives and paints.
-        app.world_mut().trigger(LoadScenario(scenario.clone()));
+        app.world_mut()
+            .trigger(LoadScenario::strict(scenario.clone()));
         for _ in 0..8 {
             app.update();
         }
@@ -2323,7 +2455,7 @@ mod tests {
 
         // Restart the same scenario: the panel is rebuilt, so it must repaint
         // from the (identical) objective - or it stays blank.
-        app.world_mut().trigger(LoadScenario(scenario));
+        app.world_mut().trigger(LoadScenario::strict(scenario));
         for _ in 0..8 {
             app.update();
         }
@@ -2505,7 +2637,7 @@ mod tests {
         assert_eq!(ticks(&app), (0, 0, 0, 0), "nothing loaded yet");
 
         app.world_mut()
-            .trigger(LoadScenario(scenario_with("ambience", vec![])));
+            .trigger(LoadScenario::strict(scenario_with("ambience", vec![])));
         assert!(
             app.world().resource::<CurrentScenario>().is_some(),
             "LoadScenario must set CurrentScenario"
@@ -2574,7 +2706,7 @@ mod tests {
             )])],
         );
 
-        app.world_mut().trigger(LoadScenario(scenario));
+        app.world_mut().trigger(LoadScenario::strict(scenario));
         app.update();
 
         assert_eq!(

@@ -788,7 +788,7 @@ pub(crate) fn start_new_game_scenario(
 ) {
     let resumed = resumed.as_ref().map(|resumed| &resumed.0.scenario_id);
     match resolve_new_game_scenario(&scenarios, resumed, &start, &pick, session.is_some()) {
-        Ok(scenario) => commands.trigger(LoadScenario(scenario)),
+        Ok(scenario) => commands.trigger(LoadScenario::strict(scenario)),
         Err(fault) => {
             error!("start_new_game_scenario: {fault}; New Game loads nothing");
             exit.write(AppExit::error());

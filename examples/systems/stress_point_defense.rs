@@ -484,7 +484,10 @@ fn respawn_or_finish_capture(world: &mut World) {
 }
 
 fn setup_range(mut commands: Commands, game_assets: Res<GameAssets>, sections: Res<GameSections>) {
-    commands.trigger(LoadScenario(range_scenario(&game_assets, &sections)));
+    commands.trigger(LoadScenario::strict(range_scenario(
+        &game_assets,
+        &sections,
+    )));
 }
 
 /// The defender: a spine of hull cells, one mount standing on each, with the
@@ -1250,5 +1253,8 @@ fn respawn_the_range(world: &mut World) {
     };
     *world.resource_mut::<Peaks>() = Peaks::default();
     nova_probe::capture_reload_begin(world);
-    world.trigger(LoadScenario(range_scenario(&game_assets, &sections)));
+    world.trigger(LoadScenario::strict(range_scenario(
+        &game_assets,
+        &sections,
+    )));
 }

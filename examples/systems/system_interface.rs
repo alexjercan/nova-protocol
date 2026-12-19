@@ -502,7 +502,7 @@ fn assert_escape_leaves_the_pane(world: &mut World) {
 }
 
 fn setup_range(mut commands: Commands, game_assets: Res<GameAssets>, sections: Res<GameSections>) {
-    commands.trigger(LoadScenario(computer::interface_range(
+    commands.trigger(LoadScenario::strict(computer::interface_range(
         &game_assets,
         &sections,
     )));

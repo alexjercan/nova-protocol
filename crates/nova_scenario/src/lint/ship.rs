@@ -10,16 +10,56 @@ use nova_gameplay::prelude::{
     GameSalvageConsts, ItemCategoryType, RecipeDesign, ShipInventoryStock, StationResearch,
 };
 use nova_ship::prelude::{
-    candidate_link_point_mates, derive_link_point_graph, duplicate_muzzle_id, muzzle_ids,
-    section_colliders_overlap, AmmoCapacity, CargoIntakeSectionConfig, ControllerSectionConfig,
-    DockingSectionConfig, GameStyles, LinkPointGraphError, LinkPointRef, MiningSectionConfig,
-    PlacedSectionCollider, PlacedSectionLinkPoints, RailgunSectionConfig, ReloadConfig,
-    SectionAnimationCue, SectionCollider, SectionConfig, SectionKind, TorpedoSectionConfig,
-    TurretJoint, TurretSectionConfig,
+    derive_link_point_graph, duplicate_muzzle_id, exit_normal, judge_hull_overlaps, muzzle_ids,
+    unmated_overlaps, AmmoCapacity, CargoIntakeSectionConfig, ControllerSectionConfig,
+    DockingSectionConfig, GameStyles, HullOverlapType, HullSection, LinkPointGraphError,
+    LinkPointRef, MiningSectionConfig, OverlapRefusalType, PlacedSectionCollider,
+    PlacedSectionLinkPoints, RailgunSectionConfig, ReloadConfig, SectionAnimationCue,
+    SectionCollider, SectionConfig, SectionKind, TorpedoSectionConfig, TurretJoint,
+    TurretSectionConfig,
 };
 
 use super::{KnownSections, KnownShipDesigns, KnownStationDesigns, LintIssue};
 use crate::prelude::*;
+
+/// The launch a ship hull is judged for. Only the overlap rule differs.
+///
+/// Each lane names its own: the content lint, the installed bundle merge,
+/// Package, a loose or installed load and New Game are [`Self::Strict`]. Only
+/// the Mod Editor's Play launch, and a retry or switch inside it, is
+/// [`Self::EditorPlay`]. A station hull is strict in every lane.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HullAdmissionType {
+    /// Every unmated collider overlap is an error.
+    Strict,
+    /// One partial unmated overlap that `nova_ship`'s `judge_hull_overlaps`
+    /// admits is a warning; any other is an error.
+    EditorPlay,
+}
+
+/// Which hull a design check is about. Findings are labelled by it, and it
+/// picks the overlap rule ([`check_section_overlaps`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum DesignOwnerType {
+    /// A ship design, inline or in the catalog, judged for one launch.
+    Ship(HullAdmissionType),
+    /// A station's hull: strict in every lane.
+    Station,
+}
+
+impl DesignOwnerType {
+    /// The word a finding names the owner with.
+    fn label(self) -> &'static str {
+        match self {
+            Self::Ship(_) => "ship",
+            Self::Station => "station",
+        }
+    }
+}
+
+/// What an overlap finding adds when only Mod Editor Play may fly the pair.
+const EDITOR_PLAY_ONLY: &str =
+    "only Mod Editor Play flies one partial overlap; Package and every other load refuse it";
 
 /// Every reference a spawned (or scatter-template) ship makes must resolve:
 /// the design it names, the section prototypes that design is built from, and
@@ -34,6 +74,7 @@ use crate::prelude::*;
 /// way where its catalog is walked (`lint_station_design`).
 pub(super) fn check_object_prototypes(
     config: &ScenarioObjectConfig,
+    admission: HullAdmissionType,
     scenario: &str,
     sections: &KnownSections,
     designs: &KnownShipDesigns,
@@ -119,7 +160,7 @@ pub(super) fn check_object_prototypes(
     // every broken reference twice.
     if let ShipDesignSource::Inline(design) = &ship.design {
         check_design_sections(
-            "ship",
+            DesignOwnerType::Ship(admission),
             config.base.id.as_str(),
             design,
             scenario,
@@ -237,10 +278,10 @@ pub(super) fn check_stock(
 ///
 /// Run on an inline design where the scenario spawns it, and on a catalog
 /// design where the design catalog is walked - so a design is checked exactly
-/// once, wherever it is authored. `what` names the owner in each finding:
-/// `ship` for a ship design, `station` for a station's hull.
+/// once, wherever it is authored. `owner` names the owner in each finding and
+/// picks the overlap rule ([`check_section_overlaps`]).
 pub(super) fn check_design_sections(
-    what: &str,
+    owner: DesignOwnerType,
     ship_id: &str,
     design: &ShipDesign,
     source: &str,
@@ -258,10 +299,10 @@ pub(super) fn check_design_sections(
     for error in errors {
         issues.push(LintIssue::error(
             source,
-            format!("{what} '{ship_id}': {error}"),
+            format!("{} '{ship_id}': {error}", owner.label()),
         ));
     }
-    check_section_overlaps(ship_id, &design.sections, source, sections, issues);
+    check_section_overlaps(owner, ship_id, &design.sections, source, sections, issues);
     check_link_point_graph(ship_id, &design.sections, source, sections, issues);
     // Inline section configs authored directly (a Prototype ref resolves to a
     // catalog section, which is linted where the catalog is walked -
@@ -284,15 +325,30 @@ pub(super) fn check_design_sections(
 /// scenario's inline design gets, run where the design is authored so a build
 /// referenced by eleven scenarios is checked once. Pure over the config, like
 /// [`lint_section_config`] beside it.
+///
+/// Strict ([`HullAdmissionType::Strict`]): the rule every content gate,
+/// Package and catalog check applies. [`lint_ship_design_for_launch`] judges a
+/// design for one named launch.
 pub fn lint_ship_design_config(
     design: &ShipDesignPrototype,
     sections: &KnownSections,
     items: &GameItems,
     source: &str,
 ) -> Vec<LintIssue> {
+    lint_ship_design_for_launch(design, HullAdmissionType::Strict, sections, items, source)
+}
+
+/// [`lint_ship_design_config`], judged for the launch `admission` names.
+pub fn lint_ship_design_for_launch(
+    design: &ShipDesignPrototype,
+    admission: HullAdmissionType,
+    sections: &KnownSections,
+    items: &GameItems,
+    source: &str,
+) -> Vec<LintIssue> {
     let mut issues = Vec::new();
     check_design_sections(
-        "ship",
+        DesignOwnerType::Ship(admission),
         design.id.as_str(),
         &design.design,
         source,
@@ -1303,92 +1359,115 @@ fn resolved_link_point<'a>(
     &points[reference.link_point_index]
 }
 
-/// Reject collider AABB interpenetration unless the two sections directly mate.
+/// Judge unmated collider AABB interpenetration by the hull's owner.
 ///
 /// The arithmetic and its tolerance are `nova_ship`'s
-/// [`section_colliders_overlap`], shared with the editor's placement refusal so
-/// that a hull a builder is allowed to assemble is a hull this lint accepts.
+/// [`section_colliders_overlap`](nova_ship::prelude::section_colliders_overlap),
+/// and the pairs it asks about are
+/// [`unmated_overlaps`]: pairs that offer each other a socket are exempt.
+/// An authored mate is what makes an interface intentional, and it is authored
+/// whether or not the hull around it derives: an ambiguous socket, a
+/// disconnected hull or a malformed link point is already reported - by
+/// `check_link_point_graph` and by [`lint_section_config`].
 ///
-/// What is EXEMPT is the pairs that offer each other a socket
-/// ([`candidate_link_point_mates`]), not the pairs the derived ship graph
-/// publishes. An authored mate is what makes an interface intentional, and it
-/// is authored whether or not the hull around it derives: an ambiguous socket,
-/// a disconnected hull or a malformed link point is already reported - by
-/// `check_link_point_graph` and by [`lint_section_config`] - and reading such a
-/// hull's mate set as EMPTY would bury those findings under an overlap error on
-/// every seam the author meant. Interpenetration nothing mates is still
-/// reported, which is what catches accidental duplicate or embedded parts.
+/// A station hull, and a ship judged [`HullAdmissionType::Strict`], is refused
+/// every unmated overlap; a strict pair that Mod Editor Play would admit says
+/// so, so a builder who flew it in the editor learns why Package refuses it. A
+/// ship judged [`HullAdmissionType::EditorPlay`] gets [`judge_hull_overlaps`],
+/// the rule the editor's placement solve also uses: one partial overlap on a
+/// sound hull is a warning, and anything else is an error on every pair.
 fn check_section_overlaps(
+    owner: DesignOwnerType,
     ship_id: &str,
     ship_sections: &[SpaceshipSectionConfig],
     scenario: &str,
     sections: &KnownSections,
     issues: &mut Vec<LintIssue>,
 ) {
-    fn resolved<'a>(
-        section: &'a SpaceshipSectionConfig,
-        sections: &'a KnownSections,
-    ) -> Option<(SectionCollider, &'a [nova_ship::prelude::LinkPoint])> {
-        match &section.source {
-            SectionSource::Inline(config) => Some((
-                config.base.collider.unwrap_or_default(),
-                &config.base.link_points,
-            )),
-            SectionSource::Prototype { id, .. } => sections.get(id).map(|known| {
-                (
-                    known.base.collider.unwrap_or_default(),
-                    known.base.link_points.as_slice(),
-                )
-            }),
-        }
-    }
-
-    let resolved: Option<Vec<_>> = ship_sections
+    let resolved: Option<Vec<&SectionConfig>> = ship_sections
         .iter()
-        .map(|section| resolved(section, sections))
+        .map(|section| match &section.source {
+            SectionSource::Inline(config) => Some(config),
+            SectionSource::Prototype { id, .. } => sections.get(id),
+        })
         .collect();
     let Some(resolved) = resolved else {
         return;
     };
-    let placed: Vec<_> = ship_sections
+    let hull: Vec<HullSection<'_>> = ship_sections
         .iter()
         .zip(&resolved)
-        .map(|(section, (_, points))| PlacedSectionLinkPoints {
+        .map(|(section, config)| HullSection {
             position: section.position,
             rotation: section.rotation,
-            link_points: points,
+            link_points: &config.base.link_points,
+            collider: config.base.collider.unwrap_or_default(),
+            exit: exit_normal(&config.kind),
         })
         .collect();
-    let direct_mates = candidate_link_point_mates(&placed)
-        .into_iter()
-        .map(|mate| {
-            let a = mate.a.section_index.min(mate.b.section_index);
-            let b = mate.a.section_index.max(mate.b.section_index);
-            (a, b)
-        })
-        .collect::<std::collections::BTreeSet<_>>();
     let bounds = |index: usize| PlacedSectionCollider {
-        position: ship_sections[index].position,
-        rotation: ship_sections[index].rotation,
-        collider: resolved[index].0,
+        position: hull[index].position,
+        rotation: hull[index].rotation,
+        collider: hull[index].collider,
+    };
+    let refusal = |(i, j): (usize, usize)| {
+        let (a, b) = (&ship_sections[i], &ship_sections[j]);
+        let separation = bounds(i).half_extents() + bounds(j).half_extents();
+        format!(
+            "ship '{ship_id}': unmated sections '{}' at {:?} and '{}' at {:?} \
+             overlap (collider boxes interpenetrate: centers must be >= {:?} apart \
+             on some axis, or the sections must directly mate)",
+            a.id, a.position, b.id, b.position, separation
+        )
     };
 
-    for i in 0..ship_sections.len() {
-        for j in (i + 1)..ship_sections.len() {
-            let (a, b) = (&ship_sections[i], &ship_sections[j]);
-            if section_colliders_overlap(bounds(i), bounds(j)) && !direct_mates.contains(&(i, j)) {
-                let separation = bounds(i).half_extents() + bounds(j).half_extents();
-                issues.push(LintIssue::error(
-                    scenario,
-                    format!(
-                        "ship '{ship_id}': unmated sections '{}' at {:?} and '{}' at {:?} \
-                         overlap (collider boxes interpenetrate: centers must be >= {:?} apart \
-                         on some axis, or the sections must directly mate)",
-                        a.id, a.position, b.id, b.position, separation
-                    ),
-                ));
+    match owner {
+        DesignOwnerType::Station => {
+            for pair in unmated_overlaps(&hull) {
+                issues.push(LintIssue::error(scenario, refusal(pair)));
             }
         }
+        DesignOwnerType::Ship(HullAdmissionType::Strict) => match judge_hull_overlaps(&hull) {
+            HullOverlapType::Clear => {}
+            HullOverlapType::Admitted(pair) => issues.push(LintIssue::error(
+                scenario,
+                format!("{}; {EDITOR_PLAY_ONLY}", refusal(pair)),
+            )),
+            HullOverlapType::Refused { pairs, .. } => {
+                for pair in pairs {
+                    issues.push(LintIssue::error(scenario, refusal(pair)));
+                }
+            }
+        },
+        DesignOwnerType::Ship(HullAdmissionType::EditorPlay) => match judge_hull_overlaps(&hull) {
+            HullOverlapType::Clear => {}
+            HullOverlapType::Admitted(pair) => issues.push(LintIssue::warn(
+                scenario,
+                format!("{}; {EDITOR_PLAY_ONLY}", refusal(pair)),
+            )),
+            HullOverlapType::Refused { pairs, reason } => {
+                let reason = match reason {
+                    OverlapRefusalType::Several => "a ship may carry only one unmated overlap",
+                    OverlapRefusalType::Graph => {
+                        "an overlap needs a connected hull with one mate per socket"
+                    }
+                    OverlapRefusalType::SharedCell => "the two stand in one cell",
+                    OverlapRefusalType::UnprovedFootprint => {
+                        "one reaches past the cells its collider is read as"
+                    }
+                    OverlapRefusalType::Embedded => "one holds the other's centre",
+                    OverlapRefusalType::BlockedExit => {
+                        "an overlap needs a hull whose exits are clear"
+                    }
+                };
+                for pair in pairs {
+                    issues.push(LintIssue::error(
+                        scenario,
+                        format!("{}; {reason}", refusal(pair)),
+                    ));
+                }
+            }
+        },
     }
 }
 
@@ -2281,6 +2360,150 @@ mod tests {
             &asteroids(),
         );
         assert!(issues.is_empty(), "{issues:?}");
+    }
+
+    /// One partial unmated overlap on a sound hull: an error, naming editor
+    /// Play, in every strict lane (catalog, inline spawn); a warning only when
+    /// the hull is judged for an editor Play launch; an error on a station's
+    /// hull either way. The pod reaches 0.2 cells into `arm` and shares no
+    /// socket with it.
+    #[test]
+    fn only_editor_play_admits_one_partial_overlap_and_a_station_never() {
+        use nova_ship::prelude::{
+            unit_cube_link_points, BaseSectionConfig, HullSectionConfig, LinkPoint,
+        };
+
+        use super::super::{
+            fixtures::{asteroids, known, scenario, ships, stations},
+            lint_scenario, lint_scenario_for_launch, lint_station_design, LintSeverity,
+        };
+
+        let prototype = |id: &str, size: Vec3, link_points: Vec<LinkPoint>| SectionConfig {
+            base: BaseSectionConfig {
+                id: id.to_string(),
+                collider: Some(SectionCollider::Cuboid { size }),
+                link_points,
+                health: 1.0,
+                ..default()
+            },
+            kind: SectionKind::Hull(HullSectionConfig::default()),
+        };
+        let pod_socket = vec![LinkPoint {
+            id: "negative_x".to_string(),
+            position: Vec3::NEG_X * 0.5,
+            normal: Vec3::NEG_X,
+        }];
+        let catalog = KnownSections::from_configs(&[
+            prototype("cube", Vec3::ONE, unit_cube_link_points()),
+            prototype("pod", Vec3::new(1.0, 1.0, 1.4), pod_socket),
+        ]);
+        let placed = |id: &str, position: Vec3, source: &str| SpaceshipSectionConfig {
+            id: id.to_string(),
+            position,
+            rotation: Quat::IDENTITY,
+            source: SectionSource::prototype(source),
+        };
+        let hull = ShipDesign {
+            sections: vec![
+                placed("core", Vec3::ZERO, "cube"),
+                placed("aft", Vec3::Z, "cube"),
+                placed("pod", Vec3::X, "pod"),
+                placed("arm", Vec3::new(1.0, 0.0, 1.0), "cube"),
+            ],
+            ..default()
+        };
+        let overlaps = |issues: &[LintIssue]| -> Vec<(LintSeverity, bool)> {
+            issues
+                .iter()
+                .filter(|issue| issue.message.contains("'pod'") && issue.message.contains("'arm'"))
+                .map(|issue| (issue.severity, issue.message.contains(EDITOR_PLAY_ONLY)))
+                .collect()
+        };
+
+        let ship = ShipDesignPrototype {
+            id: "pod_ship".into(),
+            name: "Pod Ship".to_string(),
+            design: hull.clone(),
+        };
+        let items = GameItems::default();
+        let strict = lint_ship_design_config(&ship, &catalog, &items, "pod_ship");
+        assert_eq!(strict.len(), 1, "{strict:?}");
+        assert_eq!(overlaps(&strict), vec![(LintSeverity::Error, true)]);
+        let play = lint_ship_design_for_launch(
+            &ship,
+            HullAdmissionType::EditorPlay,
+            &catalog,
+            &items,
+            "pod_ship",
+        );
+        assert_eq!(play.len(), 1, "{play:?}");
+        assert_eq!(overlaps(&play), vec![(LintSeverity::Warn, true)]);
+
+        // The same hull spawned inline: the scenario lint is strict unless
+        // the launch is named.
+        let range = scenario(
+            vec![EventActionConfig::SpawnScenarioObject(
+                ScenarioObjectConfig {
+                    base: BaseScenarioObjectConfig {
+                        id: "pod_ship".to_string(),
+                        name: "Pod Ship".to_string(),
+                        position: Meters3::ZERO,
+                        rotation: Quat::IDENTITY,
+                    },
+                    kind: ScenarioObjectKind::Spaceship(SpaceshipConfig {
+                        design: ShipDesignSource::Inline(hull.clone()),
+                        ..default()
+                    }),
+                },
+            )],
+            vec![],
+        );
+        let lint_range = |admission| {
+            lint_scenario_for_launch(
+                &range,
+                admission,
+                &catalog,
+                &ships(&[]),
+                &stations(&[]),
+                &known(&[]),
+                &items,
+                &GameStyles::default(),
+                &asteroids(),
+            )
+        };
+        let default = lint_scenario(
+            &range,
+            &catalog,
+            &ships(&[]),
+            &stations(&[]),
+            &known(&[]),
+            &items,
+            &GameStyles::default(),
+            &asteroids(),
+        );
+        assert_eq!(overlaps(&default), vec![(LintSeverity::Error, true)]);
+        assert_eq!(
+            overlaps(&lint_range(HullAdmissionType::Strict)),
+            overlaps(&default)
+        );
+        assert_eq!(
+            overlaps(&lint_range(HullAdmissionType::EditorPlay)),
+            vec![(LintSeverity::Warn, true)]
+        );
+
+        let station = StationDesign {
+            hull,
+            research: vec![],
+        };
+        let issues = lint_station_design(
+            "pod_station",
+            &station,
+            &catalog,
+            &items,
+            &GameResearchTree::default(),
+            "pod_station",
+        );
+        assert_eq!(overlaps(&issues), vec![(LintSeverity::Error, false)]);
     }
 
     /// A hull whose link-point graph does not derive still has AUTHORED mates,

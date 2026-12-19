@@ -184,7 +184,7 @@ fn range_plugin(app: &mut App) {
 }
 
 fn setup_range(mut commands: Commands, game_assets: Res<GameAssets>) {
-    commands.trigger(LoadScenario(scaling_range(&game_assets)));
+    commands.trigger(LoadScenario::strict(scaling_range(&game_assets)));
 }
 
 /// The range: the two reference hulls parked far apart in flat space, neither

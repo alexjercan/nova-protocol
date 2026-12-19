@@ -176,7 +176,11 @@ fn setup_range(
     ships: Res<GameShipDesigns>,
     sections: Res<GameSections>,
 ) {
-    commands.trigger(LoadScenario(combat_range(&game_assets, &ships, &sections)));
+    commands.trigger(LoadScenario::strict(combat_range(
+        &game_assets,
+        &ships,
+        &sections,
+    )));
 }
 
 /// The range: two fights in flat space, each an AI mover closing on a parked

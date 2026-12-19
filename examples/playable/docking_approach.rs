@@ -110,7 +110,7 @@ fn approach_plugin(app: &mut App) {
 }
 
 fn load_approach(mut commands: Commands, game_assets: Res<GameAssets>) {
-    commands.trigger(LoadScenario(approach(&game_assets)));
+    commands.trigger(LoadScenario::strict(approach(&game_assets)));
 }
 
 fn ship_object(

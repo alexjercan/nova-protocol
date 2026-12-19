@@ -630,6 +630,7 @@ pub(crate) fn on_resume(_activate: On<Activate>, mut next: ResMut<NextState<Paus
 pub(crate) fn on_retry(
     _activate: On<Activate>,
     current: Option<Res<CurrentScenario>>,
+    launch: Option<Res<LaunchAdmission>>,
     #[cfg(not(target_arch = "wasm32"))] saved: Option<Res<WorldSaveSession>>,
     mut pause: ResMut<NextState<PauseStates>>,
     mut commands: Commands,
@@ -645,7 +646,9 @@ pub(crate) fn on_retry(
     let Some(scenario) = current.and_then(|current| current.0.clone()) else {
         return;
     };
-    commands.trigger(LoadScenario(scenario));
+    // The retry is the same launch: an editor Play run stays one.
+    let launch = launch.as_deref().copied().unwrap_or_default();
+    commands.trigger(LoadScenario(scenario, launch.0));
     pause.set(PauseStates::Unpaused);
 }
 

@@ -163,7 +163,10 @@ fn range_plugin(app: &mut App) {
 }
 
 fn setup_range(mut commands: Commands, game_assets: Res<GameAssets>, sections: Res<GameSections>) {
-    commands.trigger(LoadScenario(range_scenario(&game_assets, &sections)));
+    commands.trigger(LoadScenario::strict(range_scenario(
+        &game_assets,
+        &sections,
+    )));
 }
 
 /// Hold every hull and every piece of wreckage still.

@@ -181,7 +181,11 @@ fn setup_range(
     ships: Res<GameShipDesigns>,
     sections: Res<GameSections>,
 ) {
-    commands.trigger(LoadScenario(evade_range(&game_assets, &ships, &sections)));
+    commands.trigger(LoadScenario::strict(evade_range(
+        &game_assets,
+        &ships,
+        &sections,
+    )));
 }
 
 /// The range: two weaves in flat space, each an AI mover closing on a parked

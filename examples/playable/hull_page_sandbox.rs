@@ -224,7 +224,7 @@ fn load_the_void(
             ..default()
         },
     );
-    commands.trigger(LoadScenario(station_void::void(
+    commands.trigger(LoadScenario::strict(station_void::void(
         "hull_page_sandbox",
         "Ship Page Sandbox",
         vec![

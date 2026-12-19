@@ -439,7 +439,11 @@ fn load_range(
     sections: Res<GameSections>,
     ships: Res<GameShipDesigns>,
 ) {
-    commands.trigger(LoadScenario(lance_range(&game_assets, &sections, &ships)));
+    commands.trigger(LoadScenario::strict(lance_range(
+        &game_assets,
+        &sections,
+        &ships,
+    )));
 }
 
 /// One inline section of a hand-built hull.

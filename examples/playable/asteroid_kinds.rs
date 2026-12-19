@@ -151,7 +151,7 @@ fn load_scene(mut commands: Commands, game_assets: Res<GameAssets>) {
         );
     }
 
-    commands.trigger(LoadScenario(stage));
+    commands.trigger(LoadScenario::strict(stage));
     compare::spawn_focus_readout(&mut commands);
 }
 

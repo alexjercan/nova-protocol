@@ -135,7 +135,7 @@ fn load_scene(
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
 ) {
-    commands.trigger(LoadScenario(compare::compare_stage(
+    commands.trigger(LoadScenario::strict(compare::compare_stage(
         &game_assets,
         "compare_asteroids",
         "Asteroid Texture Compare",

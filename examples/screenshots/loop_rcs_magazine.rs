@@ -159,7 +159,10 @@ fn custom_plugin(app: &mut App) {
 }
 
 fn load_scene(mut commands: Commands, game_assets: Res<GameAssets>, ships: Res<GameShipDesigns>) {
-    commands.trigger(LoadScenario(hollow::flight_hollow(&game_assets, &ships)));
+    commands.trigger(LoadScenario::strict(hollow::flight_hollow(
+        &game_assets,
+        &ships,
+    )));
 }
 
 /// Report the mouse as still moving, one frame at a time - `on_rcs_aim` is

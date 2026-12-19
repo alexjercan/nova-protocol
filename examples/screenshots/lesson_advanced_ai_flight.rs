@@ -155,7 +155,7 @@ fn load_scene(
     sections: Res<GameSections>,
     ships: Res<GameShipDesigns>,
 ) {
-    commands.trigger(LoadScenario(hollow::hunter_hollow(
+    commands.trigger(LoadScenario::strict(hollow::hunter_hollow(
         &game_assets,
         &sections,
         &ships,

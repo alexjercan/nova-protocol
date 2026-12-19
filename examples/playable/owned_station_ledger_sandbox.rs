@@ -182,7 +182,7 @@ fn load_the_void(
             ..default()
         },
     );
-    commands.trigger(LoadScenario(station_void::void(
+    commands.trigger(LoadScenario::strict(station_void::void(
         "owned_station_ledger_sandbox",
         "Owned Station Ledger Sandbox",
         vec![

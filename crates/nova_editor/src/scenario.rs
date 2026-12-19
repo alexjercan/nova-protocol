@@ -313,32 +313,55 @@ pub(crate) fn setup_scenario(
         scenarios.insert(scenario.id.clone(), scenario.clone());
     }
 
-    commands.trigger(LoadScenario(scenario));
+    // The one launch that admits a partial hull overlap: the start gate judges
+    // the range as Play's preflight did (`ProblemSources::play_blockers`).
+    commands.trigger(LoadScenario(scenario, HullAdmissionType::EditorPlay));
 }
 
-/// Register what the mod holds for the life of this Play session, as the merge
+/// What the mod holds that Play registers for its session, as the merge
 /// would: its designs and scenarios, refs resolved. Sections, styles and items
 /// reach the game through the merge only, once the mod is saved and enabled.
+#[derive(Default)]
+pub(crate) struct SessionContent {
+    /// The mod's ship designs.
+    pub(crate) ships: Vec<ShipDesignPrototype>,
+    /// The mod's scenarios.
+    pub(crate) scenarios: Vec<ScenarioConfig>,
+}
+
+impl SessionContent {
+    /// Read the session content out of `project`, refs resolved against
+    /// `assets`.
+    pub(crate) fn of(project: &ModProject, assets: &AssetIndex) -> Self {
+        let mut content = Self::default();
+        for item in project.data.items() {
+            match assets.scoped(|scope| rewrite_refs(item, scope)) {
+                AssetDraft::Ship(design) => content.ships.push(design),
+                AssetDraft::Scenario(scenario) => content.scenarios.push(scenario),
+                _ => {}
+            }
+        }
+        content
+    }
+}
+
+/// Register the session content for the life of this Play session.
 fn register_project_content(
     project: &ModProject,
     assets: &AssetIndex,
     mut ships: Option<ResMut<GameShipDesigns>>,
     mut scenarios: Option<&mut GameScenarios>,
 ) {
-    for item in project.data.items() {
-        match assets.scoped(|scope| rewrite_refs(item, scope)) {
-            AssetDraft::Ship(design) => {
-                if let Some(ships) = ships.as_deref_mut() {
-                    ships.0.retain(|held| held.id != design.id);
-                    ships.0.push(design);
-                }
-            }
-            AssetDraft::Scenario(scenario) => {
-                if let Some(scenarios) = scenarios.as_deref_mut() {
-                    scenarios.insert(scenario.id.clone(), scenario);
-                }
-            }
-            _ => {}
+    let content = SessionContent::of(project, assets);
+    if let Some(ships) = ships.as_deref_mut() {
+        for design in content.ships {
+            ships.0.retain(|held| held.id != design.id);
+            ships.0.push(design);
+        }
+    }
+    if let Some(scenarios) = scenarios.as_deref_mut() {
+        for scenario in content.scenarios {
+            scenarios.insert(scenario.id.clone(), scenario);
         }
     }
 }
@@ -2631,6 +2654,41 @@ mod tests {
             world.resource::<GameScenarios>()[SANDBOX_ID].cubemap.path(),
             Some("base/textures/cubemap_alt.png"),
             "the sky the builder picked is handed off as a path that loads"
+        );
+    }
+
+    /// Play hands the range to the loader as an editor Play launch: the one
+    /// launch whose start gate admits a hull's one partial overlap, as Play's
+    /// preflight judged it.
+    #[test]
+    fn play_hands_off_an_editor_play_load() {
+        use nova_assets::prelude::EnabledMods;
+        use nova_modding::prelude::{BundleAsset, InstalledCatalog};
+
+        #[derive(Resource, Default)]
+        struct Launches(Vec<HullAdmissionType>);
+
+        let mut world = World::new();
+        world.insert_resource(Assets::<BundleAsset>::default());
+        world.insert_resource(Assets::<InstalledCatalog>::default());
+        world.insert_resource(EnabledMods::default());
+        world.insert_resource(GameScenarios::default());
+        world.init_resource::<EditContext>();
+        world.init_resource::<SelectedNode>();
+        world.init_resource::<Launches>();
+        world.add_observer(|load: On<LoadScenario>, mut launches: ResMut<Launches>| {
+            launches.0.push(load.1);
+        });
+        world.run_system_once(ensure_document).expect("a document");
+
+        world
+            .run_system_once(setup_scenario)
+            .expect("Play hands off");
+        world.flush();
+
+        assert_eq!(
+            world.resource::<Launches>().0,
+            vec![HullAdmissionType::EditorPlay]
         );
     }
 

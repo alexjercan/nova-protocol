@@ -255,7 +255,7 @@ fn custom_plugin(app: &mut App) {
 }
 
 fn setup_showcase(mut commands: Commands, game_assets: Res<GameAssets>) {
-    commands.trigger(LoadScenario(showcase(&game_assets)));
+    commands.trigger(LoadScenario::strict(showcase(&game_assets)));
 }
 
 /// The showcase scenario: two scenes and the four handlers that hear them end.

@@ -202,7 +202,7 @@ fn load_bench(
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
 ) {
-    commands.trigger(LoadScenario(bench_stage(&game_assets)));
+    commands.trigger(LoadScenario::strict(bench_stage(&game_assets)));
 
     let root = std::env::var("CARGO_MANIFEST_DIR").unwrap_or_else(|_| ".".into());
     let root = Path::new(&root);

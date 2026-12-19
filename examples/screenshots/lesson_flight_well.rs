@@ -197,7 +197,7 @@ fn custom_plugin(app: &mut App) {
 }
 
 fn load_scene(mut commands: Commands, game_assets: Res<GameAssets>, ships: Res<GameShipDesigns>) {
-    commands.trigger(LoadScenario(ring::the_ring(&game_assets, &ships)));
+    commands.trigger(LoadScenario::strict(ring::the_ring(&game_assets, &ships)));
 }
 
 /// Advance once the player's hull is moving at least this fast.

@@ -303,7 +303,11 @@ fn load_scene(
     sections: Res<GameSections>,
     ships: Res<GameShipDesigns>,
 ) {
-    commands.trigger(LoadScenario(the_battery(&game_assets, &sections, &ships)));
+    commands.trigger(LoadScenario::strict(the_battery(
+        &game_assets,
+        &sections,
+        &ships,
+    )));
 }
 
 /// The set: an armed player at the origin with the magazines it was authored

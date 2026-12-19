@@ -161,7 +161,10 @@ fn load_scene(mut commands: Commands, game_assets: Res<GameAssets>, ships: Res<G
     // The ORDNANCE set, for the one thing it has that the quiet sets do not: a
     // second hull, on a different bearing and four hundred meters further out
     // than the first, which is the whole of the wide shot.
-    commands.trigger(LoadScenario(hollow::ordnance_hollow(&game_assets, &ships)));
+    commands.trigger(LoadScenario::strict(hollow::ordnance_hollow(
+        &game_assets,
+        &ships,
+    )));
 }
 
 /// Write the player's velocity back after the pin has zeroed it.

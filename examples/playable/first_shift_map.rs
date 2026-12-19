@@ -163,7 +163,7 @@ fn load_map(
     let scenario = map_scenario(&game_assets, *pilot);
     let asteroids = KnownAsteroidDesigns::from_world(&nova.0);
     refuse_broken(&scenario, &sections, &ships, &items, &styles, &asteroids);
-    commands.trigger(LoadScenario(scenario));
+    commands.trigger(LoadScenario::strict(scenario));
 }
 
 fn map_scenario(game_assets: &GameAssets, pilot: Pilot) -> ScenarioConfig {

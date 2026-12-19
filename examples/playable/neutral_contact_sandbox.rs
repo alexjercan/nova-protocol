@@ -135,7 +135,7 @@ fn sandbox_plugin(app: &mut App) {
 
 fn load_the_sandbox(world: &mut World) {
     let scenario = sandbox(world);
-    world.trigger(LoadScenario(scenario));
+    world.trigger(LoadScenario::strict(scenario));
 }
 
 /// A start role's ship, as `SpawnStartRole` builds it: the catalog hull, the

@@ -199,7 +199,7 @@ fn hold_combat_stance(mut mouse: ResMut<ButtonInput<MouseButton>>) {
 }
 
 fn load_range(mut commands: Commands, game_assets: Res<GameAssets>, sections: Res<GameSections>) {
-    commands.trigger(LoadScenario(lance_rig(&game_assets, &sections)));
+    commands.trigger(LoadScenario::strict(lance_rig(&game_assets, &sections)));
 }
 
 /// The rig scenario: one PLAYER ship, bore down -Z, nothing in front of it.

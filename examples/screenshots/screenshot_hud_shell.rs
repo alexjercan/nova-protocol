@@ -122,7 +122,7 @@ fn custom_plugin(app: &mut App) {
 }
 
 fn load_scene(mut commands: Commands, game_assets: Res<GameAssets>) {
-    commands.trigger(LoadScenario(hud_shell_set(&game_assets)));
+    commands.trigger(LoadScenario::strict(hud_shell_set(&game_assets)));
 }
 
 /// The set: the player's carrier at the origin and the well it is falling

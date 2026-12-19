@@ -78,7 +78,7 @@ fn load_scene(
     sections: Res<GameSections>,
     ships: Res<GameShipDesigns>,
 ) {
-    commands.trigger(LoadScenario(hollow::ambush_hollow(
+    commands.trigger(LoadScenario::strict(hollow::ambush_hollow(
         &game_assets,
         &sections,
         &ships,

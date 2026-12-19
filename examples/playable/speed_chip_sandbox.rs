@@ -152,7 +152,7 @@ fn load_the_void(mut commands: Commands, game_assets: Res<GameAssets>) {
             ..default()
         },
     );
-    commands.trigger(LoadScenario(station_void::void(
+    commands.trigger(LoadScenario::strict(station_void::void(
         "speed_chip_sandbox",
         "Speed Chip Sandbox",
         vec![

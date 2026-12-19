@@ -106,7 +106,7 @@ fn custom_plugin(app: &mut App) {
 }
 
 fn load_scene(mut commands: Commands, game_assets: Res<GameAssets>, ships: Res<GameShipDesigns>) {
-    commands.trigger(LoadScenario(rcs_range(&game_assets, &ships)));
+    commands.trigger(LoadScenario::strict(rcs_range(&game_assets, &ships)));
 }
 
 /// The set: one inert interceptor and the photo rig. No player ship, so the

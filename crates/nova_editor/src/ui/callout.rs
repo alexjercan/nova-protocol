@@ -34,6 +34,11 @@ pub(crate) struct PlacementCallout;
 #[derive(Component)]
 pub(crate) struct CalloutRefusal;
 
+/// The warning line: a legal pose that reaches into a section it does not
+/// mate with. Its own row and colour, because it does not stop the click.
+#[derive(Component)]
+pub(crate) struct CalloutWarning;
+
 /// The news line: which socket takes which. Its OWN row, never the fault's,
 /// because a readout in the slot an error uses has to be re-read to find out
 /// which one it is.
@@ -84,6 +89,23 @@ pub(crate) fn placement_callout() -> impl Bundle {
                 },
             ),
             (
+                Name::new("Placement Warning"),
+                CalloutWarning,
+                Pickable::IGNORE,
+                UiText,
+                Text::new(""),
+                TextFont {
+                    font_size: FontSize::Px(12.0),
+                    ..default()
+                },
+                TextColor(Color::NONE),
+                ThemedText::new(UiColorType::Accent),
+                Node {
+                    display: Display::None,
+                    ..default()
+                },
+            ),
+            (
                 Name::new("Placement Mate"),
                 CalloutMate,
                 Pickable::IGNORE,
@@ -104,7 +126,7 @@ pub(crate) fn placement_callout() -> impl Bundle {
     )
 }
 
-/// Put the callout under the ghost and fill in whichever of its two lines the
+/// Put the callout under the ghost and fill in whichever of its lines the
 /// solve calls for.
 ///
 /// Hidden outright where there is no ghost: the callout is about a part in
@@ -119,11 +141,20 @@ pub(crate) fn sync_placement_callout(
     cameras: Query<(&Camera, &GlobalTransform), With<EditorCamera>>,
     callouts: Query<(&mut Node, &mut Visibility, &ComputedNode), With<PlacementCallout>>,
     mut refusals: Query<(&mut Text, &mut Node), (With<CalloutRefusal>, Without<PlacementCallout>)>,
+    mut warnings: Query<
+        (&mut Text, &mut Node),
+        (
+            With<CalloutWarning>,
+            Without<CalloutRefusal>,
+            Without<PlacementCallout>,
+        ),
+    >,
     mut mates: Query<
         (&mut Text, &mut Node),
         (
             With<CalloutMate>,
             Without<CalloutRefusal>,
+            Without<CalloutWarning>,
             Without<PlacementCallout>,
         ),
     >,
@@ -177,9 +208,12 @@ pub(crate) fn sync_placement_callout(
             .get(placement.target_section)
             .ok()
             .and_then(|section| section.resolve(Some(&sections)));
-        let (refusal, mate) = callout_lines(placement, &sections, target);
+        let (refusal, warning, mate) = callout_lines(placement, &sections, target);
         for (mut text, mut row) in &mut refusals {
             write_row(&mut text, &mut row, refusal.map(ToString::to_string));
+        }
+        for (mut text, mut row) in &mut warnings {
+            write_row(&mut text, &mut row, warning.map(ToString::to_string));
         }
         for (mut text, mut row) in &mut mates {
             write_row(&mut text, &mut row, mate.clone());
@@ -187,19 +221,26 @@ pub(crate) fn sync_placement_callout(
     }
 }
 
-/// The two lines a solve calls for: the fault, then the mate.
+/// What the warning line says over a legal pose that overlaps a section it
+/// does not mate with: editor Play flies it, Package and every other load
+/// refuse it.
+pub(crate) const OVERLAP_WARNING: &str = "overlap - Play only, Package refuses it";
+
+/// The lines a solve calls for: the fault, the warning, then the mate.
 ///
 /// A refused pose gets NO mate line: naming the sockets under a refusal would
 /// describe a mate that is not going to happen. A legal one gets no fault line,
-/// which is what makes the red row mean one thing.
+/// which is what makes the red row mean one thing; it gets the warning line
+/// only when it overlaps.
 fn callout_lines(
     placement: &Placement,
     sections: &GameSections,
     target: Option<&SectionConfig>,
-) -> (Option<&'static str>, Option<String>) {
+) -> (Option<&'static str>, Option<&'static str>, Option<String>) {
     if let Some(refusal) = placement.solve.refusal {
-        return (Some(refusal.message()), None);
+        return (Some(refusal.message()), None, None);
     }
+    let warning = placement.solve.overlaps.then_some(OVERLAP_WARNING);
     // LABELLED, because a row of two ids is unreadable as either news or a
     // fault until something says which it is.
     let mate = format!(
@@ -210,7 +251,7 @@ fn callout_lines(
             placement.solve.source,
         ),
     );
-    (None, Some(mate))
+    (None, warning, Some(mate))
 }
 
 /// Show a line with `wanted` on it, or take the line away.

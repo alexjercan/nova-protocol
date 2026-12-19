@@ -146,7 +146,7 @@ fn setup_void(
     let mut research = PlayerResearch::new(&tree, &[]);
     research.done.extend(tree.closure(&"base/pdc_ammo".into()));
     commands.insert_resource(research);
-    commands.trigger(LoadScenario(station_void(
+    commands.trigger(LoadScenario::strict(station_void(
         Round::Base,
         &game_assets,
         &sections,
@@ -1262,7 +1262,7 @@ mod walk {
             world.resource::<GameAssets>(),
             world.resource::<GameSections>(),
         );
-        world.trigger(LoadScenario(config));
+        world.trigger(LoadScenario::strict(config));
     }
 
     /// Dock and pick the point.

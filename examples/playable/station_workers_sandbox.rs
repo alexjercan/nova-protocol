@@ -163,7 +163,7 @@ fn load_the_void(
             ..default()
         },
     ));
-    commands.trigger(LoadScenario(station_void::void(
+    commands.trigger(LoadScenario::strict(station_void::void(
         "station_workers_sandbox",
         "Station Workers Sandbox",
         objects,

@@ -321,6 +321,40 @@ fn pause_retry_reloads_the_current_scenario_keeps_the_session_and_unpauses() {
     );
 }
 
+/// Retry is the same launch: a run Mod Editor Play started retries as an
+/// editor Play load, and any other run retries strictly.
+#[test]
+fn pause_retry_keeps_the_launch_the_run_was_started_for() {
+    #[derive(Resource, Default)]
+    struct Launches(Vec<HullAdmissionType>);
+
+    let retried = |launch: HullAdmissionType| {
+        let mut app = app();
+        app.insert_resource(dummy_scenarios());
+        app.insert_resource(CurrentScenario(Some(dummy_scenario("live_run").1)));
+        app.insert_resource(LaunchAdmission(launch));
+        app.init_resource::<Launches>();
+        app.add_observer(|load: On<LoadScenario>, mut launches: ResMut<Launches>| {
+            launches.0.push(load.1);
+        });
+        enter_playing(&mut app);
+        press_escape(&mut app);
+        let retry = find_named(&mut app, "Pause Retry Button").expect("retry button");
+        app.world_mut().trigger(Activate { entity: retry });
+        app.update();
+        app.world_mut().remove_resource::<Launches>().unwrap().0
+    };
+
+    assert_eq!(
+        retried(HullAdmissionType::EditorPlay),
+        vec![HullAdmissionType::EditorPlay]
+    );
+    assert_eq!(
+        retried(HullAdmissionType::Strict),
+        vec![HullAdmissionType::Strict]
+    );
+}
+
 /// Back to Main Menu from a paused game: lands in MainMenu, unpaused,
 /// clocks running, and the ambience backdrop load fired (which is what
 /// tears the gameplay scenario down).

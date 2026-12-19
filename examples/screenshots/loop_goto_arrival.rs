@@ -45,7 +45,7 @@ fn custom_plugin(app: &mut App) {
 }
 
 fn load_scene(mut commands: Commands, game_assets: Res<GameAssets>, ships: Res<GameShipDesigns>) {
-    commands.trigger(LoadScenario(ring::the_ring_with_hull(
+    commands.trigger(LoadScenario::strict(ring::the_ring_with_hull(
         &game_assets,
         &ships,
         "base/interceptor",

@@ -226,7 +226,7 @@ fn load_scene(
     mut materials: ResMut<Assets<PlanetSurfaceMaterial>>,
     mut atmospheres: ResMut<Assets<PlanetAtmosphereMaterial>>,
 ) {
-    commands.trigger(LoadScenario(planet_stage(&game_assets)));
+    commands.trigger(LoadScenario::strict(planet_stage(&game_assets)));
 
     // Mass is irrelevant to every config on this page: `spawn_row` and
     // `redraw_focus` draw a `PlanetVisual` surface directly and never spawn a

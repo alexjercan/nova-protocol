@@ -201,7 +201,7 @@ fn load_grid(
         size,
         hulls: roster.len(),
     });
-    commands.trigger(LoadScenario(ScenarioConfig {
+    commands.trigger(LoadScenario::strict(ScenarioConfig {
         description: "Every start role's hull at one scale under one light.".to_string(),
         events: vec![ScenarioEventConfig {
             label: None,

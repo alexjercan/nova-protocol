@@ -91,7 +91,7 @@ fn belt_plugin(app: &mut App) {
 struct DriftClock(Option<f32>);
 
 fn load_belt(mut commands: Commands, game_assets: Res<GameAssets>) {
-    commands.trigger(LoadScenario(belt(&game_assets)));
+    commands.trigger(LoadScenario::strict(belt(&game_assets)));
 }
 
 fn belt(game_assets: &GameAssets) -> ScenarioConfig {

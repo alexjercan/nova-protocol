@@ -475,7 +475,7 @@ fn count_fixed_steps(mut probe: ResMut<CollapseProbe>) {
 }
 
 fn load_range(mut commands: Commands, game_assets: Res<GameAssets>, sections: Res<GameSections>) {
-    commands.trigger(LoadScenario(collapse_rig(&game_assets, &sections)));
+    commands.trigger(LoadScenario::strict(collapse_rig(&game_assets, &sections)));
 }
 
 /// Every cell of the block, in a stable order.

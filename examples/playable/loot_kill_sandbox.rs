@@ -89,7 +89,7 @@ fn sandbox_plugin(app: &mut App) {
 
 fn load_the_sandbox(world: &mut World) {
     let scenario = sandbox(world);
-    world.trigger(LoadScenario(scenario));
+    world.trigger(LoadScenario::strict(scenario));
 }
 
 /// The raider: the catalog design, parked and Neutral, its hold full of iron

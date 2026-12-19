@@ -302,7 +302,7 @@ fn boot_clouds(
         "the mark cap, the window cage and the ring cap must stay inside the gizmo budget"
     );
 
-    commands.trigger(LoadScenario(free_play_scenario(
+    commands.trigger(LoadScenario::strict(free_play_scenario(
         &game_assets,
         SCENARIO_ID,
         "World Field Clouds",

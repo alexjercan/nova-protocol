@@ -232,7 +232,7 @@ fn boot_slices(
     mut images: ResMut<Assets<Image>>,
     game_assets: Res<GameAssets>,
 ) {
-    commands.trigger(LoadScenario(free_play_scenario(
+    commands.trigger(LoadScenario::strict(free_play_scenario(
         &game_assets,
         SCENARIO_ID,
         "World Field Slices",

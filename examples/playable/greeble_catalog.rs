@@ -219,7 +219,7 @@ fn load_catalog(
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
 ) {
-    commands.trigger(LoadScenario(catalog_stage(&game_assets)));
+    commands.trigger(LoadScenario::strict(catalog_stage(&game_assets)));
 
     // The merged looks, then the scaffolding style the examples own. The
     // placeholder is not base content (`examples/shared/dev_fixtures/`), so the

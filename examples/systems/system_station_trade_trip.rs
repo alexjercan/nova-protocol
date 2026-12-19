@@ -142,7 +142,7 @@ fn range_plugin(app: &mut App) {
 }
 
 fn setup_range(mut commands: Commands, game_assets: Res<GameAssets>, ships: Res<GameShipDesigns>) {
-    commands.trigger(LoadScenario(trade_range(&game_assets, &ships)));
+    commands.trigger(LoadScenario::strict(trade_range(&game_assets, &ships)));
 }
 
 /// A waystation hold of `stock`.

@@ -27,6 +27,10 @@ fn part(id: &str, sockets: &[&str]) -> SectionConfig {
 }
 
 fn placed(refusal: Option<Refusal>) -> Placement {
+    placed_with(refusal, false)
+}
+
+fn placed_with(refusal: Option<Refusal>, overlaps: bool) -> Placement {
     Placement {
         prototype: "thruster".to_string(),
         target_section: Entity::PLACEHOLDER,
@@ -35,6 +39,7 @@ fn placed(refusal: Option<Refusal>) -> Placement {
             source: 0,
             target: 1,
             refusal,
+            overlaps,
         },
     }
 }
@@ -46,9 +51,10 @@ fn a_legal_mate_names_its_sockets_on_a_line_of_its_own() {
     let sections = GameSections(vec![part("thruster", &["mount"])]);
     let hull = part("hull", &["fore", "aft"]);
 
-    let (refusal, mate) = callout_lines(&placed(None), &sections, Some(&hull));
+    let (refusal, warning, mate) = callout_lines(&placed(None), &sections, Some(&hull));
 
     assert_eq!(refusal, None, "a legal pose has no fault to report");
+    assert_eq!(warning, None, "and a pose that overlaps nothing no warning");
     assert_eq!(mate.as_deref(), Some("mate  aft <- mount"));
 }
 
@@ -59,17 +65,32 @@ fn a_refused_pose_reports_the_fault_and_no_mate() {
     let sections = GameSections(vec![part("thruster", &["mount"])]);
     let hull = part("hull", &["fore", "aft"]);
 
-    let (refusal, mate) = callout_lines(&placed(Some(Refusal::Occupied)), &sections, Some(&hull));
+    let (refusal, _, mate) =
+        callout_lines(&placed(Some(Refusal::Occupied)), &sections, Some(&hull));
 
     assert_eq!(refusal, Some(Refusal::Occupied.message()));
     assert_eq!(mate, None);
+}
+
+/// A legal pose that overlaps keeps its mate line and adds the warning: the
+/// click still builds.
+#[test]
+fn an_overlapping_legal_pose_warns_beside_its_mate() {
+    let sections = GameSections(vec![part("thruster", &["mount"])]);
+    let hull = part("hull", &["fore", "aft"]);
+
+    let (refusal, warning, mate) = callout_lines(&placed_with(None, true), &sections, Some(&hull));
+
+    assert_eq!(refusal, None);
+    assert_eq!(warning, Some(OVERLAP_WARNING));
+    assert_eq!(mate.as_deref(), Some("mate  aft <- mount"));
 }
 
 /// A socket the catalog cannot name reads empty rather than panicking: an
 /// unloaded catalog is a frame, not a fault.
 #[test]
 fn an_unknown_part_names_no_socket() {
-    let (_, mate) = callout_lines(&placed(None), &GameSections(Vec::new()), None);
+    let (_, _, mate) = callout_lines(&placed(None), &GameSections(Vec::new()), None);
 
     assert_eq!(mate.as_deref(), Some("mate   <- "));
 }

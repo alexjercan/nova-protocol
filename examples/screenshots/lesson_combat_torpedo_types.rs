@@ -258,7 +258,7 @@ fn custom_plugin(app: &mut App) {
 }
 
 fn load_scene(mut commands: Commands, game_assets: Res<GameAssets>, ships: Res<GameShipDesigns>) {
-    commands.trigger(LoadScenario(hollow::torpedo_types_hollow(
+    commands.trigger(LoadScenario::strict(hollow::torpedo_types_hollow(
         &game_assets,
         &ships,
     )));

@@ -415,6 +415,7 @@ mod tests {
                 source: 0,
                 target: 0,
                 refusal,
+                overlaps: false,
             },
         });
     }

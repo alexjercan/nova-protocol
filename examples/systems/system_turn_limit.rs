@@ -143,7 +143,7 @@ const SETTLE_SECS: f32 = 6.0;
 const REACT_SECS: f32 = 3.0;
 
 fn setup_range(mut commands: Commands, game_assets: Res<GameAssets>, sections: Res<GameSections>) {
-    commands.trigger(LoadScenario(turn_range(&game_assets, &sections)));
+    commands.trigger(LoadScenario::strict(turn_range(&game_assets, &sections)));
 }
 
 /// The range: two hulls, no player, no AI, offset along Y so their turning

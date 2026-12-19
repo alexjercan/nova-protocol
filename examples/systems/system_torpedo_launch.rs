@@ -397,7 +397,7 @@ const LEAD_SAMPLE_RANGE: std::ops::RangeInclusive<f32> = 16.0..=30.0;
 struct SpeedReportTimer(Timer);
 
 fn setup_range(mut commands: Commands, game_assets: Res<GameAssets>, sections: Res<GameSections>) {
-    commands.trigger(LoadScenario(torpedo_range(&game_assets, &sections)));
+    commands.trigger(LoadScenario::strict(torpedo_range(&game_assets, &sections)));
 }
 
 /// The player ship both scenes fly: a controller (so it holds attitude and is
@@ -1558,7 +1558,7 @@ fn load_crossing_range(world: &mut World) {
         .unwrap_or_default();
     world.resource_mut::<TransientsAtSwitch>().0 = in_the_air;
     info!("range: loading the crossing range");
-    world.trigger(LoadScenario(config));
+    world.trigger(LoadScenario::strict(config));
 }
 
 /// Invariant 7: a scene switch takes every transient the old scene left in the

@@ -248,7 +248,7 @@ fn load_scene(mut commands: Commands, game_assets: Res<GameAssets>, ships: Res<G
         }),
     });
     let subject = Meters3::from_engine((EMITTER_FACE + ROCK_NEAR_FACE) * 0.5);
-    commands.trigger(LoadScenario(ScenarioConfig {
+    commands.trigger(LoadScenario::strict(ScenarioConfig {
         description: "The mining tug's mining beam on one locked rock.".to_string(),
         events: vec![ScenarioEventConfig {
             label: None,

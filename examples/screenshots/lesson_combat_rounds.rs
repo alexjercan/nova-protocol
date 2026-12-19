@@ -203,7 +203,7 @@ fn custom_plugin(app: &mut App) {
 }
 
 fn load_scene(mut commands: Commands, game_assets: Res<GameAssets>, sections: Res<GameSections>) {
-    commands.trigger(LoadScenario(the_range(&game_assets, &sections)));
+    commands.trigger(LoadScenario::strict(the_range(&game_assets, &sections)));
 }
 
 /// The set: two identical gun rigs, one loaded with each round, and a spaced

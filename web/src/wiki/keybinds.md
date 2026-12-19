@@ -527,6 +527,18 @@ view. The Ship editor has no stage tools: parts mate where they go, so
 <kbd>Q</kbd>, <kbd>R</kbd> and <kbd>F</kbd> are part keys there, as in the
 game's Hull pane.
 
+A part may reach a little into ONE part it does not mate with, for Play only.
+The line under the part says `overlap - Play only, Package refuses it`, and the
+click still builds. Play flies the ship. Problems shows the overlap as an
+error, because Package and every other load refuse it. A second such overlap, a
+part inside another, a part that reaches past its cells, or an overlap on a hull
+with a blocked exit is refused, and a station hull takes none.
+
+Play flies your scenario in an empty void, and it checks that range before it
+leaves the editor. A block only a generated world can run, or any other fault
+the void cannot start, stops Play on the status line, and your document stays
+open.
+
 Keys are verbs only while nothing else has the keyboard. With the parts gallery
 up, the arrow keys move its grid and <kbd>Esc</kbd> closes the gallery rather
 than backing out of the ship; with the caret in a text field, every key is a

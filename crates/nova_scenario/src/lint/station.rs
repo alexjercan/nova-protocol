@@ -7,7 +7,7 @@ use nova_gameplay::prelude::{GameItems, GameResearchTree};
 use nova_ship::prelude::SectionKind;
 
 use super::{
-    ship::{check_design_sections, check_stock},
+    ship::{check_design_sections, check_stock, DesignOwnerType},
     KnownSections, LintIssue,
 };
 use crate::prelude::*;
@@ -20,7 +20,9 @@ use crate::prelude::*;
 ///
 /// Errors:
 /// - the hull's section list fails the ship design checks: an unknown
-///   prototype, a reserved or duplicate section id, overlapping sections, a broken link graph ([`check_design_sections`]);
+///   prototype, a reserved or duplicate section id, any unmated overlap (a
+///   ship may carry one partial overlap, a station none), a broken link graph
+///   ([`check_design_sections`]);
 /// - the hull has no Docking section (nothing could dock), any Thruster
 ///   section (a station never flies) or no Controller section (nothing holds
 ///   its attitude);
@@ -37,7 +39,7 @@ pub fn lint_station_design(
 ) -> Vec<LintIssue> {
     let mut issues = Vec::new();
     check_design_sections(
-        "station",
+        DesignOwnerType::Station,
         id,
         &design.hull,
         source,

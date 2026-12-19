@@ -327,7 +327,7 @@ fn load_row(
         }
     }
     let style = style_at(&styles, roster.style);
-    commands.trigger(LoadScenario(wfc_row(
+    commands.trigger(LoadScenario::strict(wfc_row(
         &game_assets,
         &sections,
         &styles,
@@ -363,7 +363,7 @@ fn reroll_on_key(
         return;
     }
     let style = style_at(&styles, roster.style);
-    commands.trigger(LoadScenario(wfc_row(
+    commands.trigger(LoadScenario::strict(wfc_row(
         &game_assets,
         &sections,
         &styles,
@@ -756,7 +756,7 @@ fn wfc_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameState
             };
             *world.resource_mut::<Roster>() = next;
             let style = style_at(&styles, next.style);
-            world.trigger(LoadScenario(wfc_row(
+            world.trigger(LoadScenario::strict(wfc_row(
                 &assets, &sections, &styles, next, style,
             )));
         })

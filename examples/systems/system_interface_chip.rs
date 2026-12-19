@@ -80,7 +80,7 @@ fn main() -> bevy::app::AppExit {
 }
 
 fn load_the_range(mut commands: Commands, sections: Res<GameSections>, assets: Res<GameAssets>) {
-    commands.trigger(LoadScenario(range(&sections, &assets)));
+    commands.trigger(LoadScenario::strict(range(&sections, &assets)));
 }
 
 /// One player ship, the held objective, and the handler that completes it on

@@ -124,7 +124,7 @@ fn custom_plugin(app: &mut App) {
 }
 
 fn setup_range(mut commands: Commands, game_assets: Res<GameAssets>) {
-    commands.trigger(LoadScenario(range(&game_assets)));
+    commands.trigger(LoadScenario::strict(range(&game_assets)));
 }
 
 /// What one cut crater costs, which is the damage pricing run backwards over a

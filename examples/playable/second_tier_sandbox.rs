@@ -334,7 +334,7 @@ fn load_the_void(
         unreachable!()
     };
     station.look = layout.look;
-    commands.trigger(LoadScenario(station_void::void(
+    commands.trigger(LoadScenario::strict(station_void::void(
         "second_tier_sandbox",
         "Second Tier Sandbox",
         vec![yard_object, player, rock],

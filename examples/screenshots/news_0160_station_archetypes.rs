@@ -313,7 +313,7 @@ fn load_row(
         size,
         stations: roster.len(),
     });
-    commands.trigger(LoadScenario(ScenarioConfig {
+    commands.trigger(LoadScenario::strict(ScenarioConfig {
         description: "The three generated station archetypes at one scale.".to_string(),
         events: vec![ScenarioEventConfig {
             label: None,

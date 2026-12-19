@@ -84,7 +84,7 @@ pub mod prelude {
         lifecycle::scenario_bindings, preload::prelude::*, scenario_is_live, thaw_orbit_echo,
         CameraEasing, CameraOffsetFrame, CampaignConfig, CampaignId, ContentIssues,
         CurrentScenario, FrozenOrbitEcho, GameCampaigns, GameScenarios, GeneratedWorldConfig,
-        GlobalEventHandler, GlobalEventHandlers, LoadScenario, NewGameStart,
+        GlobalEventHandler, GlobalEventHandlers, LaunchAdmission, LoadScenario, NewGameStart,
         RuntimeScenarioSystems, SavedCameraAnchor, SavedCameraBlend, SavedCameraLookAt,
         SavedCameraShot, ScenarioBoundsConfig, ScenarioCameraMarker, ScenarioConfig,
         ScenarioEventConfig, ScenarioId, ScenarioLoaded, ScenarioLoaderPlugin,
@@ -762,8 +762,34 @@ impl ScenarioEventConfig {
 
 /// Load a scenario given the configuration (this can be read from the GameScenarios resource).
 /// e.g we could display all the scenario names in a menu and load the selected one.
+///
+/// The second field is the launch the start gate judges the scenario's inline
+/// ship hulls for: [`HullAdmissionType::Strict`] ([`Self::strict`]) for every
+/// launch but Mod Editor Play's. A retry or a `NextScenario` switch keeps the
+/// launch the live scenario was started for ([`LaunchAdmission`]).
 #[derive(Event, Clone, Debug, Deref, DerefMut)]
-pub struct LoadScenario(pub ScenarioConfig);
+pub struct LoadScenario(#[deref] pub ScenarioConfig, pub HullAdmissionType);
+
+impl LoadScenario {
+    /// A load judged strictly: a menu, New Game, Load, a loose or installed
+    /// scenario, a cheat or a harness.
+    pub fn strict(scenario: ScenarioConfig) -> Self {
+        Self(scenario, HullAdmissionType::Strict)
+    }
+}
+
+/// The launch the live scenario was started for, as its [`LoadScenario`]
+/// named it. A retry and a `NextScenario` switch load with it, so a Mod Editor
+/// Play run stays an editor Play run until the editor is left. Strict until a
+/// load writes it.
+#[derive(Resource, Clone, Copy, Debug, Deref, PartialEq, Eq)]
+pub struct LaunchAdmission(pub HullAdmissionType);
+
+impl Default for LaunchAdmission {
+    fn default() -> Self {
+        Self(HullAdmissionType::Strict)
+    }
+}
 
 /// Unload the current scenario. This event guarantees that all scenario-scoped entities are
 /// removed from the world.
@@ -848,6 +874,7 @@ impl Plugin for ScenarioLoaderPlugin {
         app.add_observer(on_player_spaceship_destroyed);
 
         app.init_resource::<CurrentScenario>();
+        app.init_resource::<LaunchAdmission>();
         app.init_resource::<CurrentOutcome>();
         // Default None until the bundle merge writes the base declaration, so
         // a `Res<NewGameStart>` never panics on ordering.

@@ -243,7 +243,7 @@ fn load_row(
     let middle = Meters3::new((cursor - SLOT_GAP.get()) / 2.0, 0.0, 0.0);
     objects.extend(ThreePointRig::around("rig", middle, 4.0).actions());
     commands.insert_resource(Row { slots });
-    commands.trigger(LoadScenario(ScenarioConfig {
+    commands.trigger(LoadScenario::strict(ScenarioConfig {
         description: "Every station design parked side by side.".to_string(),
         events: vec![ScenarioEventConfig {
             label: None,

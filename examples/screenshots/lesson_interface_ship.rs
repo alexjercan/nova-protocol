@@ -194,7 +194,10 @@ fn custom_plugin(app: &mut App) {
 }
 
 fn setup_range(mut commands: Commands, game_assets: Res<GameAssets>, sections: Res<GameSections>) {
-    commands.trigger(LoadScenario(interface_range(&game_assets, &sections)));
+    commands.trigger(LoadScenario::strict(interface_range(
+        &game_assets,
+        &sections,
+    )));
 }
 
 /// Knock the turret's integrity down and stock the hull plates the repair

@@ -224,7 +224,7 @@ fn setup_mission(
     game_assets: Res<GameAssets>,
     sections: Res<GameSections>,
 ) {
-    commands.trigger(LoadScenario(mission(&game_assets, &sections)));
+    commands.trigger(LoadScenario::strict(mission(&game_assets, &sections)));
 }
 
 /// The mission: one player, two marked rocks, and one `OnStart` that writes

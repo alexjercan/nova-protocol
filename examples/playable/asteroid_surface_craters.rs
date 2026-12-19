@@ -304,7 +304,7 @@ fn load_scene(
         })
     });
     let centre = Vec3::new(30.0, 0.0, -130.0);
-    commands.trigger(LoadScenario(ScenarioConfig {
+    commands.trigger(LoadScenario::strict(ScenarioConfig {
         description: "Fly and shoot a candidate asteroid field".to_string(),
         events: vec![ScenarioEventConfig {
             label: None,

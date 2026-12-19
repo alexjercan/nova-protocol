@@ -956,7 +956,7 @@ fn load_pending_scene(
     let scene = pending.0;
     commands.remove_resource::<PendingScene>();
     commands.insert_resource(scene);
-    commands.trigger(LoadScenario(scenario(
+    commands.trigger(LoadScenario::strict(scenario(
         &game_assets,
         &sections,
         &styles,

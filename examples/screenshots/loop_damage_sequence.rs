@@ -197,7 +197,7 @@ fn custom_plugin(app: &mut App) {
 }
 
 fn load_scene(mut commands: Commands, game_assets: Res<GameAssets>, ships: Res<GameShipDesigns>) {
-    commands.trigger(LoadScenario(damage_range(&game_assets, &ships)));
+    commands.trigger(LoadScenario::strict(damage_range(&game_assets, &ships)));
 }
 
 /// The set: one interceptor three-quarter to the lens with its port flank open,

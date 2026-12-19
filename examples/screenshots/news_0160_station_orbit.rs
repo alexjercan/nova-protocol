@@ -346,7 +346,7 @@ fn setup_stage(
             .clone()
             .expect("station orbit: a generated station wears its palette's station style"),
     ));
-    commands.trigger(LoadScenario(orbit_stage(
+    commands.trigger(LoadScenario::strict(orbit_stage(
         &game_assets,
         &sections,
         ring,

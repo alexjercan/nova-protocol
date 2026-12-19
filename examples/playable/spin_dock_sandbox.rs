@@ -165,7 +165,7 @@ fn load_the_void(
     let mut actions = vec![player, wreck];
     actions.extend(ThreePointRig::around("tender", Meters3::ZERO, 1.0).actions());
     actions.extend(ThreePointRig::around("wreck", WRECK_POSITION, 2.0).actions());
-    commands.trigger(LoadScenario(ScenarioConfig {
+    commands.trigger(LoadScenario::strict(ScenarioConfig {
         description: "A tumbling dead raider and a ported tender".to_string(),
         events: vec![ScenarioEventConfig {
             label: None,
