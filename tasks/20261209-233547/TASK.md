@@ -1,10 +1,13 @@
 # Investigate PDC no-fire on fast approaches
 
-- STATUS: OPEN
+- STATUS: CLOSED
 - PRIORITY: 0
 - TAGS: v0.19.0
 
-## Blocker
+## Outcome
+Closed after the investigation and the locked-PDC fix in `7e3811d9b`. The matched offset fixture fired on the first valid tick rather than waiting through the valid firing window, and the fix suppressed fallback shots. The exact reported engagement did not reproduce. The head-on and Flight Computer handoff cases below are limits, not pending work for this task.
+
+## Initial investigation
 Matched fast and slow runs did not reproduce first-burst silence. The off-axis bursts fired on all 12 held ticks at 300 and 30 m/s. Dead-ahead silence in the fixtures was explained by muzzle alignment or reload. No firing logic changed.
 
 ## Source audit: Flight Computer handoff
@@ -41,6 +44,6 @@ Artifacts: `/tmp/claude-1000/nova-pdc-977-trial/fixture.rs`, `baseline.csv`, `va
 
 The affected Rust test targets type-checked. The separate targeted unit-test build exceeded its 155 s budget, so those unit tests were not run. The dev book and web build passed. Full web CI stopped on a formatting warning in the unchanged `web/src/docs-manifest.js`.
 
-## Resume when
+## Evidence to collect if the issue recurs
 
 Capture a failed burst from just before the press through release or first shot. Record fire edges, weapon safety and lock, mount authority, the computer firing bit, the trigger latch before and after the ownership pass, and muzzle-attributed `RoundFired`. If the latch stays set, record deployment, cadence, ammo and reload, muzzle-to-lead angle versus the cone, and both hulls' poses and velocities. A shot that misses is not a no-fire event. If the latch clears on handoff, compare two runs that vary only press timing across that handoff. Otherwise, use the actual failing setup and a matched slower run. Identify the gate before changing behavior or refusal copy.
