@@ -52,6 +52,7 @@ impl Plugin for NovaGameplayPlugin {
         // We need to enable the physics plugins to have access to RigidBody and other components.
         // We will also disable gravity for this example, since we are in space, duh.
         app.add_plugins(PhysicsPlugins::default().with_collision_hooks::<ProjectileHooks>());
+        app.add_plugins(crate::easing_endpoint::EasingEndpointPlugin);
         app.add_plugins(crate::contact_model::ContactModelPlugin);
         app.add_plugins(crate::position_carry::PositionCarryPlugin);
         app.add_plugins(crate::contact_carry::ContactCarryPlugin);

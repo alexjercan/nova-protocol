@@ -546,6 +546,9 @@ SpaceshipSystems::First -> SpaceshipInputSystems -> SpaceshipSectionSystems
 
 - Physics (avian3d) runs in `FixedPostUpdate` on a fixed timestep. Rigid bodies get
   `TransformInterpolation` so rendering stays smooth between physics ticks.
+  `EasingEndpointPlugin` shows a body whose two eased translation ends are equal
+  at exactly that end, because the upstream lerp misses it by one `f32` quantum
+  (0.3 m at 3,600 km). Rotation keeps the upstream `slerp`.
 - `PostUpdate` hosts the chase camera's final move and the HUD's world-to-screen
   projection, ordered after it.
 - While `Paused`, the input and section sets are gated off and the clocks freeze.

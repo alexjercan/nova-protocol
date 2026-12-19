@@ -50,6 +50,7 @@ pub mod contact_model;
 pub mod cooldown;
 pub mod crafting;
 pub mod damage;
+pub mod easing_endpoint;
 pub mod encounter;
 pub mod freeze;
 pub mod goal;
@@ -146,8 +147,8 @@ pub mod prelude {
         cargo::prelude::*, chart::prelude::*, cheats::prelude::*, civilization::prelude::*,
         clock::prelude::*, consumable::prelude::*, contact_carry::prelude::*,
         contact_model::prelude::*, cooldown::prelude::*, crafting::prelude::*, damage::prelude::*,
-        encounter::prelude::*, freeze::prelude::*, goal::prelude::*, gravity::prelude::*,
-        hash::prelude::*, hostility::prelude::*, impact_sound::prelude::*,
+        easing_endpoint::prelude::*, encounter::prelude::*, freeze::prelude::*, goal::prelude::*,
+        gravity::prelude::*, hash::prelude::*, hostility::prelude::*, impact_sound::prelude::*,
         impact_spark::prelude::*, integrity::prelude::*, interface_features::prelude::*,
         inventory::prelude::*, item_category_icons::ItemCategoryIcons, job_design::prelude::*,
         jobs::prelude::*, juice::prelude::*, lifetime::prelude::*, markers::prelude::*,

@@ -390,6 +390,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Three or more hulls docked at one station no longer shake apart. Before, about a second after the third dock the ports broke and the station and nearby ships were thrown up to 57 km.
 - A ship on a dock order keeps its port on at the approach entry. Before, a hull with its port far from its centre turned it away there to burn, flew out and back, and could fail every try.
 - Ships far from the start now make slow moves. Before, past about 650 km a move under 2.5 m/s (10 m/s at 4,000 km) was lost to rounding, so a DOCK hung short of the port and never captured.
+- A body at rest far from the start is drawn exactly where physics holds it. Before, at 3,600 km its drawn place shook up to 0.3 m a frame and the chase view shook with it.
 - Gravity pulls a hull at its centre of mass, and a station holds its centre of mass on its post. Before, a rammed station that turned was pushed off its orbit and burned RCS to return.
 - Mod editor: an Inspector hint stays on screen at 125% and 150% UI scale. Before, it hung past the right edge of the window.
 - Mod editor: Play adds no placeholder ship when the scenario script spawns a player-flown ship. Before, the flown scenario had two player ships.
