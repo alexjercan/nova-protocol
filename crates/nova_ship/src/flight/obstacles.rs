@@ -105,13 +105,42 @@ pub(crate) struct LegField {
     pub(crate) hulls: Vec<FieldBody>,
 }
 
+impl LegField {
+    /// Zero-allocation iterator over every `(centre, radius)` in `bodies` then
+    /// `hulls` that `exclusion` keeps.
+    pub(crate) fn kept_spheres<'a>(
+        &'a self,
+        exclusion: &'a LegExclusion,
+    ) -> impl Iterator<Item = (Vec3, f32)> + 'a {
+        self.bodies
+            .iter()
+            .chain(self.hulls.iter())
+            .filter(|body| exclusion.keeps(body.entity))
+            .map(|body| (body.center, body.radius))
+    }
+}
+
 /// The `(centre, radius)` of every body in `field` that `exclusion` keeps.
 pub(crate) fn kept_spheres(field: &[FieldBody], exclusion: &LegExclusion) -> Vec<(Vec3, f32)> {
-    field
-        .iter()
-        .filter(|body| exclusion.keeps(body.entity))
-        .map(|body| (body.center, body.radius))
-        .collect()
+    let mut out = Vec::new();
+    fill_kept_spheres(field, exclusion, &mut out);
+    out
+}
+
+/// Fill `out` with the `(centre, radius)` of every body in `field` that
+/// `exclusion` keeps, reusing `out`'s allocation across ticks and ships.
+pub(crate) fn fill_kept_spheres(
+    field: &[FieldBody],
+    exclusion: &LegExclusion,
+    out: &mut Vec<(Vec3, f32)>,
+) {
+    out.clear();
+    out.extend(
+        field
+            .iter()
+            .filter(|body| exclusion.keeps(body.entity))
+            .map(|body| (body.center, body.radius)),
+    );
 }
 
 /// The bodies and hulls one mover's leg never routes round. See the module
@@ -140,80 +169,109 @@ pub(crate) struct LegObstacles<'w, 's> {
 
 impl LegObstacles<'_, '_> {
     /// Every sized body and hull as it stands now.
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "production reuses a Local<LegField> via fill_field; tests keep calling field directly"
+        )
+    )]
     pub(crate) fn field(&self) -> LegField {
-        let bodies = self
-            .bodies
-            .iter()
-            .map(
-                |(
+        let mut field = LegField::default();
+        self.fill_field(&mut field);
+        field
+    }
+
+    /// Refill `field` with every sized body and hull as it stands now,
+    /// preserving the backing buffers' capacity across ticks.
+    pub(crate) fn fill_field(&self, field: &mut LegField) {
+        field.bodies.clear();
+        field.bodies.extend(self.bodies.iter().map(
+            |(
+                entity,
+                position,
+                transform,
+                radius,
+                (body, velocity, affected, well),
+                (rotation, spin),
+            )| {
+                let moves = !body.is_some_and(RigidBody::is_static);
+                FieldBody {
                     entity,
-                    position,
-                    transform,
-                    radius,
-                    (body, velocity, affected, well),
-                    (rotation, spin),
-                )| {
-                    let moves = !body.is_some_and(RigidBody::is_static);
-                    FieldBody {
-                        entity,
-                        center: position.map_or_else(|| transform.translation(), |p| p.0),
-                        radius: **radius,
-                        velocity: velocity.filter(|_| moves).map(|velocity| velocity.0),
-                        // The physics pulls an affected body that is no well
-                        // itself.
-                        feels_wells: affected && !well,
-                        rotation: rotation.map_or_else(|| transform.rotation(), |r| r.0),
-                        spin: spin.filter(|_| moves).map_or(Vec3::ZERO, |spin| spin.0),
-                    }
-                },
-            )
-            .collect();
-        let hulls = self
-            .hulls
-            .iter()
-            .map(
-                |(
+                    center: position.map_or_else(|| transform.translation(), |p| p.0),
+                    radius: **radius,
+                    velocity: velocity.filter(|_| moves).map(|velocity| velocity.0),
+                    // The physics pulls an affected body that is no well
+                    // itself.
+                    feels_wells: affected && !well,
+                    rotation: rotation.map_or_else(|| transform.rotation(), |r| r.0),
+                    spin: spin.filter(|_| moves).map_or(Vec3::ZERO, |spin| spin.0),
+                }
+            },
+        ));
+        field.hulls.clear();
+        field.hulls.extend(self.hulls.iter().map(
+            |(
+                entity,
+                (position, rotation, center_of_mass),
+                envelope,
+                (body, velocity, spin, affected, well),
+            )| {
+                let moves = !body.is_some_and(RigidBody::is_static);
+                FieldBody {
                     entity,
-                    (position, rotation, center_of_mass),
-                    envelope,
-                    (body, velocity, spin, affected, well),
-                )| {
-                    let moves = !body.is_some_and(RigidBody::is_static);
-                    FieldBody {
-                        entity,
-                        center: position.0 + rotation.0 * center_of_mass.0,
-                        radius: **envelope,
-                        velocity: velocity.filter(|_| moves).map(|velocity| velocity.0),
-                        feels_wells: affected && !well,
-                        rotation: rotation.0,
-                        spin: spin.filter(|_| moves).map_or(Vec3::ZERO, |spin| spin.0),
-                    }
-                },
-            )
-            .collect();
-        LegField { bodies, hulls }
+                    center: position.0 + rotation.0 * center_of_mass.0,
+                    radius: **envelope,
+                    velocity: velocity.filter(|_| moves).map(|velocity| velocity.0),
+                    feels_wells: affected && !well,
+                    rotation: rotation.0,
+                    spin: spin.filter(|_| moves).map_or(Vec3::ZERO, |spin| spin.0),
+                }
+            },
+        ));
     }
 
     /// What `mover`'s leg to `target` never routes round.
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "production reuses a Local<LegExclusion> via fill_exclusion; tests keep calling exclusion directly"
+        )
+    )]
     pub(crate) fn exclusion(&self, mover: Entity, target: Option<Entity>) -> LegExclusion {
-        let mut excluded = self.assembly(mover);
+        let mut exclusion = LegExclusion::default();
+        self.fill_exclusion(mover, target, &mut exclusion);
+        exclusion
+    }
+
+    /// Refill `exclusion` with what `mover`'s leg to `target` never routes
+    /// round, reusing `exclusion`'s backing buffer across ships and ticks.
+    pub(crate) fn fill_exclusion(
+        &self,
+        mover: Entity,
+        target: Option<Entity>,
+        exclusion: &mut LegExclusion,
+    ) {
+        exclusion.0.clear();
+        self.append_assembly(mover, &mut exclusion.0);
         if let Some(target) = target {
-            excluded.extend(self.assembly(target));
+            self.append_assembly(target, &mut exclusion.0);
         }
         if let Ok((_, follow)) = self.follows.get(mover) {
-            excluded.push(follow.leader);
+            exclusion.0.push(follow.leader);
         }
-        excluded.extend(
+        exclusion.0.extend(
             self.follows
                 .iter()
                 .filter(|(_, follow)| follow.leader == mover)
                 .map(|(follower, _)| follower),
         );
-        LegExclusion(excluded)
     }
 
-    /// Every root docked together with `root`, `root` included: one body.
-    fn assembly(&self, root: Entity) -> Vec<Entity> {
+    /// Append every root docked together with `root`, `root` included: one body.
+    fn append_assembly(&self, root: Entity, out: &mut Vec<Entity>) {
+        let start = out.len();
         let connection = self
             .docked
             .get(root)
@@ -225,12 +283,13 @@ impl LegObstacles<'_, '_> {
                     .ok()
                     .and_then(|docks| docks.iter().next())
             });
-        let mut roots = connection
+        if let Some(roots) = connection
             .and_then(|connection| assembly_roots(connection, &self.connections, &self.hubs))
-            .unwrap_or_default();
-        if !roots.contains(&root) {
-            roots.push(root);
+        {
+            out.extend(roots);
         }
-        roots
+        if !out[start..].contains(&root) {
+            out.push(root);
+        }
     }
 }

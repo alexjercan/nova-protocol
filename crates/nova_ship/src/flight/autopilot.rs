@@ -29,8 +29,10 @@ use super::{
         orbit_desired_velocity, orbit_plane_normal, orbit_ring_offset, orbit_target_radius,
         ship_turn_rate, slew_rotation, slew_urgency, spool_tail, stop_rest_distance, FlipEstimate,
     },
-    navigation::{goal_outside, search_leg},
-    obstacles::{kept_spheres, leg_target, routes_around_bodies, LegField, LegObstacles},
+    navigation::{goal_outside, plan_leg_iter, search_leg_with_scratch, SearchScratch},
+    obstacles::{
+        fill_kept_spheres, leg_target, routes_around_bodies, LegExclusion, LegField, LegObstacles,
+    },
     state::DOCK_BLOCKED_SECS,
     thrusters::{
         balance_throttles, burn_input, choose_group, cluster_thrusters, hold_for_opposed_wind_down,
@@ -1169,6 +1171,26 @@ fn dock_forecast(
     )
 }
 
+/// Reusable per-tick routing scratch owned by [`autopilot_system`], avoiding
+/// repeated obstacle-field and per-ship sphere allocations across ticks.
+#[derive(Default)]
+pub(super) struct AutopilotRoutingScratch {
+    field: LegField,
+    exclusion: LegExclusion,
+    bodies: Vec<(Vec3, f32)>,
+    hulls: Vec<(Vec3, f32)>,
+    dock: DockRoutingScratch,
+}
+
+/// Reusable scratch buffers for `AutopilotAction::DockApproach` inside
+/// [`autopilot_step`].
+#[derive(Default)]
+pub(super) struct DockRoutingScratch {
+    forecast: Vec<(Vec3, f32)>,
+    obstacles: Vec<(Vec3, f32)>,
+    search: SearchScratch,
+}
+
 /// Flies every engaged autopilot one fixed tick: gathers each driving ship's
 /// [`FlightBody`], [`FlightHelm`], [`ArrivalTarget`] and [`FlightEnvironment`],
 /// runs [`autopilot_step`], then writes the helm, telemetry, completion and
@@ -1262,7 +1284,11 @@ pub(super) fn autopilot_system(
     // is said once per loss, not at the fixed rate; and DOCK approaches whose
     // wait off a station that keeps them off every free pair is already
     // logged, so it is said once per wait.
-    (mut missing_assembly, mut kept_off): (Local<EntityHashSet>, Local<EntityHashSet>),
+    (mut missing_assembly, mut kept_off, mut routing): (
+        Local<EntityHashSet>,
+        Local<EntityHashSet>,
+        Local<AutopilotRoutingScratch>,
+    ),
     // How many maneuvers each live hull has ended each way, so the ending's
     // debug line is said at the first and every tenfold, not once per
     // engagement.
@@ -1278,18 +1304,20 @@ pub(super) fn autopilot_system(
     let dt = time.delta_secs();
 
     let wells = well_samples(&q_wells, &q_target);
+    let routing = &mut *routing;
     // Only a driving hull's leg counts: a suppressed docked partner is frozen
     // below and never plans one. A tick with no leg that routes round
     // anything never walks the field.
-    let field = if q_ship
+    if q_ship
         .iter()
         .filter(|(.., (docked, _), _)| docked.is_none_or(|docked| docked.drives))
         .any(|(_, autopilot, ..)| routes_around_bodies(autopilot.action))
     {
-        obstacles.field()
+        obstacles.fill_field(&mut routing.field);
     } else {
-        LegField::default()
-    };
+        routing.field.bodies.clear();
+        routing.field.hulls.clear();
+    }
 
     missing_assembly.retain(|ship| {
         q_ship
@@ -1400,7 +1428,7 @@ pub(super) fn autopilot_system(
                 &mut forecasts.0,
                 (ship, station),
                 &dock_corridors,
-                (&field.bodies, &wells, &gravity_settings),
+                (&routing.field.bodies, &wells, &gravity_settings),
                 body.center_of_mass,
                 // The corridor entry stands within the bubble plus the
                 // clearance, the hysteresis and the hull's arm, and the
@@ -1437,15 +1465,18 @@ pub(super) fn autopilot_system(
                 continue;
             }
         };
-        let (bodies, hulls) = if routes_around_bodies(autopilot.action) {
-            let exclusion = obstacles.exclusion(ship, leg_target(autopilot.action));
-            (
-                kept_spheres(&field.bodies, &exclusion),
-                kept_spheres(&field.hulls, &exclusion),
-            )
+        if routes_around_bodies(autopilot.action) {
+            obstacles.fill_exclusion(ship, leg_target(autopilot.action), &mut routing.exclusion);
+            fill_kept_spheres(
+                &routing.field.bodies,
+                &routing.exclusion,
+                &mut routing.bodies,
+            );
+            fill_kept_spheres(&routing.field.hulls, &routing.exclusion, &mut routing.hulls);
         } else {
-            (Vec::new(), Vec::new())
-        };
+            routing.bodies.clear();
+            routing.hulls.clear();
+        }
         let env = FlightEnvironment {
             dt,
             settings: &settings,
@@ -1453,8 +1484,8 @@ pub(super) fn autopilot_system(
             wells: &wells,
             arrival_standoff,
             avoid_margin,
-            bodies: &bodies,
-            hulls: &hulls,
+            bodies: &routing.bodies,
+            hulls: &routing.hulls,
             cruise_cap: cruise_cap.map(|cap| **cap),
             capabilities: ship_capabilities(ship, &q_capabilities),
             dock,
@@ -1480,6 +1511,7 @@ pub(super) fn autopilot_system(
             target.as_ref(),
             prev_telemetry,
             &env,
+            Some(&mut routing.dock),
         );
         // Only a flown tick (the phase) and a park (the new ORBIT) write
         // Autopilot; a hold, a completion and a disengagement leave its change
@@ -1702,6 +1734,7 @@ pub(super) fn autopilot_step(
     target: Option<&ArrivalTarget>,
     previous: Option<&ManeuverTelemetry>,
     env: &FlightEnvironment,
+    mut dock_scratch: Option<&mut DockRoutingScratch>,
 ) -> AutopilotStep {
     let settings = env.settings;
     let gravity_settings = env.gravity;
@@ -2162,8 +2195,9 @@ pub(super) fn autopilot_step(
                 hysteresis: DETOUR_HYSTERESIS,
                 arrive_radius: mover_radius + arrival_standoff + DETOUR_HYSTERESIS,
             };
-            let obstacles: Vec<(Vec3, f32)> = env.bodies.iter().chain(env.hulls).copied().collect();
-            let plan = plan_leg(com_world, target.goal, autopilot.detour, policy, &obstacles);
+            let plan = plan_leg_iter(com_world, target.goal, autopilot.detour, policy, || {
+                env.bodies.iter().chain(env.hulls).copied()
+            });
             // A plan that is not finite was planned against a body that is
             // not finite. Flying it would fly nothing sane, so the leg ends
             // here and the system says so.
@@ -2239,17 +2273,32 @@ pub(super) fn autopilot_step(
             // a hull is flown, and a forecast of its coast would wall off
             // the station with the path of a ship about to turn. The station
             // and the hulls docked at it are its target, never obstacles.
-            let forecast: Vec<(Vec3, f32)> = dock
-                .forecast
-                .iter()
-                .map(|&(_, center, radius)| (center, radius))
-                .collect();
-            let obstacles: Vec<(Vec3, f32)> = forecast
-                .iter()
-                .copied()
-                .chain([dock.station_bubble])
-                .chain(env.hulls.iter().copied())
-                .collect();
+            let mut local_scratch;
+            let scratch = match dock_scratch.as_deref_mut() {
+                Some(scratch) => scratch,
+                None => {
+                    local_scratch = DockRoutingScratch::default();
+                    &mut local_scratch
+                }
+            };
+            scratch.forecast.clear();
+            scratch.forecast.extend(
+                dock.forecast
+                    .iter()
+                    .map(|&(_, center, radius)| (center, radius)),
+            );
+            scratch.obstacles.clear();
+            scratch.obstacles.extend(
+                scratch
+                    .forecast
+                    .iter()
+                    .copied()
+                    .chain([dock.station_bubble])
+                    .chain(env.hulls.iter().copied()),
+            );
+            let forecast = &scratch.forecast;
+            let obstacles = &scratch.obstacles;
+            let search_scratch = &mut scratch.search;
             // A hull inside a forecast path stands where that body will be
             // within the horizon: a planet the station orbits closely sweeps
             // its ring once per orbit at the orbit speed, many times the
@@ -2262,7 +2311,7 @@ pub(super) fn autopilot_step(
                 .iter()
                 .any(|&(center, radius)| com_world.distance(center) < radius + mover_radius)
                 .then(|| {
-                    let clear = swept_exit(com_world, policy.clear_clearance(), &obstacles);
+                    let clear = swept_exit(com_world, policy.clear_clearance(), obstacles);
                     let to_clear = clear - com_world;
                     let relative = velocity - dock.station_velocity;
                     let (accel, lead) = braking_plan(
@@ -2290,7 +2339,7 @@ pub(super) fn autopilot_step(
                 // hull holds the station's point under it, so a spinning
                 // station's plating does not sweep into it.
                 None => {
-                    let clear = goal_outside(com_world, policy.clear_clearance(), &forecast);
+                    let clear = goal_outside(com_world, policy.clear_clearance(), forecast);
                     if let Some((_, flee)) = escape {
                         autopilot.detour = None;
                         dock.station_velocity + flee
@@ -2306,7 +2355,14 @@ pub(super) fn autopilot_step(
                         let held = autopilot
                             .detour
                             .map(|corner| corner + dock.station_velocity * dt);
-                        let leg = search_leg(com_world, clear, held, policy, &obstacles);
+                        let leg = search_leg_with_scratch(
+                            com_world,
+                            clear,
+                            held,
+                            policy,
+                            obstacles,
+                            search_scratch,
+                        );
                         if !leg.plan.goal.is_finite() {
                             return disengaged(DisengageType::NoSafeLeg);
                         }
@@ -2398,7 +2454,14 @@ pub(super) fn autopilot_step(
                             .map(|corner| corner + dock.station_velocity * dt);
                         // The entry is fixed by the port and kept clear of every
                         // path by the selection; it is flown as given.
-                        let leg = search_leg(com_world, goal, held, policy, &obstacles);
+                        let leg = search_leg_with_scratch(
+                            com_world,
+                            goal,
+                            held,
+                            policy,
+                            obstacles,
+                            search_scratch,
+                        );
                         if !leg.plan.goal.is_finite() {
                             return disengaged(DisengageType::NoSafeLeg);
                         }
@@ -2412,9 +2475,16 @@ pub(super) fn autopilot_step(
                         ) && (velocity - dock.station_velocity).length()
                             <= DOCK_SETTLE_SPEED;
                         let routed = if settling && held.is_some() {
-                            search_leg(com_world, goal, None, policy, &obstacles)
-                                .length
-                                .max(leg.length)
+                            search_leg_with_scratch(
+                                com_world,
+                                goal,
+                                None,
+                                policy,
+                                obstacles,
+                                search_scratch,
+                            )
+                            .length
+                            .max(leg.length)
                         } else {
                             leg.length
                         };

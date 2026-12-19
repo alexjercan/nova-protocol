@@ -20,7 +20,7 @@ use nova_gameplay::prelude::*;
 
 use super::maneuver::ai_radial_speed;
 use crate::{
-    flight::{kept_spheres, LegObstacles},
+    flight::{plan_leg_iter, LegExclusion, LegField, LegObstacles},
     prelude::*,
 };
 
@@ -231,16 +231,14 @@ pub(super) fn update_follow_flight(
     // Every other hull and sized body on the leg: stations, the rest of the
     // fleet, traffic, rocks.
     leg_obstacles: LegObstacles,
+    mut routing_scratch: Local<(LegField, LegExclusion)>,
     // As `update_combat_flight` asks: a hull with no live thruster would see
     // the autopilot disengage and this driver re-engage every frame.
     q_engine: Query<&ChildOf, (With<ThrusterSectionMarker>, Without<SectionInactiveMarker>)>,
 ) {
     let lag = 1.0 - (-time.delta_secs() / AI_FOLLOW_FEED_LAG).exp();
-    let field = if q_follower.is_empty() {
-        Default::default()
-    } else {
-        leg_obstacles.field()
-    };
+    let (field, exclusion) = &mut *routing_scratch;
+    let mut field_filled = false;
     for (
         ship,
         follow,
@@ -360,16 +358,12 @@ pub(super) fn update_follow_flight(
             // The leg in the leader's frame, where the leader stands still
             // and the formation goal holds. The leader is the one hull the
             // exclusion leaves out that the leg still rounds, by its arm.
-            let exclusion = leg_obstacles.exclusion(ship, None);
-            let obstacles: Vec<(Vec3, f32)> = std::iter::once((Vec3::ZERO, leader_arm))
-                .chain(
-                    kept_spheres(&field.bodies, &exclusion)
-                        .into_iter()
-                        .chain(kept_spheres(&field.hulls, &exclusion))
-                        .map(|(center, radius)| (center - leader_anchor, radius)),
-                )
-                .collect();
-            let plan = plan_leg(
+            if !field_filled {
+                leg_obstacles.fill_field(field);
+                field_filled = true;
+            }
+            leg_obstacles.fill_exclusion(ship, None, exclusion);
+            let plan = plan_leg_iter(
                 from - leader_anchor,
                 goal - leader_anchor,
                 None,
@@ -379,7 +373,13 @@ pub(super) fn update_follow_flight(
                     hysteresis: AI_FOLLOW_SLACK,
                     arrive_radius: AI_FOLLOW_SLACK,
                 },
-                &obstacles,
+                || {
+                    std::iter::once((Vec3::ZERO, leader_arm)).chain(
+                        field
+                            .kept_spheres(exclusion)
+                            .map(|(center, radius)| (center - leader_anchor, radius)),
+                    )
+                },
             );
             // The leader's clearance, in the leader's frame. Inside it
             // `plan_leg` judges the leader on hull contact only, so a leg to a

@@ -12,6 +12,8 @@
 //!
 //! Engine units throughout: a world unit is 10 m.
 
+use std::sync::LazyLock;
+
 use bevy::prelude::*;
 
 pub mod prelude {
@@ -147,9 +149,19 @@ pub fn first_blocker(
 /// point can land inside a neighbour's bubble; bounded so a pathological nest
 /// cannot spin the loop.
 pub fn goal_outside(goal: Vec3, clearance: f32, obstacles: &[(Vec3, f32)]) -> Vec3 {
+    goal_outside_iter(goal, clearance, || obstacles.iter().copied())
+}
+
+/// Iterator form of [`goal_outside`], avoiding a temporary combined slice when
+/// callers hold bodies and hulls separately.
+fn goal_outside_iter<I: Iterator<Item = (Vec3, f32)>>(
+    goal: Vec3,
+    clearance: f32,
+    obstacles: impl Fn() -> I,
+) -> Vec3 {
     let mut adjusted = goal;
     for _ in 0..4 {
-        let Some((center, radius)) = obstacles.iter().copied().find(|(center, radius)| {
+        let Some((center, radius)) = obstacles().find(|(center, radius)| {
             let clearance = radius + clearance;
             adjusted.distance_squared(*center) < clearance * clearance
         }) else {
@@ -217,7 +229,19 @@ pub fn plan_leg(
     policy: DetourPolicy,
     obstacles: &[(Vec3, f32)],
 ) -> LegPlan {
-    let goal = goal_outside(goal, policy.clear_clearance(), obstacles);
+    plan_leg_iter(from, goal, held, policy, || obstacles.iter().copied())
+}
+
+/// Iterator form of [`plan_leg`], avoiding a temporary combined `Vec` when
+/// bodies and hulls come from separate slices or shifted frames.
+pub(crate) fn plan_leg_iter<I: Iterator<Item = (Vec3, f32)>>(
+    from: Vec3,
+    goal: Vec3,
+    held: Option<Vec3>,
+    policy: DetourPolicy,
+    obstacles: impl Fn() -> I,
+) -> LegPlan {
+    let goal = goal_outside_iter(goal, policy.clear_clearance(), &obstacles);
     let mut corner = held;
     if let Some(held) = corner {
         let clear = first_blocker(
@@ -225,30 +249,20 @@ pub fn plan_leg(
             goal,
             policy.clear_clearance(),
             policy.hull,
-            obstacles.iter().copied(),
+            obstacles(),
         )
         .is_none();
         if clear || from.distance(held) <= policy.arrive_radius {
             corner = None;
-        } else if let Some(blocker) = first_blocker(
-            from,
-            held,
-            policy.clearance,
-            policy.hull,
-            obstacles.iter().copied(),
-        ) {
+        } else if let Some(blocker) =
+            first_blocker(from, held, policy.clearance, policy.hull, obstacles())
+        {
             corner = Some(corner_around(from, held, blocker, policy));
         }
     }
     if corner.is_none() {
-        corner = first_blocker(
-            from,
-            goal,
-            policy.clearance,
-            policy.hull,
-            obstacles.iter().copied(),
-        )
-        .map(|blocker| corner_around(from, goal, blocker, policy));
+        corner = first_blocker(from, goal, policy.clearance, policy.hull, obstacles())
+            .map(|blocker| corner_around(from, goal, blocker, policy));
     }
     LegPlan {
         goal: corner.unwrap_or(goal),
@@ -278,6 +292,17 @@ pub(super) struct SearchedLeg {
     pub(super) length: f32,
 }
 
+/// Reusable scratch buffers for [`search_leg_with_scratch`], preserving exact
+/// candidate order and tie breaks without reallocating on every search.
+#[derive(Default)]
+pub(super) struct SearchScratch {
+    rings: Vec<f32>,
+    candidates: Vec<Vec3>,
+    first: Vec<Vec3>,
+    last: Vec<Vec3>,
+    pairs: Vec<(f32, Vec3, Vec3)>,
+}
+
 /// Plan one tick of a leg to a `goal` that must not move, round `obstacles`
 /// that stand still in the frame the leg is flown in.
 ///
@@ -300,12 +325,32 @@ pub(super) struct SearchedLeg {
 /// pair of corners, from the [`SEARCH_PAIRED`] shortest of each, does, where the first is held and the second is searched
 /// again once the first is reached. With no pair, the corner rounds the first
 /// blocker as [`plan_leg`] does.
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "production passes reusable scratch via search_leg_with_scratch; tests keep calling search_leg directly"
+    )
+)]
 pub(super) fn search_leg(
     from: Vec3,
     goal: Vec3,
     held: Option<Vec3>,
     policy: DetourPolicy,
     obstacles: &[(Vec3, f32)],
+) -> SearchedLeg {
+    let mut scratch = SearchScratch::default();
+    search_leg_with_scratch(from, goal, held, policy, obstacles, &mut scratch)
+}
+
+/// [`search_leg`] reusing caller-owned scratch buffers across ticks.
+pub(super) fn search_leg_with_scratch(
+    from: Vec3,
+    goal: Vec3,
+    held: Option<Vec3>,
+    policy: DetourPolicy,
+    obstacles: &[(Vec3, f32)],
+    scratch: &mut SearchScratch,
 ) -> SearchedLeg {
     let blocked = |a: Vec3, b: Vec3, clearance: f32| {
         first_blocker(a, b, clearance, policy.hull, obstacles.iter().copied()).is_some()
@@ -335,31 +380,39 @@ pub(super) fn search_leg(
     }
 
     let span = from.distance(goal);
-    let mut rings = Vec::new();
+    scratch.rings.clear();
     let mut distance = SEARCH_NEAREST;
     while distance < span {
-        rings.push(distance);
+        scratch.rings.push(distance);
         distance *= 2.0;
     }
-    rings.push(span);
-    let candidates: Vec<Vec3> = rings
-        .into_iter()
-        .flat_map(|distance| search_directions().map(move |direction| goal + direction * distance))
-        .filter(|&corner| {
-            from.distance(corner) > policy.arrive_radius
+    scratch.rings.push(span);
+    scratch.candidates.clear();
+    let directions = &*SEARCH_UNIT_DIRECTIONS;
+    for &distance in &scratch.rings {
+        for &direction in directions {
+            let corner = goal + direction * distance;
+            if from.distance(corner) > policy.arrive_radius
                 && obstacles.iter().all(|(center, radius)| {
                     let keep = radius + policy.clear_clearance() + policy.arrive_radius;
                     corner.distance_squared(*center) >= keep * keep
                 })
-        })
-        .collect();
-    let first: Vec<Vec3> = candidates
-        .iter()
-        .copied()
-        .filter(|&corner| !blocked(from, corner, policy.clearance))
-        .collect();
+            {
+                scratch.candidates.push(corner);
+            }
+        }
+    }
+    scratch.first.clear();
+    scratch.first.extend(
+        scratch
+            .candidates
+            .iter()
+            .copied()
+            .filter(|&corner| !blocked(from, corner, policy.clearance)),
+    );
     let sighted = |corner: Vec3| !blocked(corner, goal, policy.clear_clearance());
-    if let Some(corner) = first
+    if let Some(corner) = scratch
+        .first
         .iter()
         .copied()
         .filter(|&corner| sighted(corner))
@@ -367,32 +420,33 @@ pub(super) fn search_leg(
     {
         return through(corner);
     }
-    let shortest = |mut corners: Vec<Vec3>| {
+    let shorten = |corners: &mut Vec<Vec3>| {
         corners.sort_by(|a, b| through(*a).length.total_cmp(&through(*b).length));
         corners.truncate(SEARCH_PAIRED);
-        corners
     };
-    let first = shortest(first);
-    let last = shortest(
-        candidates
-            .into_iter()
-            .filter(|&corner| sighted(corner))
-            .collect(),
+    shorten(&mut scratch.first);
+    scratch.last.clear();
+    scratch.last.extend(
+        scratch
+            .candidates
+            .iter()
+            .copied()
+            .filter(|&corner| sighted(corner)),
     );
-    let mut pairs: Vec<(f32, Vec3, Vec3)> = first
-        .iter()
-        .flat_map(|&one| {
-            last.iter().map(move |&two| {
-                (
-                    from.distance(one) + one.distance(two) + two.distance(goal),
-                    one,
-                    two,
-                )
-            })
-        })
-        .collect();
-    pairs.sort_by(|a, b| a.0.total_cmp(&b.0));
-    if let Some(&(length, one, _)) = pairs
+    shorten(&mut scratch.last);
+    scratch.pairs.clear();
+    for &one in &scratch.first {
+        for &two in &scratch.last {
+            scratch.pairs.push((
+                from.distance(one) + one.distance(two) + two.distance(goal),
+                one,
+                two,
+            ));
+        }
+    }
+    scratch.pairs.sort_by(|a, b| a.0.total_cmp(&b.0));
+    if let Some(&(length, one, _)) = scratch
+        .pairs
         .iter()
         .find(|(_, one, two)| !blocked(*one, *two, policy.clearance))
     {
@@ -420,16 +474,16 @@ pub(super) fn search_leg(
 }
 
 /// [`SEARCH_DIRECTIONS`] unit directions spread evenly over the sphere: a
-/// Fibonacci lattice, the same set on every call.
-fn search_directions() -> impl Iterator<Item = Vec3> {
+/// Fibonacci lattice, computed once as a constant table.
+static SEARCH_UNIT_DIRECTIONS: LazyLock<[Vec3; SEARCH_DIRECTIONS]> = LazyLock::new(|| {
     let golden = core::f32::consts::PI * (3.0 - 5.0_f32.sqrt());
-    (0..SEARCH_DIRECTIONS).map(move |index| {
+    core::array::from_fn(|index| {
         let y = 1.0 - (index as f32 + 0.5) * 2.0 / SEARCH_DIRECTIONS as f32;
         let ring = (1.0 - y * y).max(0.0).sqrt();
         let angle = golden * index as f32;
         Vec3::new(ring * angle.cos(), y, ring * angle.sin())
     })
-}
+});
 
 #[cfg(test)]
 mod tests {
@@ -776,5 +830,73 @@ mod tests {
             assert!(corners <= 2, "two corners reach the goal");
         }
         assert!(clear(from, goal), "the last leg is clear");
+    }
+
+    #[test]
+    fn reused_search_scratch_and_plan_leg_iter_match_fresh_results_exactly() {
+        // Split bodies and hulls match the combined slice bit-for-bit across
+        // clear, detour, held-corner, pushed-goal, and non-finite cases.
+        let bodies = [
+            (Vec3::new(15.0, 0.0, -200.0), 40.0),
+            (Vec3::new(0.0, 80.0, -100.0), 20.0),
+        ];
+        let hulls = [(Vec3::new(40.0, 0.0, -100.0), 30.0)];
+        let combined: Vec<(Vec3, f32)> = bodies.iter().chain(&hulls).copied().collect();
+        for (from, goal, held) in [
+            (Vec3::ZERO, Vec3::new(0.0, 200.0, -400.0), None),
+            (Vec3::ZERO, GOAL, None),
+            (Vec3::ZERO, GOAL, Some(Vec3::new(80.0, 0.0, -200.0))),
+            (Vec3::ZERO, Vec3::new(15.0, 0.0, -220.0), None),
+        ] {
+            assert_eq!(
+                plan_leg_iter(from, goal, held, POLICY, || bodies
+                    .iter()
+                    .chain(&hulls)
+                    .copied()),
+                plan_leg(from, goal, held, POLICY, &combined)
+            );
+        }
+        let non_finite = [(Vec3::new(f32::NAN, 0.0, -150.0), 40.0)];
+        let iter_refusal = plan_leg_iter(Vec3::ZERO, GOAL, None, POLICY, || {
+            non_finite.iter().copied()
+        });
+        assert!(!iter_refusal.goal.is_finite());
+
+        // Reusing one SearchScratch across clear, single-corner, and two-corner
+        // ring searches produces bit-for-bit identical plans with no scratch bleed.
+        let policy = DetourPolicy {
+            clearance: 30.0,
+            hull: 10.0,
+            hysteresis: 10.0,
+            arrive_radius: 20.0,
+        };
+        let mut ring: Vec<(Vec3, f32)> = (0..60)
+            .map(|index| {
+                let angle = index as f32 * core::f32::consts::TAU / 60.0;
+                (Vec3::new(angle.cos(), 0.0, angle.sin()) * 148.0, 89.5)
+            })
+            .collect();
+        ring.push((Vec3::ZERO, 25.0));
+        let axis = Vec3::new(0.5, -(60.0_f32).to_radians().sin(), 0.0).normalize();
+        let ring_goal = axis * 68.0;
+        let ring_start = Vec3::new(0.0, 336.0, 0.0);
+        let single_rock = [(Vec3::new(0.0, 0.0, -150.0), 40.0)];
+
+        let mut scratch = SearchScratch::default();
+        for (from, goal, held, obs) in [
+            (ring_start, ring_goal, None, ring.as_slice()),
+            (Vec3::ZERO, GOAL, None, single_rock.as_slice()),
+            (
+                Vec3::ZERO,
+                Vec3::new(0.0, 200.0, -400.0),
+                None,
+                single_rock.as_slice(),
+            ),
+            (ring_start, ring_goal, None, ring.as_slice()),
+        ] {
+            let expected = search_leg(from, goal, held, policy, obs);
+            let reused = search_leg_with_scratch(from, goal, held, policy, obs, &mut scratch);
+            assert_eq!(reused, expected);
+        }
     }
 }

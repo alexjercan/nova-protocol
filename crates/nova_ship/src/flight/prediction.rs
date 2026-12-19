@@ -43,7 +43,9 @@ use super::{
     },
     capability::{ship_capabilities, LiveFlightComputers, ShipCapabilityQuery},
     manual::rcs_push,
-    obstacles::{kept_spheres, leg_target, routes_around_bodies, LegObstacles},
+    obstacles::{
+        kept_spheres, leg_target, routes_around_bodies, LegExclusion, LegField, LegObstacles,
+    },
 };
 use crate::{
     physics::compute_pd_torque,
@@ -894,12 +896,13 @@ pub(super) fn predict_flight_path(
     ),
     // Ships whose failed prediction is already logged, so the error is said
     // once per leg, not at the fixed rate; then the scratch buffers of the
-    // well pull.
-    (mut failed, mut candidates, mut pulls, mut hulls): (
+    // well pull and obstacle seeding.
+    (mut failed, mut candidates, mut pulls, mut hulls, mut leg_scratch): (
         Local<EntityHashSet>,
         Local<Vec<(Entity, f32, Vec3)>>,
         Local<Vec<(Entity, f32)>>,
         Local<Vec<(Vec3, f32)>>,
+        Local<(LegField, LegExclusion)>,
     ),
 ) {
     let dt = time.delta_secs();
@@ -1100,10 +1103,11 @@ pub(super) fn predict_flight_path(
                         });
                 // The same source and exclusion the live leg reads.
                 let leg_field = if routes_around_bodies(autopilot.action) {
-                    let field = obstacles.field();
-                    let exclusion = obstacles.exclusion(ship, leg_target(autopilot.action));
+                    let (field, exclusion) = &mut *leg_scratch;
+                    obstacles.fill_field(field);
+                    obstacles.fill_exclusion(ship, leg_target(autopilot.action), exclusion);
                     (
-                        kept_spheres(&field.bodies, &exclusion),
+                        kept_spheres(&field.bodies, exclusion),
                         field
                             .hulls
                             .iter()
@@ -1200,6 +1204,7 @@ pub(super) fn predict_flight_path(
                 run.target.as_ref(),
                 run.telemetry.as_ref(),
                 &env,
+                None,
             );
             if let Some(ended) = step.end {
                 end = Some(match ended {

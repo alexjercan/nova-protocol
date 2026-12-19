@@ -112,7 +112,8 @@ pub(crate) use self::{
     },
     guidance::{arrival_speed_limit, flip_lead, ship_turn_rate, slew_rotation},
     manual::accumulate_rcs_axis,
-    obstacles::{kept_spheres, LegObstacles},
+    navigation::plan_leg_iter,
+    obstacles::{LegExclusion, LegField, LegObstacles},
     thrusters::spool,
     well_target::{LiveWells, WellTargetFault},
 };
