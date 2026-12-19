@@ -10,12 +10,14 @@ use nova_scenario::prelude::{
     OutcomeActionConfig, PlayerControllerConfig, ScenarioEventConfig, ScenarioOutcomeKind,
     ScenarioWorldType, SectionSource, SequenceStepConfig, ShipDesign, ShipLook, SpaceshipConfig,
 };
-use nova_ship::prelude::SectionConfigPatch;
+use nova_ship::prelude::{
+    BaseSectionConfig, HullSectionConfig, SectionConfig, SectionConfigPatch, SectionKind,
+};
 
 use super::*;
 use crate::{
     event::ScriptNodes,
-    node::{EditContext, ObjectNode, ObjectNodes, ScenarioNode, SectionNodes},
+    node::{spawn_section_node, EditContext, ObjectNode, ObjectNodes, ScenarioNode, SectionNodes},
     project::tests::saved_and_read,
     scenario::{lower_fleet, world_objects, world_script, world_settings},
     station::StationCatalogs,
@@ -709,6 +711,56 @@ fn a_loaded_document_mints_ids_above_the_ones_it_read() {
         Some(1),
         "and the ship's resumes above 'hull_1'"
     );
+
+    reloaded
+        .run_system_once(
+            move |mut commands: Commands, mut ordinals: Query<&mut NextChildOrdinal>| {
+                for (id, x) in [("base/hull", 1.0), ("other/hull", 2.0)] {
+                    let part = SectionConfig {
+                        base: BaseSectionConfig {
+                            id: id.to_string(),
+                            ..default()
+                        },
+                        kind: SectionKind::Hull(HullSectionConfig::default()),
+                    };
+                    spawn_section_node(
+                        &mut commands,
+                        &mut ordinals,
+                        ship,
+                        &part,
+                        Transform::from_xyz(x, 0.0, 1.0),
+                        vec![],
+                    );
+                }
+            },
+        )
+        .unwrap();
+    let (_, read) = saved_and_read(&lower(&mut reloaded));
+    let round_trip = lift_content(&read).expect("the file carries the extended hull");
+    let saved = &round_trip.ships[0];
+    let original = &saved.sections[0];
+    assert_eq!(original.id, "hull_1");
+    assert_eq!(original.position, Vec3::Z);
+    assert_eq!(original.source.prototype_id(), "base/light_hull_section");
+    assert_eq!(
+        saved.binds.get("hull_1"),
+        Some(&vec![InputSource::from(KeyCode::KeyW)])
+    );
+    assert_eq!(saved.sections.len(), 3);
+    for (placed, (id, prototype, x)) in saved.sections[1..]
+        .iter()
+        .zip([("hull_2", "base/hull", 1.0), ("hull_3", "other/hull", 2.0)])
+    {
+        assert_eq!(placed.id, id);
+        assert!(matches!(&placed.source, SectionSource::Prototype { id, .. } if id == prototype));
+        assert_eq!(placed.position, Vec3::new(x, 0.0, 1.0));
+        assert_eq!(placed.rotation, Quat::IDENTITY);
+    }
+    let design = ShipDesign {
+        sections: saved.sections.clone(),
+        ..default()
+    };
+    assert!(nova_scenario::prelude::section_id_errors(&design).is_empty());
 }
 
 /// Editing a design does not touch the instances that stand on it (the Godot

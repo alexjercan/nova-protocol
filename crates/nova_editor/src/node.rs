@@ -1054,7 +1054,8 @@ pub(crate) fn found_document(
         insert_object_node(commands, scenario, object);
     }
     for ship in seed.ships {
-        insert_lifted_ship(commands, sections, scenario, ship);
+        let (node, ordinal) = insert_lifted_ship(commands, sections, scenario, ship);
+        commands.entity(node).insert(NextChildOrdinal(ordinal));
     }
     // The script is seeded the same way the world is, and for the same reason:
     // a template that stands a range up is one that WORKS - a briefing, an
@@ -1450,7 +1451,13 @@ pub(crate) fn spawn_section_node(
     transform: Transform,
     binds: Vec<InputSource>,
 ) -> Entity {
-    let id = mint_id(ordinals, ship, &config.base.id);
+    // `/` is reserved for severed section IDs. The ordinal belongs to the
+    // ship, so prototypes with the same local name still get distinct IDs.
+    let prototype = config.base.id.as_str();
+    let stem = prototype
+        .rsplit_once('/')
+        .map_or(prototype, |(_, tail)| tail);
+    let id = mint_id(ordinals, ship, stem);
     insert_section_node(commands, ship, id, config, transform, binds)
 }
 

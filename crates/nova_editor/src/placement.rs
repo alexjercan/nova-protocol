@@ -1737,7 +1737,7 @@ mod tests {
     /// button just pressed - the founding gesture, minus the pointer.
     fn founding_world(armed: Option<&str>) -> (World, Entity) {
         let mut world = World::new();
-        world.insert_resource(GameSections(vec![hull_config("hull")]));
+        world.insert_resource(GameSections(vec![hull_config("base/hull")]));
         let ship = world
             .spawn((ShipNode::default(), NextChildOrdinal::default()))
             .id();
@@ -1759,15 +1759,18 @@ mod tests {
     /// every saved file.
     #[test]
     fn a_click_founds_an_empty_ship_at_its_origin() {
-        let (mut world, ship) = founding_world(Some("hull"));
+        let (mut world, ship) = founding_world(Some("base/hull"));
 
         world.run_system_once(found_empty_ship).unwrap();
 
         let mut sections = world.query::<(&NodeId, &Transform, &ChildOf, &SectionNode)>();
         let placed: Vec<_> = sections.iter(&world).collect();
         assert_eq!(placed.len(), 1, "the founding click placed the part");
-        let (id, transform, owner, _) = placed[0];
+        let (id, transform, owner, section) = placed[0];
         assert_eq!(id, &NodeId("hull_1".to_string()));
+        assert!(
+            matches!(&section.source, SectionSource::Prototype { id, .. } if id == "base/hull")
+        );
         assert_eq!(transform.translation, Vec3::ZERO, "at the ship origin");
         assert_eq!(owner.parent(), ship);
 
