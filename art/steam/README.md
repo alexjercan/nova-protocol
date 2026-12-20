@@ -200,6 +200,22 @@ line over BUILD . EXPLORE . FIGHT . SALVAGE.
 1280x480 with their margins intact. `capsules/library-logo.png` is the tagged
 one trimmed to its own ink, and it is the file that uploads.
 
+## Icons
+
+The e-boot mark cut down to `>N_`, in the same font and phosphor, on an ink
+tile. Built by `icon.py` in the content-machine store project.
+
+| File | Size | Field |
+| --- | --- | --- |
+| `icon/app-icon-184.jpg` | 184x184 | App Icon. Library list and other compact views. |
+| `icon/shortcut-icon.ico` | 16 to 256 | Shortcut Icon. Frames of 48 px and down carry only the `N`. |
+| `icon/shortcut-icon-512.png` | 512x512 | Shortcut Icon, if the form takes a PNG instead. |
+| `icon/shortcut-icon-256.png` | 256x256 | The same, at the smaller size the form allows. |
+| `icon/mac-icon.icns` | 16 to 1024 | Mac Icon, the separate macOS field. Frames of 32 px and down carry only the `N`. |
+
+The game's own executable icon in `build/` is a different mark. The desktop
+shortcut Steam creates uses the file uploaded here instead.
+
 ## What gets a page rejected
 
 Each of these is a rule the store review enforces, or a limit that silently
