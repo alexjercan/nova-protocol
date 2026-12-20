@@ -1,0 +1,51 @@
+[b]Nova Protocol is a space sandbox where every ship is built from sections, flies on real thrust, and comes apart one hit at a time.[/b] Undock from your home ring, take a job off the board, and make the system yours.
+
+[img]{STEAM_APP_IMAGE}/extras/combat.gif[/img]
+
+[img]{STEAM_APP_IMAGE}/extras/banner-explore.png[/img]
+[h2]Explore a living star system[/h2]
+Every New Game generates a system around you: stations with their own markets and job boards, civilizations with opinions about you, asteroid belts, wrecks and named planets. Traders, miners and patrols fly their own routes whether you watch or not. Long flights bring encounters: a distress call, a supply hail, an ambush, a derelict worth stripping.
+[img]{STEAM_APP_IMAGE}/extras/explore.gif[/img]
+Pick any contact on the Map and press GOTO. The flight computer plots the burn, flips the hull and brakes onto the target, steering round ships, stations and rocks on the way.
+[img]{STEAM_APP_IMAGE}/extras/flight.gif[/img]
+
+[img]{STEAM_APP_IMAGE}/extras/banner-salvage.png[/img]
+[h2]Mine. Haul. Sell.[/h2]
+Cut ore out of the belt with a mining beam and pull the canisters in through your cargo intake. Refine it into plate on board, craft parts, ammunition and repair kits, or sell it where the market wants it. A destroyed ship spills what it carried, so every fight is a salvage job afterwards.
+[img]{STEAM_APP_IMAGE}/extras/salvage.gif[/img]
+
+[img]{STEAM_APP_IMAGE}/extras/banner-command.png[/img]
+[h2]Run it all from one screen[/h2]
+Press TAB and the whole game is one interface: a 3D Map of local space and your chart of sectors, a schematic of your hull to repair section by section, your hold and its Craft queue, the job board, ships for hire, stations, production, a research tree and the factions you have met.
+Earn enough and buy a station from an ally, or claim a wreck and make it one. It keeps books, runs production and sends out its own miners, traders and patrols. Switch to it, and you fly the station.
+[img]{STEAM_APP_IMAGE}/extras/command.gif[/img]
+
+[img]{STEAM_APP_IMAGE}/extras/banner-build.png[/img]
+[h2]Ships made of sections[/h2]
+Every hull is a stack of sections: hull, thrusters, flight computers, turrets, torpedo tubes, cargo intakes, mining beams. Every section is mass the drive has to move, and every section can be shot off. Refit at a station, design your own in the editor, and meet generated ships and stations built from the same parts.
+[img]{STEAM_APP_IMAGE}/extras/build.gif[/img]
+
+[img]{STEAM_APP_IMAGE}/extras/banner-fight.png[/img]
+[h2]Lock. Fire. Break them.[/h2]
+Hold the radar to lock a target, raise weapons, and the HUD brackets it with a live camera inset. Point defence cannons shred interceptors and swat incoming torpedoes, a charged railgun punches a line through a hull, and torpedoes hunt at long range.
+[img]{STEAM_APP_IMAGE}/extras/combat.gif[/img]
+Damage is physical. Plates spall, machinery sparks, sections sever, and a capital ship stays in the fight until there is not enough of it left.
+[img]{STEAM_APP_IMAGE}/extras/damage.gif[/img]
+
+[img]{STEAM_APP_IMAGE}/extras/banner-features.png[/img]
+[h2]Key features[/h2]
+[list]
+[*][b]A generated open world[/b]: stations, markets, job boards, civilizations and traffic that runs without you.
+[*][b]Mine, haul, salvage, refine and craft[/b]: from ore to plate to sections, ammunition and repair kits.
+[*][b]A station of your own[/b]: production, research, miners, traders and patrols, and the option to fly it.
+[*][b]Newtonian flight[/b], with a flight computer that flies GOTO, ORBIT and STOP for you.
+[*][b]Section-by-section ships and section-by-section damage[/b].
+[*][b]Point defence, railguns and torpedoes[/b], with lock-on and a live target inset.
+[*][b]One TAB interface[/b] with nine panes, and a quiet HUD that shows what you need when you need it.
+[*][b]Saves that keep the whole world[/b], jobs, crafting and repairs included.
+[*][b]Moddable[/b]: gameplay content is plain text, and the whole source is public on GitHub.
+[*]Single player. Windows, macOS and Linux.
+[/list]
+
+[h2]Where to play it now[/h2]
+The current build is a free demo on itch.io, and the source is public on GitHub. This page is for a future Steam release; no date and no price are announced.

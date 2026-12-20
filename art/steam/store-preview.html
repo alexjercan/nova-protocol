@@ -12,8 +12,9 @@
   It is for showing the proposed store layout to somebody who has never seen
   the game and asking what they think it is.
 
-  Everything in it is real: the trailer is the cut, the nine stills are the
-  captures, the five loops are the GIFs that go in the description, and the
+  Everything in it is real: the trailer is the cut, the ten stills are the
+  native captures, the seven loops and six banners are the images that go in
+  the description, and the
   copy is PITCH.md plus the feature list section 08 called for.
 -->
 
@@ -237,6 +238,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--blue-1); outlin
 .sect ul { margin: 0 0 12px; padding-left: 20px; }
 .sect li { margin-bottom: 4px; }
 .sect__hook { color: var(--text-bright); font-size: 15px; }
+.sect img.banner { display: block; width: 100%; height: auto; margin: 26px 0 12px; }
 .sect img.loop { display: block; width: 100%; height: auto; margin: 0 0 16px; border: 1px solid #000; }
 
 .req { font-size: 13px; }
@@ -284,16 +286,16 @@ footer.steamfoot {
   <div class="hero">
     <div>
       <div class="player">
-        <video id="player-video" controls preload="none" poster="screenshots/01-combat-duel.png" width="616" height="347">
+        <video id="player-video" controls preload="none" poster="screenshots/01-hud-raider-kill.png" width="616" height="347">
           <source src="trailer.mp4" type="video/mp4">
         </video>
-        <img id="player-still" src="screenshots/01-combat-duel.png" alt="" hidden>
+        <img id="player-still" src="screenshots/01-hud-raider-kill.png" alt="" hidden>
         <span class="player__cap" id="player-cap" hidden></span>
       </div>
 
       <div class="strip" id="strip">
         <button type="button" class="thumb" data-kind="video" aria-current="true" aria-label="Trailer">
-          <img src="screenshots/01-combat-duel.png" alt="">
+          <img src="screenshots/01-hud-raider-kill.png" alt="">
           <span class="thumb__play" aria-hidden="true">&#9654;</span>
         </button>
       </div>
@@ -302,8 +304,9 @@ footer.steamfoot {
     <div class="rail">
       <img class="rail__cap" src="capsules/header-capsule.png" width="616" height="288" alt="Nova Protocol">
       <p class="rail__short">
-        Design a warship section by section, fly it under real physics, and
-        watch every hit take it apart.
+        Undock into a living star system. Mine, haul and take jobs, run a
+        station of your own, and fight ships built from sections that come
+        apart one hit at a time.
       </p>
 
       <div class="glance">
@@ -316,12 +319,16 @@ footer.steamfoot {
         <p class="taglist__head">Popular user-defined tags for this product:</p>
         <div class="taglist__pills">
           <span class="pill">Space Sim</span>
-          <span class="pill">Building</span>
+          <span class="pill">Open World</span>
           <span class="pill">Spaceships</span>
-          <span class="pill">Physics</span>
+          <span class="pill">Building</span>
           <span class="pill">Destruction</span>
-          <span class="pill">Space</span>
           <span class="pill">Sandbox</span>
+          <span class="pill">Physics</span>
+          <span class="pill">Space</span>
+          <span class="pill">Exploration</span>
+          <span class="pill">Mining</span>
+          <span class="pill">Trading</span>
           <span class="pill">Sci-fi</span>
           <span class="pill">Simulation</span>
           <span class="pill">Combat</span>
@@ -345,36 +352,45 @@ footer.steamfoot {
     <div>
       <div class="sect">
         <h2>About This Game</h2>
-        <p class="sect__hook">Design a warship section by section, fly it under real physics, and watch every hit take it apart.</p>
+        <p class="sect__hook"><b>Nova Protocol is a space sandbox where every ship is built from sections, flies on real thrust, and comes apart one hit at a time.</b> Undock from your home ring, take a job off the board, and make the system yours.</p>
+        <img class="loop" src="loops/combat.gif" alt="Lock, burst and a raider breaking up under the HUD.">
 
-        <h3>Build modular ships</h3>
-        <p>Choose parts from a visual gallery, stack sections together, add procedurally generated details, and test the finished hull before taking it into a fight. Four hull styles &mdash; industrial, armoured, civilian and salvage &mdash; change what the same ship looks like.</p>
-        <img class="loop" src="loops/build.gif" alt="The ship editor: sections stacking into a hull on the build stage.">
+        <img class="banner" src="loops/banner-explore.png" alt="01 / Explore: a living star system">
+        <p>Every New Game generates a system around you: stations with their own markets and job boards, civilizations with opinions about you, asteroid belts, wrecks and named planets. Traders, miners and patrols fly their own routes whether you watch or not. Long flights bring encounters: a distress call, a supply hail, an ambush, a derelict worth stripping.</p>
+        <img class="loop" src="loops/explore.gif" alt="A warship crossing a sand giant, the home world below.">
+        <p>Pick any contact on the Map and press GOTO. The flight computer plots the burn, flips the hull and brakes onto the target, steering round ships, stations and rocks on the way.</p>
+        <img class="loop" src="loops/flight.gif" alt="The flight computer flying GOTO through a rock slalom along its predicted line.">
 
-        <h3>Fly what you build</h3>
-        <p>Every section affects the ship. Thrusters provide acceleration, flight computers control handling, and mass determines how the hull moves under Newtonian physics. The flight computer also flies for you: GOTO runs a burn-and-flip transfer to whatever you have locked, ORBIT parks the hull around a gravity well, and STOP kills your velocity.</p>
-        <img class="loop" src="loops/fly.gif" alt="The flight computer flying a GOTO: the course line, the ETA, and the hull flipping to burn retrograde.">
+        <img class="banner" src="loops/banner-salvage.png" alt="02 / Salvage: mine, haul, sell">
+        <p>Cut ore out of the belt with a mining beam and pull the canisters in through your cargo intake. Refine it into plate on board, craft parts, ammunition and repair kits, or sell it where the market wants it. A destroyed ship spills what it carried, so every fight is a salvage job afterwards.</p>
+        <img class="loop" src="loops/salvage.gif" alt="A mining beam cutting a rock, then the cargo intake taking the canister.">
 
-        <h3>Combat</h3>
-        <p>Launch torpedoes at long range, charge up a railgun shot for a mid range heavy hit, or use point defence cannons to engage in CQB or take down incoming ordnance. Lock a ship, then pick a section inside it: your guns target the piece you chose, and the HUD draws the bracket inside the bracket.</p>
-        <img class="loop" src="loops/combat.gif" alt="A spinal railgun raking a corridor through an enemy hull.">
+        <img class="banner" src="loops/banner-command.png" alt="03 / Command: run it from one screen">
+        <p>Press TAB and the whole game is one interface: a 3D Map of local space and your chart of sectors, a schematic of your hull to repair section by section, your hold and its Craft queue, the job board, ships for hire, stations, production, a research tree and the factions you have met.</p>
+        <p>Earn enough and buy a station from an ally, or claim a wreck and make it one. It keeps books, runs production and sends out its own miners, traders and patrols. Switch to it, and you fly the station.</p>
+        <img class="loop" src="loops/command.gif" alt="The TAB interface stepping through its nine panes.">
 
-        <h3>Damage</h3>
-        <p>When a ship takes damage you can actually see it, cracks start to appear, machinery sparks, and sections break apart. A ship stays alive as long as it has enough sections left.</p>
-        <img class="loop" src="loops/damage.gif" alt="A hull breaking into sections with debris and tracer fire.">
+        <img class="banner" src="loops/banner-build.png" alt="04 / Build: ships made of sections">
+        <p>Every hull is a stack of sections: hull, thrusters, flight computers, turrets, torpedo tubes, cargo intakes, mining beams. Every section is mass the drive has to move, and every section can be shot off. Refit at a station, design your own in the editor, and meet generated ships and stations built from the same parts.</p>
+        <img class="loop" src="loops/build.gif" alt="Three generated hulls, small to large.">
 
-        <h3>Cockpit</h3>
-        <p>The game offers a diegetic HUD that updates based on what you are doing. The UI shows you the relevant things when you need them.</p>
-        <img class="loop" src="loops/cockpit.gif" alt="The HUD filling in as the weapons come up: ammo gauges on the mounts, then a combat lock and the scope, then an empty screen again.">
+        <img class="banner" src="loops/banner-fight.png" alt="05 / Fight: lock, fire, break them">
+        <p>Hold the radar to lock a target, raise weapons, and the HUD brackets it with a live camera inset. Point defence cannons shred interceptors and swat incoming torpedoes, a charged railgun punches a line through a hull, and torpedoes hunt at long range.</p>
+        <img class="loop" src="loops/combat.gif" alt="Lock, burst and a raider breaking up under the HUD.">
+        <p>Damage is physical. Plates spall, machinery sparks, sections sever, and a capital ship stays in the fight until there is not enough of it left.</p>
+        <img class="loop" src="loops/damage.gif" alt="A capital ship shot apart by torpedoes.">
 
-        <h3>Features</h3>
+        <img class="banner" src="loops/banner-features.png" alt="06 / Spec sheet: key features">
         <ul>
-          <li>A modular ship editor: pick sections from a parts catalog, stack them, clad them, and switch the whole hull between four styles with one toggle.</li>
-          <li>Newtonian flight, where every section you added is mass the ship has to move, and thrusters and flight computers are the only things that move it.</li>
-          <li>A diegetic HUD that changes with what you are doing, and a flight computer you order around with GOTO, ORBIT and STOP.</li>
-          <li>Three weapon classes: long-range torpedoes, a charged spinal railgun, and point defence cannons that shoot down incoming ordnance.</li>
-          <li>Section-by-section damage: plating spalls, machinery sparks, sections sever, and a ship keeps flying as long as enough of it is left.</li>
-          <li>Ships and scenarios are plain-text RON files, and the whole source is public on GitHub.</li>
+          <li><b>A generated open world</b>: stations, markets, job boards, civilizations and traffic that runs without you.</li>
+          <li><b>Mine, haul, salvage, refine and craft</b>: from ore to plate to sections, ammunition and repair kits.</li>
+          <li><b>A station of your own</b>: production, research, miners, traders and patrols, and the option to fly it.</li>
+          <li><b>Newtonian flight</b>, with a flight computer that flies GOTO, ORBIT and STOP for you.</li>
+          <li><b>Section-by-section ships and section-by-section damage</b>.</li>
+          <li><b>Point defence, railguns and torpedoes</b>, with lock-on and a live target inset.</li>
+          <li><b>One TAB interface</b> with nine panes, and a quiet HUD that shows what you need when you need it.</li>
+          <li><b>Saves that keep the whole world</b>, jobs, crafting and repairs included.</li>
+          <li><b>Moddable</b>: gameplay content is plain text, and the whole source is public on GitHub.</li>
           <li>Single player. Windows, macOS and Linux.</li>
         </ul>
 
@@ -432,7 +448,7 @@ footer.steamfoot {
 </div>
 
 <footer class="steamfoot">
-  Preview built from the Nova Protocol v0.14.0 store build sheet. Steam and the
+  Preview built from the Nova Protocol store build sheet (media shot on 8db6e62). Steam and the
   Steam logo are trademarks of Valve Corporation. This page is a layout preview
   and is not affiliated with Valve.
 </footer>
@@ -442,16 +458,19 @@ footer.steamfoot {
   "use strict";
 
   var SHOTS = [
-    ["01-combat-duel.png",             "A warship beside the hull it just broke, debris across the belt under a desert world."],
-    ["02-flyby-giant.png",             "A warship crossing a sand giant, the home world below."],
-    ["03-raider-pass.png",             "A combat lock on a raider, tracers going out, two more raiders in the lane."],
-    ["04-belt-intake.png",             "The cargo intake open, a canister on the pickup line."],
-    ["05-gallery-vista-pair.png",      "A capital and a corvette off a living world, for the scale of it."],
-    ["06-gallery-vista-world.png",     "The same world from the edge of the belt."],
-    ["07-gallery-generated-hulls.png", "Three hulls the open world's ship generator built, small to large."],
-    ["08-gallery-stations.png",        "Generated station frames: a ring, a spine and a hub."],
-    ["09-gallery-vista-bow.png",       "A cruiser threading the rocks off a cratered moon."]
+    ["01-hud-raider-kill.png",   "Tracers into a raider off a sand world; the target inset shows the last one going up."],
+    ["02-scenery-volcanic.png",  "A warship crossing a volcanic world, lava rifts lit."],
+    ["03-ui-map.png",            "The Map: local space around the start ring, a civilian contact picked."],
+    ["04-hud-lock.png",          "Combat lock on a raider, point defence tracking, the target inset top right."],
+    ["05-ui-hull.png",           "The Hull pane: the player hull as a schematic, the cargo intake picked."],
+    ["06-hud-goto.png",          "GOTO to a locked station: the predicted line weaves through a rock slalom."],
+    ["07-scenery-ice-moon.png",  "A warship through the rocks, an ice moon behind."],
+    ["08-ui-research.png",       "The Research pane: the station's tree and queue."],
+    ["09-hud-wreck.png",         "A raider breaking up in a debris field."],
+    ["10-ui-inventory.png",      "The Inventory pane: the hold, the station market and an item's detail."],
+    ["11-hud-goto-weave.png",    "Mid-route on GOTO: the line bends on to the locked station."]
   ];
+
 
   var strip = document.getElementById("strip");
   var video = document.getElementById("player-video");

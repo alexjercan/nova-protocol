@@ -19,8 +19,9 @@ Steamworks account name before upload.
 The separate build sheet holds the asset audit against the Zukowski checklist
 and the evidence behind each decision:
 <https://claude.ai/code/artifact/28e31b1f-cdf0-45fa-b141-af88fa11973e>.
-The copy and tags come from `projects/nova-v014-store/` in the content-machine
-repository. The trailer, screenshots, capsules and logo were reshot on Nova
+The copy and tags were rewritten for the open world from the v0.14 sheet
+(`projects/nova-v014-store/` in the content-machine repository). The trailer,
+screenshots, description loops, capsules and logo were reshot on Nova
 commit `8db6e62def24c9299e6e57db282e2c3f69d2eab9` (master after v0.18.0) by
 `projects/nova-v019-trailer/` and `projects/nova-v019-store/` there; its
 `pack.py` writes this folder's layout with a checksum manifest. Every upload
@@ -32,82 +33,122 @@ does not.
 1. `trailer.mp4`. 60.35 s, 1920x1080 at 60 fps, H.264 / AAC. Set it to lead
    the carousel. It opens on combat, walks the open world (BUILD, EXPLORE,
    SALVAGE, FIGHT) and ends on a capital ship shot apart by torpedoes.
-2. `screenshots/`, all nine, in the numbered order. `01-combat-duel.png`
-   leads, because the first image is the one a tag-search reader gives about a
-   second to. The first four are the hover tooltip and show the aftermath of a
-   fight, the open world's scale, a combat lock and salvage, so do not reorder
-   them. Every still is a native capture, not a frame cut from the trailer.
-3. `loops/`, five GIFs, into the app's Extras image area. The description body
-   references them by the tokens below.
+2. `screenshots/`, all ten, in the numbered order. Each one is a native
+   capture from its own scene (`store-hud-combat`, `store-interface`,
+   `store-flight`, `store-scenery` in the content-machine capsule), not a frame
+   cut from the trailer. Four show the TAB interface (`ui-*`), four show
+   gameplay under the full player HUD (`hud-*`), two are scenery. The first
+   four are the hover tooltip, so they carry one of each: a fight under the
+   HUD, a world, the Map and a combat lock. Do not reorder them.
+3. `loops/`, seven GIFs and six banner PNGs, into the app's Extras image area.
+   The description body references them by the tokens below.
 4. `capsules/`, one file per slot. See the table.
 5. The copy fields, below.
 
-Mark these seven screenshots as suitable for all ages: 02, 04, 05, 06, 07, 08,
-09. The other two show weapons firing or a broken hull.
+Mark these screenshots as suitable for all ages: 02, 03, 05, 06, 07, 08, 10.
+The other three show weapons firing or a ship breaking up.
+
+| # | File | What it shows |
+| --- | --- | --- |
+| 01 | `01-hud-raider-kill.png` | Tracers into a raider off a sand world; the target inset shows the last one going up. |
+| 02 | `02-scenery-volcanic.png` | A warship crossing a volcanic world, lava rifts lit, two rocks below. |
+| 03 | `03-ui-map.png` | The Map pane: local space around the start ring, a civilian contact picked, its live picture in the panel. |
+| 04 | `04-hud-lock.png` | Combat lock on a raider, point defence tracking, the target inset top right. |
+| 05 | `05-ui-hull.png` | The Hull pane: the player hull as a schematic, the cargo intake section picked with its stats. |
+| 06 | `06-hud-goto.png` | GOTO to a locked station: the flight computer's predicted line weaves through a rock slalom. |
+| 07 | `07-scenery-ice-moon.png` | A warship through the rocks, an ice moon behind. |
+| 08 | `08-ui-research.png` | The Research pane: the station's tree and queue. |
+| 09 | `09-hud-wreck.png` | A raider breaking up in a debris field, the inset on the blast. |
+| 10 | `10-ui-inventory.png` | The Inventory pane: the hold, the station market and an item's detail. |
+| 11 | `11-hud-goto-weave.png` | Mid-route on GOTO: the ship swings past a rock while the line bends on to the locked station. |
 
 ## Short description
 
-    Design a warship section by section, fly it under real physics, and watch every hit take it apart.
+    Undock into a living star system. Mine, haul and take jobs, run a station of your own, and fight ships built from sections that come apart one hit at a time.
 
-104 characters. Confirm the live counter before saving.
+157 characters. Confirm the live counter before saving.
 
 ## Description
 
-Steam's description field is BBCode. The five `{STEAM_APP_IMAGE}` tokens
-resolve once each GIF is uploaded to the app's Extras area under that exact
-filename.
+Steam's description field is BBCode. Every `{STEAM_APP_IMAGE}` token resolves
+once its file is uploaded to the app's Extras area under that exact filename.
+Section heads are banner images in the game's own phosphor type
+(`banner-*.png`, from `projects/nova-v019-store/banners.py`); each one
+carries an `[h2]` twin for readers and search, as large store pages do.
 
-    Design a warship section by section, fly it under real physics, and watch every hit take it apart.
+    [b]Nova Protocol is a space sandbox where every ship is built from sections, flies on real thrust, and comes apart one hit at a time.[/b] Undock from your home ring, take a job off the board, and make the system yours.
 
-    [h2]Build modular ships[/h2]
-    Choose parts from a visual gallery, stack sections together, add procedurally generated details, and test the finished hull before taking it into a fight. Four hull styles - industrial, armoured, civilian and salvage - change what the same ship looks like.
-    [img]{STEAM_APP_IMAGE}/extras/build.gif[/img]
-
-    [h2]Fly what you build[/h2]
-    Every section affects the ship. Thrusters provide acceleration, flight computers control handling, and mass determines how the hull moves under Newtonian physics. The flight computer also flies for you: GOTO runs a burn-and-flip transfer to whatever you have locked, ORBIT parks the hull around a gravity well, and STOP kills your velocity.
-    [img]{STEAM_APP_IMAGE}/extras/fly.gif[/img]
-
-    [h2]Combat[/h2]
-    Launch torpedoes at long range, charge up a railgun shot for a mid range heavy hit, or use point defence cannons to engage in CQB or take down incoming ordnance. Lock a ship, then pick a section inside it: your guns target the piece you chose, and the HUD draws the bracket inside the bracket.
     [img]{STEAM_APP_IMAGE}/extras/combat.gif[/img]
 
-    [h2]Damage[/h2]
-    When a ship takes damage you can actually see it, cracks start to appear, machinery sparks, and sections break apart. A ship stays alive as long as it has enough sections left.
+    [img]{STEAM_APP_IMAGE}/extras/banner-explore.png[/img]
+    [h2]Explore a living star system[/h2]
+    Every New Game generates a system around you: stations with their own markets and job boards, civilizations with opinions about you, asteroid belts, wrecks and named planets. Traders, miners and patrols fly their own routes whether you watch or not. Long flights bring encounters: a distress call, a supply hail, an ambush, a derelict worth stripping.
+    [img]{STEAM_APP_IMAGE}/extras/explore.gif[/img]
+    Pick any contact on the Map and press GOTO. The flight computer plots the burn, flips the hull and brakes onto the target, steering round ships, stations and rocks on the way.
+    [img]{STEAM_APP_IMAGE}/extras/flight.gif[/img]
+
+    [img]{STEAM_APP_IMAGE}/extras/banner-salvage.png[/img]
+    [h2]Mine. Haul. Sell.[/h2]
+    Cut ore out of the belt with a mining beam and pull the canisters in through your cargo intake. Refine it into plate on board, craft parts, ammunition and repair kits, or sell it where the market wants it. A destroyed ship spills what it carried, so every fight is a salvage job afterwards.
+    [img]{STEAM_APP_IMAGE}/extras/salvage.gif[/img]
+
+    [img]{STEAM_APP_IMAGE}/extras/banner-command.png[/img]
+    [h2]Run it all from one screen[/h2]
+    Press TAB and the whole game is one interface: a 3D Map of local space and your chart of sectors, a schematic of your hull to repair section by section, your hold and its Craft queue, the job board, ships for hire, stations, production, a research tree and the factions you have met.
+    Earn enough and buy a station from an ally, or claim a wreck and make it one. It keeps books, runs production and sends out its own miners, traders and patrols. Switch to it, and you fly the station.
+    [img]{STEAM_APP_IMAGE}/extras/command.gif[/img]
+
+    [img]{STEAM_APP_IMAGE}/extras/banner-build.png[/img]
+    [h2]Ships made of sections[/h2]
+    Every hull is a stack of sections: hull, thrusters, flight computers, turrets, torpedo tubes, cargo intakes, mining beams. Every section is mass the drive has to move, and every section can be shot off. Refit at a station, design your own in the editor, and meet generated ships and stations built from the same parts.
+    [img]{STEAM_APP_IMAGE}/extras/build.gif[/img]
+
+    [img]{STEAM_APP_IMAGE}/extras/banner-fight.png[/img]
+    [h2]Lock. Fire. Break them.[/h2]
+    Hold the radar to lock a target, raise weapons, and the HUD brackets it with a live camera inset. Point defence cannons shred interceptors and swat incoming torpedoes, a charged railgun punches a line through a hull, and torpedoes hunt at long range.
+    [img]{STEAM_APP_IMAGE}/extras/combat.gif[/img]
+    Damage is physical. Plates spall, machinery sparks, sections sever, and a capital ship stays in the fight until there is not enough of it left.
     [img]{STEAM_APP_IMAGE}/extras/damage.gif[/img]
 
-    [h2]Cockpit[/h2]
-    The game offers a diegetic HUD that updates based on what you are doing. The UI shows you the relevant things when you need them.
-    [img]{STEAM_APP_IMAGE}/extras/cockpit.gif[/img]
-
-    [h2]Features[/h2]
+    [img]{STEAM_APP_IMAGE}/extras/banner-features.png[/img]
+    [h2]Key features[/h2]
     [list]
-    [*]A modular ship editor: pick sections from a parts catalog, stack them, clad them, and switch the whole hull between four styles with one toggle.
-    [*]Newtonian flight, where every section you added is mass the ship has to move, and thrusters and flight computers are the only things that move it.
-    [*]A diegetic HUD that changes with what you are doing, and a flight computer you order around with GOTO, ORBIT and STOP.
-    [*]Three weapon classes: long-range torpedoes, a charged spinal railgun, and point defence cannons that shoot down incoming ordnance.
-    [*]Section-by-section damage: plating spalls, machinery sparks, sections sever, and a ship keeps flying as long as enough of it is left.
-    [*]Ships and scenarios are plain-text RON files, and the whole source is public on GitHub.
+    [*][b]A generated open world[/b]: stations, markets, job boards, civilizations and traffic that runs without you.
+    [*][b]Mine, haul, salvage, refine and craft[/b]: from ore to plate to sections, ammunition and repair kits.
+    [*][b]A station of your own[/b]: production, research, miners, traders and patrols, and the option to fly it.
+    [*][b]Newtonian flight[/b], with a flight computer that flies GOTO, ORBIT and STOP for you.
+    [*][b]Section-by-section ships and section-by-section damage[/b].
+    [*][b]Point defence, railguns and torpedoes[/b], with lock-on and a live target inset.
+    [*][b]One TAB interface[/b] with nine panes, and a quiet HUD that shows what you need when you need it.
+    [*][b]Saves that keep the whole world[/b], jobs, crafting and repairs included.
+    [*][b]Moddable[/b]: gameplay content is plain text, and the whole source is public on GitHub.
     [*]Single player. Windows, macOS and Linux.
     [/list]
 
     [h2]Where to play it now[/h2]
     The current build is a free demo on itch.io, and the source is public on GitHub. This page is for a future Steam release; no date and no price are announced.
 
-The same copy, without the markup, is in
-`../../tasks/20260909-212954/PITCH.md`.
+`combat.gif` appears twice on purpose: once under the hook, so the first
+thing below the fold moves, and again under its section. Steam loads it once.
 
 The feature list is not decoration. Valve commonly rejects a page whose
 description carries no feature list.
 
+The claims trace to Nova `8db6e62`: `CHANGELOG.md` (encounters, Switch,
+station miners, traders and patrols, research, saves), the v0.16.0 to v0.19.0
+news posts, and `crates/nova_interface/src/lib.rs` (the nine panes).
+
 ## Tags, in order
 
-    Space Sim, Building, Spaceships, Physics, Destruction, Space, Sandbox,
-    Sci-fi, Simulation, Combat, Moddable, Singleplayer
+    Space Sim, Open World, Spaceships, Building, Destruction, Sandbox,
+    Physics, Space, Exploration, Mining, Trading, Sci-fi, Simulation, Combat,
+    Moddable, Singleplayer
 
 The first five are the hover tooltip and the "More like this" neighbourhood,
-so the order matters more than the list does. Harvested off Cosmoteer and
-Space Engineers, not guessed. Destruction stays although neither anchor carries
-it: it is the differentiator.
+so the order matters more than the list does. The v0.14 list was harvested off
+Cosmoteer and Space Engineers. Open World moved to second, and Exploration,
+Mining and Trading joined, because the page now sells the open world first.
+Destruction stays in the first five: it is the differentiator.
 
 Do not add Open Source. It names a licence rather than a sub-genre, and it
 appears on neither anchor. The source being public belongs in the description
@@ -165,19 +206,19 @@ Each of these is a rule the store review enforces, or a limit that silently
 truncates.
 
 - Screenshots must be gameplay. No marketing text, no concept art, no logos in
-  any carousel image. The capsules exist for that job.
+  any carousel image. The capsules exist for that job. The game's own HUD and
+  interface panes are gameplay; the banners are not, and stay in the
+  description.
 - No debug status bar. It carries the build hash and the rig's frame rate.
   Nine shipped stills once went out wearing both.
 - 5 MB per image. The largest file here is the 2.6 MB library hero.
 - 15 MB for the description field, which counts only what the description body
-  loads. That is the five GIFs, at 8.23 MB. Screenshots and capsules upload as
-  store assets and spend none of it.
+  loads. That is the seven GIFs and six banners; `pack.py` prints the total and
+  fails over 15 MB. Screenshots and capsules upload as store assets and spend
+  none of it.
 - List the features. See above.
 
 ## Not settled
-
-- The five description loops in `loops/` predate the graphics update and the
-  open-world trailer. Reshoot them before upload.
 
 - Steamworks onboarding, and one Steam Direct credit at 100 USD. Everything
   above waits on the app ID.
