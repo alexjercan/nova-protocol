@@ -893,7 +893,7 @@ pub(crate) fn stop_supply_cuts(
         return;
     };
     let nova = nova.as_deref();
-    let designs = cuttable(nova, &rocks);
+    let designs = cuttable(nova, rocks);
     for (worker, id, assignment, order, hold, sections) in &workers {
         if order.key != mine_key(id) {
             continue;
@@ -1270,11 +1270,11 @@ mod tests {
         }
 
         fn progress(&self) -> WorkerRunProgress {
-            self.app
+            *self
+                .app
                 .world()
                 .get::<WorkerRunProgress>(self.worker)
                 .unwrap()
-                .clone()
         }
 
         fn run(&self) -> WorkerRunType {

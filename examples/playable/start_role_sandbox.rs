@@ -308,7 +308,7 @@ fn draw_the_start(
             "{} cr   hold {:.0}/{:.0} kg",
             credits.0,
             hold.used_g(items) as f32 / 1_000.0,
-            (u64::from(hold.used_g(items)) + u64::from(hold.free_g(items))) as f32 / 1_000.0,
+            (hold.used_g(items) + u64::from(hold.free_g(items))) as f32 / 1_000.0,
         ));
         panel.detail(format!("ship id: {}", id.0));
         panel.detail(format!(

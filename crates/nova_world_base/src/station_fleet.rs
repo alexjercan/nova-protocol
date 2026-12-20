@@ -861,7 +861,7 @@ pub(crate) fn drive_worker_runs(
                     .map_or(LegType::Home, LegType::Market)
                 } else if under_fire || state.retry_at.is_some_and(|retry| now < retry) {
                     LegType::Free
-                } else if {
+                } else {
                     let trade_keep = if station.owned {
                         ledgers
                             .get(&assignment.station)
@@ -871,7 +871,7 @@ pub(crate) fn drive_worker_runs(
                             .market
                             .map(|market| TradeKeepType::Market(&market.target))
                     };
-                    trade_keep
+                    let has_trip = trade_keep
                         .and_then(|keep| {
                             plan_trip(
                                 &items,
@@ -881,21 +881,22 @@ pub(crate) fn drive_worker_runs(
                                 hold.free_g(&items),
                             )
                         })
-                        .is_some()
-                } {
-                    state.logged_idle = false;
-                    LegType::Home
-                } else {
-                    if !state.logged_idle {
-                        info!(
-                            "nova_world_base: trader '{id}' finds no trip from '{}': it waits \
-                             beside its station",
-                            assignment.station
-                        );
-                        state.logged_idle = true;
+                        .is_some();
+                    if has_trip {
+                        state.logged_idle = false;
+                        LegType::Home
+                    } else {
+                        if !state.logged_idle {
+                            info!(
+                                "nova_world_base: trader '{id}' finds no trip from '{}': it waits \
+                                 beside its station",
+                                assignment.station
+                            );
+                            state.logged_idle = true;
+                        }
+                        state.retry_at = Some(now + WORKER_RETRY);
+                        LegType::Free
                     }
-                    state.retry_at = Some(now + WORKER_RETRY);
-                    LegType::Free
                 }
             }
             WorkerRunType::Patrol => {

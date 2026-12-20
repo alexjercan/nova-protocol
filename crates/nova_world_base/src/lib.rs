@@ -61,11 +61,9 @@ use nova_scenario::prelude::{
     thaw_fleet_escort, CurrentScenario, MusicSystems, OpenWorldSession, ResumedStationControl,
     RockDesigns, ScenarioWorldType,
 };
-use nova_ship::prelude::{FlightVerbHintSystems, GameStyles};
+use nova_ship::prelude::{FlightVerbHintSystems, GameStyles, ShipAudioSystems};
 #[cfg(not(target_arch = "wasm32"))]
-use nova_ship::prelude::{
-    RepairJobSystems, RescueSystems, ShipAudioSystems, SpaceshipTargetingSystems,
-};
+use nova_ship::prelude::{RepairJobSystems, RescueSystems, SpaceshipTargetingSystems};
 use nova_sound::prelude::MusicDeckSystems;
 use nova_world::prelude::*;
 
@@ -215,15 +213,15 @@ pub mod prelude {
         HailAnswerRefusalType, HullLineageType, HullNameRefusalType, HullRenameCommand,
         HullRenameTargetType, HullRoleType, HullSlot, NovaLayeredWorld, NovaWorldBasePlugin,
         NovaWorldBaseSystems, OreRock, OwnedHulls, PlannedShip, PlayerHull, ProductionSlot,
-        RescueStation, ResearchCommand, SavedDockForecast, SectorClusters, ShipDriveLayoutType,
-        ShipLayout, ShipLayoutConstraintType, ShipLayoutFailure, ShipLayoutRequest, ShipMiningType,
-        ShipPart, ShipPartExclusionType, ShipPartFamilyType, ShipPartFault, ShipPartPack,
-        ShipPartSnapshot, ShipSpareDriveType, SlotBlockType, StartPreview, StationArchetypeType,
-        StationFleetPlugin, StationFleetSystems, StationLayout, StationLayoutConstraintType,
-        StationLayoutFailure, StationLayoutRequest, StationLedger, StationLedgerCommand,
-        StationLedgerSystems, StationLedgers, StationSites, WaypointFault, WaypointPlugin,
-        WaypointSystems, WorkerRecord, CEASEFIRE_CR, CLEARANCE_MARGIN, FLEET_HOLD_KEY, HAIL_CHIP,
-        HAULER_CRUISE, HULL_NAME_MAX_CHARS, MAX_SHIP_SECTIONS, OPEN_WORLD_ACTIVE_RADIUS,
+        RescueStation, ResearchCommand, SectorClusters, ShipDriveLayoutType, ShipLayout,
+        ShipLayoutConstraintType, ShipLayoutFailure, ShipLayoutRequest, ShipMiningType, ShipPart,
+        ShipPartExclusionType, ShipPartFamilyType, ShipPartFault, ShipPartPack, ShipPartSnapshot,
+        ShipSpareDriveType, SlotBlockType, StartPreview, StationArchetypeType, StationFleetPlugin,
+        StationFleetSystems, StationLayout, StationLayoutConstraintType, StationLayoutFailure,
+        StationLayoutRequest, StationLedger, StationLedgerCommand, StationLedgerSystems,
+        StationLedgers, StationSites, WaypointFault, WaypointPlugin, WaypointSystems, WorkerRecord,
+        CEASEFIRE_CR, CLEARANCE_MARGIN, FLEET_HOLD_KEY, HAIL_CHIP, HAULER_CRUISE,
+        HULL_NAME_MAX_CHARS, MAX_SHIP_SECTIONS, OPEN_WORLD_ACTIVE_RADIUS,
         OPEN_WORLD_BOUNDS_RADIUS_MAX, OPEN_WORLD_SECTOR_EDGE, RELATION_ALLY_SHARE,
         RELATION_ENEMY_SHARE, RELATION_NEIGHBOUR_RADIUS, SIGNAL_CHIP, START_PREVIEW_REACH,
         TRADE_REACH,
@@ -236,20 +234,20 @@ pub mod prelude {
         SaveContent, SaveContentParam, SaveReason, SavedAICombat, SavedAutopilot,
         SavedAutopilotAction, SavedBodyPickType, SavedChart, SavedChartCell, SavedChartMark,
         SavedChartMarkType, SavedComponentLock, SavedControlledShip, SavedControlledType,
-        SavedControls, SavedCraftPane, SavedDock, SavedDockHelm, SavedDockPlan, SavedFactionsPane,
-        SavedFleet, SavedFleetAutopilot, SavedFleetLegType, SavedFleetOrder, SavedFleetOrderType,
-        SavedHullPane, SavedHullSectionCodes, SavedInterface, SavedInterfaceState,
-        SavedInventoryActionType, SavedInventoryDraft, SavedInventoryPane, SavedInventoryPickType,
-        SavedInventorySideType, SavedInventoryStoreType, SavedJobsPane, SavedJobsPickType,
-        SavedLock, SavedMiningPhaseType, SavedObjective, SavedObjectiveLine, SavedObjectiveType,
-        SavedOrderStandoff, SavedPaneType, SavedPlayer, SavedProductionPane, SavedReferenceType,
-        SavedResearchPane, SavedShipAutopilot, SavedShipCombat, SavedShipJobFilterType,
-        SavedShipKeyType, SavedShipLegType, SavedShipOrder, SavedShipOrderType, SavedShipsPane,
-        SavedSlotKey, SavedSlotStateType, SavedStationBerth, SavedStationBerthType,
-        SavedStationPickType, SavedStationsPane, SavedTableSort, SavedTurretAim, SavedWaypoint,
-        UnresolvedReference, WorldFolder, WorldListing, WorldLock, WorldRefusal,
-        WorldResumeCoverMarker, WorldResumeProgress, WorldResumeRefused, WorldSaveHeader,
-        WorldSaveSession, WorldSaveState, WorldSaveStatus, WorldSectorFaulted,
+        SavedControls, SavedCraftPane, SavedDock, SavedDockForecast, SavedDockHelm, SavedDockPlan,
+        SavedFactionsPane, SavedFleet, SavedFleetAutopilot, SavedFleetLegType, SavedFleetOrder,
+        SavedFleetOrderType, SavedHullPane, SavedHullSectionCodes, SavedInterface,
+        SavedInterfaceState, SavedInventoryActionType, SavedInventoryDraft, SavedInventoryPane,
+        SavedInventoryPickType, SavedInventorySideType, SavedInventoryStoreType, SavedJobsPane,
+        SavedJobsPickType, SavedLock, SavedMiningPhaseType, SavedObjective, SavedObjectiveLine,
+        SavedObjectiveType, SavedOrderStandoff, SavedPaneType, SavedPlayer, SavedProductionPane,
+        SavedReferenceType, SavedResearchPane, SavedShipAutopilot, SavedShipCombat,
+        SavedShipJobFilterType, SavedShipKeyType, SavedShipLegType, SavedShipOrder,
+        SavedShipOrderType, SavedShipsPane, SavedSlotKey, SavedSlotStateType, SavedStationBerth,
+        SavedStationBerthType, SavedStationPickType, SavedStationsPane, SavedTableSort,
+        SavedTurretAim, SavedWaypoint, UnresolvedReference, WorldFolder, WorldListing, WorldLock,
+        WorldRefusal, WorldResumeCoverMarker, WorldResumeProgress, WorldResumeRefused,
+        WorldSaveHeader, WorldSaveSession, WorldSaveState, WorldSaveStatus, WorldSectorFaulted,
         WORLD_RESUME_SECONDS_MAX, WORLD_SAVE_VERSION,
     };
     pub use crate::{
@@ -846,12 +844,12 @@ fn station_resume_observer(world: &mut World) -> Option<Entity> {
         return Some(observer);
     }
     #[cfg(not(target_arch = "wasm32"))]
-    let resumed = world
-        .get_resource::<save::ResumedWorld>()
-        .map(|resumed| &resumed.sectors);
+    let sectors = world.get_resource::<save::ResumedWorld>().map_or_else(
+        || world.resource::<FrozenSectors>(),
+        |resumed| &resumed.sectors,
+    );
     #[cfg(target_arch = "wasm32")]
-    let resumed = None;
-    let sectors = resumed.unwrap_or_else(|| world.resource::<FrozenSectors>());
+    let sectors = world.resource::<FrozenSectors>();
     let pose = sectors
         .iter()
         .flat_map(|(_, record)| record.each_body())

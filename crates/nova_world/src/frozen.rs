@@ -750,12 +750,9 @@ pub struct ThawedAfter {
 /// Every kind of body a cell can freeze, each in its owner crate's record.
 #[derive(Debug, Clone)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(
-    not(target_arch = "wasm32"),
-    expect(
-        clippy::large_enum_variant,
-        reason = "Asteroid is the common frozen body; boxing it adds an allocation per rock only to shrink rare canister and ore records"
-    )
+#[expect(
+    clippy::large_enum_variant,
+    reason = "Asteroid is the common frozen body; boxing it adds an allocation per rock only to shrink rare canister and ore records"
 )]
 pub enum FrozenBodyType {
     /// A rock, with its carved field and the ore it still owes.

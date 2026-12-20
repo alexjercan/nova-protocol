@@ -189,11 +189,7 @@ fn write_call_arg_value(out: &mut String, value: &CallArgValue) {
         CallArgValue::Float(f) => out.push_str(&fmt_num(*f)),
         CallArgValue::DurationSecs(d) => out.push_str(&fmt_duration(*d)),
         CallArgValue::Percent(p) => {
-            if *p >= 0.0 {
-                let _ = write!(out, "{}%", fmt_num(*p));
-            } else {
-                let _ = write!(out, "{}%", fmt_num(*p));
-            }
+            let _ = write!(out, "{}%", fmt_num(*p));
         }
         CallArgValue::Bool(b) => out.push_str(if *b { "true" } else { "false" }),
         CallArgValue::Vec3(v) => out.push_str(&fmt_vec3(*v)),

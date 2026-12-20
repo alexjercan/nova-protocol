@@ -66,7 +66,7 @@ enum LegacyContent {
 
 impl From<LegacyContent> for MigrationItem {
     fn from(item: LegacyContent) -> Self {
-        Self::Content(match item {
+        Self::Content(Box::new(match item {
             LegacyContent::Section(payload) => AssetDraft::Section(payload),
             LegacyContent::SectionPresentation(payload) => AssetDraft::SectionPresentation(payload),
             LegacyContent::AsteroidPresentation(payload) => {
@@ -106,7 +106,7 @@ impl From<LegacyContent> for MigrationItem {
             LegacyContent::ResearchNode(payload) => AssetDraft::ResearchNode(payload),
             LegacyContent::Encounter(payload) => AssetDraft::Encounter(payload),
             LegacyContent::MusicTrack(payload) => AssetDraft::MusicTrack(payload),
-        })
+        }))
     }
 }
 

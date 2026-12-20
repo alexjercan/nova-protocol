@@ -1215,7 +1215,7 @@ pub(crate) fn hull_input(
     // chases it here.
     if let Ok(mut orbit) = q_camera.single_mut() {
         if input.just_pressed("viewer_reframe") {
-            let radius = hull_framing(&framing_boxes(&list, &q_lost)).1;
+            let radius = hull_framing(&framing_boxes(&list, q_lost)).1;
             reset_hull_orbit(&mut orbit, radius, runtime.pick());
         } else if runtime.pick() != orbit.centered_on {
             // Pick changed: ease the center onto the newly picked section's
@@ -1821,7 +1821,7 @@ pub(crate) fn on_hull_fit_button(
     let Ok(mut orbit) = q_camera.single_mut() else {
         return;
     };
-    let (_, radius) = hull_framing(&framing_boxes(&sections.collect(), &q_lost));
+    let (_, radius) = hull_framing(&framing_boxes(&sections.collect(), q_lost));
     orbit.radius = radius;
     orbit.center_target = orbit.center_home;
     orbit.centered_on = runtime.pick();
@@ -1841,7 +1841,7 @@ pub(crate) fn on_hull_reset_button(
         return;
     }
     if let Ok(mut orbit) = q_camera.single_mut() {
-        let (_, radius) = hull_framing(&framing_boxes(&sections.collect(), &q_lost));
+        let (_, radius) = hull_framing(&framing_boxes(&sections.collect(), q_lost));
         reset_hull_orbit(&mut orbit, radius, runtime.pick());
     }
 }
@@ -2061,7 +2061,7 @@ fn dashed_cuboid_edges(full: Vec3) -> Mesh {
         .and_then(VertexAttributeValues::as_float3)
         .expect("cuboid_edges has positions");
     let mut positions = Vec::new();
-    for edge in ends.chunks_exact(2) {
+    for edge in ends.as_chunks::<2>().0 {
         let (from, to) = (Vec3::from(edge[0]), Vec3::from(edge[1]));
         let length = ((to - from) * full).length();
         let dashes = ((length + HULL_LOST_GAP) / (HULL_LOST_DASH + HULL_LOST_GAP))

@@ -254,7 +254,7 @@ pub(super) fn hold_controlled_station_for_approach(
     q_autopilots: Query<&Autopilot>,
 ) {
     for (station, mut intent) in &mut q_station {
-        if intent.0 != Vec3::ZERO && approach_holds_station(station, &q_autopilots) {
+        if intent.0 != Vec3::ZERO && approach_holds_station(station, q_autopilots) {
             intent.0 = Vec3::ZERO;
         }
     }

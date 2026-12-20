@@ -134,8 +134,12 @@ const ABSTRACT_MARKET_CR: u32 = u32::MAX / 2;
 
 /// The books of every station the player owns, by station id. Saved with
 /// the world; cleared with the session.
-#[derive(Resource, Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
-#[serde(transparent)]
+#[derive(Resource, Clone, Debug, Default, PartialEq)]
+#[cfg_attr(
+    not(target_arch = "wasm32"),
+    derive(serde::Serialize, serde::Deserialize)
+)]
+#[cfg_attr(not(target_arch = "wasm32"), serde(transparent))]
 pub struct StationLedgers(BTreeMap<GeneratedBodyId, StationLedger>);
 
 impl StationLedgers {
@@ -186,6 +190,7 @@ impl StationLedgers {
     }
 
     /// Replace every ledger with a saved world's.
+    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn restore(&mut self, saved: StationLedgers) {
         self.0 = saved.0;
     }
@@ -197,8 +202,12 @@ impl StationLedgers {
 }
 
 /// One owned station's books beside its hold and balance.
-#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(
+    not(target_arch = "wasm32"),
+    derive(serde::Serialize, serde::Deserialize)
+)]
+#[cfg_attr(not(target_arch = "wasm32"), serde(deny_unknown_fields))]
 pub struct StationLedger {
     /// The play seconds the ledger is settled to.
     pub settled_at: f64,
@@ -267,8 +276,12 @@ impl StationLedger {
 
 /// One production slot of an owned station: the recipe it runs and the time
 /// it banked toward its next batch.
-#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Clone, Debug, Default, PartialEq)]
+#[cfg_attr(
+    not(target_arch = "wasm32"),
+    derive(serde::Serialize, serde::Deserialize)
+)]
+#[cfg_attr(not(target_arch = "wasm32"), serde(deny_unknown_fields))]
 pub struct ProductionSlot {
     /// The recipe the slot runs; `None` leaves it empty.
     pub make: Option<RecipeDesignId>,
@@ -352,8 +365,12 @@ pub fn buy_slot(
 
 /// What one worker of an owned station costs and how its run goes while
 /// the station stands frozen.
-#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(
+    not(target_arch = "wasm32"),
+    derive(serde::Serialize, serde::Deserialize)
+)]
+#[cfg_attr(not(target_arch = "wasm32"), serde(deny_unknown_fields))]
 pub struct WorkerRecord {
     /// The job fee of one run, from its last live start. Each run of a job
     /// pays it again when it starts.
@@ -419,8 +436,12 @@ impl Default for WorkerRecord {
 }
 
 /// One run as a frozen station's settle counts it.
-#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(
+    not(target_arch = "wasm32"),
+    derive(serde::Serialize, serde::Deserialize)
+)]
+#[cfg_attr(not(target_arch = "wasm32"), serde(deny_unknown_fields))]
 pub struct AbstractRun {
     /// Play seconds from its start to its yield.
     pub seconds: f64,
@@ -429,7 +450,11 @@ pub struct AbstractRun {
 }
 
 /// What a frozen station's run yields at its end.
-#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(
+    not(target_arch = "wasm32"),
+    derive(serde::Serialize, serde::Deserialize)
+)]
 pub enum AbstractWorkType {
     /// `load` of `ore`, what fits the station's hold.
     Mine {
@@ -451,8 +476,12 @@ pub enum AbstractWorkType {
 }
 
 /// A market as a trader of the station last saw it.
-#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(
+    not(target_arch = "wasm32"),
+    derive(serde::Serialize, serde::Deserialize)
+)]
+#[cfg_attr(not(target_arch = "wasm32"), serde(deny_unknown_fields))]
 pub struct MarketMemory {
     /// What it keeps and prices by.
     pub market: TraderMarket,
@@ -1389,10 +1418,6 @@ type OwnedStations<'w, 's> = Query<
 ///
 /// On a frozen worker whose id is no generated body id: only the generator
 /// assigns workers, under generated ids.
-#[expect(
-    clippy::type_complexity,
-    reason = "the worker query reads the hire and fleet markers"
-)]
 pub(crate) fn open_owned_ledgers(
     mut commands: Commands,
     clock: Res<WorldClock>,
@@ -1736,10 +1761,10 @@ impl StationLedgerOps<'_, '_> {
         let no_tree = GameResearchTree::default();
         let tree = research.as_deref().unwrap_or(&no_tree);
         let world = SettleWorld {
-            items: &items,
+            items,
             recipes,
             tree,
-            pricing: &table,
+            pricing: table,
             economy: &STATION_ECONOMY,
         };
         let now = clock.play_seconds;

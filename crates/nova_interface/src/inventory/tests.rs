@@ -1987,7 +1987,7 @@ fn in_one_part_the_list_option_returns_from_the_detail_with_the_pick_and_draft_k
         );
         assert!(laid_out::<InventoryListsPanel>(world));
         assert!(!laid_out::<InventorySideColumn>(world));
-        assert_eq!(selected_lists(world), [ship_option.clone()]);
+        assert_eq!(selected_lists(world), std::slice::from_ref(&ship_option));
     }
 
     pick(&mut rig, InventorySideType::Own, &plate);

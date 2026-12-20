@@ -673,7 +673,7 @@ mod smoke {
             .on_enter(move |world: &mut World| {
                 assert_eq!(
                     world.resource::<Heard>().activated,
-                    [clicked.clone()],
+                    std::slice::from_ref(&clicked),
                     "miner_ore_sandbox: one click, on Iron ore's row"
                 );
                 assert_eq!(
@@ -712,7 +712,7 @@ mod smoke {
             .on_enter(move |world: &mut World| {
                 assert_eq!(
                     world.resource::<Heard>().activated,
-                    [want.clone()],
+                    std::slice::from_ref(&want),
                     "miner_ore_sandbox: one click, on the lit Mine"
                 );
                 assert_eq!(

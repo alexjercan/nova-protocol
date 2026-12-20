@@ -118,8 +118,8 @@ struct WalkedBundle {
 }
 
 enum LintAsset {
-    Ron(RonAssetType),
-    Gameplay(GameplayAssetType),
+    Ron(Box<RonAssetType>),
+    Gameplay(Box<GameplayAssetType>),
 }
 
 impl LintAsset {
@@ -186,7 +186,7 @@ fn read_bundle(id: &str, dir: &Path) -> WalkedBundle {
             Ok(items) => content.extend(
                 items
                     .into_iter()
-                    .map(|item| (rel.clone(), LintAsset::Ron(item))),
+                    .map(|item| (rel.clone(), LintAsset::Ron(Box::new(item)))),
             ),
             Err(err) => ron_errors.push((rel.clone(), format!("ERR[ron_parse]: {err}"))),
         }
@@ -229,7 +229,7 @@ fn read_bundle(id: &str, dir: &Path) -> WalkedBundle {
 impl WalkedBundle {
     fn add_content(&mut self, file: String, item: LintAsset) {
         match &item {
-            LintAsset::Ron(asset) => match asset {
+            LintAsset::Ron(asset) => match asset.as_ref() {
                 RonAssetType::SectionPresentation(_)
                 | RonAssetType::AsteroidPresentation(_)
                 | RonAssetType::ShipPresentation(_) => {}
@@ -239,7 +239,7 @@ impl WalkedBundle {
                 RonAssetType::UiTheme(theme) => self.ui_themes.push(theme.as_ref().clone()),
                 RonAssetType::Style(style) => self.styles.push(style.clone()),
             },
-            LintAsset::Gameplay(asset) => match asset {
+            LintAsset::Gameplay(asset) => match asset.as_ref() {
                 GameplayAssetType::Item(design) => self.items.push(design.clone()),
                 GameplayAssetType::Section(section) => self.sections.push(section.as_ref().clone()),
                 GameplayAssetType::Ship(ship) => self.ships.push(ship.clone()),
@@ -267,7 +267,7 @@ fn project_nova_bundles(all: &mut [WalkedBundle]) {
                 .content
                 .iter()
                 .filter_map(|(file, item)| match item {
-                    LintAsset::Ron(asset) => Some((file.clone(), asset.clone())),
+                    LintAsset::Ron(asset) => Some((file.clone(), asset.as_ref().clone())),
                     LintAsset::Gameplay(_) => None,
                 })
                 .collect();
@@ -389,7 +389,7 @@ fn project_nova_bundles(all: &mut [WalkedBundle]) {
                                 }
                                 content.push((
                                     path(entry.source).to_owned(),
-                                    LintAsset::Gameplay(entry.content),
+                                    LintAsset::Gameplay(Box::new(entry.content)),
                                 ));
                             }
                         }
@@ -1173,7 +1173,14 @@ fn lint_bundle<'a>(
         // connects, no hard ban on a forceable greeble, and every fixture a
         // greeble names listed by the style. The merge drops a style that
         // fails, so the fault is an error here.
-        if let LintAsset::Ron(RonAssetType::Style(style)) = item {
+        let style = match item {
+            LintAsset::Ron(asset) => match asset.as_ref() {
+                RonAssetType::Style(style) => Some(style),
+                _ => None,
+            },
+            LintAsset::Gameplay(_) => None,
+        };
+        if let Some(style) = style {
             for fault in style.compile_greebles().err().into_iter().flatten() {
                 issues.push((
                     bundle.id.clone(),
@@ -1197,7 +1204,14 @@ fn lint_bundle<'a>(
                 ));
             }
         }
-        if let LintAsset::Gameplay(GameplayAssetType::Palette(palette)) = item {
+        let palette = match item {
+            LintAsset::Gameplay(asset) => match asset.as_ref() {
+                GameplayAssetType::Palette(palette) => Some(palette),
+                _ => None,
+            },
+            LintAsset::Ron(_) => None,
+        };
+        if let Some(palette) = palette {
             for fault in palette.faults() {
                 issues.push((
                     bundle.id.clone(),
@@ -2184,7 +2198,7 @@ mod tests {
             bundles[0].nova_errors
         );
         assert!(bundles[0].content.iter().any(|(file, item)| file == "replacement.nova"
-            && matches!(item, LintAsset::Gameplay(GameplayAssetType::Item(kit)) if kit.id.as_str() == "dep/kit" && kit.mass_g == 200)));
+            && matches!(item, LintAsset::Gameplay(asset) if matches!(asset.as_ref(), GameplayAssetType::Item(kit) if kit.id.as_str() == "dep/kit" && kit.mass_g == 200))));
 
         let invalid_item = item.replace("100", "0");
         let invalid_repair = repair.replace("dep/kit", "dep/missing");
@@ -2254,7 +2268,7 @@ mod tests {
         let (bundles, errors) = check(&hold_nova("refit", "cargo", "base/hold", 7));
         assert!(errors.is_empty(), "{errors:?}");
         assert!(bundles[2].content.iter().any(|(file, item)| file == "refit.nova"
-            && matches!(item, LintAsset::Gameplay(GameplayAssetType::Cargo(hold)) if hold.id.as_str() == "base/hold" && hold.items[0].qty == (7, 7))));
+            && matches!(item, LintAsset::Gameplay(asset) if matches!(asset.as_ref(), GameplayAssetType::Cargo(hold) if hold.id.as_str() == "base/hold" && hold.items[0].qty == (7, 7)))));
 
         for (source, code) in [
             (
@@ -2276,7 +2290,7 @@ mod tests {
         ] {
             let (_, errors) = check(&source);
             assert!(
-                matches!(errors.as_slice(), [error] if error.contains(&format!("refit/refit.nova:")) && error.contains(&format!("ERR[{code}]"))),
+                matches!(errors.as_slice(), [error] if error.contains(&"refit/refit.nova:".to_string()) && error.contains(&format!("ERR[{code}]"))),
                 "{code}: {errors:?}"
             );
         }
@@ -2561,10 +2575,10 @@ recipe works/plate { inputs { ore/raw = 2 }, outputs { item works/plate = 1 }, d
 
     fn lint_fixture(draft: AssetDraft) -> LintAsset {
         let draft = match draft.into_ron() {
-            Ok(asset) => return LintAsset::Ron(asset),
-            Err(gameplay) => gameplay,
+            Ok(asset) => return LintAsset::Ron(Box::new(asset)),
+            Err(gameplay) => *gameplay,
         };
-        LintAsset::Gameplay(match draft {
+        LintAsset::Gameplay(Box::new(match draft {
             AssetDraft::Section(value) => GameplayAssetType::Section(value),
             AssetDraft::Scenario(value) => GameplayAssetType::Scenario(value),
             AssetDraft::Palette(value) => GameplayAssetType::Palette(value.palette),
@@ -2578,7 +2592,7 @@ recipe works/plate { inputs { ore/raw = 2 }, outputs { item works/plate = 1 }, d
             AssetDraft::ResearchNode(value) => GameplayAssetType::ResearchNode(value),
             AssetDraft::Encounter(value) => GameplayAssetType::Encounter(value),
             _ => unreachable!("RON fixtures returned above"),
-        })
+        }))
     }
 
     /// A walked bundle from its id, declared deps, declared resources, and

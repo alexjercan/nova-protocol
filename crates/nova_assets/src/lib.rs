@@ -55,6 +55,8 @@ pub mod mod_refs;
 pub mod persist;
 pub mod portal;
 pub mod storage;
+#[cfg(all(not(target_arch = "wasm32"), feature = "test-support"))]
+pub mod test_support;
 
 // The six private modules have no path of their own, so the crate root is
 // where their preludes surface. The public modules are reachable as

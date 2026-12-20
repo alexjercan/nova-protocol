@@ -1428,7 +1428,6 @@ fn fill_width(progress: Option<f32>, fill: &RecipeArrowFill) -> Val {
 
 /// Move each arrow whose run moved: the fill's width, and the head lit
 /// while it runs. Put the theme's glow on run fills on a theme change.
-#[expect(clippy::type_complexity, reason = "one query per part of the arrow")]
 pub(super) fn sync_recipe_arrows(
     theme: Res<crate::theme::ActiveUiTheme>,
     mut commands: Commands,

@@ -1322,7 +1322,7 @@ pub(crate) fn hull_design(
             .map(|placed| {
                 let [x, y, z] = placed.rot.map(|axis| (axis as f32).to_radians());
                 SpaceshipSectionConfig {
-                    id: placed.id.clone().into(),
+                    id: placed.id.clone(),
                     position: vec3(placed.pos),
                     rotation: Quat::from_euler(EulerRot::YXZ, y, x, z),
                     source: SectionSource::prototype(placed.section.as_str()),

@@ -829,6 +829,7 @@ impl Field {
 
     /// A deterministic point for a close-up frame: the best match for
     /// `feature` within about 37 degrees of `around`.
+    #[cfg(feature = "debug")]
     pub fn feature(&self, feature: Feature, around: Vec3) -> Vec3 {
         if feature == Feature::Crater {
             return self
@@ -866,6 +867,7 @@ impl Field {
 
 /// What a close-up frame is aimed at.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg(feature = "debug")]
 pub enum Feature {
     Peak,
     Shore,

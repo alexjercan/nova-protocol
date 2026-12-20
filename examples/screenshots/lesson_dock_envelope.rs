@@ -478,7 +478,6 @@ fn clad(sections: Vec<SpaceshipSectionConfig>) -> ShipDesign {
     ShipDesign {
         sections,
         voice: ShipVoice::base_voice(),
-        ..default()
     }
 }
 

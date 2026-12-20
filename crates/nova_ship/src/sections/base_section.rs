@@ -105,15 +105,14 @@ impl SectionCollider {
     /// measures many sections builds no avian shape.
     pub fn volume(self) -> f32 {
         use std::f32::consts::PI;
-        let volume = match self {
+        match self {
             Self::Cuboid { size } => size.x * size.y * size.z,
             Self::Sphere { radius } => 4.0 / 3.0 * PI * radius.powi(3),
             Self::Capsule { radius, length } => {
                 PI * radius * radius * (length + 4.0 / 3.0 * radius)
             }
             Self::Cylinder { radius, height } => PI * radius * radius * height,
-        };
-        volume
+        }
     }
 
     /// Half-extents of the axis-aligned bounding box in collider-local space.

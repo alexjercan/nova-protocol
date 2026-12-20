@@ -743,7 +743,7 @@ pub(crate) fn snapshot_world(world: &mut World) {
     // player's names it. A controlled ship belongs to no cell.
     let controlled = match body.get::<GeneratedBodyId>() {
         Some(id) if body.contains::<StationMarker>() => SavedControlledType::Station(id.clone()),
-        _ => SavedControlledType::Ship(SavedControlledShip {
+        _ => SavedControlledType::Ship(Box::new(SavedControlledShip {
             id: body
                 .get::<nova_events::prelude::EntityId>()
                 .cloned()
@@ -757,7 +757,7 @@ pub(crate) fn snapshot_world(world: &mut World) {
                 .expect("a controlled ship carries its terms")
                 .0
                 .clone(),
-        }),
+        })),
     };
     // The catalog the world armed over: the arming check refuses any other.
     let items = world

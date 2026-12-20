@@ -7,7 +7,7 @@ use std::{
 };
 
 use bevy::prelude::*;
-use nova_assets::prelude::NOVA_WORLD_ISSUES_KEY;
+use nova_assets::{prelude::NOVA_WORLD_ISSUES_KEY, test_support as fixture};
 use nova_events::prelude::{GeneratedBodyId, SectorCoord};
 use nova_gameplay::{
     market::{price, quote_bulk_buy_cr, quote_bulk_sell_cr},
@@ -15,9 +15,6 @@ use nova_gameplay::{
 };
 use nova_scenario::prelude::*;
 use nova_ship::prelude::*;
-
-#[path = "support/nova.rs"]
-mod fixture;
 
 const PLAYER_FLOW: &str = r#"
 section base/cargo_scoop {

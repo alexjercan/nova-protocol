@@ -211,7 +211,7 @@ fn draw_the_craft(
     }
     panel.detail(format!(
         "Hold load: {} / {}",
-        kg_text(u64::from(hold.used_g(&items))),
+        kg_text(hold.used_g(&items)),
         kg_text(u64::from(hold.capacity_g()))
     ));
     if station_void::interface_up(pause.as_deref()) {

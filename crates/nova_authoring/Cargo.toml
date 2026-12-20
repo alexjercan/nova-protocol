@@ -49,6 +49,7 @@ nova_events = { path = "../nova_events" }
 nova_world_base = { path = "../nova_world_base" }
 
 [dev-dependencies]
+nova_assets = { path = "../nova_assets", features = ["test-support"] }
 # The two scenario walk-through tests drive real content through the scenario
 # runtime and read its emitted events, so they build a real App with physics
 # and the seeded RNG the scenario systems expect.

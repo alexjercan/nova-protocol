@@ -386,6 +386,7 @@ required-features = ["debug"]
 [[example]]
 name = "notice_column_sandbox"
 path = "examples/playable/notice_column_sandbox.rs"
+required-features = ["debug"]
 
 # The keybind ribbon in a void: shown at world start with Tab pulsing, 3 s
 # after Tab closes, hidden, brought back by a spotlight, and Off from the

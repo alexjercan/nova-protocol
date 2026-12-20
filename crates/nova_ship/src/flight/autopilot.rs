@@ -1734,7 +1734,7 @@ pub(super) fn autopilot_step(
     target: Option<&ArrivalTarget>,
     previous: Option<&ManeuverTelemetry>,
     env: &FlightEnvironment,
-    mut dock_scratch: Option<&mut DockRoutingScratch>,
+    dock_scratch: Option<&mut DockRoutingScratch>,
 ) -> AutopilotStep {
     let settings = env.settings;
     let gravity_settings = env.gravity;
@@ -2274,7 +2274,7 @@ pub(super) fn autopilot_step(
             // the station with the path of a ship about to turn. The station
             // and the hulls docked at it are its target, never obstacles.
             let mut local_scratch;
-            let scratch = match dock_scratch.as_deref_mut() {
+            let scratch = match dock_scratch {
                 Some(scratch) => scratch,
                 None => {
                     local_scratch = DockRoutingScratch::default();

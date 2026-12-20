@@ -34,13 +34,6 @@ use super::{
 };
 use crate::base_content::items::{HULL_PLATE, PDC_ROUND, RATIONS, TORPEDO, WATER_ICE};
 
-/// What the hand-in of a role's own step pays: about three median job
-/// rewards, under the first 15 minutes' median gain and above every start
-/// kit, so it reads as a step up without skipping the early game.
-
-/// What the hand-in of the owned-station step pays: about a fifth of a
-/// median station at advancement 0, a refit after the big spend.
-
 /// A charter titled `title`: the role's own step of `kind`, then one owned
 /// station. A save records a paid step by its id, so the ids stay put when
 /// a step is added or the order changes.

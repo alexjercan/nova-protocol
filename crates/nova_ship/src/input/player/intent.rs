@@ -55,7 +55,7 @@ pub(super) fn update_controller_target_rotation_torque(
     let (spaceship, docked) = spaceship.into_inner();
     // A controlled station holds its heading while a hull flies its final
     // approach: the port it flies at must not swing away.
-    if approach_holds_station(spaceship, &q_autopilots) {
+    if approach_holds_station(spaceship, q_autopilots) {
         return;
     }
     // A docked hull that does not drive its pair holds: the mouse still

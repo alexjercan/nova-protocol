@@ -3,12 +3,9 @@
 
 use std::path::Path;
 
-use nova_assets::prelude::*;
-use nova_lang::prelude::{format_nova, parse_nova};
-
-#[path = "support/nova.rs"]
-mod fixture;
 use fixture::{load_catalog_and_merge, write_asset, write_base_and_frontier};
+use nova_assets::{prelude::*, test_support as fixture};
+use nova_lang::prelude::{format_nova, parse_nova};
 
 /// The digest of the base and frontier fixture after `edit` rewrites its
 /// files, or `None` when the merge publishes no section packs.

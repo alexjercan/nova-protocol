@@ -864,7 +864,7 @@ impl JobsRead<'_, '_> {
             return None;
         };
         let fit = hull.fit();
-        let partner = jobs_partner(&site, &q_ids);
+        let partner = jobs_partner(site, q_ids);
         let now = clock.play_seconds;
         let rule = JOB_OFFERS;
         // The bar's share of the window `SlotPosting::remaining` counts down.
@@ -891,7 +891,7 @@ impl JobsRead<'_, '_> {
             let (Some(hold), Some(own_cr)) = (hold, own_cr) else {
                 return Some(JobHandInRefusalType::NotDocked);
             };
-            plan_job_hand_in(job, docked, hold, own_cr, &jobs).err()
+            plan_job_hand_in(job, docked, hold, own_cr, jobs).err()
         };
         // The station mark while the chart has found the station, else its
         // cell, which the Sectors view selects whatever it holds.
@@ -915,7 +915,7 @@ impl JobsRead<'_, '_> {
                 | JobHandInRefusalType::NotDone,
             ) => HandInSlotType::Station {
                 mark: station_mark(&job.target),
-                name: station_name(&chart, &job.target),
+                name: station_name(chart, &job.target),
             },
         };
         // The paid Drop reads the fee and the shortfall off the same check order
@@ -955,7 +955,7 @@ impl JobsRead<'_, '_> {
         let mut offers: Vec<(&Job, (VerbGate, String), (f32, String))> = hail
             .map(|offer| {
                 let job = &offer.job;
-                let gate = plan_hail_accept(job, &jobs, encounters.offer_expired(now), &items, fit)
+                let gate = plan_hail_accept(job, jobs, encounters.offer_expired(now), items, fit)
                     .map_or_else(
                         |refusal| hail_gate(&refusal),
                         |()| (VerbGate::Ready, String::new()),
@@ -985,16 +985,16 @@ impl JobsRead<'_, '_> {
                         let gate = board_listing(plan_board_accept(
                             job,
                             Some(station_id),
-                            &jobs,
+                            jobs,
                             false,
-                            target_standing(job, &q_targets),
-                            &items,
+                            target_standing(job, q_targets),
+                            items,
                             fit,
                         ));
                         (job, gate, left)
                     }),
             );
-            Some(station_name(&chart, station_id))
+            Some(station_name(chart, station_id))
         });
         let available: Vec<AvailableRow> = offers
             .iter()
@@ -1004,10 +1004,10 @@ impl JobsRead<'_, '_> {
                     id: job.id.clone(),
                     icon: JobIconType::of(&job.kind),
                     kind: job.kind.name(),
-                    title: job.title(&items),
+                    title: job.title(items),
                     time_left: left.clone(),
                     reward_cr: job.reward.total_cr().into(),
-                    objective: (job.spawns_target() || target_standing(job, &q_targets))
+                    objective: (job.spawns_target() || target_standing(job, q_targets))
                         .then(|| job_cell(job)),
                     accept: accept.0.clone(),
                     accept_hint: accept.1.clone(),
@@ -1054,7 +1054,7 @@ impl JobsRead<'_, '_> {
                 item,
                 recipes.as_deref(),
                 &crafts.ship_recipes(),
-                &chart,
+                chart,
                 hold,
             )
             .join("\n")
@@ -1071,7 +1071,7 @@ impl JobsRead<'_, '_> {
                     code: jobs.mark_code(&job.id).expect("a held job has a mark code"),
                     icon: JobIconType::of(&job.kind),
                     kind: job.kind.name(),
-                    title: job.title(&items),
+                    title: job.title(items),
                     have,
                     need,
                     done,
@@ -1090,8 +1090,8 @@ impl JobsRead<'_, '_> {
             })
             .collect();
 
-        let objectives = open_objectives(&chart, &jobs, Some(&items), hold, &progress, &record);
-        let goal = GoalView::of(&progress, &record, &objectives, own_cr.unwrap_or(0), now);
+        let objectives = open_objectives(chart, jobs, Some(items), hold, progress, record);
+        let goal = GoalView::of(progress, record, &objectives, own_cr.unwrap_or(0), now);
 
         Some(SectionsView {
             board,

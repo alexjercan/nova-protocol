@@ -122,7 +122,7 @@ pub(super) fn update_radar_search(
         if !hold_fired {
             continue;
         }
-        let slot = *radar.engaged.get_or_insert_with(|| {
+        let slot = *radar.engaged.get_or_insert({
             if raised {
                 RadarSlot::Combat
             } else {

@@ -1,3 +1,5 @@
+//! Shared catalog fixtures for asset and world tests.
+
 use std::{
     fs,
     path::Path,
@@ -10,9 +12,10 @@ use bevy::{
     prelude::*,
     state::app::StatesPlugin,
 };
-use nova_assets::prelude::*;
 use nova_gameplay::prelude::GameStates;
 use nova_modding::prelude::{BundleAsset, InstalledCatalog, NovaModdingPlugin};
+
+use crate::prelude::*;
 
 const BASE_CONSTS_NOVA: &str = r#"
 mod "base"
@@ -484,7 +487,8 @@ hull_repair frontier/ion_thruster {
 "#;
 
 /// The RON presentation of every base fixture `.nova` section.
-pub(super) const BASE_SECTION_ART_RON: &str = r#"[
+/// Art entries for the standard section fixtures.
+pub const BASE_SECTION_ART_RON: &str = r#"[
     SectionPresentation((
         id: "base/hull",
         destroy_sound: Some("self://sounds/hull_break.ogg"),
@@ -530,7 +534,8 @@ const BASE_RESOURCES: &str = r#"[
 
 /// The presentation of `.nova` ship or station `id`: a collapse sound and
 /// the default hull alarm.
-pub(super) fn ship_art(id: &str) -> String {
+/// Make an art entry for a fixture ship.
+pub fn ship_art(id: &str) -> String {
     format!(
         r#"ShipPresentation((
         id: "{id}",
@@ -541,13 +546,15 @@ pub(super) fn ship_art(id: &str) -> String {
 }
 
 /// The presentation of `.nova` asteroid `id`: the base iron texture.
-pub(super) fn asteroid_art(id: &str) -> String {
+/// Make an art entry for a fixture asteroid.
+pub fn asteroid_art(id: &str) -> String {
     format!(r#"AsteroidPresentation((id: "{id}", texture: "self://textures/iron.png")),"#)
 }
 
 /// A cargo intake presentation for `.nova` section `id`, with the door track
 /// the intake lint requires.
-pub(super) fn intake_art(id: &str) -> String {
+/// Make art for a fixture cargo intake.
+pub fn intake_art(id: &str) -> String {
     format!(
         r#"SectionPresentation((
         id: "{id}",
@@ -571,7 +578,8 @@ pub(super) fn intake_art(id: &str) -> String {
 
 /// A mining presentation for `.nova` section `id`, with the stow tracks the
 /// mining lint requires.
-pub(super) fn mining_art(id: &str) -> String {
+/// Make art for a fixture mining section.
+pub fn mining_art(id: &str) -> String {
     format!(
         r#"SectionPresentation((
         id: "{id}",
@@ -605,14 +613,16 @@ pub(super) fn mining_art(id: &str) -> String {
 /// Adds presentation `items` (comma-terminated RON) to the base fixture's
 /// section art, for a `.nova` section a test adds to the base.
 /// Appends RON presentations to the base art file.
-pub(super) fn add_base_art(root: &Path, items: &str) {
+/// Replace the base art pack with the standard entries and extra `items`.
+pub fn add_base_art(root: &Path, items: &str) {
     let path = root.join("base/section_art.content.ron");
     let art = fs::read_to_string(&path).expect("read the base section art");
     let body = art.trim_end().strip_suffix(']').expect("a RON list");
     fs::write(path, format!("{body}{items}\n]")).expect("write the base section art");
 }
 
-pub(super) fn write_asset(root: &Path, rel: &str, body: &str) {
+/// Write one fixture asset relative to `root`.
+pub fn write_asset(root: &Path, rel: &str, body: &str) {
     let full = root.join(rel);
     if let Some(parent) = full.parent() {
         fs::create_dir_all(parent).expect("create asset parent dirs");
@@ -620,7 +630,8 @@ pub(super) fn write_asset(root: &Path, rel: &str, body: &str) {
     fs::write(full, body).expect("write asset file");
 }
 
-pub(super) fn write_base_nova_bundle(root: &Path) {
+/// Write the base bundle and its fixture assets.
+pub fn write_base_nova_bundle(root: &Path) {
     write_asset(
         root,
         "base/base.bundle.ron",
@@ -716,7 +727,8 @@ fn game_assets_with_catalog(catalog: Handle<InstalledCatalog>) -> GameAssets {
     }
 }
 
-pub(super) fn load_catalog_and_merge(root: &Path, enabled: &[&str]) -> App {
+/// Load the installed catalog in a headless app and merge the enabled mods.
+pub fn load_catalog_and_merge(root: &Path, enabled: &[&str]) -> App {
     let mut app = headless_app_for_dir(root);
     let asset_server = app.world().resource::<AssetServer>().clone();
     let catalog: Handle<InstalledCatalog> = asset_server.load("mods.catalog.ron");
@@ -756,14 +768,14 @@ pub(super) fn load_catalog_and_merge(root: &Path, enabled: &[&str]) -> App {
         enabled.iter().map(|id| (*id).to_string()).collect(),
     ));
     app.world_mut()
-        .run_system_once(nova_assets::register_bundles_for_test)
+        .run_system_once(crate::register_bundles)
         .expect("register_bundles runs");
     app
 }
 
 /// Loads the bundle at `rel` under `root` and returns why it failed to load.
 /// Panics when it loads.
-pub(super) fn bundle_load_failure(root: &Path, rel: &str) -> String {
+pub fn bundle_load_failure(root: &Path, rel: &str) -> String {
     let mut app = headless_app_for_dir(root);
     let asset_server = app.world().resource::<AssetServer>().clone();
     let bundle: Handle<BundleAsset> = asset_server.load(rel.to_owned());
@@ -781,7 +793,7 @@ pub(super) fn bundle_load_failure(root: &Path, rel: &str) -> String {
 }
 
 /// The mods the load refused, each with its reason, in refusal order.
-pub(super) fn refused(app: &App) -> Vec<(String, String)> {
+pub fn refused(app: &App) -> Vec<(String, String)> {
     app.world()
         .resource::<ModQuarantine>()
         .disabled
@@ -792,7 +804,8 @@ pub(super) fn refused(app: &App) -> Vec<(String, String)> {
 
 /// Asserts the load refused exactly `mod_id`, for a reason that names
 /// `code`.
-pub(super) fn assert_refused(app: &App, mod_id: &str, code: &str) {
+/// Assert that the merge refused `mod_id` with `code`.
+pub fn assert_refused(app: &App, mod_id: &str, code: &str) {
     let refused = refused(app);
     assert!(
         matches!(refused.as_slice(), [(id, reason)] if id == mod_id && reason.contains(code)),
@@ -800,7 +813,8 @@ pub(super) fn assert_refused(app: &App, mod_id: &str, code: &str) {
     );
 }
 
-pub(super) fn write_base_and_frontier(root: &Path) {
+/// Write the base and frontier fixture bundles and their installed catalog.
+pub fn write_base_and_frontier(root: &Path) {
     write_base_nova_bundle(root);
     write_asset(
         root,

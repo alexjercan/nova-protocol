@@ -14,9 +14,6 @@ use crate::{
     pointer_rig::{hear_ui_cues, take_cues},
 };
 
-/// A price table with every factor at one: the hand-in reads only its
-/// offer window.
-
 /// The job handler and the cue player on a manual real clock, with the
 /// UI sound bank captured and no UI tree: the cue must not need the pane.
 fn jobs_app() -> App {

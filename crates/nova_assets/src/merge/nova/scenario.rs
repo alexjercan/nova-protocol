@@ -306,7 +306,6 @@ fn action(
                     }
                     SpaceshipController::Player(PlayerControllerConfig {
                         input_mapping: section_start_bindings(sections.iter().copied()),
-                        ..default()
                     })
                 }
                 Some(Call(ai)) if ai.name == "ai" => {

@@ -22,10 +22,9 @@
 use avian3d::prelude::*;
 use bevy::{color::palettes::tailwind, prelude::*};
 use clap::Parser;
-use nova_protocol::{
-    nova_debug::harness::{completion, HarnessCompletion},
-    prelude::*,
-};
+#[cfg(feature = "debug")]
+use nova_protocol::nova_debug::harness::{completion, HarnessCompletion};
+use nova_protocol::prelude::*;
 
 #[derive(Parser)]
 #[command(name = "system_blast_penetration")]
@@ -54,17 +53,20 @@ enum ProbePart {
 struct DamageSeen {
     spent: std::collections::HashMap<ProbePart, f32>,
     verified: bool,
+    #[cfg(feature = "debug")]
     exit_delay: u32,
 }
 
 /// This range's name in the harness completion set. The range reports done
 /// and the watcher exits, so an armed frame-time capture keeps its window.
+#[cfg(feature = "debug")]
 const RANGE_COLLECTOR: &str = "blast_penetration";
 
 fn main() -> bevy::app::AppExit {
     let _ = Cli::parse();
     let mut app = AppBuilder::new().with_game_plugins(range_plugin).build();
     app.add_plugins(nova_probe::NovaProbePlugin::default());
+    #[cfg(feature = "debug")]
     if std::env::var_os("NOVA_AUTOPILOT").is_some() {
         completion::register(&mut app, RANGE_COLLECTOR);
     }
@@ -292,6 +294,7 @@ fn near(actual: f32, expected: f32) -> bool {
 
 fn verify_range(world: &mut World) {
     if world.resource::<DamageSeen>().verified {
+        #[cfg(feature = "debug")]
         if std::env::var_os("NOVA_AUTOPILOT").is_some() {
             let exit = {
                 let mut seen = world.resource_mut::<DamageSeen>();

@@ -3,13 +3,10 @@
 
 use std::path::Path;
 
-use nova_assets::prelude::*;
+use fixture::{bundle_load_failure, load_catalog_and_merge, write_asset, write_base_and_frontier};
+use nova_assets::{prelude::*, test_support as fixture};
 use nova_gameplay::prelude::GameNovaWorld;
 use tempfile::TempDir;
-
-#[path = "support/nova.rs"]
-mod fixture;
-use fixture::{bundle_load_failure, load_catalog_and_merge, write_asset, write_base_and_frontier};
 
 /// The ids of the sections in pack `id`, in pack order.
 fn pack_section_ids(loaded: &LoadedSectionPacks, id: &str) -> Vec<String> {

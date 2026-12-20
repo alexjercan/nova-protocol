@@ -510,6 +510,35 @@ fn item_faults(item: &ItemDesign) -> Vec<String> {
     faults
 }
 
+/// Checks a cargo table against the item catalog visible to its bundle.
+pub fn cargo_faults(
+    table: &nova_gameplay::prelude::CargoDesign,
+    items: &nova_gameplay::prelude::GameItems,
+) -> Vec<String> {
+    let mut faults = Vec::new();
+    if table.id.as_str().is_empty() {
+        faults.push("cargo table has an empty ID".into());
+    }
+    for entry in &table.items {
+        if items.get(&entry.item).is_none() {
+            faults.push(format!("cargo names unknown item {}", entry.item));
+        }
+        if entry.qty.0 > entry.qty.1 || entry.qty.1 == 0 {
+            faults.push(format!(
+                "cargo item {} has invalid quantity bounds {:?}",
+                entry.item, entry.qty
+            ));
+        }
+        if entry.weight == Some(0) {
+            faults.push(format!("cargo item {} has zero weight", entry.item));
+        }
+    }
+    if table.credits.is_some_and(|(lo, hi)| lo > hi) {
+        faults.push("cargo has invalid credit bounds".into());
+    }
+    faults
+}
+
 #[cfg(test)]
 mod tests {
     use nova_gameplay::prelude::{
@@ -1015,33 +1044,4 @@ mod tests {
             BTreeMap::new()
         );
     }
-}
-
-/// Checks a cargo table against the item catalog visible to its bundle.
-pub fn cargo_faults(
-    table: &nova_gameplay::prelude::CargoDesign,
-    items: &nova_gameplay::prelude::GameItems,
-) -> Vec<String> {
-    let mut faults = Vec::new();
-    if table.id.as_str().is_empty() {
-        faults.push("cargo table has an empty ID".into());
-    }
-    for entry in &table.items {
-        if items.get(&entry.item).is_none() {
-            faults.push(format!("cargo names unknown item {}", entry.item));
-        }
-        if entry.qty.0 > entry.qty.1 || entry.qty.1 == 0 {
-            faults.push(format!(
-                "cargo item {} has invalid quantity bounds {:?}",
-                entry.item, entry.qty
-            ));
-        }
-        if entry.weight == Some(0) {
-            faults.push(format!("cargo item {} has zero weight", entry.item));
-        }
-    }
-    if table.credits.is_some_and(|(lo, hi)| lo > hi) {
-        faults.push("cargo has invalid credit bounds".into());
-    }
-    faults
 }

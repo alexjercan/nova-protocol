@@ -557,7 +557,7 @@ mod smoke {
     /// Step the selection with `viewer_next` until it is the repaired plate.
     fn select_the_plate(world: &mut World, frame: u32) {
         let (section, _) = repaired_section(world);
-        if frame % 2 == 0 && world.resource::<HullRuntime>().selected() != Some(section) {
+        if frame.is_multiple_of(2) && world.resource::<HullRuntime>().selected() != Some(section) {
             press_action("viewer_next")(world);
         } else {
             release_action("viewer_next")(world);

@@ -282,9 +282,10 @@ impl Terrain<'_> {
             .map(|(&d, sample)| d * self.radius(sample.height))
             .collect();
 
+        let (triangles, _) = indices.as_chunks::<3>();
         let coast_vertices = self.liquid.map_or(0, |level| {
-            indices
-                .chunks_exact(3)
+            triangles
+                .iter()
                 .filter(|face| {
                     face.iter().any(|&i| samples[i].height < level)
                         && face.iter().any(|&i| samples[i].height > level)
@@ -293,8 +294,7 @@ impl Terrain<'_> {
                 * 3
         });
         let mut vertices = Facets::new(indices.len() + coast_vertices);
-        for triangle in indices.chunks_exact(3) {
-            let indices = [triangle[0], triangle[1], triangle[2]];
+        for &indices in triangles {
             let [a, b, c] = indices.map(|i| points[i]);
             let dirs = indices.map(|i| directions[i]);
             let [sa, sb, sc] = indices.map(|i| samples[i]);

@@ -7,7 +7,7 @@
 
 use std::path::Path;
 
-use nova_assets::prelude::*;
+use nova_assets::{prelude::*, test_support as fixture};
 use nova_events::prelude::WorldExtentType;
 use nova_gameplay::prelude::{
     GameCargoTables, GameItems, GameNovaWorld, GameRecipes, GameResearchTree,
@@ -15,9 +15,6 @@ use nova_gameplay::prelude::{
 use nova_scenario::prelude::{ContentIssues, RockDesigns};
 use nova_ship::prelude::{GameSections, GameStyles, SectionKind};
 use nova_world_base::prelude::{starting_station, NovaLayeredWorld};
-
-#[path = "../../nova_assets/tests/support/nova.rs"]
-mod fixture;
 
 /// A shipped base hull section that `assets/base/sections/base.nova` declares.
 const SECTION: &str = "base/light_hull_section";

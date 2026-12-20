@@ -492,7 +492,7 @@ fn assert_idle_short(world: &mut World) {
         .collect();
     assert_eq!(
         column,
-        [line.clone()],
+        std::slice::from_ref(&line),
         "station ledger fee: the HUD column holds exactly the Idle notice"
     );
     info!(

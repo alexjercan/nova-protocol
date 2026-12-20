@@ -696,7 +696,7 @@ fn paint_rock_mesh(
     let mut normals = Vec::with_capacity(indices.len());
     let mut colors = Vec::with_capacity(indices.len());
     let mut uvs = Vec::with_capacity(indices.len());
-    for triangle in indices.chunks_exact(3) {
+    for triangle in indices.as_chunks::<3>().0 {
         let [a, b, c] = [0, 1, 2].map(|k| Vec3::from_array(positions[triangle[k]]));
         let normal = (b - a).cross(c - a).normalize_or(Vec3::Y);
         let centre = (a + b + c) / 3.0;

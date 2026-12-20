@@ -166,7 +166,7 @@ pub(crate) fn publish_live_values(
     }
     *published_ships = live_ids;
     let sectors = frozen.map_or_else(Vec::new, |frozen| {
-        loaded_sectors(&q_sectors, &frozen)
+        loaded_sectors(q_sectors, &frozen)
             .into_iter()
             .map(SectorCoord::slug)
             .collect()

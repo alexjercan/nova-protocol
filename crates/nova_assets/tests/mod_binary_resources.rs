@@ -32,12 +32,6 @@ use nova_scenario::prelude::{
     ContentIssues, GameScenarios, InterfaceFeatureType, ScenarioConfig, ScenarioWorldType,
 };
 
-/// A minimal valid price table, with no cluster or role rules. A synthetic base
-/// pack needs one: the merge refuses a base bundle that states none.
-
-/// A headless app: asset server on the workspace `assets/`, modding loaders, and
-/// the empty downloaded and optional sets (production always inits both;
-/// register_bundles reads them).
 /// The two content files of one in-memory bundle that carries `items`, split
 /// the way an author splits them.
 fn add_content(

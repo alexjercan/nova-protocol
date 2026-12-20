@@ -588,9 +588,9 @@ fn needs_code_assignment(existing: Option<&MapContactCode>, kind: MapContactKind
     tail.parse::<u32>().is_ok()
 }
 
-fn insert_contact_code<'a>(
+fn insert_contact_code(
     commands: &mut Commands,
-    next: &mut HashMap<&'a str, u32>,
+    next: &mut HashMap<&str, u32>,
     entity: Entity,
     kind: MapContactKind,
 ) {

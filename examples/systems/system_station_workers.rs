@@ -19,8 +19,7 @@
 //!   workers. Idle keeps them at rest, so they stand on offer;
 //! - HOME flies the Player side, as an Ally relation sets it: the deal and the
 //!   station buy need an Ally;
-//! - a shift lasts [`SHIFT_SECS`] of play, under the engine rule
-//!  ;
+//! - a shift lasts [`SHIFT_SECS`] of play;
 //! - the player holds [`PLAYER_CREDITS`], enough for the station; before
 //!   claim 3 the walk sets the balance one credit under a shift's fee, so the
 //!   next renewal is unpaid, and sets it back before the second hire;

@@ -61,9 +61,6 @@ fn headless_app() -> App {
     app
 }
 
-/// A minimal valid price table, with no cluster or role rules. A synthetic base
-/// pack needs one: the merge refuses a base bundle that states none.
-
 /// Pump updates until `handle`'s recursive dependency load state is `Loaded`,
 /// panicking on failure or timeout.
 fn wait_recursive_loaded(

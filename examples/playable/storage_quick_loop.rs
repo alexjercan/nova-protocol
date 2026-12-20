@@ -527,7 +527,7 @@ fn hold_line(title: &str, hold: &ShipInventory, items: &GameItems) -> String {
     let units: u32 = hold.stacks().map(|(_, count)| count).sum();
     format!(
         "{title}: {} / {}, {}",
-        kg_text(u64::from(hold.used_g(items))),
+        kg_text(hold.used_g(items)),
         kg_text(u64::from(hold.capacity_g())),
         items_text(units)
     )
@@ -579,7 +579,7 @@ fn draw_the_holds(
         let units: u32 = storage.stacks().map(|(_, count)| count).sum();
         panel.detail(format!(
             "{name} storage: {} / {}, {}",
-            kg_text(u64::from(storage.used_g(&items))),
+            kg_text(storage.used_g(&items)),
             kg_text(u64::from(storage.cap_g())),
             items_text(units)
         ));

@@ -6,7 +6,7 @@
 
 use std::path::{Path, PathBuf};
 
-use nova_assets::prelude::*;
+use nova_assets::{prelude::*, test_support as fixture};
 use nova_events::prelude::WorldExtentType;
 use nova_gameplay::prelude::{GameCargoTables, GameItems, GameRecipes, GameResearchTree};
 use nova_scenario::prelude::{
@@ -17,9 +17,6 @@ use nova_world::prelude::{generate_sector, SectorCoord, WorldConfig};
 use nova_world_base::prelude::{
     NovaLayeredWorld, OPEN_WORLD_ACTIVE_RADIUS, OPEN_WORLD_SECTOR_EDGE,
 };
-
-#[path = "../../nova_assets/tests/support/nova.rs"]
-mod fixture;
 
 /// The rock defaults `assets/base/base.bundle.ron` names.
 const SHIPPED_ROCKS: &str = r#"rock_designs: Some((

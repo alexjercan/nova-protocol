@@ -349,7 +349,7 @@ fn register_project_content(
     project: &ModProject,
     assets: &AssetIndex,
     mut ships: Option<ResMut<GameShipDesigns>>,
-    mut scenarios: Option<&mut GameScenarios>,
+    scenarios: Option<&mut GameScenarios>,
 ) {
     let content = SessionContent::of(project, assets);
     if let Some(ships) = ships.as_deref_mut() {
@@ -358,7 +358,7 @@ fn register_project_content(
             ships.0.push(design);
         }
     }
-    if let Some(scenarios) = scenarios.as_deref_mut() {
+    if let Some(scenarios) = scenarios {
         for scenario in content.scenarios {
             scenarios.insert(scenario.id.clone(), scenario);
         }
@@ -680,7 +680,6 @@ pub(crate) fn ship_design(ship: &LoweredShip) -> ShipDesign {
             rcs_loop_sound: Some(AssetRef::from(RCS_LOOP_SOUND)),
             ..default()
         },
-        ..default()
     }
 }
 
@@ -3086,9 +3085,6 @@ mod tests {
             "and an escort's pose is its own, not an offset from the player's"
         );
     }
-
-    /// What you see in the editor is what you fly: the skin toggle rides
-    /// the hand-off, so a ship built with a skin does not come up bare.
 
     /// The hand-derived 300 m this replaced was sized against the beacon the
     /// stock range happened to ship with, so dragging one further out dropped

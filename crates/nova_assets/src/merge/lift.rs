@@ -98,7 +98,7 @@ pub fn nova_job_decl(job: &JobDesign) -> ast::JobDecl {
             .collect(),
         category: job.item_category.map(nova_item_category),
         qty: job.qty,
-        targets: job.targets.iter().map(|ship| SlashId::new(ship)).collect(),
+        targets: job.targets.iter().map(SlashId::new).collect(),
         reward_cr: job.reward_cr.clone(),
         span: Span::default(),
     }
@@ -594,7 +594,7 @@ pub fn split_bundle_content(
             }
             Err(gameplay) => gameplay,
         };
-        match &item {
+        match item.as_ref() {
             AssetDraft::Section(config) => {
                 let (decl, presentation) = split_section(config)?;
                 decls.push(Decl::Section(decl));

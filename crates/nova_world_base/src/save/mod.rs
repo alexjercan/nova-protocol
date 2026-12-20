@@ -497,7 +497,7 @@ impl SavedPlayer {
 #[derive(Debug, Serialize, Deserialize)]
 pub enum SavedControlledType {
     /// A ship: it belongs to no cell, so the player's record keeps it.
-    Ship(SavedControlledShip),
+    Ship(Box<SavedControlledShip>),
     /// An owned station: its cell's record keeps it, under this id. The
     /// Load refuses a station the save does not keep, one that is not the
     /// player's, and a dead one.
@@ -2653,14 +2653,13 @@ fn check_saved_ids(state: &WorldSaveState) -> Result<(), SavedIdFault> {
             Some(SavedTargetRef::Parked {
                 station: SavedBodyRef(id),
                 ..
-            }) => {
-                if !ids.contains(id.0.as_str()) {
-                    return dangling(
-                        index,
-                        format!("its target's station '{}' is not saved", id.0),
-                    );
-                }
+            }) if !ids.contains(id.0.as_str()) => {
+                return dangling(
+                    index,
+                    format!("its target's station '{}' is not saved", id.0),
+                );
             }
+            Some(SavedTargetRef::Parked { .. }) => {}
         }
     }
     Ok(())

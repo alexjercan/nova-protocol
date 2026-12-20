@@ -1114,7 +1114,7 @@ fn order_new_pairs(
             std::mem::swap(&mut pair.body1, &mut pair.body2);
         }
     }
-    new.sort_by(|a, b| (a.0, a.1).cmp(&(b.0, b.1)));
+    new.sort_by_key(|a| (a.0, a.1));
     for (_, _, edge, pair) in new {
         let mut fresh = ContactEdge::new(edge.collider1, edge.collider2);
         fresh.body1 = edge.body1;

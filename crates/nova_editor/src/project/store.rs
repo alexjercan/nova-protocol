@@ -25,10 +25,12 @@ use nova_modding::prelude::{
 #[cfg(not(target_arch = "wasm32"))]
 use nova_modding::prelude::{parse_manifest, serialize_manifest};
 
+#[cfg(not(target_arch = "wasm32"))]
+use super::ids::EDITOR_ID_PREFIX;
 use super::{
     ids::{
         design_id, id_prefix, is_taken, namespace_of, owned_node, project_id, scenario_id, slug,
-        NameProblem, EDITOR_ID_PREFIX,
+        NameProblem,
     },
     is_nova_file, ContentFile, ModProject, OpenAsset, ProjectData,
 };

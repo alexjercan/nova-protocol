@@ -71,7 +71,9 @@ const STOCKED_PLATES: u32 = 10;
 #[cfg(feature = "debug")]
 const HULL_TITLE: &str = "HULL-1  ";
 
+#[cfg(feature = "debug")]
 const HULL_PLATE_HEALTH: f32 = 45.0;
+#[cfg(feature = "debug")]
 const PLATE_REPAIR_SECS: f32 = 4.0;
 
 fn main() -> bevy::app::AppExit {

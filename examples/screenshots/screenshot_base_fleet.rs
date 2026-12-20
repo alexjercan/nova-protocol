@@ -366,6 +366,7 @@ fn load_scene(
 }
 
 /// The id without its namespace, so a shot keeps one flat file name.
+#[cfg(feature = "debug")]
 fn local_name(id: &str) -> &str {
     id.rsplit('/').next().unwrap_or(id)
 }

@@ -964,7 +964,7 @@ fn item_use_rules_keep_the_later_packages_winner_and_refuse_invalid_repairs() {
         "base",
         &format!("item base/kit {{ name = \"Kit\", description = \"Repair stock\", category = repair, mass_g = 100, target_price_cr = 10 }}\n{rule}"),
     );
-    let baseline = compile_world(&[base.clone()]).expect("base rule compiles");
+    let baseline = compile_world(std::slice::from_ref(&base)).expect("base rule compiles");
     assert_eq!(
         baseline.item_uses["base/kit"],
         RepairOnUse {

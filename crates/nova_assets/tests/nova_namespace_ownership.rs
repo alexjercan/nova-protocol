@@ -3,14 +3,11 @@
 //! production `register_bundles` merge. Every other foreign-namespace declaration and a
 //! header that names another mod refuse that mod.
 
-use nova_assets::prelude::*;
+use fixture::{load_catalog_and_merge, refused, write_asset};
+use nova_assets::{prelude::*, test_support as fixture};
 use nova_gameplay::prelude::{GameItems, GameNovaWorld, ItemDesignId};
 use nova_scenario::prelude::ContentIssues;
 use tempfile::TempDir;
-
-#[path = "support/nova.rs"]
-mod fixture;
-use fixture::{load_catalog_and_merge, refused, write_asset};
 
 /// A base with the item `base/plate`, a `relay` mod with no content that
 /// depends on it, and the `.nova` mod `refit` that depends on `relay` and

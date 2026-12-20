@@ -10,7 +10,7 @@ use std::{
 use avian3d::prelude::{Gravity, PhysicsPlugins};
 use bevy::{prelude::*, time::TimeUpdateStrategy};
 use bevy_rand::prelude::{EntropyPlugin, WyRand};
-use nova_assets::prelude::NOVA_WORLD_ISSUES_KEY;
+use nova_assets::{prelude::NOVA_WORLD_ISSUES_KEY, test_support as fixture};
 use nova_events::{
     prelude::{CommandsGameEventExt, EntityId, GameEventsPlugin, GeneratedBodyId},
     OnHullDamageEvent, OnHullDamageEventInfo,
@@ -25,9 +25,6 @@ use nova_scenario::{
     },
 };
 use nova_ship::{flight::prelude::*, prelude::*};
-
-#[path = "support/nova.rs"]
-mod fixture;
 
 const SCENARIO: &str = "frontier/belt_convoy";
 const BASE: &str = r#"
@@ -611,7 +608,7 @@ fn research_and_craft(app: &mut App, player: Entity) {
             assert!(first.completed.is_empty());
             assert_eq!(
                 progress.settle(60.0, &tree, Some(&mut hold)).completed,
-                [node.clone()]
+                std::slice::from_ref(&node)
             );
             // Exercise formula repeat_scale (1.0 + 0.5 * level: 2 -> 3 plates) and approach_stat.
             let repeat = ResearchNodeDesignId::from("base/lab_speed");
@@ -619,7 +616,7 @@ fn research_and_craft(app: &mut App, player: Entity) {
             progress.set_queue(vec![repeat.clone()]);
             assert_eq!(
                 progress.settle(70.0, &tree, Some(&mut hold)).completed,
-                [repeat.clone()]
+                std::slice::from_ref(&repeat)
             );
             assert_eq!(progress.level(&repeat), 1);
             assert_eq!(progress.next_units(&tree, &repeat), Some(3));

@@ -3236,7 +3236,7 @@ mod tests {
         assert_eq!(progress(&app), (2, 2));
         assert_eq!(
             app.world().resource::<DoneRaised>().0,
-            [recover.id.clone()],
+            std::slice::from_ref(&recover.id),
             "the Take that fills the stack raises one done, still docked"
         );
         app.update();
@@ -3795,7 +3795,7 @@ mod tests {
             "an owned hull wears no job chip"
         );
         assert!(jobs(&app).marked_body(&recover, None).is_none());
-        assert_eq!(jobs(&app).held(), &[recover.clone()]);
+        assert_eq!(jobs(&app).held(), std::slice::from_ref(&recover));
         assert!(!jobs(&app).is_done(&recover.id));
         assert_eq!(jobs(&app).taken(&recover.id), 0);
         app.world_mut().resource_mut::<Jobs>().drop(&recover.id);

@@ -3371,7 +3371,6 @@ mod binding_tests {
         ] {
             assert!(sound.is_some(), "a drafted hull is mute on '{cue}'");
         }
-        assert!(true, "and keeps the cladding it collapsed with");
     }
 }
 

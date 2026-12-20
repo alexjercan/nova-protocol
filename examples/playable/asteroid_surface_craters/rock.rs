@@ -725,7 +725,7 @@ impl Body {
             return Err(format!("{count} stamps in {} bytes", bytes.len()));
         }
         let mut body = Self::new(recipe);
-        for stamp in bytes[HEADER_BYTES..].chunks_exact(STAMP_BYTES) {
+        for stamp in bytes[HEADER_BYTES..].as_chunks::<STAMP_BYTES>().0 {
             let f = |k: usize| {
                 let at = k * 4;
                 f32::from_le_bytes([stamp[at], stamp[at + 1], stamp[at + 2], stamp[at + 3]])

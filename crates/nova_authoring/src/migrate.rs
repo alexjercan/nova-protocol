@@ -48,7 +48,7 @@ mod legacy_content;
 mod legacy_look;
 
 enum MigrationItem {
-    Content(AssetDraft),
+    Content(Box<AssetDraft>),
     HullRepair(HullRepairDecl),
     ItemUse(EventHandler),
 }
@@ -87,7 +87,7 @@ impl MigrationItem {
 
     fn is_gameplay(&self) -> bool {
         match self {
-            Self::Content(item) => item.clone().into_ron().is_err(),
+            Self::Content(item) => (**item).clone().into_ron().is_err(),
             Self::HullRepair(_) | Self::ItemUse(_) => true,
         }
     }
@@ -174,7 +174,11 @@ pub fn plan(
         .map(|(path, items)| {
             (
                 path,
-                items.into_iter().map(MigrationItem::Content).collect(),
+                items
+                    .into_iter()
+                    .map(Box::new)
+                    .map(MigrationItem::Content)
+                    .collect(),
             )
         })
         .collect();
@@ -203,11 +207,11 @@ fn plan_with_legacy_looks(
         let mut out = Vec::new();
         for item in items {
             out.push(match item {
-                MigrationItem::Content(item) => MigrationItem::Content(renamed(
-                    &style_legacy_spawns(item, looks)?,
+                MigrationItem::Content(item) => MigrationItem::Content(Box::new(renamed(
+                    &style_legacy_spawns(*item, looks)?,
                     &renames,
                     &spawn_ids,
-                )?),
+                )?)),
                 MigrationItem::ItemUse(mut handler) => {
                     let old = handler
                         .item_use_repair()
@@ -255,7 +259,7 @@ fn plan_with_legacy_looks(
             items.retain(|item| !matches!(item.content(), Some(AssetDraft::Station(_))));
             for item in items.iter_mut() {
                 if let MigrationItem::Content(item) = item {
-                    *item = inline_stations(item, &stations)?;
+                    **item = inline_stations(item, &stations)?;
                 }
             }
         }
@@ -276,7 +280,11 @@ fn plan_with_legacy_looks(
     if !hulls.is_empty() {
         for item in migrated.iter().flat_map(|(_, items)| items) {
             let leaves = match item {
-                MigrationItem::Content(AssetDraft::Scenario(_) | AssetDraft::Ship(_)) => continue,
+                MigrationItem::Content(item)
+                    if matches!(item.as_ref(), AssetDraft::Scenario(_) | AssetDraft::Ship(_)) =>
+                {
+                    continue
+                }
                 MigrationItem::Content(item) => string_leaves(item),
                 MigrationItem::ItemUse(_) => vec![item.id().to_owned()],
                 MigrationItem::HullRepair(rule) => {
@@ -308,7 +316,7 @@ fn plan_with_legacy_looks(
             });
             for item in items.iter_mut() {
                 if let MigrationItem::Content(item) = item {
-                    *item = inline_hulls(item, &hulls)?;
+                    **item = inline_hulls(item, &hulls)?;
                 }
             }
         }
@@ -390,7 +398,7 @@ fn lowered(
         Ok(asset) => return Ok((None, Some(asset))),
         Err(gameplay) => gameplay,
     };
-    Ok(match &item {
+    Ok(match item.as_ref() {
         AssetDraft::Section(config) => {
             let (decl, presentation) = split_section(config)
                 .map_err(|error| format!("section '{}': {error}", config.base.id))?;

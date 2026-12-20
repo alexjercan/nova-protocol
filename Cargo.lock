@@ -4855,6 +4855,7 @@ dependencies = [
  "dirs",
  "ehttp",
  "js-sys",
+ "nova_assets",
  "nova_events",
  "nova_gameplay",
  "nova_hud",

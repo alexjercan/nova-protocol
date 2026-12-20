@@ -348,7 +348,6 @@ fn subject_ship(subject: &Subject, roster: Roster, style: StyleId) -> SpaceshipC
             // sections above at spawn - which is what makes the clad frame
             // evidence rather than a picture of what this file decided.
             voice: ShipVoice::base_voice(),
-            ..default()
         }),
         ..default()
     }

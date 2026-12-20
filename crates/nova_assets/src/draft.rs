@@ -270,7 +270,7 @@ impl AssetDraft {
     ///
     /// # Errors
     /// The item is gameplay.
-    pub fn into_ron(self) -> Result<RonAssetType, AssetDraft> {
+    pub fn into_ron(self) -> Result<RonAssetType, Box<AssetDraft>> {
         Ok(match self {
             AssetDraft::SectionPresentation(payload) => RonAssetType::SectionPresentation(payload),
             AssetDraft::AsteroidPresentation(payload) => {
@@ -293,7 +293,7 @@ impl AssetDraft {
             | AssetDraft::Cargo(_)
             | AssetDraft::Recipe(_)
             | AssetDraft::ResearchNode(_)
-            | AssetDraft::Encounter(_)) => return Err(gameplay),
+            | AssetDraft::Encounter(_)) => return Err(Box::new(gameplay)),
         })
     }
 

@@ -133,7 +133,6 @@ fn gunboat() -> ShipDesign {
             part("drive", "base/basic_thruster_section", Vec3::Z),
         ],
         voice: ShipVoice::base_voice(),
-        ..default()
     }
 }
 

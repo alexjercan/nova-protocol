@@ -14,6 +14,7 @@ use nova_menu::prelude::{run_new_world, NewWorldRefusalType};
 #[cfg(not(target_arch = "wasm32"))]
 use nova_menu::prelude::{run_world_load, worlds_view, WorldLoadRefusalType, WorldRowStateType};
 
+#[cfg(not(target_arch = "wasm32"))]
 use crate::inspect::table;
 
 /// `world new <seed> <role> [name]`: start a New Game as Create does.

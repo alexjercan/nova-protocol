@@ -38,8 +38,6 @@ pub mod prelude {
     };
 }
 
-/// The chance that a civilization knows a drawn branch node, drawn once per
-
 /// The authored id of a research node, namespaced like a recipe:
 /// `base/twin_pdc`. Saves and authored stations name it, so an id is a
 /// promise.
@@ -686,10 +684,6 @@ impl GameResearchTree {
     }
 }
 
-/// The unit draw that decides whether `civilization` knows the drawn node
-/// `id`: FNV-1a 32 over the civilization's identity and the id, so it is the
-/// same from every cell and does not depend on the other nodes loaded.
-
 /// The research nodes a station root holds of its own: world content, from
 /// its design or [`GameResearchTree::generated`]. Inserted by the spawn and
 /// by the thaw from its frozen record; nothing changes it after. It moves no
@@ -776,11 +770,7 @@ impl PlayerResearch {
     /// root (a rig that merged no content) gives an empty done set.
     pub fn new(tree: &GameResearchTree, grants: &[ResearchNodeDesignId]) -> Self {
         Self {
-            done: tree
-                .starting_nodes()
-                .map(|root| root.id.clone())
-                .into_iter()
-                .collect(),
+            done: tree.starting_nodes().map(|root| root.id.clone()).collect(),
             granted: grants.iter().cloned().collect(),
             ..Self::default()
         }
@@ -2438,7 +2428,10 @@ mod tests {
         ]);
         research.head_banked.insert(pack_id(), 0.5);
         research.settled_at = 9.0;
-        assert_eq!(research.unlock(&tree, &c).unwrap(), [c.clone()]);
+        assert_eq!(
+            research.unlock(&tree, &c).unwrap(),
+            std::slice::from_ref(&c)
+        );
         assert_eq!((research.level(&a), research.level(&c)), (1, 2));
         assert_eq!(
             research.queue,

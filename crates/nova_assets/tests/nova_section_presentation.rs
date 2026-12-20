@@ -5,7 +5,11 @@
 
 use std::path::Path;
 
-use nova_assets::prelude::*;
+use fixture::{
+    add_base_art, assert_refused, asteroid_art, load_catalog_and_merge, refused, ship_art,
+    write_asset, write_base_and_frontier,
+};
+use nova_assets::{prelude::*, test_support as fixture};
 use nova_gameplay::prelude::GameNovaWorld;
 use nova_scenario::prelude::{
     ContentIssues, EventActionConfig, GameScenarios, GameShipDesigns, GameStationDesigns,
@@ -13,13 +17,6 @@ use nova_scenario::prelude::{
 };
 use nova_ship::prelude::{default_joint_speed, GameSections, SectionKind};
 use tempfile::TempDir;
-
-#[path = "support/nova.rs"]
-mod fixture;
-use fixture::{
-    add_base_art, assert_refused, asteroid_art, load_catalog_and_merge, refused, ship_art,
-    write_asset, write_base_and_frontier,
-};
 
 const FRONTIER_ART: &str = "mods/frontier/section_art.content.ron";
 

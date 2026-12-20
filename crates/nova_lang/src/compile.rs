@@ -668,16 +668,16 @@ pub fn compile_world(packages: &[ModPackage]) -> Result<CompiledWorld, Vec<Compi
         match &sec.kind {
             SectionKind::Turret { ammo, .. }
             | SectionKind::Torpedo { ammo, .. }
-            | SectionKind::Railgun { ammo, .. } => {
-                if !items.contains_key(ammo) {
-                    errors.push(CompileError::new(
-                        "unknown_item",
-                        format!(
-                            "section `{}` weapon ammo references unknown item `{ammo}`",
-                            sec.id
-                        ),
-                    ));
-                }
+            | SectionKind::Railgun { ammo, .. }
+                if !items.contains_key(ammo) =>
+            {
+                errors.push(CompileError::new(
+                    "unknown_item",
+                    format!(
+                        "section `{}` weapon ammo references unknown item `{ammo}`",
+                        sec.id
+                    ),
+                ));
             }
             _ => {}
         }

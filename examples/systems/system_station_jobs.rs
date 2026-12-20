@@ -1146,7 +1146,7 @@ mod walk {
         let selected = selected_marks(world);
         assert_eq!(
             selected,
-            [mark.clone()],
+            std::slice::from_ref(&mark),
             "station jobs: the job mark's label alone is drawn selected"
         );
         let cell = the_job_cell(world);

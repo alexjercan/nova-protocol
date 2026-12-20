@@ -315,7 +315,7 @@ fn with_ship(mut player: SavedPlayer, ship: nova_scenario::prelude::FrozenShip) 
 /// [`flown`], by value.
 fn into_flown(player: SavedPlayer) -> SavedControlledShip {
     match player.controlled {
-        SavedControlledType::Ship(ship) => ship,
+        SavedControlledType::Ship(ship) => *ship,
         SavedControlledType::Station(id) => panic!("the player controls the station {id}"),
     }
 }
@@ -394,7 +394,7 @@ fn state(generation: u64, credits: u32) -> WorldSaveState {
         format: WORLD_SAVE_VERSION.to_string(),
         generation,
         player: SavedPlayer {
-            controlled: SavedControlledType::Ship(SavedControlledShip {
+            controlled: SavedControlledType::Ship(Box::new(SavedControlledShip {
                 id: EntityId("player".to_string()),
                 name: "Player".to_string(),
                 transform: Transform::from_xyz(1.5, -2.25, 3.0)
@@ -402,7 +402,7 @@ fn state(generation: u64, credits: u32) -> WorldSaveState {
                 motion: (Vec3::new(0.1, 0.0, -4.0), Vec3::new(0.0, 0.02, 0.0)),
                 ship: freeze_ship(&world, ship).expect("a bare ship is settled"),
                 terms: FlownTermsType::Own,
-            }),
+            })),
             view: CameraView {
                 anchor: Vec3::new(1.5, 1.75, 15.0),
                 steer: Quat::from_rotation_y(0.4),
@@ -957,7 +957,7 @@ fn a_saved_spent_handler_id_must_name_a_loaded_once_handler() {
         let handler = |(name, once): &(EventConfig, Option<&str>)| ScenarioEventConfig {
             label: None,
             position: None,
-            name: name.clone(),
+            name: *name,
             once: once.map(HandlerDesignId::from),
             filters: vec![],
             actions: vec![],
@@ -10768,8 +10768,7 @@ fn rooted() -> StationResearch {
     )
 }
 
-#[path = "../../../nova_assets/tests/support/nova.rs"]
-mod nova_fixture;
+use nova_assets::test_support as nova_fixture;
 
 /// The section packs and digest the production merge publishes over the base
 /// and frontier `.nova` fixture after `edit` rewrites one of its files.

@@ -426,7 +426,7 @@ impl<'a> Router<'a> {
     /// it passes cross it, as do about half the turns its run out passes.
     fn turn_cost(&self, gap: usize, from: f32, to: f32) -> f32 {
         let (low, high) = (from.min(to), from.max(to));
-        if high - low < f32::EPSILON {
+        if (high - low).abs() < f32::EPSILON {
             return 0.0;
         }
         let mut cost = TURN_COST;

@@ -18,9 +18,6 @@ use super::sections;
 const VECTOR_THRUSTER_SECTION_ID: &str = "base/vector_thruster_section";
 const CAPITAL_THRUSTER_SECTION_ID: &str = "base/capital_thruster_section";
 
-/// The style ids the fixture hulls wear. Base content owns the looks; a
-/// fixture only names one.
-
 /// How far a turret drops into its own cell to put its socket on the plate
 /// below: the mount's one link point sits a quarter cell under its centre.
 const TURRET_SEAT: Vec3 = Vec3::new(0.0, -0.25, 0.0);
@@ -128,7 +125,6 @@ impl BlockShip {
         ShipDesign {
             sections: self.sections(),
             voice: voice(),
-            ..Default::default()
         }
     }
 }

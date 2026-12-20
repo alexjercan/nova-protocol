@@ -1,7 +1,10 @@
 //! Minimum-fit restoration of an existing authored hull. The world owns the
 //! dock, payment and lifetime transaction; this module owns section writes.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::{
+    cmp::Ordering,
+    collections::{BTreeMap, BTreeSet},
+};
 
 use bevy::prelude::*;
 use nova_events::prelude::*;
@@ -99,7 +102,9 @@ pub fn plan_refurbishment_fit(
         }
         let id = &part.get::<EntityId>()?.0;
         let health = part.get::<Health>()?;
-        if !(health.current > 0.0) || part.contains::<IntegrityDisabledMarker>() {
+        if health.current.partial_cmp(&0.0) != Some(Ordering::Greater)
+            || part.contains::<IntegrityDisabledMarker>()
+        {
             return None;
         }
         let section = design.get(id)?;
@@ -390,7 +395,7 @@ pub fn check_refurbishment_fit(
         let (Some(id), Some(health)) = (part.get::<EntityId>(), part.get::<Health>()) else {
             return Ok(false);
         };
-        if !(health.current > 0.0)
+        if health.current.partial_cmp(&0.0) != Some(Ordering::Greater)
             || part.contains::<IntegrityDisabledMarker>()
             || !live.insert(id.0.as_str())
         {

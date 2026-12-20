@@ -770,7 +770,7 @@ impl ActionChoiceExt for ActionChoice {
                     template: stock_object(rocks),
                     asteroid_radius: None,
                     asteroid_designs: rocks
-                        .map(|rocks| crate::node::stock_rock(rocks))
+                        .map(crate::node::stock_rock)
                         .map(|rock| vec![(rock.design, rock.kind, 1)])
                         .unwrap_or_default(),
                     min_separation: None,

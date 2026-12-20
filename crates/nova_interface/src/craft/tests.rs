@@ -80,7 +80,7 @@ fn a_station_recipe_its_research_does_not_open_is_not_listed() {
             .collect()
     };
     let (rounds, slug) = (ship_rounds().id, station_slug().id);
-    assert_eq!(ids(&site(Some(false))), [rounds.clone()]);
+    assert_eq!(ids(&site(Some(false))), std::slice::from_ref(&rounds));
     assert_eq!(ids(&site(Some(true))), [rounds.clone(), slug]);
     assert_eq!(ids(&site(None)), [rounds]);
 }

@@ -9,7 +9,7 @@ use std::{
     path::Path,
 };
 
-use nova_assets::prelude::*;
+use nova_assets::{prelude::*, test_support as fixture};
 use nova_authoring::generation::{
     build_asteroid_ore_tables, build_cargo, build_encounters, build_items, build_jobs,
     build_palettes, build_recipes, build_research_nodes, build_scenarios, build_section_catalog,
@@ -24,13 +24,6 @@ use nova_scenario::prelude::{
 };
 use nova_ship::prelude::{GameSections, GameStyles, SectionCollider, SectionConfig};
 use serde_json::Value;
-
-#[path = "../../nova_assets/tests/support/nova.rs"]
-#[expect(
-    dead_code,
-    reason = "this test loads the shipped base, not the fixture worlds the support file also builds"
-)]
-mod fixture;
 
 /// A mod that overrides a base item and adds one that sits beside it.
 const REFIT_NOVA: &str = r#"mod "refit"

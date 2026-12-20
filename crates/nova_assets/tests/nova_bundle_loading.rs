@@ -5,7 +5,11 @@
 use std::collections::BTreeMap;
 
 use bevy::prelude::*;
-use nova_assets::prelude::*;
+use fixture::{
+    assert_refused, load_catalog_and_merge, refused, write_asset, write_base_and_frontier,
+    write_base_nova_bundle,
+};
+use nova_assets::{prelude::*, test_support as fixture};
 use nova_events::prelude::{GeneratedBodyId, SectorCoord};
 use nova_gameplay::prelude::{
     ClusterType, EncounterPlayerType, EncounterSpawnOverrides, EncounterType, GameCargoTables,
@@ -21,13 +25,6 @@ use nova_scenario::prelude::{
 };
 use nova_ship::prelude::{GameSections, GameStyles, SectionKind};
 use tempfile::TempDir;
-
-#[path = "support/nova.rs"]
-mod fixture;
-use fixture::{
-    assert_refused, load_catalog_and_merge, refused, write_asset, write_base_and_frontier,
-    write_base_nova_bundle,
-};
 
 #[test]
 fn remerging_refused_or_empty_hull_repairs_clears_the_rules() {

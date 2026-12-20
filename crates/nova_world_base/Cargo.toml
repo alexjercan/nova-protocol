@@ -9,6 +9,7 @@ description = "The base game's open world: its sector generator and the session 
 [dependencies]
 rand = { version = "0.10.2" }
 bevy = { version = "0.20.1" }
+bevy_rand = { version = "0.16.0", default-features = false, features = ["wyrand"] }
 # `LoadedSectionPacks`: the section packs and catalog digest the content merge
 # registered, which the open world pins its ship parts to when it arms.
 nova_assets = { path = "../nova_assets" }
@@ -70,6 +71,7 @@ rustix = { version = "1", features = ["fs"] }
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Storage_FileSystem"] }
 
 [dev-dependencies]
+nova_assets = { path = "../nova_assets", features = ["test-support"] }
 nova_lang = { path = "../nova_lang" }
 # Scratch worlds roots for the save tests.
 tempfile = "3"
