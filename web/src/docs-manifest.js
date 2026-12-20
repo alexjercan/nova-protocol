@@ -746,9 +746,14 @@ const CREATE_PAGES = [
         category: "Modding reference",
         parent: "mod-files",
         toc: true,
-        summary: "Set the scarcity curve and spread for generated traders with .nova pricing constants.",
+        summary:
+            "Set the scarcity curve and spread for generated traders with .nova pricing constants.",
         related: ["stations", "objects", "base-content"],
-        headings: ["How a trader prices", "Pricing constants", "Station economy"],
+        headings: [
+            "How a trader prices",
+            "Pricing constants",
+            "Station economy",
+        ],
     },
     {
         slug: "research",

@@ -15002,14 +15002,14 @@ export const CRAFT_ITEMS: Record<string, { name: string; category: string }> = {
     "base/RepairKit": { name: "Repair kit", category: "Repair" },
     "base/Torpedo": { name: "Torpedo", category: "Ammo" },
     "base/RailSlug": { name: "Rail slug", category: "Ammo" },
-    "base/ResearchPack": { name: "Research pack", category: "Material" },
+    "base/ResearchPack": { name: "Research pack", category: "Research" },
     "base/AdvancedResearchPack": {
         name: "Advanced research pack",
-        category: "Material",
+        category: "Research",
     },
     "base/ExpertResearchPack": {
         name: "Expert research pack",
-        category: "Material",
+        category: "Research",
     },
 };
 
@@ -15136,7 +15136,14 @@ function initCraftingTree(host: HTMLElement): void {
 
     const sites: CraftSite[] = ["ship", "locked_station", "researched_station"];
     const siteWords = ["UNDOCKED", "STATION: NO NODES", "STATION: EVERY NODE"];
-    const categories = ["Material", "Parts", "Repair", "Ammo", "Medical"];
+    const categories = [
+        "Material",
+        "Parts",
+        "Repair",
+        "Ammo",
+        "Medical",
+        "Research",
+    ];
     let site: CraftSite = "researched_station";
     let held = false;
     let category: string | null = null;
