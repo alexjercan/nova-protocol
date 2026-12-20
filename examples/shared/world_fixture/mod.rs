@@ -117,7 +117,7 @@ pub fn featured_world_config(
             loaded,
             styles,
             items,
-            &GameRecipes::default(),
+            &base_recipes(),
             &base_research(),
             &GameCargoTables::new(nova_authoring::generation::build_cargo()),
             &nova_authoring::generation::build_rock_designs(),
@@ -135,6 +135,10 @@ pub fn featured_world_config(
             )
         }),
     }
+}
+
+fn base_recipes() -> GameRecipes {
+    GameRecipes::new(nova_authoring::generation::build_recipes())
 }
 
 /// The base game's research tree: the root opens the parts every
@@ -167,7 +171,7 @@ pub fn clustered_world_config(
         loaded,
         styles,
         items,
-        &GameRecipes::default(),
+        &base_recipes(),
         &base_research(),
         &GameCargoTables::new(nova_authoring::generation::build_cargo()),
         &nova_authoring::generation::build_rock_designs(),

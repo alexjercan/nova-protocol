@@ -61,8 +61,7 @@ const COMMAND_RAD_PER_SEC: f32 = 0.15;
 enum Layout {
     /// Controller + one hull, in a line along +Z.
     A,
-    /// Layout A with every section at 10x density: 10x the inertia, the same
-    /// structural arm.
+    /// Layout A with every hull collider at 10x density.
     #[cfg(feature = "debug")]
     B,
 }
@@ -78,14 +77,8 @@ impl Layout {
         }
     }
 
-    /// The [`ColliderDensity`] this layout stamps onto its sections after spawn.
-    ///
-    /// The rig overrides the authored density on the live component rather
-    /// than authoring a denser part: the invariant this probe walks is about
-    /// INERTIA, and the override holds the geometry, the sockets and the
-    /// command fixed while the inertia alone moves.
     #[cfg(feature = "debug")]
-    fn section_density(self) -> f32 {
+    fn density_scale(self) -> f32 {
         match self {
             Layout::A => 1.0,
             Layout::B => 10.0,
@@ -186,35 +179,41 @@ fn custom_plugin(app: &mut App) {
     #[cfg(feature = "debug")]
     {
         app.init_resource::<RigEpoch>();
-        app.init_resource::<RigDensity>();
+        app.init_resource::<RigDensityScale>();
         app.add_systems(Update, (track_rig_epoch, apply_rig_density));
     }
 }
 
-/// The density the live layout's sections run at, read by [`apply_rig_density`].
 #[cfg(feature = "debug")]
 #[derive(Resource)]
-struct RigDensity(f32);
+struct RigDensityScale(f32);
 
 #[cfg(feature = "debug")]
-impl Default for RigDensity {
-    /// Rig A's density - the one every authored section has.
+impl Default for RigDensityScale {
     fn default() -> Self {
-        Self(Layout::A.section_density())
+        Self(Layout::A.density_scale())
     }
 }
 
-/// Stamp the live layout's density onto each section as it spawns, overriding
-/// the authored density (1 on every part the rig uses). This is rig B's whole difference
-/// from rig A; see [`Layout::section_density`].
+/// Scale sections and derived cladding together. Both contribute inertia, so
+/// changing only the sections would also change the hull's mass distribution.
 #[cfg(feature = "debug")]
+#[expect(
+    clippy::type_complexity,
+    reason = "both kinds of hull collider spawn separately"
+)]
 fn apply_rig_density(
-    mut commands: Commands,
-    density: Res<RigDensity>,
-    q_section: Query<Entity, Added<SectionMarker>>,
+    scale: Res<RigDensityScale>,
+    mut colliders: Query<
+        &mut ColliderDensity,
+        (
+            Added<ColliderDensity>,
+            Or<(With<SectionMarker>, With<ShipSkinMarker>)>,
+        ),
+    >,
 ) {
-    for section in &q_section {
-        commands.entity(section).insert(ColliderDensity(density.0));
+    for mut density in &mut colliders {
+        density.0 *= scale.0;
     }
 }
 
@@ -275,7 +274,7 @@ fn load_layout(world: &mut World, layout: Layout) {
     };
     // Set before the load, so the sections the trigger spawns are already
     // covered by `apply_rig_density`.
-    world.insert_resource(RigDensity(layout.section_density()));
+    world.insert_resource(RigDensityScale(layout.density_scale()));
     // Record the root the reload is about to tear down, so `rig_reset` can tell
     // the replacement apart from it.
     let mut epoch = world.resource_mut::<RigEpoch>();

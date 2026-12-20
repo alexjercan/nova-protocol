@@ -333,8 +333,8 @@ fn attached_to(q_sections: &Query<&ChildOf, With<SectionMarker>>, root: Entity) 
         .count()
 }
 
-fn setup_rig(mut commands: Commands, game_assets: Res<GameAssets>, sections: Res<GameSections>) {
-    commands.trigger(LoadScenario::strict(hull_rig(&game_assets, &sections)));
+fn setup_rig(mut commands: Commands, game_assets: Res<GameAssets>) {
+    commands.trigger(LoadScenario::strict(hull_rig(&game_assets)));
 }
 
 /// The rig scenario: a single PLAYER ship, five sections in a line.
@@ -343,18 +343,12 @@ fn setup_rig(mut commands: Commands, game_assets: Res<GameAssets>, sections: Res
 /// camera (invariant 7) only follows a player ship, and an empty mapping means
 /// no input is synthesized, so the rig still only moves when the script
 /// damages or spins it.
-fn hull_rig(game_assets: &GameAssets, sections: &GameSections) -> ScenarioConfig {
-    let section = |id: &str| {
-        sections
-            .get_section(id)
-            .unwrap_or_else(|| panic!("section '{id}' not found"))
-            .clone()
-    };
+fn hull_rig(game_assets: &GameAssets) -> ScenarioConfig {
     let at = |id: &str, kind: &str, position: Vec3| SpaceshipSectionConfig {
         id: id.to_string(),
         position,
         rotation: Quat::IDENTITY,
-        source: SectionSource::Inline(section(kind)),
+        source: SectionSource::prototype(kind),
     };
 
     let ship = SpaceshipConfig {
@@ -936,11 +930,7 @@ fn assert_com_follows_sections(world: &mut World, round: &str) {
 /// to re-establish: the recorded damage target and the frozen spawn COM.
 #[cfg(feature = "debug")]
 fn reload_rig(world: &mut World) {
-    let config = {
-        let game_assets = world.resource::<GameAssets>();
-        let sections = world.resource::<GameSections>();
-        hull_rig(game_assets, sections)
-    };
+    let config = hull_rig(world.resource::<GameAssets>());
     world.resource_mut::<HullProbe>().target = None;
     world.resource_mut::<SpawnLocalCom>().0 = None;
     info!("hull probe: reloading the rig");

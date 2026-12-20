@@ -1230,14 +1230,29 @@ mod tests {
                 for coord in &cells[&group] {
                     let description = generate_sector(&config, *coord)
                         .unwrap_or_else(|fault| panic!("{coord}: {fault}"));
-                    let canonical = description.canonical();
+                    let positions: BTreeMap<_, _> = description
+                        .asteroids()
+                        .iter()
+                        .map(|body| (&body.id, body.position))
+                        .chain(
+                            description
+                                .planets()
+                                .iter()
+                                .map(|body| (&body.id, body.position)),
+                        )
+                        .chain(
+                            description
+                                .ships()
+                                .iter()
+                                .map(|body| (&body.id, body.position)),
+                        )
+                        .collect();
                     for body in plans[coord].bodies.iter().filter(|body| {
                         body.source.group() == Some(group) && body.outcome == Outcome::Placed
                     }) {
-                        let at = body.position.get();
-                        let line = format!(" {} {:.2} {:.2} {:.2} ", body.id, at.x, at.y, at.z);
-                        assert!(
-                            canonical.contains(&line),
+                        assert_eq!(
+                            positions.get(&body.id),
+                            Some(&body.position),
                             "{coord} must stream {} where {} put it",
                             body.id,
                             group.slug()

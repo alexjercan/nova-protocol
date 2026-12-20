@@ -64,7 +64,7 @@ impl SectionSpec {
     }
 }
 
-/// A ship under `controller`, with one inline section per spec, in order.
+/// A ship under `controller`, with one catalog section per spec, in order.
 ///
 /// Panics on an unknown content id: an example that silently flew a ship
 /// missing its drive would fail somewhere far from the typo.
@@ -82,17 +82,22 @@ pub fn ship(
                     id: spec.id.clone(),
                     position: spec.position,
                     rotation: Quat::IDENTITY,
-                    source: SectionSource::Inline({
+                    source: {
                         let section = sections
                             .get_section(&spec.asset)
-                            .unwrap_or_else(|| panic!("section '{}' not found", spec.asset))
-                            .clone();
+                            .unwrap_or_else(|| panic!("section '{}' not found", spec.asset));
                         if spec.unlimited {
-                            section.without_magazine()
+                            let edited = section.clone().without_magazine();
+                            let patch = SectionConfigPatch::between(section, &edited)
+                                .expect("removing the magazine must be a section patch");
+                            SectionSource::Prototype {
+                                id: spec.asset.clone(),
+                                patch,
+                            }
                         } else {
-                            section
+                            SectionSource::prototype(spec.asset.as_str())
                         }
-                    }),
+                    },
                 })
                 .collect(),
             ..Default::default()
@@ -196,12 +201,12 @@ mod tests {
                 ("spare", Vec3::ZERO),
             ]
         );
-        // The slot id is the ship-local one; the content id it resolved is the
-        // asset. Confusing the two is the failure this pins.
-        let SectionSource::Inline(front) = &design.sections[0].source else {
-            panic!("sections are inlined, not referenced");
+        // A catalog reference keeps the section's authored recipe at load.
+        let SectionSource::Prototype { id, patch } = &design.sections[0].source else {
+            panic!("the slot must refer to its catalog section");
         };
-        assert_eq!(front.base.id, "hull_a");
+        assert_eq!(id, "hull_a");
+        assert!(patch.is_empty());
     }
 
     #[test]

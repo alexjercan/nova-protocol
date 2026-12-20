@@ -704,11 +704,11 @@ mod tests {
         GameStyles::new(
             vec![
                 ShipStyleConfig {
-                    id: "industrial".to_string(),
+                    id: "base/industrial".to_string(),
                     ..default()
                 },
                 ShipStyleConfig {
-                    id: "salvage".to_string(),
+                    id: "base/salvage".to_string(),
                     ..default()
                 },
             ],
@@ -740,7 +740,7 @@ mod tests {
         ];
 
         assert_eq!(
-            side_style_indexes(&styles(), Some("salvage"), &ships),
+            side_style_indexes(&styles(), Some("base/salvage"), &ships),
             [0, 1]
         );
     }
