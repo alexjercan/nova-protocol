@@ -355,9 +355,10 @@ mod walk {
     }
 
     /// The Station step a Make queued at a dock before the ship left it.
-    fn station_step() -> CraftPlanStep {
+    fn station_step(recipes: &GameRecipes) -> CraftPlanStep {
         CraftPlanStep {
             recipe: STATION_RECIPE.into(),
+            terms: CraftBatchTerms::of(recipes.design(&STATION_RECIPE.into())),
             mode: CraftModeType::Station,
             batches: 1,
             feeds: Default::default(),
@@ -369,7 +370,7 @@ mod walk {
     fn push_station_step(world: &mut World) {
         let player = player(world);
         let mut queue = ShipCraftQueue::default();
-        queue.push(&[station_step()], None);
+        queue.push(&[station_step(world.resource::<GameRecipes>())], None);
         world.entity_mut(player).insert(queue);
         let now = world.resource::<Time>().elapsed_secs();
         world.insert_resource(ForcedAt(now));

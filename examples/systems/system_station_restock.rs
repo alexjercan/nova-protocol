@@ -540,7 +540,8 @@ mod walk {
         cell: SectorCoord,
     ) -> FrozenBody {
         match sector {
-            Some(FrozenSector::Visited(bodies)) => bodies
+            Some(sector @ FrozenSector::Visited(_)) => sector
+                .bodies()
                 .iter()
                 .find(|body| body.id() == Some(id))
                 .cloned()
@@ -689,7 +690,7 @@ mod walk {
         .expect("restock: an undocked station at rest is settled");
         world.entity_mut(entity).despawn();
         let root = sector_root_entity(world, cell);
-        let prepared = PreparedFrozenBody::prepare(cell, frozen, &[], &[]);
+        let prepared = PreparedFrozenBody::prepare(frozen);
         let clock = *world.resource::<WorldClock>();
         let mut commands = world.commands();
         thaw_record(&mut commands, root, vec![prepared], &clock);

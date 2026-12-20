@@ -8,9 +8,8 @@
 //! assigns it to the claimed station from the Ships pane.
 //!
 //! `NOVA_REFURBISHMENT_PRIOR_SAVE` may name a world folder saved by an earlier
-//! build. Before the walk the driver checks a copy with the real Load check and
-//! logs the refusal, then checks it again with the current catalog digest
-//! written into the copy's header, to show which state item the catalog lacks.
+//! build. Before the walk the driver checks a copy with the real Load check
+//! and logs the schema or missing content reference that refused it.
 #![cfg(feature = "debug")]
 #![feature(custom_test_frameworks)]
 #![test_runner(run)]
@@ -180,100 +179,41 @@ fn press(world: &mut World) {
     world.flush();
 }
 
-/// Check a copy of the prior-build world in `prior` against the loaded
-/// content, as the Load list does, once as saved and once with the current
-/// catalog digest. Both must refuse; neither substitutes an item.
+/// Check a copy of the prior-build world without changing its save files.
 fn check_prior_save(world: &World, walk: &Walk, prior: &std::path::Path) {
     let root = walk.path.join("prior");
-    let check = |slug: &str| {
-        check_world(
-            &root,
-            slug,
-            world.resource::<LoadedSectionPacks>(),
-            world.resource::<GameStartRoles>(),
-            world.resource::<GameItems>(),
-            &RegisteredScenarios::of(world),
-            world.resource::<GameShipDesigns>(),
-            world.resource::<GameRecipes>(),
-            world.resource::<GameNovaWorld>().item_use_rules(),
-            world.resource::<GameEncounters>(),
-            world.resource::<GameResearchTree>(),
-            world.resource::<GameStyles>(),
-            &KnownAsteroidDesigns::from_world(&world.resource::<GameNovaWorld>().0),
-        )
-    };
-    let copy = |slug: &str| {
-        let to = root.join(slug);
-        std::fs::create_dir_all(&to).unwrap();
-        for file in std::fs::read_dir(prior).unwrap() {
-            let file = file.unwrap();
-            if file.file_name() != "world.lock" {
-                std::fs::copy(file.path(), to.join(file.file_name())).unwrap();
-            }
+    let slug = "as-saved";
+    let to = root.join(slug);
+    std::fs::create_dir_all(&to).unwrap();
+    for file in std::fs::read_dir(prior).unwrap() {
+        let file = file.unwrap();
+        if file.file_name() != "world.lock" {
+            std::fs::copy(file.path(), to.join(file.file_name())).unwrap();
         }
-        to
-    };
-    copy("as-saved");
-    let refusal = check("as-saved").expect_err("the prior catalog refuses");
+    }
+    let refusal =
+        check_world(&root, slug, &SaveContent::of(world)).expect_err("the prior save refuses");
     assert!(
-        matches!(refusal, WorldRefusal::Catalog { .. }),
+        matches!(
+            refusal,
+            WorldRefusal::Format { .. }
+                | WorldRefusal::Reference(_)
+                | WorldRefusal::Role { .. }
+                | WorldRefusal::Scenario { .. }
+        ),
         "{refusal:?}"
     );
     info!("PROOF prior save as saved: {refusal:?}");
-
-    let forced = copy("current-digest");
-    let header = std::fs::read_to_string(forced.join("world.ron")).unwrap();
-    let digest = world.resource::<LoadedSectionPacks>().digest.0;
-    let header: String = header
-        .lines()
-        .map(|line| {
-            if line.trim_start().starts_with("catalog:") {
-                format!("    catalog: {digest},")
-            } else {
-                line.to_string()
-            }
-        })
-        .collect::<Vec<_>>()
-        .join("\n");
-    std::fs::write(forced.join("world.ron"), header).unwrap();
-    let refusal = check("current-digest").expect_err("the removed item refuses");
-    let WorldRefusal::Unreadable(reason) = &refusal else {
-        panic!("{refusal:?}")
-    };
-    // A prior save names the first state item the catalog lacks: the
-    // retired `SalvagedParts`, or any id from before the `base/` namespace.
-    // The refusal must name it and the catalog must not hold it.
-    let item = reason
-        .split("unknown item '")
-        .nth(1)
-        .and_then(|rest| rest.split('\'').next())
-        .unwrap_or_else(|| panic!("the refusal names no unknown item: {reason}"));
-    assert!(world
-        .resource::<GameItems>()
-        .get(&ItemDesignId::from(item))
-        .is_none());
-    info!("PROOF prior save with the current digest: {reason}");
 }
 
 fn read_checkpoint(
     world: &World,
     path: &std::path::Path,
 ) -> (WorldFolder, WorldLock, WorldSaveHeader, WorldSaveState) {
-    let scenarios = RegisteredScenarios::of(world);
     open_world(
         &path.join("saves"),
         "refurbishment-proof",
-        world.resource::<LoadedSectionPacks>(),
-        world.resource::<GameStartRoles>(),
-        world.resource::<GameItems>(),
-        &scenarios,
-        world.resource::<GameShipDesigns>(),
-        world.resource::<GameRecipes>(),
-        world.resource::<GameNovaWorld>().item_use_rules(),
-        world.resource::<GameEncounters>(),
-        world.resource::<GameResearchTree>(),
-        world.resource::<GameStyles>(),
-        &KnownAsteroidDesigns::from_world(&world.resource::<GameNovaWorld>().0),
+        &SaveContent::of(world),
     )
     .expect("open the desktop checkpoint")
 }
@@ -401,7 +341,7 @@ fn claim(world: &mut World, walk: &mut Walk, payer: Entity) -> bool {
                 .fit
                 .parts
                 .iter()
-                .map(|(id, count)| items.design(id).traded_price().buy_cr(*count))
+                .map(|(id, count)| items.design(id).reference_price().buy_cr(*count))
                 .sum::<u64>();
             let recipes = world.resource::<GameRecipes>();
             let design_cr = world

@@ -533,12 +533,8 @@ fn assert_the_load_screen(world: &mut World) {
     );
     let root = nova_assets::storage::worlds_root()
         .expect("load screen: the isolated profile names a worlds root");
-    let listings = list_worlds(
-        &root,
-        world.resource::<LoadedSectionPacks>(),
-        world.resource::<GameStartRoles>(),
-    )
-    .unwrap_or_else(|refusal| panic!("load screen: the worlds root refused: {refusal}"));
+    let listings = list_worlds(&root, world.resource::<GameStartRoles>())
+        .unwrap_or_else(|refusal| panic!("load screen: the worlds root refused: {refusal}"));
     let mut slugs: Vec<String> = WORLDS.iter().map(|spec| slug_of(spec.name)).collect();
     slugs.sort();
     let listed: Vec<String> = listings.iter().map(|row| row.folder.slug.clone()).collect();

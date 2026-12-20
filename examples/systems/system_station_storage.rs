@@ -962,7 +962,8 @@ mod walk {
             "the retire despawned the station"
         );
         let record = match world.resource::<FrozenSectors>().get(cell) {
-            Some(FrozenSector::Visited(bodies)) => bodies
+            Some(sector @ FrozenSector::Visited(_)) => sector
+                .bodies()
                 .iter()
                 .find(|body| body.id() == Some(id.to_string().as_str()))
                 .map(|body| match body.body() {
@@ -1067,7 +1068,8 @@ mod walk {
                 panic!("station storage: cannot open the leave save: {refusal}")
             });
         let saved = match state.sectors.get(cell) {
-            Some(FrozenSector::Visited(bodies)) => bodies
+            Some(sector @ FrozenSector::Visited(_)) => sector
+                .bodies()
                 .iter()
                 .find(|body| body.id() == Some(id.as_str()))
                 .map(|body| match body.body() {

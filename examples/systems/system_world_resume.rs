@@ -1052,8 +1052,7 @@ fn record_expected_state(world: &mut World) -> serde_json::Value {
 fn assert_probe_world_on_disk(world: &mut World) {
     let root = nova_assets::storage::worlds_root()
         .expect("world_resume: the sandboxed CONFIG_ROOT must give a worlds root");
-    let packs = world.resource::<LoadedSectionPacks>();
-    let listings = list_worlds(&root, packs, world.resource::<GameStartRoles>())
+    let listings = list_worlds(&root, world.resource::<GameStartRoles>())
         .unwrap_or_else(|e| panic!("world_resume: cannot list the sandboxed worlds root: {e}"));
     let probe = listings
         .iter()

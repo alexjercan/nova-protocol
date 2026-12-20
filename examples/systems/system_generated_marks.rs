@@ -447,7 +447,8 @@ fn assert_the_retire(world: &mut World) {
         "nothing wears the contact's id while its cell is retired"
     );
     let frozen = match world.resource::<FrozenSectors>().get(SURVEY_CELL) {
-        Some(FrozenSector::Visited(bodies)) => bodies
+        Some(sector @ FrozenSector::Visited(_)) => sector
+            .bodies()
             .iter()
             .any(|body| body.id() == Some(id.to_string().as_str())),
         other => panic!("generated_marks: {SURVEY_CELL} froze as {other:?}, not a visit"),

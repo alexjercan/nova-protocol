@@ -44,7 +44,7 @@ use nova_protocol::prelude::*;
 #[cfg(feature = "debug")]
 use nova_world::prelude::{
     freeze_body, thaw_record, DockPolicy, FrozenBody, FrozenBodyType, PreparedFrozenBody,
-    SectorCoord, WorldClock,
+    WorldClock,
 };
 
 #[derive(Parser)]
@@ -685,7 +685,7 @@ fn freeze_and_thaw_station(world: &mut World) {
             Visibility::default(),
         ))
         .id();
-    let prepared = PreparedFrozenBody::prepare(SectorCoord::new(0, 0, 0), frozen.clone(), &[], &[]);
+    let prepared = PreparedFrozenBody::prepare(frozen.clone());
     let clock = *world.resource::<WorldClock>();
     let mut commands = world.commands();
     thaw_record(&mut commands, root, vec![prepared], &clock);

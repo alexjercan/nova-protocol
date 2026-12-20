@@ -306,8 +306,7 @@ mod walk {
         },
     };
     use nova_world::prelude::{
-        freeze_body, thaw_record, DockPolicy, FrozenBodyType, PreparedFrozenBody, SectorCoord,
-        WorldClock,
+        freeze_body, thaw_record, DockPolicy, FrozenBodyType, PreparedFrozenBody, WorldClock,
     };
 
     use super::*;
@@ -1192,7 +1191,7 @@ mod walk {
                 Visibility::default(),
             ))
             .id();
-        let prepared = PreparedFrozenBody::prepare(SectorCoord::new(0, 0, 0), frozen, &[], &[]);
+        let prepared = PreparedFrozenBody::prepare(frozen);
         let clock = *world.resource::<WorldClock>();
         let mut commands = world.commands();
         thaw_record(&mut commands, root, vec![prepared], &clock);

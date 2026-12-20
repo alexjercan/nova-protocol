@@ -972,7 +972,8 @@ mod walk {
         cell: SectorCoord,
     ) -> FrozenBody {
         match sector {
-            Some(FrozenSector::Visited(bodies)) => bodies
+            Some(sector @ FrozenSector::Visited(_)) => sector
+                .bodies()
                 .iter()
                 .find(|body| body.id() == Some(id))
                 .cloned()

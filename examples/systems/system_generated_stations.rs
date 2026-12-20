@@ -614,7 +614,7 @@ fn assert_the_retire(world: &mut World) {
         "nothing wears the station's id while its cell is retired"
     );
     let frozen = match world.resource::<FrozenSectors>().get(cell) {
-        Some(FrozenSector::Visited(bodies)) => bodies.iter().any(|body| {
+        Some(sector @ FrozenSector::Visited(_)) => sector.bodies().iter().any(|body| {
             body.id() == Some(id.to_string().as_str())
                 && matches!(body.body(), FrozenBodyType::Station(..))
         }),
