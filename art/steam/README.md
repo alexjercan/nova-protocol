@@ -125,9 +125,6 @@ carries an `[h2]` twin for readers and search, as large store pages do.
     [*]Single player. Windows, macOS and Linux.
     [/list]
 
-    [h2]Where to play it now[/h2]
-    The current build is a free demo on itch.io, and the source is public on GitHub. This page is for a future Steam release; no date and no price are announced.
-
 `combat.gif` appears twice on purpose: once under the hook, so the first
 thing below the fold moves, and again under its section. Steam loads it once.
 

@@ -46,6 +46,3 @@ Damage is physical. Plates spall, machinery sparks, sections sever, and a capita
 [*][b]Moddable[/b]: gameplay content is plain text, and the whole source is public on GitHub.
 [*]Single player. Windows, macOS and Linux.
 [/list]
-
-[h2]Where to play it now[/h2]
-The current build is a free demo on itch.io, and the source is public on GitHub. This page is for a future Steam release; no date and no price are announced.
