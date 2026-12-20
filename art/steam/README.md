@@ -19,24 +19,31 @@ Steamworks account name before upload.
 The separate build sheet holds the asset audit against the Zukowski checklist
 and the evidence behind each decision:
 <https://claude.ai/code/artifact/28e31b1f-cdf0-45fa-b141-af88fa11973e>.
-It is built from `projects/nova-v014-store/` in the content-machine repository.
-Every upload field is written out below, so this document stands on its own if
-the link does not.
+The copy and tags come from `projects/nova-v014-store/` in the content-machine
+repository. The trailer, screenshots, capsules and logo were reshot on Nova
+commit `8db6e62def24c9299e6e57db282e2c3f69d2eab9` (master after v0.18.0) by
+`projects/nova-v019-trailer/` and `projects/nova-v019-store/` there; its
+`pack.py` writes this folder's layout with a checksum manifest. Every upload
+field is written out below, so this document stands on its own if the link
+does not.
 
 ## Upload order
 
-1. `trailer.mp4`. 68.5 s, 1920x1080, H.264 / AAC. Set it to lead the carousel.
-2. `screenshots/`, all eleven, in the numbered order. `01-gal-combat-wide.png`
+1. `trailer.mp4`. 60.35 s, 1920x1080 at 60 fps, H.264 / AAC. Set it to lead
+   the carousel. It opens on combat, walks the open world (BUILD, EXPLORE,
+   SALVAGE, FIGHT) and ends on a capital ship shot apart by torpedoes.
+2. `screenshots/`, all nine, in the numbered order. `01-combat-duel.png`
    leads, because the first image is the one a tag-search reader gives about a
-   second to. The first four are the hover tooltip and show fight, ship scale,
-   build and HUD, so do not reorder them.
+   second to. The first four are the hover tooltip and show the aftermath of a
+   fight, the open world's scale, a combat lock and salvage, so do not reorder
+   them. Every still is a native capture, not a frame cut from the trailer.
 3. `loops/`, five GIFs, into the app's Extras image area. The description body
    references them by the tokens below.
 4. `capsules/`, one file per slot. See the table.
 5. The copy fields, below.
 
-Mark these seven screenshots as suitable for all ages: 02, 03, 06, 07, 08, 09,
-11. The other four show weapons firing or a hull breaking up.
+Mark these seven screenshots as suitable for all ages: 02, 04, 05, 06, 07, 08,
+09. The other two show weapons firing or a broken hull.
 
 ## Short description
 
@@ -132,9 +139,9 @@ v0.14.0 release builds rather than estimating them.
 
 ## Capsules
 
-Set C, the vista set: a hull, a belt and a world. Every plate is stamped with
-the `e-boot-tag` mark, which is the boot line over BUILD . FLY . FIGHT .
-SALVAGE.
+Set C, the vista set: a hull, a belt and a world, reshot on the current
+graphics. Every plate is stamped with the `e-boot-tag` mark, which is the boot
+line over BUILD . EXPLORE . FIGHT . SALVAGE.
 
 | File | Size | Slot |
 | --- | --- | --- |
@@ -161,13 +168,16 @@ truncates.
   any carousel image. The capsules exist for that job.
 - No debug status bar. It carries the build hash and the rig's frame rate.
   Nine shipped stills once went out wearing both.
-- 5 MB per image. The largest file here is the 3.85 MB library hero.
+- 5 MB per image. The largest file here is the 2.6 MB library hero.
 - 15 MB for the description field, which counts only what the description body
   loads. That is the five GIFs, at 8.23 MB. Screenshots and capsules upload as
   store assets and spend none of it.
 - List the features. See above.
 
 ## Not settled
+
+- The five description loops in `loops/` predate the graphics update and the
+  open-world trailer. Reshoot them before upload.
 
 - Steamworks onboarding, and one Steam Direct credit at 100 USD. Everything
   above waits on the app ID.

@@ -12,7 +12,7 @@
   It is for showing the proposed store layout to somebody who has never seen
   the game and asking what they think it is.
 
-  Everything in it is real: the trailer is the cut, the eleven stills are the
+  Everything in it is real: the trailer is the cut, the nine stills are the
   captures, the five loops are the GIFs that go in the description, and the
   copy is PITCH.md plus the feature list section 08 called for.
 -->
@@ -284,16 +284,16 @@ footer.steamfoot {
   <div class="hero">
     <div>
       <div class="player">
-        <video id="player-video" controls preload="none" poster="screenshots/01-gal-combat-wide.png" width="616" height="347">
+        <video id="player-video" controls preload="none" poster="screenshots/01-combat-duel.png" width="616" height="347">
           <source src="trailer.mp4" type="video/mp4">
         </video>
-        <img id="player-still" src="screenshots/01-gal-combat-wide.png" alt="" hidden>
+        <img id="player-still" src="screenshots/01-combat-duel.png" alt="" hidden>
         <span class="player__cap" id="player-cap" hidden></span>
       </div>
 
       <div class="strip" id="strip">
         <button type="button" class="thumb" data-kind="video" aria-current="true" aria-label="Trailer">
-          <img src="screenshots/01-gal-combat-wide.png" alt="">
+          <img src="screenshots/01-combat-duel.png" alt="">
           <span class="thumb__play" aria-hidden="true">&#9654;</span>
         </button>
       </div>
@@ -442,17 +442,15 @@ footer.steamfoot {
   "use strict";
 
   var SHOTS = [
-    ["01-gal-combat-wide.png",   "Both fleets firing across the lane, with the wreckage already in it."],
-    ["02-gal-vista-pair.png",    "A capital and a corvette off the same world, for the scale of it."],
-    ["03-gal-build-catalog.png", "The parts catalog, sixteen sections on the grid."],
-    ["04-gal-hud-weapons.png",   "A combat lock: red crosshair, and the scope on what is under it."],
-    ["05-gal-combat-shear.png",  "A capital coming apart: one flank stripped to bare structure."],
-    ["06-gal-build-stage.png",   "A hull half built, with the next section in hand."],
-    ["07-gal-hud-autopilot.png", "The flight computer flying a 3.3 km GOTO: burn, flip and ETA."],
-    ["08-gal-flight-orbit.png",  "ORBIT taken: the computer's ring drawn round the world."],
-    ["09-gal-build-part.png",    "One part turned on its card, with the numbers it carries."],
-    ["10-gal-combat-pdc.png",    "The torpedo racks loaded, tracers over the top of them."],
-    ["11-gal-build-salvage.png", "A finished hull wearing the salvage style."]
+    ["01-combat-duel.png",             "A warship beside the hull it just broke, debris across the belt under a desert world."],
+    ["02-flyby-giant.png",             "A warship crossing a sand giant, the home world below."],
+    ["03-raider-pass.png",             "A combat lock on a raider, tracers going out, two more raiders in the lane."],
+    ["04-belt-intake.png",             "The cargo intake open, a canister on the pickup line."],
+    ["05-gallery-vista-pair.png",      "A capital and a corvette off a living world, for the scale of it."],
+    ["06-gallery-vista-world.png",     "The same world from the edge of the belt."],
+    ["07-gallery-generated-hulls.png", "Three hulls the open world's ship generator built, small to large."],
+    ["08-gallery-stations.png",        "Generated station frames: a ring, a spine and a hub."],
+    ["09-gallery-vista-bow.png",       "A cruiser threading the rocks off a cratered moon."]
   ];
 
   var strip = document.getElementById("strip");
