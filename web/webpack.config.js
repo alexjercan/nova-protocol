@@ -390,6 +390,7 @@ module.exports = async (env, argv) => {
                       index: "./src/index.ts",
                       docs: "./src/docs.ts",
                       news: "./src/news.ts",
+                      support: "./src/style.css",
                   }),
             ...(story
                 ? {
@@ -434,6 +435,7 @@ module.exports = async (env, argv) => {
                 ? []
                 : [
                       page("index", "src/index.html", "index.html"),
+                      page("support", "src/support.html", "support/index.html"),
                       page("docs", "src/wiki.html", "wiki/index.html"),
                       ...DOC_SECTIONS.flatMap(sectionDocPages),
                       page("news", "src/news.html", "news/index.html"),
@@ -551,6 +553,7 @@ module.exports = async (env, argv) => {
             ],
             historyApiFallback: {
                 rewrites: [
+                    { from: /^\/support\/?$/, to: "/support/index.html" },
                     // Easter-egg routes: resolve /nova-menu, /nova-hud and /nova-os
                     // (with or without a trailing slash) to the copied PoCs during
                     // `webpack serve`. Order before the broader rewrites below.

@@ -3119,6 +3119,8 @@ a.wiki-index__card:hover .wiki-index__cardtitle {
 .site-footer {
     flex-shrink: 0;
     display: flex;
+    flex-wrap: wrap;
+    gap: 8px 24px;
     align-items: center;
     padding: 20px 24px;
     margin-top: 40px;
@@ -3129,6 +3131,11 @@ a.wiki-index__card:hover .wiki-index__cardtitle {
     font-family: var(--font-mono);
     font-size: 0.78rem;
     letter-spacing: 0.02em;
+}
+
+.site-footer a {
+    text-decoration: underline;
+    text-underline-offset: 3px;
 }
 
 /* ---- responsive ---------------------------------------------------------- */

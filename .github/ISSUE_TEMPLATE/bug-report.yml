@@ -1,0 +1,42 @@
+name: Bug report
+description: Report a problem in Nova Protocol.
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        This issue is public. Do not post private logs, save files, or secrets.
+  - type: input
+    id: game-version
+    attributes:
+      label: Game version
+      description: Enter the version or build number, or say if you do not know it.
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: Platform
+      description: Include your operating system and where you play (Steam, standalone, or browser). For browser play, include the browser name and version.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: List the steps that led to the problem. Include any scenario or mod needed to reproduce it.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+      description: What did you expect to happen?
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+      description: What happened instead? Include any error message after removing private details.
+    validations:
+      required: true

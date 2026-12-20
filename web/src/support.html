@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Support - Nova Protocol</title>
+        <meta
+            name="description"
+            content="Get help with Nova Protocol: learn the controls, troubleshoot problems, or report a bug."
+        />
+        <link
+            rel="icon"
+            href="<%= htmlWebpackPlugin.options.basePath %>favicon.svg"
+        />
+    </head>
+    <body>
+        <div id="header"></div>
+        <main class="prose">
+            <h1>Nova Protocol Support</h1>
+            <h2>Getting started</h2>
+            <p>
+                Open <strong>Lessons</strong> in the main menu and select
+                <strong>Basic Training</strong>, or follow the
+                <a
+                    href="<%= htmlWebpackPlugin.options.basePath %>wiki/getting-started/"
+                    >first flight guide</a
+                >. Use <strong>Settings &gt; Controls</strong> to change your
+                bindings, or see the
+                <a
+                    href="<%= htmlWebpackPlugin.options.basePath %>wiki/keybinds/"
+                    >keyboard and gamepad controls</a
+                >.
+            </p>
+            <h2>Troubleshooting</h2>
+            <p>
+                If the game runs slowly, try the <strong>Low</strong> preset
+                under <strong>Settings &gt; Graphics</strong>. If the browser
+                build will not start, check that your browser and device support
+                WebGPU.
+            </p>
+            <h2>Report a problem</h2>
+            <p>
+                <a
+                    href="https://github.com/alexjercan/nova-protocol/issues?q=is%3Aissue"
+                    >Search open and closed issues</a
+                >
+                before opening a new report.
+            </p>
+            <p>
+                GitHub sign-in is required. Review and submit the report on
+                GitHub from your account. Issues are public: do not post private
+                logs, save files, or secrets.
+            </p>
+            <p>
+                <a
+                    class="btn btn--primary"
+                    href="https://github.com/alexjercan/nova-protocol/issues/new?template=bug-report.yml"
+                    >Report a bug on GitHub</a
+                >
+            </p>
+        </main>
+        <div id="footer"></div>
+    </body>
+</html>
