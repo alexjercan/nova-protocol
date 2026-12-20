@@ -121,7 +121,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 
 ### Modding & Mod Portal
 
-- The base manifest names `rock_designs` (an asteroid per natural kind) and `training_scenario`. World generation, editor stock rocks and Basic Training read them; a bad id refuses the load.
+- The base manifest names the ordered `rock_designs.natural` pool and the editor's `rock_designs.default`, both by asteroid design ID. `training_scenario` selects Basic Training.
 - **(breaking)** Item `base/SalvagedParts` is removed; ship holds and station goods use `base/Frame` in its place.
 - **(breaking)** `SetStance(body, stance)` is now `SetRelation(body, relation)`, and the event `OnStanceChanged` is `OnRelationChanged`. A mod with an old name does not load.
 - **(breaking)** Stations hold research nodes: a station's `research` set decides the sections it builds and the recipes it crafts. A section is built only from a `Section` recipe.
@@ -137,7 +137,6 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - **(breaking)** Start hull section ids moved: `plate_N` names new cells on all six, the tug, hauler, freighter and raider renamed drives, and the raider's mounts are `pdc_port` and `pdc_starboard`.
 - **(breaking)** Recipes are content: `Recipe((id, inputs, output, duration_secs))`, output `Item(id, n)` with a duration or `Section(id)` with none. The item `refine` field is gone.
 - **(breaking)** New item category `Material`; the 11 old part ids are gone.
-- Consumables are content: `Consumable((item, effect))`, effect `Repair`. Lint refuses bad numbers, an unknown item and a duplicate item.
 - **(breaking)** A station spawn carries `advancement` in [0, 1], `inventory` and `credits`, checked against its hull's hold. A station design holds only `hull` and `research`.
 - **(breaking)** The `OnCreditsChanged` cause `Refine` is now `Craft`: one per party for each batch crafted at a station.
 - **(breaking)** Station designs lose `services` and `storage_cap_g`: every living station trades, stores, rebuilds, refits, crafts and posts jobs. Its storage follows its Hull sections.
@@ -170,7 +169,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Mods may list `.nova` files in the manifest, beside RON. A `.nova` fault refuses only its mod and dependents. Base gameplay and scenarios are `.nova`.
 - **(breaking)** A `.nova` `item` needs a `category` and a price: `target_price_cr` or one recipe of priced inputs. The Mod Editor writes `.nova` gameplay kinds as `<namespace>/<name>`.
 - A `.nova` `ship` or `station` blueprint is a name and its sections. Style, cargo, controller and position come from the spawn or the start role.
-- `.nova` global `on` handlers run in every scenario: repair, mined drops, wreck cargo, objective, comms, outcome, timer and destroy actions. `once <mod>/<id>` fires once per run, kept across Load.
+- **(breaking)** `.nova` catalog handlers use `world { ... }`, only for session-seeded generated worlds. Root `on` and overlapping world and scenario engine rules are refused.
 - A `.nova` `scenario` takes every filter and action as a snake-case call, with `{}` records, tuples and `none`. A handler may carry `label` and `at` for the editor graph.
 - **(breaking)** A `once` handler needs an id: `once <name>` unique in its scenario, `once <mod>/<name>` for a global one. Lint and load refuse a missing or shared id.
 - **(breaking)** The Mod Editor saves scenarios and ships as `.nova`. A ship a scenario made is `<scenario>__<node>`. A station is saved whole in its spawn.
@@ -182,11 +181,11 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - A `.nova` section declares per-kind gameplay, turret arcs and rates by rig role; a RON `SectionPresentation` of its id gives meshes, sounds and rig. Lint and load refuse misfits.
 - A `.nova` asteroid declares only its kind; a RON `AsteroidPresentation` of its id gives its texture and destroy sound. Lint and load refuse a missing or orphan one.
 - **(breaking)** A scenario `asteroid` needs `design`, a `.nova` asteroid of its `kind`. `ScatterObjects` takes `asteroid_designs`, (design, kind, weight), in place of `asteroid_kinds`.
-- A `.nova` `OnAsteroidMined` `spawn_canister` table rolls once per corner a pulse cuts. Base `base/rock`, `metal`, `ice` and `carbon` pay one ore a corner; `base/plain` is barren.
+- Mining cuts any asteroid in reach and reports the cut. Matching `.nova` `OnAsteroidMined` reward rules roll their cargo tables per corner; no rule means no cargo.
 - **(breaking)** Ship and station spawns may name a style; no style means no decoration. Lint and load refuse an unknown style. Start roles still require one.
 - A `.nova` `job` may name an item `category` (`category = raw`) its requested items must have. Base jobs, start roles and encounters are `.nova`.
 - A `.nova` ship or station needs a RON `ShipPresentation` for its voice, with a hull alarm threshold and optional cues. A dependent mod replaces the whole voice.
-- New `content migrate --target <mod>` moves a RON mod's gameplay to `.nova` in place: ids take the mod namespace, styles move to spawns, and each dropped value is printed.
+- **(breaking)** `content migrate --target <mod>` refuses legacy RON `Consumable` without writing files. Replace it with an authored `.nova` handler.
 - **(breaking)** The example mod, Gauntlet and The Ledger ship `.nova` gameplay under their namespace, such as `example/arena`. The Mod Editor no longer opens a save from before the `.nova` layout.
 - **(breaking)** Lint and load refuse gameplay in a RON content file and name `content migrate`. RON keeps presentations, styles, campaigns, lessons, UI themes and music.
 - **(breaking)** Base items, sections, ships, styles, the waystation, start roles, palettes and scenarios take `base/` ids (`base/HullPlate`). Lint refuses a bare reference; overrides need `base/`.

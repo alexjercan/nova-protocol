@@ -12456,10 +12456,9 @@ function initDockingEnvelope(host: HTMLElement): void {
 // carve_radius_cells 1.5 (:103) of a field cell of FIELD_CELL_WORLD 0.5 units
 // (crates/nova_scenario/src/objects/asteroid_carve.rs:108), so about 7.5 m.
 // The ray out of the emitter face takes the nearest asteroid collision within
-// reach, then checks its kind (crates/nova_scenario/src/mining.rs:
-// MiningRefusalType, aim_beam). The one-rock diagram uses a round stand-in for
-// that collider. A refusal draws nothing and writes an info log. Ore is paid
-// only for corners a pulse flips, as canisters after the rock's remesh lands
+// reach (crates/nova_scenario/src/mining.rs: MiningRefusalType, aim_beam).
+// The diagram uses a round stand-in for that collider. A refusal draws nothing.
+// A reward rule pays for corners a pulse flips, after the rock's remesh lands
 // (release_mined_ore). A mined canister holds at most CARGO_CANISTER_MAX_MASS_G
 // 1,000 kg (crates/nova_gameplay/src/inventory.rs), is born
 // MINED_CANISTER_OFFSET 1 unit off the cut and drifts off it at
@@ -12472,30 +12471,23 @@ const MINED_DRIFT_MPS = 2;
 // The widget's stand-in for a rock's mesh collider.
 const MINING_ROCK_M = 20;
 
-/** Why a pulse takes nothing, in check order (mining.rs MiningRefusalType). */
-export type MiningRefusal = "OffTarget" | "Barren";
-
-const MINING_REFUSALS: MiningRefusal[] = ["OffTarget", "Barren"];
-
 /**
  * The mining checks against a round rock of 20 m radius whose surface is `surfaceM`
  * from the emitter face, with the beam `aimDeg` off the line to its centre.
  * `hitM` is where the beam meets the rock, or null on a refusal.
  */
 export function miningBeamChecks(
-    rockKind: "ore" | "barren",
     surfaceM: number,
     aimDeg: number
-): { refusal: MiningRefusal | null; hitM: number | null } {
-    const refuse = (refusal: MiningRefusal) => ({ refusal, hitM: null });
+): { refusal: "OffTarget" | null; hitM: number | null } {
+    const miss = { refusal: "OffTarget", hitM: null } as const;
     const centre = surfaceM + MINING_ROCK_M;
     const aim = (aimDeg * Math.PI) / 180;
     const off = centre * Math.sin(aim);
-    if (Math.abs(off) > MINING_ROCK_M) return refuse("OffTarget");
+    if (Math.abs(off) > MINING_ROCK_M) return miss;
     const along =
         centre * Math.cos(aim) - Math.sqrt(MINING_ROCK_M ** 2 - off ** 2);
-    if (along > MINING_REACH_M) return refuse("OffTarget");
-    if (rockKind === "barren") return refuse("Barren");
+    if (along > MINING_REACH_M) return miss;
     // An emitter face on the surface meets it at once.
     return { refusal: null, hitM: Math.max(0, along) };
 }
@@ -12504,23 +12496,22 @@ function initMiningBeamChecks(host: HTMLElement): void {
     header(
         host,
         "Mining scope: the pulse checks",
-        "A side view of one rock, to scale. Pick its kind, then move it " +
-            "and turn the beam. The ray must hit it within reach before " +
-            "its kind is checked. A travel lock is not needed."
+        "Move the rock and turn the beam. The ray must hit the rock within " +
+            "reach. The reward rule changes the payout, not the hit."
     );
 
-    let rockKind: "ore" | "barren" = "ore";
+    let reward = true;
     const keys = el("div", "widget__keys");
-    const rockKeys: ["ore" | "barren", string][] = [
-        ["ore", "ORE ROCK"],
-        ["barren", "BARREN ROCK"],
+    const rockKeys: [boolean, string][] = [
+        [true, "ORE REWARD"],
+        [false, "NO REWARD"],
     ];
     const buttons: HTMLButtonElement[] = [];
     for (const [value, label] of rockKeys) {
         const btn = el("button", "widget__btn", label);
         btn.type = "button";
         btn.addEventListener("click", () => {
-            rockKind = value;
+            reward = value;
             for (const [index, other] of buttons.entries()) {
                 const on = rockKeys[index][0] === value;
                 other.classList.toggle("is-on", on);
@@ -12528,7 +12519,7 @@ function initMiningBeamChecks(host: HTMLElement): void {
             }
             update();
         });
-        const on = value === rockKind;
+        const on = value === reward;
         btn.classList.toggle("is-on", on);
         btn.setAttribute("aria-pressed", String(on));
         buttons.push(btn);
@@ -12633,22 +12624,11 @@ function initMiningBeamChecks(host: HTMLElement): void {
     const stack = el("div", "widget__stack");
     const readout = el("p", "widget__readout");
     readout.setAttribute("aria-live", "polite");
-    const checkWords: Record<MiningRefusal, [string, string]> = {
-        OffTarget: ["RAY HIT", `rock met within ${MINING_REACH_M} m`],
-        Barren: ["ORE", "the hit rock's kind holds ore"],
-    };
-    const refusalWords: Record<MiningRefusal, string> = {
-        OffTarget:
-            "the ray from the emitter face meets no rock " +
-            `within ${MINING_REACH_M} m`,
-        Barren: "the rock the ray meets holds no ore",
-    };
 
     const update = (): void => {
         const s = Number(surface.input.value);
         const a = Number(aim.input.value);
-        const verdict = miningBeamChecks(rockKind, s, a);
-        const hit = verdict.hitM;
+        const { hitM: hit } = miningBeamChecks(s, a);
         const rad = (a * Math.PI) / 180;
         const rockX = EX + (s + MINING_ROCK_M) * M;
         rock.setAttribute("cx", rockX.toFixed(1));
@@ -12657,7 +12637,7 @@ function initMiningBeamChecks(host: HTMLElement): void {
             "widget-mark--section" + (hit !== null ? " is-hit" : "")
         );
         rockWord.setAttribute("x", rockX.toFixed(1));
-        rockWord.textContent = rockKind === "ore" ? "ORE ROCK" : "BARREN ROCK";
+        rockWord.textContent = reward ? "ORE REWARD" : "NO REWARD";
         const lineEnd = MINING_REACH_M * M;
         aimLine.setAttribute("x2", (EX + lineEnd * Math.cos(rad)).toFixed(1));
         aimLine.setAttribute("y2", (CY - lineEnd * Math.sin(rad)).toFixed(1));
@@ -12673,31 +12653,25 @@ function initMiningBeamChecks(host: HTMLElement): void {
             cut.setAttribute("cy", hy.toFixed(1));
         }
 
-        const failed =
-            verdict.refusal === null
-                ? MINING_REFUSALS.length
-                : MINING_REFUSALS.indexOf(verdict.refusal);
         stack.replaceChildren(
-            ...MINING_REFUSALS.map((check, index) => {
-                const [word, detail] = checkWords[check];
-                if (index < failed)
-                    return sectionCell(`${word} PASS`, detail, "is-live");
-                if (index === failed)
-                    return sectionCell(`${word} FAIL`, detail, "is-dead");
-                return sectionCell(`${word} --`, "not checked", "is-off");
-            })
+            hit === null
+                ? sectionCell("RAY HIT FAIL", "no rock within reach", "is-dead")
+                : sectionCell(
+                      "RAY HIT PASS",
+                      `rock met at ${meters(hit)}`,
+                      "is-live"
+                  )
         );
-        readout.classList.toggle("is-fault", verdict.refusal !== null);
+        readout.classList.toggle("is-fault", hit === null);
         readout.textContent =
-            verdict.refusal === null
-                ? `PULSE ELIGIBLE. The beam meets the rock ${meters(hit ?? 0)} ` +
-                  "out and each pulse cuts where it meets solid material. Ore " +
-                  "comes only from material a pulse newly removes, as " +
-                  "canisters after the rock's remesh lands; the first pulse " +
-                  "into an untouched rock seeds it and cuts nothing."
-                : `REFUSED: ${refusalWords[verdict.refusal]}. The HUD shows ` +
-                  "nothing for this: no beam and no cut, only a refusal " +
-                  "sound at the emitter.";
+            hit === null
+                ? `REFUSED. No rock on the ray within ${MINING_REACH_M} m. ` +
+                  "No beam, only a refusal sound at the emitter."
+                : `The beam meets the rock ${meters(hit)} out and cuts where ` +
+                  "it finds solid material. " +
+                  (reward
+                      ? "Ore canisters leave after the rock remeshes."
+                      : "With no reward rule, the cut pays no ore.");
     };
 
     host.appendChild(keys);

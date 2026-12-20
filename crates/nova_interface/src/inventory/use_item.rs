@@ -10,7 +10,7 @@
 
 use bevy::{prelude::*, ui_widgets::Activate};
 use nova_gameplay::prelude::{
-    plan_consumable_use, GameNovaWorld, ItemDesignId, PlayerSpaceshipMarker, ShipInventory,
+    plan_consumable_use, ActiveEngineRules, ItemDesignId, PlayerSpaceshipMarker, ShipInventory,
 };
 use nova_ship::prelude::{ConsumableFactsQuery, ConsumableUseRequest};
 use nova_ui::prelude::{ButtonSpec, VerbGate};
@@ -42,7 +42,7 @@ pub(crate) fn spawn_inventory_use_button(verbs: &mut ChildSpawnerCommands) {
 /// and the item has a consumable.
 pub(crate) fn selected_consumable<'a>(
     runtime: &'a InventoryRuntime,
-    consumables: &GameNovaWorld,
+    consumables: &ActiveEngineRules,
 ) -> Option<&'a ItemDesignId> {
     let (side, item) = runtime.picked_item()?;
     (*side == InventorySideType::Own && consumables.item_use(item).is_some()).then_some(item)
@@ -63,7 +63,7 @@ pub(crate) fn update_inventory_use_button(
 /// player view's.
 pub(crate) fn read_use_gate(
     runtime: Res<InventoryRuntime>,
-    consumables: Option<Res<GameNovaWorld>>,
+    consumables: Option<Res<ActiveEngineRules>>,
     player: Option<Single<(Entity, &ShipInventory), With<PlayerSpaceshipMarker>>>,
     q_facts: ConsumableFactsQuery,
 ) -> VerbGate {
@@ -79,7 +79,7 @@ pub(crate) fn read_use_gate(
 /// row of a consumable item, then ready while a use would pass.
 pub(crate) fn use_gate(
     runtime: &InventoryRuntime,
-    consumables: Option<&GameNovaWorld>,
+    consumables: Option<&ActiveEngineRules>,
     player: Option<(Entity, &ShipInventory)>,
     q_facts: &ConsumableFactsQuery,
 ) -> VerbGate {
@@ -104,7 +104,7 @@ fn on_inventory_use_button(
     activate: On<Activate>,
     q_button: Query<&VerbGate, With<InventoryUseButton>>,
     runtime: Res<InventoryRuntime>,
-    consumables: Option<Res<GameNovaWorld>>,
+    consumables: Option<Res<ActiveEngineRules>>,
     player: Option<Single<Entity, With<PlayerSpaceshipMarker>>>,
     mut requests: MessageWriter<ConsumableUseRequest>,
 ) {

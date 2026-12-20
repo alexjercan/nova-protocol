@@ -3,7 +3,10 @@
 Everything that can fire a handler. A handler's `on` line names one of
 the FIFTY-THREE event kinds below, written bare: `on OnStart`, `on OnEnter`,
 and so on. When the event fires, the handler's [filters](../filters/) gate it
-and its [actions](../actions/) run.
+and its [actions](../actions/) run. The handler examples below are fragments
+for a `scenario <id> { ... }` body. File-level catalog handlers go in a
+[`world { ... }` block](../scenarios/#handler-scope), not at the file root.
+Only session-seeded generated worlds run those catalog handlers.
 
 A handler that describes a beat happening ONCE says
 [`once <id>`](../scenarios/#once-a-beat-that-happens-one-time) after its
@@ -794,7 +797,7 @@ inventory, so a handler counts occurrences, not frames.
 
 | event | `id` is | `other_id` is | extra fields |
 |---|---|---|---|
-| `OnMined` | the rock | the mining ship | `asteroid` (the rock's `.nova` design, whose `OnAsteroidMined` handlers drop its cargo), `count` (corners the pulse flipped). There is no `item` |
+| `OnMined` | the rock | the mining ship | `asteroid` (the rock's `.nova` design, whether or not a reward rule matches), `count` (corners the pulse flipped). There is no `item` |
 | `OnPickedUp` | the ship whose intake took the stack | none | `canister`, `item`, `count` |
 | `OnJettisoned` | the ship whose intake dropped the stack | none | `canister`, `item`, `count` |
 | `OnTraded` | the ship traded WITH | the player's ship | `trade` (`Buy` or `Sell`, from the player's side), `item`, `count`, `price_cr` |

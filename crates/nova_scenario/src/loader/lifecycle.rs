@@ -179,6 +179,7 @@ fn teardown_scenario_entities(
         // `integrity::explode` reaches for it.
         commands.entity(entity).try_despawn();
     }
+    commands.remove_resource::<ActiveEngineRules>();
 }
 
 pub(super) fn unload_scenario(
@@ -598,6 +599,12 @@ pub(crate) fn spawn_scenario_handlers(
     scenario: &ScenarioConfig,
     resumed: Option<&BTreeSet<HandlerDesignId>>,
 ) -> usize {
+    let rules = world
+        .get_resource::<GameNovaWorld>()
+        .map_or_else(ActiveEngineRules::default, |nova| {
+            nova.rules_for(&scenario.id, scenario.world.needs_session())
+        });
+    world.insert_resource(rules);
     let mut skipped = 0;
     for event in &scenario.events {
         if event.name == EventConfig::OnResume {
@@ -641,6 +648,9 @@ pub(crate) fn spawn_scenario_handlers(
                 gate,
             ));
         }
+    }
+    if !scenario.world.needs_session() {
+        return skipped;
     }
     let globals = world
         .get_resource::<GlobalEventHandlers>()
@@ -3007,7 +3017,7 @@ mod tests {
     /// `first` twice; one that kept the spent set into a fresh run would
     /// build neither identical handler there.
     #[test]
-    fn a_global_once_handler_is_spent_per_run_and_stays_spent_across_a_load() {
+    fn world_handlers_run_only_in_session_worlds_and_once_ids_survive_load() {
         fn rig(globals: &GlobalEventHandlers) -> App {
             let mut app = App::new();
             app.add_plugins(MinimalPlugins);
@@ -3119,7 +3129,14 @@ mod tests {
             global(Some("test/second"), "second"),
             global(None, "every"),
         ]);
-        let scenario = scenario_with(
+        let generated = |seed| {
+            ScenarioWorldType::Generated(GeneratedWorldConfig {
+                seed,
+                bounds: None,
+                extent: WorldExtentType::Unbounded,
+            })
+        };
+        let mut scenario = scenario_with(
             "global_once",
             vec![event_with(vec![
                 set("first", number(0.0)),
@@ -3127,6 +3144,15 @@ mod tests {
                 set("every", number(0.0)),
             ])],
         );
+        for shape in [ScenarioWorldType::void(&[]), generated(Some(42))] {
+            scenario.world = shape;
+            let mut app = rig(&globals);
+            open(&mut app, &scenario, None);
+            assert_eq!(built(&mut app), (BTreeSet::new(), 0));
+            destroy(&mut app);
+            assert_eq!(counts(&app), [Some(0.0); 3]);
+        }
+        scenario.world = generated(None);
 
         let mut app = rig(&globals);
         open(&mut app, &scenario, None);

@@ -132,7 +132,7 @@ use crate::{
         MarketMemory, OreRock, RunStartType, StationLedger, StationLedgers,
     },
     supply_experiment::{
-        cuttable, deliver_supply, plan_supply_trip, pulse_allowance_g, supply_accept,
+        deliver_supply, plan_supply_trip, pulse_allowance_g, supply_accept, yielding_designs,
         StationSupplyBook, SupplyExperiment, SupplyStation,
     },
 };
@@ -349,7 +349,7 @@ pub(crate) fn drive_worker_runs(
     mut commands: Commands,
     clock: Res<WorldClock>,
     items: Res<GameItems>,
-    nova: Option<Res<nova_gameplay::prelude::GameNovaWorld>>,
+    nova: Option<Res<nova_gameplay::prelude::ActiveEngineRules>>,
     recipes: Res<GameRecipes>,
     table: Res<GamePricingConsts>,
     admission: DockAdmission,
@@ -1054,7 +1054,7 @@ fn reachable_markets<'a>(
 )]
 fn supply_leg(
     items: &GameItems,
-    nova: Option<&nova_gameplay::prelude::GameNovaWorld>,
+    nova: Option<&nova_gameplay::prelude::ActiveEngineRules>,
     (book, reserve_g): (&mut StationSupplyBook, u32),
     (worker, id, run, state, sections): (
         Entity,
@@ -1156,7 +1156,7 @@ fn supply_leg(
         .filter(|(_, at, _)| at.distance(station.at).get() <= STATION_ROCK_REACH.get())
         .map(|(_, _, ore)| ore)
         .collect();
-    // The load and a full stop allowance at every rock a beam can cut must
+    // The load and a full stop allowance at every rock that pays ore must
     // fit in the grams actually free, or no trip issues: the stop rule
     // would halt it short of its count.
     let free_g = hold.free_g(items);
@@ -1164,7 +1164,7 @@ fn supply_leg(
         items,
         nova,
         sections,
-        cuttable(nova, rocks.values().map(|(_, design, _)| *design)),
+        yielding_designs(nova, rocks.values().map(|(_, design, _)| *design)),
     );
     let room_g = allowance_g
         .as_ref()
@@ -1340,7 +1340,7 @@ fn fit_station_patrol(
 /// The ore-bearing rocks of `rocks`, each with the ore it yields.
 fn ore_rocks<'a>(
     rocks: &'a HashMap<&GeneratedBodyId, (Entity, &AsteroidDesignId, Meters3)>,
-    nova: Option<&'a nova_gameplay::prelude::GameNovaWorld>,
+    nova: Option<&'a nova_gameplay::prelude::ActiveEngineRules>,
 ) -> impl Iterator<Item = OreRock> + 'a {
     rocks.iter().filter_map(move |(id, &(_, design, at))| {
         let ore = nova?.asteroid_ore(design.as_str())?;
@@ -1354,7 +1354,7 @@ fn ore_rocks<'a>(
 /// the window does not hold.
 fn own_run(
     items: &GameItems,
-    nova: Option<&nova_gameplay::prelude::GameNovaWorld>,
+    nova: Option<&nova_gameplay::prelude::ActiveEngineRules>,
     run: &WorkerRunType,
     station: &LiveStation,
     rocks: &HashMap<&GeneratedBodyId, (Entity, &AsteroidDesignId, Meters3)>,
@@ -2406,7 +2406,7 @@ mod tests {
             let rock_id = GeneratedBodyId::new(coord, "rock", 0);
             let mut app = App::new();
             app.insert_resource(WorldClock::default())
-                .insert_resource(nova_gameplay::test_support::test_asteroid_world())
+                .insert_resource(nova_gameplay::test_support::test_asteroid_rules())
                 .insert_resource(items.clone())
                 .insert_resource(pricing())
                 .init_resource::<GameRecipes>()

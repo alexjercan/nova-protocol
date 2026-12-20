@@ -25,8 +25,8 @@ use crate::{
 
 /// A `.nova` world of the five base asteroids, each `base/<kind>` at its own
 /// kind. An ore rock rolls one guaranteed ore of [`test_items`] per cut
-/// corner; `base/plain` has no `OnAsteroidMined` handler and is barren.
-pub fn test_asteroid_world() -> crate::nova_world::GameNovaWorld {
+/// corner; `base/plain` has no reward rule.
+pub fn test_asteroid_rules() -> crate::nova_world::ActiveEngineRules {
     use nova_lang::{
         compile::{compile_world, ModPackage},
         parser::parse_nova,
@@ -49,8 +49,8 @@ pub fn test_asteroid_world() -> crate::nova_world::GameNovaWorld {
                 "item base/{ore} {{ name = \"{ore}\", description = \"{ore}\", category = raw, \
                  mass_g = 10000, target_price_cr = {price} }}\n\
                  cargo base/{kind}_ore {{ items = [{{ item = base/{ore}, qty = 1 }}] }}\n\
-                 on OnAsteroidMined {{\n  filter asteroid(id = base/{kind})\n  \
-                 spawn_canister(cargo = base/{kind}_ore)\n}}\n"
+                 world {{ on OnAsteroidMined {{\n  filter asteroid(id = base/{kind})\n  \
+                 spawn_canister(cargo = base/{kind}_ore)\n}} }}\n"
             );
         }
     }
@@ -65,6 +65,7 @@ pub fn test_asteroid_world() -> crate::nova_world::GameNovaWorld {
         }])
         .expect("the asteroid fixture compiles"),
     )
+    .rules_for("", true)
 }
 
 /// An instant assembly recipe for a fixture section prototype.
@@ -161,11 +162,11 @@ pub fn test_nova_world() -> crate::nova_world::GameNovaWorld {
 }
 
 /// One authored item and its compiled repair, for use-system tests without the asset merge.
-pub fn item_use_world(
+pub fn test_item_use_rules(
     item: &str,
     health: f32,
     duration_secs: f32,
-) -> crate::nova_world::GameNovaWorld {
+) -> crate::nova_world::ActiveEngineRules {
     use nova_lang::{
         ast::{Decl, EventHandler, SlashId},
         compile::{compile_world, ModPackage},
@@ -176,11 +177,11 @@ pub fn item_use_world(
     ))
     .expect("fixture item parses");
     file.decls
-        .push(Decl::GlobalEvent(EventHandler::repair_item_use(
+        .push(Decl::World(vec![EventHandler::repair_item_use(
             SlashId::new(item),
             f64::from(health),
             f64::from(duration_secs),
-        )));
+        )]));
     crate::nova_world::GameNovaWorld(
         compile_world(&[ModPackage {
             id: namespace.into(),
@@ -191,6 +192,7 @@ pub fn item_use_world(
         }])
         .expect("fixture item use compiles"),
     )
+    .rules_for("", true)
 }
 
 /// An item catalog with the base game's items and their base values, for

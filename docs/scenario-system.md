@@ -177,6 +177,12 @@ to another scenario.
   falls back to 100 m up and 200 m back from the origin. No engine
   light: a scene is lit by the `Light` objects it authors, and one that authors
   none renders black.
+- `spawn_scenario_handlers` installs `ActiveEngineRules` before `OnStart` or
+  `OnResume`. Every run gets its local rules. Only a generated scenario with
+  no fixed seed also gets `world` rules and dispatched world handlers.
+  Compilation refuses an engine rule whose target overlaps across these scopes;
+  lint and bundle loading use that compiler. Teardown despawns the run's
+  entities before removing its rules.
 - `ScenarioLoaded` - fired after a load; carries `scenario_id`,
   `handler_count`, `object_count` for smoke-test assertions.
 - `ResumedScenario(SavedScenario)` - a world Load's saved scenario state,
@@ -193,8 +199,8 @@ to another scenario.
   A global `OnDamage` `destroy_ship` is dispatched too; the compiler requires
   its target to be the filtered ship. `spent_global_handlers` saves the set, a resume
   seeds it before building the global handlers, and a fresh run and teardown
-  empty it. Load refuses an id that is not a `once` global handler in the
-  loaded `.nova` world (`WorldRefusal::Unreadable`). A resumed id that does not match
+  empty it. Load refuses a world `once` id unless that rule is available
+  to the saved scenario. A resumed id that does not match
   the loading scenario is dropped with an error log and `OnStart` fires. A
   save naming a scenario that is not in `GameScenarios` is refused at Load
   (`WorldRefusal::Scenario`). A save on any frame keeps every `Sequence` and
@@ -1116,11 +1122,10 @@ pane reports pushed under the interface pause arrive on the first fixed tick
 after it closes. `OnMined` has no queue: `pulse_mining_beams` (`mining.rs`)
 fires it per pulse that flips at least one corner, with the rock as `id` and
 the miner as `other_id`, because the pulse is already a scenario-crate system.
-A rock with RON ore names it as `item`. A rock that an engine `.nova`
-`OnAsteroidMined` handler claims (`GameNovaWorld::asteroid_mined_tables`) pays
-no ore per corner, so its event has no `item` and names the claimed key as
-`asteroid`: the design id, else the scenario id. A dispatched handler never
-claims a rock, so it cannot change a yield.
+The report names the rock's design ID as `asteroid` and omits `item`. Manual
+mining always edits the field before it looks up the reward. A missing engine
+`.nova` `OnAsteroidMined` handler skips cargo rolls but does not suppress the
+cut or its report. Dispatched handlers observe the cut; they do not pay it.
 
 The job events cross by OBSERVER, not by queue, because their owners already
 raise a gameplay event at each step: the Jobs pane (`nova_interface`) raises

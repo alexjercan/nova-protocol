@@ -719,7 +719,17 @@ pub fn register_bundles(
             .map_err(|errors| {
                 errors
                     .into_iter()
-                    .map(|error| error.to_string())
+                    .map(|error| {
+                        let source = error.location();
+                        let (_, bundle, _) = bundle_items
+                            .iter()
+                            .find(|(id, _, _)| *id == source.package)
+                            .expect("a compiled package is a loaded bundle");
+                        let path = bundle.nova_files[source.file]
+                            .path()
+                            .expect("a bundle file has an asset path");
+                        format!("{path}:{}: {error}", source.span)
+                    })
                     .collect::<Vec<_>>()
             })
             .and_then(|compiled| {
@@ -853,12 +863,9 @@ pub fn register_bundles(
         commands.remove_resource::<GlobalEventHandlers>();
     }
 
-    // The rock defaults resolve against the compiled asteroids, overrides
-    // applied. A base manifest that names an undeclared or wrong-kind design
-    // is a load error, and no generated world arms without the defaults. A
-    // world that did not compile has already refused, so it is not checked.
-    let rocks = match (&nova_gameplay, rock_ids) {
-        (Ok(_), Some(ids)) => Some(known_asteroids.rock_designs(ids.pairs())),
+    // Resolve the authored pool and stock design after dependency overrides.
+    let rocks = match (&nova_gameplay, rock_ids.as_ref()) {
+        (Ok(_), Some(ids)) => Some(known_asteroids.rock_designs(ids)),
         _ => None,
     };
     match rocks {
@@ -876,6 +883,7 @@ pub fn register_bundles(
                         message,
                     });
             }
+            nova_gameplay = Err("the base asteroid selection is invalid".to_string());
             commands.remove_resource::<RockDesigns>();
         }
         None => commands.remove_resource::<RockDesigns>(),
@@ -1431,6 +1439,11 @@ fn content_catalog_digest(
             id,
             &meta,
             &bundle.new_game_scenario,
+            if *id == BASE_MOD_ID {
+                bundle.rock_designs.as_ref()
+            } else {
+                None
+            },
             &bundle.resource_base,
             &resources,
         );

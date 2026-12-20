@@ -236,6 +236,25 @@ the interface opens; `Craft` without `Inventory`; a `role: Backdrop` with a
 non-empty list. The parse refuses an unknown id, a `Void` with no `interface`
 and a `Generated` world with one.
 
+## Handler scope
+
+Put an `on` handler inside a `scenario` to run it only there. Put a catalog
+handler in `world { ... }` to run it only in generated scenarios that take
+their seed from the session (New Game and Load). Void and fixed-seed scenarios
+do not get catalog handlers. A file can contain multiple `world` blocks;
+their handlers merge in dependency, file, block and handler order. A handler
+directly at the file root is an error.
+
+The engine forms are `OnAsteroidMined` with `spawn_canister`, `OnItemUsed`
+with `repair_section`, and `OnDestroyed` with `spawn_canister(cargo = entity.cargo)`.
+They can be local or in `world`. Lint and load refuse a local engine rule
+that overlaps a `world` rule in a session-seeded scenario. Rules overlap if
+they match the same asteroid design, item or destroyed ship. An unfiltered
+drop rule covers every target of that type. A report handler such as `OnMined`
+can listen without changing the engine rule. Local engine rules need a linked
+bundle. A loose scenario file cannot use these rules; edit them in `.nova` text,
+not in the Mod Editor's event graph.
+
 ## Handler shape
 
 Each `on` block is one handler: `on <Event> [once <id>] [label "..."] [at (x, y)] { ... }`.
@@ -270,7 +289,7 @@ condition still gets every later chance at it.
 `once` takes a stable id: `on OnDestroyed once lane_cleared { ... }`. A
 handler with no `once` repeats and has no id. Inside a scenario the id is a
 local name (`[A-Za-z_][A-Za-z0-9_]*`) and must be unique in that scenario. A
-global handler outside any scenario uses `<mod>/<name>`, for example
+handler in a `world` block uses `<mod>/<name>`, for example
 `once example/raider_collapse`, and the id must be unique across the mod.
 
 A save records a spent handler by its id, not by its position. You can insert

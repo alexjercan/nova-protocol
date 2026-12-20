@@ -147,7 +147,7 @@ fn content(digest: u64) -> SaveContent {
         scenarios: scenarios(),
         designs: designs(),
         recipes: recipes(),
-        consumables: ItemUseRules::default(),
+        consumables: BTreeMap::new(),
         encounters: GameEncounters::default(),
         research: fixture_research(),
         styles: fixture_styles(),
@@ -258,6 +258,7 @@ fn scenarios() -> RegisteredScenarios {
     RegisteredScenarios {
         scenarios: BTreeMap::from([(FIXTURE_SCENARIO_ID.to_string(), BTreeSet::new())]),
         global_once: BTreeSet::new(),
+        session_scenarios: BTreeSet::from([FIXTURE_SCENARIO_ID.to_string()]),
     }
 }
 
@@ -971,7 +972,13 @@ fn a_saved_spent_handler_id_must_name_a_loaded_once_handler() {
                         FIXTURE_SCENARIO_ID,
                         "Session",
                         default(),
-                        ScenarioWorldType::void(&[]),
+                        ScenarioWorldType::Generated(
+                            nova_scenario::prelude::GeneratedWorldConfig {
+                                seed: None,
+                                bounds: None,
+                                extent: nova_events::prelude::WorldExtentType::Unbounded,
+                            },
+                        ),
                     )
                 },
             )]
@@ -994,7 +1001,9 @@ fn a_saved_spent_handler_id_must_name_a_loaded_once_handler() {
                 namespace: "demo".into(),
                 dependencies: vec![],
                 external: Vec::new(),
-                files: vec![nova_lang::parser::parse_nova(&source).unwrap()],
+                files: vec![
+                    nova_lang::parser::parse_nova(&format!("world {{\n{source}}}")).unwrap(),
+                ],
             }])
             .unwrap(),
         );
@@ -1037,6 +1046,17 @@ fn a_saved_spent_handler_id_must_name_a_loaded_once_handler() {
     assert_eq!(
         saved.scenario.spent_global_handlers,
         vec!["demo/collapse".into()]
+    );
+
+    let mut fixed_seed = shipped.clone();
+    fixed_seed.session_scenarios.clear();
+    refused(
+        &fixed_seed,
+        UnresolvedReference {
+            family: SavedReferenceType::GlobalHandler,
+            id: "demo/collapse".to_string(),
+            holder: "the spent global handlers".to_string(),
+        },
     );
 
     // A new handler ahead of the others, and the rest reordered: the saved
@@ -7544,7 +7564,10 @@ fn a_saved_consumable_effect_unknown_or_below_zero_is_refused_on_open() {
                 root.path(),
                 "effects",
                 &SaveContent {
-                    consumables: consumables.clone(),
+                    consumables: BTreeMap::from([(
+                        FIXTURE_SCENARIO_ID.to_string(),
+                        consumables.clone()
+                    )]),
                     ..content(7)
                 }
             )
@@ -7562,7 +7585,7 @@ fn a_saved_consumable_effect_unknown_or_below_zero_is_refused_on_open() {
         root.path(),
         "effects",
         &SaveContent {
-            consumables: consumables.clone(),
+            consumables: BTreeMap::from([(FIXTURE_SCENARIO_ID.to_string(), consumables.clone())]),
             ..content(7)
         },
     )
@@ -8044,9 +8067,9 @@ fn a_load_restores_a_real_station_dock_through_a_real_physics_tick() {
 /// A rock frozen in a visited cell off the window opens only as a `.nova`
 /// asteroid the loaded content declares, shading as that asteroid's kind.
 /// The fixture content names no `OnAsteroidMined` handler, so the known
-/// designs open as barren rocks. An unknown design, by id or in a generated
+/// designs without reward rules open normally. An unknown design, by id or in a generated
 /// cell, or a kind its design no longer has, is refused alike by preview and
-/// open before any cell thaws, never opened barren, and neither rewrites the
+/// open before any cell thaws, and neither rewrites the
 /// save.
 #[test]
 fn preview_and_open_refuse_an_off_window_rock_whose_asteroid_is_not_loaded() {

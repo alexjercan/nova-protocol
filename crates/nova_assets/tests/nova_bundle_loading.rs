@@ -97,9 +97,11 @@ fn a_refused_item_use_does_not_replace_the_base_repair() {
     let mut source = std::fs::read_to_string(tmp.path().join(path)).unwrap();
     source.push_str(
         r#"
-on OnItemUsed {
-  filter item(id = base/repair_kit)
-  repair_section(target = most_damaged, health = 50, duration = 61s)
+world {
+  on OnItemUsed {
+    filter item(id = base/repair_kit)
+    repair_section(target = most_damaged, health = 50, duration = 61s)
+  }
 }
 "#,
     );
@@ -108,12 +110,49 @@ on OnItemUsed {
     assert_refused(&app, "frontier", "unsupported_global_action");
     let world = app.world().resource::<GameNovaWorld>();
     assert_eq!(
-        world.item_use(&"base/repair_kit".into()),
+        world
+            .rules_for("", true)
+            .item_use(&"base/repair_kit".into()),
         Some(&RepairOnUse {
             health: 40.0,
             duration_secs: 1.0,
         })
     );
+}
+
+#[test]
+fn scope_overlap_refuses_the_bundle_that_authors_the_local_rule() {
+    let tmp = TempDir::new_in(env!("CARGO_MANIFEST_DIR")).unwrap();
+    write_base_and_frontier(tmp.path());
+    let path = "mods/frontier/frontier.nova";
+    let mut source = std::fs::read_to_string(tmp.path().join(path)).unwrap();
+    source.push_str(
+        r#"
+scenario frontier/overlap {
+  name = "Overlap"
+  description = "The same repair in both scopes."
+  role = chapter
+  cubemap = "skyboxes/test.ktx2"
+  world = generated(seed = none, bounds = none, extent = unbounded)
+  on OnItemUsed {
+    filter item(id = base/repair_kit)
+    repair_section(target = most_damaged, health = 50, duration = 1s)
+  }
+}
+"#,
+    );
+    write_asset(tmp.path(), path, &source);
+    let app = load_catalog_and_merge(tmp.path(), &["base", "frontier"]);
+    assert_refused(&app, "frontier", "scope_overlap");
+    assert!(!app
+        .world()
+        .resource::<GameScenarios>()
+        .contains_key("frontier/overlap"));
+    let nova = app.world().resource::<GameNovaWorld>();
+    assert!(nova
+        .rules_for("", true)
+        .item_use(&"base/repair_kit".into())
+        .is_some());
 }
 
 #[test]
@@ -628,13 +667,18 @@ fn nova_bundles_load_through_asset_server_and_compile_game_nova_world() {
         "excess stock lowers prices: glut={glut:?} eq={eq:?}"
     );
     assert_eq!(
-        nova_world.item_use(&"base/repair_kit".into()),
+        nova_world
+            .rules_for("", true)
+            .item_use(&"base/repair_kit".into()),
         Some(&RepairOnUse {
             health: 40.0,
             duration_secs: 1.0
         })
     );
-    assert!(nova_world.item_use(&"base/iron_ore".into()).is_none());
+    assert!(nova_world
+        .rules_for("", true)
+        .item_use(&"base/iron_ore".into())
+        .is_none());
 
     let repairs = app.world().resource::<GameHullRepairs>();
     // Wildcard hull_repair specificity: exact > mod/* > *.

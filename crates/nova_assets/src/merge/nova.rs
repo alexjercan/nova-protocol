@@ -650,9 +650,8 @@ pub(crate) fn palette(decl: &ast::FactionProfileDecl) -> Result<FactionPaletteCo
     })
 }
 
-/// The runtime scenario of a `.nova` scenario. Without `designs`, a
-/// `spawn_ship`, `spawn_station` or `spawn_asteroid` fails: the editor lifts
-/// a scenario with no compiled world.
+/// The runtime scenario of a `.nova` scenario. Without `designs`, rules
+/// and actions that need a linked catalog cannot be lowered.
 pub(crate) fn scenario(
     designs: Option<&scenario::Designs<'_>>,
     decl: &ast::ScenarioDecl,
@@ -660,6 +659,18 @@ pub(crate) fn scenario(
     let fail = |what: &'static str| {
         move |error: String| format!("scenario '{}': {what}: {error}", decl.id)
     };
+    if designs.is_none() {
+        if let Some(handler) = decl
+            .handlers
+            .iter()
+            .find(|handler| nova_lang::compile::is_scenario_engine_handler(handler))
+        {
+            return Err(fail("handler")(format!(
+                "engine `on {}` at {} requires a compiled bundle",
+                handler.event, handler.span
+            )));
+        }
+    }
     let world = scenario::bridged::<ScenarioWorldType>(&decl.world).map_err(fail("world"))?;
     let mut config = ScenarioConfig::new(
         decl.id.to_string(),

@@ -51,6 +51,10 @@ fn wreck_app() -> App {
         ),
     ]));
     app.init_resource::<GameSalvageConsts>();
+    app.insert_resource(
+        wreck_catalog("world { on OnDestroyed { spawn_canister(cargo = entity.cargo) } }")
+            .rules_for("", true),
+    );
     app.init_resource::<Drops>();
     app.add_observer(
         |add: On<Add<MinedOreDrop>>,
@@ -239,41 +243,24 @@ fn a_ship_destroyed_whole_drops_its_hold_and_its_sections_parts_in_one_drop() {
 /// `spawn_canister(cargo = entity.cargo)` alone decides whether the ship's
 /// hold leaves in a canister once it dies.
 #[test]
-fn the_engine_runs_no_damage_handler_and_destroyed_controls_the_cargo() {
-    use nova_lang::{
-        compile::{compile_world, ModPackage},
-        parser::parse_nova,
-    };
+fn the_engine_runs_no_damage_handler_and_only_scoped_rules_eject_destroyed_cargo() {
     for ejects in [false, true] {
         let mut app = wreck_app();
-        let mut source = String::from(
+        let catalog = wreck_catalog(
             r#"
-on OnDamage once demo/raider_collapse {
-  filter entity(type = ship, id = "raider"), expr(hp_fraction < 0.5)
-  destroy_ship(id = "raider")
+world {
+  on OnDamage once demo/raider_collapse {
+    filter entity(type = ship, id = "raider"), expr(hp_fraction < 0.5)
+    destroy_ship(id = "raider")
+  }
+  on OnDestroyed {
+    filter entity(type = ship)
+    spawn_canister(cargo = entity.cargo)
+  }
 }
 "#,
         );
-        if ejects {
-            source.push_str(
-                r#"
-on OnDestroyed {
-  filter entity(type = ship)
-  spawn_canister(cargo = entity.cargo)
-}
-"#,
-            );
-        }
-        app.insert_resource(GameNovaWorld(
-            compile_world(&[ModPackage {
-                id: "demo".into(),
-                namespace: "demo".into(),
-                dependencies: vec![],
-                external: Vec::new(),
-                files: vec![parse_nova(&source).unwrap()],
-            }])
-            .unwrap(),
-        ));
+        app.insert_resource(catalog.rules_for("", ejects));
         let (_, root, sections) = spawn_ship(&mut app, 2, &[("base/IronOre".into(), 7)]);
         app.world_mut()
             .entity_mut(root)
@@ -311,6 +298,23 @@ on OnDestroyed {
                 .any(|(id, qty)| id == "base/IronOre" && *qty == 7));
         }
     }
+}
+
+fn wreck_catalog(source: &str) -> GameNovaWorld {
+    use nova_lang::{
+        compile::{compile_world, ModPackage},
+        parser::parse_nova,
+    };
+    GameNovaWorld(
+        compile_world(&[ModPackage {
+            id: "demo".into(),
+            namespace: "demo".into(),
+            dependencies: vec![],
+            external: Vec::new(),
+            files: vec![parse_nova(source).unwrap()],
+        }])
+        .unwrap(),
+    )
 }
 
 /// A destroyed station drops the player's storage with its stock: the

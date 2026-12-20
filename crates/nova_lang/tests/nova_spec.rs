@@ -350,20 +350,22 @@ asteroid base/iron_rock {
   kind = metal
 }
 
-on OnItemUsed {
-  filter item(id = base/repair_kit)
-  consume_item(base/repair_kit, 1)
-  repair_section(target = most_damaged, amount = 40)
+world {
+  on OnItemUsed {
+    filter item(id = base/repair_kit)
+    consume_item(base/repair_kit, 1)
+    repair_section(target = most_damaged, amount = 40)
+  }
 }
-
-on OnAsteroidMined {
-  filter asteroid(id = base/iron_rock)
-  spawn_canister(cargo = base/ore_drop)
-}
-
-on OnDestroyed {
-  filter entity(type = ship)
-  spawn_canister(cargo = entity.cargo)
+world {
+  on OnAsteroidMined {
+    filter asteroid(id = base/iron_rock)
+    spawn_canister(cargo = base/ore_drop)
+  }
+  on OnDestroyed {
+    filter entity(type = ship)
+    spawn_canister(cargo = entity.cargo)
+  }
 }
 "#;
 
@@ -641,7 +643,11 @@ fn strip_spans_file(file: &NovaFile) -> NovaFile {
             }
             Decl::Cargo(x) => x.span = zero,
             Decl::Asteroid(x) => x.span = zero,
-            Decl::GlobalEvent(h) => zero_handler(h, zero),
+            Decl::World(handlers) => {
+                for handler in handlers {
+                    zero_handler(handler, zero);
+                }
+            }
             Decl::FactionProfile(x) => x.span = zero,
             Decl::Ship(x) | Decl::Station(x) => x.span = zero,
             Decl::Job(x) => {
@@ -935,10 +941,17 @@ section base/hull {{
 fn usable_items_derive_from_global_on_item_used() {
     let world = compile_base_and_frontier();
     assert!(world
+        .world_rules
         .item_uses
         .contains_key(&SlashId::new("base/repair_kit")));
-    assert!(!world.item_uses.contains_key(&SlashId::new("base/iron_ore")));
-    assert!(!world.item_uses.contains_key(&SlashId::new("base/steel")));
+    assert!(!world
+        .world_rules
+        .item_uses
+        .contains_key(&SlashId::new("base/iron_ore")));
+    assert!(!world
+        .world_rules
+        .item_uses
+        .contains_key(&SlashId::new("base/steel")));
 }
 
 #[test]
@@ -956,9 +969,11 @@ fn item_use_rules_keep_the_later_packages_winner_and_refuse_invalid_repairs() {
         files: vec![parse_nova(text).expect("repair fixture parses")],
         external: vec![],
     };
-    let rule = r#"on OnItemUsed {
-  filter item(id = base/kit)
-  repair_section(target = most_damaged, health = 40)
+    let rule = r#"world {
+  on OnItemUsed {
+    filter item(id = base/kit)
+    repair_section(target = most_damaged, health = 40)
+  }
 }"#;
     let base = pack(
         "base",
@@ -966,7 +981,7 @@ fn item_use_rules_keep_the_later_packages_winner_and_refuse_invalid_repairs() {
     );
     let baseline = compile_world(std::slice::from_ref(&base)).expect("base rule compiles");
     assert_eq!(
-        baseline.item_uses["base/kit"],
+        baseline.world_rules.item_uses["base/kit"],
         RepairOnUse {
             health: 40.0,
             duration_secs: 1.0
@@ -975,7 +990,7 @@ fn item_use_rules_keep_the_later_packages_winner_and_refuse_invalid_repairs() {
     let later = rule.replace("health = 40", "health = 80, duration = 60s");
     let compiled = compile_world(&[base.clone(), pack("later", &later)]).expect("dependent wins");
     assert_eq!(
-        compiled.item_uses["base/kit"],
+        compiled.world_rules.item_uses["base/kit"],
         RepairOnUse {
             health: 80.0,
             duration_secs: 60.0
@@ -995,6 +1010,108 @@ fn item_use_rules_keep_the_later_packages_winner_and_refuse_invalid_repairs() {
     }
 }
 
+#[test]
+fn a_world_block_accepts_only_handlers_and_root_on_is_refused() {
+    let root = parse_nova("\non OnDestroyed {}\n").unwrap_err();
+    assert_eq!((root.span.line, root.span.col), (2, 1));
+    assert!(root.message.contains("root-level `on`"));
+    let body = parse_nova("world {\n  asteroid demo/rock { kind = plain }\n}").unwrap_err();
+    assert_eq!((body.span.line, body.span.col), (2, 3));
+    assert!(body.message.contains("only `on` handlers"));
+}
+
+#[test]
+fn a_session_scenario_refuses_overlapping_world_rules_but_keeps_disjoint_rules() {
+    let source = r#"
+item demo/kit { name = "Kit", description = "Repair stock", category = repair, mass_g = 100, target_price_cr = 1 }
+item demo/spare { name = "Spare", description = "Repair stock", category = repair, mass_g = 100, target_price_cr = 1 }
+asteroid demo/rock { kind = plain }
+asteroid demo/other { kind = plain }
+cargo demo/drop { items = [{ item = demo/kit, qty = 1 }] }
+world {
+  on OnAsteroidMined {
+    filter asteroid(id = demo/rock)
+    spawn_canister(cargo = demo/drop)
+  }
+  on OnItemUsed {
+    filter item(id = demo/kit)
+    repair_section(target = most_damaged, health = 1, duration = 1s)
+  }
+  on OnDestroyed {
+    filter entity(type = ship, id = "hauler")
+    spawn_canister(cargo = entity.cargo)
+  }
+}
+scenario demo/range {
+  name = "Range"
+  description = "Scope fixture."
+  role = chapter
+  cubemap = "skyboxes/test.ktx2"
+  world = WORLD_SHAPE
+  on OnAsteroidMined {
+    ROCK_FILTER
+    spawn_canister(cargo = demo/drop)
+  }
+  on OnItemUsed {
+    filter item(id = LOCAL_KIT)
+    repair_section(target = most_damaged, health = 2, duration = 1s)
+  }
+  on OnDestroyed {
+    filter entity(type = ship, id = "LOCAL_SHIP")
+    spawn_canister(cargo = entity.cargo)
+  }
+}
+"#;
+    let compile = |shape: &str, rock: &str, kit: &str, ship: &str| {
+        let source = source
+            .replace("WORLD_SHAPE", shape)
+            .replace("ROCK_FILTER", rock)
+            .replace("LOCAL_KIT", kit)
+            .replace("LOCAL_SHIP", ship);
+        compile_world(&[package("demo", &[], &[&source])])
+    };
+    let wildcard = "";
+    let session = "generated(seed = none, bounds = none, extent = unbounded)";
+    let errors = compile(session, wildcard, "demo/kit", "hauler").unwrap_err();
+    assert_eq!(errors.len(), 3, "{errors:?}");
+    for (error, event) in errors
+        .iter()
+        .zip(["OnAsteroidMined", "OnItemUsed", "OnDestroyed"])
+    {
+        assert_eq!(error.code, "scope_overlap");
+        assert_eq!(error.location().package, "demo");
+        assert!(error.message.contains(event) && error.message.contains("`world` handler"));
+    }
+    for shape in [
+        "void(interface = [])",
+        "generated(seed = 42, bounds = none, extent = unbounded)",
+    ] {
+        let world = compile(shape, wildcard, "demo/kit", "hauler").unwrap();
+        let rules = world.engine_rules("demo/range", false);
+        assert_eq!(rules.item_uses["demo/kit"].health, 2.0);
+        assert_eq!(rules.asteroid_drops.len(), 1);
+        assert!(rules.asteroid_drops[0].0.is_none());
+    }
+    let world = compile(
+        session,
+        "filter asteroid(id = demo/other)",
+        "demo/spare",
+        "scout",
+    )
+    .unwrap();
+    let rules = world.engine_rules("demo/range", true);
+    assert_eq!(rules.item_uses.len(), 2);
+    assert_eq!(
+        rules
+            .asteroid_drops
+            .iter()
+            .map(|(id, _)| id.as_ref().unwrap().as_str())
+            .collect::<Vec<_>>(),
+        ["demo/rock", "demo/other"]
+    );
+    assert_eq!(rules.wreck_drops.len(), 2);
+}
+
 /// A dispatched `OnItemUsed` or `OnAsteroidMined` beside the engine form
 /// runs in the dispatcher and changes nothing the engine form decides: the
 /// usable items and the asteroid's cargo tables stay the engine form's own.
@@ -1012,16 +1129,20 @@ fn dispatched_use_and_mined_handlers_ride_beside_the_engine_forms() {
     files.push(
         parse_nova(
             r#"
-on OnItemUsed once base/first_patch {
-  filter item(id = base/repair_kit)
-  narrative_cue(text = "Patched.")
+world {
+  on OnItemUsed once base/first_patch {
+    filter item(id = base/repair_kit)
+    narrative_cue(text = "Patched.")
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/iron_rock)
+    objective(id = "cut", text = "Cut the rock.")
+  }
 }
-on OnAsteroidMined {
-  filter asteroid(id = base/iron_rock)
-  objective(id = "cut", text = "Cut the rock.")
-}
-on OnAsteroidMined {
-  narrative_cue(text = "Any rock.")
+world {
+  on OnAsteroidMined {
+    narrative_cue(text = "Any rock.")
+  }
 }
 "#,
         )
@@ -1052,8 +1173,29 @@ on OnAsteroidMined {
             ("OnAsteroidMined", GlobalHandlerRunnerType::Dispatcher),
         ]
     );
+    let ordered: Vec<_> = world
+        .global_events
+        .iter()
+        .map(|handler| handler.actions[0].name.as_str())
+        .collect();
     assert_eq!(
-        world.item_uses.keys().cloned().collect::<BTreeSet<_>>(),
+        ordered,
+        [
+            "consume_item",
+            "spawn_canister",
+            "spawn_canister",
+            "narrative_cue",
+            "objective",
+            "narrative_cue"
+        ]
+    );
+    assert_eq!(
+        world
+            .world_rules
+            .item_uses
+            .keys()
+            .cloned()
+            .collect::<BTreeSet<_>>(),
         BTreeSet::from([SlashId::new("base/repair_kit")])
     );
 }
@@ -1736,11 +1878,6 @@ fn global_handlers_the_runtime_cannot_run_fail_at_their_declaration() {
             "no engine `OnItemUsed` handler makes `base/steel` usable",
         ),
         (
-            "on OnAsteroidMined {\n  filter asteroid(id = base/ice_rock)\n  narrative_cue(text = \"Cut.\")\n}\nasteroid base/ice_rock {\n  kind = ice\n}",
-            "unreachable_global_handler",
-            "no engine `OnAsteroidMined` handler drops cargo for `base/ice_rock`",
-        ),
-        (
             "on OnItemUsed {\n  filter item(id = base/nope)\n  narrative_cue(text = \"Used.\")\n}",
             "unknown_item",
             "names unknown item `base/nope`",
@@ -1786,7 +1923,7 @@ fn global_handlers_the_runtime_cannot_run_fail_at_their_declaration() {
             BASE_WORLD_NOVA,
         ]);
         let handler_file = files.len();
-        files.push(parse_nova(handler).expect("the handler parses"));
+        files.push(parse_nova(&format!("world {{ {handler} }}")).expect("the handler parses"));
         let errs = compile_world(&[ModPackage {
             id: "base".to_string(),
             namespace: "base".to_string(),
@@ -1812,7 +1949,7 @@ fn global_handlers_the_runtime_cannot_run_fail_at_their_declaration() {
 /// parse.
 #[test]
 fn a_global_once_id_declared_twice_or_left_out_fails() {
-    let handler = "on OnItemUsed once base/first_patch {\n  filter item(id = base/repair_kit)\n  narrative_cue(text = \"Used.\")\n}\n";
+    let handler = "world { on OnItemUsed once base/first_patch {\n  filter item(id = base/repair_kit)\n  narrative_cue(text = \"Used.\")\n} }\n";
     let mut files = parse_files(&[
         BASE_CONSTS_NOVA,
         BASE_ITEMS_NOVA,

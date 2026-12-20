@@ -9,22 +9,12 @@ use std::path::{Path, PathBuf};
 use nova_assets::{prelude::*, test_support as fixture};
 use nova_events::prelude::WorldExtentType;
 use nova_gameplay::prelude::{GameCargoTables, GameItems, GameRecipes, GameResearchTree};
-use nova_scenario::prelude::{
-    ContentIssues, RockDesigns, TrainingStart, KIND_CARBON, KIND_ICE, KIND_METAL, KIND_ROCK,
-};
+use nova_scenario::prelude::{ContentIssues, RockDesigns, TrainingStart};
 use nova_ship::prelude::GameStyles;
 use nova_world::prelude::{generate_sector, SectorCoord, WorldConfig};
 use nova_world_base::prelude::{
     NovaLayeredWorld, OPEN_WORLD_ACTIVE_RADIUS, OPEN_WORLD_SECTOR_EDGE,
 };
-
-/// The rock defaults `assets/base/base.bundle.ron` names.
-const SHIPPED_ROCKS: &str = r#"rock_designs: Some((
-        rock: "base/rock",
-        metal: "base/metal",
-        ice: "base/ice",
-        carbon: "base/carbon",
-    )),"#;
 
 /// The shipped base, read in place: every entry of `assets/base` linked into
 /// `root/base`, with `manifest` the base manifest, or the shipped one.
@@ -52,11 +42,8 @@ fn link_base(root: &Path, manifest: Option<String>) {
 /// The shipped base manifest with its rock defaults replaced by `rocks`.
 fn base_manifest_with(rocks: &str) -> String {
     let shipped = shipped_manifest();
-    assert!(
-        shipped.contains(SHIPPED_ROCKS),
-        "the shipped rock defaults moved"
-    );
-    shipped.replace(SHIPPED_ROCKS, rocks)
+    let (before, _) = shipped.split_once("rock_designs: Some((").unwrap();
+    format!("{before}{rocks}\n)")
 }
 
 fn shipped_manifest() -> String {
@@ -101,14 +88,11 @@ fn world_errors(app: &bevy::prelude::App) -> Vec<String> {
         .collect()
 }
 
-/// The design each natural kind resolves to.
-fn designs(rocks: &RockDesigns) -> [String; 4] {
-    [KIND_ROCK, KIND_METAL, KIND_ICE, KIND_CARBON].map(|kind| {
-        rocks
-            .design(kind)
-            .expect("every natural kind has a design")
-            .to_string()
-    })
+fn designs(rocks: &RockDesigns) -> Vec<String> {
+    rocks
+        .belt()
+        .map(|(design, _, _)| design.to_string())
+        .collect()
 }
 
 /// Arm the open world from the merged resources and generate the cells
@@ -173,12 +157,9 @@ fn the_shipped_base_names_each_rock_design_and_the_basic_training_start() {
         !generated.is_empty(),
         "the cells round the origin hold rocks"
     );
+    assert_eq!(rocks.stock().0.as_str(), "base/rock");
     for (kind, design) in &generated {
-        assert_eq!(
-            Some(design.as_str()),
-            rocks.design(kind).map(|id| id.as_str()),
-            "a generated {kind} rock is the design the manifest names"
-        );
+        assert_eq!(design, &format!("base/{kind}"));
     }
 }
 
@@ -192,7 +173,7 @@ fn a_mod_may_add_a_same_kind_design_and_cannot_move_the_base_entries() {
         "granite",
         "mod \"granite\"\n\nasteroid granite/granite {\n  kind = rock\n}\n\nasteroid base/metal {\n  kind = metal\n}\n",
         r#"AsteroidPresentation((id: "granite/granite", texture: "dep://base/textures/asteroid.png")),"#,
-        r#", training_scenario: Some("base/open_world"), rock_designs: Some((rock: "granite/granite", metal: "base/metal", ice: "base/ice", carbon: "base/carbon"))"#,
+        r#", training_scenario: Some("base/open_world"), rock_designs: Some((default: "granite/granite", natural: [(design: "granite/granite", weight: 1.0, boost: 0.0, influence: DryMaterial, belt_weight: 1)]))"#,
     );
     write_catalog(root, &["granite"]);
 
@@ -219,35 +200,49 @@ fn a_mod_may_add_a_same_kind_design_and_cannot_move_the_base_entries() {
 }
 
 #[test]
-fn an_override_to_another_kind_refuses_the_rock_defaults() {
-    let tmp = tempfile::tempdir().expect("create temp asset root");
-    let root = tmp.path();
-    link_base(root, None);
-    write_mod(
-        root,
-        "slush",
-        "mod \"slush\"\n\nasteroid base/ice {\n  kind = rock\n}\n",
-        "",
-        "",
-    );
-    write_catalog(root, &["slush"]);
-
-    let app = fixture::load_catalog_and_merge(root, &["base", "slush"]);
-    assert_eq!(
-        world_errors(&app),
-        ["rock_designs names 'base/ice' for kind 'ice', but that asteroid is kind 'rock'"]
-    );
-    assert!(!app.world().contains_resource::<RockDesigns>());
-}
-
-#[test]
-fn a_base_manifest_naming_an_unknown_or_wrong_kind_design_is_refused() {
+fn a_pool_can_select_only_one_custom_design_with_a_cosmetic_preset() {
     let tmp = tempfile::tempdir().expect("create temp asset root");
     let root = tmp.path();
     link_base(
         root,
         Some(base_manifest_with(
-            r#"rock_designs: Some((rock: "base/rock", metal: "base/nope", ice: "base/plain", carbon: "base/carbon")),"#,
+            r#"rock_designs: Some((
+        default: "slush/glass",
+        natural: [(design: "slush/glass", weight: 1.0, boost: 0.0, influence: DryMaterial, belt_weight: 1)],
+    )),"#,
+        )),
+    );
+    write_mod(
+        root,
+        "slush",
+        "asteroid slush/glass { kind = plain }",
+        r#"AsteroidPresentation((id: "slush/glass", texture: "dep://base/textures/asteroid.png")),"#,
+        "",
+    );
+    write_catalog(root, &["slush"]);
+
+    let app = fixture::load_catalog_and_merge(root, &["base", "slush"]);
+    assert!(world_errors(&app).is_empty(), "{:?}", world_errors(&app));
+    let generated = generated_rocks(&app);
+    assert!(!generated.is_empty());
+    assert!(generated
+        .iter()
+        .all(|(look, design)| look == "plain" && design == "slush/glass"));
+    let stock = app.world().resource::<RockDesigns>().stock();
+    assert_eq!(
+        (stock.0.as_str(), stock.1.as_str()),
+        ("slush/glass", "plain")
+    );
+}
+
+#[test]
+fn a_base_manifest_naming_an_unknown_design_is_refused() {
+    let tmp = tempfile::tempdir().expect("create temp asset root");
+    let root = tmp.path();
+    link_base(
+        root,
+        Some(base_manifest_with(
+            r#"rock_designs: Some((default: "base/nope", natural: [(design: "base/plain", weight: 1.0, boost: 0.0, influence: DryMaterial, belt_weight: 1)])),"#,
         )),
     );
     write_catalog(root, &[]);
@@ -255,27 +250,22 @@ fn a_base_manifest_naming_an_unknown_or_wrong_kind_design_is_refused() {
     let app = fixture::load_catalog_and_merge(root, &["base"]);
     assert_eq!(
         world_errors(&app),
-        [
-            "rock_designs names 'base/nope' for kind 'metal', but no .nova asteroid declares it",
-            "rock_designs names 'base/plain' for kind 'ice', but that asteroid is kind 'plain'",
-        ]
+        ["rock_designs names unknown .nova asteroid 'base/nope'"]
     );
     assert!(!app.world().contains_resource::<RockDesigns>());
 }
 
 #[test]
-fn a_base_manifest_missing_a_rock_kind_does_not_load() {
+fn a_base_manifest_missing_a_stock_design_does_not_load() {
     let tmp = tempfile::tempdir().expect("create temp asset root");
     let root = tmp.path();
     link_base(
         root,
-        Some(base_manifest_with(
-            r#"rock_designs: Some((rock: "base/rock", metal: "base/metal", ice: "base/ice")),"#,
-        )),
+        Some(base_manifest_with(r#"rock_designs: Some((natural: [])),"#)),
     );
 
     let failure = fixture::bundle_load_failure(root, "base/base.bundle.ron");
-    assert!(failure.contains("carbon"), "{failure}");
+    assert!(failure.contains("default"), "{failure}");
 }
 
 #[test]

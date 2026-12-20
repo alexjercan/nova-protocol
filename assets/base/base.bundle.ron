@@ -373,14 +373,15 @@
     // The Basic Training start: the training menu entry and the first-launch
     // offer. Honored ONLY from the base bundle, like new_game_scenario.
     training_scenario: Some("base/tutorial"),
-    // The asteroid each natural rock kind is where the game makes a rock with
-    // no authored design: the open-world generator and the editor's stock
-    // rocks. Honored ONLY from the base bundle. A mod changes one by
-    // overriding the named design; it may add more asteroids of any kind.
+    // The base bundle chooses the stock editor design and the ordered natural
+    // pool. Look presets do not identify entries or determine yield.
     rock_designs: Some((
-        rock: "base/rock",
-        metal: "base/metal",
-        ice: "base/ice",
-        carbon: "base/carbon",
+        default: "base/rock",
+        natural: [
+            (design: "base/rock", weight: 0.3, boost: 0.4, influence: DryMaterial, belt_weight: 10),
+            (design: "base/metal", weight: 0.1, boost: 0.5, influence: DryMaterial, belt_weight: 1),
+            (design: "base/ice", weight: 0.05, boost: 0.8, influence: QuietVolatiles, belt_weight: 2),
+            (design: "base/carbon", weight: 0.1, boost: 0.6, influence: VolatileMaterial, belt_weight: 3),
+        ],
     )),
 )

@@ -415,7 +415,7 @@ fn a_project_round_trip_keeps_every_content_kind() {
             kept: Arc::new(
                 nova_lang::prelude::parse_nova(
                     "hull_repair * { item = base/RepairKit health = 12 duration = 1s }
-                     on OnItemUsed { filter item(id = base/RepairKit) repair_section(target = most_damaged, health = 40) }",
+                     world { on OnItemUsed { filter item(id = base/RepairKit) repair_section(target = most_damaged, health = 40) } }",
                 )
                 .expect("the repair rule parses")
                 .decls,
@@ -1253,18 +1253,20 @@ fn mixed_item_use_handlers_keep_order_omissions_and_digest_through_the_editor() 
     let source = r#"
 item item_use/kit { name = "Kit", description = "Repair stock", category = repair, mass_g = 100, target_price_cr = 10 }
 item item_use/patch { name = "Patch", description = "Repair stock", category = repair, mass_g = 100, target_price_cr = 10 }
-on OnItemUsed once item_use/first_patch {
-  filter item(id = item_use/kit)
-  narrative_cue(text = "Patched.")
-}
-on OnItemUsed {
-  filter item(id = item_use/kit)
-  repair_section(target = most_damaged, amount = 40)
-}
-on OnItemUsed {
-  filter item(id = item_use/patch)
-  consume_item(item_use/patch, 1)
-  repair_section(target = most_damaged, health = 12, duration = 2s)
+world {
+  on OnItemUsed once item_use/first_patch {
+    filter item(id = item_use/kit)
+    narrative_cue(text = "Patched.")
+  }
+  on OnItemUsed {
+    filter item(id = item_use/kit)
+    repair_section(target = most_damaged, amount = 40)
+  }
+  on OnItemUsed {
+    filter item(id = item_use/patch)
+    consume_item(item_use/patch, 1)
+    repair_section(target = most_damaged, health = 12, duration = 2s)
+  }
 }
 "#;
     let install = |source: Vec<u8>| {
@@ -1302,7 +1304,10 @@ on OnItemUsed {
             "item_use/patch"
         );
         assert_eq!(
-            nova.item_use(&"item_use/kit".into()).unwrap().duration_secs,
+            nova.rules_for("", true)
+                .item_use(&"item_use/kit".into())
+                .unwrap()
+                .duration_secs,
             1.0
         );
         game.world().resource::<LoadedSectionPacks>().digest

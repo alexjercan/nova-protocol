@@ -114,6 +114,39 @@ fn target_mode_lints_one_mod_in_repo_or_external() {
 }
 
 #[test]
+fn scope_overlap_fails_lint_at_the_local_handler() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().join("scope-overlap");
+    write_mod(
+        &dir,
+        r#"scenario scope_overlap/check {
+  name = "Overlap"
+  description = "Duplicate base repair."
+  role = chapter
+  cubemap = "dep://base/textures/cubemap.png"
+  world = generated(seed = none, bounds = none, extent = unbounded)
+  on OnItemUsed {
+    filter item(id = base/RepairKit)
+    repair_section(target = most_damaged, health = 50, duration = 1s)
+  }
+}
+"#,
+        None,
+    );
+    let issues = nova_authoring::lint_walk::lint_target(&dir);
+    assert!(
+        issues.iter().any(|(bundle, issue)| {
+            bundle == "scope-overlap"
+                && issue.severity == LintSeverity::Error
+                && issue.message.contains("ERR[scope_overlap]")
+                && issue.message.contains("mod.nova:7:3")
+                && issue.message.contains("base/RepairKit")
+        }),
+        "{issues:?}"
+    );
+}
+
+#[test]
 fn an_unknown_hull_repair_item_is_refused_at_the_declaration() {
     let tmp = tempfile::tempdir().expect("tempdir");
     let dir = tmp.path().join("bad-repair");

@@ -289,8 +289,8 @@ pub enum Decl {
     Cargo(CargoDecl),
     /// Asteroid rock gameplay definition.
     Asteroid(AsteroidDecl),
-    /// Global event handler (`on <Event> [once] { ... }`).
-    GlobalEvent(EventHandler),
+    /// Root `world { on <Event> ... }` block, in declaration order.
+    World(Vec<EventHandler>),
     /// World generator profile for civilizations.
     FactionProfile(FactionProfileDecl),
     /// Pure 3D ship blueprint (`name` + `sections`).

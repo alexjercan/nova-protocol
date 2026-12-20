@@ -825,8 +825,12 @@ fn write_decl(out: &mut String, decl: &Decl) {
             let _ = writeln!(out, "  kind = {}", ast.kind);
             out.push_str("}\n");
         }
-        Decl::GlobalEvent(handler) => {
-            write_event_handler(out, handler, "");
+        Decl::World(handlers) => {
+            out.push_str("world {\n");
+            for handler in handlers {
+                write_event_handler(out, handler, "  ");
+            }
+            out.push_str("}\n");
         }
         Decl::FactionProfile(fp) => {
             let _ = writeln!(out, "faction_profile {} {{", fp.id);

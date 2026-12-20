@@ -923,7 +923,7 @@ fn ledger_app(now: f64) -> App {
     let mut app = App::new();
     app.insert_resource(WorldClock { play_seconds: now });
     app.insert_resource(test_items());
-    app.insert_resource(nova_gameplay::test_support::test_asteroid_world());
+    app.insert_resource(nova_gameplay::test_support::test_asteroid_rules());
     app.insert_resource(GameRecipes::new([rounds_recipe()]));
     app.insert_resource(pricing());
     build(&mut app);

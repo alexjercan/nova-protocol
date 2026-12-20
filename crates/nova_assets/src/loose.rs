@@ -24,7 +24,7 @@ use crate::mod_refs::{resolve_serialized_refs, RefScope};
 
 /// Read one `*.nova` file and return the [`ScenarioConfig`]s in it, in file
 /// order. The file holds scenarios only: a design it declared would load in no
-/// catalog.
+/// catalog. A local engine rule also requires a compiled bundle and is refused.
 ///
 /// `self://` references resolve against the nearest ENCLOSING bundle, found by
 /// walking up for a `*.bundle.ron` - the same folder the merge would have
@@ -212,6 +212,31 @@ scenario loose/second {
             "{:?}",
             scenarios[0].cubemap
         );
+    }
+
+    #[test]
+    fn loose_load_refuses_engine_rules_and_authoring_keeps_them_as_source() {
+        let source = r#"
+scenario loose/rule {
+  name = "Rule"
+  description = ""
+  cubemap = "base/textures/cubemap.png"
+  world = void(interface = [])
+  on OnDestroyed {
+    spawn_canister(cargo = entity.cargo)
+  }
+}
+"#;
+        let file = bundle_tree("rule", &[], source);
+        let error = read_loose_scenarios(&file).unwrap_err();
+        assert!(
+            error.contains("engine `on OnDestroyed` at 7:3 requires a compiled bundle"),
+            "{error}"
+        );
+        let parsed = nova_lang::parser::parse_nova(source).unwrap();
+        let lifted = crate::merge::lift::lift_nova_file(&parsed);
+        assert!(lifted.content.is_empty());
+        assert_eq!(lifted.kept, parsed.decls);
     }
 
     #[test]

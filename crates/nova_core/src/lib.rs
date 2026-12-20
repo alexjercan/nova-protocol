@@ -571,6 +571,7 @@ fn boot_into_the_game(
     state: Res<State<GameStates>>,
     mut next: ResMut<NextState<GameStates>>,
     mut scenarios: Option<ResMut<GameScenarios>>,
+    nova: Option<Res<GameNovaWorld>>,
     pick: Option<ResMut<NewGameScenario>>,
     mut handoff: ResMut<BootHandoff>,
     mut exit: MessageWriter<AppExit>,
@@ -585,7 +586,7 @@ fn boot_into_the_game(
     if let Some(startup) = &startup {
         let mut empty = GameScenarios::default();
         let scenarios = scenarios.as_deref_mut().unwrap_or(&mut empty);
-        match resolve_startup_scenario(startup, scenarios) {
+        match resolve_startup_scenario(startup, scenarios, nova.as_deref()) {
             Err(message) => {
                 eprintln!("error: {message}");
                 exit.write(AppExit::error());
@@ -623,15 +624,26 @@ fn boot_into_the_game(
 fn resolve_startup_scenario(
     startup: &StartupScenario,
     scenarios: &mut GameScenarios,
+    nova: Option<&GameNovaWorld>,
 ) -> Result<ScenarioId, String> {
     // The loose-file variant is native-only, so wasm never reads the registry.
     #[cfg(target_arch = "wasm32")]
-    let _ = scenarios;
+    let _ = (scenarios, nova);
     match startup {
         StartupScenario::Id(id) => Ok(id.clone()),
         #[cfg(not(target_arch = "wasm32"))]
         StartupScenario::File { path, id } => {
             let loaded = nova_assets::loose::read_loose_scenarios(path)?;
+            if let Some(nova) = nova {
+                for scenario in &loaded {
+                    if nova.scenario_rules.contains_key(scenario.id.as_str()) {
+                        return Err(format!(
+                            "{}: loose scenario '{}' cannot replace a bundle scenario with local engine rules",
+                            path.display(), scenario.id
+                        ));
+                    }
+                }
+            }
             let first = loaded[0].id.clone();
             for scenario in loaded {
                 scenarios.insert(scenario.id.clone(), scenario);
@@ -1161,6 +1173,49 @@ mod tests {
     };
 
     use super::*;
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn a_loose_scenario_cannot_take_a_bundle_scenarios_local_rules() {
+        let tmp = tempfile::tempdir().unwrap();
+        let path = tmp.path().join("loose.nova");
+        std::fs::write(
+            &path,
+            r#"
+scenario demo/range {
+  name = "Loose"
+  description = ""
+  cubemap = "base/textures/cubemap.png"
+  world = void(interface = [])
+}
+"#,
+        )
+        .unwrap();
+        let startup = StartupScenario::File { path, id: None };
+        let mut nova = nova_gameplay::test_support::test_nova_world();
+        nova.0
+            .scenario_rules
+            .entry(nova_lang::ast::SlashId::new("demo/range"))
+            .or_default()
+            .wreck_drops
+            .insert(None);
+        let mut scenarios = GameScenarios::default();
+        scenarios.insert(
+            "demo/range".into(),
+            ScenarioConfig::new(
+                "demo/range",
+                "Bundled",
+                default(),
+                ScenarioWorldType::void(&[]),
+            ),
+        );
+        let error = resolve_startup_scenario(&startup, &mut scenarios, Some(&nova)).unwrap_err();
+        assert!(
+            error.contains("cannot replace a bundle scenario with local engine rules"),
+            "{error}"
+        );
+        assert_eq!(scenarios["demo/range"].name, "Bundled");
+    }
 
     /// The reproduced tree, laid out by bevy's real taffy against a target this
     /// test owns the size of.

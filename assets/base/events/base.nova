@@ -1,4 +1,6 @@
-on OnDestroyed {
-  filter entity(type = ship)
-  spawn_canister(cargo = entity.cargo)
+world {
+  on OnDestroyed {
+    filter entity(type = ship)
+    spawn_canister(cargo = entity.cargo)
+  }
 }

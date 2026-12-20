@@ -25,8 +25,8 @@ use bevy::{
     prelude::*,
 };
 use nova_gameplay::prelude::{
-    plan_consumable_use, plan_repair_split, ConsumableRefusalType, ConsumableUseFacts,
-    GameNovaWorld, Health, IntegrityDisabledMarker, ItemDesignId, RepairOnUse, SectionMarker,
+    plan_consumable_use, plan_repair_split, ActiveEngineRules, ConsumableRefusalType,
+    ConsumableUseFacts, Health, IntegrityDisabledMarker, ItemDesignId, RepairOnUse, SectionMarker,
     ShipInventory, SpaceshipRootMarker,
 };
 
@@ -161,7 +161,7 @@ impl ConsumableFactsQuery<'_, '_> {
 /// takes, is dropped with a debug line.
 pub fn use_consumables(
     mut requests: MessageReader<ConsumableUseRequest>,
-    consumables: Option<Res<GameNovaWorld>>,
+    consumables: Option<Res<ActiveEngineRules>>,
     mut commands: Commands,
     mut q_hold: Query<&mut ShipInventory, With<SpaceshipRootMarker>>,
     q_facts: ConsumableFactsQuery,
@@ -221,7 +221,7 @@ pub fn use_consumables(
 /// check refuses an unknown one.
 pub fn advance_consumable_effects(
     time: Res<Time>,
-    consumables: Option<Res<GameNovaWorld>>,
+    consumables: Option<Res<ActiveEngineRules>>,
     mut commands: Commands,
     mut q_ship: Query<(Entity, &mut ShipConsumableEffect, Option<&Children>)>,
     mut q_health: Query<(&mut Health, Has<IntegrityDisabledMarker>), With<SectionMarker>>,
@@ -281,7 +281,9 @@ mod tests {
         app.world_mut()
             .resource_mut::<Time<Virtual>>()
             .set_max_delta(Duration::from_secs(60));
-        app.insert_resource(nova_gameplay::test_support::item_use_world(KIT, 80.0, 10.0));
+        app.insert_resource(nova_gameplay::test_support::test_item_use_rules(
+            KIT, 80.0, 10.0,
+        ));
         app.add_message::<ConsumableUseRequest>();
         app.add_message::<ConsumableUsed>();
         app.add_systems(

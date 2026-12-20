@@ -605,7 +605,7 @@ scenario example/prospect {
     )
     narrative_cue(
       speaker = "Berth Control",
-      text = "Dock with the tender, trade and patch up. Then jettison, take the canister back and cut some ore.",
+      text = "Dock with the tender, trade and patch up. Then jettison, take the canister back and cut the rock ahead.",
     )
     variable_set(key = "prospect_done", expression = term(factor(literal(number(0)))))
     objective(id = "prospect_trade", text = "Buy rations from the tender.")
@@ -613,7 +613,7 @@ scenario example/prospect {
     objective(id = "prospect_repair", text = "Repair a section with hull plates.")
     objective(id = "prospect_jettison", text = "Jettison cargo through the intake.")
     objective(id = "prospect_pickup", text = "Take a canister aboard.")
-    objective(id = "prospect_mine", text = "Cut ore from the rock ahead. [V] fires the beam.")
+    objective(id = "prospect_mine", text = "Cut the rock ahead. [V] fires the beam.")
     spawn_scenario_object(
       base = {
         id = "player_spaceship",

@@ -303,15 +303,20 @@ pub(crate) fn rename_asset(world: &mut World, kind: &'static str, id: &str, type
             if file
                 .kept
                 .iter()
-                .any(|decl| crate::project::item_use_decl(decl).is_some_and(|(id, _)| id == from))
+                .flat_map(crate::project::world_handlers)
+                .any(|handler| {
+                    crate::project::item_use_handler(handler).is_some_and(|(id, _)| id == from)
+                })
             {
                 for decl in Arc::make_mut(&mut file.kept) {
-                    if let Decl::GlobalEvent(handler) = decl {
-                        if handler
-                            .item_use_repair()
-                            .is_some_and(|(id, _)| id.as_str() == from)
-                        {
-                            handler.rename_repair_item(SlashId::new(&new));
+                    if let Decl::World(handlers) = decl {
+                        for handler in handlers {
+                            if handler
+                                .item_use_repair()
+                                .is_some_and(|(id, _)| id.as_str() == from)
+                            {
+                                handler.rename_repair_item(SlashId::new(&new));
+                            }
                         }
                     }
                 }

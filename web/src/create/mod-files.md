@@ -81,7 +81,7 @@ The bundle tells the loader which files belong to the mod:
 | `meta.screenshots` | list of paths | `[]` | Mod screenshots relative to this folder. |
 | `new_game_scenario` | `Option` scenario id | `None` | Base-game-only setting. The game warns and ignores it in ordinary mods. |
 | `training_scenario` | `Option` scenario id | `None` | Base-game-only setting: the scenario Basic Training starts. The game warns and ignores it in ordinary mods. |
-| `rock_designs` | `Option` of `(rock, metal, ice, carbon)` asteroid ids | `None` | Base-game-only setting: the asteroid each natural kind is where the game makes a rock with no authored design. The game warns and ignores it in ordinary mods. |
+| `rock_designs` | `Option` of `(default, natural)` | `None` | Base-only selection by asteroid design ID. `default` is the editor's stock asteroid; `natural` is the ordered pool for the generator and editor range belts. See [Base content](../base-content/). |
 
 `resources` lists files, not folders. A `.meta` sidecar next to a listed image
 travels with that image automatically and is not listed separately.
@@ -448,17 +448,26 @@ enough. A mod may replace a research node from a dependency by ID.
 <!-- Format and rules: crates/nova_lang/src/compile.rs
      (`compile_item_use`, `MAX_ITEM_USE_SECS`); base: assets/base/repairs/base.nova. -->
 
-A global `on OnItemUsed` handler makes an item usable from the Inventory
-pane's **Use** button: one use takes one item and starts its effect. There is
-no flight key. The base game makes `base/RepairKit` usable:
+Legacy RON `Consumable` is refused at load and by `content migrate`. Author
+an item and its `.nova` use rule directly.
+
+An engine `OnItemUsed` handler makes an item usable from Inventory in its
+scope. One use takes one item and starts its effect. There is no flight key.
+The base game makes `base/RepairKit` usable in session-seeded worlds:
 
 ```nova
-on OnItemUsed {
-  filter item(id = base/RepairKit)
-  consume_item(base/RepairKit, 1)
-  repair_section(target = most_damaged, health = 80, duration = 10s)
+world {
+  on OnItemUsed {
+    filter item(id = base/RepairKit)
+    consume_item(base/RepairKit, 1)
+    repair_section(target = most_damaged, health = 80, duration = 10s)
+  }
 }
 ```
+
+To make an item usable in a void or fixed-seed mission, author the handler
+inside that scenario. If no rule applies, the item has no Use action. See
+[Handler scope](../scenarios/#handler-scope) for when `world` applies.
 
 `repair_section` heals `health` over `duration` on the game clock, each tick
 to the live, enabled section with the lowest health share. Never a lost
@@ -466,9 +475,10 @@ section. It ends early when nothing is damaged, and the rest is lost.
 If you omit `duration`, the compiler uses one second. A use takes one item
 with or without the explicit `consume_item` action.
 
-A consumable for an item another pack already made usable replaces it whole,
-as the example above does. A mod may make several items repair consumables;
-a ship runs one repair at a time.
+A world consumable from a dependent pack can replace another pack's world
+rule for the same item. Two rules for the same item cannot coexist across
+world and local scopes in a session-seeded scenario. A ship runs one repair
+at a time.
 
 Lint, then load, refuse a pack whose consumable:
 
@@ -607,8 +617,10 @@ A mod made before `.nova` declares its gameplay in RON. Convert it once:
 nix develop --command cargo run content migrate --target path/to/my-mod
 ```
 
-The command writes a `.nova` file for each RON file that holds gameplay,
-keeps the asset items in RON, and updates the manifest's `content`. It
+The command writes a `.nova` file for each RON file that holds supported
+gameplay, keeps asset items in RON, and updates the manifest's `content`.
+A legacy RON `Consumable` stops the command before it writes any files.
+Replace that record with a hand-authored `.nova` handler. The command
 renames ids into your namespace, `<namespace>/<name>`, and updates every
 reference to them. A Mod Editor save keeps each spawn id; its scenario is
 `<namespace>/<slug>` and a design it owns is `<scenario>__<node>`. The

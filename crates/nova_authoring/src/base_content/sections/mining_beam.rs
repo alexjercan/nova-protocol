@@ -135,10 +135,9 @@ pub(super) fn prototypes(meshes: &BaseContentAssets) -> Vec<SectionConfig> {
                               its key: the doors part, the tip runs out, and once \
                               a second the beam cuts the nearest rock straight \
                               ahead of the emitter face within 100 m, with no \
-                              lock needed. A barren rock in front blocks ore \
-                              behind it. The ore it cuts free leaves the rock as \
-                              canisters. Release the key and the tip retracts \
-                              before the doors shut.",
+                              lock needed. A cut can pay no ore. When it pays, \
+                              the ore leaves the rock as canisters. Release the \
+                              key to retract the tip and shut the doors.",
                 health: MINING_BEAM_BASE_HEALTH,
 
                 // Provisional stats: 100 m of reach, one pulse a second, and

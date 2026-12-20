@@ -716,9 +716,9 @@ fn seed_world(catalog: &Catalog, seed: u32) -> Result<SeedWorld, String> {
         .expect("the start station's cell is in the window");
     let station_at = station.position.get();
     let mut rocks: BTreeMap<ItemDesignId, f64> = BTreeMap::new();
-    let nova = base_asteroid_world();
+    let rules = base_asteroid_rules();
     for rock in &home.asteroids {
-        let Some(ore) = nova.asteroid_ore(rock.config.design.as_str()) else {
+        let Some(ore) = rules.asteroid_ore(rock.config.design.as_str()) else {
             continue;
         };
         let off = f64::from((rock.position.get() - station_at).length() - rock.config.radius.get())
@@ -2847,7 +2847,7 @@ fn every_start_role_is_measured_over_the_seed_list() {
 
 /// The base items and asteroids compiled alone: what a generated rock's
 /// `design` mines.
-fn base_asteroid_world() -> nova_gameplay::prelude::GameNovaWorld {
+fn base_asteroid_rules() -> nova_gameplay::prelude::ActiveEngineRules {
     use nova_lang::{
         compile::{compile_world, ModPackage},
         parser::parse_nova,
@@ -2865,5 +2865,5 @@ fn base_asteroid_world() -> nova_gameplay::prelude::GameNovaWorld {
         files,
     }])
     .unwrap_or_else(|errors| panic!("the base asteroids compile: {errors:?}"));
-    nova_gameplay::prelude::GameNovaWorld(world)
+    nova_gameplay::prelude::GameNovaWorld(world).rules_for("base/open_world", true)
 }

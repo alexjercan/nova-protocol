@@ -75,8 +75,11 @@ go to the RON file of the same name: `parts.nova` pairs with
 `parts.content.ron`. A station is saved whole in its spawn, with its hull and
 research, so it writes no design of its own. Other kinds stay RON.
 
-A consumable form edits its `OnItemUsed` handler in place. Saving retains the
-order of global handlers and does not add arguments you left out.
+The consumable form edits its `OnItemUsed` rule inside `world`. Saving
+keeps the order of world handlers and does not add arguments you left out.
+To author a scenario-local engine rule, edit the `.nova` text. The editor
+keeps a scenario with local engine rules as source instead of rewriting it
+from the event graph.
 
 A hull stays as the file wrote it when a ship node cannot hold it all: a stock,
 a section patch, a spawn id of its own, or a design that the editor did not

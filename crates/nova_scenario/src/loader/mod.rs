@@ -99,12 +99,10 @@ pub mod prelude {
 /// Type alias for Scenario ID
 pub type ScenarioId = String;
 
-/// The mod-wide global `on <Event>` handlers the scenario dispatcher runs in
-/// every scenario, beside the scenario's own handlers.
+/// The dispatched `world` handlers that run only in session-seeded scenarios.
 ///
-/// `nova_assets` publishes it with the compiled `.nova` world and removes it
-/// with that world. Each run builds every entry its
-/// [`SpentGlobalHandlers`] does not list.
+/// `nova_assets` publishes these with the compiled `.nova` catalog. Each
+/// session run builds the entries [`SpentGlobalHandlers`] does not list.
 #[derive(Resource, Clone, Debug, Default)]
 pub struct GlobalEventHandlers(pub Vec<GlobalEventHandler>);
 

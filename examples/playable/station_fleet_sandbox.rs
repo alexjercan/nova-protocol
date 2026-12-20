@@ -243,7 +243,7 @@ fn pick_the_miner(world: &mut World, player: Entity) -> Option<Watched> {
         &StationAssignment,
         &Position,
     ), (With<AISpaceshipMarker>, With<ShipInventory>)>();
-    let nova = world.resource::<GameNovaWorld>();
+    let rules = world.get_resource::<ActiveEngineRules>()?;
     let mut miners: Vec<(f32, GeneratedBodyId, Watched)> = q_miners
         .iter(world)
         .filter_map(|(miner, id, assignment, position)| {
@@ -254,7 +254,7 @@ fn pick_the_miner(world: &mut World, player: Entity) -> Option<Watched> {
                 .iter()
                 .find(|(_, station)| *station == assignment.station)?;
             let (rock, _, design) = rocks.iter().find(|(_, rock, _)| rock == site)?;
-            let ore = nova.asteroid_ore(design.as_str())?;
+            let ore = rules.asteroid_ore(design.as_str())?;
             Some((
                 position.0.distance(at),
                 id.clone(),

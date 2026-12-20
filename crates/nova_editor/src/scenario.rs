@@ -1344,12 +1344,7 @@ fn standing_station(
 
 /// One belt as a seeded scatter action.
 fn belt_scatter(belt: &Belt, rocks: &RockDesigns) -> EventActionConfig {
-    let design = |kind: &str| {
-        rocks
-            .design(kind)
-            .expect("RockDesigns names every natural kind")
-            .clone()
-    };
+    let (design, kind) = rocks.stock();
     EventActionConfig::ScatterObjects(ScatterObjectsConfig {
         id_prefix: belt.id_prefix.to_string(),
         count: belt.count,
@@ -1366,11 +1361,11 @@ fn belt_scatter(belt: &Belt, rocks: &RockDesigns) -> EventActionConfig {
                 rotation: Quat::IDENTITY,
             },
             kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
-                design: design(KIND_ROCK),
+                design: design.clone(),
                 // DIRECT paths, not dep://: the editor's world is built at
                 // runtime outside the mod merge, so scheme refs would never
                 // rewrite.
-                kind: KIND_ROCK.into(),
+                kind: kind.clone(),
                 destroy_sound: Some(AssetRef::from(DESTROY_SOUND)),
                 radius: Meters::from_engine(belt.radius.0),
                 initial_velocity: MetersPerSecond3::ZERO,
@@ -1383,16 +1378,7 @@ fn belt_scatter(belt: &Belt, rocks: &RockDesigns) -> EventActionConfig {
             Meters::from_engine(belt.radius.0),
             Meters::from_engine(belt.radius.1),
         )),
-        // Mixed, because the sandbox is where a creator meets the editor and
-        // a range of one grey rock teaches that a rock is one grey thing.
-        // Stone-heavy all the same: this is a shooting range, and the kinds
-        // are here to be noticed, not to be the subject.
-        asteroid_designs: vec![
-            (design(KIND_ROCK), KIND_ROCK.into(), 10),
-            (design(KIND_CARBON), KIND_CARBON.into(), 3),
-            (design(KIND_ICE), KIND_ICE.into(), 2),
-            (design(KIND_METAL), KIND_METAL.into(), 1),
-        ],
+        asteroid_designs: rocks.belt().collect(),
         min_separation: Some(Meters::from_engine(belt.separation)),
     })
 }
@@ -2301,30 +2287,20 @@ mod tests {
                 })
                 .collect()
         }
-        let pairs = [
-            (KIND_ROCK, "granite/granite"),
-            (KIND_METAL, "base/metal"),
-            (KIND_ICE, "base/ice"),
-            (KIND_CARBON, "base/carbon"),
-        ];
-        let rocks = RockDesigns::checked(pairs, |design| {
-            pairs
-                .iter()
-                .find(|(_, id)| *id == design.as_str())
-                .map(|(kind, _)| *kind)
+        let manifest = nova_modding::prelude::parse_manifest(br#"(content: [], rock_designs: Some((
+            default: "granite/only",
+            natural: [(design: "granite/only", weight: 1.0, boost: 0.0, influence: DryMaterial, belt_weight: 1)],
+        )))"#).unwrap();
+        let rocks = RockDesigns::checked(&manifest.rock_designs.unwrap(), |design| {
+            (design.as_str() == "granite/only").then_some(KIND_PLAIN)
         })
-        .expect("four designs of their own kinds");
+        .unwrap();
 
         let belts = belt_designs(&default_script(Some(&rocks)));
-        assert_eq!(belts.len(), BELTS.len());
-        for mix in belts {
-            for (kind, design) in mix {
-                assert_eq!(
-                    Some(design.as_str()),
-                    rocks.design(&kind).map(|id| id.as_str())
-                );
-            }
-        }
+        assert_eq!(
+            belts,
+            vec![vec![("plain".into(), "granite/only".into())]; BELTS.len()]
+        );
         assert!(belt_designs(&default_script(None)).is_empty());
     }
 

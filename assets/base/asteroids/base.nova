@@ -42,22 +42,21 @@ cargo base/carbon_ore {
   ]
 }
 
-on OnAsteroidMined {
-  filter asteroid(id = base/rock)
-  spawn_canister(cargo = base/rock_ore)
-}
-
-on OnAsteroidMined {
-  filter asteroid(id = base/metal)
-  spawn_canister(cargo = base/metal_ore)
-}
-
-on OnAsteroidMined {
-  filter asteroid(id = base/ice)
-  spawn_canister(cargo = base/ice_ore)
-}
-
-on OnAsteroidMined {
-  filter asteroid(id = base/carbon)
-  spawn_canister(cargo = base/carbon_ore)
+world {
+  on OnAsteroidMined {
+    filter asteroid(id = base/rock)
+    spawn_canister(cargo = base/rock_ore)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/metal)
+    spawn_canister(cargo = base/metal_ore)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/ice)
+    spawn_canister(cargo = base/ice_ore)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/carbon)
+    spawn_canister(cargo = base/carbon_ore)
+  }
 }

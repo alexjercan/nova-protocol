@@ -4,10 +4,12 @@ hull_repair * {
   duration = 4s
 }
 
-on OnItemUsed {
-  filter item(id = base/RepairKit)
-  consume_item(base/RepairKit, 1)
-  repair_section(target = most_damaged, health = 80, duration = 10s)
+world {
+  on OnItemUsed {
+    filter item(id = base/RepairKit)
+    consume_item(base/RepairKit, 1)
+    repair_section(target = most_damaged, health = 80, duration = 10s)
+  }
 }
 
 consts refurbishment {

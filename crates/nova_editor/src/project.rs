@@ -359,12 +359,13 @@ impl ProjectData {
             .collect()
     }
 
-    /// Repair handlers are held in place among all other global declarations.
+    /// The repair handlers authored in world blocks.
     pub(crate) fn item_uses(&self) -> impl Iterator<Item = (&str, &EventHandler)> {
         self.files
             .iter()
             .flat_map(|file| file.kept.iter())
-            .filter_map(item_use_decl)
+            .flat_map(world_handlers)
+            .filter_map(item_use_handler)
     }
 
     /// The repair handler opened by its filtered item's ID.
@@ -377,12 +378,20 @@ impl ProjectData {
     /// Replace the selected handler in its current declaration slot.
     pub(crate) fn replace_item_use(&mut self, id: &str, handler: EventHandler) {
         for file in &mut self.files {
-            if let Some((at, before)) = file.kept.iter().enumerate().find_map(|(at, decl)| {
-                let (held, before) = item_use_decl(decl)?;
-                (held == id).then_some((at, before))
-            }) {
+            for (at, decl) in file.kept.iter().enumerate() {
+                let Some((index, (_, before))) = world_handlers(decl)
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(index, handler)| Some((index, item_use_handler(handler)?)))
+                    .find(|(_, (held, _))| *held == id)
+                else {
+                    continue;
+                };
                 if before != &handler {
-                    Arc::make_mut(&mut file.kept)[at] = Decl::GlobalEvent(handler);
+                    let Decl::World(handlers) = &mut Arc::make_mut(&mut file.kept)[at] else {
+                        unreachable!()
+                    };
+                    handlers[index] = handler;
                 }
                 return;
             }
@@ -392,7 +401,7 @@ impl ProjectData {
     /// Append a new form to the mod's first `.nova` file.
     pub(crate) fn add_item_use(&mut self, handler: EventHandler, file: &str) {
         let at = self.file_of_format(file);
-        Arc::make_mut(&mut self.files[at].kept).push(Decl::GlobalEvent(handler));
+        Arc::make_mut(&mut self.files[at].kept).push(Decl::World(vec![handler]));
     }
 
     /// Authored hull repairs stay in the document as declarations, not editable assets.
@@ -483,10 +492,21 @@ impl ProjectData {
                 && file
                     .kept
                     .iter()
-                    .any(|decl| item_use_decl(decl).is_some_and(|(held, _)| held == id))
+                    .flat_map(world_handlers)
+                    .any(|handler| item_use_handler(handler).is_some_and(|(held, _)| held == id))
             {
-                Arc::make_mut(&mut file.kept)
-                    .retain(|decl| !item_use_decl(decl).is_some_and(|(held, _)| held == id));
+                Arc::make_mut(&mut file.kept).retain_mut(|decl| {
+                    let Decl::World(handlers) = decl else {
+                        return true;
+                    };
+                    if handlers.is_empty() {
+                        return true;
+                    }
+                    handlers.retain(|handler| {
+                        !item_use_handler(handler).is_some_and(|(held, _)| held == id)
+                    });
+                    !handlers.is_empty()
+                });
             }
 
             if kind == "hull repair"
@@ -706,11 +726,16 @@ impl ProjectData {
     }
 }
 
-/// A repair form's ID and handler, taken directly from the authored AST.
-pub(crate) fn item_use_decl(decl: &Decl) -> Option<(&str, &EventHandler)> {
-    let Decl::GlobalEvent(handler) = decl else {
-        return None;
-    };
+/// The handlers in a world block. Other declarations are not world rules.
+pub(crate) fn world_handlers(decl: &Decl) -> &[EventHandler] {
+    match decl {
+        Decl::World(handlers) => handlers,
+        _ => &[],
+    }
+}
+
+/// The item and handler identified by an authored repair form.
+pub(crate) fn item_use_handler(handler: &EventHandler) -> Option<(&str, &EventHandler)> {
     let (id, _) = handler.item_use_repair()?;
     Some((id.as_str(), handler))
 }

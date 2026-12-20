@@ -86,8 +86,8 @@ use nova_events::prelude::{
     EventKind, GameEvent, GeneratedBodyId, OnDestroyedEvent, OnNeutralizedEvent,
 };
 use nova_gameplay::prelude::{
-    DerelictShipMarker, GameItems, GameNovaWorld, ItemDesignId, NeutralizedMarker, OwnedShipMarker,
-    OwnedStationMarker, PlayerFleetMarker, PlayerSpaceshipMarker, ShipInventory,
+    ActiveEngineRules, DerelictShipMarker, GameItems, ItemDesignId, NeutralizedMarker,
+    OwnedShipMarker, OwnedStationMarker, PlayerFleetMarker, PlayerSpaceshipMarker, ShipInventory,
     SpaceshipRootMarker, StationAssignment, StationDelivered, StationMarker, WorkerRunType,
 };
 use nova_scenario::prelude::{AsteroidDesignId, AsteroidMarker, MinedIntoHold};
@@ -594,7 +594,7 @@ pub const STOP_PULSES: u64 = 2;
 /// [`stop_supply_cuts`] halts an open one.
 pub fn pulse_allowance_g<'a>(
     items: &GameItems,
-    nova: Option<&GameNovaWorld>,
+    nova: Option<&ActiveEngineRules>,
     sections: Option<&ShipDesignSections>,
     designs: impl IntoIterator<Item = &'a AsteroidDesignId>,
 ) -> Result<u64, &'static str> {
@@ -663,10 +663,9 @@ pub fn pulse_allowance_g<'a>(
         .ok_or("the allowance passes u64")
 }
 
-/// The designs of `rocks` a beam can cut: a rock no engine handler names
-/// refuses every pulse (`MiningRefusalType::Barren`).
-pub(crate) fn cuttable<'a>(
-    nova: Option<&GameNovaWorld>,
+/// The designs of `rocks` that can pay a mining reward.
+pub(crate) fn yielding_designs<'a>(
+    nova: Option<&ActiveEngineRules>,
     rocks: impl IntoIterator<Item = &'a AsteroidDesignId>,
 ) -> BTreeSet<&'a AsteroidDesignId> {
     rocks
@@ -877,7 +876,7 @@ fn count_supply_pickup(
 pub(crate) fn stop_supply_cuts(
     mut commands: Commands,
     items: Res<GameItems>,
-    nova: Option<Res<GameNovaWorld>>,
+    nova: Option<Res<ActiveEngineRules>>,
     book: Option<ResMut<StationSupplyBook>>,
     workers: Query<(
         Entity,
@@ -893,7 +892,7 @@ pub(crate) fn stop_supply_cuts(
         return;
     };
     let nova = nova.as_deref();
-    let designs = cuttable(nova, rocks);
+    let designs = yielding_designs(nova, rocks);
     for (worker, id, assignment, order, hold, sections) in &workers {
         if order.key != mine_key(id) {
             continue;
@@ -1072,7 +1071,7 @@ mod tests {
         ItemDesignId::from(format!("base/{name}").as_str())
     }
 
-    /// Ten kilograms a unit, as `test_asteroid_world` authors every ore.
+    /// Ten kilograms a unit, as `test_asteroid_rules` authors every ore.
     const UNIT_G: u32 = 10_000;
 
     #[derive(Resource, Default)]
@@ -1117,7 +1116,7 @@ mod tests {
             let coord = SectorCoord::new(0, 0, 0);
             let mut app = App::new();
             app.insert_resource(WorldClock::default())
-                .insert_resource(nova_gameplay::test_support::test_asteroid_world())
+                .insert_resource(nova_gameplay::test_support::test_asteroid_rules())
                 .insert_resource(items.clone())
                 .init_resource::<nova_gameplay::prelude::GamePricingConsts>()
                 .init_resource::<nova_gameplay::prelude::GameRecipes>()
@@ -1482,7 +1481,7 @@ mod tests {
     #[test]
     fn the_stop_allowance_is_two_full_pulses_of_every_beam_and_unknown_without_one() {
         let fixture = garsol(Some(100_000));
-        let world = nova_gameplay::test_support::test_asteroid_world();
+        let world = nova_gameplay::test_support::test_asteroid_rules();
         let carbon = AsteroidDesignId::from("base/carbon");
         let allowance = |sections: Option<&ShipDesignSections>, designs: &[&AsteroidDesignId]| {
             pulse_allowance_g(

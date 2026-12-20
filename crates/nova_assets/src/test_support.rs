@@ -395,10 +395,12 @@ cargo base/station_trade {
   ]
 }
 
-on OnItemUsed {
-  filter item(id = base/repair_kit)
-  consume_item(base/repair_kit, 1)
-  repair_section(target = most_damaged, amount = 40)
+world {
+  on OnItemUsed {
+    filter item(id = base/repair_kit)
+    consume_item(base/repair_kit, 1)
+    repair_section(target = most_damaged, amount = 40)
+  }
 }
 "#;
 

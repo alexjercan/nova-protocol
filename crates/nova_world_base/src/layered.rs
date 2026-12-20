@@ -54,13 +54,9 @@ const SECTOR_EDGE_MAX: Meters = Meters(128_000.0);
 /// lattice node or the cell, in a fixed order, so a cell is the same cell in
 /// any visit order.
 ///
-/// No content list from a caller. It draws every natural asteroid kind and
-/// every `PlanetType`, so there is no list a caller could leave empty. Each
-/// drawn rock kind is the `.nova` asteroid the base manifest's
-/// [`RockDesigns`] names for it. The ship parts it pins are the snapshot of
-/// the loaded catalog it was built from, with that catalog's digest; every
-/// ship and station it plans is laid out from them. Generated stock reads
-/// masses from the pinned item catalog.
+/// Asteroids come from the base bundle's ordered [`RockDesigns`] pool. The
+/// engine still selects planet types. Ship parts come from the pinned loaded
+/// catalog snapshot. Generated stock reads masses from the pinned item catalog.
 ///
 /// The extent says which cells it fills: a cell outside describes as empty,
 /// and a cell inside describes as the same cell of the unbounded world.

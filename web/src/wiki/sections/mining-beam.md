@@ -35,20 +35,20 @@ The beam does not aim. It runs straight out of the emitter's face, so the **ship
 <!-- Widget values: crates/nova_authoring/src/base_content/sections/mining_beam.rs:101-103 (reach 100 m, pulse 1 s, carve_radius_cells 1.5); FIELD_CELL_WORLD 0.5 units in crates/nova_scenario/src/objects/asteroid_carve.rs:108 (1.5 cells ~ 7.5 m); CARGO_CANISTER_MAX_MASS_G 1,000 kg in crates/nova_gameplay/src/inventory.rs; MINED_CANISTER_OFFSET 10 m and MINED_CANISTER_SPEED 2 m/s in crates/nova_scenario/src/mining.rs:93,97,895-925; direct nearest-asteroid aim and ore check in MiningRefusalType and aim_beam; a refusal is an info log and the authored refusal_sound at the emitter face in play_mining_pulse_sfx; canisters after the remesh :804-841. -->
 
 <div class="widget" data-widget="mining-beam-checks">
-<p>The emitter ray checks the nearest asteroid it intersects within 100 m, with no travel lock required. A barren asteroid in front of an ore rock refuses the pulse rather than letting the beam pass through it. A refused pulse shows nothing on the HUD. A pulse that passes cuts a sphere about 7.5 m in radius where the beam meets solid material; the first pulse into an untouched rock cuts nothing. Ore leaves only after the rock's remesh lands, as canisters of up to 1,000 kg, each born 10 m off the cut and drifting off it at 2 m/s.</p>
+<p>The emitter cuts the nearest asteroid it meets within 100 m. No travel lock is needed. A cut can produce no ore. When a cut does pay, ore leaves after the rock remeshes, as canisters of up to 1,000 kg, each born 10 m off the cut and drifting at 2 m/s.</p>
 </div>
 
 ## Cutting ore
 
-<!-- Behavior verified against crates/nova_ship/src/sections/mining_section.rs (hold to deploy, doors then tip, tip then doors on release, reverse mid-travel) and crates/nova_scenario/src/mining.rs (nearest intersected asteroid within reach, refusal on barren rock, one refusal_sound per refused pulse at the emitter face, MiningBeamHit drawn only while every check passes, the first pulse into an untouched rock seeds its field and cuts nothing). -->
+<!-- Sources: crates/nova_ship/src/sections/mining_section.rs (deployment) and crates/nova_scenario/src/mining.rs (aim, carving, reward and canisters). -->
 
 1. **Point the emitter at a rock.** The Mining Tug's emitter sits at the tip of its bow boom and looks forward, so put your nose on the rock and close to inside 100 m. A travel lock is optional and does not choose the mining target.
 2. **Hold the beam's key.** The doors part and the tip runs out. Once the tip is out, the beam fires at once and then once a second for as long as you hold the key.
 3. **Let go.** The tip runs in first, then the doors shut. Pressing or letting go halfway reverses from wherever the parts are.
 
-The emitter ray takes the nearest asteroid it meets within 100 m of its face, then checks that the rock holds ore. A missed ray or barren rock draws no beam and cuts nothing; it plays one refusal sound at the emitter, once a pulse while you hold the key. So **no beam and a refusal sound mean a check is failing** - the nose may be off the rock, the rock too far, or the nearest rock barren. Other bodies do not block this asteroid-only ray.
+The emitter ray stops at the nearest asteroid it meets within 100 m of its face, even if the rock pays no ore. If it misses, it draws no beam and plays one refusal sound per pulse. Check your aim and range. Other bodies do not block this asteroid-only ray.
 
-A pulse that passes draws the beam to the hit, flares it, throws sparks and plays a pulse sound at the rock. The first pulse into a rock nobody has cut yet only readies it and takes nothing; the cut starts with the next pulse. A pulse into a crater an earlier pulse or a weapon already emptied finds nothing to cut and frees no ore, so walk the beam onto fresh rock.
+A hit draws the beam, throws sparks and plays a pulse sound at the rock. The first pulse into an untouched rock only prepares it. Later pulses cut where the beam finds solid material. Visible cuts without canisters can mean the rock pays no ore.
 
 <figure class="figure">
     <!-- Capture: assets/loops/loop-section-mining-beam.webm (producer: screenshot_mining_beam) -->
@@ -71,11 +71,11 @@ A pulse that passes draws the beam to the hit, flares it, throws sparks and play
 
 ## Where the ore goes
 
-<!-- Ore by asteroid: the base `on OnAsteroidMined` handlers in assets/base/asteroids/base.nova (builder crates/nova_authoring/src/base_content/asteroids.rs); their one-ore table rolls once per field corner cut (crates/nova_scenario/src/mining.rs `carve`), paid once the rock's remesh lands; canisters of at most CARGO_CANISTER_MAX_MASS_G 1,000 kg (crates/nova_gameplay/src/inventory.rs), born MINED_CANISTER_OFFSET 1 unit (10 m) off the last cut along its outward normal and drifting at MINED_CANISTER_SPEED 0.2 units/s (2 m/s) plus the rock's own motion there. Ore mass 10 kg each: mass_g in crates/nova_authoring/src/base_content/items.rs `item_catalog`. Open-world rock kinds: ROCK_KINDS in crates/nova_world_base/src/clusters.rs. -->
+<!-- Ore by asteroid: the base `on OnAsteroidMined` handlers in assets/base/asteroids/base.nova (builder crates/nova_authoring/src/base_content/asteroids.rs); their one-ore table rolls once per field corner cut (crates/nova_scenario/src/mining.rs `carve`), paid once the rock's remesh lands; canisters of at most CARGO_CANISTER_MAX_MASS_G 1,000 kg (crates/nova_gameplay/src/inventory.rs), born MINED_CANISTER_OFFSET 1 unit (10 m) off the last cut along its outward normal and drifting at MINED_CANISTER_SPEED 0.2 units/s (2 m/s) plus the rock's own motion there. Ore mass 10 kg each: mass_g in crates/nova_authoring/src/base_content/items.rs `item_catalog`. Open-world asteroid pool: rock_designs.natural in assets/base/base.bundle.ron. -->
 
-What a rock is made of decides the ore. Every ore weighs 10 kg, so one canister carries up to 100.
+In Open World, the asteroid design decides which ore a cut pays. A mission can have its own rewards or no rewards at all. The Chapter One mining tug still cuts rocks, but does not produce ore canisters. Every base ore weighs 10 kg, so one canister carries up to 100.
 
-| Rock kind | Ore |
+| Base asteroid design | Ore |
 | --- | --- |
 | rock | Stone ore |
 | metal | Iron ore |

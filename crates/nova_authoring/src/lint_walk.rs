@@ -961,17 +961,14 @@ fn lint_bundle<'a>(
             }
         }
     }
-    // The base rock defaults resolve against the compiled asteroids each
-    // bundle sees, so a mod's override of a named design is checked with the
-    // mod: an override to another kind breaks every generated world.
-    // A bundle whose world did not compile sees no asteroid; its compile
-    // errors already stand.
+    // Check the base pool and stock design against each bundle's compiled
+    // asteroid catalog. A failed compile already has diagnostics.
     let base_rocks = bundles_by_id
         .get(BASE_MOD_ID)
         .and_then(|base| base.manifest.rock_designs.as_ref())
         .filter(|_| !bundle.asteroids.is_empty());
     if let Some(ids) = base_rocks {
-        if let Err(faults) = bundle.asteroids.rock_designs(ids.pairs()) {
+        if let Err(faults) = bundle.asteroids.rock_designs(ids) {
             for message in faults {
                 issues.push((
                     bundle.id.clone(),
@@ -2128,9 +2125,11 @@ mod tests {
     #[test]
     fn nova_consumable_and_diagnostics_point_to_the_handler_file() {
         let item = r#"item demo/kit { name = "Kit", description = "Repair kit", category = material, mass_g = 100, target_price_cr = 10 }"#;
-        let handler = r#"on OnItemUsed {
-  filter item(id = demo/kit)
-  repair_section(target = most_damaged, amount = 40)
+        let handler = r#"world {
+  on OnItemUsed {
+    filter item(id = demo/kit)
+    repair_section(target = most_damaged, amount = 40)
+  }
 }"#;
         let (_dir, bundle) = nova_bundle(
             "demo",
@@ -2147,11 +2146,11 @@ mod tests {
         for (invalid, diagnostic) in [
             (
                 handler.replace("demo/kit", "demo/missing"),
-                "1:1: ERR[unknown_item]",
+                "2:3: ERR[unknown_item]",
             ),
             (
                 format!("{handler}\n{handler}"),
-                "5:1: ERR[duplicate_item_use]: the consumable 'demo/kit' is defined more than once",
+                "8:3: ERR[duplicate_item_use]: the consumable 'demo/kit' is defined more than once",
             ),
         ] {
             let (_dir, bundle) = nova_bundle(
@@ -3483,11 +3482,8 @@ recipe works/plate { inputs { ore/raw = 2 }, outputs { item works/plate = 1 }, d
         }
     }
 
-    /// The base rock defaults are checked against what each bundle compiles:
-    /// a second design of a kind is clean, and an override of a named design
-    /// to another kind is an error on the overriding mod.
     #[test]
-    fn a_mod_override_of_a_base_rock_default_to_another_kind_is_a_lint_error() {
+    fn lint_checks_rock_selection_ids_not_look_presets() {
         let declared = |extra: &[(&str, &str)]| {
             KnownAsteroidDesigns::new(
                 [
@@ -3502,12 +3498,9 @@ recipe works/plate { inputs { ore/raw = 2 }, outputs { item works/plate = 1 }, d
             )
         };
         let mut base = walked("base", &[], &[], vec![]);
-        base.manifest.rock_designs = Some(nova_modding::prelude::RockDesignIds {
-            rock: "base/rock".into(),
-            metal: "base/metal".into(),
-            ice: "base/ice".into(),
-            carbon: "base/carbon".into(),
-        });
+        let manifest: BundleManifest =
+            ron::from_str(include_str!("../../../assets/base/base.bundle.ron")).unwrap();
+        base.manifest.rock_designs = manifest.rock_designs;
         base.asteroids = declared(&[]);
         let mut granite = walked("granite", &["base"], &[], vec![]);
         granite.asteroids = declared(&[("granite/granite", "rock")]);
@@ -3523,11 +3516,16 @@ recipe works/plate { inputs { ore/raw = 2 }, outputs { item works/plate = 1 }, d
             count_containing(&messages(&all[1], &all), "rock_designs"),
             0
         );
-        let msgs = messages(&all[2], &all);
+        assert_eq!(
+            count_containing(&messages(&all[2], &all), "rock_designs"),
+            0
+        );
+        let mut all = all;
+        all[0].manifest.rock_designs.as_mut().unwrap().default = "base/missing".into();
+        let msgs = messages(&all[0], &all);
         assert!(
-            msgs.iter().any(|m| m.contains(
-                "base rock_designs names 'base/ice' for kind 'ice', but that asteroid is kind 'rock'"
-            )),
+            msgs.iter()
+                .any(|m| m.contains("rock_designs names unknown .nova asteroid 'base/missing'")),
             "{msgs:?}"
         );
     }

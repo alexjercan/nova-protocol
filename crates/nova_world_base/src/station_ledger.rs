@@ -2333,7 +2333,7 @@ fn release_worker(
 /// round its station, so neither needs more than the station.
 #[derive(SystemParam)]
 pub struct StationSites<'w, 's> {
-    nova: Option<Res<'w, nova_gameplay::prelude::GameNovaWorld>>,
+    nova: Option<Res<'w, nova_gameplay::prelude::ActiveEngineRules>>,
     stations:
         Query<'w, 's, (&'static GeneratedBodyId, &'static GlobalTransform), With<StationMarker>>,
     rocks: Query<

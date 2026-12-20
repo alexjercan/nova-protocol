@@ -98,9 +98,9 @@ use nova_gameplay::prelude::{
     ShipInventoryStock, StationAssignment, StationWorkerType, TraderMarket, WorkerRunType,
 };
 use nova_scenario::prelude::{
-    asteroid_seed_from_id, station_orbit_velocity, AsteroidConfig, AsteroidDesignId, PlanetConfig,
-    PlanetType, RockDesigns, ShipLook, SpaceshipConfig, SpaceshipController, StationConfig,
-    StationDesign, StationDesignSource, ASTEROID_GEOMETRIC_FACTOR_MAX, ASTEROID_TEXTURE_PATH,
+    asteroid_seed_from_id, station_orbit_velocity, AsteroidConfig, PlanetConfig, PlanetType,
+    RockDesigns, ShipLook, SpaceshipConfig, SpaceshipController, StationConfig, StationDesign,
+    StationDesignSource, ASTEROID_GEOMETRIC_FACTOR_MAX, ASTEROID_TEXTURE_PATH,
 };
 use nova_world::prelude::*;
 
@@ -331,17 +331,6 @@ const BACKGROUND_SPREAD: (Meters, Meters) = (Meters(1_000.0), Meters(3_000.0));
 /// position at a few hundred kilometres.
 const ROUNDING_SLACK: Meters = Meters(1.0);
 
-/// The `.nova` asteroid a generated rock of `kind` is. The generator draws
-/// only [`RockDesigns::KINDS`], so any other kind is a generator bug.
-fn rock_design(rocks: &RockDesigns, kind: &str) -> AsteroidDesignId {
-    rocks
-        .design(kind)
-        .unwrap_or_else(|| {
-            panic!("the generator drew rock kind '{kind}' outside RockDesigns::KINDS")
-        })
-        .clone()
-}
-
 /// The fewest and most worlds a cluster of `cluster_type` draws.
 const fn world_band(cluster_type: ClusterType) -> (usize, usize) {
     match cluster_type {
@@ -513,7 +502,8 @@ pub(crate) fn validate_cluster_geometry(geometry: WorldGeometry) -> Result<(), S
 enum ClusterBody {
     Rock {
         radius: Meters,
-        kind: &'static str,
+        environment: Environment,
+        draw: f32,
     },
     Planetoid(PlanetConfig),
     /// A hull as its cluster plans it: where it stands and its draws, not
@@ -1099,28 +1089,40 @@ impl SectorPlan {
             let id = planned.id.clone();
             let position = planned.position;
             match &planned.body {
-                ClusterBody::Rock { radius, kind } => manifest.asteroids.push(SectorAsteroid {
-                    config: AsteroidConfig {
-                        design: rock_design(rocks, kind),
-                        radius: *radius,
-                        initial_velocity: generated_initial_velocity(
-                            &planned.id.to_string(),
-                            position,
-                            Meters(radius.get() * ASTEROID_GEOMETRIC_FACTOR_MAX),
-                            self.coord,
-                            self.edge,
-                            &wells,
-                            &settings,
-                        )?,
-                        texture: AssetRef::Path(ASTEROID_TEXTURE_PATH.to_string()),
-                        kind: (*kind).into(),
-                        destroy_sound: None,
-                        lock_signature: None,
-                        seed: Some(asteroid_seed_from_id(&id.to_string())),
-                    },
-                    id,
-                    position,
-                }),
+                ClusterBody::Rock {
+                    radius,
+                    environment,
+                    draw,
+                } => {
+                    let (design, kind) = rocks.natural(
+                        *draw,
+                        environment.material_density,
+                        environment.volatiles,
+                        environment.human_activity,
+                    );
+                    manifest.asteroids.push(SectorAsteroid {
+                        config: AsteroidConfig {
+                            design: design.clone(),
+                            radius: *radius,
+                            initial_velocity: generated_initial_velocity(
+                                &planned.id.to_string(),
+                                position,
+                                Meters(radius.get() * ASTEROID_GEOMETRIC_FACTOR_MAX),
+                                self.coord,
+                                self.edge,
+                                &wells,
+                                &settings,
+                            )?,
+                            texture: AssetRef::Path(ASTEROID_TEXTURE_PATH.to_string()),
+                            kind: kind.clone(),
+                            destroy_sound: None,
+                            lock_signature: None,
+                            seed: Some(asteroid_seed_from_id(&id.to_string())),
+                        },
+                        id,
+                        position,
+                    });
+                }
                 ClusterBody::Planetoid(config) => {
                     let BodySource::Parent(node, index) = planned.source else {
                         panic!(
@@ -1313,27 +1315,6 @@ pub(crate) fn pick<T: Copy>(choices: &[(T, f32)], draw: f32) -> T {
     choices[choices.len() - 1].0
 }
 
-/// A rock's kind: dry dense material is rock and metal, volatile material is
-/// ice, and where volatiles meet dense material it is carbon.
-fn rock_kind(environment: Environment, draw: f32) -> &'static str {
-    let Environment {
-        material_density: m,
-        volatiles: v,
-        human_activity: h,
-    } = environment;
-    let [rock, metal, ice, carbon] = RockDesigns::KINDS;
-    pick(
-        &[
-            (rock, 0.3 + 0.4 * m * (1.0 - v)),
-            (metal, 0.1 + 0.5 * m * (1.0 - v)),
-            // Traffic has already taken the ice.
-            (ice, 0.05 + 0.8 * v * (1.0 - h)),
-            (carbon, 0.1 + 0.6 * v * m),
-        ],
-        draw,
-    )
-}
-
 /// A planetoid's type: dry dense space makes barren and molten worlds,
 /// volatile space ice worlds, and volatiles with material or with traffic the
 /// hazy and living ones.
@@ -1372,7 +1353,8 @@ fn across(band: (Meters, Meters), draw: f32) -> Meters {
 fn rock(environment: Environment, stream: &mut SeedStream) -> ClusterBody {
     ClusterBody::Rock {
         radius: across(ROCK_RADIUS, stream.unit().powi(ROCK_RADIUS_SKEW)),
-        kind: rock_kind(environment, stream.unit()),
+        environment,
+        draw: stream.unit(),
     }
 }
 
@@ -2584,7 +2566,6 @@ mod tests {
     use std::collections::{BTreeMap, BTreeSet};
 
     use nova_gameplay::prelude::GravityWell;
-    use nova_scenario::prelude::KIND_ROCK;
 
     use super::*;
     use crate::NovaLayeredWorld;
@@ -3072,7 +3053,12 @@ mod tests {
             source,
             body: ClusterBody::Rock {
                 radius: Meters(40.0),
-                kind: KIND_ROCK,
+                environment: Environment {
+                    material_density: 0.0,
+                    volatiles: 0.0,
+                    human_activity: 0.0,
+                },
+                draw: 0.0,
             },
             position: Meters3::new(0.0, 0.0, z),
             escorts: Vec::new(),

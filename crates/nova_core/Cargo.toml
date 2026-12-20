@@ -60,6 +60,8 @@ nova_world = { path = "../nova_world" }
 bevy_rand = { version = "0.16.0", default-features = false, features = ["wyrand"] }
 # A scratch worlds/settings/training root, via NOVA_CONFIG_ROOT.
 tempfile = "3"
+# The scenario rule key for the loose-file launch fixture.
+nova_lang = { path = "../nova_lang" }
 # Reads the case-two save file directly to count its transients.
 ron = { version = "0.12" }
 # The save continuity test reads each ship's physics pose.

@@ -140,16 +140,16 @@ impl KnownAsteroidDesigns {
         self.entries.is_empty()
     }
 
-    /// The manifest's `(kind, design)` defaults checked against these
-    /// asteroids; see [`RockDesigns::checked`].
+    /// The manifest's asteroid pool and default checked against these designs.
     ///
     /// # Errors
     ///
     /// Every fault [`RockDesigns::checked`] reports.
-    pub fn rock_designs(&self, pairs: [(&str, &str); 4]) -> Result<RockDesigns, Vec<String>> {
-        RockDesigns::checked(pairs, |design| {
-            self.kind(design).map(AsteroidKindId::as_str)
-        })
+    pub fn rock_designs(
+        &self,
+        ids: &nova_mod_format::RockDesignIds,
+    ) -> Result<RockDesigns, Vec<String>> {
+        RockDesigns::checked(ids, |design| self.kind(design).map(AsteroidKindId::as_str))
     }
 }
 

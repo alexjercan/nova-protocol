@@ -97,7 +97,7 @@ fn drop_wreck_cargo(
     q_frames: Query<&GlobalTransform>,
     items: Option<Res<GameItems>>,
     assembly: (Option<Res<GameRecipes>>, Option<Res<GameSalvageConsts>>),
-    nova: Option<Res<GameNovaWorld>>,
+    nova: Option<Res<ActiveEngineRules>>,
 ) {
     let entity = add.entity;
     let Ok((frame, child_of, build, hold, storage, id, station)) = q_dying.get(entity) else {
@@ -175,9 +175,9 @@ fn drop_wreck_cargo(
         return;
     };
     if !station
-        && nova
+        && !nova
             .as_deref()
-            .is_some_and(|world| !world.ejects_ship_cargo_on_destroy(id.map(|id| id.0.as_str())))
+            .is_some_and(|rules| rules.ejects_ship_cargo_on_destroy(id.map(|id| id.0.as_str())))
     {
         return;
     }

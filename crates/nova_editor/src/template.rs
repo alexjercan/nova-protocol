@@ -211,10 +211,7 @@ fn arena_planetoid() -> ScenarioObjectConfig {
 
 /// One ring as a seeded scatter action.
 fn ring_scatter(ring: &Ring, rocks: &RockDesigns) -> EventActionConfig {
-    let rock = rocks
-        .design(KIND_ROCK)
-        .expect("RockDesigns names every natural kind")
-        .clone();
+    let (design, kind) = rocks.stock();
     EventActionConfig::ScatterObjects(ScatterObjectsConfig {
         id_prefix: ring.id_prefix.to_string(),
         count: ring.count,
@@ -234,8 +231,8 @@ fn ring_scatter(ring: &Ring, rocks: &RockDesigns) -> EventActionConfig {
                 rotation: Quat::IDENTITY,
             },
             kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
-                design: rock.clone(),
-                kind: KIND_ROCK.into(),
+                design: design.clone(),
+                kind: kind.clone(),
                 destroy_sound: Some(AssetRef::from(DESTROY_SOUND)),
                 radius: ring.radius.0,
                 initial_velocity: MetersPerSecond3::ZERO,
@@ -247,7 +244,7 @@ fn ring_scatter(ring: &Ring, rocks: &RockDesigns) -> EventActionConfig {
         asteroid_radius: Some(ring.radius),
         // One kind, unlike the range's mixed belts: this is a backdrop, and a
         // ring of four materials at four kilometers reads as noise.
-        asteroid_designs: vec![(rock, KIND_ROCK.into(), 1)],
+        asteroid_designs: vec![(design.clone(), kind.clone(), 1)],
         min_separation: Some(ring.separation),
     })
 }

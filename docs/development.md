@@ -546,7 +546,7 @@ cargo run -- --scenario nope               # refuses, and lists every id
 
 `content` (`nova_authoring::cli::main`, `crates/nova_authoring/src/cli.rs`; a
 subcommand of the game binary, not a separate bin) authors and validates the
-game's content. Two subcommands, run from the repo root:
+game's content. Run these commands from the repo root:
 
 ```sh
 cargo run content gen                                   # regenerate the base *.nova and *.content.ron
@@ -560,7 +560,12 @@ cargo run content lint --target <mod> --report r.md     # + write a per-mod repo
   (presentations and other assets). Both are GENERATED from Rust builders
   (`nova_authoring::generation`, backed by private `base_content`) - edit the
   builder and regenerate, never hand-edit them, or the `content_ron_parity`
-  test goes red.
+  test goes red. The base manifest is authored directly: its `rock_designs`
+  selects `.nova` asteroid design IDs, not surface presets. The merge pins the
+  ordered selection in the content digest.
+- `migrate` converts supported legacy gameplay files. A RON `Consumable`
+  refuses the conversion without writing files. Author its replacement
+  `OnItemUsed` rule in `.nova`.
 - `lint` runs EVERY content check in one pass (the `audit` subcommand was folded
   in here - balance is a kind of lint):
   - the identifier + geometry + resource checks the load/publish gates cannot

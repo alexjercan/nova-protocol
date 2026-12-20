@@ -26,8 +26,9 @@ nova_events = { path = "../nova_events" }
 # sector choice comes from, the player ship marker the world streams around,
 # and the default `GravitySettings` a planetoid's mass is derived under.
 nova_gameplay = { path = "../nova_gameplay" }
-# Authored reward fixtures for callers of the test-support feature.
+# Authored reward and selection fixtures for callers of test-support.
 nova_lang = { path = "../nova_lang", optional = true }
+nova_mod_format = { path = "../nova_mod_format", optional = true }
 # The planet and asteroid tables the generator draws from, and the live
 # scenario whose role arms the world.
 nova_scenario = { path = "../nova_scenario" }
@@ -73,6 +74,7 @@ windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Storage
 [dev-dependencies]
 nova_assets = { path = "../nova_assets", features = ["test-support"] }
 nova_lang = { path = "../nova_lang" }
+nova_mod_format = { path = "../nova_mod_format" }
 # Scratch worlds roots for the save tests.
 tempfile = "3"
 # `test_items`, the fixture item catalog the generator's tests and fixtures
@@ -90,6 +92,6 @@ workspace = true
 [features]
 # `test_support`: an armed open world whose saves run the production save
 # path, for the menu's leave tests. Dev-dependencies only.
-test-support = ["nova_gameplay/test-support", "dep:nova_lang"]
+test-support = ["nova_gameplay/test-support", "dep:nova_lang", "dep:nova_mod_format"]
 # Debug-build extras, fanned out so the whole tree resolves ONE bevy variant.
 debug = ["bevy/track_location", "nova_world/debug", "nova_scenario/debug"]

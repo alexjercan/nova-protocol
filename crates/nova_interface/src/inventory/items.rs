@@ -779,7 +779,7 @@ pub(crate) fn update_inventory_view(
         Option<Res<CivilizationRelations>>,
         Option<Res<WorldClock>>,
         Option<Res<GameStyles>>,
-        Option<Res<GameNovaWorld>>,
+        Option<Res<ActiveEngineRules>>,
         Option<Res<GameRecipes>>,
     ),
     q_style: Query<&ShipStyle>,
@@ -1155,7 +1155,7 @@ fn detail_view(
     row: &RowView,
     place: String,
     runtime: &InventoryRuntime,
-    consumables: Option<&GameNovaWorld>,
+    consumables: Option<&ActiveEngineRules>,
 ) -> ItemDetailView {
     let mut presentation = row.card.clone();
     presentation.item.place = place;

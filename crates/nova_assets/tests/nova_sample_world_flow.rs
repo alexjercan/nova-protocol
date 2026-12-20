@@ -35,9 +35,11 @@ cargo base/ore_drop {
   items = [{ item = base/iron_ore, qty = 4 }]
 }
 
-on OnAsteroidMined {
-  filter asteroid(id = base/iron_rock)
-  spawn_canister(cargo = base/ore_drop)
+world {
+  on OnAsteroidMined {
+    filter asteroid(id = base/iron_rock)
+    spawn_canister(cargo = base/ore_drop)
+  }
 }
 
 job base/ore_delivery {
@@ -331,7 +333,8 @@ fn a_pure_nova_world_supplies_live_player_flow_planners() {
         "a profile's station role style dresses its generated stations"
     );
 
-    let tables = nova.asteroid_mined_tables("base/iron_rock").unwrap();
+    let rules = nova.rules_for("", true);
+    let tables = rules.asteroid_mined_tables("base/iron_rock").unwrap();
     assert_eq!(
         tables
             .iter()
@@ -339,7 +342,7 @@ fn a_pure_nova_world_supplies_live_player_flow_planners() {
             .collect::<Vec<_>>(),
         ["base/ore_drop"]
     );
-    assert!(nova.asteroid_mined_tables("base/other_rock").is_none());
+    assert!(rules.asteroid_mined_tables("base/other_rock").is_none());
 
     let recipes = world.resource::<GameRecipes>();
     let research = world.resource::<GameResearchTree>();
@@ -429,7 +432,7 @@ fn a_pure_nova_world_supplies_live_player_flow_planners() {
         "round trip sold for {sell} after buying for {buy}"
     );
 
-    assert!(nova.item_use(&ore.id).is_none());
+    assert!(nova.rules_for("", true).item_use(&ore.id).is_none());
     let hold = ShipInventory::new(
         items,
         capacity,

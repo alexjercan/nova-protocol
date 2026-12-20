@@ -137,6 +137,9 @@ A section's parts are what a rebuild or an add spends, and what a strip gives ba
 
 ## Consumables
 
+These repair kit instructions apply in Open World. Other scenarios need their own
+item-use rule to offer **Use**.
+
 <!-- Numbers: assets/base/repairs/base.nova (repair_section health 80
      duration 10s) and assets/base/items/base.nova (RepairKit
      20 kg Repair 120/90). Refusals: crates/nova_gameplay/src/consumable.rs

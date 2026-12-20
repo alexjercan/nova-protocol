@@ -88,11 +88,11 @@ always FEELS one it is near. A body that must last the whole scenario is a
 
 | field | type | default | meaning |
 |---|---|---|---|
-| `design` | string | required | the `.nova` asteroid this rock is, such as `"base/rock"`. Its global `OnAsteroidMined` handlers pay a cut (see [asteroid drops](../cargo/#asteroid-drops)) and match `filter asteroid(id = ..)`. A design that no `.nova` file declares is a `content lint` error and refuses the start |
+| `design` | string | required | the `.nova` asteroid this rock is, such as `"base/rock"`. Applicable `OnAsteroidMined` rules pay for a cut, and `filter asteroid(id = ..)` matches this design. See [asteroid drops](../cargo/#asteroid-drops). A design that no `.nova` file declares is a `content lint` error and refuses the start |
 | `radius` | number | required | nominal radius in meters, and the rock's DURABILITY - see below. The true mesh extent reaches up to 6x this (matters for [`min_separation`](../actions/#scatterobjects)) |
 | `initial_velocity` | 3-tuple | required | explicit initial motion in meters per second, `(x, y, z)`. `(0.0, 0.0, 0.0)` is an authored stationary start, not immunity to gravity - a rock with no velocity inside a well's reach falls in like anything else |
 | `texture` | asset ref | required | `dep://base/textures/asteroid.png` selects the stock look. Other keys keep their authored image; `"plain"` always samples the image. |
-| `kind` | string | required | the rock's KIND: `"rock"`, `"metal"`, `"ice"`, `"carbon"` or `"plain"`. It decides how the rock LOOKS - see [below](#what-a-rock-is-made-of). It must be the kind its `design` declares. There is no default and no fallback |
+| `kind` | string | required | surface look preset: `"rock"`, `"metal"`, `"ice"`, `"carbon"` or `"plain"`. It must match the preset on `design`. There is no default. It does not change mining behavior |
 | `destroy_sound` | `Option` asset ref | `None` | played on destruction (`"dep://base/sounds/destroy_rock.wav"`); omitted = silent |
 | `lock_signature` | `Option` number | `None` | radar signature override, meters, finite and above zero (any other value is a `content lint` error and refuses the load); `None` = 100 m plus half the rock's TRUE geometric radius (the meshed extent, not the nominal `radius` above), so a pebble is a close-range contact and a belt body a landmark. Lock range is thirty times the signature. Separately, and whatever the signature says, EVERY asteroid blocks radar: nothing behind it can be locked or detected while it is on the line - see [line of sight](#radar-line-of-sight) |
 | `seed` | `Option` number | `None` | silhouette seed. `Some` pins the generated shape (and the derived geometric extent) across runs; `None` derives one from the object's own `id`, so a rock differs from its neighbours but keeps its shape on every load. [`ScatterObjects`](../actions/#scatterobjects) fills it deterministically from its own seed |
@@ -111,17 +111,16 @@ spawn_scenario_object(
 ```
 
 The base game declares `base/rock`, `base/metal`, `base/ice` and
-`base/carbon`, each paying one ore of its kind per cut corner, and the barren
-`base/plain`. The first four are the base manifest's `rock_designs`: the rocks
-the open world generates and the editor places (see
-[Base content](../base-content/)).
+`base/carbon`, each paying one ore per cut corner, and `base/plain`, which
+carves but has no reward rule. The base manifest authors the natural pool and
+editor default by design ID; neither uses the look preset as a gameplay type
+(see [Base content](../base-content/)).
 
 ### What a rock is made of
 
-`kind` is the rock's KIND, and it is REQUIRED. It answers one question: how the
-body is SHADED. It does NOT decide what the rock sounds like when something
-hits it - every asteroid is stone to the engine's impact voice, whatever it is
-made of, and only the damage type changes the bang.
+`kind` selects the surface shading. It does not set ore or impact audio.
+The design ID selects the reward rule. All asteroids use the same impact
+surface.
 
 | kind | reads as |
 |---|---|

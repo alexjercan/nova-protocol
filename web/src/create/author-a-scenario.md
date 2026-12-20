@@ -103,6 +103,9 @@ flowchart TD
 
 ## 4. Events, filters, and actions
 
+Write the handlers in this walkthrough inside the `scenario` block. `world`
+blocks are for session-seeded generated worlds, not mission setup.
+
 A handler has three parts:
 
 - The event says when to check, such as `OnStart` or `OnDestroyed`.

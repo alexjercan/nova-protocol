@@ -193,13 +193,18 @@ New Game is base-owned: `new_game_scenario: Some("base/open_world")` in
 declaring it is warned and ignored. Basic Training is base-owned the same way:
 `training_scenario: Some("base/tutorial")`.
 
-The rock defaults are base-owned too. `rock_designs` names one asteroid for
-each natural kind, `base/rock`, `base/metal`, `base/ice` and `base/carbon`.
-The open-world generator and the editor's stock rocks use them. Each id must
-be a `.nova` asteroid of its kind, or the load refuses the defaults and no
-generated world starts. A mod changes a default by overriding the named
-asteroid with the same kind. A mod may add other asteroids of any kind; they
-appear only where content names them.
+Asteroid selection is base-owned too. `rock_designs.default` names the editor's
+stock asteroid. `rock_designs.natural` is an ordered list of entries, each with a
+`design` ID, positive `weight`, nonnegative `boost`, `influence`, and
+`belt_weight`. Open World picks from the list with weight `weight + boost * a * b`.
+`DryMaterial` uses material density and one minus volatiles; `QuietVolatiles`
+uses volatiles and one minus human activity; `VolatileMaterial` uses volatiles
+and material density. Editor range belts use `belt_weight` instead.
+
+Each ID must resolve to a compiled `.nova` asteroid. Look presets do not limit
+pool membership, and more than one design may use the same preset. A mod can
+add designs for explicit spawns or override a selected dependency design under
+the usual namespace rules. An ordinary mod's own selection block is ignored.
 
 ## UI theme ids
 

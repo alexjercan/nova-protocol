@@ -179,6 +179,17 @@ pub const MAX_ITEM_USE_SECS: f32 = 60.0;
 /// Effective item-use rules, in item ID order. Derived from the ordered handlers.
 pub type ItemUseRules = BTreeMap<SlashId, RepairOnUse>;
 
+/// Engine rules for a world block set or a single scenario.
+#[derive(Clone, Debug, Default)]
+pub struct EngineRules {
+    /// Effective repair per usable item.
+    pub item_uses: ItemUseRules,
+    /// Mining rules in declaration order. `None` matches every asteroid design.
+    pub asteroid_drops: Vec<(Option<SlashId>, Vec<CargoDecl>)>,
+    /// Destroyed ship selectors. `None` matches every destroyed ship.
+    pub wreck_drops: BTreeSet<Option<String>>,
+}
+
 /// Fully validated, merged `.nova` world with all derived indexes precomputed.
 #[derive(Clone, Debug)]
 pub struct CompiledWorld {
@@ -231,14 +242,31 @@ pub struct CompiledWorld {
     pub research_advancement: BTreeMap<SlashId, f64>,
     /// Resolved equilibrium anchor price of every item (explicit `target_price_cr` or unambiguous single-recipe derivation).
     pub anchor_prices: BTreeMap<SlashId, u64>,
-    /// Repairs that make their items usable from Inventory.
-    pub item_uses: ItemUseRules,
+    /// Engine rules from `world` blocks, never inherited by a fixed-seed or void run.
+    pub world_rules: EngineRules,
+    /// Engine rules authored inside each scenario, before adding any world rules.
+    pub scenario_rules: BTreeMap<SlashId, EngineRules>,
 }
 
 impl CompiledWorld {
     /// Source of a surviving named declaration, keyed by its `.nova` kind and ID.
     pub fn named_source(&self, kind: &'static str, id: &str) -> &DeclarationSource {
         &self.named_sources[&(kind, id.to_owned())]
+    }
+
+    /// Selects the engine rules for a run. The compiler has refused any overlap.
+    pub fn engine_rules(&self, scenario_id: &str, needs_session: bool) -> EngineRules {
+        let mut rules = if needs_session {
+            self.world_rules.clone()
+        } else {
+            EngineRules::default()
+        };
+        if let Some(local) = self.scenario_rules.get(scenario_id) {
+            rules.item_uses.extend(local.item_uses.clone());
+            rules.asteroid_drops.extend(local.asteroid_drops.clone());
+            rules.wreck_drops.extend(local.wreck_drops.clone());
+        }
+        rules
     }
 
     /// Source of the global handler at this index in [`Self::global_events`].
@@ -527,28 +555,32 @@ pub fn compile_world(packages: &[ModPackage]) -> Result<CompiledWorld, Vec<Compi
                             asteroids.insert(d.id.clone(), d.clone());
                         }
                     }
-                    Decl::GlobalEvent(h) => {
-                        if let Some(id) = &h.once {
-                            let start = errors.len();
-                            let owned = own_namespace(&pkg.id);
-                            if id.namespace() != owned || id.split().is_none() {
-                                errors.push(CompileError::new(
+                    Decl::World(handlers) => {
+                        for h in handlers {
+                            if let Some(id) = &h.once {
+                                let start = errors.len();
+                                let owned = own_namespace(&pkg.id);
+                                if id.namespace() != owned || id.split().is_none() {
+                                    errors.push(CompileError::new(
                                     "global_once_id_namespace",
                                     format!(
                                         "global `on {}` names `once {id}`; a global handler id is `{owned}/<name>` in its mod's namespace",
                                         h.event
                                     ),
                                 ));
-                            } else if !global_once_ids.insert(id.clone()) {
-                                errors.push(CompileError::new(
-                                    "duplicate_handler_id",
-                                    format!("global `once` handler id `{id}` is declared twice"),
-                                ));
+                                } else if !global_once_ids.insert(id.clone()) {
+                                    errors.push(CompileError::new(
+                                        "duplicate_handler_id",
+                                        format!(
+                                            "global `once` handler id `{id}` is declared twice"
+                                        ),
+                                    ));
+                                }
+                                locate_errors(&mut errors[start..], &source(h.span));
                             }
-                            locate_errors(&mut errors[start..], &source(h.span));
+                            global_events.push(h.clone());
+                            global_event_sources.push(source(h.span));
                         }
-                        global_events.push(h.clone());
-                        global_event_sources.push(source(h.span));
                     }
                     Decl::FactionProfile(d) => {
                         if register_id(
@@ -1367,12 +1399,10 @@ pub fn compile_world(packages: &[ModPackage]) -> Result<CompiledWorld, Vec<Compi
         locate_errors(&mut errors[start..], source("research", node.id.as_str()));
     }
 
-    // ---- 13. Refuse Global Handlers the Runtime Does Not Run; Derive Usable Items ----
-    // Only engine forms make an item usable or a rock yield: a dispatched
-    // handler runs after a use or a pulse the engine forms committed.
-    let mut item_uses = ItemUseRules::new();
+    // The engine commits a use or drop before the scenario dispatcher sees the event.
+    let mut world_rules = EngineRules::default();
+    let mut world_selectors = Vec::new();
     let mut seen_item_uses = BTreeSet::new();
-    let mut mined = MinedAsteroids::default();
     // A handler refused on its own gets no reachability refusal on top.
     let mut refused = BTreeSet::new();
     for (index, (handler, location)) in global_events.iter().zip(&global_event_sources).enumerate()
@@ -1382,7 +1412,7 @@ pub fn compile_world(packages: &[ModPackage]) -> Result<CompiledWorld, Vec<Compi
         if engine && handler.event == "OnItemUsed" {
             match compile_item_use(handler, |item| items.contains_key(item)) {
                 Ok((item, repair)) if seen_item_uses.insert((&location.package, item)) => {
-                    item_uses.insert(item.clone(), repair);
+                    world_rules.item_uses.insert(item.clone(), repair);
                 }
                 Ok((item, _)) => errors.push(CompileError::new(
                     "duplicate_item_use",
@@ -1397,17 +1427,13 @@ pub fn compile_world(packages: &[ModPackage]) -> Result<CompiledWorld, Vec<Compi
                 &asteroids,
                 &cargo_tables,
             ));
-            if errors.len() == start && engine && handler.event == "OnAsteroidMined" {
-                match engine_filter_id(handler, "asteroid") {
-                    Some(asteroid) => {
-                        mined.ids.insert(asteroid.clone());
-                    }
-                    None => mined.any = true,
-                }
-            }
         }
         if errors.len() != start {
             refused.insert(index);
+        } else if engine {
+            let selector = EngineSelector::of(handler);
+            record_drop(&mut world_rules, &selector, handler, &cargo_tables);
+            world_selectors.push((selector, location));
         }
         locate_errors(&mut errors[start..], location);
     }
@@ -1421,13 +1447,8 @@ pub fn compile_world(packages: &[ModPackage]) -> Result<CompiledWorld, Vec<Compi
         let start = errors.len();
         let reached = match handler.event.as_str() {
             "OnItemUsed" => engine_filter_id(handler, "item")
-                .filter(|item| !item_uses.contains_key(*item))
+                .filter(|item| !world_rules.item_uses.contains_key(*item))
                 .map(|item| format!("no engine `OnItemUsed` handler makes `{item}` usable")),
-            "OnAsteroidMined" => engine_filter_id(handler, "asteroid")
-                .filter(|asteroid| !mined.any && !mined.ids.contains(*asteroid))
-                .map(|asteroid| {
-                    format!("no engine `OnAsteroidMined` handler drops cargo for `{asteroid}`")
-                }),
             _ => None,
         };
         if let Some(why) = reached {
@@ -1440,6 +1461,110 @@ pub fn compile_world(packages: &[ModPackage]) -> Result<CompiledWorld, Vec<Compi
             ));
         }
         locate_errors(&mut errors[start..], location);
+    }
+
+    let mut scenario_rules = BTreeMap::new();
+    for scenario in scenarios.values() {
+        let origin = source("scenario", scenario.id.as_str());
+        let location = |handler: &EventHandler| DeclarationSource {
+            span: handler.span,
+            ..origin.clone()
+        };
+        let needs_session = scenario.world.name == "generated"
+            && scenario
+                .world
+                .arg("seed", 0)
+                .is_none_or(|value| matches!(value, CallArgValue::Ident(word) if word == "none"));
+        let mut rules = EngineRules::default();
+        for handler in &scenario.handlers {
+            if !is_scenario_engine_handler(handler) {
+                continue;
+            }
+            let start = errors.len();
+            if handler.event == "OnItemUsed" {
+                match compile_item_use(handler, |item| items.contains_key(item)) {
+                    Ok((item, repair)) if !rules.item_uses.contains_key(item) => {
+                        rules.item_uses.insert(item.clone(), repair);
+                    }
+                    Ok((item, _)) => errors.push(CompileError::new(
+                        "duplicate_item_use",
+                        format!(
+                            "the consumable '{item}' is defined more than once in '{}'",
+                            scenario.id
+                        ),
+                    )),
+                    Err(faults) => errors.extend(faults),
+                }
+            } else {
+                errors.extend(global_handler_errors(
+                    handler,
+                    &items,
+                    &asteroids,
+                    &cargo_tables,
+                ));
+            }
+            if errors.len() == start {
+                let selector = EngineSelector::of(handler);
+                if let Some((_, world)) = needs_session
+                    .then(|| {
+                        world_selectors
+                            .iter()
+                            .find(|(other, _)| selector.overlaps(other))
+                    })
+                    .flatten()
+                {
+                    errors.push(CompileError::new(
+                        "scope_overlap",
+                        format!("scenario '{}' engine `on {}` for {} overlaps a `world` handler in package '{}' file #{} at {}",
+                            scenario.id, handler.event, selector.target(), world.package, world.file + 1, world.span),
+                    ));
+                }
+                record_drop(&mut rules, &selector, handler, &cargo_tables);
+            }
+            locate_errors(&mut errors[start..], &location(handler));
+        }
+        for handler in &scenario.handlers {
+            if is_scenario_engine_handler(handler) {
+                continue;
+            }
+            let start = errors.len();
+            if handler.event == "OnItemUsed" {
+                if let Some(item) = engine_filter_id(handler, "item") {
+                    if !items.contains_key(item) {
+                        errors.push(CompileError::new(
+                            "unknown_item",
+                            format!("unknown item `{item}`"),
+                        ));
+                    } else if !rules.item_uses.contains_key(item)
+                        && !(needs_session && world_rules.item_uses.contains_key(item))
+                    {
+                        errors.push(CompileError::new(
+                            "unreachable_handler",
+                            format!(
+                                "no applicable engine `OnItemUsed` handler makes `{item}` usable"
+                            ),
+                        ));
+                    }
+                }
+            }
+            if matches!(handler.event.as_str(), "OnMined" | "OnAsteroidMined") {
+                if let Some(asteroid) = engine_filter_id(handler, "asteroid") {
+                    if !asteroids.contains_key(asteroid) {
+                        errors.push(CompileError::new(
+                            "unknown_asteroid",
+                            format!("unknown asteroid `{asteroid}`"),
+                        ));
+                    }
+                }
+            }
+            locate_errors(&mut errors[start..], &location(handler));
+        }
+        if !rules.item_uses.is_empty()
+            || !rules.asteroid_drops.is_empty()
+            || !rules.wreck_drops.is_empty()
+        {
+            scenario_rules.insert(scenario.id.clone(), rules);
+        }
     }
 
     if !errors.is_empty() {
@@ -1472,20 +1597,90 @@ pub fn compile_world(packages: &[ModPackage]) -> Result<CompiledWorld, Vec<Compi
         scenarios,
         research_advancement,
         anchor_prices,
-        item_uses,
+        world_rules,
+        scenario_rules,
     })
 }
 
-/// The asteroids the engine `OnAsteroidMined` forms make yield: any rock, or
-/// the named designs.
-#[derive(Default)]
-struct MinedAsteroids {
-    any: bool,
-    ids: BTreeSet<SlashId>,
+#[derive(PartialEq, Eq)]
+enum EngineSelector<'a> {
+    Item(&'a SlashId),
+    Asteroid(Option<&'a SlashId>),
+    Ship(Option<&'a str>),
+    NoShip,
 }
 
-/// The `id` of `handler`'s `<name>(id = ...)` filter, the one filter an
-/// `OnItemUsed` or `OnAsteroidMined` handler may carry.
+impl<'a> EngineSelector<'a> {
+    fn of(handler: &'a EventHandler) -> Self {
+        match handler.event.as_str() {
+            "OnItemUsed" => Self::Item(engine_filter_id(handler, "item").expect("validated item")),
+            "OnAsteroidMined" => Self::Asteroid(engine_filter_id(handler, "asteroid")),
+            "OnDestroyed" => {
+                let mut ids = handler
+                    .filters
+                    .iter()
+                    .flat_map(|filter| &filter.args)
+                    .filter_map(|arg| match (arg.name.as_deref(), &arg.value) {
+                        (Some("id"), CallArgValue::Str(id)) => Some(id.as_str()),
+                        _ => None,
+                    });
+                let first = ids.next();
+                if ids.any(|id| Some(id) != first) {
+                    Self::NoShip
+                } else {
+                    Self::Ship(first)
+                }
+            }
+            _ => unreachable!("not an engine event"),
+        }
+    }
+
+    fn overlaps(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Item(a), Self::Item(b)) => a == b,
+            (Self::Asteroid(a), Self::Asteroid(b)) => a.is_none() || b.is_none() || a == b,
+            (Self::Ship(a), Self::Ship(b)) => a.is_none() || b.is_none() || a == b,
+            _ => false,
+        }
+    }
+
+    fn target(&self) -> &str {
+        match self {
+            Self::Item(id) | Self::Asteroid(Some(id)) => id.as_str(),
+            Self::Asteroid(None) => "every asteroid",
+            Self::Ship(Some(id)) => id,
+            Self::Ship(None) => "every ship",
+            Self::NoShip => "no ships",
+        }
+    }
+}
+
+fn record_drop(
+    rules: &mut EngineRules,
+    selector: &EngineSelector<'_>,
+    handler: &EventHandler,
+    cargo_tables: &BTreeMap<SlashId, CargoDecl>,
+) {
+    match selector {
+        EngineSelector::Asteroid(id) => rules.asteroid_drops.push((
+            id.map(Clone::clone),
+            handler
+                .actions
+                .iter()
+                .map(|action| match action.arg("cargo", 0) {
+                    Some(CallArgValue::SlashId(table)) => cargo_tables[table].clone(),
+                    _ => unreachable!("validated mining cargo table"),
+                })
+                .collect(),
+        )),
+        EngineSelector::Ship(id) => {
+            rules.wreck_drops.insert(id.map(str::to_owned));
+        }
+        EngineSelector::Item(_) | EngineSelector::NoShip => {}
+    }
+}
+
+/// The `id` of the item or asteroid filter the handler may carry.
 fn engine_filter_id<'a>(handler: &'a EventHandler, name: &str) -> Option<&'a SlashId> {
     handler
         .filters
@@ -1509,8 +1704,8 @@ pub const GLOBAL_HANDLER_EVENTS: [&str; 5] = [
 ];
 
 /// The actions a dispatched global handler may run. `nova_assets` lowers them
-/// with the scenario lowering and the scenario dispatcher runs them in every
-/// scenario. Spawns are not here: a handler that fires twice would spawn the
+/// with the scenario lowering and dispatches them in session-seeded scenarios.
+/// Spawns are not here: a handler that fires twice would spawn the
 /// same scenario id twice, and a spawned hold is seeded by its scenario id.
 const GLOBAL_DISPATCH_ACTIONS: [&str; 7] = [
     "narrative_cue",
@@ -1531,7 +1726,7 @@ pub enum GlobalHandlerRunnerType {
     /// An engine system runs the compiled repair, mining drop or wreck drop.
     Engine,
     /// `nova_assets` lowers the handler into a scenario event handler, and the
-    /// scenario dispatcher runs it in every scenario.
+    /// scenario dispatcher runs it in each session-seeded scenario.
     Dispatcher,
 }
 
@@ -1554,6 +1749,19 @@ pub fn global_handler_runner(handler: &EventHandler) -> GlobalHandlerRunnerType 
         "OnDestroyed" if has("spawn_canister") => GlobalHandlerRunnerType::Engine,
         _ => GlobalHandlerRunnerType::Dispatcher,
     }
+}
+
+/// Whether an engine action claims this scenario handler. Local dispatch has
+/// more actions than world dispatch, so an unfamiliar action is not an engine rule.
+pub fn is_scenario_engine_handler(handler: &EventHandler) -> bool {
+    handler
+        .actions
+        .iter()
+        .any(|action| match handler.event.as_str() {
+            "OnItemUsed" => matches!(action.name.as_str(), "repair_section" | "consume_item"),
+            "OnAsteroidMined" | "OnDestroyed" => action.name == "spawn_canister",
+            _ => false,
+        })
 }
 
 /// Compile an engine item-use handler with the same checks as package linking.

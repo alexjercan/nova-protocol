@@ -111,19 +111,11 @@ impl FixtureCargo {
 
 /// The rock defaults of the generated-world fixture, under the base ids.
 pub fn fixture_rocks() -> RockDesigns {
-    let pairs = [
-        ("rock", "base/rock"),
-        ("metal", "base/metal"),
-        ("ice", "base/ice"),
-        ("carbon", "base/carbon"),
-    ];
-    RockDesigns::checked(pairs, |design| {
-        pairs
-            .iter()
-            .find(|(_, id)| *id == design.as_str())
-            .map(|(kind, _)| *kind)
-    })
-    .expect("each fixture design names its own kind")
+    let manifest: nova_mod_format::BundleManifest =
+        ron::from_str(include_str!("../../../assets/base/base.bundle.ron")).unwrap();
+    fixture_asteroids()
+        .rock_designs(&manifest.rock_designs.unwrap())
+        .expect("the fixture has every shipped natural design")
 }
 
 /// The `.nova` asteroids behind [`fixture_rocks`]: each base rock design

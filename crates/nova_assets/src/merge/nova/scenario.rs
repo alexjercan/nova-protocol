@@ -4,7 +4,10 @@ use ast::CallArgValue::{
     self, Bool, Call, DurationSecs, Float, Ident, Int, SlashId, Str, Vec3 as Vector,
 };
 use nova_events::prelude::SPACESHIP_TYPE_NAME;
-use nova_lang::value::{from_value, StructSurface, Surface, VariantSurface};
+use nova_lang::{
+    compile::is_scenario_engine_handler,
+    value::{from_value, StructSurface, Surface, VariantSurface},
+};
 use nova_scenario::variables::{
     VariableConditionNode, VariableExpressionNode, VariableFactorNode, VariableLiteral,
     VariableTermNode,
@@ -29,6 +32,7 @@ pub(super) fn events(
 ) -> Result<Vec<ScenarioEventConfig>, String> {
     decl.handlers
         .iter()
+        .filter(|handler| !is_scenario_engine_handler(handler))
         .map(|handler| lower(designs, Some(decl), handler))
         .collect()
 }
@@ -115,12 +119,9 @@ fn lower(
     scenario: Option<&ast::ScenarioDecl>,
     handler: &ast::EventHandler,
 ) -> Result<ScenarioEventConfig, String> {
-    let global = scenario.is_none();
     let name = match handler.event.as_str() {
         "OnTimer" => EventConfig::OnTimerEnd,
-        // v5 names the global mining event `OnAsteroidMined`; it runs on the
-        // scenario `OnMined` the pulse fires.
-        "OnAsteroidMined" if global => EventConfig::OnMined,
+        "OnAsteroidMined" => EventConfig::OnMined,
         event => EventConfig::ALL
             .into_iter()
             .find(|name| name.name() == event)
@@ -134,7 +135,7 @@ fn lower(
         filters: handler
             .filters
             .iter()
-            .map(|call| filter(name, global, call))
+            .map(|call| filter(name, call))
             .collect::<Result<_, _>>()?,
         actions: handler
             .actions
@@ -144,14 +145,10 @@ fn lower(
     })
 }
 
-fn filter(
-    event: EventConfig,
-    global: bool,
-    call: &ast::CallExpr,
-) -> Result<EventFilterConfig, String> {
+fn filter(event: EventConfig, call: &ast::CallExpr) -> Result<EventFilterConfig, String> {
     match call.name.as_str() {
-        "item" if global && event == EventConfig::OnItemUsed => payload_filter(call, "item"),
-        "asteroid" if global && event == EventConfig::OnMined => payload_filter(call, "asteroid"),
+        "item" if event == EventConfig::OnItemUsed => payload_filter(call, "item"),
+        "asteroid" if event == EventConfig::OnMined => payload_filter(call, "asteroid"),
         "id" => {
             let args = Args::new(call, &["id"])?;
             Ok(EventFilterConfig::Entity(EntityFilterConfig {

@@ -255,7 +255,7 @@ scenario_events! {
     OnShipOrderFailed => OnShipOrderFailedEvent { label: "On Ship Order Failed", category: Ships },
     /// A mining pulse carved ore off an asteroid (`id` = the asteroid, other
     /// = the mining ship; `item`, `count` = the ore and the units). One event
-    /// per pulse that flips at least one corner; a barren rock fires nothing.
+    /// per pulse that flips at least one corner, even without a reward rule.
     /// A `.nova` rock has no `item` and names its `asteroid` key.
     OnMined => OnMinedEvent { label: "On Mined", category: Trade },
     /// A cargo intake took a canister into a hold (`id` = the ship; `canister`,

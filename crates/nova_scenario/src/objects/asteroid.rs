@@ -14,6 +14,7 @@ use noise::{Fbm, MultiFractal, NoiseFn, Perlin};
 use nova_events::prelude::*;
 use nova_gameplay::prelude::*;
 use nova_hud::prelude::*;
+use nova_mod_format::{RockDesignIds, RockInfluenceType};
 use nova_ship::prelude::*;
 
 use super::{
@@ -23,9 +24,7 @@ use super::{
         AsteroidFieldSeeding, AsteroidFieldSnapshot, AsteroidRemesh, LandedSurface, PendingRemesh,
         CARVE_DUE_FRAMES,
     },
-    asteroid_kind::prelude::{
-        AsteroidKind, AsteroidKindId, ASTEROID_KINDS, KIND_CARBON, KIND_ICE, KIND_METAL, KIND_ROCK,
-    },
+    asteroid_kind::prelude::{AsteroidKind, AsteroidKindId, ASTEROID_KINDS},
     asteroid_surface::{
         asteroid_surface_material,
         prelude::{asteroid_painted, AsteroidSurfaceMaterial},
@@ -75,19 +74,9 @@ pub struct AsteroidConfig {
     /// kinds. `plain` and custom image keys sample the resolved image.
     #[reflect(ignore)]
     pub texture: AssetRef<Image>,
-    /// What this rock IS - one open id, snapshotted into [`AsteroidKind`] on
-    /// the asteroid parent.
-    ///
-    /// Selects surface shading. It equals the kind of [`Self::design`]; the
-    /// yield comes from the design. Impact audio is independent: all asteroid
-    /// kinds use [`ImpactSurface::Rock`].
-    ///
-    /// REQUIRED, and checked. The base kinds are [`ASTEROID_KINDS`]: `rock`,
-    /// `metal`, `ice`, `carbon` and the `plain` control. There is no default
-    /// and no fallback - a rock that does not say what it is fails to
-    /// deserialize, and one that names a kind nobody ships is a lint error and
-    /// a loud refusal at spawn. A body this big in the frame does not get to
-    /// be a shrug.
+    /// Required surface look preset, snapshotted into [`AsteroidKind`]. Must
+    /// match [`Self::design`]. The preset selects rendering, not yield or
+    /// generation; every asteroid uses [`ImpactSurface::Rock`].
     pub kind: AsteroidKindId,
     /// The sound this rock's destruction plays. Authorable asset ref;
     /// AUTHORED-OR-SILENT, snapshotted into [`DestroySound`] on the same
@@ -545,77 +534,137 @@ impl From<&str> for AsteroidDesignId {
     }
 }
 
-/// The `.nova` asteroid each natural rock kind is where the game makes a rock
-/// with no authored design: the open-world generator and the editor's stock
-/// rocks. The bundle merge writes it from the base manifest's `rock_designs`
-/// only after every id names a compiled asteroid of its kind. It is absent
-/// when base declares none or a check fails; a generated world then refuses
-/// to arm, and the editor places no stock rock.
-#[derive(Resource, Clone, Debug, PartialEq, Eq)]
+/// The base bundle's resolved asteroid selection. A generated world cannot
+/// arm without it, and the editor places no stock rock without it.
+#[derive(Resource, Clone, Debug, PartialEq)]
 pub struct RockDesigns {
-    rock: AsteroidDesignId,
-    metal: AsteroidDesignId,
-    ice: AsteroidDesignId,
-    carbon: AsteroidDesignId,
+    stock: (AsteroidDesignId, AsteroidKindId),
+    natural: Vec<NaturalRockDesign>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+struct NaturalRockDesign {
+    design: AsteroidDesignId,
+    kind: AsteroidKindId,
+    weight: f32,
+    boost: f32,
+    influence: RockInfluenceType,
+    belt_weight: u32,
 }
 
 impl RockDesigns {
-    /// The four natural rock kinds, in the order the manifest lists them.
-    pub const KINDS: [&'static str; 4] = [KIND_ROCK, KIND_METAL, KIND_ICE, KIND_CARBON];
-
-    /// Check each `(kind, design)` pair against the compiled asteroids `kind_of`
-    /// knows, in [`Self::KINDS`] order.
+    /// Resolve every design against the compiled asteroid catalog. The look
+    /// comes from the design; it does not constrain the selection pool.
     ///
     /// # Errors
-    ///
-    /// One message per pair out of order, per design no `.nova` asteroid
-    /// declares, and per design whose kind is not the kind it stands for.
+    /// Returns faults for unknown ids, empty pools, or invalid weights.
     pub fn checked<'a>(
-        pairs: [(&str, &str); 4],
+        ids: &RockDesignIds,
         kind_of: impl Fn(&AsteroidDesignId) -> Option<&'a str>,
     ) -> Result<Self, Vec<String>> {
         let mut faults = Vec::new();
-        let designs = pairs.map(|(_, design)| AsteroidDesignId::from(design));
-        for (((kind, design), expected), id) in pairs.iter().zip(Self::KINDS).zip(&designs) {
-            if *kind != expected {
+        let mut resolve = |id: &str| {
+            let design = AsteroidDesignId::from(id);
+            let kind = kind_of(&design).map(AsteroidKindId::from);
+            if kind.is_none() {
+                faults.push(format!("rock_designs names unknown .nova asteroid '{id}'"));
+            }
+            kind.map(|kind| (design, kind))
+        };
+        let stock = resolve(&ids.default);
+        let natural = ids
+            .natural
+            .iter()
+            .filter_map(|entry| {
+                let (design, kind) = resolve(&entry.design)?;
+                Some(NaturalRockDesign {
+                    design,
+                    kind,
+                    weight: entry.weight,
+                    boost: entry.boost,
+                    influence: entry.influence,
+                    belt_weight: entry.belt_weight,
+                })
+            })
+            .collect();
+        if ids.natural.is_empty() {
+            faults.push("rock_designs.natural must not be empty".into());
+        }
+        let mut max_total = 0.0;
+        for entry in &ids.natural {
+            if !entry.weight.is_finite()
+                || entry.weight <= 0.0
+                || !entry.boost.is_finite()
+                || entry.boost < 0.0
+            {
                 faults.push(format!(
-                    "rock_designs lists kind '{kind}' where '{expected}' belongs"
+                    "rock_designs entry '{}' needs finite weight > 0 and boost >= 0",
+                    entry.design
                 ));
             }
-            match kind_of(id) {
-                None => faults.push(format!(
-                    "rock_designs names '{design}' for kind '{kind}', but no .nova asteroid \
-                     declares it"
-                )),
-                Some(found) if found != *kind => faults.push(format!(
-                    "rock_designs names '{design}' for kind '{kind}', but that asteroid is \
-                     kind '{found}'"
-                )),
-                Some(_) => {}
-            }
+            max_total += entry.weight + entry.boost;
+        }
+        if !max_total.is_finite() {
+            faults.push("rock_designs.natural has a non-finite total weight".into());
+        }
+        if !ids.natural.is_empty() && ids.natural.iter().all(|entry| entry.belt_weight == 0) {
+            faults.push("rock_designs.natural needs at least one positive belt_weight".into());
         }
         if !faults.is_empty() {
             return Err(faults);
         }
-        let [rock, metal, ice, carbon] = designs;
         Ok(Self {
-            rock,
-            metal,
-            ice,
-            carbon,
+            stock: stock.expect("the stock design passed validation"),
+            natural,
         })
     }
 
-    /// The design of a `kind` rock, or `None` for a kind that is not one of
-    /// [`Self::KINDS`].
-    pub fn design(&self, kind: &str) -> Option<&AsteroidDesignId> {
-        match kind {
-            KIND_ROCK => Some(&self.rock),
-            KIND_METAL => Some(&self.metal),
-            KIND_ICE => Some(&self.ice),
-            KIND_CARBON => Some(&self.carbon),
-            _ => None,
+    /// The editor's stock asteroid design and resolved look.
+    pub fn stock(&self) -> &(AsteroidDesignId, AsteroidKindId) {
+        &self.stock
+    }
+
+    /// The editor's range belt design mix, in authoring order.
+    pub fn belt(&self) -> impl Iterator<Item = (AsteroidDesignId, AsteroidKindId, u32)> + '_ {
+        self.natural
+            .iter()
+            .filter(|entry| entry.belt_weight > 0)
+            .map(|entry| (entry.design.clone(), entry.kind.clone(), entry.belt_weight))
+    }
+
+    /// Apply a seeded draw in `[0, 1)` to the authored pool. Environmental
+    /// inputs are normalized. Multiply the boost first to preserve the seeded
+    /// weight arithmetic of the shipped pool.
+    pub fn natural(
+        &self,
+        draw: f32,
+        material: f32,
+        volatiles: f32,
+        activity: f32,
+    ) -> (&AsteroidDesignId, &AsteroidKindId) {
+        let weight = |entry: &NaturalRockDesign| {
+            entry.weight
+                + match entry.influence {
+                    RockInfluenceType::DryMaterial => entry.boost * material * (1.0 - volatiles),
+                    RockInfluenceType::QuietVolatiles => entry.boost * volatiles * (1.0 - activity),
+                    RockInfluenceType::VolatileMaterial => entry.boost * volatiles * material,
+                }
+        };
+        let total: f32 = self.natural.iter().map(weight).sum();
+        let mut target = draw * total;
+        for entry in &self.natural {
+            let weight = weight(entry);
+            if target < weight {
+                return (&entry.design, &entry.kind);
+            }
+            target -= weight;
         }
+        // A draw just below one can round past the last running total.
+        let entry = self
+            .natural
+            .last()
+            .expect("the natural pool passed validation");
+        (&entry.design, &entry.kind)
     }
 }
 

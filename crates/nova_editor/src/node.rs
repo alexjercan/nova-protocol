@@ -447,34 +447,34 @@ impl ObjectChoice {
 /// The rock designs the shipped base manifest names, for tests.
 #[cfg(test)]
 pub(crate) fn test_rocks() -> RockDesigns {
+    let manifest = nova_modding::prelude::parse_manifest(include_bytes!(
+        "../../../assets/base/base.bundle.ron"
+    ))
+    .unwrap();
     let pairs = [
-        (KIND_ROCK, "base/rock"),
-        (KIND_METAL, "base/metal"),
-        (KIND_ICE, "base/ice"),
-        (KIND_CARBON, "base/carbon"),
+        ("base/rock", KIND_ROCK),
+        ("base/metal", KIND_METAL),
+        ("base/ice", KIND_ICE),
+        ("base/carbon", KIND_CARBON),
     ];
-    RockDesigns::checked(pairs, |design| {
+    RockDesigns::checked(&manifest.rock_designs.unwrap(), |design| {
         pairs
             .iter()
-            .find(|(_, id)| *id == design.as_str())
-            .map(|(kind, _)| *kind)
+            .find(|(id, _)| *id == design.as_str())
+            .map(|(_, kind)| *kind)
     })
-    .expect("each test design names its own kind")
+    .unwrap()
 }
 
-/// A fresh rock of kind `rock`, as the base manifest's [`RockDesigns`] names
-/// it. Stationary: a placed rock is a rock you can see, not one already moving
-/// somewhere the builder did not choose.
+/// A stationary rock of the base manifest's stock design.
 pub(crate) fn stock_rock(rocks: &RockDesigns) -> AsteroidConfig {
+    let (design, kind) = rocks.stock();
     AsteroidConfig {
-        design: rocks
-            .design(KIND_ROCK)
-            .expect("RockDesigns names every natural kind")
-            .clone(),
+        design: design.clone(),
         radius: Meters(30.0),
         initial_velocity: MetersPerSecond3::ZERO,
         texture: AssetRef::from(ASTEROID_TEXTURE),
-        kind: KIND_ROCK.into(),
+        kind: kind.clone(),
         destroy_sound: Some(AssetRef::from(DESTROY_SOUND)),
         seed: None,
         lock_signature: None,

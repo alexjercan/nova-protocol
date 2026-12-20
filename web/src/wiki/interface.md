@@ -638,7 +638,7 @@ Your own ships are Targets too. Each of your ships docked at the same station, o
      (`spawn_inventory_use_button`, `on_inventory_use_button`); the use
      itself: crates/nova_ship/src/sections/consumables.rs `use_consumables`. -->
 
-Select a repair kit in your ship's table and the detail shows **Use** beside the move verb, docked or not; for any other item it is not there. It is the only way to use one: there is no flight key. One click takes one kit. **Use** is disabled while the use would be refused: none held (kits a running repair job holds back do not count), a kit already runs, or no live section is damaged. A refused use plays the deny cue. The interface holds the game clock, so the kit runs once you close it. See [Consumables](../crafting/#consumables).
+In Open World, select a repair kit in your ship's table to see **Use** beside the move verb, docked or not. A mission shows **Use** only for items that mission lets you use. It is the only way to use one: there is no flight key. One click takes one kit. **Use** is disabled while the use would be refused: none held (kits a running repair job holds back do not count), a kit already runs, or no live section is damaged. A refused use plays the deny cue. The interface holds the game clock, so the kit runs once you close it. See [Consumables](../crafting/#consumables).
 
 ### Jettison and pickup
 

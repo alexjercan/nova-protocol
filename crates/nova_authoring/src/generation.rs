@@ -100,15 +100,14 @@ pub fn build_item_nova() -> String {
     })
 }
 
-/// The base game's global event handlers as the `.nova` source of the
+/// The base game's world event handlers as the `.nova` source of the
 /// committed `assets/base/events/base.nova` file.
 pub fn build_event_nova() -> String {
     nova_lang::format::format_nova(&nova_lang::ast::NovaFile {
         mod_header: None,
-        decls: base_content::events::global_handlers()
-            .into_iter()
-            .map(nova_lang::ast::Decl::GlobalEvent)
-            .collect(),
+        decls: vec![nova_lang::ast::Decl::World(
+            base_content::events::global_handlers(),
+        )],
     })
 }
 
@@ -426,12 +425,10 @@ pub fn build_asteroid_nova() -> String {
     let tables = build_asteroid_ore_tables()
         .into_iter()
         .map(|table| Decl::Cargo(nova_assets::nova_cargo_decl(&table)));
-    let handlers = base_content::asteroids::mined_handlers()
-        .into_iter()
-        .map(Decl::GlobalEvent);
+    let world = Decl::World(base_content::asteroids::mined_handlers());
     nova_lang::format::format_nova(&nova_lang::ast::NovaFile {
         mod_header: None,
-        decls: asteroids.chain(tables).chain(handlers).collect(),
+        decls: asteroids.chain(tables).chain([world]).collect(),
     })
 }
 
@@ -476,11 +473,11 @@ pub fn build_repair_nova() -> String {
         mod_header: None,
         decls: vec![
             hull,
-            Decl::GlobalEvent(EventHandler::repair_item_use(
+            Decl::World(vec![EventHandler::repair_item_use(
                 SlashId::new(base_content::items::REPAIR_KIT),
                 80.0,
                 10.0,
-            )),
+            )]),
             Decl::Consts(ConstsDecl::Refurbishment(RefurbishmentConsts {
                 ship_min_units: 10,
                 ship_basket: refurbishment_basket.map(SlashId::new).to_vec(),

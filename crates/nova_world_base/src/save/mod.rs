@@ -629,6 +629,8 @@ pub struct RegisteredScenarios {
     /// The ids of the `once` handlers in the compiled `.nova` global
     /// handlers: the only global ids a saved run may list as spent.
     pub global_once: BTreeSet<HandlerDesignId>,
+    /// Scenarios for which world handlers are active.
+    pub session_scenarios: BTreeSet<ScenarioId>,
 }
 
 impl RegisteredScenarios {
@@ -656,6 +658,11 @@ impl RegisteredScenarios {
                 })
                 .collect(),
             global_once,
+            session_scenarios: scenarios
+                .iter()
+                .filter(|(_, scenario)| scenario.world.needs_session())
+                .map(|(id, _)| id.clone())
+                .collect(),
         }
     }
 
@@ -909,14 +916,27 @@ fn check_state(
     check_saved_research(state, research)?;
     check_saved_stock(state, items)?;
     check_saved_rcs(state, designs)?;
-    check_saved_jobs(state, designs, recipes, consumables)?;
+    let scenario_id = &state.scenario.scenario_id;
+    let Some(scenario_once) = scenarios.scenarios.get(scenario_id) else {
+        return Err(ReadFault::Scenario(scenario_id.clone()));
+    };
+    let no_repairs = ItemUseRules::new();
+    check_saved_jobs(
+        state,
+        designs,
+        recipes,
+        consumables.get(scenario_id).unwrap_or(&no_repairs),
+    )?;
     references::check_saved_job_designs(state, jobs)?;
     references::check_saved_music(state, music)?;
     interface::validate_interface_designs(&state.interface, items, recipes, research)?;
-    let Some(scenario_once) = scenarios.scenarios.get(&state.scenario.scenario_id) else {
-        return Err(ReadFault::Scenario(state.scenario.scenario_id.clone()));
+    let no_world_handlers = BTreeSet::new();
+    let world_handlers = if scenarios.session_scenarios.contains(scenario_id) {
+        &scenarios.global_once
+    } else {
+        &no_world_handlers
     };
-    check_saved_spent_handlers(state, scenario_once, &scenarios.global_once)?;
+    check_saved_spent_handlers(state, scenario_once, world_handlers)?;
     // Last: a save of a mod the game no longer loads names its content ids
     // first, and those refusals say more than the files they would load.
     assets::check_saved_asset_files(state, assets)
@@ -1631,14 +1651,9 @@ fn check_saved_items(state: &WorldSaveState, items: &GameItems) -> Result<(), Re
     Ok(())
 }
 
-/// Every saved rock, in every visited cell, is a `.nova` asteroid `asteroids`
-/// declares, and shades as that design's kind. The design is required: it
-/// names the engine `OnAsteroidMined` handlers that set the rock's yield, and
-/// mining reads a design no handler names as barren. So Load refuses a design
-/// the current content lacks before anything thaws, rather than let a rock
-/// that once yielded ore open barren. A known design that no handler names
-/// stays a valid barren rock. Only the read path checks: a live rock took its
-/// design from linted content or the checked rock defaults.
+/// Load checks every saved rock against the current design catalog before
+/// any cell thaws. A missing design or mismatched look is invalid; a known
+/// design without a reward handler is valid.
 fn check_saved_asteroids(
     state: &WorldSaveState,
     asteroids: &KnownAsteroidDesigns,

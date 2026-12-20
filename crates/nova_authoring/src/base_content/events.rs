@@ -23,7 +23,7 @@ fn call(name: &str, args: Vec<(&str, CallArgValue)>) -> CallExpr {
 /// The base game's global handlers, in file order.
 ///
 /// A destroyed ship drops its hold as a canister. The engine runs this form
-/// itself (`GameNovaWorld::ejects_ship_cargo_on_destroy`); without it a
+/// itself (`ActiveEngineRules::ejects_ship_cargo_on_destroy`); without it a
 /// destroyed ship drops no hold.
 pub(crate) fn global_handlers() -> Vec<EventHandler> {
     vec![EventHandler {

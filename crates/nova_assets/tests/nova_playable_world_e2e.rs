@@ -49,9 +49,11 @@ asteroid base/metal_asteroid {
 cargo base/metal_asteroid_drop {
   items = [{ item = base/iron_ore, qty = 4..6 }]
 }
-on OnAsteroidMined {
-  filter asteroid(id = base/metal_asteroid)
-  spawn_canister(cargo = base/metal_asteroid_drop)
+world {
+  on OnAsteroidMined {
+    filter asteroid(id = base/metal_asteroid)
+    spawn_canister(cargo = base/metal_asteroid_drop)
+  }
 }
 cargo base/foundry_cargo {
   credits = 15000..25000
@@ -87,39 +89,41 @@ job base/raid {
   weight = 0
   reward_cr = count * 500
 }
-on OnDamage once base/raider_collapse {
-  filter entity(id = "raider"), expr(hp_fraction < 0.5)
-  narrative_cue(text = "Raider hull failing.")
-  destroy_ship(id = "raider")
-  narrative_cue(text = "Raider breaking up.")
-}
-on OnDestroyed {
-  filter entity(type = ship)
-  spawn_canister(cargo = entity.cargo)
-}
-on OnNeutralized {
-  filter entity(id = "raider")
-  objective(id = "board_raider", text = "Board the disarmed raider.")
-}
-on OnDestroyed {
-  filter entity(id = "raider")
-  objective_complete(id = "board_raider")
-}
-on OnItemUsed {
-  filter item(id = base/repair_kit)
-  narrative_cue(text = "Kit used.")
-}
-on OnItemUsed once base/first_kit_used {
-  filter item(id = base/repair_kit)
-  narrative_cue(text = "First kit used.")
-}
-on OnAsteroidMined {
-  filter asteroid(id = base/metal_asteroid)
-  narrative_cue(text = "Rock cut.")
-}
-on OnAsteroidMined once base/first_rock_cut {
-  filter asteroid(id = base/metal_asteroid)
-  narrative_cue(text = "First rock cut.")
+world {
+  on OnDamage once base/raider_collapse {
+    filter entity(id = "raider"), expr(hp_fraction < 0.5)
+    narrative_cue(text = "Raider hull failing.")
+    destroy_ship(id = "raider")
+    narrative_cue(text = "Raider breaking up.")
+  }
+  on OnDestroyed {
+    filter entity(type = ship)
+    spawn_canister(cargo = entity.cargo)
+  }
+  on OnNeutralized {
+    filter entity(id = "raider")
+    objective(id = "board_raider", text = "Board the disarmed raider.")
+  }
+  on OnDestroyed {
+    filter entity(id = "raider")
+    objective_complete(id = "board_raider")
+  }
+  on OnItemUsed {
+    filter item(id = base/repair_kit)
+    narrative_cue(text = "Kit used.")
+  }
+  on OnItemUsed once base/first_kit_used {
+    filter item(id = base/repair_kit)
+    narrative_cue(text = "First kit used.")
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/metal_asteroid)
+    narrative_cue(text = "Rock cut.")
+  }
+  on OnAsteroidMined once base/first_rock_cut {
+    filter asteroid(id = base/metal_asteroid)
+    narrative_cue(text = "First rock cut.")
+  }
 }
 "#;
 const FRONTIER: &str = r#"
@@ -152,12 +156,15 @@ scenario frontier/belt_convoy {
   description = "Protect the foundry and mine the belt."
   role = chapter
   cubemap = "skyboxes/belt.ktx2"
-  world = void(interface = [map, inventory, hull])
+  world = generated(seed = none, bounds = none, extent = unbounded)
   on OnStart once start {
     spawn_ship(id = "player", ship = frontier/mining_courier, style = base/industrial, cargo = base/convoy_kit, controller = player, pos = (0, 0, 0))
     spawn_ship(id = "raider", ship = base/courier, style = base/industrial, cargo = base/raider_hold, controller = ai(engage_delay = 6s), pos = (600, 150, -3200))
     spawn_station(id = "foundry", station = base/outpost, style = base/industrial, cargo = base/foundry_cargo, pos = (0, 0, -2400))
     spawn_asteroid(id = "iron_rock", asteroid = base/metal_asteroid, radius_m = 30, pos = (0, 0, -85))
+  }
+  on OnResume once reenter {
+    spawn_ship(id = "player", ship = frontier/mining_courier, style = base/industrial, controller = player, pos = (0, 0, 0))
   }
 }
 "#;
@@ -347,7 +354,7 @@ fn tick_until(app: &mut App, label: &str, mut reached: impl FnMut(&mut World) ->
 }
 
 #[test]
-fn a_pure_nova_chapter_plays_on_live_entities() {
+fn a_session_seeded_nova_world_plays_on_live_entities() {
     let (_assets, mut app) = load(None);
     let world = app.world_mut();
     let player = entity(world, "player");
@@ -389,29 +396,36 @@ fn a_pure_nova_chapter_plays_on_live_entities() {
 
     world.init_resource::<CutPulses>();
     world.add_observer(move |pulse: On<MiningPulse>, mut cut: ResMut<CutPulses>| {
-        if pulse.entity == beam && pulse.outcome.is_ok_and(|corners| corners > 0) {
-            cut.0 += 1;
+        if pulse.entity == beam {
+            if let Ok(corners) = pulse.outcome {
+                if corners > 0 {
+                    cut.hits += 1;
+                    cut.corners += corners;
+                }
+            }
         }
     });
     world.entity_mut(beam).insert(MiningSectionHeld(true));
+    tick_until(&mut app, "the beam did not cut twice", |world| {
+        world.resource::<CutPulses>().hits >= 2
+    });
+    app.world_mut()
+        .entity_mut(beam)
+        .insert(MiningSectionHeld(false));
+
     tick_until(
         &mut app,
         "the cut rock did not emit its authored ore",
         |world| {
             let count = canister_count(world, "base/iron_ore");
-            if count == 0 {
-                return false;
-            }
-            assert!((4..=6).contains(&count));
-            true
+            let upper = 6 * world.resource::<CutPulses>().corners;
+            // A canister can contain several corner rolls. Some cargo can still
+            // be queued after the first canister leaves.
+            count > 0 && (4..=upper).contains(&count)
         },
     );
-    app.world_mut()
-        .entity_mut(beam)
-        .insert(MiningSectionHeld(false));
-
     research_and_craft(&mut app, player);
-    let cut = app.world().resource::<CutPulses>().0;
+    let cut = app.world().resource::<CutPulses>().hits;
     assert!(
         cut > 1,
         "delivery guard: the once handler needs a second cut, cut {cut}"
@@ -537,7 +551,10 @@ fn a_pure_nova_chapter_plays_on_live_entities() {
 
 /// Mining pulses of the player's beam that flipped corners.
 #[derive(Resource, Default)]
-struct CutPulses(usize);
+struct CutPulses {
+    hits: usize,
+    corners: u32,
+}
 
 /// How many story cues read `text`.
 fn cues(world: &World, text: &str) -> usize {

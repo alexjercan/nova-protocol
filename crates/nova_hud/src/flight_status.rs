@@ -27,7 +27,9 @@
 use avian3d::prelude::*;
 use bevy::{prelude::*, ui_render::prelude::MaterialNode};
 use nova_events::units::prelude::*;
-use nova_gameplay::prelude::{GameNovaWorld, GameRecipes, HullStripPauseType, RefurbishmentJob};
+use nova_gameplay::prelude::{
+    ActiveEngineRules, GameRecipes, HullStripPauseType, RefurbishmentJob,
+};
 use nova_ship::{
     flight::prelude::*,
     prelude::{
@@ -666,7 +668,7 @@ fn running_ship_jobs(
         Option<&RefurbishmentJob>,
     ),
     recipes: Option<&GameRecipes>,
-    consumables: Option<&GameNovaWorld>,
+    consumables: Option<&ActiveEngineRules>,
 ) -> Vec<RunningShipJob> {
     let plain = |kind, ring| RunningShipJob {
         kind,
@@ -758,7 +760,7 @@ fn drive_speed_chip(
     )>,
     q_connections: Query<&DockingConnection>,
     recipes: Option<Res<GameRecipes>>,
-    consumables: Option<Res<GameNovaWorld>>,
+    consumables: Option<Res<ActiveEngineRules>>,
 ) {
     for (mut anchor, mut state, mut chip, &ChildOf(parent)) in &mut q_chip {
         let Ok(ship) = q_hud.get(parent) else {

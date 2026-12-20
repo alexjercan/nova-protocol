@@ -242,6 +242,10 @@ impl std::fmt::Display for ModdingLoaderError {
             ModdingLoaderError::EscapingContentPath(path) => {
                 write!(f, "bundle content path '{path}' leaves its asset source")
             }
+            ModdingLoaderError::NotRonAsset { found, at } if found == "Consumable" => write!(
+                f,
+                "{at}: legacy RON `Consumable` is not supported or migrated; author a .nova `OnItemUsed` rule"
+            ),
             ModdingLoaderError::NotRonAsset { found, at } => write!(
                 f,
                 "{at}: `{found}` is not a RON asset kind; gameplay is declared in .nova, \
@@ -702,6 +706,17 @@ mod tests {
             "{message}"
         );
         assert!(message.contains("content migrate"), "{message}");
+    }
+
+    #[test]
+    fn a_ron_consumable_is_refused_without_a_migration_suggestion() {
+        let source = br#"[
+  Consumable((item: "kit", effect: Repair(health: 80.0, duration_secs: 10.0))),
+]"#;
+        let error = parse_content(source).unwrap_err().to_string();
+        assert!(error.starts_with("2:3: legacy RON `Consumable`"), "{error}");
+        assert!(error.contains("not supported or migrated"), "{error}");
+        assert!(!error.contains("content migrate"), "{error}");
     }
 
     #[test]

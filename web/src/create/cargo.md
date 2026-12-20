@@ -33,11 +33,20 @@ local trade law.
 
 ### Asteroid drops
 
-A scenario rock names a `.nova` asteroid in its `design`. A cut pays from the
-cargo table of each global `on OnAsteroidMined` handler whose
-`filter asteroid(id = ...)` names that asteroid and whose action is
-`spawn_canister(cargo = ...)`. The table rolls once for each corner the pulse
-removes. An asteroid with no such handler is barren: a beam refuses it.
+A scenario rock names a `.nova` asteroid in its `design`. Each applicable
+`OnAsteroidMined` handler can pay out a table with `spawn_canister(cargo = ...)`.
+Use `filter asteroid(id = ...)` to limit the rule to one design. World rules
+apply only in session-seeded generated worlds; other scenarios need their
+own rule to pay. The table rolls once for each corner the pulse
+removes. A beam still cuts a rock with no matching reward rule. Each cut
+reports `OnMined`, but creates no cargo unless a reward rule applies.
+
+### Destroyed ships
+
+An engine `OnDestroyed` rule with `spawn_canister(cargo = entity.cargo)`
+ejects a destroyed ship's hold. The base rule belongs to `world`; a fixed-seed
+or void scenario must declare its own rule if its destroyed ships should eject
+cargo. Neutralization and station drops are separate.
 
 The base asteroids, their one-ore tables and their handlers are in
 `assets/base/asteroids/base.nova`. The base ship and station tables are in

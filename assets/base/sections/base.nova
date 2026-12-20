@@ -553,7 +553,7 @@ section base/wide_intake_section {
 
 section base/mining_beam_section {
   name = "Mining Beam Section"
-  description = "A compact ore emitter behind sliding doors. Hold its key: the doors part, the tip runs out, and once a second the beam cuts the nearest rock straight ahead of the emitter face within 100 m, with no lock needed. A barren rock in front blocks ore behind it. The ore it cuts free leaves the rock as canisters. Release the key and the tip retracts before the doors shut."
+  description = "A compact ore emitter behind sliding doors. Hold its key: the doors part, the tip runs out, and once a second the beam cuts the nearest rock straight ahead of the emitter face within 100 m, with no lock needed. A cut can pay no ore. When it pays, the ore leaves the rock as canisters. Release the key to retract the tip and shut the doors."
   integrity = 90
   density = 1
   collider = cuboid(1, 1, 1)

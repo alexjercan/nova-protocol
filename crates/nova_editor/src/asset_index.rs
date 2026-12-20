@@ -350,7 +350,8 @@ impl AssetIndex<'_> {
                     .collect(),
                 item_uses: self
                     .declarations_of(bundle)
-                    .filter_map(crate::project::item_use_decl)
+                    .flat_map(crate::project::world_handlers)
+                    .filter_map(crate::project::item_use_handler)
                     .collect(),
                 hull_repairs: self
                     .declarations_of(bundle)

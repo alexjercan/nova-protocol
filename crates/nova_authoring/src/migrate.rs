@@ -39,7 +39,7 @@ use nova_assets::{
     mod_refs::{map_prototype_refs, map_strings_and_keys, string_leaves},
     nova_decl, split_hull, split_section,
 };
-use nova_lang::ast::{Decl, EventHandler, HullRepairDecl, IdPattern, NovaFile, SlashId};
+use nova_lang::ast::{Decl, HullRepairDecl, IdPattern, NovaFile, SlashId};
 use nova_modding::prelude::{parse_manifest, serialize_content, serialize_manifest, RonAssetType};
 use nova_scenario::prelude::{SectionSource, ShipDesign, ShipDesignSource, StationDesignSource};
 use serde_json::Value;
@@ -50,14 +50,13 @@ mod legacy_look;
 enum MigrationItem {
     Content(Box<AssetDraft>),
     HullRepair(HullRepairDecl),
-    ItemUse(EventHandler),
 }
 
 impl MigrationItem {
     fn content(&self) -> Option<&AssetDraft> {
         match self {
             Self::Content(item) => Some(item),
-            Self::HullRepair(_) | Self::ItemUse(_) => None,
+            Self::HullRepair(_) => None,
         }
     }
 
@@ -65,7 +64,6 @@ impl MigrationItem {
         match self {
             Self::Content(item) => item.kind(),
             Self::HullRepair(_) => "hull repair",
-            Self::ItemUse(_) => "consumable",
         }
     }
 
@@ -77,18 +75,13 @@ impl MigrationItem {
                 IdPattern::Namespace(namespace) => namespace,
                 IdPattern::Exact(id) => id.as_str(),
             },
-            Self::ItemUse(handler) => handler
-                .item_use_repair()
-                .expect("migrated repair")
-                .0
-                .as_str(),
         }
     }
 
     fn is_gameplay(&self) -> bool {
         match self {
             Self::Content(item) => (**item).clone().into_ron().is_err(),
-            Self::HullRepair(_) | Self::ItemUse(_) => true,
+            Self::HullRepair(_) => true,
         }
     }
 }
@@ -133,11 +126,20 @@ pub fn migrate_dir(dir: &Path) -> Result<Migration, String> {
         }
         // The one reader of RON gameplay: `parse_content` refuses it.
         let bytes = read(path)?;
-        let items = std::str::from_utf8(&bytes)
-            .map_err(|error| error.to_string())
-            .and_then(|source| legacy_content::read(source).map_err(|error| error.to_string()))
-            .or_else(|_| legacy_look::read(&bytes, &mut looks))
-            .map_err(|error| format!("{path}: {error}"))?;
+        let source = std::str::from_utf8(&bytes).map_err(|error| format!("{path}: {error}"))?;
+        let items = match legacy_content::read(source) {
+            Ok(items) => items,
+            Err(error) if matches!(&error.code, ron::Error::NoSuchEnumVariant { found, outer: Some(outer), .. } if found == "Consumable" && outer == "LegacyContent") =>
+            {
+                return Err(format!(
+                    "{path}:{}:{}: legacy RON Consumable is not supported by content migrate",
+                    error.span.start.line, error.span.start.col
+                ));
+            }
+            Err(_) => {
+                legacy_look::read(&bytes, &mut looks).map_err(|error| format!("{path}: {error}"))?
+            }
+        };
         files.push((path.clone(), items));
     }
     let planned = plan_with_legacy_looks(&id, manifest, files, &looks)?;
@@ -212,17 +214,6 @@ fn plan_with_legacy_looks(
                     &renames,
                     &spawn_ids,
                 )?)),
-                MigrationItem::ItemUse(mut handler) => {
-                    let old = handler
-                        .item_use_repair()
-                        .expect("migrated repair")
-                        .0
-                        .as_str();
-                    if let Some(to) = renames.get(old).filter(|_| !spawn_ids.contains(old)) {
-                        handler.rename_repair_item(SlashId::new(to));
-                    }
-                    MigrationItem::ItemUse(handler)
-                }
                 MigrationItem::HullRepair(mut rule) => {
                     let change = |id: &str| renames.get(id).filter(|_| !spawn_ids.contains(id));
                     if let Some(item) = change(rule.item.as_str()) {
@@ -286,7 +277,6 @@ fn plan_with_legacy_looks(
                     continue
                 }
                 MigrationItem::Content(item) => string_leaves(item),
-                MigrationItem::ItemUse(_) => vec![item.id().to_owned()],
                 MigrationItem::HullRepair(rule) => {
                     let mut leaves = vec![rule.item.to_string()];
                     if !matches!(rule.target, IdPattern::Any) {
@@ -341,7 +331,6 @@ fn plan_with_legacy_looks(
                     ron.extend(asset);
                 }
                 MigrationItem::HullRepair(rule) => decls.push(Decl::HullRepair(rule.clone())),
-                MigrationItem::ItemUse(handler) => decls.push(Decl::GlobalEvent(handler.clone())),
             }
         }
         if decls.is_empty() {
@@ -902,26 +891,31 @@ mod tests {
     }
 
     #[test]
-    fn legacy_consumable_migrates_to_an_explicit_item_use_handler() {
-        let (decls, ron) = migrated(
-            "old-mod",
-            &[
-                r#"Item((id: "kit", name: "Kit", about: "Repair stock", category: Repair,
-                mass_g: 100, target_price_cr: 5))"#
-                    .to_owned(),
-                r#"Consumable((item: "kit", effect: Repair(health: 80.0, duration_secs: 10.0)))"#
-                    .to_owned(),
-            ],
+    fn legacy_consumable_refuses_migration_without_writing_files() {
+        let temp = tempfile::tempdir().unwrap();
+        let dir = temp.path().join("old-mod");
+        std::fs::create_dir(&dir).unwrap();
+        let manifest = r#"(content: ["kit.content.ron"])"#;
+        let kits = r#"[Item((id: "kit", name: "Kit", about: "Repair stock", category: Repair,
+            mass_g: 100, target_price_cr: 5)),
+            Consumable((item: "kit", effect: Repair(health: 80.0, duration_secs: 10.0)))]"#;
+        std::fs::write(dir.join("old-mod.bundle.ron"), manifest).unwrap();
+        std::fs::write(dir.join("kit.content.ron"), kits).unwrap();
+        let error = super::migrate_dir(&dir).unwrap_err();
+        assert!(error.starts_with("kit.content.ron:"), "{error}");
+        assert!(
+            error.contains("legacy RON Consumable is not supported"),
+            "{error}"
         );
-        assert!(ron.is_empty());
-        let [Decl::Item(item), Decl::GlobalEvent(handler)] = decls.as_slice() else {
-            panic!("{decls:?}");
-        };
-        let (filter, repair) =
-            nova_lang::compile::compile_item_use(handler, |id| id == &item.id).unwrap();
-        assert_eq!(filter.as_str(), "old_mod/kit");
-        assert_eq!(handler.actions[0].name, "consume_item");
-        assert_eq!((repair.health, repair.duration_secs), (80.0, 10.0));
+        assert_eq!(
+            std::fs::read_to_string(dir.join("old-mod.bundle.ron")).unwrap(),
+            manifest
+        );
+        assert_eq!(
+            std::fs::read_to_string(dir.join("kit.content.ron")).unwrap(),
+            kits
+        );
+        assert!(!dir.join("kit.nova").exists());
     }
 
     fn lifted_scenario(decls: &[Decl]) -> ScenarioConfig {

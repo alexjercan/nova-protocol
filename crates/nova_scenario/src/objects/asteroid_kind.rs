@@ -1,28 +1,7 @@
-//! Asteroid kind IDs and their texture-sampled shading parameters.
-//!
-//! [`AsteroidConfig::kind`](super::asteroid::AsteroidConfig::kind) names the
-//! rock's surface and ore yield. The surface material selects stock paint
-//! or uses [`AsteroidKindLook`] to shade an image.
-//!
-//! It is NOT what a round sounds like against the rock. That is
-//! [`ImpactSurface`](nova_gameplay::prelude::ImpactSurface), which is closed and
-//! engine-owned and answers `Rock` for every kind here: a nickel-iron body and
-//! an ice body are two LOOKS of one substance as far as the sample library
-//! goes.
-//!
-//! Ids are OPEN, not an enum, because a mod fields a new rock by naming one,
-//! and the table it names is data rather than a Rust variant list. An
-//! [`AsteroidKindId`] is a `KindId`: an open registry identifier, unlike a
-//! closed `Type` enum such as `PlanetType`.
-//!
-//! Open does NOT mean forgiving. An id this table does not know is an ERROR,
-//! not a grey rock: the scenario lint refuses it before the file ships, and the
-//! load gate, the spawn actions and the world validator refuse it again and say
-//! which body and which id. A mod author
-//! who typed `granit` has to hear about it, and a rock that silently became
-//! stone would be the one way they never would. There is no default kind and
-//! nothing resolves an absent one - [`AsteroidConfig::kind`] is required, so a
-//! rock that does not say what it is made of does not load at all.
+//! Asteroid surface look presets. The required `kind` selects shading, not
+//! ore, durability, natural selection, or impact audio. Mods define new
+//! gameplay designs and select a known preset for each design. `plain`
+//! displays an authored texture without the stock shading treatment.
 
 use bevy::prelude::*;
 
@@ -36,10 +15,7 @@ pub mod prelude {
     };
 }
 
-/// Ordinary stone, and what most of the belt is made of.
-///
-/// Not a default - every asteroid names its kind, and one that names nothing
-/// does not load.
+/// The ordinary stone shading preset.
 pub const KIND_ROCK: &str = "rock";
 
 /// Nickel-iron: dark, cold-toned, metallic, with a bright seam network.
@@ -51,7 +27,7 @@ pub const KIND_ICE: &str = "ice";
 /// Carbonaceous: nearly black, matte, almost featureless.
 pub const KIND_CARBON: &str = "carbon";
 
-/// The CONTROL, not a rock: the texture alone, with nothing done to it.
+/// The texture alone, with nothing done to it.
 ///
 /// Every kind knob is off - the per-body frame jitter too - so a `plain` rock
 /// is the before picture in the same frame as the after, and the shader
@@ -60,13 +36,8 @@ pub const KIND_CARBON: &str = "carbon";
 /// nothing done to it.
 pub const KIND_PLAIN: &str = "plain";
 
-/// An open asteroid kind id: what a rock is made of, resolved against the
-/// shipped kind table by [`asteroid_kind_look`].
-///
-/// A `KindId`, not a `Type`: mods may name new kinds, so the set is data and
-/// not a Rust enum. Serialized as the bare id string, so authored RON writes
-/// `kind: "rock"`. An id the table does not know is refused at lint and again
-/// at spawn; nothing resolves it to a default.
+/// An asteroid surface look id, resolved by [`asteroid_kind_look`]. An
+/// unknown preset fails lint and spawn; it does not fall back to another look.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Reflect)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(transparent))]
@@ -96,8 +67,7 @@ impl std::fmt::Display for AsteroidKindId {
 /// A separate component from
 /// [`ImpactSurface`](nova_gameplay::prelude::ImpactSurface), which sits beside
 /// it on the same root: that one is closed and says what a round bites into,
-/// this one is open and says how the rock is shaded. This is what a future
-/// mining or ore system reads too.
+/// this one says how the rock is shaded. Mining rewards use the design id.
 #[derive(Component, Clone, Debug, Deref, DerefMut, Reflect)]
 pub struct AsteroidKind(pub AsteroidKindId);
 

@@ -129,42 +129,48 @@ pub struct BundleManifest {
     /// bundle. Strict RON: `training_scenario: Some("base/tutorial")`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub training_scenario: Option<String>,
-    /// The `.nova` asteroid each natural rock kind is where the game makes a
-    /// rock without an authored design: the open-world generator and the
-    /// editor's stock rocks. Honored only from the base bundle. Each design
-    /// must be a compiled `.nova` asteroid of that kind; a dependency override
-    /// of a named design applies by the usual namespace rule.
+    /// Asteroid selection for the open world and editor templates. Honored
+    /// only from the base bundle. Every id resolves against compiled `.nova`
+    /// asteroid declarations, after dependency overrides.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rock_designs: Option<RockDesignIds>,
 }
 
-/// One `.nova` asteroid design id per natural rock kind. Every kind is
-/// mandatory and no other kind is accepted, so a manifest cannot leave a kind
-/// the generator draws without a design. A mod may declare more asteroids of
-/// any kind; only these ids are the defaults.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+/// Authored asteroid selection. Look presets do not identify gameplay designs.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RockDesignIds {
-    /// The design of a `rock` kind body.
-    pub rock: String,
-    /// The design of a `metal` kind body.
-    pub metal: String,
-    /// The design of an `ice` kind body.
-    pub ice: String,
-    /// The design of a `carbon` kind body.
-    pub carbon: String,
+    /// Design used for a single stock rock in the editor.
+    pub default: String,
+    /// Ordered pool for natural generation and the editor's range belts.
+    pub natural: Vec<NaturalRock>,
 }
 
-impl RockDesignIds {
-    /// Each `(kind, design)` pair, in the order the kinds are listed above.
-    pub fn pairs(&self) -> [(&'static str, &str); 4] {
-        [
-            ("rock", self.rock.as_str()),
-            ("metal", self.metal.as_str()),
-            ("ice", self.ice.as_str()),
-            ("carbon", self.carbon.as_str()),
-        ]
-    }
+/// One entry in the ordered natural asteroid pool.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NaturalRock {
+    /// Compiled `.nova` asteroid design id.
+    pub design: String,
+    /// Positive weight before environmental effects.
+    pub weight: f32,
+    /// Nonnegative additional weight at full influence.
+    pub boost: f32,
+    /// Environmental influence on the boost.
+    pub influence: RockInfluenceType,
+    /// Weight in the editor's range belts, independent of world conditions.
+    pub belt_weight: u32,
+}
+
+/// Environmental inputs to natural selection, not asteroid types.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum RockInfluenceType {
+    /// Material density times one minus volatiles.
+    DryMaterial,
+    /// Volatiles times one minus human activity.
+    QuietVolatiles,
+    /// Volatiles times material density.
+    VolatileMaterial,
 }
 
 /// One INSTALLED mod's catalog DECLARATION: identity + where to find it +
@@ -324,7 +330,9 @@ mod tests {
             ),
             new_game_scenario: Some("story_start"),
             training_scenario: Some("drills"),
-            rock_designs: Some((rock: "a/rock", metal: "a/metal", ice: "a/ice", carbon: "a/carbon")),
+            rock_designs: Some((default: "a/scenery", natural: [
+                (design: "a/rubble", weight: 1.0, boost: 0.4, influence: DryMaterial, belt_weight: 1),
+            ])),
         )"#;
         let manifest: BundleManifest =
             ron::de::from_bytes(ron.as_bytes()).expect("meta manifest should decode");
@@ -336,23 +344,16 @@ mod tests {
         assert_eq!(manifest.meta.icon.as_deref(), Some("icon.png"));
         assert_eq!(manifest.meta.screenshots, vec!["shots/a.png".to_string()]);
         assert_eq!(manifest.training_scenario.as_deref(), Some("drills"));
-        assert_eq!(
-            manifest
-                .rock_designs
-                .map(|designs| designs.pairs().map(|(_, id)| id.to_string())),
-            Some(["a/rock", "a/metal", "a/ice", "a/carbon"].map(String::from))
-        );
+        let rocks = manifest.rock_designs.unwrap();
+        assert_eq!(rocks.default, "a/scenery");
+        assert_eq!(rocks.natural[0].design, "a/rubble");
     }
 
-    /// A rock design set must name all four natural kinds and no other.
     #[test]
-    fn rock_designs_refuse_a_missing_or_unknown_kind() {
-        let missing = r#"(content: [], rock_designs: Some((rock: "a/rock", metal: "a/metal", ice: "a/ice")))"#;
-        let error = ron::de::from_str::<BundleManifest>(missing).unwrap_err();
-        assert!(error.to_string().contains("carbon"), "{error}");
-        let unknown = r#"(content: [], rock_designs: Some((rock: "a/rock", metal: "a/metal", ice: "a/ice", carbon: "a/carbon", plain: "a/plain")))"#;
-        let error = ron::de::from_str::<BundleManifest>(unknown).unwrap_err();
-        assert!(error.to_string().contains("plain"), "{error}");
+    fn rock_designs_refuse_the_old_kind_keyed_format() {
+        let obsolete = r#"(content: [], rock_designs: Some((rock: "a/rock", metal: "a/metal", ice: "a/ice", carbon: "a/carbon")))"#;
+        let error = ron::de::from_str::<BundleManifest>(obsolete).unwrap_err();
+        assert!(error.to_string().contains("rock"), "{error}");
     }
 
     /// A `mods.catalog.ron` body decodes into a [`CatalogManifest`] carrying the

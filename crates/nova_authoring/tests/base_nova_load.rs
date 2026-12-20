@@ -144,6 +144,76 @@ fn as_nova_states(mut config: SectionConfig) -> SectionConfig {
 }
 
 #[test]
+fn chapter_one_has_no_mining_reward_and_prospect_completes_on_a_cut() {
+    use bevy::{ecs::system::RunSystemOnce, prelude::*};
+    use nova_events::prelude::{
+        CommandsGameEventExt, GameEventsPlugin, MinedEventInfo, OnMinedEvent, SPACESHIP_TYPE_NAME,
+    };
+    use nova_gameplay::prelude::{ActiveEngineRules, GameObjectives};
+    use nova_scenario::{
+        prelude::{NovaEventWorld, ObjectiveActionConfig},
+        test_support::register_scenario_handlers,
+        variables::VariableLiteral,
+    };
+
+    let assets = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../assets")
+        .canonicalize()
+        .unwrap();
+    let mut app = fixture::load_catalog_and_merge(&assets, &["base", "example"]);
+    app.add_plugins(GameEventsPlugin::<NovaEventWorld>::default());
+    app.init_resource::<GameObjectives>();
+    let scenario = |app: &App, id: &str| app.world().resource::<GameScenarios>().0[id].clone();
+    let open = scenario(&app, "base/open_world");
+    let chapter = scenario(&app, "base/season_one_chapter_one");
+    let prospect = scenario(&app, "example/prospect");
+
+    register_scenario_handlers(&mut app, &open);
+    assert!(app
+        .world()
+        .resource::<ActiveEngineRules>()
+        .asteroid_mined_tables("base/ice")
+        .is_some());
+    register_scenario_handlers(&mut app, &chapter);
+    assert!(app
+        .world()
+        .resource::<ActiveEngineRules>()
+        .asteroid_mined_tables("base/ice")
+        .is_none());
+    register_scenario_handlers(&mut app, &prospect);
+    assert!(app
+        .world()
+        .resource::<ActiveEngineRules>()
+        .asteroid_mined_tables("base/rock")
+        .is_none());
+    let mut event_world = app.world_mut().resource_mut::<NovaEventWorld>();
+    event_world.push_objective(ObjectiveActionConfig::new("prospect_mine", "Cut the rock."));
+    event_world.insert_variable("prospect_done".into(), VariableLiteral::Number(0.0));
+    app.world_mut()
+        .run_system_once(|mut commands: Commands| {
+            commands.fire::<OnMinedEvent>(MinedEventInfo {
+                id: "example_ore_rock".into(),
+                other_id: "player_spaceship".into(),
+                other_type_name: SPACESHIP_TYPE_NAME.into(),
+                item: None,
+                count: 4,
+                asteroid: Some("base/rock".into()),
+            });
+        })
+        .unwrap();
+    app.update();
+    let events = app.world().resource::<NovaEventWorld>();
+    assert!(!events
+        .objectives()
+        .iter()
+        .any(|goal| goal.id == "prospect_mine"));
+    assert!(matches!(
+        events.get_variable("prospect_done"),
+        Some(VariableLiteral::Number(1.0))
+    ));
+}
+
+#[test]
 fn the_shipped_base_loads_from_nova_with_every_builder_field() {
     let tmp = tempfile::tempdir().expect("create temp asset root");
     let app = load(tmp.path(), None);
@@ -191,6 +261,7 @@ fn the_shipped_base_loads_from_nova_with_every_builder_field() {
     assert_eq!(
         world
             .resource::<GameNovaWorld>()
+            .rules_for("base/open_world", true)
             .item_use(&"base/RepairKit".into()),
         Some(&RepairOnUse {
             health: 80.0,
@@ -331,8 +402,9 @@ fn the_shipped_base_loads_from_nova_with_every_builder_field() {
     assert!(found.is_empty(), "{}", found.join("\n"));
 
     // The base handler keeps a destroyed ship's hold dropping.
-    assert!(nova.ejects_ship_cargo_on_destroy(None));
-    assert!(nova.ejects_ship_cargo_on_destroy(Some("base/any_ship")));
+    let rules = nova.rules_for("base/open_world", true);
+    assert!(rules.ejects_ship_cargo_on_destroy(None));
+    assert!(rules.ejects_ship_cargo_on_destroy(Some("base/any_ship")));
 }
 
 #[test]

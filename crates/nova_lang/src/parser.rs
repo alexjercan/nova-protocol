@@ -324,7 +324,13 @@ impl Parser {
                 "research" => Decl::Research(self.parse_research(sp)?),
                 "cargo" => Decl::Cargo(self.parse_cargo_decl(sp)?),
                 "asteroid" => Decl::Asteroid(self.parse_asteroid(sp)?),
-                "on" => Decl::GlobalEvent(self.parse_event_handler(sp)?),
+                "world" => Decl::World(self.parse_world()?),
+                "on" => {
+                    return Err(ParseError {
+                        span: sp,
+                        message: "root-level `on` is not allowed; put the handler in `world { ... }` or `scenario <id> { ... }`".into(),
+                    });
+                }
                 "faction_profile" => Decl::FactionProfile(self.parse_faction_profile(sp)?),
                 "ship" => Decl::Ship(self.parse_hull_blueprint(sp)?),
                 "station" => Decl::Station(self.parse_hull_blueprint(sp)?),
@@ -343,6 +349,23 @@ impl Parser {
         }
 
         Ok(NovaFile { mod_header, decls })
+    }
+
+    fn parse_world(&mut self) -> Result<Vec<EventHandler>, ParseError> {
+        self.expect(&TokenKind::LBrace, "`{` after `world`")?;
+        let mut handlers = Vec::new();
+        while self.peek().kind != TokenKind::RBrace {
+            if !self.peek_keyword("on") {
+                return Err(ParseError {
+                    span: self.peek().span,
+                    message: "`world` accepts only `on` handlers".into(),
+                });
+            }
+            let span = self.bump().span;
+            handlers.push(self.parse_event_handler(span)?);
+        }
+        self.expect(&TokenKind::RBrace, "`}`")?;
+        Ok(handlers)
     }
 
     fn parse_consts(&mut self, span: Span) -> Result<ConstsDecl, ParseError> {

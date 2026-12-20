@@ -295,7 +295,7 @@ mod tests {
         use nova_ship::prelude::{use_consumables, ConsumableUseRequest};
 
         let mut app = bridge_app();
-        app.insert_resource(nova_gameplay::test_support::item_use_world(
+        app.insert_resource(nova_gameplay::test_support::test_item_use_rules(
             "base/RepairKit",
             80.0,
             10.0,

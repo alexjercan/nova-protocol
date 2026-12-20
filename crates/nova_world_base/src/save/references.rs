@@ -8,6 +8,8 @@
 //! [`WorldRefusal::Reference`](super::WorldRefusal::Reference); any other fault
 //! refuses as unreadable. A refusal never rewrites the save.
 
+use std::collections::BTreeMap;
+
 use bevy::{ecs::system::SystemParam, prelude::*};
 use nova_assets::prelude::LoadedSectionPacks;
 use nova_gameplay::prelude::{
@@ -39,8 +41,8 @@ pub struct SaveContent {
     pub designs: GameShipDesigns,
     /// The recipes a saved ledger, craft queue and interface name.
     pub recipes: GameRecipes,
-    /// The consumables a running effect names.
-    pub consumables: ItemUseRules,
+    /// The consumables a running effect can name, by saved scenario ID.
+    pub consumables: BTreeMap<ScenarioId, ItemUseRules>,
     /// The encounter designs a live encounter names.
     pub encounters: GameEncounters,
     /// The research tree saved research sets are checked against.
@@ -108,7 +110,13 @@ impl SaveContent {
             scenarios: RegisteredScenarios::new(scenarios, Some(nova)),
             designs: designs.clone(),
             recipes: recipes.clone(),
-            consumables: nova.item_use_rules().clone(),
+            consumables: scenarios
+                .iter()
+                .map(|(id, scenario)| {
+                    let rules = nova.rules_for(id, scenario.world.needs_session());
+                    (id.clone(), rules.item_use_rules().clone())
+                })
+                .collect(),
             encounters: encounters.clone(),
             research: research.clone(),
             styles: styles.clone(),

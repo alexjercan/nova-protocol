@@ -13,11 +13,8 @@ use std::{
 
 use bevy::prelude::*;
 use nova_lang::{
-    ast::{
-        CallArgValue, CallExpr, CargoConsts, CargoDecl, EventHandler, HullRepairDecl, IdPattern,
-        SalvageConsts, SlashId,
-    },
-    compile::{global_handler_runner, CompiledWorld, GlobalHandlerRunnerType},
+    ast::{CargoConsts, CargoDecl, HullRepairDecl, IdPattern, SalvageConsts, SlashId},
+    compile::{CompiledWorld, EngineRules, ItemUseRules, RepairOnUse},
 };
 
 use crate::inventory::ItemDesignId;
@@ -28,8 +25,8 @@ pub mod prelude {
     pub use nova_lang::compile::{ItemUseRules, RepairOnUse};
 
     pub use super::{
-        GameCargoConsts, GameHullRepairs, GameNovaWorld, GameSalvageConsts, HandlerDesignId,
-        SpentGlobalHandlers,
+        ActiveEngineRules, GameCargoConsts, GameHullRepairs, GameNovaWorld, GameSalvageConsts,
+        HandlerDesignId, SpentGlobalHandlers,
     };
 }
 
@@ -124,72 +121,6 @@ impl GameNovaWorld {
         self.0.anchor_prices.get(item_id).copied()
     }
 
-    fn asteroid_mined_handlers<'a, 'b>(
-        &'a self,
-        asteroid_id: &'b str,
-    ) -> impl Iterator<Item = &'a EventHandler> + use<'a, 'b> {
-        self.0
-            .global_events
-            .iter()
-            .filter(|handler| handler.event == "OnAsteroidMined")
-            .filter(|handler| global_handler_runner(handler) == GlobalHandlerRunnerType::Engine)
-            .filter(move |handler| {
-                handler.filters.iter().all(|filter| {
-                    filter.name == "asteroid"
-                        && matches!(
-                            filter.arg("id", 0),
-                            Some(CallArgValue::SlashId(id)) if id.as_str() == asteroid_id
-                        )
-                })
-            })
-    }
-
-    fn handler_cargo_tables<'a>(
-        &'a self,
-        handler: &'a EventHandler,
-    ) -> impl Iterator<Item = &'a CargoDecl> {
-        handler
-            .actions
-            .iter()
-            .filter(|action| action.name == "spawn_canister")
-            .filter_map(|action| match action.arg("cargo", 0) {
-                Some(CallArgValue::SlashId(id)) => Some(&self.0.cargo_tables[id]),
-                _ => None,
-            })
-    }
-
-    /// Returns cargo tables spawned by matching engine `OnAsteroidMined`
-    /// handlers. A matching handler with no cargo actions returns `Some` of an
-    /// empty vector. A dispatched handler never matches: it runs after a pulse
-    /// and decides nothing about its yield.
-    pub fn asteroid_mined_tables(&self, asteroid_id: &str) -> Option<Vec<&CargoDecl>> {
-        let mut matched = false;
-        let tables = self
-            .asteroid_mined_handlers(asteroid_id)
-            .inspect(|_| matched = true)
-            .flat_map(|handler| self.handler_cargo_tables(handler))
-            .collect();
-        matched.then_some(tables)
-    }
-
-    /// The item id a rock of `asteroid_id` yields per cut corner, without
-    /// allocating an [`ItemDesignId`]: the first item of the first table its
-    /// engine `OnAsteroidMined` handlers roll. `None` for a barren rock.
-    pub fn asteroid_ore_id(&self, asteroid_id: &str) -> Option<&str> {
-        self.asteroid_mined_handlers(asteroid_id)
-            .flat_map(|handler| self.handler_cargo_tables(handler))
-            .find_map(|table| table.body.items.first())
-            .map(|entry| entry.item.as_str())
-    }
-
-    /// The item a rock of `asteroid_id` yields per cut corner, for a planner
-    /// that values rocks: the first item of the first table its engine
-    /// `OnAsteroidMined` handlers roll. `None` for a barren rock: no engine
-    /// handler names it, or its tables list no item.
-    pub fn asteroid_ore(&self, asteroid_id: &str) -> Option<ItemDesignId> {
-        self.asteroid_ore_id(asteroid_id).map(ItemDesignId::from)
-    }
-
     /// Rolls guaranteed items and weighted draws from the given cargo table.
     pub fn roll_cargo_items<R: rand::Rng>(
         table: &CargoDecl,
@@ -230,26 +161,9 @@ impl GameNovaWorld {
         stacks
     }
 
-    /// Reports whether a global `OnDestroyed` handler ejects this ship's inventory.
-    pub fn ejects_ship_cargo_on_destroy(&self, id: Option<&str>) -> bool {
-        self.global_events.iter().any(|handler| {
-            handler.event == "OnDestroyed"
-                && handler.filters.iter().all(|filter| ship_filter(filter, id))
-                && handler.actions.iter().any(|action| {
-                    action.name == "spawn_canister"
-                        && matches!(action.arg("cargo", 0), Some(CallArgValue::Ident(value)) if value == "entity.cargo")
-                })
-        })
-    }
-
-    /// The effective repair rule that makes `item` usable from Inventory.
-    pub fn item_use(&self, item: &ItemDesignId) -> Option<&nova_lang::compile::RepairOnUse> {
-        self.0.item_uses.get(item.as_str())
-    }
-
-    /// The rules used by Load to validate a frozen effect before thaw.
-    pub fn item_use_rules(&self) -> &nova_lang::compile::ItemUseRules {
-        &self.0.item_uses
+    /// Builds the active rule set for the scenario the loader opens.
+    pub fn rules_for(&self, scenario_id: &str, needs_session: bool) -> ActiveEngineRules {
+        ActiveEngineRules(self.0.engine_rules(scenario_id, needs_session))
     }
 }
 
@@ -261,17 +175,59 @@ impl Deref for GameNovaWorld {
     }
 }
 
-fn ship_filter(filter: &CallExpr, id: Option<&str>) -> bool {
-    filter.name == "entity"
-        && !filter.args.is_empty()
-        && filter
-            .args
+/// The engine rule set installed before opening a run and removed after teardown.
+#[derive(Resource, Clone, Debug, Default)]
+pub struct ActiveEngineRules(EngineRules);
+
+impl ActiveEngineRules {
+    fn matching_drops<'a, 'b>(
+        &'a self,
+        asteroid: &'b str,
+    ) -> impl Iterator<Item = &'a [CargoDecl]> + use<'a, 'b> {
+        self.0.asteroid_drops.iter().filter_map(move |(id, cargo)| {
+            id.as_ref()
+                .is_none_or(|id| id.as_str() == asteroid)
+                .then_some(cargo.as_slice())
+        })
+    }
+
+    /// Cargo tables for this cut, in authored order. No match pays nothing.
+    pub fn asteroid_mined_tables(&self, asteroid: &str) -> Option<Vec<&CargoDecl>> {
+        let mut drops = self.matching_drops(asteroid).peekable();
+        drops.peek()?;
+        Some(drops.flatten().collect())
+    }
+
+    /// The first item paid by a cut, for ore planning.
+    pub fn asteroid_ore_id(&self, asteroid: &str) -> Option<&str> {
+        self.matching_drops(asteroid)
+            .flatten()
+            .find_map(|table| table.body.items.first())
+            .map(|entry| entry.item.as_str())
+    }
+
+    /// The first item paid by a cut, for ore planning.
+    pub fn asteroid_ore(&self, asteroid: &str) -> Option<ItemDesignId> {
+        self.asteroid_ore_id(asteroid).map(ItemDesignId::from)
+    }
+
+    /// Whether a rule ejects this destroyed ship's hold.
+    pub fn ejects_ship_cargo_on_destroy(&self, id: Option<&str>) -> bool {
+        self.0
+            .wreck_drops
             .iter()
-            .all(|arg| match (arg.name.as_deref(), &arg.value) {
-                (Some("type"), CallArgValue::Ident(kind)) => kind == "ship",
-                (Some("id"), CallArgValue::Str(target)) => id == Some(target.as_str()),
-                _ => false,
-            })
+            .any(|target| target.is_none() || target.as_deref() == id)
+    }
+
+    /// The effective repair that makes `item` usable.
+    pub fn item_use(&self, item: &ItemDesignId) -> Option<&RepairOnUse> {
+        self.0.item_uses.get(item.as_str())
+    }
+
+    /// Repairs used by Load to validate effects against the saved scenario.
+    pub fn item_use_rules(&self) -> &ItemUseRules {
+        &self.0.item_uses
+    }
 }
 
 #[cfg(test)]
@@ -285,7 +241,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn global_handlers_match_mined_asteroids_and_destroyed_ships() {
+    fn world_rules_match_mined_asteroids_and_destroyed_ships() {
         let file = parse_nova(
             r#"
 item demo/ore { name = "Ore", description = "Ore", category = material, mass_g = 600, target_price_cr = 10 }
@@ -295,13 +251,15 @@ cargo demo/drop {
   rolls = 2
   items = [{ item = demo/ore, qty = 4 }, { item = demo/gem, qty = 3, weight = 1 }]
 }
-on OnAsteroidMined {
-  filter asteroid(id = demo/rock)
-  spawn_canister(cargo = demo/drop)
-}
-on OnDestroyed {
-  filter entity(type = ship, id = "raider")
-  spawn_canister(cargo = entity.cargo)
+world {
+  on OnAsteroidMined {
+    filter asteroid(id = demo/rock)
+    spawn_canister(cargo = demo/drop)
+  }
+  on OnDestroyed {
+    filter entity(type = ship, id = "raider")
+    spawn_canister(cargo = entity.cargo)
+  }
 }
 "#,
         )
@@ -316,6 +274,7 @@ on OnDestroyed {
             }])
             .unwrap(),
         );
+        let world = world.rules_for("", true);
         let [table] = world
             .asteroid_mined_tables("demo/rock")
             .unwrap()
@@ -341,7 +300,7 @@ on OnDestroyed {
     }
 
     #[test]
-    fn asteroid_ore_skips_empty_tables_and_returns_none_for_barren_handlers() {
+    fn asteroid_ore_skips_empty_tables_and_returns_none_without_an_item() {
         let file = parse_nova(
             r#"
 item demo/ore { name = "Ore", description = "Ore", category = material, mass_g = 600, target_price_cr = 10 }
@@ -355,16 +314,20 @@ cargo demo/drop {
   rolls = 0
   items = [{ item = demo/ore, qty = 2 }]
 }
-on OnAsteroidMined {
-  filter asteroid(id = demo/mixed)
-  spawn_canister(cargo = demo/empty)
+world {
+  on OnAsteroidMined {
+    filter asteroid(id = demo/mixed)
+    spawn_canister(cargo = demo/empty)
+  }
 }
-on OnAsteroidMined {
-  filter asteroid(id = demo/mixed)
-  spawn_canister(cargo = demo/drop)
-}
-on OnAsteroidMined {
-  filter asteroid(id = demo/empty_handler)
+world {
+  on OnAsteroidMined {
+    filter asteroid(id = demo/mixed)
+    spawn_canister(cargo = demo/drop)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = demo/empty_handler)
+  }
 }
 "#,
         )
@@ -379,6 +342,7 @@ on OnAsteroidMined {
             }])
             .unwrap(),
         );
+        let world = world.rules_for("", true);
         assert_eq!(world.asteroid_mined_tables("demo/mixed").unwrap().len(), 2);
         assert_eq!(world.asteroid_ore_id("demo/mixed"), Some("demo/ore"));
         assert_eq!(

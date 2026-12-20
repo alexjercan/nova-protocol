@@ -35,7 +35,9 @@ syn match novaWildcard "\<\h\w*/\*"
 " Top-level declarations, always at column 0.
 syn match novaDeclaration "^\%(consts\|hull_repair\|item\|section\|recipe\|research\|cargo\|asteroid\|faction_profile\|ship\|station\|job\|start_role\|encounter\|scenario\)\>"
 
-" Handlers: `on Event [once] [label "..."] [at (x, y)] {`, then `filter` lines.
+syn match novaDeclaration "^world\>\ze\s*{"
+
+" Handlers inside a world or scenario block, then `filter` lines.
 syn match  novaHandlerKw   "\<on\>"  contained
 syn match  novaEvent       "\%(\<on\s\+\)\@<=\h\w*" contained
 syn match  novaHandlerMod  "\<\%(once\|label\|at\)\>" contained
