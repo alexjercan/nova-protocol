@@ -212,6 +212,7 @@ tile. Built by `icon.py` in the content-machine store project.
 | `icon/shortcut-icon-512.png` | 512x512 | Shortcut Icon, if the form takes a PNG instead. |
 | `icon/shortcut-icon-256.png` | 256x256 | The same, at the smaller size the form allows. |
 | `icon/mac-icon.icns` | 16 to 1024 | Mac Icon, the separate macOS field. Frames of 32 px and down carry only the `N`. |
+| `icon/linux-icons.zip` | 16 to 512 | Linux Icons: `16x16.png` up to `512x512.png`. Frames of 48 px and down carry only the `N`. |
 
 The game's own executable icon in `build/` is a different mark. The desktop
 shortcut Steam creates uses the file uploaded here instead.
