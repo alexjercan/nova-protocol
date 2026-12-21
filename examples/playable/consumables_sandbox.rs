@@ -303,6 +303,7 @@ mod smoke {
             hull::prelude::HullRuntime, inventory::INVENTORY_USE_BUTTON, pane::InterfacePaneType,
         },
     };
+    use nova_ui::prelude::TooltipPanel;
 
     use super::*;
 
@@ -386,6 +387,19 @@ mod smoke {
                 name.as_str() == INVENTORY_USE_BUTTON && node.display != Display::None
             })
             .map(|(_, _, disabled)| !disabled)
+    }
+
+    fn kit_tooltip_hidden(world: &World) -> bool {
+        world
+            .try_query_filtered::<(&ChildOf, &Node), With<TooltipPanel>>()
+            .is_some_and(|mut query| {
+                query.iter(world).any(|(parent, node)| {
+                    node.display == Display::None
+                        && world
+                            .get::<Name>(parent.parent())
+                            .is_some_and(|name| name.as_str() == KIT_ROW)
+                })
+            })
     }
 
     fn open_pane(world: &mut World, pane: InterfacePaneType) {
@@ -538,6 +552,16 @@ mod smoke {
             )
             .step("consumables sandbox: settle the inspector")
             .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("consumables sandbox: dismiss the repair kit tooltip for capture")
+            .on_enter(|world: &mut World| {
+                if capturing() {
+                    // The interface's top-left padding has no hover target.
+                    move_cursor(Vec2::ONE)(world);
+                }
+            })
+            .until(when(|world| !capturing() || kit_tooltip_hidden(world)))
+            .deadline(BEAT_SECS)
             .add()
             .step("consumables sandbox: shoot the Use button")
             .on_enter(|world: &mut World| shoot(world, USE_SHOT))

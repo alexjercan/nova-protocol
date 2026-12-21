@@ -249,7 +249,7 @@ STILL_CUTS=(
     # The bought station halfway through the pull back: the station, the
     # player's ship at its port and a rock either side still read at card
     # size.
-    "news-0190-switch-station|2.1|thumb-news-0.19.0.png"
+    "news-0190-switch-station|2.3|thumb-news-0.19.0.png"
 )
 SHOTS="${CARGO_TARGET_DIR:-target}/shots"
 mkdir -p "$SHOTS"

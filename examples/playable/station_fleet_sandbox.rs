@@ -445,8 +445,8 @@ mod smoke {
     /// The v0.19.0 post's miner loop, recorded when `NOVA_MINER_LOOP` is set
     /// on an armed run: the miner's beam on its rock, with no diagnostics.
     const MINER_LOOP: &str = "news-0190-station-miner";
-    /// Seconds of the cut the loop holds.
-    const MINER_LOOP_SECS: f32 = 6.0;
+    /// End the loop before the first long beam-off interval in this fixture.
+    const MINER_LOOP_SECS: f32 = 3.0;
 
     /// Pose the scenario camera off the miner's flank, looking past it at its
     /// rock, so the player's own hull stays out of the loop.
@@ -476,7 +476,7 @@ mod smoke {
     /// debug dress hidden, for [`MINER_LOOP_SECS`] of the cut.
     fn record_the_miner(script: AutopilotPlugin<GameStates>) -> AutopilotPlugin<GameStates> {
         script
-            .step("station fleet sandbox: record the miner cutting")
+            .step("station fleet sandbox: settle the miner loop view")
             .on_enter(|world: &mut World| {
                 // The F3 labels and lines are this example's own dress, not
                 // the game's; the post's loop shows the game.
@@ -489,8 +489,13 @@ mod smoke {
                 nova_protocol::nova_debug::harness::hide_status_bar(world);
                 nova_protocol::nova_debug::harness::hide_hud(world);
                 frame_the_miner(world);
-                loop_start(world, MINER_LOOP);
             })
+            // Let the overlay hide and the camera settle before requesting a readback.
+            .each(|world: &mut World, _, _| frame_the_miner(world))
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("station fleet sandbox: record the miner cutting")
+            .on_enter(|world: &mut World| loop_start(world, MINER_LOOP))
             .each(|world: &mut World, _, _| frame_the_miner(world))
             .until(elapsed(MINER_LOOP_SECS))
             .add()
