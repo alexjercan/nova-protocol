@@ -47,8 +47,8 @@ fn a_nova_gameplay_value_or_action_order_moves_the_catalog_digest() {
         replace(
             root,
             "base/events.nova",
-            "  consume_item(base/repair_kit, 1)\n  repair_section(target = most_damaged, amount = 40)",
-            "  repair_section(target = most_damaged, amount = 40)\n  consume_item(base/repair_kit, 1)",
+            "    consume_item(base/repair_kit, 1)\n    repair_section(target = most_damaged, amount = 40)",
+            "    repair_section(target = most_damaged, amount = 40)\n    consume_item(base/repair_kit, 1)",
         );
     })
     .expect("a reordered catalog has a digest");
