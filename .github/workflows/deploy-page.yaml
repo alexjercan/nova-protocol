@@ -120,6 +120,14 @@ jobs:
             --shipped assets/mods.catalog.ron \
             --out site/mods
 
+      - name: Reject private art references in the site artifact
+        run: |
+          private_reference=$(find site -name art-direction-design.html -print -quit)
+          if [ -n "$private_reference" ]; then
+            echo "::error::Private art reference in site artifact: $private_reference"
+            exit 1
+          fi
+
       - name: Store site artifact
         uses: actions/upload-artifact@v4
         with:

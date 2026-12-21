@@ -35,8 +35,10 @@ can carry several doc obligations, which is what the map below makes explicit.
 
 **`docs/` is the source of this book, not a scratchpad.** List every chapter
 in `SUMMARY.md` so it builds on every deploy. `docs/README.md` is a source-folder
-readme, not a chapter. Transient working files live outside the repo, and
-task-scoped records live in `tasks/<id>/`.
+readme, not a chapter. mdBook copies non-Markdown files under `docs/` even
+if `SUMMARY.md` does not list them. Keep private reference art out of `docs/`
+and the other Pages build inputs. Transient working files live outside the
+repo, and task-scoped records live in `tasks/<id>/`.
 
 ## When you change code
 
