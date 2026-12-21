@@ -67,9 +67,13 @@ fi
 for example in "${producers[@]}"; do
     echo ">> ${example}: capturing under Xvfb..."
     base_only_mods
+    example_args=()
+    if [[ "$example" == station_docked_sandbox ]]; then
+        example_args=(-- --catalogue-only)
+    fi
     NOVA_AUTOPILOT=1 NOVA_CAPTURE=1 NOVA_CAPTURE_DIR="$STAGE" \
         xvfb-run -a -s "-screen 0 1920x1080x24" \
-        cargo run --features debug --example "$example"
+        cargo run --features debug --example "$example" "${example_args[@]}"
 done
 
 echo ">> packaging $STAGE -> web/src/assets"

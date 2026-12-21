@@ -117,7 +117,10 @@
 //! `sandbox-map-after.png`, `sandbox-station.png`,
 //! `sandbox-thruster-default.png`, `sandbox-thruster-own-key.png` and
 //! `sandbox-thruster-cleared.png`.
-//! Unset, no walk and no deadline run.
+//! With both `NOVA_AUTOPILOT=1` and `NOVA_CAPTURE=1`, pass `--catalogue-only`
+//! after `--` to open the docked Hull Catalogue on All, write only
+//! `sandbox-catalogue-all.png`, and exit. This does not run the full smoke walk.
+//! Without `NOVA_AUTOPILOT`, there is no walk or deadline.
 
 use avian3d::prelude::{AngularVelocity, LinearVelocity, Position, Rotation};
 use bevy::prelude::*;
@@ -133,7 +136,11 @@ use nova_world::prelude::{desired_sectors, SectorRoot, WorldConfig};
              tab, and try the station UI by hand",
     long_about = None
 )]
-struct Cli;
+struct Cli {
+    /// Capture only the docked Hull Catalogue on All. Requires NOVA_AUTOPILOT and NOVA_CAPTURE.
+    #[arg(long)]
+    catalogue_only: bool,
+}
 
 /// The world seed: `system_station_round_trip`'s, whose window around the
 /// origin holds a living Neutral station that refits and builds every part in
@@ -158,7 +165,12 @@ const WALK_PARTS: [&str; 2] = ["base/pdc_kinetic_turret_section", CARGO_INTAKE_S
 /// How far from the station the player parks before the berth.
 const PARK_DISTANCE: Meters = Meters(2_000.0);
 fn main() -> bevy::app::AppExit {
-    let _ = Cli::parse();
+    let cli = Cli::parse();
+    let autopilot = std::env::var_os("NOVA_AUTOPILOT").is_some();
+    assert!(
+        !cli.catalogue_only || (autopilot && nova_protocol::nova_debug::harness::capturing()),
+        "--catalogue-only requires NOVA_AUTOPILOT and NOVA_CAPTURE"
+    );
 
     // This run's own settings: no player's saved world may be in the way.
     std::env::set_var(
@@ -186,7 +198,7 @@ fn main() -> bevy::app::AppExit {
         drive_the_sandbox.run_if(in_state(GameStates::Playing)),
     );
 
-    if std::env::var_os("NOVA_AUTOPILOT").is_some() {
+    if autopilot {
         app.insert_resource(bevy::ecs::error::FallbackErrorHandler(
             bevy::ecs::error::panic,
         ));
@@ -198,7 +210,7 @@ fn main() -> bevy::app::AppExit {
             nova_protocol::nova_debug::harness::force_capture_resolution,
         );
     }
-    app.add_plugins(smoke::script());
+    app.add_plugins(smoke::script(cli.catalogue_only));
 
     app.run()
 }
@@ -1009,9 +1021,7 @@ mod smoke {
     const SPLIT_REASON: &str = "Splits ship";
     /// The PNG of the Catalogue open on the kinetic PDC's category.
     const CATALOGUE_SHOT: &str = "sandbox-catalogue.png";
-    /// The PNG of the Catalogue as it opens, on every part: each tile's name,
-    /// kind and price or reason inside the tile, a part the station cannot
-    /// craft muted.
+    /// The PNG of the Catalogue as it opens, with the All filter.
     const CATALOGUE_ALL_SHOT: &str = "sandbox-catalogue-all.png";
     /// The PNG of the Catalogue open on the cargo intake's category.
     const CATALOGUE_INTAKE_SHOT: &str = "sandbox-catalogue-intake.png";
@@ -1205,6 +1215,48 @@ mod smoke {
         )
     }
 
+    /// Open the Catalogue and, if requested, capture it before any filter change.
+    fn open_catalogue(
+        script: AutopilotPlugin<GameStates>,
+        subject: &str,
+        shoot_all: bool,
+    ) -> AutopilotPlugin<GameStates> {
+        let script = script.click_named(
+            &format!("station sandbox: open the Catalogue for {subject}"),
+            CATALOGUE_BUTTON,
+            ui_node_present("HullPartFilter-All"),
+            BEAT_SECS,
+        );
+        if !shoot_all {
+            return script;
+        }
+        script
+            .step(format!(
+                "station sandbox: settle the opened Catalogue for {subject}"
+            ))
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step(format!(
+                "station sandbox: shoot the opened Catalogue for {subject}"
+            ))
+            .on_enter(|world: &mut World| {
+                assert_eq!(
+                    world.resource::<HullRuntime>().catalogue_filter(),
+                    GalleryCategory::All
+                );
+                for part in WALK_PARTS {
+                    assert!(
+                        ui_node_present(part_tile(part))(world),
+                        "Catalogue row {part}"
+                    );
+                }
+                shoot(world, CATALOGUE_ALL_SHOT);
+            })
+            .until(shot_written(CATALOGUE_ALL_SHOT))
+            .deadline(SHOT_SECS)
+            .add()
+    }
+
     /// Open the Catalogue, filter it to the type of `part`, shoot it as
     /// `shot`, pick the row of `part` and press Place, so `part` is in
     /// hand. Records the section count and the free socket aims the first
@@ -1212,7 +1264,7 @@ mod smoke {
     fn take_the_part(
         script: AutopilotPlugin<GameStates>,
         part: &'static str,
-        opened_shot: Option<&'static str>,
+        shoot_all: bool,
         shot: &'static str,
     ) -> AutopilotPlugin<GameStates> {
         let script = script
@@ -1231,30 +1283,8 @@ mod smoke {
                 });
             })
             .until(frames(1))
-            .add()
-            .click_named(
-                &format!("station sandbox: open the Catalogue for {part}"),
-                CATALOGUE_BUTTON,
-                ui_node_present("HullPartFilter-All"),
-                BEAT_SECS,
-            );
-        let script = match opened_shot {
-            Some(opened_shot) => script
-                .step(format!(
-                    "station sandbox: settle the opened Catalogue for {part}"
-                ))
-                .until(frames(SETTLE_FRAMES))
-                .add()
-                .step(format!(
-                    "station sandbox: shoot the opened Catalogue for {part}"
-                ))
-                .on_enter(move |world: &mut World| shoot(world, opened_shot))
-                .until(shot_written(opened_shot))
-                .deadline(SHOT_SECS)
-                .add(),
-            None => script,
-        };
-        script
+            .add();
+        open_catalogue(script, part, shoot_all)
             .step(format!("station sandbox: filter the Catalogue to {part}"))
             .on_enter(move |world: &mut World| {
                 let option = format!("HullPartFilter-{}", part_category(world, part).label());
@@ -1879,14 +1909,21 @@ mod smoke {
         let block = named_entity(world, SALVAGE_BLOCK).expect("station sandbox: the Remove block");
         let button =
             named_entity(world, DELETE_BUTTON).expect("station sandbox: the Remove button");
-        let card = named_entity(world, "HullSectionRefund");
+        let refund =
+            named_entity(world, "HullSectionRefund").expect("station sandbox: the refund wrapper");
         assert_eq!(
             world.get::<ChildOf>(button).map(ChildOf::parent),
             Some(block)
         );
-        if let Some(card) = card {
-            assert_eq!(world.get::<ChildOf>(card).map(ChildOf::parent), Some(block));
-        }
+        assert_eq!(
+            world.get::<ChildOf>(refund).map(ChildOf::parent),
+            Some(block)
+        );
+        // The panel keeps the wrapper when it clears the refund content.
+        let card = world
+            .get::<Children>(refund)
+            .is_some_and(|children| !children.is_empty())
+            .then_some(refund);
         RemoveBlock {
             block,
             button,
@@ -3334,15 +3371,17 @@ mod smoke {
             .set(width, height);
     }
 
-    /// The smoke walk: the setup lands docked on the Hull tab, and a frame of
-    /// it is shot.
-    pub(super) fn script() -> AutopilotPlugin<GameStates> {
+    /// The full smoke walk or the dedicated Catalogue still, both from the docked Hull tab.
+    pub(super) fn script(catalogue_only: bool) -> AutopilotPlugin<GameStates> {
         let script = AutopilotPlugin::<GameStates>::new()
             .step("station sandbox: docked on the Hull tab")
             .until(ready_on_the_ship_tab())
             .diagnose(|world| format!("{:?}", world.get_resource::<Sandbox>()))
             .deadline(SETUP_SECS)
             .add();
+        if catalogue_only {
+            return open_catalogue(script, "the Catalogue-only capture", true);
+        }
         let script = berth_shots(script)
             .step("station sandbox: settle the schematic")
             .until(frames(SETTLE_FRAMES))
@@ -3355,7 +3394,7 @@ mod smoke {
         let script = take_the_part(
             script,
             "base/pdc_kinetic_turret_section",
-            Some(CATALOGUE_ALL_SHOT),
+            true,
             CATALOGUE_SHOT,
         );
         let script = script
@@ -3881,7 +3920,12 @@ mod smoke {
         // reaches them. The station is on the ship's -X side, away from the
         // opening view, so the view turns first, by the right-button drag
         // the editor's camera looks with.
-        let script = take_the_part(script, CARGO_INTAKE_SECTION_ID, None, CATALOGUE_INTAKE_SHOT);
+        let script = take_the_part(
+            script,
+            CARGO_INTAKE_SECTION_ID,
+            false,
+            CATALOGUE_INTAKE_SHOT,
+        );
         let script = script
             // Over the view first: the drag looks only while the pointer is
             // on it.
