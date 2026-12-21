@@ -22,7 +22,7 @@ use nova_gameplay::{
         RecipeOutput, SectionMarker, ShipCredits, ShipInventory, ShipInventoryStock,
         SpaceshipRootMarker, StationResearch, TempEntity, TraderMarket,
     },
-    test_support::{settle, test_items, unfinished_integrity_physics_app},
+    test_support::{settle, test_items, test_nova_world, unfinished_integrity_physics_app},
 };
 use nova_scenario::prelude::{
     freeze_ship, station_orbit_velocity, AsteroidCarvePlugin, AsteroidField, AsteroidMarker,
@@ -2427,6 +2427,9 @@ fn wreck_cargo(world: &mut World) -> (Vec<(u64, CargoCanister)>, Vec<Vec<CargoCa
 fn a_destroyed_ships_cargo_freezes_and_thaws_with_its_cell() {
     let mut app = unfinished_ship_app();
     app.add_plugins((MiningPlugin { render: false }, WreckCargoPlugin));
+    let mut catalog = test_nova_world();
+    catalog.0.world_rules.wreck_drops.insert(None);
+    app.insert_resource(catalog.rules_for("", true));
     app.finish();
     let hull_id = {
         let mut sections = app.world_mut().resource_mut::<GameSections>();
