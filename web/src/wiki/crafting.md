@@ -1,6 +1,6 @@
 # Crafting and consumables
 
-Your ship refines four ores into materials and assembles the materials into parts, ammunition and repair stock, anywhere. A recipe runs on your ship once you hold the research node that opens it, and some need no node. Until then a station can craft it if its own research opens it. Parts build and rebuild sections. Each recipe has a tier, T1 to T3, and a station crafts every recipe at or below its own tier, with no research. A station's tier comes from its advancement.
+Your ship refines four ores into materials and assembles the materials into parts, ammunition and repair stock, anywhere. A recipe runs on your ship once you hold the research node that opens it, and some need no node. Until then a station can craft it if its own research opens it. Parts build and rebuild sections.
 
 <figure class="figure">
     <!-- Capture: assets/wiki-crafting-loop.png -->
@@ -35,7 +35,7 @@ Your ship refines four ores into materials and assembles the materials into part
 | Get ore | anywhere | Cut it with a [mining beam](../sections/mining-beam/), [buy](../interface/#buy-and-sell) it, or [take](../interface/#take-and-give) it from a wreck. |
 | Refine | anywhere, in flight too | Recipes in the [Craft list](../interface/#crafting): ore to iron plate, graphite, water, ceramic and silicon. No fee and no research. |
 | Assemble | anywhere, in flight too | Materials to parts, steel, hull plates, ammunition, repair kits and medkits. No fee on board; most need their [research node](../research/#the-base-tree) first. |
-| Station work | docked at a living station of the tier | A recipe whose node you do not hold, such as steel before **Steel**, for a fee a batch; none at a station you own. |
+| Station work | docked at a living station that has unlocked the recipe | A recipe whose node you do not hold, such as steel before **Steel**. There is no craft fee, but bought inputs still cost credits. |
 | Use | the Inventory pane, docked or not | Select your repair kit row and press **Use**. |
 | Repair and rebuild | repair in flight or docked; rebuild docked at a station that rebuilds | Hull plates and repair kits fix a damaged section; a [rebuild](../interface/#the-hull) puts a lost one back. |
 
@@ -51,7 +51,7 @@ A craft queues the whole chain of what you lack, one step for each recipe in it.
 ## Recipe unlocks
 
 Recipes with no research unlocker are available from the start. Otherwise
-any one completed unlocker opens the recipe. A ship can use its player's
+holding any one unlocker opens the recipe. A ship can use its player's
 unlocked item recipes in Craft, or use those of the living station it is
 docked at. Assembly recipes appear in Hull once the player unlocks them.
 
@@ -64,10 +64,10 @@ docked at. Assembly recipes appear in Hull once the player unlocks them.
 
 ### Materials
 
-Iron plate, graphite, water, ceramic and silicon need no research. A station you own can also run them in its Production slots. Steel and carbon fibre run on your ship after their nodes, else at a station of their tier. Stone ore enters the tree only in ceramic and silicon.
+Iron plate, graphite, water, ceramic and silicon need no research. A station you own can also run them in its Production slots. Steel and carbon fibre run on your ship once you hold their nodes, or at a living station that holds them. Stone ore enters the tree only in ceramic and silicon.
 
-| Recipe | One batch takes | Craft | Time | Tier | From ore |
-| --- | --- | --- | --- | --- | --- |
+| Recipe | One batch takes | Craft | Time | From ore |
+| --- | --- | --- | --- | --- |
 | Iron plate | 2 iron ore | 1 iron plate | 6 s | 2 iron |
 | Graphite | 2 carbon ore | 1 graphite | 6 s | 2 carbon |
 | Water | 1 water ice | 1 water | 4 s | 1 ice |
@@ -80,8 +80,8 @@ Iron plate, graphite, water, ceramic and silicon need no research. A station you
 
 The ship assembles six basic parts anywhere once you hold their nodes. Heavier sections use armor plate or composite.
 
-| Recipe | One batch takes | Craft | Time | Tier | From ore |
-| --- | --- | --- | --- | --- | --- |
+| Recipe | One batch takes | Craft | Time | From ore |
+| --- | --- | --- | --- | --- |
 | Frame | 2 iron plates | 1 frame | 8 s | 4 iron |
 | Panel | 1 iron plate, 1 ceramic | 1 panel | 8 s | 2 iron, 2 stone, 1 ice |
 | Mechanism | 2 iron plates, 1 graphite | 1 mechanism | 10 s | 4 iron, 2 carbon |
@@ -93,8 +93,8 @@ The ship assembles six basic parts anywhere once you hold their nodes. Heavier s
 
 ### Supply
 
-| Recipe | One batch takes | Craft | Time | Tier | From ore |
-| --- | --- | --- | --- | --- | --- |
+| Recipe | One batch takes | Craft | Time | From ore |
+| --- | --- | --- | --- | --- |
 | Hull plate | 1 iron plate | 1 hull plate | 4 s | 2 iron |
 | PDC round | 1 iron plate, 1 graphite | 40 PDC rounds | 8 s | 2 iron, 2 carbon |
 | Repair kit | 2 hull plates, 1 panel | 1 repair kit | 12 s | 6 iron, 2 stone, 1 ice |
@@ -108,8 +108,8 @@ Rations have no recipe: buy them, or take them from a wreck.
 
 No market stocks a research pack and no job asks for one: craft it from parts you carry or buy. A pack has a price from its recipe, and a market buys one you hold.
 
-| Recipe | One batch takes | Craft | Time | Tier | From ore |
-| --- | --- | --- | --- | --- | --- |
+| Recipe | One batch takes | Craft | Time | From ore |
+| --- | --- | --- | --- | --- |
 | Research pack | 1 iron plate, 1 ceramic, 1 silicon | 1 research pack | 12 s | 2 iron, 2 carbon, 4 stone, 1 ice |
 | Advanced research pack | 1 steel, 1 circuit, 1 panel | 1 advanced research pack | 20 s | 8 iron, 4 carbon, 4 stone, 1 ice |
 | Expert research pack | 1 composite, 1 circuit, 1 capacitor | 1 expert research pack | 30 s | 6 iron, 20 carbon, 4 stone, 1 ice |

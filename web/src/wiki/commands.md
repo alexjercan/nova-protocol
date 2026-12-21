@@ -178,7 +178,7 @@ These do what a verb in the [Jobs or Inventory pane](../interface/) does, throug
 | `worker <ship> assign <station>` | put an owned fleet ship on an owned station's books on Idle |
 | `worker <id> move <station>` | move a worker to another owned station |
 | `recipes` | list the recipe IDs available at the controlled hull's Craft site |
-| `craft <recipe> [batches]` | queue the same Craft plan as Inventory. Defaults to one batch and pays inputs, fees and purchases at once. Work runs on the play clock. |
+| `craft <recipe> [batches]` | queue the same Craft plan as Inventory. Defaults to one batch. Inputs leave the hold and any market purchases are paid at once. Work runs on the play clock. |
 | `research start <node>` | queue the node and its unmet prerequisites, in order |
 | `research cancel <node>` | remove the node and its queued dependents, keeping finished units |
 | `research move <node> <first\|up\|down>` | move a node without breaking prerequisite order |
@@ -227,8 +227,8 @@ Every one of these is refused until you run `cheats enable`. That command is the
 | command | what it does |
 | --- | --- |
 | `cheats enable` | arm cheats and mark this run, one way |
-| `give <target> <item> [count]` | add items to a hull's hold, one when you type no count, e.g. `give @player HullPlate 12` |
-| `take <target> <item> [count]` | remove items from a hull's hold, one when you type no count |
+| `give <target> <item> [count]` | add items to a hull's hold, one when you type no count, e.g. `give @player base/HullPlate 12` |
+| `take <target> <item> [count]` | remove items from a hull's hold, one when you type no count, e.g. `take @player base/HullPlate 12` |
 | `credits <target> add <amount>` | add a signed amount to a hull's credits, e.g. `credits @player add -500` |
 | `credits <target> set <amount>` | set a hull's credits, e.g. `credits @player set 5000` |
 | `ammo <ship> refill [section]` | top up every finite magazine on a hull, or one |
@@ -239,7 +239,7 @@ Every one of these is refused until you run `cheats enable`. That command is the
 | `section <ship> add <section> <socket> <part>` | place a catalogue part in its default orientation on the controlled hull. Requires a valid Refit site, a fitting socket, clear placement, and the normal payment from cargo, owned Storage or purchases. |
 | `section <ship> damage <section> <hp>` | apply positive, unattributed HP damage through normal integrity and severing. Refuses a hit that would sever a section or start collapse on the controlled hull. |
 | `ship <ship> destroy` | start normal structural collapse. Ordinary destruction, loot and mission rules still apply. Refuses the controlled hull and stations. |
-| `research unlock <node\|T2\|T3>` | finish one level of a node and its missing prerequisites |
+| `research unlock <node>` | finish one level of a node and its missing prerequisites |
 | `encounter start <id>` | put one [encounter](../ships/#encounters) ahead of your ship at once, e.g. `encounter start base/ambush`. Open world only; refused while an encounter is live or you hold a hail job |
 | `teleport <ship> near <target>` | put a ship beside another hull, moving as that hull moves |
 | `teleport <ship> to <sector> <x> <y> <z>` | put a ship at rest, meters off a loaded sector's centre, e.g. `teleport @player to sector_1_0_n2 0 -500 12000`. Open world only |

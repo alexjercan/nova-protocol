@@ -109,12 +109,11 @@ met goal. Two scenario events follow the chain,
 
 A grant gives the player one research node from the New Game on, alone.
 The node's effects apply at every station the player owns, as a researched
-node's do, and it never changes a station's tier. A grant is not done
-research: the player does not hold the node's prerequisites, and they stay
-to research. A node that needs the granted node can use it as a
-prerequisite. The save keeps the grants apart from the done research, and
-a Load refuses a save whose grants are not exactly its role's list. A
-granted [repeating node](../research/#repeating-nodes) holds one level and
+node's do. A grant does not give the player the node's prerequisites. A node
+that needs the granted node can use it as a prerequisite. The save keeps
+grants separate from completed research. Load uses the saved grants, and
+each node must still exist. A change to the role's list affects new worlds
+only. A granted [repeating node](../research/#repeating-nodes) holds one level and
 cannot be researched again. Three base roles grant research: Industrial
 holds `base/mining_beam`, Bounty Hunter holds `base/pdc_ammo` and Scavenger
 holds `base/refit_cost_1` (Salvage Recovery I).

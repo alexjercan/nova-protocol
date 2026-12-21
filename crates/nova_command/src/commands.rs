@@ -924,7 +924,10 @@ pub const COMMAND_CATALOG: &[CommandSpec] = &[
             CommandWord::Need(CommandArg::Live(live::ITEM)),
             CommandWord::May(CommandArg::Free),
         ],
-        examples: &["give @player HullPlate", "give @player HullPlate 12"],
+        examples: &[
+            "give @player base/HullPlate",
+            "give @player base/HullPlate 12",
+        ],
     },
     CommandSpec {
         name: "take",
@@ -937,7 +940,7 @@ pub const COMMAND_CATALOG: &[CommandSpec] = &[
             CommandWord::Need(CommandArg::Live(live::ITEM)),
             CommandWord::May(CommandArg::Free),
         ],
-        examples: &["take @player HullPlate 12"],
+        examples: &["take @player base/HullPlate 12"],
     },
     CommandSpec {
         name: "credits add",

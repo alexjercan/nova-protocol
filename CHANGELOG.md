@@ -22,7 +22,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - A saved Open World now keeps running repair jobs, pending rebuilds, an SOS call, the craft queue and running repair kits, and a Load resumes them.
 - **(breaking)** Open World saves keep exact Hull section codes, including on inactive hulls. Earlier v0.19.0 development saves lack this field and do not load.
 - **(breaking)** Open World saves keep child collider poses and query bounds for the first tick after Load. Development saves without this checkpoint are refused.
-- Docked, Rebuild short of parts a craft here makes starts a job: it queues the missing parts and rebuilds once docked where it rebuilds with the parts and price. Cancel drops crafts no other job needs.
+- Docked, Rebuild short of parts a craft here makes starts a job: it queues the missing parts and rebuilds once docked with the parts and price. Cancel drops crafts no other job needs.
 - **(breaking)** Open World saves use schema `v1`, apart from the game version; other tags, v0.18.0 included, are refused. Changed content or mods load unless a saved id or asset file is missing.
 - Crafting: Craft queues steps on the game clock, no cap, one per recipe, missing inputs crafted first. Ship steps run in flight; Station steps wait for a docked living station. Cancel refunds items.
 - **(breaking)** Crafting tree: ore refines into 7 materials; ships assemble parts, ammo and kits. A station crafts every recipe its research opens.
@@ -41,7 +41,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Your starting station's board now posts three jobs your start hull can do and lists every one. Before, it hid a job the hull could not do and could list fewer than three.
 - A role goal is a chain of paid steps: three of the role's own job, paid as that job pays, then one owned station for 10,000 cr. The pirate counts any ship it neutralizes, 1,000 cr each.
 - Salvage now needs cargo room for its whole stack as well as a docking section: Accept is disabled on a hull too small, its hover `Cargo too small`. Before, it asked for the docking section alone.
-- A Delivery or Salvage job is done once its stack is in cargo, by Take or Strip: it reads Done, posts its HUD notice and fires `OnJobDone`. Before, Delivery never did and Salvage waited for the undock.
+- A Delivery or Salvage job is done once its stack is in cargo, by Take or Strip: it reads Done, posts its HUD notice and fires `OnJobDone`. Before, Delivery never did and Salvage waited for undock.
 - A kill is an offence only when your ship or a fleet escort landed the last hit no more than 30 s before the hull went dead. Before, one old hit made a later kill by anything yours.
 - Start credits are 2,200 cr for the industrial and the transport, 1,800 cr for the bounty hunter, the military and the pirate, and 1,500 cr for the scavenger. Before, 1,000 to 2,200 cr.
 - A station board asks for raw material by the lot of four: 8 to 32 units of an ore, up from 2 to 8, so an ore run pays about what another job pays for its time.
@@ -51,7 +51,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - The 5 m/s dock limit is now measured between the two port faces, spin included. Before, it compared the hull centres, so a port a turning hull swung could dock too fast.
 - Generated stations have 2 more docking ports, 4 to 10, each at the tip of its own arm, so every port holds a ship at once. One is kept for you; a new game starts docked at it.
 - Generated stations grow to fit their port arms, reaching up to 1.5 km from the centre at the most advanced. An escort's hauler waits 2 km off its station, up from 1 km.
-- **(breaking)** Stations no longer sell ships: a ship joins your fleet only by Hire.
+- **(breaking)** Stations no longer sell ships. Hire a station worker or refurbish a docked wreck to add a ship to your fleet.
 - **(breaking)** Switch hands you a ship or station of yours docked with you or at your station: fly it, fire its guns, refit, craft. X brakes a station on its RCS. The hull you leave keeps its job.
 - Switch onto the station your ship is docked at leaves that ship as the station's Idle worker, assignable in the Ships pane. It keeps its cargo and credits until you give it a job.
 - Living stations keep miners, traders and patrols. A miner flies to a nearby rock, cuts ore into its cargo and brings it home to the station's cargo; you can watch it work.
@@ -127,7 +127,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - **(breaking)** Stations hold research nodes: a station's `research` set decides the sections it builds and the recipes it crafts. A section is built only from a `Section` recipe.
 - **(breaking)** An `OnResume` handler must be `once`: lint refuses one that is not. A Load fires it once, so a handler left after it made the loaded world differ.
 - Each item has at most one recipe: lint, then load, refuse a mod recipe for an output another recipe makes. Replace a base recipe by its id.
-- **(breaking)** A `CargoIntake` section replaces `detection_range` with `pull_range` (m) and needs `pull_speed` (m/s). Lint requires `capture_gap < pull_range`.
+- **(breaking)** A `.nova` `cargo_intake` takes `reach_m`, `pull_speed_mps` and `capture_gap_m`. Lint requires the gap to be less than the reach.
 - `OnRepaired` now fires when a repair job ends, with every plate it fitted.
 - `OnCreditsChanged` gains cause `Rescue`: an SOS rescue takes its charge in one change at the answer. Its `OnRebuilt` events carry the parts taken from cargo and each section's share.
 - New base styles `scrap` and `patrol`, worn by the Raider and the Patrol Picket. Each lists fixtures of other base kits under its own palette and greeble rules.
@@ -135,10 +135,10 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - **(breaking)** A style fixture needs `tint: Hull` or `tint: Baked`. A `Hull` piece paints its magenta key in the hull's top finish; lint refuses a key with no tint, or a tint with no key.
 - Generated hulls keep their style and faction palette on each spawn. Lint refuses an unknown id and a palette with no style.
 - **(breaking)** Start hull section ids moved: `plate_N` names new cells on all six, the tug, hauler, freighter and raider renamed drives, and the raider's mounts are `pdc_port` and `pdc_starboard`.
-- **(breaking)** Recipes are content: `Recipe((id, inputs, output, duration_secs))`, output `Item(id, n)` with a duration or `Section(id)` with none. The item `refine` field is gone.
+- **(breaking)** `.nova` recipes declare `inputs` and `outputs`: one item output with a `duration`, or one section output with no duration. The item `refine` field is gone.
 - **(breaking)** New item category `Material`; the 11 old part ids are gone.
 - **(breaking)** A station spawn carries `advancement` in [0, 1], `inventory` and `credits`, checked against its hull's hold. A station design holds only `hull` and `research`.
-- **(breaking)** The `OnCreditsChanged` cause `Refine` is now `Craft`: one per party for each batch crafted at a station.
+- **(breaking)** The `OnCreditsChanged` cause `Refine` is now `Craft`. Crafting no longer charges a batch fee.
 - **(breaking)** Station designs lose `services` and `storage_cap_g`: every living station trades, stores, rebuilds, refits, crafts and posts jobs. Its storage follows its Hull sections.
 - **(breaking)** UI themes gain the role `button_nominal`, the green go-ahead button. A root theme must declare it; a derived one inherits it.
 - **(breaking)** The `OnCreditsChanged` cause `Settle` is now `Ceasefire`: one on your ship when you buy a Ceasefire with an Enemy civilization.
@@ -147,7 +147,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - `OnDestroyed` carries `controlled`: true when the player controlled the destroyed ship or station. The Open World's Defeat reads it, so it follows the hull you control after a Switch.
 - `OnJobHandedIn` carries `other_id`, and `GrantCredits` takes `$other_id` there: it pays the hull that handed the job in, after a Switch too. The Open World pays its first-delivery bonus so.
 - **(breaking)** A start role drops `jobs`. Boards draw from new content kind `Job`: `kind`, draw `weight`, `player_filter`, item and target pools and a `reward_cr` formula.
-- **(breaking)** A start role needs `research_grants`: nodes held from New Game on, alone, not their needs. `[]` grants none. Lint refuses an unknown node, the root or a node listed twice.
+- **(breaking)** A start role can list `grant_research(...)` in `grants`. New worlds get those nodes, not their prerequisites. Lint refuses unknown nodes, the root and duplicates.
 - **(breaking)** A role `goal` is `steps = [id = count x job]`: each step has an id unique in its goal and pays its job's `reward_cr`. `OwnStation` and `RaidShips` count stations and ships raided.
 - New events `OnGoalStepDone` and `OnGoalStepHandedIn` carry `step` and `reward_cr`; a goal step's pay fires `OnCreditsChanged` with cause `GoalReward`.
 - **(breaking)** `OnEscortHired` now fires per paid shift with `price_cr` the job fee. Event `OnShipBought` and `OnCreditsChanged` cause `ShipBuy` are removed: no station sells a ship.
@@ -158,7 +158,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - A lesson may carry a `cue` (`shown_on`, `done_on`): the signals that show it on a card in the open world and complete it. Lessons gain a seventh category, `OpenWorld`.
 - **(breaking)** Every scenario needs `world`. A void lists its interface tabs, `Void((interface: [Map, Hull, Inventory, Craft]))` or fewer; it hides the rest. A generated world shows all.
 - **(breaking)** An `Item` states `target_price_cr` in place of `price_lot`, `ask_cr` and `bid_cr`: a station's bid and ask move round it with scarcity.
-- New content kind `ResearchNode`: needs, `costs` (item, count, time), effects, repeats, `repeat_scale`. Lint checks the merged tree; a recipe opens once any of its nodes is held. A save needs its mod.
+- New content kind `ResearchNode`: needs, `costs` (item, count, time), effects, repeats, `repeat_scale`. Lint checks the merged tree; a recipe opens once any node is held. A save needs its mod.
 - `ResearchNode` effects: `Bonus`, `Approach` on `CraftTime`, `AmmoTime`, `ResearchTime`, `StorageCap`, `RailRecoil`, `RailReload`; `SalvageRecovery`. A repeating node opens nothing.
 - **(breaking)** UiTheme palettes add `research`, the violet of research packs. A root theme sets it.
 - **(breaking)** Each section `base` needs `density`, in t per cubic cell: mass is collider volume times it. Lint and load refuse a bad value or mass. `density: 1.0` keeps a part's old mass.
@@ -299,13 +299,13 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Stations pane: the docked station you do not own shows Buy station and its price. The first press puts a green Confirm in its place and a red Cancel beside it.
 - Production pane: every slot of your stations on one table: state with any missing input beside it, a time-left bar. An empty slot lists its recipes; a set one, its item's description and Stop.
 - Production and Stations panes: a `+` row arms a slot buy with a check and X; the check or a second click buys if slot, price and balance still match. X, Esc, another button or leaving cancels it.
-- Research pane: your tree, a line per need, panned by drag or scrollbar; a Queue overlay. Research or double-click queues a node and its needs; Cancel or double-click it in the Queue; First, Up, Down.
+- Research pane: your tree, a line per need, panned by drag or scrollbar; a Queue overlay. Research or double-click queues a node and its needs; Cancel or double-click in the Queue; First, Up, Down.
 - Research: a picked node's full-width Research, or red Cancel, sits under its packs, its work time on the first pack row, and progress. A Done node lists its packs and a full bar in the Done colour.
 - Research: a bonus effect hovers a titled sheet: its name over the node's description.
 - Research effects show the icon of the item or section they open and hover its card and recipe; other effects hover the node's description. A pack hovers its item card and recipe.
 - Research: each node or level that completes posts one `RESEARCHED <NAME>` HUD notice.
 - The target inset reads `ENEMY`, not `HOSTILE`, and `WRECK` for a neutralized or derelict hull, not `NEUTRALIZED`. Map enemies read `ENEMY-n`, not `HOST-n`.
-- Factions pane, the 8th tab: each civilization you have met with relation, Clears, Adv and neighbours' relations with it. Pay fine is now its Ceasefire, paid anywhere with the price in hand.
+- Factions pane, the 9th tab: each civilization you have met with relation, Clears, Adv and neighbours' relations with it. Pay fine is now its Ceasefire, paid anywhere with the price in hand.
 - Inventory: Your ship, Target and Craft lists side by side; Target is a Market, Storage, own ship or owned station. Sell and Buy only with a partner you do not own, else Give and Take.
 - Inventory rows read icon, name and count. A hover is one item card in every list: category, mass, description, Price and, in Craft, the recipe.
 - Inventory: a narrow window shows one list at a time behind a Ship / Target / Craft switch. No pick shows the cargo.
@@ -322,7 +322,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Map: the view tilts from straight below to straight overhead and turns all the way round at any tilt. Before, it stayed above the plane, short of overhead.
 - Map: with nothing picked, the Local detail panel is empty, not `Click a contact to select it.`; the `Pan` key hint reads `Move`.
 - Map Local detail reads Distance, not Bearing, and `WRECK` on a neutralized or derelict hull, a job target included. Key hints list Turn, Tilt and Reframe from your bindings.
-- Terminal ship commands take `@player` for the hull you control and `@lock` for its travel-lock target, e.g. `give @player HullPlate 12`. Tab completes both; the answer names the real id.
+- Terminal ship commands take `@player` for the hull you control and `@lock` for its travel-lock target, e.g. `give @player base/HullPlate 12`. Tab completes both; the answer names the real id.
 - **(breaking)** New Terminal forms replace the old: `credits <target> add 500`, `ammo <ship> refill`, `give <target> <item> [count]`. `bind` takes `flight.main_drive`, not `main_drive`.
 - Terminal: new reads `stations`, `station`, `inventory`, `credits`, `research`, `where` and `encounters`, for your hull by default; `ships` has column headers and marks your hull.
 - Terminal: new cheats `take`, `rcs <target> refill` and `research unlock <node>`. Unlock finishes missing prerequisites and adds one level to the named repeatable. Cheats wear `[CHEAT]`.
@@ -368,7 +368,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - A Load keeps the name of the ship you fly. Before, after a Switch the ship took back the start ship's name on Load.
 - A Load puts a hull you left parked at a station back on its saved dock, with the same ports and joint. Before, it docked again and stood up to 2 cm off its saved place.
 - A Load also keeps a rock mid-carve, hum levels, the chase camera's exact place and burn lean and a shed plate's drift, and plays no lock, hull or objective cue the save had already sounded.
-- A Load also keeps the predicted path, the ETA and FLIP chips, objective notices, HUD pulses and each world sound's repeat gap, which now counts play time and holds in the pause menu.
+- A Load also keeps the predicted path, objective notices, HUD pulses and each world sound's repeat gap, which now counts play time and holds in the pause menu.
 - A Load also keeps HUD grows and spheres mid-ease, objective chip timers, map contact codes, reserve flashes, the camera-kick gap, each body's shown pose and world sounds mid-clip.
 - **(breaking)** A Load also keeps the HUD notice lines in their order at their age, the radar sight and a half-charged lock dwell on its target. Before, each was lost.
 - A Load keeps physics contacts: a hull resting on or scraping a rock or hull moves on exactly as it would have. Before, the contact restarted cold and the bodies drifted apart.

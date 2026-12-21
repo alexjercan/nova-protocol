@@ -192,9 +192,9 @@ report, not a look.
 
 A mod adds a palette by writing a new id, or recolours a base one by reusing
 its id. Generated ships pick from the whole merged catalog, so a new palette
-also changes which civilization wears which. A palette is part of the content
-catalog a save is pinned to: a world saved before the change is refused, as
-after any other content change.
+can change which palette a civilization selects. Editing the catalog does
+not itself block Load; the save must still resolve its references and pass
+validation. See [Saved worlds](../mod-files/#saved-worlds).
 
 A [ship](../ships/) declaration names no palette. Its spawn, start role or
 faction names the style it wears, and it wears that style's own palette.

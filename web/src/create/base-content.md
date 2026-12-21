@@ -180,8 +180,9 @@ declarations listed in [Mod files](../mod-files/#content-files); a
 `*.content.ron` file holds `SectionPresentation`, `AsteroidPresentation`,
 `ShipPresentation`, `Style`, `Campaign`, `Lesson`, `UiTheme` and `MusicTrack`
 items only (the base songs are in
-[Mod files](../mod-files/#music-tracks), the base research tree in
-[Research for mods](../research/#base-tree));
+[Mod files](../mod-files/#music-tracks), the research fields in
+[Research for mods](../research/#the-research-declaration) and the base tree in the
+[player wiki](../../wiki/research/#the-base-tree));
 factions are not content, and neither is impact audio, a comms channel or the
 table a generated hull is drawn from - all three are engine-owned. The base
 ship ids are tabled in [Ships](../ships/#base-ships), the start role ids in

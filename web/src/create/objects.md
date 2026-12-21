@@ -193,12 +193,12 @@ is required, and a blank one is a `content lint` error and refuses the load.
 
 | field | type | default | meaning |
 |---|---|---|---|
-| `planet_type` | type name | required | `BarrenRock`, `DustWorld`, `IceWorld`, `Volcanic`, `Greenhouse`, `Temperate` or `GasGiant`. A name outside that list is a LOAD ERROR, not a fallback |
+| `planet_type` | type name | required | `barren_rock`, `dust_world`, `ice_world`, `volcanic`, `greenhouse`, `temperate` or `gas_giant`. A name outside that list is a LOAD ERROR, not a fallback |
 | `radius` | number | required | MEAN radius in meters, and the body's real size. Unlike a rock's nominal radius, the surface stands only `1 + relief` off this - a few percent - so this is very nearly what everything measures from |
 | `seed` | number | required | which world of that type: the biome in every band, the cap latitude, the palette tint and the terrain itself. Required on purpose - a landmark cannot be a body the engine picked for you |
 | `mass` | number | required | well STRENGTH, exactly as on an [anchor](#anchor): `mass = (soi / 20)^2` for an `soi` in meters. REQUIRED: every planet is a static gravity well, at any radius - there is no size threshold and no default to fall back to |
 | `relief` | `Option` number | `None` | how far the highest ground stands above the mean radius, in meters. `None` = the type's own (2% of the radius on a hazy greenhouse or a gas giant, 6% on a volcanic world). Must be positive and smaller than the radius |
-| `sea_level` | `Option` number | `None` | height of the flat surface as a fraction from 0 to 1. A positive value sets the water level on `Temperate`, the lava level on `Volcanic`, and the terrain floor on other types. `0` drains the sea or removes the floor. `None` keeps the type's own treatment. `GasGiant` has no ground, so any level on one is a `content lint` error and refuses the load |
+| `sea_level` | `Option` number | `None` | height of the flat surface as a fraction from 0 to 1. A positive value sets the water level on `temperate`, the lava level on `volcanic`, and the terrain floor on other types. `0` drains the sea or removes the floor. `None` keeps the type's own treatment. `gas_giant` has no ground, so any level on one is a `content lint` error and refuses the load |
 | `lock_signature` | `Option` number | `None` | radar signature override in meters, finite and above zero (any other value is a `content lint` error and refuses the load); `None` = ten times the outer surface radius (`radius * (1 + relief)`), which makes any world a landmark from anywhere a scanner reaches. A planet also blocks radar over its whole sphere - the largest piece of cover you can place - see [line of sight](#radar-line-of-sight) |
 
 ```nova
@@ -220,7 +220,7 @@ That also means porting old content is not a copy of the number. An asteroid wit
 as a planet it wants `radius: 950.0`, not `200.0`, or every distance around it
 collapses by about five.
 
-The mesh targets 20 m facets (smooth cloud tops on a `GasGiant`), with a cap that makes detail coarser on bodies
+The mesh targets 20 m facets (smooth cloud tops on a `gas_giant`), with a cap that makes detail coarser on bodies
 past about 1.4 km of radius. The editor uses a coarser preview of the same
 seeded visual. Craters, water, lava, clouds and atmosphere do not change the collision
 sphere or make a landing surface.
@@ -228,17 +228,17 @@ sphere or make a landing surface.
 ### Picking a type
 
 Each type is a palette and a terrain character, not a single look - a seed
-moves the biomes, the cap and the tint, so two `DustWorld`s are two worlds.
+moves the biomes, the cap and the tint, so two `dust_world`s are two worlds.
 
 | type | default look |
 |---|---|
-| `BarrenRock` | grey stone, seeded craters, dark maria and terraced highlands |
-| `DustWorld` | ochre dunes and rust mesas, with thin polar frost |
-| `IceWorld` | blue fissures, raised glacial shelves and flat ice basins |
-| `Volcanic` | dark basalt, glowing lava channels and cooling crust |
-| `Greenhouse` | subdued sulphur and cream bands with low relief |
-| `Temperate` | deep water, stepped shallows, green continents, ice caps and a thin atmosphere |
-| `GasGiant` | smooth cloud tops in tilted mauve, rose and cream belts, with three storms and no ground |
+| `barren_rock` | grey stone, seeded craters, dark maria and terraced highlands |
+| `dust_world` | ochre dunes and rust mesas, with thin polar frost |
+| `ice_world` | blue fissures, raised glacial shelves and flat ice basins |
+| `volcanic` | dark basalt, glowing lava channels and cooling crust |
+| `greenhouse` | subdued sulphur and cream bands with low relief |
+| `temperate` | deep water, stepped shallows, green continents, ice caps and a thin atmosphere |
+| `gas_giant` | smooth cloud tops in tilted mauve, rose and cream belts, with three storms and no ground |
 
 <!-- Fields verified against crates/nova_scenario/src/objects/planet_type.rs (PlanetConfig :279, PlanetType::relief :206, sea_level :230) and the lint in crates/nova_scenario/src/lint/scenario.rs (check_planet). -->
 

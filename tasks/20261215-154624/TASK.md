@@ -13,7 +13,7 @@
 - The gas giant has no current visual equivalent or solid surface. Its collision sphere is an example flight proxy. Approval covers the playable example, not a production renderer or planet roster.
 
 ## Production delivery
-- Use [the Chunky Facet convention](../../docs/art-direction.md). The [illustrated review](../../docs/art-direction-design.html) includes private reference images with unknown licences. Do not publish those images.
+- Use [the Chunky Facet convention](../../docs/art-direction.md). The [illustrated review](art-direction-design.html) includes private reference images with unknown licences. Do not publish those images.
 - Audit representative ships, stations, asteroids, planets, and other world objects under matched lighting. Record what fits, what needs work, and what can be deferred by asset family.
 - Port the approved [faceted asteroid look](../20261215-121601/TASK.md) and selected planet looks from the completed example. Both ports belong here. Choose production detail levels, material and atmosphere budgets, and the planet roster from evidence before porting. Correct other scoped style mismatches; keep assets that already fit.
 - Preserve mining, voxel carving, collision, gravity, placement, scale, targeting, save formats, durable IDs, and faction and hazard cues. Keep planet relief visual; do not add landing or destructibility. Resolve the superseded [asteroid impact effect issue](../20261215-121606/TASK.md). Verify that off-centre hits on translated and rotated asteroids show effects at the contact point and that ship hit effects stay unchanged.

@@ -225,6 +225,7 @@ station my_mod/outpost {
 start_role my_mod/courier {
   name = "Courier"
   icon = container
+  difficulty = 1
   description = "A light freighter with no weapons."
   lore = "Couriers carry what stations cannot make."
   ship = base/light_freighter
@@ -727,7 +728,7 @@ the fields and the faults that refuse a mod. A `.nova` asteroid
 takes its texture and sound from a RON `AsteroidPresentation` the same way;
 see [Asteroid](../objects/#asteroid). A `.nova` ship or station takes its
 sounds and hull alarm from a RON `ShipPresentation`; see
-[Ships](../ships/#nova-ships-and-stations).
+[Ship presentation](../ships/#the-presentation).
 
 Gameplay is `.nova` only. A RON content file that holds an item, recipe,
 research node, hull repair, consumable, palette, job, start role, encounter,
@@ -743,22 +744,12 @@ mod can still conflict with yours when the game loads them together.
 
 ## Saved worlds
 
-A saved world is pinned to the content catalog it was played on. Load refuses
-the world when the catalog changed, and leaves its files as they were. These
-changes refuse it:
+A save records world state, not the content catalog. Changing the catalog
+does not by itself block Load. Load uses the current content: saved references
+must still resolve and saved state must still be valid. For example, removing
+a recipe used by a queued craft, or removing a section named by a saved repair
+from the ship's design, can block Load.
 
-- a change to the effective RON entry of any id, or to the mod that won it;
-- a change to any mod's manifest metadata;
-- a change to an effective `.nova` value, such as a price, a mass, a recipe,
-  a handler, or the order of a handler's actions;
-- a change to the mod that wins a `.nova` section id, because generated ships
-  prefer parts from one mod.
-
-These changes keep it:
-
-- `.nova` formatting, whitespace, and comments;
-- an item or research `description` in `.nova`;
-- a `.nova` declaration that a dependent mod replaces.
-
-A world saved before `.nova` gameplay joined the catalog is refused. There is
-no migration.
+The save must also match the current schema (`v1`). A v0.18.0 world is refused;
+there is no migration. See [A refused Load](../../wiki/getting-started/#a-refused-load)
+for the Load screen's tags.

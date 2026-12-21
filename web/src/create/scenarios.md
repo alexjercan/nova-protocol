@@ -218,9 +218,9 @@ leaves out is gone: no tab, no <kbd>M</kbd> stop, no link or hint to it.
 
 The other parts read sectors, stations, jobs or civilizations, which only a
 generated world has, so only a generated world shows them: the Map's Sectors
-view, the Hull tab's Catalogue (Refit), and the Jobs, Ships, Stations, Production
-and Factions tabs. Their ids are `Sectors`, `Refit`, `Jobs`, `Ships`,
-`Stations`, `Production` and `Factions`.
+view, the Hull tab's Catalogue (Refit), and the Jobs, Ships, Stations,
+Production, Research and Factions tabs. Their ids are `Sectors`, `Refit`, `Jobs`,
+`Ships`, `Stations`, `Production`, `Research` and `Factions`.
 
 `interface: []` shows nothing: <kbd>Tab</kbd> does nothing, and the flight
 hints and the objective list do not name it. A menu backdrop writes `[]`.

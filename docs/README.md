@@ -10,6 +10,5 @@
 - Start at `introduction.md`; the documentation map is
   `keeping-docs-in-sync.md`.
 
-`docs/` is NOT a scratchpad: everything here is a durable, maintained book
-chapter. Transient working files live outside the repo; task-scoped records
-live in `tasks/<id>/`. `keeping-docs-in-sync.md` owns the rest of that rule.
+This README is for the source folder. It is not a chapter. See
+`keeping-docs-in-sync.md` for the chapter coverage rule.

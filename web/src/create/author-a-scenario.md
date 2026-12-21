@@ -115,7 +115,7 @@ A handler has three parts:
 A handler can also say `once <id>`, which retires it the first time its
 filters pass. The id is a local name, unique in the scenario. The save
 records the spent handler by that id. See
-[`once`](../scenarios/#once-a-beat-that-happens-one-time).
+[`once`](../scenarios/#once---a-beat-that-happens-one-time).
 
 This handler reacts only when the first target is destroyed:
 

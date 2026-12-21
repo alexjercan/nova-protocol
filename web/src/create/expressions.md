@@ -264,7 +264,7 @@ variable_set(
 
 The count gate - a second handler (often `OnUpdate`, so it never depends on
 handler order) that fires when the counter crosses a threshold.
-[`once`](../scenarios/#once-a-beat-that-happens-one-time) is what makes
+[`once`](../scenarios/#once---a-beat-that-happens-one-time) is what makes
 it fire one time. Prefer `> n-1` over `== n` on a count gate: a double-fire
 that jumps the counter past `n` cannot skip a `>` gate, but sails clean over
 an `==` one.

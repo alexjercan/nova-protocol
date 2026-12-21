@@ -86,7 +86,7 @@ The Load screen lists every world folder, with the start role each world began a
 | The sectors or transients did not come back in time | `UNRESTORED` |
 | A saved reference matches two live bodies, or a saved asset file does not load | `UNRESTORED`, at once |
 
-Changed content does not refuse a world. A world saved with a mod that is now off or changed loads while every id and asset file it names still resolves; otherwise its details show `MISSING`.
+Changing or disabling a mod does not by itself block Load. The saved state must still be valid with the current content. If an item or another saved content reference no longer resolves, the details show `MISSING`; a missing start role or scenario has its own tag above.
 
 ### Deleting a world
 

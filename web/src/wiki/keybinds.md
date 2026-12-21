@@ -388,8 +388,7 @@ None of this is fixed: in the editor, click a section to bind it to any key or m
         </tr>
         <tr>
             <td>
-                <a href="../interface/">Interface</a> (Map, Hull, Inventory, Jobs, Ships, Stations and Production panes;
-                pauses, frees the cursor; <kbd>Esc</kbd> also closes it)
+                <a href="../interface/">Interface</a> (pauses, frees the cursor; <kbd>Esc</kbd> also closes it)
             </td>
             <td><kbd>Tab</kbd></td>
             <td>
@@ -401,7 +400,7 @@ None of this is fixed: in the editor, click a section to bind it to any key or m
             </td>
         </tr>
         <tr>
-            <td>Next interface pane (Map / Hull / Inventory / Jobs / Ships / Stations / Production)</td>
+            <td>Next visible pane (Map / Hull / Inventory / Jobs / Ships / Stations / Production / Research / Factions in generated worlds)</td>
             <td><kbd>M</kbd></td>
             <td>
                 <span

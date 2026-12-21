@@ -235,7 +235,7 @@ to serialize reads as no-match, and repeating events re-run ungated actions.
   fires every frame, and the lifecycle edges re-fire on every genuine
   transition (a lock landing again, orbit stability recovered). When the beat
   happens one time, mark the handler
-  [`once`](../scenarios/#once-a-beat-that-happens-one-time) and it
+  [`once`](../scenarios/#once---a-beat-that-happens-one-time) and it
   retires the first time its filters pass. When the beat repeats, re-arm it in
   its own actions - the [recipes](../expressions/#recipes).
 

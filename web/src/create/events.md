@@ -9,7 +9,7 @@ for a `scenario <id> { ... }` body. File-level catalog handlers go in a
 Only session-seeded generated worlds run those catalog handlers.
 
 A handler that describes a beat happening ONCE says
-[`once <id>`](../scenarios/#once-a-beat-that-happens-one-time) after its
+[`once <id>`](../scenarios/#once---a-beat-that-happens-one-time) after its
 event, and the engine retires it the first time its filters pass. Every
 repeating event below composes with it.
 
@@ -163,7 +163,7 @@ see one coherent frame snapshot.
 
 This is the workhorse for clock-driven beats and count thresholds that must
 not depend on handler order. Gate it with `Expression` filters, and add
-[`once`](../scenarios/#once-a-beat-that-happens-one-time) when the beat
+[`once`](../scenarios/#once---a-beat-that-happens-one-time) when the beat
 happens one time - then the only filter left is the one about the game:
 
 ```nova
@@ -820,10 +820,10 @@ ship that acted is `other_id`. A rock is mined, a tender is traded with, a
 station is stored at. The
 single-ship events name the ship the cargo or purse belongs to.
 
-`OnMined` fires once per paying pulse: a pulse that flips no corner is
-silent, and `count` is the corners it did flip. The rock's `OnAsteroidMined`
-cargo tables roll once per corner. The event carries `asteroid` and no
-`item`, so a filter on `event.item` never passes.
+`OnMined` fires once per pulse that flips at least one corner, even if no
+reward rule matches. `count` is the number of corners flipped. Any matching
+`OnAsteroidMined` cargo table rolls once per corner. `OnMined` carries
+`asteroid` and no `item`, so a filter on `event.item` never passes.
 
 `OnItemUsed` fires once per use that takes the item and starts its effect,
 from the Inventory pane's `Use`. A refused use (an effect already running,
@@ -843,10 +843,9 @@ renewal of a hire, raises one, for the player only, with
 `cause: EscortHire`: the fee goes to no one. A Switch moves no credits and
 raises none of these events. A station buy raises
 one, for the player only, with `cause: StationBuy`: the price goes to the
-civilization, so the station's purse does not move. A Craft that pays
-station fees raises one per party with `cause: Craft`, the ship paying the
-fees and the station paid; a step that runs on board moves no credits. An
-SOS rescue raises one, for the player only, with `cause: Rescue`, when the
+civilization, so the station's purse does not move. Crafting charges no batch
+fee, so a craft step does not raise `OnCreditsChanged` with `cause: Craft`.
+An SOS rescue raises one, for the player only, with `cause: Rescue`, when the
 station answers: the whole charge, fee and rebuilds together. Its
 `OnRebuilt` events, raised at the same answer, each carry that section's
 share of the charge after the fee. A refused call raises none. A

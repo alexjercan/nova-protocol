@@ -27,4 +27,5 @@
 
 # Design notes
 
+- [Chunky Facet art convention](art-direction.md)
 - [Giving a generated ship a front](ship-layout-sense.md)

@@ -261,7 +261,7 @@ the fee red while the balance is short.
 | rule | what happens |
 |---|---|
 | the gate | docked to a living station, in a run that shows Refit, that has a free worker, and that flies your side: an Ally civilization's station, see [Civilization relations](#civilization-relations) |
-| hire | one shift's job fee: `fee_share_per_run` times the hull's price, for `patrol_shift_seconds` of play, see [Prices](../prices/#the-pricetable-item). The ship pays it to no one. The worker stays on the station's roster |
+| hire | one shift's job fee: `fee_share_per_run` times the hull's price, for `patrol_shift_seconds` of play, see [Station economy](../prices/#station-economy). The ship pays it to no one. The worker stays on the station's roster |
 | renewal | a hired escort's Ships pane detail shows a Hire block with **Dismiss**. A hire renews by itself: each shift's end pays the next fee from your ship, and a short balance ends the hire with one HUD notice, such as `SHOP HAULER HIRE ENDED: CANNOT PAY 266 CR`. Dismiss ends it at once, with no notice. A hire that ends sends the worker back to its run |
 | the fleet | two slots, starboard then port. A third escort is refused |
 | refusals | in this order: not docked at a living station or Refit hidden in the run, not an ally, a full fleet, too few credits |
@@ -313,7 +313,7 @@ station is live its line settles each frame, so each batch lands when its
 recipe's duration ends. A frozen station's books settle when they are read
 and when its sector thaws, in whole `stations.settle_step_seconds` steps; a
 part step waits for the next settle. Over the same stretch from the same
-cargo both make the same batches. See [Prices](../prices/#the-pricetable-item) for every number below.
+cargo both make the same batches. See [Station economy](../prices/#station-economy) for the distinction between engine rules and authored prices.
 
 | rule | what happens |
 |---|---|
@@ -422,7 +422,7 @@ every cell.
 | yard | a spine between two end blocks, with rows of arms: struts below `a` 0.5, solar panels from it |
 
 Every archetype wears the station style of its civilization's
-[palette](../palettes/#styles); the base palettes name `base/station`.
+[palette](../palettes/#role-styles); the base palettes name `base/station`.
 
 | what | at `a` 0 | at `a` 1 |
 |---|---|---|
@@ -466,7 +466,7 @@ item. It draws the parts its civilization knows at its advancement, by draw
 weight, those within 0.25 below its advancement first, and carries
 flight computers for its mass, as a generated ship does. A dead station keeps the same stock
 and credits as loot. A living generated station whose balance stands under its spawn
-credits regains them on a thaw by the [restock rule](../prices/#how-a-trader-restocks): the spawn
+credits regains them on a thaw by the engine's [stock recovery rules](../prices/#station-economy): the spawn
 credits per `recovery_seconds` of the play time it stood frozen, never past
 them. A balance over them is left alone, and a station the player owns
 regains none. A station a scenario places regains none either: only a

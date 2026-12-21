@@ -165,7 +165,7 @@ The result scales through geometry rather than a ship-size bonus. A thin small c
 
 ## Variants
 
-All three bays share every number in this table but the torpedo type. Ordnance hp is what point defense has to shoot through per torpedo. The Serpent and Lance bays come with [Torpedo bays](../../research/#the-base-tree) research, a T2 node, so generated ships mount them from advancement 0.25. The Dart bay comes with Torpedo Bays II, a T3 node, and costs one armor plate more. Torpedoes are crafted at any T2 or T3 station, and at a station you own once you hold Torpedo bays, see [Crafting](../../crafting/#supply).
+Each bay fires a different torpedo type at its own cruise speed. Ordnance hp is what point defense has to shoot through per torpedo. [Torpedo bays](../../research/#the-base-tree) unlocks the Serpent and Lance bays and the torpedo recipe. Torpedo Bays II adds the Dart bay. Craft torpedoes on board once you hold Torpedo bays, or dock at a living station that holds it. See [Crafting](../../crafting/#supply).
 
 <div class="catalog">
 <!-- Stats verified against crates/nova_authoring/src/base_content/sections/torpedo_bay.rs: torpedo_bay_prototype (health, blast radius 300 m, blast damage 750, projectile_health 10, rack 6, rearm 10s/1) and the Lance and Dart types there (cruise 350 m/s and 450 m/s, no weave); Serpent defaults crates/nova_ship/src/sections/torpedo_section/mod.rs:395-404 (cruise 320 m/s :401, weave :402-403). -->
