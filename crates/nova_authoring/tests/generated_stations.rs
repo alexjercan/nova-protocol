@@ -77,6 +77,7 @@ fn item_uses() -> ItemUseRules {
         .collect(),
     }])
     .expect("shipped repair inputs compile")
+    .world_rules
     .item_uses
 }
 
