@@ -47,6 +47,9 @@
 //! - `NOVA_AUTOPILOT=1 NOVA_CAPTURE=1`: also shoot `carve-asteroids.png` (the
 //!   whole row), one `carve-asteroids-<hits>.png` per scattered rock, and
 //!   `carve-asteroids-cut.png` for the severed one.
+//! - `NOVA_CARVE_LOOP=1` with the capture path: also record
+//!   `news-0190-pdc-carve.webm`, the real PDC fire on the PDC rock from the
+//!   aim until the last rounds land.
 
 use std::collections::BTreeMap;
 
@@ -241,6 +244,9 @@ fn main() -> bevy::app::AppExit {
         app.add_plugins(
             nova_probe::NovaProbePlugin::default().drive_frametime(sustained_pdc_driver),
         );
+        if carve_loop() {
+            app.add_plugins(nova_protocol::nova_debug::harness::LoopCapturePlugin::default());
+        }
         app.add_plugins(gallery_script());
     }
 
@@ -750,6 +756,16 @@ fn sustained_pdc_driver(world: &mut World, _frame: u32) {
 #[cfg(feature = "debug")]
 type Script = nova_protocol::nova_debug::harness::AutopilotPlugin<GameStates>;
 
+/// The v0.19.0 post's carve loop, recorded when `NOVA_CARVE_LOOP` is set.
+#[cfg(feature = "debug")]
+const CARVE_LOOP: &str = "news-0190-pdc-carve";
+
+/// Whether this run records [`CARVE_LOOP`].
+#[cfg(feature = "debug")]
+fn carve_loop() -> bool {
+    std::env::var_os("NOVA_CARVE_LOOP").is_some()
+}
+
 #[cfg(feature = "debug")]
 fn gallery_script() -> Script {
     let script = Script::new()
@@ -764,6 +780,12 @@ fn gallery_script() -> Script {
         .add()
         .step("pin the range and aim at the PDC rock")
         .on_enter(pin_range_and_aim)
+        .on_enter(|world: &mut World| {
+            if carve_loop() {
+                hide_hud(world);
+                loop_start(world, CARVE_LOOP);
+            }
+        })
         .until(weapons_are_hot())
         .deadline(10.0)
         .add()
@@ -774,7 +796,19 @@ fn gallery_script() -> Script {
         .add()
         .step("cease fire and let the last rounds land")
         .on_enter(cease_fire)
-        .until(elapsed(1.0))
+        .until(elapsed(if carve_loop() { 2.0 } else { 1.0 }))
+        .add()
+        .step("close the carve loop")
+        .on_enter(|world: &mut World| {
+            if carve_loop() {
+                loop_end(world, CARVE_LOOP);
+            }
+        })
+        .until({
+            let written = loop_written(CARVE_LOOP);
+            std::sync::Arc::new(move |world: &World| !carve_loop() || written(world))
+        })
+        .deadline(600.0)
         .add()
         .step("remove the firing ship and apply blast cases")
         .on_enter(report_pdc_result)

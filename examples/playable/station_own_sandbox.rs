@@ -129,6 +129,9 @@ fn main() -> bevy::app::AppExit {
             Startup,
             nova_protocol::nova_debug::harness::force_capture_resolution,
         );
+        if smoke::station_loop() {
+            app.add_plugins(nova_protocol::nova_debug::harness::LoopCapturePlugin::default());
+        }
     }
     app.add_plugins(smoke::script());
 
@@ -444,7 +447,9 @@ mod smoke {
         nova_interface::{
             deals::prelude::{STATION_BUY_BUTTON, STATION_BUY_CANCEL_BUTTON},
             pane::InterfacePaneType,
-            stations::prelude::{STATIONS_DETAIL, STATIONS_ROW_PREFIX, STATIONS_SHOW_ON_MAP},
+            stations::prelude::{
+                STATIONS_DETAIL, STATIONS_ROW_PREFIX, STATIONS_SHOW_ON_MAP, STATIONS_SWITCH,
+            },
         },
     };
     use nova_ui::theme::{SelectedUiTheme, HARDWARE_THEME_ID, PHOSPHOR_THEME_ID};
@@ -482,6 +487,77 @@ mod smoke {
     const OWNED_SHOT: &str = "station-own-sandbox-owned-hardware.png";
     /// Frames the theme switch gets to repaint before the shot.
     const THEME_FRAMES: u32 = 3;
+    /// The v0.19.0 post's lead loop, recorded when `NOVA_STATION_LOOP` is
+    /// set on an armed run: the bought station's detail, the Switch press
+    /// and the station under the player's control.
+    const STATION_LOOP: &str = "news-0190-switch-station";
+    /// Frames of the bought station's detail before the Switch press.
+    const STATION_LOOP_LEAD_FRAMES: u32 = 30;
+    /// Seconds of the scene after the interface closes.
+    const STATION_LOOP_SCENE_SECS: f32 = 5.0;
+    /// Wheel lines out from the switch's framing: six lines are 2.8x the
+    /// distance, the station, its port and its rocks in one frame.
+    const STATION_LOOP_ZOOM_LINES: u32 = 6;
+    /// Frames between two wheel lines, so the pull reads as a move.
+    const STATION_LOOP_ZOOM_GAP_FRAMES: u32 = 6;
+
+    /// Whether this run records [`STATION_LOOP`] and ends there.
+    pub(super) fn station_loop() -> bool {
+        std::env::var_os("NOVA_STATION_LOOP").is_some()
+    }
+
+    /// The lead loop: Switch onto the station just bought, close the
+    /// interface and hold on the station the player now flies.
+    fn record_the_switch(script: AutopilotPlugin<GameStates>) -> AutopilotPlugin<GameStates> {
+        let script = script
+            .step("station own sandbox: open the station loop")
+            .on_enter(|world: &mut World| {
+                // The F3 labels and lines and the status bar are this
+                // example's and a debug build's dress, not the game's.
+                if let Some(mut overlays) = world
+                    .get_resource_mut::<nova_protocol::nova_debug::hud::overlays::DebugOverlays>(
+                ) {
+                    overlays.diagnostics = false;
+                }
+                nova_protocol::nova_debug::harness::hide_status_bar(world);
+                loop_start(world, STATION_LOOP);
+            })
+            .until(frames(STATION_LOOP_LEAD_FRAMES))
+            .add()
+            .click_named(
+                "station own sandbox: switch to the bought station",
+                STATIONS_SWITCH,
+                when(|world| {
+                    the_player(world)
+                        .is_some_and(|player| world.get::<OwnedStationMarker>(player).is_some())
+                }),
+                BEAT_SECS,
+            );
+        let script = tap(
+            script,
+            "the interface key to fly the station",
+            "interface_toggle",
+            pause_is(PauseStates::Unpaused),
+        );
+        // The wheel pulls the chase camera back as a player would, a line at
+        // a time, until the whole station and its rock are in the frame.
+        let script = (0..STATION_LOOP_ZOOM_LINES).fold(script, |script, _| {
+            script
+                .step("station own sandbox: wheel the camera out")
+                .on_enter(scroll_lines(-1.0))
+                .until(frames(STATION_LOOP_ZOOM_GAP_FRAMES))
+                .add()
+        });
+        script
+            .step("station own sandbox: hold on the station")
+            .until(elapsed(STATION_LOOP_SCENE_SECS))
+            .add()
+            .step("station own sandbox: close the station loop")
+            .on_enter(|world: &mut World| loop_end(world, STATION_LOOP))
+            .until(loop_written(STATION_LOOP))
+            .deadline(SHOT_DEADLINE_SECS)
+            .add()
+    }
 
     fn when(check: impl Fn(&World) -> bool + Send + Sync + 'static) -> Arc<Predicate> {
         Arc::new(check)
@@ -827,6 +903,9 @@ mod smoke {
             })
             .until(frames(THEME_FRAMES))
             .add();
+        if station_loop() {
+            return record_the_switch(script);
+        }
         let script = tap(
             script,
             "the interface key to undock",

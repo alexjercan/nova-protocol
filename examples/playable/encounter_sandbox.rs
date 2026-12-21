@@ -144,6 +144,9 @@ fn main() -> bevy::app::AppExit {
             Startup,
             nova_protocol::nova_debug::harness::force_capture_resolution,
         );
+        if smoke::hail_loop() {
+            app.add_plugins(nova_protocol::nova_debug::harness::LoopCapturePlugin::default());
+        }
     }
     app.add_plugins(smoke::script());
 
@@ -372,6 +375,18 @@ mod smoke {
     const SIGNAL_SHOT: &str = "sandbox-encounter-signal.png";
     const AMBUSH_SHOT: &str = "sandbox-encounter-ambush.png";
     const HAIL_SHOT: &str = "sandbox-encounter-hail.png";
+    /// The v0.19.0 post's hail loop, recorded when `NOVA_HAIL_LOOP` is set:
+    /// from a moment before the distress key until the hail has stood.
+    const HAIL_LOOP: &str = "news-0190-hail";
+    /// Frames the loop runs before the key, so it opens on the quiet ship.
+    const HAIL_LOOP_LEAD_FRAMES: u32 = 30;
+    /// Game seconds the loop holds once the hail stands.
+    const HAIL_LOOP_HOLD_SECS: f32 = 6.0;
+
+    /// Whether this run records [`HAIL_LOOP`] and ends there.
+    pub(super) fn hail_loop() -> bool {
+        std::env::var_os("NOVA_HAIL_LOOP").is_some()
+    }
     const PANE_SHOT: &str = "sandbox-encounter-pane.png";
 
     /// The hail offer's Accept: an icon on the first Available row, as the
@@ -920,6 +935,25 @@ mod smoke {
             .add();
 
         // The distress hail, taken and paid.
+        let script = if hail_loop() {
+            script
+                .step("encounter sandbox: open the hail loop")
+                .on_enter(|world: &mut World| {
+                    // The F3 record and the status bar are this example's
+                    // and a debug build's dress, not the game's.
+                    if let Some(mut overlays) = world.get_resource_mut::<
+                        nova_protocol::nova_debug::hud::overlays::DebugOverlays,
+                    >() {
+                        overlays.diagnostics = false;
+                    }
+                    nova_protocol::nova_debug::harness::hide_status_bar(world);
+                    loop_start(world, HAIL_LOOP);
+                })
+                .until(frames(HAIL_LOOP_LEAD_FRAMES))
+                .add()
+        } else {
+            script
+        };
         let script = key(
             script,
             "1, the distress hail",
@@ -929,6 +963,19 @@ mod smoke {
                 when(|world| notice(world).starts_with("HAIL ")),
             ),
         );
+        if hail_loop() {
+            // No still inside the loop: with the hail shot taken in it, the
+            // loop's drain waited on a frame readback that never landed.
+            return script
+                .step("encounter sandbox: hold on the hail")
+                .until(elapsed(HAIL_LOOP_HOLD_SECS))
+                .add()
+                .step("encounter sandbox: close the hail loop")
+                .on_enter(|world: &mut World| loop_end(world, HAIL_LOOP))
+                .until(loop_written(HAIL_LOOP))
+                .deadline(SHOT_SECS)
+                .add();
+        }
         let script = shot(script, HAIL_SHOT);
         let script = open_the_jobs_tab(script)
             .step("encounter sandbox: assert the offer row")

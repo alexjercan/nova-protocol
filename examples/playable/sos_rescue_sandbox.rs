@@ -35,7 +35,9 @@
 //! walk waits for the staging, opens the Hull pane, clicks Call SOS, closes
 //! the interface and waits for the dock, then checks the bill, the rebuilt
 //! sections and the dock. `NOVA_CAPTURE=1` shoots the pane with the call
-//! and the docked view.
+//! and the docked view, then opens the Hull pane again for the repaired
+//! hull. `NOVA_SOS_LOOP=1` also records `news-0190-sos-rescue.webm`, from
+//! the last seconds of the call to the dock, and ends there.
 
 #[path = "shared/open_world_stage.rs"]
 mod open_world_stage;
@@ -86,6 +88,9 @@ fn main() -> bevy::app::AppExit {
         ));
         app.add_systems(Update, open_world_stage::hold_the_walk_clock);
         app.add_systems(Startup, force_capture_resolution);
+        if smoke::sos_loop() {
+            app.add_plugins(nova_protocol::nova_debug::harness::LoopCapturePlugin::default());
+        }
     }
     app.add_plugins(smoke::script());
 
@@ -307,6 +312,32 @@ mod smoke {
     /// The frames the capture path writes.
     const PANE_SHOT: &str = "sos-rescue-sandbox-pane.png";
     const DOCKED_SHOT: &str = "sos-rescue-sandbox-docked.png";
+    const REPAIRED_SHOT: &str = "sos-rescue-sandbox-pane-repaired.png";
+    /// The v0.19.0 post's rescue loop, recorded when `NOVA_SOS_LOOP` is set.
+    const SOS_LOOP: &str = "news-0190-sos-rescue";
+    /// Frames the loop holds on the dock before it closes.
+    const SOS_LOOP_HOLD_FRAMES: u32 = 45;
+    /// Seconds of the call left when the loop opens: the whole countdown
+    /// and the dock do not fit the loop's 600-frame cap.
+    const SOS_LOOP_LEAD_SECS: f32 = 6.0;
+    /// Seconds a loop encode may take.
+    const LOOP_SECS: f32 = 600.0;
+
+    /// Whether this run records [`SOS_LOOP`] and ends there.
+    pub(super) fn sos_loop() -> bool {
+        std::env::var_os("NOVA_SOS_LOOP").is_some()
+    }
+
+    /// Hide the F3 record and the status bar: the sandbox's dress, not the
+    /// game's.
+    fn hide_the_dress(world: &mut World) {
+        if let Some(mut overlays) =
+            world.get_resource_mut::<nova_protocol::nova_debug::hud::overlays::DebugOverlays>()
+        {
+            overlays.diagnostics = false;
+        }
+        nova_protocol::nova_debug::harness::hide_status_bar(world);
+    }
 
     /// What the walk recorded before the call.
     #[derive(Resource, Debug)]
@@ -333,6 +364,14 @@ mod smoke {
 
     fn has_call(world: &World) -> bool {
         player(world).is_some_and(|player| world.get::<ShipRescueCall>(player).is_some())
+    }
+
+    /// Seconds left on the player's call, while one runs.
+    fn call_remaining_secs(world: &World) -> Option<f32> {
+        let player = player(world)?;
+        world
+            .get::<ShipRescueCall>(player)
+            .map(ShipRescueCall::remaining_secs)
     }
 
     /// The station the player is docked with, by generated id.
@@ -498,7 +537,10 @@ mod smoke {
             .until(frames(SETTLE_FRAMES))
             .add()
             .step("sos rescue sandbox: check the staging")
-            .on_enter(assert_the_staging)
+            .on_enter(|world: &mut World| {
+                hide_the_dress(world);
+                assert_the_staging(world);
+            })
             .until(frames(SETTLE_FRAMES))
             .add()
             .step("sos rescue sandbox: open the Hull pane")
@@ -526,11 +568,23 @@ mod smoke {
             .until(shot_written(PANE_SHOT))
             .deadline(SHOT_DEADLINE_SECS)
             .add()
-            .step("sos rescue sandbox: close the interface and wait for the dock")
+            .step("sos rescue sandbox: close the interface")
             .on_enter(|world: &mut World| {
                 world
                     .resource_mut::<NextState<PauseStates>>()
                     .set(PauseStates::Unpaused);
+            })
+            .until(when(|world| {
+                !sos_loop()
+                    || call_remaining_secs(world).is_some_and(|secs| secs <= SOS_LOOP_LEAD_SECS)
+            }))
+            .deadline(RESCUE_WAIT_SECS)
+            .add()
+            .step("sos rescue sandbox: wait for the dock")
+            .on_enter(|world: &mut World| {
+                if sos_loop() {
+                    loop_start(world, SOS_LOOP);
+                }
             })
             .until(when(|world| {
                 !has_call(world)
@@ -542,15 +596,48 @@ mod smoke {
             .deadline(RESCUE_WAIT_SECS)
             .add()
             .step("sos rescue sandbox: settle the dock")
-            .until(frames(SETTLE_FRAMES))
+            .until(frames(if sos_loop() {
+                SOS_LOOP_HOLD_FRAMES
+            } else {
+                SETTLE_FRAMES
+            }))
             .add()
             .step("sos rescue sandbox: check the rescue")
             .on_enter(assert_the_rescue)
             .until(frames(SETTLE_FRAMES))
             .add()
+            .step("sos rescue sandbox: close the rescue loop")
+            .on_enter(|world: &mut World| {
+                if sos_loop() {
+                    loop_end(world, SOS_LOOP);
+                }
+            })
+            .until({
+                let written = loop_written(SOS_LOOP);
+                when(move |world| !sos_loop() || written(world))
+            })
+            .deadline(LOOP_SECS)
+            .add()
             .step("sos rescue sandbox: shoot the docked view")
             .on_enter(|world: &mut World| shoot(world, DOCKED_SHOT))
             .until(shot_written(DOCKED_SHOT))
+            .deadline(SHOT_DEADLINE_SECS)
+            .add()
+            .step("sos rescue sandbox: open the Hull pane on the repaired hull")
+            .on_enter(|world: &mut World| {
+                station_void::open_pane(world, InterfacePaneType::Hull);
+            })
+            .until(when(|world| {
+                station_void::interface_up(world.get_resource::<State<PauseStates>>())
+            }))
+            .deadline(BEAT_SECS)
+            .add()
+            .step("sos rescue sandbox: settle the repaired pane")
+            .until(frames(SETTLE_FRAMES * 3))
+            .add()
+            .step("sos rescue sandbox: shoot the repaired pane")
+            .on_enter(|world: &mut World| shoot(world, REPAIRED_SHOT))
+            .until(shot_written(REPAIRED_SHOT))
             .deadline(SHOT_DEADLINE_SECS)
             .add()
     }

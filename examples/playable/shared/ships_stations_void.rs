@@ -10,7 +10,8 @@
 //!
 //! DISCLOSED FIXTURE STATE, landed once every hull is weighed:
 //!
-//! - every body wears a `GeneratedBodyId`, as the generator writes them;
+//! - every body wears a `GeneratedBodyId`, as the generator writes them,
+//!   and the tender one minted as New Game mints the start ship's;
 //! - SHOP flies the Player side, as an Ally relation sets it, so Buy station is
 //!   open; one SHOP worker stands 500 m off it on an Idle run;
 //! - HOME's two workers stand 500 m off HOME on Idle runs, with their
@@ -392,6 +393,20 @@ fn land_the_fixture(world: &mut World) {
     };
     for (id, root) in ids.iter().zip(&roots) {
         world.entity_mut(*root).insert(body_id(id));
+    }
+    // The tender stands in for a start ship, whose id New Game mints; a
+    // Switch keys it as its station's worker by that id.
+    let tender = world
+        .query_filtered::<Entity, With<PlayerSpaceshipMarker>>()
+        .iter(world)
+        .next()
+        .expect("ships_stations_void: the tender spawns with the cast");
+    if world.get::<GeneratedBodyId>(tender).is_none() {
+        let minted = world
+            .resource_mut::<OwnedHullIdAllocator>()
+            .mint(SectorCoord::ORIGIN)
+            .expect("ships_stations_void: a new world has owned hull ids left");
+        world.entity_mut(tender).insert(minted);
     }
     let [shop, _, shop_worker, home_a, home_b, escort, ..] = roots[..] else {
         unreachable!("six ids at least, as many roots");

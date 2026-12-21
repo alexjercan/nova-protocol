@@ -117,6 +117,9 @@ fn main() -> bevy::app::AppExit {
             Startup,
             nova_protocol::nova_debug::harness::force_capture_resolution,
         );
+        if smoke::miner_loop() {
+            app.add_plugins(nova_protocol::nova_debug::harness::LoopCapturePlugin::default());
+        }
     }
     app.add_plugins(smoke::script());
 
@@ -439,6 +442,69 @@ mod smoke {
     const MINING_SHOT: &str = "station-fleet-sandbox-mining.png";
     /// The frame after the delivery.
     const SHOT: &str = "station-fleet-sandbox.png";
+    /// The v0.19.0 post's miner loop, recorded when `NOVA_MINER_LOOP` is set
+    /// on an armed run: the miner's beam on its rock, with no diagnostics.
+    const MINER_LOOP: &str = "news-0190-station-miner";
+    /// Seconds of the cut the loop holds.
+    const MINER_LOOP_SECS: f32 = 6.0;
+
+    /// Pose the scenario camera off the miner's flank, looking past it at its
+    /// rock, so the player's own hull stays out of the loop.
+    fn frame_the_miner(world: &mut World) {
+        let Some(watched) = world.resource::<Sandbox>().watched.clone() else {
+            return;
+        };
+        let at = |entity: Entity| {
+            world
+                .get::<GlobalTransform>(entity)
+                .map(|transform| transform.translation())
+        };
+        let (Some(miner), Some(rock)) = (at(watched.miner), at(watched.rock)) else {
+            return;
+        };
+        let toward = (rock - miner).normalize_or(Vec3::NEG_Z);
+        let side = toward.cross(Vec3::Y).normalize_or(Vec3::X);
+        let miner = Meters3::from_engine(miner);
+        // Side on to the cut: the gap between the miner's nose and the
+        // rock face, where the beam stands, is in profile.
+        let eye = miner + Meters3(toward * -60.0 + side * 280.0 + Vec3::Y * 70.0);
+        let look_at = miner + Meters3(toward * 40.0);
+        nova_protocol::nova_debug::harness::pose_camera(world, eye, look_at);
+    }
+
+    /// [`MINER_LOOP`]: the camera posed off the miner, the HUD and the
+    /// debug dress hidden, for [`MINER_LOOP_SECS`] of the cut.
+    fn record_the_miner(script: AutopilotPlugin<GameStates>) -> AutopilotPlugin<GameStates> {
+        script
+            .step("station fleet sandbox: record the miner cutting")
+            .on_enter(|world: &mut World| {
+                // The F3 labels and lines are this example's own dress, not
+                // the game's; the post's loop shows the game.
+                if let Some(mut overlays) = world
+                    .get_resource_mut::<nova_protocol::nova_debug::hud::overlays::DebugOverlays>(
+                ) {
+                    overlays.diagnostics = false;
+                }
+                // Its version item names a debug build's commit.
+                nova_protocol::nova_debug::harness::hide_status_bar(world);
+                nova_protocol::nova_debug::harness::hide_hud(world);
+                frame_the_miner(world);
+                loop_start(world, MINER_LOOP);
+            })
+            .each(|world: &mut World, _, _| frame_the_miner(world))
+            .until(elapsed(MINER_LOOP_SECS))
+            .add()
+            .step("station fleet sandbox: close the miner loop")
+            .on_enter(|world: &mut World| loop_end(world, MINER_LOOP))
+            .until(loop_written(MINER_LOOP))
+            .deadline(SHOT_DEADLINE_SECS)
+            .add()
+    }
+
+    /// Whether this run records [`MINER_LOOP`].
+    pub(super) fn miner_loop() -> bool {
+        std::env::var_os("NOVA_MINER_LOOP").is_some()
+    }
 
     fn when(check: impl Fn(&World) -> bool + Send + Sync + 'static) -> Arc<Predicate> {
         Arc::new(check)
@@ -485,7 +551,7 @@ mod smoke {
     /// The smoke walk: the fixture, the held beam and its shot, the delivery
     /// and its check, the last shot.
     pub(super) fn script() -> AutopilotPlugin<GameStates> {
-        AutopilotPlugin::<GameStates>::new()
+        let script = AutopilotPlugin::<GameStates>::new()
             .step("station fleet sandbox: land the fixture")
             .until(when(|world| {
                 sandbox(world).is_some_and(|sandbox| sandbox.phase == PhaseType::Watching)
@@ -507,7 +573,13 @@ mod smoke {
             .on_enter(|world: &mut World| shoot(world, MINING_SHOT))
             .until(shot_written(MINING_SHOT))
             .deadline(SHOT_DEADLINE_SECS)
-            .add()
+            .add();
+        // The loop run ends on the loop: its posed camera moves the world's
+        // window off the station, and the delivery check is the plain run's.
+        if miner_loop() {
+            return record_the_miner(script);
+        }
+        script
             .step("station fleet sandbox: the miner delivers its ore")
             .until(when(|world| {
                 sandbox(world).is_some_and(|sandbox| !sandbox.delivered.is_empty())

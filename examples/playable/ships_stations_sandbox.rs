@@ -124,6 +124,9 @@ fn main() -> bevy::app::AppExit {
             Startup,
             nova_protocol::nova_debug::harness::force_capture_resolution,
         );
+        if smoke::tabs_loop() {
+            app.add_plugins(nova_protocol::nova_debug::harness::LoopCapturePlugin::default());
+        }
     }
     app.add_plugins(smoke::script());
     app.run()
@@ -203,6 +206,102 @@ mod smoke {
     /// hull berthed at its port stands clear of the station.
     const CLEAR_OF_SHOP_M: f32 = 1_000.0;
     /// The frames the walk shoots.
+    /// The v0.19.0 post's tour of the nine panes, recorded when
+    /// `NOVA_TABS_LOOP` is set: Tab over flight, then M through every pane.
+    /// The run ends after it.
+    const TABS_LOOP: &str = "news-0190-tab-tour";
+    /// Frames the tour holds flight before Tab and each pane after it shows.
+    const TABS_HOLD_FRAMES: u32 = 45;
+    /// The panes after Map, in the order M steps through them.
+    const TABS_AFTER_MAP: [InterfacePaneType; 8] = [
+        InterfacePaneType::Hull,
+        InterfacePaneType::Inventory,
+        InterfacePaneType::Jobs,
+        InterfacePaneType::Ships,
+        InterfacePaneType::Stations,
+        InterfacePaneType::Production,
+        InterfacePaneType::Research,
+        InterfacePaneType::Factions,
+    ];
+    /// Seconds a loop encode may take.
+    const TABS_LOOP_SECS: f32 = 600.0;
+
+    /// Whether this run records [`TABS_LOOP`] and ends there.
+    pub(super) fn tabs_loop() -> bool {
+        std::env::var_os("NOVA_TABS_LOOP").is_some()
+    }
+
+    fn pane_is(pane: InterfacePaneType) -> Arc<Predicate> {
+        when(move |world| {
+            world
+                .get_resource::<State<PauseStates>>()
+                .is_some_and(|pause| *pause.get() == PauseStates::Interface)
+                && world.get_resource::<InterfacePaneType>() == Some(&pane)
+        })
+    }
+
+    /// The tour: flight, Tab onto Map, then M through every pane, each
+    /// through the real keyboard path.
+    fn tab_tour(script: AutopilotPlugin<GameStates>) -> AutopilotPlugin<GameStates> {
+        let mut script = script
+            .step("ships stations sandbox: close the interface for the tour")
+            .on_enter(|world: &mut World| {
+                if let Some(mut overlays) = world
+                    .get_resource_mut::<nova_protocol::nova_debug::hud::overlays::DebugOverlays>(
+                ) {
+                    overlays.diagnostics = false;
+                }
+                nova_protocol::nova_debug::harness::hide_status_bar(world);
+                world
+                    .resource_mut::<NextState<PauseStates>>()
+                    .set(PauseStates::Unpaused);
+            })
+            .until(when(|world| {
+                world
+                    .get_resource::<State<PauseStates>>()
+                    .is_some_and(|pause| *pause.get() != PauseStates::Interface)
+            }))
+            .deadline(BEAT_SECS)
+            .add()
+            .step("ships stations sandbox: open the tour over flight")
+            .on_enter(|world: &mut World| loop_start(world, TABS_LOOP))
+            .until(frames(TABS_HOLD_FRAMES))
+            .add()
+            .step("ships stations sandbox: press the interface key")
+            .on_enter(press_action("interface_toggle"))
+            .until(frames(1))
+            .add()
+            .step("ships stations sandbox: let the interface key up")
+            .on_enter(release_action("interface_toggle"))
+            .until(pane_is(InterfacePaneType::Map))
+            .deadline(BEAT_SECS)
+            .add()
+            .step("ships stations sandbox: hold the Map pane")
+            .until(frames(TABS_HOLD_FRAMES))
+            .add();
+        for pane in TABS_AFTER_MAP {
+            script = script
+                .step(format!("ships stations sandbox: M to the {pane:?} pane"))
+                .on_enter(press_key(KeyCode::KeyM))
+                .until(pane_is(pane))
+                .deadline(BEAT_SECS)
+                .add()
+                .step(format!("ships stations sandbox: let M up on {pane:?}"))
+                .on_enter(release_key(KeyCode::KeyM))
+                .until(frames(1))
+                .add()
+                .step(format!("ships stations sandbox: hold the {pane:?} pane"))
+                .until(frames(TABS_HOLD_FRAMES))
+                .add();
+        }
+        script
+            .step("ships stations sandbox: close the tour")
+            .on_enter(|world: &mut World| loop_end(world, TABS_LOOP))
+            .until(loop_written(TABS_LOOP))
+            .deadline(TABS_LOOP_SECS)
+            .add()
+    }
+
     const SHIPS_SHOT: &str = "ships-game.png";
     const FOR_HIRE_SHOT: &str = "ships-forhire-game.png";
     const OWNED_SHOT: &str = "stations-owned-game.png";
@@ -710,6 +809,9 @@ mod smoke {
             })
             .deadline(LOAD_SECS)
             .add();
+        if tabs_loop() {
+            return tab_tour(script);
+        }
         let script = shoot_first_buy(script)
             .step("ships stations sandbox: open the Ships tab")
             .on_enter(|world: &mut World| open_ships(world, ShipJobFilterType::All))

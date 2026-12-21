@@ -33,6 +33,10 @@
 //! mesh is magenta. With `NOVA_CAPTURE=1` it shoots
 //! `faction-palette-<name>.png`, `<name>` the id
 //! without its namespace. Unset, no walk and no deadline run.
+//! The walk ends on a grid: one row per walked palette in the same scene, the
+//! first on top. It checks every row and shoots them together as
+//! `faction-palette-grid.png`. The `[` `]` keys and the label are off in the
+//! grid.
 
 use bevy::{core_pipeline::Skybox, prelude::*};
 use clap::Parser;
@@ -58,6 +62,20 @@ const STAND_GAP: f32 = 2.0;
 
 /// Every stand faces the same quarter yaw.
 const SHIP_YAW: f32 = -0.5;
+
+/// The rise from one grid row to the next, as a share of the stand pitch:
+/// seen from above the bows, a row is about a third of a pitch tall.
+const ROW_PITCH_SHARE: f32 = 0.55;
+
+/// The camera's vertical field of view, Bevy's perspective default.
+const CAMERA_FOV: f32 = std::f32::consts::FRAC_PI_4;
+
+/// The extra distance on the grid camera: the reach is measured flat, but a
+/// long hull near the camera still leaves the frame without it.
+const GRID_MARGIN: f32 = 1.15;
+
+/// The aspect of the captured frame.
+const CAMERA_ASPECT: f32 = 16.0 / 9.0;
 
 /// The wreck's id and `Name`.
 const WRECK_NAME: &str = "armored-wreck";
@@ -96,11 +114,58 @@ struct Stage {
     stands: Vec<Stand>,
     light_scale: f32,
     camera_position: Meters3,
+    /// The distance between two stands, in engine units.
+    pitch: f32,
+    /// The largest clearance radius of a stand, in engine units.
+    clearance: f32,
 }
 
 /// The palette the row wears.
 #[derive(Resource, Clone, PartialEq, Eq)]
 struct Shown(FactionPaletteDesignId);
+
+/// The palettes of a grid, one row each, top row first.
+#[derive(Resource, Clone)]
+struct Grid(Vec<FactionPaletteDesignId>);
+
+/// The palettes on stage, one row each: the grid's, or the one shown.
+fn rows_on_stage(shown: &Shown, grid: Option<&Grid>) -> Vec<FactionPaletteDesignId> {
+    grid.map_or_else(|| vec![shown.0.clone()], |grid| grid.0.clone())
+}
+
+/// The id of `stand` in row `palette`; a lone row keeps the bare name.
+fn stand_id(stand: &Stand, palette: &FactionPaletteDesignId, rows: usize) -> String {
+    if rows == 1 {
+        return stand.name.clone();
+    }
+    let palette = palette.as_str();
+    format!(
+        "{}-{}",
+        stand.name,
+        palette.rsplit('/').next().unwrap_or(palette)
+    )
+}
+
+/// The rise of row `row` of `rows` above the middle, in engine units.
+fn row_rise(stage: &Stage, row: usize, rows: usize) -> Vec3 {
+    let middle = (rows as f32 - 1.0) * 0.5;
+    Vec3::Y * ((middle - row as f32) * stage.pitch * ROW_PITCH_SHARE)
+}
+
+/// Where the camera stands to hold `rows` rows: the lone row's eye, moved back
+/// along its own line until the rows' height fits the frame too.
+fn camera_for_rows(stage: &Stage, rows: usize) -> Meters3 {
+    let eye = stage.camera_position.to_engine();
+    let half_height = (rows as f32 - 1.0) * 0.5 * stage.pitch * ROW_PITCH_SHARE + stage.clearance;
+    let reach = stage
+        .stands
+        .iter()
+        .map(|stand| stand.position.length() + stage.clearance)
+        .fold(0.0, f32::max);
+    let tan = (CAMERA_FOV * 0.5).tan();
+    let needed = (half_height / tan).max(reach / (tan * CAMERA_ASPECT)) * GRID_MARGIN;
+    Meters3::from_engine(eye * (needed / eye.length()).max(1.0))
+}
 
 /// The label naming the palette shown.
 #[derive(Component)]
@@ -143,10 +208,13 @@ fn main() -> bevy::app::AppExit {
             app.add_systems(
                 Update,
                 (
-                    change_palette_on_key.run_if(in_state(GameStates::Playing)),
-                    reload_on_change.run_if(in_state(GameStates::Playing)),
+                    (
+                        change_palette_on_key.run_if(in_state(GameStates::Playing)),
+                        reload_on_change.run_if(in_state(GameStates::Playing)),
+                        label_the_palette,
+                    )
+                        .run_if(not(resource_exists::<Grid>)),
                     looks_rig,
-                    label_the_palette,
                 ),
             );
             app.add_observer(stand_the_wreck);
@@ -212,11 +280,14 @@ fn lay_out_the_row(snapshot: &ShipPartSnapshot, civilization: CivilizationId) ->
         .zip(&clearances)
         .map(|(stand, clearance)| stand.position.length() + clearance)
         .fold(1.0, f32::max);
+    let clearance = clearances.iter().copied().fold(1.0, f32::max);
     Stage {
         stands,
-        light_scale: clearances.iter().copied().fold(1.0, f32::max) * 0.5,
+        light_scale: clearance * 0.5,
         // Off the bows: -Z is ahead of an unturned hull.
         camera_position: Meters3::from_engine(Vec3::new(0.0, reach * 0.5, -reach * 1.3)),
+        pitch,
+        clearance,
     }
 }
 
@@ -288,45 +359,51 @@ fn stand_config(stand: &Stand, palette: &FactionPaletteDesignId) -> SpaceshipCon
     }
 }
 
-/// Load the row once the assets are in.
+/// Load the rows once the assets are in.
 fn load_row(
     commands: Commands,
     stage: Res<Stage>,
     shown: Res<Shown>,
+    grid: Option<Res<Grid>>,
     sections: Res<GameSections>,
     styles: Res<GameStyles>,
     game_assets: Res<GameAssets>,
 ) {
-    load_scenario(commands, &stage, &shown.0, &sections, &styles, &game_assets);
+    let rows = rows_on_stage(&shown, grid.as_deref());
+    load_scenario(commands, &stage, &rows, &sections, &styles, &game_assets);
 }
 
-/// Load the row in `palette`, under the three-point rig. The wreck stands
-/// when the scenario is loaded, as a derelict.
+/// Load one row per palette of `rows`, under the three-point rig. The wrecks
+/// stand when the scenario is loaded, as derelicts.
 fn load_scenario(
     mut commands: Commands,
     stage: &Stage,
-    palette: &FactionPaletteDesignId,
+    rows: &[FactionPaletteDesignId],
     sections: &GameSections,
     styles: &GameStyles,
     game_assets: &GameAssets,
 ) {
-    let ships = stage
-        .stands
-        .iter()
-        .filter(|stand| !stand.wreck)
-        .map(|stand| {
-            EventActionConfig::SpawnScenarioObject(ScenarioObjectConfig {
-                base: BaseScenarioObjectConfig {
-                    id: stand.name.clone(),
-                    name: stand.name.clone(),
-                    position: Meters3::from_engine(stand.position),
-                    rotation: Quat::from_rotation_y(SHIP_YAW),
-                },
-                kind: ScenarioObjectKind::Spaceship(stand_config(stand, palette)),
+    let ships = rows.iter().enumerate().flat_map(|(row, palette)| {
+        let rise = row_rise(stage, row, rows.len());
+        stage
+            .stands
+            .iter()
+            .filter(|stand| !stand.wreck)
+            .map(move |stand| {
+                let id = stand_id(stand, palette, rows.len());
+                EventActionConfig::SpawnScenarioObject(ScenarioObjectConfig {
+                    base: BaseScenarioObjectConfig {
+                        id: id.clone(),
+                        name: id,
+                        position: Meters3::from_engine(stand.position + rise),
+                        rotation: Quat::from_rotation_y(SHIP_YAW),
+                    },
+                    kind: ScenarioObjectKind::Spaceship(stand_config(stand, palette)),
+                })
             })
-        });
+    });
     let camera = EventActionConfig::SetCamera(SetCameraActionConfig {
-        position: stage.camera_position,
+        position: camera_for_rows(stage, rows.len()),
         look_at: Meters3::ZERO,
         blend: None,
     });
@@ -366,7 +443,7 @@ fn load_scenario(
     commands.trigger(LoadScenario::strict(scenario));
 }
 
-/// Stand the wreck as the open world spawns a derelict: with
+/// Stand each row's wreck as the open world spawns a derelict: with
 /// [`DerelictShipMarker`] in the root's bundle. A scenario action has no
 /// derelict field.
 fn stand_the_wreck(
@@ -374,18 +451,24 @@ fn stand_the_wreck(
     mut commands: Commands,
     stage: Res<Stage>,
     shown: Res<Shown>,
+    grid: Option<Res<Grid>>,
 ) {
-    for stand in stage.stands.iter().filter(|stand| stand.wreck) {
-        commands.spawn((
-            base_scenario_object(&BaseScenarioObjectConfig {
-                id: stand.name.clone(),
-                name: stand.name.clone(),
-                position: Meters3::from_engine(stand.position),
-                rotation: Quat::from_rotation_y(SHIP_YAW),
-            }),
-            spaceship_scenario_object(stand_config(stand, &shown.0)),
-            DerelictShipMarker,
-        ));
+    let rows = rows_on_stage(&shown, grid.as_deref());
+    for (row, palette) in rows.iter().enumerate() {
+        let rise = row_rise(&stage, row, rows.len());
+        for stand in stage.stands.iter().filter(|stand| stand.wreck) {
+            let id = stand_id(stand, palette, rows.len());
+            commands.spawn((
+                base_scenario_object(&BaseScenarioObjectConfig {
+                    id: id.clone(),
+                    name: id,
+                    position: Meters3::from_engine(stand.position + rise),
+                    rotation: Quat::from_rotation_y(SHIP_YAW),
+                }),
+                spaceship_scenario_object(stand_config(stand, palette)),
+                DerelictShipMarker,
+            ));
+        }
     }
 }
 
@@ -429,7 +512,14 @@ fn reload_on_change(
         Some(palette) if *palette == shown.0 => {}
         Some(_) => {
             *loaded = Some(shown.0.clone());
-            load_scenario(commands, &stage, &shown.0, &sections, &styles, &game_assets);
+            load_scenario(
+                commands,
+                &stage,
+                std::slice::from_ref(&shown.0),
+                &sections,
+                &styles,
+                &game_assets,
+            );
         }
     }
 }
@@ -499,8 +589,8 @@ mod smoke {
     use super::*;
 
     /// The palettes the walk shows when `NOVA_PALETTE_WALK` is unset: four hues
-    /// apart on the wheel.
-    const WALK: [&str; 4] = ["base/ochre", "base/teal", "base/cobalt", "base/indigo"];
+    /// apart on the wheel, the four of the v0.19.0 news grid.
+    const WALK: [&str; 4] = ["base/crimson", "base/emerald", "base/ochre", "base/sky"];
 
     /// The palettes the walk shows: the comma list in `NOVA_PALETTE_WALK`, or
     /// [`WALK`].
@@ -553,8 +643,9 @@ mod smoke {
         linear.red > 0.95 && linear.green < 0.05 && linear.blue > 0.95
     }
 
-    /// The row stands in `palette`, and every greeble model is in.
-    fn dressed(palette: &'static str) -> Arc<dyn Fn(&World) -> bool + Send + Sync> {
+    /// One full row stands in each of `palettes` and nothing else stands,
+    /// and every greeble model is in.
+    fn dressed(palettes: Vec<String>) -> Arc<dyn Fn(&World) -> bool + Send + Sync> {
         Arc::new(move |world: &World| {
             let Some(mut roots) =
                 world.try_query_filtered::<&ShipStyle, With<SpaceshipRootMarker>>()
@@ -567,20 +658,26 @@ mod smoke {
             else {
                 return false;
             };
-            worn.len() == stands
-                && worn.iter().all(|style| {
-                    style
-                        .palette
-                        .as_ref()
-                        .is_some_and(|worn| worn.id.as_str() == palette)
-                })
+            let wearing = |palette: &str| {
+                worn.iter()
+                    .filter(|style| {
+                        style
+                            .palette
+                            .as_ref()
+                            .is_some_and(|worn| worn.id.as_str() == palette)
+                    })
+                    .count()
+            };
+            worn.len() == stands * palettes.len()
+                && palettes.iter().all(|palette| wearing(palette) == stands)
                 && decor.iter(world).all(|piece| has_mesh(world, piece))
         })
     }
 
-    /// Every hull wears `palette`, its plates carry the palette's top colour
-    /// for its role, the civilian hull's keyed greebles took that colour, and
-    /// no mesh is magenta. Logs the draw count of the row.
+    /// One full row wears `palette`; each of its hulls' plates carry the
+    /// palette's top colour for its role, the civilian hull's keyed greebles
+    /// took that colour, and no mesh is magenta. Logs the draw count of the
+    /// row.
     fn assert_the_row(world: &mut World, palette: &str) {
         let catalog = world.resource::<GameStyles>().clone();
         let config = catalog
@@ -590,7 +687,18 @@ mod smoke {
             .query_filtered::<(Entity, &Name, &ShipStyle), With<SpaceshipRootMarker>>()
             .iter(world)
             .map(|(entity, name, style)| (entity, name.to_string(), style.clone()))
+            .filter(|(_, _, style)| {
+                style
+                    .palette
+                    .as_ref()
+                    .is_some_and(|worn| worn.id.as_str() == palette)
+            })
             .collect();
+        assert_eq!(
+            roots.len(),
+            world.resource::<Stage>().stands.len(),
+            "faction_palettes: one full row wears {palette}"
+        );
         let decor: Vec<Entity> = world
             .query_filtered::<Entity, With<ShipDecorMarker>>()
             .iter(world)
@@ -624,7 +732,7 @@ mod smoke {
                 .flat_map(|piece| mesh_colours(world, *piece))
                 .filter(|(_, colour)| *colour == top)
                 .count();
-            if name == ShipRoleType::Civilian.label() {
+            if name.starts_with(ShipRoleType::Civilian.label()) {
                 assert!(
                     tinted > 0,
                     "faction_palettes: no keyed greeble on {name} took the {palette} tint"
@@ -654,7 +762,62 @@ mod smoke {
         }
     }
 
-    /// The smoke walk: each palette of [`walk`] checked and shot.
+    /// The grid's shot.
+    const GRID_SHOT: &str = "faction-palette-grid.png";
+
+    /// Stand the grid of `palettes`: the label goes, and the rows load.
+    fn stand_the_grid(palettes: Vec<&'static str>) -> impl Fn(&mut World) + Send + Sync {
+        move |world: &mut World| {
+            let labels: Vec<Entity> = world
+                .query_filtered::<Entity, With<PaletteLabel>>()
+                .iter(world)
+                .collect();
+            for label in labels {
+                world.entity_mut(label).despawn();
+            }
+            world.insert_resource(Grid(palettes.iter().map(|id| (*id).into()).collect()));
+            world
+                .run_system_cached(load_row)
+                .expect("the row loader runs");
+        }
+    }
+
+    /// The grid steps: every palette of the walk in one scene, every row
+    /// checked, then all rows shot at once.
+    fn grid_steps(
+        script: AutopilotPlugin<GameStates>,
+        walked: Vec<&'static str>,
+    ) -> AutopilotPlugin<GameStates> {
+        let palettes: Vec<String> = walked.iter().map(|id| (*id).to_string()).collect();
+        let checked = palettes.clone();
+        script
+            .step("faction palettes: stand the grid")
+            .on_enter(stand_the_grid(walked))
+            .until(dressed(palettes))
+            .deadline(SETUP_SECS)
+            .add()
+            .step("faction palettes: settle the grid")
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("faction palettes: check every row")
+            .on_enter(move |world: &mut World| {
+                for palette in &checked {
+                    assert_the_row(world, palette);
+                }
+            })
+            .add()
+            .step("faction palettes: shoot the grid")
+            .on_enter(|world: &mut World| {
+                hide_hud(world);
+                shoot(world, GRID_SHOT);
+            })
+            .until(shot_written(GRID_SHOT))
+            .deadline(SHOT_SECS)
+            .add()
+    }
+
+    /// The smoke walk: each palette of [`walk`] checked and shot, then all of
+    /// them in one grid, checked and shot.
     pub(super) fn script() -> AutopilotPlugin<GameStates> {
         let mut script = AutopilotPlugin::<GameStates>::new()
             .step("faction palettes: reach the row")
@@ -671,7 +834,7 @@ mod smoke {
                 .on_enter(move |world: &mut World| {
                     world.resource_mut::<Shown>().0 = palette.into();
                 })
-                .until(dressed(palette))
+                .until(dressed(vec![palette.to_string()]))
                 .deadline(SETUP_SECS)
                 .add()
                 .step(format!("faction palettes: settle {palette}"))
@@ -692,6 +855,6 @@ mod smoke {
                 .deadline(SHOT_SECS)
                 .add();
         }
-        script
+        grid_steps(script, walk())
     }
 }

@@ -42,9 +42,9 @@
 //! It picks `HULL-2`, clicks Remove and checks the design, the hull's health
 //! pool and the hold. It then selects the bow plate, clicks Max and Repair,
 //! closes the interface, waits for the job to end and checks the plate's
-//! Health and the hold. `NOVA_CAPTURE=1` shoots the flight view, the pane with
-//! the lost port, the pane after the removal, the pane with the job and the
-//! flight view after it.
+//! Health and the hold. `NOVA_CAPTURE=1` hides the diagnostics panel and the
+//! status bar, then shoots the flight view, the pane with the lost port, the
+//! pane after the removal, the pane with the job and the flight view after it.
 
 #[expect(dead_code, reason = "this example flies the tender and moors no spar")]
 #[path = "shared/docking_pair.rs"]
@@ -290,7 +290,7 @@ mod smoke {
     use bevy::ui::InteractionDisabled;
     use nova_protocol::{
         nova_debug::harness::{
-            press_action, release_action, AutopilotPlugin, Predicate, SHOT_DEADLINE_SECS,
+            capturing, press_action, release_action, AutopilotPlugin, Predicate, SHOT_DEADLINE_SECS,
         },
         nova_interface::{hull::prelude::HullRuntime, pane::InterfacePaneType},
     };
@@ -326,6 +326,17 @@ mod smoke {
 
     /// The plate the walk repairs.
     const REPAIRED_SECTION: &str = HURT_SECTIONS[0];
+
+    /// Hide the diagnostics panel and the status bar on the capture path:
+    /// the sandbox's dress, not the game's.
+    fn hide_the_dress(world: &mut World) {
+        if let Some(mut overlays) =
+            world.get_resource_mut::<nova_protocol::nova_debug::hud::overlays::DebugOverlays>()
+        {
+            overlays.diagnostics = false;
+        }
+        nova_protocol::nova_debug::harness::hide_status_bar(world);
+    }
 
     fn when(check: impl Fn(&World) -> bool + Send + Sync + 'static) -> Arc<Predicate> {
         Arc::new(check)
@@ -644,7 +655,12 @@ mod smoke {
             .deadline(LOAD_SECS)
             .add()
             .step("field repair sandbox: check the staging")
-            .on_enter(assert_the_staging)
+            .on_enter(|world: &mut World| {
+                assert_the_staging(world);
+                if capturing() {
+                    hide_the_dress(world);
+                }
+            })
             .until(frames(SETTLE_FRAMES))
             .add()
             .step("field repair sandbox: shoot the flight view")

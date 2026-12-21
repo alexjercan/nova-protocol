@@ -628,17 +628,54 @@ mod smoke {
             ["Station", "#", "Recipe", "State", "", "Time left"],
             "production_sandbox: the missing input's column follows State and has no label"
         );
-        for (row, missing) in [
-            ("HOME-1", None),
-            ("HOME-2", Some("Steel")),
-            ("HOME-3", None),
-            ("OUTPOST-1", None),
+        // Each child of a slot row with every text under it, in order. The
+        // row's children are not only its cells, so the missing input's cell
+        // is found as the one after the cell that holds the State word.
+        let deep_cells = |world: &World, name: &str| -> Vec<Vec<String>> {
+            let row = world
+                .try_query::<(Entity, &Name)>()
+                .and_then(|mut named| {
+                    named
+                        .iter(world)
+                        .find(|(_, each)| each.as_str() == name)
+                        .map(|(entity, _)| entity)
+                })
+                .unwrap_or_else(|| panic!("production_sandbox: {name} is up"));
+            let texts = |cell: Entity| {
+                let mut stack = vec![cell];
+                let mut out = Vec::new();
+                while let Some(entity) = stack.pop() {
+                    if let Some(text) = world.get::<Text>(entity) {
+                        out.push(text.0.clone());
+                    }
+                    if let Some(children) = world.get::<Children>(entity) {
+                        stack.extend(children.iter().rev());
+                    }
+                }
+                out
+            };
+            world
+                .get::<Children>(row)
+                .map_or_else(Vec::new, |children| children.iter().map(texts).collect())
+        };
+        for (row, state, missing) in [
+            ("HOME-1", "Running", None),
+            ("HOME-2", "Blocked", Some("Steel")),
+            ("HOME-3", "Idle", None),
+            ("OUTPOST-1", "Running", None),
         ] {
-            let cell = cells(&format!("{PRODUCTION_ROW_PREFIX}{row}")).swap_remove(4);
+            let row_cells = deep_cells(world, &format!("{PRODUCTION_ROW_PREFIX}{row}"));
+            let after_state = row_cells
+                .iter()
+                .position(|cell| cell.iter().any(|text| text == state))
+                .and_then(|at| row_cells.get(at + 1))
+                .unwrap_or_else(|| {
+                    panic!("production_sandbox: {row} has a cell after its {state}: {row_cells:?}")
+                });
             assert_eq!(
-                cell,
-                missing.into_iter().collect::<Vec<_>>(),
-                "production_sandbox: {row}'s missing input cell"
+                after_state,
+                &missing.into_iter().collect::<Vec<_>>(),
+                "production_sandbox: {row}'s missing input cell, in {row_cells:?}"
             );
         }
         info!(
@@ -672,9 +709,9 @@ mod smoke {
             world,
             nova_protocol::nova_interface::production::prelude::PRODUCTION_DETAIL,
         );
-        for word in ["Torpedo", "Steel", "x", "0/2"] {
+        for word in ["Torpedo", "Steel", "×", "0/2"] {
             assert!(
-                detail.iter().any(|text| text == word),
+                detail.iter().any(|text| text.trim() == word),
                 "production_sandbox: the detail reads {word}: {detail:?}"
             );
         }
@@ -757,11 +794,22 @@ mod smoke {
             .find(|(name, _)| name.as_str() == PRODUCTION_HEAD_STATE)
             .map(|(_, parent)| parent.parent())
             .expect("production_sandbox: the head row");
-        let mut title = world.query::<(&ChildOf, &EllipsisText)>();
+        // The recipe's name also stands in the slot rows; only the one under
+        // the head row is its title.
+        let under_head = |world: &World, mut entity: Entity| {
+            while let Some(parent) = world.get::<ChildOf>(entity) {
+                if parent.parent() == head {
+                    return true;
+                }
+                entity = parent.parent();
+            }
+            false
+        };
+        let mut title = world.query::<(Entity, &ChildOf, &EllipsisText)>();
         let title_cell = title
             .iter(world)
-            .find(|(_, text)| text.0 == recipe)
-            .map(|(parent, _)| parent.parent())
+            .find(|(entity, _, text)| text.0 == recipe && under_head(world, *entity))
+            .map(|(_, parent, _)| parent.parent())
             .expect("production_sandbox: the head's title cell");
         let rect_of = |entity: Entity| {
             let node = world.get::<ComputedNode>(entity).expect("laid out");

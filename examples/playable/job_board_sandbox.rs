@@ -53,7 +53,8 @@
 //! row. It docks again and hands the procurement in: the pane head
 //! shows the reward and the open world's first-delivery bonus as one
 //! `+<gain>` and counts the balance up by it to the true figure, then the
-//! gain goes; with the interface shut the HUD notice reads what the job paid. `NOVA_CAPTURE=1` shoots
+//! gain goes; with the interface shut the HUD notice reads what the job paid.
+//! `NOVA_CAPTURE=1` hides the diagnostics panel and the status bar, and shoots
 //! `sandbox-jobs-starter.png`, `sandbox-jobs-goal.png`, as another role
 //! `sandbox-jobs-offer-neutralize.png` (the offer's row picked),
 //! `sandbox-jobs-held-recovery.png` and `sandbox-jobs-held-neutralize.png`
@@ -641,7 +642,9 @@ mod smoke {
     use std::sync::Arc;
 
     use nova_protocol::{
-        nova_debug::harness::{press_action, release_action, shoot, AutopilotPlugin, Predicate},
+        nova_debug::harness::{
+            capturing, press_action, release_action, shoot, AutopilotPlugin, Predicate,
+        },
         nova_interface::{
             jobs::prelude::*,
             map::prelude::{MAP_MARK_JOBS, MAP_MARK_JOB_PREFIX},
@@ -663,6 +666,17 @@ mod smoke {
     /// The most a board row of one line stands high, in logical px: a list
     /// row, its border and layout rounding. A row that wrapped is two.
     const ROW_LINE_PX: f32 = 32.0;
+    /// Hide the diagnostics panel and the status bar on the capture path:
+    /// the sandbox's dress, not the game's.
+    fn hide_the_dress(world: &mut World) {
+        if let Some(mut overlays) =
+            world.get_resource_mut::<nova_protocol::nova_debug::hud::overlays::DebugOverlays>()
+        {
+            overlays.diagnostics = false;
+        }
+        nova_protocol::nova_debug::harness::hide_status_bar(world);
+    }
+
     const STARTER_SHOT: &str = "sandbox-jobs-starter.png";
     const GOAL_SHOT: &str = "sandbox-jobs-goal.png";
     const RECOVER_SHOT: &str = "sandbox-jobs-spawned-recover.png";
@@ -1334,6 +1348,11 @@ mod smoke {
             .deadline(SETUP_SECS)
             .add()
             .step("job sandbox: the starter board lists a job the hull can do in every slot")
+            .on_enter(|world: &mut World| {
+                if capturing() {
+                    hide_the_dress(world);
+                }
+            })
             .until(and(starter_board_fits(), frames(SETTLE_FRAMES)))
             .diagnose(|world| {
                 format!(
