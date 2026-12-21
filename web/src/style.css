@@ -3222,6 +3222,74 @@ a.wiki-index__card:hover .wiki-index__cardtitle {
     font-size: 0.7rem;
     letter-spacing: 0.06em;
 }
+/* material-craft: the hold, a Craft key on each recipe, and the queue in a box
+   of fixed height, so a Craft does not move the article under it. */
+.gp > .gp-head:first-child {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+}
+.gp-cargo {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+    gap: 0.25rem 1rem;
+}
+.gp-cargo__item.is-none {
+    color: var(--phosphor-dim);
+}
+.gp-cargo__n {
+    color: var(--phosphor);
+}
+.gp-cargo__item.is-none .gp-cargo__n {
+    color: var(--phosphor-dim);
+}
+.gp-step--craft {
+    grid-template-columns: minmax(0, 1.3fr) minmax(6rem, 1fr) minmax(0, 1fr) auto;
+}
+.gp-jobs {
+    height: 8.5rem;
+    overflow-y: auto;
+}
+.gp-jobs.is-empty::before {
+    content: "Nothing in the queue.";
+    color: var(--phosphor-dim);
+}
+.gp-jobs:focus-visible {
+    outline: 1px solid var(--amber);
+    outline-offset: 1px;
+}
+.gp-job {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(7rem, 1fr) 5rem;
+    align-items: center;
+    gap: 0.6rem;
+    min-height: 2rem;
+    border-bottom: 1px solid rgba(13, 110, 53, 0.45);
+}
+.gp-job__feeds {
+    padding-left: 1rem;
+}
+.gp-job__bar {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+.gp-job__bar[hidden],
+.gp-job .gp-state[hidden] {
+    display: none;
+}
+.gp-job__track {
+    flex: 1;
+    max-width: 8rem;
+    height: 0.4rem;
+    background: rgba(13, 110, 53, 0.45);
+}
+.gp-job__fill {
+    display: block;
+    width: 0;
+    height: 100%;
+    background: var(--phosphor);
+}
 @media (max-width: 720px) {
     .gp--craft {
         grid-template-columns: 1fr;
@@ -3238,6 +3306,34 @@ a.wiki-index__card:hover .wiki-index__cardtitle {
     }
     .gp-step .gp-item {
         white-space: normal;
+    }
+    /* Two lines a recipe: the inputs and Craft, then the arrow and output. */
+    .gp-step--craft {
+        grid-template: "ins craft" "arrow out" / minmax(0, 1fr) auto;
+    }
+    .gp-step--craft .gp-step__ins {
+        grid-area: ins;
+    }
+    .gp-step--craft .gp-arrow {
+        grid-area: arrow;
+    }
+    .gp-step--craft .gp-step__out {
+        grid-area: out;
+    }
+    .gp-step--craft .gp-rowbtn {
+        grid-area: craft;
+        justify-self: end;
+    }
+    .gp-step--craft .gp-item {
+        flex-wrap: nowrap;
+        white-space: nowrap;
+    }
+    .gp-job {
+        grid-template-columns: minmax(0, 1fr) 5.4rem 4.4rem;
+        gap: 0.4rem;
+    }
+    .gp-cargo {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
     .gp-table th,
     .gp-table td {

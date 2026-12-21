@@ -16792,6 +16792,339 @@ function initCraftChain(host: HTMLElement): void {
     update();
 }
 
+// ---- v0.19.0: material-craft ----------------------------------------------
+
+// The recipes a ship runs with no research, as the Inventory pane's Craft list
+// runs them. One Craft takes what the hold has first and queues the recipe of
+// each input it lacks ahead of it (crates/nova_gameplay/src/crafting.rs
+// `plan_chain`). The inputs leave the hold at Craft, a feeding step gives its
+// output to the step it feeds, and Cancel on the asked step gives back what
+// its steps hold (crates/nova_ship/src/sections/craft_job.rs:1-45).
+
+/** The materials no research node gates, in the builder's order. */
+export const FREE_MATERIALS: CraftRecipe[] = CRAFT_RECIPES.filter(
+    (recipe) =>
+        !recipe.gated && CRAFT_ITEMS[recipe.output[0]]?.category === "Material"
+);
+
+/** One queued step: what it holds from the hold, before its feeders add to it. */
+export interface MaterialStep {
+    recipe: CraftRecipe;
+    batches: number;
+    takes: [string, number][];
+}
+
+/**
+ * The steps one batch of `recipe` queues over `hold`, the asked step last, or
+ * null when the hold is short of an input that no recipe makes.
+ */
+export function materialSteps(
+    recipe: CraftRecipe,
+    hold: ReadonlyMap<string, number>
+): MaterialStep[] | null {
+    const left = new Map(hold);
+    const steps: MaterialStep[] = [];
+    const plan = (at: CraftRecipe, batches: number): boolean => {
+        const takes: [string, number][] = [];
+        for (const [item, each] of at.inputs) {
+            const need = each * batches;
+            const held = Math.min(need, left.get(item) ?? 0);
+            if (held > 0) {
+                left.set(item, (left.get(item) ?? 0) - held);
+                takes.push([item, held]);
+            }
+            if (held === need) continue;
+            const maker = craftMaker(item);
+            if (!maker) return false;
+            if (!plan(maker, Math.ceil((need - held) / maker.output[1])))
+                return false;
+        }
+        steps.push({ recipe: at, batches, takes });
+        return true;
+    };
+    return plan(recipe, 1) ? steps : null;
+}
+
+// The ore the widget's hold starts with: a page fixture, not a game value.
+const MATERIAL_CRAFT_ORE: [string, number][] = [
+    ["base/IronOre", 8],
+    ["base/CarbonOre", 6],
+    ["base/StoneOre", 6],
+    ["base/WaterIce", 3],
+];
+// Game seconds the queue runs per second on the page.
+const MATERIAL_CRAFT_SPEED = 4;
+
+function initMaterialCraft(host: HTMLElement): void {
+    header(
+        host,
+        "Refine ore on board",
+        "Press Craft on a recipe. It takes the ore from your hold and runs on " +
+            `the ship, here at ${MATERIAL_CRAFT_SPEED} times game speed. If an ` +
+            "input is missing, the ship crafts it first. Cancel gives the ore back."
+    );
+
+    interface Job {
+        recipe: CraftRecipe;
+        secs: number;
+        held: Map<string, number>;
+        /** The Craft press this step belongs to; its last step is the asked one. */
+        ask: number;
+        line: HTMLElement;
+        fill: HTMLElement;
+        time: HTMLElement;
+        wait: HTMLElement;
+        bar: HTMLElement;
+    }
+
+    const hold = new Map<string, number>();
+    const queue: Job[] = [];
+    let ran = 0;
+    let asks = 0;
+    let raf = 0;
+    let last = 0;
+
+    const pane = el("div", "gp");
+    const refill = el("button", "gp-rowbtn", "Refill ore");
+    refill.type = "button";
+    pane.appendChild(blockHead("YOUR SHIP", refill));
+    const cargo = el("div", "gp-cargo");
+    const cargoCounts = new Map<
+        string,
+        { cell: HTMLElement; n: HTMLElement }
+    >();
+    for (const item of [
+        ...MATERIAL_CRAFT_ORE.map(([ore]) => ore),
+        ...FREE_MATERIALS.map((recipe) => recipe.output[0]),
+    ]) {
+        const cell = el("span", "gp-item gp-cargo__item");
+        cell.appendChild(itemMark(item));
+        cell.appendChild(el("span", undefined, craftItemName(item)));
+        const n = el("span", "gp-cargo__n");
+        cell.appendChild(n);
+        cargo.appendChild(cell);
+        cargoCounts.set(item, { cell, n });
+    }
+    pane.appendChild(cargo);
+
+    pane.appendChild(blockHead("CRAFT", sourceChip("AUTHORED"), "one batch"));
+    const list = el("ul", "gp-plan");
+    const rows = FREE_MATERIALS.map((recipe) => {
+        const line = el("li", "gp-step gp-step--plan gp-step--craft");
+        const ins = el("div", "gp-step__ins");
+        const needs = recipe.inputs.map(([item, need]) => {
+            const input = itemLine(item, need, 0);
+            ins.appendChild(input);
+            return {
+                item,
+                need,
+                count: input.querySelector<HTMLElement>(".gp-item__count"),
+                name: input.querySelector<HTMLElement>(".gp-item__name"),
+            };
+        });
+        const arrow = craftArrow(craftSecsText(recipe.secs));
+        const out = el("div", "gp-step__out");
+        out.appendChild(itemLine(recipe.output[0], recipe.output[1]));
+        const craft = el("button", "gp-rowbtn", "Craft");
+        craft.type = "button";
+        craft.setAttribute(
+            "aria-label",
+            `Craft ${craftItemName(recipe.output[0])}`
+        );
+        craft.addEventListener("click", () => ask(recipe));
+        line.appendChild(ins);
+        line.appendChild(arrow.root);
+        line.appendChild(out);
+        line.appendChild(craft);
+        list.appendChild(line);
+        return { recipe, line, needs, fill: arrow.fill, craft };
+    });
+    pane.appendChild(list);
+
+    const doneIn = el("span");
+    pane.appendChild(blockHead("IN PROGRESS", doneIn));
+    const jobs = el("ol", "gp-plan gp-jobs");
+    jobs.setAttribute("aria-label", "Craft queue, in run order");
+    jobs.tabIndex = 0;
+    pane.appendChild(jobs);
+    const readout = el("p", "gp-readout");
+    readout.setAttribute("aria-live", "polite");
+    pane.appendChild(readout);
+
+    const add = (into: Map<string, number>, item: string, n: number): void => {
+        into.set(item, (into.get(item) ?? 0) + n);
+    };
+    // The running step's bars and the time left, once a frame.
+    const drawTime = (): void => {
+        const front = queue[0];
+        const share = front ? Math.min(1, ran / front.secs) : 0;
+        for (const row of rows) {
+            const on = front?.recipe === row.recipe;
+            row.line.classList.toggle("is-on", on);
+            row.fill.style.width = on ? `${(share * 100).toFixed(1)}%` : "0";
+        }
+        const left = queue.reduce((sum, job) => sum + job.secs, 0) - ran;
+        doneIn.textContent = front
+            ? `Done in ${craftSecsText(Math.ceil(left))}`
+            : "";
+        if (!front) return;
+        front.fill.style.width = `${(share * 100).toFixed(1)}%`;
+        front.time.textContent = craftSecsText(Math.ceil(front.secs - ran));
+    };
+    // The hold, the recipes' counts and the queue's rows, on each change.
+    const draw = (): void => {
+        for (const [item, { cell, n }] of cargoCounts) {
+            const count = hold.get(item) ?? 0;
+            n.textContent = `x${count}`;
+            cell.classList.toggle("is-none", count === 0);
+        }
+        for (const row of rows) {
+            for (const { item, need, count, name } of row.needs) {
+                const have = hold.get(item) ?? 0;
+                if (count) count.textContent = `${have}/${need}`;
+                count?.classList.toggle("is-short", have < need);
+                name?.classList.toggle("is-short", have < need);
+            }
+            row.craft.disabled = materialSteps(row.recipe, hold) === null;
+        }
+        for (const [at, job] of queue.entries()) {
+            job.wait.hidden = at === 0;
+            job.bar.hidden = at !== 0;
+        }
+        jobs.classList.toggle("is-empty", queue.length === 0);
+        drawTime();
+    };
+    // Drop a job's row; a focused Cancel hands the focus to its recipe.
+    const drop = (job: Job): void => {
+        const focused = job.line.contains(document.activeElement);
+        job.line.remove();
+        if (focused)
+            rows.find((row) => row.recipe === job.recipe)?.craft.focus({
+                preventScroll: true,
+            });
+    };
+    const finishFront = (): void => {
+        const job = queue.shift();
+        if (!job) return;
+        const [item, n] = job.recipe.output;
+        // A step still queued for the same press is the one this step feeds.
+        const fed = queue.find(
+            (next) =>
+                next.ask === job.ask &&
+                next.recipe.inputs.some(([input]) => input === item)
+        );
+        add(fed ? fed.held : hold, item, n);
+        readout.textContent = fed
+            ? `${craftItemName(item)} is done and goes into the ${craftItemName(fed.recipe.output[0])}.`
+            : `${n} × ${craftItemName(item)} is in the hold.`;
+        draw();
+        drop(job);
+    };
+    const tick = (now: number): void => {
+        // A page back from the background goes on from where it stopped.
+        ran += Math.min(0.1, (now - last) / 1000) * MATERIAL_CRAFT_SPEED;
+        last = now;
+        if (queue[0] && ran >= queue[0].secs) {
+            ran -= queue[0].secs;
+            finishFront();
+        }
+        if (queue.length === 0) {
+            ran = 0;
+            raf = 0;
+            drawTime();
+            return;
+        }
+        drawTime();
+        raf = requestAnimationFrame(tick);
+    };
+    const cancel = (id: number): void => {
+        const gone = queue.filter((job) => job.ask === id);
+        if (gone[0] === queue[0]) ran = 0;
+        for (const job of gone) {
+            for (const [item, n] of job.held) add(hold, item, n);
+            queue.splice(queue.indexOf(job), 1);
+        }
+        const asked = gone[gone.length - 1];
+        readout.textContent = `${craftItemName(asked.recipe.output[0])} cancelled. What it held is back in the hold.`;
+        draw();
+        gone.forEach(drop);
+    };
+    const ask = (recipe: CraftRecipe): void => {
+        const steps = materialSteps(recipe, hold);
+        if (!steps) return;
+        const id = ++asks;
+        for (const step of steps) {
+            const top = step === steps[steps.length - 1];
+            const name = craftItemName(step.recipe.output[0]);
+            const line = el("li", "gp-job");
+            const what = el("span", "gp-item");
+            if (!top) what.classList.add("gp-job__feeds");
+            what.appendChild(itemMark(step.recipe.output[0]));
+            what.appendChild(el("span", undefined, name));
+            line.appendChild(what);
+            const bar = el("span", "gp-job__bar");
+            const track = el("span", "gp-job__track");
+            const fill = el("span", "gp-job__fill");
+            const time = el("span", "gp-job__time");
+            track.appendChild(fill);
+            bar.appendChild(track);
+            bar.appendChild(time);
+            const wait = el("span", "gp-state");
+            wait.appendChild(el("span", "gp-state__lamp is-waiting"));
+            wait.appendChild(el("span", undefined, "Waiting"));
+            line.appendChild(bar);
+            line.appendChild(wait);
+            if (top) {
+                const stop = el("button", "gp-rowbtn", "Cancel");
+                stop.type = "button";
+                stop.setAttribute("aria-label", `Cancel ${name}`);
+                stop.addEventListener("click", () => cancel(id));
+                line.appendChild(stop);
+            }
+            jobs.appendChild(line);
+            for (const [item, n] of step.takes) add(hold, item, -n);
+            queue.push({
+                recipe: step.recipe,
+                secs: step.recipe.secs * step.batches,
+                held: new Map(step.takes),
+                ask: id,
+                line,
+                fill,
+                time,
+                wait,
+                bar,
+            });
+        }
+        const name = craftItemName(recipe.output[0]);
+        const first = steps
+            .slice(0, -1)
+            .map((step) => craftItemName(step.recipe.output[0]))
+            .join(", ");
+        draw();
+        if (reducedMotion()) {
+            while (queue.length > 0) finishFront();
+            ran = 0;
+        } else if (!raf) {
+            last = performance.now();
+            raf = requestAnimationFrame(tick);
+        }
+        if (first)
+            readout.textContent = `No ${first} in the hold, so the ship crafts it first, then the ${name}.`;
+        else if (!reducedMotion())
+            readout.textContent = `${name} is in the queue. Its inputs have left the hold.`;
+    };
+    refill.addEventListener("click", () => {
+        for (const [item, n] of MATERIAL_CRAFT_ORE) hold.set(item, n);
+        readout.textContent = "The hold has fresh ore.";
+        draw();
+    });
+    for (const [item, n] of MATERIAL_CRAFT_ORE) hold.set(item, n);
+    readout.textContent =
+        "No research, no station and no fee: all five are open from the start.";
+    host.appendChild(pane);
+    draw();
+}
+
 // ---- v0.19.0: station-pane ------------------------------------------------
 
 // The Stations pane of a station you own. Slot prices: crates/nova_gameplay/src/
@@ -17289,6 +17622,7 @@ const WIDGETS: Record<string, (host: HTMLElement) => void> = {
     "sound-levels": initSoundLevels,
     "crafting-tree": initCraftingTree,
     "craft-chain": initCraftChain,
+    "material-craft": initMaterialCraft,
     "station-pane": initStationPane,
 };
 

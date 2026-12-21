@@ -11,6 +11,8 @@ import {
     ADVANCEMENT_GATES,
     CRAFT_ITEMS,
     CRAFT_RECIPES,
+    FREE_MATERIALS,
+    materialSteps,
     craftChain,
     craftModeAt,
     craftQueue,
@@ -1617,6 +1619,65 @@ console.log("widgets: the corridor scope reproduces the stand bank");
             ["base/iron_plate", 5],
             ["base/frame", 1],
         ]
+    );
+}
+
+// ---- material-craft -------------------------------------------------------
+
+// The five materials open from the start, and what one Craft queues: a held
+// input is taken, a missing one is crafted first, and short ore refuses.
+{
+    assert.deepEqual(
+        FREE_MATERIALS.map((recipe) => recipe.id),
+        [
+            "base/iron_plate",
+            "base/graphite",
+            "base/water",
+            "base/ceramic",
+            "base/silicon",
+        ]
+    );
+    const ceramic = FREE_MATERIALS[3];
+    const queued = (hold: [string, number][]) =>
+        materialSteps(ceramic, new Map(hold))?.map((step) => [
+            step.recipe.id,
+            step.batches,
+            step.takes,
+        ]) ?? null;
+    assert.deepEqual(
+        queued([
+            ["base/StoneOre", 2],
+            ["base/Water", 1],
+            ["base/WaterIce", 1],
+        ]),
+        [
+            [
+                "base/ceramic",
+                1,
+                [
+                    ["base/StoneOre", 2],
+                    ["base/Water", 1],
+                ],
+            ],
+        ]
+    );
+    assert.deepEqual(
+        queued([
+            ["base/StoneOre", 2],
+            ["base/WaterIce", 1],
+        ]),
+        [
+            ["base/water", 1, [["base/WaterIce", 1]]],
+            ["base/ceramic", 1, [["base/StoneOre", 2]]],
+        ]
+    );
+    assert.equal(queued([["base/StoneOre", 2]]), null);
+    assert.equal(
+        queued([
+            ["base/StoneOre", 1],
+            ["base/Water", 1],
+        ]),
+        null
     );
 }
 
