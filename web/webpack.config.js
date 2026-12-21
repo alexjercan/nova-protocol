@@ -22,12 +22,13 @@ const { storyBuild } = require("./story-build");
 // clean directory URLs (/news/, /wiki/, ...). `basePath` is read by the
 // template (for direct <%= htmlWebpackPlugin.options.basePath %> interpolation)
 // and by HtmlPartialsPlugin (for the shared header/footer links).
-const page = (chunk, template, filename) =>
+const page = (chunk, template, filename, options = {}) =>
     new HtmlWebpackPlugin({
         template,
         filename,
         chunks: [chunk],
         basePath: publicPath,
+        ...options,
     });
 
 // Every wiki, creator, and lore page comes from src/docs-manifest.js -
@@ -109,7 +110,20 @@ const sectionDocPages = (section) => {
 // To add a release: drop `src/news/<version>.md` and add an entry here (newest
 // first). `slug` is the version and doubles as the URL segment; date/version
 // fill the meta line; description is the head meta; the title comes from the H1.
+//
+// A post under review carries `draft: true` and no `date`; its meta line reads
+// DRAFT. Like a draft comic (story-build.js), a draft post, its route and its
+// card in news.html exist only while serving or in a complete-site build that
+// opts in with `--env drafts`. A site-only build (`build:site`, the Pages
+// deploy) refuses the opt-in, so a draft cannot publish by accident.
 const NEWS_POSTS = [
+    {
+        slug: "0.19.0",
+        version: "v0.19.0",
+        draft: true,
+        description:
+            "Nova Protocol v0.19.0 (draft): ore refined into plate on board, a research tree of your own, stations you buy or claim and run with slots and workers, encounters and repairs on long flights, and the .nova content language.",
+    },
     {
         slug: "0.18.0",
         version: "v0.18.0",
@@ -237,6 +251,45 @@ const NEWS_POSTS = [
             "Nova Protocol v0.1.0, the first release: thruster-driven modular ships, PD-controlled mouse steering, turrets that shoot, and a health system that shatters sections into chunks. Includes the very first video devlog.",
     },
 ];
+for (const p of NEWS_POSTS) {
+    if (p.draft === true ? p.date !== undefined : !p.date)
+        throw new Error(
+            `NEWS_POSTS: ${p.slug} needs a date or \`draft: true\`, not both`
+        );
+}
+/** The posts a build emits: drafts only when `drafts` is on. */
+const newsPosts = (drafts) => NEWS_POSTS.filter((p) => drafts || !p.draft);
+/**
+ * The asset globs of every draft post a build leaves out, by the frozen news
+ * names: its stills and loops (`news-<slug digits>-*`) and its card thumbnail.
+ * A build without drafts copies none of a draft's media.
+ */
+const draftMedia = (drafts) =>
+    NEWS_POSTS.filter((p) => p.draft && !drafts).flatMap((p) => [
+        `**/news-${p.slug.replace(/\./g, "")}-*`,
+        `**/thumb-news-${p.slug}.png`,
+    ]);
+/**
+ * The loop manifest without the rows and group note of every draft post a
+ * build leaves out, so a build without drafts does not name a draft's media.
+ */
+const loopManifest = (drafts) => (content) => {
+    const prefixes = NEWS_POSTS.filter((p) => p.draft && !drafts).map(
+        (p) => `news-${p.slug.replace(/\./g, "")}-`
+    );
+    return content
+        .toString()
+        .split("\n")
+        .filter(
+            (line) =>
+                !prefixes.some(
+                    (prefix) =>
+                        line.startsWith(prefix) ||
+                        line.startsWith(`# ${prefix.slice(0, -1)} group`)
+                )
+        )
+        .join("\n");
+};
 const newsPage = (p) =>
     require("./markdown").newsPostPage({
         ...p,
@@ -328,6 +381,13 @@ module.exports = async (env, argv) => {
     if (serving && target !== "all")
         throw new Error("Use normal serving to review the complete website");
     const uiPort = serving ? await resolveUiPort() : undefined;
+    if (env?.drafts && target !== "all")
+        throw new Error(
+            "Draft news builds only with the complete website, never a site-only or comic-only build"
+        );
+    const newsDrafts =
+        (serving && argv.mode !== "production") || env?.drafts === true;
+    const NEWS = newsPosts(newsDrafts);
     const story =
         target === "site"
             ? null
@@ -438,12 +498,31 @@ module.exports = async (env, argv) => {
                       page("support", "src/support.html", "support/index.html"),
                       page("docs", "src/wiki.html", "wiki/index.html"),
                       ...DOC_SECTIONS.flatMap(sectionDocPages),
-                      page("news", "src/news.html", "news/index.html"),
-                      ...NEWS_POSTS.map(newsPage),
+                      page("news", "src/news.html", "news/index.html", {
+                          newsDrafts,
+                      }),
+                      ...NEWS.map(newsPage),
                       ...REDIRECTS.map(redirectPage),
                       new CopyPlugin({
                           patterns: [
-                              { from: "src/assets", to: "assets" },
+                              {
+                                  from: "src/assets",
+                                  to: "assets",
+                                  globOptions: {
+                                      ignore: [
+                                          ...draftMedia(newsDrafts),
+                                          "**/loops/manifest.txt",
+                                      ],
+                                  },
+                              },
+                              {
+                                  from: "src/assets/loops/manifest.txt",
+                                  to: "assets/loops/manifest.txt",
+                                  transform: loopManifest(newsDrafts),
+                                  // The comic deployment test builds a tree
+                                  // that carries no loops, like the glob above.
+                                  noErrorOnMissing: true,
+                              },
                               { from: "src/favicon.svg", to: "favicon.svg" },
                               // Easter egg: the self-contained UI-rework PoCs live in
                               // `web/design/` (their source of truth). Copy them verbatim into
@@ -578,7 +657,7 @@ module.exports = async (env, argv) => {
                             to: `/${section.root}/index.html`,
                         },
                     ]),
-                    ...NEWS_POSTS.map(({ slug }) => ({
+                    ...NEWS.map(({ slug }) => ({
                         from: new RegExp("^/news/" + slug),
                         to: "/news/" + slug + "/index.html",
                     })),
@@ -605,3 +684,4 @@ module.exports = async (env, argv) => {
         },
     };
 };
+module.exports.NEWS_POSTS = NEWS_POSTS;

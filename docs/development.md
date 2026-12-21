@@ -1217,6 +1217,16 @@ Adding a post touches three places and a rebuild check (mirror an existing post 
    otherwise the `.post-card__ph` placeholder naming `assets/thumb-news-<version>.png`.
 4. Rebuild and check it: `cd web && npm run ci` (format check, lint, test, build).
 
+A post under review is a draft. Give its `NEWS_POSTS` entry `draft: true` and no
+`date`; its meta line reads `DRAFT // v<version>`. Wrap its card in
+`<% if (htmlWebpackPlugin.options.newsDrafts) { %> ... <% } %>` with a
+`post-card__badge` DRAFT chip. `npm run serve` shows drafts, and
+`npm run build -- --env drafts` emits them into `dist/`. A plain `npm run build`
+and `build:site` (the Pages deploy) never emit a draft post, route or card, and
+`build:site` refuses `--env drafts`; `web/tests/news-drafts.test.js` holds that
+rule. To publish, remove `draft`, add the `date`, and drop the card's wrapper
+and badge.
+
 ### Comic deployment
 
 `npm --prefix web run build:story` builds only released comics into

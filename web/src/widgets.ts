@@ -15334,6 +15334,1908 @@ function initCraftingTree(host: HTMLElement): void {
     update();
 }
 
+// ---- v0.19.0: craft-chain -------------------------------------------------
+
+// From rock to a section, as the game plans it. The section recipes and the
+// research tree are the generated base content: assets/base/recipes/base.nova
+// (each `recipe` whose output is a `section`), the section names of
+// assets/base/sections/base.nova and the `research` nodes of
+// assets/base/research/base.nova. tests/widgets.test.ts reads the files and
+// checks every field. A section takes no time to assemble: the recipe has no
+// duration, and the Hull pane's Catalogue fits it at a Refit
+// (crates/nova_gameplay/src/research.rs:1338-1350 `SectionFitting`, the
+// player's held research).
+
+/** One base section recipe: the parts one assembly takes. */
+export interface SectionRecipe {
+    id: string;
+    section: string;
+    name: string;
+    /** `[item, count]` in authored order. */
+    parts: [string, number][];
+}
+
+/** One base research node. */
+export interface ResearchNode {
+    id: string;
+    name: string;
+    needs: string[];
+    /** Parallel cost lines: `count` units of `item`, `secs` game seconds a unit. */
+    cost: { item: string; count: number; secs: number }[];
+    /** The recipes its `unlock_recipe` effects open. */
+    opens: string[];
+    repeats: boolean;
+}
+
+/** One start hull, its sections counted by id. */
+export interface WorkerHull {
+    id: string;
+    name: string;
+    sections: [string, number][];
+}
+
+export const SECTION_RECIPES: SectionRecipe[] = [
+    {
+        id: "base/assemble_reinforced_hull_section",
+        section: "base/reinforced_hull_section",
+        name: "Reinforced Hull Section",
+        parts: [
+            ["base/ArmorPlate", 1],
+            ["base/Frame", 1],
+            ["base/Panel", 2],
+        ],
+    },
+    {
+        id: "base/assemble_light_hull_section",
+        section: "base/light_hull_section",
+        name: "Light Hull Section",
+        parts: [
+            ["base/Frame", 1],
+            ["base/Panel", 1],
+        ],
+    },
+    {
+        id: "base/assemble_cargo_hull_section",
+        section: "base/cargo_hull_section",
+        name: "Cargo Hull Section",
+        parts: [
+            ["base/ArmorPlate", 1],
+            ["base/Frame", 1],
+            ["base/Panel", 2],
+        ],
+    },
+    {
+        id: "base/assemble_tank_hull_section",
+        section: "base/tank_hull_section",
+        name: "Tank Hull Section",
+        parts: [
+            ["base/ArmorPlate", 1],
+            ["base/Frame", 1],
+            ["base/Panel", 2],
+        ],
+    },
+    {
+        id: "base/assemble_truss_hull_section",
+        section: "base/truss_hull_section",
+        name: "Truss Section",
+        parts: [["base/Frame", 2]],
+    },
+    {
+        id: "base/assemble_solar_panel_section",
+        section: "base/solar_panel_section",
+        name: "Solar Panel Section",
+        parts: [
+            ["base/Circuit", 2],
+            ["base/Composite", 1],
+            ["base/Frame", 1],
+        ],
+    },
+    {
+        id: "base/assemble_capital_bulkhead_section",
+        section: "base/capital_bulkhead_section",
+        name: "Capital Bulkhead",
+        parts: [
+            ["base/ArmorPlate", 2],
+            ["base/Frame", 2],
+            ["base/Panel", 3],
+        ],
+    },
+    {
+        id: "base/assemble_basic_thruster_section",
+        section: "base/basic_thruster_section",
+        name: "Basic Thruster Section",
+        parts: [
+            ["base/Frame", 1],
+            ["base/Nozzle", 1],
+            ["base/Panel", 1],
+        ],
+    },
+    {
+        id: "base/assemble_vector_thruster_section",
+        section: "base/vector_thruster_section",
+        name: "Vector Thruster Section",
+        parts: [
+            ["base/ArmorPlate", 1],
+            ["base/Frame", 2],
+            ["base/Nozzle", 4],
+            ["base/Panel", 2],
+        ],
+    },
+    {
+        id: "base/assemble_capital_thruster_section",
+        section: "base/capital_thruster_section",
+        name: "Capital Thruster Section",
+        parts: [
+            ["base/Composite", 2],
+            ["base/Frame", 6],
+            ["base/Nozzle", 10],
+            ["base/Panel", 4],
+        ],
+    },
+    {
+        id: "base/assemble_basic_controller_section",
+        section: "base/basic_controller_section",
+        name: "Basic Controller Section",
+        parts: [
+            ["base/Circuit", 2],
+            ["base/Panel", 1],
+        ],
+    },
+    {
+        id: "base/assemble_armoured_controller_section",
+        section: "base/armoured_controller_section",
+        name: "Armoured Controller Section",
+        parts: [
+            ["base/ArmorPlate", 1],
+            ["base/Circuit", 2],
+            ["base/Panel", 1],
+        ],
+    },
+    {
+        id: "base/assemble_pdc_kinetic_turret_section",
+        section: "base/pdc_kinetic_turret_section",
+        name: "PDC Turret (Kinetic)",
+        parts: [
+            ["base/Frame", 1],
+            ["base/Mechanism", 2],
+            ["base/Panel", 1],
+        ],
+    },
+    {
+        id: "base/assemble_pdc_pierce_turret_section",
+        section: "base/pdc_pierce_turret_section",
+        name: "PDC Turret (Pierce)",
+        parts: [
+            ["base/ArmorPlate", 1],
+            ["base/Frame", 1],
+            ["base/Mechanism", 2],
+            ["base/Panel", 1],
+        ],
+    },
+    {
+        id: "base/assemble_pdc_twin_kinetic_turret_section",
+        section: "base/pdc_twin_kinetic_turret_section",
+        name: "Twin PDC Turret (Kinetic)",
+        parts: [
+            ["base/Frame", 1],
+            ["base/Mechanism", 3],
+            ["base/Panel", 1],
+        ],
+    },
+    {
+        id: "base/assemble_pdc_twin_pierce_turret_section",
+        section: "base/pdc_twin_pierce_turret_section",
+        name: "Twin PDC Turret (Pierce)",
+        parts: [
+            ["base/ArmorPlate", 1],
+            ["base/Frame", 1],
+            ["base/Mechanism", 3],
+            ["base/Panel", 1],
+        ],
+    },
+    {
+        id: "base/assemble_torpedo_section",
+        section: "base/torpedo_section",
+        name: "Torpedo Bay (Serpent)",
+        parts: [
+            ["base/Circuit", 1],
+            ["base/Frame", 2],
+            ["base/Mechanism", 1],
+            ["base/Panel", 2],
+        ],
+    },
+    {
+        id: "base/assemble_lance_torpedo_section",
+        section: "base/lance_torpedo_section",
+        name: "Torpedo Bay (Lance)",
+        parts: [
+            ["base/Circuit", 1],
+            ["base/Frame", 2],
+            ["base/Mechanism", 1],
+            ["base/Panel", 2],
+        ],
+    },
+    {
+        id: "base/assemble_dart_torpedo_section",
+        section: "base/dart_torpedo_section",
+        name: "Torpedo Bay (Dart)",
+        parts: [
+            ["base/ArmorPlate", 1],
+            ["base/Circuit", 1],
+            ["base/Frame", 2],
+            ["base/Mechanism", 1],
+            ["base/Panel", 2],
+        ],
+    },
+    {
+        id: "base/assemble_railgun_lance_section",
+        section: "base/railgun_lance_section",
+        name: "Railgun Lance",
+        parts: [
+            ["base/Capacitor", 3],
+            ["base/Composite", 1],
+            ["base/Frame", 2],
+            ["base/Panel", 2],
+        ],
+    },
+    {
+        id: "base/assemble_heavy_railgun_section",
+        section: "base/heavy_railgun_section",
+        name: "Heavy Lance",
+        parts: [
+            ["base/Capacitor", 3],
+            ["base/Composite", 2],
+            ["base/Frame", 2],
+            ["base/Panel", 2],
+        ],
+    },
+    {
+        id: "base/assemble_docking_port_section",
+        section: "base/docking_port_section",
+        name: "Docking Port Section",
+        parts: [
+            ["base/Frame", 1],
+            ["base/Mechanism", 2],
+            ["base/Panel", 1],
+        ],
+    },
+    {
+        id: "base/assemble_wide_docking_port_section",
+        section: "base/wide_docking_port_section",
+        name: "Wide-Gate Docking Port Section",
+        parts: [
+            ["base/ArmorPlate", 1],
+            ["base/Frame", 1],
+            ["base/Mechanism", 2],
+            ["base/Panel", 1],
+        ],
+    },
+    {
+        id: "base/assemble_cargo_intake_section",
+        section: "base/cargo_intake_section",
+        name: "Cargo Intake Section",
+        parts: [
+            ["base/Frame", 1],
+            ["base/Mechanism", 2],
+            ["base/Panel", 2],
+        ],
+    },
+    {
+        id: "base/assemble_wide_intake_section",
+        section: "base/wide_intake_section",
+        name: "Wide Intake Section",
+        parts: [
+            ["base/ArmorPlate", 1],
+            ["base/Frame", 1],
+            ["base/Mechanism", 2],
+            ["base/Panel", 2],
+        ],
+    },
+    {
+        id: "base/assemble_mining_beam_section",
+        section: "base/mining_beam_section",
+        name: "Mining Beam Section",
+        parts: [
+            ["base/Capacitor", 1],
+            ["base/Mechanism", 1],
+            ["base/Panel", 1],
+        ],
+    },
+    {
+        id: "base/assemble_long_mining_beam_section",
+        section: "base/long_mining_beam_section",
+        name: "Long Mining Beam Section",
+        parts: [
+            ["base/ArmorPlate", 1],
+            ["base/Capacitor", 1],
+            ["base/Mechanism", 1],
+            ["base/Panel", 1],
+        ],
+    },
+];
+export const RESEARCH_NODES: ResearchNode[] = [
+    {
+        id: "base/t1_core",
+        name: "Core engineering",
+        needs: [],
+        cost: [],
+        opens: [
+            "base/assemble_light_hull_section",
+            "base/assemble_basic_thruster_section",
+            "base/assemble_basic_controller_section",
+            "base/assemble_docking_port_section",
+            "base/assemble_cargo_intake_section",
+        ],
+        repeats: false,
+    },
+    {
+        id: "base/pdc_ammo",
+        name: "Point Defence",
+        needs: [],
+        cost: [{ item: "base/ResearchPack", count: 8, secs: 20 }],
+        opens: ["base/pdc_round", "base/assemble_pdc_kinetic_turret_section"],
+        repeats: false,
+    },
+    {
+        id: "base/structural_parts",
+        name: "Structural parts",
+        needs: [],
+        cost: [{ item: "base/ResearchPack", count: 8, secs: 20 }],
+        opens: ["base/frame", "base/panel"],
+        repeats: false,
+    },
+    {
+        id: "base/gear_parts",
+        name: "Gear parts",
+        needs: [],
+        cost: [{ item: "base/ResearchPack", count: 10, secs: 20 }],
+        opens: ["base/mechanism", "base/nozzle"],
+        repeats: false,
+    },
+    {
+        id: "base/electronics",
+        name: "Electronics",
+        needs: ["base/structural_parts", "base/gear_parts"],
+        cost: [{ item: "base/ResearchPack", count: 12, secs: 20 }],
+        opens: ["base/circuit", "base/capacitor"],
+        repeats: false,
+    },
+    {
+        id: "base/mining_beam",
+        name: "Mining Beam",
+        needs: ["base/electronics"],
+        cost: [{ item: "base/ResearchPack", count: 10, secs: 25 }],
+        opens: ["base/assemble_mining_beam_section"],
+        repeats: false,
+    },
+    {
+        id: "base/hull_repair",
+        name: "Hull Repair",
+        needs: ["base/structural_parts"],
+        cost: [{ item: "base/ResearchPack", count: 10, secs: 20 }],
+        opens: ["base/hull_plate", "base/repair_kit"],
+        repeats: false,
+    },
+    {
+        id: "base/twin_pdc",
+        name: "Twin PDC",
+        needs: ["base/pdc_ammo"],
+        cost: [{ item: "base/ResearchPack", count: 10, secs: 20 }],
+        opens: ["base/assemble_pdc_twin_kinetic_turret_section"],
+        repeats: false,
+    },
+    {
+        id: "base/line_speed_1",
+        name: "Craft Speed I",
+        needs: ["base/t1_core"],
+        cost: [{ item: "base/ResearchPack", count: 20, secs: 20 }],
+        opens: [],
+        repeats: false,
+    },
+    {
+        id: "base/research_speed_1",
+        name: "Research Speed I",
+        needs: ["base/t1_core"],
+        cost: [{ item: "base/ResearchPack", count: 20, secs: 20 }],
+        opens: [],
+        repeats: false,
+    },
+    {
+        id: "base/ammo_time_1",
+        name: "Ammo Craft Speed I",
+        needs: ["base/pdc_ammo"],
+        cost: [{ item: "base/ResearchPack", count: 15, secs: 20 }],
+        opens: [],
+        repeats: false,
+    },
+    {
+        id: "base/truss_frames",
+        name: "Truss frames",
+        needs: ["base/structural_parts"],
+        cost: [{ item: "base/ResearchPack", count: 20, secs: 20 }],
+        opens: ["base/assemble_truss_hull_section"],
+        repeats: false,
+    },
+    {
+        id: "base/steel_smelting",
+        name: "Steel",
+        needs: [],
+        cost: [{ item: "base/ResearchPack", count: 15, secs: 25 }],
+        opens: ["base/steel"],
+        repeats: false,
+    },
+    {
+        id: "base/t2_metallurgy",
+        name: "Advanced metallurgy",
+        needs: ["base/steel_smelting", "base/electronics"],
+        cost: [{ item: "base/ResearchPack", count: 40, secs: 30 }],
+        opens: ["base/advanced_research_pack"],
+        repeats: false,
+    },
+    {
+        id: "base/armor_plating",
+        name: "Armor plate",
+        needs: ["base/t2_metallurgy"],
+        cost: [{ item: "base/ResearchPack", count: 15, secs: 25 }],
+        opens: ["base/armor_plate"],
+        repeats: false,
+    },
+    {
+        id: "base/pierce_pdc",
+        name: "Pierce PDC",
+        needs: ["base/t2_metallurgy", "base/pdc_ammo"],
+        cost: [
+            { item: "base/ResearchPack", count: 20, secs: 30 },
+            { item: "base/AdvancedResearchPack", count: 10, secs: 30 },
+        ],
+        opens: ["base/assemble_pdc_pierce_turret_section"],
+        repeats: false,
+    },
+    {
+        id: "base/twin_pierce_pdc",
+        name: "Twin Pierce PDC",
+        needs: ["base/pierce_pdc", "base/twin_pdc"],
+        cost: [
+            { item: "base/ResearchPack", count: 16, secs: 30 },
+            { item: "base/AdvancedResearchPack", count: 8, secs: 30 },
+        ],
+        opens: ["base/assemble_pdc_twin_pierce_turret_section"],
+        repeats: false,
+    },
+    {
+        id: "base/vector_thrust",
+        name: "Vector thrust",
+        needs: ["base/t2_metallurgy"],
+        cost: [
+            { item: "base/ResearchPack", count: 20, secs: 30 },
+            { item: "base/AdvancedResearchPack", count: 10, secs: 30 },
+        ],
+        opens: ["base/assemble_vector_thruster_section"],
+        repeats: false,
+    },
+    {
+        id: "base/torpedo_bays",
+        name: "Torpedo bays",
+        needs: ["base/t2_metallurgy"],
+        cost: [
+            { item: "base/ResearchPack", count: 20, secs: 35 },
+            { item: "base/AdvancedResearchPack", count: 20, secs: 35 },
+        ],
+        opens: [
+            "base/assemble_torpedo_section",
+            "base/assemble_lance_torpedo_section",
+            "base/torpedo",
+        ],
+        repeats: false,
+    },
+    {
+        id: "base/carbon_fibre_making",
+        name: "Carbon fibre",
+        needs: ["base/t2_metallurgy"],
+        cost: [
+            { item: "base/ResearchPack", count: 15, secs: 30 },
+            { item: "base/AdvancedResearchPack", count: 15, secs: 30 },
+        ],
+        opens: ["base/carbon_fibre"],
+        repeats: false,
+    },
+    {
+        id: "base/composite_making",
+        name: "Composite",
+        needs: ["base/carbon_fibre_making"],
+        cost: [
+            { item: "base/ResearchPack", count: 20, secs: 30 },
+            { item: "base/AdvancedResearchPack", count: 20, secs: 30 },
+        ],
+        opens: ["base/composite"],
+        repeats: false,
+    },
+    {
+        id: "base/armored_hulls",
+        name: "Armored hulls",
+        needs: ["base/armor_plating"],
+        cost: [
+            { item: "base/ResearchPack", count: 20, secs: 30 },
+            { item: "base/AdvancedResearchPack", count: 20, secs: 30 },
+        ],
+        opens: [
+            "base/assemble_reinforced_hull_section",
+            "base/assemble_armoured_controller_section",
+        ],
+        repeats: false,
+    },
+    {
+        id: "base/freight_hulls",
+        name: "Freight hulls",
+        needs: ["base/t2_metallurgy"],
+        cost: [
+            { item: "base/ResearchPack", count: 20, secs: 30 },
+            { item: "base/AdvancedResearchPack", count: 20, secs: 30 },
+        ],
+        opens: [
+            "base/assemble_cargo_hull_section",
+            "base/assemble_tank_hull_section",
+            "base/assemble_wide_docking_port_section",
+        ],
+        repeats: false,
+    },
+    {
+        id: "base/deep_mining",
+        name: "Deep mining",
+        needs: ["base/t2_metallurgy", "base/mining_beam"],
+        cost: [
+            { item: "base/ResearchPack", count: 15, secs: 30 },
+            { item: "base/AdvancedResearchPack", count: 15, secs: 30 },
+        ],
+        opens: [
+            "base/assemble_wide_intake_section",
+            "base/assemble_long_mining_beam_section",
+        ],
+        repeats: false,
+    },
+    {
+        id: "base/line_speed_2",
+        name: "Craft Speed II",
+        needs: ["base/t2_metallurgy", "base/line_speed_1"],
+        cost: [
+            { item: "base/ResearchPack", count: 30, secs: 30 },
+            { item: "base/AdvancedResearchPack", count: 30, secs: 30 },
+        ],
+        opens: [],
+        repeats: false,
+    },
+    {
+        id: "base/research_speed_2",
+        name: "Research Speed II",
+        needs: ["base/t2_metallurgy", "base/research_speed_1"],
+        cost: [{ item: "base/AdvancedResearchPack", count: 25, secs: 30 }],
+        opens: [],
+        repeats: false,
+    },
+    {
+        id: "base/refit_cost_1",
+        name: "Salvage Recovery I",
+        needs: ["base/t2_metallurgy"],
+        cost: [{ item: "base/AdvancedResearchPack", count: 25, secs: 30 }],
+        opens: [],
+        repeats: false,
+    },
+    {
+        id: "base/storage_1",
+        name: "Storage I",
+        needs: ["base/t2_metallurgy"],
+        cost: [{ item: "base/AdvancedResearchPack", count: 25, secs: 30 }],
+        opens: [],
+        repeats: false,
+    },
+    {
+        id: "base/t3_composites",
+        name: "Expert composites",
+        needs: ["base/composite_making"],
+        cost: [
+            { item: "base/ResearchPack", count: 40, secs: 45 },
+            { item: "base/AdvancedResearchPack", count: 40, secs: 45 },
+        ],
+        opens: ["base/expert_research_pack"],
+        repeats: false,
+    },
+    {
+        id: "base/railgun",
+        name: "Railgun",
+        needs: ["base/t3_composites", "base/pierce_pdc"],
+        cost: [
+            { item: "base/AdvancedResearchPack", count: 20, secs: 45 },
+            { item: "base/ExpertResearchPack", count: 20, secs: 45 },
+        ],
+        opens: ["base/rail_slug", "base/assemble_railgun_lance_section"],
+        repeats: false,
+    },
+    {
+        id: "base/capital_thrust",
+        name: "Capital thrust",
+        needs: ["base/t3_composites", "base/vector_thrust"],
+        cost: [
+            { item: "base/AdvancedResearchPack", count: 20, secs: 45 },
+            { item: "base/ExpertResearchPack", count: 20, secs: 45 },
+        ],
+        opens: ["base/assemble_capital_thruster_section"],
+        repeats: false,
+    },
+    {
+        id: "base/capital_hulls",
+        name: "Capital hulls",
+        needs: ["base/capital_thrust"],
+        cost: [
+            { item: "base/AdvancedResearchPack", count: 25, secs: 48 },
+            { item: "base/ExpertResearchPack", count: 25, secs: 48 },
+        ],
+        opens: ["base/assemble_capital_bulkhead_section"],
+        repeats: false,
+    },
+    {
+        id: "base/solar_panels",
+        name: "Solar panels",
+        needs: ["base/t3_composites"],
+        cost: [
+            { item: "base/AdvancedResearchPack", count: 15, secs: 45 },
+            { item: "base/ExpertResearchPack", count: 15, secs: 45 },
+        ],
+        opens: ["base/assemble_solar_panel_section"],
+        repeats: false,
+    },
+    {
+        id: "base/ammo_time_2",
+        name: "Ammo Craft Speed II",
+        needs: ["base/t3_composites", "base/ammo_time_1"],
+        cost: [{ item: "base/ExpertResearchPack", count: 25, secs: 45 }],
+        opens: [],
+        repeats: false,
+    },
+    {
+        id: "base/line_speed_3",
+        name: "Craft Speed III+",
+        needs: ["base/t3_composites", "base/line_speed_2"],
+        cost: [
+            { item: "base/ResearchPack", count: 30, secs: 60 },
+            { item: "base/AdvancedResearchPack", count: 30, secs: 60 },
+            { item: "base/ExpertResearchPack", count: 30, secs: 60 },
+        ],
+        opens: [],
+        repeats: true,
+    },
+    {
+        id: "base/refit_cost_2",
+        name: "Salvage Recovery II",
+        needs: ["base/t3_composites", "base/refit_cost_1"],
+        cost: [{ item: "base/ExpertResearchPack", count: 30, secs: 45 }],
+        opens: [],
+        repeats: false,
+    },
+    {
+        id: "base/research_speed_3",
+        name: "Research Speed III+",
+        needs: ["base/t3_composites", "base/research_speed_2"],
+        cost: [{ item: "base/ExpertResearchPack", count: 30, secs: 60 }],
+        opens: [],
+        repeats: true,
+    },
+    {
+        id: "base/salvage_recovery_3",
+        name: "Salvage Recovery III+",
+        needs: ["base/refit_cost_2"],
+        cost: [{ item: "base/ExpertResearchPack", count: 30, secs: 60 }],
+        opens: [],
+        repeats: true,
+    },
+    {
+        id: "base/ammo_time_3",
+        name: "Ammo Craft Speed III+",
+        needs: ["base/ammo_time_2"],
+        cost: [{ item: "base/ExpertResearchPack", count: 30, secs: 60 }],
+        opens: [],
+        repeats: true,
+    },
+    {
+        id: "base/storage_2",
+        name: "Storage II",
+        needs: ["base/t3_composites", "base/storage_1"],
+        cost: [{ item: "base/ExpertResearchPack", count: 25, secs: 45 }],
+        opens: [],
+        repeats: false,
+    },
+    {
+        id: "base/storage_3",
+        name: "Storage III+",
+        needs: ["base/storage_2"],
+        cost: [{ item: "base/ExpertResearchPack", count: 30, secs: 60 }],
+        opens: [],
+        repeats: true,
+    },
+    {
+        id: "base/torpedo_bays_2",
+        name: "Torpedo Bays II",
+        needs: ["base/torpedo_bays", "base/t3_composites"],
+        cost: [{ item: "base/ExpertResearchPack", count: 25, secs: 48 }],
+        opens: ["base/assemble_dart_torpedo_section"],
+        repeats: false,
+    },
+    {
+        id: "base/rail_focus",
+        name: "Rail focus",
+        needs: ["base/railgun"],
+        cost: [{ item: "base/ExpertResearchPack", count: 15, secs: 40 }],
+        opens: [],
+        repeats: false,
+    },
+    {
+        id: "base/rail_battery",
+        name: "Rail battery",
+        needs: ["base/railgun"],
+        cost: [{ item: "base/ExpertResearchPack", count: 20, secs: 45 }],
+        opens: [],
+        repeats: false,
+    },
+    {
+        id: "base/heavy_railgun",
+        name: "Heavy railgun",
+        needs: ["base/railgun"],
+        cost: [
+            { item: "base/AdvancedResearchPack", count: 30, secs: 60 },
+            { item: "base/ExpertResearchPack", count: 30, secs: 60 },
+        ],
+        opens: ["base/assemble_heavy_railgun_section"],
+        repeats: false,
+    },
+];
+export const PART_TARGET_CR: Record<string, number> = {
+    "base/ArmorPlate": 86,
+    "base/Capacitor": 44,
+    "base/Circuit": 48,
+    "base/Composite": 154,
+    "base/Frame": 56,
+    "base/Mechanism": 70,
+    "base/Nozzle": 46,
+    "base/Panel": 44,
+};
+export const START_HULLS: WorkerHull[] = [
+    {
+        id: "base/mining_tug",
+        name: "Mining Tug",
+        sections: [
+            ["base/light_hull_section", 21],
+            ["base/basic_controller_section", 1],
+            ["base/mining_beam_section", 1],
+            ["base/cargo_intake_section", 1],
+            ["base/basic_thruster_section", 3],
+            ["base/docking_port_section", 1],
+        ],
+    },
+    {
+        id: "base/salvage_hauler",
+        name: "Salvage Hauler",
+        sections: [
+            ["base/light_hull_section", 54],
+            ["base/basic_controller_section", 2],
+            ["base/mining_beam_section", 1],
+            ["base/cargo_intake_section", 1],
+            ["base/pdc_kinetic_turret_section", 1],
+            ["base/basic_thruster_section", 5],
+            ["base/docking_port_section", 1],
+        ],
+    },
+    {
+        id: "base/light_freighter",
+        name: "Light Freighter",
+        sections: [
+            ["base/light_hull_section", 37],
+            ["base/basic_controller_section", 2],
+            ["base/docking_port_section", 1],
+            ["base/cargo_intake_section", 1],
+            ["base/basic_thruster_section", 5],
+        ],
+    },
+    {
+        id: "base/interceptor",
+        name: "Interceptor",
+        sections: [
+            ["base/light_hull_section", 28],
+            ["base/basic_controller_section", 1],
+            ["base/pdc_kinetic_turret_section", 2],
+            ["base/cargo_intake_section", 1],
+            ["base/basic_thruster_section", 5],
+            ["base/docking_port_section", 1],
+        ],
+    },
+    {
+        id: "base/raider",
+        name: "Raider",
+        sections: [
+            ["base/light_hull_section", 29],
+            ["base/basic_controller_section", 1],
+            ["base/pdc_kinetic_turret_section", 2],
+            ["base/cargo_intake_section", 1],
+            ["base/basic_thruster_section", 4],
+            ["base/docking_port_section", 1],
+        ],
+    },
+    {
+        id: "base/patrol_picket",
+        name: "Patrol Picket",
+        sections: [
+            ["base/light_hull_section", 23],
+            ["base/basic_controller_section", 1],
+            ["base/pdc_kinetic_turret_section", 2],
+            ["base/torpedo_section", 1],
+            ["base/cargo_intake_section", 1],
+            ["base/basic_thruster_section", 3],
+            ["base/docking_port_section", 2],
+        ],
+    },
+];
+
+function researchNode(id: string): ResearchNode {
+    const node = RESEARCH_NODES.find((n) => n.id === id);
+    if (!node) throw new Error(`no research node ${id}`);
+    return node;
+}
+
+/** The node that opens `recipe`, or null when no node does. */
+export function recipeOpener(recipe: string): ResearchNode | null {
+    return RESEARCH_NODES.find((node) => node.opens.includes(recipe)) ?? null;
+}
+
+/**
+ * Nodes every player holds from the start: no needs and no cost
+ * (research.rs:403-408 `starting_nodes`).
+ */
+function isStartingNode(node: ResearchNode): boolean {
+    return node.needs.length === 0 && node.cost.length === 0;
+}
+
+/**
+ * Game seconds one level-0 node takes: its cost lines run side by side, so
+ * the longest line (research.rs:930-960, the `fold(0.0, f64::max)` over the
+ * lines).
+ */
+export function researchSecs(node: ResearchNode): number {
+    return node.cost.reduce(
+        (most, line) => Math.max(most, line.count * line.secs),
+        0
+    );
+}
+
+/**
+ * The queue one Craft plans for `asks` from an empty hold with no market, as
+ * crates/nova_gameplay/src/crafting.rs plans it: each ask sources its inputs
+ * in authored order, depth first, a sub-craft for each input a recipe makes
+ * (`CraftPlanner::source`, whole batches per input), and a step lands after
+ * the steps that feed it. Then one step per recipe in the order the recipes
+ * were first sourced, each after every step that feeds it (`merge_steps`).
+ * The base recipes feed each other in no loop, so the planner's loop guard
+ * never fires here.
+ */
+export function craftQueue(asks: [CraftRecipe, number][]): CraftChain {
+    const sourced: {
+        recipe: CraftRecipe;
+        batches: number;
+        parent: number | null;
+    }[] = [];
+    const raw = new Map<string, number>();
+    const step = (recipe: CraftRecipe, batches: number): number => {
+        const children: number[] = [];
+        for (const [item, each] of recipe.inputs) {
+            const need = each * batches;
+            const maker = craftMaker(item);
+            if (maker)
+                children.push(step(maker, Math.ceil(need / maker.output[1])));
+            else raw.set(item, (raw.get(item) ?? 0) + need);
+        }
+        sourced.push({ recipe, batches, parent: null });
+        const index = sourced.length - 1;
+        for (const child of children) sourced[child].parent = index;
+        return index;
+    };
+    for (const [recipe, batches] of asks) step(recipe, batches);
+    const groups: CraftRecipe[] = [];
+    const group = sourced.map((s) => {
+        if (!groups.includes(s.recipe)) groups.push(s.recipe);
+        return groups.indexOf(s.recipe);
+    });
+    const batches = groups.map(() => 0);
+    const feeds = groups.map(() => new Set<number>());
+    for (const [at, s] of sourced.entries()) {
+        batches[group[at]] += s.batches;
+        if (s.parent !== null) feeds[group[at]].add(group[s.parent]);
+    }
+    const order: number[] = [];
+    while (order.length < groups.length) {
+        const next = groups.findIndex(
+            (_, candidate) =>
+                !order.includes(candidate) &&
+                feeds.every(
+                    (into, feeder) =>
+                        order.includes(feeder) || !into.has(candidate)
+                )
+        );
+        order.push(next);
+    }
+    const steps = order.map((g) => ({
+        recipe: groups[g],
+        batches: batches[g],
+    }));
+    const items = Object.keys(CRAFT_ITEMS);
+    return {
+        steps,
+        raw: [...raw.entries()].sort(
+            (a, b) => items.indexOf(a[0]) - items.indexOf(b[0])
+        ),
+        secs: steps.reduce((sum, s) => sum + s.recipe.secs * s.batches, 0),
+    };
+}
+
+/** Everything one section takes from rock, at base times. */
+export interface SectionPlan {
+    /** The parts plan: one ask per part, in id order (`plan_recipe_requirements`). */
+    parts: CraftChain;
+    /** Research to hold first, prerequisites before the nodes that need them. */
+    research: ResearchNode[];
+    /** Packs those nodes spend, `[item, count]`. */
+    packs: [string, number][];
+    /** Game seconds those nodes take, one after another. */
+    researchSecs: number;
+    /** The plan that crafts those packs from rock. */
+    packCraft: CraftChain;
+}
+
+/**
+ * The research one section needs before you craft every step on board and
+ * fit it: the node that opens the section recipe, the node of each gated
+ * step, the nodes that open the packs those nodes spend and the steps that
+ * craft the packs, each with every node it needs, less the starting nodes.
+ */
+export function sectionPlan(section: SectionRecipe): SectionPlan {
+    const asks = [...section.parts]
+        .sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
+        .map(([item, count]): [CraftRecipe, number] => {
+            const maker = craftMaker(item);
+            if (!maker) throw new Error(`sectionPlan: no recipe makes ${item}`);
+            return [maker, Math.ceil(count / maker.output[1])];
+        });
+    const parts = craftQueue(asks);
+    const held = new Set<string>();
+    const hold = (id: string): void => {
+        if (held.has(id)) return;
+        const node = researchNode(id);
+        if (isStartingNode(node)) return;
+        held.add(id);
+        for (const need of node.needs) hold(need);
+    };
+    const openWith = (recipes: string[]): void => {
+        for (const recipe of recipes) {
+            const opener = recipeOpener(recipe);
+            if (opener) hold(opener.id);
+        }
+    };
+    openWith([section.id, ...parts.steps.map((s) => s.recipe.id)]);
+    let packs: [string, number][];
+    let packCraft: CraftChain;
+    for (;;) {
+        const before = held.size;
+        const counts = new Map<string, number>();
+        for (const id of held)
+            for (const line of researchNode(id).cost)
+                counts.set(
+                    line.item,
+                    (counts.get(line.item) ?? 0) + line.count
+                );
+        packs = [...counts.entries()];
+        packCraft = craftQueue(
+            packs.map(([item, count]): [CraftRecipe, number] => {
+                const maker = craftMaker(item);
+                if (!maker)
+                    throw new Error(`sectionPlan: no recipe makes ${item}`);
+                return [maker, Math.ceil(count / maker.output[1])];
+            })
+        );
+        openWith(packCraft.steps.map((s) => s.recipe.id));
+        if (held.size === before) break;
+    }
+    // Prerequisites first; ties in file order.
+    const research: ResearchNode[] = [];
+    const place = (node: ResearchNode): void => {
+        if (research.includes(node) || !held.has(node.id)) return;
+        for (const need of node.needs) place(researchNode(need));
+        research.push(node);
+    };
+    for (const node of RESEARCH_NODES) place(node);
+    return {
+        parts,
+        research,
+        packs,
+        researchSecs: research.reduce(
+            (sum, node) => sum + researchSecs(node),
+            0
+        ),
+        packCraft,
+    };
+}
+
+function rawText(raw: [string, number][]): string {
+    return raw.map(([item, n]) => `${n} ${craftItemName(item)}`).join(", ");
+}
+
+// The v0.19.0 widgets draw as the game's own panes: the Phosphor theme's
+// colors (crates/nova_ui/src/theme/base.rs `phosphor_theme`), amber block
+// heads, `have/need x Item` recipe lines and the `12 s --->` arrow of the
+// Inventory pane's Craft detail (crates/nova_interface/src/craft.rs), and
+// the Credits, Production and Ships blocks of the Stations pane
+// (crates/nova_interface/src/stations/detail.rs).
+
+/** A small item mark per item category, as the panes draw one per kind. */
+function itemMark(item: string): SVGSVGElement {
+    const category =
+        item === "section"
+            ? "Section"
+            : (CRAFT_ITEMS[item]?.category ?? "Parts");
+    const svg = svgEl("svg", {
+        class: `gp-icon gp-icon--${category.toLowerCase()}`,
+        viewBox: "0 0 12 12",
+        "aria-hidden": "true",
+    });
+    const shapes: Record<string, string> = {
+        Raw: "M2 9 L4 5 L6 6 L7 3 L10 6 L10 9 Z",
+        Material: "M1 9 L3 5 L9 5 L11 9 Z",
+        Parts: "M5 1 H7 V3 L9 4 L10 3 L11 5 L9 6 V7 L11 8 L10 10 L8 9 L7 9 V11 H5 V9 L3 8 L2 10 L1 8 L3 7 V5 L1 4 L2 2 L4 4 L5 3 Z",
+        Repair: "M2 10 L7 5 M6 2 A3 3 0 1 0 10 6",
+        Ammo: "M2 2 V10 M6 2 V10 M10 2 V10",
+        Medical: "M5 1 H7 V5 H11 V7 H7 V11 H5 V7 H1 V5 H5 Z",
+        Research: "M4 1 H8 M5 1 V5 L2 10 H10 L7 5 V1",
+        Section: "M1 3 L6 1 L11 3 V9 L6 11 L1 9 Z",
+    };
+    const stroked =
+        category === "Repair" || category === "Ammo" || category === "Research";
+    svg.appendChild(
+        svgEl("path", {
+            d: shapes[category] ?? shapes.Section,
+            fill: stroked ? "none" : "currentColor",
+            stroke: stroked ? "currentColor" : "none",
+            "stroke-width": "1.6",
+        })
+    );
+    return svg;
+}
+
+/** A provenance chip: AUTHORED, CALCULATED or LIVE. */
+function sourceChip(kind: "AUTHORED" | "CALCULATED" | "LIVE"): HTMLElement {
+    return el("span", `gp-src gp-src--${kind.toLowerCase()}`, kind);
+}
+
+/** An amber block head with an optional right-hand slot. */
+function blockHead(
+    title: string,
+    ...right: (HTMLElement | string)[]
+): HTMLElement {
+    const head = el("div", "gp-head");
+    head.appendChild(el("span", "gp-head__title", title));
+    const slot = el("span", "gp-head__right");
+    for (const part of right)
+        slot.appendChild(
+            typeof part === "string" ? el("span", undefined, part) : part
+        );
+    head.appendChild(slot);
+    return head;
+}
+
+/** `n x Item` with the item's mark; `have` turns it into `have/n x Item`. */
+function itemLine(item: string, n: number, have?: number): HTMLElement {
+    const line = el("span", "gp-item");
+    line.appendChild(itemMark(item));
+    const short = have !== undefined && have < n;
+    const count = el(
+        "span",
+        short ? "gp-item__count is-short" : "gp-item__count",
+        have === undefined ? `${n}` : `${have}/${n}`
+    );
+    line.appendChild(count);
+    line.appendChild(el("span", "gp-item__x", " × "));
+    line.appendChild(
+        el(
+            "span",
+            short ? "gp-item__name is-short" : "gp-item__name",
+            craftItemName(item)
+        )
+    );
+    return line;
+}
+
+/** The craft arrow: a time over a line that fills as the step runs. */
+function craftArrow(label: string): { root: HTMLElement; fill: HTMLElement } {
+    const root = el("span", "gp-arrow");
+    const track = el("span", "gp-arrow__track");
+    const fill = el("span", "gp-arrow__fill");
+    track.appendChild(fill);
+    root.appendChild(track);
+    root.appendChild(el("span", "gp-arrow__time", label));
+    root.appendChild(el("span", "gp-arrow__head"));
+    return { root, fill };
+}
+
+/** One key/value line of a detail: `Total time   44 s`. */
+function detailLine(
+    parent: HTMLElement,
+    label: string,
+    chip?: HTMLElement
+): HTMLElement {
+    const line = el("div", "gp-kv");
+    const key = el("span", "gp-kv__key", label);
+    if (chip) key.appendChild(chip);
+    line.appendChild(key);
+    const value = el("span", "gp-kv__value");
+    line.appendChild(value);
+    parent.appendChild(line);
+    return value;
+}
+
+function initCraftChain(host: HTMLElement): void {
+    header(
+        host,
+        "Craft a section from rock",
+        "Pick a section from the list, as you pick it in the Hull pane's " +
+            "Catalogue. Its RECIPE, the RESEARCH it needs and the CRAFTING " +
+            "PLAN from ore are the game's own: AUTHORED values come from the " +
+            "content files, CALCULATED totals are summed here at base times. " +
+            "Craft runs the plan; Step jumps to the next step."
+    );
+    const pane = el("div", "gp gp--craft");
+    const list = el("div", "gp-list");
+    list.setAttribute("role", "listbox");
+    list.setAttribute("aria-label", "Sections");
+    list.appendChild(blockHead("SECTIONS"));
+    const detail = el("div", "gp-detail");
+    pane.appendChild(list);
+    pane.appendChild(detail);
+
+    let picked =
+        SECTION_RECIPES.find(
+            (s) => s.id === "base/assemble_pdc_kinetic_turret_section"
+        ) ?? SECTION_RECIPES[0];
+    const rowsBySection = new Map<SectionRecipe, HTMLButtonElement>();
+    for (const section of SECTION_RECIPES) {
+        const row = el("button", "gp-row");
+        row.type = "button";
+        row.setAttribute("role", "option");
+        row.appendChild(itemMark("section"));
+        row.appendChild(el("span", undefined, section.name));
+        const opener = recipeOpener(section.id);
+        if (opener) row.appendChild(el("span", "gp-row__gate", opener.name));
+        row.addEventListener("click", () => {
+            picked = section;
+            update();
+        });
+        row.addEventListener("keydown", (event) => {
+            const at = SECTION_RECIPES.indexOf(section);
+            const to =
+                event.key === "ArrowDown"
+                    ? at + 1
+                    : event.key === "ArrowUp"
+                      ? at - 1
+                      : -1;
+            if (to < 0 || to >= SECTION_RECIPES.length) return;
+            event.preventDefault();
+            picked = SECTION_RECIPES[to];
+            update();
+            rowsBySection.get(picked)?.focus();
+        });
+        rowsBySection.set(section, row);
+        list.appendChild(row);
+    }
+
+    const title = el("div", "gp-title");
+    const sub = el("p", "gp-sub");
+    const recipe = el("div", "gp-recipe");
+    const research = el("div", "gp-research");
+    const researchNote = el("p", "gp-note");
+    const totals = el("div", "gp-kvs");
+    const timeValue = detailLine(
+        totals,
+        "Total time",
+        sourceChip("CALCULATED")
+    );
+    const oreValue = detailLine(
+        totals,
+        "Ore from rock",
+        sourceChip("CALCULATED")
+    );
+    const packValue = detailLine(
+        totals,
+        "Research packs",
+        sourceChip("CALCULATED")
+    );
+    const studyValue = detailLine(
+        totals,
+        "Research time",
+        sourceChip("CALCULATED")
+    );
+    const plan = el("ol", "gp-plan");
+    plan.setAttribute("aria-label", "Crafting plan, in queue order");
+    const readout = el("p", "gp-readout");
+    readout.setAttribute("aria-live", "polite");
+
+    let state = sectionPlan(picked);
+    let haves: {
+        item: string;
+        need: number;
+        count: HTMLElement;
+        name: HTMLElement;
+    }[] = [];
+    let rows: {
+        line: HTMLElement;
+        fill: HTMLElement;
+        from: number;
+        to: number;
+        made: [string, number];
+    }[] = [];
+    let current = -2;
+    // The whole queue plays in about eight seconds, never slower than game time.
+    const speed = (): number => Math.max(1, state.parts.secs / 8);
+    const say = (at: number): void => {
+        if (at === current) return;
+        current = at;
+        if (at < 0) {
+            readout.textContent = `The plan holds ${state.parts.steps.length} steps. Press Craft or Step.`;
+        } else if (at >= state.parts.steps.length) {
+            readout.textContent =
+                `Every part is aboard after ${craftSecsText(state.parts.secs)} of game time. ` +
+                `Fit the ${picked.name} at a Refit from the Hull pane's Catalogue: ` +
+                "the fit takes no time.";
+        } else {
+            const s = state.parts.steps[at];
+            const [item, count] = s.recipe.output;
+            readout.textContent =
+                `Step ${at + 1} of ${state.parts.steps.length}: ` +
+                `${s.batches * count} × ${craftItemName(item)} in ` +
+                `${craftSecsText(s.recipe.secs * s.batches)}.`;
+        }
+    };
+    const render = (t: number): void => {
+        const game = t * speed();
+        let at = rows.findIndex((row) => game < row.to);
+        if (at < 0) at = rows.length;
+        if (game <= 0) at = -1;
+        const made = new Map<string, number>();
+        for (const [index, row] of rows.entries()) {
+            const share = Math.min(
+                1,
+                Math.max(0, (game - row.from) / (row.to - row.from))
+            );
+            row.fill.style.width = `${(share * 100).toFixed(1)}%`;
+            row.line.classList.toggle("is-on", index === at);
+            row.line.classList.toggle("is-done", share >= 1);
+            if (share >= 1)
+                made.set(
+                    row.made[0],
+                    (made.get(row.made[0]) ?? 0) + row.made[1]
+                );
+        }
+        for (const have of haves) {
+            const n = Math.min(have.need, made.get(have.item) ?? 0);
+            have.count.textContent = `${n}/${have.need}`;
+            const short = n < have.need;
+            have.count.classList.toggle("is-short", short);
+            have.name.classList.toggle("is-short", short);
+        }
+        say(at);
+    };
+    const transport = makeTransport(() => state.parts.secs / speed(), render);
+    transport.row.classList.add("gp-transport");
+    transport.row.querySelector(".widget__clock")?.setAttribute("hidden", "");
+    const play = transport.row.querySelector<HTMLButtonElement>(".widget__btn");
+    if (play) {
+        play.classList.add("gp-btn", "gp-btn--primary");
+        play.textContent = "Craft";
+        play.addEventListener("click", () => (play.textContent = "Craft"));
+    }
+    const scrub =
+        transport.row.querySelector<HTMLInputElement>(".widget__scrub");
+    scrub?.setAttribute("aria-label", "Scrub the crafting plan");
+    const stepButton = el("button", "widget__btn gp-btn", "Step");
+    stepButton.type = "button";
+    stepButton.addEventListener("click", () => {
+        const next = Math.min(rows.length - 1, current + 1);
+        const t = rows.length ? rows[next].to / speed() : 0;
+        if (scrub)
+            scrub.value = String(
+                Math.round((t / (state.parts.secs / speed())) * 1000)
+            );
+        render(t);
+    });
+    transport.row.insertBefore(stepButton, scrub ?? null);
+
+    const update = (): void => {
+        state = sectionPlan(picked);
+        for (const [section, row] of rowsBySection) {
+            const on = section === picked;
+            row.classList.toggle("is-picked", on);
+            row.setAttribute("aria-selected", String(on));
+            row.tabIndex = on ? 0 : -1;
+        }
+        title.replaceChildren(
+            itemMark("section"),
+            el("span", "gp-title__name", picked.name),
+            el("span", "gp-title__where", "| Section"),
+            el("span", "gp-title__tag", "SECTION")
+        );
+        const opener = recipeOpener(picked.id);
+        sub.textContent = opener
+            ? `Opened by ${opener.name}. Fitted at a Refit from the Hull pane's Catalogue.`
+            : "Open from the start. Fitted at a Refit from the Hull pane's Catalogue.";
+
+        recipe.replaceChildren();
+        haves = [];
+        const ins = el("div", "gp-step__ins");
+        for (const [item, n] of picked.parts) {
+            const line = itemLine(item, n, 0);
+            haves.push({
+                item,
+                need: n,
+                count: line.querySelector(".gp-item__count"),
+                name: line.querySelector(".gp-item__name"),
+            });
+            ins.appendChild(line);
+        }
+        const step = el("div", "gp-step");
+        step.appendChild(ins);
+        step.appendChild(craftArrow("fit").root);
+        const out = el("div", "gp-step__out");
+        const made = el("span", "gp-item");
+        made.appendChild(itemMark("section"));
+        made.appendChild(el("span", "gp-item__count", "1"));
+        made.appendChild(el("span", "gp-item__x", " × "));
+        made.appendChild(el("span", "gp-item__name", picked.name));
+        out.appendChild(made);
+        step.appendChild(out);
+        recipe.appendChild(step);
+
+        research.replaceChildren();
+        if (state.research.length === 0) {
+            research.appendChild(
+                el(
+                    "p",
+                    "gp-empty",
+                    "No research: every step and the fit are open from the start."
+                )
+            );
+        }
+        for (const node of state.research) {
+            const line = el("div", "gp-node");
+            line.appendChild(itemMark("base/ResearchPack"));
+            line.appendChild(el("span", "gp-node__name", node.name));
+            const cost = el("span", "gp-node__cost");
+            for (const c of node.cost)
+                cost.appendChild(itemLine(c.item, c.count));
+            line.appendChild(cost);
+            line.appendChild(
+                el("span", "gp-node__time", craftSecsText(researchSecs(node)))
+            );
+            research.appendChild(line);
+        }
+        researchNote.textContent =
+            `The packs take ${rawText(state.packCraft.raw) || "no ore"} and ` +
+            `${craftSecsText(state.packCraft.secs)} to craft from rock. The ` +
+            "Industrial role starts with Mining Beam and the Bounty Hunter with " +
+            "Point Defence. Docked at a station that holds a node, its steps " +
+            "run there as Station steps instead.";
+
+        plan.replaceChildren();
+        rows = [];
+        let from = 0;
+        for (const s of state.parts.steps) {
+            const line = el("li", "gp-step gp-step--plan");
+            const ins = el("div", "gp-step__ins");
+            for (const [input, n] of s.recipe.inputs)
+                ins.appendChild(itemLine(input, n * s.batches));
+            const secs = s.recipe.secs * s.batches;
+            const arrow = craftArrow(craftSecsText(secs));
+            const [item, count] = s.recipe.output;
+            const out = el("div", "gp-step__out");
+            out.appendChild(itemLine(item, s.batches * count));
+            const gate = recipeOpener(s.recipe.id);
+            if (gate) out.appendChild(el("span", "gp-step__gate", gate.name));
+            line.appendChild(ins);
+            line.appendChild(arrow.root);
+            line.appendChild(out);
+            plan.appendChild(line);
+            const to = from + secs;
+            rows.push({
+                line,
+                fill: arrow.fill,
+                from,
+                to,
+                made: [item, s.batches * count],
+            });
+            from = to;
+        }
+        timeValue.textContent = craftSecsText(state.parts.secs);
+        oreValue.textContent = rawText(state.parts.raw);
+        packValue.textContent = state.packs.length
+            ? state.packs
+                  .map(([i, n]) => `${n} × ${craftItemName(i)}`)
+                  .join(", ")
+            : "none";
+        studyValue.textContent = craftSecsText(state.researchSecs);
+        current = -2;
+        transport.seekEnd();
+        render(0);
+        if (scrub) scrub.value = "0";
+        if (play) play.textContent = "Craft";
+    };
+
+    detail.appendChild(title);
+    detail.appendChild(sub);
+    detail.appendChild(blockHead("RECIPE", sourceChip("AUTHORED")));
+    detail.appendChild(recipe);
+    detail.appendChild(blockHead("RESEARCH", sourceChip("AUTHORED")));
+    detail.appendChild(research);
+    detail.appendChild(researchNote);
+    detail.appendChild(totals);
+    detail.appendChild(transport.row);
+    detail.appendChild(
+        blockHead(
+            "CRAFTING PLAN",
+            sourceChip("AUTHORED"),
+            "recipes, in queue order"
+        )
+    );
+    detail.appendChild(plan);
+    detail.appendChild(readout);
+    host.appendChild(pane);
+    update();
+}
+
+// ---- v0.19.0: station-pane ------------------------------------------------
+
+// The Stations pane of a station you own. Slot prices: crates/nova_gameplay/src/
+// market.rs:149 (`slot_prices_cr`), :158-168 (`next_slot_price_cr`), paid
+// from the player's balance (crates/nova_world_base/src/station_ledger.rs
+// `buy_slot`). A worker's run: market.rs:185 (`fee_share_per_run`, 0.02),
+// :578-586 (`job_fee_cr`, rounded), charged from the station's balance as
+// each run starts (crates/nova_world_base/src/station_fleet.rs:46-60,
+// `start_run`); short, the worker goes Idle at home with one notice
+// (station_ledger.rs:662, `<WORKER> IDLE: <STATION> CANNOT PAY <N> CR`). A
+// trader with no trip and an Idle worker pay nothing. Hull price:
+// crates/nova_ship/src/sections/parked_hull.rs:52-62 (`hull_price_cr`, each
+// section's recipe parts at reference ask), the ask
+// crates/nova_lang/src/compile.rs:251-275 at stock = target, so
+// round(target_price_cr x 1.04) with the default 0.08 spread
+// (crates/nova_lang/src/ast.rs:340-349).
+
+/** The rule's authored slot prices, in credits. */
+export const SLOT_PRICES_CR: [number, number, number] = [
+    10_000, 15_000, 25_000,
+];
+/** A run's fee as a share of the hull price. */
+export const RUN_FEE_SHARE = 0.02;
+
+/** The price of the next slot of a station that runs `slots` (at least one). */
+export function nextSlotPriceCr(slots: number): number {
+    const bought = slots - 1;
+    if (bought < SLOT_PRICES_CR.length) return SLOT_PRICES_CR[bought];
+    const [, before, last] = SLOT_PRICES_CR;
+    return last + (bought - SLOT_PRICES_CR.length + 1) * (last - before);
+}
+
+/** One part's reference ask: its authored price with half the 8% spread. */
+export function partAskCr(item: string): number {
+    return Math.max(1, Math.round(PART_TARGET_CR[item] * 1.04));
+}
+
+/** A hull's price: each section's assembly parts at reference ask. */
+export function hullPriceCr(hull: WorkerHull): number {
+    return hull.sections.reduce((sum, [section, count]) => {
+        const recipe = SECTION_RECIPES.find((r) => r.section === section);
+        if (!recipe) return sum;
+        return (
+            sum +
+            count *
+                recipe.parts.reduce(
+                    (s, [item, n]) => s + n * partAskCr(item),
+                    0
+                )
+        );
+    }, 0);
+}
+
+/** One run's fee for a hull worth `hullCr`. */
+export function runFeeCr(hullCr: number): number {
+    return Math.round(hullCr * RUN_FEE_SHARE);
+}
+
+type WorkerJob = "Mine" | "Patrol" | "Trade" | "Idle";
+
+/** Whether a run of `job` pays a fee: Idle never does, a trade only with a trip. */
+function jobPays(job: WorkerJob, tradeTrip: boolean): boolean {
+    return job === "Mine" || job === "Patrol" || (job === "Trade" && tradeTrip);
+}
+
+/**
+ * Start one round of runs: each paying worker, in order, takes its fee from
+ * `balance` or goes Idle. Returns the balance after and the notices posted.
+ */
+export function startRuns(
+    balance: number,
+    workers: { name: string; fee: number; pays: boolean }[],
+    station: string
+): { balance: number; idle: number[]; notices: string[] } {
+    const idle: number[] = [];
+    const notices: string[] = [];
+    for (const [at, worker] of workers.entries()) {
+        if (!worker.pays) continue;
+        if (balance >= worker.fee) {
+            balance -= worker.fee;
+        } else {
+            idle.push(at);
+            notices.push(
+                `${worker.name} IDLE: ${station} CANNOT PAY ${worker.fee} CR`.toUpperCase()
+            );
+        }
+    }
+    return { balance, idle, notices };
+}
+
+function crText(cr: number): string {
+    return `${cr.toLocaleString("en-US")} cr`;
+}
+
+/** The State column of a station ship on `job` (ships/view.rs:1036-1066). */
+function runState(job: WorkerJob, tradeTrip: boolean): string {
+    if (job === "Mine") return "Mining";
+    if (job === "Patrol") return "Patrolling";
+    if (job === "Trade") return tradeTrip ? "Selling" : "Waiting";
+    return "Docked";
+}
+
+function stateChip(word: string): HTMLElement {
+    const chip = el("span", "gp-state");
+    const lamp = el("span", "gp-state__lamp");
+    if (word === "Waiting") lamp.classList.add("is-waiting");
+    if (word === "Docked" || word === "Idle") lamp.classList.add("is-idle");
+    chip.appendChild(lamp);
+    chip.appendChild(el("span", undefined, word));
+    return chip;
+}
+
+/** One pane table: a head row and a body to fill. */
+function paneTable(
+    columns: { label: string; end?: boolean }[],
+    label: string
+): { root: HTMLTableElement; body: HTMLTableSectionElement } {
+    const root = el("table", "gp-table");
+    root.setAttribute("aria-label", label);
+    const head = el("thead");
+    const row = el("tr");
+    for (const column of columns)
+        row.appendChild(
+            el("th", column.end ? "is-end" : undefined, column.label)
+        );
+    head.appendChild(row);
+    const body = el("tbody");
+    root.appendChild(head);
+    root.appendChild(body);
+    return { root, body };
+}
+
+function initStationPane(host: HTMLElement): void {
+    header(
+        host,
+        "Your station's pane",
+        "The Stations pane of a station you own. Buy slots from your ship's " +
+            "balance, move credits In and Out, give each ship a Job, then " +
+            "press Next runs: each ship on a paid run takes its Fee from the " +
+            "station's balance as the run starts. AUTHORED: slot prices and " +
+            "the 2% fee share. CALCULATED: each Fee, from the hull's section " +
+            "parts at reference price. A market's LIVE prices do not move a Fee."
+    );
+    const pane = el("div", "gp gp--station");
+
+    // ---- title
+    const title = el("div", "gp-title");
+    title.appendChild(el("span", "gp-title__name", "Owned station"));
+    title.appendChild(el("span", "gp-title__tag gp-title__tag--dim", "Docked"));
+    pane.appendChild(title);
+
+    // ---- Credits
+    let you = 20_000;
+    let station = 600;
+    const stationCr = el("b");
+    const youCr = el("b");
+    const balances = el("span", "gp-balances");
+    balances.appendChild(el("span", "gp-muted", "Station "));
+    balances.appendChild(stationCr);
+    balances.appendChild(el("span", "gp-muted", "  You "));
+    balances.appendChild(youCr);
+    pane.appendChild(blockHead("CREDITS", balances));
+    const creditRow = el("div", "gp-credits");
+    const amount = el("input", "gp-amount");
+    amount.type = "number";
+    amount.min = "0";
+    amount.step = "100";
+    amount.value = "500";
+    amount.setAttribute("aria-label", "Credits to move");
+    const slider = el("input", "widget__slider gp-slider");
+    slider.type = "range";
+    slider.min = "0";
+    slider.step = "10";
+    slider.setAttribute("aria-label", "Credits to move");
+    const maxButton = el("button", "gp-btn", "Max");
+    const inButton = el("button", "gp-btn", "In");
+    const outButton = el("button", "gp-btn", "Out");
+    for (const b of [maxButton, inButton, outButton]) b.type = "button";
+    creditRow.append(amount, slider, maxButton, inButton, outButton);
+    pane.appendChild(creditRow);
+
+    // ---- Production
+    let slots = 1;
+    let armed = false;
+    const running = el("span", "gp-muted");
+    pane.appendChild(blockHead("PRODUCTION", running, sourceChip("AUTHORED")));
+    const production = paneTable(
+        [{ label: "#" }, { label: "Recipe" }, { label: "State", end: true }],
+        "Production slots"
+    );
+    pane.appendChild(production.root);
+
+    // ---- Ships
+    const jobs: WorkerJob[] = ["Mine", "Trade", "Patrol", "Idle"];
+    const crew = [
+        { hull: START_HULLS[0], job: "Mine" as WorkerJob, unpaid: false },
+        { hull: START_HULLS[2], job: "Trade" as WorkerJob, unpaid: false },
+        { hull: START_HULLS[5], job: "Patrol" as WorkerJob, unpaid: false },
+    ];
+    let tradeTrip = true;
+    let round = 0;
+    pane.appendChild(blockHead("SHIPS", sourceChip("CALCULATED"), "Fee"));
+    const ships = paneTable(
+        [
+            { label: "Ship" },
+            { label: "Job" },
+            { label: "State" },
+            { label: "Fee", end: true },
+        ],
+        "Station ships"
+    );
+    pane.appendChild(ships.root);
+    const tripKeys = keyRow(["TRADER HAS A TRIP", "NO TRIP"], 0, (at) => {
+        tradeTrip = at === 0;
+        draw();
+    });
+    tripKeys.row.classList.add("gp-keys");
+    const runButton = el("button", "gp-btn gp-btn--primary", "Next runs");
+    runButton.type = "button";
+    const resetButton = el("button", "gp-btn", "Reset");
+    resetButton.type = "button";
+    const actions = el("div", "gp-actions");
+    actions.append(runButton, resetButton);
+    pane.appendChild(tripKeys.row);
+    pane.appendChild(actions);
+    const notices = el("ul", "gp-notices");
+    notices.setAttribute("aria-live", "polite");
+    notices.setAttribute("aria-label", "HUD notices");
+    pane.appendChild(notices);
+    const readout = el("p", "gp-readout");
+    readout.setAttribute("aria-live", "polite");
+    pane.appendChild(readout);
+
+    const clampAmount = (): number => {
+        const top = Math.max(station, you);
+        slider.max = String(top);
+        const value = Math.max(
+            0,
+            Math.min(top, Math.round(Number(amount.value) || 0))
+        );
+        amount.value = String(value);
+        slider.value = String(value);
+        return value;
+    };
+    const draw = (): void => {
+        stationCr.textContent = crText(station);
+        youCr.textContent = crText(you);
+        const value = clampAmount();
+        inButton.disabled = value > you || value === 0;
+        outButton.disabled = value > station || value === 0;
+        stationCr.classList.toggle(
+            "is-short",
+            crew.some((w) => w.unpaid)
+        );
+
+        production.body.replaceChildren();
+        for (let slot = 1; slot <= slots; slot++) {
+            const row = el("tr");
+            row.appendChild(el("td", "gp-muted", String(slot)));
+            row.appendChild(el("td", "gp-muted", "Empty"));
+            const state = el("td", "is-end");
+            state.appendChild(stateChip("Idle"));
+            row.appendChild(state);
+            production.body.appendChild(row);
+        }
+        const price = nextSlotPriceCr(slots);
+        const buy = el("tr", "gp-buy");
+        buy.appendChild(el("td", undefined, "+"));
+        const buyCell = el("td");
+        const buyButton = el("button", "gp-rowbtn", `Buy slot ${slots + 1}`);
+        buyButton.type = "button";
+        buyButton.disabled = price > you;
+        buyButton.setAttribute(
+            "aria-label",
+            armed
+                ? `Buy slot ${slots + 1} is armed: confirm or cancel`
+                : `Buy slot ${slots + 1} for ${crText(price)}`
+        );
+        buyButton.addEventListener("click", () => {
+            if (armed) buySlot();
+            else {
+                armed = true;
+                draw();
+                production.body
+                    .querySelector<HTMLElement>(".gp-confirm")
+                    ?.focus();
+            }
+        });
+        buyCell.appendChild(buyButton);
+        buy.appendChild(buyCell);
+        const priceCell = el("td", "is-end");
+        priceCell.appendChild(
+            el(
+                "span",
+                price > you ? "gp-price is-short" : "gp-price",
+                crText(price)
+            )
+        );
+        if (armed) {
+            const confirm = el("button", "gp-rowbtn gp-confirm", "✓");
+            confirm.type = "button";
+            confirm.setAttribute(
+                "aria-label",
+                `Confirm: buy slot ${slots + 1}`
+            );
+            confirm.addEventListener("click", buySlot);
+            const cancel = el("button", "gp-rowbtn gp-cancel", "✕");
+            cancel.type = "button";
+            cancel.setAttribute("aria-label", "Cancel the buy");
+            cancel.addEventListener("click", () => {
+                armed = false;
+                draw();
+                buyButtonFocus();
+            });
+            priceCell.append(confirm, cancel);
+        }
+        buy.appendChild(priceCell);
+        production.body.appendChild(buy);
+        running.textContent = `0 / ${slots} running`;
+
+        ships.body.replaceChildren();
+        for (const [at, worker] of crew.entries()) {
+            const row = el("tr");
+            row.appendChild(el("td", undefined, worker.hull.name));
+            const jobCell = el("td");
+            const jobPick = el("select", "gp-select");
+            jobPick.setAttribute("aria-label", `${worker.hull.name} job`);
+            for (const job of jobs) {
+                const option = el("option", undefined, job);
+                option.value = job;
+                jobPick.appendChild(option);
+            }
+            const job = worker.unpaid ? "Idle" : worker.job;
+            jobPick.value = job;
+            jobPick.addEventListener("change", () => {
+                crew[at].job = jobPick.value as WorkerJob;
+                crew[at].unpaid = false;
+                draw();
+            });
+            jobCell.appendChild(jobPick);
+            row.appendChild(jobCell);
+            const stateCell = el("td");
+            stateCell.appendChild(stateChip(runState(job, tradeTrip)));
+            row.appendChild(stateCell);
+            const pays = jobPays(job, tradeTrip);
+            row.appendChild(
+                el(
+                    "td",
+                    pays ? "is-end" : "is-end gp-muted",
+                    pays ? String(runFeeCr(hullPriceCr(worker.hull))) : "0"
+                )
+            );
+            row.classList.toggle("is-dim", worker.unpaid);
+            ships.body.appendChild(row);
+        }
+        readout.textContent =
+            round === 0
+                ? `No run started yet. Slot ${slots + 1} costs ${crText(price)}.`
+                : `Round ${round} started. Station balance ${crText(station)}.`;
+    };
+    const buyButtonFocus = (): void => {
+        production.body
+            .querySelector<HTMLElement>(".gp-buy .gp-rowbtn")
+            ?.focus();
+    };
+    const buySlot = (): void => {
+        const price = nextSlotPriceCr(slots);
+        armed = false;
+        if (price > you) {
+            draw();
+            return;
+        }
+        you -= price;
+        slots += 1;
+        draw();
+        buyButtonFocus();
+    };
+    amount.addEventListener("input", () => {
+        armed = false;
+        draw();
+    });
+    slider.addEventListener("input", () => {
+        amount.value = slider.value;
+        armed = false;
+        draw();
+    });
+    maxButton.addEventListener("click", () => {
+        amount.value = String(Math.max(station, you));
+        draw();
+    });
+    inButton.addEventListener("click", () => {
+        const value = clampAmount();
+        if (value > you) return;
+        you -= value;
+        station += value;
+        draw();
+    });
+    outButton.addEventListener("click", () => {
+        const value = clampAmount();
+        if (value > station) return;
+        station -= value;
+        you += value;
+        draw();
+    });
+    runButton.addEventListener("click", () => {
+        round += 1;
+        const result = startRuns(
+            station,
+            crew.map((w) => ({
+                name: w.hull.name,
+                fee: runFeeCr(hullPriceCr(w.hull)),
+                pays: !w.unpaid && jobPays(w.job, tradeTrip),
+            })),
+            "Owned station"
+        );
+        station = result.balance;
+        for (const at of result.idle) crew[at].unpaid = true;
+        for (const text of result.notices) {
+            const item = el("li", "gp-notice", text);
+            notices.prepend(item);
+        }
+        draw();
+    });
+    resetButton.addEventListener("click", () => {
+        you = 20_000;
+        station = 600;
+        slots = 1;
+        round = 0;
+        armed = false;
+        for (const worker of crew) worker.unpaid = false;
+        notices.replaceChildren();
+        draw();
+    });
+    pane.addEventListener("keydown", (event) => {
+        if (event.key === "Escape" && armed) {
+            armed = false;
+            draw();
+            buyButtonFocus();
+        }
+    });
+    host.appendChild(pane);
+    draw();
+}
+
 const WIDGETS: Record<string, (host: HTMLElement) => void> = {
     "aim-decay": initAimDecay,
     "round-travel": initRoundTravel,
@@ -15386,6 +17288,8 @@ const WIDGETS: Record<string, (host: HTMLElement) => void> = {
     "key-row": initKeyRow,
     "sound-levels": initSoundLevels,
     "crafting-tree": initCraftingTree,
+    "craft-chain": initCraftChain,
+    "station-pane": initStationPane,
 };
 
 // Hydrate every declared widget on the page. The static fallback content is

@@ -9,7 +9,7 @@
         "build": "webpack --config webpack.config.js",
         "build:story": "webpack --config webpack.config.js --env target=story --mode production",
         "build:site": "webpack --config webpack.config.js --env target=site --mode production",
-        "test:deploy": "node tests/story-build.test.js && python3 ../scripts/test_deploy_pages.py",
+        "test:deploy": "node tests/story-build.test.js && node tests/news-drafts.test.js && python3 ../scripts/test_deploy_pages.py",
         "serve": "webpack serve --config webpack.config.js",
         "format": "prettier --write \"src/**/*.ts\" \"src/**/*.js\" \"tests/**/*.ts\" \"src/**/*.html\" *.config.js *.js *.mjs package.json tsconfig.json",
         "format:check": "prettier --check \"src/**/*.ts\" \"src/**/*.js\" \"tests/**/*.ts\" \"src/**/*.html\" *.config.js *.js *.mjs package.json tsconfig.json",

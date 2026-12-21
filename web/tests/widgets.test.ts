@@ -13,6 +13,16 @@ import {
     CRAFT_RECIPES,
     craftChain,
     craftModeAt,
+    craftQueue,
+    hullPriceCr,
+    nextSlotPriceCr,
+    PART_TARGET_CR,
+    RESEARCH_NODES,
+    runFeeCr,
+    SECTION_RECIPES,
+    sectionPlan,
+    START_HULLS,
+    startRuns,
     type CraftRecipe,
     ADVANCEMENT_SATURATION_KM,
     ADVANCEMENT_VARIATION,
@@ -1488,6 +1498,155 @@ console.log("widgets: the corridor scope reproduces the stand bank");
         ["base/IronOre", 2],
         ["base/CarbonOre", 2],
     ]);
+}
+
+// ---- craft-chain ----------------------------------------------------------
+
+// The section recipes, research nodes, part prices and start hulls are the
+// generated base content.
+{
+    const lines = (body: string, open: string): string[] =>
+        (body.slice(body.indexOf(open)).match(/\{\n([\s\S]*?)\n {2}\}/) ??
+            [])[1]
+            ?.split("\n")
+            .map((line) => line.trim()) ?? [];
+    const sectionNames = novaDecls("assets/base/sections/base.nova", "section");
+    const authored = [...novaDecls("assets/base/recipes/base.nova", "recipe")]
+        .filter(([, body]) => /^ {4}section /m.test(body))
+        .map(([id, body]) => {
+            const section = (body.match(/^ {4}section ([\w/]+) = 1/m) ?? [])[1];
+            return {
+                id,
+                section,
+                name: (sectionNames
+                    .get(section)
+                    ?.match(/^ {2}name = "([^"]+)"/m) ?? [])[1],
+                parts: lines(body, "inputs {").map((line): [string, number] => {
+                    const [item, count] = line.split(" = ");
+                    return [item, Number(count)];
+                }),
+            };
+        });
+    assert.deepEqual(SECTION_RECIPES, authored);
+    const nodes = [
+        ...novaDecls("assets/base/research/base.nova", "research"),
+    ].map(([id, body]) => ({
+        id,
+        name: (body.match(/^ {2}name = "([^"]+)"/m) ?? [])[1],
+        needs: ((body.match(/^ {2}needs = \[([^\]]*)\]/m) ?? [])[1] ?? "")
+            .split(",")
+            .map((need) => need.trim())
+            .filter(Boolean),
+        cost: [
+            ...body.matchAll(/^ {4}(\d+) x ([\w/]+) duration ([\d.]+)s/gm),
+        ].map((hit) => ({
+            item: hit[2],
+            count: Number(hit[1]),
+            secs: Number(hit[3]),
+        })),
+        opens: [...body.matchAll(/unlock_recipe\(([\w/]+)\)/g)].map(
+            (hit) => hit[1]
+        ),
+        repeats: /^ {2}repeats = true/m.test(body),
+    }));
+    assert.deepEqual(RESEARCH_NODES, nodes);
+    const items = novaDecls("assets/base/items/base.nova", "item");
+    for (const [item, cr] of Object.entries(PART_TARGET_CR))
+        assert.equal(
+            cr,
+            Number(
+                (items.get(item)?.match(/^ {2}target_price_cr = (\d+)/m) ??
+                    [])[1]
+            ),
+            `${item} target price`
+        );
+    const ships = novaDecls("assets/base/ships/base.nova", "ship");
+    for (const hull of START_HULLS) {
+        const body = ships.get(hull.id) ?? "";
+        const counts = new Map<string, number>();
+        for (const hit of body.matchAll(/section = ([\w/]+)/g))
+            counts.set(hit[1], (counts.get(hit[1]) ?? 0) + 1);
+        assert.deepEqual(hull.sections, [...counts.entries()], hull.id);
+    }
+}
+
+// A PDC Turret (Kinetic) from rock: the queue the game plans for its parts
+// (frame, then mechanisms, then panel, each after the steps that feed it),
+// 21 ore and 102 s, behind Point Defence, Structural parts and Gear parts.
+{
+    const turret = SECTION_RECIPES.find(
+        (s) => s.id === "base/assemble_pdc_kinetic_turret_section"
+    );
+    assert.ok(turret);
+    const plan = sectionPlan(turret);
+    assert.deepEqual(
+        plan.parts.steps.map((step) => [step.recipe.id, step.batches]),
+        [
+            ["base/iron_plate", 7],
+            ["base/frame", 1],
+            ["base/graphite", 2],
+            ["base/mechanism", 2],
+            ["base/water", 1],
+            ["base/ceramic", 1],
+            ["base/panel", 1],
+        ]
+    );
+    assert.deepEqual(plan.parts.raw, [
+        ["base/IronOre", 14],
+        ["base/CarbonOre", 4],
+        ["base/StoneOre", 2],
+        ["base/WaterIce", 1],
+    ]);
+    assert.equal(plan.parts.secs, 102);
+    assert.deepEqual(
+        plan.research.map((node) => node.id),
+        ["base/pdc_ammo", "base/structural_parts", "base/gear_parts"]
+    );
+    assert.deepEqual(plan.packs, [["base/ResearchPack", 26]]);
+    assert.equal(plan.researchSecs, 520);
+    // An asked recipe that also feeds a later ask merges into one step.
+    const frame = CRAFT_RECIPES.find((r) => r.id === "base/frame");
+    const plate = CRAFT_RECIPES.find((r) => r.id === "base/iron_plate");
+    assert.ok(frame && plate);
+    assert.deepEqual(
+        craftQueue([
+            [frame, 1],
+            [plate, 3],
+        ]).steps.map((step) => [step.recipe.id, step.batches]),
+        [
+            ["base/iron_plate", 5],
+            ["base/frame", 1],
+        ]
+    );
+}
+
+// ---- station-pane ---------------------------------------------------------
+
+// Slots 2 to 4 cost the authored prices, and each after 10,000 cr more; a
+// run costs 2% of the hull price, rounded; a short balance idles the worker
+// with one notice and charges it nothing.
+{
+    assert.deepEqual(
+        [1, 2, 3, 4, 5, 6].map(nextSlotPriceCr),
+        [10_000, 15_000, 25_000, 35_000, 45_000, 55_000]
+    );
+    const tug = START_HULLS.find((hull) => hull.id === "base/mining_tug");
+    assert.ok(tug);
+    assert.equal(hullPriceCr(tug), 3497);
+    assert.equal(runFeeCr(3497), 70);
+    assert.equal(runFeeCr(5000), 100);
+    const result = startRuns(
+        150,
+        [
+            { name: "Tug", fee: 70, pays: true },
+            { name: "Hauler", fee: 100, pays: true },
+            { name: "Trader", fee: 90, pays: false },
+        ],
+        "Home"
+    );
+    assert.equal(result.balance, 80);
+    assert.deepEqual(result.idle, [1]);
+    assert.deepEqual(result.notices, ["HAULER IDLE: HOME CANNOT PAY 100 CR"]);
 }
 
 // ---- advancement-gates ----------------------------------------------------

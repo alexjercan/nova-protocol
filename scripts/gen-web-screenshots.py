@@ -213,7 +213,6 @@ FIGURES = [
     ("news-0160-station-pane.png",       "news_0160_station_pane"),
     ("news-0160-jobs-pane.png",          "news_0160_jobs_pane"),
     ("news-0160-market-inspector.png",   "news_0160_market_inspector"),
-    ("news-0160-stances-block.png",      "news_0160_stances_block"),
     ("news-0160-load-screen.png",        "news_0160_load_screen"),
     ("news-0160-settings-presets.png",   "news_0160_settings_presets"),
     ("news-0160-station-archetypes.png", "news_0160_station_archetypes"),
@@ -241,6 +240,9 @@ THUMBNAILS = [
     # A frame of the news-0180-dock-clamp loop, cut into the stage by
     # scripts/capture-web-media.sh (`STILL_CUTS`); run that script first.
     ("thumb-news-0.18.0.png", None),
+    # A frame of the news-0190-switch-station loop, cut into the stage by
+    # scripts/capture-web-media.sh (`STILL_CUTS`); run that script first.
+    ("thumb-news-0.19.0.png", None),
     ("thumb-devlog-3.png", None),
     ("thumb-devlog-4.png", None),
     ("thumb-devlog-5.png", None),
@@ -321,6 +323,46 @@ CUTS = [
     # frame is staged by `escort_job_sandbox -- --band core`.
     ("news-0180-escort-bands-start.png", "escort-job-sandbox-start.png", "escort_job_sandbox", (400, 150, 1120, 630)),
     ("news-0180-escort-bands-core.png",  "escort-job-sandbox-core.png",  "escort_job_sandbox", (400, 30, 1120, 630)),
+    # The v0.19.0 post. Every window is the whole 1920x1080 frame: a pane
+    # figure shows the whole pane, never a strip of it.
+    ("news-0190-craft-plan.png", "news-0190-craft-plan.png", "news_0190_craft", (0, 0, 1920, 1080)),
+    ("news-0190-craft-queue.png", "news-0190-craft-queue.png", "news_0190_craft", (0, 0, 1920, 1080)),
+    ("news-0190-research.png", "research-node.png", "research_sandbox", (0, 0, 1920, 1080)),
+    ("news-0190-catalogue.png", "sandbox-catalogue-all.png", "station_docked_sandbox", (0, 0, 1920, 1080)),
+    ("news-0190-production.png", "production-head-blocked-phosphor.png", "production_sandbox", (0, 0, 1920, 1080)),
+    ("news-0190-buy-station.png", "station-own-sandbox-armed.png", "station_own_sandbox", (0, 0, 1920, 1080)),
+    ("news-0190-station-bought.png", "station-own-sandbox-bought.png", "station_own_sandbox", (0, 0, 1920, 1080)),
+    ("news-0190-refurbish-quote.png", "news-0190-refurbish-quote.png", "news_0190_refurbish", (0, 0, 1920, 1080)),
+    ("news-0190-refurbish-owned.png", "news-0190-refurbish-owned.png", "news_0190_refurbish", (0, 0, 1920, 1080)),
+    ("news-0190-stations.png", "stations-owned-game.png", "ships_stations_sandbox", (0, 0, 1920, 1080)),
+    ("news-0190-ships.png", "ships-game.png", "ships_stations_sandbox", (0, 0, 1920, 1080)),
+    ("news-0190-asteroid-kinds.png", "asteroid-kinds-grid.png", "asteroid_kinds", (0, 0, 1920, 1080)),
+    ("news-0190-combat-hud.png", "feature-hud.png", "screenshot_combat_hud", (0, 0, 1920, 1080)),
+    # The New Game role step: the 16:9 window round its panel.
+    ("news-0190-new-game-roles.png", "menu-role-step.png", "screenshot_menu", (355, 195, 1209, 680)),
+    # The planet_types gallery: its header line is the showroom's key
+    # legend, so the cuts start below it.
+    ("news-0190-planet-types.png", "planet-types-lineup.png", "planet_types", (53, 60, 1813, 1020)),
+    ("news-0190-planet-temperate.png", "planet-types-focus-temperate.png", "planet_types", (110, 62, 1700, 956)),
+    ("news-0190-map-picture.png", "mapdetail-planet-phosphor.png", "map_sectors_sandbox", (0, 0, 1920, 1080)),
+    ("news-0190-map-goto.png", "mapdetail-farstation-phosphor.png", "map_sectors_sandbox", (0, 0, 1920, 1080)),
+    ("news-0190-ships-trade.png", "ships-trader-game.png", "ships_stations_sandbox", (0, 0, 1920, 1080)),
+    ("news-0190-ships-for-hire.png", "ships-forhire-game.png", "ships_stations_sandbox", (0, 0, 1920, 1080)),
+    ("news-0190-ships-hired.png", "ships-assign-hire-phosphor.png", "ships_stations_sandbox", (0, 0, 1920, 1080)),
+    ("news-0190-jobs.png", "sandbox-jobs-starter.png", "job_board_sandbox", (0, 0, 1920, 1080)),
+    ("news-0190-field-repair.png", "field-repair-sandbox-pane.png", "field_repair_sandbox", (0, 0, 1920, 1080)),
+    ("news-0190-kit-damaged.png", "consumables-sandbox-hull-damaged.png", "consumables_sandbox", (0, 0, 1920, 1080)),
+    ("news-0190-kit-use.png", "consumables-sandbox-use.png", "consumables_sandbox", (0, 0, 1920, 1080)),
+    ("news-0190-kit-healed.png", "consumables-sandbox-hull-healed.png", "consumables_sandbox", (0, 0, 1920, 1080)),
+    ("news-0190-sos.png", "sos-rescue-sandbox-pane.png", "sos_rescue_sandbox", (0, 0, 1920, 1080)),
+    ("news-0190-sos-repaired.png", "sos-rescue-sandbox-pane-repaired.png", "sos_rescue_sandbox", (0, 0, 1920, 1080)),
+    ("news-0190-sos-docked.png", "sos-rescue-sandbox-docked.png", "sos_rescue_sandbox", (0, 0, 1920, 1080)),
+    # The faction_palettes walk ends on one grid: four palettes, one row
+    # each, in one scene.
+    ("news-0190-palettes.png",        "faction-palette-grid.png", "faction_palettes",     (0, 0, 1920, 1080)),
+    # The start_hull_showroom walk ends on one lineup: the six start hulls
+    # three over three in one scene.
+    ("news-0190-start-hulls.png",     "start-hull-lineup.png",  "start_hull_showroom",  (0, 0, 1920, 1080)),
 ]
 
 # Composite output frame (16:9, the figure resolution the capture examples use).

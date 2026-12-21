@@ -150,6 +150,21 @@ LOOPS=(
     "news_0180_railgun_impact|news-0180-railgun-impact||"
     # One Dart from a fixture hull's bay, from the cold launch to the run.
     "news_0180_dart_torpedo|news-0180-dart-torpedo||"
+    # The v0.19.0 post. The station buy walk, after its Confirm, records the
+    # Switch onto the bought station.
+    "station_own_sandbox|news-0190-switch-station||NOVA_STATION_LOOP=1"
+    # The station's miner on its Mine job, the camera posed off the miner.
+    "station_fleet_sandbox|news-0190-station-miner||NOVA_MINER_LOOP=1"
+    # A distress hail asked for with a debug key, held on its comms card and
+    # chip. A still taken inside the loop left the drain on a lost readback.
+    "encounter_sandbox|news-0190-hail||NOVA_HAIL_LOOP=1"
+    # Tab over flight, then M through the nine panes, over the owned-station
+    # cast of the Ships and Stations sandbox.
+    "ships_stations_sandbox|news-0190-tab-tour||NOVA_TABS_LOOP=1"
+    # A stranded ship's SOS from its last seconds to the dock.
+    "sos_rescue_sandbox|news-0190-sos-rescue||NOVA_SOS_LOOP=1"
+    # Real PDC fire carving a shipped-size rock.
+    "carve_asteroids|news-0190-pdc-carve||NOVA_CARVE_LOOP=1"
 )
 
 # A second name for footage already captured above, when a second producer
@@ -231,6 +246,10 @@ STILL_CUTS=(
     "news-0160-release-lead|12.0|thumb-news-0.16.0.png"
     # The clamped pair under the DOCKED notice, both sleeves out.
     "news-0180-dock-clamp|5.0|thumb-news-0.18.0.png"
+    # The bought station halfway through the pull back: the station, the
+    # player's ship at its port and a rock either side still read at card
+    # size.
+    "news-0190-switch-station|2.1|thumb-news-0.19.0.png"
 )
 SHOTS="${CARGO_TARGET_DIR:-target}/shots"
 mkdir -p "$SHOTS"

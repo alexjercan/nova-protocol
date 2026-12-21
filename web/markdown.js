@@ -361,9 +361,15 @@ function newsPostShell(title, basePath, opts = {}) {
               opts.description
           )}" />`
         : "";
-    // A post without a date omits that field from the meta line.
-    const dateField = opts.date
-        ? `&nbsp;//&nbsp; ${escapeAttr(opts.date)} `
+    // A draft reads DRAFT where a released post reads its date, and asks
+    // search engines to skip it. A post with neither omits the field.
+    const dateField = opts.draft
+        ? "&nbsp;//&nbsp; DRAFT "
+        : opts.date
+          ? `&nbsp;//&nbsp; ${escapeAttr(opts.date)} `
+          : "";
+    const robots = opts.draft
+        ? `\n        <meta name="robots" content="noindex" />`
         : "";
     const version = escapeAttr(opts.version || "");
     // A sticky section TOC built at build time from the post's h2/h3 headings,
@@ -399,7 +405,7 @@ function newsPostShell(title, basePath, opts = {}) {
     <head>
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-        <title>${t} - Nova Protocol</title>${desc}
+        <title>${t} - Nova Protocol</title>${desc}${robots}
         <link rel="icon" href="${b}favicon.svg" />
     </head>
     <body>
@@ -445,13 +451,15 @@ function newsPostShell(title, basePath, opts = {}) {
 }
 
 // Build one HtmlWebpackPlugin for a markdown news post, served at
-// `/news/<slug>/` on the `news` chunk. `date`/`version` fill the meta line;
-// `description` the head meta. The page title comes from the markdown H1.
+// `/news/<slug>/` on the `news` chunk. `date` (or `draft`) and `version` fill
+// the meta line; `description` the head meta. The page title comes from the
+// markdown H1.
 function newsPostPage({
     slug,
     mdPath,
     title,
     date,
+    draft,
     version,
     description,
     publicPath,
@@ -466,6 +474,7 @@ function newsPostPage({
         docBody: html,
         templateContent: newsPostShell(pageTitle, publicPath, {
             date,
+            draft,
             version,
             description,
             headings,
