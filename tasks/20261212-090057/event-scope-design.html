@@ -1,0 +1,702 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
+  <title>Event scope for .nova: no root on, a world block | Nova Protocol</title>
+  <style>
+:root {
+  color-scheme: dark;
+  --canvas: #03060b;
+  --text: #e2ebe5;
+  --muted: #a2b8ab;
+  --ink: #b9ffc9;
+  --accent: #36ff79;
+  --focus: #4de6ff;
+  --rule: #284637;
+  --review: #0d1914;
+  --mono: "Nova Report Mono", ui-monospace, monospace;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0;
+  background: var(--canvas);
+  color: var(--text);
+  font: 15px/1.53 system-ui, sans-serif;
+  overflow-wrap: anywhere;
+}
+a { color: var(--ink); text-underline-offset: .2em; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+.report { width: min(72rem, 100%); margin: auto; padding: 2.4rem clamp(1rem, 4vw, 3rem) 4rem; }
+.report header > p, .prose { max-width: 70ch; }
+.report header > p:not(.eyebrow) { color: var(--muted); }
+.report :is(h1, h2, h3, p) { margin: 0 0 .65rem; }
+.report h1 { font-size: clamp(2rem, 6vw, 4rem); line-height: 1.04; letter-spacing: -.05em; }
+.report h2 { font-size: clamp(1.45rem, 3vw, 2rem); line-height: 1.17; }
+.report h3 { font-size: 1.05rem; }
+.report section { margin-top: 2.6rem; scroll-margin-top: 1rem; }
+.report nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .45rem 1.15rem;
+  margin-top: 1.4rem;
+  padding-top: .85rem;
+  border-top: 1px solid var(--rule);
+  font-size: .87rem;
+}
+.report :is(ul, ol) { margin: .4rem 0 .8rem; padding-left: 1.4rem; }
+.report li + li { margin-top: .45rem; }
+.eyebrow, .label { font: 13px/1.3 var(--mono); }
+.eyebrow { color: var(--accent); }
+.label { color: var(--ink); }
+.aside, figcaption, caption { color: var(--muted); font-size: .89rem; }
+.contract { border-left: 3px solid #267a48; padding-left: 1rem; }
+code { color: var(--ink); font: .85em/1.4 ui-monospace, monospace; }
+
+figure { margin: .8rem 0; min-width: 0; }
+figure img, .compare-overlay img { display: block; width: 100%; height: auto; }
+figcaption { margin-top: .45rem; }
+.compare-controls { background: var(--review); padding: .65rem .85rem; border: 1px solid var(--rule); }
+.compare-controls input[type="range"] {
+  display: block;
+  width: 100%;
+  height: 2rem;
+  margin: .2rem 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.compare-controls p { margin: 0; }
+.compare-overlay { position: relative; }
+.compare-overlay img + img {
+  position: absolute;
+  inset: 0;
+  clip-path: inset(0 calc(100% - var(--reveal, 50%)) 0 0);
+}
+.compare-overlay[data-split]::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  left: var(--reveal);
+  width: 2px;
+  background: var(--focus);
+  pointer-events: none;
+}
+.frames { margin-top: .8rem; }
+.frames summary { color: var(--ink); cursor: pointer; width: fit-content; }
+.frame-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 1rem; }
+
+.evidence { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.evidence caption { caption-side: top; text-align: left; padding-bottom: .5rem; }
+.evidence :is(th, td) { border-top: 1px solid var(--rule); padding: .5rem; text-align: left; vertical-align: top; }
+.evidence th { color: var(--ink); }
+.evidence th:first-child { width: 25%; }
+.evidence th:nth-child(2) { width: 32%; }
+@media (max-width: 43rem) {
+  .frame-pair { grid-template-columns: minmax(0, 1fr); }
+  .evidence { font-size: .875rem; }
+  .evidence :is(th, td) { padding: .4rem .25rem; }
+  .evidence th:first-child, .evidence th:nth-child(2) { width: 28%; }
+}
+
+/* Visual tokens for a capture-backed mock, not geometry or report chrome. */
+.game-mock {
+  --game-face: #001304;
+  --game-panel: #001505;
+  --game-frame: #092d15;
+  --game-divider: #0b4222;
+  --game-grid: #06220f;
+  --game-active: #36ff79;
+  --game-dim: #19a64f;
+  --game-ink: #b9ffc9;
+  --game-work: #ffb84a;
+  --game-short: #ff4e42;
+  --game-nav: #4de6ff;
+  --game-inverted: #04140a;
+  background: var(--canvas);
+  color: var(--game-active);
+  font: 13px/1.2 var(--mono);
+  font-synthesis: none;
+}
+</style>
+  <style>
+    .tag { font: 12px/1.3 var(--mono); border: 1px solid var(--rule); padding: 0 .35em; color: var(--ink); white-space: nowrap; }
+    .tag.proposed { color: #ffb84a; border-color: #6b4a14; }
+    .tag.source { color: #b9ffc9; }
+    .tag.fixture { color: #4de6ff; border-color: #14505c; }
+    .tag.open { color: #ff8a80; border-color: #6b2a24; }
+    .scroll { overflow-x: auto; margin: .6rem 0 1rem; }
+    .tbl { border-collapse: collapse; width: 100%; min-width: 38rem; font-size: .88rem; }
+    .tbl caption { text-align: left; padding-bottom: .4rem; }
+    .tbl :is(th, td) { border-top: 1px solid var(--rule); padding: .4rem .5rem; text-align: left; vertical-align: top; overflow-wrap: break-word; }
+    .tbl code { overflow-wrap: anywhere; }
+    .tbl thead th { overflow-wrap: normal; white-space: nowrap; }
+    .tbl caption { position: sticky; left: 0; width: min(100%, calc(100vw - 2.5rem)); }
+    .tbl th { color: var(--ink); font-weight: 600; }
+    .tbl thead th { border-top: 0; border-bottom: 1px solid var(--rule); }
+    pre { background: var(--review); border: 1px solid var(--rule); padding: .7rem .85rem; overflow-x: auto; margin: .5rem 0 .3rem; font: 12.5px/1.45 ui-monospace, monospace; color: var(--text); }
+    pre code { font: inherit; color: inherit; }
+    pre + .aside { margin-bottom: 1rem; }
+    .card { border: 1px solid var(--rule); background: var(--review); padding: .7rem .9rem; margin: .8rem 0; }
+    .card h3 { margin-bottom: .3rem; }
+    .card p { margin-bottom: .4rem; }
+    .report .kv { display: grid; grid-template-columns: max-content 1fr; gap: .2rem .8rem; margin: .4rem 0 .8rem; font-size: .9rem; }
+    .report .kv dt { color: var(--ink); } .report .kv dd { margin: 0; }
+    details.fold { margin: .6rem 0; } details.fold > summary { cursor: pointer; color: var(--ink); width: fit-content; }
+    @media (max-width: 43rem) { .report .kv { grid-template-columns: 1fr; } .report .kv dd { margin-bottom: .4rem; } }
+  </style>
+</head>
+<body>
+<main class="report">
+  <header>
+    <p class="eyebrow">Nova Protocol / Design report / v0.19 .nova event scope</p>
+    <h1>No root <code>on</code>. A <code>world</code> block for Open World. Local scenario handlers.</h1>
+    <p>Review question: should the v0.19 <code>.nova</code> parser refuse a root-level <code>on</code>, give Open World / New Game an explicit <code>world { ... }</code> handler block, and keep <code>scenario &lt;id&gt; { ... }</code> handlers local, with no automatic inheritance of world rules?</p>
+    <p class="aside"><span class="tag source">Source audit</span> of the working tree at <code>0084c9515</code> on <code>master</code>, 2026-12-20. Uncommitted edits in the tree touch only docs, web, scripts and <code>examples/</code>, none of the audited crates or <code>.nova</code> files. No game was built or run, so nothing here is <em>Runtime evidence</em>. Code marked <span class="tag proposed">Proposed</span> is a design, not an approved decision. This report does not remove any engine event.</p>
+    <nav aria-label="Report sections">
+      <a href="#summary">Summary</a>
+      <a href="#end-state">End state</a>
+      <a href="#inventory">Inventory</a>
+      <a href="#paths">Engine vs dispatcher</a>
+      <a href="#syntax">Syntax</a>
+      <a href="#moves">Moves and copies</a>
+      <a href="#graph">Runtime graph</a>
+      <a href="#slices">Slices</a>
+      <a href="#plan">Plan</a>
+      <a href="#diagnostics">Diagnostics</a>
+      <a href="#proof">Proof matrix</a>
+      <a href="#decisions">Decisions</a>
+      <a href="#limits">Limitations</a>
+      <a href="#verification">Verification</a>
+    </nav>
+  </header>
+
+  <section id="summary" aria-labelledby="summary-title">
+    <h2 id="summary-title">Summary</h2>
+    <p class="aside"><strong>Implementation update:</strong> The mining cut does not need a reward rule. The parser accepts ordered <code>world</code> blocks and refuses root <code>on</code>. The loader installs the scenario's engine rules and activates world handlers only for session-seeded generated scenarios. Lint and load use the same overlap check. Chapter One has no mining reward rule; Prospect still observes its cut event. The original source audit follows.</p>
+    <ul class="prose">
+      <li><strong>Exactly six authored root <code>on</code> blocks exist</strong> in 44 tracked <code>.nova</code> files: four <code>OnAsteroidMined</code>, one <code>OnItemUsed</code>, one <code>OnDestroyed</code>. All six are <em>engine forms</em>. No dispatcher-form root handler is authored in any <code>.nova</code> file. Mods, webmods, bench scenarios and task fixtures have none. <span class="tag source">Source</span></li>
+      <li><strong>Every scenario gets those six today.</strong> The engine reads them from the always-present <code>GameNovaWorld</code> resource, not from the running scenario. The tutorial, drills, chapter, bench and mod scenarios all get ore yield, kit use and wreck cargo. <span class="tag source">Source</span></li>
+      <li><strong>A scenario-local engine form does not exist.</strong> <code>on OnAsteroidMined</code> inside a scenario is a projection error today (<code>crates/nova_assets/src/merge/nova/scenario.rs:121</code>). The request "a scenario defines its own loot handler" therefore needs a new compile and runtime path. That is the largest cost, not the parser change.</li>
+      <li><strong>Two scenarios need an explicit copy to keep behavior:</strong> <code>example/prospect</code> (its <code>OnMined</code> objective cannot fire without a yield handler, so its Victory is unreachable) and <code>base/season_one_chapter_one</code> (a mining tug and two ice rocks; copy is optional, see D10). The tutorial needs none.</li>
+      <li><strong>Twelve design decisions are open</strong> (<a href="#decisions">Decisions</a>). The largest are the world-scope discriminator (D1), overlap policy (D3), and whether a beam at a yield-less rock still carves (D4).</li>
+    </ul>
+  </section>
+
+  <section id="end-state" aria-labelledby="end-state-title">
+    <h2 id="end-state-title">End state, what dies, what may break</h2>
+    <dl class="kv">
+      <dt>End state</dt>
+      <dd>A <code>.nova</code> root holds declarations only. Handlers live in <code>world { on ... }</code> (runs in session-seeded generated worlds: Open World / New Game) or in <code>scenario &lt;id&gt; { on ... }</code> (that scenario only). A scenario never inherits world handlers.</dd>
+      <dt>Dies</dt>
+      <dd><code>Decl::GlobalEvent</code> (<code>crates/nova_lang/src/ast.rs:293</code>) and the root <code>"on"</code> arm (<code>parser.rs:327</code>). The scope-free lookups on <code>GameNovaWorld</code>: <code>asteroid_mined_tables</code>, <code>asteroid_ore_id</code>, <code>asteroid_ore</code>, <code>ejects_ship_cargo_on_destroy</code>, <code>item_use</code>, <code>item_use_rules</code> (<code>nova_world.rs:165-252</code>). <code>GlobalEventHandlers</code> spawning into every scenario (<code>lifecycle.rs:646-668</code>). The editor's root-scan of <code>Decl::GlobalEvent</code>.</dd>
+      <dt>May break</dt>
+      <dd>30 raw-string and 35 quoted Rust fixture lines (<a href="#inventory">inventory C</a>); 52 column-zero doc snippets; the editor consumable asset; RON-to-<code>.nova</code> migration of consumables; development Open World saves that list spent global handlers; wreck loot and mining in every plain scenario (<a href="#moves">section 6</a>).</dd>
+      <dt>Must fail loudly</dt>
+      <dd>A root <code>on</code> (parse error with file, line, column). A <code>world</code> body that is not handlers. An engine handler naming an unknown asteroid or item. A scenario handler that overlaps a world handler (D3). A save that lists a spent world <code>once</code> id the content lacks. Not loud today and not proposed to become loud without a decision: a beam at a rock with no yield handler (D4), a kit with no rule, a ship that dies with no eject rule.</dd>
+      <dt>Not in scope</dt>
+      <dd>Engine events (<code>OnItemUsed</code>, <code>OnMined</code>, <code>OnDestroyed</code>, <code>OnDamage</code>) stay. <code>hull_repair</code> and <code>consts</code> stay root declarations. No compatibility path for root <code>on</code>: <code>.nova</code> is unshipped (0 <code>.nova</code> files at <code>v0.18.0</code>, checked with <code>git ls-tree</code>).</dd>
+    </dl>
+  </section>
+
+  <section id="inventory" aria-labelledby="inventory-title">
+    <h2 id="inventory-title">Inventory of root handlers</h2>
+    <p class="prose">Four groups, kept apart. Group A is the only authored content. B shows the negatives that must stay valid. C and D are test strings and generators, which are not content. E is documentation.</p>
+
+    <h3>A. Authored root <code>on</code>, column zero in tracked <code>.nova</code>: 6 <span class="tag source">Source</span></h3>
+    <p class="aside">Check: <code>git grep -n -E '^on ' -- '*.nova'</code> returns exactly these six lines, across all 44 tracked <code>.nova</code> files including <code>tasks/</code> fixtures.</p>
+    <div class="scroll"><table class="tbl">
+      <caption>All six are engine forms (<code>global_handler_runner</code> returns <code>Engine</code>, <code>compile.rs:1545</code>).</caption>
+      <thead><tr><th scope="col">#</th><th scope="col">Location</th><th scope="col">Event and filter</th><th scope="col">Action</th><th scope="col">Read by</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">1</th><td><code>assets/base/asteroids/base.nova:45</code></td><td><code>OnAsteroidMined</code>, <code>asteroid(id = base/rock)</code></td><td><code>spawn_canister(cargo = base/rock_ore)</code></td><td>mining reward</td></tr>
+        <tr><th scope="row">2</th><td><code>asteroids/base.nova:50</code></td><td><code>OnAsteroidMined</code>, <code>base/metal</code></td><td><code>spawn_canister(cargo = base/metal_ore)</code></td><td>mining reward</td></tr>
+        <tr><th scope="row">3</th><td><code>asteroids/base.nova:55</code></td><td><code>OnAsteroidMined</code>, <code>base/ice</code></td><td><code>spawn_canister(cargo = base/ice_ore)</code></td><td>mining reward</td></tr>
+        <tr><th scope="row">4</th><td><code>asteroids/base.nova:60</code></td><td><code>OnAsteroidMined</code>, <code>base/carbon</code></td><td><code>spawn_canister(cargo = base/carbon_ore)</code></td><td>mining reward</td></tr>
+        <tr><th scope="row">5</th><td><code>assets/base/repairs/base.nova:7</code></td><td><code>OnItemUsed</code>, <code>item(id = base/RepairKit)</code></td><td><code>consume_item(base/RepairKit, 1)</code>, <code>repair_section(target = most_damaged, health = 80, duration = 10s)</code></td><td>kit use</td></tr>
+        <tr><th scope="row">6</th><td><code>assets/base/events/base.nova:1</code></td><td><code>OnDestroyed</code>, <code>entity(type = ship)</code></td><td><code>spawn_canister(cargo = entity.cargo)</code></td><td>wreck cargo</td></tr>
+      </tbody>
+    </table></div>
+    <p class="prose"><code>base/plain</code> (<code>asteroids/base.nova</code>) has no handler and is a barren rock. These three files are generated: edit the Rust builders, then regenerate. Never hand-edit the base <code>.nova</code>.</p>
+
+    <h3>B. Negatives: no root <code>on</code>, local handlers must keep parsing <span class="tag source">Source</span></h3>
+    <div class="scroll"><table class="tbl">
+      <caption>Scenario-local <code>on</code> counts use <code>grep -c -E '^\s+on On'</code> per file. They are not root handlers and are untouched by the parser change.</caption>
+      <thead><tr><th scope="col">Group</th><th scope="col">Files</th><th scope="col">Root <code>on</code></th><th scope="col">Local <code>on</code></th></tr></thead>
+      <tbody>
+        <tr><th scope="row"><code>assets/base/scenarios/</code> (11 scenarios)</th><td>11</td><td>0</td><td>112</td></tr>
+        <tr><th scope="row"><code>assets/base/{asteroids,cargo,encounters,events,items,jobs,palettes,recipes,repairs,research,roles,sections,ships,stations}</code></th><td>14</td><td>6 (group A)</td><td>0</td></tr>
+        <tr><th scope="row"><code>assets/mods/example/example.nova</code> (5 scenarios)</th><td>1</td><td>0</td><td>24</td></tr>
+        <tr><th scope="row"><code>webmods/gauntlet</code> and <code>webmods/the-ledger</code></th><td>9</td><td>0</td><td>65</td></tr>
+        <tr><th scope="row"><code>crates/nova_bench/scenarios/</code></th><td>6</td><td>0</td><td>13</td></tr>
+        <tr><th scope="row"><code>tasks/20261215-154624/design/accept-876/</code> (design fixtures, not shipped)</th><td>3</td><td>0</td><td>5</td></tr>
+        <tr><th scope="row">Total</th><td>44</td><td>6</td><td>219</td></tr>
+      </tbody>
+    </table></div>
+    <p class="prose"><code>menu_duel.nova:291</code> (<code>on OnDamage once rival_collapse</code>, <code>destroy_ship(id = "duel_rival")</code>) is already a scenario-local handler. It is the in-repo proof that a local <code>OnDamage</code> can name any scenario ship. Five more <code>base/*</code> root-looking lines exist only in an ignored artifact copy, <code>probe-runs/research-929/model/sources/code/assets/base/</code>. They are not authored source and are excluded.</p>
+
+    <h3>C. Root <code>on</code> inside Rust test strings: fixtures and negatives <span class="tag fixture">Fixture</span></h3>
+    <div class="scroll"><table class="tbl">
+      <caption>30 raw column-zero lines, 35 quoted or escaped occurrences. Each moves into <code>world { }</code> or a scenario, or becomes a negative.</caption>
+      <thead><tr><th scope="col">File</th><th scope="col">Count and lines</th><th scope="col">Role</th></tr></thead>
+      <tbody>
+        <tr><th scope="row"><code>crates/nova_lang/tests/nova_spec.rs</code></th><td>6 raw (353, 359, 364, 1015, 1019, 1023) + 33 quoted</td><td>Positive fixtures (<code>usable_items_derive_from_global_on_item_used</code> :935, <code>dispatched_use_and_mined_handlers_ride_beside_the_engine_forms</code> :1002, <code>a_global_once_id_declared_twice_or_left_out_fails</code> :1814). Negatives: the refusal table in <code>global_handlers_the_runtime_cannot_run_fail_at_their_declaration</code> :1621.</td></tr>
+        <tr><th scope="row"><code>crates/nova_assets/tests/nova_playable_world_e2e.rs</code></th><td>9 raw (52, 90, 96, 100, 104, 108, 112, 116, 120)</td><td>Dispatcher and engine fixtures through the merge. Reads <code>GlobalEventHandlers</code> at :231 and <code>GlobalHandlerId</code> at :515.</td></tr>
+        <tr><th scope="row"><code>crates/nova_gameplay/src/nova_world.rs</code> (tests)</th><td>5 raw (298, 302, 358, 362, 366)</td><td>Lookup unit tests for the six scope-free methods.</td></tr>
+        <tr><th scope="row"><code>crates/nova_editor/src/project/tests.rs</code></th><td>3 raw (1256, 1260, 1264)</td><td>Consumable ordering and edit. Indexes <code>nova.global_events</code> at :1288.</td></tr>
+        <tr><th scope="row"><code>crates/nova_scenario/src/mining.rs</code> (tests)</th><td>2 raw (1399, 1403)</td><td>Engine and dispatched rolls per cut corner.</td></tr>
+        <tr><th scope="row"><code>crates/nova_scenario/src/wreck_cargo/tests.rs</code></th><td>2 raw (251, 260)</td><td>Eject gate; :251 is a global <code>OnDamage</code> fixture, :260 the eject handler.</td></tr>
+        <tr><th scope="row"><code>crates/nova_assets/src/test_support.rs</code> :398, <code>tests/nova_bundle_loading.rs</code> :100, <code>tests/nova_sample_world_flow.rs</code> :38</th><td>1 raw each</td><td>Bundle merge fixtures. :100 is a negative (<code>unsupported_global_action</code> asserted at :108).</td></tr>
+        <tr><th scope="row"><code>crates/nova_authoring/src/lint_walk.rs</code> :2131, <code>crates/nova_world_base/src/save/tests.rs</code></th><td>1 quoted each</td><td>Duplicate-use lint text; saved <code>spent_global_handlers</code> round trip (:937, :1031-1088).</td></tr>
+      </tbody>
+    </table></div>
+    <p class="prose">Built, not written: <code>crates/nova_gameplay/src/test_support.rs:52</code> formats <code>on OnAsteroidMined</code> per rock kind, and :179 pushes <code>Decl::GlobalEvent(EventHandler::repair_item_use(...))</code>. The probe and examples contain no root <code>on</code>.</p>
+
+    <h3>D. Generators and tools that emit or scan <code>Decl::GlobalEvent</code> <span class="tag source">Source</span></h3>
+    <div class="scroll"><table class="tbl">
+      <caption>Emitters and scanners. Compiler errors will find every one once the variant is removed.</caption>
+      <thead><tr><th scope="col">Owner</th><th scope="col">Location</th><th scope="col">Does</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Base builders</th><td><code>nova_authoring/src/base_content/events.rs:28</code>, <code>asteroids.rs:114</code>, <code>generation.rs:105, 421, 458 (:479)</code></td><td>Emit the six handlers into <code>events/base.nova</code>, <code>asteroids/base.nova</code>, <code>repairs/base.nova</code>.</td></tr>
+        <tr><th scope="row">AST helper</th><td><code>nova_lang/src/ast.rs:968</code> <code>EventHandler::repair_item_use</code>; :1041 <code>item_use_repair</code></td><td>Builds and reads the kit handler.</td></tr>
+        <tr><th scope="row">Formatter</th><td><code>nova_lang/src/format.rs:828</code></td><td>Prints a root handler with empty indent.</td></tr>
+        <tr><th scope="row">RON migration</th><td><code>nova_authoring/src/migrate/legacy_content.rs:100</code>, <code>migrate.rs:344</code></td><td>RON <code>Consumable</code> to a root <code>OnItemUsed</code>.</td></tr>
+        <tr><th scope="row">Editor</th><td><code>nova_editor/src/project.rs:363-396, 711-717</code>, <code>asset/verbs.rs:309</code>, <code>project/package.rs:337-342</code>, <code>asset_index.rs:113, 351</code></td><td>Consumable asset is a root-scan for item-use handlers; add, replace, rename, merge.</td></tr>
+        <tr><th scope="row">Compile and merge</th><td><code>nova_lang/src/compile.rs:530-552, 1370-1445</code>, <code>nova_assets/src/merge/nova.rs:456-465</code>, <code>merge.rs:736, 811</code></td><td>Collect, split by runner, lower dispatcher forms into <code>GlobalEventHandlers</code>.</td></tr>
+      </tbody>
+    </table></div>
+
+    <h3>E. Documentation <span class="tag source">Source</span></h3>
+    <p class="prose">52 column-zero <code>on</code> lines in prose snippets: <code>docs/scenario-system.md</code> 3 (:783, 816, 830), <code>web/src/create/events.md</code> 38, <code>actions.md</code> 3, <code>expressions.md</code> 3, <code>author-a-scenario.md</code> 2, <code>scenarios.md</code> 2, <code>mod-files.md</code> 1 (:456, the kit example). Global-specific prose: <code>cargo.md:37</code>, <code>mod-files.md:451</code>, <code>base-content.md:13, 372</code>, <code>docs/scenario-system.md:193-196</code>, <code>docs/architecture.md:26</code>, <code>docs/concept-index.md:77</code>, and a comment at <code>assets/mods/example/example.nova:95</code>. Whether each snippet is a fragment shown without its <code>scenario</code> wrapper was not checked one by one.</p>
+  </section>
+
+  <section id="paths" aria-labelledby="paths-title">
+    <h2 id="paths-title">Event types: engine fast paths vs the dispatcher</h2>
+    <p class="prose">A global handler runs through one of two runners. <code>global_handler_runner</code> (<code>compile.rs:1545</code>) picks by shape. <code>GLOBAL_HANDLER_EVENTS</code> (<code>:1503</code>) is the whole accepted event set: <code>OnItemUsed</code>, <code>OnAsteroidMined</code>, <code>OnDestroyed</code>, <code>OnNeutralized</code>, <code>OnDamage</code>. Any other event is refused with <code>unsupported_global_event</code>.</p>
+    <div class="scroll"><table class="tbl">
+      <caption>Runner by event. "Dispatch actions" are the seven in <code>GLOBAL_DISPATCH_ACTIONS</code> (<code>:1515</code>): <code>narrative_cue, objective, objective_complete, outcome, set_skybox, start_timer, destroy_ship</code>.</caption>
+      <thead><tr><th scope="col">Event</th><th scope="col">Engine form</th><th scope="col">Dispatcher form</th><th scope="col">Under this proposal</th></tr></thead>
+      <tbody>
+        <tr><th scope="row"><code>OnItemUsed</code></th><td>Any handler whose actions are not all dispatch actions. Makes the item usable (<code>compile_item_use</code> :1564 into <code>item_uses</code>). Rejects <code>once</code>.</td><td>All actions are dispatch actions. Lowered to a scenario event; runs after a use the engine form committed. Refused as <code>unreachable_global_handler</code> unless an engine form makes the item usable (:1414-1445).</td><td>Engine form: world, or scenario by explicit copy. Dispatcher form: world handlers spawn in session worlds only; scenario copies already exist as local events.</td></tr>
+        <tr><th scope="row"><code>OnAsteroidMined</code></th><td>Same shape rule. Names cargo tables; <code>mined</code> set. Rejects <code>once</code>.</td><td>Lowered to scenario <code>OnMined</code> (<code>scenario.rs:121-123</code>); unreachable unless an engine form names the asteroid.</td><td>Engine form is the <em>reward rule</em>. Scenario <code>OnMined</code> (the pulse report) keeps its name and role.</td></tr>
+        <tr><th scope="row"><code>OnDestroyed</code></th><td>Only when an action is <code>spawn_canister</code> (:1554). Matched by <code>ship_filter</code> (<code>nova_world.rs:264</code>): <code>entity(type = ship)</code> or <code>entity(id = ...)</code>.</td><td>Otherwise.</td><td>Eject rule is world, or scenario by copy. Other forms unchanged.</td></tr>
+        <tr><th scope="row"><code>OnNeutralized</code></th><td>none</td><td>Always.</td><td>World handlers spawn in session worlds only.</td></tr>
+        <tr><th scope="row"><code>OnDamage</code></th><td>none</td><td>Always. <code>destroy_ship</code> may target only the filtered ship, because a global handler has no scenario to resolve ids (<code>damaged_ship_targets</code> :1987).</td><td>World keeps that restriction. A local handler may name any scenario ship (<code>menu_duel.nova:291</code>).</td></tr>
+      </tbody>
+    </table></div>
+    <p class="prose">Engine forms are read by systems from <code>GameNovaWorld</code>, which <code>merge.rs:810</code> inserts whenever any enabled bundle compiles. Dispatcher forms are lowered once (<code>merge/nova.rs:456-465</code>) into <code>GlobalEventHandlers</code> (<code>merge.rs:811</code>) and spawned as event handlers into <em>every</em> scenario run (<code>lifecycle.rs:646-668</code>). <code>integrity.rs:1061</code> and <code>:1120</code> only check that <code>GameNovaWorld</code> exists before firing the hull-damage event; they read no handler and do not change.</p>
+  </section>
+
+  <section id="syntax" aria-labelledby="syntax-title">
+    <h2 id="syntax-title">Exact before and after syntax</h2>
+
+    <h3>Base content, generated <span class="tag proposed">Proposed</span></h3>
+    <p class="aside">Before: <span class="tag source">Source</span> <code>assets/base/events/base.nova:1</code></p>
+<pre><code>on OnDestroyed {
+  filter entity(type = ship)
+  spawn_canister(cargo = entity.cargo)
+}</code></pre>
+    <p class="aside">After: the builders (<code>base_content/events.rs</code>, <code>asteroids.rs</code>, <code>generation.rs</code>) wrap their handlers in one <code>Decl::World</code>. The generated file becomes:</p>
+<pre><code>world {
+  on OnDestroyed {
+    filter entity(type = ship)
+    spawn_canister(cargo = entity.cargo)
+  }
+}</code></pre>
+    <p class="aside">Same pattern for <code>repairs/base.nova:7</code> (the <code>hull_repair * { ... }</code> and <code>consts refurbishment</code> stay at root) and the four handlers at <code>asteroids/base.nova:45-60</code>:</p>
+<pre><code>world {
+  on OnAsteroidMined {
+    filter asteroid(id = base/rock)
+    spawn_canister(cargo = base/rock_ore)
+  }
+  // metal, ice, carbon: same shape
+}</code></pre>
+
+    <h3>Root <code>on</code> is refused at parse time <span class="tag proposed">Proposed</span></h3>
+    <p class="aside">The parser arm at <code>crates/nova_lang/src/parser.rs:327</code> becomes an error, not a declaration:</p>
+<pre><code>// before (parser.rs:327)
+"on" =&gt; Decl::GlobalEvent(self.parse_event_handler(sp)?),
+
+// after
+"on" =&gt; return Err(ParseError {
+    span: sp,
+    message: "root-level `on` is not allowed; use `world { on ... }` for Open World \
+              or put the handler inside `scenario &lt;id&gt; { ... }`".into(),
+}),
+"world" =&gt; Decl::World(self.parse_world_block(sp)?),   // only `on` handlers inside</code></pre>
+
+    <h3>A scenario that wants ore: reward and pulse are two handlers <span class="tag proposed">Proposed</span></h3>
+    <p class="aside">Grounded in <code>assets/mods/example/example.nova:580-730</code> (<code>example/prospect</code>: mining tug, rock <code>example_ore_rock</code> of <code>base/rock</code> at :658, <code>on OnMined once mine_done</code> at :707).</p>
+<pre><code>scenario example/prospect {
+  ...
+  // NEW. The reward rule (engine). Without it the beam refuses the rock as barren.
+  on OnAsteroidMined {
+    filter asteroid(id = base/rock)
+    spawn_canister(cargo = base/rock_ore)
+  }
+  // EXISTING (:707). The pulse report (dispatcher). Fires after a pulse cut corners.
+  on OnMined once mine_done {
+    filter entity(id = "example_ore_rock", other_id = "player_spaceship")
+    objective_complete(id = "prospect_mine")
+    ...
+  }
+}</code></pre>
+    <p class="aside">The two names stay distinct: <code>OnAsteroidMined</code> decides what a cut <em>pays</em>; <code>OnMined</code> reports that a cut <em>happened</em> (<code>fire_on_mined</code>, <code>mining.rs:671</code>). A scenario-local <code>filter asteroid(id = ...)</code> and <code>item(id = ...)</code> are global-only today (<code>scenario.rs:153-154</code>) and must widen.</p>
+
+    <h3>Kit use and wreck cargo in a scenario <span class="tag proposed">Proposed</span></h3>
+<pre><code>scenario demo/field_hospital {
+  on OnItemUsed {
+    filter item(id = base/RepairKit)
+    consume_item(base/RepairKit, 1)
+    repair_section(target = most_damaged, health = 80, duration = 10s)
+  }
+  on OnDestroyed {
+    filter entity(type = ship)
+    spawn_canister(cargo = entity.cargo)
+  }
+}</code></pre>
+    <p class="aside">Selection stays by action shape, as <code>global_handler_runner</code> does now. A local <code>on OnItemUsed { filter entity(...) narrative_cue(...) }</code> is still a dispatcher event.</p>
+
+    <h3>Open World as a scenario template (unchanged text, new meaning) <span class="tag source">Source</span></h3>
+<pre><code>// assets/base/scenarios/open_world.nova:6
+scenario base/open_world {
+  world = generated(seed = none, bounds = none, extent = unbounded)   // needs_session()
+  ...</code></pre>
+    <p class="aside">The scenario's own <code>world = ...</code> field is a different thing from the new <code>world { }</code> block. See D6 for the name clash.</p>
+  </section>
+
+  <section id="moves" aria-labelledby="moves-title">
+    <h2 id="moves-title">What moves, what is copied, what refuses</h2>
+    <p class="prose">"Moves" means into <code>world { }</code>. "Copy" means an explicit handler inside that scenario. "Silent loss" is behavior that disappears without a diagnostic. <span class="tag source">Source audit</span> only; no scenario was run.</p>
+    <div class="scroll"><table class="tbl">
+      <caption>Inventory of the six root handlers.</caption>
+      <thead><tr><th scope="col">Root handler</th><th scope="col">Moves to <code>world</code></th><th scope="col">Plain scenarios (void, fixed-seed generated)</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">4 x <code>OnAsteroidMined</code></th><td>Yes, one block in <code>asteroids/base.nova</code></td><td>Beam at a rock with no yield handler refuses: <code>Barren</code>, no hit marker, no carve, no <code>OnMined</code>, one <code>info!</code> line (<code>mining.rs:572</code>). Silent loss.</td></tr>
+        <tr><th scope="row"><code>OnItemUsed</code> kit</th><td>Yes, in <code>repairs/base.nova</code></td><td>Use verb absent (<code>use_item.rs:43-48</code>); a stray request is refused with a <code>debug!</code> line (<code>consumables.rs:179</code>). Silent loss.</td></tr>
+        <tr><th scope="row"><code>OnDestroyed</code> eject</th><td>Yes, in <code>events/base.nova</code></td><td>A destroyed ship root drops no hold and no section salvage: <code>drop_wreck_cargo</code> returns before the pool is read (<code>wreck_cargo.rs:177-181</code>). Neutralize drops (<code>release_salvage</code> :276) are not gated. Stations are exempt (<code>!station</code>). Silent loss.</td></tr>
+      </tbody>
+    </table></div>
+
+    <div class="scroll"><table class="tbl">
+      <caption>Per scenario group. "Receives world" means <code>needs_session()</code> under D1's recommendation.</caption>
+      <thead><tr><th scope="col">Group</th><th scope="col">Evidence</th><th scope="col">Receives world</th><th scope="col">Needs explicit copy</th></tr></thead>
+      <tbody>
+        <tr><th scope="row"><code>base/open_world</code></th><td><code>open_world.nova:6</code> seed none</td><td>Yes</td><td>None. Gets all six.</td></tr>
+        <tr><th scope="row"><code>base/tutorial</code></th><td>No <code>canister</code>, <code>loot</code>, <code>pickup</code>, <code>RepairKit</code> or mining text; ships <code>lootable = false</code>; only <code>PdcRound</code> inventory (:29)</td><td>No</td><td><strong>None.</strong> Not needed. Visible change: destroyed drones drop no canisters. Unverified at runtime.</td></tr>
+        <tr><th scope="row"><code>drill_autopilot, drill_gunnery, drill_momentum, drill_stop</code></th><td>2 scenery rocks each, no mining ship, no kit</td><td>No</td><td>None.</td></tr>
+        <tr><th scope="row"><code>menu_duel, menu_gauntlet, menu_waystation</code></th><td>Backdrops; rocks are scenery (waystation 18)</td><td>No</td><td>None.</td></tr>
+        <tr><th scope="row"><code>menu_weave</code></th><td><code>base/mining_tug</code> AI hull at :138, rock at :176; no order mentions mining (grep)</td><td>No</td><td>None, unless the tug is meant to mine. Unverified at runtime.</td></tr>
+        <tr><th scope="row"><code>base/season_one_chapter_one</code></th><td>Player ship <code>base/mining_tug</code>, <code>mining_beam = [keyboard(key_v)]</code> (:13-20); two <code>base/ice</code> rocks (:178, :203); no mining objective</td><td>No</td><td><strong>Decision D10.</strong> Copy <code>OnAsteroidMined</code> for <code>base/ice</code> to keep today's behavior, or accept a dead beam.</td></tr>
+        <tr><th scope="row"><code>example/prospect</code></th><td>Mining tug (:625), <code>base/rock</code> (:658), <code>OnMined once mine_done</code> (:707); victory needs <code>prospect_done &gt; 5</code> (:715)</td><td>No</td><td><strong>Required.</strong> Copy <code>OnAsteroidMined</code> for <code>base/rock</code>. Without it the sixth objective never completes.</td></tr>
+        <tr><th scope="row"><code>example/arena, menu</code></th><td>Arena: scenery rocks (rock, ice, metal), turret ship; menu: backdrop, no rocks</td><td>No</td><td>None.</td></tr>
+        <tr><th scope="row"><code>example/bounds, survey</code></th><td>Fixed seeds 1701 (:467, :737), so not <code>needs_session()</code></td><td>No (under D1 rec.)</td><td>None needed; their generated rocks become barren.</td></tr>
+        <tr><th scope="row">webmods: <code>gauntlet</code>, <code>the-ledger</code> 1-6</th><td>Scenery rocks (gauntlet 9); no mining ship, no kit</td><td>No</td><td>None. Destroyed ships stop dropping wreck cargo.</td></tr>
+        <tr><th scope="row">bench: <code>arsenal, docking, docking_warship_tender, hunt, range, slingshot</code></th><td>No canister text in the <code>.nova</code>; <code>nova_bench</code> sources only name wreck contacts, not canister drops</td><td>No</td><td>None found. Whether a pilot flow loots wrecks is unverified.</td></tr>
+        <tr><th scope="row">task fixtures <code>accept-876</code></th><td>Design artifacts, 5 local <code>on</code></td><td>No</td><td>None.</td></tr>
+      </tbody>
+    </table></div>
+    <p class="prose"><strong>What refuses:</strong> a root <code>on</code> anywhere (parse). Items unaffected: <code>hull_repair</code> rules (<code>repairs/base.nova:1</code>, resource <code>GameHullRepairs</code>), cargo tables, asteroids, jobs and recipes remain root declarations.</p>
+  </section>
+
+  <section id="graph" aria-labelledby="graph-title">
+    <h2 id="graph-title">Runtime graph</h2>
+    <h3>Before <span class="tag source">Source</span></h3>
+<pre><code>.nova root `on` --parse--&gt; Decl::GlobalEvent --compile_world--&gt; CompiledWorld.global_events
+   engine form --&gt; GameNovaWorld (resource, always present, any scenario)
+        |- asteroid_mined_tables --&gt; mining.rs aim_beam gate + carve roll
+        |- ejects_ship_cargo_on_destroy --&gt; wreck_cargo.rs drop_wreck_cargo
+        |- item_use / item_use_rules --&gt; consumables.rs, use_item.rs, items.rs,
+        |                               flight_status.rs, save/references.rs
+        `- asteroid_ore(_id) --&gt; station_fleet.rs, station_ledger.rs, supply_experiment.rs
+   dispatcher form --&gt; merge/nova.rs --&gt; GlobalEventHandlers --&gt; spawn_scenario_handlers
+                                                          (EVERY scenario run)</code></pre>
+    <h3>After <span class="tag proposed">Proposed</span></h3>
+<pre><code>`world { on ... }`            --parse--&gt; Decl::World ------------+
+`scenario s { on ... }`      --parse--&gt; ScenarioDecl.handlers --+
+                                                                 v
+                        compile_world: split each scope by runner
+   CompiledWorld.world        = { engine: EngineRules, dispatched: Vec&lt;EventHandler&gt; }
+   CompiledWorld.scenario[s]  = { engine: EngineRules }   (dispatched go to ScenarioConfig.events)
+
+LoadScenario(s) --&gt; on_load_scenario
+   ActiveEngineRules = scenario[s].engine  (+ world.engine  iff s.world.needs_session())
+   spawn_scenario_handlers: world.dispatched  iff s.world.needs_session()
+   teardown: remove ActiveEngineRules AFTER ships despawn
+
+ActiveEngineRules --&gt; mining.rs, wreck_cargo.rs, consumables.rs, use_item.rs,
+                     items.rs, flight_status.rs, station_fleet.rs, station_ledger.rs,
+                     supply_experiment.rs
+save Load check   --&gt; rules_for(saved scenario id), before the scenario loads</code></pre>
+    <p class="aside">Text equivalent: the compiler keeps two scopes. At load, the loader builds one rule set for the loaded scenario, adding the world scope only when the scenario is session-seeded. Every runtime system reads that one set. No system reads a global lookup.</p>
+    <h3>Mining: pulse and carving versus reward <span class="tag source">Source</span></h3>
+<pre><code>pulse_mining_beams (mining.rs:464)
+  aim_beam (:597)  ray vs rocks within reach   -&gt; Err(OffTarget)
+     gate (:647)   tables for the rock's design? -&gt; Err(Barren)  [reward rule gates the PULSE today]
+  carve (:706)     march sphere, field.mine, CarveSpew
+     roll (:759)   asteroid_mined_tables -&gt; roll_cargo_items per cut corner  [reward]
+     hold / owed ore / queued canisters
+  fire_on_mined (:671)  only when corners &gt; 0   [pulse report, scenario OnMined]</code></pre>
+    <p class="aside">The reward rule sits <em>before</em> the carve, so a missing handler also removes the beam hit marker, the carve and <code>OnMined</code>. Whether to split them is D4.</p>
+  </section>
+
+  <section id="slices" aria-labelledby="slices-title">
+    <h2 id="slices-title">Feature slices</h2>
+
+    <h3>Item use and repair: visibility and authorization</h3>
+    <ul class="prose">
+      <li><strong>Visibility.</strong> The Use verb shows only for the player's own row of an item with a rule (<code>nova_interface/src/inventory/use_item.rs:43-48</code>); the pane's <code>usable</code> flag reads the same (<code>items.rs:1181</code>); the flight HUD effect row reads <code>item_use(&amp;effect.item)</code> (<code>nova_hud/src/flight_status.rs:685</code>).</li>
+      <li><strong>Authorization.</strong> <code>use_consumables</code> (<code>nova_ship/src/sections/consumables.rs:162</code>) refuses an item with no rule, then <code>plan_consumable_use</code> (<code>nova_gameplay/src/consumable.rs:38</code>) checks facts. A refusal takes nothing.</li>
+      <li><strong>Effect run.</strong> <code>advance_consumable_effects</code> (:222) <em>panics</em> if a running effect's item has no rule. Under scoped rules a ship effect must never outlive its scenario's rules, so teardown must despawn ships before it removes <code>ActiveEngineRules</code>. This needs a proof row (P7).</li>
+      <li><strong>Proposal.</strong> Visibility, authorization and effect run read the same <code>ActiveEngineRules.item_use</code>. The <code>hull_repair</code> Hull pane rule is a root declaration, not an <code>on</code>, and does not move.</li>
+      <li><strong>Packages.</strong> Item-use duplicates inside one package are <code>duplicate_item_use</code>; a later package replaces an earlier one's rule (<code>compile.rs:1383-1394</code>, <code>mod-files.md</code> "replaces it whole"). World merging keeps that.</li>
+    </ul>
+
+    <h3>Cargo ejection</h3>
+    <ul class="prose">
+      <li>The gate is <code>if !station &amp;&amp; nova.is_some_and(|w| !w.ejects_ship_cargo_on_destroy(id))</code> (<code>wreck_cargo.rs:177-181</code>). It runs <em>before</em> the pool is read, so the hold and the section strip salvage ("assembly" parts via <code>section_strip_parts_at</code>) go together.</li>
+      <li>Absence has a fallback today: with no <code>GameNovaWorld</code> the gate passes and the ship ejects. A headless rig without the world drops cargo; a loaded world without the handler does not. D8 asks whether to keep that asymmetry.</li>
+      <li>The eject rule is a ship filter only (<code>entity(type = ship)</code> or <code>entity(id = ...)</code>). A scenario copy may name one id.</li>
+    </ul>
+
+    <h3>Mining ore, projections and NPC miner lookup</h3>
+    <ul class="prose">
+      <li>Pulse path above. Aim is a nearest-rock ray; reward rolls <code>roll_cargo_items</code> once per cut corner, fills the hold, owes the rest to the rock, then a queue of canisters (<code>mining.rs:759-790</code>).</li>
+      <li>Projections: <code>asteroid_ore_id</code> and <code>asteroid_ore</code> take the <em>first item of the first table</em> of the matching engine handlers (<code>nova_world.rs:178-190</code>). A rock is a mining <em>site</em> only if that returns an ore. Readers: <code>nova_world_base/src/station_fleet.rs:540, 836, 1102, 1346, 1366</code>; <code>station_ledger.rs:2403, 2425</code>; <code>supply_experiment.rs:675</code> (and :602 errors "the world has no .nova tables").</li>
+      <li>NPC miners exist only in the open world: <code>nova_gameplay/src/station_fleet.rs:14</code> says only the open world crate writes a <code>Mine</code> assignment. They still cut through the same beam system and the same gate. With the proposal their planner must read the same <code>ActiveEngineRules</code> the beam reads, or a miner could be planned onto a rock the beam then refuses.</li>
+      <li>Save Load already refuses a saved rock whose design the content lacks (<code>save/mod.rs:1636</code>); a known design with no handler stays a valid barren rock. That rule is unchanged.</li>
+    </ul>
+
+    <h3>Synchronous damage and destruction</h3>
+    <ul class="prose">
+      <li>World <code>OnDamage</code>/<code>OnDestroyed</code>/<code>OnNeutralized</code> dispatcher handlers are ordinary event handlers spawned per run; <code>destroy_ship</code> in a world handler may target only the filtered ship (<code>compile.rs:1987</code>). A local handler is not so limited (<code>menu_duel.nova:291</code>).</li>
+      <li>Eject is not a handler that runs on the event: <code>drop_wreck_cargo</code> observes the destroyed root and asks the rule set. So a <code>destroy_ship</code> from any handler still drops cargo if, and only if, the active rules eject. A fixture exists for the collapse-without-handler case (<code>wreck_cargo/tests.rs:251-290</code>).</li>
+    </ul>
+
+    <h3>Lifecycle mode selection: Open World may be a scenario template</h3>
+    <ul class="prose">
+      <li><code>GameMode::NewGame</code> is set for every scenario launch: picker (<code>nova_menu/src/scenarios.rs:650</code>), training (<code>training.rs:548, 574</code>), load screen (<code>load_screen.rs:721</code>), world setup (<code>world_setup.rs:1948</code>). It cannot tell Open World from the tutorial. <span class="tag source">Source</span></li>
+      <li>The discriminator that already exists is the scenario's world: <code>ScenarioWorldType::needs_session()</code> (<code>nova_scenario/src/loader/mod.rs:326</code>), a generated world with no fixed seed. New Game's declared start must satisfy it (<code>menu_ui.rs:739-770</code>, <code>base.bundle.ron:372</code>). The picker renders no row for such a scenario (<code>mod.rs:323-325</code>), so a world run is reachable only through New Game or Load.</li>
+      <li>So "Open World is a scenario template" holds: any scenario declared <code>generated(seed = none, ...)</code>, from base or a mod, receives <code>world { }</code>. D1 weighs the alternatives.</li>
+    </ul>
+
+    <h3>Assembly, saves and <code>once</code></h3>
+    <ul class="prose">
+      <li><strong>Assembly of packages.</strong> <code>compile_world</code> folds every enabled <code>ModPackage</code> in load order. World blocks from all packages and files concatenate in that order. The existing test <code>nova_editor/src/project/tests.rs:1288</code> already relies on that order.</li>
+      <li><strong>World <code>once</code> ids</strong> stay <code>&lt;mod&gt;/&lt;name&gt;</code>, unique across mods (<code>compile.rs:531-549</code>, error codes <code>global_once_id_namespace</code>, <code>duplicate_handler_id</code>). Scenario <code>once</code> ids stay local names (<code>SpentHandlers</code>).</li>
+      <li><strong>Spent set.</strong> <code>SpentGlobalHandlers</code> (<code>nova_world.rs:90</code>) is cleared on a fresh run (<code>lifecycle.rs:112</code>) and seeded on resume before handlers are built. It is saved as <code>spent_global_handlers</code> (<code>resume.rs:73, 202, 245</code>); Load refuses an id that names no loaded <code>once</code> (<code>save/mod.rs:919-957</code>, built at :637-659). Only session worlds run world handlers, so the set is empty elsewhere.</li>
+      <li><strong>Format status.</strong> The save schema is the unreleased <code>v1</code> and the CHANGELOG already marks breaking development saves. No migration: renaming to <code>spent_world_handlers</code> breaks only development saves (D7).</li>
+      <li><strong>Frozen consumable effect.</strong> Load checks a saved running effect against <code>ItemUseRules</code> (<code>save/mod.rs:2066</code>, built from <code>nova.item_use_rules()</code> at <code>save/references.rs:111</code>). It must check against the rules of the <em>saved scenario</em>, before that scenario loads. Saves are Open World saves; whether any other scenario can be saved was not verified.</li>
+    </ul>
+
+    <h3>Manifest and dependencies</h3>
+    <ul class="prose">
+      <li><code>base</code> is an implicit dependency of every mod (<code>nova_mod_format/src/deps.rs:3-5</code>). A mod scenario that copies <code>base/rock_ore</code> needs no manifest edit.</li>
+      <li>A mod that wants its own rocks to pay in Open World puts handlers in its own <code>world { }</code>. Enabling or disabling that mod changes the world handlers; a save that listed one of its spent <code>once</code> ids is refused if the mod is gone (existing behavior).</li>
+      <li><code>example.bundle.ron:43</code> declares no dependency. No manifest field is added.</li>
+    </ul>
+
+    <h3>Editor and offline migration</h3>
+    <ul class="prose">
+      <li><strong>Editor.</strong> The consumable asset is "a root-level item-use handler found by scanning <code>file.kept</code>" (<code>project.rs:363-396, 711-717</code>). It must scan inside <code>Decl::World</code> and append to a <code>world</code> block, creating one when absent. A consumable becomes explicitly a <em>world-scope</em> property in the editor; a scenario copy is edited as scenario text. That is D9.</li>
+      <li><strong>Offline migration.</strong> RON <code>Consumable</code> is a <em>shipped</em> format (v0.18). <code>content migrate</code> must emit it inside <code>world { }</code> (<code>migrate.rs:344</code>) and add a note that the item is usable only in Open World now. <code>.nova</code> itself needs no migration (unshipped).</li>
+      <li><strong>Lint and format.</strong> <code>format.rs:828</code> prints handlers with an empty indent; world needs one level. If the lint reads files through <code>parse_nova</code> (not checked), a root <code>on</code> becomes a parse error there with no lint change.</li>
+    </ul>
+  </section>
+
+  <section id="plan" aria-labelledby="plan-title">
+    <h2 id="plan-title">Phased implementation plan</h2>
+    <p class="prose">Change the owning interface first, then let compiler errors find every caller. No phase adds a fallback.</p>
+    <div class="scroll"><table class="tbl">
+      <caption>Phases. Each stops with its proof; none is approved until the decisions are.</caption>
+      <thead><tr><th scope="col">Phase</th><th scope="col">Change</th><th scope="col">Stop condition</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">0. Characterize</th><td>Disposable fixtures that preserve today's behavior in a <em>void</em> scenario: mining yields, kit works, wreck drops, with no handler authored in the scenario. Keep the artifacts.</td><td>The three behaviors are shown present before; the same fixtures later show them absent.</td></tr>
+        <tr><th scope="row">1. nova_lang</th><td><code>Decl::World(WorldDecl)</code> replaces <code>Decl::GlobalEvent</code>; parser refuses root <code>on</code>, parses <code>world</code>; formatter; compile splits each scope by runner, widens scenario <code>item</code>/<code>asteroid</code> filters, adds the overlap refusal; rename <code>GLOBAL_*</code> and codes (D6).</td><td><code>cargo test -p nova_lang</code> negatives and positives pass; format round trips.</td></tr>
+        <tr><th scope="row">2. Merge</th><td><code>merge/nova.rs</code>: lower world dispatcher handlers; per-scenario engine rules registry; <code>merge.rs</code> inserts <code>WorldEventHandlers</code> and the rules registry.</td><td>Bundle loading and e2e merge tests (rewritten) pass.</td></tr>
+        <tr><th scope="row">3. Gameplay rules and loader</th><td><code>nova_gameplay</code>: <code>EngineRules</code>, <code>ActiveEngineRules</code>. <code>nova_scenario</code> loader: insert at load, remove at teardown after ships despawn; <code>spawn_scenario_handlers</code> spawns world handlers only for <code>needs_session()</code>; rename spent set (D7).</td><td>Lifecycle tests: world handlers spawn only in a session scenario; spent set reset.</td></tr>
+        <tr><th scope="row">4. Consumers</th><td>Switch <code>mining.rs</code>, <code>wreck_cargo.rs</code>, <code>consumables.rs</code>, <code>use_item.rs</code>, <code>items.rs</code>, <code>flight_status.rs</code>, the three <code>nova_world_base</code> readers, and <code>save/references.rs</code>. Delete the scope-free <code>GameNovaWorld</code> lookups and their tests. Decide D4 and D8 here.</td><td>Workspace compiles; targeted ECS tests for each consumer (<a href="#proof">proof matrix</a>).</td></tr>
+        <tr><th scope="row">5. Content</th><td>Edit the Rust builders, regenerate base <code>.nova</code> with <code>content gen</code>, lint, load. Add the <code>example/prospect</code> copy and (D10) the chapter copy.</td><td>Regenerated diff is only the <code>world { }</code> wrap; lint clean; base content loads.</td></tr>
+        <tr><th scope="row">6. Editor and migrate</th><td>Editor scan, add, replace, rename and package merge inside <code>world</code>; <code>migrate.rs</code> output and note.</td><td>Editor tests and a migration fixture with a RON consumable.</td></tr>
+        <tr><th scope="row">7. Docs and changelog</th><td>Fix the 52 snippets and the prose listed in inventory E. Remove docs for the root form. One CHANGELOG entry under Modding &amp; Mod Portal, marked breaking, at most 200 characters.</td><td><code>git grep -n -E '^on ' -- docs web/src/create</code> shows only scenario-body fragments the docs label as such.</td></tr>
+      </tbody>
+    </table></div>
+    <p class="aside">Draft entry <span class="tag proposed">Proposed</span> (192 chars): <code>**(breaking)** .nova: a root `on` is refused. Use `world { }` for Open World or put the handler in a scenario. Plain scenarios have no ore yield, kit use or wreck cargo unless they declare it.</code></p>
+  </section>
+
+  <section id="diagnostics" aria-labelledby="diagnostics-title">
+    <h2 id="diagnostics-title">Failure diagnostics</h2>
+    <div class="scroll"><table class="tbl">
+      <caption>Existing codes are <span class="tag source">Source</span>. New text is <span class="tag proposed">Proposed</span>. Compile errors are located at the declaration (<code>compile.rs:1378</code> <code>locate_errors</code>).</caption>
+      <thead><tr><th scope="col">Situation</th><th scope="col">Stage</th><th scope="col">Code or text</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Root <code>on</code></th><td>Parse</td><td>"root-level `on` is not allowed; use `world { on ... }` for Open World or put the handler inside `scenario &lt;id&gt; { ... }`" at the <code>on</code> token. Today it parses.</td></tr>
+        <tr><th scope="row"><code>world</code> body not a handler</th><td>Parse</td><td>"`world` holds only `on` handlers".</td></tr>
+        <tr><th scope="row">Unknown asteroid or item in an engine handler</th><td>Compile</td><td><code>unknown_asteroid</code>, <code>unknown_item</code> (<code>compile.rs:1751-1760</code>), now also for scenario scope.</td></tr>
+        <tr><th scope="row">Dispatcher handler that no engine form reaches</th><td>Compile</td><td><code>unreachable_global_handler</code> (:1414-1445). Must consider the scenario's own and, for a session scenario, the world's rules.</td></tr>
+        <tr><th scope="row">Unsupported event, filter, action or <code>once</code></th><td>Compile</td><td><code>unsupported_global_event|filter|action|once</code>. Rename to scope-neutral names (D6); <code>nova_spec.rs:1621-1700</code> asserts them.</td></tr>
+        <tr><th scope="row">World <code>once</code> id outside the mod's namespace or duplicated</th><td>Compile</td><td><code>global_once_id_namespace</code>, <code>duplicate_handler_id</code> (:531-549).</td></tr>
+        <tr><th scope="row">Scenario engine handler covers what the world already covers, in a session scenario</th><td>Compile</td><td><code>scope_overlap</code> (D3 rec.): "scenario handler for `base/rock` duplicates `world` handler at file:line".</td></tr>
+        <tr><th scope="row">Saved spent world <code>once</code> id the content lacks</th><td>Load</td><td><code>UnresolvedReference</code> of <code>SavedReferenceType::GlobalHandler</code> (<code>save/mod.rs:945-957</code>), renamed with D7.</td></tr>
+        <tr><th scope="row">Beam at a rock with no yield handler</th><td>Runtime</td><td>Today <code>info!</code> only (<code>mining.rs:572</code>); no other consumer of <code>MiningPulse</code> found by grep. D4 options include an authoring lint.</td></tr>
+        <tr><th scope="row">Effect outlives its rules</th><td>Runtime</td><td>Panic at <code>consumables.rs:236-239</code> by design. Guarded by teardown order and P7.</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section id="proof" aria-labelledby="proof-title">
+    <h2 id="proof-title">Discriminating proof matrix</h2>
+    <p class="prose">Each row must <strong>fail on the current tree and pass after</strong>, or show a negative that today succeeds. Rows marked <em>perm</em> are candidates for permanent tests and need owner approval (D11). Everything else is a disposable check. No timing is asserted. All rows are <span class="tag proposed">Proposed</span>; none has been run.</p>
+    <div class="scroll"><table class="tbl">
+      <caption>Proof by behavior.</caption>
+      <thead><tr><th scope="col">#</th><th scope="col">Behavior</th><th scope="col">Arrange</th><th scope="col">Discriminates (before / after)</th><th scope="col">Tool</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">P1 perm</th><td>Root <code>on</code> is refused</td><td>Parse a file with one root <code>on OnDestroyed</code>; parse the same handler inside <code>world { }</code> and inside a scenario.</td><td>Before: root parses. After: root errors with line and column; the other two parse.</td><td>unit, <code>nova_lang</code></td></tr>
+        <tr><th scope="row">P2 perm</th><td>Format round trip</td><td>File with <code>world</code> block and a scenario handler; format, reparse, compare.</td><td>After only. Catches an indent or ordering regression.</td><td>unit</td></tr>
+        <tr><th scope="row">P3 perm</th><td>Scope split and overlap</td><td>Session scenario with its own <code>OnAsteroidMined base/rock</code> plus a world handler for the same rock; also a plain scenario with one.</td><td>Overlap in session scenario refuses; plain scenario compiles and the world scope is untouched.</td><td>unit, <code>nova_lang</code></td></tr>
+        <tr><th scope="row">P4 perm</th><td>Reward is scenario-scoped</td><td>Two void scenarios with one rock and one beam each. A has its own handler, B has none. Third is a session scenario with world rules.</td><td>Before: all three yield. After: A yields, B has <code>Barren</code>, zero canisters and no <code>OnMined</code>, third yields from world rules.</td><td>asserted ECS, <code>mining.rs</code> tests</td></tr>
+        <tr><th scope="row">P5 perm</th><td>Eject is scenario-scoped, neutralize is not</td><td>Destroy a ship with a hold and sections, then neutralize another, in a plain scenario with and without the eject copy.</td><td>Before: drops. After: no destroy drop without the copy; neutralize drop present in both; a station root still drops.</td><td>asserted ECS, <code>wreck_cargo/tests.rs</code></td></tr>
+        <tr><th scope="row">P6 perm</th><td>Use verb and authorization</td><td>Player holding a kit in plain, plain with copy, and session scenarios.</td><td>Before: usable everywhere. After: verb absent and a forced request refused with the item kept in plain; usable in the other two.</td><td>asserted ECS, <code>use_item.rs</code> and <code>consumables.rs</code></td></tr>
+        <tr><th scope="row">P7</th><td>No panic at scope change</td><td>Start a kit effect in a session scenario, load a plain scenario.</td><td>After: effect is gone, rules replaced, no panic at <code>consumables.rs:239</code>.</td><td>asserted ECS or <code>nova-probe</code></td></tr>
+        <tr><th scope="row">P8 perm</th><td>World handlers only in session worlds</td><td>Spawn handlers for a session, a fixed-seed generated, and a void scenario with a world <code>once</code> handler.</td><td>Before: all three get it. After: only session. <code>once</code> spends and a fresh run clears.</td><td>asserted ECS, <code>lifecycle.rs</code> tests</td></tr>
+        <tr><th scope="row">P9</th><td>Save spent set and effect check</td><td>Save with a spent world id and a running kit; reload with changed content.</td><td>Unknown id refused; known id resumes with the handler not rebuilt; effect validated against saved scenario's rules.</td><td>unit, <code>save/tests.rs</code></td></tr>
+        <tr><th scope="row">P10</th><td>Planner and beam agree</td><td>Open World fixture with a world-yield rock and a scenario-only-yield rock.</td><td>Miners plan only onto rocks the beam rolls for.</td><td>asserted ECS, <code>station_fleet.rs</code> tests</td></tr>
+        <tr><th scope="row">P11</th><td>Base content equivalence</td><td>Regenerate base <code>.nova</code>; compile; compare compiled world rules to the pre-change compile.</td><td>World engine rules equal the old six; no new rule.</td><td>unit plus <code>content gen</code> diff</td></tr>
+        <tr><th scope="row">P12</th><td>Open World flow end to end</td><td>Deterministic probe: New Game, cut one rock, use one kit, destroy one ship.</td><td>Canister, repair and wreck drop appear. Judge state and logs, not exit code.</td><td><code>nova-probe</code></td></tr>
+        <tr><th scope="row">P13</th><td>Editor and migration</td><td>Editor adds a consumable to a file with and without a <code>world</code> block; migrate a RON <code>Consumable</code>.</td><td>Output is inside <code>world { }</code>, reparses, migration note present.</td><td>unit, <code>nova_editor</code>, <code>nova_authoring</code></td></tr>
+        <tr><th scope="row">P14</th><td>Docs</td><td>Grep docs for column-zero <code>on</code> outside labeled fragments.</td><td>No bare root form shown as valid.</td><td>grep, manual</td></tr>
+      </tbody>
+    </table></div>
+    <p class="prose">Existing tests that become negatives or must move: the six <code>nova_world.rs</code> tests (:298-393), <code>nova_spec.rs</code> :935, :1002, :1621, :1814, <code>nova_playable_world_e2e.rs</code>, <code>nova_bundle_loading.rs:100</code>, and the editor tests at <code>project/tests.rs:1247-1360</code>. Visual claims: none, so no frame is needed.</p>
+  </section>
+
+  <section id="decisions" aria-labelledby="decisions-title">
+    <h2 id="decisions-title">Decisions</h2>
+    <div class="card">
+      <h3>Decision update</h3>
+      <ul>
+        <li><strong>D1 A and D3 refusal:</strong> Apply <code>world</code> only to session-seeded generated scenarios. Lint and load refuse local engine rules that overlap applicable world rules.</li>
+        <li><strong>D4 B:</strong> A pulse that flips solid corners carves and reports <code>OnMined</code>. A missing reward handler means no cargo. Remove the asteroid mining refusal <code>Barren</code>; leave planet types unchanged. Natural asteroid selection and the editor default are authored design IDs. <code>kind</code> is a surface preset only.</li>
+        <li><strong>D5 and keyword part of D6:</strong> Keep <code>world</code>. Merge multiple blocks in dependency, file, block and handler order. Root <code>on</code> is refused.</li>
+        <li><strong>D10:</strong> Do not copy a mining reward rule into Chapter One. Prospect's mining objective observes <code>OnMined</code> and does not require the cut to pay.</li>
+        <li><strong>D12:</strong> Refuse legacy RON <code>Consumable</code> at lint, load and migration. Do not copy consumable handlers into scenarios that do not need them.</li>
+      </ul>
+      <p>These decisions supersede the corresponding historical recommendations below.</p>
+    </div>
+    <p class="aside">Nothing below is approved. Each lists options and a recommendation for the owner. <span class="tag open">Open</span></p>
+
+    <div class="card"><h3>D1. What receives <code>world { }</code> <span class="tag open">Open</span></h3>
+      <p><strong>A</strong> <code>needs_session()</code>: generated, no fixed seed (<code>loader/mod.rs:326</code>). <strong>B</strong> any <code>is_generated()</code> world (adds <code>example/bounds</code> and <code>survey</code>). <strong>C</strong> an explicit scenario field. <strong>D</strong> <code>GameMode::NewGame</code> (rejected: set for every launch).</p>
+      <p><strong>Recommend A.</strong> It is the existing New Game gate and "Open World as a template". B hands world rules to fixed-seed slices, whose design intent is a bounded demo. C is an opt-in switch that reads like inheritance.</p></div>
+
+    <div class="card"><h3>D2. Scenario-local engine forms <span class="tag open">Open</span></h3>
+      <p>The request needs them: they do not exist today. Keep selection by action shape (<code>OnAsteroidMined</code>, <code>OnItemUsed</code> with non-dispatch actions, <code>OnDestroyed</code> with <code>spawn_canister</code>). Widen <code>item()</code> and <code>asteroid()</code> filters to scenarios. Keep <code>OnMined</code> as the report event.</p>
+      <p><strong>Recommend yes, as stated.</strong> Alternative: a dedicated <code>rules { }</code> block inside a scenario. It avoids shape-based selection but adds a third container; not recommended.</p></div>
+
+    <div class="card"><h3>D3. Overlap between a session scenario and the world <span class="tag open">Open</span></h3>
+      <p><strong>Union</strong> (both roll: double yield). <strong>Override</strong> (scenario hides world, a form of inheritance by exception). <strong>Refuse</strong> with <code>scope_overlap</code>.</p>
+      <p><strong>Recommend refuse.</strong> It is loud and has no hidden precedence. Cost: a session scenario cannot tweak one rock; it uses a different asteroid id.</p></div>
+
+    <div class="card"><h3>D4. Does a beam at a yield-less rock still carve? <span class="tag open">Open</span></h3>
+      <p><strong>A</strong> keep today: no handler means <code>Barren</code>, no carve, no <code>OnMined</code>. <strong>B</strong> split: carve and report <code>OnMined</code>, pay nothing. <strong>C</strong> A plus an authoring lint when a scenario has a mining-capable ship and a rock with no reachable handler.</p>
+      <p><strong>Recommend C.</strong> It keeps the current contract (<code>MiningRefusalType::Barren</code>, saves treat barren as valid) and makes the author-time mistake loud. B changes the pulse contract and shows a carve with no pay. Lint feasibility (reach of ship sections and rock designs) is unverified.</p></div>
+
+    <div class="card"><h3>D5. Cardinality and order of <code>world</code> blocks <span class="tag open">Open</span></h3>
+      <p>One per package, or many merged in file then package order.</p>
+      <p><strong>Recommend many, merged in load order.</strong> The generated base keeps three files, one block each, with no consolidation. This is the order existing tests assume.</p></div>
+
+    <div class="card"><h3>D6. Naming <span class="tag open">Open</span></h3>
+      <p><code>world { }</code> collides with the scenario field <code>world = generated(...)</code>, <code>CompiledWorld</code> and <code>GameNovaWorld</code>. Rust names <code>GlobalEventHandlers</code>, <code>GlobalHandlerId</code>, <code>SpentGlobalHandlers</code>, <code>GLOBAL_HANDLER_EVENTS</code>, <code>GlobalHandlerRunnerType</code> and the <code>unsupported_global_*</code> codes would be wrong.</p>
+      <p><strong>Recommend keep <code>world</code> as the keyword</strong> (as requested). Rename world-only types to <code>World*</code> and the shared refusal codes to scope-neutral <code>unsupported_handler_*</code>. Per policy, no alias for the old names.</p></div>
+
+    <div class="card"><h3>D7. Save field name <span class="tag open">Open</span></h3>
+      <p>Keep <code>spent_global_handlers</code> or rename to <code>spent_world_handlers</code> with <code>SavedReferenceType::WorldHandler</code>.</p>
+      <p><strong>Recommend rename.</strong> The schema is unreleased; only development saves break, and the CHANGELOG already says so. Fixtures at <code>save/tests.rs:937-1088</code> change.</p></div>
+
+    <div class="card"><h3>D8. Required rules resource, no <code>Option</code> fallback <span class="tag open">Open</span></h3>
+      <p>Today systems take <code>Option&lt;Res&lt;GameNovaWorld&gt;&gt;</code> and an absent world means Barren, no rule, but <em>eject</em> (<code>wreck_cargo.rs:177-181</code>). Make <code>ActiveEngineRules</code> required and inserted by the loader and by every headless rig.</p>
+      <p><strong>Recommend required.</strong> It removes the eject asymmetry. Risk: ships that exist with no loaded scenario (editor hub, code-built rigs) were not audited.</p></div>
+
+    <div class="card"><h3>D9. Editor consumable scope <span class="tag open">Open</span></h3>
+      <p>The editor's consumable asset becomes world scope only; scenario copies are edited as scenario text. Alternative: a scope selector in the inspector.</p>
+      <p><strong>Recommend world only</strong> for this change.</p></div>
+
+    <div class="card"><h3>D10. Chapter one mining tug <span class="tag open">Open</span></h3>
+      <p>Copy <code>OnAsteroidMined</code> for <code>base/ice</code> into <code>season_one_chapter_one</code> to keep the beam alive, or accept a dead beam. The story has no mining objective.</p>
+      <p><strong>Recommend copy.</strong> The ship and key binding exist to mine. <code>example/prospect</code> copy for <code>base/rock</code> is required, not a decision.</p></div>
+
+    <div class="card"><h3>D11. Permanent tests <span class="tag open">Open</span></h3>
+      <p>Approve rows P1 to P6, P8 as permanent proof. All guard named, stable scope rules. Others stay disposable.</p></div>
+
+    <div class="card"><h3>D12. RON consumable migration note <span class="tag open">Open</span></h3>
+      <p>A migrated v0.18 consumable becomes Open World only. Emit a migration note, or also emit scenario copies for scenarios of the same mod that hold the item. <strong>Recommend the note only.</strong> Copying guesses author intent.</p></div>
+  </section>
+
+  <section id="limits" aria-labelledby="limits-title">
+    <h2 id="limits-title">Limitations</h2>
+    <ul class="prose">
+      <li>Source audit only. No build, run, probe or bench. "Silent loss" rows are read from code, not observed.</li>
+      <li>Not verified: whether <code>menu_weave</code>'s mining tug is ever ordered to mine; whether bench pilot flows loot wrecks; whether any non-Open-World scenario can be saved; ships that exist outside a loaded scenario (editor hub); whether <code>ScenarioConfig</code> RON serde needs a change (the proposal keeps rules in a sibling registry to avoid it); whether each of the 52 doc snippets is a fragment; whether the lint path reports parse errors unchanged; D4 lint reach.</li>
+      <li>Counts are by <code>grep</code> over tracked files at <code>0084c9515</code>. The root count of six was cross-checked by an independent grep from the owner; the same six lines came back.</li>
+      <li>No game UI is mocked. The report has no figure or comparison, so the template's range and static-figure parts are unused.</li>
+    </ul>
+  </section>
+
+  <section id="verification" aria-labelledby="verification-title">
+    <h2 id="verification-title">Verification of this report</h2>
+    <ul class="prose" id="verify-list">
+      <li><strong>Content:</strong> every <code>path:line</code> above was read at <code>0084c9515</code> in this session. Counts come from the commands named beside them.</li>
+      <li><strong>Document:</strong> see the hand-off message for the browser, link and overflow checks that were run on the bundled file.</li>
+    </ul>
+  </section>
+</main>
+<script>
+'use strict';
+
+async function enhanceComparison(compare) {
+  const controls = compare.querySelector('[data-controls]');
+  const frames = compare.querySelector('[data-frames]');
+  const layers = controls?.querySelector('[data-layers]');
+  const range = controls?.querySelector('input[type="range"]');
+  const value = controls?.querySelector('[data-value]');
+  const images = frames?.querySelectorAll('figure img');
+  if (!layers || !range || !value || images?.length !== 2) return;
+
+  const [before, after] = images;
+  try {
+    await Promise.all([before.decode(), after.decode()]);
+  } catch {
+    return; // Keep the source figures and captions when an image fails to load.
+  }
+  if (before.naturalWidth !== after.naturalWidth || before.naturalHeight !== after.naturalHeight) return;
+
+  for (const source of images) {
+    const image = new Image(source.naturalWidth, source.naturalHeight);
+    image.alt = '';
+    image.src = source.currentSrc;
+    layers.append(image);
+  }
+
+  function render() {
+    const percent = range.valueAsNumber;
+    const description = percent === 0 ? 'Before only' : percent === 100 ? 'After only' : `${percent}% After`;
+    layers.style.setProperty('--reveal', `${percent}%`);
+    layers.toggleAttribute('data-split', percent > 0 && percent < 100);
+    range.setAttribute('aria-valuetext', description);
+    value.textContent = `${description}. `;
+  }
+
+  range.addEventListener('input', render);
+  render();
+  controls.hidden = false;
+  if (!frames.contains(document.activeElement)) frames.open = false;
+}
+
+for (const compare of document.querySelectorAll('[data-compare]')) {
+  enhanceComparison(compare);
+}
+</script>
+</body>
+</html>
