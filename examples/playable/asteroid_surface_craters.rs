@@ -279,7 +279,7 @@ fn load_scene(
                     ("pdc_starboard".to_string(), fire),
                 ]),
             }),
-            design: ShipDesignSource::Inline(kit::catalog_ship(&ships, "interceptor")),
+            design: ShipDesignSource::Inline(kit::catalog_ship(&ships, "base/interceptor")),
             ..default()
         }),
     });

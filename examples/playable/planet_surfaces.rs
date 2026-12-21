@@ -316,7 +316,7 @@ fn load_scene(mut commands: Commands, game_assets: Res<GameAssets>, ships: Res<G
         },
         kind: ScenarioObjectKind::Spaceship(SpaceshipConfig {
             controller: SpaceshipController::Player(PlayerControllerConfig::default()),
-            design: ShipDesignSource::Inline(kit::catalog_ship(&ships, "interceptor")),
+            design: ShipDesignSource::Inline(kit::catalog_ship(&ships, "base/interceptor")),
             ..default()
         }),
     });
