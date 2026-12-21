@@ -344,6 +344,7 @@ CUTS = [
     # legend, so the cuts start below it.
     ("news-0190-planet-types.png", "planet-types-lineup.png", "planet_types", (53, 60, 1813, 1020)),
     ("news-0190-planet-temperate.png", "planet-types-focus-temperate.png", "planet_types", (110, 62, 1700, 956)),
+    ("news-0190-gas-giant.png", "news-0190-gas-giant.png", "news_0190_gas_giant", (0, 0, 1920, 1080)),
     ("news-0190-map-picture.png", "mapdetail-planet-phosphor.png", "map_sectors_sandbox", (0, 0, 1920, 1080)),
     ("news-0190-map-goto.png", "mapdetail-farstation-phosphor.png", "map_sectors_sandbox", (0, 0, 1920, 1080)),
     ("news-0190-ships-trade.png", "ships-trader-game.png", "ships_stations_sandbox", (0, 0, 1920, 1080)),

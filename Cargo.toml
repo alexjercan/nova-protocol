@@ -2058,6 +2058,12 @@ name = "news_0190_craft"
 path = "examples/screenshots/news_0190_craft.rs"
 required-features = ["debug"]
 
+# The v0.19.0 news gas giant still: one in a generated world, from the flight view.
+[[example]]
+name = "news_0190_gas_giant"
+path = "examples/screenshots/news_0190_gas_giant.rs"
+required-features = ["debug"]
+
 # The v0.19.0 news Refurbish stills: a dead station's quote, the work and the claim.
 [[example]]
 name = "news_0190_refurbish"
