@@ -100,10 +100,10 @@ news-0180-dock-clamp.webm	system_station_docking	6.5	263412	fresh
 news-0180-pickup-tick.webm	lesson_cargo	6.0	302305	fresh
 news-0180-railgun-impact.webm	news_0180_railgun_impact	5.6	771132	fresh
 news-0180-dart-torpedo.webm	news_0180_dart_torpedo	6.8	507116	fresh
-# news-0190 group: the rows below were captured from master 8acff0a6b game code with the uncommitted v0.19.0 producer loops, one producer run per loop; recapture at the release commit
-news-0190-switch-station.webm	station_own_sandbox	7.9	469743	fresh
-news-0190-station-miner.webm	station_fleet_sandbox	6.1	288376	fresh
-news-0190-hail.webm	encounter_sandbox	7.3	166669	fresh
-news-0190-tab-tour.webm	ships_stations_sandbox	16.5	271620	fresh
-news-0190-sos-rescue.webm	sos_rescue_sandbox	7.9	166364	fresh
-news-0190-pdc-carve.webm	carve_asteroids	7.0	431901	fresh
+# news-0190 group: per-asset provenance in web/src/news/0.19.0-media.tsv; five loops captured from 1ba4c6160, station-miner from de4ca777b
+news-0190-switch-station.webm	station_own_sandbox	7.9	487842	fresh
+news-0190-station-miner.webm	station_fleet_sandbox	3.1	171421	fresh
+news-0190-hail.webm	encounter_sandbox	7.3	163851	fresh
+news-0190-tab-tour.webm	ships_stations_sandbox	16.5	271450	fresh
+news-0190-sos-rescue.webm	sos_rescue_sandbox	7.9	165835	fresh
+news-0190-pdc-carve.webm	carve_asteroids	7.0	440715	fresh

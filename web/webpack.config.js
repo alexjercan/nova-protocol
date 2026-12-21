@@ -120,9 +120,9 @@ const NEWS_POSTS = [
     {
         slug: "0.19.0",
         version: "v0.19.0",
-        draft: true,
+        date: "2026-12-22",
         description:
-            "Nova Protocol v0.19.0 (draft): ore refined into plate on board, a research tree of your own, stations you buy or claim and run with slots and workers, encounters and repairs on long flights, and the .nova content language.",
+            "Nova Protocol v0.19.0: ore refined into plate on board, a research tree of your own, stations you buy or claim and run with slots and workers, encounters and repairs on long flights, and the .nova content language.",
     },
     {
         slug: "0.18.0",

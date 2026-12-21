@@ -41,12 +41,7 @@
                          with a YouTube devlog use the video's thumbnail; the
                          rest carry a captured or generated release image. -->
                     <ul class="post-grid">
-                        <!-- A draft card renders only in a build with draft
-                             news on (NEWS_POSTS in webpack.config.js). At
-                             publication drop the wrapper and the badge, and
-                             put the date in the meta line. -->
-                        <% if (htmlWebpackPlugin.options.newsDrafts) { %>
-                        <li class="post-card post-card--draft">
+                        <li class="post-card">
                             <a
                                 class="post-card__link"
                                 href="<%= htmlWebpackPlugin.options.basePath %>news/0.19.0/"
@@ -55,13 +50,12 @@
                                     <img
                                         class="post-card__thumb"
                                         src="<%= htmlWebpackPlugin.options.basePath %>assets/thumb-news-0.19.0.png"
-                                        alt="A bought station between two rocks, the player's ship docked at its port."
+                                        alt="The whole station among the rocks, with the player's ship docked at its port."
                                     />
                                 </div>
                                 <div class="post-card__body">
-                                    <span class="post-card__badge">Draft</span>
                                     <span class="post-card__meta"
-                                        >DRAFT // v0.19.0</span
+                                        >2026-12-22 // v0.19.0</span
                                     >
                                     <h2 class="post-card__title">
                                         v0.19.0 - Yours to build
@@ -74,7 +68,6 @@
                                 </div>
                             </a>
                         </li>
-                        <% } %>
                         <li class="post-card">
                             <a
                                 class="post-card__link"

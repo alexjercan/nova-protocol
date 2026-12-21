@@ -24,7 +24,10 @@ const plant = (name, from, to) => {
     const file = path.join(fixture, name);
     const text = fs.readFileSync(file, "utf8");
     assert.equal(text.split(from).length, 2, `${name}: one ${from}`);
-    fs.writeFileSync(file, text.replace(from, () => to));
+    fs.writeFileSync(
+        file,
+        text.replace(from, () => to)
+    );
 };
 const siteBuild = (...extra) =>
     execFileSync(
@@ -103,13 +106,14 @@ try {
     );
     plant(
         "src/news.html",
-        "<% if (htmlWebpackPlugin.options.newsDrafts) { %>",
-        `<% if (htmlWebpackPlugin.options.newsDrafts) { %><li><a href="news/9.9.9/">${CANARY}</a></li>`
+        '<ul class="post-grid">',
+        `<ul class="post-grid">
+        <% if (htmlWebpackPlugin.options.newsDrafts) { %>
+        <li><a href="<%= htmlWebpackPlugin.options.basePath %>news/9.9.9/">${CANARY}</a></li>
+        <% } %>`
     );
     const config = require(path.join(fixture, "webpack.config.js"));
-    const drafts = config.NEWS_POSTS.filter((p) => p.draft).map(
-        (p) => p.slug
-    );
+    const drafts = config.NEWS_POSTS.filter((p) => p.draft).map((p) => p.slug);
     assert.ok(drafts.includes("9.9.9"), "the canary is a draft");
 
     siteBuild();

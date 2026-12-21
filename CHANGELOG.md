@@ -15,13 +15,14 @@ does NOT get an entry. Another page that states a different rule is wrong.
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-22
+
 ### Gameplay & Flight
 
 - Hull pane repairs are now timed jobs: one hull plate every 4 s of game time, spent as it is fitted. Jobs on several sections run side by side; Tab and pause hold them; Cancel keeps fitted plates.
 - A ship with no drive, computer or free port can call SOS from the Hull pane. After 20 s of game time the nearest station that admits you bills 200 cr plus parts, rebuilds them and docks you.
 - A saved Open World now keeps running repair jobs, pending rebuilds, an SOS call, the craft queue and running repair kits, and a Load resumes them.
-- **(breaking)** Open World saves keep exact Hull section codes, including on inactive hulls. Earlier v0.19.0 development saves lack this field and do not load.
-- **(breaking)** Open World saves keep child collider poses and query bounds for the first tick after Load. Development saves without this checkpoint are refused.
+- Load keeps exact Hull section codes, even on inactive hulls, and restores child collider poses and query bounds on the first tick.
 - Docked, Rebuild short of parts a craft here makes starts a job: it queues the missing parts and rebuilds once docked with the parts and price. Cancel drops crafts no other job needs.
 - **(breaking)** Open World saves use schema `v1`, apart from the game version; other tags, v0.18.0 included, are refused. Changed content or mods load unless a saved id or asset file is missing.
 - Crafting: Craft queues steps on the game clock, no cap, one per recipe, missing inputs crafted first. Ship steps run in flight; Station steps wait for a docked living station. Cancel refunds items.
@@ -112,8 +113,8 @@ does NOT get an entry. Another page that states a different rule is wrong.
 
 ### Scenarios & Objectives
 
-- **(breaking)** Load keeps active and waiting comms cards without replaying expired cards or cues for cards already shown. Saves without a comms checkpoint are refused.
-- **(breaking)** A save names spent `once` handlers and paid goal steps by id, so new or reordered ones keep progress. Load refuses an id the content lacks; older saves are refused.
+- Load keeps active and waiting comms cards without replaying expired cards or cues for cards already shown.
+- A save names spent `once` handlers and paid goal steps by id, so new or reordered ones keep progress. Load refuses an id the content lacks.
 - Basic Training now ends by pointing you at New Game for your first posting. Before, it pointed at the Scenarios board.
 - A new world's Take a job chip now shows the interface key beside it and leaves on your first interface open, also after a Load. Before, it stayed until your first accepted job.
 - New `OnInterfaceOpened` scenario event fires when the player opens the interface from flight. An `ObjectiveChipHold` chip now shows the interface key in place of its diamond.
@@ -3931,7 +3932,8 @@ does NOT get an entry. Another page that states a different rule is wrong.
 
 - Editor and simulation scenes.
 
-[unreleased]: https://github.com/alexjercan/nova-protocol/compare/v0.18.0...HEAD
+[unreleased]: https://github.com/alexjercan/nova-protocol/compare/v0.19.0...HEAD
+[0.19.0]: https://github.com/alexjercan/nova-protocol/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/alexjercan/nova-protocol/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/alexjercan/nova-protocol/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/alexjercan/nova-protocol/compare/v0.15.0...v0.16.0
