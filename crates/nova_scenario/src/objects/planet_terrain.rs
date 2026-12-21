@@ -1,4 +1,4 @@
-//! Seeded landforms and face paint for the six shipped planet types.
+//! Seeded landforms and face paint for the six planet types with ground.
 
 use bevy::{asset::RenderAssetUsages, mesh::PrimitiveTopology, prelude::*};
 use noise::{NoiseFn, Perlin};
@@ -52,6 +52,7 @@ impl Terrain<'_> {
             | PlanetType::DustWorld
             | PlanetType::IceWorld
             | PlanetType::Greenhouse => None,
+            PlanetType::GasGiant => unreachable!("a gas giant draws clouds, not terrain"),
         };
         let liquid = level.filter(|level| *level > 0.0);
         let seed = surface.shape_seed ^ 0x51a7_e0f1;
@@ -181,6 +182,7 @@ impl Terrain<'_> {
                 lerp(sand, terrace(0.56 + 0.42 * biome, 7.0, 0.72), mesa)
             }
             PlanetType::Greenhouse => biome,
+            PlanetType::GasGiant => unreachable!("a gas giant draws clouds, not terrain"),
         }
     }
 
@@ -399,6 +401,7 @@ impl Terrain<'_> {
                 }
             }
             PlanetType::Greenhouse => {}
+            PlanetType::GasGiant => unreachable!("a gas giant draws clouds, not terrain"),
         }
         if matches!(
             self.surface.planet_type,

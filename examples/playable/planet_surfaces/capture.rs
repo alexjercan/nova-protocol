@@ -64,7 +64,7 @@ fn script() -> Script {
             ("orbit", orbit),
             ("near", near),
         ] {
-            for candidate in variants(spec) {
+            for candidate in [false, true] {
                 script = frame(
                     script,
                     move |world: &mut World| {
@@ -181,7 +181,7 @@ fn script() -> Script {
         .until(elapsed(0.2))
         .add();
     for (index, spec) in BODIES.iter().enumerate() {
-        for candidate in variants(spec) {
+        for candidate in [false, true] {
             script = frame(
                 script,
                 move |world: &mut World| {
@@ -309,13 +309,6 @@ fn frame(
         .add()
 }
 
-fn variants(spec: &BodySpec) -> impl Iterator<Item = bool> {
-    let matched = spec.body.has_comparison();
-    [false, true]
-        .into_iter()
-        .filter(move |&candidate| candidate || matched)
-}
-
 fn shot_name(spec: &BodySpec, range: &str, which: &str) -> &'static str {
     Box::leak(format!("{}-{range}-{which}.png", spec.id).into_boxed_str())
 }
@@ -336,20 +329,6 @@ fn set(world: &mut World, change: impl FnOnce(&mut Toggles)) {
     apply_toggles(world, after);
     if before != after && world.contains_resource::<AssetBaseline>() {
         check_in_place(world);
-        let gas = world
-            .resource::<Worlds>()
-            .entries
-            .iter()
-            .find(|entry| entry.spec.body == BodyType::Gas)
-            .expect("gas fixture spawned");
-        assert_eq!(
-            world.get::<Visibility>(gas.current),
-            Some(&Visibility::Hidden)
-        );
-        assert_eq!(
-            world.get::<Visibility>(gas.candidate),
-            Some(&Visibility::Inherited)
-        );
     }
 }
 

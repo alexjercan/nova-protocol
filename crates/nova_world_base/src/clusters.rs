@@ -208,6 +208,10 @@ const ROCK_RADIUS_SKEW: i32 = 3;
 /// small enough that a 32 km cell is still a place you fly across.
 const PLANETOID_RADIUS: (Meters, Meters) = (Meters(500.0), Meters(1_600.0));
 
+/// The part of [`PLANETOID_RADIUS`] a gas giant is drawn from: the top, so it
+/// is the big world of its cluster.
+const GAS_GIANT_RADIUS: (Meters, Meters) = (Meters(1_200.0), PLANETOID_RADIUS.1);
+
 /// How far a planetoid's sphere of influence reaches, in multiples of its
 /// outer body radius, under the default [`GravitySettings`].
 ///
@@ -1316,8 +1320,8 @@ pub(crate) fn pick<T: Copy>(choices: &[(T, f32)], draw: f32) -> T {
 }
 
 /// A planetoid's type: dry dense space makes barren and molten worlds,
-/// volatile space ice worlds, and volatiles with material or with traffic the
-/// hazy and living ones.
+/// volatile space ice worlds, volatiles with material or with traffic the hazy
+/// and living ones, and volatiles clear of traffic gas giants.
 fn planet_type(environment: Environment, draw: f32) -> PlanetType {
     let Environment {
         material_density: m,
@@ -1332,6 +1336,7 @@ fn planet_type(environment: Environment, draw: f32) -> PlanetType {
             (PlanetType::Volcanic, 0.05 + 0.5 * m * (1.0 - v)),
             (PlanetType::Greenhouse, 0.05 + 0.5 * v * m),
             (PlanetType::Temperate, 0.05 + 0.4 * v * h),
+            (PlanetType::GasGiant, 0.05 + 0.4 * v * (1.0 - h)),
         ],
         draw,
     )
@@ -1443,8 +1448,13 @@ pub(crate) fn cluster_at(
     // every face for each world to sit wholly inside the anchor's cell.
     let configs: Vec<PlanetConfig> = (0..worlds)
         .map(|_| {
-            let radius = across(PLANETOID_RADIUS, stream.unit());
+            let size = stream.unit();
             let planet_type = planet_type(environment, stream.unit());
+            let band = match planet_type {
+                PlanetType::GasGiant => GAS_GIANT_RADIUS,
+                _ => PLANETOID_RADIUS,
+            };
+            let radius = across(band, size);
             let seed = stream.next_u32();
             let body_radius = radius * (1.0 + planet_type.relief());
             PlanetConfig::new(planet_type, radius, seed, planetoid_mass(body_radius))
@@ -3526,6 +3536,30 @@ mod tests {
                 stem.chars().next().is_some_and(char::is_uppercase),
                 "{id}: {name}"
             );
+        }
+    }
+
+    /// The generator draws every planet type, and a gas giant only at the top
+    /// of the size band.
+    #[test]
+    fn the_generator_draws_every_planet_type_and_only_large_gas_giants() {
+        let mut drawn = std::collections::HashSet::new();
+        for cluster in scanned_clusters() {
+            for parent in &cluster.parents {
+                let ClusterBody::Planetoid(config) = &parent.body else {
+                    panic!(
+                        "{}: a parent must be a planetoid",
+                        Cluster::slug(cluster.node)
+                    );
+                };
+                drawn.insert(config.planet_type);
+                if config.planet_type == PlanetType::GasGiant {
+                    assert!(config.radius >= GAS_GIANT_RADIUS.0, "{:?}", config.radius);
+                }
+            }
+        }
+        for planet_type in PlanetType::ALL {
+            assert!(drawn.contains(&planet_type), "no {}", planet_type.name());
         }
     }
 

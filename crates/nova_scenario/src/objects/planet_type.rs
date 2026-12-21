@@ -25,8 +25,8 @@ pub mod prelude {
 
 /// How many bands one planet's shading may carry.
 ///
-/// Six is the busiest palette: ocean, shore, plain, forest, upland and cap.
-pub const PLANET_BAND_LIMIT: usize = 6;
+/// Seven is the busiest palette: the belts of a gas giant, pole to pole.
+pub const PLANET_BAND_LIMIT: usize = 7;
 
 /// One authored surface look: what it is called, what colour it is, how rough
 /// it is, and how much it glows.
@@ -150,20 +150,24 @@ pub enum PlanetType {
     Volcanic,
     /// Choked in haze: sulphur creams, low contrast, relief crushed flat.
     Greenhouse,
-    /// The Earth-like one, kept to a single entry in six: ocean, shore,
-    /// vegetation, upland, ice cap.
+    /// The Earth-like one, kept to a single entry: ocean, shore, vegetation,
+    /// upland, ice cap.
     Temperate,
+    /// Cloud tops and no ground: tilted belts and storms on a flattened
+    /// sphere. A palette floor is a place between the poles, not a height.
+    GasGiant,
 }
 
 impl PlanetType {
     /// Every type, in the order the example's keys walk them.
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::BarrenRock,
         Self::DustWorld,
         Self::IceWorld,
         Self::Volcanic,
         Self::Greenhouse,
         Self::Temperate,
+        Self::GasGiant,
     ];
 
     /// The type's name, for a readout or a label.
@@ -175,6 +179,7 @@ impl PlanetType {
             Self::Volcanic => "volcanic",
             Self::Greenhouse => "greenhouse",
             Self::Temperate => "temperate",
+            Self::GasGiant => "gas giant",
         }
     }
 
@@ -187,6 +192,7 @@ impl PlanetType {
             Self::Volcanic => VOLCANIC_SLOTS,
             Self::Greenhouse => GREENHOUSE_SLOTS,
             Self::Temperate => TEMPERATE_SLOTS,
+            Self::GasGiant => GAS_GIANT_SLOTS,
         }
     }
 
@@ -206,6 +212,8 @@ impl PlanetType {
             // The haze is the point: a greenhouse has weather, not terrain.
             Self::Greenhouse => 0.020,
             Self::Temperate => 0.050,
+            // How far the spin flattens the cloud tops.
+            Self::GasGiant => 0.020,
         }
     }
 
@@ -223,7 +231,11 @@ impl PlanetType {
         match self {
             Self::IceWorld => Some(0.30),
             Self::Temperate => Some(0.42),
-            Self::BarrenRock | Self::DustWorld | Self::Volcanic | Self::Greenhouse => None,
+            Self::BarrenRock
+            | Self::DustWorld
+            | Self::Volcanic
+            | Self::Greenhouse
+            | Self::GasGiant => None,
         }
     }
 
@@ -236,6 +248,8 @@ impl PlanetType {
             Self::Volcanic => (0.12, 8.0),
             Self::Greenhouse => (0.14, 3.0),
             Self::Temperate => (0.08, 6.0),
+            // The cloud belts bend by their own flow, not by this warp.
+            Self::GasGiant => (0.0, 1.0),
         };
         PlanetDetail {
             warp,
@@ -293,7 +307,8 @@ pub struct PlanetConfig {
     /// Override the type's sea level, as a fraction of the height range.
     /// `Some(0.0)` drains the sea. A positive value floors the terrain, or
     /// sets the water or lava level on a temperate or volcanic world.
-    /// `None` takes the type's own visual treatment.
+    /// `None` takes the type's own visual treatment. A gas giant has no ground
+    /// to flood, so [`Self::validate`] refuses any level on one.
     #[cfg_attr(
         feature = "serde",
         serde(default, skip_serializing_if = "Option::is_none")
@@ -364,8 +379,8 @@ impl PlanetConfig {
     ///
     /// The first field at fault: a radius or mass that is not positive and
     /// finite; a relief that is not positive, finite and smaller than the
-    /// radius; a sea level outside 0 to 1; a lock signature that is not
-    /// positive and finite.
+    /// radius; a sea level outside 0 to 1, or any on a gas giant; a lock
+    /// signature that is not positive and finite.
     pub fn validate(&self) -> Result<(), PlanetConfigFault> {
         let fault = |field, value| Err(PlanetConfigFault { field, value });
         let radius = self.radius.get();
@@ -383,6 +398,9 @@ impl PlanetConfig {
         if let Some(sea_level) = self.sea_level {
             if !(0.0..=1.0).contains(&sea_level) {
                 return fault("sea_level", sea_level.to_string());
+            }
+            if self.planet_type == PlanetType::GasGiant {
+                return fault("sea_level", format!("{sea_level} on a gas giant"));
             }
         }
         if !self.mass.is_finite() || self.mass <= 0.0 {
@@ -774,6 +792,60 @@ const TEMPERATE_SLOTS: &[BiomeSlot] = &[
     ),
 ];
 
+/// Belts from the south pole to the north, one cool mauve and cream family.
+/// Each belt draws from two tones that sit beside every tone of its neighbours.
+const GAS_GIANT_SLOTS: &[BiomeSlot] = &[
+    BiomeSlot::band(
+        0.0,
+        &[
+            Biome::rock("south haze", Color::srgb(0.64, 0.61, 0.66), 0.90),
+            Biome::rock("dusk haze", Color::srgb(0.60, 0.55, 0.60), 0.90),
+        ],
+    ),
+    BiomeSlot::band(
+        0.239,
+        &[
+            Biome::rock("violet belt", Color::srgb(0.45, 0.40, 0.51), 0.90),
+            Biome::rock("umber belt", Color::srgb(0.52, 0.40, 0.40), 0.90),
+        ],
+    ),
+    BiomeSlot::band(
+        0.338,
+        &[
+            Biome::rock("rose zone", Color::srgb(0.80, 0.71, 0.71), 0.90),
+            Biome::rock("sand zone", Color::srgb(0.81, 0.73, 0.62), 0.90),
+        ],
+    ),
+    BiomeSlot::band(
+        0.408,
+        &[
+            Biome::rock("cream zone", Color::srgb(0.91, 0.84, 0.75), 0.90),
+            Biome::rock("ivory zone", Color::srgb(0.90, 0.87, 0.80), 0.90),
+        ],
+    ),
+    BiomeSlot::band(
+        0.476,
+        &[
+            Biome::rock("mauve belt", Color::srgb(0.64, 0.54, 0.67), 0.90),
+            Biome::rock("copper belt", Color::srgb(0.69, 0.51, 0.43), 0.90),
+        ],
+    ),
+    BiomeSlot::band(
+        0.589,
+        &[
+            Biome::rock("pale zone", Color::srgb(0.76, 0.67, 0.73), 0.90),
+            Biome::rock("dun zone", Color::srgb(0.77, 0.69, 0.62), 0.90),
+        ],
+    ),
+    BiomeSlot::band(
+        0.713,
+        &[
+            Biome::rock("north haze", Color::srgb(0.55, 0.51, 0.61), 0.90),
+            Biome::rock("slate haze", Color::srgb(0.50, 0.53, 0.60), 0.90),
+        ],
+    ),
+];
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -920,6 +992,21 @@ mod tests {
 
         let defaulted = PlanetConfig::new(PlanetType::DustWorld, Meters(800.0), 0, 1_000.0);
         assert!((defaulted.relief_fraction() - PlanetType::DustWorld.relief()).abs() < 1e-6);
+    }
+
+    /// A gas giant has no ground, so a sea level on one is refused, not ignored.
+    #[test]
+    fn a_gas_giant_refuses_a_sea_level() {
+        let giant = PlanetConfig::new(PlanetType::GasGiant, Meters(1_400.0), 7, 1_000.0);
+        assert!(giant.validate().is_ok());
+        for level in [0.0, 0.4] {
+            let flooded = PlanetConfig {
+                sea_level: Some(level),
+                ..giant.clone()
+            };
+            let fault = flooded.validate().expect_err("a gas giant has no sea");
+            assert_eq!(fault.field, "sea_level");
+        }
     }
 
     /// A planet that does not say what it is, or says something the build

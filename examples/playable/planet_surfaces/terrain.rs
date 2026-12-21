@@ -79,7 +79,7 @@ pub enum BodyType {
 }
 
 impl BodyType {
-    /// The scenario planet supplies flight and targeting. Gas only uses a proxy.
+    /// The game's type for this world: the comparison, flight and targeting.
     pub fn fixture_type(self) -> PlanetType {
         match self {
             Self::Ocean => PlanetType::Temperate,
@@ -87,12 +87,8 @@ impl BodyType {
             Self::Barren => PlanetType::BarrenRock,
             Self::Ice => PlanetType::IceWorld,
             Self::Arid => PlanetType::DustWorld,
-            Self::Gas => PlanetType::Greenhouse,
+            Self::Gas => PlanetType::GasGiant,
         }
-    }
-
-    pub fn has_comparison(self) -> bool {
-        !matches!(self, Self::Gas)
     }
 
     pub fn label(self) -> &'static str {
@@ -102,7 +98,7 @@ impl BodyType {
             Self::Barren => "BARREN ROCK",
             Self::Ice => "ICE (ice world)",
             Self::Arid => "ARID (dust world)",
-            Self::Gas => "GAS GIANT (example scale)",
+            Self::Gas => "GAS GIANT",
         }
     }
 
@@ -1181,16 +1177,12 @@ pub fn audit(recipes: &[(Recipe, u32)]) {
                 s.digest
             );
         }
-        if recipe.body.has_comparison() {
-            println!(
-                "  bands {}; repeat digest identical",
-                Field::new(recipe, Options { craters: true })
-                    .surface()
-                    .summary()
-            );
-        } else {
-            println!("  no current equivalent; flight proxy only; repeat digest identical");
-        }
+        println!(
+            "  bands {}; repeat digest identical",
+            Field::new(recipe, Options { craters: true })
+                .surface()
+                .summary()
+        );
     }
 }
 
@@ -1212,11 +1204,7 @@ pub fn measure(recipes: &[(Recipe, u32)]) {
     for &(recipe, _) in recipes {
         let config = recipe.config(1.0);
         let subdivisions = planet_subdivisions(config.body_radius());
-        let reference = if recipe.body.has_comparison() {
-            recipe.body.fixture_type().name()
-        } else {
-            "Greenhouse size-matched proxy, cost only; no visual equivalent"
-        };
+        let reference = recipe.body.fixture_type().name();
         let (mut current, mut candidate) = (Vec::new(), Vec::new());
         let mut current_vertices = 0;
         let mut stats = Stats::default();

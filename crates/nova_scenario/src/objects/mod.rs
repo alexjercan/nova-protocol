@@ -36,6 +36,7 @@ pub mod parked_hulls;
 /// gravity well it becomes, and the plugin that draws it.
 pub mod planet;
 /// The shared seeded planet visual and its render pipeline.
+mod planet_gas;
 pub mod planet_surface;
 mod planet_terrain;
 /// What KIND of world a planetoid is: the authored types, the biomes each may

@@ -10,7 +10,7 @@ use crate::terrain::{icosphere, Built, Digest, Recipe, Stats};
 
 const SEGMENTS: u32 = 72;
 // Deliberately subtle flattening: the whole cloud deck fits inside the
-// Greenhouse flight proxy's relief band. This is not a physical giant radius.
+// game type's relief band. This is not a physical giant radius.
 const EQUATOR: f32 = 1.016;
 const POLE: f32 = 0.982;
 

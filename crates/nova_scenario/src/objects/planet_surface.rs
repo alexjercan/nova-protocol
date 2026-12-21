@@ -14,7 +14,7 @@ use bevy::{
 use noise::{Fbm, MultiFractal, NoiseFn, Perlin, RidgedMulti};
 use nova_events::units::prelude::*;
 
-use super::{planet_terrain::Terrain, planet_type::prelude::*};
+use super::{planet_gas::Clouds, planet_terrain::Terrain, planet_type::prelude::*};
 
 /// Planet visuals and their render asset types.
 pub mod prelude {
@@ -197,7 +197,8 @@ impl PlanetAtmosphereMaterial {
 /// The deterministic planet draw, prepared without access to the world or assets.
 #[derive(Clone, Debug)]
 pub struct PlanetVisual {
-    /// The opaque terrain and liquid facets, in mean-radius units.
+    /// The opaque terrain and liquid facets, or a gas giant's cloud tops, in
+    /// mean-radius units.
     pub mesh: Mesh,
     /// The shared opaque material for the facets.
     pub material: PlanetSurfaceMaterial,
@@ -210,7 +211,11 @@ impl PlanetVisual {
     /// Build the same seeded surface at the density requested by the caller.
     pub fn build(config: &PlanetConfig, subdivisions: u32) -> Self {
         let surface = PlanetSurface::generate(config);
-        let mesh = Terrain::mesh(config, &surface, subdivisions);
+        let mesh = if config.planet_type == PlanetType::GasGiant {
+            Clouds::new(&surface).mesh(subdivisions)
+        } else {
+            Terrain::mesh(config, &surface, subdivisions)
+        };
         let wavelength = if config.planet_type == PlanetType::Volcanic {
             40.0
         } else {
@@ -285,24 +290,31 @@ mod tests {
 
     #[test]
     fn the_same_config_meshes_the_same_planet() {
-        let config = PlanetConfig::new(PlanetType::IceWorld, Meters(800.0), 31, 1_000.0);
-        let once = PlanetVisual::build(&config, 24);
-        let again = PlanetVisual::build(&config, 24);
-        for attribute in [
-            Mesh::ATTRIBUTE_POSITION,
-            Mesh::ATTRIBUTE_NORMAL,
-            Mesh::ATTRIBUTE_COLOR,
-        ] {
-            assert_eq!(
-                once.mesh.attribute(attribute),
-                again.mesh.attribute(attribute)
-            );
+        for planet_type in [PlanetType::IceWorld, PlanetType::GasGiant] {
+            let config = PlanetConfig::new(planet_type, Meters(800.0), 31, 1_000.0);
+            let once = PlanetVisual::build(&config, 24);
+            let again = PlanetVisual::build(&config, 24);
+            for attribute in [
+                Mesh::ATTRIBUTE_POSITION,
+                Mesh::ATTRIBUTE_NORMAL,
+                Mesh::ATTRIBUTE_COLOR,
+            ] {
+                assert_eq!(
+                    once.mesh.attribute(attribute),
+                    again.mesh.attribute(attribute),
+                    "{planet_type:?}"
+                );
+            }
         }
     }
 
     #[test]
     fn a_sea_flattens_to_one_radius() {
-        for planet_type in PlanetType::ALL {
+        // `PlanetConfig::validate` refuses a sea on a gas giant.
+        for planet_type in PlanetType::ALL
+            .into_iter()
+            .filter(|planet_type| *planet_type != PlanetType::GasGiant)
+        {
             for level in [0.55, 1.0] {
                 let config = PlanetConfig {
                     relief: Some(Meters(42.0)),
@@ -332,7 +344,7 @@ mod tests {
         for planet_type in PlanetType::ALL {
             let config = PlanetConfig {
                 relief: Some(Meters(14.0)),
-                sea_level: Some(0.0),
+                sea_level: (planet_type != PlanetType::GasGiant).then_some(0.0),
                 ..PlanetConfig::new(planet_type, Meters(800.0), 7, 1_000.0)
             };
             let visual = PlanetVisual::build(&config, 24);

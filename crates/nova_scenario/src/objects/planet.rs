@@ -128,7 +128,8 @@ pub fn planet_scenario_object_prepared(entity: &mut EntityCommands, prepared: Pr
         EntityTypeName::new(PLANET_TYPE_NAME),
         PlanetRadius(radius),
         PlanetMass(config.mass),
-        // A planet is stone, so a round into it sounds like stone. Nothing
+        // A planet is stone, so a round into it sounds like stone. A gas
+        // giant's cloud tops take the same sphere and the same sound. Nothing
         // here is authorable: the engine knows two substances, and a world is
         // the second one.
         ImpactSurface::Rock,

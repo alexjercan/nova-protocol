@@ -341,7 +341,8 @@ does NOT get an entry. Another page that states a different rule is wrong.
 ### Audio & Visuals
 
 - Stock asteroids are drawn faceted, with seeded kind paint. The plain kind and custom textures still use their images. Rock shape, collision, mass, ore and carving are unchanged.
-- All six planet types use faceted surfaces, with distinct craters, ice, dust, lava, seas, or haze. Collision and gravity are unchanged.
+- The six planet types with ground use faceted surfaces, with distinct craters, ice, dust, lava, seas, or haze. Collision and gravity are unchanged.
+- Gas giants are a new planet type, `gas_giant`: belted cloud tops with storms. New worlds place them among their largest planets.
 - Asteroid damage draws craters with fresh colour and a scorch rim where it carved, and throws chips in the rock's colour. Hits carve the rock exactly as before.
 - Background music: 10 songs play by situation (menu, cruise, enemies near, combat, docked) with fades and gaps. Pause ducks it. A Load plays on the saved song from its place.
 - Settings gain a Music slider, and `volume music` sets it. A v0.17 settings file loads its `music_volume` into the slider again.

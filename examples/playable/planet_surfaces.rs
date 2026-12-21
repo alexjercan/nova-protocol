@@ -1,11 +1,10 @@
 //! Fly the interceptor past six Chunky Facet planet candidates.
 //!
-//! Five prototype worlds compare against the production version in place.
+//! Each prototype world compares against the production version in place.
 //! The report records the original comparison, before the production port.
 //! Seed, radius, light, ship and camera match. The visual-only meshes share the
 //! scenario planet's gravity well, sphere collider, lock signature and radar.
-//! Gas has no current visual equivalent and never switches to the hidden
-//! Greenhouse fixture used for flight, collision and targeting. Design and evidence:
+//! Design and evidence:
 //! `tasks/20261215-154624/planet-surface-prototype.html`.
 //!
 //! - Port: an ocean world (temperate, 900 m, seed 7, the menu world's
@@ -436,7 +435,7 @@ fn attach_candidates(
     let mut entries: Vec<Entry> = Vec::new();
     for ((spec, root, current), assets) in found.into_iter().zip(pending.0.drain(..)) {
         let radius = spec.radius.to_engine();
-        let shown = visibility(toggles.candidate || !spec.body.has_comparison());
+        let shown = visibility(toggles.candidate);
         let candidate = commands
             .spawn((
                 Name::new(format!("Candidate visual {}", spec.id)),
@@ -475,7 +474,7 @@ fn attach_candidates(
         });
         commands
             .entity(current)
-            .insert(visibility(!toggles.candidate && spec.body.has_comparison()));
+            .insert(visibility(!toggles.candidate));
         entries.push(Entry {
             spec,
             root,
@@ -571,9 +570,8 @@ pub fn apply_toggles(world: &mut World, toggles: Toggles) {
     let mut writes: Vec<(Entity, Visibility)> = Vec::with_capacity(worlds.entries.len() * 4);
     let mut meshes: Vec<(Entity, Handle<Mesh>)> = Vec::new();
     for entry in &worlds.entries {
-        let matched = entry.spec.body.has_comparison();
-        writes.push((entry.current, visibility(!toggles.candidate && matched)));
-        writes.push((entry.candidate, visibility(toggles.candidate || !matched)));
+        writes.push((entry.current, visibility(!toggles.candidate)));
+        writes.push((entry.candidate, visibility(toggles.candidate)));
         if let Some(liquid) = entry.liquid {
             writes.push((liquid, visibility(toggles.candidate && toggles.liquids)));
         }
@@ -621,8 +619,8 @@ pub fn apply_toggles(world: &mut World, toggles: Toggles) {
     }
 }
 
-/// Rebuild candidates and matched current surfaces into the same handles.
-/// The gas proxy and all flight properties stay at their startup values.
+/// Rebuild candidates and current surfaces into the same handles. All flight
+/// properties stay at their startup values.
 pub fn reseed(world: &mut World, alternate: bool) {
     let Some(worlds) = world.remove_resource::<Worlds>() else {
         return;
@@ -630,9 +628,7 @@ pub fn reseed(world: &mut World, alternate: bool) {
     let mut worlds = worlds;
     for entry in &mut worlds.entries {
         let spec = entry.spec;
-        if spec.body.has_comparison() {
-            reseed_current(world, entry.current, spec.config(alternate));
-        }
+        reseed_current(world, entry.current, spec.config(alternate));
 
         let recipe = spec.recipe(alternate);
         let built = Field::new(recipe, Options { craters: true }).build();
@@ -741,9 +737,7 @@ fn show_panel(
         "Select + jump to standoff   Radar lock + O: orbit".to_string(),
         format!(
             "T {}   Y air {}   U craters {}   I liquids {}   M seed {}   P motion {}",
-            if !spec.body.has_comparison() {
-                "NO MATCH"
-            } else if toggles.candidate {
+            if toggles.candidate {
                 "CANDIDATE"
             } else {
                 "CURRENT GAME"
@@ -767,22 +761,14 @@ fn show_panel(
             spec.recipe(toggles.alternate).seed,
             r
         ));
-        let boundary = if spec.body.has_comparison() {
-            "collider"
-        } else {
-            "proxy"
-        };
         lines.push(format!(
-            "view  {:.0} m over the {boundary}  ({:.0} m from centre)",
+            "view  {:.0} m over the collider  ({:.0} m from centre)",
             distance - s.collider * r,
             distance
         ));
-        if !spec.body.has_comparison() {
+        if spec.body == BodyType::Gas {
             lines.push("Cloud tops only. No solid surface or landing.".to_string());
-            lines.push(format!(
-                "Example flight/scale proxy: sphere at {:.0} m",
-                s.collider * r
-            ));
+            lines.push(format!("collider: sphere at {:.0} m", s.collider * r));
         } else {
             lines.push(format!(
                 "candidate  {} faces  facet {:.1} m  surface {:+.0}..{:+.0} m  collider {:+.0} m",

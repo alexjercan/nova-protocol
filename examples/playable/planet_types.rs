@@ -1,4 +1,4 @@
-//! planet_types: the planetoid-look lineup - six seeded planet TYPES over a row
+//! planet_types: the planetoid-look lineup - seven seeded planet TYPES over a row
 //! of one type at four seeds, a focus planet the keys re-draw, and today's
 //! planetoid standing beside them at the same framing for contrast.
 //!
@@ -40,7 +40,7 @@ struct Cli;
 const ROW_RADIUS: Meters = Meters(200.0);
 
 /// Gap between lineup planets, centre to centre.
-const ROW_SPACING: f32 = 700.0;
+const ROW_SPACING: f32 = 600.0;
 
 /// Height of the type row: one planet per [`PlanetType`], all at one seed, so
 /// the row varies by TYPE only.
@@ -399,10 +399,11 @@ fn redraw_focus(
 
 /// The focus draws the walk shoots, as roster indices.
 #[cfg(feature = "debug")]
-const FOCUS_SHOTS: [(usize, &str); 3] = [
+const FOCUS_SHOTS: [(usize, &str); 4] = [
     (1, "planet-types-focus-dust.png"),
     (3, "planet-types-focus-volcanic.png"),
     (5, "planet-types-focus-temperate.png"),
+    (6, "planet-types-focus-gas-giant.png"),
 ];
 
 /// The roster index the backdrop-framed and close shots are taken on.
