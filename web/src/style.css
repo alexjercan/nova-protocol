@@ -564,6 +564,22 @@ main {
     justify-content: flex-start;
     flex-wrap: wrap;
 }
+@media (max-width: 900px) {
+    /* Below the desktop layout a full-height cover crop keeps about 330
+       (phone) to 530 (tablet) source px, so the hero duel loses either its
+       ship or its hit. A top band shows the whole frame from 640 px and
+       about 720 source px at 360 px, with both above the title. */
+    .hero__media {
+        bottom: auto;
+        height: max(360px, 56.25vw);
+        -webkit-mask-image: linear-gradient(to bottom, #000 70%, transparent);
+        mask-image: linear-gradient(to bottom, #000 70%, transparent);
+    }
+    .hero__media > .figure__img,
+    .hero__fallback {
+        object-position: 86% top;
+    }
+}
 @media (max-width: 680px) {
     .hero__veil {
         background: linear-gradient(
@@ -572,10 +588,6 @@ main {
             rgba(1, 8, 5, 0.8) 54%,
             rgba(1, 8, 5, 0.3) 100%
         );
-    }
-    .hero__media > .figure__img,
-    .hero__fallback {
-        object-position: 68% center;
     }
     .hero__content {
         align-self: flex-end;

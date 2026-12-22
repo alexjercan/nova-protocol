@@ -2555,9 +2555,10 @@ const STRIKE_HIT_RANGE: Meters = Meters(300.0);
 /// contact in the middle of frame and every round that crosses between them on
 /// a line into the shot.
 ///
-/// What it costs is arrival time: 1.5 km is about four seconds of torpedo
-/// flight, so a salvo cued at the top of the recording lands during
-/// [`STRIKE_AFTERMATH_SECS`] rather than between the beats.
+/// What it costs is arrival time: a torpedo drifts out of the tube for about
+/// two seconds before its drive carries it clear, and 1.5 km is about four
+/// more. The 2v2 salvo lands during [`STRIKE_AFTERMATH_SECS`]; the hero waits
+/// on its hit ([`HERO_WINDOW_SECS`]).
 #[cfg(feature = "debug")]
 const STRIKE_STAGE_RANGE: f32 = 150.0;
 /// The range the recording is staged at, engine world units: the walk parks the
@@ -2623,8 +2624,13 @@ const STRIKE_ALIGN_ORDER: &str = "arena_strike_align";
 struct Strike {
     /// The framed hull, once the walk has picked it.
     subject: Option<Entity>,
-    /// Warheads that have fuzed within [`STRIKE_HIT_RANGE`] of it.
+    /// Warheads that have fuzed within [`STRIKE_HIT_RANGE`] of it. The 2v2
+    /// walk's beats read this.
     hits: u32,
+    /// Warheads that have fuzed within [`STRIKE_HIT_RANGE`] of a hull hostile
+    /// to it - the enemy its salvo was thrown at. The hero walk's beats read
+    /// this (see [`hero_strike_beats`]).
+    enemy_hits: u32,
     /// Lances that have actually FIRED - the shell leaving, not the trigger
     /// pull, so a gun whose charge was dumped does not count as a shot.
     shots: u32,
@@ -2641,9 +2647,19 @@ impl Strike {
     fn hit(&self) -> bool {
         self.hits > 0
     }
+
+    /// A warhead has gone off on the framed hull's enemy.
+    fn enemy_hit(&self) -> bool {
+        self.enemy_hits > 0
+    }
 }
 
-/// Count the warheads that go off on the framed hull.
+/// Count the warheads that go off on the framed hull, and those that go off on
+/// its enemy.
+///
+/// Two counts because the two walks wait on different hits. The hero records
+/// the framed hull's salvo arriving, so a blast on the subject - the rival's
+/// warhead - would end its beat on the wrong side's hit.
 ///
 /// A SYSTEM because `Added` is change detection: read from the plain `&World` a
 /// harness predicate gets, it is silently always false.
@@ -2651,20 +2667,36 @@ impl Strike {
 fn count_strike_hits(
     mut strike: ResMut<Strike>,
     q_blast: Query<&Transform, Added<NovaBlast>>,
-    q_ships: Query<&Transform, With<SpaceshipRootMarker>>,
+    q_ships: Query<(&Transform, &Allegiance), With<SpaceshipRootMarker>>,
 ) {
     let Some(subject) = strike.subject else {
         return;
     };
-    let Ok(hull) = q_ships.get(subject) else {
+    let Some(side) = q_ships
+        .get(subject)
+        .ok()
+        .and_then(|(_, allegiance)| team_of(allegiance))
+    else {
         return;
     };
-    let at = hull.translation;
     let range = STRIKE_HIT_RANGE.to_engine();
-    strike.hits += q_blast
+    let at = q_ships.get(subject).map(|(hull, _)| hull.translation).ok();
+    let enemies: Vec<Vec3> = q_ships
         .iter()
-        .filter(|blast| blast.translation.distance(at) < range)
-        .count() as u32;
+        .filter(|(_, allegiance)| team_of(allegiance).is_some_and(|team| team != side))
+        .map(|(hull, _)| hull.translation)
+        .collect();
+    for blast in &q_blast {
+        if at.is_some_and(|at| blast.translation.distance(at) < range) {
+            strike.hits += 1;
+        }
+        if enemies
+            .iter()
+            .any(|enemy| blast.translation.distance(*enemy) < range)
+        {
+            strike.enemy_hits += 1;
+        }
+    }
 }
 
 /// Count a lance discharge the moment the shell leaves.
@@ -2876,6 +2908,7 @@ fn stage_the_strike(world: &mut World) {
     *world.resource_mut::<Strike>() = Strike {
         subject: Some(subject),
         hits: 0,
+        enemy_hits: 0,
         shots: 0,
     };
     world.insert_resource(Vantage::Cinema(CINEMA_SLOT));
@@ -2897,6 +2930,15 @@ fn stage_the_strike(world: &mut World) {
             },
         );
     }
+}
+
+/// [`stage_the_strike`], then hold the subject's lance and tubes for the hero
+/// walk's cues ([`hold_the_subject_weapons`]).
+#[cfg(feature = "debug")]
+fn stage_the_hero_strike(world: &mut World) {
+    stage_the_strike(world);
+    let subject = strike_subject(&combatant_roots(world)).0;
+    hold_the_subject_weapons(world, subject);
 }
 
 /// What a staged hull is left doing, engine world units per second: 15 m/s
@@ -2983,14 +3025,8 @@ fn strike_targets(combatants: &[(Entity, usize, Vec3, Option<usize>)]) -> BTreeM
         .collect()
 }
 
-/// Run the charge on the SUBJECT's lance.
-///
-/// The lance is cued FIRST and on its own beat, because the two weapons are on
-/// different clocks and the shorter one buries the longer: the charge is 1.5 s,
-/// the torpedoes cross the staged range in under half of that, and a hull that
-/// has just lost its controller to a warhead never finishes charging. Cued
-/// first, the slug leaves while both hulls are whole and the salvo arrives
-/// behind it.
+/// Run the charge on the SUBJECT's lance, lifting the hero walk's hold on it
+/// ([`hold_the_subject_weapons`]) where there is one.
 ///
 /// The subject's alone, because a spinal lance is not a thing a picture can
 /// hold twice. It is one flash and a slug that crosses 1.5 km in a tenth of a
@@ -3005,21 +3041,26 @@ fn strike_targets(combatants: &[(Entity, usize, Vec3, Option<usize>)]) -> BTreeM
 /// itself on the discharge, so this is a cue and not a held trigger.
 #[cfg(feature = "debug")]
 fn cue_the_lances(world: &mut World) {
-    // The beat this cues waits on `Strike::shot`, and `shots` only ever
-    // counts up. Zeroed HERE, on entry to that beat, so the predicate reads
+    // The beat that waits on `Strike::shot` follows this one, and `shots`
+    // only ever counts up. Zeroed HERE, with the cue, so the predicate reads
     // this cue's discharge and not one from earlier in the walk.
     world.resource_mut::<Strike>().shots = 0;
-    let combatants = combatant_roots(world);
-    let (subject, _) = strike_subject(&combatants);
-    let lances: Vec<Entity> = world
-        .query_filtered::<(Entity, &ChildOf), With<RailgunSectionMarker>>()
-        .iter(world)
-        .filter(|(_, ChildOf(parent))| *parent == subject)
-        .map(|(section, _)| section)
-        .collect();
-    for lance in lances {
+    let subject = strike_subject(&combatant_roots(world)).0;
+    for lance in subject_sections::<RailgunSectionMarker>(world, subject) {
+        lift_the_hold(world, lance);
         world.entity_mut(lance).insert(ScriptedRailgunOrder);
     }
+}
+
+/// The sections of one kind on one hull.
+#[cfg(feature = "debug")]
+fn subject_sections<M: Component>(world: &mut World, ship: Entity) -> Vec<Entity> {
+    world
+        .query_filtered::<(Entity, &ChildOf), With<M>>()
+        .iter(world)
+        .filter(|(_, ChildOf(parent))| *parent == ship)
+        .map(|(section, _)| section)
+        .collect()
 }
 
 /// Leave the framed hull the only lance in the arena.
@@ -3049,7 +3090,133 @@ fn disarm_the_rival_lances(world: &mut World, subject: Entity) {
     }
 }
 
-/// Pull every tube on both sides at once, homing on that ship's nearest hostile.
+/// Hold the subject's lance and tubes until the beats that cue them.
+///
+/// The subject's AI pulls both triggers on its own: the lance once the staged
+/// bore settles, and every tube whenever it is ready and holds a target. Left
+/// to it, the slug lands on the AI's clock and the salvo launches on the
+/// bays', and neither is the order [`cue_the_lances`] needs. The hold is the
+/// same `SectionInactiveMarker` as [`disarm_the_rival_lances`], and a charge
+/// already running is dumped to `Ready`, as a gun that goes safe mid-charge
+/// does. Both land before the loop opens, and the cues lift them.
+///
+/// A section the fight has already disabled is left alone, so lifting the
+/// hold ([`lift_the_hold`]) never revives it.
+#[cfg(feature = "debug")]
+fn hold_the_subject_weapons(world: &mut World, subject: Entity) {
+    let lances = subject_sections::<RailgunSectionMarker>(world, subject);
+    let bays = subject_sections::<TorpedoSectionMarker>(world, subject);
+    for section in lances.into_iter().chain(bays) {
+        let mut section = world.entity_mut(section);
+        if section.contains::<SectionInactiveMarker>() {
+            continue;
+        }
+        section.insert((SectionInactiveMarker, StrikeHold));
+        if let Some(mut charge) = section.get_mut::<RailgunCharge>() {
+            *charge = RailgunCharge::Ready;
+        }
+    }
+}
+
+/// A section [`hold_the_subject_weapons`] made inactive, as opposed to one the
+/// fight disabled.
+#[cfg(feature = "debug")]
+#[derive(Component)]
+struct StrikeHold;
+
+/// Lift the capture's hold on one section, if it holds one.
+#[cfg(feature = "debug")]
+fn lift_the_hold(world: &mut World, section: Entity) {
+    let mut section = world.entity_mut(section);
+    if section.take::<StrikeHold>().is_some() {
+        section.remove::<SectionInactiveMarker>();
+    }
+}
+
+/// Open the hero strike: zero the enemy hit count, pull the rival's tubes and
+/// start the subject's lance charge.
+///
+/// The beats after this one wait on `Strike::enemy_hit`, which only ever counts
+/// up, so it is zeroed HERE, once, and every later beat reads a warhead from
+/// this strike and not one from the approach.
+#[cfg(feature = "debug")]
+fn open_the_strike(world: &mut World) {
+    world.resource_mut::<Strike>().enemy_hits = 0;
+    let subject = strike_subject(&combatant_roots(world)).0;
+    cue_the_tubes(world, |ship| ship != subject);
+    cue_the_lances(world);
+}
+
+/// Release the subject's held tubes and pull them: the hero salvo.
+#[cfg(feature = "debug")]
+fn cue_the_subject_salvo(world: &mut World) {
+    let subject = strike_subject(&combatant_roots(world)).0;
+    for bay in subject_sections::<TorpedoSectionMarker>(world, subject) {
+        lift_the_hold(world, bay);
+    }
+    cue_the_tubes(world, |ship| ship == subject);
+}
+
+/// Advance once a torpedo the framed hull launched is committed to a ship.
+#[cfg(feature = "debug")]
+fn subject_salvo_committed() -> std::sync::Arc<nova_protocol::nova_debug::harness::Predicate> {
+    std::sync::Arc::new(|world: &World| {
+        let Some(subject) = world
+            .get_resource::<Strike>()
+            .and_then(|strike| strike.subject)
+        else {
+            return false;
+        };
+        let Some(mut query) = world.try_query_filtered::<
+            &ProjectileOwner,
+            (With<TorpedoProjectileMarker>, With<TorpedoTargetEntity>),
+        >() else {
+            return false;
+        };
+        query.iter(world).any(|owner| owner.0 == subject)
+    })
+}
+
+/// Close every tube in the arena once the hero lance has fired: the strike is
+/// the ordnance already in the air.
+///
+/// The slug neutralizes the rival, and the subject's AI then holds the
+/// incoming torpedoes as its target and keeps pulling its own tubes at them.
+/// A torpedo commits only to a ship, so every one of those launches commits to
+/// nothing and flies straight out of a flank bay and across the frame - a
+/// launch at no enemy, in a shot about a salvo arriving on one. The pending
+/// cue is dropped and the bays are marked with `SectionInactiveMarker`, which
+/// both the AI trigger and the launch spawner already skip. A staging cut like
+/// [`disarm_the_rival_lances`]: torpedoes already in flight keep their target
+/// and fly on.
+#[cfg(feature = "debug")]
+fn stand_down_the_tubes(world: &mut World) {
+    let bays: Vec<Entity> = world
+        .query_filtered::<Entity, With<TorpedoSectionMarker>>()
+        .iter(world)
+        .collect();
+    for bay in bays {
+        world
+            .entity_mut(bay)
+            .remove::<ScriptedTorpedoOrder>()
+            .insert(SectionInactiveMarker);
+    }
+}
+
+/// Pull every tube on both sides at once for the 2v2 walk.
+///
+/// Two beats cue the tubes and both wait on `Strike::hit`, which only ever
+/// counts up. Zeroed HERE, on entry to each of them, so the second salvo
+/// waits on a warhead of ITS OWN: reading the monotonic count instead left the
+/// second beat true on its first evaluation, because the first had just ended
+/// on a hit, and collapsed the salvo to a single frame.
+#[cfg(feature = "debug")]
+fn cue_the_duel_salvo(world: &mut World) {
+    world.resource_mut::<Strike>().hits = 0;
+    cue_the_tubes(world, |_| true);
+}
+
+/// Pull every tube on the ships `pick` selects, on that ship's nearest hostile.
 ///
 /// `ScriptedTorpedoOrder` is the component `ForceTorpedoFire` installs, and it
 /// is ONE-SHOT the same way: an alpha strike, not a held trigger. The AI's own
@@ -3057,23 +3224,18 @@ fn disarm_the_rival_lances(world: &mut World, subject: Entity) {
 /// after it, so the cue wins the frame it is armed in without either side
 /// having to know about the other.
 ///
-/// Both sides, not just the shooter: the framed hull's own tubes are what the
-/// camera is closest to, and a strike only one side throws reads as a firing
-/// range rather than a fight.
+/// Both sides fire, not just the shooter: the framed hull's own tubes are what
+/// the camera is closest to, and a strike only one side throws reads as a
+/// firing range rather than a fight.
 #[cfg(feature = "debug")]
-fn cue_the_tubes(world: &mut World) {
-    // Two beats cue the tubes and both wait on `Strike::hit`, which only ever
-    // counts up. Zeroed HERE, on entry to each of them, so the second salvo
-    // waits on a warhead of ITS OWN: reading the monotonic count instead left
-    // the second beat true on its first evaluation, because the first had
-    // just ended on a hit, and collapsed the salvo to a single frame.
-    world.resource_mut::<Strike>().hits = 0;
+fn cue_the_tubes(world: &mut World, pick: impl Fn(Entity) -> bool) {
     let combatants = combatant_roots(world);
     let targets = strike_targets(&combatants);
     let bays: Vec<(Entity, Entity)> = world
         .query_filtered::<(Entity, &ChildOf), With<TorpedoSectionMarker>>()
         .iter(world)
         .map(|(section, ChildOf(parent))| (section, *parent))
+        .filter(|&(_, parent)| pick(parent))
         .collect();
     for (section, parent) in bays {
         if let Some(&target) = targets.get(&parent) {
@@ -3108,7 +3270,7 @@ const STRIKE_CLOSE_SECS: f32 = 25.0;
 /// more than the bore.
 #[cfg(feature = "debug")]
 const STRIKE_ALIGN_SECS: f32 = 4.0;
-/// The LEAD the lance gets over the tubes, seconds - not its whole charge.
+/// The LEAD the 2v2 lance gets over the tubes, seconds - not its whole charge.
 ///
 /// Cueing the lance first is what stops the salvo burying it: the charge is
 /// 1.5 s, so a second of head start puts the slug downrange before the tubes
@@ -3117,7 +3279,7 @@ const STRIKE_ALIGN_SECS: f32 = 4.0;
 /// meant to read in.
 #[cfg(feature = "debug")]
 const STRIKE_CHARGE_SECS: f32 = 0.9;
-/// Seconds between the two salvos, and the reason there are two.
+/// Seconds between the two 2v2 salvos, and the reason there are two.
 ///
 /// One alpha strike does not get through. Six point-defence mounts a side
 /// engage an inbound each and reload faster than a torpedo crosses the range
@@ -3129,23 +3291,52 @@ const STRIKE_CHARGE_SECS: f32 = 0.9;
 /// the second arrives.
 #[cfg(feature = "debug")]
 const STRIKE_SALVO_GAP_SECS: f32 = 1.4;
-/// Seconds the recording waits on the second salvo before it settles for what
-/// it has. The tubes take about a second to clear; the rest is the wave
+/// Seconds the 2v2 recording waits on the second salvo before it settles for
+/// what it has. The tubes take about a second to clear; the rest is the wave
 /// leaving the ship and crossing into the shot, which at
 /// [`STRIKE_STAGE_RANGE`] is most of what this beat is for - the warheads are
 /// still in flight when it ends, and [`STRIKE_AFTERMATH_SECS`] holds for the
 /// arrival.
 #[cfg(feature = "debug")]
 const STRIKE_WINDOW_SECS: f32 = 4.0;
-/// Seconds held after the beats land, so the last fireball blooms and fades
-/// inside the loop instead of being cut off by it.
+/// Seconds the 2v2 recording holds after the beats land, so the last fireball
+/// blooms and fades inside the loop instead of being cut off by it.
 ///
-/// It carries the crossing as well now. At [`STRIKE_STAGE_RANGE`] a salvo cued
-/// at the top of the recording needs about four seconds to arrive, which is
-/// after the salvo beats have run - so this is what the point defense answering
-/// it is recorded in.
+/// It carries the crossing as well. At [`STRIKE_STAGE_RANGE`] a salvo cued at
+/// the top of the recording needs about four seconds to arrive, which is after
+/// the salvo beats have run - so this is what the point defense answering it
+/// is recorded in.
 #[cfg(feature = "debug")]
 const STRIKE_AFTERMATH_SECS: f32 = 3.5;
+/// Seconds the hero lance beat waits for the shell to leave: the 1.5 s charge
+/// and a margin. A lance whose charge is dumped by a hit costs the loop its
+/// flash, not the run.
+#[cfg(feature = "debug")]
+const HERO_CHARGE_SECS: f32 = 2.0;
+/// Seconds between the hero lance cue and the subject's tube cue.
+///
+/// A tube launches and commits about 0.4 s after its cue and the charge runs
+/// 1.5 s, so a half-second lead commits the salvo about half a second before
+/// the slug lands. Shorter and the drives light while the rival's mounts still
+/// work; longer and the launch races the slug for the commit.
+#[cfg(feature = "debug")]
+const HERO_SALVO_LEAD_SECS: f32 = 0.5;
+/// Seconds the hero salvo beat waits for the subject's tubes to launch and
+/// commit before it hands on to the lance beat, whose shot is already on its
+/// way.
+#[cfg(feature = "debug")]
+const HERO_LAUNCH_SECS: f32 = 1.0;
+/// Seconds the hero recording waits, from the lance shot, for a warhead to go
+/// off on the rival before it settles for what it has. At
+/// [`STRIKE_STAGE_RANGE`] a salvo arrives about six seconds after launch, which
+/// is a little over five after the shot; the beat normally ends on the hit,
+/// and the cap is margin.
+#[cfg(feature = "debug")]
+const HERO_WINDOW_SECS: f32 = 7.0;
+/// Seconds the hero recording holds after the hit, so the fireball blooms and
+/// fades and the hull breaks up inside the loop instead of being cut off by it.
+#[cfg(feature = "debug")]
+const HERO_AFTERMATH_SECS: f32 = 3.0;
 
 /// Web media emitted by the arena's one capture walk.
 #[cfg(feature = "debug")]
@@ -3217,7 +3408,7 @@ fn arena_script(
         return script;
     }
 
-    script
+    let script = script
         // Insurance, and normally a single frame: the walk arrives here already
         // inside the band, so the orders are installed and the beat passes on
         // the next test. It earns its place on the run where the approach was
@@ -3230,7 +3421,41 @@ fn arena_script(
             elapsed(STRIKE_CLOSE_SECS),
         ))
         .deadline(STRIKE_CLOSE_SECS * 2.0)
+        .add();
+    let script = if loop_name == HERO_LOOP {
+        hero_strike_beats(script, loop_name)
+    } else {
+        duel_strike_beats(script, loop_name)
+    };
+    script
+        .step("hold the aftermath")
+        .until(elapsed(if loop_name == HERO_LOOP {
+            HERO_AFTERMATH_SECS
+        } else {
+            STRIKE_AFTERMATH_SECS
+        }))
         .add()
+        .step("close the arena loop")
+        .on_enter(move |world: &mut World| loop_end(world, loop_name))
+        .until(loop_written(loop_name))
+        .deadline(60.0)
+        .add()
+}
+
+/// The 2v2 strike: the lance first, then two salvos from both sides.
+///
+/// The lance is cued FIRST and on its own beat, because the two weapons are on
+/// different clocks and the shorter one buries the longer: the charge is 1.5 s,
+/// the torpedoes cross the staged range in under half of that, and a hull that
+/// has just lost its controller to a warhead never finishes charging. Cued
+/// first, the slug leaves while both hulls are whole and the salvo arrives
+/// behind it.
+#[cfg(feature = "debug")]
+fn duel_strike_beats(
+    script: nova_protocol::nova_debug::harness::AutopilotPlugin<GameStates>,
+    loop_name: &'static str,
+) -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameStates> {
+    script
         .step("stage the strike")
         .on_enter(stage_the_strike)
         .until(or(bores_settled(), elapsed(STRIKE_ALIGN_SECS)))
@@ -3246,26 +3471,68 @@ fn arena_script(
         ))
         .add()
         .step("both sides open up")
-        .on_enter(cue_the_tubes)
+        .on_enter(cue_the_duel_salvo)
         .until(or(
             resource_where::<Strike>(Strike::hit),
             elapsed(STRIKE_SALVO_GAP_SECS),
         ))
         .add()
         .step("the second salvo")
-        .on_enter(cue_the_tubes)
+        .on_enter(cue_the_duel_salvo)
         .until(or(
             resource_where::<Strike>(Strike::hit),
             elapsed(STRIKE_WINDOW_SECS),
         ))
         .add()
-        .step("hold the aftermath")
-        .until(elapsed(STRIKE_AFTERMATH_SECS))
+}
+
+/// The hero strike: the subject's lance charges, its salvo launches inside the
+/// charge, and the recording waits for a warhead on the rival.
+///
+/// The lance opens the strike and the subject's salvo follows it by
+/// [`HERO_SALVO_LEAD_SECS`], because the slug neutralizes the rival: at the
+/// staged range it takes out the controllers, and two things follow from that.
+/// A neutralized hull is not a target, and a torpedo commits to its owner's
+/// `AITarget` once, at launch - so a tube pulled after the slug lands commits
+/// to nothing and flies straight out of a flank bay, off the side of the
+/// frame. And the rival's point defense stands down with its controllers - so
+/// a salvo whose drives light after the slug lands is not shot down beside the
+/// hull that threw it, which on every run that launched it seconds earlier is
+/// where the rival's mounts killed all of it. The charge is the longer clock,
+/// so it starts first and the salvo launches and commits inside it.
+#[cfg(feature = "debug")]
+fn hero_strike_beats(
+    script: nova_protocol::nova_debug::harness::AutopilotPlugin<GameStates>,
+    loop_name: &'static str,
+) -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameStates> {
+    script
+        .step("stage the strike")
+        .on_enter(stage_the_hero_strike)
+        .until(or(bores_settled(), elapsed(STRIKE_ALIGN_SECS)))
         .add()
-        .step("close the arena loop")
-        .on_enter(move |world: &mut World| loop_end(world, loop_name))
-        .until(loop_written(loop_name))
-        .deadline(60.0)
+        .step("open the arena loop")
+        .on_enter(move |world: &mut World| loop_start(world, loop_name))
+        .add()
+        .step("the rival opens up and the lance charges")
+        .on_enter(open_the_strike)
+        .until(elapsed(HERO_SALVO_LEAD_SECS))
+        .add()
+        .step("the subject's salvo")
+        .on_enter(cue_the_subject_salvo)
+        .until(or(subject_salvo_committed(), elapsed(HERO_LAUNCH_SECS)))
+        .add()
+        .step("the lance fires")
+        .until(or(
+            resource_where::<Strike>(Strike::shot),
+            elapsed(HERO_CHARGE_SECS),
+        ))
+        .add()
+        .step("the salvo lands")
+        .on_enter(stand_down_the_tubes)
+        .until(or(
+            resource_where::<Strike>(Strike::enemy_hit),
+            elapsed(HERO_WINDOW_SECS),
+        ))
         .add()
 }
 

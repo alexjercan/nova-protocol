@@ -17,7 +17,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 
 ### Web & Platform
 
-- Landing page loops and wiki figures show the current game: faceted asteroids, the nebula sky, the ice planet, styled hulls, and a skinned hull taking two turrets in the editor.
+- Landing loops and wiki figures show the current game: faceted asteroids, nebula sky, ice planet, styled hulls, a skinned editor hull, and a hero duel whose torpedo hits the enemy.
 
 ## [0.19.0] - 2026-12-22
 
