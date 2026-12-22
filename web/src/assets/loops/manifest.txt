@@ -94,8 +94,9 @@ news-0190-hail.webm	encounter_sandbox	7.3	163851	fresh
 news-0190-tab-tour.webm	ships_stations_sandbox	16.5	271450	fresh
 news-0190-sos-rescue.webm	sos_rescue_sandbox	7.9	165835	fresh
 news-0190-pdc-carve.webm	carve_asteroids	7.0	440715	fresh
-# web-0190 group: the 13 rows below were captured by hand on master from e9be1ebd1 with the producer edits shipped beside them, one isolated run per producer; the rows above keep their own headers
+# web-0190 hero group: the 1 row below was captured by hand on master from afb3bfad8 plus uncommitted, in-progress hero staging edits to examples/playable/wfc_arena.rs, one isolated run; 6ba48bfbd shipped a later revision of those edits, whose rerun repeats the beats and hull damage but not the bytes; the rows above keep their own headers
 hero-wfc-duel.webm	wfc_arena	9.8	1367869	fresh
+# web-0190 group: the 12 rows below were captured by hand on master from e9be1ebd1 with the producer edits shipped beside them, one isolated run per producer; the rows above keep their own headers
 landing-wfc-2v2.webm	wfc_arena	10.1	1853854	fresh
 landing-player-flight.webm	loop_player_flight	4.8	378531	fresh
 loop-section-thruster.webm	loop_player_flight	4.8	378531	fresh
