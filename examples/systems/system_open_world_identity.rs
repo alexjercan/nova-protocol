@@ -9,10 +9,10 @@
 //! inset, and picked by a click on its blip in the Map pane.
 //!
 //! ONE SUBJECT: the inspection identity a generated ship spawns with. The
-//! descriptive `Name` (civilization and role, or civilization and former role
-//! for a derelict) reaches the inset caption and the selected contact panel.
-//! A distant blip shows only the minted contact code. Every frame the Map pane
-//! is up, the range asserts that no blip text carries a generated ship's name.
+//! generated civilization and role reach the inset caption and the selected
+//! contact panel, with wreck status separate from identity. A distant blip
+//! shows only the minted contact code. Every frame the Map pane is up, the
+//! range checks that no blip text carries a generated ship's name.
 //! The session lifecycle is `system_open_world`'s range.
 //!
 //! The seed is pinned because it puts a derelict and an intact ship about 3 km
@@ -35,7 +35,7 @@ use clap::Parser;
 use nova_protocol::nova_interface::pane::InterfacePaneType;
 use nova_protocol::prelude::*;
 #[cfg(feature = "debug")]
-use nova_ui::widget::TextFieldValue;
+use nova_ui::widget::{DetailName, DetailSub, TextFieldValue};
 #[cfg(feature = "debug")]
 use nova_world::prelude::SectorRoot;
 
@@ -131,6 +131,15 @@ struct Subject {
     entity: Entity,
     id: String,
     name: String,
+    faction: String,
+    role: &'static str,
+}
+
+#[cfg(feature = "debug")]
+impl Subject {
+    fn caption(&self) -> String {
+        format!("{} / {}", self.faction, self.role)
+    }
 }
 
 /// The two subjects, and what the per-frame blip watch saw.
@@ -291,7 +300,11 @@ fn watch_blip_labels(world: &mut World) {
     }
     let names: Vec<String> = generated_ships(world)
         .into_iter()
-        .map(|(_, _, name, _)| name.to_uppercase())
+        .flat_map(|(entity, _, name, _)| {
+            let caption = ContactName::of(None, world.get::<HullIdentity>(entity));
+            std::iter::once(name.to_uppercase())
+                .chain(caption.map(|caption| caption.to_string().to_uppercase()))
+        })
         .collect();
     let texts: Vec<(Entity, String)> = world
         .query::<(Entity, &Text)>()
@@ -374,10 +387,26 @@ fn pick_subjects(world: &mut World) {
                 unseen.join(", ")
             );
         };
+        let identity = world
+            .get::<HullIdentity>(ship.0)
+            .unwrap_or_else(|| panic!("identity: generated ship {} has no hull identity", ship.1));
+        let HullIdentityType::Ship(role) = identity.kind else {
+            panic!("identity: generated ship {} has a station identity", ship.1);
+        };
+        let faction = identity.civilization.name();
+        let qualifier = if derelict { " derelict, former " } else { " " };
+        assert_eq!(
+            ship.2,
+            format!("{faction}{qualifier}{}", role.label()),
+            "identity: {} has a Name that disagrees with its generated identity",
+            ship.1,
+        );
         Subject {
             entity: ship.0,
             id: ship.1.clone(),
             name: ship.2.clone(),
+            faction,
+            role: identity.kind.title(),
         }
     };
     let intact = nearest(false);
@@ -433,17 +462,54 @@ fn the_inset_names(
     derelict: bool,
 ) -> std::sync::Arc<nova_protocol::nova_debug::harness::Predicate> {
     std::sync::Arc::new(move |world: &World| {
-        let name = &world.resource::<IdentityWatch>().subject(derelict).name;
+        let subject = world.resource::<IdentityWatch>().subject(derelict);
+        let travel = the_player(world).and_then(|player| world.get::<TravelLock>(player));
+        if travel.and_then(|lock| lock.0) != Some(subject.entity) {
+            return false;
+        }
+        let caption = subject.caption();
         world
             .try_query::<&TargetInsetLockLines>()
             .is_some_and(|mut slabs| {
                 slabs.iter(world).any(|slab| {
-                    slab.0
-                        .as_ref()
-                        .is_some_and(|lines| lines.name == name.as_str())
+                    slab.0.as_ref().is_some_and(|lines| {
+                        lines.slot == InsetSlotType::Travel
+                            && lines.name == caption
+                            && (lines.status == Some(LockStatusType::Wreck(None))) == derelict
+                    })
                 })
             })
     })
+}
+
+/// Separate a lost travel lock from a stale or wrong inset caption.
+#[cfg(feature = "debug")]
+fn inset_diagnosis(derelict: bool) -> impl Fn(&World) -> String + Send + Sync + 'static {
+    move |world: &World| {
+        let subject = world.resource::<IdentityWatch>().subject(derelict);
+        let player = the_player(world);
+        let lock = player.and_then(|player| world.get::<TravelLock>(player));
+        let contact = player
+            .and_then(|player| world.get::<SensorContacts>(player))
+            .and_then(|contacts| contacts.get(subject.entity));
+        let captions = world
+            .try_query::<&TargetInsetLockLines>()
+            .map(|mut slabs| {
+                slabs
+                    .iter(world)
+                    .filter_map(|slab| slab.0.as_ref())
+                    .map(|lines| (lines.slot, lines.name.as_str(), lines.status))
+                    .collect::<Vec<_>>()
+            })
+            .unwrap_or_default();
+        format!(
+            "{} expects {:?}, travel target {:?}, sight {:?}, inset {captions:?}",
+            subject.id,
+            subject.caption(),
+            lock.and_then(|lock| lock.0),
+            contact.map(|contact| contact.sight),
+        )
+    }
 }
 
 /// Advance once the subject's minted code is on a laid-out blip.
@@ -650,22 +716,90 @@ fn hover_diagnosis(derelict: bool) -> impl Fn(&World) -> String + Send + Sync + 
     }
 }
 
-/// Advance once the contact panel names the subject, off a text that is not
-/// under a button.
+/// The contact panel splits the identity across siblings in its detail head.
+/// The code there ties the faction, role and status to the clicked blip.
 #[cfg(feature = "debug")]
 fn the_panel_names(
     derelict: bool,
 ) -> std::sync::Arc<nova_protocol::nova_debug::harness::Predicate> {
     std::sync::Arc::new(move |world: &World| {
-        let name = &world.resource::<IdentityWatch>().subject(derelict).name;
-        world
-            .try_query::<(Entity, &Text)>()
-            .is_some_and(|mut texts| {
-                texts
-                    .iter(world)
-                    .any(|(entity, text)| &text.0 == name && !under_a_button(world, entity))
+        let subject = world.resource::<IdentityWatch>().subject(derelict);
+        let Some(code) = code_of(world, subject.entity) else {
+            return false;
+        };
+        let faction = format!("{} /", subject.faction);
+        let status = if derelict { "Wreck" } else { "Live" };
+        let detail = world.try_query_filtered::<(&Text, &ChildOf), With<DetailName>>();
+        detail.is_some_and(|mut titles| {
+            titles.iter(world).any(|(title, head)| {
+                let head = head.parent();
+                title.0 == subject.role
+                    && !under_a_button(world, head)
+                    && world.get::<Children>(head).is_some_and(|children| {
+                        let has_sub = |word| {
+                            children.iter().any(|child| {
+                                world.get::<DetailSub>(child).is_some()
+                                    && world.get::<Text>(child).is_some_and(|text| text.0 == word)
+                            })
+                        };
+                        has_sub(faction.as_str()) && has_sub(code.as_str())
+                    })
+                    && world
+                        .get::<ChildOf>(head)
+                        .is_some_and(|panel| map_panel_status(world, panel.parent(), status))
+            })
+        })
+    })
+}
+
+#[cfg(feature = "debug")]
+fn map_panel_status(world: &World, panel: Entity, status: &str) -> bool {
+    let Some(mut children) = world.try_query::<&Children>() else {
+        return false;
+    };
+    let children = children.query(world);
+    let reads = |entity, word| world.get::<Text>(entity).is_some_and(|text| text.0 == word);
+    children.iter_descendants(panel).any(|label| {
+        reads(label, "Status")
+            && world.get::<ChildOf>(label).is_some_and(|row| {
+                children
+                    .iter_descendants(row.parent())
+                    .any(|cell| reads(cell, status))
             })
     })
+}
+
+/// Report the detail head and its key values if the click did not show the subject.
+#[cfg(feature = "debug")]
+fn panel_diagnosis(derelict: bool) -> impl Fn(&World) -> String + Send + Sync + 'static {
+    move |world: &World| {
+        let subject = world.resource::<IdentityWatch>().subject(derelict);
+        let mut children = world.try_query::<&Children>().expect("map has UI children");
+        let children = children.query(world);
+        let heads = world
+            .try_query_filtered::<&ChildOf, With<DetailName>>()
+            .map(|mut heads| {
+                heads
+                    .iter(world)
+                    .filter_map(|head| world.get::<ChildOf>(head.parent()))
+                    .map(|panel| {
+                        let descendants = children.iter_descendants(panel.parent());
+                        descendants
+                            .filter_map(|entity| world.get::<Text>(entity))
+                            .map(|text| text.0.as_str())
+                            .collect::<Vec<_>>()
+                    })
+                    .collect::<Vec<_>>()
+            })
+            .unwrap_or_default();
+        format!(
+            "{} expects {} at code {:?}, panel text {heads:?}; {}",
+            subject.id,
+            subject.caption(),
+            code_of(world, subject.entity),
+            hover_diagnosis(derelict)(world),
+        )
+    }
 }
 
 /// Report one subject read on the map: its code on the blip and its name on
@@ -684,12 +818,12 @@ fn report_map_read(derelict: bool) -> impl Fn(&mut World) + Send + Sync + 'stati
             "identity: map {} {} blip {code} panel '{}'",
             state_label(derelict),
             subject.id,
-            subject.name
+            subject.caption()
         );
         nova_probe::probe_marker(
             world,
             "outcome: a picked ship shows its name in the panel and only its code on the blip",
-            serde_json::json!({ "id": subject.id, "name": subject.name, "code": code }),
+            serde_json::json!({ "id": subject.id, "name": subject.caption(), "code": code }),
         );
     }
 }
@@ -800,6 +934,7 @@ fn identity_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<Game
             .step(format!("identity: travel-lock the {label} ship"))
             .on_enter(lock_on(derelict))
             .until(the_inset_names(derelict))
+            .diagnose(inset_diagnosis(derelict))
             .deadline(BEAT_DEADLINE_SECS)
             .add()
             .step(format!("identity: settle the {label} inset"))
@@ -809,8 +944,10 @@ fn identity_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<Game
             .on_enter(move |world: &mut World| {
                 assert!(
                     the_inset_names(derelict)(world),
-                    "identity: the {label} inset lost its caption"
+                    "identity: the {label} inset lost its caption or status"
                 );
+                let subject = world.resource::<IdentityWatch>().subject(derelict);
+                info!("identity: {label} travel inset '{}'", subject.caption());
                 shoot(world, &inset_shot(derelict));
             })
             .until(shot_written(inset_shot(derelict)))
@@ -862,6 +999,7 @@ fn identity_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<Game
             .step(format!("identity: release on the {label} blip"))
             .on_enter(release_mouse(MouseButton::Left))
             .until(the_panel_names(derelict))
+            .diagnose(panel_diagnosis(derelict))
             .deadline(BEAT_DEADLINE_SECS)
             .add()
             .step(format!("identity: settle the {label} panel"))
@@ -869,6 +1007,10 @@ fn identity_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<Game
             .add()
             .step(format!("identity: shoot the {label} map"))
             .on_enter(move |world: &mut World| {
+                assert!(
+                    the_panel_names(derelict)(world),
+                    "identity: the {label} panel lost its caption, code or status"
+                );
                 report_map_read(derelict)(world);
                 shoot(world, &map_shot(derelict));
             })
