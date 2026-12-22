@@ -56,7 +56,7 @@
         ),
         body: "The chips along the bottom show the keys that apply right now. One joins the row when there is something to act on.",
         wiki_path: "wiki/hud#flight-readouts",
-        practice: Some("drill_autopilot"),
+        practice: Some("base/drill_autopilot"),
         field_notes: [
             "The chips along the bottom show the keys that apply right now. One joins the row when there is something to act on.",
         ],
@@ -93,10 +93,10 @@
             image: "self://training/start_markers.webp",
             alt: "four hulls in one row at the same range against black, three of them with their markers up: a green triangle over a wingman, a red one over a raider, a grey one over an unaligned hauler, and the nearest hull - the reader\'s own - wearing nothing",
         ),
-        body: "A small triangle above a ship shows its allegiance: green for allies, red for hostiles, and grey for neutral ships. Your own ship has no triangle.",
+        body: "A small triangle above a ship shows its allegiance: green for allies, red for enemies, and grey for neutral ships. Your own ship has no triangle.",
         wiki_path: "wiki/hud#allegiance-markers",
         field_notes: [
-            "Triangles mark allegiance: green for allies, red for hostiles, and grey for neutral ships.",
+            "Triangles mark allegiance: green for allies, red for enemies, and grey for neutral ships.",
         ],
     )),
     Lesson((
@@ -171,10 +171,10 @@
             "main_drive",
         ],
         wiki_path: "wiki/flight-autopilot#manual-flight",
-        practice: Some("drill_momentum"),
+        practice: Some("base/drill_momentum"),
         proven_by: [
-            "tutorial",
-            "drill_momentum",
+            "base/tutorial",
+            "base/drill_momentum",
         ],
         field_notes: [
             "Main thrusters only push your ship forward.",
@@ -198,9 +198,9 @@
             "main_drive",
         ],
         wiki_path: "wiki/flight-autopilot#manual-flight",
-        practice: Some("drill_momentum"),
+        practice: Some("base/drill_momentum"),
         proven_by: [
-            "drill_momentum",
+            "base/drill_momentum",
         ],
         field_notes: [
             "Releasing the thrusters does not slow your ship down.",
@@ -224,10 +224,10 @@
             "autopilot_stop",
         ],
         wiki_path: "wiki/flight-autopilot#the-autopilot-flies-the-hull",
-        practice: Some("drill_stop"),
+        practice: Some("base/drill_stop"),
         proven_by: [
-            "tutorial",
-            "drill_stop",
+            "base/tutorial",
+            "base/drill_stop",
         ],
         field_notes: [
             "STOP calculates the minimum action needed to bring your ship to rest.",
@@ -253,7 +253,7 @@
             "rcs_modifier",
         ],
         wiki_path: "wiki/flight-autopilot#the-autopilot-flies-the-hull",
-        practice: Some("drill_stop"),
+        practice: Some("base/drill_stop"),
         field_notes: [
             "Moving the mouse does not cancel an autopilot maneuver.",
             "Manual flight input cancels autopilot.",
@@ -278,10 +278,10 @@
             "rcs_aim",
         ],
         wiki_path: "wiki/flight-autopilot#rcs-fine-docking-thrusters",
-        practice: Some("drill_stop"),
+        practice: Some("base/drill_stop"),
         proven_by: [
-            "tutorial",
-            "drill_stop",
+            "base/tutorial",
+            "base/drill_stop",
         ],
         field_notes: [
             "RCS moves your ship sideways, up, or down without turning it.",
@@ -302,7 +302,7 @@
         ),
         body: "Gravity pulls your ship toward nearby planets and other large bodies. Heavy and light ships fall at the same rate. The pull ends when you leave the body\'s sphere of influence.",
         wiki_path: "wiki/gravity-wells#sphere-of-influence",
-        practice: Some("drill_autopilot"),
+        practice: Some("base/drill_autopilot"),
         field_notes: [
             "Heavy and light ships fall at the same rate.",
         ],
@@ -325,10 +325,10 @@
             "autopilot_goto",
         ],
         wiki_path: "wiki/flight-autopilot#the-autopilot-flies-the-hull",
-        practice: Some("drill_autopilot"),
+        practice: Some("base/drill_autopilot"),
         proven_by: [
-            "tutorial",
-            "drill_autopilot",
+            "base/tutorial",
+            "base/drill_autopilot",
         ],
         field_notes: [
             "GOTO stops 500 meters from the target\'s surface.",
@@ -352,7 +352,7 @@
             "autopilot_goto",
         ],
         wiki_path: "wiki/flight-autopilot#the-autopilot-flies-the-hull",
-        practice: Some("drill_autopilot"),
+        practice: Some("base/drill_autopilot"),
         field_notes: [
             "GOTO starts braking early enough to stop near its target.",
         ],
@@ -375,10 +375,10 @@
             "autopilot_orbit",
         ],
         wiki_path: "wiki/gravity-wells#the-dominant-well",
-        practice: Some("drill_autopilot"),
+        practice: Some("base/drill_autopilot"),
         proven_by: [
-            "tutorial",
-            "drill_autopilot",
+            "base/tutorial",
+            "base/drill_autopilot",
         ],
         field_notes: [
             "ORBIT circles the gravity well you are inside, not your marked contact.",
@@ -438,10 +438,10 @@
             frames_per_second: 10.0,
             alt: "a line warship rising under a drifting canister, with the cargo intake\'s door open below it",
         ),
-        body: "A cargo intake takes each whole item in a canister that your hold has room for. The rest stays in that canister until taken. Fly the intake\'s door onto the canister; your hull beside the opening knocks it aside. The pickup sight lines you up.",
+        body: "A cargo intake takes each whole item in a canister that fits in your cargo. The rest stays in the canister. Turn the door toward a canister within 120 m: the intake pulls it in. Canisters in reach show a tag and a line.",
         wiki_path: "wiki/sections/cargo-intake#taking-a-canister-in",
         field_notes: [
-            "Fly your cargo intake\'s door onto a canister to take its cargo into your hold.",
+            "A cargo intake pulls a canister within 120 m of its door into your cargo.",
         ],
     )),
     Lesson((
@@ -463,10 +463,10 @@
             "radar_clear",
         ],
         wiki_path: "wiki/targeting-radar#holding-to-sweep",
-        practice: Some("drill_gunnery"),
+        practice: Some("base/drill_gunnery"),
         proven_by: [
-            "tutorial",
-            "drill_gunnery",
+            "base/tutorial",
+            "base/drill_gunnery",
         ],
         field_notes: [
             "Lowered weapons create a travel lock. Raised weapons create a combat lock.",
@@ -499,7 +499,7 @@
             image: "self://training/combat_allegiance.webp",
             alt: "a gunship holding station in a rock pocket with a green triangle over a friendly gunship, a red one over a raider and a grey one over an unaligned salvage hull",
         ),
-        body: "Ships can be allied, hostile, or neutral to each other. A projectile keeps its shooter\'s allegiance after it is fired, so your own weapons cannot damage your ship.",
+        body: "Ships can be Ally, Neutral or Enemy to each other. A projectile keeps its shooter\'s allegiance after it is fired, so your own weapons cannot damage your ship.",
         wiki_path: "wiki/factions#the-relation-model",
         field_notes: [
             "A projectile keeps its shooter\'s allegiance after it is fired.",
@@ -523,10 +523,10 @@
             "combat_stance",
         ],
         wiki_path: "wiki/targeting-radar#stances-and-slots",
-        practice: Some("drill_gunnery"),
+        practice: Some("base/drill_gunnery"),
         proven_by: [
-            "tutorial",
-            "drill_gunnery",
+            "base/tutorial",
+            "base/drill_gunnery",
         ],
         field_notes: [
             "Raising weapons moves the mouse from steering the ship to aiming its turrets.",
@@ -543,9 +543,9 @@
             rows: 5,
             frames: 20,
             frames_per_second: 10.0,
-            alt: "a gunship\'s tracers crossing to a boulder and dying on it while the red-marked hostile beyond the stone sits untouched",
+            alt: "a gunship\'s tracers crossing to a boulder and dying on it while the red-marked enemy beyond the stone sits untouched",
         ),
-        body: "Asteroids and other obstacles block both weapons and radar. Put one between your ship and a hostile to break its line of fire and radar lock.",
+        body: "Asteroids and other obstacles block both weapons and radar. Put one between your ship and an enemy to break its line of fire and radar lock.",
         wiki_path: "wiki/combat-weapons#cover-line-of-fire",
         field_notes: [
             "Cover blocks both weapons and radar.",
@@ -570,9 +570,9 @@
             "component_prev",
         ],
         wiki_path: "wiki/targeting-radar#per-section-fine-lock",
-        practice: Some("drill_gunnery"),
+        practice: Some("base/drill_gunnery"),
         proven_by: [
-            "drill_gunnery",
+            "base/drill_gunnery",
         ],
         field_notes: [
             "Destroying a ship\'s drives removes thrust, not its current speed.",
@@ -585,7 +585,7 @@
         title: "How far each weapon reaches",
         media: Image(
             image: "self://training/combat_reaches.webp",
-            alt: "a gunship firing its full battery down a long lane, the tracer streams ending in open space well short of the hostile hull they are laid on, and one of that hull\'s torpedoes already past the point the rounds stop",
+            alt: "a gunship firing its full battery down a long lane, the tracer streams ending in open space well short of the enemy hull they are laid on, and one of that hull\'s torpedoes already past the point the rounds stop",
         ),
         body: "A weapon\'s reach comes from its projectile speed and lifetime. PDC rounds reach about 2 kilometers, railgun rounds reach 18 kilometers, and torpedoes reach about 30 kilometers.",
         wiki_path: "wiki/combat-weapons#three-reaches",
@@ -624,8 +624,8 @@
         body: "A turret can rotate all the way around but cannot aim below its mounting surface. Your own hull does not block its rounds.",
         wiki_path: "wiki/sections/turret#what-it-can-bear-on",
         proven_by: [
-            "tutorial",
-            "drill_gunnery",
+            "base/tutorial",
+            "base/drill_gunnery",
         ],
         field_notes: [
             "Turrets can rotate all the way around but cannot aim below their mounts.",
@@ -665,7 +665,7 @@
         ),
         body: "Weapons refill their magazines after a short time without firing. Firing again restarts the wait. Each refill takes matching ammunition from your inventory: PDC rounds, rail slugs, or torpedoes. With no matching ammunition left, an empty magazine stays empty.",
         wiki_path: "wiki/combat-weapons#magazines",
-        practice: Some("drill_gunnery"),
+        practice: Some("base/drill_gunnery"),
         field_notes: [
             "Weapon magazines refill from inventory ammunition after a short time without firing.",
         ],
@@ -779,7 +779,7 @@
         ),
         body: "A ship collapses when less than one twentieth of its original structure remains. A ship is neutralized when it loses every weapon or its last flight computer.",
         wiki_path: "wiki/ships#taking-a-ship-apart",
-        practice: Some("drill_gunnery"),
+        practice: Some("base/drill_gunnery"),
         field_notes: [
             "A ship collapses when less than one twentieth of its original structure remains.",
         ],
@@ -821,9 +821,9 @@
         title: "The build readout",
         media: Image(
             image: "self://training/build_readout.webp",
-            alt: "the Hierarchy panel\'s stat block on a half-built hull: Turn, Mass, Thrust, HP and Parts down one column with the limit note under them",
+            alt: "the Hierarchy panel\'s stat block on a half-built hull: Turn, Mass, Thrust, Integrity and Parts down one column with the limit note under them",
         ),
-        body: "The editor shows your ship\'s turn rate, mass, thrust, health, and section count. A note below these values explains what currently limits its turn rate.",
+        body: "The editor shows your ship\'s turn rate, mass, thrust, integrity, and section count. A note below these values explains what currently limits its turn rate.",
         wiki_path: "wiki/keybinds#the-build-readout",
         field_notes: [
             "The build readout shows what limits your ship\'s turn rate.",
@@ -1017,9 +1017,9 @@
             rows: 5,
             frames: 20,
             frames_per_second: 10.0,
-            alt: "the Map pane turning over local space, one hostile picked with its range and bearing in the panel beside it, then GOTO set on it",
+            alt: "the Map pane turning over local space, one enemy picked with its range and bearing in the panel beside it, then GOTO set on it",
         ),
-        body: "The Map pane plots nearby contacts. Select a contact to see its name, type, range, and bearing. GOTO engages the autopilot without creating a radar lock. Switch panes with the top buttons or the next-pane key.",
+        body: "The Map pane plots nearby contacts. Select a contact to see its name, type, range, and bearing. Go to engages the autopilot without creating a radar lock. Switch panes with the top buttons or the next-pane key.",
         actions: [
             "interface_next_tab",
             "viewer_next",
@@ -1042,17 +1042,17 @@
             rows: 5,
             frames: 20,
             frames_per_second: 10.0,
-            alt: "the Ship pane\'s inspector on a damaged PDC-1: Repair spends hull plates and fills the integrity meter",
+            alt: "the Hull pane\'s inspector on PDC-1 after its repair job ran in flight: the integrity meter is full again",
         ),
-        body: "The Ship pane shows your hull. Sections use short codes such as `THR-1` and `PDC-1`. Select a damaged section to repair it with hull plates from your inventory: each plate restores up to 20 HP. The repair happens immediately.",
+        body: "The Hull pane shows your hull. Sections use short codes such as `THR-1` and `PDC-1`. Select a damaged section to repair it with hull plates from your inventory: one plate fits every 4 s in flight and restores up to 20 integrity.",
         actions: [
             "viewer_next",
             "viewer_prev",
-            "ship_repair",
+            "hull_repair",
         ],
-        wiki_path: "wiki/interface#the-ship",
+        wiki_path: "wiki/interface#the-hull",
         field_notes: [
-            "Select a section in the Ship pane to repair it with hull plates.",
+            "Select a section in the Hull pane to repair it with hull plates.",
         ],
     )),
     Lesson((
@@ -1091,17 +1091,17 @@
             rows: 5,
             frames: 20,
             frames_per_second: 10.0,
-            alt: "the Ship pane\'s inspector on PDC-1: arming the rebind asks for a key, and the next key takes the trigger",
+            alt: "the Hull pane\'s inspector on PDC-1: arming the rebind asks for a key, and the next key takes the trigger",
         ),
         body: "Thrusters, turrets, and torpedo bays have per-ship controls that do not appear in Settings. Select a section and start rebind, then press the new key or mouse button. Reserved flight controls cannot be used.",
         actions: [
-            "ship_rebind",
+            "hull_rebind",
             "viewer_next",
             "viewer_prev",
         ],
         wiki_path: "wiki/interface#rebinding-a-section",
         field_notes: [
-            "Section controls are set per ship in the Ship pane.",
+            "Section controls are set per ship in the Hull pane.",
         ],
     )),
     Lesson((
@@ -1117,7 +1117,7 @@
             frames_per_second: 10.0,
             alt: "the Inventory pane docked to a derelict: the Take form for its hull plates set to all and confirmed, and the plates move into your column",
         ),
-        body: "Docked, the Inventory pane shows both holds. Select an item on your side to give it to the other ship. Select an item on a derelict or a neutralized ship to take it. Confirm moves the full quantity at once, or nothing.",
+        body: "Docked, the Inventory pane shows both ships\' cargo. Select an item on your side to give it to the other ship. Select an item on a derelict or a neutralized ship to take it. Give or Take moves the whole amount at once, or nothing.",
         actions: [
             "dock",
             "interface_toggle",
@@ -1141,7 +1141,7 @@
             frames_per_second: 10.0,
             alt: "a line warship\'s cargo intake folding its door open and dropping a canister of hull plates clear of the hull",
         ),
-        body: "Undocked, select an item in the Inventory pane to jettison it. Confirm packs it into canisters on your cargo intake. When you close the interface, the intake\'s door opens and drops them one at a time. You can pick them up again.",
+        body: "Undocked, select an item in the Inventory pane to jettison it. Jettison packs it into canisters on your cargo intake. When you close the interface, the intake\'s door opens and drops them one at a time. You can pick them up again.",
         actions: [
             "interface_toggle",
             "interface_next_tab",
@@ -1235,7 +1235,7 @@
         body: "Enemy ships use the same flight system as your ship. They approach until reaching their preferred distance, then circle while keeping their weapons pointed toward you.",
         wiki_path: "wiki/factions#what-allegiance-drives",
         proven_by: [
-            "tutorial",
+            "base/tutorial",
         ],
         field_notes: [
             "Enemy ships use the same flight system as your ship.",
@@ -1306,6 +1306,228 @@
         wiki_path: "wiki/settings#audio",
         field_notes: [
             "Master volume changes every channel while preserving their individual levels.",
+        ],
+    )),
+    Lesson((
+        id: "world_dock_station",
+        category: OpenWorld,
+        order: 10,
+        title: "Docking at a station",
+        media: Image(
+            image: "self://training/world_dock_station.webp",
+            alt: "a station\'s ring of docking ports, one beacon burning amber where a ship holds its port",
+        ),
+        body: "Lock a station and fly to a free port. A port\'s beacon burns amber while a ship holds it. Every station keeps one port free for you. Press DOCK when the chip lights.",
+        actions: [
+            "radar_hold",
+            "dock",
+        ],
+        wiki_path: "wiki/sections/docking#who-lets-you-dock",
+        field_notes: [
+            "Every station keeps one docking port free for you.",
+        ],
+    )),
+    Lesson((
+        id: "world_jobs_take",
+        category: OpenWorld,
+        order: 20,
+        title: "Taking a job",
+        media: Image(
+            image: "self://training/world_jobs_take.webp",
+            alt: "the Jobs pane docked at a station: three jobs under Available, each with its reward and Accept",
+        ),
+        body: "Docked at a station, the Jobs pane lists its jobs under Available, each with its reward. Press a job\'s Accept check. It moves to Assigned.",
+        actions: [
+            "interface_toggle",
+            "interface_next_tab",
+        ],
+        wiki_path: "wiki/interface#jobs",
+        field_notes: [
+            "Docked at a station, take a job from the Jobs pane.",
+        ],
+    )),
+    Lesson((
+        id: "world_jobs_goto",
+        category: OpenWorld,
+        order: 30,
+        title: "Flying to a job",
+        media: Image(
+            image: "self://training/world_jobs_goto.webp",
+            alt: "the Map\'s Sectors view on an assigned job\'s sector, with GOTO set on it",
+        ),
+        body: "Press the map mark at the end of an assigned job\'s row: the Map\'s Sectors view opens on its sector. Press Go to to fly there. In flight, a gold chip marks where the job sends you.",
+        actions: [
+            "map_goto",
+        ],
+        wiki_path: "wiki/interface#jobs",
+        field_notes: [
+            "An assigned job\'s map mark opens the Sectors view on its sector.",
+        ],
+    )),
+    Lesson((
+        id: "world_jobs_hand_in",
+        category: OpenWorld,
+        order: 40,
+        title: "Handing in a job",
+        media: Image(
+            image: "self://training/world_jobs_hand_in.webp",
+            alt: "a done job under Assigned with its Done chip and its green credit lit",
+        ),
+        body: "A done job reads Done and hands in at the station that posted it. Until you dock there, its row shows that station\'s mark: press it to find the station. Docked there, press the green credit to take the reward.",
+        actions: [
+            "dock",
+            "interface_toggle",
+        ],
+        wiki_path: "wiki/interface#jobs",
+        field_notes: [
+            "A done job pays when you hand it in where it was posted.",
+        ],
+    )),
+    Lesson((
+        id: "world_role_goal",
+        category: OpenWorld,
+        order: 50,
+        title: "Your role\'s goal",
+        media: Image(
+            image: "self://training/world_role_goal.webp",
+            alt: "the goal block in the Jobs pane: GOAL-1 met, with Hand in lit, GOAL-2 under it",
+        ),
+        body: "Your start role has a goal: a chain of GOAL steps in the Jobs pane. A met step shows Hand in. Press it from anywhere to take its reward.",
+        actions: [
+            "interface_toggle",
+        ],
+        wiki_path: "wiki/interface#jobs",
+        field_notes: [
+            "A met goal step pays from anywhere: press Hand in in the Jobs pane.",
+        ],
+    )),
+    Lesson((
+        id: "world_station_deals",
+        category: OpenWorld,
+        order: 60,
+        title: "Hiring ships, buying stations",
+        media: Image(
+            image: "self://training/world_station_deals.webp",
+            alt: "the Ships pane docked at a station: the station\'s ships for hire at the end of the table, one picked with its Hire",
+        ),
+        body: "Docked at a station, the Ships pane lists its ships for hire. Hire one to add it to your fleet. To fly a fleet ship, dock with it, or dock at its station, and Switch. The Stations pane sells the station.",
+        actions: [
+            "interface_toggle",
+            "interface_next_tab",
+        ],
+        wiki_path: "wiki/interface#ships",
+        field_notes: [
+            "Stations hire out ships in the Ships pane, and sell themselves in the Stations pane.",
+        ],
+    )),
+    Lesson((
+        id: "world_station_books",
+        category: OpenWorld,
+        order: 70,
+        title: "Running a station",
+        media: Image(
+            image: "self://training/world_station_books.webp",
+            alt: "an owned station in the Stations pane: Credits with In and Out, Production, Inventory and Ships",
+        ),
+        body: "Select your station in the Stations pane, from anywhere. In and Out move credits. Production runs one recipe. In the Ships pane, a ship\'s Job repeats its run.",
+        actions: [
+            "interface_toggle",
+        ],
+        wiki_path: "wiki/interface#stations",
+        field_notes: [
+            "Run a station you own from the Stations pane, from anywhere.",
+        ],
+    )),
+    Lesson((
+        id: "world_fleet",
+        category: OpenWorld,
+        order: 80,
+        title: "Your fleet",
+        media: Image(
+            image: "self://training/world_fleet.webp",
+            alt: "the Ships pane: an escort\'s row picked, its detail with Job and the Follow / Hold Order",
+        ),
+        body: "The Ships pane lists your ships. Pick one: Order Follow or Hold. Job puts a ship you own on a run at your nearest station. A hired ship has Dismiss.",
+        actions: [
+            "interface_toggle",
+        ],
+        wiki_path: "wiki/interface#ships",
+        field_notes: [
+            "Give your fleet orders in the Ships pane.",
+        ],
+    )),
+    Lesson((
+        id: "world_relation",
+        category: OpenWorld,
+        order: 90,
+        title: "Civilization relation",
+        media: Image(
+            image: "self://training/world_relation.webp",
+            alt: "the Factions pane: one civilization Enemy, its detail with the Ceasefire price",
+        ),
+        body: "Each civilization is Ally, Neutral or Enemy to you. Attacks on its ships drop it a step. Jobs handed in at its stations raise it. Ceasefire in the Factions pane ends a war, paid anywhere. Rival civilizations fight each other.",
+        actions: [
+            "interface_toggle",
+        ],
+        wiki_path: "wiki/interface#factions",
+        field_notes: [
+            "Jobs handed in at a civilization\'s stations raise its relation.",
+        ],
+    )),
+    Lesson((
+        id: "world_sos",
+        category: OpenWorld,
+        order: 100,
+        title: "Calling SOS",
+        media: Image(
+            image: "self://training/world_sos.webp",
+            alt: "the Distress block in the Hull pane: NO DRIVE, the rescue Total and Call SOS",
+        ),
+        body: "With no working drive, flight computer or free port, your ship is stranded. Press Call SOS in the Hull pane. A station rebuilds what you need to fly and takes the fee.",
+        actions: [
+            "interface_toggle",
+        ],
+        wiki_path: "wiki/interface#the-hull",
+        field_notes: [
+            "Stranded? Call SOS in the Hull pane and a station rebuilds you.",
+        ],
+    )),
+    Lesson((
+        id: "world_craft",
+        category: OpenWorld,
+        order: 110,
+        title: "Crafting",
+        media: Image(
+            image: "self://training/world_craft.webp",
+            alt: "the Craft list of the Inventory pane: one recipe picked, its Craft panel, batches and Craft",
+        ),
+        body: "Craft in the Inventory pane turns your cargo into ammunition, parts and repair kits. Pick a recipe in the Craft list, set the batches and press Craft. A recipe runs anywhere unless research locks it; a locked one needs a station that crafts it.",
+        actions: [
+            "interface_toggle",
+            "interface_next_tab",
+        ],
+        wiki_path: "wiki/interface#crafting",
+        field_notes: [
+            "Craft in the Inventory pane turns your cargo into ammunition.",
+        ],
+    )),
+    Lesson((
+        id: "world_strip",
+        category: OpenWorld,
+        order: 120,
+        title: "Stripping a wreck",
+        media: Image(
+            image: "self://training/world_strip.webp",
+            alt: "the strip block over a wreck\'s column in the Inventory pane: Strip and its four meters",
+        ),
+        body: "Docked with a wreck, the Inventory pane shows Strip. It takes the wreck\'s cargo, then cuts its sections into parts one at a time while you fly.",
+        actions: [
+            "dock",
+            "interface_toggle",
+        ],
+        wiki_path: "wiki/interface#stripping-a-wreck",
+        field_notes: [
+            "Strip a docked wreck in the Inventory pane to cut it into parts.",
         ],
     )),
 ]

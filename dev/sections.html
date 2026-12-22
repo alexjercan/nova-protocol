@@ -35,10 +35,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-3244a3e6.js";
+            window.path_to_searchindex_js = "searchindex-f45d4b0e.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-6ac6c19d.js"></script>
+        <script src="toc-fec75047.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -186,121 +186,327 @@ how sections connect and handles damage, disabling, and cascading destruction.</
 <h2 id="sections-nova_shipsections"><a class="header" href="#sections-nova_shipsections">Sections (<code>nova_ship::sections</code>)</a></h2>
 <p>A section is a <code>SectionConfig { base: BaseSectionConfig, kind: SectionKind }</code>.
 <code>BaseSectionConfig</code> is shared by all kinds: <code>id</code>, <code>name</code>, <code>description</code>,
-<code>health</code>, a required <code>build</code> recipe, optional <code>destroy_sound</code>, optional
+<code>health</code>, a required <code>density</code>, optional salvage overrides, optional <code>destroy_sound</code>, optional
 <code>collider</code>, structural <code>link_points</code>, <code>hide_in_editor</code>, and <code>damage_effects</code> -
 the authored list of looks this section wears as it is damaged (see <a href="#damage-is-two-readings">Damage is
 two readings</a>).</p>
-<p><code>build</code> is a <code>BuildRecipe</code> (<code>nova_gameplay::inventory</code>): <code>credits</code> for the
-work, <code>parts</code> as a count per <code>Parts</code> item id, and <code>strip_yield</code> in <code>(0, 1]</code>.
-It has no serde default, so a section without one fails to load.
-<code>lint_section_recipe</code> (<code>nova_scenario/src/lint/ship.rs</code>) refuses an unknown or
-non-Parts item, a zero count, zero credits, a yield outside <code>(0, 1]</code>, and a
-recipe whose yielded parts at bid are worth as much as the recipe at ask. The
-merge lint runs it on every catalog section; the authoring walk and
-<code>check_design_sections</code> run it on bundle and inline sections. Base rows live
-in <code>crates/nova_authoring/src/base_content/sections/recipes.rs</code>.</p>
-<p>A destroyed section drops <code>BuildRecipe::strip_parts</code>, <code>floor(strip_yield * count)</code> of each part, as cargo canisters; a destroyed ship root drops its
-hold, and a destroyed station root its <code>StationStorage</code> with it. A section destroyed in its root’s structural collapse adds its parts to
-the root’s drop, so a ship destroyed whole leaves one drop. <code>CargoCanister::pack</code> packs one drop’s stacks together into mixed canisters
-of whole items, filled in item id order up to <code>CARGO_CANISTER_MAX_MASS_G</code>
-(1,000 kg); separate drops never share a canister. The drop is a
-<code>MinedOreDrop</code> that the mining ejector drains, so it freezes, thaws and saves
-like mined ore (<code>nova_scenario/src/wreck_cargo.rs</code>).</p>
+<p><code>GameRecipes</code> owns assembly inputs. A <code>RecipeDesign</code> with a <code>Section</code> output
+names the prototype, takes positive counts of priced parts, and has no
+<code>duration_secs</code>. A section without a recipe has no station build or recipe
+salvage. Base rows live in <code>crates/nova_authoring/src/base_content/sections/recipes.rs</code>.</p>
+<p>A section can override the world’s <code>default_strip_yield</code> with <code>strip_yield</code> in
+<code>(0, 1]</code>. An optional <code>strip_keep</code> sets a one-unit minimum for one assembly
+input before the health share is applied. Lint and load reject an unknown
+kept item, a kept item outside the assembly inputs, a kept item on a section
+without assembly, or a full strip worth at least the input cost.</p>
+<p>A destroyed section drops no canister. Its <code>section_strip_parts_at</code> at full health,
+<code>floor(strip_yield * count)</code> of each part and at least one unit of the
+<code>strip_keep</code> part, go into the <code>ShipSalvage</code> pool
+(<code>nova_gameplay::inventory</code>) of the body it hangs off. <code>SpaceshipRootMarker</code>
+and <code>ShipWreckFragmentMarker</code> require the pool, and the frozen ship and the
+frozen fragment save it. A severed fragment drops its pool where its last
+section dies. A ship’s pool pays out in three places, and each takes all of
+it. A destroyed ship root drops its cargo, its pool, and for a station its
+<code>StationStorage</code>, in one drop. A neutralized AI ship (not a station) with a
+section standing drops its pool once, off its top, and gets
+<code>SalvageReleasedMarker</code>; an Enemy one with no live docking port also
+surrenders its whole cargo into that drop (<code>release_salvage</code>), and a port lost
+later surrenders the cargo then. A hull neutralized with no section standing
+is mid-kill and pays only in its destruction drop. The emptied hold and the
+saved marker keep a Load from paying twice. Sections lost after that wait in
+the pool for the destruction or the strip. A whole-hull
+strip puts the pool in the stripping cargo with the berth’s parts
+(<code>plan_strip_step</code>). A ship’s drops share one budget of
+<code>SHIP_DROP_MAX_CANISTERS</code> (3): the pool counts the canisters each neutralize
+drop packed, saved with it, and the next drop gets what is left, at least one
+(<code>ShipSalvage::canister_budget</code>), so a ship drops at most 3 canisters, or 4
+when a heavy surrender spent the budget before the kill.
+<code>CargoCanister::pack_wreck</code> packs one drop into mixed canisters of whole items
+in item id order: up to <code>CARGO_CANISTER_MAX_MASS_G</code> (1,000 kg) each while that
+fits the budget, else exactly the budget’s count, sharing the mass, each
+possibly over the cap. The drop
+is a <code>MinedOreDrop</code> that the mining ejector drains one canister at a time from
+one birth point, so the canisters leave in a short line, and it freezes, thaws
+and saves like mined ore (<code>nova_scenario/src/wreck_cargo.rs</code>).</p>
 <h3 id="lost-sections-and-the-rebuild"><a class="header" href="#lost-sections-and-the-rebuild">Lost sections and the rebuild</a></h3>
 <p>The section spawn of an authored ship inserts <code>ShipDesignSections</code>
 (<code>design_sections.rs</code>) on the root: every design section with its pose and
 patched config, live or not. A lost section is a design section with no live
-child of that id. Section codes (<code>PDC-1</code>) derive from the design by
-<code>ShipDesignSections::class_index</code>, so a code holds while a sibling is lost and
-after a rebuild; a root with no design falls back to the live order.</p>
+child of that id.</p>
+<p>The Hull pane assigns section codes (<code>PDC-1</code>). <code>ShipSectionCodes</code> in
+<code>nova_ship</code> holds one per design section id on the hull root, live or lost.
+A code holds while its section is lost, after a rebuild and after another
+section leaves the design. A section with no code takes the lowest free index
+of its class. A save keeps existing maps by hull and section id, including
+on an inactive hull. Load restores them before the Hull pane labels child
+sections. A fresh hull with no held map still codes its design in id order;
+a root with no design codes its live sections. Ordinary sector retirement
+and thaw still discard held maps.</p>
+<p>A job row shows its section’s current code. Repair jobs and SOS calls keep
+the label they recorded for events and reports. After a sector thaw and
+recode, that recorded label can name a different badge. Jobs and SOS still
+act by section id.</p>
 <p><code>remember_lost_section_binding</code> copies a lost section’s live input binding
 into the root’s <code>input_mapping</code> before it despawns, so a rebind the player made
 survives the loss and a save.</p>
 <p>A thruster with no <code>SpaceshipThrusterInputBinding</code> fires on the Main Drive:
 <code>manual_burn_system</code> (<code>nova_ship/src/flight/manual.rs</code>) balances only thrusters
-without one. The Ship pane’s Control line names the <code>main_drive</code> keys from
-<code>InputBindings</code> (<code>ShipSectionView::binding_text</code>). Rebind gives the thruster
+without one. The Hull pane’s control row shows the <code>main_drive</code> keys from
+<code>InputBindings</code> as keycaps (<code>HullSectionView::binding_chips</code>). Rebind gives the thruster
 its own key or pad button, which fires it alone and takes it off the balance;
 reserved flight sources, keys and pad buttons alike, are refused. Backspace
-while rebinding a thruster removes the component (<code>apply_ship_rebind</code>), and
+while rebinding a thruster removes the component (<code>apply_hull_rebind</code>), and
 <code>on_thruster_input_binding_removed</code> despawns its action and zeroes its
 throttle. The save reads live components (<code>live_input_mapping</code>), so a load
 keeps an own key, and keeps the Main Drive for a thruster with none.
 The autopilot still flies every thruster.</p>
-<p><code>apply_ship_rebind</code> captures a key or mouse button first
+<p><code>apply_hull_rebind</code> captures a key or mouse button first
 (<code>InputSources::captured_desk</code>), else a pad button (<code>captured_pad</code>), and
 <code>captured_binds</code> replaces only the half of that device: a key keeps the pad
 half, a pad button keeps the key. Every common pad button but Right Trigger 2
 (the guns’ trigger, which sections may share) belongs to a Flight or Always
 action and is refused.</p>
-<p>The Ship pane (<code>nova_interface/src/ship/rebuild.rs</code>)
-lists lost sections while docked to a station that offers <code>Rebuild</code>, by
-<code>station_offers</code> (<code>nova_gameplay::markers</code>), the one gate the Inventory pane’s
-Trade and Storage also read. A lost section whose prototype is not in the
-station’s <code>StationBuilds</code> (<code>nova_gameplay::markers</code>, read through
+<p>The Hull pane draws each lost section as a dark, see-through block at its design pose
+(<code>nova_interface/src/hull/scene.rs</code>). Picking one shows its head, and
+<code>hull_input</code> eases the orbit pivot onto its design pose at the same radius,
+as for a live pick: <code>HullOrbit::centered_on</code> holds the pick as a
+<code>HullPickType</code>, a lost one by its design section id. The Rebuild offer
+(<code>nova_interface/src/hull/rebuild.rs</code>) shows only while the ship is docked
+with a living station, the <code>StationSiteType::Docked</code> site. Undocked or
+docked at a derelict, there is no offer and no part is planned. A
+controlled owned station has no site of its own for Rebuild, only for Refit.</p>
+<p>The block is Rebuild, then the recipe card with the price. It plans the
+rebuild by <code>plan_section_rebuild</code> (<code>nova_gameplay::inventory</code>) over
+<code>lost_section_facts</code> (<code>design_sections.rs</code>): the section must be lost, and
+<code>rebuild_anchored</code> must find a live mate for its sockets. A lost section whose
+prototype is not in the station’s <code>StationBuilds</code> (read through
 <code>StationPartner.builds</code>) is refused before payment, knowledge rather than
-materials. Its plan
-is <code>plan_section_rebuild</code> (<code>nova_gameplay::inventory</code>): hold parts first, the
-rest bought at ask, refused when the station lacks stock, the ship lacks
-credits, or <code>rebuild_anchored</code> finds no live mate for the lost section’s
-sockets. A confirmed rebuild moves parts and credits (cause <code>Rebuild</code> on both
-parties), pushes <code>ShipInventoryReport::Rebuilt</code> (<code>OnRebuilt</code>), and triggers
-<code>SectionRebuildRequest</code>; <code>rebuild_design_section</code> spawns the section again at
-full health through the same per-section spawn the ship was built with.</p>
-<h3 id="swapping-a-section"><a class="header" href="#swapping-a-section">Swapping a section</a></h3>
-<p>While docked to a station that offers <code>Refit</code>, the Ship pane footer’s
-Catalogue button, left of Fit and Reset, opens the parts gallery
-(<code>nova_ship::gallery</code>, the editor’s picker) over the pane
-(<code>nova_interface/src/ship/catalogue.rs</code>). A placeable part the
-selected live section can be swapped for gets Swap as the focus card’s second
-verb (<code>GalleryAlternate</code>), labelled with the swap price
-(<code>Swap PDC-2, 100 cr</code>), or a second note line with the swap refusal, when
-<code>section_swap_family</code>
-accepts the part, and only when the part’s prototype is in the station’s
-<code>StationBuilds</code> (<code>nova_gameplay::markers</code>, read through
-<code>StationPartner.builds</code>). The family rule is
-the same <code>SectionKind::class</code> and the same <code>SectionFootprint</code> read from the
-authored collider, and another prototype. <code>plan_section_swap</code> checks the
-gate, the family and the payment;
-<code>plan_recipe_payment</code> (<code>nova_gameplay::inventory</code>) is the one payment rule a
-rebuild and a swap share. On a click, <code>swap_build_fault</code> runs the generator’s
-post-build checks on the ship the swap leaves: one socket graph, clear exit
-lanes and the thrust floor (<code>ShipMeasure::of_working</code>, <code>ship_measure.rs</code>,
-shared with <code>nova_world_base::ship_layout</code>; a collapse-disabled drive pushes
-nothing, and the flight computer count binds authored hulls and the
-generator only). Only a fault the swap adds refuses it. A confirmed swap moves parts and credits (cause
-<code>Swap</code> on both parties), pushes <code>ShipInventoryReport::Swapped</code>
-(<code>OnSwapped</code>), and triggers <code>SectionSwapRequest</code>. <code>swap_design_section</code>
-(<code>nova_scenario/src/objects/spaceship.rs</code>) makes the root’s design inline,
-points the section at the new prototype, moves the root’s pinned health by
-the two parts’ pool difference, and respawns the section at full health with
-the binding the old part flew with. The old part is not refunded. A freeze
-and a save keep the inline design, so the swap persists.</p>
+materials. Parts in cargo that no repair job holds back go first, the rest are
+bought at ask, refused when the station lacks stock or the ship lacks credits.
+A confirmed rebuild moves parts and credits (cause <code>Rebuild</code> on both parties),
+pushes <code>ShipInventoryReport::Rebuilt</code> (<code>OnRebuilt</code>), and triggers
+<code>SectionRebuildRequest</code> at once.</p>
+<p>Repair and Rebuild presses join one ordered stream of
+<code>SectionRecoveryCommand</code>s (<code>nova_interface/src/hull/recovery.rs</code>).
+<code>apply_hull_recovery_commands</code> applies them in write order and flushes each
+press before the next, so a Repair and a Rebuild in one frame see each
+other’s claims in press order. A Rebuild refused only for missing parts plans
+the craft of what the job’s claim and the station’s stock do not cover
+(<code>CardPlanner::rebuild_parts_plan</code>). When it plans, the press takes the craft
+inputs and fees, queues the steps with the section id as their top steps’ job
+label (<code>CraftQueueStep::job</code>) and pushes a <code>RepairWorkType::Rebuild</code> job. When
+it refuses, nothing changes and the deny cue plays. Nothing at the station is
+reserved. <code>rebuild_pending_sections</code>
+(<code>nova_ship/src/sections/station_rebuild.rs</code>, <code>SpaceshipSectionPlugin</code>, in
+<code>Update</code> after <code>RepairJobSystems</code> and <code>CraftJobSystems</code>) checks the rebuild
+jobs every frame in press order: dock at a living station, build list, lost section,
+mount, and payment from the job’s held claim and the live station stock. The
+first that passes rebuilds as a press does; its labels clear, so crafts left
+in the queue feed the cargo. The others wait. The press, the Rebuild card and
+this executor plan and pay through one resolver, <code>RebuildSite</code>; the Hull pane
+applies presses before it and lost-section Removes after it.</p>
+<p>Any refusal of <code>RebuildSite</code>’s plan but short parts disables Rebuild with
+its cause in the tooltip (<code>rebuild_refusal</code>): short credits as <code>Not enough credits</code> with have and need, no live mate as <code>No mount</code>. Short parts keep
+Rebuild ready when their craft plans, as the press starts a job; a craft that
+cannot plan disables it with its own cause. The planner checks parts before
+credits, so the job also waits for the price. The price at the left of Rebuild
+is red when only credits are short, and <code>-</code> for any other refusal; a short part
+tile is yellow or red. A part the station does not build has no Rebuild. While
+the section’s Rebuild job is pending, the card hides Rebuild and its Craft and Raw
+blocks, and each part counts only the job’s claim: its held units and the
+queued output it relies on (<code>CardPlanner::job_queued</code>), never the station’s
+stock. A part the claim leaves short is red with its missing count.</p>
+<p><code>rebuild_design_section</code> (<code>nova_scenario</code>) observes the request and spawns
+the section again at full health through the same per-section spawn the ship
+was built with. An answered SOS rescue raises the same request.</p>
+<h3 id="repair-jobs"><a class="header" href="#repair-jobs">Repair jobs</a></h3>
+<p><code>ShipRepairJobs</code> (<code>nova_ship/src/sections/repair_jobs.rs</code>) sits on a ship root
+and holds its jobs in press order, at most one per section. A plate job
+repairs a section the ship still has; a rebuild job waits for a station
+rebuild of a lost one (see above). Each job claims its parts in press order
+(<code>claim_parts</code>): held units, then its own labeled craft output, then any
+other step’s unowed output. <code>free_hold</code> is the cargo less every held claim.
+<code>advance_ship_repair_jobs</code> (<code>RepairJobSystems</code>, <code>Update</code>) runs plate jobs on
+<code>Time&lt;Virtual&gt;</code>, so the TAB
+interface and the pause menu, which pause it, hold every job. A plate job
+(<code>RepairWorkType::Plates</code>) is started by the Hull pane’s repair against the
+plates no other job has queued, spends nothing at the start, and at the end of
+each <code>PLATE_REPAIR_SECS</code> interval fits one plate by <code>plan_plate_step</code>: one
+plate leaves the cargo, <code>HULL_PLATE_HEALTH</code> is added. It stops when the section
+is destroyed or disabled, full, or the cargo has no plate. Every end writes one
+<code>RepairJobEnded</code> and, for a plate job that fitted a
+plate, one <code>ShipInventoryReport::Repaired</code> naming every plate (<code>OnRepaired</code>).
+Hull &gt; Sections reads the selected section’s job from <code>ShipRepairJobs</code>.
+A live section matches by entity; a lost section matches by design id, even
+when undocked. The repair bar reads <code>RepairJob::progress</code> and <code>remaining_secs</code>;
+a pending Rebuild has no timer. The craft panels read only <code>ShipCraftQueue</code>,
+including the craft steps a Rebuild queued.</p>
+<p>The selected section’s Cancel action sends <code>RepairJobCancelRequest</code>. Fitted
+plates stay fitted. A cancelled rebuild job (<code>plan_rebuild_cancel</code>, shared with a lost-section
+Remove) ranks its own steps last in <code>claim_parts</code>; a labeled
+group another job claims is relabeled to it, and the rest leave the queue
+with their held inputs back in the cargo, never their fees. A world
+save keeps each job as a <code>SavedRepairJob</code> on the ship’s frozen state: its
+code, the section by design id (never an <code>Entity</code>) and its work: a plate
+job’s plates and elapsed time, or <code>Rebuild</code>. A craft step keeps its job
+label. A
+Load restores it on the thawed sections. A save is refused when a job names
+a section the design lacks, a plate job one that is lost, a rebuild job one
+that is kept, a craft label no rebuild job of the ship, or a work kind this
+build does not have. The job fields are required; a v0.18.0
+save is refused at its schema tag before they are read. The HUD speed
+chip (<code>nova_hud/src/flight_status.rs</code>, <code>pick_ship_job</code> in
+<code>nova_hud/src/ship_jobs.rs</code>) shows the first plate job in flight as an icon in a
+progress ring, with <code>+n</code> for the other plate jobs.</p>
+<h3 id="sos-rescue"><a class="header" href="#sos-rescue">SOS rescue</a></h3>
+<p>The Hull pane offers an SOS call (<code>nova_interface/src/hull/rescue.rs</code>) to an
+undocked open-world player with no <code>StationBerth</code> that <code>rescue_quote</code> finds
+stranded: no working thruster, flight computer or free docking port
+(<code>stranded_reasons</code>, <code>nova_gameplay/src/rescue.rs</code>). A ship that lost only
+its guns flies and docks, so neutralized is no reason. A hull whose design
+carries no thruster, as a station’s, never flies, so no drive strands it. The quote plans the
+rebuild chain <code>rescue_rebuild_chain</code> finds: the shortest chain of lost
+sections to each of a docking port, a thruster and a flight computer the ship
+lacks. A reason the chain does not reach is <code>unfixed</code>: the only such section
+is live but <code>SectionInactiveMarker</code>. A player ship gets that marker only from
+a derelict design or a frozen inactive flag; integrity destroys a depleted
+section and severs a cut-off one into a wreck, so both are lost and the
+chain reaches them. Call SOS is tagged <code>NO FIX</code> for an unfixed quote,
+because the rescue rebuilds only lost sections and must not dock a ship that
+still cannot fly. Otherwise the click asks <code>find_rescue_station</code>
+(<code>nova_world_base/src/rescue.rs</code>) for the nearest living station whose
+civilization is not Enemy to the player (with none, Call SOS is tagged
+<code>NO STATION</code> until the block leaves the offer), and inserts a <code>ShipRescueCall</code>
+(<code>nova_ship/src/sections/rescue_call.rs</code>) naming it and the chain.
+<code>rescue_offer</code> is the one rule for the offer: the open world, no call, no
+berth and a <code>rescue_quote</code>. By the same rule, <code>show_call_sos_objective</code>
+shows <code>CallSosObjective</code> (<code>nova_hud/src/objective_stack.rs</code>): a red held
+<code>CALL SOS</code> chip leads the objective stack and names the interface key, and
+<code>toggle_interface</code> (<code>nova_interface/src/pane.rs</code>) then opens the Hull pane.
+It is not a <code>GameObjectives</code> entry, never reads, and places no call. It
+hides while a call runs and once the ship docks, berths or is no longer
+stranded.
+<code>advance_ship_rescue_call</code> (<code>RescueSystems</code>) runs it for <code>RESCUE_SECS</code> on
+<code>Time&lt;Virtual&gt;</code>; <code>RescueCallCancelRequest</code> ends it for free, and
+<code>end_rescue_call_on_dock</code> ends it as <code>Docked</code> when the ship docks anywhere.
+When it is due, <code>answer_rescue_calls</code> (after <code>RescueSystems</code> and
+<code>RepairJobSystems</code>, as both take from the cargo) first
+asks whether the station would still admit the ship: alive, its
+civilization’s effective relation not Enemy (a provocation counts), and, while
+it is in play, <code>DockAdmission::turns_away</code> false. A refusal (<code>Refused</code>) takes
+nothing. Then it takes the bill <code>plan_rescue_bill</code> prices for the chain
+sections still lost (the <code>RESCUE_FEE_CR</code> fee plus each recipe, cargo parts
+first, the rest at reference ask, credits floored at zero): the cargo parts,
+then one <code>CreditChangeCauseType::Rescue</code> change. In the same exclusive step it ends the
+pending rebuild job of each such section, with no report, and clears that
+job’s labels, so its crafts stay queued as plain crafts; other jobs and
+labels stay. The bill was planned from the free cargo, so the parts the ended
+job held stay in the cargo. It rebuilds those sections
+through <code>SectionRebuildRequest</code>, each with a <code>Rebuilt</code> report of its cargo
+parts and its share of the charge after the fee, moves the player to the
+station’s spawn point at rest with the chase camera (<code>shift_chase_cameras</code>),
+puts each undocked fleet escort at a clear slot on its <code>AIFollow::side</code>, and
+inserts <code>StationBerth</code> (<code>Rescue { frames_left }</code>). Every end writes one
+<code>RescueCallEnded</code>. The save keeps a running call on the ship’s frozen state.
+The save also records a pending berth and its remaining rescue frames in
+<code>SavedControls</code>; Load restores the pending berth rather than treating
+it as a completed dock. See <a href="save-continuity.html">Save and Load continuity</a>.</p>
+<h3 id="craft-queue"><a class="header" href="#craft-queue">Craft queue</a></h3>
+<p>A <code>.nova</code> recipe projects to a <code>RecipeDesign</code> (in
+<code>nova_gameplay/src/crafting.rs</code>), merged into <code>GameRecipes</code> by id and linted
+against the merged item catalog by <code>item_pack_faults</code>
+(<code>nova_assets/src/items.rs</code>), which refuses the pack that owns a broken
+recipe, the pack that last priced an item until a recipe pays, and the pack
+of a second recipe for an output another recipe makes
+(<code>recipe_output_faults</code>). Research unlocks both item and section recipes.
+A recipe with no unlocker is available at the start; otherwise any one
+completed unlocker makes it available. The Craft list
+(<code>nova_interface/src/craft.rs</code>) lists only recipes that can run where the
+ship is. It queues a chain: <code>apply_craft_start_commands</code> plans it by <code>plan_craft</code>
+against the live stocks (the cargo less what repair jobs hold back, the
+docked station’s Storage, the cargo of a docked station the player owns, own
+ships docked with it, then the docked market at its quote), takes every
+input out at Craft, pays for bought inputs to the docked partner, and
+pushes the steps onto the <code>ShipCraftQueue</code>
+(<code>nova_ship/src/sections/craft_job.rs</code>) on the ship root. An input no stock
+covers is made by the one recipe that outputs it where the ship is
+(<code>RecipeDesign::mode_at</code>: <code>Ship</code> mode first, docked too, for a recipe in
+<code>ship_recipes</code>, the ones no node opens and the ones a node the player
+holds opens; else <code>Station</code> mode where <code>RecipeDesign::runs_at</code> passes,
+using the docked station’s own research read through
+<code>CraftStationAt::new</code> with no grant. The player’s <code>PlayerResearch</code> adds no
+recipe here, even at a station the player owns: only owned-station
+Production (<code>make_fault</code> and the Production rows) passes it as the grant. Each step keeps its <code>CraftModeType</code>; a
+queued <code>Ship</code> step runs on even when its recipe leaves <code>ship_recipes</code>, after
+a Load too, because the research opened it at Craft, while a <code>Station</code> step
+of a recipe the player now holds still waits for a station), one step per recipe in the chain, child steps
+first; the queue holds any number of steps. Each step keeps
+<code>CraftQueueStep::terms</code>, the per-batch inputs and output the plan read from
+the recipe at Craft. Every batch of that step takes and pays those terms,
+also after content changes the recipe; a new step takes the current recipe.
+The batch duration is always the recipe’s current one.
+<code>advance_ship_craft_queues</code> (<code>CraftJobSystems</code>, after
+<code>RepairJobSystems</code>, <code>Update</code>) runs only the front step on <code>Time&lt;Virtual&gt;</code>,
+so the TAB interface holds it. <code>CraftSpeed</code> reads the player’s held research
+in either mode. It compounds <code>CraftTime</code> with <code>AmmoTime</code> only for Ammo outputs.
+A batch saves <code>elapsed_secs</code> as unmodified recipe seconds of work. Research
+changes the rate of future work, not the work already done. The view converts
+the remaining work with the current scale. <code>settle_player_research</code> runs after
+the craft tick, so a completion changes the rate from the next tick.
+Owned-station Production uses the same calculation with the union of station
+and player research and still compares its banked game seconds with the current
+duration. A step turns its held inputs into output per
+batch; the output gives each step it feeds (<code>CraftQueueStep::feeds</code>) the
+units it owes, the earliest queued first, and the rest enters the cargo. A
+batch whose output does not fit waits at its end. A <code>Station</code> step waits
+while the ship has no dock at a living station that crafts its recipe
+(<code>CraftStations::site</code>); a Load thaws the ship before it rebuilds the
+dock, so a waiting step resumes. The step the player asked for writes one
+<code>CraftJobEnded</code>; <code>CraftJobCancelRequest</code> names a top step, removes it and
+every step that feeds it, keeps finished batches and refunds the items they
+hold. The queue is saved as is on
+the ship’s frozen state; a save is refused when its queue fails
+<code>ShipCraftQueue::faults</code> (<code>check_saved_jobs</code>). Every hull runs its queue,
+ship or station: its craft site (<code>CraftStations::site</code>) is the station it is
+docked at, or the hull itself while it is a station. A Switch moves no queue:
+each hull keeps its own.</p>
 <h3 id="adding-a-section"><a class="header" href="#adding-a-section">Adding a section</a></h3>
 <p>The catalogue lists each part that is not <code>hide_in_editor</code>. A host that
-carries a <code>GalleryListing</code> (the Ship pane; the editor’s gallery carries none)
-also shows an All/Available pair after the filter box
+carries a <code>GalleryListing</code> (the Hull pane; the editor’s gallery carries none)
+also shows one Available chip after the filter box
 (<code>GalleryState.available_only</code>, <code>GalleryAction::Available</code>,
-<code>catalog::browsable</code>‘s <code>available_only</code> argument): Available keeps only the
-listed parts with <code>placeable: true</code> and resets the selection to the first
-tile, All brings every listed part back, and <code>Open</code>/<code>Browse</code> reset the switch
-to All; the count line reads <code>N of M parts</code> whenever the switch or the filter
-narrows the grid. A part the station’s <code>StationBuilds</code> does not name, or
-whose recipe the player’s hold and the station’s stock together cannot carry
+<code>catalog::browsable</code>’s <code>available_only</code> argument): lit, it keeps only the
+listed parts that are ready (<code>GalleryEntry::ready</code>: placeable and paid
+for) and resets the selection to the first
+tile; a second click brings every listed part back, and <code>Open</code>/<code>Browse</code> turn
+it off, while the Hull pane’s toggle and Catalogue button resume the last
+browse (<code>GalleryState::resumed</code>) with the chip, category, filter and page as
+they were; the count reads <code>N of M parts</code> whenever the chip or the filter
+narrows the grid. The header draws its own Close only when
+<code>GalleryHost.close_verb</code> is set (the editor); under the Tab interface Esc and
+the toggle key close it, and the top bar’s Close closes the interface. The
+hint row is key chips with one verb each, keyed by <code>GalleryHost.close_keys</code>,
+which <code>manage_ship_gallery</code> rewrites from the live binding. The wheel over
+the grid (<code>GalleryGrid</code>‘s <code>Hovered</code>) pages it (<code>page_gallery_by_wheel</code>). A part
+whose recipe the player’s cargo and the station’s stock together cannot carry
 (<code>plan_recipe_payment</code> finds a missing part), has <code>placeable: false</code>: its
 tile text, border and focus card title are muted, a theme surface veil greys
 its 3D preview, it has no <code>tile</code> line, Place on its card is disabled with the
-<code>note</code> as its tooltip (<code>This station cannot craft this section</code>, or the
-missing-part refusal), the tile itself carries that same <code>note</code> as its hover
-tooltip, and Enter and Q do not take it. Credits do not mute: a part the ship
-cannot pay for stays placeable with <code>Needs 400 cr</code> on its tile and the credit
-refusal as its note. A station <code>builds</code> id that <code>GameSections</code> lacks panics
-when the catalogue opens; station lint refuses it first. Every tile’s label
+<code>note</code> as its tooltip (<code>PARTS</code> for a missing part), the tile
+itself carries that same <code>note</code> as its hover tooltip, and Enter and Q do not
+take it. Credits do not mute: a part the ship cannot pay for keeps its full
+ink with the credits it needs (<code>400 cr</code>) on its tile and as its note, both in
+Danger (<code>GalleryEntry.short</code>), and Place on its card is disabled
+(<code>VerbGate::Disabled</code>), so Enter and Q do not take it either
+(<code>GalleryEntry::ready</code>). A section the player’s research opens that
+<code>GameSections</code> lacks panics when the Hull Catalogue opens; the research tree
+lint refuses it first. Every tile’s label
 strip is a fixed height (<code>LABEL_H</code>): the name sits left on one clipped line,
-with the <code>GalleryEntry.tile</code> line (a price or a refusal such as <code>Needs 300 cr</code>) right-aligned beside it when the part has one, and the category sits
+with the <code>GalleryEntry.tile</code> line (a price, or the credits a short ship
+needs, such as <code>300 cr</code>) right-aligned beside it when the part has one, and the category sits
 alone on the line below. A placeable <code>GalleryEntry</code> carries a short <code>tile</code>
-line, its price (<code>180 cr</code>) or credit refusal, and the price or the whole
-refusal as the focus card’s <code>note</code>. Its <code>recipe</code> packs one <code>GalleryRecipeItem</code>
+line, its price (<code>180 cr</code>) or the credits it needs, and the same as the
+focus card’s <code>note</code>. Its <code>recipe</code> packs one <code>GalleryRecipeItem</code>
 row per item, with no gap, at the top of the card’s clipping details: the
 item’s icon, a quantity cell reading <code>covered/count</code> (covered is held plus
 bought, e.g. <code>1/2</code>, Danger-coloured when the item is short and Primary
@@ -313,17 +519,17 @@ into held, bought and short, with the item’s ask, the price
 share; its <code>new</code> panics when the
 split does not sum to the count. Its tooltip, pointer-only and shown only for
 an item the station sells, lines up <code>Required N</code>, then only the sources that
-apply: <code>From the hold N</code>, <code>Bought N at &lt;ask&gt; cr, &lt;total&gt; cr</code>, and
+apply: <code>From cargo N</code>, <code>Bought N at &lt;ask&gt; cr, &lt;total&gt; cr</code>, and
 <code>Missing N</code> (a short part is not placeable but its row stays at full alpha).
-<code>supply: None</code> is a part the station does not build: the row is muted, with
+<code>supply: None</code> is a part the station does not sell: the row is muted, with
 the plain required count, no price and no tooltip. The split is
-pointer-only; a keyboard user reads the quantity and total cells, the whole
-refusal on the note line and the Swap button’s price. Place on the focus
+pointer-only; a keyboard user reads the quantity and total cells and the
+note’s tag word. Place on the focus
 card puts a part in hand (<code>HeldPart</code>, shared with the editor).
 While a part is in hand, the placement ghost
-(<code>nova_interface/src/ship/ghost.rs</code>) casts the pointer’s ray into the Ship
+(<code>nova_interface/src/hull/ghost.rs</code>) casts the pointer’s ray into the Hull
 view, takes the nearest block it enters
-(<code>pick_ship_block</code>), and snaps to the target of that section nearest the hit
+(<code>pick_hull_block</code>), and snaps to the target of that section nearest the hit
 (<code>nearest_link_point</code> over <code>ghost_targets</code>). A target is a free socket whose
 outward lane leaves the ship without entering another block and where
 <code>section_add_clear</code> finds the part clear, so a section inside the hull or a
@@ -332,39 +538,54 @@ socket a part covers is never a target, and a block with none shows no ghost.
 live or lost, so a lost section’s socket stays reserved for its rebuild. No
 content marks an attachment point; every hull, base, generated or modded, has
 them. <code>section_add_pose</code> places the part by the player’s <code>MountPose</code>
-(<code>ShipRuntime::mount</code>) through <code>MountPose::snap</code>: the mating socket is
+(<code>HullRuntime::mount</code>) through <code>MountPose::snap</code>: the mating socket is
 <code>MountPose::source</code> steps on from the part’s <code>natural_link_point</code> (the socket
 facing most nearly opposite) and the roll is <code>MountPose::roll</code> quarter turns
 (<code>snap_placement</code>), using <code>link_point_pose</code>. The editor’s <code>snap.rs</code> solver
-and <code>PlacementPose</code> use the same <code>MountPose</code>, so R (<code>ship_part_roll</code>) and F
-(<code>ship_part_socket</code>) step it alike; in the Ship pane those actions follow the
+and <code>PlacementPose</code> use the same <code>MountPose</code>, so R (<code>hull_part_roll</code>) and F
+(<code>hull_part_socket</code>) step it alike; in the Hull pane those actions follow the
 tilt keys and act only while a part is in hand, and the pose resets when the
 part in hand changes. Targets are chosen at the default pose, so a step never
 moves the ghost to another point. It refuses an occupied point and a part
 with no socket. <code>section_add_clear</code> adds the refusal for a collider overlap
 with a design section it does not mate (<code>section_colliders_overlap</code>), and
 <code>section_add_fit</code> adds a post-build fault the add makes (<code>add_build_fault</code>:
-the swap’s checks through <code>refit_build_fault</code>, with <code>placement_blocks_an_exit</code>
-for the lanes) and refuses <code>Obstructed</code> when the part’s collider overlaps a
-collider outside the ship. The Ship pane passes the docked station’s
+the generator’s post-build checks through <code>refit_build_fault</code>: one socket
+graph, clear exit lanes (<code>placement_blocks_an_exit</code>) and the thrust floor
+(<code>ShipMeasure::of_working</code>, <code>ship_measure.rs</code>, shared with
+<code>nova_world_base::ship_layout</code>; a collapse-disabled drive pushes nothing, and
+the flight computer count binds authored hulls and the generator only)) and
+refuses <code>Obstructed</code> when the part’s collider overlaps a
+collider outside the ship. It also refuses <code>Berth</code> when the add leaves a
+docking port that cannot hold <code>largest_visitor</code> (<code>add_blocks_a_berth</code>), the
+largest hull any civilization sends: the part stands in a port’s corridor, or
+an added port faces into its own hull or blocks another port either way, by
+the station layout’s <code>PortIntoOwnHull</code> and <code>BlockedPort</code> rules
+(<code>DesignPort</code>). One rule judges every hull, ship or station: a hired escort,
+a switched hull or a worker of any band may dock at any hull. A port mounted
+as drawn faces along the hull, so on a small hull only a mount facing out
+fits; an AI ship sent to a port along the hull waited off the station for
+good. A ship kept off every free pair logs the wait once
+(<code>autopilot_system</code>). The Hull pane passes the docked station’s
 (<code>StationSite::partner_colliders</code>: the direct child sections of the partner
 root and of every other ship docked to it, such as its parked hulls, in
 ship-root space, within <code>PARTNER_REACH_MARGIN</code> cells of the ship’s reach),
-and <code>sync_ship_station_blocks</code> draws the same boxes as dim outlines in the
-Ship view, not selectable. A swap does not check the station. The ghost block
+and <code>sync_hull_station_blocks</code> draws the same boxes as dim outlines in the
+Hull view, not selectable. The ghost block
 shows at the pose with a Nominal outline for a valid add and a Danger outline
-for a refusal, and its callout beside the pointer shows the refusal, or the
-price with the parts the hold gives and the parts bought at the station’s ask
-(<code>RecipePayment</code>): the click buys exactly those, so it is the quick buy. A
-click with a valid ghost raises
-<code>SectionAddCommand</code>; a click with a refused ghost puts the refusal on the note
-line. A click on a section badge commits the same way (<code>commit_placement</code>),
+for a refusal, and its callout beside the pointer shows the price, or the
+refusal’s tag word (<code>add_refusal_tag</code>: <code>TAKEN</code>, <code>BLOCKED</code>, <code>OVERLAP</code>,
+<code>BERTH</code>, …).
+The Placing block gives the parts the cargo gives and the parts bought at the
+station’s ask (<code>RecipePayment</code>): the click buys exactly those, so it is the
+quick buy. A click with a valid ghost raises
+<code>SectionAddCommand</code>; a click with a refused ghost buzzes and changes nothing. A click on a section badge commits the same way (<code>commit_placement</code>),
 since the badge stops the click. The part stays in hand for the next add. With
 no part in hand, a click on a block selects its section. While a part is in
-hand, the Ship panel shows the Placing block (<code>ship/held.rs</code>) in place of the
+hand, the Hull panel shows the Placing block (<code>hull/held.rs</code>) in place of the
 selection: the part’s icon and name, its price (the aimed placement’s
 <code>RecipePayment</code>, else <code>plan_recipe_payment</code> of its recipe), the socket and
-roll of <code>ShipRuntime::mount</code>, and the note line; Delete is hidden.
+roll of <code>HullRuntime::mount</code>; Delete is hidden.
 Q over empty space or Esc (<code>close_surface_from_menu_keys</code>, before it closes
 anything) puts the part away, and the footer names <code>Q/Esc Put away</code>.
 <code>plan_section_add</code> checks the gate, the fit, the binding and the payment (<code>plan_recipe_payment</code>,
@@ -380,74 +601,125 @@ moving another. A confirmed add moves parts and credits (cause <code>Add</code>)
 <code>add_design_section</code> (<code>nova_scenario/src/objects/spaceship.rs</code>) makes the
 design inline with the section appended, writes the binding into the player’s
 <code>input_mapping</code>, grows the root’s pinned health by the part’s pool, and spawns
-the section at full health. <code>reselect_swapped_section</code> selects the new section
-once it is live, and <code>ship_input</code> eases the orbit pivot onto it at the same
-radius. <code>ship_input</code> consumes a selection only when the section is in the pane
-list, because an added section is selected before <code>ShipSections</code> lists it.
-The Ship side panel scrolls under the wheel while hovered
-(<code>scroll_ship_panel</code>), and the camera zoom yields to it. The pane footer names
+the section at full health. <code>reselect_placed_section</code> selects the new section
+once it is live, and <code>hull_input</code> eases the orbit pivot onto it at the same
+radius. <code>hull_input</code> consumes a selection only when the section is in the pane
+list, because an added section is selected before <code>HullSections</code> lists it.
+The Hull side panel scrolls under the wheel while hovered
+(<code>scroll_hull_panel</code>), and the camera zoom yields to it. The pane footer names
 only the keys that apply now (<code>show_pane_input_hints</code>).</p>
 <h3 id="deleting-a-section"><a class="header" href="#deleting-a-section">Deleting a section</a></h3>
-<p>While docked to a station that offers <code>Refit</code>, the Ship pane’s <code>ship_delete</code>
-key (Delete) and the panel’s Delete button raise <code>SectionDeleteCommand</code> for
-the selected live section (<code>nova_interface/src/ship/delete.rs</code>).
-<code>ResolvedSite::plan_delete</code> refuses, in order: no dock, a dock with no
-Refit, the player’s port the dock holds by (<code>ResolvedSite::port</code>), a fault
-<code>remove_build_fault</code> finds (the swap’s checks through <code>refit_build_fault</code>,
-which can only open lanes, plus the last WORKING flight computer as
-<code>NoController</code> and the last WORKING weapon of an armed ship as <code>LastWeapon</code>,
-so a dock never hands the neutralize rule a beaten ship:
-<code>LiveSection::working</code> reads <code>SectionInactiveMarker</code> into
-<code>RefitPlacedSection::working</code>, so a collapse-disabled computer, gun or drive
-counts for nothing, the thrust floor reads working drives only, a ship with
-none working may shed its dead ones, and an unarmed ship has no weapon to
-keep; the mass count is not checked), and a hold too full for the parts.
+<p>While docked to a living station or controlling an owned, living station,
+the Hull pane’s <code>hull_delete</code> key (Delete) and the panel’s Remove button
+raise <code>SectionDeleteCommand</code> for the selected live section
+(<code>nova_interface/src/hull/delete.rs</code>).
+<code>ResolvedSite::plan_delete</code> refuses, in order: no site, a site with no
+Refit, a port holding a dock, a new socket fault found by
+<code>remove_build_fault</code>, and too little cargo room for the parts. Remove can
+leave the hull unarmed, without attitude control, or underpowered. It does
+not run Place’s thrust-floor or blocked-exit checks.
+<code>StationSite</code> reads the controlled ship’s dock from <code>DockedShip</code>, or the
+controlled station’s visitor docks from <code>StationDocks</code>. Both read the
+actual port from each <code>DockingConnection</code>. The kept berth is not a dock.
 The parts are the strip rule’s: <code>plan_section_yield</code> at the section’s health
-share. <code>plan_ship_delete</code> is the one rule the button and the act share. A confirmed delete puts them in the hold, pushes
+share. <code>plan_hull_delete</code> is the one rule the button and the act share. A confirmed delete puts them in the cargo, pushes
 <code>ShipInventoryReport::Stripped</code> with the player ship’s own id as <code>hull</code>
 (<code>OnStripped</code>), clears the selection and triggers <code>SectionRemoveRequest</code>.
 <code>remove_design_section</code> (<code>nova_scenario/src/objects/spaceship.rs</code>) makes the
 design inline without the section and drops its <code>input_mapping</code> entry
 (<code>remember_lost_section_binding</code> keeps no binding for an id the design no
-longer holds), then triggers <code>SectionStripRequest</code>, which prunes the section’s
-mates, lowers the root’s pinned health by its pool and despawns it.
+longer holds), then triggers <code>SectionStripRequest</code> with cause <code>Refit</code>.
+The strip prunes the section’s mates, lowers the root’s pinned health by its
+pool and despawns it. At despawn <code>rebase_defeat_for_refit</code> clears the combat
+history stamp for each last working capability voluntarily removed. If
+disarming switches to the unarmed rule, previously lost thrust does not become
+a new defeat. Inactive spares do not restore these stamps; working
+replacements do. Combat damage, existing defeat, and salvage do not rebase
+this history. Freeze and thaw keep the same combat history fields.
 <code>reclad_round_removal</code> (<code>shell_skin.rs</code>) observes the same request and
 re-clads only the cells round the hole. No credits move. The per-frame
-<code>update_ship_delete_verdict</code> caches what a delete of the selection gives
-back or the refusal (<code>ShipRuntime::delete_verdict</code>, a <code>SectionDeleteRefusal</code>
-with the reason line and, for a split, the sections that would lose the
-dock: every piece of <code>RefitBuildFaultType::Disconnected { pieces }</code> but the
-one holding the docked port), with or without a Refit dock. The Salvage
-block shows while there is a verdict, with the Delete button, a compact
-Danger button, as its action. When the delete can go, the block stacks one
-part tile per part it gives back down a column (<code>pane::spawn_part_tile</code>,
-the tile the Inventory strip block draws), or <code>nothing to salvage</code>, over an
-enabled Delete. When it refuses, Delete is muted with the reason as its <code>Tooltip</code>
-(<code>delete_refusal_text</code>: no prefix and no code, the title names the section),
-the Ship view outlines the severed sections with the refused ghost’s Danger
-material (<code>update_ship_blocks</code>) and fills them with a translucent Danger fill
-(<code>sync_ship_target_face</code>, the block fill’s only writer, which restores the
-family fill when the verdict clears; <code>ShipRuntime::delete_severed</code>), and the
-Delete key puts the same reason on the note line. The note after a delete
-(<code>delete::delete_yield_lines</code>) opens with <code>deleted &lt;code&gt; to the hold:</code> then
-one <code>+n Name</code> line per part, or reads <code>deleted &lt;code&gt;: nothing to salvage</code>
-when it gave back none.</p>
+<code>update_hull_delete_verdict</code> caches what a delete of the selection gives
+back or the refusal (<code>HullRuntime::delete_verdict</code>), with or without a Refit
+dock. A <code>SectionDeleteRefusal</code> holds the Delete’s <code>VerbGate</code> from
+<code>delete_gate</code>, the tooltip’s words for the cause, the parts from the same
+<code>StripTarget::parts</code> call at the same health share as an allowed delete and,
+for a split, the sections that would lose the dock: every piece of
+<code>RefitBuildFaultType::Disconnected { pieces }</code> but the one holding the docked
+port, or none at a station refitting itself, which has no single dock anchor.
+For a live section, away from a Refit site the gate is <code>Hidden</code> and the
+Remove block hides with it; a lost section’s Remove has its own gate below.
+Otherwise the block has no head and ends in <strong>Remove</strong>, a Danger control, on
+its own row. A recipe card above it (<code>hull::panel</code>) takes the
+section’s code in and gives the parts back out as <code>xN</code> tiles, whether or not
+the removal can go; with no part back there is no card. A refused <strong>Remove</strong>
+is disabled, and only its tooltip names the cause: <code>Docked port</code>,
+<code>Splits ship</code>, <code>Sockets</code>, or, for full cargo,
+<code>Cargo: &lt;free&gt; free / &lt;need&gt;</code>. On a split the Hull view outlines the severed
+sections with the refused ghost’s Danger material (<code>update_hull_blocks</code>) and
+fills them with a translucent Danger fill (<code>sync_hull_target_face</code>, the
+block fill’s only writer, which restores the health-tone fill when the verdict
+clears; <code>HullRuntime::delete_severed</code>). The Delete key on a refused delete
+changes nothing.</p>
+<h3 id="removing-a-lost-section"><a class="header" href="#removing-a-lost-section">Removing a lost section</a></h3>
+<p>A picked lost section has the same Remove button, docked or not, with no parts
+card and no <code>hull_delete</code> key. A run whose interface hides Refit shows none:
+that is every void world, because Refit is a generated-world feature.
+The button raises <code>LostSectionRemoveCommand</code>.
+<code>lost_section_remove_refusal</code> (<code>nova_ship/src/sections/design_sections.rs</code>) is
+the one rule the button and the act share. It refuses, in order: a pending SOS
+call whose chain names the section (<code>SOS rebuilds it</code>); a section that is the
+only way a rebuild reaches another lost one (<code>Holds a lost mount</code>); the
+design’s last thruster (<code>Last thruster</code>), because <code>driveless_design</code> would
+then clear the stranded reason; and, for a thruster, flight computer or
+docking port with no working live one, the last lost one a rebuild can restore
+(<code>Last thruster</code>, <code>Last controller</code>, <code>Last docking port</code>); last, a pending
+rebuild job of the section whose cancel <code>plan_rebuild_cancel</code> refuses, its
+refund too heavy for the cargo (<code>RebuildRefund</code>, tooltip <code>Cargo: 2 kg free / 4 kg</code> as a live Remove’s). The button’s gate and <code>apply_hull_lost_remove_commands</code>
+each plan that cancel from the state of their own frame, so a press after the
+cargo filled is refused at the apply and changes nothing.</p>
+<p>A confirmed removal queues no report. <code>LostSectionRemoveRequest</code> reaches
+<code>remove_lost_design_section</code> (<code>nova_scenario/src/objects/spaceship.rs</code>). In
+that one step it first cancels the section’s pending rebuild job by the
+Cancel rule (<code>plan_rebuild_cancel</code>, <code>RebuildCancel::apply</code>): groups another
+job claims are relabeled to it, the rest leave the queue, and their held
+inputs return to the cargo, never their fees; crafts with no label stay. A
+cancel it finds refused changes nothing and keeps the section. So no save
+sees the job without its section. Nothing else comes back: the parts left
+with the section when it was destroyed. It then makes the design inline
+without the section, drops its <code>input_mapping</code> entry,
+sizes the RCS tank to the design left and lowers the root’s max health by the
+section’s. The world save keeps the shorter design. There is no undo.</p>
 <h3 id="stripping-a-docked-wreck"><a class="header" href="#stripping-a-docked-wreck">Stripping a docked wreck</a></h3>
 <p>Docked with a hull the player may loot (neutralized, or a derelict with
 <code>LootableShipMarker</code>) that is not a living station, the Inventory pane shows a
 strip block over the partner column (<code>nova_interface/src/inventory/strip/</code>):
 the Strip button that raises <code>HullStripCommand</code> and four meters: Total (the
 job’s <code>progress</code>, the time), Step (the running section, shown while a job
-exists), Sections (taken over taken plus live) and Hold (used over capacity,
-with the plan’s mass or a held section’s need). Part tiles show the job’s
+exists), Sections (taken over taken plus live) and Cargo. The Cargo bar
+(<code>cargo_meter</code>) stacks in hold order up to the capacity the player’s cargo
+(Onboard), the partner’s cargo and a dead station’s storage now (Target
+cargo, <code>LootTake::taken</code> plus <code>stayed</code>) and the plan of the live sections
+(Salvage est.), then the room left (Free after); a total past the capacity
+scales the bar to the total and outlines the rest (Over by) past a capacity
+mark. The legend stands in the figure column under
+<code>InventoryLayoutType::Lists</code>, else in a row under the bar beside a
+<code>total / capacity</code> figure. Part tiles under the Sections
+bar show the job’s
 <code>yielded</code> over <code>yielded</code> plus the plan of the live sections at their current
 health, recomputed each frame; <code>yielded</code> is what the strip recovered, not
-what the hold carries now. The
-Credits row’s Take all writes <code>TakeAllCommand</code>: <code>plan_loot_take</code> plans
-what fits of every hold stack in id order, then of every stack in a dead
+what is in cargo now. The block is a grid of action, label, bar and
+figure tracks; every bar shares one track, so the bars are one width. Take
+all stands in the action column of the Cargo row, and Take credits in a
+Credits row with the wreck’s balance as its figure (<code>place_loot_row</code> moves
+each <code>LootPart</code> into its <code>StripLootSlot</code>). At zero balance the row is blank,
+but a passive button footprint keeps the action track and row the same size.
+The balance is drawn without sizing the grid. Where the block is hidden, the
+available verbs stand in a row over the lists. Take all
+writes <code>TakeAllCommand</code>: <code>plan_loot_take</code> plans
+what fits of every cargo stack in id order, then of every stack in a dead
 station’s <code>StationStorage</code> (<code>LootTake::taken_stored</code>, the player’s own
 stored items; <code>None</code> for a ship or a living station), then the credits. A
-hold part moves through the Take rule; a stored part leaves the storage
+cargo part moves through the Take rule; a stored part leaves the storage
 with one <code>ShipInventoryReport::Withdrawn</code> (<code>OnWithdrawn</code>) per stack. A
 strip runs the same take first and again before the berth, so it never
 demolishes a hull with loot or storage in it. <code>plan_hull_strip</code>
@@ -455,30 +727,37 @@ demolishes a hull with loot or storage in it. <code>plan_hull_strip</code>
 already running, a living station, the player’s own station
 (<code>OwnedStation</code>, <code>OwnedStationMarker</code>), a partner the player may not loot,
 a hull the player owns parked there (<code>OwnedHullsParked</code>, a
-<code>ParkedHullType::Owned</code> entry of <code>ParkedHulls</code>, which despawns with the
+<code>ParkedHull</code> entry of <code>ParkedHulls</code>, which despawns with the
 station), and a take that would leave a stack or the credits behind
 (<code>NoRoom</code>, read from <code>HullStripPartner::loot</code>). The strip block and
 <code>apply_hull_strip_commands</code> both read it through <code>plan_strip_press</code>: on
 <code>NoRoom</code>, <code>OwnedStation</code> or <code>OwnedHullsParked</code> the Strip button is disabled
-and its tooltip names the reason, and a press moves nothing.
+and a press moves nothing. <code>NoRoom</code> names its cause in the button’s hover,
+the Target cargo over capacity or a wreck balance the player’s credits
+cannot hold; the other two tag the button. A held strip reads <code>Cargo full</code>
+on the Total row, with the section’s need and the room free now as its
+hover.
 The plan sums each live section’s <code>StripTarget::parts</code>
-(<code>BuildRecipe::strip_parts_at</code>: <code>floor(count * strip_yield * health share)</code>
-per part) and its <code>strip_duration_secs</code>: <code>STRIP_SECS_PER_PART</code> (1 s) per
-recipe part, at least <code>STRIP_MIN_SECS</code> (3 s). A small hold is no refusal:
+(<code>section_strip_parts_at</code>: <code>floor(count * strip_yield * health share)</code>
+per part, and <code>floor(max(count * strip_yield, 1) * health share)</code> for the
+<code>strip_keep</code> part) and its <code>strip_duration_secs</code>: <code>STRIP_SECS_PER_PART</code> (1 s) per
+recipe part, at least <code>STRIP_MIN_SECS</code> (3 s). A small cargo space is no refusal:
 the strip holds at the first section that does not fit.</p>
 <p>A planned strip moves the loot (<code>take_loot</code>, the Take all path), then inserts
 <code>HullStripJob</code> (<code>nova_ship/src/sections/section_strip.rs</code>)
 on the player root. <code>advance_hull_strip</code> (<code>inventory/strip/mod.rs</code>) runs it on the
 virtual clock with the pane open or shut, so it holds while the TAB
-interface is open; the block’s progress line and the HUD mode chip
-(<code>STRIP &lt;percent&gt;%</code>, or <code>STRIP HELD: HOLD FULL</code>) show it. It takes one live
+interface is open; the block’s progress line and the strip icon on the HUD
+speed chip (amber while cargo is full) show it. It takes one live
 section at a time, the one <code>next_strip_section</code> names: the farthest from the
 berth (the partner’s port that holds the dock) in hops over <code>ConnectedTo</code>,
 sections cut off from the berth first, ties in pane code order, the berth
 last, so the rest stays joined to the berth. When a section’s timer ends,
-<code>plan_section_yield</code> plans its parts; a hold without room holds the job
-there (<code>HullStripPauseType::HoldFull</code>) until there is room. Otherwise the
-parts go into the hold, the pane pushes <code>ShipInventoryReport::Stripped</code>
+<code>plan_strip_step</code> plans its parts with the Salvage Recovery they pay; with no cargo room for both,
+the job waits there
+(<code>HullStripPauseType::HoldFull</code>) until there is room. Otherwise the parts
+go into the cargo, the job takes the recovery after the section, the pane
+pushes <code>ShipInventoryReport::Stripped</code>
 (<code>OnStripped</code>, once per section) and triggers <code>SectionStripRequest</code>.
 <code>strip_section</code> takes the section off without the destroy path, so it fires
 no burst, no <code>OnDestroyed</code>, no canister drop and no floating piece: it prunes
@@ -489,149 +768,291 @@ freeze, a thaw and a save keep it stripped with no save field. Before the
 berth’s parts, the job plans <code>plan_loot_take</code> again over what a Give put
 into the wreck during the strip, moves what fits through <code>take_loot</code>, folds
 it into <code>HullStripJob::looted</code> for the end note, and holds under <code>HoldFull</code>
-(<code>need_g</code> the mass that stayed) until the rest fits. The berth’s parts end
-the strip: the job triggers <code>DockingReleaseRequest</code> for the player and
-despawns the wreck, its hold, storage and balance empty; a retiring cell freezes
-only the bodies still live in it, so the wreck stays gone. An undock, or a
-dock with another hull, stops the job and keeps what it took; the job is not
-saved.</p>
-<h3 id="buying-a-hull"><a class="header" href="#buying-a-hull">Buying a hull</a></h3>
-<p>A generated living station sells whole inline designs that <code>station_hulls</code>
-(<code>nova_world_base/src/station_hulls.rs</code>) lays out for its civilization from
-the world seed and the station id: one per docking port but one, the count
-the station’s generated layout carries, so the last port stays free for the
-player. Roles cycle from a seeded start through the roles the
-civilization’s advancement can build, and each hull is <code>generate_ship</code> at
-that advancement, so the size ceiling tiers the list: a first-ring station
-sells small hulls only. They ride <code>SectorStation.hulls</code> in the manifest
-(checked by <code>check_ship_design</code>, refused on a dead station).
-<code>spawn_sector_station</code> hands every offer to <code>PendingParkedHulls</code>, and
-<code>park_pending_hulls</code> (<code>nova_scenario/src/objects/parked_hulls.rs</code>) spawns each
-as a real ship once the station’s sections are live, in list order: a hull
-for sale while two ports are free, docked by <code>dock_parked_hulls</code>. A hull takes
-the first free port in design order where one of its own ports, tried in
-design order, lets it stand clear: <code>parked_hull_clear_pose</code>
-(<code>nova_ship/src/sections/hull_buy.rs</code>) poses it by <code>parked_hull_pose</code>, the
-hull’s port facing the station’s, and rolls it a quarter turn at a time about
-the port axis until its envelope overlaps no box of the station’s envelope,
-of a hull parked before it or of the three-cell approach lane of another free
-port (<code>section_colliders_overlap</code>). A design’s envelope (<code>design_envelope</code>) is
+(<code>need_g</code> the mass that stayed) until the rest fits. The berth’s parts and
+the wreck’s whole <code>ShipSalvage</code> pool, planned together by <code>plan_strip_step</code>
+and held under <code>HoldFull</code> until both fit, end the strip: the job triggers
+<code>DockingReleaseRequest</code> for the player and
+despawns the wreck, its cargo, storage and balance empty; a retiring cell freezes
+only the bodies still live in it, so the wreck stays gone. Stop strip or
+an undock stops the job and keeps what it took. The player’s
+saved controls keep the job (<code>SavedHullStrip</code>), with its recovery.</p>
+<p>Salvage Recovery pays only on this strip, not on Remove or wreck drops.
+<code>apply_hull_strip_commands</code> reads <code>GameResearchTree::salvage_recovery</code> of
+the player’s held research and levels once, into the job’s
+<code>StripRecovery</code>. Each section taken adds what it lost
+(<code>StripTarget::lost</code>: each recipe count less what it returned) to the job’s
+<code>lost</code>, per item type; the step pays <code>floor(lost * share)</code> less the job’s
+<code>paid</code>, so the whole strip rounds down once per item type. The salvage pool
+of sections the hull lost before is no loss of this strip. The parts, the
+recovered parts and the job’s recovery change in one frame, after the cargo
+check, so a held section pays nothing and a save holds both or neither. A
+stopped strip keeps what it paid and drops the fractions; a new strip reads
+the share again and counts only the sections still on the hull. The plan
+(<code>HullStripPartner::plan</code>) adds <code>StripRecovery::plan</code> of the live sections
+to the parts the block shows.</p>
+<h3 id="refurbishing-a-docked-wreck"><a class="header" href="#refurbishing-a-docked-wreck">Refurbishing a docked wreck</a></h3>
+<p>With a live dock to an unowned derelict or neutralized hull, Inventory
+shows Refurbish alongside Strip. The item list shows the whole cost;
+a short quantity reads <code>have/need</code>. No credits change hands. The work
+takes 3 game seconds per required item unit
+(<code>REFURBISHMENT_SECONDS_PER_UNIT</code> times the summed counts): a ship’s
+10-unit minimum takes 30 s, a 7-unit station repair 21 s. Start accepts
+the quoted parts and total time (<code>RefurbishmentJob::total</code>); running work,
+its countdown, a saved remainder and Inventory keep those accepted terms,
+and only new work takes the current quote. When you start, close Inventory to let the work run on the
+play clock. The wreck stays unowned until completion. A ship needs a free
+fleet slot: while both are taken, Refurbish reads <code>FLEET FULL</code>. Cancel,
+losing accepted materials, undocking, destruction of either hull, a full
+fleet, or a hull that no longer takes the accepted fit (a section to
+replace is back, or a selected system is lost or broken) stops it without
+spending parts or repairing the wreck. A changed current quote does not. Stop a partial strip before you refurbish. Its yield and its
+prior removals stay.</p>
+<p>Refurbish restores the minimum working fit, not a factory hull. A ship
+needs a controller and enough thrust. A station needs a controller and
+serviceable berths. Missing required sections use the inputs of their
+section recipe; needed patches use plates. The <code>.nova</code> <code>consts refurbishment</code> declaration in <code>assets/base/repairs/base.nova</code> names the
+commissioning parts; a world without one offers no refurbishment. A ship
+is charged at least <code>ship_min_units</code> (10) item units: when its real
+patches and replacements come to fewer, the plan adds one part at a time
+from <code>ship_basket</code> (Frame, Panel, Mechanism, Nozzle, then again) until it
+reaches 10. An intact ship pays 3 Frame, 3 Panel, 2 Mechanism and 2
+Nozzle. A larger repair is charged as it is. An intact station takes one
+<code>station_part</code> (Frame) to commission; a station with real work pays that
+work alone. Lint and load refuse a commissioning part that is not an item
+a recipe makes. The plan ranks candidate fits by the reference price of
+this whole debit. Unneeded damage, missing weapons, cargo, credits, and
+salvage history stay. The hull keeps its id and ports and drops its
+faction identity.</p>
+<p>A claimed ship becomes your own fleet ship, named <code>Owned ship</code> until you
+rename it, as a hull a Switch leaves: it follows you, Ships lists it with
+Follow and Hold, and Assign homes it at an owned station. It has no hire,
+fee or contract. A claimed station is an owned station named <code>Owned station</code>, as a bought one. A held job on the claimed hull keeps its
+objective, reward and hand-in; claiming does not complete it. The hull
+loses its job chip and map job mark, and job cleanup no longer removes it.</p>
+<p>Save/Load keeps the accepted fit, parts, total and remaining time, keyed by
+both hulls and ports, and spends no parts or play time under the Load
+cover. Load refuses work whose section the target’s design lacks or whose
+part the item catalog lacks. Otherwise it resumes unpaid only when the
+same dock and the accepted terms still hold, and cancels without payment
+when they do not. A claimed station opens the usual owner services
+and counts for progression. It gains no public market, stock, credits,
+or workers. Its former workers leave the assignment on their own side
+with their own holds and balances.</p>
+<h3 id="parked-hulls-and-switch"><a class="header" href="#parked-hulls-and-switch">Parked hulls and Switch</a></h3>
+<p>No station sells a ship. A docked wreck can become yours by refurbishment.
+The player flies another ship of its own or of its fleet only by a Switch.
+A ship the player owns and does not fly may be a fleet escort, a worker
+of an owned station, or a hull parked at a station port. A refurbished
+ship starts as a fleet escort.</p>
+<p>A design’s envelope (<code>design_envelope</code>) is
 its section colliders plus, when it wears the derived skin (<code>ShipSkin</code>), the
 collider box of each plate <code>derive_skin</code> lays: a plate stands in the empty
 cell beside its section, so two clad hulls whose sections only touch clad
-into each other. The hull’s port face stands one cell off the station port’s
-(<code>BERTH_GAP</code>, <code>nova_ship/src/sections/docking_section/port.rs</code>): the reach
-two sleeves bridge and the <code>capture_distance</code> the dock is graded against, so
-the pair needs no exemption and a plate beside either port keeps its cell.
-The gap gate allows <code>GAP_SLACK</code> (0.0625 units, 0.625 m) over
+into each other. A docked hull’s port face stands one cell off the station
+port’s (<code>BERTH_GAP</code>, <code>nova_ship/src/sections/docking_section/port.rs</code>): the
+reach two sleeves bridge and the <code>capture_distance</code> the dock is graded
+against, so the pair needs no exemption and a plate beside either port keeps
+its cell. The gap gate allows <code>GAP_SLACK</code> (0.0625 units, 0.625 m) over
 <code>capture_distance</code> for the f32 noise of absolute world positions, so a berth
 posed at exactly one cell holds out to the advancement saturation radius; a
 player’s <code>DOCK</code> gets the same 0.625 m past the authored 10 m, and a berth a
-half cell or a cell off still fails. A hull that fits nowhere is not parked,
-with a warning, so a station sells at most its ports less one. At the session’s
-starting station the fresh player ship berths first: <code>outward_berth</code>
-(<code>hull_buy.rs</code>) picks its berth, the most outward port first, with nothing
-parked; the parking keeps that port as the free one and parks the sales round
-the ship’s envelope. <code>berth_at_start</code> (<code>nova_world_base/src/start.rs</code>) then
-berths the ship by the same rule, clear of the parked hulls
-(<code>parked_envelopes</code>). A berth that differs from the reserved one is logged as
-an error; a ship that fits at no free port is logged as an error and stays
-undocked where it spawned.
+half cell or a cell off still fails. At the session’s starting station the
+fresh player ship berths at the port the station keeps for the player
+(<code>StationKeptPort</code>): <code>outward_berth</code> (<code>parked_hull.rs</code>) picks its berth, the
+most outward port first, and <code>berth_at_station</code>
+(<code>nova_world_base/src/start.rs</code>) berths the ship that carries <code>StationBerth</code>
+there, clear of the owned hulls docked at the station (<code>parked_envelopes</code>).
+A berth pose comes from <code>parked_hull_clear_pose</code>: <code>parked_hull_pose</code> puts
+the ship’s port facing the station’s, and the ship rolls a quarter turn at a
+time about the port axis until its envelope overlaps no box of the station’s
+envelope or of an owned hull (<code>section_colliders_overlap</code>). A ship that fits
+at no free port is logged as an error and stays undocked where it
+spawned. Both use only the ship’s free, working ports: <code>outward_berth</code>
+skips the ship ports in <code>ship_taken</code> (<code>DockedPort</code> or
+<code>SectionInactiveMarker</code>). An answered SOS call (<code>StationBerthType::Rescue</code>)
+uses the same berth on its live sections at the kept port, and with that one
+taken or blocked at any free port, clear of the station and of every hull
+round it (<code>hull_envelopes_round</code>): an AI ship docked at a neighbouring port
+fills part of a berth, and the berth is a teleport. A ship that fits at no
+free port waits at the answer’s spawn point, off the station, for one to free.
+A rescue not docked within <code>RESCUE_BERTH_FRAMES</code> frames in which
+<code>Time&lt;Virtual&gt;</code> advances ends with <code>RescueEndType::NoBerth</code> and leaves the
+paid, fixed ship beside the station to dock by itself.
 A parked hull is inert: no driver, Neutral, every capability off, not
-lootable, no credits. It carries <code>ParkedHull(station)</code> and <code>ParkedHullType</code>
-(<code>Sale</code>, <code>Owned</code> or <code>Hire { slot }</code>,
-<code>nova_ship/src/sections/hull_buy.rs</code>); the
-station’s <code>ParkedHulls</code> despawns them with it. A parked hull is no persistent
-body of its own: <code>freeze_station</code> records each in <code>FrozenStation.parked</code>
-(<code>FrozenParkedHull</code>: name, listing, pose relative to the station, ship), and a
-thaw parks them again where they froze. A station whose only docks are its
-own parked hulls retires.</p>
-<p>The Station pane’s “Your ships” and “Ships for sale” lists
-(<code>nova_interface/src/station/shipyard.rs</code>) show every hull parked at the
-docked station as a card (<code>spawn_hull_card_head</code> in <code>station/mod.rs</code>): a
-view of the hull and one line with its name, length and price, then a Buy
-button, or the refusal, and an Info button. A ship the player owns
-(<code>Owned</code>) lists under “Your ships”, above the hulls for sale, and says “your
-ship” in place of the price, over a Board button. Each list shows only while
-it has a card; a button is named by the hull’s place among the station’s
-owned and for-sale hulls (<code>HullBuy-{i}</code>, <code>HullBoard-{i}</code>, <code>HullInfo-{i}</code>).
-Info (<code>station/hull_info.rs</code>) sets <code>ShipViewSubject</code> to the card’s hull and
-opens the Ship pane: <code>ShipSections</code> lists that hull’s sections,
-<code>assign_section_codes</code> codes them, and the view turns, zooms and selects as
-for the player ship. Every edit is off while the
+lootable, no credits. Every parked hull is the player’s: a Switch to
+another hull at a station leaves it there (<code>spawn_parked_hull</code>), docked at
+the port the player’s ship held. It carries <code>ParkedHull(station)</code>
+(<code>nova_ship/src/sections/parked_hull.rs</code>) and <code>OwnedShipMarker</code>; the
+station’s <code>ParkedHulls</code> despawns them with it. A parked hull is no
+persistent body of its own: <code>freeze_station</code> records each in
+<code>FrozenStation.parked</code> (<code>FrozenParkedHull</code>: its permanent id, name, pose
+relative to the station, ship), and a thaw parks them again under that id
+where they froze
+(<code>park_pending_hulls</code>, <code>nova_scenario/src/objects/parked_hulls.rs</code>) and
+docks each with the port it lies on (<code>dock_parked_hulls</code>). A station whose
+only docks are its own parked hulls retires.</p>
+<p>The Ships pane (<code>nova_interface/src/ships/</code>) lists every ship the player
+owns or hires as a table row (<code>ShipsReads</code> in <code>ships/view.rs</code>), each owned
+hull parked at a station too, with no price. The picked row’s detail
+(<code>ships/detail.rs</code>) holds Switch (<code>SHIPS_SWITCH</code>) in its head for a fleet or
+owned ship the player may fly, and Info (<code>SHIPS_INFO</code>) for an offer. Switch
+raises <code>ShipSwitchCommand</code>, which <code>deals/switch.rs</code> applies
+(<code>apply_ship_switch_commands</code>). Info (<code>ships/hull_info.rs</code>) sets
+<code>HullViewSubject</code> to the row’s hull and opens the Hull pane: <code>HullSections</code>
+lists that hull’s sections, <code>assign_section_codes</code> codes them, and the view
+turns, zooms and selects as for the player ship. Every edit is off while the
 subject is set: Catalogue and the part in hand, Delete, Rebind, Repair, the
-rebuild list and the station outlines. A header over the Ship panel holds the
-card’s line and Close, back to the Station pane; leaving the Ship pane any
-other way clears the subject too. The view
-(<code>hull_preview.rs</code>) mirrors the parked hull’s own meshes and materials,
-posed in the hull’s frame, into a scene on the card’s render layer, turned
-slowly about its vertical axis and lit by a key and rim light on the card
-layers only. <code>mirror_hull_previews</code> follows the live hull, so damage and a
-changed part show; the cameras render, and the mirrors update, only while
-the Station pane is on screen.
-<code>plan_hull_buy</code> checks, in order: docked, <code>Refit</code>, and the player’s balance
-against the price. A hull for sale costs <code>hull_price_cr</code>, every section’s
-recipe at ask, in full: the station pays nothing for the old ship, which
-stays the player’s. A confirmed buy moves both balances (cause <code>ShipBuy</code>),
-pushes <code>ShipInventoryReport::ShipBought</code> (<code>OnShipBought</code>), and triggers
-<code>HullBuyRequest</code>. Board triggers the same request for an <code>Owned</code> hull and
-moves no credit and reports no buy. <code>swap_parked_hull</code>
-(<code>nova_scenario/src/objects/station_hulls.rs</code>) keeps the player’s ship root,
-so the HUD, the camera and the scenario id keep their owner: it freezes both
-hulls, rebuilds the root as the parked hull (<code>rehull_ship</code>) at its pose with
-the start-role bindings for the new hull (<code>start_role_bindings</code>, each
-section’s <code>section_default_bindings</code>: turrets LMB and RT, railguns R and View,
-torpedoes F and LB, the first emitter V and RT and each later one the next
-<code>MINING_KEYS</code> key; no old binding carries over), and parks the old
-ship where it stood as <code>Owned</code> with <code>OwnedShipMarker</code>.
-The old ship keeps its hold; the Inventory pane lists the hold of a docked
-<code>OwnedShipMarker</code> ship as storage. <code>OwnedShipMarker</code> (<code>nova_gameplay</code>) is
-the one record that a ship is the player’s: an <code>Owned</code> parked hull carries
-it, and <code>PlayerFleetMarker</code> requires it, so an escort does too; a neutralized escort
-loses both. The root takes the bought hull’s name. The old port’s despawn
-releases the dock, and <code>redock_bought_hull</code> docks the new hull with the
-station, giving up with a warning after <code>REDOCK_FRAMES</code>. A docked ship
-that is neither the station’s own parked hull nor a plain AI hull with an id,
-which freezes inside the station’s record, keeps the station from retiring,
-so the player undocks the bought hull normally.</p>
-<p>After its hulls for sale the station lists one to three escorts for hire
-(<code>HullOfferType::Hire { slot }</code>), each parked as <code>ParkedHullType::Hire</code> but
-not docked: it coasts beside the station, inert like a hull for sale. The
-escorts stand on a line through the station, alternately ahead and behind,
-<code>hire_offer_offsets</code> (<code>nova_ship/src/sections/hull_buy.rs</code>) spacing each past
-the station’s reach and the one before it plus <code>HIRE_OFFER_CLEARANCE</code>
-(100 m); a reach is the farthest section’s centre plus its collider’s
-half-diagonal (<code>design_reach</code>). In a gravity well that holds the station,
-<code>hire_offer_place</code> rotates the station’s pose and velocity about the orbit
-pole by the offset over the orbit radius, so an escort shares the station’s
-orbit a little ahead or behind and does not drift; in flat space it stands
-along the station’s +Y with the station’s velocity and spin. A generated
-station opens its ports level: no port’s DOCK corridor runs along Y, and each
-escort keeps <code>HIRE_OFFER_CLEARANCE</code> off every corridor axis. Each parked
-record keeps the hull’s pose and motion relative to the station; a thaw, in
-flat space or in a well, puts each escort back at that pose with the
-station’s velocity, its spin about the station and the saved relative
-motion, so a hire never moves the escorts it leaves. Load refuses a
-non-finite saved motion. Fighting roles (scavenger, armored) the
-civilization can build, cycled from a seeded start, none where it builds no
-fighting role. Each keeps its roster slot, so <code>escort_id</code> (station id, stem
-<code>&lt;stem&gt;_&lt;index&gt;_escort</code>, the slot as index) gives one escort one id however
-the earlier ones were hired. The Station pane’s “Escorts for hire” list
-(<code>nova_interface/src/station/escorts.rs</code>) shows each escort coasting beside
-the docked station on the same card as a hull for sale, with a Hire button
-or the refusal. <code>plan_escort_hire</code>
-(<code>nova_ship/src/sections/escort_hire.rs</code>) checks, in order: docked, <code>Refit</code>,
-a free fleet slot (<code>FLEET_SIDES</code>, starboard then port, so the cap is two),
-the player’s balance against the price, and the station’s balance plus the
-price. The price is <code>escort_price_cr</code>, <code>hull_price_cr</code> times
-<code>ESCORT_HIRE_FACTOR</code> (3/2). A confirmed hire moves both balances (cause
-<code>EscortHire</code>), pushes <code>ShipInventoryReport::EscortHired</code> (<code>OnEscortHired</code>)
-and triggers <code>EscortHireRequest</code>. <code>hire_station_escort</code>
-(<code>nova_scenario/src/objects/fleet.rs</code>) freezes the offer, despawns it and
-thaws the record as the escort under <code>escort_id</code>, where the offer coasted
-and at its velocity: an AI driver leashed at <code>ESCORT_LEASH</code>, Player-sided,
-every capability on, with an empty hold and no credits, then adds
-<code>PlayerFleetMarker</code> and <code>AIFollow</code>.
+lost-section blocks and the station outlines. A header over the Hull panel holds the
+hull’s line and Close, back to the Ships pane; leaving the Hull pane any
+other way clears the subject too.</p>
+<p>A station is a hull that cannot carry thrusters. The player controls one
+hull at a time, ship or station: the root with <code>PlayerSpaceshipMarker</code>.
+<code>plan_switch</code> (<code>nova_scenario/src/objects/switch.rs</code>) is the one rule for
+which hull the player may take. The target is the player’s: a ship it owns
+(<code>OwnedShipMarker</code>: in the fleet or parked), a ship it hires
+(<code>HireContract</code>), a worker on its side (<code>StationAssignment</code> with
+<code>Allegiance::Player</code>) or a station it owns (<code>OwnedStationMarker</code>), else
+<code>NotYours</code>; a dead one is <code>Derelict</code>. The two are together: docked to each
+other, either way (<code>SwitchPlaceType::DockedPair</code>, a station being the hub of
+every dock at it), or both docked at one station (<code>SwitchPlaceType::Station</code>),
+else <code>Apart</code>. <code>SwitchTargets</code> reads it off the world. A Switch moves no
+credit, part or body; it triggers <code>ShipSwitchRequest</code>, and <code>switch_control</code>
+moves the control in place:</p>
+<ul>
+<li>The root left loses every part of it (<code>release_player_control</code>,
+<code>nova_ship/src/input/player/control.rs</code>): the marker, the player
+controller, every section binding, the point-defence mounts, the RCS and
+weapon intents. Its guns stay its own and fire only under its AI.</li>
+<li>The target loses its AI (<code>release_ai_control</code>), takes the start-role
+bindings for its sections (<code>section_start_bindings</code>: turrets LMB and RT,
+railguns R and View, torpedoes F and LB, the first emitter V and RT and
+each later one the next <code>MINING_KEYS</code> key), the player’s side and the
+marker last. Every escort that followed the root left follows it.
+<code>sync_open_world</code> moves the <code>WorldObserver</code> to it.</li>
+<li>The root left takes up its own terms. A station gets its AI back and a
+<code>StationPost::Fixed</code> at its centre of mass. A ship carries <code>FlownTerms</code>
+while controlled: a worker flies its run again; a fleet ship returns to
+its slot and hire. A ship of your own docked at the station taken becomes
+its worker on Idle as an Assign makes one (<code>StationAssignment</code>, the
+escort’s AI, no <code>OwnedShipMarker</code>, a body of the station’s cell), booked
+under the <code>GeneratedBodyId</code> it already carries. Inside the Switch,
+<code>SwitchWorkerLeft</code> books it with <code>hand_in_held</code>, so Idle hands in nothing
+until a Job other than Idle. A ship of your own docked at a
+station when another hull there is taken parks where it lies
+(<code>ParkedHull</code>); docked to the target, it joins the fleet. A Switch that
+needs a fleet slot and finds none is refused (<code>FleetFull</code>).</li>
+</ul>
+<p>Each hull keeps its name, id, cargo, balance, craft queue and jobs. Every
+hull of your own carries a <code>GeneratedBodyId</code>: the start ship’s is minted once
+at New Game under <code>OWNED_HULL_STEM</code> (<code>OwnedHullIdAllocator</code>), and a Switch
+never mints or changes one. A parked hull keeps its id in its station’s
+record (<code>FrozenParkedHull</code>). A
+controlled ship belongs to no cell: the save keeps it in the player’s record
+(<code>SavedControlledType::Ship</code>, with its <code>FlownTermsType</code>). A controlled
+station stays a body of its cell: the save keeps it in its cell’s record
+and names it (<code>SavedControlledType::Station</code>); a Load arms the world around a
+bare observer at its saved pose, the station thaws with its Player
+controller and takes the marker, and the fleet thaws to follow it
+(<code>ResumedStationControl</code>).</p>
+<p>The Ships pane offers Switch (<code>SHIPS_SWITCH</code>) on fleet, parked and worker
+rows, and the Stations pane (<code>STATIONS_SWITCH</code>) beside Show on map on an
+owned station’s detail, each in the detail’s head while the rule holds; both raise <code>ShipSwitchCommand</code>
+(<code>nova_interface/src/deals/switch.rs</code>). The Inventory pane lists the cargo
+of a docked <code>OwnedShipMarker</code> ship as storage. <code>OwnedShipMarker</code>
+(<code>nova_gameplay</code>) is the one record that a ship is the player’s: a parked
+hull and an escort the player owns carry it; a hired escort does not, as its
+cargo stays its station’s; a neutralized escort loses it with
+<code>PlayerFleetMarker</code>.</p>
+<h3 id="the-controlled-hull"><a class="header" href="#the-controlled-hull">The controlled hull</a></h3>
+<p>Flight reads the controlled root, ship or station. RCS and turning work on
+any controlled root at the ship’s <code>rcs_accel</code>; the station keeper stands
+down on a controlled station, and holds RCS and turn during a DOCK final
+approach at it. A D press on a hub does nothing, and its hint hides.
+X on a controlled station brakes it toward world rest on its finite RCS
+magazine; a dry magazine ends the brake short of rest. Where the local
+well’s pull is past the RCS gravity authority, X ends at once and brakes
+nothing; its hint stays lit. SHIFT + X matches the travel lock’s velocity
+as on a ship. GOTO and ORBIT stay off: a station has no drive.</p>
+<p>The refit site (<code>StationSite</code>, <code>nova_interface/src/hull/rebuild.rs</code>) is the
+living station the controlled root is docked at, or the root itself while
+it is an owned, living station. Place, the Catalogue rows, the Q pick and
+a section’s part preparation share one gate, <code>SectionFitting</code>
+(<code>nova_gameplay</code>): a section has a blueprint only if it has an assembly
+recipe and the player holds any required unlocker. <code>plan_section_add</code>
+refuses <code>Blueprint(NotResearched)</code> (<code>NO BLUEPRINT</code>) after the Refit check.
+<code>StationSite</code> caches the fitting against the research tree, player research,
+and recipe catalogs. Rebuild still reads the station’s <code>StationBuilds</code>.
+At another hull’s site the parts come from the hull’s cargo first and the
+rest are bought from the station; the price goes to the station. A station
+at its own site pays from its own books: parts from its cargo, the recipe’s
+credits spent from its balance, nothing bought. A Thruster is refused on a
+station (<code>SectionAddRefusalType::NoDrive</code>).
+The fit counts the sections of every ship docked at the station.</p>
+<p>The Ships pane lists the docked station’s own workers on offer as rows with
+Job <code>For hire</code> (<code>nova_interface/src/ships/view.rs</code>; the deal is
+<code>deals/worker_deal.rs</code>) (<code>StationWorkersOnOffer</code> in
+<code>nova_ship/src/sections/escort_hire.rs</code>): each live AI ship whose
+<code>StationAssignment</code> names the station, outside the fleet, with empty cargo
+and no credits, docked at the station or flying no order within
+<code>OFFER_REACH</code> (8 km). A station the player owns offers none: its workers are
+the player’s already. Each row’s detail shows one deal, Hire, with its fee
+per shift, the shift and Info. Hire pays one shift’s job fee
+(<code>worker_hire_fee_cr</code>, <code>job_fee_cr</code> of the hull price <code>worker_hull_cr</code>,
+<code>hull_price_cr</code> of its sections) to no one. <code>plan_worker_deal</code> checks, in
+order: docked, <code>Refit</code>, an allied station (its side is
+<code>Allegiance::Player</code>), a free fleet slot (<code>FLEET_SIDES</code>, starboard then
+port, so the cap is two) and the player’s balance. A confirmed hire moves
+the player’s balance (cause <code>EscortHire</code>), pushes
+<code>ShipInventoryReport::EscortHired</code> (<code>OnEscortHired</code>) and triggers
+<code>FleetJoinRequest</code>.
+<code>join_station_ship</code> (<code>nova_scenario/src/objects/fleet.rs</code>) freezes the
+worker, despawns it and thaws the record under its own id and name, where it
+stood and at its velocity: an AI driver leashed at <code>ESCORT_LEASH</code>,
+Player-sided, every capability on, with <code>PlayerFleetMarker</code> and <code>AIFollow</code>.
+The hired worker keeps its <code>StationAssignment</code> and
+market and carries its <code>HireContract</code>: the fee, the shift length
+(<code>patrol_shift_seconds</code>) and the shift’s end on the play clock.
+<code>run_hire_shifts</code> (<code>nova_world_base/src/hire_shifts.rs</code>) runs the
+shifts: a hire renews by itself. At a shift’s end, when the leader’s balance
+covers the fee, it pays the next shift (cause <code>EscortHire</code>, one more
+<code>OnEscortHired</code>); otherwise the worker leaves the fleet and flies its run
+again, with one HUD notice, <code>SHOP HAULER HIRE ENDED: CANNOT PAY 266 CR</code>.
+Nothing saves the shortage. A Dismiss ends a hire the same way at once,
+with no notice. The Dismiss button on the
+escort’s Ships pane detail writes <code>HireDismissCommand</code>, from anywhere. The
+world save keeps the contract on the escort’s <code>FleetEscort</code>.
+A fleet escort also takes a <code>FleetOrderCommand</code>
+(<code>nova_world_base/src/fleet_orders.rs</code>) from its Ships pane detail: Hold puts
+a <code>ShipOrderDirective::Hold</code> helm order under <code>FLEET_HOLD_KEY</code>, and Follow
+cancels the fleet order; either releases a held dock. Follow flight
+pauses while a helm order holds the escort. A script’s helm order is never
+overridden. A fleet order comes off when it fails, when its station is gone
+or leaves the active window, and when a hire ends. The world save keeps
+each escort’s order in <code>SavedPlayer::fleet_orders</code>
+(<code>nova_world_base/src/save/fleet_orders.rs</code>): the order, its latches, its
+autopilot leg, and a Load puts them back as
+they stood. <code>StationLedgerCommand::Assign</code> homes a live fleet ship of the player’s
+own (<code>AssignableShips</code>; a hire stays in the fleet) on an owned station’s
+books, free, on the run it names: the run starts at the home gate and pays
+its fee there; the ship leaves the fleet with a <code>StationAssignment</code>
+whose run data comes from the station (<code>StationSites</code>): Mine cuts the
+station’s nearest ore rock within <code>STATION_ROCK_REACH</code>, and Patrol flies a
+loop fitted round the station (<code>fit_station_patrol</code>). A hire that ends, or a
+<code>HireDismissCommand</code>, takes the worker out of the fleet and it flies its
+run again for its station. <code>StationLedgerCommand::Release</code> is the reverse: a
+live worker leaves the books for the fleet on the first free side, as the
+player’s own ship. <code>Job</code> puts a worker on another run (Idle waits
+docked home for free) and <code>Move</code> takes it free to another owned station’s
+books, its run fitted there. Both
+mark the record <code>due</code>: the worker flies home first and its first run pays
+its fee at the home gate like every later run. A job repeats by itself:
+<code>start_run</code> takes the job fee off the station’s balance once per run, and a
+Trade run with no trip pays nothing. A balance short of the fee puts the
+worker on Idle: the settle lists it in <code>SettleReport::unpaid</code>, live or
+frozen, and <code>idle_unpaid</code> sets its assignment to Idle and posts one HUD
+notice (<code>HAULER IDLE: HOME CANNOT PAY 52 CR</code>). It waits docked home until a
+<code>Job</code> puts it on a run again; a transfer alone does not. Nothing saves the
+shortage: a Load finds the worker on Idle and posts no notice.
 <code>update_follow_flight</code> (<code>nova_ship/src/input/ai/follow.rs</code>) flies the escort
 as the combat pilot flies: a held <code>MatchVelocity</code> of the leader’s heading at
 a lagged speed plus a closing speed the hull can brake from (<code>ai_radial_speed</code>,
@@ -668,12 +1089,12 @@ driver does. At the undock it flies formation again, though the leader still
 locks it, until the leader locks something else. A neutralized escort leaves
 the fleet.</p>
 <p>Docked at a living generated station (it wears a <code>GeneratedBodyId</code> and is not
-derelict), the Station pane’s “This station” block
-(<code>nova_interface/src/station/station_buy.rs</code>) offers the station itself. No
-authored service gates it: every such station is
+derelict), the Stations pane’s Buy station row
+(<code>nova_interface/src/stations/detail.rs</code>, the deal in
+<code>deals/station_buy.rs</code>) offers the station itself: every such station is
 for sale. The price is <code>station_price_cr</code>
 (<code>nova_ship/src/sections/station_buy.rs</code>): every live section’s recipe at ask
-(<code>hull_price_cr</code>), the station’s hold at ask and its credits, times
+(<code>hull_price_cr</code>), the station’s cargo at ask and its credits, times
 <code>STATION_OWNERSHIP_FACTOR</code> (2/1). The player’s storage there is already the
 player’s and is not priced. <code>plan_station_buy</code> checks, in order: docked, for
 sale (<code>StationSaleType</code>), not owned, and the player’s balance. A confirmed buy
@@ -683,14 +1104,25 @@ charges the player (cause <code>StationBuy</code>), pushes
 <code>Allegiance::Player</code> and <code>OWNED_STATION_NAME</code> (“Owned station”). The
 station leaves its civilization: its AI targets the player’s foes, the
 relation model, the HUD and the Map read it as the player’s side, and its
-name no longer carries the civilization’s. The price goes to the
-civilization, so the station keeps its balance, stock and services. An owned
+name no longer carries the civilization’s; the player may rename it, as any
+owned hull (<code>HullRenameCommand</code> in <code>nova_world_base::hull_names</code>), and an
+owned station keeps its name when it dies. The price goes to the
+civilization, so the station keeps its balance and stock. An owned
 station admits the player whatever the player’s side (see “Who lets a dock
-in”), and sells its hold to the player at bid (<code>TradePriceType::Owned</code> in
-<code>plan_item_trade</code>); storage
-withdraw was already free. Its services still price at ask, its credits are
-its trading float (Take does not reach them), and it earns nothing: no
-income rule exists. Ownership has one source of truth: the live marker, and <code>FrozenStation.owned</code>
+in”), and its cargo is the player’s: a trade with it is free on both sides
+(<code>TradePriceType::Owned</code> in <code>plan_item_trade</code>) and a <code>Station</code> step crafted
+there pays no fee (<code>CraftStationAt::owned</code>); storage withdraw was already
+free. Rebuild and Refit there still price at ask. Its credits and its
+production slots are the station’s books (<code>StationLedgers</code> in <code>nova_world_base::station_ledger</code>):
+the player moves credits in and out with <code>StationLedgerCommand::Transfer</code>,
+and its workers’ run fees come out of them. The buy hands the station’s
+workers over (<code>open_owned_ledgers</code>): each worker of it, live or frozen,
+joins its books, and a live one leaves its civilization’s
+market for the Player side (<code>own_station_workers</code>); a worker of it hired
+into the fleet ends its hire and stays as the player’s own ship. The
+station leaves its civilization’s ties too: it posts no job board, taking
+it out is no offence, and a job handed in there earns its old civilization
+no merit. Ownership has one source of truth: the live marker, and <code>FrozenStation.owned</code>
 in the frozen record a retire or a save writes and a thaw reads back. The side
 and the name freeze with the hull (<code>FrozenShip</code>) and the body (<code>FrozenBody</code>)
 as every ship’s do; the side alone cannot mark ownership, since a generated
@@ -711,28 +1143,32 @@ runtime counts a civilization’s stations.</p>
 <tr><td><code>Hull</code></td><td>Passive structure/armor. Just a <code>render_mesh</code>.</td></tr>
 <tr><td><code>Thruster</code></td><td>Forward thrust (<code>magnitude</code>); drives the exhaust visual.</td></tr>
 <tr><td><code>Controller</code></td><td>Attitude controller (<code>steering_lag</code>, <code>max_torque</code>); lag derives the internal PD gains, torque feeds the hull’s attitude envelope (see below). Attitude hardware only - what a ship is PERMITTED to do is <code>ShipCapabilities</code> on its root. A ship needs one to be steerable; several SHARE one attitude loop.</td></tr>
-<tr><td><code>Turret</code></td><td>Aims and fires bullets. An authored joint tree (hinges + muzzles, each joint with its own <code>offset</code>/<code>axis</code>/<code>speed</code>/limits/<code>render_mesh</code>), section-wide <code>muzzle_speed</code> + authored <code>bullet_damage</code> + <code>bullet_kind</code>, per-muzzle <code>fire_rate</code>, optional <code>ammunition: Limited(n)</code> drawing <code>PdcRound</code> on reload.</td></tr>
-<tr><td><code>Torpedo</code></td><td>Torpedo bay. Fires guided torpedoes of an authored <code>torpedo_type</code> (name, tint, <code>max_speed</code>, <code>weave_angle</code>, <code>weave_rate</code>) that detonate an Explosive area blast (<code>blast_radius</code>, <code>blast_damage</code>), optional <code>ammunition: Limited(n)</code> drawing <code>Torpedo</code> on reload. The TYPE is the run-in - how fast and how evasively; everything else on the config is the tube.</td></tr>
-<tr><td><code>Railgun</code></td><td>Spinal lance. No traverse: the HULL aims it down <code>muzzle_offset</code>. Tapping the trigger commits, the bolt walks the bore for <code>charge_seconds</code>, and the shot leaves whether or not the nose is still on the target. The slug deals <code>slug_damage</code> to every layer it rakes; <code>slug_power</code> and not a layer count bounds it, optional <code>rake_radius</code> spends that budget on a wider corridor instead of unused depth, <code>slug_speed</code> x <code>slug_lifetime</code> is the reach, and <code>recoil_impulse</code> lands at the muzzle point so an off-axis mount yaws the ship. Usually <code>ammunition: Limited(1)</code> with a long <code>reload</code> drawing <code>RailSlug</code>.</td></tr>
+<tr><td><code>Turret</code></td><td>Aims and fires bullets. An authored joint tree (hinges + muzzles, each joint with its own <code>offset</code>/<code>axis</code>/<code>speed</code>/limits/<code>render_mesh</code>), section-wide <code>muzzle_speed</code> + authored <code>bullet_damage</code> + <code>bullet_kind</code>, per-muzzle <code>fire_rate</code>, optional <code>ammunition: Limited(n)</code> drawing the authored <code>ammo</code> item on reload.</td></tr>
+<tr><td><code>Torpedo</code></td><td>Torpedo bay. Fires guided torpedoes of an authored <code>torpedo_type</code> (name, tint, <code>max_speed</code>, <code>weave_angle</code>, <code>weave_rate</code>) that detonate an Explosive area blast (<code>blast_radius</code>, <code>blast_damage</code>), optional <code>ammunition: Limited(n)</code> drawing the authored <code>ammo</code> item on reload. The TYPE is the run-in - how fast and how evasively; everything else on the config is the tube.</td></tr>
+<tr><td><code>Railgun</code></td><td>Spinal lance. No traverse: the HULL aims it down <code>muzzle_offset</code>. Tapping the trigger commits, the bolt walks the bore for <code>charge_seconds</code>, and the shot leaves whether or not the nose is still on the target. The slug deals <code>slug_damage</code> to every layer it rakes; <code>slug_power</code> and not a layer count bounds it, optional <code>rake_radius</code> spends that budget on a wider corridor instead of unused depth, <code>slug_speed</code> x <code>slug_lifetime</code> is the reach, and <code>recoil_impulse</code> lands at the muzzle point so an off-axis mount yaws the ship. Usually <code>ammunition: Limited(1)</code> with a long <code>reload</code> drawing the authored <code>ammo</code> item.</td></tr>
 <tr><td><code>Docking</code></td><td>Docking port. A cylindrical, rotationally symmetric collar that holds this hull to another one. <code>capture_distance</code>, <code>capture_angle</code> and the two relative-speed ceilings are the envelope a <code>DOCK</code> is graded against; the sleeve that reaches across once the dock holds is an animation track, not a collider (see <a href="#docking-ports-and-what-holds-a-pair-together">below</a>).</td></tr>
-<tr><td><code>CargoIntake</code></td><td>Cargo intake. Takes the whole items of a <code>CargoCanister</code> that fit the hold’s free mass into the ship’s <code>ShipInventory</code>, in item id order (<code>CargoCanister::take_fitting</code>), and leaves the rest in the same canister with the same <code>CargoCanisterRuntimeId</code>; and drops the Inventory pane’s jettisons from a <code>CargoIntakeEjectionQueue</code>, front first, one at a time while the door is open and the birth point is clear. Each live intake owns a detached static Avian <code>Sensor</code> trigger, <code>aperture_width</code> by <code>aperture_height</code> by <code>capture_gap</code> deep, in front of the <code>Cuboid</code> collider’s -Z face: not a child collider, since the workspace has no collision layers and a sensor in the ship’s compound would join it for mass, bullets, locks and overlap reads. <code>detection_range</code> opens the door for a canister with at least one item that fits the hold’s free mass (visual only for a take); a canister whose collider touches the trigger gives up every whole item that fits, at any speed, and is despawned once empty; a canister in two triggers goes to the first intake in entity order, and the next sees only what is left; <code>eject_speed</code> sets a drop; the <code>IntakeDoor</code> track gates only the drop. The door, drop and take trigger events that <code>ship_audio/machinery.rs</code> voices (<code>cargo_intake_section.rs</code>).</td></tr>
-<tr><td><code>Mining</code></td><td>Mining emitter. Each emitter deploys on its own key: a player ship’s <code>input_mapping</code> entry for the section becomes a <code>SpaceshipMiningInputBinding</code> rig that sets that section’s <code>MiningSectionHeld</code> (<code>input/player/weapons.rs</code>), and lint and spawn refuse a player mining section with no entry or an empty one, and two mining sections that share a source. While it is held, <code>drive_mining_emitters</code> opens the <code>StowDoors</code> track, then extends the <code>StowLift</code> tip; on release the tip goes in before the doors shut (<code>mining_section.rs</code>). Each change of the doors’ target triggers <code>MiningDoorsMoved</code>, and <code>ship_audio</code> plays the authored <code>door_open_sound</code> or <code>door_close_sound</code> at the section; the spawn snap and a held key play nothing. Each fully deployed emitter pulses on its own clock every <code>pulse_interval_seconds</code>. A pulse casts a ray from its collider’s -Z face against asteroid colliders within <code>reach</code> without a travel lock, picks the nearest hit (including barren rock), and carves <code>carve_radius_cells</code> there if it holds ore. Other bodies do not occlude this asteroid-only ray. Ore is paid per newly emptied corner after the remesh, then leaves the rock as canisters one at a time. A passed pulse plays the authored <code>pulse_sound</code> at the hit and, in a rendered app, flares the additive beam shader (<code>assets/shaders/mining_beam.wesl</code>) and throws a fixed spark burst. A refusal is a <code>MiningPulse</code> with a <code>MiningRefusalType</code>, plays the authored <code>refusal_sound</code> once at the emitter face and changes nothing (<code>nova_scenario/src/mining.rs</code>).</td></tr>
+<tr><td><code>CargoIntake</code></td><td>Cargo intake. Takes the whole items of a <code>CargoCanister</code> that fit the cargo’s free mass into the ship’s <code>ShipInventory</code>, in item id order (<code>CargoCanister::take_fitting</code>), and leaves the rest in the same canister with the same <code>CargoCanisterRuntimeId</code>; and drops the Inventory pane’s jettisons from a <code>CargoIntakeEjectionQueue</code>, front first, one at a time while the door is open and the birth point is clear. Each live intake owns a detached static Avian <code>Sensor</code> trigger, <code>aperture_width</code> by <code>aperture_height</code> by <code>capture_gap</code> deep, in front of the <code>Cuboid</code> collider’s -Z face: not a child collider, since hulls have no collision layer of their own and a sensor in the ship’s compound would join it for mass, bullets, locks and overlap reads. A canister centre in front of the face within <code>pull_range</code> of its centre is in reach (<code>in_pull_reach</code>); one in reach with at least one item that fits the cargo’s free mass, and not jettisoned, opens the door (visual only for a take); a canister whose collider touches the trigger gives up every whole item that fits, at any speed, and is despawned once empty; a canister in two triggers goes to the first intake in entity order, and the next sees only what is left; <code>eject_speed</code> sets a drop; the <code>IntakeDoor</code> track gates the drop only: <code>pull_canisters_to_intakes</code>, chained after <code>run_cargo_intakes</code> and before the avian step, steers the <code>LinearVelocity</code> of each canister in reach that <code>fits_any</code> the cargo, door open or not, (after this tick’s takes) toward the intake’s point velocity plus <code>pull_speed</code> at the trigger centre, slowed to stop there, changing it by at most <code>CARGO_BEAM_ACCELERATION</code> (4 m/s2) a second (nearest face wins, then lower intake entity); a canister the ship outruns lags out of reach and is let go. A pulled canister is on <code>CARGO_BEAM_LAYER</code>, which only the triggers share, so it passes through hulls and pushes none; every other canister is on the default layer. A jettisoned canister carries <code>CargoCanisterJettisoned</code> (saved as <code>FrozenCanister.jettisoned</code>) and is not pulled until it is out of every intake’s <code>pull_range</code>. The door, drop and take trigger events that <code>ship_audio/machinery.rs</code> voices (<code>cargo_intake_section.rs</code>).</td></tr>
+<tr><td><code>Mining</code></td><td>Mining emitter. Each emitter deploys on its own key: a player ship’s <code>input_mapping</code> entry for the section becomes a <code>SpaceshipMiningInputBinding</code> rig that sets that section’s <code>MiningSectionHeld</code> (<code>input/player/weapons.rs</code>), and lint and spawn refuse a player mining section with no entry or an empty one, and two mining sections that share a source. While it is held, <code>drive_mining_emitters</code> opens the <code>StowDoors</code> track, then extends the <code>StowLift</code> tip; on release the tip goes in before the doors shut (<code>mining_section.rs</code>). Each change of the doors’ target triggers <code>MiningDoorsMoved</code>, and <code>ship_audio</code> plays the authored <code>door_open_sound</code> or <code>door_close_sound</code> at the section; the spawn snap and a held key play nothing. Each fully deployed emitter pulses on its own clock every <code>pulse_interval_seconds</code>. A pulse casts a ray from its collider’s -Z face against asteroid colliders within <code>reach</code> without a travel lock, picks the nearest hit, and carves <code>carve_radius_cells</code> where it finds solid material. Other bodies do not occlude this asteroid-only ray. Every carve reports <code>OnMined</code>. With a matching reward rule the pulse rolls cargo per newly emptied corner, and canisters leave the rock after the remesh. A passed pulse plays the authored <code>pulse_sound</code> at the hit and, in a rendered app, flares the additive beam shader (<code>assets/shaders/mining_beam.wesl</code>) and throws a fixed spark burst. A refusal is a <code>MiningPulse</code> with a <code>MiningRefusalType</code>, plays the authored <code>refusal_sound</code> once at the emitter face and changes nothing (<code>nova_scenario/src/mining.rs</code>).</td></tr>
 </tbody>
 </table>
 </div>
-<p><code>run_cargo_intakes</code> publishes <code>CargoPickupReadiness</code> for each live intake/canister pair on the fixed clock, including out-of-range canisters. A pair names only the ship, intake, canister and <code>ready</code>; it carries no pose. The HUD draws its live pickup sight for one published pair from rendered <code>GlobalTransform</code> poses, with the face from <code>cargo_intake_face</code>, the helper the fixed pass also uses. The canister must be within <code>CARGO_PICKUP_SIGHT_RANGE</code> (200 m) of the player’s ship, with no lock needed: a travel-locked canister first, else the nearest intake face, then the lower entity IDs (<code>pickup_sight.rs</code>). No pair in range draws no sight. <code>ready</code> means this pass takes at least one item. A take that empties the canister despawns it in the same pass, so the sight clears with it; a canister with items left stays a candidate. <code>CargoCanisterTaken</code> voices every take.</p>
+<p><code>run_cargo_intakes</code> publishes <code>CargoPickupReadiness</code> for each live intake/canister pair on the fixed clock, including out-of-reach canisters. A pair names only the ship, intake, canister, <code>in_reach</code> and <code>ready</code>; it carries no pose. The HUD draws its live pickup sight from rendered <code>GlobalTransform</code> poses, with the face from <code>cargo_intake_face</code>, the helper the fixed pass also uses: one line for every canister a pair puts <code>in_reach</code> of a player intake, to the nearer face, then the lower intake entity, and a cross on each intake with a line (<code>pickup_sight.rs</code>). The canister tag shows for the same canisters (<code>cargo_canister_chips.rs</code>). No pair in reach draws no sight. <code>ready</code> means this pass takes at least one item. A take that empties the canister despawns it in the same pass, so its line clears with it; a canister with items left stays a candidate. <code>CargoCanisterTaken</code> names the intake and voices every take. Each stack
+carries its item ID, actual count moved, and hold count read immediately
+after that transfer. The HUD uses only player takes. Its saves keep the
+item ID, merged amount, latest hold total and age, not formatted text.</p>
 <p><code>GameSections(Vec&lt;SectionConfig&gt;)</code> is the resource of section blueprints.
 Every base prototype is GENERIC and authored under
 <code>crates/nova_authoring/src/base_content/sections/</code>, one module per family
 (<code>hull</code>, <code>controller</code>, <code>thruster</code>, <code>turret</code>, <code>torpedo_bay</code>, <code>railgun</code>,
 <code>docking_port</code>, <code>cargo_intake</code>, <code>mining_beam</code>); a mod that brings modelled craft declares their parts itself. The explicit <code>section_catalog()</code> is
-generated into <code>assets/base/sections/base.content.ron</code> by <code>content -- gen</code> and
-merged into the resource by
-<code>crates/nova_assets/src/merge.rs</code>. The outer-skin cladding is not a prototype at
+generated by <code>content -- gen</code> into <code>assets/base/sections/base.nova</code>
+(gameplay) and <code>assets/base/sections/base.content.ron</code>
+(<code>SectionPresentation</code>), and <code>crates/nova_assets/src/merge.rs</code> composes the
+two into the resource. The outer-skin cladding is not a prototype at
 all: a ship’s skin is DERIVED from the structure it wraps by <code>nova_ship</code>’s
 <code>shell_skin</code> (<a href="#the-derived-skin">below</a>), so no id names a plate. Look a
 section up with
-<code>sections.get_section("basic_thruster_section")</code>.</p>
+<code>sections.get_section("base/basic_thruster_section")</code>.</p>
 <h3 id="the-attitude-envelope-and-how-controllers-stack-into-it"><a class="header" href="#the-attitude-envelope-and-how-controllers-stack-into-it">The attitude envelope, and how controllers stack into it</a></h3>
 <p>How hard a hull may turn is DERIVED, not authored. <code>AttitudeEnvelope</code>
 (<code>crates/nova_ship/src/physics/attitude.rs</code>) is two ceilings and the lower of
@@ -979,21 +1415,74 @@ read by the DOCK chip and by the request. A ship target refuses with
 <code>station_admission(allegiance, derelict, occupied, owned, hostile)</code>, in
 that order: <code>StationOccupied</code> while every live port on its root is held (a held
 port is no candidate in the port search; this names the reason so the HUD
-can say it); admitted for a station the player owns (<code>OwnedStationMarker</code>)
+can say it), and, to an AI ship (<code>AISpaceshipMarker</code>) that is not a hull
+parked at the station, while the only free port is the one the station keeps
+for the player (<code>StationKeptPort</code>, read by <code>DockAdmission::kept_port</code>): the
+kept port stays the player’s, and an AI Dock order waits for another;
+admitted for a station the player owns (<code>OwnedStationMarker</code>)
 or a derelict, on any side; <code>EnemyStation</code> for a living station on the Enemy
-side (a generated station’s side is its civilization’s effective stance to
+side (a generated station’s side is its civilization’s effective relation to
 the player, written every frame by <code>nova_world_base</code>’s
 <code>sync_civilization_sides</code>); <code>HostileStation</code> for a living station the ship
-is hostile to by <code>ship_relation</code> (a Player station and an Enemy-flagged
+is hostile to by <code>ship_hostility</code> (a Player station and an Enemy-flagged
 ship, or a station answering the ship’s fire); and admitted otherwise. No
-station reads the hold of the ship that asks: a lawful station
+station reads the cargo of the ship that asks: a lawful station
 (<code>LawfulStationMarker</code>) admits a ship that carries contraband, and its
 market refuses the item (see <code>market_deals_in</code> in <code>nova_gameplay</code>).
 <code>DockAdmission::turns_away</code> is the two refusals that waiting for a port
 does not change: the chart ring and a failed AI Dock order read it.
 <code>FlightVerbHints::dock_refusal</code> carries a station’s line (<code>&lt;NAME&gt; REFUSES DOCKING</code>, <code>&lt;NAME&gt; DOCK OCCUPIED</code>) while the travel lock is on it; the HUD
-posts it once as a notice (<code>hud_notice</code>), not on the mode chip, and the DOCK
+posts it once as a notice (<code>hud_notice</code>), not on the speed chip, and the DOCK
 chip draws dim. A ship’s refusal stays the dark chip.</p>
+<p><strong>The kept port.</strong> The spawn reserves the first Docking section in the
+resolved hull as <code>StationKeptPort</code>. Freeze and thaw preserve that runtime
+reservation. While the player’s ship is
+not docked at the station, no AI ship that is not a hull parked there takes
+it: <code>DockAdmission</code> leaves it out of the free count,
+and the request (<code>on_docking_connection_request</code>) refuses an AI ship whose
+pair is the kept port. A kept port section that is lost or switched off keeps
+nothing. <code>DockCorridors::may_take</code> (<code>flight/dock_corridor.rs</code>) adds the
+corridor rule: such a ship also never docks where its berth volume (its swept
+hull cylinder from the port face back to the capture distance) meets the
+kept port’s DOCK corridor for the player’s hull, the same <code>CorridorSweep</code> as
+<code>DockCorridors::plan</code> (entry, swept hull cylinder, skin). Only the berth is
+judged; the world is not cast. With no player ship, or one with no live
+port, nothing is blocked; two player ships panic. The DOCK approach picks
+only a pair it may take and drops a held pair that turns false; with none,
+and no other pair refused by its corridor cast or forecast, it waits off the
+station without counting toward the <code>NoSafeDockPath</code> bound. Where a pair it
+may take is blocked, it holds as on any blocked corridor and fails at the
+bound, though the kept port is clear. An approach kept off every free pair
+(<code>keeps_off_every_pair</code>) takes no dock turn, and one holding for a clear
+corridor yields the turn to any approach that is not (<code>dock_turns</code>), so
+neither starves the player’s approach. The order layer
+(<code>drive_ship_orders</code>) gates the one AI station request on the same answer.</p>
+<p>Every port of a generated station holds a ship at once: the largest hull
+its band sends (<code>station_visitor</code>, a measured table in <code>station_layout.rs</code>),
+docked at any port, stands clear of every other port’s DOCK corridor
+(<code>DesignPort::blocked_by</code>, design data only). That hull docks broadside and
+reaches its swept radius off its port’s axis, wider than a core, so each
+port opens level at the tip of its own arm: struts run out from a mast on
+the station’s Y axis to a block that backs the port, one arm at most on
+each level axis of a level, the port’s face past the core and one cell past
+the swept radius. Levels of arms stand two swept radii and a cell apart on
+the mast, as few as hold the ports. The layout <code>check</code> refuses any blocked
+pair (<code>BlockedPort</code>), and the generator redraws. The first port in a seeded
+order is the kept port, <code>dock_kept</code>.
+Every port, the kept one too, opens only where that hull’s DOCK corridor
+meets nothing of the station itself, sections and skin plates
+(<code>DesignPort::meets_own_hull</code>, the live planner’s cast on design data): a
+port in a recess, or with a rim or deck standing proud of its face, is one
+some ships cannot dock at. Turrets never stand in a port’s corridor. The
+<code>check</code> refuses such a layout (<code>PortIntoOwnHull</code>). A generated ship opens
+its ports proud of its own hull: no section, skin plate or decoration
+stands past a port’s face, so the port is the hull’s foremost point along
+its axis (<code>ShipLayoutConstraintType::PortBehindHull</code>), and the measured
+table <code>station_visitor</code> reads holds no hull past its own port.
+A generated station carries <code>station_ports</code> docking ports at advancement
+a: <code>4 + floor(6a)</code>, so a station near the origin holds four ships at once
+and the most advanced ten. The start ship berths at the kept port; an owned
+hull the player left docks where it stood.</p>
 <p><strong>A station is a hub.</strong> A ship holds one connection (<code>DockedShip</code>); the port
 search names no pair for a ship that already has one. A station holds one
 connection per port: each connection to it carries the relationship
@@ -1028,11 +1517,11 @@ starts clear.</p>
 writer, so pilot, AI and scripted order are all held by the same line on the
 root that is not driving: <code>thruster_impulse_system</code>, the manual balancer, the
 RCS writer, the autopilot, the scripted orders (paused, never judged) and the
-AI brains all skip it. The HUD mode chip and the dock chips read it too, so a
-pair that is not driven never shows a live maneuver. The mode chip
-reads <code>measurement_fault</code> first and shows <code>HELM FAULT</code>, because <code>drives</code> alone
-cannot tell a fault from a hull off the helm, and <code>STATION HELM</code> on a
-station-held pair. The HELM chip stays on the dock, dark, through
+AI brains all skip it. The HUD speed chip and the dock chips read it too, so
+a pair that is not driven never shows a live maneuver. The speed chip
+reads <code>measurement_fault</code> first and turns to the danger tone with a <code>DK</code>
+mark, because <code>drives</code> alone cannot tell a fault from a hull off the helm,
+and shows a quiet <code>DK</code> on a pair it does not drive or a station holds. The HELM chip stays on the dock, dark, through
 <code>FlightVerbHints::helm_fault</code> and <code>helm_station</code>, because HELM cannot take
 the helm. The interface’s Map GOTO refuses only the docking partner: on a
 pair the player does not drive, the autopilot’s skip holds the GOTO it sets
@@ -1085,10 +1574,12 @@ joint tree. Type <code>RenderMeshTransform</code>.</li>
 BUILD-GRID dimensions and stay in engine world units for that reason: a
 collider is what avian receives, and one unit is one cell, 10 m on a side.
 <code>None</code> resolves to the unit cube (<code>Cuboid { size: (1,1,1) }</code>) - the shape
-every section had before colliders were authorable. <code>base_section</code> hands avian a density of 1,
-so this shape’s volume IS the section’s mass and a larger collider is a
-heavier one. The render mesh never contributes; a section masses its authored
-box. An integral cuboid at least one unit wide on every axis also derives a
+every section had before colliders were authorable. <code>base_section</code> hands avian
+the authored <code>density</code> (tonnes per cubic cell, required in RON), so the
+section’s mass is this shape’s volume times it (<code>BaseSectionConfig::mass</code>).
+<code>lint_section_config</code> refuses a density that is not finite and positive, or a
+collider whose mass at it is not; content lint and the load merge both run it.
+The render mesh never contributes. An integral cuboid at least one unit wide on every axis also derives a
 <code>SectionFootprint</code> of those dimensions. <code>read_structure</code> expands that one
 entity across every occupied cell, and clearance emits one exit lane from
 every cell on its exhaust face. Other collider shapes remain one-cell parts.</li>
@@ -1098,15 +1589,20 @@ every cell on its exhaust face. Other collider shapes remain one-cell parts.</li
 <code>controller</code> (<code>None</code>, <code>Player</code>, or <code>AI</code>), an <code>allegiance</code>, a <code>capabilities</code> set
 (what this spawn is permitted to do), a required <code>inventory</code> stock, a required
 <code>lootable</code> flag and a required <code>credits</code> balance. Stock must fit the resolved
-hull’s hold at 100 kg per hull section; lint rejects heavier stock and load
+hull’s cargo at 100 kg per hull section; lint rejects heavier stock and load
 fails if it escapes lint. <code>lootable: true</code> permits Take while docked even when
 the ship was not neutralized; <code>credits</code> funds Buy and Sell against real stock.
 A <code>design</code> is a <code>ShipDesignSource</code>, either an <code>Inline</code> <code>ShipDesign</code> or a
-<code>Prototype</code> naming a catalog design by id with this spawn’s own
-<code>section_patches</code> over it. The design carries the
-<code>integrity</code> (the optional <code>collapse_threshold</code>, below), the <code>presentation</code> (the
-<a href="#the-derived-skin">derived cladding</a>, the style and the cockpit voice) and a
-list of <code>SpaceshipSectionConfig</code>, each placing one section at a <code>position</code> +
+<code>Prototype</code> naming a catalog design by id and this spawn’s own
+<code>section_patches</code> over it. The design holds the cockpit <code>voice</code>. Its
+<code>warn_hull_fraction</code> is required; any cue not named is silent. A dependent
+mod’s <code>ShipPresentation</code> replaces the whole voice, not just the cues it names.
+The ship or station spawn owns its <code>look</code>. In a typed spawn use
+<code>look = { style = "base/industrial" }</code>; in <code>spawn_ship</code> or <code>spawn_station</code>
+use <code>style = base/industrial</code>. When omitted, the hull has undressed cladding
+and no decoration. A generated spawn can also name a faction palette. Saves
+keep the look and voice with the hull.</p>
+<p>The design lists <code>SpaceshipSectionConfig</code>, each placing a section at a <code>position</code> +
 <code>rotation</code> relative to the ship root. That <code>position</code> is the one authored vector
 that is not a distance: it is a BUILD-GRID CELL, so it stays a bare <code>Vec3</code> of
 engine world units and sections stack by whole cells of 10 m. It comes with a
@@ -1126,7 +1622,7 @@ a unit cube by default), <code>SectionLinkPoints</code>, <code>ConnectedTo</code
 each carry their own health.</p>
 <p>See the block ship builders under
 <code>crates/nova_authoring/src/base_content/ships/</code> for complete generated examples,
-and <code>webmods/the-ledger/ledger_ships.content.ron</code> for hand-authored ships built
+and <code>webmods/the-ledger/ledger_ships.nova</code> for hand-authored ships built
 out of modelled parts a mod brings with it.
 The editor (<code>crates/nova_editor</code>) assembles ships interactively using
 <code>preview_section</code>, which has no health or rigid body and never enters the
@@ -1151,7 +1647,7 @@ A project section reaches <code>GameSections</code> for the session through
 <code>sync_project_sections</code>, not through a merge, because a merge refusal during
 <code>GameStates::Playing</code> is fatal. The registrations go on leaving the document.</p>
 <h3 id="the-derived-skin"><a class="header" href="#the-derived-skin">The derived skin</a></h3>
-<p><code>skin: true</code> on a ship’s hull asks the game to CLAD it. Nothing authors a plate:
+<p>The game derives cladding for ships and stations. Nothing authors a plate:
 <code>spawn_ship_skin</code> (<code>sections/shell_skin.rs</code>) reads the finished section batch on
 the same <code>Added&lt;SectionLinkPoints&gt;</code> edge the integrity graph is built off,
 buckets the sections into cells (the lattice is read off the sections, so a hull
@@ -1167,13 +1663,7 @@ in a point: its top is a level plateau cut down by straight chamfers, and a
 staircase of cubes is clad as one ramp. The same structure always gives the
 same skin.</p>
 <ul>
-<li>The skin clads only a face that carries an open socket. A socket authored
-<code>skin: Bare</code> (<code>LinkPointSkinType</code>, <code>sections/link_points.rs</code>) is a DEAD END:
-it mates, places and joins the integrity graph like any socket, but
-<code>read_cells</code> drops it from the <code>SkinStructure</code>, so its open face gets no
-plate and no greeble, and the skin beside it does not climb it. The truss
-and the solar panel author both of their sockets <code>Bare</code>, so a spoke end and
-a wing tip stop clean. Omitted means <code>Clad</code>.</li>
+<li>The skin clads open socket faces, except where an exit keeps the space clear.</li>
 <li>A plate is a <code>SectionFixture</code> (<code>sections/fixture.rs</code>): <code>Collider</code>, <code>Health</code>,
 density and <code>HealthIsolated</code>, but no <code>SectionMarker</code>. So it never joins the
 integrity graph, never counts toward the ship’s health, never wears a
@@ -1267,7 +1757,7 @@ where a plate falls two ways and cancels.</p>
 carries a <code>StylePalette</code> - a <code>SurfaceFinish</code> for the plate <code>top</code> and one for its
 <code>wall</code>, the hidden floor keeping an engine finish - a list of decoration
 fixtures, each with a model <code>AssetRef</code>, a health and a collider, and the
-<code>greeble_rules</code> that place them. The mod merge routes <code>Content::Style</code> into
+<code>greeble_rules</code> that place them. The mod merge routes <code>RonAssetType::Style</code> into
 <code>GameStyles</code> with the same last-wins overlay every other kind gets, so a mod
 restyles a base look by declaring its id. Physics density is not authored:
 every piece stands at <code>DECOR_DENSITY</code>, the same as the cladding it sits on.</p>
@@ -1279,10 +1769,9 @@ terms and a <code>max_count</code>. <code>ShipStyleConfig::compile_greebles</cod
 and resolves each fixture id once; a fixture whose collider is wider than one
 cell across the plate (<code>x</code> or <code>z</code> above 1) does not compile, because no plate
 can seat it. A rule set that does not compile is an Error
-at <code>content lint</code>, and the merge drops the style with an <code>error!</code>. A design
-that names a style the catalog lacks is an Error at <code>content lint</code>, and
-<code>ShipStyle::resolve</code> panics on it at spawn. A style with no greebles places
-no decoration.</p>
+at <code>content lint</code>, and the merge drops the style with an <code>error!</code>. Lint and
+load reject a ship or station spawn that names a style the catalog lacks.
+A style with no greebles places no decoration.</p>
 <p>The solve has three parts, each in its own module:</p>
 <ul>
 <li><code>skin_surface</code> (<code>sections/skin_surface.rs</code>) reads the finished plates as a
@@ -1304,7 +1793,16 @@ runtime condition, so that solve is a fallback, not a hidden authoring error.
 The solve also takes a <code>fits</code> test that trims each cell’s starting domain:
 <code>solve_seated_greebles</code> keeps a fixture variant on a plate only when
 <code>ShellShape::seated</code> can fit that plate to the variant’s turned collider
-footprint (<code>decor_footprint</code>).</li>
+footprint (<code>decor_footprint</code>), and only when <code>DecorKeepOut</code> admits the
+piece and its seated plate: clear of every docking port’s DOCK corridor
+(<code>DesignPort::corridor</code> for a hull as wide as this one, its port foremost)
+and inside the room the bare hull, sections and unseated plates, takes about
+each port (<code>PortExtent::holds</code>). Decoration never makes a hull reach past
+its own port or stand in a corridor, so it never costs a dock; the station
+layout and the parking rule judge the bare hull (<code>design_envelope</code>) and stay
+true live. Every caller builds the keep-out from each section’s config
+(<code>DecorKeepOut::of</code>); a hull with no port, or a test fixture with no
+configs, takes <code>DecorKeepOut::portless</code>.</li>
 <li><code>solve_decor</code> (<code>sections/skin_decor.rs</code>) turns the answer into a
 <code>DecorPlacement</code> per dressed plate: the fixture, and the quarter turn about
 the plate’s own out axis that points the model’s <code>+Z</code> at the slot holding the
@@ -1547,17 +2045,21 @@ they only fit the craft they were cut from.</p>
 <p><code>box_link_points(size)</code> is the general face-socket helper
 (<code>unit_cube_link_points</code> is <code>box_link_points(Vec3::ONE)</code>). A part authored at its
 own size mates against a part of any other size, because the sockets meet face to
-face and the roll comes from the axis alone; <code>pdc_kinetic_turret_section</code> (and
-its <code>pdc_pierce_turret_section</code> twin, the same gun with a different round) is the
+face and the roll comes from the axis alone; <code>base/pdc_kinetic_turret_section</code> (and
+its <code>base/pdc_pierce_turret_section</code> twin, the same gun with a different round) is the
 shipped example - one compact mount that fits every hull, replacing ten per-craft
 copies of the same gun.</p>
-<p><code>candidate_link_point_mates</code> is
-the same pairing WITHOUT the ambiguity and connectivity gates, because a ship
-under assembly is legitimately disconnected; the editor uses it to see which
-sockets are taken and to refuse a placement that would leave one with two
-suitors. Collider bounds enter only as the overlap refusal, under the ship lint’s
-rule: interpenetration is allowed exactly where a mate says the interface is
-intentional.</p>
+<p><code>candidate_link_point_mates</code> reports geometric candidates without requiring
+one mate per socket or a connected hull. Editor snap still needs a free,
+unambiguous socket. Collider overlap and newly blocked exits warn beside the
+ghost but do not stop the click.</p>
+<p>Editor Play starts ordinary ships with all authored sections on one compound
+body at their authored poses, even if some overlap or have no socket connection.
+Only mutually unique mates carry structural connections. Damage can still split
+the hull into wreck fragments. Play does not clear an exit, add a controller or
+add thrust. Package, installed and loose loads, content lint and file Problems
+keep their strict hull checks. Station checks, generation and live refit are
+unchanged.</p>
 <p><code>scripts/cut-obj-into-parts.py</code> proposes candidates for freshly cut parts: two
 parts whose bounds meet at a seam and overlap across it get one socket each at
 the centre of that shared face, written into the part manifest as <code>link_points</code>.
@@ -1585,8 +2087,9 @@ denominator would make the HP bar fill up as a ship is shot apart (150/1100
 reading 100/100) and would make any fraction of it rebound. It is a running
 maximum rather than a set-once pin because a ship’s sections can land across
 several frames.</li>
-<li>At or below its <code>StructuralCollapseThreshold</code> (<code>collapse_threshold</code> on the ship,
-default 0.05) the root gets <code>StructuralCollapseMarker</code> and the ship starts
+<li>At or below its <code>StructuralCollapseThreshold</code> (the engine default 0.05 on a
+ship, <code>STATION_COLLAPSE_THRESHOLD</code> 0.5 on a station; a scenario breaks a
+hull earlier with an <code>OnDamage</code> handler on <code>hp_fraction</code>) the root gets <code>StructuralCollapseMarker</code> and the ship starts
 TEARING ITSELF APART, rather than dying on the spot: <code>cascade_structural_collapse</code>
 disables every section still standing and hands them to steps 2 and 3 above.
 The extremities are leaves, so they go first and burst their debris; the
@@ -1922,15 +2425,14 @@ Absent = unlimited fire; the turret/torpedo/railgun config’s
 <code>ammunition: AmmoCapacity::Limited(n)</code> opts in (<code>Unlimited</code> is the default).
 Unlimited fire is authored on the GUN, never granted ship-wide: a config
 left <code>Unlimited</code> (see <code>SectionConfig::without_magazine</code>) is the authoring
-route, and the armed <code>ammo infinite</code> command / <code>SetInfiniteAmmo</code> action are
+route, and the armed <code>ammo &lt;ship&gt; infinite</code> command / <code>SetInfiniteAmmo</code> action are
 the runtime ones (they strip <code>SectionAmmo</code> and <code>SectionReload</code>, recording
 them in <code>SuspendedSectionAmmo</code> to restore full on the way back off).</li>
 <li><code>SectionReload</code> (<code>sections/ammo.rs</code>): optional idle batch reload on a
 magazine, from the turret/torpedo/railgun config’s
 <code>reload: ReloadConfig::Batch(SectionReloadConfig { delay, amount })</code>
 (<code>Disabled</code> is the default). Seeded with the weapon’s ammunition item id
-(<code>PdcRound</code> for a turret regardless of mount damage type, <code>RailSlug</code> for a
-railgun, <code>Torpedo</code> for a torpedo bay regardless of bay type). Every
+(the weapon config’s required <code>ammo</code> item ID). Every
 successful shot resets progress; every completed quiet delay moves
 <code>min(missing, amount, parent ShipInventory's count of that item)</code> from the
 parent ship’s <code>ShipInventory</code> into the magazine - rounds and items change
@@ -1971,26 +2473,28 @@ else.</li>
 <code>crates/nova_ship/src/sections/base_section.rs</code>.</li>
 <li>Spawn path: <code>insert_spaceship_sections</code> -
 <code>crates/nova_scenario/src/objects/spaceship.rs</code>.</li>
+<li>Repair jobs: <code>ShipRepairJobs</code>, <code>advance_ship_repair_jobs</code> -
+<code>crates/nova_ship/src/sections/repair_jobs.rs</code>; proof: its unit tests; by
+hand: <code>examples/playable/field_repair_sandbox.rs</code>.</li>
+<li>SOS rescue: <code>ShipRescueCall</code>, <code>rescue_quote</code> -
+<code>crates/nova_ship/src/sections/rescue_call.rs</code>; <code>plan_rescue_bill</code> -
+<code>crates/nova_gameplay/src/rescue.rs</code>; <code>find_rescue_station</code>,
+<code>answer_rescue_calls</code> - <code>crates/nova_world_base/src/rescue.rs</code>; by hand:
+<code>examples/playable/sos_rescue_sandbox.rs</code>.</li>
 <li>Design sections, lost-section codes and rebuild: <code>ShipDesignSections</code>,
-<code>SectionRebuildRequest</code>, <code>rebuild_anchored</code> -
+<code>SectionRebuildRequest</code>, <code>rebuild_anchored</code>, <code>lost_section_facts</code> -
 <code>crates/nova_ship/src/sections/design_sections.rs</code>; <code>plan_section_rebuild</code> -
 <code>crates/nova_gameplay/src/inventory.rs</code>; the pane:
-<code>crates/nova_interface/src/ship/rebuild.rs</code>; proof:
+<code>crates/nova_interface/src/hull/rebuild.rs</code>; proof:
 <code>examples/systems/system_station_rebuild.rs</code>.</li>
-<li>Section swap: <code>section_swap_family</code>, <code>plan_section_swap</code>,
-<code>swap_build_fault</code>, <code>SectionSwapRequest</code> -
-<code>crates/nova_ship/src/sections/design_sections.rs</code>; <code>ShipMeasure</code> -
-<code>crates/nova_ship/src/sections/ship_measure.rs</code>; <code>swap_design_section</code> -
-<code>crates/nova_scenario/src/objects/spaceship.rs</code>; the pane:
-<code>crates/nova_interface/src/ship/catalogue.rs</code> and <code>refit.rs</code>; proof:
-<code>examples/systems/system_station_swap.rs</code>.</li>
 <li>Section add: <code>free_link_points</code>, <code>section_add_pose</code>, <code>section_add_clear</code>,
 <code>section_add_fit</code>, <code>add_build_fault</code>, <code>added_section_binds</code>,
 <code>added_section_id</code>, <code>plan_section_add</code>, <code>SectionAddRequest</code> -
 <code>crates/nova_ship/src/sections/section_add.rs</code>; <code>link_point_pose</code>,
 <code>nearest_link_point</code> - <code>crates/nova_ship/src/sections/link_points.rs</code>;
+<code>ShipMeasure</code> - <code>crates/nova_ship/src/sections/ship_measure.rs</code>;
 <code>add_design_section</code> - <code>crates/nova_scenario/src/objects/spaceship.rs</code>; the
-pane: <code>crates/nova_interface/src/ship/catalogue.rs</code>, <code>ghost.rs</code> and
+pane: <code>crates/nova_interface/src/hull/catalogue.rs</code>, <code>ghost.rs</code> and
 <code>refit.rs</code>; proof:
 <code>examples/systems/system_station_add.rs</code>.</li>
 <li>Section delete: <code>remove_build_fault</code>, <code>SectionRemoveRequest</code> -
@@ -1998,25 +2502,32 @@ pane: <code>crates/nova_interface/src/ship/catalogue.rs</code>, <code>ghost.rs</
 <ul>
 <li><code>crates/nova_ship/src/sections/shell_skin.rs</code>; <code>remove_design_section</code> -
 <code>crates/nova_scenario/src/objects/spaceship.rs</code>; the pane:
-<code>crates/nova_interface/src/ship/delete.rs</code>; proof: its tests and
+<code>crates/nova_interface/src/hull/delete.rs</code>; proof: its tests and
 <code>examples/playable/station_docked_sandbox.rs</code>.</li>
 </ul>
 </li>
-<li>Hull buy: <code>ParkedHullType</code>, <code>hull_price_cr</code>, <code>plan_hull_buy</code>, <code>bought_hull_pose</code>,
-<code>HullBuyRequest</code> - <code>crates/nova_ship/src/sections/hull_buy.rs</code>; the
-catalogue, <code>buy_station_hull</code> and <code>redock_bought_hull</code> -
-<code>crates/nova_scenario/src/objects/station_hulls.rs</code>; the generator:
-<code>crates/nova_world_base/src/station_hulls.rs</code>; the Station pane:
-<code>crates/nova_interface/src/station/shipyard.rs</code>; proof:
-<code>examples/systems/system_station_buy.rs</code>.</li>
-<li>Escort hire: <code>escort_id</code>, <code>escort_price_cr</code>, <code>plan_escort_hire</code>,
-<code>FLEET_SIDES</code>, <code>EscortHireRequest</code> -
-<code>crates/nova_ship/src/sections/escort_hire.rs</code>; <code>hire_offer_offsets</code> -
-<code>crates/nova_ship/src/sections/hull_buy.rs</code>; <code>hire_offer_place</code> -
-<code>crates/nova_scenario/src/objects/parked_hulls.rs</code>; <code>AIFollow</code> -
-<code>crates/nova_ship/src/input/ai/follow.rs</code>; the spawn, <code>freeze_fleet</code> and
+<li>Parked hulls and Switch: <code>ParkedHull</code>, <code>ParkedHulls</code>, <code>hull_price_cr</code>,
+<code>outward_berth</code>, <code>parked_hull_pose</code> -
+<code>crates/nova_ship/src/sections/parked_hull.rs</code>; the park and dock,
+<code>park_pending_hulls</code>, <code>dock_parked_hulls</code> -
+<code>crates/nova_scenario/src/objects/parked_hulls.rs</code>; the Switch rule and
+move, <code>plan_switch</code>, <code>SwitchTargets</code>, <code>ShipSwitchRequest</code>,
+<code>switch_control</code>, <code>FlownTerms</code> -
+<code>crates/nova_scenario/src/objects/switch.rs</code>; the Ships pane:
+<code>crates/nova_interface/src/ships/view.rs</code> and
+<code>crates/nova_interface/src/deals/switch.rs</code>; proof:
+<code>crates/nova_scenario/src/tests/station_switch.rs</code>.</li>
+<li>Worker hire: <code>StationWorkersOnOffer</code>, <code>OFFER_REACH</code>,
+<code>worker_hull_cr</code>, <code>worker_hire_fee_cr</code>, <code>plan_worker_deal</code>, <code>FLEET_SIDES</code>,
+<code>FleetJoinRequest</code> - <code>crates/nova_ship/src/sections/escort_hire.rs</code>;
+<code>HireContract</code>, <code>HireDismissCommand</code> -
+<code>crates/nova_gameplay/src/station_fleet.rs</code>; <code>run_hire_shifts</code> -
+<code>crates/nova_world_base/src/hire_shifts.rs</code>; <code>AIFollow</code> -
+<code>crates/nova_ship/src/input/ai/follow.rs</code>; the join, <code>freeze_fleet</code> and
 <code>thaw_fleet_escort</code> - <code>crates/nova_scenario/src/objects/fleet.rs</code>; the pane:
-<code>crates/nova_interface/src/station/escorts.rs</code>; proof:
+<code>crates/nova_interface/src/ships/detail.rs</code> and
+<code>crates/nova_interface/src/deals/worker_deal.rs</code>; proof:
+<code>examples/systems/system_station_workers.rs</code> and
 <code>examples/systems/system_station_hire.rs</code>.</li>
 <li>Station buy: <code>station_price_cr</code>, <code>STATION_OWNERSHIP_FACTOR</code>,
 <code>plan_station_buy</code>, <code>StationSaleType</code>, <code>owned_station</code>,
@@ -2024,10 +2535,12 @@ catalogue, <code>buy_station_hull</code> and <code>redock_bought_hull</code> -
 <code>crates/nova_ship/src/sections/station_buy.rs</code>; <code>OwnedStationMarker</code> -
 <code>crates/nova_gameplay/src/markers.rs</code>; <code>FrozenStation.owned</code> -
 <code>crates/nova_scenario/src/objects/station.rs</code>; the pane:
-<code>crates/nova_interface/src/station/station_buy.rs</code>; proof:
+<code>crates/nova_interface/src/stations/detail.rs</code> and
+<code>crates/nova_interface/src/deals/station_buy.rs</code>; proof:
 <code>examples/systems/system_station_own.rs</code>.</li>
-<li>Hull strip: <code>plan_hull_strip</code>, <code>plan_section_yield</code>, <code>strip_duration_secs</code>,
-<code>BuildRecipe::strip_parts_at</code> - <code>crates/nova_gameplay/src/inventory.rs</code>;
+<li>Hull strip: <code>plan_hull_strip</code>, <code>plan_strip_step</code>, <code>StripRecovery</code>,
+<code>strip_duration_secs</code>, <code>section_strip_parts_at</code> -
+<code>crates/nova_gameplay/src/inventory.rs</code>;
 <code>HullStripJob</code>, <code>next_strip_section</code>, <code>SectionStripRequest</code>,
 <code>strip_section</code> - <code>crates/nova_ship/src/sections/section_strip.rs</code>; the
 strip block and the timer: <code>crates/nova_interface/src/inventory/strip/</code>; proof:
@@ -2071,7 +2584,7 @@ envelope: <code>crates/nova_ship/src/input/ai/railgun.rs</code>.</li>
 
                     <nav class="nav-wrapper" aria-label="Page navigation">
                         <!-- Mobile navigation buttons -->
-                            <a rel="prev" href="architecture.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                            <a rel="prev" href="save-continuity.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
                                 <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
                             </a>
 
@@ -2085,7 +2598,7 @@ envelope: <code>crates/nova_ship/src/input/ai/railgun.rs</code>.</li>
             </div>
 
             <nav class="nav-wide-wrapper" aria-label="Page navigation">
-                    <a rel="prev" href="architecture.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                    <a rel="prev" href="save-continuity.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
                         <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
                     </a>
 

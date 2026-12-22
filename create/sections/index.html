@@ -8,53 +8,59 @@
         <a href="/nova-protocol/play/" class="is-cta">Play</a>
     </nav>
 </header>
-<main><div class="wiki"><aside class="wiki__nav" id="wiki-nav" aria-label="Create navigation"></aside><article class="wiki__body prose" data-doc-section="create"><p class="wiki__crumb"><a href="/nova-protocol/create/">Create</a> / <a href="/nova-protocol/create/mod-files/">Mod files</a> / Ship sections for mods</p><h1>Ship sections for mods</h1><div class="wiki__tags" id="wiki-tags"></div><nav class="wiki-toc" aria-label="Contents"><p class="wiki-toc__title">Contents</p><ol><li><a href="#the-section-item">The Section item</a><ol><li><a href="#common-fields">Common fields</a></li><li><a href="#build-recipe">Build recipe</a></li><li><a href="#stats-that-content-lint-checks">Stats that content lint checks</a></li><li><a href="#damage-effects">Damage effects</a></li><li><a href="#structural-link-points">Structural link points</a></li><li><a href="#assets-and-visual-transforms">Assets and visual transforms</a></li><li><a href="#how-sounds-play">How sounds play</a></li><li><a href="#animation-tracks">Animation tracks</a></li></ol></li><li><a href="#hull">Hull</a><ol></ol></li><li><a href="#thruster">Thruster</a><ol></ol></li><li><a href="#controller">Controller</a><ol><li><a href="#what-a-hull-does-with-the-torque">What a hull does with the torque</a></li></ol></li><li><a href="#turret">Turret</a><ol></ol></li><li><a href="#torpedo">Torpedo</a><ol><li><a href="#the-fuze-is-not-a-bay-field">The fuze is not a bay field</a></li></ol></li><li><a href="#railgun">Railgun</a><ol></ol></li><li><a href="#docking">Docking</a><ol></ol></li><li><a href="#cargo-intake">Cargo intake</a><ol></ol></li><li><a href="#mining">Mining</a><ol></ol></li><li><a href="#a-section-in-a-mod">A section in a mod</a><ol></ol></li></ol></nav><p>A <code>Section</code> is a reusable ship part defined in a mod's <code>*.content.ron</code> file.
-Create a new id to add a part to the editor palette, or reuse a base id to
-replace that part everywhere. The nine available kinds are <code>Hull</code>, <code>Thruster</code>,
-<code>Controller</code>, <code>Turret</code>, <code>Torpedo</code>, <code>Railgun</code>, <code>Docking</code>, <code>CargoIntake</code>, and
-<code>Mining</code>.</p>
-<p>Start with the two working section items in
-<code>assets/mods/example/example.content.ron</code>: one replaces
-<code>reinforced_hull_section</code>, and one adds <code>example_plated_hull_section</code>. Use the
-<a href="../base-content/#section-prototypes">base content catalog</a> to find prototype
-ids and reusable <code>dep://base/</code> assets. See <a href="../mod-files/">Mod files</a> for the
-bundle structure and <a href="../publish-a-mod/">Publish a mod</a> when the part is ready
-for release.</p>
-<p>This page is the field-by-field section reference. For general RON spelling
-rules such as double parentheses, <code>Some(...)</code>, and asset schemes, see
-<a href="../reference/#how-ron-content-is-written">RON spelling rules</a>.</p>
+<main><div class="wiki"><aside class="wiki__nav" id="wiki-nav" aria-label="Create navigation"></aside><article class="wiki__body prose" data-doc-section="create"><p class="wiki__crumb"><a href="/nova-protocol/create/">Create</a> / <a href="/nova-protocol/create/mod-files/">Mod files</a> / Ship sections for mods</p><h1>Ship sections for mods</h1><div class="wiki__tags" id="wiki-tags"></div><nav class="wiki-toc" aria-label="Contents"><p class="wiki-toc__title">Contents</p><ol><li><a href="#the-section-declaration">The section declaration</a><ol><li><a href="#common-fields">Common fields</a></li><li><a href="#build-recipe">Build recipe</a></li><li><a href="#stats-that-content-lint-checks">Stats that content lint checks</a></li><li><a href="#nova-sections">.nova sections</a></li><li><a href="#damage-effects">Damage effects</a></li><li><a href="#structural-link-points">Structural link points</a></li><li><a href="#assets-and-visual-transforms">Assets and visual transforms</a></li><li><a href="#how-sounds-play">How sounds play</a></li><li><a href="#animation-tracks">Animation tracks</a></li></ol></li><li><a href="#hull">Hull</a><ol></ol></li><li><a href="#thruster">Thruster</a><ol></ol></li><li><a href="#controller">Controller</a><ol><li><a href="#what-a-hull-does-with-the-torque">What a hull does with the torque</a></li></ol></li><li><a href="#turret">Turret</a><ol></ol></li><li><a href="#torpedo">Torpedo</a><ol><li><a href="#the-fuze-is-not-a-bay-field">The fuze is not a bay field</a></li></ol></li><li><a href="#railgun">Railgun</a><ol></ol></li><li><a href="#docking">Docking</a><ol></ol></li><li><a href="#cargo-intake">Cargo intake</a><ol></ol></li><li><a href="#mining">Mining</a><ol></ol></li><li><a href="#a-section-in-a-mod">A section in a mod</a><ol></ol></li></ol></nav><p>A section is a reusable ship part. Its gameplay is a <code>section</code> declaration in
+a mod's <code>.nova</code> file, and its look and sound are a <code>SectionPresentation</code> of the
+same id in a RON content file. Declare a new id to add a part to the editor
+palette, or reuse a base id to replace that part everywhere. The nine kinds are
+<code>hull</code>, <code>thruster</code>, <code>controller</code>, <code>turret</code>, <code>torpedo</code>, <code>railgun</code>, <code>docking</code>,
+<code>cargo_intake</code>, and <code>mining</code>.</p>
+<p>Start with the two sections in <code>assets/mods/example/example.nova</code> and their
+presentations in <code>example.content.ron</code>: one replaces
+<code>base/reinforced_hull_section</code>, and one adds <code>example/plated_hull_section</code>. Use
+the <a href="../base-content/#section-prototypes">base content catalog</a> to find
+prototype ids and reusable <code>dep://base/</code> assets. See <a href="../mod-files/">Mod files</a>
+for the bundle structure and <a href="../publish-a-mod/">Publish a mod</a> when the part
+is ready for release.</p>
+<p>This page is the field-by-field section reference. The <code>.nova</code> spelling is in
+<a href="../scenarios/#file-shape">Scenario files</a>; the RON spelling of a
+presentation, such as <code>Some(...)</code> and asset schemes, is in
+<a href="../reference/#ron-spelling">RON spelling rules</a>.</p>
 <p><strong>Units.</strong> Every reach, blast and speed on this page is authored in meters and
-meters per second - <code>blast_radius: 300.0</code> is 300 m, and there is no conversion
+meters per second - <code>blast_radius_m = 300</code> is 300 m, and there is no conversion
 to do. A section's own GEOMETRY is the exception, because a section is built on
 a grid: its <code>collider</code>, its <code>link_points</code>, a turret joint's <code>offset</code>, a bay's
 <code>spawn_offset</code> and <code>spawn_recess</code>, a railgun's <code>muzzle_offset</code> and a thruster's
 exhaust cone are all counted in BUILD CELLS, and one cell is 10 m on a side.
 Each field below says which it is.</p>
-<h2 id="the-section-item" tabindex="-1">The Section item</h2>
-<p>A content file is a list. Each section is one <code>Section((...))</code> item with a
-shared <code>base</code> block and one kind-specific block:</p>
+<h2 id="the-section-declaration" tabindex="-1">The section declaration</h2>
+<p>A <code>.nova</code> file holds declarations. Each section is one <code>section</code> block with the
+shared fields and one <code>kind</code>:</p>
+<pre><code class="hljs">section my_mod/thruster {
+  name = &quot;Compact Thruster&quot;
+  description = &quot;A light engine for small ships.&quot;
+  integrity = 70
+  density = 1
+  collider = cuboid(1, 1, 1)
+  link_points = [
+    socket(id = &quot;base&quot;, pos = (0, 0, -0.5), normal = (0, 0, -1)),
+  ]
+  kind = thruster(magnitude = 1)
+}
+</code></pre>
+<p>Its presentation, in a RON content file the bundle lists:</p>
 <pre><code class="hljs language-ron"><span class="ron-punct">[</span>
-    <span class="ron-type">Section</span><span class="ron-punct">((</span>
-        <span class="ron-key">base</span><span class="ron-punct">:</span> <span class="ron-punct">(</span>
-            <span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;my_mod_thruster&quot;</span><span class="ron-punct">,</span>
-            <span class="ron-key">name</span><span class="ron-punct">:</span> <span class="ron-string">&quot;Compact Thruster&quot;</span><span class="ron-punct">,</span>
-            <span class="ron-key">description</span><span class="ron-punct">:</span> <span class="ron-string">&quot;A light engine for small ships.&quot;</span><span class="ron-punct">,</span>
-            <span class="ron-key">health</span><span class="ron-punct">:</span> <span class="ron-literal">70.0</span><span class="ron-punct">,</span>
-            <span class="ron-key">advancement</span><span class="ron-punct">:</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span>
-            <span class="ron-key">draw_weight</span><span class="ron-punct">:</span> <span class="ron-literal">1.0</span><span class="ron-punct">,</span>
-            <span class="ron-key">build</span><span class="ron-punct">:</span> <span class="ron-punct">(</span>
-                <span class="ron-key">credits</span><span class="ron-punct">:</span> <span class="ron-literal">60</span><span class="ron-punct">,</span>
-                <span class="ron-key">parts</span><span class="ron-punct">:</span> <span class="ron-punct">{</span><span class="ron-string">&quot;DriveBell&quot;</span><span class="ron-punct">:</span> <span class="ron-literal">1</span><span class="ron-punct">,</span> <span class="ron-string">&quot;SectionPanel&quot;</span><span class="ron-punct">:</span> <span class="ron-literal">2</span><span class="ron-punct">},</span>
-                <span class="ron-key">strip_yield</span><span class="ron-punct">:</span> <span class="ron-literal">0.5</span><span class="ron-punct">,</span>
-            <span class="ron-punct">),</span>
-        <span class="ron-punct">),</span>
+    <span class="ron-type">SectionPresentation</span><span class="ron-punct">((</span>
+        <span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;my_mod/thruster&quot;</span><span class="ron-punct">,</span>
         <span class="ron-key">kind</span><span class="ron-punct">:</span> <span class="ron-type">Thruster</span><span class="ron-punct">((</span>
-            <span class="ron-key">magnitude</span><span class="ron-punct">:</span> <span class="ron-literal">1.0</span><span class="ron-punct">,</span>
+            <span class="ron-key">mesh</span><span class="ron-punct">:</span> <span class="ron-punct">(</span>
+                <span class="ron-key">render_mesh</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-string">&quot;dep://base/gltf/shell_bell.glb#Scene0&quot;</span><span class="ron-punct">),</span>
+            <span class="ron-punct">),</span>
         <span class="ron-punct">)),</span>
     <span class="ron-punct">)),</span>
 <span class="ron-punct">]</span>
 </code></pre>
 <h3 id="common-fields" tabindex="-1">Common fields</h3>
+<p>In the <code>.nova</code> declaration:</p>
 <div class="table-scroll">
 <table>
 <thead>
@@ -67,267 +73,347 @@ shared <code>base</code> block and one kind-specific block:</p>
 </thead>
 <tbody>
 <tr>
-<td><code>base.id</code></td>
-<td>string</td>
+<td>id</td>
+<td>namespaced id</td>
 <td>required</td>
-<td>Prototype key used by <code>source: Prototype(id: &quot;&lt;id&gt;&quot;)</code>. A new id adds a part; a matching id replaces the earlier part. Prefix new ids with your mod id.</td>
+<td>Prototype key used by <code>source = prototype(id = &quot;&lt;id&gt;&quot;)</code>. A new id adds a part; a matching id replaces the earlier part. Use your mod namespace for a new id.</td>
 </tr>
 <tr>
-<td><code>base.name</code></td>
+<td><code>name</code></td>
 <td>string</td>
 <td>required</td>
 <td>Display name in the editor palette and ship UI.</td>
 </tr>
 <tr>
-<td><code>base.description</code></td>
+<td><code>description</code></td>
 <td>string</td>
 <td>required</td>
 <td>Editor and tooltip description.</td>
 </tr>
 <tr>
-<td><code>base.health</code></td>
+<td><code>integrity</code></td>
 <td>number</td>
 <td>required</td>
-<td>Hit points before the section is destroyed. Positive and finite.</td>
+<td>Hit points before the section is destroyed. The game shows it as <strong>Integrity</strong>. Positive and finite.</td>
 </tr>
 <tr>
-<td><code>base.advancement</code></td>
+<td><code>density</code></td>
 <td>number</td>
 <td>required</td>
-<td>Lowest civilization advancement, <code>0</code> to <code>1</code>, that builds this part in the open world. At <code>0</code> every civilization builds it; above <code>0</code> each civilization knows it with chance 0.5. A start hull carries parts at <code>0</code> only. Content lint rejects a non-finite value or one outside <code>0..=1</code>.</td>
+<td>Tonnes per cubic cell of the collider. The section's mass is the collider volume times this value; at <code>1</code> a 1 x 1 x 1 cell weighs 1 t. Content lint and the load refuse a value that is not finite and above 0, and a collider whose mass at it is not finite and above 0.</td>
 </tr>
 <tr>
-<td><code>base.draw_weight</code></td>
+<td><code>collider</code></td>
+<td>collider</td>
+<td>required</td>
+<td>Physics shape.</td>
+</tr>
+<tr>
+<td><code>link_points</code></td>
+<td>socket list or <code>all_six_faces()</code></td>
+<td>required</td>
+<td>Structural sockets. Multi-section ships must derive one connected graph from their mates.</td>
+</tr>
+<tr>
+<td><code>strip_yield</code></td>
 <td>number</td>
-<td>required</td>
-<td>How often a generator draws this part against the other known parts of its family: <code>1.0</code> is common, <code>0.1</code> is rare. Positive and finite.</td>
+<td>world default</td>
+<td>Fraction of each assembly input a whole strip returns before rounding. Must be in <code>(0, 1]</code>.</td>
 </tr>
 <tr>
-<td><code>base.build</code></td>
-<td>build recipe</td>
-<td>required</td>
-<td>What a station charges to rebuild this section. See <a href="#build-recipe">Build recipe</a>.</td>
-</tr>
-<tr>
-<td><code>base.destroy_sound</code></td>
-<td><code>Option</code> asset ref</td>
-<td><code>None</code></td>
-<td>Sound played when this section is destroyed. Omitted means silent.</td>
-</tr>
-<tr>
-<td><code>base.collider</code></td>
-<td><code>Option</code> collider</td>
-<td><code>None</code></td>
-<td>Physics shape. Omitted means a 1 x 1 x 1 cube.</td>
-</tr>
-<tr>
-<td><code>base.link_points</code></td>
-<td>link-point list</td>
-<td><code>[]</code></td>
-<td>Structural sockets. Multi-section ships must derive one connected graph from their mates. Each point may set <code>skin: Bare</code> to stay unclad while open.</td>
-</tr>
-<tr>
-<td><code>base.hide_in_editor</code></td>
-<td>bool</td>
-<td><code>false</code></td>
-<td><code>true</code> hides the prototype from the editor palette. Ships can still reference it.</td>
-</tr>
-<tr>
-<td><code>base.damage_effects</code></td>
-<td>effect list</td>
-<td><code>([Cracks])</code></td>
-<td>The damage looks this section wears. Omitted means its surface cracks, which is what every section does unless it says otherwise.</td>
-</tr>
-<tr>
-<td><code>base.animations</code></td>
-<td>track list</td>
-<td><code>[]</code></td>
-<td>Art the section moves when a gameplay cue calls for it - a bay's iris, a turret's stow. Omitted means the section has no moving parts.</td>
+<td><code>strip_keep</code></td>
+<td>item id</td>
+<td>none</td>
+<td>Assembly input with a minimum return of one before damage and rounding.</td>
 </tr>
 <tr>
 <td><code>kind</code></td>
 <td>section kind</td>
 <td>required</td>
-<td><code>Hull((...))</code>, <code>Thruster((...))</code>, <code>Controller((...))</code>, <code>Turret((...))</code>, or <code>Torpedo((...))</code>.</td>
+<td><code>hull()</code>, <code>thruster(..)</code>, <code>controller(..)</code>, <code>turret(..)</code>, <code>torpedo(..)</code>, <code>railgun(..)</code>, <code>docking(..)</code>, <code>cargo_intake(..)</code> or <code>mining(..)</code>.</td>
 </tr>
 </tbody>
 </table>
 </div>
-<p>Collider forms:</p>
-<pre><code class="hljs language-ron"><span class="ron-key">collider</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-type">Cuboid</span><span class="ron-punct">(</span><span class="ron-key">size</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">1.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.5</span><span class="ron-punct">,</span> <span class="ron-literal">1.5</span><span class="ron-punct">))),</span>
-<span class="ron-key">collider</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-type">Sphere</span><span class="ron-punct">(</span><span class="ron-key">radius</span><span class="ron-punct">:</span> <span class="ron-literal">0.5</span><span class="ron-punct">)),</span>
-<span class="ron-key">collider</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-type">Capsule</span><span class="ron-punct">(</span><span class="ron-key">radius</span><span class="ron-punct">:</span> <span class="ron-literal">0.4</span><span class="ron-punct">,</span> <span class="ron-key">length</span><span class="ron-punct">:</span> <span class="ron-literal">1.0</span><span class="ron-punct">)),</span>
-<span class="ron-key">collider</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-type">Cylinder</span><span class="ron-punct">(</span><span class="ron-key">radius</span><span class="ron-punct">:</span> <span class="ron-literal">0.5</span><span class="ron-punct">,</span> <span class="ron-key">height</span><span class="ron-punct">:</span> <span class="ron-literal">1.0</span><span class="ron-punct">)),</span>
-</code></pre>
-<p><code>Cuboid.size</code> is the full size on each axis. Capsules and cylinders extend
-along local Y. The collider is also what the section WEIGHS: every section runs
-at a density of 1, so its mass is the volume of this shape and a bigger box is
-a heavier part. There is no density knob - a section is solid ship, and the
-render mesh never counts.</p>
-<p>An integral cuboid of at least one cell on every axis is also the section's cell
-footprint. For example, <code>Cuboid(size: (3.0, 3.0, 2.0))</code> occupies 18 cells as one
-machine. Skin and clearance read every occupied cell. Put mounting sockets at
-the centres of the cells on each face that can attach; collider contact alone
-never creates structure. Non-integral cuboids and non-cuboid shapes remain
-one-cell footprints.</p>
-<p>Every collider size, radius, length and height must be positive and finite.</p>
-<h3 id="build-recipe" tabindex="-1">Build recipe</h3>
-<p>Every section carries a <code>build</code> recipe: the credits and <code>Parts</code> items a
-docked station takes to rebuild it after the ship lost it. A section without
-one fails to load. A destroyed section drops its <code>strip_yield</code> share of the
-parts as cargo canisters.</p>
-<pre><code class="hljs language-ron"><span class="ron-key">build</span><span class="ron-punct">:</span> <span class="ron-punct">(</span>
-    <span class="ron-key">credits</span><span class="ron-punct">:</span> <span class="ron-literal">160</span><span class="ron-punct">,</span>
-    <span class="ron-key">parts</span><span class="ron-punct">:</span> <span class="ron-punct">{</span><span class="ron-string">&quot;SectionPanel&quot;</span><span class="ron-punct">:</span> <span class="ron-literal">6</span><span class="ron-punct">,</span> <span class="ron-string">&quot;FrameSpar&quot;</span><span class="ron-punct">:</span> <span class="ron-literal">2</span><span class="ron-punct">},</span>
-    <span class="ron-key">strip_yield</span><span class="ron-punct">:</span> <span class="ron-literal">0.5</span><span class="ron-punct">,</span>
-<span class="ron-punct">),</span>
-</code></pre>
+<p>In the RON <code>SectionPresentation</code>:</p>
 <div class="table-scroll">
 <table>
 <thead>
 <tr>
 <th>field</th>
 <th>type</th>
+<th>default</th>
 <th>meaning</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>credits</code></td>
-<td>integer</td>
-<td>Credits for the work, paid to the station. Above zero.</td>
+<td><code>id</code></td>
+<td>string</td>
+<td>required</td>
+<td>The id of the <code>.nova</code> section it dresses.</td>
 </tr>
 <tr>
-<td><code>parts</code></td>
-<td>map of item id to count</td>
-<td>Part items the build spends. Keys are quoted item ids in the <code>Parts</code> category; each count is above zero.</td>
+<td><code>destroy_sound</code></td>
+<td><code>Option</code> asset ref</td>
+<td><code>None</code></td>
+<td>Sound played when this section is destroyed. Omitted means silent.</td>
 </tr>
 <tr>
-<td><code>strip_yield</code></td>
-<td>number</td>
-<td>The share of each part count a strip or the section's destruction gives back, rounded down per part. In <code>(0, 1]</code>.</td>
+<td><code>hide_in_editor</code></td>
+<td>bool</td>
+<td><code>false</code></td>
+<td><code>true</code> hides the prototype from the editor palette. Ships can still reference it.</td>
+</tr>
+<tr>
+<td><code>damage_effects</code></td>
+<td>effect list</td>
+<td><code>([Cracks])</code></td>
+<td>The damage looks this section wears. Omitted means its surface cracks, which is what every section does unless it says otherwise.</td>
+</tr>
+<tr>
+<td><code>animations</code></td>
+<td>track list</td>
+<td><code>[]</code></td>
+<td>Art the section moves when a gameplay cue calls for it - a bay's iris, a turret's stow. Omitted means the section has no moving parts.</td>
+</tr>
+<tr>
+<td><code>kind</code></td>
+<td>presentation kind</td>
+<td>required</td>
+<td>The art of the section's kind, such as <code>Hull((render_mesh: ..))</code>. It must be the <code>.nova</code> kind.</td>
 </tr>
 </tbody>
 </table>
 </div>
+<p>Collider forms:</p>
+<pre><code class="hljs">collider = cuboid(1, 0.5, 1.5)
+collider = sphere(0.5)
+collider = capsule(radius = 0.4, length = 1)
+collider = cylinder(radius = 0.5, height = 1)
+</code></pre>
+<p><code>cuboid</code> takes the full size on each axis. Capsules and cylinders extend
+along local Y. The collider and <code>density</code> set what the section WEIGHS: its
+mass is the volume of this shape times the density, so a bigger box or a higher
+density is a heavier part. The render mesh never counts.</p>
+<p>An integral cuboid of at least one cell on every axis is also the section's cell
+footprint. For example, <code>cuboid(3, 3, 2)</code> occupies 18 cells as one machine.
+Skin and clearance read every occupied cell. Put mounting sockets at the
+centres of the cells on each face that can attach; collider contact alone
+never creates structure. Non-integral cuboids and non-cuboid shapes remain
+one-cell footprints.</p>
+<p>Every collider size, radius, length and height must be positive and finite.</p>
+<h3 id="build-recipe" tabindex="-1">Build recipe</h3>
+<p>A <code>.nova</code> <code>recipe</code> with a <code>section</code> output defines the inputs a station
+spends to add or rebuild that prototype. A section with no assembly recipe
+has no station build or recipe salvage. A destroyed section drops no canister:
+its salvage waits on its hull until the hull's next payout.</p>
+<pre><code class="hljs">recipe my_mod/assemble_thruster {
+  inputs {
+    base/Nozzle = 1
+    base/Frame = 1
+    base/Panel = 1
+  }
+  outputs {
+    section my_mod/thruster = 1
+  }
+}
+</code></pre>
 <p>A strip is the Inventory pane's salvage of a whole docked wreck (a derelict
 or a neutralized ship). It takes the sections off one at a time, the port
 that holds the dock last, and each part of a section's recipe goes into the
-player's hold as <code>count * strip_yield * health share</code>, rounded down. Each
+player's cargo as <code>count * strip_yield * health share</code>, rounded down. The
+<code>strip_keep</code> part goes in as <code>max(count * strip_yield, 1) * health share</code>,
+rounded down: a whole section gives at least one, and damage may still round it
+to zero. Without <code>strip_keep</code> there is no minimum: a recipe may give nothing
+back even when whole, and damage may round any part to zero. The player's
+Salvage Recovery research adds back a share of what the strip's sections
+lose, per part over the whole strip (see
+<a href="../research/#effects">Research effects</a>); <strong>Remove</strong> and destruction never
+add it. When a removal
+gives nothing back, the Hull page's <strong>Remove</strong> shows no recipe card. Each
 section takes 1 s per recipe part, at least 3 s, and fires <code>OnStripped</code> (see
 <a href="../events/#hold-events">Hold events</a>). When the port comes off, the wreck is
 gone.</p>
-<p>A rebuild takes the parts from the ship's hold first and buys the rest from
-the station's stock at ask. The ship pays the recipe's <code>credits</code> plus the
-bought parts; see <a href="../stations/#rebuild">Rebuild</a>. A swap or an add pays
-the new part's recipe the same way; see <a href="../stations/#swap">Swap</a> and
-<a href="../stations/#add">Add</a>.</p>
+<p>A rebuild takes the parts from the ship's cargo first and buys the rest from
+the station's stock at ask. The ship pays only for the
+bought parts; see <a href="../stations/#rebuild">Rebuild</a>. An add pays the new part's
+recipe the same way; see <a href="../stations/#add">Add</a>.</p>
 <p>Content lint rejects a recipe that names an unknown item or an item outside
-<code>Parts</code>, a count of 0, <code>credits: 0</code>, or a <code>strip_yield</code> outside <code>(0, 1]</code>. It
-also rejects a recipe whose strip pays as much as the build: the yielded parts
-at bid must be worth less than <code>credits</code> plus every part at ask. An inline
-section in a ship design is checked the same way.</p>
-<p>Base recipes, from the <a href="../objects/#inventory">item table</a>:</p>
+<code>Parts</code> (a <code>Material</code> such as <code>base/Steel</code> is not a build part), a count of 0,
+or a <code>strip_yield</code> outside <code>(0, 1]</code>. Lint, then load, also refuse
+a <code>strip_keep</code> that is not a known assembly input. A section with no assembly
+recipe cannot name a kept part. The yielded parts at bid must be worth less
+than all assembly inputs at ask.</p>
+<p>An assembly recipe is available if no research node unlocks it, or if any
+one of its unlockers is complete. Sections without assembly recipes cannot
+be placed by the player. A generated civilization can build a section once
+its advancement reaches the earliest unlocker's normalized prerequisite depth.</p>
+<p>Base assembly recipes:</p>
+<!-- assets/base/recipes/base.nova, from
+     crates/nova_authoring/src/base_content/sections/. -->
 <div class="table-scroll">
 <table>
 <thead>
 <tr>
-<th>sections</th>
-<th>credits</th>
+<th>section</th>
 <th>parts</th>
 <th>strip_yield</th>
+<th>strip_keep</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>reinforced, cargo and tank hull</td>
-<td>160</td>
-<td>6 SectionPanel, 2 FrameSpar</td>
+<td>light hull</td>
+<td>1 Frame, 1 Panel</td>
 <td>0.5</td>
+<td>Panel</td>
 </tr>
 <tr>
-<td>light hull</td>
-<td>80</td>
-<td>2 SectionPanel</td>
+<td>truss</td>
+<td>2 Frame</td>
 <td>0.5</td>
+<td>-</td>
+</tr>
+<tr>
+<td>reinforced, cargo and tank hull</td>
+<td>1 Frame, 2 Panel, 1 ArmorPlate</td>
+<td>0.5</td>
+<td>-</td>
+</tr>
+<tr>
+<td>solar panel</td>
+<td>2 Circuit, 1 Frame, 1 Composite</td>
+<td>0.5</td>
+<td>-</td>
 </tr>
 <tr>
 <td>basic thruster</td>
-<td>60</td>
-<td>1 DriveBell, 2 SectionPanel</td>
+<td>1 Nozzle, 1 Frame, 1 Panel</td>
 <td>0.5</td>
+<td>Nozzle</td>
 </tr>
 <tr>
 <td>vector thruster</td>
-<td>400</td>
-<td>4 DriveBell, 8 SectionPanel, 4 FrameSpar</td>
+<td>4 Nozzle, 2 Frame, 2 Panel, 1 ArmorPlate</td>
 <td>0.3</td>
+<td>-</td>
 </tr>
 <tr>
 <td>capital thruster</td>
-<td>1200</td>
-<td>10 DriveBell, 20 SectionPanel, 10 FrameSpar</td>
+<td>10 Nozzle, 6 Frame, 4 Panel, 2 Composite</td>
 <td>0.3</td>
+<td>-</td>
 </tr>
 <tr>
-<td>controller</td>
-<td>100</td>
-<td>1 FlightCore, 2 SectionPanel</td>
+<td>basic controller</td>
+<td>2 Circuit, 1 Panel</td>
 <td>0.5</td>
+<td>-</td>
 </tr>
 <tr>
-<td>PDC turret</td>
-<td>100</td>
-<td>1 TurretBody, 1 TurretBarrel per muzzle, 1 ActuatorPack, 2 SectionPanel</td>
+<td>armoured controller</td>
+<td>2 Circuit, 1 Panel, 1 ArmorPlate</td>
 <td>0.5</td>
+<td>-</td>
+</tr>
+<tr>
+<td>PDC turret (Kinetic)</td>
+<td>2 Mechanism, 1 Frame, 1 Panel</td>
+<td>0.5</td>
+<td>-</td>
+</tr>
+<tr>
+<td>twin PDC turret (Kinetic)</td>
+<td>3 Mechanism, 1 Frame, 1 Panel</td>
+<td>0.5</td>
+<td>-</td>
+</tr>
+<tr>
+<td>PDC turret (Pierce)</td>
+<td>2 Mechanism, 1 Frame, 1 Panel, 1 ArmorPlate</td>
+<td>0.5</td>
+<td>-</td>
+</tr>
+<tr>
+<td>twin PDC turret (Pierce)</td>
+<td>3 Mechanism, 1 Frame, 1 Panel, 1 ArmorPlate</td>
+<td>0.5</td>
+<td>-</td>
 </tr>
 <tr>
 <td>Serpent and Lance torpedo bay</td>
-<td>150</td>
-<td>1 TorpedoTube, 1 ActuatorPack, 4 SectionPanel, 1 FrameSpar</td>
+<td>1 Mechanism, 1 Circuit, 2 Frame, 2 Panel</td>
 <td>0.5</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Dart torpedo bay</td>
+<td>1 Mechanism, 1 Circuit, 2 Frame, 2 Panel, 1 ArmorPlate</td>
+<td>0.5</td>
+<td>-</td>
 </tr>
 <tr>
 <td>railgun lance</td>
-<td>300</td>
-<td>3 CapacitorBank, 3 FrameSpar, 6 SectionPanel</td>
+<td>3 Capacitor, 2 Frame, 2 Panel, 1 Composite</td>
 <td>0.5</td>
+<td>-</td>
+</tr>
+<tr>
+<td>heavy lance</td>
+<td>3 Capacitor, 2 Frame, 2 Panel, 2 Composite</td>
+<td>0.5</td>
+<td>-</td>
 </tr>
 <tr>
 <td>docking port</td>
-<td>80</td>
-<td>1 DockingCollar, 1 ActuatorPack, 2 SectionPanel</td>
+<td>2 Mechanism, 1 Frame, 1 Panel</td>
 <td>0.5</td>
+<td>-</td>
+</tr>
+<tr>
+<td>wide-gate docking port</td>
+<td>2 Mechanism, 1 Frame, 1 Panel, 1 ArmorPlate</td>
+<td>0.5</td>
+<td>-</td>
 </tr>
 <tr>
 <td>cargo intake</td>
-<td>60</td>
-<td>2 ActuatorPack, 4 SectionPanel, 1 FrameSpar</td>
+<td>2 Mechanism, 1 Frame, 2 Panel</td>
 <td>0.5</td>
+<td>-</td>
+</tr>
+<tr>
+<td>wide intake</td>
+<td>2 Mechanism, 1 Frame, 2 Panel, 1 ArmorPlate</td>
+<td>0.5</td>
+<td>-</td>
 </tr>
 <tr>
 <td>mining beam</td>
-<td>100</td>
-<td>1 CapacitorBank, 1 ActuatorPack, 2 SectionPanel</td>
+<td>1 Capacitor, 1 Mechanism, 1 Panel</td>
 <td>0.5</td>
+<td>Capacitor</td>
+</tr>
+<tr>
+<td>long mining beam</td>
+<td>1 Capacitor, 1 Mechanism, 1 Panel, 1 ArmorPlate</td>
+<td>0.5</td>
+<td>Capacitor</td>
 </tr>
 </tbody>
 </table>
 </div>
-<p>A second-tier section costs its base row plus one <code>AlloyPlate</code>, at 1.5 times
-the credits and the same <code>strip_yield</code>: the armoured controller (150), the
-heavy lance (450), the wide-gate docking port (120), the wide intake (90), the
-long mining beam (150) and the Dart torpedo bay (225).</p>
 <h3 id="stats-that-content-lint-checks" tabindex="-1">Stats that content lint checks</h3>
 <p><code>content lint</code> checks each mod's full section catalog: base, every mod it
-depends on, and the mod itself. It rejects a section whose <code>health</code>, collider
-dimension, thruster <code>magnitude</code>, controller <code>max_torque</code>, turret
-<code>bullet_damage</code> or muzzle <code>fire_rate</code>, torpedo <code>blast_damage</code> or <code>fire_rate</code>,
-railgun <code>slug_damage</code>, or intake aperture is not positive and finite, and a
-railgun <code>charge_seconds</code> that is negative or not finite. It also rejects one
+depends on, and the mod itself. It rejects a section whose <code>integrity</code>, collider
+dimension, thruster <code>magnitude</code>, controller <code>torque</code>, turret <code>damage</code> or
+muzzle <code>rpm</code>, torpedo <code>blast_damage</code> or <code>rpm</code>, railgun <code>damage</code>, or intake
+aperture is not positive and finite, and a railgun <code>charge</code> that is negative
+or not finite. It also rejects one
 section id defined by two mods in that catalog when neither depends on the
 other; replace a section only from a mod that depends on the one you replace.
-The catalog must also keep, at <code>advancement: 0.0</code>, at least one structural
+The catalog must also keep, at civilization advancement zero, at least one structural
 cube hull (one cell with a socket on every face), controller, thruster, cargo
 intake and docking port that a procedurally generated ship can use. A
 generated ship does not use a part without link points or a part that cannot
@@ -337,8 +423,98 @@ otherwise stands on the grid must fire straight out of one of its own faces and
 carry no socket on that face. A cargo intake's door face is its <code>-Z</code> face, and
 it must carry no socket either. Content lint rejects a part that breaks either
 rule, and the editor's Generate refuses a plan that names it.</p>
+<h3 id="nova-sections" tabindex="-1"><code>.nova</code> sections</h3>
+<p>A <code>section</code> joins this catalog as part of the mod whose declaration wins its
+id. A mod declares a section only in <code>.nova</code>: a RON <code>Section</code> refuses the mod
+at load, and <code>content migrate --target &lt;mod&gt;</code> moves an old mod once (see
+<a href="../mod-files/#migrate-an-old-mod">Migrate an old mod</a>).</p>
+<p>Every <code>kind</code> argument is required unless marked optional, and named once:</p>
+<pre><code class="hljs language-text">kind = hull()
+kind = thruster(magnitude = 25)
+kind = controller(torque = 9760, steering_lag = 0.5s)
+kind = turret(
+  ammo = base/PdcRound,
+  muzzle_speed_mps = 1000,
+  range_m = 2000,
+  damage = 4,
+  damage_type = kinetic,  // or pierce
+  magazine = limited(capacity = 500, reload = batch(delay = 3s, amount = 200)),
+  pivots = [
+    pivot(role = &quot;yaw&quot;, speed_deg_s = 180),
+    pivot(role = &quot;pitch&quot;, speed_deg_s = 180, min_deg = -10, max_deg = 90),
+  ],
+  muzzles = [muzzle(id = &quot;main&quot;, rpm = 6000)],
+)
+kind = torpedo(ammo, rpm, launch_speed_mps, range_m, max_speed_mps, arm_time,
+  arm_distance_m, ignition_delay, nav_constant, linear_damping,
+  blast_radius_m, blast_damage, health, weave_angle_deg, weave_rate_deg_s,
+  magazine)
+kind = railgun(ammo, charge, speed_mps, range_m, damage, power,
+  rake_radius_m (optional), recoil, magazine)
+kind = docking(capture_radius_m, capture_angle_deg, max_speed_mps,
+  max_angular_speed_deg_s)
+kind = cargo_intake(reach_m, pull_speed_mps, capture_gap_m, aperture_width_m,
+  aperture_height_m, eject_speed_mps)
+kind = mining(range_m, pulse_interval, carve_radius_cells)
+</code></pre>
+<p><code>arm_time</code>, <code>ignition_delay</code>, <code>charge</code> and <code>pulse_interval</code> are durations
+(<code>0.5s</code>). <code>magazine</code> is <code>unlimited</code>, or <code>limited(capacity = N, reload = none)</code>,
+or <code>limited(capacity = N, reload = batch(delay = 3s, amount = N))</code>. A
+projectile's lifetime is <code>range_m</code> over its speed: <code>muzzle_speed_mps</code> for a
+turret, <code>max_speed_mps</code> for a torpedo, <code>speed_mps</code> for a railgun.</p>
+<p>The look comes from a RON <code>SectionPresentation</code> with the same id: the meshes,
+sounds, effects, <code>destroy_sound</code>, <code>damage_effects</code>, <code>animations</code> and, for a
+turret, the joint <code>rig</code>. Its <code>kind</code> payload must be the <code>.nova</code> kind. A rig
+joint that turns names a pivot <code>role</code> and its <code>axis</code>; a muzzle joint names its
+muzzle <code>id</code>. Each <code>.nova</code> <code>pivot</code> and <code>muzzle</code> must meet exactly one rig joint
+with that role or id, and each rig role and id must meet one <code>.nova</code> entry:</p>
+<pre><code class="hljs language-ron"><span class="ron-type">SectionPresentation</span><span class="ron-punct">((</span>
+    <span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;my_mod/turret&quot;</span><span class="ron-punct">,</span>
+    <span class="ron-key">kind</span><span class="ron-punct">:</span> <span class="ron-type">Turret</span><span class="ron-punct">((</span>
+        <span class="ron-key">rig</span><span class="ron-punct">:</span> <span class="ron-punct">(</span>
+            <span class="ron-key">offset</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">-0.5</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">),</span>
+            <span class="ron-key">render_mesh</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-string">&quot;dep://base/gltf/pdc_housing.glb#Scene0&quot;</span><span class="ron-punct">),</span>
+            <span class="ron-key">children</span><span class="ron-punct">:</span> <span class="ron-punct">[(</span>
+                <span class="ron-key">offset</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.1</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">),</span>
+                <span class="ron-key">pivot</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">((</span><span class="ron-key">role</span><span class="ron-punct">:</span> <span class="ron-string">&quot;yaw&quot;</span><span class="ron-punct">,</span> <span class="ron-key">axis</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">1.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">))),</span>
+                <span class="ron-key">children</span><span class="ron-punct">:</span> <span class="ron-punct">[(</span>
+                    <span class="ron-key">offset</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.2</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">),</span>
+                    <span class="ron-key">pivot</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">((</span><span class="ron-key">role</span><span class="ron-punct">:</span> <span class="ron-string">&quot;pitch&quot;</span><span class="ron-punct">,</span> <span class="ron-key">axis</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">1.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">))),</span>
+                    <span class="ron-key">children</span><span class="ron-punct">:</span> <span class="ron-punct">[(</span><span class="ron-key">offset</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">0.1</span><span class="ron-punct">,</span> <span class="ron-literal">0.2</span><span class="ron-punct">,</span> <span class="ron-literal">-0.5</span><span class="ron-punct">),</span> <span class="ron-key">muzzle</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">((</span><span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;main&quot;</span><span class="ron-punct">)))],</span>
+                <span class="ron-punct">)],</span>
+            <span class="ron-punct">)],</span>
+        <span class="ron-punct">),</span>
+        <span class="ron-key">fire_sound</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-string">&quot;dep://base/sounds/turret_fire.wav&quot;</span><span class="ron-punct">),</span>
+    <span class="ron-punct">)),</span>
+<span class="ron-punct">)),</span>
+</code></pre>
+<p>A presentation resolves in dependency order: of the mods that dress one id,
+the one that depends on all the others wins. Every section rule on this page
+applies to the composed section. These fail <code>content lint</code> and refuse the mod
+at load:</p>
+<ul>
+<li><code>missing_section_presentation</code>: a <code>.nova</code> section has no presentation.</li>
+<li><code>orphan_section_presentation</code>: no <code>.nova</code> section has the presentation's id.</li>
+<li><code>duplicate_section_presentation</code>: one mod dresses an id twice.</li>
+<li><code>foreign_section_presentation</code>: a mod dresses an id in a namespace that is
+neither its own nor a dependency's.</li>
+<li><code>section_presentation_collision</code>: no mod that dresses the id depends on all
+the others.</li>
+<li>A presentation of another kind, or a rig role or muzzle id with no <code>.nova</code>
+match, in either direction.</li>
+</ul>
+<p>Each <code>.nova</code> socket needs a non-empty string <code>id</code>, as in
+<code>socket(id = &quot;positive_z&quot;, pos = (0, 0, 0.5), normal = (0, 0, 1))</code>. Two sockets
+with one id in a section fail (<code>duplicate_socket_id</code>). <code>all_six_faces()</code> names
+the six faces <code>positive_x</code> to <code>negative_z</code>. A <code>.nova</code> section with a socket
+on the face it fires, opens or docks through refuses its mod at load, and the
+error names the section. That face is <code>+Y</code> for a turret, <code>+Z</code>
+for a thruster, and <code>-Z</code> for a railgun, docking port, cargo intake or mining
+beam. So do not give these kinds <code>link_points = all_six_faces()</code>; list their
+sockets and leave that face out.</p>
 <h3 id="damage-effects" tabindex="-1">Damage effects</h3>
-<p>What a section LOOKS like as it takes damage, authored as a list:</p>
+<p>What a section LOOKS like as it takes damage, authored in its presentation as
+a list:</p>
 <pre><code class="hljs language-ron"><span class="ron-key">damage_effects</span><span class="ron-punct">:</span> <span class="ron-punct">([</span><span class="ron-type">Cracks</span><span class="ron-punct">,</span> <span class="ron-type">Sparks</span><span class="ron-punct">,</span> <span class="ron-type">Plume</span><span class="ron-punct">]),</span>
 </code></pre>
 <div class="table-scroll">
@@ -400,20 +576,13 @@ that were never drawn together still mate square; an off-axis normal instead
 tilts everything mated onto it by exactly its own angle. Size is free: a part
 authored at its own size mates one of any other size - a 0.3 mount sits on a 1.0
 hull face - so a small mount does not have to pretend to be a cube.</p>
-<p>A one-unit cube normally authors six face-center points. Example pair:</p>
-<pre><code class="hljs language-ron"><span class="ron-key">link_points</span><span class="ron-punct">:</span> <span class="ron-punct">[</span>
-    <span class="ron-punct">(</span>
-        <span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;positive_x&quot;</span><span class="ron-punct">,</span>
-        <span class="ron-key">position</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">0.5</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">),</span>
-        <span class="ron-key">normal</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">1.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">),</span>
-    <span class="ron-punct">),</span>
-    <span class="ron-punct">(</span>
-        <span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;negative_x&quot;</span><span class="ron-punct">,</span>
-        <span class="ron-key">position</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">-0.5</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">),</span>
-        <span class="ron-key">normal</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">-1.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">),</span>
-    <span class="ron-punct">),</span>
-    <span class="ron-comment">// Add positive_y, negative_y, positive_z, and negative_z as needed.</span>
-<span class="ron-punct">],</span>
+<p>A one-unit cube normally authors six face-center points, which
+<code>link_points = all_six_faces()</code> writes. Example pair:</p>
+<pre><code class="hljs">link_points = [
+  socket(id = &quot;positive_x&quot;, pos = (0.5, 0, 0), normal = (1, 0, 0)),
+  socket(id = &quot;negative_x&quot;, pos = (-0.5, 0, 0), normal = (-1, 0, 0)),
+  // Add positive_y, negative_y, positive_z, and negative_z as needed.
+]
 </code></pre>
 <p>Rules:</p>
 <ul>
@@ -421,13 +590,7 @@ hull face - so a small mount does not have to pretend to be a cube.</p>
 <li>Normals must be finite, nonzero, and unit length.</li>
 <li>One point cannot mate with multiple points.</li>
 <li>Unused exterior points are valid.</li>
-<li><code>skin</code> is optional and is <code>Clad</code> or <code>Bare</code>. Omitted means <code>Clad</code>: while the
-point is open, the derived skin puts a plate (and maybe a greeble) on its
-face. <code>Bare</code> makes the point a dead end: it still mates and still places
-parts, but left open it gets no plate and no greeble. Use it for the end of
-a run that should stop clean, such as a solar wing tip:
-<code>(id: &quot;positive_x&quot;, position: (0.5, 0.0, 0.0), normal: (1.0, 0.0, 0.0), skin: Bare)</code>.
-The shipped truss and solar panel sections are <code>Bare</code> on both ends.</li>
+<li>A skinned hull clads open socket faces unless a section exit keeps the space clear.</li>
 <li>A multi-section ship must form one connected mate graph.</li>
 <li>Omitted <code>link_points</code> means no sockets. Collider contact and one-unit spacing
 do not provide compatibility behavior.</li>
@@ -452,8 +615,8 @@ suitors, or when the part would sit inside a section it does not mate with.</p>
 <p>Never use a bare path. Most mesh, sound, and effect fields are optional. Omit
 them for the built-in visual or silent audio behavior described below.</p>
 <p>A sound field names the file only. See <a href="#how-sounds-play">How sounds play</a>.</p>
-<p>Hull, thruster, controller, and torpedo sections can move their render mesh
-without moving the collider:</p>
+<p>A presentation can move a hull, thruster, controller, torpedo, railgun,
+docking, cargo intake or mining render mesh without moving the collider:</p>
 <pre><code class="hljs language-ron"><span class="ron-key">render_mesh_transform</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">((</span>
     <span class="ron-key">position</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.1</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">),</span>
     <span class="ron-key">rotation</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">1.0</span><span class="ron-punct">),</span>
@@ -486,7 +649,7 @@ slider scales it: the controller's lock, safety and alarm tones, the menus,
 the HUD notices and the terminal. Interface sounds sit under the world.</li>
 </ul>
 <h3 id="animation-tracks" tabindex="-1">Animation tracks</h3>
-<p><code>base.animations</code> is what makes a section's art MOVE. It is a list of TRACKS,
+<p>A presentation's <code>animations</code> is what makes a section's art MOVE. It is a list of TRACKS,
 and one track binds a gameplay CUE to a set of named nodes and says what their
 travelled pose is:</p>
 <pre><code class="hljs language-ron"><span class="ron-key">animations</span><span class="ron-punct">:</span> <span class="ron-punct">[</span>
@@ -585,7 +748,7 @@ that matters in a fight: it sinks lazily over 0.9 s and comes back up in 0.35.</
 </tr>
 <tr>
 <td><code>IntakeDoor</code></td>
-<td>The cargo intake, while a canister with an item that fits the hold is in its detection volume or a jettison waits on it. It drops a canister only at progress 1.</td>
+<td>The cargo intake, while a canister with an item that fits the cargo is in its detection volume or a jettison waits on it. It drops a canister only at progress 1.</td>
 <td>the door fully folded open</td>
 </tr>
 </tbody>
@@ -607,23 +770,22 @@ not budge. A track that moves a turret JOINT is the one case that carries
 gameplay geometry with it - the joints above it swing down too, muzzles
 included - which is exactly why a stowed mount is held off tracking and firing
 until it is back up.</p>
-<!-- Grammar verified against crates/nova_ship/src/sections/section_animation.rs (cues :35-49, motions :55-97, fields :105-118, prefix match :267, travel + snap :303-321) and crates/nova_ship/src/sections/turret_section/stow.rs (armed on StowLift :101, live turrets only :82-92, spawns stowed :104-105, deploy gate :72-74, demand and unmanaged fail-open :169-172, settle 4.0 s :21, sequencing :190-231) and crates/nova_ship/src/sections/torpedo_section/bay.rs (held trigger :551-568). Values from assets/base/sections/base.content.ron (bay :2008-2018, PDC :1156-1183). -->
+<!-- Grammar verified against crates/nova_ship/src/sections/section_animation.rs (cues :35-49, motions :55-97, fields :105-118, prefix match :267, travel + snap :303-321) and crates/nova_ship/src/sections/turret_section/stow.rs (armed on StowLift :101, live turrets only :82-92, spawns stowed :104-105, deploy gate :72-74, demand and unmanaged fail-open :169-172, settle 4.0 s :21, sequencing :190-231) and crates/nova_ship/src/sections/torpedo_section/bay.rs (held trigger :551-568). Values from the bay and PDC rows of assets/base/sections/base.content.ron. -->
 <h2 id="hull" tabindex="-1">Hull</h2>
-<p><code>HullSectionConfig</code> - passive armor. One optional field:</p>
-<pre><code class="hljs language-ron"><span class="ron-type">Section</span><span class="ron-punct">((</span>
-    <span class="ron-key">base</span><span class="ron-punct">:</span> <span class="ron-punct">(</span>
-        <span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;reinforced_hull_section&quot;</span><span class="ron-punct">,</span>
-        <span class="ron-key">name</span><span class="ron-punct">:</span> <span class="ron-string">&quot;Reinforced Hull Section&quot;</span><span class="ron-punct">,</span>
-        <span class="ron-key">description</span><span class="ron-punct">:</span> <span class="ron-string">&quot;A reinforced hull section for spaceships.&quot;</span><span class="ron-punct">,</span>
-        <span class="ron-key">health</span><span class="ron-punct">:</span> <span class="ron-literal">200.0</span><span class="ron-punct">,</span>
-        <span class="ron-key">advancement</span><span class="ron-punct">:</span> <span class="ron-literal">0.3</span><span class="ron-punct">,</span>
-        <span class="ron-key">draw_weight</span><span class="ron-punct">:</span> <span class="ron-literal">1.0</span><span class="ron-punct">,</span>
-        <span class="ron-key">build</span><span class="ron-punct">:</span> <span class="ron-punct">(</span>
-            <span class="ron-key">credits</span><span class="ron-punct">:</span> <span class="ron-literal">160</span><span class="ron-punct">,</span>
-            <span class="ron-key">parts</span><span class="ron-punct">:</span> <span class="ron-punct">{</span><span class="ron-string">&quot;SectionPanel&quot;</span><span class="ron-punct">:</span> <span class="ron-literal">6</span><span class="ron-punct">,</span> <span class="ron-string">&quot;FrameSpar&quot;</span><span class="ron-punct">:</span> <span class="ron-literal">2</span><span class="ron-punct">},</span>
-            <span class="ron-key">strip_yield</span><span class="ron-punct">:</span> <span class="ron-literal">0.5</span><span class="ron-punct">,</span>
-        <span class="ron-punct">),</span>
-    <span class="ron-punct">),</span>
+<p>Passive structure. <code>kind = hull()</code> takes no argument:</p>
+<pre><code class="hljs">section base/reinforced_hull_section {
+  name = &quot;Reinforced Hull Section&quot;
+  description = &quot;A reinforced hull section for spaceships.&quot;
+  integrity = 200
+  density = 1
+  collider = cuboid(1, 1, 1)
+  link_points = all_six_faces()
+  kind = hull()
+}
+</code></pre>
+<p>Its presentation:</p>
+<pre><code class="hljs language-ron"><span class="ron-type">SectionPresentation</span><span class="ron-punct">((</span>
+    <span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;base/reinforced_hull_section&quot;</span><span class="ron-punct">,</span>
     <span class="ron-key">kind</span><span class="ron-punct">:</span> <span class="ron-type">Hull</span><span class="ron-punct">((</span>
         <span class="ron-key">render_mesh</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-string">&quot;dep://base/gltf/hull-01.glb#Scene0&quot;</span><span class="ron-punct">),</span>
     <span class="ron-punct">)),</span>
@@ -633,7 +795,7 @@ until it is back up.</p>
 <li><code>render_mesh</code> (optional) - the hull mesh; omit for a default 1x1x1 cuboid.</li>
 <li><code>render_mesh_transform</code> (optional) - visual-only position, rotation and
 scale; does not move or resize the collider.</li>
-<li>every section's <code>base</code> block also takes <code>destroy_sound</code> (optional) - the
+<li>every presentation also takes <code>destroy_sound</code> (optional) - the
 sound THIS section's destruction plays, an asset ref like the meshes
 (<code>dep://base/sounds/explosion.wav</code> is the base voice); an omitted sound is
 silent.</li>
@@ -644,24 +806,40 @@ A mod that wants a different bang replaces the base sound file; it cannot add
 a category, because a category nothing can be made of would never play.</li>
 </ul>
 <h2 id="thruster" tabindex="-1">Thruster</h2>
-<p><code>ThrusterSectionConfig</code> - forward thrust.</p>
+<p>Forward thrust.</p>
+<pre><code class="hljs">kind = thruster(magnitude = 1)
+</code></pre>
 <pre><code class="hljs language-ron"><span class="ron-key">kind</span><span class="ron-punct">:</span> <span class="ron-type">Thruster</span><span class="ron-punct">((</span>
-    <span class="ron-key">magnitude</span><span class="ron-punct">:</span> <span class="ron-literal">1.0</span><span class="ron-punct">,</span>
+    <span class="ron-key">mesh</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-key">render_mesh</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-string">&quot;dep://base/gltf/shell_bell.glb#Scene0&quot;</span><span class="ron-punct">)),</span>
+    <span class="ron-key">loop_sound</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-string">&quot;dep://base/sounds/thruster_loop.wav&quot;</span><span class="ron-punct">),</span>
 <span class="ron-punct">)),</span>
 </code></pre>
 <ul>
-<li><code>magnitude</code> - impulse applied at full throttle on each fixed simulation tick.
+<li>
+<p><code>magnitude</code> - impulse applied at full throttle on each fixed simulation tick.
 Larger values accelerate the same ship faster; compare against the base
-prototypes when balancing.</li>
-<li><code>render_mesh</code> (optional) - custom mesh; omit for the default thruster body.</li>
-<li><code>render_mesh_transform</code> (optional) - visual-only position, rotation and scale.</li>
-<li><code>loop_sound</code> (optional) - the engine hum this thruster contributes to
+prototypes when balancing.
+The rest are presentation fields:</p>
+</li>
+<li>
+<p><code>mesh.render_mesh</code> (optional) - custom mesh; omit for the default thruster
+body.</p>
+</li>
+<li>
+<p><code>mesh.render_mesh_transform</code> (optional) - visual-only position, rotation and
+scale.</p>
+</li>
+<li>
+<p><code>loop_sound</code> (optional) - the engine hum this thruster contributes to
 (<code>dep://base/sounds/thruster_loop.wav</code> is the base drone); one ship's
 thrusters that share a sound share one voice, held by the thruster at the
-highest throttle, and its level follows that throttle. An omitted sound hums
-nothing.</li>
-<li><code>exhaust</code> (optional) - custom flame placement and shape. <code>None</code> uses the
-standard cone. Write <code>Some((...))</code> when fitting exhaust to custom art.</li>
+highest throttle, and its level follows that throttle. A thruster hums only
+while its plume is lit. An omitted sound hums nothing.</p>
+</li>
+<li>
+<p><code>exhaust</code> (optional) - custom flame placement and shape. <code>None</code> uses the
+standard cone. Write <code>Some((...))</code> when fitting exhaust to custom art.</p>
+</li>
 </ul>
 <p><code>exhaust</code> fields:</p>
 <div class="table-scroll">
@@ -738,62 +916,39 @@ lengths are all fractions of a 10 m cell. Every nested exhaust field has a
 default, so a mod can override only the values it needs. Copy a drive from
 <code>assets/base/sections/base.content.ron</code> for a complete rectangular example.</p>
 <h2 id="controller" tabindex="-1">Controller</h2>
-<p><code>ControllerSectionConfig</code> - the steering PD controller; a ship needs a live one
-to fly.</p>
-<pre><code class="hljs language-ron"><span class="ron-key">kind</span><span class="ron-punct">:</span> <span class="ron-type">Controller</span><span class="ron-punct">((</span>
-    <span class="ron-key">steering_lag</span><span class="ron-punct">:</span> <span class="ron-literal">0.5</span><span class="ron-punct">,</span>
-    <span class="ron-key">max_torque</span><span class="ron-punct">:</span> <span class="ron-literal">9760.0</span><span class="ron-punct">,</span>
-<span class="ron-punct">)),</span>
+<p>The steering PD controller; a ship needs a live one to fly.</p>
+<pre><code class="hljs">kind = controller(torque = 9760, steering_lag = 0.5s)
 </code></pre>
 <ul>
-<li><code>steering_lag</code> - approximate time in seconds that the hull trails a
+<li><code>steering_lag</code> - a duration: approximate time that the hull trails a
 continuously moving steering command. Larger values make the computer feel
 laggier and brake earlier; smaller values track more tightly. The value must
 be positive and finite. Very small values are allowed but can make the
 fixed-step controller unstable. This is not a startup delay or total turn
 time: the computer reacts immediately, and the hull's turn ceiling still
 limits large turns.</li>
-<li><code>max_torque</code> - how hard this computer's reaction wheels twist the hull, in
-torque units. Every shipped controller carries <code>9760.0</code>, which is pinned so
+<li><code>torque</code> - how hard this computer's reaction wheels twist the hull, in
+torque units. Every shipped controller carries <code>9760</code>, which is pinned so
 that the largest hull the base game ships is structure-bound with all ten of
 its computers alive and torque-bound once it loses one. Controllers on one
 hull ADD: two are twice the torque, with no cap and no stacking curve.</li>
-<li><code>render_mesh</code> (optional) - custom mesh; omit for the default body.</li>
-<li><code>render_mesh_transform</code> (optional) - visual-only position, rotation and scale.</li>
-<li><code>lock_on_sound</code>, <code>lock_off_sound</code>, <code>radar_deny_sound</code>,
-<code>radar_retarget_sound</code>, <code>safety_on_sound</code>, <code>rcs_loop_sound</code> (all optional) - the computer's
-radar/lock and weapons-safety feedback ticks, asset refs like the meshes
-(<code>dep://base/sounds/lock_on.wav</code> etc. for the base cues); an omitted cue is
-silent. Your ship's computer can have its own voice.</li>
-<li><code>warn_lock_sound</code> (optional) - the threat alarm, on the rising edge of a
-hostile taking a combat lock on you (<code>dep://base/sounds/warn_lock.wav</code> is the
-base tone). The COMPUTER owns it because knowing you are locked is a sensor
-capability: a hull flown without a controller gets no warning at all.</li>
-<li><code>ammo_dry_sound</code> (optional) - a magazine running dry, heard at the GAUGE
-(<code>dep://base/sounds/ammo_dry.wav</code>). It fires on the same edge as the gun's own
-<code>dry_fire_sound</code> out on the mount and the two are meant to read as one event
-from two places - the gun's is per-turret, this one is per-SHIP.</li>
-<li><code>warn_hull_sound</code> (optional) - the hull-critical alarm
-(<code>dep://base/sounds/warn_hull.wav</code>). ONE alarm, on the falling edge through
-<code>warn_hull_fraction</code>; the gravest thing the computer says.</li>
-<li><code>warn_hull_fraction</code> (default <code>0.3</code>) - the fraction of the health the ship
-was BUILT with below which <code>warn_hull_sound</code> goes off. The same quantity
-<code>collapse_threshold</code> is priced in (default <code>0.05</code>), so the alarm sits well
-clear of the wreckage floor - which is the point of having it. A cheap
-civilian computer may warn late, and <code>0.0</code> never warns at all. Clamped to
-<code>0..=1</code>.</li>
+<li><code>render_mesh</code> and <code>render_mesh_transform</code> (optional, in the presentation) -
+custom mesh and its visual-only transform; omit for the default body.</li>
 </ul>
+<p>The cockpit voice - the lock, radar, safety and alarm tones and
+<code>warn_hull_fraction</code> - belongs to the ship, not the computer: it is in the
+ship's <a href="../ships/"><code>ShipPresentation</code></a>.</p>
 <h3 id="what-a-hull-does-with-the-torque" tabindex="-1">What a hull does with the torque</h3>
 <p>A hull may mount several controllers, but they do NOT each steer it: the ship
 derives ONE attitude loop and shares it out. The turn ceiling it derives is
 never authored:</p>
 <!-- Numbers verified against crates/nova_ship/src/physics/attitude.rs (envelope :75-90, arm in meters :75, structural_arm measured in world units :149, sustained rate :111, vector load :124-130), crates/nova_events/src/scale.rs (LOAD_LIMIT 8 * 9.81 :17), crates/nova_ship/src/sections/controller_section.rs (the one arm conversion, Meters::from_engine :490, linear torque sum :385-388, STACK_PRECISION_LIMIT 1.5 :259, stack_curve :267-269, smallest steering_lag :379-383) and crates/nova_authoring/src/base_content/sections/controller.rs (steering_lag 0.5, max_torque 9760.0). -->
-<pre><code class="hljs language-text">ceiling = min( sum(max_torque) / I , 78.48 / r )   rad/s2
+<pre><code class="hljs language-text">ceiling = min( sum(torque) / I , 78.48 / r )   rad/s2
 </code></pre>
 <ul>
 <li><code>I</code> - the hull's largest principal moment of angular inertia, measured by the
 physics engine from the live section colliders and their densities. An engine
-number, and <code>max_torque</code> is one too: torque over inertia is a rate whatever
+number, and <code>torque</code> is one too: torque over inertia is a rate whatever
 scale the two are measured in, as long as it is the same scale.</li>
 <li><code>r</code> - the structural arm in METERS: the distance from the hull's centre of
 mass to the outer FACE of its furthest live section. It is the one figure here
@@ -802,14 +957,14 @@ it crosses into meters once, where the envelope is built.</li>
 <li><code>78.48</code> m/s2 is 8 G, the load hull metal takes. One global constant, the same
 for every ship and every mod.</li>
 </ul>
-<p>So <code>max_torque</code> is the only handling number you author, and it binds only on a
+<p>So <code>torque</code> is the only handling number you author, and it binds only on a
 hull heavy enough that its computers give up before its metal does. Small hulls
 are all on the second term: the metal would tear first, so fitting more
 computers buys them no turn rate at all. Capital hulls can sit near the crossover. The development carrier fixture is
 on the structural term with all computers alive and on the torque term after it
 loses one. Size and shape set the rest.
 A long hull has a long arm and a low ceiling; a short one is sharp. Author a
-bigger <code>max_torque</code> for a capital-scale hull that reads sluggish, not for a small
+bigger <code>torque</code> for a capital-scale hull that reads sluggish, not for a small
 one - a small one is already at its limit.</p>
 <p>Four consequences to author around:</p>
 <ul>
@@ -830,25 +985,46 @@ x1.45 at ten. A mixed stack takes its response from the smallest live
 <code>steering_lag</code>.</li>
 </ul>
 <h2 id="turret" tabindex="-1">Turret</h2>
-<p><code>TurretSectionConfig</code> - an articulated gun that aims with intercept lead and
-fires bullets. The mount is an arbitrary tree of joints (<code>root</code>): each joint
-sits at an <code>offset</code> from its parent, optionally rotates about an <code>axis</code> (a hinge
-the aim solver drives), optionally carries a <code>render_mesh</code>, optionally is a
-<code>muzzle</code> (a fire point), and hangs <code>children</code> joints off itself. Today's turret
-is one specific tree - housing(fixed) -&gt; stow lift(fixed, named) -&gt; yaw(axis Y)
--&gt; pitch(axis X) -&gt; barrel(fixed) -&gt; muzzle - but you can build twin barrels,
-extra hinges, or a turret whose elevation lives two joints down. The shipped
-<code>pdc_kinetic_turret_section</code> is the reference. Its <code>base</code> block is half the
-part - a 0.5 mount box with ONE socket on its underside is why the same gun
-bolts to any hull face, and the two stow tracks are why it sinks out of sight
-between fights:</p>
-<pre><code class="hljs language-ron"><span class="ron-key">base</span><span class="ron-punct">:</span> <span class="ron-punct">(</span>
-    <span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;pdc_kinetic_turret_section&quot;</span><span class="ron-punct">,</span>
-    <span class="ron-key">health</span><span class="ron-punct">:</span> <span class="ron-literal">130.0</span><span class="ron-punct">,</span>
-    <span class="ron-key">advancement</span><span class="ron-punct">:</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span>
-    <span class="ron-key">draw_weight</span><span class="ron-punct">:</span> <span class="ron-literal">1.0</span><span class="ron-punct">,</span>
-    <span class="ron-key">collider</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-type">Cuboid</span><span class="ron-punct">(</span><span class="ron-key">size</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">0.5</span><span class="ron-punct">,</span> <span class="ron-literal">0.5</span><span class="ron-punct">,</span> <span class="ron-literal">0.5</span><span class="ron-punct">))),</span>
-    <span class="ron-key">link_points</span><span class="ron-punct">:</span> <span class="ron-punct">[(</span><span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;base&quot;</span><span class="ron-punct">,</span> <span class="ron-key">position</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">-0.25</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">),</span> <span class="ron-key">normal</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">-1.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">))],</span>
+<p>An articulated gun that aims with intercept lead and fires bullets. The
+<code>.nova</code> declaration holds what the gun DOES: its round, reach, damage,
+magazine, the turn speed and arc of each <code>pivot</code>, and the rate of each
+<code>muzzle</code>. The presentation holds what it LOOKS like: the <code>rig</code>, an arbitrary
+tree of joints. Each joint sits at an <code>offset</code> from its parent, optionally
+turns as a <code>pivot</code> about an <code>axis</code> (a hinge the aim solver drives), optionally
+carries a <code>render_mesh</code>, optionally is a <code>muzzle</code> (a fire point), and hangs
+<code>children</code> joints off itself. Today's turret is one specific tree -
+housing(fixed) -&gt; stow lift(fixed, named) -&gt; yaw -&gt; pitch -&gt; barrel(fixed) -&gt;
+muzzle - but you can build twin barrels, extra hinges, or a turret whose
+elevation lives two joints down. The shipped <code>base/pdc_kinetic_turret_section</code>
+is the reference. A 0.5 mount box with ONE socket on its underside is why the
+same gun bolts to any hull face, and the two stow tracks are why it sinks out
+of sight between fights:</p>
+<pre><code class="hljs">section base/pdc_kinetic_turret_section {
+  name = &quot;PDC Turret (Kinetic)&quot;
+  description = &quot;A compact point-defense mount that fits any hull face.&quot;
+  integrity = 130
+  density = 1
+  collider = cuboid(0.5, 0.5, 0.5)
+  link_points = [
+    socket(id = &quot;base&quot;, pos = (0, -0.25, 0), normal = (0, -1, 0)),
+  ]
+  kind = turret(
+    ammo = base/PdcRound,
+    muzzle_speed_mps = 1000,
+    range_m = 2000,
+    damage = 4,
+    damage_type = kinetic,
+    magazine = limited(capacity = 500, reload = batch(delay = 3s, amount = 200)),
+    pivots = [
+      pivot(role = &quot;yaw&quot;, speed_deg_s = 180),
+      pivot(role = &quot;pitch&quot;, speed_deg_s = 180, min_deg = -10, max_deg = 90),
+    ],
+    muzzles = [muzzle(id = &quot;main&quot;, rpm = 6000)],
+  )
+}
+</code></pre>
+<pre><code class="hljs language-ron"><span class="ron-type">SectionPresentation</span><span class="ron-punct">((</span>
+    <span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;base/pdc_kinetic_turret_section&quot;</span><span class="ron-punct">,</span>
     <span class="ron-key">damage_effects</span><span class="ron-punct">:</span> <span class="ron-punct">([</span><span class="ron-type">Cracks</span><span class="ron-punct">,</span> <span class="ron-type">Sparks</span><span class="ron-punct">]),</span>
     <span class="ron-key">animations</span><span class="ron-punct">:</span> <span class="ron-punct">[</span>
         <span class="ron-punct">(</span>
@@ -866,63 +1042,53 @@ between fights:</p>
             <span class="ron-key">close_seconds</span><span class="ron-punct">:</span> <span class="ron-literal">0.25</span><span class="ron-punct">,</span>
         <span class="ron-punct">),</span>
     <span class="ron-punct">],</span>
-    <span class="ron-comment">// name, description and sounds omitted</span>
-<span class="ron-punct">),</span>
-<span class="ron-key">kind</span><span class="ron-punct">:</span> <span class="ron-type">Turret</span><span class="ron-punct">((</span>
-    <span class="ron-key">root</span><span class="ron-punct">:</span> <span class="ron-punct">(</span>
-        <span class="ron-key">offset</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">-0.25</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">),</span>                                    <span class="ron-comment">// housing (fixed)</span>
-        <span class="ron-key">render_mesh</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-string">&quot;dep://base/gltf/pdc_housing.glb#Scene0&quot;</span><span class="ron-punct">),</span>
-        <span class="ron-key">children</span><span class="ron-punct">:</span> <span class="ron-punct">[(</span>
-            <span class="ron-key">offset</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">),</span>                                  <span class="ron-comment">// stow elevator (fixed)</span>
-            <span class="ron-key">name</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-string">&quot;stow_lift&quot;</span><span class="ron-punct">),</span>
-            <span class="ron-key">render_mesh_transform</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">((</span><span class="ron-key">position</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.33</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">),</span> <span class="ron-key">scale</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">0.44</span><span class="ron-punct">,</span> <span class="ron-literal">0.44</span><span class="ron-punct">,</span> <span class="ron-literal">0.44</span><span class="ron-punct">))),</span>
+    <span class="ron-key">kind</span><span class="ron-punct">:</span> <span class="ron-type">Turret</span><span class="ron-punct">((</span>
+        <span class="ron-key">rig</span><span class="ron-punct">:</span> <span class="ron-punct">(</span>
+            <span class="ron-key">offset</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">-0.25</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">),</span>                                <span class="ron-comment">// housing (fixed)</span>
+            <span class="ron-key">render_mesh</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-string">&quot;dep://base/gltf/pdc_housing.glb#Scene0&quot;</span><span class="ron-punct">),</span>
             <span class="ron-key">children</span><span class="ron-punct">:</span> <span class="ron-punct">[(</span>
-                <span class="ron-key">offset</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.4</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">),</span>
-                <span class="ron-key">axis</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">((</span><span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">1.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">)),</span>                          <span class="ron-comment">// yaw hinge (Y)</span>
-                <span class="ron-key">render_mesh</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-string">&quot;dep://base/gltf/pdc_gatling_yaw.glb#Scene0&quot;</span><span class="ron-punct">),</span>
-                <span class="ron-key">render_mesh_transform</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">((</span><span class="ron-key">scale</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">0.5</span><span class="ron-punct">,</span> <span class="ron-literal">0.5</span><span class="ron-punct">,</span> <span class="ron-literal">0.5</span><span class="ron-punct">))),</span>
+                <span class="ron-key">offset</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">),</span>                              <span class="ron-comment">// stow elevator (fixed)</span>
+                <span class="ron-key">name</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-string">&quot;stow_lift&quot;</span><span class="ron-punct">),</span>
+                <span class="ron-key">render_mesh_transform</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">((</span><span class="ron-key">position</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.33</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">),</span> <span class="ron-key">scale</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">0.44</span><span class="ron-punct">,</span> <span class="ron-literal">0.44</span><span class="ron-punct">,</span> <span class="ron-literal">0.44</span><span class="ron-punct">))),</span>
                 <span class="ron-key">children</span><span class="ron-punct">:</span> <span class="ron-punct">[(</span>
-                    <span class="ron-key">offset</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.2</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">),</span>
-                    <span class="ron-key">axis</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">((</span><span class="ron-literal">1.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">)),</span>                      <span class="ron-comment">// pitch hinge (X)</span>
-                    <span class="ron-key">min</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-literal">-0.17453294</span><span class="ron-punct">),</span> <span class="ron-key">max</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-literal">1.5707964</span><span class="ron-punct">),</span>     <span class="ron-comment">// -10 deg to +90 deg</span>
-                    <span class="ron-key">render_mesh</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-string">&quot;dep://base/gltf/pdc_gatling_pitch.glb#Scene0&quot;</span><span class="ron-punct">),</span>
+                    <span class="ron-key">offset</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.4</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">),</span>
+                    <span class="ron-key">pivot</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">((</span><span class="ron-key">role</span><span class="ron-punct">:</span> <span class="ron-string">&quot;yaw&quot;</span><span class="ron-punct">,</span> <span class="ron-key">axis</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">1.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">))),</span> <span class="ron-comment">// yaw hinge (Y)</span>
+                    <span class="ron-key">render_mesh</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-string">&quot;dep://base/gltf/pdc_gatling_yaw.glb#Scene0&quot;</span><span class="ron-punct">),</span>
                     <span class="ron-key">render_mesh_transform</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">((</span><span class="ron-key">scale</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">0.5</span><span class="ron-punct">,</span> <span class="ron-literal">0.5</span><span class="ron-punct">,</span> <span class="ron-literal">0.5</span><span class="ron-punct">))),</span>
                     <span class="ron-key">children</span><span class="ron-punct">:</span> <span class="ron-punct">[(</span>
-                        <span class="ron-key">offset</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.01</span><span class="ron-punct">,</span> <span class="ron-literal">-0.05</span><span class="ron-punct">),</span>                   <span class="ron-comment">// barrel (fixed)</span>
-                        <span class="ron-key">render_mesh</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-string">&quot;dep://base/gltf/pdc_gatling_barrel.glb#Scene0&quot;</span><span class="ron-punct">),</span>
+                        <span class="ron-key">offset</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.2</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">),</span>
+                        <span class="ron-key">pivot</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">((</span><span class="ron-key">role</span><span class="ron-punct">:</span> <span class="ron-string">&quot;pitch&quot;</span><span class="ron-punct">,</span> <span class="ron-key">axis</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">1.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">))),</span> <span class="ron-comment">// pitch hinge (X)</span>
+                        <span class="ron-key">render_mesh</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-string">&quot;dep://base/gltf/pdc_gatling_pitch.glb#Scene0&quot;</span><span class="ron-punct">),</span>
                         <span class="ron-key">render_mesh_transform</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">((</span><span class="ron-key">scale</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">0.5</span><span class="ron-punct">,</span> <span class="ron-literal">0.5</span><span class="ron-punct">,</span> <span class="ron-literal">0.5</span><span class="ron-punct">))),</span>
                         <span class="ron-key">children</span><span class="ron-punct">:</span> <span class="ron-punct">[(</span>
-                            <span class="ron-key">offset</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">-0.475</span><span class="ron-punct">),</span>               <span class="ron-comment">// muzzle (fixed)</span>
-                            <span class="ron-key">muzzle</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">((</span><span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;main&quot;</span><span class="ron-punct">,</span> <span class="ron-key">fire_rate</span><span class="ron-punct">:</span> <span class="ron-literal">100.0</span><span class="ron-punct">)),</span>
+                            <span class="ron-key">offset</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.01</span><span class="ron-punct">,</span> <span class="ron-literal">-0.05</span><span class="ron-punct">),</span>               <span class="ron-comment">// barrel (fixed)</span>
+                            <span class="ron-key">render_mesh</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-string">&quot;dep://base/gltf/pdc_gatling_barrel.glb#Scene0&quot;</span><span class="ron-punct">),</span>
+                            <span class="ron-key">render_mesh_transform</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">((</span><span class="ron-key">scale</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">0.5</span><span class="ron-punct">,</span> <span class="ron-literal">0.5</span><span class="ron-punct">,</span> <span class="ron-literal">0.5</span><span class="ron-punct">))),</span>
+                            <span class="ron-key">children</span><span class="ron-punct">:</span> <span class="ron-punct">[(</span>
+                                <span class="ron-key">offset</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">-0.475</span><span class="ron-punct">),</span>           <span class="ron-comment">// muzzle (fixed)</span>
+                                <span class="ron-key">muzzle</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">((</span><span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;main&quot;</span><span class="ron-punct">)),</span>
+                            <span class="ron-punct">)],</span>
                         <span class="ron-punct">)],</span>
                     <span class="ron-punct">)],</span>
                 <span class="ron-punct">)],</span>
             <span class="ron-punct">)],</span>
-        <span class="ron-punct">)],</span>
-    <span class="ron-punct">),</span>
-    <span class="ron-key">muzzle_speed</span><span class="ron-punct">:</span> <span class="ron-literal">1000.0</span><span class="ron-punct">,</span>
-    <span class="ron-key">projectile_lifetime</span><span class="ron-punct">:</span> <span class="ron-literal">2.0</span><span class="ron-punct">,</span>
-    <span class="ron-key">bullet_damage</span><span class="ron-punct">:</span> <span class="ron-literal">4.0</span><span class="ron-punct">,</span>
-    <span class="ron-key">bullet_kind</span><span class="ron-punct">:</span> <span class="ron-type">Kinetic</span><span class="ron-punct">,</span>
-    <span class="ron-key">fire_sound</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-string">&quot;dep://base/sounds/turret_fire.wav&quot;</span><span class="ron-punct">),</span>
-    <span class="ron-key">dry_fire_sound</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-string">&quot;dep://base/sounds/dry_fire.wav&quot;</span><span class="ron-punct">),</span>
-    <span class="ron-key">ammunition</span><span class="ron-punct">:</span> <span class="ron-type">Limited</span><span class="ron-punct">(</span><span class="ron-literal">500</span><span class="ron-punct">),</span>
-    <span class="ron-key">reload</span><span class="ron-punct">:</span> <span class="ron-type">Batch</span><span class="ron-punct">((</span><span class="ron-key">delay</span><span class="ron-punct">:</span> <span class="ron-literal">3.0</span><span class="ron-punct">,</span> <span class="ron-key">amount</span><span class="ron-punct">:</span> <span class="ron-literal">200</span><span class="ron-punct">)),</span>
+        <span class="ron-punct">),</span>
+        <span class="ron-key">fire_sound</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-string">&quot;dep://base/sounds/turret_fire.wav&quot;</span><span class="ron-punct">),</span>
+        <span class="ron-key">dry_fire_sound</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-string">&quot;dep://base/sounds/dry_fire.wav&quot;</span><span class="ron-punct">),</span>
+    <span class="ron-punct">)),</span>
 <span class="ron-punct">)),</span>
 </code></pre>
-<p>Per-joint fields (on every <code>root</code>/<code>children</code> node):</p>
+<p>Rig joint fields, in the presentation (on the <code>rig</code> node and every <code>children</code> node):</p>
 <ul>
 <li><code>offset</code> - <code>Vec3</code> local translation from the parent joint (the section origin
-for <code>root</code>), a bare 3-tuple. A joint's <code>children</code> are placed in its ROTATED
+for <code>rig</code>), a bare 3-tuple. A joint's <code>children</code> are placed in its ROTATED
 frame, so they swing with it.</li>
-<li><code>axis</code> (optional) - the local hinge axis (a bare 3-tuple like <code>(0.0, 1.0, 0.0)</code>). Omit for a FIXED node (offsets and can still carry a mesh/muzzle, never
-rotates); set it to make the joint a hinge the aim solver steers. A muzzle's
-forward is its local <code>-Z</code>; the solver distributes the aim across every hinge
-above it.</li>
-<li><code>speed</code> (optional) - traverse speed in radians per second; omit for the
-default 180 deg/s (PI). Only meaningful on a hinge (<code>axis</code> set).</li>
-<li><code>min</code>, <code>max</code> (optional) - rotation limits in radians for this hinge; <code>None</code>
-for no limit.</li>
+<li><code>pivot</code> (optional) - <code>Some((role: &quot;yaw&quot;, axis: (0.0, 1.0, 0.0)))</code> makes the
+joint a hinge the aim solver steers about the local <code>axis</code>. Omit for a FIXED
+node (offsets and can still carry a mesh/muzzle, never rotates). The <code>role</code>
+meets the <code>.nova</code> <code>pivot</code> of that role, which holds the hinge's turn speed
+and arc. A muzzle's forward is its local <code>-Z</code>; the solver distributes the
+aim across every hinge above it.</li>
 <li><code>render_mesh</code> (optional) - this joint's mesh; omit for a plain default
 primitive. Shipped turrets author a GLB per visible joint.</li>
 <li><code>render_mesh_transform</code> (optional) - re-seats or resizes this joint's render
@@ -936,20 +1102,29 @@ lifted into the disc the gun stands on.</li>
 a named node inside a scene mesh (the shipped PDC names its elevator joint
 <code>stow_lift</code>, and the <code>StowLift</code> track above targets that name). Omit it on a
 joint no track touches.</li>
-<li><code>muzzle</code> (optional) - marks this joint a fire point:
-<code>Some((id: &quot;main&quot;, fire_rate: N))</code> - an id unique within the turret (<code>main</code> on
-a single barrel, <code>left</code> and <code>right</code> on a twin) and rounds per second - plus an
-optional <code>muzzle_effect</code> flash asset ref. The id is the handle a
+<li><code>muzzle</code> (optional) - marks this joint a fire point: <code>Some((id: &quot;main&quot;))</code> -
+an id unique within the turret (<code>main</code> on a single barrel, <code>left</code> and <code>right</code>
+on a twin) - plus an optional <code>muzzle_effect</code> flash asset ref. The id meets
+the <code>.nova</code> <code>muzzle</code> of that id, which holds its rate in rounds per minute. The id is the handle a
 <a href="../objects/#the-sections-list">patch</a> and an editor row address the barrel
 by, so re-parenting one never moves an authored rate onto the other gun; two
 muzzles sharing an id is a lint error. A turret aims and fires ALL of its
 muzzles: hang two off one barrel for a twin PDC, or give each its own arm.
-Every muzzle fires at its own <code>fire_rate</code> but draws from the ONE shared
-section magazine (<code>ammunition</code>), so a twin barrel empties the same mag twice
+Every muzzle fires at its own <code>rpm</code> but draws from the ONE shared
+section magazine (<code>magazine</code>), so a twin barrel empties the same mag twice
 as fast rather than carrying a pool per gun.</li>
 <li><code>children</code> (optional) - joints hanging off this one; omit for a leaf.</li>
 </ul>
-<p>Section-wide fields (once, alongside <code>root</code>):</p>
+<p><code>.nova</code> <code>pivot</code> and <code>muzzle</code> arguments:</p>
+<ul>
+<li><code>pivot(role, speed_deg_s, min_deg, max_deg)</code> - <code>role</code> names the rig joint it
+tunes; <code>speed_deg_s</code> is its traverse speed in degrees per second;
+<code>min_deg</code> and <code>max_deg</code> (optional) limit its arc, and an omitted limit turns
+freely on that side.</li>
+<li><code>muzzle(id, rpm)</code> - <code>id</code> names the rig muzzle; <code>rpm</code> is its rate of fire in
+rounds per minute.</li>
+</ul>
+<p>Section-wide fields (sounds and meshes in the presentation, the rest in <code>.nova</code>):</p>
 <ul>
 <li>
 <p><code>fire_sound</code> (optional) - the sound each fired round plays, an asset ref like
@@ -972,42 +1147,40 @@ sinking. A mount that authors no <code>StowLift</code>
 a fixed gun; omit either for a silent half.</p>
 </li>
 <li>
-<p><code>muzzle_speed</code> - projectile launch speed in METERS PER SECOND (shared by all
-muzzles; <code>fire_rate</code> is per-muzzle, see the joint fields above).</p>
+<p><code>muzzle_speed_mps</code> - projectile launch speed in METERS PER SECOND (shared by
+all muzzles; <code>rpm</code> is per-muzzle, see above).</p>
 </li>
 <li>
-<p><code>projectile_lifetime</code> - projectile lifetime in seconds. A turret has no
-range field: <code>muzzle_speed * projectile_lifetime</code> IS its reach, in meters (the
-stock PDC reaches 2 km). An AI ship holds fire past 90% of that and settles
+<p><code>range_m</code> - the reach in meters (the stock PDC reaches 2 km). A round lives
+<code>range_m / muzzle_speed_mps</code> seconds. An AI ship holds fire past 90% of that and settles
 into a fight at ~1 km, so a gun authored with much less reach than that
 belongs on a player ship - an AI carrying it orbits outside its own range and
 never fires.</p>
 </li>
 <li>
-<p><code>bullet_damage</code> - authored damage per hit, before the closing-speed curve. It
+<p><code>damage</code> - authored damage per hit, before the closing-speed curve. It
 is the SAME number against every section: there is no resistance table, so a
 damage type never multiplies what a round deals.</p>
 </li>
 <li>
-<p><code>bullet_kind</code> - the damage type of the loaded round (<code>Kinetic</code>, <code>Pierce</code>, or
-<code>Explosive</code>). A type decides how the round TRAVELS, not how much it deals:</p>
+<p><code>damage_type</code> - the damage type of the loaded round (<code>kinetic</code> or
+<code>pierce</code>). A type decides how the round TRAVELS, not how much it deals:</p>
 <ul>
-<li><code>Kinetic</code> is the punch. <code>bullet_damage</code> doubles as its budget: it continues
+<li><code>kinetic</code> is the punch. <code>damage</code> doubles as its budget: it continues
 only through what it DESTROYS, spending the target's health out of that
 budget, and stops at anything it fails to kill. Closing speed scales its
 damage (clamped 0.25x..2.0x).</li>
-<li><code>Pierce</code> is the rake. It deals <code>bullet_damage</code> in full to EVERY section it
+<li><code>pierce</code> is the rake. It deals <code>damage</code> in full to EVERY section it
 crosses, alive or dead, undiminished by depth, so its total legitimately
 exceeds one round's worth. It pays for travel out of a separate power
-budget: crossing a section costs that section's <code>health</code> RATING (not its
-remaining health), and closing speed divides that cost (clamped
-0.5x..3.0x). POWER IS THE ONLY BOUND - there is no layer cap. A <code>health</code>
-of zero or less fails lint, so every crossing costs power.</li>
-<li><code>Explosive</code> on a bullet is spent on its first hit. A torpedo blast uses the
-Explosive pressure rule described below.</li>
+budget: crossing a section costs that section's <code>integrity</code> RATING (not
+its remaining health), and closing speed divides that cost (clamped
+0.5x..3.0x). POWER IS THE ONLY BOUND - there is no layer cap. An
+<code>integrity</code> of zero or less fails lint, so every crossing costs power.</li>
+<li>A torpedo blast is explosive and uses the pressure rule described below.</li>
 </ul>
 <p>Both curves read exactly 1.0 when the round closes at 1,000 m/s, a stock PDC's
-<code>muzzle_speed</code>, so author <code>bullet_damage</code> for a station-keeping engagement
+<code>muzzle_speed_mps</code>, so author <code>damage</code> for a station-keeping engagement
 and speed does the rest. Nothing of any type gets through a collider with no
 health of its own - an asteroid or a planetoid is a wall.</p>
 </li>
@@ -1020,147 +1193,145 @@ type's HUD colour. Setting this field overrides all three - one mesh,
 whatever the turret has loaded.</p>
 </li>
 <li>
-<p><code>ammunition</code> - the magazine, as a decision rather than a missing number:
-<code>Unlimited</code> (the default - fires without a limit and never reloads) or
-<code>Limited(n)</code> for an ammo slot of <code>n</code> rounds.</p>
+<p><code>magazine</code> - the magazine, as a decision rather than a missing number:
+<code>unlimited</code> (fires without a limit and never reloads) or
+<code>limited(capacity = n, reload = ...)</code> for an ammo slot of <code>n</code> rounds.</p>
 </li>
 <li>
-<p><code>reload</code> - how spent rounds come back: <code>Disabled</code> (the default - a spent
-magazine stays empty) or <code>Batch((delay, amount))</code>. Every successful shot
-resets the timer; after <code>delay</code> quiet seconds, <code>amount</code> rounds move from the
-ship's own <a href="../objects/#inventory">inventory</a> into the magazine - <code>PdcRound</code>
-for a turret (both Kinetic and Pierce mounts draw the same item), <code>Torpedo</code>
-for a bay, <code>RailSlug</code> for a railgun - clamped to the least of the magazine's
+<p><code>ammo</code> - required item ID for each turret, torpedo bay, and railgun. The item
+must exist even if the weapon does not reload.</p>
+</li>
+<li>
+<p><code>reload</code> - how spent rounds come back: <code>none</code> (a spent magazine stays empty)
+or <code>batch(delay = 3s, amount = n)</code>. Every successful shot resets the timer;
+after <code>delay</code> quiet seconds, <code>amount</code> rounds move from the
+ship's own <a href="../objects/#inventory">inventory</a> into the magazine. The batch
+draws the <code>ammo</code> item and is clamped to the least of the magazine's
 missing rounds, <code>amount</code>, and what the ship carries. With none of that item
 in the ship's inventory the delay does not advance, so an empty magazine
 stays empty until the ship is restocked. Batches repeat while the weapon
-stays idle, and an empty trigger pull does not reset the timer. A <code>Batch</code> on
-an <code>Unlimited</code> weapon is a lint error - there is nothing to refill, and the
-section's parent ship must carry a <code>ShipInventory</code> or the reload panics.</p>
+stays idle, and an empty trigger pull does not reset the timer. Only a
+<code>limited</code> magazine takes a reload; the section's parent ship must carry a
+<code>ShipInventory</code> or the reload panics.</p>
 </li>
 </ul>
 <h2 id="torpedo" tabindex="-1">Torpedo</h2>
-<p><code>TorpedoSectionConfig</code> - a bay that launches guided, proportional-navigation
-torpedoes dealing blast damage. The shipped <code>torpedo_section</code>:</p>
+<p>A bay that launches guided, proportional-navigation torpedoes dealing blast
+damage. The shipped <code>base/torpedo_section</code>:</p>
+<pre><code class="hljs">kind = torpedo(
+  ammo = base/Torpedo,
+  rpm = 60,
+  launch_speed_mps = 80,
+  range_m = 32000,
+  max_speed_mps = 320,
+  arm_time = 0.5s,
+  arm_distance_m = 50,
+  ignition_delay = 0.6s,
+  nav_constant = 3,
+  linear_damping = 0.8,
+  blast_radius_m = 300,
+  blast_damage = 750,
+  health = 10,
+  weave_angle_deg = 25.2,
+  weave_rate_deg_s = 80.2,
+  magazine = limited(capacity = 6, reload = batch(delay = 10s, amount = 1)),
+)
+</code></pre>
 <pre><code class="hljs language-ron"><span class="ron-key">kind</span><span class="ron-punct">:</span> <span class="ron-type">Torpedo</span><span class="ron-punct">((</span>
-    <span class="ron-key">render_mesh</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-string">&quot;dep://base/gltf/bay_tube.glb#Scene0&quot;</span><span class="ron-punct">),</span>
+    <span class="ron-key">mesh</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-key">render_mesh</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-string">&quot;dep://base/gltf/bay_tube.glb#Scene0&quot;</span><span class="ron-punct">)),</span>
     <span class="ron-key">spawn_offset</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">-1.0</span><span class="ron-punct">),</span>
     <span class="ron-key">spawn_rotation</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">-0.70710677</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.70710677</span><span class="ron-punct">),</span>
     <span class="ron-key">spawn_recess</span><span class="ron-punct">:</span> <span class="ron-literal">1.0</span><span class="ron-punct">,</span>
-    <span class="ron-key">fire_rate</span><span class="ron-punct">:</span> <span class="ron-literal">1.0</span><span class="ron-punct">,</span>
-    <span class="ron-key">spawner_speed</span><span class="ron-punct">:</span> <span class="ron-literal">80.0</span><span class="ron-punct">,</span>
-    <span class="ron-key">projectile_lifetime</span><span class="ron-punct">:</span> <span class="ron-literal">100.0</span><span class="ron-punct">,</span>
-    <span class="ron-key">arm_time</span><span class="ron-punct">:</span> <span class="ron-literal">0.5</span><span class="ron-punct">,</span>
-    <span class="ron-key">arm_distance</span><span class="ron-punct">:</span> <span class="ron-literal">50.0</span><span class="ron-punct">,</span>
-    <span class="ron-key">ignition_delay</span><span class="ron-punct">:</span> <span class="ron-literal">0.6</span><span class="ron-punct">,</span>
-    <span class="ron-key">nav_constant</span><span class="ron-punct">:</span> <span class="ron-literal">3.0</span><span class="ron-punct">,</span>
-    <span class="ron-key">linear_damping</span><span class="ron-punct">:</span> <span class="ron-literal">0.8</span><span class="ron-punct">,</span>
-    <span class="ron-key">blast_radius</span><span class="ron-punct">:</span> <span class="ron-literal">300.0</span><span class="ron-punct">,</span>
-    <span class="ron-key">blast_damage</span><span class="ron-punct">:</span> <span class="ron-literal">750.0</span><span class="ron-punct">,</span>
-    <span class="ron-key">torpedo_type</span><span class="ron-punct">:</span> <span class="ron-punct">(</span>
-        <span class="ron-key">name</span><span class="ron-punct">:</span> <span class="ron-string">&quot;Serpent&quot;</span><span class="ron-punct">,</span>
-        <span class="ron-key">tint</span><span class="ron-punct">:</span> <span class="ron-type">Srgba</span><span class="ron-punct">((</span><span class="ron-key">red</span><span class="ron-punct">:</span> <span class="ron-literal">0.95</span><span class="ron-punct">,</span> <span class="ron-key">green</span><span class="ron-punct">:</span> <span class="ron-literal">0.45</span><span class="ron-punct">,</span> <span class="ron-key">blue</span><span class="ron-punct">:</span> <span class="ron-literal">0.1</span><span class="ron-punct">,</span> <span class="ron-key">alpha</span><span class="ron-punct">:</span> <span class="ron-literal">1.0</span><span class="ron-punct">)),</span>
-        <span class="ron-key">max_speed</span><span class="ron-punct">:</span> <span class="ron-literal">320.0</span><span class="ron-punct">,</span>
-        <span class="ron-key">weave_angle</span><span class="ron-punct">:</span> <span class="ron-literal">0.44</span><span class="ron-punct">,</span>
-        <span class="ron-key">weave_rate</span><span class="ron-punct">:</span> <span class="ron-literal">1.4</span><span class="ron-punct">,</span>
-    <span class="ron-punct">),</span>
-    <span class="ron-key">ammunition</span><span class="ron-punct">:</span> <span class="ron-type">Limited</span><span class="ron-punct">(</span><span class="ron-literal">6</span><span class="ron-punct">),</span>
-    <span class="ron-key">reload</span><span class="ron-punct">:</span> <span class="ron-type">Batch</span><span class="ron-punct">((</span><span class="ron-key">delay</span><span class="ron-punct">:</span> <span class="ron-literal">10.0</span><span class="ron-punct">,</span> <span class="ron-key">amount</span><span class="ron-punct">:</span> <span class="ron-literal">1</span><span class="ron-punct">)),</span>
+    <span class="ron-key">torpedo_name</span><span class="ron-punct">:</span> <span class="ron-string">&quot;Serpent&quot;</span><span class="ron-punct">,</span>
+    <span class="ron-key">torpedo_tint</span><span class="ron-punct">:</span> <span class="ron-type">Srgba</span><span class="ron-punct">((</span><span class="ron-key">red</span><span class="ron-punct">:</span> <span class="ron-literal">0.95</span><span class="ron-punct">,</span> <span class="ron-key">green</span><span class="ron-punct">:</span> <span class="ron-literal">0.45</span><span class="ron-punct">,</span> <span class="ron-key">blue</span><span class="ron-punct">:</span> <span class="ron-literal">0.1</span><span class="ron-punct">,</span> <span class="ron-key">alpha</span><span class="ron-punct">:</span> <span class="ron-literal">1.0</span><span class="ron-punct">)),</span>
+    <span class="ron-key">launch_sound</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-string">&quot;dep://base/sounds/torpedo_launch.wav&quot;</span><span class="ron-punct">),</span>
 <span class="ron-punct">)),</span>
 </code></pre>
+<p>Presentation fields:</p>
 <ul>
-<li>
-<p><code>launch_sound</code> (optional) - the sound a departing torpedo plays
+<li><code>launch_sound</code> (optional) - the sound a departing torpedo plays
 (<code>dep://base/sounds/torpedo_launch.wav</code> is the base whoosh); omit for a
-silent launch.</p>
-</li>
-<li>
-<p><code>ignition_sound</code> (optional) - the sound the drive makes as it lights at the
+silent launch.</li>
+<li><code>ignition_sound</code> (optional) - the sound the drive makes as it lights at the
 end of the cold coast (<code>dep://base/sounds/torpedo_ignite.wav</code> is the base
-burn); omit for a silent ignition.</p>
-</li>
-<li>
-<p><code>detonation_sound</code> (optional) - the sound the warhead plays when it blasts,
-heard at the blast. Omit for a silent detonation.</p>
-</li>
-<li>
-<p><code>dud_sound</code> (optional) - the sound a torpedo plays when it strikes a hull or a
+burn); omit for a silent ignition.</li>
+<li><code>detonation_sound</code> (optional) - the sound the warhead plays when it blasts,
+heard at the blast. Omit for a silent detonation.</li>
+<li><code>dud_sound</code> (optional) - the sound a torpedo plays when it strikes a hull or a
 rock and breaks up with its warhead unfired
 (<code>dep://base/sounds/torpedo_dud.wav</code> is the base clank); omit for a silent
-dud.</p>
-</li>
-<li>
-<p><code>intercept_sound</code> (optional) - the sound a torpedo plays when a round or a
+dud.</li>
+<li><code>intercept_sound</code> (optional) - the sound a torpedo plays when a round or a
 blast destroys it before it fuzes (<code>dep://base/sounds/torpedo_intercept.wav</code>
 is the base pop); omit for a silent intercept. A dud and an intercept never
-play <code>detonation_sound</code>.</p>
-</li>
-<li>
-<p><code>reload_sound</code> (optional) - the rack clunk, played once each time a reload
+play <code>detonation_sound</code>.</li>
+<li><code>reload_sound</code> (optional) - the rack clunk, played once each time a reload
 batch lands in the bay (<code>dep://base/sounds/torpedo_rack.wav</code> is the base
-one). A bay with no <code>reload</code> never plays it; omit for a silent rack.</p>
-</li>
-<li>
-<p><code>door_sound</code> (optional) - the muzzle iris servo
+one). A bay with no <code>reload</code> never plays it; omit for a silent rack.</li>
+<li><code>door_sound</code> (optional) - the muzzle iris servo
 (<code>dep://base/sounds/bay_door.wav</code> is the base one), played on BOTH edges of
 its travel: one servo, two directions, one file. A bay that authors no
 <code>MuzzleDoor</code> <a href="#animation-tracks">animation track</a> has no iris and stays silent
 whatever this says - the cue answers the door moving, and a doorless bay's
-door never moves.</p>
-</li>
-<li>
-<p><code>render_mesh</code>, <code>projectile_render_mesh</code> (both optional) - the bay mesh and the
-torpedo mesh. Omit <code>projectile_render_mesh</code> and the warhead flies as the
+door never moves.</li>
+<li><code>mesh.render_mesh</code>, <code>projectile_render_mesh</code> (both optional) - the bay mesh
+and the torpedo mesh. Omit <code>projectile_render_mesh</code> and the warhead flies as the
 built-in coned body, nose along its direction of travel. The shipped tube
 carries the <code>door_petal_*</code> iris nodes its <code>MuzzleDoor</code>
 <a href="#animation-tracks">animation track</a> folds open; a bay drawn with other art
-simply has no doors to move.</p>
-</li>
-<li>
-<p><code>render_mesh_transform</code> (optional) - visual-only bay mesh position, rotation
-and scale. It does not move the launch point.</p>
-</li>
-<li>
-<p><code>spawn_offset</code> (<code>Vec3</code>), <code>spawn_rotation</code> (<code>Quat</code>, a bare 4-tuple) - the
+simply has no doors to move.</li>
+<li><code>mesh.render_mesh_transform</code> (optional) - visual-only bay mesh position,
+rotation and scale. It does not move the launch point.</li>
+<li><code>spawn_offset</code> (<code>Vec3</code>), <code>spawn_rotation</code> (<code>Quat</code>, a bare 4-tuple) - the
 MUZZLE point, relative to the section: where the torpedo crosses the hull
-line, and where the launch flash and sound play.</p>
-</li>
-<li>
-<p><code>spawn_recess</code> (<code>f32</code>, default <code>0.0</code>) - how far back along the launch axis
+line, and where the launch flash and sound play.</li>
+<li><code>spawn_recess</code> (<code>f32</code>, default <code>0.0</code>) - how far back along the launch axis
 the torpedo is BORN. The shipped bay recesses a full cell, so the round
 starts inside the tube and slides its whole length out past the muzzle.
 <code>0.0</code> births it at the muzzle point itself, and any depth is safe: the cold
-coast means the torpedo has no colliders until its drive lights.</p>
-</li>
+coast means the torpedo has no colliders until its drive lights.</li>
+<li><code>torpedo_name</code> - the ordnance's player-facing name (<code>&quot;Lance&quot;</code>, <code>&quot;Serpent&quot;</code>,
+<code>&quot;Dart&quot;</code>). It names the launched projectile, so a log line or a probe
+snapshot says WHICH torpedo is in the air.</li>
+<li><code>torpedo_tint</code> - the warhead's colour in flight, as
+<code>Srgba((red: .., green: .., blue: .., alpha: 1.0))</code>. Two types a player is
+meant to tell apart want different colours: it is the only difference
+visible before the flight paths have diverged.</li>
+<li><code>blast_effect</code>, <code>launch_effect</code> (both optional) - custom particle effects;
+omit for the built-in bursts.</li>
+</ul>
+<p><code>.nova</code> arguments:</p>
+<ul>
 <li>
-<p><code>fire_rate</code> - launches per second. The value must be positive and finite;
+<p><code>rpm</code> - launches per minute. The value must be positive and finite;
 lint rejects anything else, and a bay that reaches the game with a bad rate
 is built with no launcher at all rather than a guessed cadence.</p>
 </li>
 <li>
-<p><code>spawner_speed</code> - the ejection charge, in meters per second. A torpedo is not
+<p><code>launch_speed_mps</code> - the ejection charge, in meters per second. A torpedo is not
 fired, it is dropped: this is the cold kick that pushes it clear of the hull,
 not the speed it flies at. That comes from the drive, once it lights.</p>
 </li>
 <li>
-<p><code>projectile_lifetime</code> - torpedo lifetime in seconds.</p>
+<p><code>range_m</code> - the reach in meters. A torpedo lives <code>range_m / max_speed_mps</code>
+seconds.</p>
 </li>
 <li>
-<p><code>arm_time</code>, <code>arm_distance</code> - the torpedo may detonate only after this many
-seconds OR this many METERS from the muzzle (arms on whichever comes first).
+<p><code>arm_time</code>, <code>arm_distance_m</code> - the torpedo may detonate only after this long
+(a duration) OR this many METERS from the muzzle (arms on whichever comes first).
 This is the WARHEAD's condition and it is not the only one: the torpedo must
-ALSO be clear of the hull that launched it plus the full <code>blast_radius</code>, a
+ALSO be clear of the hull that launched it plus the full <code>blast_radius_m</code>, a
 distance snapshotted at launch and not authorable from here. That second
 condition is what actually sets the bay's minimum range - about 324 m off a
 small boat with a 300 m warhead, or 494 m off the 194 m development carrier
-fixture - so authoring a shorter <code>arm_distance</code> buys nothing below it.</p>
+fixture - so authoring a shorter <code>arm_distance_m</code> buys nothing below it.</p>
 </li>
 <li>
-<p><code>ignition_delay</code> - seconds the torpedo coasts INERT before its drive lights.
+<p><code>ignition_delay</code> - how long (a duration) the torpedo coasts INERT before its drive lights.
 For that whole window it has no thrust, no guidance, no fuze and no colliders:
 it can neither be shot down nor touch the ship it is leaving. Size it against
-<code>spawner_speed</code> so the motor catches once the torpedo is clear of the hull.
-<code>0.0</code> lights it on the first tick, which is the old launch-under-power
+<code>launch_speed_mps</code> so the motor catches once the torpedo is clear of the hull.
+<code>0s</code> lights it on the first tick, which is the old launch-under-power
 behavior.</p>
 </li>
 <li>
@@ -1172,9 +1343,9 @@ higher leads a moving target harder).</p>
 the flight path follows guidance).</p>
 </li>
 <li>
-<p><code>blast_radius</code>, <code>blast_damage</code> - damage radius in meters and peak centre
+<p><code>blast_radius_m</code>, <code>blast_damage</code> - damage radius in meters and peak centre
 pressure.
-<code>blast_radius</code> no longer decides WHERE a torpedo goes off against a locked
+<code>blast_radius_m</code> no longer decides WHERE a torpedo goes off against a locked
 body (see <a href="#the-fuze-is-not-a-bay-field">the fuze</a>); it is the reach of the
 pressure and the band the weave fades over. The visible sphere is the damage radius; pressure falls
 linearly to zero at its edge, measured from each collider's world centre. Ship
@@ -1187,55 +1358,46 @@ themselves. Health is charged PER COLLIDER, but a blast cuts one crater PER
 BODY: a warhead over forty sections of one hull is one crater, not forty.</p>
 </li>
 <li>
-<p><code>blast_effect</code>, <code>launch_effect</code> (both optional) - custom particle effects;
-omit for the built-in bursts.</p>
-</li>
-<li>
-<p><code>projectile_health</code> (optional, default <code>10.0</code>) - hit points on each of the
-torpedo's two collider sections; either reaching zero shoots it down
-(silently, no blast). The default sits above the hardest single round a stock
+<p><code>health</code> - hit points on each of the torpedo's two collider sections; either reaching zero shoots it down
+(silently, no blast). The shipped <code>10</code> sits above the hardest single round a stock
 PDC can land (4.0 authored x the 2.0 kinetic speed ceiling), so an intercept
 costs a short burst rather than one lucky tap; author far more for armored
 ordnance point defense has to chew through across the closing window.</p>
 </li>
 <li>
-<p><code>torpedo_type</code> (optional, defaults to the Serpent) - <strong>what the bay loads</strong>, as
-opposed to the tube it loads into. A type is DATA, not an enum: base authors
-three (the straight-running Lance, the weaving Serpent and the Dart, a faster
-Lance), and a mod authors its own by writing the same five fields:</p>
+<p><strong>What the bay loads</strong>, as opposed to the tube it loads into, is DATA, not
+an enum: base authors three (the straight-running Lance, the weaving Serpent
+and the Dart, a faster Lance), and a mod authors its own with the
+presentation's <code>torpedo_name</code> and <code>torpedo_tint</code> and these three arguments:</p>
 <ul>
-<li><code>name</code> - the ordnance's player-facing name (<code>&quot;Lance&quot;</code>, <code>&quot;Serpent&quot;</code>, <code>&quot;Dart&quot;</code>). It names
-the launched projectile, so a log line or a probe snapshot says WHICH torpedo
-is in the air.</li>
-<li><code>tint</code> - the warhead's colour in flight, as
-<code>Srgba((red: .., green: .., blue: .., alpha: 1.0))</code>. Two types a player is
-meant to tell apart want different colours: it is the only difference visible
-before the flight paths have diverged.</li>
-<li><code>max_speed</code> (m/s; <code>350.0</code> on the Lance, <code>320.0</code> on the Serpent, <code>450.0</code> on
+<li><code>max_speed_mps</code> (<code>350</code> on the Lance, <code>320</code> on the Serpent, <code>450</code> on
+the Dart) <code>350.0</code> on the Lance, <code>320.0</code> on the Serpent, <code>450.0</code> on
 the Dart) - cruise speed cap. The thruster tapers off over the last
 <strong>15 percent</strong> of it, so every type gets the same run-up in its own terms
 and a slow one is not stranded inside its own taper. It decides time to
-target and, with <code>projectile_lifetime</code>, how far the ordnance can reach.
+target.
 <strong>This is where an evasive type pays for its weave</strong>, and it has to be
 authored: see the note below. The torpedo's drive holds about 365 m/s
 along the line against the shipped <code>linear_damping</code>, so a cap above 450
 buys almost nothing.</li>
-<li><code>weave_angle</code> (rad; <code>0.44</code>, ~25 degrees, on the Serpent) - the terminal
+<li><code>weave_angle_deg</code> (~25 degrees on the Serpent) - the terminal
 weave: how far off the guidance solution an armed torpedo corkscrews. It
 PERTURBS the solution rather than replacing it and fades linearly to nothing
 between three blast radii and HALF a blast radius of the target, so a weaving
 torpedo still arrives on the aim point. The band is measured off
-<code>blast_radius</code>, never off the fuze: the terminal sprint has to start out at
-point-defense range, not a unit from the hull. <code>0.0</code> flies the bare
+<code>blast_radius_m</code>, never off the fuze: the terminal sprint has to start out at
+point-defense range, not a unit from the hull. <code>0</code> flies the bare
 intercept, which is what the Lance authors.</li>
-<li><code>weave_rate</code> (rad/s; <code>1.4</code> on the Serpent, <code>0.0</code> on the two straight types) -
+<li><code>weave_rate_deg_s</code> (~80 deg/s on the Serpent, <code>0</code> on the two straight
+types) -
 how fast the weave spins
 about the guidance command. A defender's lead solution follows the
 torpedo's acceleration, but the weave keeps turning it; the lateral
 acceleration that lead has to chase scales with
-<code>max_speed * sin(weave_angle) * weave_rate</code>, while the helix radius
-(<code>max_speed * sin(weave_angle) / weave_rate</code>) shrinks with it - keep that
-radius comfortably inside the terminal band, <code>blast_radius * 0.5</code>, or the
+<code>max_speed * sin(weave_angle) * weave_rate</code> (the rate in rad/s), while the
+helix radius (<code>max_speed * sin(weave_angle) / weave_rate</code>) shrinks with it -
+keep that radius comfortably inside the terminal band,
+<code>blast_radius_m * 0.5</code>, or the
 torpedo is still swinging when the weave is meant to be gone. Unread at zero
 amplitude.</li>
 </ul>
@@ -1243,9 +1405,9 @@ amplitude.</li>
 1,500 m point-defense envelope, a Serpent costs ~370 rounds to stop and is only
 killed ~400 m out, where a Lance costs ~120 and dies ~1,150 m out. The RATE is
 the picture, not the price - the intercept cost barely moves with it, while the
-visible swing runs 240 m at 0.7 rad/s down to 60 m at 2.2.</p>
+visible swing runs 240 m at 40 deg/s down to 60 m at 126 deg/s.</p>
 <p>A weave does NOT pay for itself, which is why the shipped Serpent authors a
-lower <code>max_speed</code>. A corkscrew is a longer path, but only by ~1.5% as the real
+lower <code>max_speed_mps</code>. A corkscrew is a longer path, but only by ~1.5% as the real
 body flies it, and thrust is capped on the ALONG-NOSE speed - so a torpedo
 holding its nose off its own velocity never reaches the taper band, keeps its
 engine lit, and settles FASTER than a straight one. Author a weave without
@@ -1254,12 +1416,10 @@ total speed instead: a total-speed cap leaves the torpedo ballistic at cruise
 and unable to steer at all.</p>
 </li>
 <li>
-<p><code>ammunition</code> - the magazine in torpedoes: <code>Unlimited</code> or <code>Limited(n)</code>.</p>
-</li>
-<li>
-<p><code>reload</code> - <code>Disabled</code>, or the same <code>Batch((delay, amount))</code> a turret uses,
-drawing <code>Torpedo</code> items from the ship's inventory. The shipped bay restores
-one torpedo after ten seconds without a launch, taking one <code>Torpedo</code> item
+<p><code>magazine</code> - the magazine in torpedoes: <code>unlimited</code> or
+<code>limited(capacity = n, reload = ...)</code>, with the same <code>reload</code> a turret uses,
+drawing <code>base/Torpedo</code> items from the ship's inventory. The shipped bay restores
+one torpedo after ten seconds without a launch, taking one <code>base/Torpedo</code> item
 from the ship's stock to do it; with none left the ten seconds does not
 start. Another launch resets that timer. Ammunition is a rate limit, not a
 permanent budget, but a bay must win through its six-round salvo rather than
@@ -1275,39 +1435,44 @@ next physics step while keeping the pressure and crater on the target. Two other
 cases:</p>
 <ul>
 <li>a torpedo holding a target POSITION but no entity - a scripted launch, or one
-whose target died in flight - fuzes at <code>blast_radius * 0.5</code>, which is the only
+whose target died in flight - fuzes at <code>blast_radius_m * 0.5</code>, which is the only
 sense &quot;arrived&quot; has at a bare point;</li>
 <li>a torpedo launched with NO lock never fuzes at all. It flies its
-<code>projectile_lifetime</code>, deals a contact ding and is deleted, and the bay still
+<code>range_m</code>, deals a contact ding and is deleted, and the bay still
 spends the round. That is what
 <a href="../actions/#forcetorpedofire"><code>ForceTorpedoFire</code></a> produces when its target
 dies between the order and the launch, and what an unlocked player launch
 produces.</li>
 </ul>
 <h2 id="railgun" tabindex="-1">Railgun</h2>
-<p><code>RailgunSectionConfig</code> - a spinal railgun with no traverse of its own: the HULL
+<p>A spinal railgun with no traverse of its own: the HULL
 aims it, and tapping the trigger COMMITS the shot. One ships:
-<code>railgun_lance_section</code>, the balanced lance every buildable hull can mount.</p>
+<code>base/railgun_lance_section</code>, the balanced lance every buildable hull can mount.</p>
+<pre><code class="hljs">kind = railgun(
+  ammo = base/RailSlug,
+  charge = 1.5s,
+  speed_mps = 15000,
+  range_m = 18000,
+  damage = 300,
+  power = 1800,
+  rake_radius_m = 10,
+  recoil = 45,
+  magazine = limited(capacity = 1, reload = batch(delay = 12s, amount = 1)),
+)
+</code></pre>
 <pre><code class="hljs language-ron"><span class="ron-key">kind</span><span class="ron-punct">:</span> <span class="ron-type">Railgun</span><span class="ron-punct">((</span>
-    <span class="ron-key">render_mesh</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-string">&quot;dep://base/gltf/railgun_lance.glb#Scene0&quot;</span><span class="ron-punct">),</span>
+    <span class="ron-key">mesh</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-key">render_mesh</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-string">&quot;dep://base/gltf/railgun_lance.glb#Scene0&quot;</span><span class="ron-punct">)),</span>
     <span class="ron-key">muzzle_offset</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">-1.5</span><span class="ron-punct">),</span>
-    <span class="ron-key">charge_seconds</span><span class="ron-punct">:</span> <span class="ron-literal">1.5</span><span class="ron-punct">,</span>
-    <span class="ron-key">slug_speed</span><span class="ron-punct">:</span> <span class="ron-literal">15000.0</span><span class="ron-punct">,</span>
-    <span class="ron-key">slug_damage</span><span class="ron-punct">:</span> <span class="ron-literal">300.0</span><span class="ron-punct">,</span>
-    <span class="ron-key">slug_power</span><span class="ron-punct">:</span> <span class="ron-literal">1800.0</span><span class="ron-punct">,</span>
-    <span class="ron-key">slug_lifetime</span><span class="ron-punct">:</span> <span class="ron-literal">1.2</span><span class="ron-punct">,</span>
-    <span class="ron-key">rake_radius</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-literal">10.0</span><span class="ron-punct">),</span>
-    <span class="ron-key">recoil_impulse</span><span class="ron-punct">:</span> <span class="ron-literal">45.0</span><span class="ron-punct">,</span>
     <span class="ron-key">fire_sound</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-string">&quot;dep://base/sounds/railgun_fire.wav&quot;</span><span class="ron-punct">),</span>
     <span class="ron-key">charge_sound</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-string">&quot;dep://base/sounds/railgun_charge.wav&quot;</span><span class="ron-punct">),</span>
     <span class="ron-key">reload_sound</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-string">&quot;dep://base/sounds/railgun_reload.wav&quot;</span><span class="ron-punct">),</span>
     <span class="ron-key">impact_sound</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-string">&quot;dep://base/sounds/railgun_impact.wav&quot;</span><span class="ron-punct">),</span>
-    <span class="ron-key">ammunition</span><span class="ron-punct">:</span> <span class="ron-type">Limited</span><span class="ron-punct">(</span><span class="ron-literal">1</span><span class="ron-punct">),</span>
-    <span class="ron-key">reload</span><span class="ron-punct">:</span> <span class="ron-type">Batch</span><span class="ron-punct">((</span><span class="ron-key">delay</span><span class="ron-punct">:</span> <span class="ron-literal">12.0</span><span class="ron-punct">,</span> <span class="ron-key">amount</span><span class="ron-punct">:</span> <span class="ron-literal">1</span><span class="ron-punct">)),</span>
 <span class="ron-punct">)),</span>
 </code></pre>
+<p>The mesh, <code>muzzle_offset</code> and the sounds are presentation fields; the rest are
+<code>.nova</code> arguments.</p>
 <ul>
-<li><code>render_mesh</code>, <code>render_mesh_transform</code> (both optional) - the railgun mesh and a
+<li><code>mesh.render_mesh</code>, <code>mesh.render_mesh_transform</code> (both optional) - the railgun mesh and a
 visual-only transform for it. The transform never moves the collider and
 never moves the bore, so a mesh nudged for looks still fires down the
 authored line. Omit the mesh and the gun draws as a unit cuboid.</li>
@@ -1316,24 +1481,24 @@ slug is born, where the flash and the shot play, and the point the recoil is
 applied AT. Author it on the muzzle face. The recoil lever arm is measured
 from this point, so a muzzle left at the section origin shoves a three-cell
 gun as if it were a one-cell one.</li>
-<li><code>charge_seconds</code> - seconds from the trigger to the shot. It cannot be
+<li><code>charge</code> - a duration: the time from the trigger to the shot. It cannot be
 aborted: this is AIMING time, not a hold. The gun does not re-check the nose
 when the charge ends, so a target that slid off the line in that window is
 simply missed.</li>
-<li><code>slug_speed</code>, <code>slug_lifetime</code> - muzzle speed in meters per second, and how
+<li><code>speed_mps</code>, <code>range_m</code> - muzzle speed in meters per second, and how
 long the slug lives. Their product is the reach: the shipped railgun is
 15,000 m/s for 1.2 s, so 18 km. No Pierce round has a layer cap, so the
 lifetime is also what stops a miss travelling forever.</li>
-<li><code>slug_damage</code> - Pierce damage dealt to EVERY layer the slug rakes. Flat: it
+<li><code>damage</code> - Pierce damage dealt to EVERY layer the slug rakes. Flat: it
 is not scaled by closing speed and it does not decay with depth, so the tenth
 section in the line takes what the first did.</li>
-<li><code>slug_power</code> - the pierce budget, spent in the MAX health of each section
+<li><code>power</code> - the pierce budget, spent in the MAX health of each section
 the shot takes. This is the ONLY bound; the layer count is deliberately
 unlimited, so a slug stops when it runs out of material to spend rather than
 at an arbitrary layer. A crossing costs that section's max health divided by
 the pierce speed curve, which a slug at 15,000 m/s pins at its 3.0 ceiling, so the
 shipped 1800 buys twenty-seven crossings of 200 hp reinforced hull.</li>
-<li><code>rake_radius</code> (optional) - how wide a corridor the shot cuts, in meters. Omit
+<li><code>rake_radius_m</code> (optional) - how wide a corridor the shot cuts, in meters. Omit
 it and the slug is a needle: it cuts exactly the column its bore crossed,
 which is what every railgun did before this field existed.
 Author it and a sphere of that radius TRAILS the tip, its front tangent to
@@ -1348,7 +1513,7 @@ not arrived at yet cannot be damaged by the shot that is about to arrive.
 It keeps sweeping after the tip leaves the far side, which is what opens
 an exit as wide as the corridor instead of a bore-sized one.</li>
 <li><strong>It spends the same budget.</strong> Every section in the corridor takes the
-flat <code>slug_damage</code> once and pays out of the same <code>slug_power</code>. There is no
+flat <code>damage</code> once and pays out of the same <code>power</code>. There is no
 second damage number, no falloff and no blast.
 Wider is not more, unless the budget can pay for it. Against dense material
 the budget usually binds either way, so a big radius removes the same total
@@ -1360,7 +1525,7 @@ Pick the radius for the SHAPE you want, then let the power decide how much of
 it you get.</li>
 </ul>
 </li>
-<li><code>recoil_impulse</code> - impulse applied backwards along the bore at the muzzle
+<li><code>recoil</code> - impulse applied backwards along the bore at the muzzle
 point on the tick the slug leaves. Raw impulse with no <code>dt</code>, in the units a
 thruster's magnitude carries. Because it lands at the muzzle and not at the
 centre of mass, an off-axis railgun YAWS the ship every time it fires, which is
@@ -1369,7 +1534,7 @@ the price a wing mount pays over a nose one.</li>
 <li><code>charge_sound</code> (optional) - the capacitor bank filling. A LOOP held for the
 whole charge, played back faster as the charge runs, so the gun sounds like
 it is arriving at something. A loop and not a one-shot because
-<code>charge_seconds</code> is a number a mod may set to anything, and a fixed-length
+<code>charge</code> is a number a mod may set to anything, and a fixed-length
 file would either end early or be cut off.</li>
 <li><code>reload_sound</code> (optional) - a shell going back into the breech, played each
 time a reload batch lands. For a one-shell railgun that IS the whole of its
@@ -1379,16 +1544,15 @@ with a larger magazine plays it once per batch, not only when full.</li>
 first body in its line, in place of the impact table's Pierce row. Omit it
 and the hit keeps the table's voice; every hit has one. An empty path is a
 lint error.</li>
-<li><code>ammunition</code> - shells carried: <code>Limited(n)</code>, or <code>Unlimited</code> (the default
-every weapon section shares).</li>
-<li><code>reload</code> - the same <code>Disabled</code> / <code>Batch((delay, amount))</code> a turret and a bay
-use, drawing <code>RailSlug</code> items from the ship's inventory; with none left the
+<li><code>magazine</code> - shells carried: <code>limited(capacity = n, reload = ...)</code>, or
+<code>unlimited</code>. The <code>reload</code> is the same <code>none</code> / <code>batch(delay, amount)</code> a turret
+and a bay use, drawing the <code>ammo</code> item from the ship's inventory; with none left the
 wait does not start. For a one-shell magazine it IS the cadence: the shipped
 railgun is one shot every twelve quiet seconds, and the section's ammo gauge is the
 countdown.</li>
 </ul>
 <p>The scope below is the walk the game runs, on the block the range measures
-the gun with: drag <code>rake_radius</code> and read what a shot takes, what it spends and
+the gun with: drag <code>rake_radius_m</code> and read what a shot takes, what it spends and
 where it stops. The other faders are the slug's power and the block, so a
 mod's own gun and hull can be approximated - a 60 hp cell is light plating,
 480 a vector drive.</p>
@@ -1404,25 +1568,28 @@ The shipped railgun walks a <code>charge_bolt</code> node the length of the bore
 the bolt has travelled is how much charge is left to run - readable by the
 firing player on their own hull and by an enemy across the gap. Without the
 track the gun still charges; it just charges invisibly.</p>
-<!-- Grammar verified against crates/nova_ship/src/sections/railgun_section/mod.rs (config :61-147 including rake_radius, commit :179-185, charge state :187-193) and firing.rs (Pierce :207, authored-or-narrow rake :215). Rake rules: crates/nova_gameplay/src/rounds.rs sweep_raking. Values from assets/base/sections/base.content.ron (:2258-2484). Radius comparison measured in examples/systems/system_railgun_lance.rs's stand bank. -->
+<!-- Grammar verified against crates/nova_ship/src/sections/railgun_section/mod.rs (config :61-147 including rake_radius, commit :179-185, charge state :187-193) and firing.rs (Pierce :207, authored-or-narrow rake :215). Rake rules: crates/nova_gameplay/src/rounds.rs sweep_raking. Values from the railgun sections of assets/base/sections/base.nova. Radius comparison measured in examples/systems/system_railgun_lance.rs's stand bank. -->
 <h2 id="docking" tabindex="-1">Docking</h2>
-<p><code>DockingSectionConfig</code> - a docking port: a cylindrical, rotationally symmetric
+<p>A docking port: a cylindrical, rotationally symmetric
 collar that holds this hull to another one. One ship,
-<code>docking_port_section</code>, carried on the port flank of every crewed base hull
+<code>base/docking_port_section</code>, carried on the port flank of every crewed base hull
 and on both flanks of the line warship; build a hull with one in the editor, or author your own port on a
 modded craft.</p>
+<pre><code class="hljs">kind = docking(
+  capture_radius_m = 10,
+  capture_angle_deg = 15,
+  max_speed_mps = 5,
+  max_angular_speed_deg_s = 5,
+)
+</code></pre>
 <pre><code class="hljs language-ron"><span class="ron-key">kind</span><span class="ron-punct">:</span> <span class="ron-type">Docking</span><span class="ron-punct">((</span>
-    <span class="ron-key">render_mesh</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-string">&quot;dep://base/gltf/dock_flush.glb#Scene0&quot;</span><span class="ron-punct">),</span>
+    <span class="ron-key">mesh</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-key">render_mesh</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-string">&quot;dep://base/gltf/dock_flush.glb#Scene0&quot;</span><span class="ron-punct">)),</span>
     <span class="ron-key">clamp_sound</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-string">&quot;dep://base/sounds/dock_clamp.wav&quot;</span><span class="ron-punct">),</span>
     <span class="ron-key">release_sound</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-string">&quot;dep://base/sounds/dock_release.wav&quot;</span><span class="ron-punct">),</span>
-    <span class="ron-key">capture_distance</span><span class="ron-punct">:</span> <span class="ron-literal">10.0</span><span class="ron-punct">,</span>
-    <span class="ron-key">capture_angle</span><span class="ron-punct">:</span> <span class="ron-literal">15.0</span><span class="ron-punct">,</span>
-    <span class="ron-key">maximum_relative_speed</span><span class="ron-punct">:</span> <span class="ron-literal">5.0</span><span class="ron-punct">,</span>
-    <span class="ron-key">maximum_relative_angular_speed</span><span class="ron-punct">:</span> <span class="ron-literal">5.0</span><span class="ron-punct">,</span>
 <span class="ron-punct">)),</span>
 </code></pre>
 <ul>
-<li><code>render_mesh</code>, <code>render_mesh_transform</code> (both optional) - the port mesh and a
+<li><code>mesh.render_mesh</code>, <code>mesh.render_mesh_transform</code> (both optional, in the presentation) - the port mesh and a
 visual-only transform for it. Omit the mesh and the port draws as a unit
 cuboid, and still docks.</li>
 <li><code>clamp_sound</code> (optional) - the clamp closing
@@ -1435,17 +1602,17 @@ silent clamp.</li>
 port of the hull that asked: <code>DOCK</code> again, or an AI release. A dock a
 destroyed port or a lost hull takes apart plays nothing. Omit for a silent
 release. Either sound set to an empty path fails lint.</li>
-<li><code>capture_distance</code> (meters) - the widest FACE GAP a dock is offered at,
+<li><code>capture_radius_m</code> (meters) - the widest FACE GAP a dock is offered at,
 measured between the two ports' retracted outer faces and not between their
 section origins. The shipped 10.0 is one build cell.</li>
-<li><code>capture_angle</code> (degrees) - how far the two ports' outward axes may be from
+<li><code>capture_angle_deg</code> (degrees) - how far the two ports' outward axes may be from
 directly opposed. Roll about the docking axis is NOT read: the ports are
 cylinders, so a twist is not a misalignment, and the dock simply holds
 whatever roll the two hulls met at.</li>
-<li><code>maximum_relative_speed</code> (meters per second) - the fastest the two HULLS may
+<li><code>max_speed_mps</code> (meters per second) - the fastest the two HULLS may
 be closing. It is relative, so two ships holding formation at 2 km/s are
 stationary to each other and may dock.</li>
-<li><code>maximum_relative_angular_speed</code> (radians per second) - the same ceiling for
+<li><code>max_angular_speed_deg_s</code> (degrees per second) - the same ceiling for
 their relative spin.</li>
 </ul>
 <p>A pair is graded on the STRICTER of its two ports' numbers, so a lax port
@@ -1475,29 +1642,35 @@ is the exception to the helm rule: a living one owns the pair's helm and
 refuses <code>HELM</code>, a dead one (derelict or neutralized) hands the helm to the docked player at capture, and
 a living station on the Enemy side, or one hostile to the ship, refuses the
 dock with a line on the HUD, unless the player owns it.</p>
-<!-- Grammar verified against crates/nova_ship/src/sections/docking_section/mod.rs (config and defaults) and port.rs (the envelope and its strictest-of-two grading). Values from assets/base/sections/base.content.ron docking_port_section. -->
+<!-- Grammar verified against crates/nova_ship/src/sections/docking_section/mod.rs (config and defaults) and port.rs (the envelope and its strictest-of-two grading). Values from assets/base/sections/base.nova docking_port_section. -->
 <h2 id="cargo-intake" tabindex="-1">Cargo intake</h2>
-<p><code>CargoIntakeSectionConfig</code> - a cargo intake: a hold mouth behind a door on the
+<p>A cargo intake: a cargo mouth behind a door on the
 section's local <code>-Z</code> face. The door opens for a nearby canister that fits the
-hold, the intake takes one, at any speed, into the ship's
+cargo, the intake takes one, at any speed, into the ship's
 <a href="../objects/#inventory">inventory</a>, and the Inventory pane's Jettison drops
-canisters out through it. Two ship: <code>cargo_intake_section</code>, a 3x2x1 box on
+canisters out through it. Two ship: <code>base/cargo_intake_section</code>, a 3x2x1 box on
 the top deck of the mining tug, the salvage hauler and the line warship, door
-up, and <code>wide_intake_section</code>, the same box with a 60 m door zone and a
-28 x 18 m opening that swaps for it at a shipyard.</p>
+up, and <code>base/wide_intake_section</code>, the same box with a 160 m pull at 10 m/s and
+a 28 x 18 m opening. The base intake pulls
+120 m at 8 m/s.</p>
+<pre><code class="hljs">kind = cargo_intake(
+  reach_m = 120,
+  pull_speed_mps = 8,
+  capture_gap_m = 1,
+  aperture_width_m = 22.2,
+  aperture_height_m = 15.3,
+  eject_speed_mps = 3,
+)
+</code></pre>
 <pre><code class="hljs language-ron"><span class="ron-key">kind</span><span class="ron-punct">:</span> <span class="ron-type">CargoIntake</span><span class="ron-punct">((</span>
     <span class="ron-key">render_mesh</span><span class="ron-punct">:</span> <span class="ron-string">&quot;dep://base/gltf/intake_accordion_3x2x1.glb#Scene0&quot;</span><span class="ron-punct">,</span>
     <span class="ron-key">canister_mesh</span><span class="ron-punct">:</span> <span class="ron-string">&quot;dep://base/gltf/cargo_canister_cuboid.glb#Scene0&quot;</span><span class="ron-punct">,</span>
     <span class="ron-key">door_sound</span><span class="ron-punct">:</span> <span class="ron-string">&quot;dep://base/sounds/bay_door.wav&quot;</span><span class="ron-punct">,</span>
     <span class="ron-key">eject_sound</span><span class="ron-punct">:</span> <span class="ron-string">&quot;dep://base/sounds/cargo_eject.wav&quot;</span><span class="ron-punct">,</span>
     <span class="ron-key">take_sound</span><span class="ron-punct">:</span> <span class="ron-string">&quot;dep://base/sounds/salvage_pickup.wav&quot;</span><span class="ron-punct">,</span>
-    <span class="ron-key">detection_range</span><span class="ron-punct">:</span> <span class="ron-literal">40.0</span><span class="ron-punct">,</span>
-    <span class="ron-key">capture_gap</span><span class="ron-punct">:</span> <span class="ron-literal">1.0</span><span class="ron-punct">,</span>
-    <span class="ron-key">aperture_width</span><span class="ron-punct">:</span> <span class="ron-literal">22.2</span><span class="ron-punct">,</span>
-    <span class="ron-key">aperture_height</span><span class="ron-punct">:</span> <span class="ron-literal">15.3</span><span class="ron-punct">,</span>
-    <span class="ron-key">eject_speed</span><span class="ron-punct">:</span> <span class="ron-literal">3.0</span><span class="ron-punct">,</span>
 <span class="ron-punct">)),</span>
 </code></pre>
+<p>The meshes and sounds are presentation fields; the rest are <code>.nova</code> arguments.</p>
 <ul>
 <li><code>render_mesh</code> - the intake's scene: its frame and the slat nodes its door
 track folds. <code>render_mesh_transform</code> (optional) moves the mesh only.</li>
@@ -1505,59 +1678,77 @@ track folds. <code>render_mesh_transform</code> (optional) moves the mesh only.<
 <li><code>door_sound</code> - the door servo, played when the door starts to open (quieter)
 and to close. Required.</li>
 <li><code>eject_sound</code> - played as a canister leaves the door. Required.</li>
-<li><code>take_sound</code> - played as a canister is taken into the hold. Required.</li>
-<li><code>detection_range</code> (meters) - a canister centre in front of the door face and
-within this distance of the face centre opens the door.</li>
-<li><code>capture_gap</code> (meters) - the depth, out from the face plane, of the intake's
+<li><code>take_sound</code> - played as a canister is taken into the cargo. Required.</li>
+<li><code>capture_gap_m</code> (meters) - the depth, out from the face plane, of the intake's
 trigger: a box a canister's collider must touch to be taken. Less than
-<code>detection_range</code>.</li>
-<li><code>aperture_width</code>, <code>aperture_height</code> (meters) - the trigger's width and
+<code>reach_m</code>.</li>
+<li><code>aperture_width_m</code>, <code>aperture_height_m</code> (meters) - the trigger's width and
 height, across the face along the section's local X and Y. At most the
 collider face.</li>
-<li><code>eject_speed</code> (meters per second) - how fast a dropped canister leaves the
+<li><code>eject_speed_mps</code> (meters per second) - how fast a dropped canister leaves the
 face, relative to the intake's own point velocity.</li>
+<li><code>reach_m</code> (meters) - the intake's reach. A canister centre in front of
+the face and within this distance of the face centre, with an item the cargo
+has room for, is pulled to the trigger and opens the door; the pull does not
+wait for the door. The HUD tags every canister in reach and draws a pickup
+line to it. More than <code>capture_gap_m</code>. Required.</li>
+<li><code>pull_speed_mps</code> (meters per second) - the top speed the pull draws a canister
+at toward the trigger centre, relative to the intake's own point velocity.
+The pull is a tractor beam: it changes that relative velocity by at most
+4 m/s each second, the same for every intake and every canister, slows the
+canister near the trigger, and drags off any other drift. A ship that pulls
+away faster leaves the canister behind, out of reach. A pulled canister
+passes through hulls and keeps its spin. Required.</li>
 </ul>
 <p>The trigger is measured from the <code>-Z</code> face of the section's <code>Cuboid</code>
 collider, so an intake must author one; it is a detached sensor, not a child
 of the ship body, so weapons and sight lines pass through it. A take moves
-every whole item that fits the hold's free mass, in item id order, and leaves
-the rest in the same canister with the same id; a hold with no room for any
-of its items takes nothing and keeps the door shut. A canister touching two
+every whole item that fits the cargo's free mass, in item id order, and leaves
+the rest in the same canister with the same id; an intake whose cargo has no room for any
+of its items takes nothing, pulls nothing and keeps the door shut. A canister touching two
 triggers goes to the first intake, and the next sees only what is left. A
 canister can hold several item types up to 1,000 kg total; hull plates weigh
 10 kg each, and lint refuses an item heavier than one canister. A canister has 20 HP;
 at zero it and its contents are lost. A wreck drop packs its stacks together
-into mixed canisters, filled in item id order up to 1,000 kg. A jettison fills
+into mixed canisters, filled in item id order up to 1,000 kg while that fits
+the ship's budget: three canisters over its life for its neutralize and
+destruction drops together, at least one a drop. A heavier drop makes exactly
+the budget's count, sharing its mass, each over 1,000 kg. A jettison fills
 canisters with whole items, topping up the last waiting one first, and queues
 them on the intake; the intake drops the front one once the door is fully open
 and no canister centre is within 12.5 m of the birth point. Waiting canisters
 are lost with the intake. The canister is born 1.5 m clear of the face,
 outside the trigger and moving away, so any intake takes it back only once it
-turns and closes on the trigger again. Author an
+turns and closes on the trigger again. No intake pulls a dropped canister, or
+opens its door for one, until its centre has been out of every intake's
+<code>reach_m</code>; a save keeps that. A
+canister in two intakes' pull goes to the nearer face centre. Author an
 <a href="#animation-tracks"><code>IntakeDoor</code> track</a> with a <code>Fold</code> motion to give the door
-its slats. Lint rejects an intake without a <code>Cuboid</code> collider, a range, gap or
-aperture that is not finite and positive, a <code>capture_gap</code> not less than
-<code>detection_range</code>, an aperture wider than the collider face, or no
-<code>IntakeDoor</code> track. A missing sound field fails the parse. Offer no link point
+its slats. Lint rejects an intake without a <code>Cuboid</code> collider, a
+<code>reach_m</code>, gap, aperture or speed that is not finite and positive, a
+<code>capture_gap_m</code> not less than <code>reach_m</code>, an aperture wider than the collider
+face, or no <code>IntakeDoor</code> track. A missing sound, <code>reach_m</code> or <code>pull_speed_mps</code>
+field, or an unknown field such as the removed <code>detection_range</code>, fails the
+parse. Offer no link point
 on the <code>-Z</code> face: that face is the door.</p>
-<!-- Grammar verified against crates/nova_ship/src/sections/cargo_intake_section.rs (config, trigger, run_cargo_intakes) and crates/nova_scenario/src/lint/ship.rs check_cargo_intake_config. Values from assets/base/sections/base.content.ron cargo_intake_section. -->
+<!-- Grammar verified against crates/nova_ship/src/sections/cargo_intake_section.rs (config, trigger, run_cargo_intakes, in_pull_reach, pull_canisters_to_intakes) and crates/nova_scenario/src/lint/ship.rs check_cargo_intake_config. Values from assets/base/sections/base.nova cargo_intake_section. -->
 <h2 id="mining" tabindex="-1">Mining</h2>
-<p><code>MiningSectionConfig</code> - a mining emitter: a beam out of the section's local
+<p>A mining emitter: a beam out of the section's local
 <code>-Z</code> face that cuts ore from the nearest asteroid it meets within reach, without a travel lock. Two ship:
-<code>mining_beam_section</code>, a 1x1x1 emitter at the tip of the mining tug's bow
-boom, and <code>long_mining_beam_section</code>, the same emitter reaching 160 m every
-0.8 s that swaps for it at a shipyard.</p>
+<code>base/mining_beam_section</code>, a 1x1x1 emitter at the tip of the mining tug's bow
+boom, and <code>base/long_mining_beam_section</code>, the same emitter reaching 160 m every
+0.8 s.</p>
+<pre><code class="hljs">kind = mining(range_m = 100, pulse_interval = 1s, carve_radius_cells = 1.5)
+</code></pre>
 <pre><code class="hljs language-ron"><span class="ron-key">kind</span><span class="ron-punct">:</span> <span class="ron-type">Mining</span><span class="ron-punct">((</span>
     <span class="ron-key">render_mesh</span><span class="ron-punct">:</span> <span class="ron-string">&quot;dep://base/gltf/mining_beam_compact.glb#Scene0&quot;</span><span class="ron-punct">,</span>
-    <span class="ron-key">pulse_sound</span><span class="ron-punct">:</span> <span class="ron-string">&quot;self://sounds/mining_pulse.wav&quot;</span><span class="ron-punct">,</span>
-    <span class="ron-key">refusal_sound</span><span class="ron-punct">:</span> <span class="ron-string">&quot;self://sounds/radar_deny.wav&quot;</span><span class="ron-punct">,</span>
-    <span class="ron-key">door_open_sound</span><span class="ron-punct">:</span> <span class="ron-string">&quot;self://sounds/mining_door_open.wav&quot;</span><span class="ron-punct">,</span>
-    <span class="ron-key">door_close_sound</span><span class="ron-punct">:</span> <span class="ron-string">&quot;self://sounds/mining_door_close.wav&quot;</span><span class="ron-punct">,</span>
-    <span class="ron-key">reach</span><span class="ron-punct">:</span> <span class="ron-literal">100.0</span><span class="ron-punct">,</span>
-    <span class="ron-key">pulse_interval_seconds</span><span class="ron-punct">:</span> <span class="ron-literal">1.0</span><span class="ron-punct">,</span>
-    <span class="ron-key">carve_radius_cells</span><span class="ron-punct">:</span> <span class="ron-literal">1.5</span><span class="ron-punct">,</span>
+    <span class="ron-key">pulse_sound</span><span class="ron-punct">:</span> <span class="ron-string">&quot;dep://base/sounds/mining_pulse.wav&quot;</span><span class="ron-punct">,</span>
+    <span class="ron-key">refusal_sound</span><span class="ron-punct">:</span> <span class="ron-string">&quot;dep://base/sounds/radar_deny.wav&quot;</span><span class="ron-punct">,</span>
+    <span class="ron-key">door_open_sound</span><span class="ron-punct">:</span> <span class="ron-string">&quot;dep://base/sounds/mining_door_open.wav&quot;</span><span class="ron-punct">,</span>
+    <span class="ron-key">door_close_sound</span><span class="ron-punct">:</span> <span class="ron-string">&quot;dep://base/sounds/mining_door_close.wav&quot;</span><span class="ron-punct">,</span>
 <span class="ron-punct">)),</span>
 </code></pre>
+<p>The mesh and sounds are presentation fields; the rest are <code>.nova</code> arguments.</p>
 <ul>
 <li><code>render_mesh</code> - the emitter's scene: its casing, the doors its <code>StowDoors</code>
 track slides and the tip its <code>StowLift</code> track retracts.
@@ -1569,9 +1760,9 @@ held key plays it once a pulse. Base content ships <code>radar_deny.wav</code>.<
 <li><code>door_open_sound</code> and <code>door_close_sound</code> - played at the section when its
 doors start to part and start to shut. Base content ships
 <code>mining_door_open.wav</code> and <code>mining_door_close.wav</code>.</li>
-<li><code>reach</code> (meters) - the rock must be within this distance of the emitter face,
+<li><code>range_m</code> (meters) - the rock must be within this distance of the emitter face,
 and the beam must meet it within this distance.</li>
-<li><code>pulse_interval_seconds</code> - game seconds between the pulses of one deployed
+<li><code>pulse_interval</code> - a duration: the game time between the pulses of one deployed
 emitter. The first pulse comes at once.</li>
 <li><code>carve_radius_cells</code> - the radius of the sphere one pulse cuts, in cells of
 the rock's own field.</li>
@@ -1582,7 +1773,7 @@ or two mining sections that share a button.
 Hold that key and only that emitter opens its doors, then extends its tip.
 Release it and the tip goes in before the doors shut. Only a
 fully deployed emitter pulses, and each one pulses on its own clock. A pulse
-needs a travel-locked asteroid of a kind that yields ore, within <code>reach</code>, and a
+needs a travel-locked asteroid of a kind that yields ore, within <code>range_m</code>, and a
 straight line out of the face that meets it. A pulse that fails any check
 changes nothing, is logged and plays <code>refusal_sound</code>. A pulse pays one ore per cell corner it empties,
 once the rock is redrawn, so material already shot away pays nothing. The ore
@@ -1598,31 +1789,24 @@ so an emitter must author one. Author a
 stowed. Lint rejects an emitter without a <code>Cuboid</code> collider, a stat that is not
 finite and positive, or a missing track. A missing sound field fails the
 parse. Offer no link point on the <code>-Z</code> face: that face is the emitter.</p>
-<!-- Grammar verified against crates/nova_ship/src/sections/mining_section.rs (config, validate, drive_mining_emitters), crates/nova_scenario/src/mining.rs (pulse_mining_beams, aim_beam, carve) and crates/nova_scenario/src/lint/ship.rs check_mining_config. Values from assets/base/sections/base.content.ron mining_beam_section. -->
+<!-- Grammar verified against crates/nova_ship/src/sections/mining_section.rs (config, validate, drive_mining_emitters), crates/nova_scenario/src/mining.rs (pulse_mining_beams, aim_beam, carve) and crates/nova_scenario/src/lint/ship.rs check_mining_config. Values from assets/base/sections/base.nova mining_beam_section. -->
 <h2 id="a-section-in-a-mod" tabindex="-1">A section in a mod</h2>
-<p>The example mod (<code>assets/mods/example/example.content.ron</code>) overlays the base
-<code>reinforced_hull_section</code> - same id, so it REPLACES the base part everywhere
-(editor palette, ships) with more health and a renamed label:</p>
-<pre><code class="hljs language-ron"><span class="ron-type">Section</span><span class="ron-punct">((</span>
-    <span class="ron-key">base</span><span class="ron-punct">:</span> <span class="ron-punct">(</span>
-        <span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;reinforced_hull_section&quot;</span><span class="ron-punct">,</span>
-        <span class="ron-key">name</span><span class="ron-punct">:</span> <span class="ron-string">&quot;Reinforced Hull Section (Example Mod)&quot;</span><span class="ron-punct">,</span>
-        <span class="ron-key">description</span><span class="ron-punct">:</span> <span class="ron-string">&quot;Base hull, up-armored by the example mod to show section overlay by id.&quot;</span><span class="ron-punct">,</span>
-        <span class="ron-key">health</span><span class="ron-punct">:</span> <span class="ron-literal">400.0</span><span class="ron-punct">,</span>
-        <span class="ron-key">advancement</span><span class="ron-punct">:</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span>
-        <span class="ron-key">draw_weight</span><span class="ron-punct">:</span> <span class="ron-literal">1.0</span><span class="ron-punct">,</span>
-        <span class="ron-key">build</span><span class="ron-punct">:</span> <span class="ron-punct">(</span>
-            <span class="ron-key">credits</span><span class="ron-punct">:</span> <span class="ron-literal">160</span><span class="ron-punct">,</span>
-            <span class="ron-key">parts</span><span class="ron-punct">:</span> <span class="ron-punct">{</span><span class="ron-string">&quot;SectionPanel&quot;</span><span class="ron-punct">:</span> <span class="ron-literal">6</span><span class="ron-punct">,</span> <span class="ron-string">&quot;FrameSpar&quot;</span><span class="ron-punct">:</span> <span class="ron-literal">2</span><span class="ron-punct">},</span>
-            <span class="ron-key">strip_yield</span><span class="ron-punct">:</span> <span class="ron-literal">0.5</span><span class="ron-punct">,</span>
-        <span class="ron-punct">),</span>
-    <span class="ron-punct">),</span>
-    <span class="ron-key">kind</span><span class="ron-punct">:</span> <span class="ron-type">Hull</span><span class="ron-punct">((</span>
-        <span class="ron-key">render_mesh</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-string">&quot;dep://base/gltf/hull-01.glb#Scene0&quot;</span><span class="ron-punct">),</span>
-    <span class="ron-punct">)),</span>
-<span class="ron-punct">)),</span>
+<p>The example mod (<code>assets/mods/example/example.nova</code>) overlays the base
+<code>base/reinforced_hull_section</code> - same id, so it REPLACES the base part everywhere
+(editor palette, ships) with more integrity and a renamed label:</p>
+<pre><code class="hljs">section base/reinforced_hull_section {
+  name = &quot;Reinforced Hull Section (Example Mod)&quot;
+  description = &quot;Base hull, up-armored by the example mod to show section overlay by id.&quot;
+  integrity = 400
+  density = 1
+  collider = cuboid(1, 1, 1)
+  link_points = all_six_faces()
+  kind = hull()
+}
 </code></pre>
-<p>To build a section without writing RON, open your mod in the <strong>Sandbox</strong> and
+<p>Its presentation in <code>example.content.ron</code> comes with it, because a <code>.nova</code>
+section with no presentation fails lint and load.</p>
+<p>To build a section without writing <code>.nova</code>, open your mod in the <strong>Sandbox</strong> and
 press <strong>+</strong> in the Assets tab and pick <strong>Sections</strong>. Start from a loaded prototype or a
 plain hull: a new kind is code, so the bench copies one and edits it. The Viewport
 shows the section alone, the Hierarchy lists its collider, mesh and sockets, and
@@ -1635,7 +1819,7 @@ Package and Save. The section is in the parts gallery's Mod category at once,
 saved or not. A rename updates the ships that use it; a delete is refused while one does.</p>
 <p>Reuse a base id to REBALANCE or re-skin that part; give a NEW id to ADD a part
 alongside the base catalog. Either way, a ship references the section by id via
-<code>source: Prototype(id: &quot;&lt;id&gt;&quot;)</code> in its <code>sections</code> list. To ship the section, package
+<code>section = &lt;id&gt;</code> in its <code>sections</code> list. To ship the section, package
 the file as a mod - <a href="../publish-a-mod/">Publish a mod</a> is the release flow.</p>
 <p>Base ships a whole catalog of GENERIC prototypes - hull cells, drives, mounts,
 bays - and every base hull is built out of them rather than out of parts cut for
@@ -1644,14 +1828,15 @@ carry any mesh paths: build one as a compact list of
 <code>(id, position, rotation, source: Prototype(id: &quot;&lt;base-part-id&gt;&quot;))</code> entries, and each
 prototype resolves the base's meshes and sounds for you. A mod that brings
 MODELLED craft brings their part prototypes with it, the way The Ledger does. Vary a ship by grade
-with a per-spawn <code>health</code> <a href="../ships/">patch</a> on the parts you want
-weaker - a scavenger flies the same <code>pdc_kinetic_turret_section</code> at 60 mount
-health - rather than re-authoring the parts. <code>SectionSource</code> is <code>Inline</code>
+with a per-spawn <code>integrity</code> <a href="../ships/">patch</a> on the parts you want
+weaker - a scavenger flies the same <code>base/pdc_kinetic_turret_section</code> at 60 mount
+integrity - rather than re-authoring the parts. <code>SectionSource</code> is <code>Inline</code>
 (the full config, for a one-off part) or <code>Prototype</code> (a catalog reference, the
 compact reusable form). Every prototype id base ships - with its kind, so you
 can tell structure from a gun - is tabled in the
 <a href="../base-content/">base content catalog</a>.</p>
 <div id="wiki-seealso"></div></article></div></main><footer class="site-footer">
     <span>Nova Protocol - a 3D space shooter built with Bevy.</span>
+    <a href="/nova-protocol/support/">Support</a>
 </footer>
 </body></html>

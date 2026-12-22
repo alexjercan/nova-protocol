@@ -8,40 +8,73 @@
         <a href="/nova-protocol/play/" class="is-cta">Play</a>
     </nav>
 </header>
-<main><div class="wiki"><aside class="wiki__nav" id="wiki-nav" aria-label="Create navigation"></aside><article class="wiki__body prose" data-doc-section="create"><p class="wiki__crumb"><a href="/nova-protocol/create/">Create</a> / <a href="/nova-protocol/create/mod-files/">Mod files</a> / Ships for mods</p><h1>Ships for mods</h1><div class="wiki__tags" id="wiki-tags"></div><nav class="wiki-toc" aria-label="Contents"><p class="wiki-toc__title">Contents</p><ol><li><a href="#why-a-ship-is-content">Why a ship is content</a><ol></ol></li><li><a href="#the-ship-item">The Ship item</a><ol><li><a href="#the-design">The design</a></li></ol></li><li><a href="#spawning-one">Spawning one</a><ol></ol></li><li><a href="#changing-one-design-for-one-spawn">Changing one design for one spawn</a><ol></ol></li><li><a href="#one-off-designs">One-off designs</a><ol></ol></li><li><a href="#overlay-and-lint">Overlay and lint</a><ol></ol></li><li><a href="#base-ships">Base ships</a><ol></ol></li></ol></nav><p>A <code>Ship</code> is a whole DESIGN, authored once and spawned by id. It owns the
-section layout, whether the hull is clad, how far it must be dismantled before
-it collapses, and the voice it speaks to its pilot with. A
+<main><div class="wiki"><aside class="wiki__nav" id="wiki-nav" aria-label="Create navigation"></aside><article class="wiki__body prose" data-doc-section="create"><p class="wiki__crumb"><a href="/nova-protocol/create/">Create</a> / <a href="/nova-protocol/create/mod-files/">Mod files</a> / Ships for mods</p><h1>Ships for mods</h1><div class="wiki__tags" id="wiki-tags"></div><nav class="wiki-toc" aria-label="Contents"><p class="wiki-toc__title">Contents</p><ol><li><a href="#why-a-ship-is-content">Why a ship is content</a><ol></ol></li><li><a href="#the-ship-declaration">The ship declaration</a><ol><li><a href="#the-presentation">The presentation</a></li></ol></li><li><a href="#spawning-one">Spawning one</a><ol></ol></li><li><a href="#changing-one-design-for-one-spawn">Changing one design for one spawn</a><ol></ol></li><li><a href="#one-off-designs">One-off designs</a><ol></ol></li><li><a href="#overlay-and-lint">Overlay and lint</a><ol></ol></li><li><a href="#base-ships">Base ships</a><ol></ol></li></ol></nav><p>A <code>ship</code> is a whole DESIGN, declared once in <code>.nova</code> and spawned by id. It
+owns the section layout. A RON <code>ShipPresentation</code> of the same id gives the
+voice it speaks to its pilot with. Every ship collapses at the engine default: at or below 10% of the
+integrity it was built with, what is left comes apart and the ship is destroyed.
+A scenario that needs another break point reacts to <code>on OnDamage</code> with
+<code>hp_fraction</code>. A
 <a href="../objects/#spaceship">Spaceship</a> spawn names it and adds everything that
 differs per spawn: where it sits, who flies it, which side it is on, what it is
 permitted to do.</p>
 <p>Ships are content like sections, scenarios and styles. Create a new id to add a
 design, or reuse a base id to rebuild every scenario's corvette at once.</p>
-<p>This page is the field-by-field ship reference. For general RON spelling rules
-such as double parentheses, <code>Some(...)</code>, and asset schemes, see
-<a href="../reference/#how-ron-content-is-written">RON spelling rules</a>.</p>
+<p>This page is the field-by-field ship reference. For the presentation's RON
+spelling, such as <code>Some(...)</code> and asset schemes, see
+<a href="../reference/#ron-spelling">RON spelling rules</a>.</p>
 <h2 id="why-a-ship-is-content" tabindex="-1">Why a ship is content</h2>
 <p>A full loadout runs to hundreds of lines. Inlining one in every scenario that
 spawns it means editing a corvette in eleven places and getting eleven slightly
 different corvettes. A ship id is the fix: one definition, one edit, and a mod
 can replace it for every scenario that names it.</p>
-<h2 id="the-ship-item" tabindex="-1">The Ship item</h2>
-<pre><code class="hljs language-ron"><span class="ron-punct">[</span>
-    <span class="ron-type">Ship</span><span class="ron-punct">((</span>
-        <span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;my_corvette&quot;</span><span class="ron-punct">,</span>
-        <span class="ron-key">name</span><span class="ron-punct">:</span> <span class="ron-string">&quot;My Corvette&quot;</span><span class="ron-punct">,</span>
-        <span class="ron-key">design</span><span class="ron-punct">:</span> <span class="ron-punct">(</span>
-            <span class="ron-key">sections</span><span class="ron-punct">:</span> <span class="ron-punct">[</span>
-                <span class="ron-punct">(</span>
-                    <span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;fuselage&quot;</span><span class="ron-punct">,</span>
-                    <span class="ron-key">position</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">),</span>
-                    <span class="ron-key">rotation</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">1.0</span><span class="ron-punct">),</span>
-                    <span class="ron-key">source</span><span class="ron-punct">:</span> <span class="ron-type">Prototype</span><span class="ron-punct">(</span><span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;basic_controller_section&quot;</span><span class="ron-punct">),</span>
-                <span class="ron-punct">),</span>
-                <span class="ron-comment">// ... hull, thruster, and weapon sections ...</span>
-            <span class="ron-punct">],</span>
-        <span class="ron-punct">),</span>
-    <span class="ron-punct">)),</span>
-<span class="ron-punct">]</span>
+<h2 id="the-ship-declaration" tabindex="-1">The ship declaration</h2>
+<pre><code class="hljs">ship my_mod/corvette {
+  name = &quot;My Corvette&quot;
+  sections = [
+    { id = &quot;fuselage&quot;, section = base/basic_controller_section, pos = (0, 0, 0) },
+    { id = &quot;aft&quot;, section = base/light_hull_section, pos = (0, 0, 1) },
+    { id = &quot;drive&quot;, section = base/basic_thruster_section, pos = (0, 0, 2), rot = (0, 180, 0) },
+  ]
+}
+</code></pre>
+<div class="table-scroll">
+<table>
+<thead>
+<tr>
+<th>field</th>
+<th>type</th>
+<th>meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>id</td>
+<td><code>&lt;namespace&gt;/&lt;name&gt;</code></td>
+<td>what a spawn names this design by. A mod reusing a base id REPLACES that design everywhere</td>
+</tr>
+<tr>
+<td><code>name</code></td>
+<td>string</td>
+<td>the name a picker shows. Not used at spawn - a spawned ship is named by the scenario object that placed it</td>
+</tr>
+<tr>
+<td><code>sections</code></td>
+<td>list</td>
+<td>the hull/thruster/gun/controller layout: one entry per section, each with a ship-local <code>id</code>, a <code>section</code> id, a <code>pos</code> in BUILD CELLS (one cell is 10 m) and an optional <code>rot</code> in degrees, both relative to the ship root</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Both fields are required. A ship names no style: the spawn, start role or
+faction profile names the <a href="../styles/">style</a> it wears.</p>
+<h3 id="the-presentation" tabindex="-1">The presentation</h3>
+<p>A <code>.nova</code> <code>ship</code> or <code>station</code> takes its voice from a RON <code>ShipPresentation</code>
+with the same id:</p>
+<pre><code class="hljs language-ron"><span class="ron-type">ShipPresentation</span><span class="ron-punct">((</span>
+    <span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;my_mod/corvette&quot;</span><span class="ron-punct">,</span>
+    <span class="ron-key">warn_hull_fraction</span><span class="ron-punct">:</span> <span class="ron-literal">0.3</span><span class="ron-punct">,</span>
+    <span class="ron-key">collapse_sound</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-string">&quot;dep://base/sounds/destroy_ship.wav&quot;</span><span class="ron-punct">),</span>
+<span class="ron-punct">)),</span>
 </code></pre>
 <div class="table-scroll">
 <table>
@@ -58,106 +91,19 @@ can replace it for every scenario that names it.</p>
 <td><code>id</code></td>
 <td>string</td>
 <td>required</td>
-<td>what a spawn names this design by. A mod reusing a base id REPLACES that design everywhere</td>
+<td>the <code>.nova</code> ship or station it dresses</td>
 </tr>
 <tr>
-<td><code>name</code></td>
-<td>string</td>
+<td><code>warn_hull_fraction</code></td>
+<td>number</td>
 <td>required</td>
-<td>the name a picker shows. Not used at spawn - a spawned ship is named by the scenario object that placed it</td>
-</tr>
-<tr>
-<td><code>design</code></td>
-<td>design</td>
-<td>required</td>
-<td>the design itself (below)</td>
-</tr>
-</tbody>
-</table>
-</div>
-<h3 id="the-design" tabindex="-1">The design</h3>
-<div class="table-scroll">
-<table>
-<thead>
-<tr>
-<th>field</th>
-<th>type</th>
-<th>default</th>
-<th>meaning</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>sections</code></td>
-<td>list</td>
-<td><code>[]</code></td>
-<td>the hull/thruster/gun/controller layout: one entry per section, each with a ship-local <code>id</code>, a <code>position</code> in BUILD CELLS (one cell is 10 m) and a <code>rotation</code>, both relative to the ship root, and a <code>source</code> (<code>Prototype(id: &quot;&lt;section id&gt;&quot;)</code>, with an optional <code>patch</code> over it, or <code>Inline((..))</code>)</td>
-</tr>
-<tr>
-<td><code>integrity</code></td>
-<td>integrity</td>
-<td>all default</td>
-<td>when the design comes apart (below)</td>
-</tr>
-<tr>
-<td><code>presentation</code></td>
-<td>presentation</td>
-<td>all default</td>
-<td>what it looks like and sounds like (below)</td>
-</tr>
-</tbody>
-</table>
-</div>
-<p><code>integrity</code> fields:</p>
-<div class="table-scroll">
-<table>
-<thead>
-<tr>
-<th>field</th>
-<th>type</th>
-<th>default</th>
-<th>meaning</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>collapse_threshold</code></td>
-<td><code>Option</code> number</td>
-<td><code>None</code></td>
-<td>structural collapse: the fraction of the health the ship was BUILT with below which whatever is left comes apart and the ship is destroyed. Strict RON <code>Some(0.1)</code>; omitted = the engine default <code>0.05</code>. Lower = the ship must be dismantled further (a capital), <code>Some(0.0)</code> = strip every last section. Clamped to <code>0..=1</code></td>
-</tr>
-</tbody>
-</table>
-</div>
-<p><code>presentation</code> fields:</p>
-<div class="table-scroll">
-<table>
-<thead>
-<tr>
-<th>field</th>
-<th>type</th>
-<th>default</th>
-<th>meaning</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>skin</code></td>
-<td>bool</td>
-<td><code>false</code></td>
-<td>clad the ship: the game DERIVES an outer skin from the sections at spawn - destructible plates, nothing authored, no id to reference (see <a href="../base-content/#cladding-not-a-prototype">Cladding</a>). For hulls built out of the unit-cell sections; modelled parts are their own sizes and do not stand on that lattice</td>
-</tr>
-<tr>
-<td><code>style</code></td>
-<td><code>Option</code> string</td>
-<td><code>None</code></td>
-<td>the LOOK the cladding wears, by <a href="../styles/">style</a> id: plate materials plus the destructible decoration placed on them. Strict RON <code>Some(&quot;raider&quot;)</code>; omitted = built-in plate colours and no decoration. An id no loaded style authors fails at lint and stops the game at spawn</td>
+<td>the hull fraction the critical alarm fires at, once, on the way down. <code>0.0</code> never warns</td>
 </tr>
 <tr>
 <td><code>collapse_sound</code></td>
 <td><code>Option</code> asset ref</td>
 <td><code>None</code></td>
-<td>the sound the design makes when it COLLAPSES - the moment it stops being a ship and becomes wreckage, which is ONE event however many frames the sections then take to peel away. Strict RON <code>Some(&quot;dep://base/sounds/destroy_ship.wav&quot;)</code>. Authored on the design because a spine going is not a section failing loudly; omitted, the ship comes apart to the sound of its own sections</td>
+<td>the sound the design makes when it COLLAPSES - the moment it stops being a ship and becomes wreckage, which is ONE event however many frames the sections then take to peel away. Omitted, the ship comes apart to the sound of its own sections</td>
 </tr>
 <tr>
 <td>the cockpit voice</td>
@@ -165,65 +111,55 @@ can replace it for every scenario that names it.</p>
 <td><code>None</code></td>
 <td><code>lock_on_sound</code>, <code>lock_off_sound</code>, <code>radar_deny_sound</code>, <code>radar_retarget_sound</code>, <code>safety_on_sound</code>, <code>warn_lock_sound</code>, <code>ammo_dry_sound</code>, <code>warn_hull_sound</code>, <code>kill_confirm_sound</code>, <code>torpedo_closing_sound</code>, <code>rcs_loop_sound</code> - the feedback the hull gives its pilot (<code>kill_confirm_sound</code> plays once per hull the player's torpedo blast defeated; <code>torpedo_closing_sound</code> ticks faster as the player's torpedo nears the locked hull, from 8 s out). Authored-or-silent: a sound nobody names plays nothing</td>
 </tr>
-<tr>
-<td><code>warn_hull_fraction</code></td>
-<td>number</td>
-<td><code>0.3</code></td>
-<td>the hull fraction the critical alarm fires at, once, on the way down. <code>0.0</code> never warns</td>
-</tr>
 </tbody>
 </table>
 </div>
 <p>The voice is the DESIGN's, not its flight computer's: a hull that loses every
 controller section still knows how to warn about its own structure.</p>
-<p>Section entries are the same records a design carried when it was inlined - see
-<a href="../base-content/#section-prototypes">section prototypes</a> for the ids the base
-game ships.</p>
+<p>The presentation resolves in dependency order like a
+<a href="../sections/#nova-sections">section presentation</a>. An id that is both a
+<code>.nova</code> ship and a <code>.nova</code> station takes one presentation for both. These
+faults refuse the mod at lint and at load:
+<code>missing_ship_presentation</code>, <code>orphan_ship_presentation</code>,
+<code>duplicate_ship_presentation</code>, <code>foreign_ship_presentation</code> and
+<code>ship_presentation_collision</code>.</p>
+<p>See <a href="../base-content/#section-prototypes">section prototypes</a> for the
+section ids the base game ships.</p>
 <h2 id="spawning-one" tabindex="-1">Spawning one</h2>
-<pre><code class="hljs language-ron"><span class="ron-type">SpawnScenarioObject</span><span class="ron-punct">((</span>
-    <span class="ron-key">base</span><span class="ron-punct">:</span> <span class="ron-punct">(</span>
-        <span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;raider_1&quot;</span><span class="ron-punct">,</span>
-        <span class="ron-key">name</span><span class="ron-punct">:</span> <span class="ron-string">&quot;Raider&quot;</span><span class="ron-punct">,</span>
-        <span class="ron-key">position</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">-3000.0</span><span class="ron-punct">),</span>
-        <span class="ron-key">rotation</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">1.0</span><span class="ron-punct">),</span>
-    <span class="ron-punct">),</span>
-    <span class="ron-key">kind</span><span class="ron-punct">:</span> <span class="ron-type">Spaceship</span><span class="ron-punct">((</span>
-        <span class="ron-key">controller</span><span class="ron-punct">:</span> <span class="ron-type">AI</span><span class="ron-punct">((</span><span class="ron-key">engage_delay</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-literal">8.0</span><span class="ron-punct">))),</span>
-        <span class="ron-key">design</span><span class="ron-punct">:</span> <span class="ron-type">Prototype</span><span class="ron-punct">(</span><span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;my_corvette&quot;</span><span class="ron-punct">),</span>
-        <span class="ron-key">inventory</span><span class="ron-punct">:</span> <span class="ron-punct">{},</span>
-        <span class="ron-key">lootable</span><span class="ron-punct">:</span> <span class="ron-literal">false</span><span class="ron-punct">,</span>
-        <span class="ron-key">credits</span><span class="ron-punct">:</span> <span class="ron-literal">2000</span><span class="ron-punct">,</span>
-    <span class="ron-punct">)),</span>
-<span class="ron-punct">)),</span>
+<p>A scenario handler spawns a ship by id and names its style:</p>
+<pre><code class="hljs">spawn_scenario_object(
+  base = { id = &quot;raider_1&quot;, name = &quot;Raider&quot;, position = (0, 0, -30000), rotation = (0, 0, 0, 1) },
+  kind = spaceship(
+    design = prototype(id = &quot;my_mod/corvette&quot;),
+    look = { style = &quot;base/armoured&quot; },
+    controller = ai(engage_delay = 8),
+    initial_velocity = (0, 0, 0),
+    inventory = {},
+    lootable = false,
+    credits = 2000,
+  ),
+)
 </code></pre>
 <h2 id="changing-one-design-for-one-spawn" tabindex="-1">Changing one design for one spawn</h2>
 <p>A scenario that wants a harder flight computer or a fixed magazine does NOT need
 its own ship. <code>section_patches</code> on the spawn aims the same typed deltas a
 section reference carries at a section of the resolved design, and they are
 applied after the design's own, so the spawn wins:</p>
-<pre><code class="hljs language-ron"><span class="ron-key">kind</span><span class="ron-punct">:</span> <span class="ron-type">Spaceship</span><span class="ron-punct">((</span>
-    <span class="ron-key">controller</span><span class="ron-punct">:</span> <span class="ron-type">AI</span><span class="ron-punct">(()),</span>
-    <span class="ron-key">design</span><span class="ron-punct">:</span> <span class="ron-type">Prototype</span><span class="ron-punct">(</span>
-        <span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;my_corvette&quot;</span><span class="ron-punct">,</span>
-        <span class="ron-key">section_patches</span><span class="ron-punct">:</span> <span class="ron-punct">{</span>
-            <span class="ron-string">&quot;fuselage&quot;</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-key">config</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-key">health</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-literal">500.0</span><span class="ron-punct">))),</span>
-            <span class="ron-string">&quot;turret_port&quot;</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-key">config</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-key">kind</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-type">Turret</span><span class="ron-punct">((</span>
-                <span class="ron-key">ammunition</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-type">Limited</span><span class="ron-punct">(</span><span class="ron-literal">900</span><span class="ron-punct">)),</span>
-                <span class="ron-key">reload</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-type">Disabled</span><span class="ron-punct">),</span>
-            <span class="ron-punct">))))),</span>
-        <span class="ron-punct">},</span>
-    <span class="ron-punct">),</span>
-    <span class="ron-key">inventory</span><span class="ron-punct">:</span> <span class="ron-punct">{},</span>
-    <span class="ron-key">lootable</span><span class="ron-punct">:</span> <span class="ron-literal">false</span><span class="ron-punct">,</span>
-    <span class="ron-key">credits</span><span class="ron-punct">:</span> <span class="ron-literal">2000</span><span class="ron-punct">,</span>
-<span class="ron-punct">)),</span>
+<pre><code class="hljs">design = prototype(
+  id = &quot;base/interceptor&quot;,
+  section_patches = {
+    bridge = { config = { integrity = 500 } },
+    pdc_port = { config = { kind = turret(ammunition = limited(900)) } },
+  },
+),
+look = { style = &quot;base/armoured&quot; },
 </code></pre>
 <p>A <code>section_patches</code> key the design does not carry does nothing at runtime, so
 the content lint reports it as an error, and so does a patch that argues with
 the section's kind. The full patch surface is in
 <a href="../objects/#the-sections-list">the sections list</a>.</p>
 <p>Reach for a second ship id instead when the difference is what the design IS -
-the base game ships <code>light_freighter</code> and <code>freighter_derelict</code> as separate
+the base game ships <code>base/light_freighter</code> and <code>base/freighter_derelict</code> as separate
 hulls because a missing drive, transom and wing are a different ship to fly,
 not a tweak. The Ledger does the same with its two hauler loads, <code>cargob</code>
 and <code>cargob_lance</code>: which torpedo TYPE the pods carry decides whether a
@@ -231,33 +167,38 @@ defender's point defense can answer the salvo at all, and that is the ship, not
 a tweak to it.</p>
 <h2 id="one-off-designs" tabindex="-1">One-off designs</h2>
 <p>A design nothing else will ever spawn can stay on the spawn:</p>
-<pre><code class="hljs language-ron"><span class="ron-key">kind</span><span class="ron-punct">:</span> <span class="ron-type">Spaceship</span><span class="ron-punct">((</span>
-    <span class="ron-key">controller</span><span class="ron-punct">:</span> <span class="ron-type">None</span><span class="ron-punct">,</span>
-    <span class="ron-key">design</span><span class="ron-punct">:</span> <span class="ron-type">Inline</span><span class="ron-punct">((</span>
-        <span class="ron-key">sections</span><span class="ron-punct">:</span> <span class="ron-punct">[</span>
-            <span class="ron-punct">(</span>
-                <span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;bay&quot;</span><span class="ron-punct">,</span>
-                <span class="ron-key">position</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">),</span>
-                <span class="ron-key">rotation</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">1.0</span><span class="ron-punct">),</span>
-                <span class="ron-key">source</span><span class="ron-punct">:</span> <span class="ron-type">Prototype</span><span class="ron-punct">(</span><span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;torpedo_section&quot;</span><span class="ron-punct">),</span>
-            <span class="ron-punct">),</span>
-        <span class="ron-punct">],</span>
-    <span class="ron-punct">)),</span>
-    <span class="ron-key">inventory</span><span class="ron-punct">:</span> <span class="ron-punct">{},</span>
-    <span class="ron-key">lootable</span><span class="ron-punct">:</span> <span class="ron-literal">false</span><span class="ron-punct">,</span>
-    <span class="ron-key">credits</span><span class="ron-punct">:</span> <span class="ron-literal">2000</span><span class="ron-punct">,</span>
-<span class="ron-punct">)),</span>
+<pre><code class="hljs">kind = spaceship(
+  design = inline(
+    sections = [
+      {
+        id = &quot;bay&quot;,
+        position = (0, 0, 0),
+        rotation = (0, 0, 0, 1),
+        source = prototype(id = &quot;base/torpedo_section&quot;),
+      },
+    ],
+    voice = { warn_hull_fraction = 0.0 },
+  ),
+  controller = none,
+  initial_velocity = (0, 0, 0),
+  inventory = {},
+  lootable = false,
+  credits = 2000,
+)
 </code></pre>
-<p><code>Inline((..))</code> takes the same fields as a ship's <code>design</code>. Use it for a
-scripted battery that is a single tube or a derelict that is five plates;
-anything a second scenario would spawn belongs in the catalog. It takes no
-<code>section_patches</code>: it is already this spawn's own.</p>
+<p><code>inline(..)</code> holds the section list and requires a <code>voice</code> with a
+<code>warn_hull_fraction</code>. <code>0.0</code> disables the hull alarm. Omitted sound fields
+are silent. The optional <code>look</code> belongs on <code>spaceship(..)</code>, next to <code>design</code>;
+for example, <code>look = { style = &quot;base/armoured&quot; }</code>. With no <code>look</code>, the hull
+is bare.</p>
+<p>Use an inline design for a scripted battery that is a single tube or a
+derelict that is five plates. Anything a second scenario would spawn belongs
+in the catalog. An inline design takes no <code>section_patches</code>.</p>
 <h2 id="overlay-and-lint" tabindex="-1">Overlay and lint</h2>
 <ul>
 <li>A mod ship with a base id REPLACES the base design, so every scenario naming
 it flies the mod's - the same last-wins overlay sections and styles follow.</li>
-<li>The same id twice in ONE bundle is a conflict: the first wins and the
-duplicate is skipped.</li>
+<li>The same id twice in one mod is a <code>duplicate_id</code> fault that refuses the mod.</li>
 <li>A design is linted where it is AUTHORED, not where it is spawned: its section
 prototypes must resolve, its own patches must apply, its sections must not
 interpenetrate, and its link-point graph must be connected. A spawn's
@@ -267,7 +208,11 @@ spawns an empty root and logs rather than crashing.</li>
 </ul>
 <h2 id="base-ships" tabindex="-1">Base ships</h2>
 <p>Every base design is BUILT: cells on a build grid, clad by the derived skin and
-painted by a <a href="../styles/">style</a>. Nothing in the base game is a modelled mesh.</p>
+painted by a <a href="../styles/">style</a>. Nothing in the base game is a modelled mesh.
+The base ships are <code>.nova</code> ships in <code>assets/base/ships/base.nova</code>, voiced by
+<code>assets/base/ships/base.content.ron</code>. They carry no style: each start role
+names the style of its hull, and a spawn of a base ship may name one. A spawn
+that names none wears no decoration.</p>
 <div class="table-scroll">
 <table>
 <thead>
@@ -278,43 +223,43 @@ painted by a <a href="../styles/">style</a>. Nothing in the base game is a model
 </thead>
 <tbody>
 <tr>
-<td><code>mining_tug</code></td>
-<td>Mining Tug - the industrial start: a low work hull of light plate with a two-cell boom off the bow and a mining emitter at its tip (<code>mining_beam</code>), a cargo intake on the aft deck (<code>cargo_intake</code>), a cab forward and three bell drives</td>
+<td><code>base/mining_tug</code></td>
+<td>Mining Tug - the industrial start, a pusher of light plate: a four-cell boom off the bow with a mining emitter at its tip (<code>mining_beam</code>), a three-wide body with a cargo intake on its fore deck (<code>cargo_intake</code>), a cab aft and three bell drives in a triangle</td>
 </tr>
 <tr>
-<td><code>salvage_hauler</code></td>
-<td>Salvage Hauler - the scavenger start: a deep hold of light plate, a cab on the nose with a mining emitter ahead of it (<code>mining_beam</code>), a cargo intake on the dorsal deck, one point-defense mount and five bell drives in a cross on a stern with its corners cut back. The biggest hold of the start hulls</td>
+<td><code>base/salvage_hauler</code></td>
+<td>Salvage Hauler - the scavenger start: a forked bow of two prongs of light plate with a mining emitter in the crossbar between them (<code>mining_beam</code>), a work deck with a cargo intake on it, and a tall block aft with the bridge, one point-defense mount on its roof and five bell drives, one at each corner of the transom and one in the centre. The biggest cargo space of the start hulls</td>
 </tr>
 <tr>
-<td><code>light_freighter</code></td>
-<td>Light Freighter - the transport start: a stack of light plate on a flat spine, a cargo intake on top of the stack, a pod on the starboard flank and five bell drives on a cross-shaped transom. Unarmed</td>
+<td><code>base/light_freighter</code></td>
+<td>Light Freighter - the transport start: a one-cell nose and a neck one cell wide and two decks high of light plate with the cab on its fore end, a three-wide box of cargo space with a cargo intake on its roof, and a drive pod on each quarter. Five bell drives: two on each pod and one on the cargo space's transom. Unarmed</td>
 </tr>
 <tr>
-<td><code>freighter_derelict</code></td>
-<td>Light Freighter: Derelict - a yard-fitted freighter (reinforced plate, freight cubes, a tank pod, solar wings) after a raid took its stern: no drive, no transom, the aft tank cube and the starboard wing's outer panel gone. Everything forward of the tear matches the freighter cell for cell, the cab and the collar included</td>
+<td><code>base/freighter_derelict</code></td>
+<td>Light Freighter: Derelict - a yard-fitted freighter (reinforced plate, freight cubes, a tank pod, solar wings) after a raid took its stern: no drive, no transom, the aft tank cube and the starboard wing's outer panel gone. It is an older pattern than the <code>base/light_freighter</code>, a flat spine with a stack on it and a pod on the starboard flank, and its port collar stands where the freighter's does</td>
 </tr>
 <tr>
-<td><code>interceptor</code></td>
-<td>Interceptor - the bounty hunter start: a compact two-deck body of light plate with stub wings, two point-defense mounts on the top deck, a cargo intake aft of them and three bell drives</td>
+<td><code>base/interceptor</code></td>
+<td>Interceptor - the bounty hunter start: a one-deck arrowhead of light plate that steps out from a one-cell tip to the wing tips, with a point-defense mount on each tip (<code>pdc_port</code>, <code>pdc_starboard</code>), the bridge, a cargo intake and a dorsal plate on the deck, and five bell drives: one on each wing tip, one on each of the two stern tails and one raised on the dorsal plate behind the intake</td>
 </tr>
 <tr>
-<td><code>raider</code></td>
-<td>Raider - the pirate start: a short hull of light plate with a nose stub, an outrigger and a gun boom on the starboard side, a dorsal mount, a cargo intake on the aft deck and four bell drives</td>
+<td><code>base/raider</code></td>
+<td>Raider - the pirate start: a hammerhead of light plate, a wide two-deck head forward with a point-defense mount on each end (<code>pdc_port</code>, <code>pdc_starboard</code>) and a cargo intake between them, a spine one cell wide and two decks high, and four bell drives: one on the upper deck of the spine, two stacked on its port side and one on an outrigger pod to starboard (<code>drive_outrigger</code>)</td>
 </tr>
 <tr>
-<td><code>patrol_picket</code></td>
-<td>Patrol Picket - the military start: a slim dart of light plate with a point-defense mount on the nose face, a second on the dorsal spine, a torpedo bay under the nose (<code>torpedo_keel</code>), a cargo intake on the aft deck, two bell drives and a docking collar off each flank, hatch outboard (<code>port_collar</code>, <code>starboard_collar</code>)</td>
+<td><code>base/patrol_picket</code></td>
+<td>Patrol Picket - the military start: a low bow of light plate that widens aft, with a point-defense mount on the nose face, a torpedo bay under the nose (<code>torpedo_keel</code>), a cargo intake on the fore deck, a tower aft of midships, over the bridge, with the second mount on its roof, a docking collar off each flank, hatch outboard (<code>port_collar</code>, <code>starboard_collar</code>), a short strake behind each collar, and three bell drives in a triangle</td>
 </tr>
 <tr>
-<td><code>training_picket</code></td>
+<td><code>base/training_picket</code></td>
 <td>Training Picket - the tutorial range's hull, flown by the trainer and the drones: a slim dart of light plate with one point-defense mount on the nose face and two bell drives. Scenario-only, with no cargo intake</td>
 </tr>
 <tr>
-<td><code>line_warship</code></td>
+<td><code>base/line_warship</code></td>
 <td>Line Warship - the military goal: a long armoured body with six PDC mounts, a railgun on the bow, a torpedo bay on each shoulder, a cargo intake on the aft deck (<code>cargo_intake</code>) and a docking collar off each shoulder, hatch outboard (<code>port_collar</code>, <code>starboard_collar</code>)</td>
 </tr>
 <tr>
-<td><code>debris_plate</code></td>
+<td><code>base/debris_plate</code></td>
 <td>Debris Plate - loose plating: the small pieces, and most of what a debris field is</td>
 </tr>
 </tbody>
@@ -326,5 +271,6 @@ painted by a <a href="../styles/">style</a>. Nothing in the base game is a model
 parts the mod carries under its own <code>gltf/parts/</code>.</p>
 <div id="wiki-seealso"></div></article></div></main><footer class="site-footer">
     <span>Nova Protocol - a 3D space shooter built with Bevy.</span>
+    <a href="/nova-protocol/support/">Support</a>
 </footer>
 </body></html>

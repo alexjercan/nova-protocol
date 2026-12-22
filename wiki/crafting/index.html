@@ -1,0 +1,579 @@
+<!doctype html><html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Crafting and consumables - Nova Protocol Wiki</title><meta name="description" content="The loop from ore to a fixed hull: get material, craft on the ship or at a station, use a repair kit from the Inventory pane, repair in the field and rebuild at a station."/><link rel="icon" href="/nova-protocol/favicon.svg"/><script defer="defer" src="/nova-protocol/docs.js"></script></head><body><header class="site-header">
+    <a href="/nova-protocol/" class="site-header__brand">Nova<b>Protocol</b></a>
+    <nav class="site-nav" aria-label="Primary">
+        <a href="/nova-protocol/">Home</a>
+        <a href="/nova-protocol/wiki/">Wiki</a>
+        <a href="/nova-protocol/create/">Create</a>
+        <a href="/nova-protocol/news/">News</a>
+        <a href="/nova-protocol/play/" class="is-cta">Play</a>
+    </nav>
+</header>
+<main><div class="wiki"><aside class="wiki__nav" id="wiki-nav" aria-label="Wiki navigation"></aside><article class="wiki__body prose" data-doc-section="wiki"><p class="wiki__crumb"><a href="/nova-protocol/wiki/">Wiki</a> / Crafting and consumables</p><h1>Crafting and consumables</h1><div class="wiki__tags" id="wiki-tags"></div><p>Your ship refines four ores into materials and assembles the materials into parts, ammunition and repair stock, anywhere. A recipe runs on your ship once you hold the research node that opens it, and some need no node. Until then a station can craft it if its own research opens it. Parts build and rebuild sections.</p>
+<figure class="figure">
+    <!-- Capture: assets/wiki-crafting-loop.png -->
+    <div class="figure__placeholder">
+        <span class="figure__placeholder-tag"
+            >Screenshot</span
+        >
+        <span class="figure__placeholder-name"
+            >assets/wiki-crafting-loop.png</span
+        >
+        <span class="figure__placeholder-note"
+            >In flight with a damaged hull: the speed chip
+            with the kit icon in its draining ring.</span
+        >
+    </div>
+</figure>
+<h2 id="the-tree" tabindex="-1">The tree</h2>
+<!-- Widget data: web/src/widgets.ts CRAFT_RECIPES and CRAFT_ITEMS, checked
+     against assets/base/recipes/base.nova and
+     assets/base/items/base.nova by web/tests/widgets.test.ts. -->
+<div class="widget" data-widget="crafting-tree">
+<p>Ore refines on the ship or at a station into iron plate, graphite and water. Stone ore combines with water into ceramic and with graphite into silicon. Steel is iron plate with graphite, and carbon fibre is graphite again. The ship assembles frames, panels, mechanisms, circuits, nozzles and capacitors from those materials. Armor plate and composite go into heavier parts. A torpedo from ore is 10 steps: torpedo, steel, nozzle, circuit, mechanism, iron plate, graphite, ceramic, silicon and water.</p>
+</div>
+<h2 id="the-loop" tabindex="-1">The loop</h2>
+<div class="table-scroll">
+<table>
+<thead>
+<tr>
+<th>Step</th>
+<th>Where</th>
+<th>How</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Get ore</td>
+<td>anywhere</td>
+<td>Cut it with a <a href="../sections/mining-beam/">mining beam</a>, <a href="../interface/#buy-and-sell">buy</a> it, or <a href="../interface/#take-and-give">take</a> it from a wreck.</td>
+</tr>
+<tr>
+<td>Refine</td>
+<td>anywhere, in flight too</td>
+<td>Recipes in the <a href="../interface/#crafting">Craft list</a>: ore to iron plate, graphite, water, ceramic and silicon. No fee and no research.</td>
+</tr>
+<tr>
+<td>Assemble</td>
+<td>anywhere, in flight too</td>
+<td>Materials to parts, steel, hull plates, ammunition, repair kits and medkits. No fee on board; most need their <a href="../research/#the-base-tree">research node</a> first.</td>
+</tr>
+<tr>
+<td>Station work</td>
+<td>docked at a living station that has unlocked the recipe</td>
+<td>A recipe whose node you do not hold, such as steel before <strong>Steel</strong>. There is no craft fee, but bought inputs still cost credits.</td>
+</tr>
+<tr>
+<td>Use</td>
+<td>the Inventory pane, docked or not</td>
+<td>Select your repair kit row and press <strong>Use</strong>.</td>
+</tr>
+<tr>
+<td>Repair and rebuild</td>
+<td>repair in flight or docked; rebuild docked at a station that rebuilds</td>
+<td>Hull plates and repair kits fix a damaged section; a <a href="../interface/#the-hull">rebuild</a> puts a lost one back.</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>A craft queues the whole chain of what you lack, one step for each recipe in it. The steps run one at a time on the game clock. Craft Speed applies to Ship and Station steps, including parts queued from Hull. Ammo Craft Speed adds a multiplier only to steps with an Ammo output. Research changes the time left, not the work already done. Hover a live time for the calculation. The authored recipe still shows the base batch.</p>
+<div class="table-scroll">
+<table>
+<thead>
+<tr>
+<th>Ore</th>
+<th>Mined from</th>
+<th>Ask / bid</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Iron ore</td>
+<td>metal asteroids</td>
+<td>16 / 12 cr</td>
+</tr>
+<tr>
+<td>Carbon ore</td>
+<td>carbon asteroids</td>
+<td>8 / 6 cr</td>
+</tr>
+<tr>
+<td>Stone ore</td>
+<td>rock asteroids</td>
+<td>4 / 3 cr</td>
+</tr>
+<tr>
+<td>Water ice</td>
+<td>ice asteroids</td>
+<td>12 / 9 cr</td>
+</tr>
+</tbody>
+</table>
+</div>
+<h2 id="recipe-unlocks" tabindex="-1">Recipe unlocks</h2>
+<p>Recipes with no research unlocker are available from the start. Otherwise
+holding any one unlocker opens the recipe. A ship can use its player's
+unlocked item recipes in Craft, or use those of the living station it is
+docked at. Assembly recipes appear in Hull once the player unlocks them.</p>
+<h2 id="recipes" tabindex="-1">Recipes</h2>
+<!-- assets/base/recipes/base.nova, from
+     crates/nova_authoring/src/base_content/recipes.rs `recipe_catalog`.
+     "From ore" sums each chain down to ore for one batch, as
+     web/src/widgets.ts `craftChain` does. -->
+<h3 id="materials" tabindex="-1">Materials</h3>
+<p>Iron plate, graphite, water, ceramic and silicon need no research. A station you own can also run them in its Production slots. Steel and carbon fibre run on your ship once you hold their nodes, or at a living station that holds them. Stone ore enters the tree only in ceramic and silicon.</p>
+<div class="table-scroll">
+<table>
+<thead>
+<tr>
+<th>Recipe</th>
+<th>One batch takes</th>
+<th>Craft</th>
+<th>Time</th>
+<th>From ore</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Iron plate</td>
+<td>2 iron ore</td>
+<td>1 iron plate</td>
+<td>6 s</td>
+<td>2 iron</td>
+</tr>
+<tr>
+<td>Graphite</td>
+<td>2 carbon ore</td>
+<td>1 graphite</td>
+<td>6 s</td>
+<td>2 carbon</td>
+</tr>
+<tr>
+<td>Water</td>
+<td>1 water ice</td>
+<td>1 water</td>
+<td>4 s</td>
+<td>1 ice</td>
+</tr>
+<tr>
+<td>Ceramic</td>
+<td>2 stone ore, 1 water</td>
+<td>1 ceramic</td>
+<td>8 s</td>
+<td>2 stone, 1 ice</td>
+</tr>
+<tr>
+<td>Silicon</td>
+<td>2 stone ore, 1 graphite</td>
+<td>1 silicon</td>
+<td>8 s</td>
+<td>2 stone, 2 carbon</td>
+</tr>
+<tr>
+<td>Steel</td>
+<td>2 iron plates, 1 graphite</td>
+<td>1 steel</td>
+<td>12 s</td>
+<td>4 iron, 2 carbon</td>
+</tr>
+<tr>
+<td>Carbon fibre</td>
+<td>3 graphite</td>
+<td>1 carbon fibre</td>
+<td>16 s</td>
+<td>6 carbon</td>
+</tr>
+</tbody>
+</table>
+</div>
+<h3 id="parts" tabindex="-1">Parts</h3>
+<p>The ship assembles six basic parts anywhere once you hold their nodes. Heavier sections use armor plate or composite.</p>
+<div class="table-scroll">
+<table>
+<thead>
+<tr>
+<th>Recipe</th>
+<th>One batch takes</th>
+<th>Craft</th>
+<th>Time</th>
+<th>From ore</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Frame</td>
+<td>2 iron plates</td>
+<td>1 frame</td>
+<td>8 s</td>
+<td>4 iron</td>
+</tr>
+<tr>
+<td>Panel</td>
+<td>1 iron plate, 1 ceramic</td>
+<td>1 panel</td>
+<td>8 s</td>
+<td>2 iron, 2 stone, 1 ice</td>
+</tr>
+<tr>
+<td>Mechanism</td>
+<td>2 iron plates, 1 graphite</td>
+<td>1 mechanism</td>
+<td>10 s</td>
+<td>4 iron, 2 carbon</td>
+</tr>
+<tr>
+<td>Circuit</td>
+<td>1 silicon, 1 iron plate</td>
+<td>1 circuit</td>
+<td>10 s</td>
+<td>2 iron, 2 carbon, 2 stone</td>
+</tr>
+<tr>
+<td>Nozzle</td>
+<td>2 ceramic, 1 graphite</td>
+<td>1 nozzle</td>
+<td>10 s</td>
+<td>2 carbon, 4 stone, 2 ice</td>
+</tr>
+<tr>
+<td>Capacitor</td>
+<td>2 graphite, 1 ceramic</td>
+<td>1 capacitor</td>
+<td>10 s</td>
+<td>4 carbon, 2 stone, 1 ice</td>
+</tr>
+<tr>
+<td>Armor plate</td>
+<td>1 steel, 1 ceramic</td>
+<td>1 armor plate</td>
+<td>15 s</td>
+<td>4 iron, 2 carbon, 2 stone, 1 ice</td>
+</tr>
+<tr>
+<td>Composite</td>
+<td>2 carbon fibre, 1 steel</td>
+<td>1 composite</td>
+<td>20 s</td>
+<td>4 iron, 14 carbon</td>
+</tr>
+</tbody>
+</table>
+</div>
+<h3 id="supply" tabindex="-1">Supply</h3>
+<div class="table-scroll">
+<table>
+<thead>
+<tr>
+<th>Recipe</th>
+<th>One batch takes</th>
+<th>Craft</th>
+<th>Time</th>
+<th>From ore</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Hull plate</td>
+<td>1 iron plate</td>
+<td>1 hull plate</td>
+<td>4 s</td>
+<td>2 iron</td>
+</tr>
+<tr>
+<td>PDC round</td>
+<td>1 iron plate, 1 graphite</td>
+<td>40 PDC rounds</td>
+<td>8 s</td>
+<td>2 iron, 2 carbon</td>
+</tr>
+<tr>
+<td>Repair kit</td>
+<td>2 hull plates, 1 panel</td>
+<td>1 repair kit</td>
+<td>12 s</td>
+<td>6 iron, 2 stone, 1 ice</td>
+</tr>
+<tr>
+<td>Medkit</td>
+<td>2 water, 1 graphite</td>
+<td>1 medkit</td>
+<td>8 s</td>
+<td>2 carbon, 2 ice</td>
+</tr>
+<tr>
+<td>Torpedo</td>
+<td>2 steel, 1 nozzle, 1 circuit, 1 mechanism</td>
+<td>1 torpedo</td>
+<td>30 s</td>
+<td>14 iron, 10 carbon, 6 stone, 2 ice</td>
+</tr>
+<tr>
+<td>Rail slug</td>
+<td>1 steel</td>
+<td>2 rail slugs</td>
+<td>10 s</td>
+<td>4 iron, 2 carbon</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Rations have no recipe: buy them, or take them from a wreck.</p>
+<h3 id="research" tabindex="-1">Research</h3>
+<p>No market stocks a research pack and no job asks for one: craft it from parts you carry or buy. A pack has a price from its recipe, and a market buys one you hold.</p>
+<div class="table-scroll">
+<table>
+<thead>
+<tr>
+<th>Recipe</th>
+<th>One batch takes</th>
+<th>Craft</th>
+<th>Time</th>
+<th>From ore</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Research pack</td>
+<td>1 iron plate, 1 ceramic, 1 silicon</td>
+<td>1 research pack</td>
+<td>12 s</td>
+<td>2 iron, 2 carbon, 4 stone, 1 ice</td>
+</tr>
+<tr>
+<td>Advanced research pack</td>
+<td>1 steel, 1 circuit, 1 panel</td>
+<td>1 advanced research pack</td>
+<td>20 s</td>
+<td>8 iron, 4 carbon, 4 stone, 1 ice</td>
+</tr>
+<tr>
+<td>Expert research pack</td>
+<td>1 composite, 1 circuit, 1 capacitor</td>
+<td>1 expert research pack</td>
+<td>30 s</td>
+<td>6 iron, 20 carbon, 4 stone, 1 ice</td>
+</tr>
+</tbody>
+</table>
+</div>
+<h2 id="what-sections-take" tabindex="-1">What sections take</h2>
+<!-- Section-output rows in assets/base/recipes/base.nova,
+     from crates/nova_authoring/src/base_content/sections/recipes.rs. -->
+<p>A section's parts are what a rebuild or an add spends, and what a strip gives back. The first-tier row of each family takes only ship-made parts.</p>
+<div class="table-scroll">
+<table>
+<thead>
+<tr>
+<th>Family</th>
+<th>First tier</th>
+<th>Higher tiers</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Hull</td>
+<td>light hull: 1 frame, 1 panel</td>
+<td>reinforced, cargo and tank hull (0.3): 1 frame, 2 panels, 1 armor plate; capital bulkhead (0.6): 2 frames, 3 panels, 2 armor plates</td>
+</tr>
+<tr>
+<td>Truss</td>
+<td>truss (0.2): 2 frames</td>
+<td></td>
+</tr>
+<tr>
+<td>Solar panel</td>
+<td></td>
+<td>solar panel (0.5): 2 circuits, 1 frame, 1 composite</td>
+</tr>
+<tr>
+<td>Thruster</td>
+<td>basic: 1 nozzle, 1 frame, 1 panel</td>
+<td>vector (0.25): 4 nozzles, 2 frames, 2 panels, 1 armor plate; capital (0.5): 10 nozzles, 6 frames, 4 panels, 2 composite</td>
+</tr>
+<tr>
+<td>Controller</td>
+<td>basic: 2 circuits, 1 panel</td>
+<td>armoured (0.3): adds 1 armor plate</td>
+</tr>
+<tr>
+<td>PDC turret</td>
+<td>Kinetic: 2 mechanisms, 1 frame, 1 panel; twin: 3 mechanisms</td>
+<td>Pierce and twin Pierce (0.25): add 1 armor plate</td>
+</tr>
+<tr>
+<td>Torpedo bay</td>
+<td>Serpent and Lance: 1 mechanism, 1 circuit, 2 frames, 2 panels</td>
+<td>Dart (0.25): adds 1 armor plate</td>
+</tr>
+<tr>
+<td>Railgun</td>
+<td></td>
+<td>lance (0.5): 3 capacitors, 2 frames, 2 panels, 1 composite; heavy lance (0.6): the same with 2 composite</td>
+</tr>
+<tr>
+<td>Docking port</td>
+<td>2 mechanisms, 1 frame, 1 panel</td>
+<td>wide-gate (0.3): adds 1 armor plate</td>
+</tr>
+<tr>
+<td>Cargo intake</td>
+<td>2 mechanisms, 1 frame, 2 panels</td>
+<td>wide (0.3): adds 1 armor plate</td>
+</tr>
+<tr>
+<td>Mining beam</td>
+<td>1 capacitor, 1 mechanism, 1 panel</td>
+<td>long (0.3): adds 1 armor plate</td>
+</tr>
+</tbody>
+</table>
+</div>
+<h2 id="consumables" tabindex="-1">Consumables</h2>
+<p>These repair kit instructions apply in Open World. Other scenarios need their own
+item-use rule to offer <strong>Use</strong>.</p>
+<!-- Numbers: assets/base/repairs/base.nova (repair_section health 80
+     duration 10s) and assets/base/items/base.nova (RepairKit
+     20 kg Repair 120/90). Refusals: crates/nova_gameplay/src/consumable.rs
+     `plan_consumable_use`. Use: crates/nova_ship/src/sections/consumables.rs
+     `use_consumables`. -->
+<div class="table-scroll">
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Effect</th>
+<th><strong>Use</strong> greyed when</th>
+<th>Mass</th>
+<th>Ask / bid</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Repair kit</td>
+<td>Restores 80 integrity over 10 s, always on the most damaged live section.</td>
+<td>none held; a kit runs; no live section is damaged</td>
+<td>20 kg</td>
+<td>120 / 90 cr</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="table-scroll">
+<table>
+<thead>
+<tr>
+<th>Rule</th>
+<th>What happens</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>How to use</td>
+<td>Inventory pane, your own kit row, <strong>Use</strong>. No flight key.</td>
+</tr>
+<tr>
+<td>One use</td>
+<td>takes one kit at once. There is no cancel.</td>
+</tr>
+<tr>
+<td>None held</td>
+<td>kits held back by a running repair job do not count.</td>
+</tr>
+<tr>
+<td>A refusal</td>
+<td>keeps the kit and plays the cockpit deny cue.</td>
+</tr>
+<tr>
+<td>Clock</td>
+<td>the kit heals on the game clock: Tab and pause hold it, so a kit started with <strong>Use</strong> runs when you close the interface.</td>
+</tr>
+<tr>
+<td>Save</td>
+<td>a running kit is saved with your ship and resumes on Load. Buy another hull and it ends with the old one.</td>
+</tr>
+</tbody>
+</table>
+</div>
+<details class="explain">
+<summary>Show explanation</summary>
+<!-- crates/nova_ship/src/sections/consumables.rs `advance_consumable_effects`
+     with crates/nova_gameplay/src/consumable.rs `plan_repair_split`. -->
+<p>The kit gives its integrity evenly over its 10 s. Each moment's share goes to the live, enabled section with the lowest share of its integrity, fills it, and passes the rest to the next. It never brings back a lost section. When nothing is left to heal the kit ends early, and the rest is lost.</p>
+</details>
+<h2 id="fixing-the-ship" tabindex="-1">Fixing the ship</h2>
+<!-- Plates: HULL_PLATE_HEALTH 20, PLATE_REPAIR_SECS 4, in
+     crates/nova_gameplay/src/inventory.rs. Rebuild site:
+     crates/nova_interface/src/hull/rebuild.rs. Stranded rule:
+     crates/nova_gameplay/src/rescue.rs `stranded_reasons`. -->
+<div class="table-scroll">
+<table>
+<thead>
+<tr>
+<th>Fix</th>
+<th>Takes</th>
+<th>Speed</th>
+<th>Where</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Plate repair</td>
+<td>1 hull plate for up to 45 integrity on the section you pick</td>
+<td>1 plate every 4 s</td>
+<td><a href="../interface/#the-hull">Hull pane</a>, anywhere</td>
+</tr>
+<tr>
+<td>Repair kit</td>
+<td>1 kit for 80 integrity, spread to the most damaged sections</td>
+<td>10 s</td>
+<td><strong>Use</strong> in the Inventory pane, anywhere</td>
+</tr>
+<tr>
+<td>Station rebuild</td>
+<td>the recipe's parts</td>
+<td>at once</td>
+<td>Hull pane, docked at a station that rebuilds</td>
+</tr>
+<tr>
+<td>SOS</td>
+<td>a station's bill</td>
+<td>20 s</td>
+<td>Hull pane, when stranded</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>A lost section cannot be repaired, and no job rebuilds it away from a station. A ship with no free docking port cannot dock to rebuild: in the open world it counts as stranded and can <a href="../interface/#the-hull">call SOS</a>.</p>
+<h2 id="where-repair-kits-come-from" tabindex="-1">Where repair kits come from</h2>
+<!-- Start kits: crates/nova_authoring/src/base_content/start_roles.rs.
+     Station stock: CONSUMABLE_GOODS_WEIGHT in
+     crates/nova_world_base/src/station_layout.rs. -->
+<div class="table-scroll">
+<table>
+<thead>
+<tr>
+<th>Source</th>
+<th>Repair kits</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Start kit: every base role</td>
+<td>3, with 1 frame and 2 panels</td>
+</tr>
+<tr>
+<td>Generated station</td>
+<td>stocked where its market deals in them</td>
+</tr>
+<tr>
+<td>Craft</td>
+<td>2 hull plates and 1 panel, on board after <strong>Hull Repair</strong></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>A bought-out station restocks while its sector is unloaded. A dead station keeps its stock as loot. A mod consumable is stocked the same way.</p>
+<div id="wiki-seealso"></div></article></div></main><footer class="site-footer">
+    <span>Nova Protocol - a 3D space shooter built with Bevy.</span>
+    <a href="/nova-protocol/support/">Support</a>
+</footer>
+</body></html>

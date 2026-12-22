@@ -1,0 +1,57 @@
+<!doctype html><html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Cargo tables - Nova Protocol Creator Docs</title><link rel="icon" href="/nova-protocol/favicon.svg"/><script defer="defer" src="/nova-protocol/docs.js"></script></head><body><header class="site-header">
+    <a href="/nova-protocol/" class="site-header__brand">Nova<b>Protocol</b></a>
+    <nav class="site-nav" aria-label="Primary">
+        <a href="/nova-protocol/">Home</a>
+        <a href="/nova-protocol/wiki/">Wiki</a>
+        <a href="/nova-protocol/create/">Create</a>
+        <a href="/nova-protocol/news/">News</a>
+        <a href="/nova-protocol/play/" class="is-cta">Play</a>
+    </nav>
+</header>
+<main><div class="wiki"><aside class="wiki__nav" id="wiki-nav" aria-label="Create navigation"></aside><article class="wiki__body prose" data-doc-section="create"><p class="wiki__crumb"><a href="/nova-protocol/create/">Create</a> / <a href="/nova-protocol/create/mod-files/">Mod files</a> / Cargo tables</p><h1>Cargo tables</h1><div class="wiki__tags" id="wiki-tags"></div><p>A cargo table sets starting items and credits. A faction role can name one
+or more tables. A generated hull draws one table from its role using the
+world seed.</p>
+<pre><code class="hljs">cargo example/supply {
+  credits = 80..160
+  items = [
+    { item = example/rations, qty = 4..12 },
+    { item = example/medkit, qty = 1..3, weight = 2 },
+    { item = example/repair_kit, qty = 1, weight = 1 },
+  ]
+  rolls = 1
+}
+</code></pre>
+<p>An item without a weight is guaranteed. Each weighted roll picks one entry
+with replacement. Omit credits to start with zero credits. Item IDs must
+exist. Bounds must be ordered, an item maximum must be positive, and each
+explicit weight must be positive.</p>
+<p>The <code>consts cargo</code> formulas scale rolled credits and quantities by
+civilization advancement. A station's scarcity target for each item is its
+scaled midpoint, not the result of its opening stock roll. Cargo tables do
+not set restock rates or post jobs.</p>
+<p>On docking, a visitor can sell stock above its target into station shortfalls
+and buy from station surpluses up to its own target. Each unit trades at the
+live scarcity price, subject to available stock, credits, hold space, and
+local trade law.</p>
+<h3 id="asteroid-drops" tabindex="-1">Asteroid drops</h3>
+<p>A scenario rock names a <code>.nova</code> asteroid in its <code>design</code>. Each applicable
+<code>OnAsteroidMined</code> handler can pay out a table with <code>spawn_canister(cargo = ...)</code>.
+Use <code>filter asteroid(id = ...)</code> to limit the rule to one design. World rules
+apply only in session-seeded generated worlds; other scenarios need their
+own rule to pay. The table rolls once for each corner the pulse
+removes. A beam still cuts a rock with no matching reward rule. Each cut
+reports <code>OnMined</code>, but creates no cargo unless a reward rule applies.</p>
+<h3 id="destroyed-ships" tabindex="-1">Destroyed ships</h3>
+<p>An engine <code>OnDestroyed</code> rule with <code>spawn_canister(cargo = entity.cargo)</code>
+ejects a destroyed ship's hold. The base rule belongs to <code>world</code>; a fixed-seed
+or void scenario must declare its own rule if its destroyed ships should eject
+cargo. Neutralization and station drops are separate.</p>
+<p>The base asteroids, their one-ore tables and their handlers are in
+<code>assets/base/asteroids/base.nova</code>. The base ship and station tables are in
+<code>assets/base/cargo/base.nova</code>. Cargo is <code>.nova</code> only: a RON <code>Cargo</code> item is
+refused, and <code>content migrate</code> moves it.</p>
+<div id="wiki-seealso"></div></article></div></main><footer class="site-footer">
+    <span>Nova Protocol - a 3D space shooter built with Bevy.</span>
+    <a href="/nova-protocol/support/">Support</a>
+</footer>
+</body></html>

@@ -8,36 +8,118 @@
         <a href="/nova-protocol/play/" class="is-cta">Play</a>
     </nav>
 </header>
-<main><div class="wiki"><aside class="wiki__nav" id="wiki-nav" aria-label="Create navigation"></aside><article class="wiki__body prose" data-doc-section="create"><p class="wiki__crumb"><a href="/nova-protocol/create/">Create</a> / <a href="/nova-protocol/create/mod-files/">Mod files</a> / Scenario files</p><h1>Scenario files</h1><div class="wiki__tags" id="wiki-tags"></div><nav class="wiki-toc" aria-label="Contents"><p class="wiki-toc__title">Contents</p><ol><li><a href="#file-shape">File shape</a><ol></ol></li><li><a href="#fields">Fields</a><ol></ol></li><li><a href="#roles">Roles</a><ol></ol></li><li><a href="#world">World</a><ol></ol></li><li><a href="#handler-shape">Handler shape</a><ol><li><a href="#once---a-beat-that-happens-one-time">once - a beat that happens one time</a></li><li><a href="#sequence---beats-that-follow-each-other">Sequence - beats that follow each other</a></li></ol></li><li><a href="#scenario-scripting-chapters">Scenario scripting chapters</a><ol></ol></li><li><a href="#lifecycle">Lifecycle</a><ol></ol></li><li><a href="#add-or-replace-a-scenario">Add or replace a scenario</a><ol></ol></li><li><a href="#check-it">Check it</a><ol></ol></li><li><a href="#common-mistakes">Common mistakes</a><ol></ol></li></ol></nav><p>A scenario defines one playable mission, continuation, or menu backdrop. Its
+<main><div class="wiki"><aside class="wiki__nav" id="wiki-nav" aria-label="Create navigation"></aside><article class="wiki__body prose" data-doc-section="create"><p class="wiki__crumb"><a href="/nova-protocol/create/">Create</a> / <a href="/nova-protocol/create/mod-files/">Mod files</a> / Scenario files</p><h1>Scenario files</h1><div class="wiki__tags" id="wiki-tags"></div><nav class="wiki-toc" aria-label="Contents"><p class="wiki-toc__title">Contents</p><ol><li><a href="#file-shape">File shape</a><ol></ol></li><li><a href="#fields">Fields</a><ol></ol></li><li><a href="#roles">Roles</a><ol></ol></li><li><a href="#world">World</a><ol><li><a href="#interface">Interface</a></li></ol></li><li><a href="#handler-scope">Handler scope</a><ol></ol></li><li><a href="#handler-shape">Handler shape</a><ol><li><a href="#once---a-beat-that-happens-one-time">once - a beat that happens one time</a></li><li><a href="#sequence---beats-that-follow-each-other">Sequence - beats that follow each other</a></li></ol></li><li><a href="#scenario-scripting-chapters">Scenario scripting chapters</a><ol></ol></li><li><a href="#lifecycle">Lifecycle</a><ol></ol></li><li><a href="#add-or-replace-a-scenario">Add or replace a scenario</a><ol></ol></li><li><a href="#check-it">Check it</a><ol></ol></li><li><a href="#common-mistakes">Common mistakes</a><ol></ol></li></ol></nav><p>A scenario defines one playable mission, continuation, or menu backdrop. Its
 <code>events</code> list is the script: events decide when a handler runs, filters decide
 whether it applies, and actions change the world.</p>
 <p>For a guided first mission, start with
 <a href="../author-a-scenario/">Create your first scenario</a>. This page is the scenario
 file reference.</p>
 <h2 id="file-shape" tabindex="-1">File shape</h2>
-<p>A scenario can have its own content file:</p>
-<pre><code class="hljs language-ron"><span class="ron-punct">[</span>
-    <span class="ron-type">Scenario</span><span class="ron-punct">((</span>
-        <span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;freight_wars_arrival&quot;</span><span class="ron-punct">,</span>
-        <span class="ron-key">name</span><span class="ron-punct">:</span> <span class="ron-string">&quot;Freight Wars: Arrival&quot;</span><span class="ron-punct">,</span>
-        <span class="ron-key">description</span><span class="ron-punct">:</span> <span class="ron-string">&quot;Clear the shipping lane.&quot;</span><span class="ron-punct">,</span>
-        <span class="ron-key">cubemap</span><span class="ron-punct">:</span> <span class="ron-string">&quot;dep://base/textures/cubemap.png&quot;</span><span class="ron-punct">,</span>
-        <span class="ron-key">events</span><span class="ron-punct">:</span> <span class="ron-punct">[</span>
-            <span class="ron-punct">(</span>
-                <span class="ron-key">name</span><span class="ron-punct">:</span> <span class="ron-type">OnStart</span><span class="ron-punct">,</span>
-                <span class="ron-key">actions</span><span class="ron-punct">:</span> <span class="ron-punct">[</span>
-                    <span class="ron-type">Objective</span><span class="ron-punct">((</span>
-                        <span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;clear_lane&quot;</span><span class="ron-punct">,</span>
-                        <span class="ron-key">message</span><span class="ron-punct">:</span> <span class="ron-string">&quot;Clear the shipping lane.&quot;</span><span class="ron-punct">,</span>
-                    <span class="ron-punct">)),</span>
-                <span class="ron-punct">],</span>
-            <span class="ron-punct">),</span>
-        <span class="ron-punct">],</span>
-    <span class="ron-punct">)),</span>
-<span class="ron-punct">]</span>
+<p>A scenario is a <code>.nova</code> <code>scenario</code> declaration. A mod may keep each scenario
+in its own <code>.nova</code> file. The base scenarios are in <code>assets/base/scenarios/</code>:</p>
+<pre><code class="hljs">scenario freight_wars/arrival {
+  name = &quot;Freight Wars: Arrival&quot;
+  description = &quot;Clear the shipping lane.&quot;
+  cubemap = &quot;dep://base/textures/cubemap.png&quot;
+  world = void(interface = [map, hull, inventory])
+  on OnStart once start label &quot;Opening&quot; at (0, 120) {
+    objective(id = &quot;clear_lane&quot;, text = &quot;Clear the shipping lane.&quot;)
+  }
+  on OnDestroyed once lane_cleared {
+    filter entity(id = &quot;lane_blocker&quot;)
+    objective_complete(id = &quot;clear_lane&quot;)
+    outcome(kind = victory, message = &quot;The shipping lane is open.&quot;)
+  }
+}
 </code></pre>
 <p>List the file in the bundle manifest. See <a href="../mod-files/">Mod files</a> for the
 folder and bundle shape.</p>
+<p>The optional scenario fields are <code>role</code>, <code>thumbnail</code>, <code>skybox_brightness</code> and
+<code>watches = [...]</code>. A handler is <code>on &lt;Event&gt; [once &lt;id&gt;] [label &quot;...&quot;] [at (x, y)]</code>;
+<code>label</code> and <code>at</code> place it in the Mod Editor graph. Each <code>filter</code> line and each
+action is one call.</p>
+<p>Every filter and action in this page takes the snake-case variant name as its
+call and the RON fields as named arguments. Leading arguments may be
+positional: they fill the fields in RON order, so
+<code>outcome(victory, message = &quot;...&quot;)</code> is <code>outcome(kind = victory, ...)</code>. The
+values follow the RON shapes:</p>
+<div class="table-scroll">
+<table>
+<thead>
+<tr>
+<th>RON</th>
+<th><code>.nova</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Victory</code>, <code>Map</code></td>
+<td><code>victory</code>, <code>map</code></td>
+</tr>
+<tr>
+<td><code>Some(x)</code> / <code>None</code></td>
+<td><code>x</code> / <code>none</code></td>
+</tr>
+<tr>
+<td><code>(x: 1, y: 2)</code> struct, <code>{&quot;a&quot;: 1}</code> map</td>
+<td><code>{ x = 1, y = 2 }</code>, <code>{ &quot;a&quot; = 1 }</code></td>
+</tr>
+<tr>
+<td><code>[a, b]</code></td>
+<td><code>[a, b]</code></td>
+</tr>
+<tr>
+<td><code>(1.0, 2.0, 3.0)</code>, <code>(a, b)</code> tuples</td>
+<td><code>(1, 2, 3)</code>, <code>(a, b)</code></td>
+</tr>
+<tr>
+<td><code>Spaceship((...))</code>, <code>Limited(600)</code></td>
+<td><code>spaceship(...)</code>, <code>limited(600)</code></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Some fields read better under another name:</p>
+<div class="table-scroll">
+<table>
+<thead>
+<tr>
+<th>call</th>
+<th><code>.nova</code> argument</th>
+<th>RON field</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>objective</code></td>
+<td><code>text</code></td>
+<td><code>message</code></td>
+</tr>
+<tr>
+<td><code>outcome</code></td>
+<td><code>kind</code>, <code>auto_advance</code> (duration, such as <code>5s</code>)</td>
+<td><code>outcome</code>, <code>auto_advance_secs</code></td>
+</tr>
+<tr>
+<td><code>narrative_cue</code></td>
+<td><code>speaker</code> may be left out; <code>dwell</code> is a duration</td>
+<td><code>speaker: &quot;&quot;</code>, <code>dwell</code></td>
+</tr>
+<tr>
+<td><code>entity</code> filter</td>
+<td><code>type</code>, <code>other_type</code>; <code>ship</code> is a spaceship</td>
+<td><code>type_name</code>, <code>other_type_name</code></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>A short form exists for common spawns. Its ids are <code>.nova</code> designs:
+<code>spawn_ship(id, ship, style, cargo, controller, pos, rot)</code>,
+<code>spawn_station(id, station, style, cargo, pos, rot)</code>,
+<code>spawn_asteroid(id, asteroid, radius_m, pos)</code>, <code>spawn_zone(id, radius_m, pos)</code>,
+<code>spawn_light(id, dir, illuminance, color, shadows)</code> and
+<code>start_timer(key, duration)</code>. <code>spawn_scenario_object(base = {...}, kind = ...)</code>
+takes the full object form. An unknown call, argument or field is a load error.</p>
 <h2 id="fields" tabindex="-1">Fields</h2>
 <div class="table-scroll">
 <table>
@@ -76,33 +158,33 @@ folder and bundle shape.</p>
 </tr>
 <tr>
 <td><code>thumbnail</code></td>
-<td><code>Option</code> asset ref</td>
-<td><code>None</code></td>
-<td>Plain 2D menu image, written as <code>Some(&quot;self://thumbnails/x.png&quot;)</code>. Do not use a cubemap.</td>
+<td>asset ref</td>
+<td>none</td>
+<td>Plain 2D menu image, such as <code>&quot;self://thumbnails/x.png&quot;</code>. Do not use a cubemap.</td>
 </tr>
 <tr>
 <td><code>role</code></td>
 <td>role</td>
-<td><code>Chapter</code></td>
-<td>What the scenario IS - see <a href="#roles">Roles</a>. <code>Chapter</code> is a level and the only role the Scenarios list shows.</td>
+<td><code>chapter</code></td>
+<td>What the scenario IS - see <a href="#roles">Roles</a>. <code>chapter</code> is a level and the only role the Scenarios list shows.</td>
 </tr>
 <tr>
 <td><code>world</code></td>
 <td>world</td>
-<td><code>Void</code></td>
-<td>Which world the scenario runs on - see <a href="#world">World</a>. Omit it for a scene of authored objects only.</td>
+<td>required</td>
+<td>Which world the scenario runs on, and which interface tabs it shows - see <a href="#world">World</a>.</td>
 </tr>
 <tr>
 <td><code>watches</code></td>
 <td>list</td>
 <td><code>[]</code></td>
-<td>Read-only queries sampled into auto-updating variables, entries of <code>(variable: &quot;...&quot;, query: ...)</code>. See <a href="../expressions/#queries-and-watched-variables">Queries and watched variables</a>.</td>
+<td>Read-only queries sampled into auto-updating variables, entries of <code>{ variable = &quot;...&quot;, query = ... }</code>. See <a href="../expressions/#queries-and-watched-variables">Queries and watched variables</a>.</td>
 </tr>
 <tr>
-<td><code>events</code></td>
-<td>list of handlers</td>
-<td><code>[]</code></td>
-<td>Scenario script. Empty is valid but does nothing.</td>
+<td><code>on</code> blocks</td>
+<td>handlers</td>
+<td>none</td>
+<td>Scenario script. None is valid but does nothing. See <a href="#handler-shape">Handler shape</a>.</td>
 </tr>
 </tbody>
 </table>
@@ -117,8 +199,8 @@ each. On the web build both halves come out of the same budget. The base skies
 ship at 1024.</p>
 <h2 id="roles" tabindex="-1">Roles</h2>
 <p><code>role</code> says what kind of thing the scenario is. It decides where the game offers
-it, and it is checked: a campaign may only list <code>Chapter</code>s, and a lesson may only
-practise in a <code>Lesson</code>.</p>
+it, and it is checked: a campaign may only list <code>chapter</code>s, and a lesson may only
+practise in a <code>lesson</code>.</p>
 <div class="table-scroll">
 <table>
 <thead>
@@ -130,24 +212,24 @@ practise in a <code>Lesson</code>.</p>
 </thead>
 <tbody>
 <tr>
-<td><code>Chapter</code></td>
+<td><code>chapter</code></td>
 <td>A level. The default, and what you want unless you are writing menu scenery or a training range.</td>
 <td>The Scenarios list, and campaigns.</td>
 </tr>
 <tr>
-<td><code>Backdrop</code></td>
+<td><code>backdrop</code></td>
 <td>Menu scenery: it poses its own camera, hands the player no ship, and reports when its act is done.</td>
 <td>The main-menu backdrop rotation, and nowhere else.</td>
 </tr>
 <tr>
-<td><code>Lesson</code></td>
+<td><code>lesson</code></td>
 <td>A focused practice range for one handbook <a href="../lessons/">lesson</a>.</td>
 <td>That lesson's Practice button, and nowhere else.</td>
 </tr>
 </tbody>
 </table>
 </div>
-<p>Omit <code>role</code> and the scenario is a <code>Chapter</code>.</p>
+<p>Omit <code>role</code> and the scenario is a <code>chapter</code>.</p>
 <p>A menu backdrop POSES ITS OWN CAMERA: author a
 <a href="../actions/#setcamera"><code>SetCamera</code></a> in its <code>OnStart</code> (the reference shot is
 <code>position: (0, 570, 1920)</code> in meters, looking at the origin, which frames
@@ -180,7 +262,9 @@ and a Defeat that <a href="../actions/#nextscenario"><code>NextScenario</code></
 itself, so the overlay offers Retry.</li>
 </ul>
 <h2 id="world" tabindex="-1">World</h2>
-<p><code>world</code> says which world the scenario runs on. It is independent of <code>role</code>.</p>
+<p><code>world</code> says which world the scenario runs on, and with it which parts of the
+TAB interface the player gets. It is independent of <code>role</code>. Every scenario
+writes it; a scenario with no <code>world</code> line does not load.</p>
 <div class="table-scroll">
 <table>
 <thead>
@@ -192,102 +276,171 @@ itself, so the overlay offers Retry.</li>
 </thead>
 <tbody>
 <tr>
-<td><code>Void</code></td>
-<td>No streamed world: the objects your handlers spawn are the whole scene. The default.</td>
+<td><code>void(interface = [map, hull, inventory])</code></td>
+<td>No streamed world: the objects your handlers spawn are the whole scene. <code>interface</code> lists the interface parts it shows - see <a href="#interface">Interface</a>.</td>
 <td>Whatever the role says.</td>
 </tr>
 <tr>
-<td><code>Generated((seed: None))</code></td>
+<td><code>generated(seed = none, bounds = none, extent = unbounded)</code></td>
 <td>The generated open world, streamed around the one player ship your <code>OnStart</code> spawns, from the seed the player typed on New Game. Only this world may use <a href="../actions/#spawnstartrole"><code>SpawnStartRole</code></a>, which spawns the start role the player picked beside the seed's starting station, the nearest allied one, where the world docks it.</td>
-<td>New Game and Load only: the Scenarios list hides it, a campaign may not list it, and <code>--scenario</code> refuses it. The base <code>open_world</code> start.</td>
+<td>New Game and Load only: the Scenarios list hides it, a campaign may not list it, and <code>--scenario</code> refuses it. The base <code>base/open_world</code> start.</td>
 </tr>
 <tr>
-<td><code>Generated((seed: Some(42)))</code></td>
+<td><code>generated(seed = 42, bounds = {..}, extent = sectors([{ x = 0, y = 0, z = 0 }]))</code></td>
 <td>The same generator on a fixed seed: a bounded world that always comes up the same. Session-only: it makes no saved world, Retry reloads it, and Load last save is not offered.</td>
 <td>The Scenarios list and campaigns, like any chapter.</td>
 </tr>
 </tbody>
 </table>
 </div>
+<p>A generated world shows every interface part and writes no <code>interface</code> list.</p>
+<p>Every <code>generated</code> world writes <code>extent</code>; a world with no <code>extent</code> does not
+load. <code>extent = unbounded</code> fills every cell, as the open world does.
+<code>extent = sectors([{ x = 0, y = 0, z = 0 }, ..])</code> lists the 32 km cells that
+generate. A listed cell holds exactly what the open world puts there on that
+seed. Every other cell is empty space: no body, no job leg, no encounter.
+The Map's Sectors view draws only the listed cells.
+The edge stays open, so author <code>bounds</code> and its <code>OnExit</code> to say what
+happens when the player flies out.</p>
+<p>Rules the content lint checks for <code>extent</code>:</p>
+<ul>
+<li><code>sectors([])</code>, a cell listed twice, and a cell not joined face to face to
+the first are Errors.</li>
+<li><code>sectors(..)</code> needs a fixed seed (Error) and should have <code>bounds</code>
+(Warning).</li>
+<li>The <code>bounds</code> sphere must stay inside the listed cells, and the <code>OnStart</code>
+player ship must spawn in one (Errors). Another object outside them is a
+Warning.</li>
+</ul>
 <p>A generated world must spawn EXACTLY ONE player ship in <code>OnStart</code>; zero or
-two is a content Error. Only a chapter may take <code>seed: None</code>: a <code>role: Backdrop</code> or <code>role: Lesson</code> scenario with it is a content Error, because the
+two is a content Error. Only a chapter may take <code>seed = none</code>: a <code>role = backdrop</code> or <code>role = lesson</code> scenario with it is a content Error, because the
 menu and the handbook start those with no seed.</p>
-<p><code>Generated</code> also takes an optional <code>bounds: Some((position: (0, 0, 0), radius: 20000))</code>, a sphere in meters the player is meant to stay in. The
+<p><code>generated</code> also takes an optional <code>bounds = { position = (0, 0, 0), radius = 20000 }</code>, a sphere in meters the player is meant to stay in. The
 loader spawns it as a scenario area with the id <code>bounds</code> before <code>OnStart</code>
-runs, so leaving it is an ordinary <a href="../events/#onexit"><code>OnExit</code></a> with <code>id: Some(&quot;bounds&quot;)</code>, and what happens then is yours to author: the engine ends
+runs, so leaving it is an ordinary <a href="../events/#onexit"><code>OnExit</code></a> with <code>id = &quot;bounds&quot;</code>, and what happens then is yours to author: the engine ends
 nothing on its own, and the world keeps streaming sectors past the edge.</p>
-<pre><code class="hljs language-ron"><span class="ron-key">world</span><span class="ron-punct">:</span> <span class="ron-type">Generated</span><span class="ron-punct">((</span>
-    <span class="ron-key">seed</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-literal">1701</span><span class="ron-punct">),</span>
-    <span class="ron-key">bounds</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">((</span><span class="ron-key">position</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">),</span> <span class="ron-key">radius</span><span class="ron-punct">:</span> <span class="ron-literal">2000.0</span><span class="ron-punct">)),</span>
-<span class="ron-punct">)),</span>
-<span class="ron-key">events</span><span class="ron-punct">:</span> <span class="ron-punct">[</span>
-    <span class="ron-comment">// ...OnStart spawns the one player ship...</span>
-    <span class="ron-punct">(</span>
-        <span class="ron-key">name</span><span class="ron-punct">:</span> <span class="ron-type">OnExit</span><span class="ron-punct">,</span>
-        <span class="ron-key">filters</span><span class="ron-punct">:</span> <span class="ron-punct">[</span><span class="ron-type">Entity</span><span class="ron-punct">((</span><span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-string">&quot;bounds&quot;</span><span class="ron-punct">),</span> <span class="ron-key">other_id</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-string">&quot;player_spaceship&quot;</span><span class="ron-punct">)))],</span>
-        <span class="ron-key">actions</span><span class="ron-punct">:</span> <span class="ron-punct">[</span><span class="ron-type">Outcome</span><span class="ron-punct">((</span><span class="ron-key">outcome</span><span class="ron-punct">:</span> <span class="ron-type">Defeat</span><span class="ron-punct">,</span> <span class="ron-key">message</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-string">&quot;You crossed the line.&quot;</span><span class="ron-punct">)))],</span>
-    <span class="ron-punct">),</span>
-<span class="ron-punct">],</span>
+<pre><code class="hljs">world = generated(
+  seed = 1701,
+  bounds = { position = (0, 0, 0), radius = 2000 },
+  extent = sectors([{ x = 0, y = 0, z = 0 }]),
+)
+// ... OnStart spawns the one player ship ...
+on OnExit {
+  filter entity(id = &quot;bounds&quot;, other_id = &quot;player_spaceship&quot;)
+  outcome(kind = defeat, message = &quot;You crossed the line.&quot;)
+}
 </code></pre>
 <p>Rules the content lint checks: the radius may not exceed 80,000 m, the half
 edge of the streamed window (Error); no handler may spawn its own object or
 area named <code>bounds</code> (Error); a <code>bounds</code> that no <code>OnExit</code> handler reads does
-nothing and is a Warning. The example mod's <code>example_bounds</code> is the copyable
-instance.</p>
-<h2 id="handler-shape" tabindex="-1">Handler shape</h2>
-<p>Each event entry is one handler:</p>
+nothing and is a Warning. The example mod's <code>example/bounds</code> is the copyable
+instance: one sector, cell (0, 0, 0).</p>
+<h3 id="interface" tabindex="-1">Interface</h3>
+<p>A void world lists the parts of the TAB interface the player gets. A part it
+leaves out is gone: no tab, no <kbd>M</kbd> stop, no link or hint to it.</p>
 <div class="table-scroll">
 <table>
 <thead>
 <tr>
-<th>field</th>
-<th>type</th>
+<th>id</th>
+<th>what it shows</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Map</code></td>
+<td>The Map tab, Local view.</td>
+</tr>
+<tr>
+<td><code>Hull</code></td>
+<td>The Hull tab: repair, rebind, and rebuild of a lost section in its own slot.</td>
+</tr>
+<tr>
+<td><code>Inventory</code></td>
+<td>The Inventory tab: the ship and Target lists and the item detail.</td>
+</tr>
+<tr>
+<td><code>Craft</code></td>
+<td>The Inventory tab's Craft list and Craft panel.</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The other parts read sectors, stations, jobs or civilizations, which only a
+generated world has, so only a generated world shows them: the Map's Sectors
+view, the Hull tab's Catalogue (Refit), and the Jobs, Ships, Stations,
+Production, Research and Factions tabs. Their ids are <code>Sectors</code>, <code>Refit</code>, <code>Jobs</code>,
+<code>Ships</code>, <code>Stations</code>, <code>Production</code>, <code>Research</code> and <code>Factions</code>.</p>
+<p><code>interface: []</code> shows nothing: <kbd>Tab</kbd> does nothing, and the flight
+hints and the objective list do not name it. A menu backdrop writes <code>[]</code>.</p>
+<pre><code class="hljs">world = void(interface = [map, hull, inventory, craft])
+</code></pre>
+<p>Rules the content lint checks, each an Error that also stops the scenario at
+load: an id only a generated world shows (<code>interface lists Jobs; Jobs needs a generated world</code>); an id listed twice; a non-empty list without <code>Map</code>, where
+the interface opens; <code>Craft</code> without <code>Inventory</code>; a <code>role: Backdrop</code> with a
+non-empty list. The parse refuses an unknown id, a <code>Void</code> with no <code>interface</code>
+and a <code>Generated</code> world with one.</p>
+<h2 id="handler-scope" tabindex="-1">Handler scope</h2>
+<p>Put an <code>on</code> handler inside a <code>scenario</code> to run it only there. Put a catalog
+handler in <code>world { ... }</code> to run it only in generated scenarios that take
+their seed from the session (New Game and Load). Void and fixed-seed scenarios
+do not get catalog handlers. A file can contain multiple <code>world</code> blocks;
+their handlers merge in dependency, file, block and handler order. A handler
+directly at the file root is an error.</p>
+<p>The engine forms are <code>OnAsteroidMined</code> with <code>spawn_canister</code>, <code>OnItemUsed</code>
+with <code>repair_section</code>, and <code>OnDestroyed</code> with <code>spawn_canister(cargo = entity.cargo)</code>.
+They can be local or in <code>world</code>. Lint and load refuse a local engine rule
+that overlaps a <code>world</code> rule in a session-seeded scenario. Rules overlap if
+they match the same asteroid design, item or destroyed ship. An unfiltered
+drop rule covers every target of that type. A report handler such as <code>OnMined</code>
+can listen without changing the engine rule. Local engine rules need a linked
+bundle. A loose scenario file cannot use these rules; edit them in <code>.nova</code> text,
+not in the Mod Editor's event graph.</p>
+<h2 id="handler-shape" tabindex="-1">Handler shape</h2>
+<p>Each <code>on</code> block is one handler: <code>on &lt;Event&gt; [once &lt;id&gt;] [label &quot;...&quot;] [at (x, y)] { ... }</code>.</p>
+<div class="table-scroll">
+<table>
+<thead>
+<tr>
+<th>part</th>
 <th>default</th>
 <th>meaning</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>name</code></td>
-<td>event kind</td>
+<td>event</td>
 <td>required</td>
 <td>Trigger such as <code>OnStart</code>, <code>OnUpdate</code>, or <code>OnDestroyed</code>.</td>
 </tr>
 <tr>
-<td><code>once</code></td>
-<td>bool</td>
-<td><code>false</code></td>
-<td>Retire this handler the first time its filters pass.</td>
+<td><code>once &lt;id&gt;</code></td>
+<td>off</td>
+<td>Retire this handler the first time its filters pass. The id is required.</td>
 </tr>
 <tr>
-<td><code>filters</code></td>
-<td>list</td>
-<td><code>[]</code></td>
-<td>Every filter must pass. An empty list always passes.</td>
+<td><code>filter ...</code> lines</td>
+<td>none</td>
+<td>Every filter must pass. No filter always passes.</td>
 </tr>
 <tr>
-<td><code>actions</code></td>
-<td>list</td>
-<td><code>[]</code></td>
-<td>Commands run in listed order after the filters pass.</td>
+<td>action calls</td>
+<td>none</td>
+<td>Commands run in written order after the filters pass.</td>
+</tr>
+<tr>
+<td><code>label</code>, <code>at</code></td>
+<td>none</td>
+<td>The editor's heading and graph position for the handler.</td>
 </tr>
 </tbody>
 </table>
 </div>
-<pre><code class="hljs language-ron"><span class="ron-punct">(</span>
-    <span class="ron-key">name</span><span class="ron-punct">:</span> <span class="ron-type">OnDestroyed</span><span class="ron-punct">,</span>
-    <span class="ron-key">once</span><span class="ron-punct">:</span> <span class="ron-literal">true</span><span class="ron-punct">,</span>
-    <span class="ron-key">filters</span><span class="ron-punct">:</span> <span class="ron-punct">[</span>
-        <span class="ron-type">Entity</span><span class="ron-punct">((</span><span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-string">&quot;lane_blocker&quot;</span><span class="ron-punct">))),</span>
-    <span class="ron-punct">],</span>
-    <span class="ron-key">actions</span><span class="ron-punct">:</span> <span class="ron-punct">[</span>
-        <span class="ron-type">ObjectiveComplete</span><span class="ron-punct">((</span><span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;clear_lane&quot;</span><span class="ron-punct">)),</span>
-        <span class="ron-type">Outcome</span><span class="ron-punct">((</span>
-            <span class="ron-key">outcome</span><span class="ron-punct">:</span> <span class="ron-type">Victory</span><span class="ron-punct">,</span>
-            <span class="ron-key">message</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-string">&quot;The shipping lane is open.&quot;</span><span class="ron-punct">),</span>
-        <span class="ron-punct">)),</span>
-    <span class="ron-punct">],</span>
-<span class="ron-punct">),</span>
+<pre><code class="hljs">on OnDestroyed once lane_cleared {
+  filter entity(id = &quot;lane_blocker&quot;)
+  objective_complete(id = &quot;clear_lane&quot;)
+  outcome(kind = victory, message = &quot;The shipping lane is open.&quot;)
+}
 </code></pre>
 <h3 id="once---a-beat-that-happens-one-time" tabindex="-1"><code>once</code> - a beat that happens one time</h3>
 <p>A beat that can only happen once says so, and the engine holds the fact.
@@ -297,6 +450,14 @@ lines of ceremony that are about the machine, not about the game.</p>
 <p><code>once</code> retires the handler the first time its filters PASS, not the first time
 its event fires. A refused event leaves it live, so a beat waiting on a
 condition still gets every later chance at it.</p>
+<p><code>once</code> takes a stable id: <code>on OnDestroyed once lane_cleared { ... }</code>. A
+handler with no <code>once</code> repeats and has no id. Inside a scenario the id is a
+local name (<code>[A-Za-z_][A-Za-z0-9_]*</code>) and must be unique in that scenario. A
+handler in a <code>world</code> block uses <code>&lt;mod&gt;/&lt;name&gt;</code>, for example
+<code>once example/raider_collapse</code>, and the id must be unique across the mod.</p>
+<p>A save records a spent handler by its id, not by its position. You can insert
+or reorder handlers and the saved progress still holds. If a save names an id
+that the content no longer has, the game refuses to load that save.</p>
 <details class="explain">
 <summary>Show explanation</summary>
 <p>Use it for anything with a single occurrence: a story line, an objective post,
@@ -314,13 +475,7 @@ fire again even if the same event repeats in the same frame.</p>
 <a href="../actions/#sequence"><code>Sequence</code></a> action holding the ordered steps. The
 engine holds the cursor, so the chain needs no step counter, no stamped
 deadline, and no handler per beat.</p>
-<pre><code class="hljs language-ron"><span class="ron-type">Sequence</span><span class="ron-punct">((</span>
-    <span class="ron-key">key</span><span class="ron-punct">:</span> <span class="ron-string">&quot;opening&quot;</span><span class="ron-punct">,</span>
-    <span class="ron-key">steps</span><span class="ron-punct">:</span> <span class="ron-punct">[</span>
-        <span class="ron-punct">(</span><span class="ron-key">after</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-literal">2.0</span><span class="ron-punct">),</span> <span class="ron-key">actions</span><span class="ron-punct">:</span> <span class="ron-punct">[</span> <span class="ron-comment">/* first line */</span> <span class="ron-punct">]),</span>
-        <span class="ron-punct">(</span><span class="ron-key">after</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-literal">8.4</span><span class="ron-punct">),</span> <span class="ron-key">actions</span><span class="ron-punct">:</span> <span class="ron-punct">[</span> <span class="ron-comment">/* second line */</span> <span class="ron-punct">]),</span>
-    <span class="ron-punct">],</span>
-<span class="ron-punct">)),</span>
+<pre><code class="hljs">sequence(key = &quot;opening&quot;, steps = [{ after = 2 }, { after = 8.4 }])
 </code></pre>
 <p>Keep a HANDLER where the beat must still ASK something when it lands - which
 of two lines to speak, whether the fight is still live. A step runs when its
@@ -342,7 +497,8 @@ section items do not use them.</p>
 <li>The game tears down the previous scenario and loads the selected scenario.</li>
 <li>All handlers are registered, then <code>OnStart</code> fires.</li>
 <li>Events fire while the scenario is active. Filters gate actions, and a
-<code>once</code> handler retires the first time its filters pass.</li>
+<code>once</code> handler retires the first time its filters pass. The save records
+it by id.</li>
 <li>A switch or retry removes all scenario-scoped objects and clears variables,
 objectives, story messages, HUD readouts, and pending transitions.</li>
 </ol>
@@ -352,7 +508,7 @@ separate content or design each scenario to start from a complete state.</p>
 <p>A new id adds a scenario. Reusing an existing id replaces the whole scenario;
 it is not a field-level patch. Names and filenames do not affect matching.</p>
 <p>Every scenario you add is a row in the Scenarios list, unless it declares a
-<code>role</code> other than <code>Chapter</code>. A continuation chapter is a row too: use a campaign
+<code>role</code> other than <code>chapter</code>. A continuation chapter is a row too: use a campaign
 to group the chapters under one header, and <code>NextScenario</code> to play on into the
 next one.</p>
 <h2 id="check-it" tabindex="-1">Check it</h2>
@@ -360,20 +516,22 @@ next one.</p>
 nix develop --<span class="hljs-built_in">command</span> cargo run --features dev
 </code></pre>
 <p>The lint checks target ids, duplicate object ids, prototype references, ship
-geometry, reserved variables, and other errors that valid RON alone cannot
+geometry, reserved variables, and other errors that the parse alone cannot
 find. In the game, enable the mod, open Scenarios, and play the visible entry.</p>
 <h2 id="common-mistakes" tabindex="-1">Common mistakes</h2>
 <ul>
 <li>A scenario with no <code>Light</code> object renders black.</li>
 <li>Unknown fields and misspelled enum variants are parse errors.</li>
-<li>Optional values require <code>Some(...)</code>.</li>
+<li>Every scenario writes <code>world</code>. A void writes its <code>interface</code> list, even
+when it is <code>[]</code>.</li>
+<li>An optional value is the value itself, or <code>none</code>.</li>
 <li>Initialize variables before filters read them.</li>
 <li>Spawn an object before an action targets its id.</li>
-<li><code>role: Backdrop</code> is menu scenery, not a level. It is left out of the
+<li><code>role = backdrop</code> is menu scenery, not a level. It is left out of the
 Scenarios list, it must pose its own camera with <code>SetCamera</code> and report its
 finished act with <code>BackdropDone</code>, and a campaign that names one is a lint
 error.</li>
-<li><code>role: Lesson</code> is a practice range, reachable only from the
+<li><code>role = lesson</code> is a practice range, reachable only from the
 <a href="../lessons/">lesson</a> whose Practice button names it. A campaign that names
 one is a lint error too, and a range no lesson practises in is a warning.</li>
 <li>A mod cannot replace the base New Game selection. Use the Scenarios menu,
@@ -381,5 +539,6 @@ campaigns, or <code>NextScenario</code>.</li>
 </ul>
 <div id="wiki-seealso"></div></article></div></main><footer class="site-footer">
     <span>Nova Protocol - a 3D space shooter built with Bevy.</span>
+    <a href="/nova-protocol/support/">Support</a>
 </footer>
 </body></html>

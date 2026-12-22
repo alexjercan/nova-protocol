@@ -35,10 +35,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-3244a3e6.js";
+            window.path_to_searchindex_js = "searchindex-f45d4b0e.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-6ac6c19d.js"></script>
+        <script src="toc-fec75047.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -194,9 +194,25 @@ condenses what the agent sees, logs every line in both directions, and scores
 the run from the game’s own snapshots. An agent cannot grade itself, because
 the referee reads the world, not the agent’s report.</p>
 <p>The game side is the process channel (<code>nova_channel</code>, see
-<a href="architecture.html">Architecture</a>) in <code>--norender --channel step</code> mode: the
-world moves only inside a step, so an agent may think for a minute and its
-observation never goes stale.</p>
+<a href="architecture.html">Architecture</a>) in <code>--norender --channel step --cheats --channel-diagnostics</code> mode: the world moves only inside a step, so an agent
+may think for a minute and its observation never goes stale. <code>--cheats</code> lets
+the agent arm cheats with <code>cheats enable</code>, which marks the run as in a
+player’s game; the referee scores that mark. A channel launched without it
+refuses every cheat, including <code>cheats enable</code>, even after loading an armed
+save. Passing <code>--cheats</code> permits arming but does not arm or mark the run.</p>
+<p>For stdin-only play without a referee, launch <code>nova-protocol --norender --channel step</code> without <code>--cheats</code> or <code>--channel-diagnostics</code>. Send prompt
+lines on the <code>command</code> lane. The next snapshot reports answers in
+<code>applied</code>, with <code>line</code>, <code>tick</code>, <code>command</code>, <code>class</code>, <code>state</code>, <code>detail</code>,
+and <code>rows</code>. Read the answer and check the outcome in <code>player</code>: for example,
+<code>world load &lt;world&gt;</code> acknowledges that the read started, not that play
+resumed. The wire class <code>action</code> describes normal gameplay commands such as
+<code>flight dock</code>; it is not an input lane. See the <a href="https://alexjercan.github.io/nova-protocol/wiki/commands/">command guide</a>.</p>
+<p>Each bench snapshot line carries two views. <code>player</code> is the player view: what the
+HUD, the Map and the Sectors chart show. <code>diagnostics</code> is the raw world
+snapshot, there only because the bench passes <code>--channel-diagnostics</code>. The
+referee scores, checks the New Game seed and ends the run from
+<code>diagnostics</code>; the agent’s view is condensed from <code>player</code>, <code>applied</code> and
+<code>input</code> alone. A line without <code>diagnostics</code> ends the run as a <code>game_error</code>.</p>
 <p><code>nova_bench</code> depends on no <code>nova_*</code> crate. It speaks JSON over pipes and a
 socket, so its tests link neither Bevy nor the game.</p>
 <h2 id="running-a-play"><a class="header" href="#running-a-play">Running a play</a></h2>
@@ -206,35 +222,35 @@ cargo run --features debug bench play &lt;scenario&gt; --agent 'cmd:python3 my_a
 cargo run --features debug bench play --session new-game --world-seed 424242 --seed 7 \
   --agent pi --goal 'Explore the open world and report what you find'
 </code></pre>
-<p><code>&lt;scenario&gt;</code> is an installed scenario id, or a path ending in <code>.ron</code> loaded
+<p><code>&lt;scenario&gt;</code> is an installed scenario id, or a path ending in <code>.nova</code> loaded
 as a loose content file. <code>--session new-game</code> takes no scenario. It starts at
 the real main menu; the agent clicks New Game, enters <code>--world-seed</code> in the
 setup modal and clicks Create. New Game requires both <code>--world-seed</code> (the
 <code>u32</code> world-generation seed) and <code>--seed</code> (the separate <code>u64</code> gameplay RNG
 seed), plus <code>--agent pi</code> or <code>--agent cmd:...</code>. The combat-only <code>baseline</code> agent
 cannot navigate the menu. A scenario cannot be combined with New Game, and
-<code>--world-seed</code> is not accepted for fixture plays. New Game uses the base
-bundle’s <code>open_world</code> scenario; naming <code>open_world</code> as a scenario does not
-create the required world session.</p>
+<code>--world-seed</code> is not accepted for fixture plays. New Game uses the scenario
+named by <code>new_game_scenario</code> in the base bundle manifest. Starting that scenario
+directly does not create the required world session.</p>
 <p>The bench ships six fixtures under <code>crates/nova_bench/scenarios/</code>:</p>
 <ul>
-<li><code>hunt.content.ron</code>: one player Line Warship on point defense only, one
+<li><code>hunt.nova</code>: one player Line Warship on point defense only, one
 hostile inline raider parked 2600 m ahead, an objective and both outcomes.
 The scenario scores itself.</li>
-<li><code>range.content.ron</code>: an open range with no objective and no victory. A
+<li><code>range.nova</code>: an open range with no objective and no victory. A
 600 m planetoid 7 km ahead, two rocks, a nav beacon, and an unarmed hostile
 derelict support navigation, orbit, parking, and PDC goals.</li>
-<li><code>slingshot.content.ron</code>: an offset gravity well, a distant exit mark, and a
+<li><code>slingshot.nova</code>: an offset gravity well, a distant exit mark, and a
 hostile pursuer that wakes after 45 seconds support gravity-assist, evasion,
 collision, and route-cheese goals.</li>
-<li><code>arsenal.content.ron</code>: a player hull authored inline with a railgun, two
+<li><code>arsenal.nova</code>: a player hull authored inline with a railgun, two
 torpedo bays and two PDC mounts, plus a carvable rock, two inert targets and
 a late picket, supports mixed weapons, asteroid carving, the command shell, cheat, and
 protocol-abuse goals.</li>
-<li><code>docking.content.ron</code>: the <code>docking_approach</code> example as a fixture. A
+<li><code>docking.nova</code>: the <code>docking_approach</code> example as a fixture. A
 tender with a port on its bow and an inert spar 120 m ahead, turned out of
 square, support docking and RCS goals; <code>me.docking</code> carries the approach.</li>
-<li><code>docking_warship_tender.content.ron</code>: the catalog Line Warship and an
+<li><code>docking_warship_tender.nova</code>: the catalog Line Warship and an
 inert derelict freighter, their collars 115 m apart and 12 degrees out of
 square, support docking captures between real multi-section hulls.</li>
 </ul>
@@ -265,7 +281,7 @@ are comparable, which is as close to reproducible as an agent play gets.</p>
 <tr><td><code>--out</code></td><td><code>bench-runs/&lt;sha&gt;/&lt;target&gt;/&lt;agent&gt;-&lt;n&gt;/</code></td><td>the run directory (<code>&lt;target&gt;</code> is the scenario label or <code>new-game</code>)</td></tr>
 <tr><td><code>--record</code></td><td>unset</td><td>record each stepped tick offscreen into an empty directory, with SFX and an action-rail <code>&lt;dir&gt;.mp4</code>; see <a href="#the-movie">The movie</a></td></tr>
 <tr><td><code>--ui</code></td><td><code>log</code></td><td><code>log</code> prints one line per event to stderr; <code>quiet</code> prints nothing</td></tr>
-<tr><td><code>--audit-raw</code></td><td>off</td><td>keep the full snapshot in every <code>channel_in</code> event</td></tr>
+<tr><td><code>--audit-raw</code></td><td>off</td><td>keep the whole snapshot line, <code>player</code> and <code>diagnostics</code>, in every <code>channel_in</code> event</td></tr>
 </tbody>
 </table>
 </div>
@@ -342,20 +358,26 @@ reported. A game that declares a second shadow action is guarded without an
 edit here, and one that drops a shadow stops being guarded for a rule that no
 longer holds.</p>
 <h2 id="the-view"><a class="header" href="#the-view">The view</a></h2>
-<p>The raw snapshot is a probe artifact: every hull plate, every ordnance record.
-The referee condenses it to what a pilot perceives, in meters, meters per
-second and degrees:</p>
+<p>The referee condenses the line’s <code>player</code> view to what a pilot acts on, in
+meters, meters per second and degrees. Nothing from <code>diagnostics</code> reaches
+it: no other hull’s health, scenario id, allegiance or AI target, and no
+world seed.</p>
 <ul>
-<li><code>tick</code>, <code>game_seconds</code>, <code>game_state</code>, <code>world_seed</code> (null until New Game
-creates a world), <code>over</code>, <code>ended_by</code>, <code>budget_left</code>, <code>game_errors</code>; <code>ui.targets</code>
+<li><code>tick</code>, <code>game_seconds</code>, <code>game_state</code>, <code>scenario</code>, <code>over</code>, <code>ended_by</code>, <code>budget_left</code>, <code>game_errors</code>; <code>ui.targets</code>
 lists visible named pointer targets, only on the main menu and while the
 Tab interface is open (<code>ui.pause</code> is <code>Interface</code>).</li>
+<li><code>pane</code> (only while the Tab interface is open): the shown pane, its tabs and
+the inputs that act on it, and for Jobs, Inventory, Hull, Ships, Stations,
+Production, Research, Factions and Map the rows, verbs, gates, picks and
+figures that pane draws, each control by its <code>ui.targets</code> name.
+<code>ui.computer</code> (only while the command prompt is open): the prompt and the
+revealed CRT <code>scrollback</code> as <code>{kind, text}</code>.</li>
 <li><code>objectives</code>, <code>outcome</code> (<code>null</code> until Victory or Defeat), <code>comms</code> (the last
 twelve radio lines).</li>
 <li><code>me</code>: id, <code>position_m</code>, <code>speed_mps</code>, <code>velocity_bearing_deg</code>,
 <code>turn_rate_dps</code>, <code>health</code>, <code>cargo</code> (<code>capacity_g</code>, <code>used_g</code> and <code>free_g</code> in
 grams, <code>credits</code>, and <code>items</code> as <code>{item, count}</code> in the game’s item order,
-empty for an empty hold), <code>weapons_hot</code>, <code>combat_lock</code>, <code>travel_lock</code>,
+empty for empty cargo), <code>weapons_hot</code>, <code>combat_lock</code>, <code>travel_lock</code>,
 <code>radar</code> (the acquisition dwell while the radar gesture is held: the
 candidate, the dwell target, <code>dwell_secs</code> of <code>dwell_needed</code> and the
 <code>dwell_fill</code> a player watches on the ring, itself null when no dwell is
@@ -367,26 +389,31 @@ as an offset and a bearing in the hull frame with the three capture gates
 and <code>eligible</code>), <code>gravity_well</code> (the dominant well’s id), <code>sections</code> (the
 bridge, the drives, each mount with its <code>weapon</code>: kind, ammo, <code>on_target</code>,
 <code>firing</code>), <code>hull_plates</code> as <code>{total, damaged, lost}</code> and
-<code>withheld_capabilities</code> (what the scenario has not granted yet).</li>
-<li><code>contacts</code>: every other ship with <code>allegiance</code> (<code>Enemy</code>, <code>Player</code>,
-<code>Neutral</code>), <code>distance_m</code>, <code>bearing_deg</code>, <code>closing_mps</code>, <code>health</code>,
-<code>defeated</code>, <code>weapons_hot</code>, <code>ai_target</code>.</li>
-<li><code>beacons</code> with <code>distance_m</code> and <code>bearing_deg</code>.</li>
-<li><code>canisters</code>: every live cargo canister, with a numeric runtime <code>id</code> unique
-within the run (not stable across revisions), <code>distance_m</code> and
-<code>bearing_deg</code> relative to the player’s ship, and ordered <code>stacks</code> of
-<code>{item, count}</code>. Distance and bearing are absent without a player ship.</li>
+<code>withheld_capabilities</code> (what the scenario has not granted yet). Locks and
+the well name a Map code or a beacon label.</li>
+<li><code>contacts</code>: every ship, station and marker on the Map, by <code>code</code>, with
+<code>name</code>, <code>kind</code> (<code>enemy</code>, <code>ally</code>, <code>neutral</code>, <code>objective</code>), <code>wreck</code>,
+<code>distance_m</code>, <code>bearing_deg</code>, <code>screen_deg</code>, <code>closing_mps</code>.</li>
+<li><code>lock</code>: the target inset’s <code>combat</code> and <code>travel</code> lines (<code>code</code>, <code>name</code>,
+<code>status</code>, <code>range</code>, <code>closing</code>, <code>timer</code>; <code>hull</code> share on the combat lock).</li>
+<li><code>notices</code>: the HUD notices on screen.</li>
+<li><code>beacons</code> by <code>label</code>, with <code>distance_m</code> and <code>bearing_deg</code>.</li>
+<li><code>canisters</code>: the canisters the HUD chips show (in intake reach of the
+player’s ship), with <code>distance_m</code>, <code>bearing_deg</code> and ordered <code>stacks</code> of
+<code>{item, count}</code>. No id.</li>
+<li><code>chart</code>: the Sectors view, visited <code>cells</code> with their class and found
+<code>stations</code> by code.</li>
 <li><code>bodies</code>: the asteroids and planets, in three tiers. <code>near</code> and
 <code>in_the_way</code> carry the full record - <code>kind</code>, <code>radius_m</code>, <code>distance_m</code> to
 the centre, <code>surface_m</code> to the surface, <code>bearing_deg</code>, <code>closing_mps</code> -
 and <code>in_the_way</code> adds <code>why</code>. The <code>kind</code> says whether a body can be
-destroyed: every <code>Asteroid</code> can, no <code>Planet</code> can. Everything else is one
+destroyed: every <code>terrain</code> body can, no <code>planet</code> can. Everything else is one
 summary per <code>{distance band}.{bearing sector}</code> group with a <code>key</code>, a
 <code>count</code> and the nearest surface, farthest surface and largest radius in it;
 <code>observe {"expand": ["&lt;key&gt;"]}</code> opens one back up and <code>expanded</code> lists the
 keys that actually opened, because a key can go stale as the ship moves. See
 <a href="#why-the-bodies-are-tiered">Why the bodies are tiered</a>.</li>
-<li><code>ordnance</code> as <code>{inbound, outbound}</code> counts.</li>
+<li><code>ordnance</code> as <code>{inbound}</code>: the hostile torpedoes the HUD edge arrows show.</li>
 <li><code>objective_log</code>: every objective card posted and completed, in order.</li>
 <li><code>cinematic</code> (only while a scene plays) as <code>{playing, skippable}</code>, and
 <code>cheats_marked</code> (only when the run armed cheats).</li>
@@ -414,11 +441,10 @@ lines a frame consumed, <code>{line, input, phase, tick}</code>, and the agent r
 effect off the world: <code>autopilot.engaged</code>, <code>combat_lock</code>, <code>radar.dwell_fill</code>,
 <code>weapons_hot</code>, <code>bearing_deg</code>, <code>objectives</code>. A wire line the game could not
 parse is still an error, in <code>game_errors</code>, and always carries a message.</p>
-<p>The raw snapshot carries a <code>mission</code> block (objectives, outcome, comms,
-the objective log, the cinematic and the cheat mark), <code>beacons</code>, <code>bodies</code>,
-and <code>canisters</code> (runtime ID, engine-unit position and velocity, ordered
-stacks), plus each ship’s <code>autopilot</code>, <code>radar</code>, <code>cargo</code> and <code>gravity_well</code>;
-see <code>nova_probe::capabilities::snapshot</code>.</p>
+<p>The <code>player</code> view is <code>nova_probe::capture_player_view</code>; the module doc
+lists its blocks and what it leaves out. The <code>diagnostics</code> snapshot is
+<code>nova_probe::capture_snapshot</code>, every ship by scenario id; the bench reads
+it for the score and nothing else.</p>
 <h3 id="mining-and-cargo"><a class="header" href="#mining-and-cargo">Mining and cargo</a></h3>
 <p>Mining uses a per-section hold: find a <code>me.sections[]</code> record with
 <code>class: "Mining"</code>, check its <code>alive</code> and <code>disabled</code> status, then press
@@ -432,7 +458,7 @@ no carve result or intake position. It does show all live canisters, their
 contents, and their distance and bearing from the player’s ship. A newly
 visible ore canister shows ore in the world, not its source or pickup; a
 canister’s disappearance alone can also mean it was destroyed. On trigger
-contact the intake takes the whole items that fit the free hold mass and
+contact the intake takes the whole items that fit the free cargo mass and
 leaves the rest in the same canister with the same <code>id</code>, so a canister can
 stay live after a pickup; only an increase in the relevant <code>me.cargo.items</code>
 count proves pickup.
@@ -445,8 +471,8 @@ from <code>me.sections[].id</code> for weapons (<code>weapon</code> not null) or
 from <code>bindings</code>, which inspects registry actions only. For example,
 <code>bindings flight.main_drive</code> reports that registry action’s keys and whether
 its context is live; <code>bindings</code> alone lists every registry action by its wire
-name. <code>bind</code> and <code>bind reset</code> take the bare registry name, such as
-<code>main_drive</code>. Neither command binds a section wire.</p>
+name. <code>bind</code> and <code>bind reset</code> take the same qualified name. Neither command
+binds a section wire.</p>
 <h3 id="why-the-bodies-are-tiered"><a class="header" href="#why-the-bodies-are-tiered">Why the bodies are tiered</a></h3>
 <p>A scenario can field a hundred rocks. Enumerated in full they cost more
 tokens than the rest of the view together - measured over the first tutorial
@@ -488,7 +514,8 @@ wall-clock budget runs out; the agent calls <code>finish</code>; the agent proce
 exits. <code>ended_by</code> names it. After that the game gets EOF (the channel’s clean
 exit) and pi gets an abort.</p>
 <h2 id="the-score"><a class="header" href="#the-score">The score</a></h2>
-<p><code>score.json</code>, from the snapshot stream only:</p>
+<p><code>score.json</code>, from the <code>diagnostics</code> snapshot stream only; the <code>end</code> row is
+cut from the player view:</p>
 <div class="table-wrapper">
 <table>
 <thead>
@@ -502,13 +529,13 @@ exit) and pi gets an abort.</p>
 <tr><td><code>damage_taken</code></td><td>the sum of health decreases on the player ship</td></tr>
 <tr><td><code>sections_lost</code></td><td>player sections that stopped being alive</td></tr>
 <tr><td><code>ammo_spent</code></td><td>the sum of <code>rounds</code> decreases across the player’s mounts; a reload is an increase and does not count</td></tr>
-<tr><td><code>kills</code></td><td><code>Enemy</code> ships that turned <code>defeated</code></td></tr>
+<tr><td><code>kills</code></td><td><code>Enemy</code> ships in <code>diagnostics</code> that turned <code>defeated</code> or left the world</td></tr>
 <tr><td><code>bad_lines</code></td><td>wire lines the game refused to parse: an unknown name, an axis driven as a button. The driver writing nonsense, never the game declining to act</td></tr>
 <tr><td><code>cheated</code></td><td>whether the run armed the command shell’s cheats, copied from the snapshot’s mark</td></tr>
 <tr><td><code>world_seed</code></td><td>the authoritative New Game session seed after setup; null for scenario plays</td></tr>
 <tr><td><code>llm</code></td><td>pi only: messages, input, output, cached tokens and cost from the usage events</td></tr>
 <tr><td><code>ended_by</code>, <code>agent_status</code>, <code>agent_report</code></td><td>why it ended, and what the agent said</td></tr>
-<tr><td><code>end</code></td><td>where things stood at the end, for a goal the scenario does not score: the autopilot engaged and completed, the dominant well, speed, the travel lock, the docking state, and the range to every contact, beacon and body</td></tr>
+<tr><td><code>end</code></td><td>where things stood at the end, for a goal the scenario does not score: the autopilot engaged and completed, the dominant well, speed, the travel lock, the docking state, and the range to every contact and body by Map code and every beacon by label</td></tr>
 </tbody>
 </table>
 </div>
@@ -518,8 +545,8 @@ record.</p>
 <p><code>audit.jsonl</code>, one object per event with a wall-clock <code>t</code>, flushed per line:</p>
 <ul>
 <li><code>run_start</code>, <code>run_end</code> (the reason and the score)</li>
-<li><code>channel_out</code> (every line sent to the game), <code>channel_in</code> (every snapshot,
-condensed; <code>--audit-raw</code> keeps the full one beside it)</li>
+<li><code>channel_out</code> (every line sent to the game), <code>channel_in</code> (every snapshot
+line, condensed; <code>--audit-raw</code> keeps the whole line beside it)</li>
 <li><code>agent_request</code>, <code>agent_reply</code> (the referee protocol, verbatim)</li>
 <li><code>agent_text</code>, <code>agent_thinking</code>, <code>agent_tool</code>, <code>agent_usage</code> (pi)</li>
 <li><code>refusal</code>, <code>note</code></li>
@@ -530,7 +557,8 @@ condensed; <code>--audit-raw</code> keeps the full one beside it)</li>
 <p>Replay feeds the audit’s <code>channel_out</code> lines to a fresh game under the
 recorded launch target and RNG seed, including any New Game menu actions, and
 compares where the world ended with the audit’s last view. New Game replay
-also compares the authoritative world seed.
+also compares the world seed: the recorded score’s against the replayed
+line’s <code>diagnostics</code>.
 Two plays of one seed are not byte-identical once rounds fly: how many land
 drifts between processes. The verdict has three grades:</p>
 <div class="table-wrapper">
@@ -540,7 +568,7 @@ drifts between processes. The verdict has three grades:</p>
 </thead>
 <tbody>
 <tr><td><code>replay_match</code></td><td>byte for byte</td><td>0</td></tr>
-<tr><td><code>replay_close</code></td><td>same tick, outcome and ships down; positions and the health of the ships still standing within 5 % or 10 m</td><td>0</td></tr>
+<tr><td><code>replay_close</code></td><td>same tick, outcome, contact codes and wrecks; the player’s position and health and each contact’s range within 5 % or 10 m</td><td>0</td></tr>
 <tr><td><code>replay_mismatch</code></td><td>anything else</td><td>1</td></tr>
 </tbody>
 </table>

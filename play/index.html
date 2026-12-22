@@ -93,7 +93,7 @@ body {
     text-decoration: underline;
 }
 </style>
-    <link rel="modulepreload" href="./nova-protocol-e4171da8052866cf.js" crossorigin="anonymous" integrity="sha384-MowGPfhCyMXM96d5W7rMIP6yZz93RXI6Dzu6q4EfzsRneGfnua4VlzxX5Ggl6g0a"><link rel="preload" href="./nova-protocol-cff821a211bbfcb4_bg.wasm" crossorigin="anonymous" integrity="sha384-y1ASrtOOHuH+gzbZNpuSbWTw1TvjGCQC6xk+omCgnodkNZkLAfXctQBsPH4WrbFb" as="fetch" type="application/wasm"></head>
+    <link rel="modulepreload" href="./nova-protocol-457d1c473132e08c.js" crossorigin="anonymous" integrity="sha384-W/gheD9+KZw+UZk/RSoQ1NVUz1k5GeaWJMe+4bmkS6ymgVkDMaLigLSiGEiuwVsO"><link rel="preload" href="./nova-protocol-5d0c89b681f86f4b_bg.wasm" crossorigin="anonymous" integrity="sha384-cj03eIkID7fx0alO+tSVNPbcAfmEYbVZDQb66rtSTACyq2GndOa87mxdA/06DMIG" as="fetch" type="application/wasm"></head>
     <body>
         <script>// Insert hack to make sound autoplay on Chrome as soon as the user interacts with the tab:
 // https://developers.google.com/web/updates/2018/11/web-audio-autoplay#moving-forward
@@ -236,11 +236,18 @@ body {
 </script>
     
 <script type="module">
-import init, * as bindings from './nova-protocol-e4171da8052866cf.js';
-const wasm = await init({ module_or_path: './nova-protocol-cff821a211bbfcb4_bg.wasm' });
-
+import init, * as bindings from './nova-protocol-457d1c473132e08c.js';
 
 window.wasmBindings = bindings;
+
+let wasm;
+try {
+
+    wasm = await init({ module_or_path: './nova-protocol-5d0c89b681f86f4b_bg.wasm' });
+} catch (error) {
+    dispatchEvent(new CustomEvent("TrunkApplicationStartupFailed", {detail: {error}}));
+    throw error;
+}
 
 
 dispatchEvent(new CustomEvent("TrunkApplicationStarted", {detail: {wasm}}));

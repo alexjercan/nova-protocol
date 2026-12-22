@@ -5,16 +5,16 @@ demonstrates a little of *everything* a mod can do. Copy this whole folder to
 start your own mod.
 
 A mod is the same folder-bundle shape as the base game: a directory with a
-`*.bundle.ron` manifest listing its `*.content.ron` files (plus, optionally, the
-binary assets it ships).
+`*.bundle.ron` manifest listing its `*.nova` gameplay and `*.content.ron`
+presentation files (plus, optionally, the binary assets it ships).
 
 ## What it demonstrates
 
-- **Section overlay** - overrides the base `reinforced_hull_section` by id
+- **Section overlay** - overrides the base `base/reinforced_hull_section` by id
   (same id = last-wins replace): more health, a renamed label.
-- **New section** - adds `example_plated_hull_section` (a fresh id = add),
+- **New section** - adds `example/plated_hull_section` (a fresh id = add),
   bolted onto the arena ship so you can see it in play.
-- **A playable scenario** - `example_arena`: spawns a player ship from base
+- **A playable scenario** - `example/arena`: spawns a player ship from base
   prototypes plus this mod's own sections, two destructible targets, an
   objective, and a win check. Ends in a Victory or Defeat `Outcome`, with a
   `NarrativeCue` comms beat at the open and the clear.
@@ -25,52 +25,59 @@ binary assets it ships).
 - **Mod-shipped binary art** - ships its own skybox and asteroid texture under
   `textures/`, declared in the manifest's `resources`, referenced with the
   `self://` scheme so they resolve against this mod's own folder.
-- **A menu backdrop** - `example_menu` declares `role: Backdrop`, so mods can
+- **A menu backdrop** - `example/menu` declares `role = backdrop`, so mods can
   ship their own main-menu ambience, not just playable levels. It reports its
   act finished with `BackdropDone` after a 150 s timer, and the menu picks
   what plays next.
-- **A bounded generated world** - `example_bounds` runs the base world
-  generator on a fixed seed (`world: Generated((seed: Some(1701), bounds:
-  Some(..)))`). The loader spawns the `bounds` sphere as the scenario area
+- **A one-sector generated world** - `example/bounds` runs the base world
+  generator on a fixed seed in one cell (`world = generated(seed =
+  1701, bounds = {..}, extent = sectors([{ x = 0, y = 0, z = 0 }]))`).
+  Every other cell streams empty, and the Map's Sectors view draws the one
+  cell. The loader spawns the `bounds` sphere as the scenario area
   `bounds`; the scenario's own `OnExit` handler on it counts the exit and
-  ends the run in Defeat. The world keeps streaming past the edge.
-- **A hull line** - `example_freighter_hull` is a `Grammar` under a new id: a
-  longer, blunt-nosed hauler drawing this mod's own plate and no weapons. The
-  editor's Generate block lists it under HULL LINE beside the base warship and
-  collapses whichever is picked.
-- **A new item** - `example_survey_core` adds a fresh id to the item catalog;
-  the arena's player ship starts with two of it in its hold.
-- **A hold tour** - `example_prospect` berths the shipped mining tug beside
+  ends the run in Defeat. The player can fly on past the edge into empty
+  space.
+- **A new item** - `example/survey_core` adds a fresh id to the item catalog;
+  the arena's player ship starts with two of it in its cargo.
+- **A cargo tour** - `example/prospect` berths the shipped mining tug beside
   a trader with an ore rock ahead. Six `once` handlers complete one objective
   each on `OnTraded`, `OnCreditsChanged`, `OnRepaired`, `OnJettisoned`,
   `OnPickedUp` and `OnMined`, and the sixth ends the run in Victory.
-- **A survey contact** - `example_survey` runs the fixed-seed world unbounded
+- **A survey contact** - `example/survey` runs the fixed-seed world unbounded
   with a 1 km survey sphere in the -X face of the window. The first body in
   is one the generator placed, whose id no handler can write; the `OnEnter`
-  marks it with `ObjectiveMarkerAttach((target_id: "$other_id", ..))`, bound
+  marks it with `objective_marker_attach(target_id = "$other_id", ..)`, bound
   from the event payload, and the mark follows the body through its sector's
   retire and thaw.
-- **A station** - `example_outpost` is a `Station`: a hull that never flies
-  (a collar, a bridge, four of this mod's plates, no thruster), the share of
-  its hull pool below which it takes no more damage
-  (`integrity: (collapse_threshold: Some(0.5))`, required on a station), the
-  services it offers (`Trade`, `Storage`), its storage cap, the stock its hold
-  opens with and the credits it trades with, all under `design`. A scenario
-  spawns it with `kind: Station((design: Prototype("example_outpost"), ..))`.
-- **A start role** - `example_surveyor` is a `StartRole`: a row in the New
-  Game wizard that starts the player in the base `light_freighter` with a kit
-  of credits, this mod's survey cores and rations, and whose `goal` is a
-  survey network: trade jobs handed in at two distinct stations after one
-  owned station, shown in the Map's OBJECTIVES block. The wizard binds the
+- **A station** - `example/outpost` is a `.nova` `station`: a hull that never
+  flies (a collar, a bridge, four of this mod's plates, no thruster). A
+  scenario may spawn it with `kind = station(design = prototype("example/outpost"),
+  ..)`, and the spawn states its advancement, the stock its cargo opens with
+  and the credits it trades with.
+- **A start role** - `example/surveyor` is a `.nova` `start_role`: a row in the New
+  Game wizard, rated one difficulty star (`difficulty = 1`), that starts the
+  player in the base `base/light_freighter` with a kit
+  of credits, this mod's survey cores and rations, and whose `goal` is two
+  survey runs: two Delivery, Supply or Escort jobs handed in, then one owned
+  station, shown in the Map's OBJECTIVES block. The wizard binds the
   weapon keys from the hull's sections, so the role binds nothing.
+- **An encounter** - `example/survey_call` is a `.nova` `encounter`: one more choice
+  in the open world's encounter draw. It is a `Hail` of weight 1 for any
+  hull: a stranded survey boat that calls the player and offers a `Supply`
+  job with its one comms line.
+- **A music track** - `example/hidden_nebula_cruise` is a `MusicTrack`: it
+  adds the base song Hidden Nebula to the `Cruise` playlist, with its licence
+  record. A mod that ships its own song puts the `.ogg` file under its folder
+  and lists it in `resources`.
 
 ## Layout
 
 ```
 example/
   example.bundle.ron     # manifest: content + resources + meta
-  example.content.ron    # section overlay + new section + arena + menu backdrop
-                         #   + hull line + item + station
+  example.nova           # gameplay: sections, research, scenarios, item,
+                         #   recipes, station, start role, encounter
+  example.content.ron    # presentations of its sections and station, music
   textures/
     nebula.png           # self:// skybox (stacked 1x6 cube faces)
     nebula.png.meta      # RowCount cube reinterpret sidecar (rides along, not listed)
@@ -85,7 +92,7 @@ This mod is listed in `assets/mods.catalog.ron` (the installed-mods catalog), so
 it ships **installed but disabled by default**. Enable it from the main-menu
 **Mods** section - the section palette then shows the buffed "Reinforced Hull
 Section (Example Mod)" and the "Plated Hull Section (Example Mod)", and
-`example_arena` becomes available in the Scenarios picker. Toggle it back off to
+`example/arena` becomes available in the Scenarios picker. Toggle it back off to
 return to the pristine base game.
 
 ## How mod-owned art works (`self://`)

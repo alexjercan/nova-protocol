@@ -1,0 +1,236 @@
+scenario base/drill_stop {
+  name = "STOP practice"
+  description = "Stop on a mark, then move sideways onto a second one."
+  role = lesson
+  cubemap = "self://textures/cubemap.png"
+  world = void(interface = [map, hull, inventory])
+  on OnStart once start {
+    spawn_scenario_object(
+      base = { id = "trainer", name = "Your ship", position = (0, 0, 0), rotation = (0, 0, 0, 1) },
+      kind = spaceship(
+        design = prototype(
+          id = "base/training_picket",
+          section_patches = {
+            bridge = { config = { integrity = 1300 } },
+            pdc = { config = { integrity = 1300 } },
+          },
+        ),
+        look = { style = "base/armoured" },
+        controller = player(input_mapping = { pdc = [mouse(left), gamepad(right_trigger2)] }),
+        initial_velocity = (0, 0, 0),
+        capabilities = { goto_enabled = false, orbit_enabled = false, lock_enabled = false },
+        inventory = { "base/PdcRound" = 2000 },
+        lootable = false,
+        credits = 2000,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "drill_stop_key",
+        name = "Key Light",
+        position = (-1500, 1250, -500),
+        rotation = (-0.24307884, -0.36920026, -0.10068656, 0.8913283),
+      },
+      kind = light(
+        directional(
+          illuminance = 11000,
+          color = srgba(red = 1, green = 0.96, blue = 0.9, alpha = 1),
+          shadows = true,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "drill_stop_rim",
+        name = "Rim Light",
+        position = (750, 1000, -4000),
+        rotation = (-0.03875094, 0.9604674, 0.21369855, 0.17416595),
+      },
+      kind = light(
+        directional(
+          illuminance = 16000,
+          color = srgba(red = 0.72, green = 0.86, blue = 1, alpha = 1),
+          shadows = false,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "drill_stop_fill",
+        name = "Fill Light",
+        position = (1750, -500, -1000),
+        rotation = (0.10489727, 0.49822173, -0.060874246, 0.8585255),
+      },
+      kind = light(
+        directional(
+          illuminance = 2600,
+          color = srgba(red = 0.62, green = 0.72, blue = 0.95, alpha = 1),
+          shadows = false,
+        ),
+      ),
+    )
+    scatter_objects(
+      id_prefix = "shallow_rock_",
+      count = 30,
+      seed = 433757351519980343,
+      region = box(min = (700, -500, -4400), max = (4300, 500, -400)),
+      template = {
+        base = {
+          id = "shallow_rock_",
+          name = "Shallow Belt Rock",
+          position = (0, 0, 0),
+          rotation = (0, 0, 0, 1),
+        },
+        kind = asteroid(
+          design = "base/rock",
+          radius = 10,
+          initial_velocity = (0, 0, 0),
+          texture = "self://textures/asteroid.png",
+          kind = "rock",
+          destroy_sound = "self://sounds/destroy_rock.wav",
+        ),
+      },
+      asteroid_radius = (10, 30),
+      asteroid_designs = [
+        ("base/rock", "rock", 10),
+        ("base/carbon", "carbon", 3),
+        ("base/ice", "ice", 2),
+        ("base/metal", "metal", 1),
+      ],
+      min_separation = 450,
+    )
+    scatter_objects(
+      id_prefix = "deep_rock_",
+      count = 34,
+      seed = 433757353748728849,
+      region = box(min = (-2800, -600, -8400), max = (3000, 600, -5400)),
+      template = {
+        base = {
+          id = "deep_rock_",
+          name = "Deep Belt Rock",
+          position = (0, 0, 0),
+          rotation = (0, 0, 0, 1),
+        },
+        kind = asteroid(
+          design = "base/rock",
+          radius = 15,
+          initial_velocity = (0, 0, 0),
+          texture = "self://textures/asteroid.png",
+          kind = "rock",
+          destroy_sound = "self://sounds/destroy_rock.wav",
+        ),
+      },
+      asteroid_radius = (15, 40),
+      asteroid_designs = [
+        ("base/rock", "rock", 10),
+        ("base/carbon", "carbon", 3),
+        ("base/ice", "ice", 2),
+        ("base/metal", "metal", 1),
+      ],
+      min_separation = 550,
+    )
+    create_scenario_area(
+      id = "range_boundary",
+      name = "Range Boundary",
+      position = (0, 0, -2500),
+      rotation = (0, 0, 0, 1),
+      radius = 7000,
+    )
+    variable_set(key = "beat", expression = term(factor(literal(number(1)))))
+    spawn_scenario_object(
+      base = { id = "mark_alpha", name = "ALPHA", position = (0, 0, -900), rotation = (0, 0, 0, 1) },
+      kind = beacon(
+        label = "ALPHA",
+        radius = 20,
+        color = srgba(red = 0.3, green = 0.9, blue = 1, alpha = 1),
+        area_radius = 300,
+      ),
+    )
+    objective_marker_attach(target_id = "mark_alpha", label = "ALPHA")
+    create_scenario_area(
+      id = "mark_alpha_gate",
+      name = "ALPHA Gate",
+      position = (0, 0, -900),
+      rotation = (0, 0, 0, 1),
+      radius = 300,
+    )
+    objective(id = "rest", text = "Stop on mark ALPHA.")
+    hint_emphasis_set(verb = "STOP")
+    narrative_cue(
+      speaker = "Training",
+      text = "Fly out to mark ALPHA and stop on it. STOP hands the ship to the flight computer, which turns the ship around and thrusts until your speed reads zero.",
+    )
+  }
+  on OnEnter once mark_alpha_reached {
+    filter entity(id = "mark_alpha_gate", other_id = "trainer"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(1))))))
+    variable_set(key = "beat", expression = term(factor(literal(number(2)))))
+    narrative_cue(
+      speaker = "Training",
+      text = "You are on the mark but still moving. Use STOP and let the flight computer take your speed down to zero.",
+    )
+  }
+  on OnStopComplete once stop_complete {
+    filter entity(id = "trainer"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(2))))))
+    objective_complete(id = "rest")
+    variable_set(key = "beat", expression = term(factor(literal(number(3)))))
+    hint_emphasis_clear(verb = "STOP")
+    objective_marker_detach(target_id = "mark_alpha")
+    despawn_scenario_object(id = "mark_alpha")
+    despawn_scenario_object(id = "mark_alpha_gate")
+    spawn_scenario_object(
+      base = { id = "mark_bravo", name = "BRAVO", position = (350, 0, -900), rotation = (0, 0, 0, 1) },
+      kind = beacon(
+        label = "BRAVO",
+        radius = 20,
+        color = srgba(red = 0.3, green = 0.9, blue = 1, alpha = 1),
+        area_radius = 100,
+      ),
+    )
+    objective_marker_attach(target_id = "mark_bravo", label = "BRAVO")
+    create_scenario_area(
+      id = "mark_bravo_gate",
+      name = "BRAVO Gate",
+      position = (350, 0, -900),
+      rotation = (0, 0, 0, 1),
+      radius = 100,
+    )
+    objective(id = "slide", text = "Use RCS to move onto mark BRAVO.")
+    hint_emphasis_set(verb = "RCS")
+    narrative_cue(
+      speaker = "Training",
+      text = "Stopped. Now use the RCS thrusters: they move the ship sideways without turning it. Move onto mark BRAVO.",
+    )
+  }
+  on OnEnter once mark_bravo_reached {
+    filter entity(id = "mark_bravo_gate", other_id = "trainer"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(3))))))
+    hint_emphasis_clear(verb = "RCS")
+    objective_marker_detach(target_id = "mark_bravo")
+    despawn_scenario_object(id = "mark_bravo")
+    despawn_scenario_object(id = "mark_bravo_gate")
+    objective_complete(id = "slide")
+    variable_set(key = "beat", expression = term(factor(literal(number(90)))))
+    narrative_cue(
+      speaker = "Training",
+      text = "Both marks done. You stopped the ship with STOP and placed it with RCS.",
+    )
+    sequence(
+      key = "drill_outro",
+      steps = [{ after = 3, actions = [outcome(kind = victory, message = "STOP practice complete.")] }],
+    )
+  }
+  on OnDestroyed once trainer_destroyed {
+    filter entity(id = "trainer"),
+           expression(less_than(term(factor(name("beat"))), term(factor(literal(number(90))))))
+    outcome(kind = defeat, message = "Your ship was destroyed. Starting again.")
+    next_scenario(scenario_id = "base/drill_stop", linger = true)
+  }
+  on OnNeutralized once trainer_neutralized {
+    filter entity(id = "trainer"),
+           expression(less_than(term(factor(name("beat"))), term(factor(literal(number(90))))))
+    outcome(kind = defeat, message = "Your ship was destroyed. Starting again.")
+    next_scenario(scenario_id = "base/drill_stop", linger = true)
+  }
+}

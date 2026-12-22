@@ -1,0 +1,312 @@
+scenario base/menu_gauntlet {
+  name = "Torpedo Gauntlet"
+  description = "A line warship's doomed point-defense stand against batteries on both flanks."
+  role = backdrop
+  cubemap = "self://textures/cubemap.png"
+  world = void(interface = [])
+  on OnStart {
+    spawn_scenario_object(
+      base = {
+        id = "gauntlet_key",
+        name = "Key Light",
+        position = (-1200, 1000, 1200),
+        rotation = (-0.24307884, -0.36920026, -0.10068656, 0.8913283),
+      },
+      kind = light(
+        directional(
+          illuminance = 11000,
+          color = srgba(red = 1, green = 0.96, blue = 0.9, alpha = 1),
+          shadows = true,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "gauntlet_rim",
+        name = "Rim Light",
+        position = (600, 800, -1600),
+        rotation = (-0.03875094, 0.9604674, 0.21369855, 0.17416595),
+      },
+      kind = light(
+        directional(
+          illuminance = 16000,
+          color = srgba(red = 0.72, green = 0.86, blue = 1, alpha = 1),
+          shadows = false,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "gauntlet_fill",
+        name = "Fill Light",
+        position = (1400, -400, 800),
+        rotation = (0.104897276, 0.49822173, -0.060874254, 0.8585255),
+      },
+      kind = light(
+        directional(
+          illuminance = 2600,
+          color = srgba(red = 0.62, green = 0.72, blue = 0.95, alpha = 1),
+          shadows = false,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "gauntlet_lamp",
+        name = "Planetoid Glow",
+        position = (-600, 200, 900),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = light(
+        point(
+          intensity = 2500000,
+          range = 4000,
+          radius = 120,
+          color = srgba(red = 1, green = 0.82, blue = 0.6, alpha = 1),
+          shadows = false,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "gauntlet_nav_a",
+        name = "KP-7",
+        position = (-1500, -100, 200),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = beacon(
+        label = "KP-7",
+        radius = 20,
+        color = srgba(red = 1, green = 0.75, blue = 0.4, alpha = 1),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "gauntlet_nav_b",
+        name = "KP-12",
+        position = (-300, -180, -1100),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = beacon(
+        label = "KP-12",
+        radius = 20,
+        color = srgba(red = 1, green = 0.75, blue = 0.4, alpha = 1),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "gauntlet_battery_w1",
+        name = "Gauntlet Battery",
+        position = (-8000, 200, 1500),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = spaceship(
+        design = inline(
+          sections = [
+            {
+              id = "bay",
+              position = (0, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/torpedo_section"),
+            },
+          ],
+          voice = { warn_hull_fraction = 0.3 },
+        ),
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = enemy,
+        inventory = {},
+        lootable = false,
+        credits = 2000,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "gauntlet_battery_w2",
+        name = "Gauntlet Battery",
+        position = (-7800, -300, -1700),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = spaceship(
+        design = inline(
+          sections = [
+            {
+              id = "bay",
+              position = (0, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/torpedo_section"),
+            },
+          ],
+          voice = { warn_hull_fraction = 0.3 },
+        ),
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = enemy,
+        inventory = {},
+        lootable = false,
+        credits = 2000,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "gauntlet_battery_e1",
+        name = "Gauntlet Battery",
+        position = (6600, 250, 1400),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = spaceship(
+        design = inline(
+          sections = [
+            {
+              id = "bay",
+              position = (0, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/torpedo_section"),
+            },
+          ],
+          voice = { warn_hull_fraction = 0.3 },
+        ),
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = enemy,
+        inventory = {},
+        lootable = false,
+        credits = 2000,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "gauntlet_battery_e2",
+        name = "Gauntlet Battery",
+        position = (6400, -200, -1600),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = spaceship(
+        design = inline(
+          sections = [
+            {
+              id = "bay",
+              position = (0, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/torpedo_section"),
+            },
+          ],
+          voice = { warn_hull_fraction = 0.3 },
+        ),
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = enemy,
+        inventory = {},
+        lootable = false,
+        credits = 2000,
+      ),
+    )
+    set_camera(position = (0, 800, 2600), look_at = (0, 0, 0))
+    scatter_objects(
+      id_prefix = "gauntlet_rock_",
+      count = 26,
+      seed = 433757350076153859,
+      region = ring(center = (0, 0, 0), inner = 1400, outer = 2300, y_min = -750, y_max = -300),
+      template = {
+        base = {
+          id = "gauntlet_rock_",
+          name = "Gauntlet Rock",
+          position = (0, 0, 0),
+          rotation = (0, 0, 0, 1),
+        },
+        kind = asteroid(
+          design = "base/rock",
+          radius = 10,
+          initial_velocity = (0, 0, 0),
+          texture = "self://textures/asteroid.png",
+          kind = "rock",
+          destroy_sound = "self://sounds/destroy_rock.wav",
+        ),
+      },
+      asteroid_radius = (10, 30),
+      asteroid_designs = [("base/rock", "rock", 8), ("base/carbon", "carbon", 3), ("base/ice", "ice", 1)],
+    )
+    spawn_scenario_object(
+      base = {
+        id = "gauntlet_ship",
+        name = "Gauntlet Warship",
+        position = (-50, 250, 0),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = spaceship(
+        design = prototype(
+          id = "base/line_warship",
+          section_patches = {
+            pdc_aft_port = { config = { kind = turret(ammunition = limited(600)) } },
+            pdc_aft_starboard = { config = { kind = turret(ammunition = limited(600)) } },
+            pdc_forward_port = { config = { kind = turret(ammunition = limited(600)) } },
+            pdc_forward_starboard = { config = { kind = turret(ammunition = limited(600)) } },
+            pdc_ventral_port = { config = { kind = turret(ammunition = limited(600)) } },
+            pdc_ventral_starboard = { config = { kind = turret(ammunition = limited(600)) } },
+          },
+        ),
+        look = { style = "base/armoured" },
+        controller = ai(
+          patrol = [
+            (-50, 250, 0),
+            (-325, 330, 480),
+            (-875, 200, 480),
+            (-1150, 250, 0),
+            (-875, 350, -480),
+            (-325, 180, -480),
+          ],
+          leash = 2500,
+          engage_delay = 2,
+          engage_range = 3000,
+          pd_range = 1300,
+        ),
+        initial_velocity = (0, 0, 0),
+        allegiance = player,
+        inventory = {},
+        lootable = false,
+        credits = 2000,
+      ),
+    )
+    timer_start(key = "gauntlet_watchdog", seconds = term(factor(literal(number(360)))))
+    timer_start(key = "gauntlet_battery_w1_fire", seconds = term(factor(literal(number(3)))))
+    timer_start(key = "gauntlet_battery_w2_fire", seconds = term(factor(literal(number(8)))))
+    timer_start(key = "gauntlet_battery_e1_fire", seconds = term(factor(literal(number(12)))))
+    timer_start(key = "gauntlet_battery_e2_fire", seconds = term(factor(literal(number(16)))))
+  }
+  on OnDefeated {
+    filter entity(id = "gauntlet_ship")
+    timer_start(key = "gauntlet_reset", seconds = term(factor(literal(number(8)))))
+  }
+  on OnTimerEnd {
+    filter timer(key = "gauntlet_reset")
+    backdrop_done(())
+  }
+  on OnTimerEnd {
+    filter timer(key = "gauntlet_watchdog")
+    backdrop_done(())
+  }
+  on OnTimerEnd {
+    filter timer(key = "gauntlet_battery_w1_fire")
+    set_infinite_ammo(id = "gauntlet_battery_w1", enabled = true)
+    force_torpedo_fire(ship = "gauntlet_battery_w1", section = "bay", target = "gauntlet_ship")
+    timer_start(key = "gauntlet_battery_w1_fire", seconds = term(factor(literal(number(15)))))
+  }
+  on OnTimerEnd {
+    filter timer(key = "gauntlet_battery_w2_fire")
+    set_infinite_ammo(id = "gauntlet_battery_w2", enabled = true)
+    force_torpedo_fire(ship = "gauntlet_battery_w2", section = "bay", target = "gauntlet_ship")
+    timer_start(key = "gauntlet_battery_w2_fire", seconds = term(factor(literal(number(18)))))
+  }
+  on OnTimerEnd {
+    filter timer(key = "gauntlet_battery_e1_fire")
+    set_infinite_ammo(id = "gauntlet_battery_e1", enabled = true)
+    force_torpedo_fire(ship = "gauntlet_battery_e1", section = "bay", target = "gauntlet_ship")
+    timer_start(key = "gauntlet_battery_e1_fire", seconds = term(factor(literal(number(21)))))
+  }
+  on OnTimerEnd {
+    filter timer(key = "gauntlet_battery_e2_fire")
+    set_infinite_ammo(id = "gauntlet_battery_e2", enabled = true)
+    force_torpedo_fire(ship = "gauntlet_battery_e2", section = "bay", target = "gauntlet_ship")
+    timer_start(key = "gauntlet_battery_e2_fire", seconds = term(factor(literal(number(24)))))
+  }
+}

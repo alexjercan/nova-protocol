@@ -1,0 +1,102 @@
+<!doctype html><html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Research for mods - Nova Protocol Creator Docs</title><meta name="description" content="Author the research tree as content: ResearchNode and ResearchPack, the effects and bonuses a node gives, the merged-tree lint, the tree layout, and how saves name nodes."/><link rel="icon" href="/nova-protocol/favicon.svg"/><script defer="defer" src="/nova-protocol/docs.js"></script></head><body><header class="site-header">
+    <a href="/nova-protocol/" class="site-header__brand">Nova<b>Protocol</b></a>
+    <nav class="site-nav" aria-label="Primary">
+        <a href="/nova-protocol/">Home</a>
+        <a href="/nova-protocol/wiki/">Wiki</a>
+        <a href="/nova-protocol/create/">Create</a>
+        <a href="/nova-protocol/news/">News</a>
+        <a href="/nova-protocol/play/" class="is-cta">Play</a>
+    </nav>
+</header>
+<main><div class="wiki"><aside class="wiki__nav" id="wiki-nav" aria-label="Create navigation"></aside><article class="wiki__body prose" data-doc-section="create"><p class="wiki__crumb"><a href="/nova-protocol/create/">Create</a> / <a href="/nova-protocol/create/mod-files/">Mod files</a> / Research for mods</p><h1>Research for mods</h1><div class="wiki__tags" id="wiki-tags"></div><nav class="wiki-toc" aria-label="Contents"><p class="wiki-toc__title">Contents</p><ol><li><a href="#the-research-declaration">The research declaration</a><ol><li><a href="#effects">Effects</a></li><li><a href="#repeating-nodes">Repeating nodes</a></li><li><a href="#generation">Generation</a></li></ol></li><li><a href="#tree-layout">Tree layout</a><ol></ol></li></ol></nav><p>Research unlocks item and assembly recipes by ID. A recipe with no unlocker
+is available at the start. If several nodes unlock it, completing any one
+opens it. To require two nodes, add one unlocker that lists both in <code>needs</code>.
+A section with no assembly recipe cannot be built in Hull.</p>
+<h2 id="the-research-declaration" tabindex="-1">The research declaration</h2>
+<pre><code class="hljs">research example/plated_hulls {
+  name = &quot;Plated hulls&quot;
+  description = &quot;Unlocks the plated hull assembly recipe.&quot;
+  needs = [base/t1_core]
+  cost {
+    15 x base/ResearchPack duration 20s
+  }
+  effects = [
+    unlock_recipe(example/assemble_example_plated_hull_section),
+  ]
+}
+</code></pre>
+<p>A paid node may have no prerequisites. Players must complete it to unlock
+its recipes. A free node has an empty <code>cost {}</code> and cannot repeat.</p>
+<p>Each <code>cost</code> line is <code>&lt;units&gt; x &lt;pack item&gt; duration &lt;time of one unit&gt;</code>.</p>
+<h3 id="effects" tabindex="-1">Effects</h3>
+<ul>
+<li><code>unlock_recipe(id)</code> opens the item or assembly recipe with that ID.</li>
+<li><code>mod_stat(stat, percent)</code> changes a stat. Time bonuses are negative;
+storage bonuses are positive.</li>
+<li><code>approach_stat(stat, percent)</code> closes a percentage of the gap to a time
+stat's floor on each repeating level.</li>
+<li><code>salvage_recovery(percent)</code> recovers a percentage of the parts wreck
+stripping would lose.</li>
+</ul>
+<div class="table-scroll">
+<table>
+<thead>
+<tr>
+<th>stat</th>
+<th>what it changes</th>
+<th>floor</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>craft_time</code></td>
+<td>batch time in both modes of the player craft queue, from the player's held nodes. Owned-station Production reads the union of the player's and the station's nodes</td>
+<td>-60%</td>
+</tr>
+<tr>
+<td><code>ammo_time</code></td>
+<td>an extra multiplier on batches with an ammo output in Ship and Station Craft, Hull prerequisites and owned-station Production, on top of <code>craft_time</code>. It does not change reload or ammo use</td>
+<td>-60%</td>
+</tr>
+<tr>
+<td><code>research_time</code></td>
+<td>the time of one unit of the player's research, from the player's held nodes only</td>
+<td>-50%</td>
+</tr>
+<tr>
+<td><code>storage_cap</code></td>
+<td>the cap of a station's separate Storage compartment, not its cargo. A public station reads only its own nodes. A player-owned station reads the union of both sets, a shared node at the player's level</td>
+<td>none</td>
+</tr>
+<tr>
+<td><code>rail_recoil</code></td>
+<td>the recoil impulse of a railgun on the hull the player pilots</td>
+<td>-25%</td>
+</tr>
+<tr>
+<td><code>rail_reload</code></td>
+<td>the time of a railgun reload on the hull the player pilots</td>
+<td>-15%</td>
+</tr>
+</tbody>
+</table>
+</div>
+<h3 id="repeating-nodes" tabindex="-1">Repeating nodes</h3>
+<p><code>repeats = true</code> lets the player research the node again once done.
+<code>repeat_scale</code> is the cost multiplier of each level, an expression of
+<code>level</code>, such as <code>1 + 0.5 * level</code>.</p>
+<h3 id="generation" tabindex="-1">Generation</h3>
+<p>A node's advancement is its longest prerequisite path divided by the
+longest such path in the full graph. Roots start at zero. Generated stations
+hold every node at or below their civilization advancement. The earliest
+unlocker's advancement sets the assembly recipe's generation threshold.</p>
+<h2 id="tree-layout" tabindex="-1">Tree layout</h2>
+<p>Raw items have crafting complexity zero. A crafted item has one plus the
+maximum complexity of its ingredients, using the lowest result across
+producer recipes. A research node's band is the maximum complexity of the
+items it spends. Within a band, nodes sort by prerequisite depth and then ID.</p>
+<div id="wiki-seealso"></div></article></div></main><footer class="site-footer">
+    <span>Nova Protocol - a 3D space shooter built with Bevy.</span>
+    <a href="/nova-protocol/support/">Support</a>
+</footer>
+</body></html>

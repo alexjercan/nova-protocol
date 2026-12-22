@@ -35,10 +35,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-3244a3e6.js";
+            window.path_to_searchindex_js = "searchindex-f45d4b0e.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-6ac6c19d.js"></script>
+        <script src="toc-fec75047.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -190,7 +190,7 @@ the packaged game with no checkout and no development shell. See
 </ul>
 <h2 id="everyday-commands"><a class="header" href="#everyday-commands">Everyday commands</a></h2>
 <pre><code class="language-sh">cargo run                         # the game (boots into the main menu)
-cargo run -- --scenario tutorial    # the game, straight into one scenario
+cargo run -- --scenario base/tutorial    # the game, straight into one scenario
 cargo run --features dev          # + debug tooling (inspector, wireframe)
 cargo run --example system_scenario_grammar   # run an example
 cargo build --release             # release profile: opt=s, lto, stripped
@@ -672,7 +672,7 @@ at queue time).</p>
 <p><code>--scenario &lt;id&gt;</code> on the game binary boots straight into that scenario, past
 the main menu - for anyone who would rather not click through the picker, and
 for a mod author testing one scenario id in one command:</p>
-<pre><code class="language-sh">cargo run -- --scenario tutorial           # a base scenario
+<pre><code class="language-sh">cargo run -- --scenario base/tutorial           # a base scenario
 cargo run -- --scenario my_mod_intro       # anything an ENABLED mod registers
 cargo run -- --scenario nope               # refuses, and lists every id
 </code></pre>
@@ -700,17 +700,24 @@ session over to the menu, instead of being a door onto itself.</li>
 <h2 id="content-cli"><a class="header" href="#content-cli">Content CLI</a></h2>
 <p><code>content</code> (<code>nova_authoring::cli::main</code>, <code>crates/nova_authoring/src/cli.rs</code>; a
 subcommand of the game binary, not a separate bin) authors and validates the
-game’s content. Two subcommands, run from the repo root:</p>
-<pre><code class="language-sh">cargo run content gen                                   # regenerate the base and story-mod *.content.ron
+game’s content. Run these commands from the repo root:</p>
+<pre><code class="language-sh">cargo run content gen                                   # regenerate the base *.nova and *.content.ron
 cargo run content lint                                  # lint the whole content tree
 cargo run content lint --target &lt;mod&gt;                   # lint one mod (dir, id, or `base`)
 cargo run content lint --target &lt;mod&gt; --report r.md     # + write a per-mod report (md|html)
 </code></pre>
 <ul>
 <li><code>gen</code> serializes the code-built base content into the committed
-<code>assets/base/**/*.content.ron</code>. The base RON is GENERATED from Rust builders
-(<code>nova_authoring::generation</code>, backed by private <code>base_content</code>) - edit the builder and regenerate, never
-hand-edit the RON, or the <code>content_ron_parity</code> test goes red.</li>
+<code>assets/base/**/*.nova</code> (gameplay) and <code>assets/base/**/*.content.ron</code>
+(presentations and other assets). Both are GENERATED from Rust builders
+(<code>nova_authoring::generation</code>, backed by private <code>base_content</code>) - edit the
+builder and regenerate, never hand-edit them, or the <code>content_ron_parity</code>
+test goes red. The base manifest is authored directly: its <code>rock_designs</code>
+selects <code>.nova</code> asteroid design IDs, not surface presets. The merge pins the
+ordered selection in the content digest.</li>
+<li><code>migrate</code> converts supported legacy gameplay files. A RON <code>Consumable</code>
+refuses the conversion without writing files. Author its replacement
+<code>OnItemUsed</code> rule in <code>.nova</code>.</li>
 <li><code>lint</code> runs EVERY content check in one pass (the <code>audit</code> subcommand was folded
 in here - balance is a kind of lint):
 <ul>
@@ -947,15 +954,20 @@ consumers. The builders are content: <code>content gen</code> writes them to
 <code>assets/base/ui_themes/base.content.ron</code>, so regenerate after a change.</p>
 <p>The PoC ships two skins and the site wears only one. Everything the site draws
 comes from the PHOSPHOR skin (the PoC’s <code>body[data-skin="phosphor"]</code> widget
-zoo): flat translucent green fills, 1px phosphor hairlines, 2px corners on
-controls, glow instead of bevel, and a solid <code>--phosphor</code> inversion for the
+zoo): flat translucent green fills, 1px phosphor hairlines, square corners,
+glow instead of bevel, and a solid <code>--phosphor</code> inversion for the
 primary state. The light-3D HARDWARE vocabulary (<code>--face</code>, <code>--rim</code>,
 <code>--undercut</code>, <code>--well</code>) stays in <code>:root</code> only to keep the mirror exact - it must
 be consumed nowhere.</p>
+<p>Corners are the one token pair that differs by skin. The PoC’s <code>:root</code> holds
+the phosphor <code>--radius</code> and <code>--panel-radius</code> (0), and its
+<code>body[data-skin="hardware"]</code> rule sets them to 2px, the same values as the
+game themes’ <code>radius</code> and <code>panel_radius</code>.</p>
 <p><code>web/tests/theme.test.ts</code> (part of <code>npm test</code>, and so of <code>npm run ci</code>) parses
 the PoC and <code>style.css</code> and fails if the site’s tokens go missing or drift in
-value, if the phosphor vocabulary stops being consumed, or if any hardware
-material token is read outside <code>:root</code>.</p>
+value, if the phosphor vocabulary stops being consumed, if any hardware
+material token is read outside <code>:root</code>, or if a skin’s corner tokens drift from
+its game theme in <code>assets/base/ui_themes/base.content.ron</code>.</p>
 <h2 id="run-verification-probe"><a class="header" href="#run-verification-probe">Run verification (probe)</a></h2>
 <p>The run-harness is two crates split at the process boundary: <code>nova_probe</code>
 (<code>crates/nova_probe/</code>) links into the example and collects the evidence, and
@@ -971,8 +983,8 @@ cargo run --features debug probe run system_player_path --repeat 5  # gated repe
 cargo run --features debug probe run system_player_path,system_scenario_grammar   # comma list -&gt; aggregate index
 cargo run --features debug probe run systems            # a whole category
 cargo run --features debug probe run --all               # the whole fleet
-cargo run --features debug probe scenario tutorial       # a SCENARIO by id, no example involved
-cargo run --features debug probe scenario assets/base/scenarios/tutorial.content.ron  # ... or by file
+cargo run --features debug probe scenario base/tutorial       # a SCENARIO by id, no example involved
+cargo run --features debug probe scenario assets/base/scenarios/tutorial.nova  # ... or by file
 </code></pre>
 <p>It runs the example headless (throwaway Xvfb; <code>--display :0</code> to reuse yours -
 and note that a software X server is not free, see
@@ -1001,8 +1013,8 @@ is no spec to expand and no aggregate: one subject, one run dir, the same
 <code>report.html</code> + <code>checks.json</code>. Measuring a scenario needs NO example, no
 <code>[[example]]</code> block and no Rust file - that is the point of the verb. Its
 frame-time window waits for the scenario to be built (camera up, load gate
-released), since the loader holds the clock through the build and a window
-opened on a held clock is refused; see <a href="performance.html">performance</a>.</p>
+released), so a failed build never opens one; see
+<a href="performance.html">performance</a>.</p>
 <p>Every run spec resolves to a list. A single example is just a one-item list;
 comma lists, category dir names, and <code>--all</code> expand against the <code>[[example]]</code>
 catalog and run sequentially with continue-on-failure. The status index lives
@@ -1278,6 +1290,15 @@ excerpt. For the thumbnail, use the YouTube thumbnail
 otherwise the <code>.post-card__ph</code> placeholder naming <code>assets/thumb-news-&lt;version&gt;.png</code>.</li>
 <li>Rebuild and check it: <code>cd web &amp;&amp; npm run ci</code> (format check, lint, test, build).</li>
 </ol>
+<p>A post under review is a draft. Give its <code>NEWS_POSTS</code> entry <code>draft: true</code> and no
+<code>date</code>; its meta line reads <code>DRAFT // v&lt;version&gt;</code>. Wrap its card in
+<code>&lt;% if (htmlWebpackPlugin.options.newsDrafts) { %&gt; ... &lt;% } %&gt;</code> with a
+<code>post-card__badge</code> DRAFT chip. <code>npm run serve</code> shows drafts, and
+<code>npm run build -- --env drafts</code> emits them into <code>dist/</code>. A plain <code>npm run build</code>
+and <code>build:site</code> (the Pages deploy) never emit a draft post, route or card, and
+<code>build:site</code> refuses <code>--env drafts</code>; <code>web/tests/news-drafts.test.js</code> holds that
+rule. To publish, remove <code>draft</code>, add the <code>date</code>, and drop the card’s wrapper
+and badge.</p>
 <h3 id="comic-deployment"><a class="header" href="#comic-deployment">Comic deployment</a></h3>
 <p><code>npm --prefix web run build:story</code> builds only released comics into
 <code>web/dist-story/story/</code>. Its local scripts, images, favicon, and font assets

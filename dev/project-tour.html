@@ -35,10 +35,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-3244a3e6.js";
+            window.path_to_searchindex_js = "searchindex-f45d4b0e.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-6ac6c19d.js"></script>
+        <script src="toc-fec75047.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -210,11 +210,12 @@ for responsibilities and the dependency graph.</p>
 <tr><td><code>nova-protocol</code> (root)</td><td><code>src/main.rs</code> clap CLI + entrypoint; <code>src/lib.rs</code> re-exports <code>nova_core</code>.</td></tr>
 <tr><td><code>nova_core</code></td><td>Wiring only: <code>AppBuilder</code> assembles the whole plugin stack. No gameplay.</td></tr>
 <tr><td><code>nova_gameplay</code></td><td>The shared gameplay layer under the ship: integrity, damage, gravity, the SFX engine, juice, objectives, mesh/transform rigs, entity markers. Owns <code>GameStates</code>/<code>PauseStates</code>/<code>GameMode</code>.</td></tr>
+<tr><td><code>nova_sound</code></td><td>The audio engine: voice budgets, source levels and the sound deck.</td></tr>
 <tr><td><code>nova_ship</code></td><td>The ship and how it is flown: sections, input (player/ai/radar), flight and its autopilot verbs, the camera rigs, the PD controller, the ship’s soundtrack.</td></tr>
 <tr><td><code>nova_wfc</code></td><td>Generated hulls: a catalog plus a code-owned <code>WfcPlan</code> in, a <code>ShipDesign</code> out. Owns the plan types; every caller builds its own plan. No <code>App</code>, no systems - the editor’s Generate verb and the <code>wfc_*</code> examples call it.</td></tr>
 <tr><td><code>nova_hud</code></td><td>The flight HUD: one module per widget (crosshairs, target inset, ammo readout, objective markers, comms panel, keybind dock). Reads the ship, never drives it.</td></tr>
 <tr><td><code>nova_command</code></td><td>The command language and the <code>NOVA COMMANDS</code> terminal model: catalog, parser, prompt state. No bevy UI.</td></tr>
-<tr><td><code>nova_interface</code></td><td>The TAB interface (Map, Ship and Inventory panes) and the <code>;</code> CRT command modal: pointer forwarding, casing, the back-out owner. A peer of the HUD, added by <code>nova_core</code>.</td></tr>
+<tr><td><code>nova_interface</code></td><td>The TAB interface (Map, Hull and Inventory panes) and the <code>;</code> CRT command modal: pointer forwarding, casing, the back-out owner. A peer of the HUD, added by <code>nova_core</code>.</td></tr>
 <tr><td><code>nova_console</code></td><td>The command shell’s dispatcher: the executor behind the <code>cmd&gt;</code> prompt and the channel’s <code>command</code> lane. Sits above <code>nova_menu</code> because a setting command writes the resources the settings screen owns.</td></tr>
 <tr><td><code>nova_scenario</code></td><td>Scenario engine: events, filters, actions, variables, world, loader, objects.</td></tr>
 <tr><td><code>nova_world</code></td><td>The streamed open world: a cell generated from its coordinate alone by a <code>SectorGenerator</code> type, checked, and a 5x5x5 active window streamed around one live scenario. Names no content; the game gets it through <code>nova_world_base</code>. Examples with their own game plugins install their own generator.</td></tr>
@@ -222,7 +223,8 @@ for responsibilities and the dependency graph.</p>
 <tr><td><code>nova_events</code></td><td>Shared game-event kinds + entity identity components (gameplay &lt;-&gt; scenario).</td></tr>
 <tr><td><code>nova_events_macros</code></td><td>The <code>EventKind</code> derive behind <code>nova_events</code>’ engine events. Its only consumer is <code>nova_events</code>.</td></tr>
 <tr><td><code>nova_assets</code></td><td><code>bevy_asset_loader</code> setup; loads glb/textures/shaders/sounds; owns the mod merge, safe mode (a broken optional mod is disabled, not fatal, except during a scenario) + prefs.</td></tr>
-<tr><td><code>nova_modding</code></td><td>Bundle/content/catalog asset loaders and the <code>Content</code> routing enum.</td></tr>
+<tr><td><code>nova_lang</code></td><td>The <code>.nova</code> AST, parser, compiler, and gameplay catalog validation.</td></tr>
+<tr><td><code>nova_modding</code></td><td>Bundle/content/catalog asset loaders, the <code>RonAssetType</code> presentation file enum.</td></tr>
 <tr><td><code>nova_mod_format</code></td><td>Pure serde types for the mod formats (engine-free); re-exported by <code>nova_modding</code>. The static mod portal is built by <code>scripts/gen-portal.py</code>.</td></tr>
 <tr><td><code>nova_editor</code></td><td>The Mod Editor (<code>NovaEditorPlugin</code>), shown in <code>GameMode::Sandbox</code>.</td></tr>
 <tr><td><code>nova_menu</code></td><td>Main menu + the ESC pause overlay; hands off to <code>Playing</code>. New Game opens the world seed modal first.</td></tr>
@@ -232,12 +234,12 @@ for responsibilities and the dependency graph.</p>
 <tr><td><code>nova_debug</code></td><td>Debug-only plugin (inspector, overlays); compiled under the <code>debug</code> feature.</td></tr>
 <tr><td><code>nova_info</code></td><td>Exposes <code>APP_VERSION</code>, injected by <code>build.rs</code>.</td></tr>
 <tr><td><code>nova_autopilot</code></td><td>Scripted automation drivers + the run-completion protocol. Bevy-only, game-agnostic.</td></tr>
-<tr><td><code>nova_channel</code></td><td>Dev tooling: the process channel. Named inputs, pointer moves, text, keys and <code>command</code> lines in on stdin; world snapshots and acknowledgements out on stdout.</td></tr>
+<tr><td><code>nova_channel</code></td><td>Dev tooling: the process channel. Named inputs, pointer moves, text, keys and <code>command</code> lines in on stdin; player-view snapshots (the raw world snapshot only under <code>--channel-diagnostics</code>) and acknowledgements out on stdout.</td></tr>
 <tr><td><code>nova_probe</code></td><td>Dev tool (not in the shipped game): the in-game half of the run-harness - the capability plugins an example wires (frame time, timeline, invariants, world snapshot, scene census, frame cost).</td></tr>
 <tr><td><code>nova_probe_cli</code></td><td>Dev tool: the host half - spawns runs, grades artifacts, renders reports; the <code>probe run</code>/<code>report</code> CLI.</td></tr>
 <tr><td><code>nova_bench</code></td><td>Dev tool: the agent bench - referees an external agent (a scripted baseline, <code>pi</code>, any process) playing a scenario over the process channel, audits and scores the run; the <code>bench play</code>/<code>replay</code> CLI.</td></tr>
 <tr><td><code>nova_perf_web</code></td><td>Dev tool: the wasm app <code>probe run --platform web</code> boots and measures.</td></tr>
-<tr><td><code>nova_authoring</code></td><td>Offline content pipeline: the Rust builders for built-in scenarios/sections, <code>content -- gen</code> (writes <code>assets/base/**/*.content.ron</code>), <code>content -- lint</code>.</td></tr>
+<tr><td><code>nova_authoring</code></td><td>Offline content pipeline: the Rust builders for built-in scenarios/sections, <code>content -- gen</code> (writes <code>assets/base/**/*.nova</code> and <code>*.content.ron</code>), <code>content -- lint</code>.</td></tr>
 <tr><td><code>nova_meta_gen</code></td><td>Binary under <code>tools/</code> (web-build tooling, not a game crate): writes default <code>.meta</code> sidecars for web assets (Trunk <code>post_build</code> hook).</td></tr>
 </tbody>
 </table>

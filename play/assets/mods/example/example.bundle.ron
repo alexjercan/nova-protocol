@@ -8,11 +8,10 @@
 // menu and details panel show), and optionally the binary assets it ships.
 //
 // What this bundle carries:
-//   - content: one `*.content.ron` file. It OVERRIDES a base section by id, ADDS
-//     a new section, ADDS a playable arena scenario, ADDS a menu-backdrop
-//     scenario, ADDS an item, ADDS a bounded fixed-seed world, ADDS a hold
-//     tour on the six hold events, and ADDS a station - see the header of
-//     example.content.ron for the tour.
+//   - content: `example.nova` holds the gameplay (sections, research, items,
+//     recipes, scenarios, a station, a start role and an encounter; see its
+//     header for the tour). `example.content.ron` holds the art and sound
+//     the `.nova` sections and station need, and a music track.
 //   - resources: the binary files this mod ships itself (bundle-dir-relative,
 //     the same base as `content` and `meta.icon`). Content references them with
 //     `self://<path>`, which resolves against THIS folder - `mods/example/...`
@@ -27,16 +26,19 @@
 // section, or add its id to `EnabledMods`. `base` is an IMPLICIT dependency and
 // is never declared.
 (
-    content: ["example.content.ron"],
+    content: [
+        "example.content.ron",
+        "example.nova",
+    ],
     resources: [
         "textures/nebula.png",
         "textures/rock.png",
     ],
     meta: (
         name: "Example Mod",
-        description: "The copy-me tutorial mod: a section overlay, a new section, a playable arena, mod-shipped art, a menu backdrop, an item, a bounded fixed-seed world, a hold tour, a survey contact on a generated body, and a station - a little of everything.",
+        description: "The copy-me tutorial mod: a section overlay, a new section, a playable arena, mod-shipped art, a menu backdrop, an item, a bounded fixed-seed world, a cargo tour, a survey contact on a generated body, and a station - a little of everything.",
         author: "Nova Protocol",
-        version: "1.9.0",
+        version: "2.0.0",
         // base is an implicit dependency and is never declared (see the header
         // comment); list only OTHER mods this one depends on. This mod has none.
         dependencies: [],

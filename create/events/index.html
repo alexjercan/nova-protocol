@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Events - Nova Protocol Creator Docs</title><meta name="description" content="Everything that can fire a scenario handler: fifty-one event kinds, payloads, lifecycle edges, hold events, job, stance and sector events, and dispatch order."/><link rel="icon" href="/nova-protocol/favicon.svg"/><script defer="defer" src="/nova-protocol/docs.js"></script></head><body><header class="site-header">
+<!doctype html><html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Events - Nova Protocol Creator Docs</title><meta name="description" content="Everything that can fire a scenario handler: fifty-one event kinds, payloads, lifecycle edges, hold events, job, relation and sector events, and dispatch order."/><link rel="icon" href="/nova-protocol/favicon.svg"/><script defer="defer" src="/nova-protocol/docs.js"></script></head><body><header class="site-header">
     <a href="/nova-protocol/" class="site-header__brand">Nova<b>Protocol</b></a>
     <nav class="site-nav" aria-label="Primary">
         <a href="/nova-protocol/">Home</a>
@@ -8,13 +8,16 @@
         <a href="/nova-protocol/play/" class="is-cta">Play</a>
     </nav>
 </header>
-<main><div class="wiki"><aside class="wiki__nav" id="wiki-nav" aria-label="Create navigation"></aside><article class="wiki__body prose" data-doc-section="create"><p class="wiki__crumb"><a href="/nova-protocol/create/">Create</a> / <a href="/nova-protocol/create/reference/">Modding reference</a> / Events</p><h1>Events</h1><div class="wiki__tags" id="wiki-tags"></div><nav class="wiki-toc" aria-label="Contents"><p class="wiki-toc__title">Contents</p><ol><li><a href="#onstart">OnStart</a><ol></ol></li><li><a href="#onresume">OnResume</a><ol></ol></li><li><a href="#onupdate">OnUpdate</a><ol></ol></li><li><a href="#ontimerend">OnTimerEnd</a><ol></ol></li><li><a href="#onactionrefused">OnActionRefused</a><ol></ol></li><li><a href="#cinematic-endings">Cinematic endings</a><ol></ol></li><li><a href="#ship-order-lifecycle">Ship order lifecycle</a><ol></ol></li><li><a href="#onshipordercomplete">OnShipOrderComplete</a><ol></ol></li><li><a href="#onshiporderinterrupted">OnShipOrderInterrupted</a><ol></ol></li><li><a href="#onshiporderresumed">OnShipOrderResumed</a><ol></ol></li><li><a href="#onshipordercanceled">OnShipOrderCanceled</a><ol></ol></li><li><a href="#onshiporderfailed">OnShipOrderFailed</a><ol></ol></li><li><a href="#ondefeated">OnDefeated</a><ol></ol></li><li><a href="#ondestroyed">OnDestroyed</a><ol></ol></li><li><a href="#onneutralized">OnNeutralized</a><ol></ol></li><li><a href="#onenter">OnEnter</a><ol></ol></li><li><a href="#onexit">OnExit</a><ol></ol></li><li><a href="#player-maneuver-completion">Player maneuver completion</a><ol></ol></li><li><a href="#orbit-lifecycle">Orbit lifecycle</a><ol></ol></li><li><a href="#lock-lifecycle">Lock lifecycle</a><ol></ol></li><li><a href="#docking-lifecycle">Docking lifecycle</a><ol></ol></li><li><a href="#hold-events">Hold events</a><ol></ol></li><li><a href="#job-events">Job events</a><ol></ol></li><li><a href="#onjobaccepted">OnJobAccepted</a><ol></ol></li><li><a href="#onjobdone">OnJobDone</a><ol></ol></li><li><a href="#onjobhandedin">OnJobHandedIn</a><ol></ol></li><li><a href="#onjobdropped">OnJobDropped</a><ol></ol></li><li><a href="#onstancechanged">OnStanceChanged</a><ol></ol></li><li><a href="#onsectorentered">OnSectorEntered</a><ol></ol></li><li><a href="#dispatch-order-what-you-can-rely-on">Dispatch order (what you can rely on)</a><ol></ol></li></ol></nav><p>Everything that can fire a handler. A handler's <code>name:</code> field names one of
-the FIFTY-ONE event kinds below, written bare (they are unit variants):
-<code>name: OnStart</code>, <code>name: OnEnter</code>, and so on. When the event fires, the
-handler's <a href="../filters/">filters</a> gate it and its <a href="../actions/">actions</a> run.</p>
+<main><div class="wiki"><aside class="wiki__nav" id="wiki-nav" aria-label="Create navigation"></aside><article class="wiki__body prose" data-doc-section="create"><p class="wiki__crumb"><a href="/nova-protocol/create/">Create</a> / <a href="/nova-protocol/create/reference/">Modding reference</a> / Events</p><h1>Events</h1><div class="wiki__tags" id="wiki-tags"></div><nav class="wiki-toc" aria-label="Contents"><p class="wiki-toc__title">Contents</p><ol><li><a href="#onstart">OnStart</a><ol></ol></li><li><a href="#onresume">OnResume</a><ol></ol></li><li><a href="#onupdate">OnUpdate</a><ol></ol></li><li><a href="#ontimerend">OnTimerEnd</a><ol></ol></li><li><a href="#onactionrefused">OnActionRefused</a><ol></ol></li><li><a href="#cinematic-endings">Cinematic endings</a><ol></ol></li><li><a href="#ship-order-lifecycle">Ship order lifecycle</a><ol></ol></li><li><a href="#onshipordercomplete">OnShipOrderComplete</a><ol></ol></li><li><a href="#onshiporderinterrupted">OnShipOrderInterrupted</a><ol></ol></li><li><a href="#onshiporderresumed">OnShipOrderResumed</a><ol></ol></li><li><a href="#onshipordercanceled">OnShipOrderCanceled</a><ol></ol></li><li><a href="#onshiporderfailed">OnShipOrderFailed</a><ol></ol></li><li><a href="#ondefeated">OnDefeated</a><ol></ol></li><li><a href="#ondestroyed">OnDestroyed</a><ol></ol></li><li><a href="#onneutralized">OnNeutralized</a><ol></ol></li><li><a href="#onenter">OnEnter</a><ol></ol></li><li><a href="#onexit">OnExit</a><ol></ol></li><li><a href="#player-maneuver-completion">Player maneuver completion</a><ol></ol></li><li><a href="#orbit-lifecycle">Orbit lifecycle</a><ol></ol></li><li><a href="#lock-lifecycle">Lock lifecycle</a><ol></ol></li><li><a href="#docking-lifecycle">Docking lifecycle</a><ol></ol></li><li><a href="#hold-events">Hold events</a><ol></ol></li><li><a href="#job-events">Job events</a><ol></ol></li><li><a href="#onjobaccepted">OnJobAccepted</a><ol></ol></li><li><a href="#onjobdone">OnJobDone</a><ol></ol></li><li><a href="#onjobhandedin">OnJobHandedIn</a><ol></ol></li><li><a href="#onjobdropped">OnJobDropped</a><ol></ol></li><li><a href="#goal-events">Goal events</a><ol></ol></li><li><a href="#onrelationchanged">OnRelationChanged</a><ol></ol></li><li><a href="#onsectorentered">OnSectorEntered</a><ol></ol></li><li><a href="#oninterfaceopened">OnInterfaceOpened</a><ol></ol></li><li><a href="#dispatch-order-what-you-can-rely-on">Dispatch order (what you can rely on)</a><ol></ol></li></ol></nav><p>Everything that can fire a handler. A handler's <code>on</code> line names one of
+the FIFTY-THREE event kinds below, written bare: <code>on OnStart</code>, <code>on OnEnter</code>,
+and so on. When the event fires, the handler's <a href="../filters/">filters</a> gate it
+and its <a href="../actions/">actions</a> run. The handler examples below are fragments
+for a <code>scenario &lt;id&gt; { ... }</code> body. File-level catalog handlers go in a
+<a href="../scenarios/#handler-scope"><code>world { ... }</code> block</a>, not at the file root.
+Only session-seeded generated worlds run those catalog handlers.</p>
 <p>A handler that describes a beat happening ONCE says
-<a href="../scenarios/#once-a-beat-that-happens-one-time"><code>once: true</code></a> beside its
-name, and the engine retires it the first time its filters pass. Every
+<a href="../scenarios/#once---a-beat-that-happens-one-time"><code>once &lt;id&gt;</code></a> after its
+event, and the engine retires it the first time its filters pass. Every
 repeating event below composes with it.</p>
 <p>An event name also appears inside a
 <a href="../actions/#sequence"><code>Sequence</code></a> step's <code>until</code> gate, where it names the
@@ -67,235 +70,245 @@ event a paced beat waits for. The filters that qualify it are the same ones.</p>
 </tr>
 <tr>
 <td><a href="#ondefeated"><code>OnDefeated</code></a></td>
-<td><code>id</code>, <code>type_name</code></td>
+<td><code>id</code>, <code>type</code></td>
 <td>a ship is neutralized or directly destroyed</td>
 </tr>
 <tr>
 <td><a href="#ondestroyed"><code>OnDestroyed</code></a></td>
-<td><code>id</code>, <code>type_name</code></td>
+<td><code>id</code>, <code>type</code>, <code>controlled</code></td>
 <td>a scenario object is physically destroyed</td>
 </tr>
 <tr>
 <td><a href="#onneutralized"><code>OnNeutralized</code></a></td>
-<td><code>id</code>, <code>type_name</code></td>
+<td><code>id</code>, <code>type</code></td>
 <td>an armed ship loses ALL weapons, or the flight computer it had</td>
 </tr>
 <tr>
 <td><a href="#onenter"><code>OnEnter</code></a></td>
-<td><code>id</code>, <code>other_id</code>, <code>other_type_name</code></td>
+<td><code>id</code>, <code>other_id</code>, <code>other_type</code></td>
 <td>a body enters a trigger area</td>
 </tr>
 <tr>
 <td><a href="#onexit"><code>OnExit</code></a></td>
-<td><code>id</code>, <code>other_id</code>, <code>other_type_name</code></td>
+<td><code>id</code>, <code>other_id</code>, <code>other_type</code></td>
 <td>a body leaves a trigger area</td>
 </tr>
 <tr>
 <td><a href="#player-maneuver-completion"><code>OnGotoComplete</code></a></td>
-<td><code>id</code>, <code>other_id</code>, <code>other_type_name</code></td>
+<td><code>id</code>, <code>other_id</code>, <code>other_type</code></td>
 <td>the player's GOTO reaches its target and stops</td>
 </tr>
 <tr>
 <td><a href="#player-maneuver-completion"><code>OnStopComplete</code></a></td>
-<td><code>id</code>, <code>type_name</code></td>
+<td><code>id</code>, <code>type</code></td>
 <td>the player's STOP ends</td>
 </tr>
 <tr>
 <td><a href="#orbit-lifecycle"><code>OnOrbitStart</code></a></td>
-<td><code>id</code>, <code>other_id</code>, <code>other_type_name</code></td>
+<td><code>id</code>, <code>other_id</code>, <code>other_type</code></td>
 <td>an ORBIT maneuver starts</td>
 </tr>
 <tr>
 <td><a href="#orbit-lifecycle"><code>OnOrbitStable</code></a></td>
-<td><code>id</code>, <code>other_id</code>, <code>other_type_name</code></td>
+<td><code>id</code>, <code>other_id</code>, <code>other_type</code></td>
 <td>ORBIT enters stable station-keeping</td>
 </tr>
 <tr>
 <td><a href="#orbit-lifecycle"><code>OnOrbitLap</code></a></td>
-<td><code>id</code>, <code>other_id</code>, <code>other_type_name</code></td>
+<td><code>id</code>, <code>other_id</code>, <code>other_type</code></td>
 <td>one net revolution of the ring completes</td>
 </tr>
 <tr>
 <td><a href="#orbit-lifecycle"><code>OnOrbitUnstable</code></a></td>
-<td><code>id</code>, <code>other_id</code>, <code>other_type_name</code></td>
+<td><code>id</code>, <code>other_id</code>, <code>other_type</code></td>
 <td>stable station-keeping is lost</td>
 </tr>
 <tr>
 <td><a href="#orbit-lifecycle"><code>OnOrbitEnd</code></a></td>
-<td><code>id</code>, <code>other_id</code>, <code>other_type_name</code></td>
+<td><code>id</code>, <code>other_id</code>, <code>other_type</code></td>
 <td>a surviving ship ends ORBIT</td>
 </tr>
 <tr>
 <td><a href="#lock-lifecycle"><code>OnTravelLockStart</code></a></td>
-<td><code>id</code>, <code>other_id</code>, <code>other_type_name</code></td>
+<td><code>id</code>, <code>other_id</code>, <code>other_type</code></td>
 <td>the player's travel lock lands</td>
 </tr>
 <tr>
 <td><a href="#lock-lifecycle"><code>OnTravelLockEnd</code></a></td>
-<td><code>id</code>, <code>other_id</code>, <code>other_type_name</code></td>
+<td><code>id</code>, <code>other_id</code>, <code>other_type</code></td>
 <td>the player's travel lock leaves</td>
 </tr>
 <tr>
 <td><a href="#lock-lifecycle"><code>OnCombatLockStart</code></a></td>
-<td><code>id</code>, <code>other_id</code>, <code>other_type_name</code></td>
+<td><code>id</code>, <code>other_id</code>, <code>other_type</code></td>
 <td>the player's combat lock lands</td>
 </tr>
 <tr>
 <td><a href="#lock-lifecycle"><code>OnCombatLockEnd</code></a></td>
-<td><code>id</code>, <code>other_id</code>, <code>other_type_name</code></td>
+<td><code>id</code>, <code>other_id</code>, <code>other_type</code></td>
 <td>the player's combat lock leaves</td>
 </tr>
 <tr>
 <td><a href="#docking-lifecycle"><code>OnDocked</code></a></td>
-<td><code>id</code>, <code>type_name</code>, <code>other_id</code>, <code>other_type_name</code></td>
+<td><code>id</code>, <code>type</code>, <code>other_id</code>, <code>other_type</code></td>
 <td>two hulls clamp together</td>
 </tr>
 <tr>
 <td><a href="#docking-lifecycle"><code>OnUndocked</code></a></td>
-<td><code>id</code>, <code>type_name</code>, <code>other_id</code>, <code>other_type_name</code></td>
+<td><code>id</code>, <code>type</code>, <code>other_id</code>, <code>other_type</code></td>
 <td>a dock comes off, by any ending</td>
 </tr>
 <tr>
 <td><a href="#onshipordercomplete"><code>OnShipOrderComplete</code></a></td>
-<td><code>order</code>, <code>kind</code>, <code>id</code>, <code>type_name</code></td>
+<td><code>order</code>, <code>kind</code>, <code>id</code>, <code>type</code></td>
 <td>a helm order reaches what it was told to reach</td>
 </tr>
 <tr>
 <td><a href="#onshiporderinterrupted"><code>OnShipOrderInterrupted</code></a></td>
-<td><code>order</code>, <code>kind</code>, <code>id</code>, <code>type_name</code></td>
+<td><code>order</code>, <code>kind</code>, <code>id</code>, <code>type</code></td>
 <td>an AI ship breaks off its order to fight</td>
 </tr>
 <tr>
 <td><a href="#onshiporderresumed"><code>OnShipOrderResumed</code></a></td>
-<td><code>order</code>, <code>kind</code>, <code>id</code>, <code>type_name</code></td>
+<td><code>order</code>, <code>kind</code>, <code>id</code>, <code>type</code></td>
 <td>that ship picks the same order back up</td>
 </tr>
 <tr>
 <td><a href="#onshipordercanceled"><code>OnShipOrderCanceled</code></a></td>
-<td><code>order</code>, <code>kind</code>, <code>id</code>, <code>type_name</code></td>
+<td><code>order</code>, <code>kind</code>, <code>id</code>, <code>type</code></td>
 <td>an unfinished order is cleared or replaced</td>
 </tr>
 <tr>
 <td><a href="#onshiporderfailed"><code>OnShipOrderFailed</code></a></td>
-<td><code>order</code>, <code>kind</code>, <code>id</code>, <code>type_name</code></td>
+<td><code>order</code>, <code>kind</code>, <code>id</code>, <code>type</code></td>
 <td>an order can no longer be flown</td>
 </tr>
 <tr>
 <td><a href="#hold-events"><code>OnMined</code></a></td>
-<td><code>id</code>, <code>other_id</code>, <code>other_type_name</code>, <code>item</code>, <code>count</code></td>
-<td>a mining pulse frees ore from a rock</td>
+<td><code>id</code>, <code>other_id</code>, <code>other_type</code>, <code>asteroid</code>, <code>count</code></td>
+<td>a mining pulse flips corners of a rock</td>
 </tr>
 <tr>
 <td><a href="#hold-events"><code>OnPickedUp</code></a></td>
-<td><code>id</code>, <code>type_name</code>, <code>canister</code>, <code>item</code>, <code>count</code></td>
-<td>a cargo intake takes whole items of a canister stack into the hold</td>
+<td><code>id</code>, <code>type</code>, <code>canister</code>, <code>item</code>, <code>count</code></td>
+<td>a cargo intake takes whole items of a canister stack into the cargo</td>
 </tr>
 <tr>
 <td><a href="#hold-events"><code>OnJettisoned</code></a></td>
-<td><code>id</code>, <code>type_name</code>, <code>canister</code>, <code>item</code>, <code>count</code></td>
+<td><code>id</code>, <code>type</code>, <code>canister</code>, <code>item</code>, <code>count</code></td>
 <td>a cargo intake drops a stack out as a canister</td>
 </tr>
 <tr>
 <td><a href="#hold-events"><code>OnTraded</code></a></td>
-<td><code>id</code>, <code>other_id</code>, <code>other_type_name</code>, <code>trade</code>, <code>item</code>, <code>count</code>, <code>price_cr</code></td>
+<td><code>id</code>, <code>other_id</code>, <code>other_type</code>, <code>trade</code>, <code>item</code>, <code>count</code>, <code>price_cr</code></td>
 <td>the player buys or sells a stack across a dock</td>
 </tr>
 <tr>
 <td><a href="#hold-events"><code>OnCreditsChanged</code></a></td>
-<td><code>id</code>, <code>type_name</code>, <code>previous_cr</code>, <code>current_cr</code>, <code>delta_cr</code>, <code>cause</code></td>
+<td><code>id</code>, <code>type</code>, <code>previous_cr</code>, <code>current_cr</code>, <code>delta_cr</code>, <code>cause</code></td>
 <td>a ship's credits move</td>
 </tr>
 <tr>
 <td><a href="#hold-events"><code>OnRepaired</code></a></td>
-<td><code>id</code>, <code>type_name</code>, <code>section</code>, <code>item</code>, <code>count</code></td>
-<td>the Ship pane spends plates on a section</td>
+<td><code>id</code>, <code>type</code>, <code>section</code>, <code>item</code>, <code>count</code></td>
+<td>a Hull pane repair job ends, having fitted plates on a section</td>
+</tr>
+<tr>
+<td><a href="#hold-events"><code>OnItemUsed</code></a></td>
+<td><code>id</code>, <code>type</code>, <code>item</code></td>
+<td>a ship uses an item: the use takes it and starts its effect</td>
 </tr>
 <tr>
 <td><a href="#hold-events"><code>OnRebuilt</code></a></td>
-<td><code>id</code>, <code>type_name</code>, <code>section</code>, <code>parts</code>, <code>price_cr</code></td>
-<td>the Ship pane rebuilds a lost section at a docked station</td>
-</tr>
-<tr>
-<td><a href="#hold-events"><code>OnSwapped</code></a></td>
-<td><code>id</code>, <code>type_name</code>, <code>section</code>, <code>from</code>, <code>to</code>, <code>parts</code>, <code>price_cr</code></td>
-<td>the Ship pane swaps a section for another part at a docked station</td>
+<td><code>id</code>, <code>type</code>, <code>section</code>, <code>parts</code>, <code>price_cr</code></td>
+<td>the Hull pane rebuilds a lost section at a docked station, or an SOS rescue rebuilds one</td>
 </tr>
 <tr>
 <td><a href="#hold-events"><code>OnAdded</code></a></td>
-<td><code>id</code>, <code>type_name</code>, <code>section</code>, <code>part</code>, <code>at</code>, <code>point</code>, <code>parts</code>, <code>price_cr</code></td>
-<td>the Ship pane adds a part at a free socket at a docked station</td>
-</tr>
-<tr>
-<td><a href="#hold-events"><code>OnShipBought</code></a></td>
-<td><code>id</code>, <code>type_name</code>, <code>hull</code>, <code>price_cr</code></td>
-<td>the Station pane buys a whole hull from a docked station</td>
+<td><code>id</code>, <code>type</code>, <code>section</code>, <code>part</code>, <code>at</code>, <code>point</code>, <code>parts</code>, <code>price_cr</code></td>
+<td>the Hull pane adds a part at a free socket at a docked station</td>
 </tr>
 <tr>
 <td><a href="#hold-events"><code>OnEscortHired</code></a></td>
-<td><code>id</code>, <code>type_name</code>, <code>escort</code>, <code>hull</code>, <code>price_cr</code></td>
-<td>the Ship pane hires an escort from a docked station into the fleet</td>
+<td><code>id</code>, <code>type</code>, <code>escort</code>, <code>hull</code>, <code>price_cr</code></td>
+<td>the Ships pane hires a station worker into the fleet, or a hire renews and pays its next shift</td>
 </tr>
 <tr>
 <td><a href="#hold-events"><code>OnStationBought</code></a></td>
-<td><code>id</code>, <code>type_name</code>, <code>station</code>, <code>price_cr</code></td>
-<td>the Ship pane buys the docked station from its civilization</td>
+<td><code>id</code>, <code>type</code>, <code>station</code>, <code>price_cr</code></td>
+<td>the Stations pane buys the docked station from its civilization</td>
 </tr>
 <tr>
 <td><a href="#hold-events"><code>OnStripped</code></a></td>
-<td><code>id</code>, <code>type_name</code>, <code>hull</code>, <code>section</code>, <code>parts</code></td>
-<td>an Inventory pane strip takes a section off a docked wreck, once per section, the berth port last; or a Ship pane delete takes a section off the ship itself</td>
+<td><code>id</code>, <code>type</code>, <code>hull</code>, <code>section</code>, <code>parts</code></td>
+<td>an Inventory pane strip takes a section off a docked wreck, once per section, the berth port last; or a Hull pane delete takes a section off the ship itself</td>
 </tr>
 <tr>
 <td><a href="#hold-events"><code>OnStored</code></a></td>
-<td><code>id</code>, <code>other_id</code>, <code>other_type_name</code>, <code>item</code>, <code>count</code></td>
+<td><code>id</code>, <code>other_id</code>, <code>other_type</code>, <code>item</code>, <code>count</code></td>
 <td>the player stores a stack in a docked station's storage</td>
 </tr>
 <tr>
 <td><a href="#hold-events"><code>OnWithdrawn</code></a></td>
-<td><code>id</code>, <code>other_id</code>, <code>other_type_name</code>, <code>item</code>, <code>count</code></td>
+<td><code>id</code>, <code>other_id</code>, <code>other_type</code>, <code>item</code>, <code>count</code></td>
 <td>the player withdraws a stack from a docked station's storage, or Take all or Strip takes one from a dead station's</td>
 </tr>
 <tr>
 <td><a href="#onjobaccepted"><code>OnJobAccepted</code></a></td>
 <td><code>id</code>, <code>kind</code>, <code>station</code>, <code>reward_cr</code>, <code>post_key</code></td>
-<td>the Jobs pane accepts a board offer; <code>id</code> is the job's id; a refused accept and a Load fire none</td>
+<td>the Jobs pane accepts a board offer; <code>id</code> is the job's id; a refused accept, a hail job and a Load fire none</td>
 </tr>
 <tr>
 <td><a href="#onjobdone"><code>OnJobDone</code></a></td>
 <td><code>id</code>, <code>kind</code>, <code>station</code>, <code>reward_cr</code>, <code>post_key</code></td>
-<td>a held job's work in the world is finished and the job waits for its hand-in; a <code>Procure</code> and a Load fire none</td>
+<td>a held job's work in the world is finished and the job waits for its hand-in; a hail job and a Load fire none</td>
 </tr>
 <tr>
 <td><a href="#onjobhandedin"><code>OnJobHandedIn</code></a></td>
-<td><code>id</code>, <code>kind</code>, <code>station</code>, <code>reward_cr</code>, <code>post_key</code></td>
-<td>the Jobs pane hands a held job in at its posting station and the reward is paid; a refused hand-in fires none</td>
+<td><code>id</code>, <code>kind</code>, <code>station</code>, <code>reward_cr</code>, <code>post_key</code>, <code>other_id</code></td>
+<td>the Jobs pane hands a held job in at its posting station and the reward is paid; a refused hand-in and a hail job fire none</td>
 </tr>
 <tr>
 <td><a href="#onjobdropped"><code>OnJobDropped</code></a></td>
 <td><code>id</code>, <code>kind</code>, <code>station</code>, <code>reward_cr</code>, <code>post_key</code>, <code>cause</code></td>
-<td>a held job ends with no hand-in: <code>cause</code> is <code>Lost</code> (the world took it) or <code>Abandoned</code> (the Drop button)</td>
+<td>a held job ends with no hand-in: <code>cause</code> is <code>Lost</code> (the world took it) or <code>Abandoned</code> (the Drop button); a hail job fires none</td>
 </tr>
 <tr>
-<td><a href="#onstancechanged"><code>OnStanceChanged</code></a></td>
+<td><a href="#goal-events"><code>OnGoalStepDone</code></a></td>
+<td><code>step</code>, <code>reward_cr</code></td>
+<td>the start role goal's current step reads met and waits for its hand-in; a Load fires none</td>
+</tr>
+<tr>
+<td><a href="#goal-events"><code>OnGoalStepHandedIn</code></a></td>
+<td><code>step</code>, <code>reward_cr</code></td>
+<td>the Jobs pane hands the current goal step in and its reward is paid</td>
+</tr>
+<tr>
+<td><a href="#onrelationchanged"><code>OnRelationChanged</code></a></td>
 <td><code>civilization</code>, <code>from</code>, <code>to</code></td>
-<td>a civilization's stance toward the player moves; a provocation and a Load fire none</td>
+<td>a civilization's relation with the player moves; a provocation and a Load fire none</td>
 </tr>
 <tr>
 <td><a href="#onsectorentered"><code>OnSectorEntered</code></a></td>
 <td><code>sector</code>, <code>x</code>, <code>y</code>, <code>z</code>, <code>from</code></td>
 <td>the player crosses into another sector of a generated world; a New Game and a Load fire none</td>
 </tr>
+<tr>
+<td><a href="#oninterfaceopened"><code>OnInterfaceOpened</code></a></td>
+<td>-</td>
+<td>the player opens the interface from flight; a return from a modal over it and a Load fire none</td>
+</tr>
 </tbody>
 </table>
 </div>
 <p>Entity payload fields are what an <code>Entity</code> filter can match: <code>id</code> /
-<code>type_name</code> name the event's SUBJECT, <code>other_id</code> / <code>other_type_name</code> its other
+<code>type</code> name the event's SUBJECT, <code>other_id</code> / <code>other_type</code> its other
 party. <code>OnTimerEnd</code> instead carries <code>key</code>, matched by a <code>Timer</code> filter; the two
 cinematic endings carry <code>cinematic</code>, matched by a
 <a href="../filters/#cinematic"><code>Cinematic</code></a> filter; and the five
 ship-order events carry <code>order</code> / <code>kind</code> for a
 <a href="../filters/#shiporder"><code>ShipOrder</code></a> filter beside the ship's own <code>id</code> /
-<code>type_name</code> - the same four fields on all five, so one filter matches
+<code>type</code> - the same four fields on all five, so one filter matches
 whichever of them you hang it on. Which entity is which is per-event and listed below. A filter
 field the event does not fill NEVER matches - <code>other_id</code> on an <code>OnDestroyed</code>
 handler can never pass.</p>
@@ -303,13 +316,10 @@ handler can never pass.</p>
 <p>Fires exactly once, right after the scenario loads - after every handler
 entity exists, so no handler can miss it. Carries no payload; this is where a
 scenario seeds its world: spawns, lights, variable seeds, the first objective.</p>
-<pre><code class="hljs language-ron"><span class="ron-punct">(</span>
-    <span class="ron-key">name</span><span class="ron-punct">:</span> <span class="ron-type">OnStart</span><span class="ron-punct">,</span>
-    <span class="ron-key">actions</span><span class="ron-punct">:</span> <span class="ron-punct">[</span>
-        <span class="ron-type">VariableSet</span><span class="ron-punct">((</span><span class="ron-key">key</span><span class="ron-punct">:</span> <span class="ron-string">&quot;beat&quot;</span><span class="ron-punct">,</span> <span class="ron-key">expression</span><span class="ron-punct">:</span> <span class="ron-type">Term</span><span class="ron-punct">(</span><span class="ron-type">Factor</span><span class="ron-punct">(</span><span class="ron-type">Literal</span><span class="ron-punct">(</span><span class="ron-type">Number</span><span class="ron-punct">(</span><span class="ron-literal">0.0</span><span class="ron-punct">)))))),</span>
-        <span class="ron-comment">// ... spawns, lights, first objective ...</span>
-    <span class="ron-punct">],</span>
-<span class="ron-punct">),</span>
+<pre><code class="hljs">on OnStart {
+  variable_set(key = &quot;beat&quot;, expression = term(factor(literal(number(0)))))
+  // ... spawns, lights, first objective ...
+}
 </code></pre>
 <details class="explain">
 <summary>Show explanation</summary>
@@ -327,18 +337,14 @@ object <code>OnStart</code> asked for - a count gate cannot read a half-built wo
 the saved scenario state is already back: the variables, the objectives, the
 story log, the readouts, the running timers and the generated marks. A <code>once</code>
 handler that fired before the save is not rebuilt, so what it did is not
-done twice. Carries no payload.</p>
-<p>Only a scenario with <code>world: Generated((seed: None))</code> saves, and lint
+done twice. The save names each spent handler by its id. Carries no payload.</p>
+<p>Only a scenario with <code>world = generated(seed = none)</code> saves, and lint
 requires its <code>OnResume</code> to spawn exactly one player ship. Hang the same
 spawn list on both openings - the ship and the lights - and keep the seeds
 and the first objective on <code>OnStart</code> alone: the save brings those back.</p>
-<pre><code class="hljs language-ron"><span class="ron-punct">(</span>
-    <span class="ron-key">name</span><span class="ron-punct">:</span> <span class="ron-type">OnResume</span><span class="ron-punct">,</span>
-    <span class="ron-key">once</span><span class="ron-punct">:</span> <span class="ron-literal">true</span><span class="ron-punct">,</span>
-    <span class="ron-key">actions</span><span class="ron-punct">:</span> <span class="ron-punct">[</span>
-        <span class="ron-comment">// ... the same player spawn and lights as OnStart ...</span>
-    <span class="ron-punct">],</span>
-<span class="ron-punct">),</span>
+<pre><code class="hljs">on OnResume once resume {
+  // ... the same player spawn and lights as OnStart ...
+}
 </code></pre>
 <details class="explain">
 <summary>Show explanation</summary>
@@ -361,37 +367,26 @@ watches update, ended timers fire, then <code>OnUpdate</code> fires. Query-backe
 see one coherent frame snapshot.</p>
 <p>This is the workhorse for clock-driven beats and count thresholds that must
 not depend on handler order. Gate it with <code>Expression</code> filters, and add
-<a href="../scenarios/#once-a-beat-that-happens-one-time"><code>once: true</code></a> when the beat
+<a href="../scenarios/#once---a-beat-that-happens-one-time"><code>once</code></a> when the beat
 happens one time - then the only filter left is the one about the game:</p>
-<pre><code class="hljs language-ron"><span class="ron-punct">(</span>
-    <span class="ron-key">name</span><span class="ron-punct">:</span> <span class="ron-type">OnUpdate</span><span class="ron-punct">,</span>
-    <span class="ron-key">once</span><span class="ron-punct">:</span> <span class="ron-literal">true</span><span class="ron-punct">,</span>
-    <span class="ron-key">filters</span><span class="ron-punct">:</span> <span class="ron-punct">[</span>
-        <span class="ron-type">Expression</span><span class="ron-punct">((</span><span class="ron-type">GreaterThan</span><span class="ron-punct">(</span>
-            <span class="ron-type">Term</span><span class="ron-punct">(</span><span class="ron-type">Factor</span><span class="ron-punct">(</span><span class="ron-type">Name</span><span class="ron-punct">(</span><span class="ron-string">&quot;scenario_elapsed&quot;</span><span class="ron-punct">))),</span>
-            <span class="ron-type">Term</span><span class="ron-punct">(</span><span class="ron-type">Factor</span><span class="ron-punct">(</span><span class="ron-type">Literal</span><span class="ron-punct">(</span><span class="ron-type">Number</span><span class="ron-punct">(</span><span class="ron-literal">10.0</span><span class="ron-punct">)))),</span>
-        <span class="ron-punct">))),</span>
-    <span class="ron-punct">],</span>
-    <span class="ron-key">actions</span><span class="ron-punct">:</span> <span class="ron-punct">[</span>
-        <span class="ron-type">NarrativeCue</span><span class="ron-punct">((</span>
-            <span class="ron-key">speaker</span><span class="ron-punct">:</span> <span class="ron-string">&quot;Control&quot;</span><span class="ron-punct">,</span>
-            <span class="ron-key">text</span><span class="ron-punct">:</span> <span class="ron-string">&quot;Ten seconds elapsed.&quot;</span><span class="ron-punct">,</span>
-        <span class="ron-punct">)),</span>
-    <span class="ron-punct">],</span>
-<span class="ron-punct">),</span>
+<pre><code class="hljs">on OnUpdate once ten_seconds {
+  filter expression(
+    greater_than(term(factor(name(&quot;scenario_elapsed&quot;))), term(factor(literal(number(10))))),
+  )
+  narrative_cue(speaker = &quot;Control&quot;, text = &quot;Ten seconds elapsed.&quot;)
+}
 </code></pre>
-<p>A beat that genuinely repeats leaves <code>once</code> off and re-arms itself in its own
+<p>A beat that genuinely repeats leaves <code>once &lt;id&gt;</code> off and re-arms itself in its own
 actions - see the <a href="../expressions/#recipes">recipes</a>.</p>
 </details>
 <h2 id="ontimerend" tabindex="-1">OnTimerEnd</h2>
 <p>Fires exactly once when a keyed scenario timer reaches its deadline. Payload:
 <code>key</code> is the scenario-local timer key - match it with a
 <a href="../filters/#timer"><code>Timer</code></a> filter.</p>
-<pre><code class="hljs language-ron"><span class="ron-punct">(</span>
-    <span class="ron-key">name</span><span class="ron-punct">:</span> <span class="ron-type">OnTimerEnd</span><span class="ron-punct">,</span>
-    <span class="ron-key">filters</span><span class="ron-punct">:</span> <span class="ron-punct">[</span><span class="ron-type">Timer</span><span class="ron-punct">((</span><span class="ron-key">key</span><span class="ron-punct">:</span> <span class="ron-string">&quot;briefing_delay&quot;</span><span class="ron-punct">))],</span>
-    <span class="ron-key">actions</span><span class="ron-punct">:</span> <span class="ron-punct">[</span><span class="ron-type">NarrativeCue</span><span class="ron-punct">((</span><span class="ron-key">speaker</span><span class="ron-punct">:</span> <span class="ron-string">&quot;Control&quot;</span><span class="ron-punct">,</span> <span class="ron-key">text</span><span class="ron-punct">:</span> <span class="ron-string">&quot;Proceed.&quot;</span><span class="ron-punct">))],</span>
-<span class="ron-punct">),</span>
+<pre><code class="hljs">on OnTimerEnd {
+  filter timer(key = &quot;briefing_delay&quot;)
+  narrative_cue(speaker = &quot;Control&quot;, text = &quot;Proceed.&quot;)
+}
 </code></pre>
 <details class="explain">
 <summary>Show explanation</summary>
@@ -416,7 +411,7 @@ changes nothing and writes an error to the log.</p>
 <tr>
 <td><code>action</code></td>
 <td>text</td>
-<td>the action's RON name: <code>GrantCredits</code>, <code>GiveItems</code>, <code>TakeItems</code>, <code>PostJob</code>, <code>SetStance</code></td>
+<td>the action's type name: <code>GrantCredits</code>, <code>GiveItems</code>, <code>TakeItems</code>, <code>PostJob</code>, <code>SetRelation</code></td>
 </tr>
 <tr>
 <td><code>id</code></td>
@@ -431,16 +426,15 @@ changes nothing and writes an error to the log.</p>
 </tbody>
 </table>
 </div>
-<pre><code class="hljs language-ron"><span class="ron-punct">(</span>
-    <span class="ron-key">name</span><span class="ron-punct">:</span> <span class="ron-type">OnActionRefused</span><span class="ron-punct">,</span>
-    <span class="ron-key">filters</span><span class="ron-punct">:</span> <span class="ron-punct">[</span>
-        <span class="ron-type">Expression</span><span class="ron-punct">((</span><span class="ron-type">Equal</span><span class="ron-punct">(</span>
-            <span class="ron-type">Term</span><span class="ron-punct">(</span><span class="ron-type">Factor</span><span class="ron-punct">(</span><span class="ron-type">Event</span><span class="ron-punct">(</span><span class="ron-string">&quot;reason&quot;</span><span class="ron-punct">))),</span>
-            <span class="ron-type">Term</span><span class="ron-punct">(</span><span class="ron-type">Factor</span><span class="ron-punct">(</span><span class="ron-type">Literal</span><span class="ron-punct">(</span><span class="ron-type">String</span><span class="ron-punct">(</span><span class="ron-string">&quot;insufficient_credits&quot;</span><span class="ron-punct">)))),</span>
-        <span class="ron-punct">))),</span>
-    <span class="ron-punct">],</span>
-    <span class="ron-key">actions</span><span class="ron-punct">:</span> <span class="ron-punct">[</span><span class="ron-type">NarrativeCue</span><span class="ron-punct">((</span><span class="ron-key">speaker</span><span class="ron-punct">:</span> <span class="ron-string">&quot;Dockmaster&quot;</span><span class="ron-punct">,</span> <span class="ron-key">text</span><span class="ron-punct">:</span> <span class="ron-string">&quot;Come back with the fee.&quot;</span><span class="ron-punct">))],</span>
-<span class="ron-punct">),</span>
+<pre><code class="hljs">on OnActionRefused {
+  filter expression(
+    equal(
+      term(factor(event(&quot;reason&quot;))),
+      term(factor(literal(string(&quot;insufficient_credits&quot;)))),
+    ),
+  )
+  narrative_cue(speaker = &quot;Dockmaster&quot;, text = &quot;Come back with the fee.&quot;)
+}
 </code></pre>
 <details class="explain">
 <summary>Show explanation</summary>
@@ -449,7 +443,7 @@ changes nothing and writes an error to the log.</p>
 <a href="../actions/#giveitems"><code>GiveItems</code></a>,
 <a href="../actions/#takeitems"><code>TakeItems</code></a>,
 <a href="../actions/#postjob"><code>PostJob</code></a> and
-<a href="../actions/#setstance"><code>SetStance</code></a>. <code>id</code> is the id as authored, so
+<a href="../actions/#setrelation"><code>SetRelation</code></a>. <code>id</code> is the id as authored, so
 an <a href="../filters/#entity"><code>Entity</code></a> filter on <code>id</code> matches it. Lint catches
 what it can before the run: an id nothing spawns never reaches this event.</p>
 </details>
@@ -458,24 +452,19 @@ what it can before the run: an id nothing spawns never reaches this event.</p>
 It REPORTS its ending, and the handlers that answer live beside it. Payload:
 <code>cinematic</code> is the scene's authored key - match it with a
 <a href="../filters/#cinematic"><code>Cinematic</code></a> filter.</p>
-<pre><code class="hljs language-ron"><span class="ron-comment">// Every path out: give back what the scene took.</span>
-<span class="ron-punct">(</span>
-    <span class="ron-key">name</span><span class="ron-punct">:</span> <span class="ron-type">OnCinematicFinished</span><span class="ron-punct">,</span>
-    <span class="ron-key">filters</span><span class="ron-punct">:</span> <span class="ron-punct">[</span><span class="ron-type">Cinematic</span><span class="ron-punct">((</span><span class="ron-key">key</span><span class="ron-punct">:</span> <span class="ron-string">&quot;strike_approach&quot;</span><span class="ron-punct">))],</span>
-    <span class="ron-key">actions</span><span class="ron-punct">:</span> <span class="ron-punct">[</span>
-        <span class="ron-type">ReleaseCamera</span><span class="ron-punct">(()),</span>
-        <span class="ron-type">ResumePlayerControl</span><span class="ron-punct">(()),</span>
-    <span class="ron-punct">],</span>
-<span class="ron-punct">),</span>
-<span class="ron-comment">// Only the skip: what the beats that never played would have left behind.</span>
-<span class="ron-punct">(</span>
-    <span class="ron-key">name</span><span class="ron-punct">:</span> <span class="ron-type">OnCinematicSkipped</span><span class="ron-punct">,</span>
-    <span class="ron-key">filters</span><span class="ron-punct">:</span> <span class="ron-punct">[</span><span class="ron-type">Cinematic</span><span class="ron-punct">((</span><span class="ron-key">key</span><span class="ron-punct">:</span> <span class="ron-string">&quot;strike_approach&quot;</span><span class="ron-punct">))],</span>
-    <span class="ron-key">actions</span><span class="ron-punct">:</span> <span class="ron-punct">[</span>
-        <span class="ron-type">DespawnScenarioObject</span><span class="ron-punct">((</span><span class="ron-key">target_id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;warship&quot;</span><span class="ron-punct">)),</span>
-        <span class="ron-type">VariableSet</span><span class="ron-punct">((</span><span class="ron-key">key</span><span class="ron-punct">:</span> <span class="ron-string">&quot;beat&quot;</span><span class="ron-punct">,</span> <span class="ron-key">expression</span><span class="ron-punct">:</span> <span class="ron-type">Term</span><span class="ron-punct">(</span><span class="ron-type">Factor</span><span class="ron-punct">(</span><span class="ron-type">Literal</span><span class="ron-punct">(</span><span class="ron-type">Number</span><span class="ron-punct">(</span><span class="ron-literal">6.0</span><span class="ron-punct">)))))),</span>
-    <span class="ron-punct">],</span>
-<span class="ron-punct">),</span>
+<pre><code class="hljs">// Every path out: give back what the scene took.
+on OnCinematicFinished {
+  filter cinematic(key = &quot;strike_approach&quot;)
+  release_camera(())
+  resume_player_control(())
+}
+
+// Only the skip: what the beats that never played would have left behind.
+on OnCinematicSkipped {
+  filter cinematic(key = &quot;strike_approach&quot;)
+  despawn_scenario_object(id = &quot;warship&quot;)
+  variable_set(key = &quot;beat&quot;, expression = term(factor(literal(number(6)))))
+}
 </code></pre>
 <details class="explain">
 <summary>Show explanation</summary>
@@ -496,15 +485,14 @@ plays is a lint Error, so a typo costs the whole scenario, not one handler.</p>
 <p>The five events below report what became of a
 <a href="../actions/#helm-orders">helm order</a>. They carry the SAME four fields -
 <code>order</code> is the key the action named the order, <code>kind</code> is which of the five it
-was (<code>Move</code> / <code>Align</code> / <code>Stop</code> / <code>Patrol</code> / <code>Orbit</code>), and <code>id</code> / <code>type_name</code>
+was (<code>Move</code> / <code>Align</code> / <code>Stop</code> / <code>Patrol</code> / <code>Orbit</code>), and <code>id</code> / <code>type</code>
 are the ship - so one <a href="../filters/#shiporder"><code>ShipOrder</code></a> filter matches
 whichever of them a handler listens for, and an <code>Entity</code> filter still works on
 all of them.</p>
-<pre><code class="hljs language-ron"><span class="ron-punct">(</span>
-    <span class="ron-key">name</span><span class="ron-punct">:</span> <span class="ron-type">OnShipOrderComplete</span><span class="ron-punct">,</span>
-    <span class="ron-key">filters</span><span class="ron-punct">:</span> <span class="ron-punct">[</span><span class="ron-type">ShipOrder</span><span class="ron-punct">((</span><span class="ron-key">order</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-string">&quot;close_the_gap&quot;</span><span class="ron-punct">)))],</span>
-    <span class="ron-key">actions</span><span class="ron-punct">:</span> <span class="ron-punct">[</span><span class="ron-type">ForceRailgunFire</span><span class="ron-punct">((</span><span class="ron-key">ship</span><span class="ron-punct">:</span> <span class="ron-string">&quot;warship&quot;</span><span class="ron-punct">,</span> <span class="ron-key">section</span><span class="ron-punct">:</span> <span class="ron-string">&quot;spinal&quot;</span><span class="ron-punct">))],</span>
-<span class="ron-punct">),</span>
+<pre><code class="hljs">on OnShipOrderComplete {
+  filter ship_order(order = &quot;close_the_gap&quot;)
+  force_railgun_fire(ship = &quot;warship&quot;, section = &quot;spinal&quot;)
+}
 </code></pre>
 <details class="explain">
 <summary>Show explanation</summary>
@@ -539,11 +527,10 @@ holding until something else takes it.</p>
 only one whose <code>order_interruption</code> policy says so (see
 <a href="../objects/#spaceship">Spaceship</a>); the default policy is never, and a
 <code>None</code>-controller ship has no bot to break off in the first place.</p>
-<pre><code class="hljs language-ron"><span class="ron-punct">(</span>
-    <span class="ron-key">name</span><span class="ron-punct">:</span> <span class="ron-type">OnShipOrderInterrupted</span><span class="ron-punct">,</span>
-    <span class="ron-key">filters</span><span class="ron-punct">:</span> <span class="ron-punct">[</span><span class="ron-type">ShipOrder</span><span class="ron-punct">((</span><span class="ron-key">ship</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-string">&quot;picket&quot;</span><span class="ron-punct">)))],</span>
-    <span class="ron-key">actions</span><span class="ron-punct">:</span> <span class="ron-punct">[</span><span class="ron-type">NarrativeCue</span><span class="ron-punct">((</span><span class="ron-key">speaker</span><span class="ron-punct">:</span> <span class="ron-string">&quot;Picket&quot;</span><span class="ron-punct">,</span> <span class="ron-key">text</span><span class="ron-punct">:</span> <span class="ron-string">&quot;Contact. Breaking off.&quot;</span><span class="ron-punct">))],</span>
-<span class="ron-punct">),</span>
+<pre><code class="hljs">on OnShipOrderInterrupted {
+  filter ship_order(ship = &quot;picket&quot;)
+  narrative_cue(speaker = &quot;Picket&quot;, text = &quot;Contact. Breaking off.&quot;)
+}
 </code></pre>
 <details class="explain">
 <summary>Show explanation</summary>
@@ -596,14 +583,12 @@ own event chain.</p>
 </details>
 <h2 id="ondefeated" tabindex="-1">OnDefeated</h2>
 <p>Fires exactly once when a ship leaves combat through neutralization or direct
-physical destruction. Payload: <code>id</code> and <code>type_name</code> of the defeated ship - the
+physical destruction. Payload: <code>id</code> and <code>type</code> of the defeated ship - the
 event for kill objectives and encounter progression that do not care whether a
 wreck remains.</p>
-<pre><code class="hljs language-ron"><span class="ron-punct">(</span>
-    <span class="ron-key">name</span><span class="ron-punct">:</span> <span class="ron-type">OnDefeated</span><span class="ron-punct">,</span>
-    <span class="ron-key">filters</span><span class="ron-punct">:</span> <span class="ron-punct">[</span><span class="ron-type">Entity</span><span class="ron-punct">((</span><span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-string">&quot;raider&quot;</span><span class="ron-punct">)))],</span>
-    <span class="ron-key">actions</span><span class="ron-punct">:</span> <span class="ron-punct">[</span> <span class="ron-comment">/* complete the encounter once */</span> <span class="ron-punct">],</span>
-<span class="ron-punct">),</span>
+<pre><code class="hljs">on OnDefeated {
+  filter entity(id = &quot;raider&quot;)
+}
 </code></pre>
 <details class="explain">
 <summary>Show explanation</summary>
@@ -619,12 +604,19 @@ edges.</p>
 <h2 id="ondestroyed" tabindex="-1">OnDestroyed</h2>
 <p>Fires when a scenario object is physically destroyed: an asteroid breaks, or a
 ship dies through the section-explosion pipeline. Payload: <code>id</code> and
-<code>type_name</code> of the DESTROYED object; there is no other party.</p>
-<pre><code class="hljs language-ron"><span class="ron-punct">(</span>
-    <span class="ron-key">name</span><span class="ron-punct">:</span> <span class="ron-type">OnDestroyed</span><span class="ron-punct">,</span>
-    <span class="ron-key">filters</span><span class="ron-punct">:</span> <span class="ron-punct">[</span> <span class="ron-type">Entity</span><span class="ron-punct">((</span><span class="ron-key">type_name</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-string">&quot;asteroid&quot;</span><span class="ron-punct">)))</span> <span class="ron-punct">],</span>
-    <span class="ron-key">actions</span><span class="ron-punct">:</span> <span class="ron-punct">[</span> <span class="ron-comment">/* bump a counter */</span> <span class="ron-punct">],</span>
-<span class="ron-punct">),</span>
+<code>type</code> of the DESTROYED object, and <code>controlled</code>, true when the player
+controlled it then; there is no other party.</p>
+<p>A Switch moves the player's control to another ship or station and keeps
+every id, so the loss of the player's hull is a <code>controlled</code> read, not an
+id:</p>
+<pre><code class="hljs">on OnDestroyed once player_lost {
+  filter expression(equal(term(factor(event(&quot;controlled&quot;))), term(factor(literal(boolean(true))))))
+  outcome(kind = defeat, message = &quot;Your ship was destroyed.&quot;)
+}
+</code></pre>
+<pre><code class="hljs">on OnDestroyed {
+  filter entity(type = &quot;asteroid&quot;)
+}
 </code></pre>
 <details class="explain">
 <summary>Show explanation</summary>
@@ -635,15 +627,12 @@ ship dies through the section-explosion pipeline. Payload: <code>id</code> and
 <h2 id="onneutralized" tabindex="-1">OnNeutralized</h2>
 <p>Fires when a ship that was ARMED loses all working weapons, or loses the
 flight computer it once had - combat-dead, hull possibly intact, still in the
-world. Payload: <code>id</code>, <code>type_name</code> of the neutralized ship; no other party.</p>
-<pre><code class="hljs language-ron"><span class="ron-punct">(</span>
-    <span class="ron-key">name</span><span class="ron-punct">:</span> <span class="ron-type">OnNeutralized</span><span class="ron-punct">,</span>
-    <span class="ron-key">filters</span><span class="ron-punct">:</span> <span class="ron-punct">[</span><span class="ron-type">Entity</span><span class="ron-punct">((</span><span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-string">&quot;derelict_gunship&quot;</span><span class="ron-punct">)))],</span>
-    <span class="ron-key">actions</span><span class="ron-punct">:</span> <span class="ron-punct">[</span>
-        <span class="ron-type">ObjectiveComplete</span><span class="ron-punct">((</span><span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;disarm_gunship&quot;</span><span class="ron-punct">)),</span>
-        <span class="ron-type">NarrativeCue</span><span class="ron-punct">((</span><span class="ron-key">speaker</span><span class="ron-punct">:</span> <span class="ron-string">&quot;Control&quot;</span><span class="ron-punct">,</span> <span class="ron-key">text</span><span class="ron-punct">:</span> <span class="ron-string">&quot;Guns down. The wreck is yours.&quot;</span><span class="ron-punct">)),</span>
-    <span class="ron-punct">],</span>
-<span class="ron-punct">),</span>
+world. Payload: <code>id</code>, <code>type</code> of the neutralized ship; no other party.</p>
+<pre><code class="hljs">on OnNeutralized {
+  filter entity(id = &quot;derelict_gunship&quot;)
+  objective_complete(id = &quot;disarm_gunship&quot;)
+  narrative_cue(speaker = &quot;Control&quot;, text = &quot;Guns down. The wreck is yours.&quot;)
+}
 </code></pre>
 <details class="explain">
 <summary>Show explanation</summary>
@@ -651,6 +640,10 @@ world. Payload: <code>id</code>, <code>type_name</code> of the neutralized ship;
 no part in the rule. The ship is NOT despawned, so no <code>OnDestroyed</code> fires
 with it. A ship that never had a computer (a bare emplacement) only
 neutralizes by losing its guns.</p>
+<p>A neutralized AI ship stays neutralized. The player's ship does not: once a
+repair, a rebuild or an SOS rescue brings back what the rule needs, it is
+back in the fight, and enemies target it again. Losing it again fires
+<code>OnNeutralized</code> again.</p>
 <p>Use <code>OnNeutralized</code> only when the persistent-wreck distinction matters. Use
 <code>OnDefeated</code> for the shared combat outcome.</p>
 </details>
@@ -658,18 +651,11 @@ neutralizes by losing its guns.</p>
 <p>Fires when a body's FIRST collider makes contact with a trigger area
 (occupancy is refcounted per body, so a multi-section ship fires it once, on
 the 0-to-1 transition). Payload: <code>id</code> is the AREA; <code>other_id</code> /
-<code>other_type_name</code> are the ENTERING body.</p>
+<code>other_type</code> are the ENTERING body.</p>
 <p>Match one area and one specific entering ship:</p>
-<pre><code class="hljs language-ron"><span class="ron-punct">(</span>
-    <span class="ron-key">name</span><span class="ron-punct">:</span> <span class="ron-type">OnEnter</span><span class="ron-punct">,</span>
-    <span class="ron-key">filters</span><span class="ron-punct">:</span> <span class="ron-punct">[</span>
-        <span class="ron-type">Entity</span><span class="ron-punct">((</span>
-            <span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-string">&quot;safe_zone&quot;</span><span class="ron-punct">),</span>
-            <span class="ron-key">other_id</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-string">&quot;player_spaceship&quot;</span><span class="ron-punct">),</span>
-        <span class="ron-punct">)),</span>
-    <span class="ron-punct">],</span>
-    <span class="ron-key">actions</span><span class="ron-punct">:</span> <span class="ron-punct">[</span> <span class="ron-comment">/* player arrived */</span> <span class="ron-punct">],</span>
-<span class="ron-punct">),</span>
+<pre><code class="hljs">on OnEnter {
+  filter entity(id = &quot;safe_zone&quot;, other_id = &quot;player_spaceship&quot;)
+}
 </code></pre>
 <details class="explain">
 <summary>Show explanation</summary>
@@ -679,16 +665,9 @@ the 0-to-1 transition). Payload: <code>id</code> is the AREA; <code>other_id</co
 own id. Entering an area moves no cargo.</p>
 <p>Or accept any spaceship that enters that area by filtering the other party's
 type:</p>
-<pre><code class="hljs language-ron"><span class="ron-punct">(</span>
-    <span class="ron-key">name</span><span class="ron-punct">:</span> <span class="ron-type">OnEnter</span><span class="ron-punct">,</span>
-    <span class="ron-key">filters</span><span class="ron-punct">:</span> <span class="ron-punct">[</span>
-        <span class="ron-type">Entity</span><span class="ron-punct">((</span>
-            <span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-string">&quot;repair_zone&quot;</span><span class="ron-punct">),</span>
-            <span class="ron-key">other_type_name</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-string">&quot;spaceship&quot;</span><span class="ron-punct">),</span>
-        <span class="ron-punct">)),</span>
-    <span class="ron-punct">],</span>
-    <span class="ron-key">actions</span><span class="ron-punct">:</span> <span class="ron-punct">[</span> <span class="ron-comment">/* a ship entered */</span> <span class="ron-punct">],</span>
-<span class="ron-punct">),</span>
+<pre><code class="hljs">on OnEnter {
+  filter entity(id = &quot;repair_zone&quot;, other_type = ship)
+}
 </code></pre>
 <p>Notes:</p>
 <ul>
@@ -708,22 +687,15 @@ the gate opens, or gate on a variable the repeat pulses can re-check
 <h2 id="onexit" tabindex="-1">OnExit</h2>
 <p>The complement: fires when a body's LAST collider leaves the area (the
 1-to-0 transition). Same payload shape as <code>OnEnter</code>.</p>
-<pre><code class="hljs language-ron"><span class="ron-punct">(</span>
-    <span class="ron-key">name</span><span class="ron-punct">:</span> <span class="ron-type">OnExit</span><span class="ron-punct">,</span>
-    <span class="ron-key">filters</span><span class="ron-punct">:</span> <span class="ron-punct">[</span>
-        <span class="ron-type">Entity</span><span class="ron-punct">((</span>
-            <span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-string">&quot;repair_zone&quot;</span><span class="ron-punct">),</span>
-            <span class="ron-key">other_id</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-string">&quot;player_spaceship&quot;</span><span class="ron-punct">),</span>
-        <span class="ron-punct">)),</span>
-    <span class="ron-punct">],</span>
-    <span class="ron-key">actions</span><span class="ron-punct">:</span> <span class="ron-punct">[</span> <span class="ron-comment">/* player left the repair zone */</span> <span class="ron-punct">],</span>
-<span class="ron-punct">),</span>
+<pre><code class="hljs">on OnExit {
+  filter entity(id = &quot;repair_zone&quot;, other_id = &quot;player_spaceship&quot;)
+}
 </code></pre>
 <details class="explain">
 <summary>Show explanation</summary>
 <p>A body despawned while inside an area fires NO <code>OnExit</code> for itself - its
 occupancy rows are pruned silently.</p>
-<p>Use <code>other_type_name: Some(&quot;spaceship&quot;)</code> instead of <code>other_id</code> when every ship
+<p>Use <code>other_type = ship</code> instead of <code>other_id</code> when every ship
 leaving the area should match.</p>
 <p>A generated world's <code>bounds</code> block (see <a href="../scenarios/#world">World</a>) is an
 area named <code>bounds</code> the loader spawns before <code>OnStart</code>, so <code>id: Some(&quot;bounds&quot;)</code> here is how a scenario answers the player leaving it.</p>
@@ -731,7 +703,7 @@ area named <code>bounds</code> the loader spawns before <code>OnStart</code>, so
 rock, a derelict - whose id (<code>sector_n2_0_0_background_rock_3</code>) exists only
 at runtime. You cannot write that id in a filter or an action (lint refuses
 it); pass it on from the event instead with
-<a href="../actions/#objectivemarkerattach"><code>ObjectiveMarkerAttach((target_id: &quot;$other_id&quot;, ..))</code></a>.</p>
+<a href="../actions/#objectivemarkerattach"><code>objective_marker_attach(target_id = &quot;$other_id&quot;, ..)</code></a>.</p>
 </details>
 <h2 id="player-maneuver-completion" tabindex="-1">Player maneuver completion</h2>
 <p><code>OnGotoComplete</code> and <code>OnStopComplete</code> report successful terminal conditions
@@ -740,39 +712,30 @@ maneuver, a target disappears, or the ship loses the ability to continue.
 Scripted and AI ship orders use the separate
 <a href="#onshipordercomplete"><code>OnShipOrderComplete</code></a> lifecycle.</p>
 <p><code>OnGotoComplete</code> carries the reached target as <code>id</code> and the player ship as
-<code>other_id</code> / <code>other_type_name</code>. The target still exists while the handler runs,
+<code>other_id</code> / <code>other_type</code>. The target still exists while the handler runs,
 so this is the safe event on which to remove a temporary navigation beacon:</p>
-<pre><code class="hljs language-ron"><span class="ron-punct">(</span>
-    <span class="ron-key">name</span><span class="ron-punct">:</span> <span class="ron-type">OnGotoComplete</span><span class="ron-punct">,</span>
-    <span class="ron-key">once</span><span class="ron-punct">:</span> <span class="ron-literal">true</span><span class="ron-punct">,</span>
-    <span class="ron-key">filters</span><span class="ron-punct">:</span> <span class="ron-punct">[</span><span class="ron-type">Entity</span><span class="ron-punct">((</span>
-        <span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-string">&quot;transit_mark&quot;</span><span class="ron-punct">),</span>
-        <span class="ron-key">other_id</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-string">&quot;cutter&quot;</span><span class="ron-punct">),</span>
-    <span class="ron-punct">))],</span>
-    <span class="ron-key">actions</span><span class="ron-punct">:</span> <span class="ron-punct">[</span>
-        <span class="ron-type">ObjectiveComplete</span><span class="ron-punct">((</span><span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;transit&quot;</span><span class="ron-punct">)),</span>
-        <span class="ron-type">DespawnScenarioObject</span><span class="ron-punct">((</span><span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;transit_mark&quot;</span><span class="ron-punct">)),</span>
-    <span class="ron-punct">],</span>
-<span class="ron-punct">),</span>
+<pre><code class="hljs">on OnGotoComplete once transit_reached {
+  filter entity(id = &quot;transit_mark&quot;, other_id = &quot;cutter&quot;)
+  objective_complete(id = &quot;transit&quot;)
+  despawn_scenario_object(id = &quot;transit_mark&quot;)
+}
 </code></pre>
-<p><code>OnStopComplete</code> carries the braked player ship as <code>id</code> / <code>type_name</code>. It
+<p><code>OnStopComplete</code> carries the braked player ship as <code>id</code> / <code>type</code>. It
 reports the maneuver ending, which is a deadband and not a dead stop - a drift
 the drive is not pointing at is released at up to 7.5 m/s - so a beat that needs
 the hull genuinely still should gate on a
 <a href="../expressions/#queries-and-watched-variables"><code>Speed</code> query</a> as well:</p>
-<pre><code class="hljs language-ron"><span class="ron-punct">(</span>
-    <span class="ron-key">name</span><span class="ron-punct">:</span> <span class="ron-type">OnStopComplete</span><span class="ron-punct">,</span>
-    <span class="ron-key">once</span><span class="ron-punct">:</span> <span class="ron-literal">true</span><span class="ron-punct">,</span>
-    <span class="ron-key">filters</span><span class="ron-punct">:</span> <span class="ron-punct">[</span><span class="ron-type">Entity</span><span class="ron-punct">((</span><span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-string">&quot;cutter&quot;</span><span class="ron-punct">)))],</span>
-    <span class="ron-key">actions</span><span class="ron-punct">:</span> <span class="ron-punct">[</span><span class="ron-type">ObjectiveComplete</span><span class="ron-punct">((</span><span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;come_to_rest&quot;</span><span class="ron-punct">))],</span>
-<span class="ron-punct">),</span>
+<pre><code class="hljs">on OnStopComplete once came_to_rest {
+  filter entity(id = &quot;cutter&quot;)
+  objective_complete(id = &quot;come_to_rest&quot;)
+}
 </code></pre>
 <p>A GOTO that reaches a gravity well and transitions directly into a viable
 ORBIT does not complete as GOTO; use the orbit lifecycle for that maneuver.</p>
 <h2 id="orbit-lifecycle" tabindex="-1">Orbit lifecycle</h2>
 <p>Five events describe ORBIT without hidden timing: <code>OnOrbitStart</code>,
 <code>OnOrbitStable</code>, <code>OnOrbitLap</code>, <code>OnOrbitUnstable</code>, <code>OnOrbitEnd</code>. All five carry
-<code>id</code> = well and <code>other_id</code> / <code>other_type_name</code> = orbiting ship.</p>
+<code>id</code> = well and <code>other_id</code> / <code>other_type</code> = orbiting ship.</p>
 <details class="explain">
 <summary>Show explanation</summary>
 <ul>
@@ -808,34 +771,31 @@ capability, loses the well, or switches wells. Ship destruction emits only
 the new one. Ending a stable orbit emits only <code>OnOrbitEnd</code>, not an unstable
 edge first.</p>
 <p>A mission that requires one physical lap listens directly:</p>
-<pre><code class="hljs language-ron"><span class="ron-punct">(</span>
-    <span class="ron-key">name</span><span class="ron-punct">:</span> <span class="ron-type">OnOrbitLap</span><span class="ron-punct">,</span>
-    <span class="ron-key">once</span><span class="ron-punct">:</span> <span class="ron-literal">true</span><span class="ron-punct">,</span>
-    <span class="ron-key">filters</span><span class="ron-punct">:</span> <span class="ron-punct">[</span><span class="ron-type">Entity</span><span class="ron-punct">((</span><span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-string">&quot;planetoid&quot;</span><span class="ron-punct">),</span> <span class="ron-key">other_id</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-string">&quot;player_spaceship&quot;</span><span class="ron-punct">)))],</span>
-    <span class="ron-key">actions</span><span class="ron-punct">:</span> <span class="ron-punct">[</span><span class="ron-type">ObjectiveComplete</span><span class="ron-punct">((</span><span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;orbit_once&quot;</span><span class="ron-punct">))],</span>
-<span class="ron-punct">),</span>
+<pre><code class="hljs">on OnOrbitLap once orbit_lap {
+  filter entity(id = &quot;planetoid&quot;, other_id = &quot;player_spaceship&quot;)
+  objective_complete(id = &quot;orbit_once&quot;)
+}
 </code></pre>
 <p>A continuous eight-second stable hold uses a timer instead:</p>
-<pre><code class="hljs language-ron"><span class="ron-punct">(</span>
-    <span class="ron-key">name</span><span class="ron-punct">:</span> <span class="ron-type">OnOrbitStable</span><span class="ron-punct">,</span>
-    <span class="ron-key">filters</span><span class="ron-punct">:</span> <span class="ron-punct">[</span><span class="ron-type">Entity</span><span class="ron-punct">((</span><span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-string">&quot;planetoid&quot;</span><span class="ron-punct">),</span> <span class="ron-key">other_id</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-string">&quot;player_spaceship&quot;</span><span class="ron-punct">)))],</span>
-    <span class="ron-key">actions</span><span class="ron-punct">:</span> <span class="ron-punct">[</span><span class="ron-type">TimerStart</span><span class="ron-punct">((</span><span class="ron-key">key</span><span class="ron-punct">:</span> <span class="ron-string">&quot;orbit_hold&quot;</span><span class="ron-punct">,</span> <span class="ron-key">seconds</span><span class="ron-punct">:</span> <span class="ron-type">Term</span><span class="ron-punct">(</span><span class="ron-type">Factor</span><span class="ron-punct">(</span><span class="ron-type">Literal</span><span class="ron-punct">(</span><span class="ron-type">Number</span><span class="ron-punct">(</span><span class="ron-literal">8.0</span><span class="ron-punct">))))))],</span>
-<span class="ron-punct">),</span>
-<span class="ron-punct">(</span>
-    <span class="ron-key">name</span><span class="ron-punct">:</span> <span class="ron-type">OnOrbitUnstable</span><span class="ron-punct">,</span>
-    <span class="ron-key">filters</span><span class="ron-punct">:</span> <span class="ron-punct">[</span><span class="ron-type">Entity</span><span class="ron-punct">((</span><span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-string">&quot;planetoid&quot;</span><span class="ron-punct">),</span> <span class="ron-key">other_id</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-string">&quot;player_spaceship&quot;</span><span class="ron-punct">)))],</span>
-    <span class="ron-key">actions</span><span class="ron-punct">:</span> <span class="ron-punct">[</span><span class="ron-type">TimerCancel</span><span class="ron-punct">((</span><span class="ron-key">key</span><span class="ron-punct">:</span> <span class="ron-string">&quot;orbit_hold&quot;</span><span class="ron-punct">))],</span>
-<span class="ron-punct">),</span>
-<span class="ron-punct">(</span>
-    <span class="ron-key">name</span><span class="ron-punct">:</span> <span class="ron-type">OnOrbitEnd</span><span class="ron-punct">,</span>
-    <span class="ron-key">filters</span><span class="ron-punct">:</span> <span class="ron-punct">[</span><span class="ron-type">Entity</span><span class="ron-punct">((</span><span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-string">&quot;planetoid&quot;</span><span class="ron-punct">),</span> <span class="ron-key">other_id</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-string">&quot;player_spaceship&quot;</span><span class="ron-punct">)))],</span>
-    <span class="ron-key">actions</span><span class="ron-punct">:</span> <span class="ron-punct">[</span><span class="ron-type">TimerCancel</span><span class="ron-punct">((</span><span class="ron-key">key</span><span class="ron-punct">:</span> <span class="ron-string">&quot;orbit_hold&quot;</span><span class="ron-punct">))],</span>
-<span class="ron-punct">),</span>
-<span class="ron-punct">(</span>
-    <span class="ron-key">name</span><span class="ron-punct">:</span> <span class="ron-type">OnTimerEnd</span><span class="ron-punct">,</span>
-    <span class="ron-key">filters</span><span class="ron-punct">:</span> <span class="ron-punct">[</span><span class="ron-type">Timer</span><span class="ron-punct">((</span><span class="ron-key">key</span><span class="ron-punct">:</span> <span class="ron-string">&quot;orbit_hold&quot;</span><span class="ron-punct">))],</span>
-    <span class="ron-key">actions</span><span class="ron-punct">:</span> <span class="ron-punct">[</span><span class="ron-type">ObjectiveComplete</span><span class="ron-punct">((</span><span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;hold_orbit&quot;</span><span class="ron-punct">))],</span>
-<span class="ron-punct">),</span>
+<pre><code class="hljs">on OnOrbitStable {
+  filter entity(id = &quot;planetoid&quot;, other_id = &quot;player_spaceship&quot;)
+  timer_start(key = &quot;orbit_hold&quot;, seconds = term(factor(literal(number(8)))))
+}
+
+on OnOrbitUnstable {
+  filter entity(id = &quot;planetoid&quot;, other_id = &quot;player_spaceship&quot;)
+  timer_cancel(key = &quot;orbit_hold&quot;)
+}
+
+on OnOrbitEnd {
+  filter entity(id = &quot;planetoid&quot;, other_id = &quot;player_spaceship&quot;)
+  timer_cancel(key = &quot;orbit_hold&quot;)
+}
+
+on OnTimerEnd {
+  filter timer(key = &quot;orbit_hold&quot;)
+  objective_complete(id = &quot;hold_orbit&quot;)
+}
 </code></pre>
 </details>
 <h2 id="lock-lifecycle" tabindex="-1">Lock lifecycle</h2>
@@ -843,32 +803,21 @@ edge first.</p>
 <code>OnTravelLockEnd</code> for the travel (white, navigation) lock landing on and
 leaving its target, <code>OnCombatLockStart</code> / <code>OnCombatLockEnd</code> for the combat
 (red) lock. All four carry the locked target as <code>id</code> and the locking player
-ship as <code>other_id</code> / <code>other_type_name</code>.</p>
+ship as <code>other_id</code> / <code>other_type</code>.</p>
 <details class="explain">
 <summary>Show explanation</summary>
 <p>A held lock stays quiet. AI locks do not fire scenario events. A direct
 target switch queues end for the old target, then start for the new target.</p>
-<pre><code class="hljs language-ron"><span class="ron-punct">(</span>
-    <span class="ron-key">name</span><span class="ron-punct">:</span> <span class="ron-type">OnTravelLockStart</span><span class="ron-punct">,</span>
-    <span class="ron-key">filters</span><span class="ron-punct">:</span> <span class="ron-punct">[</span><span class="ron-type">Entity</span><span class="ron-punct">((</span>
-        <span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-string">&quot;anchorage&quot;</span><span class="ron-punct">),</span>
-        <span class="ron-key">other_id</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-string">&quot;player_spaceship&quot;</span><span class="ron-punct">),</span>
-    <span class="ron-punct">))],</span>
-    <span class="ron-key">actions</span><span class="ron-punct">:</span> <span class="ron-punct">[</span>
-        <span class="ron-type">VariableSet</span><span class="ron-punct">((</span><span class="ron-key">key</span><span class="ron-punct">:</span> <span class="ron-string">&quot;surveyed&quot;</span><span class="ron-punct">,</span> <span class="ron-key">expression</span><span class="ron-punct">:</span> <span class="ron-type">Term</span><span class="ron-punct">(</span><span class="ron-type">Factor</span><span class="ron-punct">(</span><span class="ron-type">Literal</span><span class="ron-punct">(</span><span class="ron-type">Number</span><span class="ron-punct">(</span><span class="ron-literal">1.0</span><span class="ron-punct">)))))),</span>
-        <span class="ron-comment">// ... the survey beat ...</span>
-    <span class="ron-punct">],</span>
-<span class="ron-punct">),</span>
-<span class="ron-punct">(</span>
-    <span class="ron-key">name</span><span class="ron-punct">:</span> <span class="ron-type">OnTravelLockEnd</span><span class="ron-punct">,</span>
-    <span class="ron-key">filters</span><span class="ron-punct">:</span> <span class="ron-punct">[</span><span class="ron-type">Entity</span><span class="ron-punct">((</span>
-        <span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-string">&quot;anchorage&quot;</span><span class="ron-punct">),</span>
-        <span class="ron-key">other_id</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-string">&quot;player_spaceship&quot;</span><span class="ron-punct">),</span>
-    <span class="ron-punct">))],</span>
-    <span class="ron-key">actions</span><span class="ron-punct">:</span> <span class="ron-punct">[</span>
-        <span class="ron-comment">// ... react to losing the survey target ...</span>
-    <span class="ron-punct">],</span>
-<span class="ron-punct">),</span>
+<pre><code class="hljs">on OnTravelLockStart {
+  filter entity(id = &quot;anchorage&quot;, other_id = &quot;player_spaceship&quot;)
+  variable_set(key = &quot;surveyed&quot;, expression = term(factor(literal(number(1)))))
+  // ... the survey beat ...
+}
+
+on OnTravelLockEnd {
+  filter entity(id = &quot;anchorage&quot;, other_id = &quot;player_spaceship&quot;)
+  // ... react to losing the survey target ...
+}
 </code></pre>
 <p>Use the combat pair for the red lock. To react to any locked target, omit
 <code>id</code>; keep <code>other_id</code> when the locking ship must be <code>player_spaceship</code>.</p>
@@ -876,28 +825,21 @@ target switch queues end for the old target, then start for the new target.</p>
 <h2 id="docking-lifecycle" tabindex="-1">Docking lifecycle</h2>
 <p>Two edges describe a dock: <code>OnDocked</code> when the clamp is made and <code>OnUndocked</code>
 when it comes off. Both carry the hull that was docked WITH as <code>id</code> /
-<code>type_name</code> and the ship that ASKED for the dock as <code>other_id</code> /
-<code>other_type_name</code>, and the release keeps the roles the capture set - so one
+<code>type</code> and the ship that ASKED for the dock as <code>other_id</code> /
+<code>other_type</code>, and the release keeps the roles the capture set - so one
 pair of ids filters both edges.</p>
 <details class="explain">
 <summary>Show explanation</summary>
 <p><code>DOCK</code> is a player verb, so <code>other_id</code> is the player's ship and <code>id</code> is
-whatever it flew up to. Its <code>type_name</code> tells a station from a ship: a living
+whatever it flew up to. Its <code>type</code> tells a station from a ship: a living
 station reads <code>living_station</code>, a dead one <code>derelict_station</code> (spawned dead,
 or a living one that lost its last turret), and any other hull <code>spaceship</code>.
 That is how a beat asks for &quot;any living station&quot; in a generated world, where
 no author can write the station's id:</p>
-<pre><code class="hljs language-ron"><span class="ron-punct">(</span>
-    <span class="ron-key">name</span><span class="ron-punct">:</span> <span class="ron-type">OnUndocked</span><span class="ron-punct">,</span>
-    <span class="ron-key">once</span><span class="ron-punct">:</span> <span class="ron-literal">true</span><span class="ron-punct">,</span>
-    <span class="ron-key">filters</span><span class="ron-punct">:</span> <span class="ron-punct">[</span><span class="ron-type">Entity</span><span class="ron-punct">((</span>
-        <span class="ron-key">type_name</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-string">&quot;living_station&quot;</span><span class="ron-punct">),</span>
-        <span class="ron-key">other_id</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-string">&quot;player&quot;</span><span class="ron-punct">),</span>
-    <span class="ron-punct">))],</span>
-    <span class="ron-key">actions</span><span class="ron-punct">:</span> <span class="ron-punct">[</span>
-        <span class="ron-type">Objective</span><span class="ron-punct">((</span><span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;find_help&quot;</span><span class="ron-punct">,</span> <span class="ron-key">message</span><span class="ron-punct">:</span> <span class="ron-string">&quot;Find another living station&quot;</span><span class="ron-punct">)),</span>
-    <span class="ron-punct">],</span>
-<span class="ron-punct">),</span>
+<pre><code class="hljs">on OnUndocked once left_station {
+  filter entity(type = &quot;living_station&quot;, other_id = &quot;player&quot;)
+  objective(id = &quot;find_help&quot;, text = &quot;Find another living station&quot;)
+}
 </code></pre>
 <p><code>OnDocked</code> fires when the clamp exists, which is before the sleeves finish
 reaching across the gap - the joint is what holds the pair, and the tubes are
@@ -912,33 +854,21 @@ for a despawned body. One hull dying is a release like any other: the survivor
 is free, and it is told so.</p>
 <p>A delivery beat that opens when the player clamps on and closes when it lets
 go:</p>
-<pre><code class="hljs language-ron"><span class="ron-punct">(</span>
-    <span class="ron-key">name</span><span class="ron-punct">:</span> <span class="ron-type">OnDocked</span><span class="ron-punct">,</span>
-    <span class="ron-key">once</span><span class="ron-punct">:</span> <span class="ron-literal">true</span><span class="ron-punct">,</span>
-    <span class="ron-key">filters</span><span class="ron-punct">:</span> <span class="ron-punct">[</span><span class="ron-type">Entity</span><span class="ron-punct">((</span>
-        <span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-string">&quot;supply_tender&quot;</span><span class="ron-punct">),</span>
-        <span class="ron-key">other_id</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-string">&quot;player_spaceship&quot;</span><span class="ron-punct">),</span>
-    <span class="ron-punct">))],</span>
-    <span class="ron-key">actions</span><span class="ron-punct">:</span> <span class="ron-punct">[</span>
-        <span class="ron-type">ObjectiveComplete</span><span class="ron-punct">((</span><span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;make_contact&quot;</span><span class="ron-punct">)),</span>
-        <span class="ron-type">Objective</span><span class="ron-punct">((</span><span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;carry_cargo&quot;</span><span class="ron-punct">,</span> <span class="ron-key">message</span><span class="ron-punct">:</span> <span class="ron-string">&quot;Objective: Run the cargo home&quot;</span><span class="ron-punct">)),</span>
-    <span class="ron-punct">],</span>
-<span class="ron-punct">),</span>
-<span class="ron-punct">(</span>
-    <span class="ron-key">name</span><span class="ron-punct">:</span> <span class="ron-type">OnUndocked</span><span class="ron-punct">,</span>
-    <span class="ron-key">filters</span><span class="ron-punct">:</span> <span class="ron-punct">[</span><span class="ron-type">Entity</span><span class="ron-punct">((</span>
-        <span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-string">&quot;supply_tender&quot;</span><span class="ron-punct">),</span>
-        <span class="ron-key">other_id</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-string">&quot;player_spaceship&quot;</span><span class="ron-punct">),</span>
-    <span class="ron-punct">))],</span>
-    <span class="ron-key">actions</span><span class="ron-punct">:</span> <span class="ron-punct">[</span>
-        <span class="ron-type">VariableSet</span><span class="ron-punct">((</span><span class="ron-key">key</span><span class="ron-punct">:</span> <span class="ron-string">&quot;cargo_aboard&quot;</span><span class="ron-punct">,</span> <span class="ron-key">expression</span><span class="ron-punct">:</span> <span class="ron-type">Term</span><span class="ron-punct">(</span><span class="ron-type">Factor</span><span class="ron-punct">(</span><span class="ron-type">Literal</span><span class="ron-punct">(</span><span class="ron-type">Number</span><span class="ron-punct">(</span><span class="ron-literal">1.0</span><span class="ron-punct">)))))),</span>
-    <span class="ron-punct">],</span>
-<span class="ron-punct">),</span>
+<pre><code class="hljs">on OnDocked once contact_made {
+  filter entity(id = &quot;supply_tender&quot;, other_id = &quot;player_spaceship&quot;)
+  objective_complete(id = &quot;make_contact&quot;)
+  objective(id = &quot;carry_cargo&quot;, text = &quot;Objective: Run the cargo home&quot;)
+}
+
+on OnUndocked {
+  filter entity(id = &quot;supply_tender&quot;, other_id = &quot;player_spaceship&quot;)
+  variable_set(key = &quot;cargo_aboard&quot;, expression = term(factor(literal(number(1)))))
+}
 </code></pre>
 <p>To react to a dock with anything, omit <code>id</code> and keep <code>other_id</code>.</p>
 </details>
 <h2 id="hold-events" tabindex="-1">Hold events</h2>
-<p>Fifteen edges report what a ship's hold and purse do. Each fires ONCE per
+<p>Fourteen edges report what a ship's cargo and purse do. Each fires ONCE per
 occurrence from the system that did the work, never from a poll of the
 inventory, so a handler counts occurrences, not frames.</p>
 <div class="table-scroll">
@@ -956,7 +886,7 @@ inventory, so a handler counts occurrences, not frames.</p>
 <td><code>OnMined</code></td>
 <td>the rock</td>
 <td>the mining ship</td>
-<td><code>item</code>, <code>count</code> (corners the pulse freed)</td>
+<td><code>asteroid</code> (the rock's <code>.nova</code> design, whether or not a reward rule matches), <code>count</code> (corners the pulse flipped). There is no <code>item</code></td>
 </tr>
 <tr>
 <td><code>OnPickedUp</code></td>
@@ -980,43 +910,37 @@ inventory, so a handler counts occurrences, not frames.</p>
 <td><code>OnCreditsChanged</code></td>
 <td>the ship whose purse moved</td>
 <td>none</td>
-<td><code>previous_cr</code>, <code>current_cr</code>, <code>delta_cr</code> (signed), <code>cause</code> (<code>Trade</code>, <code>Take</code>, <code>Rebuild</code>, <code>Swap</code>, <code>Add</code>, <code>ShipBuy</code>, <code>EscortHire</code>, <code>StationBuy</code>, <code>JobReward</code>, <code>Settle</code>, <code>Refine</code>, <code>Scenario</code> or <code>Cheat</code>)</td>
+<td><code>previous_cr</code>, <code>current_cr</code>, <code>delta_cr</code> (signed), <code>cause</code> (<code>Trade</code>, <code>Take</code>, <code>Rebuild</code>, <code>Add</code>, <code>EscortHire</code>, <code>StationBuy</code>, <code>JobReward</code>, <code>GoalReward</code>, <code>Ceasefire</code>, <code>Craft</code>, <code>Rescue</code>, <code>Scenario</code> or <code>Cheat</code>)</td>
 </tr>
 <tr>
 <td><code>OnRepaired</code></td>
 <td>the repaired ship</td>
 <td>none</td>
-<td><code>section</code> (the Ship pane code, <code>CTL-1</code>), <code>item</code>, <code>count</code> (plates spent)</td>
+<td><code>section</code> (the Hull pane code, <code>CTL-1</code>), <code>item</code>, <code>count</code> (plates the job fitted; one event when the job ends, stops or is cancelled with at least one plate fitted)</td>
+</tr>
+<tr>
+<td><code>OnItemUsed</code></td>
+<td>the ship that used the item</td>
+<td>none</td>
+<td><code>item</code> (one taken from the cargo)</td>
 </tr>
 <tr>
 <td><code>OnRebuilt</code></td>
 <td>the rebuilt ship</td>
 <td>none</td>
-<td><code>section</code> (the code the lost section had, <code>PDC-1</code>), <code>parts</code> (every recipe part, item id to count), <code>price_cr</code> (work plus bought parts)</td>
-</tr>
-<tr>
-<td><code>OnSwapped</code></td>
-<td>the refitted ship</td>
-<td>none</td>
-<td><code>section</code> (the Ship pane code, <code>PDC-1</code>), <code>from</code> and <code>to</code> (the old and new section prototype ids), <code>parts</code> (every part of the new part's recipe), <code>price_cr</code> (work plus bought parts)</td>
+<td><code>section</code> (the code the lost section had, <code>PDC-1</code>), <code>parts</code> (every recipe part, item id to count; for an SOS rescue, only those taken from the cargo), <code>price_cr</code> (work plus bought parts; for an SOS rescue, the section's share of the charge after the fee)</td>
 </tr>
 <tr>
 <td><code>OnAdded</code></td>
 <td>the refitted ship</td>
 <td>none</td>
-<td><code>section</code> (the new section's Ship pane code, <code>PDC-3</code>), <code>part</code> (its section prototype id), <code>at</code> and <code>point</code> (the code and socket id it mounts on), <code>parts</code> (every part of its recipe), <code>price_cr</code> (work plus bought parts)</td>
-</tr>
-<tr>
-<td><code>OnShipBought</code></td>
-<td>the ship that bought</td>
-<td>none</td>
-<td><code>hull</code> (the parked hull's name, <code>Vel civilian Mk 1</code>), <code>price_cr</code> (every section's recipe at ask, paid in full). A free Board of a ship the player owns fires none</td>
+<td><code>section</code> (the new section's Hull pane code, <code>PDC-3</code>), <code>part</code> (its section prototype id), <code>at</code> and <code>point</code> (the code and socket id it mounts on), <code>parts</code> (every part of its recipe), <code>price_cr</code> (work plus bought parts)</td>
 </tr>
 <tr>
 <td><code>OnEscortHired</code></td>
 <td>the ship that hired</td>
 <td>none</td>
-<td><code>escort</code> (the escort's id, <code>sector_1_0_0_cluster_1_0_0_station_0_escort_0</code>), <code>hull</code> (the catalogue name, <code>Vel armored escort 1</code>), <code>price_cr</code> (the hull's price times 3/2)</td>
+<td><code>escort</code> (the worker's generated id), <code>hull</code> (its name), <code>price_cr</code> (one shift's job fee)</td>
 </tr>
 <tr>
 <td><code>OnStationBought</code></td>
@@ -1028,7 +952,7 @@ inventory, so a handler counts occurrences, not frames.</p>
 <td><code>OnStripped</code></td>
 <td>the ship that stripped</td>
 <td>none</td>
-<td><code>hull</code> (the wreck's id, or the ship's own id for a delete), <code>section</code> (the stripped section's code on that hull, <code>PDC-1</code>; a strip's last is the port the player docked through), <code>parts</code> (every part the strip put in the hold, item id to count)</td>
+<td><code>hull</code> (the wreck's id, or the ship's own id for a delete), <code>section</code> (the stripped section's code on that hull, <code>PDC-1</code>; a strip's last is the port the player docked through), <code>parts</code> (every part the strip put in the cargo, item id to count)</td>
 </tr>
 <tr>
 <td><code>OnStored</code></td>
@@ -1050,12 +974,16 @@ inventory, so a handler counts occurrences, not frames.</p>
 <p>The pair events follow the docking rule: the PASSIVE party is <code>id</code> and the
 ship that acted is <code>other_id</code>. A rock is mined, a tender is traded with, a
 station is stored at. The
-single-ship events name the ship the hold or purse belongs to.</p>
-<p><code>OnMined</code> fires per paying pulse: a pulse that flips no corner is silent, and
-<code>count</code> is the corners it did flip, which is the ore that lands in the hold
-only if the intake catches the chips. <code>OnPickedUp</code> and <code>OnJettisoned</code> fire
+single-ship events name the ship the cargo or purse belongs to.</p>
+<p><code>OnMined</code> fires once per pulse that flips at least one corner, even if no
+reward rule matches. <code>count</code> is the number of corners flipped. Any matching
+<code>OnAsteroidMined</code> cargo table rolls once per corner. <code>OnMined</code> carries
+<code>asteroid</code> and no <code>item</code>, so a filter on <code>event.item</code> never passes.</p>
+<p><code>OnItemUsed</code> fires once per use that takes the item and starts its effect,
+from the Inventory pane's <code>Use</code>. A refused use (an effect already running,
+nothing to repair, no item held) takes nothing and raises nothing. <code>OnPickedUp</code> and <code>OnJettisoned</code> fire
 once per STACK: a canister holding two item kinds raises two events with the
-same <code>canister</code>. A hold with room for only part of a canister takes whole
+same <code>canister</code>. A ship with room for only part of a canister takes whole
 items and raises <code>OnPickedUp</code> with the <code>count</code> it took; the rest is picked up
 later under the same <code>canister</code>.</p>
 <p><code>OnTraded</code> fires once per confirmed trade on the player's queue, so a buy of
@@ -1063,52 +991,57 @@ four rations is one event with <code>count: 4</code>. The credits move it causes
 one <code>OnCreditsChanged</code> per party, <code>cause: Trade</code>, in the same frame; the
 loot-take of a dead ship's purse raises one with <code>cause: Take</code>; a rebuild
 raises one per party with <code>cause: Rebuild</code>, the ship paying and the station
-paid, a swap one per party with <code>cause: Swap</code>, an add one per party
-with <code>cause: Add</code>, a hull buy one per party with <code>cause: ShipBuy</code>, and an
-escort hire one per party with <code>cause: EscortHire</code>. A station buy raises
+paid, and an add one per party with <code>cause: Add</code>. An escort hire, and each
+renewal of a hire, raises one, for the player only, with
+<code>cause: EscortHire</code>: the fee goes to no one. A Switch moves no credits and
+raises none of these events. A station buy raises
 one, for the player only, with <code>cause: StationBuy</code>: the price goes to the
-civilization, so the station's purse does not move. A refine raises one per
-party with <code>cause: Refine</code>, the ship paying the fee and the station paid. A
+civilization, so the station's purse does not move. Crafting charges no batch
+fee, so a craft step does not raise <code>OnCreditsChanged</code> with <code>cause: Craft</code>.
+An SOS rescue raises one, for the player only, with <code>cause: Rescue</code>, when the
+station answers: the whole charge, fee and rebuilds together. Its
+<code>OnRebuilt</code> events, raised at the same answer, each carry that section's
+share of the charge after the fee. A refused call raises none. A
 <a href="../actions/#grantcredits"><code>GrantCredits</code></a> action raises one with
-<code>cause: Scenario</code>. An armed <code>credits give</code>
-or <code>credits set</code> command raises one with <code>cause: Cheat</code>. A move that
+<code>cause: Scenario</code>. An armed <code>credits &lt;target&gt; add</code>
+or <code>credits &lt;target&gt; set</code> command raises one with <code>cause: Cheat</code>. A move that
 leaves the purse unchanged raises nothing. <code>OnStored</code> and <code>OnWithdrawn</code> fire
 once per confirmed move and move no credits, so they raise no
 <code>OnCreditsChanged</code>. A <a href="../actions/#giveitems"><code>GiveItems</code></a> or
-<a href="../actions/#takeitems"><code>TakeItems</code></a> action changes a hold and raises none
+<a href="../actions/#takeitems"><code>TakeItems</code></a> action changes a ship's or station's cargo and raises none
 of these events.</p>
-<p>Trades, stores, withdraws, repairs, rebuilds, swaps, adds, hull buys, escort hires and station buys come from the interface panes, which run while the world
+<p>Trades, stores, withdraws, repairs, rebuilds, adds, escort hires and station buys come from the interface panes, which run while the world
 is paused: their events arrive on the first simulation tick after the pane
-closes. Intake and mining events arrive the frame the hold changes.</p>
+closes. Intake and mining events arrive the frame the cargo changes.</p>
 <p>A prospecting berth that wants one of each:</p>
-<pre><code class="hljs language-ron"><span class="ron-punct">(</span>
-    <span class="ron-key">name</span><span class="ron-punct">:</span> <span class="ron-type">OnTraded</span><span class="ron-punct">,</span>
-    <span class="ron-key">once</span><span class="ron-punct">:</span> <span class="ron-literal">true</span><span class="ron-punct">,</span>
-    <span class="ron-key">filters</span><span class="ron-punct">:</span> <span class="ron-punct">[</span><span class="ron-type">Entity</span><span class="ron-punct">((</span><span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-string">&quot;example_tender&quot;</span><span class="ron-punct">),</span> <span class="ron-key">other_id</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-string">&quot;player_spaceship&quot;</span><span class="ron-punct">)))],</span>
-    <span class="ron-key">actions</span><span class="ron-punct">:</span> <span class="ron-punct">[</span><span class="ron-type">ObjectiveComplete</span><span class="ron-punct">((</span><span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;prospect_trade&quot;</span><span class="ron-punct">))],</span>
-<span class="ron-punct">),</span>
-<span class="ron-punct">(</span>
-    <span class="ron-key">name</span><span class="ron-punct">:</span> <span class="ron-type">OnMined</span><span class="ron-punct">,</span>
-    <span class="ron-key">once</span><span class="ron-punct">:</span> <span class="ron-literal">true</span><span class="ron-punct">,</span>
-    <span class="ron-key">filters</span><span class="ron-punct">:</span> <span class="ron-punct">[</span><span class="ron-type">Entity</span><span class="ron-punct">((</span><span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-string">&quot;example_ore_rock&quot;</span><span class="ron-punct">),</span> <span class="ron-key">other_id</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-string">&quot;player_spaceship&quot;</span><span class="ron-punct">)))],</span>
-    <span class="ron-key">actions</span><span class="ron-punct">:</span> <span class="ron-punct">[</span><span class="ron-type">ObjectiveComplete</span><span class="ron-punct">((</span><span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;prospect_mine&quot;</span><span class="ron-punct">))],</span>
-<span class="ron-punct">),</span>
-<span class="ron-punct">(</span>
-    <span class="ron-key">name</span><span class="ron-punct">:</span> <span class="ron-type">OnRepaired</span><span class="ron-punct">,</span>
-    <span class="ron-key">once</span><span class="ron-punct">:</span> <span class="ron-literal">true</span><span class="ron-punct">,</span>
-    <span class="ron-key">filters</span><span class="ron-punct">:</span> <span class="ron-punct">[</span><span class="ron-type">Entity</span><span class="ron-punct">((</span><span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-string">&quot;player_spaceship&quot;</span><span class="ron-punct">)))],</span>
-    <span class="ron-key">actions</span><span class="ron-punct">:</span> <span class="ron-punct">[</span><span class="ron-type">ObjectiveComplete</span><span class="ron-punct">((</span><span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;prospect_repair&quot;</span><span class="ron-punct">))],</span>
-<span class="ron-punct">),</span>
+<pre><code class="hljs">on OnTraded once trade_done {
+  filter entity(id = &quot;example_tender&quot;, other_id = &quot;player_spaceship&quot;)
+  objective_complete(id = &quot;prospect_trade&quot;)
+}
+
+on OnMined once mine_done {
+  filter entity(id = &quot;example_ore_rock&quot;, other_id = &quot;player_spaceship&quot;)
+  objective_complete(id = &quot;prospect_mine&quot;)
+}
+
+on OnRepaired once repair_done {
+  filter entity(id = &quot;player_spaceship&quot;)
+  objective_complete(id = &quot;prospect_repair&quot;)
+}
 </code></pre>
-<p>The example mod's <code>example_prospect</code> scenario runs all but <code>OnRebuilt</code>,
-<code>OnSwapped</code>, <code>OnAdded</code>, <code>OnShipBought</code>, <code>OnEscortHired</code>, <code>OnStationBought</code>,
-<code>OnStripped</code>, <code>OnStored</code> and <code>OnWithdrawn</code>.</p>
+<p>The example mod's <code>example/prospect</code> scenario runs all but <code>OnRebuilt</code>,
+<code>OnAdded</code>, <code>OnEscortHired</code>, <code>OnStationBought</code>, <code>OnStripped</code>, <code>OnStored</code> and
+<code>OnWithdrawn</code>.</p>
 </details>
 <h2 id="job-events" tabindex="-1">Job events</h2>
-<p>Four events follow one job of a generated world's station board from the
-accept to its end, a job a <a href="../actions/#postjob"><code>PostJob</code></a> action posted
-included. All four carry the same job fields; <code>OnJobDropped</code> adds
-<code>cause</code>.</p>
+<p>Four events follow one job of a generated world from the accept to its
+end: a job of a station board or a job a <a href="../actions/#postjob"><code>PostJob</code></a>
+action posted. All four carry the same job fields; <code>OnJobHandedIn</code> adds
+<code>other_id</code> and <code>OnJobDropped</code> adds <code>cause</code>.</p>
+<p>A job hailed in space, which a stranded hull of an
+<a href="../mod-files/#encounters">encounter</a> offers, fires no job events. Its pay
+is one <a href="#hold-events"><code>OnCreditsChanged</code></a> event with cause <code>JobReward</code> on
+the player's ship.</p>
 <div class="table-scroll">
 <table>
 <thead>
@@ -1122,12 +1055,12 @@ included. All four carry the same job fields; <code>OnJobDropped</code> adds
 <tr>
 <td><code>id</code></td>
 <td>text</td>
-<td>the job's id: <code>&lt;station id&gt;#&lt;slot&gt;.&lt;posting&gt;</code> for a slot job, <code>&lt;station id&gt;#&lt;visit id&gt;.&lt;index&gt;</code> for a visit posting, <code>&lt;station id&gt;#&lt;key&gt;</code> for a <code>PostJob</code> job</td>
+<td>the job's id: <code>&lt;station id&gt;#&lt;slot&gt;.&lt;posting&gt;</code> for a slot job, <code>&lt;station id&gt;#&lt;key&gt;</code> for a <code>PostJob</code> job</td>
 </tr>
 <tr>
 <td><code>kind</code></td>
 <td>text</td>
-<td><code>Procure</code>, <code>Recover</code>, <code>Escort</code>, <code>Distress</code>, <code>Neutralize</code> or <code>Supply</code></td>
+<td><code>Delivery</code>, <code>Salvage</code>, <code>Escort</code>, <code>Distress</code>, <code>Bounty</code> or <code>Supply</code>. The Jobs pane and the Map use the same names</td>
 </tr>
 <tr>
 <td><code>station</code></td>
@@ -1142,7 +1075,12 @@ included. All four carry the same job fields; <code>OnJobDropped</code> adds
 <tr>
 <td><code>post_key</code></td>
 <td>text</td>
-<td>the <code>key</code> of the <a href="../actions/#postjob"><code>PostJob</code></a> that posted the job; empty for a job a board or a visitor posted</td>
+<td>the <code>key</code> of the <a href="../actions/#postjob"><code>PostJob</code></a> that posted the job; empty for a job a board posted</td>
+</tr>
+<tr>
+<td><code>other_id</code></td>
+<td>text</td>
+<td><code>OnJobHandedIn</code> only: the scenario id of the hull the reward was paid to, the hull the player controlled at the hand-in</td>
 </tr>
 <tr>
 <td><code>cause</code></td>
@@ -1163,7 +1101,7 @@ included. All four carry the same job fields; <code>OnJobDropped</code> adds
 <tbody>
 <tr>
 <td>accepted, worked, handed in</td>
-<td><code>OnJobAccepted</code>, <code>OnJobDone</code> (not for a <code>Procure</code>), <code>OnJobHandedIn</code></td>
+<td><code>OnJobAccepted</code>, <code>OnJobDone</code>, <code>OnJobHandedIn</code></td>
 </tr>
 <tr>
 <td>accepted, then its hauler, wreck, caller or poster is lost</td>
@@ -1177,24 +1115,15 @@ included. All four carry the same job fields; <code>OnJobDropped</code> adds
 </table>
 </div>
 <p>Read a field with <a href="../expressions/#event-fields"><code>event.&lt;field&gt;</code></a>:</p>
-<pre><code class="hljs language-ron"><span class="ron-punct">(</span>
-    <span class="ron-key">name</span><span class="ron-punct">:</span> <span class="ron-type">OnJobHandedIn</span><span class="ron-punct">,</span>
-    <span class="ron-key">filters</span><span class="ron-punct">:</span> <span class="ron-punct">[</span>
-        <span class="ron-type">Expression</span><span class="ron-punct">((</span><span class="ron-type">Equal</span><span class="ron-punct">(</span>
-            <span class="ron-type">Term</span><span class="ron-punct">(</span><span class="ron-type">Factor</span><span class="ron-punct">(</span><span class="ron-type">Event</span><span class="ron-punct">(</span><span class="ron-string">&quot;kind&quot;</span><span class="ron-punct">))),</span>
-            <span class="ron-type">Term</span><span class="ron-punct">(</span><span class="ron-type">Factor</span><span class="ron-punct">(</span><span class="ron-type">Literal</span><span class="ron-punct">(</span><span class="ron-type">String</span><span class="ron-punct">(</span><span class="ron-string">&quot;Escort&quot;</span><span class="ron-punct">)))),</span>
-        <span class="ron-punct">))),</span>
-    <span class="ron-punct">],</span>
-    <span class="ron-key">actions</span><span class="ron-punct">:</span> <span class="ron-punct">[</span>
-        <span class="ron-type">VariableSet</span><span class="ron-punct">((</span><span class="ron-key">key</span><span class="ron-punct">:</span> <span class="ron-string">&quot;last_escort_pay&quot;</span><span class="ron-punct">,</span> <span class="ron-key">expression</span><span class="ron-punct">:</span> <span class="ron-type">Term</span><span class="ron-punct">(</span><span class="ron-type">Factor</span><span class="ron-punct">(</span><span class="ron-type">Event</span><span class="ron-punct">(</span><span class="ron-string">&quot;reward_cr&quot;</span><span class="ron-punct">))))),</span>
-    <span class="ron-punct">],</span>
-<span class="ron-punct">),</span>
+<pre><code class="hljs">on OnJobHandedIn {
+  filter expression(equal(term(factor(event(&quot;kind&quot;))), term(factor(literal(string(&quot;Escort&quot;))))))
+  variable_set(key = &quot;last_escort_pay&quot;, expression = term(factor(event(&quot;reward_cr&quot;))))
+}
 </code></pre>
 <details class="explain">
 <summary>Show explanation</summary>
-<p><code>id</code> is the JOB's id, not an entity id: there is no <code>type_name</code> and no
-<code>other_id</code>, and an <code>Entity</code> filter on <code>id</code> matches a job id here, not a
-scenario object.</p>
+<p><code>id</code> is the JOB's id, not an entity id: there is no <code>type</code>, and an
+<code>Entity</code> filter on <code>id</code> matches a job id here, not a scenario object.</p>
 <p>Only a generated world posts job boards. A scenario with no <code>world:</code> line
 (a <code>Void</code> world) that names one of the four is a lint error: the event can
 never fire there.</p>
@@ -1204,15 +1133,15 @@ so a <code>once</code> handler on any of them never runs twice for one job.</p>
 <h2 id="onjobaccepted" tabindex="-1">OnJobAccepted</h2>
 <p>Fires once per successful accept from the Jobs pane, after the job is held.
 A refused accept fires nothing.</p>
-<pre><code class="hljs language-ron"><span class="ron-punct">(</span>
-    <span class="ron-key">name</span><span class="ron-punct">:</span> <span class="ron-type">OnJobAccepted</span><span class="ron-punct">,</span>
-    <span class="ron-key">once</span><span class="ron-punct">:</span> <span class="ron-literal">true</span><span class="ron-punct">,</span>
-    <span class="ron-key">actions</span><span class="ron-punct">:</span> <span class="ron-punct">[</span><span class="ron-type">ObjectiveComplete</span><span class="ron-punct">((</span><span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;take_a_job&quot;</span><span class="ron-punct">))],</span>
-<span class="ron-punct">),</span>
+<pre><code class="hljs">on OnJobAccepted once first_contract {
+  objective_complete(id = &quot;first_contract&quot;)
+}
 </code></pre>
 <h2 id="onjobdone" tabindex="-1">OnJobDone</h2>
-<p>Fires once when a held job's work in the world is finished: the job stays
-held and waits for its hand-in at the posting station.</p>
+<p>Fires when a held job's work is finished: the job stays held and waits for
+its hand-in at the posting station. An event job fires once. A <code>Salvage</code> or
+a <code>Delivery</code> fires each time its stack comes aboard: the stack leaving the
+cargo makes the job not done again.</p>
 <div class="table-scroll">
 <table>
 <thead>
@@ -1223,8 +1152,8 @@ held and waits for its hand-in at the posting station.</p>
 </thead>
 <tbody>
 <tr>
-<td><code>Recover</code></td>
-<td>the player undocks from the wreck with the asked units aboard and none left on the wreck</td>
+<td><code>Salvage</code></td>
+<td>cargo has the asked units the player took off the wreck, docked with it or not</td>
 </tr>
 <tr>
 <td><code>Escort</code></td>
@@ -1235,7 +1164,7 @@ held and waits for its hand-in at the posting station.</p>
 <td>the player docks with the caller</td>
 </tr>
 <tr>
-<td><code>Neutralize</code></td>
+<td><code>Bounty</code></td>
 <td>the hull is neutralized or destroyed</td>
 </tr>
 <tr>
@@ -1243,8 +1172,8 @@ held and waits for its hand-in at the posting station.</p>
 <td>the player docks with the caller with the whole stack aboard, and the dock takes it</td>
 </tr>
 <tr>
-<td><code>Procure</code></td>
-<td>never: a procurement is done by the goods in the hold at the hand-in</td>
+<td><code>Delivery</code></td>
+<td>cargo has the asked units</td>
 </tr>
 </tbody>
 </table>
@@ -1252,8 +1181,24 @@ held and waits for its hand-in at the posting station.</p>
 <h2 id="onjobhandedin" tabindex="-1">OnJobHandedIn</h2>
 <p>Fires once per successful hand-in from the Jobs pane, after the reward is
 paid and the job is listed completed. A refused hand-in fires nothing. The
-payout itself is two <a href="#hold-events"><code>OnCreditsChanged</code></a> events with cause
-<code>JobReward</code>, one for each party, raised before this one.</p>
+payout itself is one <a href="#hold-events"><code>OnCreditsChanged</code></a> event with cause
+<code>JobReward</code> on the player's ship, raised before this one; the station's
+balance does not change.</p>
+<p><code>other_id</code> names the hull that handed the job in, read at the hand-in, and
+is empty for a hull with no id. A Switch afterwards does not change it. Pay
+that hull a bonus with <a href="../actions/#grantcredits"><code>GrantCredits</code></a>
+<code>$other_id</code>, which pays the hull itself even after a Switch takes its id,
+and post the line on the <code>OnCreditsChanged</code> it raises, so a refused grant
+posts nothing:</p>
+<pre><code class="hljs">on OnJobHandedIn once bonus_paid {
+  grant_credits(ship = &quot;$other_id&quot;, amount = 50)
+}
+
+on OnCreditsChanged once bonus_noted {
+  filter expression(equal(term(factor(event(&quot;cause&quot;))), term(factor(literal(string(&quot;Scenario&quot;))))))
+  narrative_cue(speaker = &quot;Station Control&quot;, text = &quot;Bonus paid.&quot;)
+}
+</code></pre>
 <h2 id="onjobdropped" tabindex="-1">OnJobDropped</h2>
 <p>Fires once when a held job ends with no hand-in. The posting is retired:
 the job is never offered or accepted again.</p>
@@ -1277,8 +1222,44 @@ the job is never offered or accepted again.</p>
 </tbody>
 </table>
 </div>
-<h2 id="onstancechanged" tabindex="-1">OnStanceChanged</h2>
-<p>Fires once each time a civilization's stance toward the player moves on a
+<h2 id="goal-events" tabindex="-1">Goal events</h2>
+<p>Two events follow the <a href="../start-roles/#the-goal">start role goal</a> of a
+generated world, one step at a time. Both carry the same fields:</p>
+<div class="table-scroll">
+<table>
+<thead>
+<tr>
+<th>field</th>
+<th>type</th>
+<th>value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>step</code></td>
+<td>number</td>
+<td>the step's place in the goal, from 1</td>
+</tr>
+<tr>
+<td><code>reward_cr</code></td>
+<td>number</td>
+<td>the reward the step's hand-in pays, in credits</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><code>OnGoalStepDone</code> fires once when the current step's line reads met. A step
+met at a Load fires none. <code>OnGoalStepHandedIn</code> fires once per successful
+hand-in from the Jobs pane, docked or in flight, after the reward is paid.
+The payout itself is one <a href="#hold-events"><code>OnCreditsChanged</code></a> event with
+cause <code>GoalReward</code> on the player's ship. It fires on the next game tick,
+after this one: the open interface holds the game, so it comes once the
+pane shuts. A step
+whose count was already reached when the step before it was paid fires
+<code>OnGoalStepDone</code> right after that hand-in. A scenario with no <code>world:</code>
+line that names either event is a lint error: it has no start role.</p>
+<h2 id="onrelationchanged" tabindex="-1">OnRelationChanged</h2>
+<p>Fires once each time a civilization's relation with the player moves on a
 generated world.</p>
 <div class="table-scroll">
 <table>
@@ -1298,12 +1279,12 @@ generated world.</p>
 <tr>
 <td><code>from</code></td>
 <td>text</td>
-<td>the stance before: <code>Ally</code>, <code>Neutral</code> or <code>Enemy</code></td>
+<td>the relation before: <code>Ally</code>, <code>Neutral</code> or <code>Enemy</code></td>
 </tr>
 <tr>
 <td><code>to</code></td>
 <td>text</td>
-<td>the stance after: one step from <code>from</code>, or any other stance after a <code>SetStance</code></td>
+<td>the relation after: one step from <code>from</code>, or any other relation after a <code>SetRelation</code></td>
 </tr>
 </tbody>
 </table>
@@ -1312,7 +1293,7 @@ generated world.</p>
 <table>
 <thead>
 <tr>
-<th>what steps a stance</th>
+<th>what steps a relation</th>
 <th>step</th>
 </tr>
 </thead>
@@ -1334,38 +1315,32 @@ generated world.</p>
 <td><code>Enemy</code> to <code>Neutral</code></td>
 </tr>
 <tr>
-<td>a fine paid at a station to settle</td>
+<td>a Ceasefire bought on the Factions pane</td>
 <td><code>Enemy</code> to <code>Neutral</code></td>
 </tr>
 <tr>
-<td>a <a href="../actions/#setstance"><code>SetStance</code></a> action that names another stance</td>
-<td>to that stance, one event</td>
+<td>a <a href="../actions/#setrelation"><code>SetRelation</code></a> action that names another relation</td>
+<td>to that relation, one event</td>
 </tr>
 </tbody>
 </table>
 </div>
-<pre><code class="hljs language-ron"><span class="ron-punct">(</span>
-    <span class="ron-key">name</span><span class="ron-punct">:</span> <span class="ron-type">OnStanceChanged</span><span class="ron-punct">,</span>
-    <span class="ron-key">filters</span><span class="ron-punct">:</span> <span class="ron-punct">[</span>
-        <span class="ron-type">Expression</span><span class="ron-punct">((</span><span class="ron-type">Equal</span><span class="ron-punct">(</span>
-            <span class="ron-type">Term</span><span class="ron-punct">(</span><span class="ron-type">Factor</span><span class="ron-punct">(</span><span class="ron-type">Event</span><span class="ron-punct">(</span><span class="ron-string">&quot;to&quot;</span><span class="ron-punct">))),</span>
-            <span class="ron-type">Term</span><span class="ron-punct">(</span><span class="ron-type">Factor</span><span class="ron-punct">(</span><span class="ron-type">Literal</span><span class="ron-punct">(</span><span class="ron-type">String</span><span class="ron-punct">(</span><span class="ron-string">&quot;Enemy&quot;</span><span class="ron-punct">)))),</span>
-        <span class="ron-punct">))),</span>
-    <span class="ron-punct">],</span>
-    <span class="ron-key">actions</span><span class="ron-punct">:</span> <span class="ron-punct">[</span><span class="ron-type">VariableSet</span><span class="ron-punct">((</span><span class="ron-key">key</span><span class="ron-punct">:</span> <span class="ron-string">&quot;made_an_enemy&quot;</span><span class="ron-punct">,</span> <span class="ron-key">expression</span><span class="ron-punct">:</span> <span class="ron-type">Term</span><span class="ron-punct">(</span><span class="ron-type">Factor</span><span class="ron-punct">(</span><span class="ron-type">Literal</span><span class="ron-punct">(</span><span class="ron-type">Boolean</span><span class="ron-punct">(</span><span class="ron-literal">true</span><span class="ron-punct">))))))],</span>
-<span class="ron-punct">),</span>
+<pre><code class="hljs">on OnRelationChanged {
+  filter expression(equal(term(factor(event(&quot;to&quot;))), term(factor(literal(string(&quot;Enemy&quot;))))))
+  variable_set(key = &quot;made_an_enemy&quot;, expression = term(factor(literal(boolean(true)))))
+}
 </code></pre>
 <details class="explain">
 <summary>Show explanation</summary>
-<p>A step that the stance cannot take fires nothing: an Ally's third merit and
+<p>A step that the relation cannot take fires nothing: an Ally's third merit and
 an Enemy's third offence leave it where it is.</p>
 <p>A provocation fires nothing. Fire on a Neutral or Ally body makes its
-civilization's ships act Enemy for fifteen minutes, but the stance the
+civilization's ships act Enemy for fifteen minutes, but the relation the
 table holds does not move, and it is the table this event reports.</p>
 <p>A civilization has no authored id, so a handler cannot name one ahead of
 time. Compare <code>event.civilization</code> with a value an earlier event stored, or
 gate on <code>event.from</code> and <code>event.to</code> alone.</p>
-<p>A Load restores every stance and fires none. Only a generated world has
+<p>A Load restores every relation and fires none. Only a generated world has
 civilizations: on a <code>Void</code> world the event is a lint error.</p>
 </details>
 <h2 id="onsectorentered" tabindex="-1">OnSectorEntered</h2>
@@ -1399,17 +1374,10 @@ world for another, the frame the HUD posts <code>SECTOR (x, y, z)</code>.</p>
 </tbody>
 </table>
 </div>
-<pre><code class="hljs language-ron"><span class="ron-punct">(</span>
-    <span class="ron-key">name</span><span class="ron-punct">:</span> <span class="ron-type">OnSectorEntered</span><span class="ron-punct">,</span>
-    <span class="ron-key">once</span><span class="ron-punct">:</span> <span class="ron-literal">true</span><span class="ron-punct">,</span>
-    <span class="ron-key">filters</span><span class="ron-punct">:</span> <span class="ron-punct">[</span>
-        <span class="ron-type">Expression</span><span class="ron-punct">((</span><span class="ron-type">GreaterThan</span><span class="ron-punct">(</span>
-            <span class="ron-type">Term</span><span class="ron-punct">(</span><span class="ron-type">Factor</span><span class="ron-punct">(</span><span class="ron-type">Event</span><span class="ron-punct">(</span><span class="ron-string">&quot;x&quot;</span><span class="ron-punct">))),</span>
-            <span class="ron-type">Term</span><span class="ron-punct">(</span><span class="ron-type">Factor</span><span class="ron-punct">(</span><span class="ron-type">Literal</span><span class="ron-punct">(</span><span class="ron-type">Number</span><span class="ron-punct">(</span><span class="ron-literal">2.0</span><span class="ron-punct">)))),</span>
-        <span class="ron-punct">))),</span>
-    <span class="ron-punct">],</span>
-    <span class="ron-key">actions</span><span class="ron-punct">:</span> <span class="ron-punct">[</span><span class="ron-type">ObjectiveComplete</span><span class="ron-punct">((</span><span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;go_east&quot;</span><span class="ron-punct">))],</span>
-<span class="ron-punct">),</span>
+<pre><code class="hljs">on OnSectorEntered once went_east {
+  filter expression(greater_than(term(factor(event(&quot;x&quot;))), term(factor(literal(number(2))))))
+  objective_complete(id = &quot;go_east&quot;)
+}
 </code></pre>
 <details class="explain">
 <summary>Show explanation</summary>
@@ -1419,6 +1387,21 @@ Retry fire nothing for the first cell, wherever the last world ended.</p>
 fields with <a href="../expressions/#event-fields"><code>event.&lt;field&gt;</code></a>.</p>
 <p>Only a generated world has sectors: on a <code>Void</code> world the event is a lint
 error.</p>
+</details>
+<h2 id="oninterfaceopened" tabindex="-1">OnInterfaceOpened</h2>
+<p>Fires once each time the player opens the interface from flight. It carries
+no fields.</p>
+<pre><code class="hljs">on OnInterfaceOpened once first_open {
+  objective_complete(id = &quot;take_a_job&quot;)
+}
+</code></pre>
+<details class="explain">
+<summary>Show explanation</summary>
+<p>Only the step from flight into the interface counts. Coming back to the
+interface from a modal opened over it fires nothing, and neither does a Load.</p>
+<p>A <code>once</code> handler here is spent in the save, by its id, so a Load after the first open
+does not run it again. That is how the open world's held <strong>Take a job</strong> chip
+leaves on the first open and stays gone.</p>
 </details>
 <h2 id="dispatch-order-what-you-can-rely-on" tabindex="-1">Dispatch order (what you can rely on)</h2>
 <ul>
@@ -1435,5 +1418,6 @@ first; which party's credits event runs first is not promised.</li>
 </ul>
 <div id="wiki-seealso"></div></article></div></main><footer class="site-footer">
     <span>Nova Protocol - a 3D space shooter built with Bevy.</span>
+    <a href="/nova-protocol/support/">Support</a>
 </footer>
 </body></html>

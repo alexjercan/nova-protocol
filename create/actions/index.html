@@ -8,10 +8,10 @@
         <a href="/nova-protocol/play/" class="is-cta">Play</a>
     </nav>
 </header>
-<main><div class="wiki"><aside class="wiki__nav" id="wiki-nav" aria-label="Create navigation"></aside><article class="wiki__body prose" data-doc-section="create"><p class="wiki__crumb"><a href="/nova-protocol/create/">Create</a> / <a href="/nova-protocol/create/reference/">Modding reference</a> / Actions</p><h1>Actions</h1><div class="wiki__tags" id="wiki-tags"></div><nav class="wiki-toc" aria-label="Contents"><p class="wiki-toc__title">Contents</p><ol><li><a href="#spawning-the-world">Spawning &amp; the world</a><ol><li><a href="#spawnscenarioobject">SpawnScenarioObject</a></li><li><a href="#spawnstartrole">SpawnStartRole</a></li><li><a href="#scatterobjects">ScatterObjects</a></li><li><a href="#despawnscenarioobject">DespawnScenarioObject</a></li><li><a href="#createscenarioarea">CreateScenarioArea</a></li></ol></li><li><a href="#mission-story">Mission &amp; story</a><ol><li><a href="#objective">Objective</a></li><li><a href="#objectivecomplete">ObjectiveComplete</a></li><li><a href="#objectivemarkerattach">ObjectiveMarkerAttach</a></li><li><a href="#objectivemarkerdetach">ObjectiveMarkerDetach</a></li><li><a href="#narrativecue">NarrativeCue</a></li><li><a href="#hudreadout">HudReadout</a></li><li><a href="#objectivechiphold">ObjectiveChipHold</a></li><li><a href="#hintemphasisset">HintEmphasisSet</a></li><li><a href="#hintemphasisclear">HintEmphasisClear</a></li></ol></li><li><a href="#sound">Sound</a><ol><li><a href="#playsound">PlaySound</a></li></ol></li><li><a href="#pacing">Pacing</a><ol><li><a href="#sequence">Sequence</a></li><li><a href="#cinematic">Cinematic</a></li><li><a href="#cancelcinematic">CancelCinematic</a></li><li><a href="#cinematictitle">CinematicTitle</a></li></ol></li><li><a href="#flow-outcomes-transitions">Flow: outcomes &amp; transitions</a><ol><li><a href="#outcome">Outcome</a></li><li><a href="#nextscenario">NextScenario</a></li><li><a href="#backdropdone">BackdropDone</a></li></ol></li><li><a href="#ship-state">Ship state</a><ol><li><a href="#ship-capabilities">Ship capabilities</a></li><li><a href="#setallegiance">SetAllegiance</a></li><li><a href="#helm-orders">Helm orders</a></li><li><a href="#moveshipto">MoveShipTo</a></li><li><a href="#forcealign">ForceAlign</a></li><li><a href="#stopship">StopShip</a></li><li><a href="#patrolship">PatrolShip</a></li><li><a href="#orbitship">OrbitShip</a></li><li><a href="#clearshiporder">ClearShipOrder</a></li><li><a href="#zeroshipmotion">ZeroShipMotion</a></li><li><a href="#forced-fire">Forced fire</a></li><li><a href="#forcerailgunfire">ForceRailgunFire</a></li><li><a href="#forcetorpedofire">ForceTorpedoFire</a></li><li><a href="#setinfiniteammo">SetInfiniteAmmo</a></li><li><a href="#refillammo">RefillAmmo</a></li><li><a href="#ai-constraints">AI constraints</a></li><li><a href="#setaileash">SetAILeash</a></li><li><a href="#setaiengagerange">SetAIEngageRange</a></li><li><a href="#setaipointdefenserange">SetAIPointDefenseRange</a></li><li><a href="#settradeprofile">SetTradeProfile</a></li><li><a href="#grantcredits">GrantCredits</a></li><li><a href="#giveitems">GiveItems</a></li><li><a href="#takeitems">TakeItems</a></li><li><a href="#postjob">PostJob</a></li><li><a href="#setstance">SetStance</a></li></ol></li><li><a href="#variables-timers-debugging">Variables, timers &amp; debugging</a><ol><li><a href="#timerstart">TimerStart</a></li><li><a href="#timercancel">TimerCancel</a></li><li><a href="#variableset">VariableSet</a></li><li><a href="#debugmessage">DebugMessage</a></li></ol></li><li><a href="#camera-photo-mode">Camera &amp; photo mode</a><ol><li><a href="#setcamera">SetCamera</a></li><li><a href="#setcameraanchor">SetCameraAnchor</a></li><li><a href="#releasecamera">ReleaseCamera</a></li><li><a href="#suspendplayercontrol">SuspendPlayerControl</a></li><li><a href="#resumeplayercontrol">ResumePlayerControl</a></li><li><a href="#screenshot">Screenshot</a></li><li><a href="#setskybox">SetSkybox</a></li></ol></li></ol></nav><p>Everything a handler can DO. Actions run in authored order once every filter
-passes; each is a newtype variant - <code>Name((field: value, ...))</code>, double
+<main><div class="wiki"><aside class="wiki__nav" id="wiki-nav" aria-label="Create navigation"></aside><article class="wiki__body prose" data-doc-section="create"><p class="wiki__crumb"><a href="/nova-protocol/create/">Create</a> / <a href="/nova-protocol/create/reference/">Modding reference</a> / Actions</p><h1>Actions</h1><div class="wiki__tags" id="wiki-tags"></div><nav class="wiki-toc" aria-label="Contents"><p class="wiki-toc__title">Contents</p><ol><li><a href="#spawning-the-world">Spawning &amp; the world</a><ol><li><a href="#spawnscenarioobject">SpawnScenarioObject</a></li><li><a href="#spawnstartrole">SpawnStartRole</a></li><li><a href="#scatterobjects">ScatterObjects</a></li><li><a href="#despawnscenarioobject">DespawnScenarioObject</a></li><li><a href="#createscenarioarea">CreateScenarioArea</a></li></ol></li><li><a href="#mission-story">Mission &amp; story</a><ol><li><a href="#objective">Objective</a></li><li><a href="#objectivecomplete">ObjectiveComplete</a></li><li><a href="#objectivemarkerattach">ObjectiveMarkerAttach</a></li><li><a href="#objectivemarkerdetach">ObjectiveMarkerDetach</a></li><li><a href="#narrativecue">NarrativeCue</a></li><li><a href="#hudreadout">HudReadout</a></li><li><a href="#objectivechiphold">ObjectiveChipHold</a></li><li><a href="#hintemphasisset">HintEmphasisSet</a></li><li><a href="#hintemphasisclear">HintEmphasisClear</a></li></ol></li><li><a href="#sound">Sound</a><ol><li><a href="#playsound">PlaySound</a></li><li><a href="#playmusic">PlayMusic</a></li><li><a href="#stopmusic">StopMusic</a></li></ol></li><li><a href="#pacing">Pacing</a><ol><li><a href="#sequence">Sequence</a></li><li><a href="#cinematic">Cinematic</a></li><li><a href="#cancelcinematic">CancelCinematic</a></li><li><a href="#cinematictitle">CinematicTitle</a></li></ol></li><li><a href="#flow-outcomes-transitions">Flow: outcomes &amp; transitions</a><ol><li><a href="#outcome">Outcome</a></li><li><a href="#nextscenario">NextScenario</a></li><li><a href="#backdropdone">BackdropDone</a></li></ol></li><li><a href="#ship-state">Ship state</a><ol><li><a href="#ship-capabilities">Ship capabilities</a></li><li><a href="#setallegiance">SetAllegiance</a></li><li><a href="#helm-orders">Helm orders</a></li><li><a href="#moveshipto">MoveShipTo</a></li><li><a href="#forcealign">ForceAlign</a></li><li><a href="#stopship">StopShip</a></li><li><a href="#patrolship">PatrolShip</a></li><li><a href="#orbitship">OrbitShip</a></li><li><a href="#clearshiporder">ClearShipOrder</a></li><li><a href="#zeroshipmotion">ZeroShipMotion</a></li><li><a href="#forced-fire">Forced fire</a></li><li><a href="#forcerailgunfire">ForceRailgunFire</a></li><li><a href="#forcetorpedofire">ForceTorpedoFire</a></li><li><a href="#setinfiniteammo">SetInfiniteAmmo</a></li><li><a href="#refillammo">RefillAmmo</a></li><li><a href="#ai-constraints">AI constraints</a></li><li><a href="#setaileash">SetAILeash</a></li><li><a href="#setaiengagerange">SetAIEngageRange</a></li><li><a href="#setaipointdefenserange">SetAIPointDefenseRange</a></li><li><a href="#grantcredits">GrantCredits</a></li><li><a href="#giveitems">GiveItems</a></li><li><a href="#takeitems">TakeItems</a></li><li><a href="#postjob">PostJob</a></li><li><a href="#setrelation">SetRelation</a></li></ol></li><li><a href="#variables-timers-debugging">Variables, timers &amp; debugging</a><ol><li><a href="#timerstart">TimerStart</a></li><li><a href="#timercancel">TimerCancel</a></li><li><a href="#variableset">VariableSet</a></li><li><a href="#debugmessage">DebugMessage</a></li></ol></li><li><a href="#camera-photo-mode">Camera &amp; photo mode</a><ol><li><a href="#setcamera">SetCamera</a></li><li><a href="#setcameraanchor">SetCameraAnchor</a></li><li><a href="#releasecamera">ReleaseCamera</a></li><li><a href="#suspendplayercontrol">SuspendPlayerControl</a></li><li><a href="#resumeplayercontrol">ResumePlayerControl</a></li><li><a href="#screenshot">Screenshot</a></li><li><a href="#setskybox">SetSkybox</a></li></ol></li></ol></nav><p>Everything a handler can DO. Actions run in authored order once every filter
+passes; each is a newtype variant - <code>name(field = value, ...)</code>, double
 parens even for one field. Failures warn and continue (a missing target id
-never panics a scenario). All 60 at a glance:</p>
+never panics a scenario). All 62 at a glance:</p>
 <div class="table-scroll">
 <table>
 <thead>
@@ -80,7 +80,7 @@ never panics a scenario). All 60 at a glance:</p>
 <tr>
 <td><a href="#objectivechiphold"><code>ObjectiveChipHold</code></a></td>
 <td><a href="#mission-story">mission</a></td>
-<td>keep one objective's HUD chip up until the objective leaves</td>
+<td>keep one objective's HUD chip up, led by the interface key, until the objective leaves</td>
 </tr>
 <tr>
 <td><a href="#hintemphasisset"><code>HintEmphasisSet</code></a></td>
@@ -96,6 +96,16 @@ never panics a scenario). All 60 at a glance:</p>
 <td><a href="#playsound"><code>PlaySound</code></a></td>
 <td><a href="#sound">sound</a></td>
 <td>play one authored cue, heard in the cockpit</td>
+</tr>
+<tr>
+<td><a href="#playmusic"><code>PlayMusic</code></a></td>
+<td><a href="#sound">sound</a></td>
+<td>play the scenario's own song in place of the situation's songs</td>
+</tr>
+<tr>
+<td><a href="#stopmusic"><code>StopMusic</code></a></td>
+<td><a href="#sound">sound</a></td>
+<td>end the scenario's own song</td>
 </tr>
 <tr>
 <td><a href="#sequence"><code>Sequence</code></a></td>
@@ -238,11 +248,6 @@ never panics a scenario). All 60 at a glance:</p>
 <td>change how close an inbound torpedo gets before the guns answer</td>
 </tr>
 <tr>
-<td><a href="#settradeprofile"><code>SetTradeProfile</code></a></td>
-<td><a href="#ship-state">ship state</a></td>
-<td>give a generated AI trader a trade profile for its station visits, or clear it</td>
-</tr>
-<tr>
 <td><a href="#grantcredits"><code>GrantCredits</code></a></td>
 <td><a href="#ship-state">ship state</a></td>
 <td>grant credits to a ship or a station, or charge it</td>
@@ -250,12 +255,12 @@ never panics a scenario). All 60 at a glance:</p>
 <tr>
 <td><a href="#giveitems"><code>GiveItems</code></a></td>
 <td><a href="#ship-state">ship state</a></td>
-<td>put items into the hold of a ship or a station</td>
+<td>put items into the cargo of a ship or a station</td>
 </tr>
 <tr>
 <td><a href="#takeitems"><code>TakeItems</code></a></td>
 <td><a href="#ship-state">ship state</a></td>
-<td>take items out of the hold of a ship or a station</td>
+<td>take items out of the cargo of a ship or a station</td>
 </tr>
 <tr>
 <td><a href="#postjob"><code>PostJob</code></a></td>
@@ -263,9 +268,9 @@ never panics a scenario). All 60 at a glance:</p>
 <td>post a procurement on the job board of a generated station</td>
 </tr>
 <tr>
-<td><a href="#setstance"><code>SetStance</code></a></td>
+<td><a href="#setrelation"><code>SetRelation</code></a></td>
 <td><a href="#ship-state">ship state</a></td>
-<td>set the stance a civilization holds toward the player</td>
+<td>set the relation a civilization holds with the player</td>
 </tr>
 <tr>
 <td><a href="#variableset"><code>VariableSet</code></a></td>
@@ -336,10 +341,15 @@ and does nothing - spawn first.</p>
 <p>Spawn one object. <code>base</code> is the shared identity block; <code>kind</code> picks the
 object and carries its config - the seven kinds are the
 <a href="../objects/">Scenario objects reference</a>.</p>
-<pre><code class="hljs language-ron"><span class="ron-type">SpawnScenarioObject</span><span class="ron-punct">((</span>
-    <span class="ron-key">base</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;rock_1&quot;</span><span class="ron-punct">,</span> <span class="ron-key">name</span><span class="ron-punct">:</span> <span class="ron-string">&quot;Rock&quot;</span><span class="ron-punct">,</span> <span class="ron-key">position</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">100.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">-400.0</span><span class="ron-punct">),</span> <span class="ron-key">rotation</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">1.0</span><span class="ron-punct">)),</span>
-    <span class="ron-key">kind</span><span class="ron-punct">:</span> <span class="ron-type">Asteroid</span><span class="ron-punct">((</span><span class="ron-key">radius</span><span class="ron-punct">:</span> <span class="ron-literal">50.0</span><span class="ron-punct">,</span> <span class="ron-key">texture</span><span class="ron-punct">:</span> <span class="ron-string">&quot;dep://base/textures/asteroid.png&quot;</span><span class="ron-punct">,</span> <span class="ron-key">kind</span><span class="ron-punct">:</span> <span class="ron-string">&quot;rock&quot;</span><span class="ron-punct">,</span> <span class="ron-key">initial_velocity</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">))),</span>
-<span class="ron-punct">)),</span>
+<pre><code class="hljs">spawn_scenario_object(
+  base = { id = &quot;rock_1&quot;, name = &quot;Rock&quot;, position = (100, 0, -400), rotation = (0, 0, 0, 1) },
+  kind = asteroid(
+    radius = 50,
+    initial_velocity = (0, 0, 0),
+    texture = &quot;dep://base/textures/asteroid.png&quot;,
+    kind = &quot;rock&quot;,
+  ),
+)
 </code></pre>
 <details class="explain">
 <summary>Show explanation</summary>
@@ -364,7 +374,7 @@ object and carries its config - the seven kinds are the
 <td><code>kind</code></td>
 <td>object kind</td>
 <td>required</td>
-<td><code>Anchor((..))</code> / <code>Asteroid((..))</code> / <code>Planet((..))</code> / <code>Spaceship((..))</code> / <code>Beacon((..))</code> / <code>Light(..)</code></td>
+<td><code>anchor(..)</code> / <code>asteroid(..)</code> / <code>planet(..)</code> / <code>spaceship(..)</code> / <code>beacon(..)</code> / <code>light(..)</code></td>
 </tr>
 </tbody>
 </table>
@@ -409,25 +419,32 @@ object and carries its config - the seven kinds are the
 </table>
 </div>
 <p>The same spawn id twice in ONE handler is a lint Error; the same id across
-two handlers (an either-or fork) is a Warn.</p>
+two handlers (an either-or fork) is a Warn. The ids <code>@player</code> and <code>@lock</code> are lint
+Errors: the terminal reserves them for the hull the player controls and for the
+one its travel lock is on.</p>
 </details>
 <p><strong>Spawn a lootable wreck.</strong> A wreck is a ship nobody flies that states
 <code>lootable: true</code>. A ship docked to it can Take its stock and its credits.</p>
-<pre><code class="hljs language-ron"><span class="ron-type">SpawnScenarioObject</span><span class="ron-punct">((</span>
-    <span class="ron-key">base</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;wreck_1&quot;</span><span class="ron-punct">,</span> <span class="ron-key">name</span><span class="ron-punct">:</span> <span class="ron-string">&quot;Gutted Freighter&quot;</span><span class="ron-punct">,</span> <span class="ron-key">position</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">400.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">-900.0</span><span class="ron-punct">),</span> <span class="ron-key">rotation</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">1.0</span><span class="ron-punct">)),</span>
-    <span class="ron-key">kind</span><span class="ron-punct">:</span> <span class="ron-type">Spaceship</span><span class="ron-punct">((</span>
-        <span class="ron-key">design</span><span class="ron-punct">:</span> <span class="ron-type">Prototype</span><span class="ron-punct">(</span><span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;freighter_derelict&quot;</span><span class="ron-punct">),</span>
-        <span class="ron-key">controller</span><span class="ron-punct">:</span> <span class="ron-type">None</span><span class="ron-punct">,</span>
-        <span class="ron-key">initial_velocity</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">),</span>
-        <span class="ron-key">allegiance</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-type">Neutral</span><span class="ron-punct">),</span>
-        <span class="ron-key">inventory</span><span class="ron-punct">:</span> <span class="ron-punct">{</span><span class="ron-string">&quot;HullPlate&quot;</span><span class="ron-punct">:</span> <span class="ron-literal">4</span><span class="ron-punct">,</span> <span class="ron-string">&quot;SalvagedParts&quot;</span><span class="ron-punct">:</span> <span class="ron-literal">2</span><span class="ron-punct">},</span>
-        <span class="ron-key">lootable</span><span class="ron-punct">:</span> <span class="ron-literal">true</span><span class="ron-punct">,</span>
-        <span class="ron-key">credits</span><span class="ron-punct">:</span> <span class="ron-literal">250</span><span class="ron-punct">,</span>
-    <span class="ron-punct">)),</span>
-<span class="ron-punct">)),</span>
+<pre><code class="hljs">spawn_scenario_object(
+  base = {
+    id = &quot;wreck_1&quot;,
+    name = &quot;Gutted Freighter&quot;,
+    position = (400, 0, -900),
+    rotation = (0, 0, 0, 1),
+  },
+  kind = spaceship(
+    design = prototype(id = &quot;base/freighter_derelict&quot;),
+    controller = none,
+    initial_velocity = (0, 0, 0),
+    allegiance = neutral,
+    inventory = { &quot;base/HullPlate&quot; = 4, &quot;base/Frame&quot; = 2 },
+    lootable = true,
+    credits = 250,
+  ),
+)
 </code></pre>
 <p>The fields are those of a <a href="../objects/#spaceship"><code>Spaceship</code></a> object. The
-stock must fit the hold of the design.</p>
+stock must fit the cargo of the design.</p>
 <h3 id="spawnstartrole" tabindex="-1">SpawnStartRole</h3>
 <p>Spawn the player's ship as the <a href="../start-roles/">start role</a> the player
 picked on New Game: the role's hull, its kit of credits and stock, and a
@@ -436,37 +453,22 @@ then gamepad: point-defense turrets to the left mouse button and the right
 trigger, railguns to <kbd>R</kbd> and View, torpedo bays to <kbd>F</kbd> and
 the left bumper, the first mining beam to <kbd>V</kbd> and the right trigger
 and a second to <kbd>B</kbd>. The ship takes the hull's design name.</p>
-<pre><code class="hljs language-ron"><span class="ron-type">SpawnStartRole</span><span class="ron-punct">((</span><span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;player&quot;</span><span class="ron-punct">)),</span>
+<pre><code class="hljs">spawn_start_role(())
 </code></pre>
 <details class="explain">
 <summary>Show explanation</summary>
-<div class="table-scroll">
-<table>
-<thead>
-<tr>
-<th>field</th>
-<th>type</th>
-<th>default</th>
-<th>meaning</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>id</code></td>
-<td>string</td>
-<td>required</td>
-<td>the ship's scenario id</td>
-</tr>
-</tbody>
-</table>
-</div>
+<p>It takes no fields. The ship has no authored id: a New Game gives it a
+generated id, which it keeps through every Switch and Load, and a Load
+spawns the hull you controlled under its saved id. A handler names it
+through the event that names it, such as <code>$other_id</code>; an <code>OnDestroyed</code>
+handler reads its <code>controlled</code> field.</p>
 <p>It takes no position: the ship spawns at the session's starting station,
-the nearest station of a civilization whose seeded stance is Ally, one
+the nearest station of a civilization whose seeded relation is Ally, one
 berth standoff outside its open side and facing it, and the open world docks
 it there as soon as the station streams in. New Game picks that station with
 the seed, and refuses a seed that keeps no allied station in the civilization
 block round the origin.</p>
-<p>Only a <code>world: Generated((seed: None))</code> scenario may use it: New Game's
+<p>Only a <code>world = generated(seed = none)</code> scenario may use it: New Game's
 session names the role, and lint reports an error for it anywhere else. It
 counts as the scenario's player spawn. At run time, with no New Game session
 or a role the loaded content does not define, it logs an error and spawns
@@ -476,19 +478,30 @@ it, docked or free as it was saved.</p>
 <h3 id="scatterobjects" tabindex="-1">ScatterObjects</h3>
 <p>Spawn <code>count</code> copies of a template at deterministic random positions - the
 declarative asteroid-field primitive. Copy <code>i</code> gets id <code>&quot;{id_prefix}{i}&quot;</code>.</p>
-<pre><code class="hljs language-ron"><span class="ron-type">ScatterObjects</span><span class="ron-punct">((</span>
-    <span class="ron-key">id_prefix</span><span class="ron-punct">:</span> <span class="ron-string">&quot;asteroid_&quot;</span><span class="ron-punct">,</span>
-    <span class="ron-key">count</span><span class="ron-punct">:</span> <span class="ron-literal">20</span><span class="ron-punct">,</span>
-    <span class="ron-key">seed</span><span class="ron-punct">:</span> <span class="ron-literal">433757350076153856</span><span class="ron-punct">,</span>
-    <span class="ron-key">region</span><span class="ron-punct">:</span> <span class="ron-type">Box</span><span class="ron-punct">(</span><span class="ron-key">min</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">-1000.0</span><span class="ron-punct">,</span> <span class="ron-literal">-200.0</span><span class="ron-punct">,</span> <span class="ron-literal">-1000.0</span><span class="ron-punct">),</span> <span class="ron-key">max</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">1000.0</span><span class="ron-punct">,</span> <span class="ron-literal">200.0</span><span class="ron-punct">,</span> <span class="ron-literal">1000.0</span><span class="ron-punct">)),</span>
-    <span class="ron-key">template</span><span class="ron-punct">:</span> <span class="ron-punct">(</span>
-        <span class="ron-key">base</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;asteroid_&quot;</span><span class="ron-punct">,</span> <span class="ron-key">name</span><span class="ron-punct">:</span> <span class="ron-string">&quot;Asteroid&quot;</span><span class="ron-punct">,</span> <span class="ron-key">position</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">),</span> <span class="ron-key">rotation</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">1.0</span><span class="ron-punct">)),</span>
-        <span class="ron-key">kind</span><span class="ron-punct">:</span> <span class="ron-type">Asteroid</span><span class="ron-punct">((</span><span class="ron-key">radius</span><span class="ron-punct">:</span> <span class="ron-literal">10.0</span><span class="ron-punct">,</span> <span class="ron-key">texture</span><span class="ron-punct">:</span> <span class="ron-string">&quot;dep://base/textures/asteroid.png&quot;</span><span class="ron-punct">,</span> <span class="ron-key">kind</span><span class="ron-punct">:</span> <span class="ron-string">&quot;rock&quot;</span><span class="ron-punct">,</span> <span class="ron-key">initial_velocity</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">))),</span>
-    <span class="ron-punct">),</span>
-    <span class="ron-key">asteroid_radius</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">((</span><span class="ron-literal">10.0</span><span class="ron-punct">,</span> <span class="ron-literal">30.0</span><span class="ron-punct">)),</span>
-    <span class="ron-key">asteroid_kinds</span><span class="ron-punct">:</span> <span class="ron-punct">[(</span><span class="ron-string">&quot;rock&quot;</span><span class="ron-punct">,</span> <span class="ron-literal">12</span><span class="ron-punct">),</span> <span class="ron-punct">(</span><span class="ron-string">&quot;carbon&quot;</span><span class="ron-punct">,</span> <span class="ron-literal">4</span><span class="ron-punct">),</span> <span class="ron-punct">(</span><span class="ron-string">&quot;ice&quot;</span><span class="ron-punct">,</span> <span class="ron-literal">3</span><span class="ron-punct">),</span> <span class="ron-punct">(</span><span class="ron-string">&quot;metal&quot;</span><span class="ron-punct">,</span> <span class="ron-literal">1</span><span class="ron-punct">)],</span>
-    <span class="ron-key">min_separation</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-literal">320.0</span><span class="ron-punct">),</span>
-<span class="ron-punct">)),</span>
+<pre><code class="hljs">scatter_objects(
+  id_prefix = &quot;asteroid_&quot;,
+  count = 20,
+  seed = 433757350076153856,
+  region = box(min = (-1000, -200, -1000), max = (1000, 200, 1000)),
+  template = {
+    base = { id = &quot;asteroid_&quot;, name = &quot;Asteroid&quot;, position = (0, 0, 0), rotation = (0, 0, 0, 1) },
+    kind = asteroid(
+      design = &quot;base/rock&quot;,
+      radius = 10,
+      initial_velocity = (0, 0, 0),
+      texture = &quot;dep://base/textures/asteroid.png&quot;,
+      kind = &quot;rock&quot;,
+    ),
+  },
+  asteroid_radius = (10, 30),
+  asteroid_designs = [
+    (&quot;base/rock&quot;, &quot;rock&quot;, 12),
+    (&quot;base/carbon&quot;, &quot;carbon&quot;, 4),
+    (&quot;base/ice&quot;, &quot;ice&quot;, 3),
+    (&quot;base/metal&quot;, &quot;metal&quot;, 1),
+  ],
+  min_separation = 320,
+)
 </code></pre>
 <details class="explain">
 <summary>Show explanation</summary>
@@ -540,10 +553,10 @@ declarative asteroid-field primitive. Copy <code>i</code> gets id <code>&quot;{i
 <td>Asteroid templates only: randomize each rock's radius, in meters, in <code>[lo, hi)</code></td>
 </tr>
 <tr>
-<td><code>asteroid_kinds</code></td>
-<td>list of (kind, weight)</td>
+<td><code>asteroid_designs</code></td>
+<td>list of (design, kind, weight)</td>
 <td>required on an asteroid template</td>
-<td>the field's <a href="../objects/#what-a-rock-is-made-of">KINDS</a> and how common each one is. Weights are relative COUNTS, not percentages: <code>[(&quot;rock&quot;, 12), (&quot;metal&quot;, 1)]</code> is one metal body in thirteen. Empty on any other template</td>
+<td>the field's <code>.nova</code> asteroids, the <a href="../objects/#what-a-rock-is-made-of">KIND</a> each declares, and how common each one is. Each copy takes the design and kind of its draw. Weights are relative COUNTS, not percentages: <code>[(&quot;base/rock&quot;, &quot;rock&quot;, 12), (&quot;base/metal&quot;, &quot;metal&quot;, 1)]</code> is one metal body in thirteen. Empty on any other template</td>
 </tr>
 <tr>
 <td><code>min_separation</code></td>
@@ -566,22 +579,24 @@ declarative asteroid-field primitive. Copy <code>i</code> gets id <code>&quot;{i
 </thead>
 <tbody>
 <tr>
-<td><code>Box(min: (..), max: (..))</code></td>
+<td><code>box(min = (..), max = (..))</code></td>
 <td>both required</td>
 <td>uniform per axis in <code>[min, max]</code></td>
 </tr>
 <tr>
-<td><code>Ring(center: (..), inner: .., outer: .., y_min: .., y_max: ..)</code></td>
+<td><code>ring(center = (..), inner = .., outer = .., y_min = .., y_max = ..)</code></td>
 <td>all required</td>
 <td>horizontal annulus: uniform angle, radius in <code>[inner, outer]</code>, y in <code>[y_min, y_max]</code></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p><code>asteroid_kinds</code> is drawn from the scatter's OWN seed, on a stream of its own:
-adding a kind to a field that already ships moves no rock and changes no
+<p><code>asteroid_designs</code> is drawn from the scatter's OWN seed, on a stream of its
+own: adding a design to a field that already ships moves no rock and changes no
 radius. An asteroid template with no mix, or with every weight at zero, is a
-lint error and spawns nothing - a belt has to say what it is made of.</p>
+lint error and spawns nothing - a belt has to say what it is made of. A design
+that no <code>.nova</code> file declares, or a kind that is not its design's kind, is a
+lint error.</p>
 <p>Bodies are kept clear of each other WITHOUT you sizing anything. Every
 placement records its own reach - a rock's noise mesh reach (up to 6x the
 nominal <code>radius</code>, drawn from the same seed the body will use), a planet's
@@ -606,7 +621,7 @@ quality.</p>
 <h3 id="despawnscenarioobject" tabindex="-1">DespawnScenarioObject</h3>
 <p>Remove the scoped object whose id matches (recursively, whole child
 hierarchy). The classic pairing is a beacon area the player has reached.</p>
-<pre><code class="hljs language-ron"><span class="ron-type">DespawnScenarioObject</span><span class="ron-punct">((</span><span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;beacon_1&quot;</span><span class="ron-punct">)),</span>
+<pre><code class="hljs">despawn_scenario_object(id = &quot;beacon_1&quot;)
 </code></pre>
 <details class="explain">
 <summary>Show explanation</summary>
@@ -636,8 +651,13 @@ hierarchy). The classic pairing is a beacon area the player has reached.</p>
 <p>Spawn an invisible spherical SENSOR zone that drives
 <a href="../events/#onenter"><code>OnEnter</code></a> / <a href="../events/#onexit"><code>OnExit</code></a> under its
 id.</p>
-<pre><code class="hljs language-ron"><span class="ron-type">CreateScenarioArea</span><span class="ron-punct">((</span><span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;safe_zone&quot;</span><span class="ron-punct">,</span> <span class="ron-key">name</span><span class="ron-punct">:</span> <span class="ron-string">&quot;Safe Zone&quot;</span><span class="ron-punct">,</span>
-    <span class="ron-key">position</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">-1000.0</span><span class="ron-punct">),</span> <span class="ron-key">rotation</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">1.0</span><span class="ron-punct">),</span> <span class="ron-key">radius</span><span class="ron-punct">:</span> <span class="ron-literal">100.0</span><span class="ron-punct">)),</span>
+<pre><code class="hljs">create_scenario_area(
+  id = &quot;safe_zone&quot;,
+  name = &quot;Safe Zone&quot;,
+  position = (0, 0, -1000),
+  rotation = (0, 0, 0, 1),
+  radius = 100,
+)
 </code></pre>
 <details class="explain">
 <summary>Show explanation</summary>
@@ -694,7 +714,7 @@ inside (the entry still fires).</p>
 <h3 id="objective" tabindex="-1">Objective</h3>
 <p>Post a HUD objective. Objectives state goals; comms lines
 (<a href="#narrativecue"><code>NarrativeCue</code></a>) carry voice.</p>
-<pre><code class="hljs language-ron"><span class="ron-type">Objective</span><span class="ron-punct">((</span><span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;destroy_asteroids&quot;</span><span class="ron-punct">,</span> <span class="ron-key">message</span><span class="ron-punct">:</span> <span class="ron-string">&quot;Objective: Destroy 5 asteroids!&quot;</span><span class="ron-punct">)),</span>
+<pre><code class="hljs">objective(id = &quot;destroy_asteroids&quot;, text = &quot;Objective: Destroy 5 asteroids!&quot;)
 </code></pre>
 <details class="explain">
 <summary>Show explanation</summary>
@@ -729,7 +749,7 @@ inside (the entry still fires).</p>
 </details>
 <h3 id="objectivecomplete" tabindex="-1">ObjectiveComplete</h3>
 <p>Complete (remove) the HUD objective with this id.</p>
-<pre><code class="hljs language-ron"><span class="ron-type">ObjectiveComplete</span><span class="ron-punct">((</span><span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;destroy_asteroids&quot;</span><span class="ron-punct">)),</span>
+<pre><code class="hljs">objective_complete(id = &quot;destroy_asteroids&quot;)
 </code></pre>
 <details class="explain">
 <summary>Show explanation</summary>
@@ -756,7 +776,7 @@ inside (the entry still fires).</p>
 </details>
 <h3 id="objectivemarkerattach" tabindex="-1">ObjectiveMarkerAttach</h3>
 <p>Pin the gold HUD marker chip (label + live distance) on a scoped object.</p>
-<pre><code class="hljs language-ron"><span class="ron-type">ObjectiveMarkerAttach</span><span class="ron-punct">((</span><span class="ron-key">target_id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;beacon_1&quot;</span><span class="ron-punct">,</span> <span class="ron-key">label</span><span class="ron-punct">:</span> <span class="ron-string">&quot;BEACON 1&quot;</span><span class="ron-punct">)),</span>
+<pre><code class="hljs">objective_marker_attach(target_id = &quot;beacon_1&quot;, label = &quot;BEACON 1&quot;)
 </code></pre>
 <details class="explain">
 <summary>Show explanation</summary>
@@ -797,7 +817,7 @@ chip is on the body again. It does not survive a save and load yet.</p>
 </details>
 <h3 id="objectivemarkerdetach" tabindex="-1">ObjectiveMarkerDetach</h3>
 <p>Remove that marker.</p>
-<pre><code class="hljs language-ron"><span class="ron-type">ObjectiveMarkerDetach</span><span class="ron-punct">((</span><span class="ron-key">target_id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;beacon_1&quot;</span><span class="ron-punct">)),</span>
+<pre><code class="hljs">objective_marker_detach(target_id = &quot;beacon_1&quot;)
 </code></pre>
 <details class="explain">
 <summary>Show explanation</summary>
@@ -828,13 +848,13 @@ body's remembered mark whether or not the body stands right now.</p>
 <p>Speak one line into the HUD comms stack (bottom-left, arrival order, ~8 s hold
 each, at most three visible). Pending lines wait without being dropped. One
 line per beat is still the style; the queue is the safety net.</p>
-<pre><code class="hljs language-ron"><span class="ron-type">NarrativeCue</span><span class="ron-punct">((</span><span class="ron-key">speaker</span><span class="ron-punct">:</span> <span class="ron-string">&quot;Foreman Okono&quot;</span><span class="ron-punct">,</span> <span class="ron-key">text</span><span class="ron-punct">:</span> <span class="ron-string">&quot;Strip it clean, Kestrel.&quot;</span><span class="ron-punct">,</span> <span class="ron-key">dwell</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-literal">12.0</span><span class="ron-punct">))),</span>
-<span class="ron-type">NarrativeCue</span><span class="ron-punct">((</span><span class="ron-key">speaker</span><span class="ron-punct">:</span> <span class="ron-string">&quot;Copilot&quot;</span><span class="ron-punct">,</span> <span class="ron-key">text</span><span class="ron-punct">:</span> <span class="ron-string">&quot;You heard the man.&quot;</span><span class="ron-punct">)),</span>
-<span class="ron-type">NarrativeCue</span><span class="ron-punct">((</span>
-    <span class="ron-key">speaker</span><span class="ron-punct">:</span> <span class="ron-string">&quot;Unknown Signal&quot;</span><span class="ron-punct">,</span>
-    <span class="ron-key">text</span><span class="ron-punct">:</span> <span class="ron-string">&quot;- state registry and -&quot;</span><span class="ron-punct">,</span>
-    <span class="ron-key">accent</span><span class="ron-punct">:</span> <span class="ron-type">LinearRgba</span><span class="ron-punct">((</span><span class="ron-key">red</span><span class="ron-punct">:</span> <span class="ron-literal">1.0</span><span class="ron-punct">,</span> <span class="ron-key">green</span><span class="ron-punct">:</span> <span class="ron-literal">0.55</span><span class="ron-punct">,</span> <span class="ron-key">blue</span><span class="ron-punct">:</span> <span class="ron-literal">0.2</span><span class="ron-punct">,</span> <span class="ron-key">alpha</span><span class="ron-punct">:</span> <span class="ron-literal">1.0</span><span class="ron-punct">)),</span>
-<span class="ron-punct">)),</span>
+<pre><code class="hljs">narrative_cue(speaker = &quot;Foreman Okono&quot;, text = &quot;Strip it clean, Kestrel.&quot;, dwell = 12s)
+narrative_cue(speaker = &quot;Copilot&quot;, text = &quot;You heard the man.&quot;)
+narrative_cue(
+  speaker = &quot;Unknown Signal&quot;,
+  text = &quot;- state registry and -&quot;,
+  accent = linear_rgba(red = 1, green = 0.55, blue = 0.2, alpha = 1),
+)
 </code></pre>
 <details class="explain">
 <summary>Show explanation</summary>
@@ -865,13 +885,13 @@ line per beat is still the style; the queue is the safety net.</p>
 <td><code>dwell</code></td>
 <td><code>Option</code> number</td>
 <td><code>None</code></td>
-<td>per-line hold override in seconds, clamped to [3, 30] (lint warns outside); <code>Some(12.0)</code></td>
+<td>per-line hold override in seconds, clamped to [3, 30] (lint warns outside); <code>12</code></td>
 </tr>
 <tr>
 <td><code>icon</code></td>
 <td><code>Option</code> asset ref</td>
 <td><code>None</code></td>
-<td>speaker portrait (<code>Some(&quot;self://icons/okono.png&quot;)</code>); omitted = the cockpit fallback tile</td>
+<td>speaker portrait (<code>&quot;self://icons/okono.png&quot;</code>); omitted = the cockpit fallback tile</td>
 </tr>
 <tr>
 <td><code>accent</code></td>
@@ -896,7 +916,7 @@ all.</p>
 corporate net, a voice in the room off the radio, something the cockpit merely
 overheard. Nothing looks an id up, so nothing can fail to resolve one, and a mod
 invents as many voices as it has colours. Colour is tagged the same way it is
-everywhere else in content - <code>LinearRgba((..))</code> or <code>Srgba((..))</code>.</p>
+everywhere else in content - <code>linear_rgba(..)</code> or <code>srgba(..)</code>.</p>
 <p>Two lines the player must tell apart should differ by more than a shade. The
 useful distance is being CALLED versus OVERHEARING, and blue against amber reads
 at a glance where two blues do not.</p>
@@ -916,7 +936,13 @@ overlay). Let the outcome's own <code>message</code> carry the closing line.</p>
 <h3 id="hudreadout" tabindex="-1">HudReadout</h3>
 <p>Bind a live HUD readout to a scenario variable - the DISPLAY half of the
 variable vocabulary (a run clock, a score, a countdown).</p>
-<pre><code class="hljs language-ron"><span class="ron-type">HudReadout</span><span class="ron-punct">((</span><span class="ron-key">slot</span><span class="ron-punct">:</span> <span class="ron-string">&quot;run_timer&quot;</span><span class="ron-punct">,</span> <span class="ron-key">variable</span><span class="ron-punct">:</span> <span class="ron-string">&quot;scenario_elapsed&quot;</span><span class="ron-punct">,</span> <span class="ron-key">format</span><span class="ron-punct">:</span> <span class="ron-type">Time</span><span class="ron-punct">,</span> <span class="ron-key">label</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-string">&quot;TIME&quot;</span><span class="ron-punct">))),</span>
+<pre><code class="hljs">hud_readout(
+  slot = &quot;run_timer&quot;,
+  variable = &quot;scenario_elapsed&quot;,
+  format = time,
+  label = &quot;TIME&quot;,
+  visible = true,
+)
 </code></pre>
 <details class="explain">
 <summary>Show explanation</summary>
@@ -953,7 +979,7 @@ variable vocabulary (a run clock, a score, a countdown).</p>
 <td><code>label</code></td>
 <td><code>Option</code> string</td>
 <td><code>None</code></td>
-<td>caption before the value (<code>Some(&quot;TIME&quot;)</code>)</td>
+<td>caption before the value (<code>&quot;TIME&quot;</code>)</td>
 </tr>
 <tr>
 <td><code>visible</code></td>
@@ -970,9 +996,10 @@ because the variable does - a time-trial's final time simply holds through
 the banner. Cleared at teardown.</p>
 </details>
 <h3 id="objectivechiphold" tabindex="-1">ObjectiveChipHold</h3>
-<p>Keep one objective's HUD chip up until the objective leaves - how a scenario
-holds a first-step cue on screen past its usual reading time.</p>
-<pre><code class="hljs language-ron"><span class="ron-type">ObjectiveChipHold</span><span class="ron-punct">((</span><span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;take_a_job&quot;</span><span class="ron-punct">)),</span>
+<p>Keep one objective's HUD chip up, led by the interface key, until the
+objective leaves - how a scenario holds a first-step cue on screen past its
+usual reading time.</p>
+<pre><code class="hljs">objective_chip_hold(id = &quot;take_a_job&quot;)
 </code></pre>
 <details class="explain">
 <summary>Show explanation</summary>
@@ -1000,23 +1027,23 @@ holds a first-step cue on screen past its usual reading time.</p>
 player opens the interface. A held chip stays up and unread past both, and
 leaves only with its objective, so the matching
 <a href="#objectivecomplete"><code>ObjectiveComplete</code></a> removes it. Every other chip is
-unaffected. While a held chip is up the stack footer reads the interface key
-plus INTERFACE, not OBJECTIVES.</p>
+unaffected. A held chip shows the interface key in place of the diamond, and
+the stack's key-plus-OBJECTIVES footer is drawn only under the other chips.
+The open world completes its held objective from
+<a href="../events/#oninterfaceopened"><code>OnInterfaceOpened</code></a>.</p>
 <p>Post the <code>Objective</code> FIRST. The hold does nothing when no objective with that
 id is active, and it does not wait for one to appear.</p>
-<p>The hold is NOT saved. A scenario that wants it across a Load runs the action
-from <a href="../events/#onresume"><code>OnResume</code></a> as well as after the <code>Objective</code> in
-<a href="../events/#onstart"><code>OnStart</code></a>. A Load after the objective ended runs the
-action against no active objective, which is a quiet no-op and the result you
-want. Teardown clears every hold, and only teardown: an <code>Objective</code> posted again
-under a held id in the same run is held with no second action.</p>
+<p>A world save keeps the hold, so a Load shows the chip held with no
+<a href="../events/#onresume"><code>OnResume</code></a> work. Teardown clears every hold, and only
+teardown: an <code>Objective</code> posted again under a held id in the same run is held
+with no second action.</p>
 <p>A hold naming an id that no <code>Objective</code> in the scenario posts is a lint
 Error, which fails lint and load.</p>
 </details>
 <h3 id="hintemphasisset" tabindex="-1">HintEmphasisSet</h3>
 <p>Pulse one keybind-dock chip gold - how a tutorial points at a key before
 granting it.</p>
-<pre><code class="hljs language-ron"><span class="ron-type">HintEmphasisSet</span><span class="ron-punct">((</span><span class="ron-key">verb</span><span class="ron-punct">:</span> <span class="ron-string">&quot;RADAR&quot;</span><span class="ron-punct">)),</span>
+<pre><code class="hljs">hint_emphasis_set(verb = &quot;RADAR&quot;)
 </code></pre>
 <details class="explain">
 <summary>Show explanation</summary>
@@ -1035,7 +1062,7 @@ granting it.</p>
 <td><code>verb</code></td>
 <td>string</td>
 <td>required</td>
-<td>one of <code>&quot;STOP&quot;</code>, <code>&quot;GOTO&quot;</code>, <code>&quot;ORBIT&quot;</code>, <code>&quot;CANCEL&quot;</code>, <code>&quot;RADAR&quot;</code>, <code>&quot;RCS&quot;</code>, <code>&quot;DOCK&quot;</code>, <code>&quot;HELM&quot;</code>; unknown verbs warn and do nothing</td>
+<td>one of <code>&quot;DRIVE&quot;</code> (the THRUST chip), <code>&quot;STOP&quot;</code>, <code>&quot;GOTO&quot;</code>, <code>&quot;ORBIT&quot;</code>, <code>&quot;CANCEL&quot;</code>, <code>&quot;RADAR&quot;</code>, <code>&quot;RCS&quot;</code>, <code>&quot;DOCK&quot;</code>, <code>&quot;HELM&quot;</code>; unknown verbs warn and do nothing</td>
 </tr>
 </tbody>
 </table>
@@ -1047,7 +1074,7 @@ grants the capability (the
 </details>
 <h3 id="hintemphasisclear" tabindex="-1">HintEmphasisClear</h3>
 <p>Drop the gold emphasis on one chip (teardown clears all emphasis anyway).</p>
-<pre><code class="hljs language-ron"><span class="ron-type">HintEmphasisClear</span><span class="ron-punct">((</span><span class="ron-key">verb</span><span class="ron-punct">:</span> <span class="ron-string">&quot;RADAR&quot;</span><span class="ron-punct">)),</span>
+<pre><code class="hljs">hint_emphasis_clear(verb = &quot;RADAR&quot;)
 </code></pre>
 <details class="explain">
 <summary>Show explanation</summary>
@@ -1078,8 +1105,8 @@ grants the capability (the
 intake's take ding, a hull coming apart - is authored on that object and
 played where it happens. This is the other kind: the cue a scene needs and
 nothing in the world produces.</p>
-<pre><code class="hljs language-ron"><span class="ron-type">PlaySound</span><span class="ron-punct">((</span><span class="ron-key">sound</span><span class="ron-punct">:</span> <span class="ron-string">&quot;self://sounds/warn_lock.wav&quot;</span><span class="ron-punct">,</span> <span class="ron-key">category</span><span class="ron-punct">:</span> <span class="ron-type">Alarm</span><span class="ron-punct">,</span> <span class="ron-key">at</span><span class="ron-punct">:</span> <span class="ron-type">Ui</span><span class="ron-punct">)),</span>
-<span class="ron-type">PlaySound</span><span class="ron-punct">((</span><span class="ron-key">sound</span><span class="ron-punct">:</span> <span class="ron-string">&quot;self://sounds/hatch.wav&quot;</span><span class="ron-punct">,</span> <span class="ron-key">category</span><span class="ron-punct">:</span> <span class="ron-type">Machinery</span><span class="ron-punct">,</span> <span class="ron-key">at</span><span class="ron-punct">:</span> <span class="ron-type">Body</span><span class="ron-punct">(</span><span class="ron-string">&quot;$id&quot;</span><span class="ron-punct">))),</span>
+<pre><code class="hljs">play_sound(sound = &quot;self://sounds/warn_lock.wav&quot;, category = alarm, at = ui)
+play_sound(sound = &quot;self://sounds/hatch.wav&quot;, category = machinery, at = body(&quot;$id&quot;))
 </code></pre>
 <details class="explain">
 <summary>Show explanation</summary>
@@ -1108,9 +1135,9 @@ nothing in the world produces.</p>
 </tr>
 <tr>
 <td><code>at</code></td>
-<td><code>Ui</code> | <code>Body(id)</code></td>
+<td><code>ui</code> | <code>body(id)</code></td>
 <td>required</td>
-<td>where it plays; <code>Body</code> takes a scenario object id, <code>$id</code> or <code>$other_id</code></td>
+<td>where it plays; <code>body</code> takes a scenario object id, <code>$id</code> or <code>$other_id</code></td>
 </tr>
 </tbody>
 </table>
@@ -1122,34 +1149,120 @@ loads, and the category's row sets its level. See
 <code>UiConfirm</code>, <code>UiError</code>, <code>Notice</code>, <code>Objective</code>, <code>Comms</code>, <code>Alarm</code>, <code>Cockpit</code>,
 <code>CockpitTick</code>, <code>Editor</code>, <code>Preview</code>. A world category plays at a <code>Body</code>, in the
 world at that body: <code>Explosion</code>, <code>Impact</code>, <code>Machinery</code>, <code>Pickup</code> and the other
-one-shot rows. A world category at <code>Ui</code>, an interface category at a <code>Body</code>, or
-a loop category such as <code>Drive</code> is a lint error, and the scenario does not
-load. A <code>Body</code> that no live body wears is refused with <code>unknown_body</code>.</p>
+one-shot rows. A world category at <code>Ui</code>, an interface category at a <code>Body</code>, a
+loop category such as <code>Drive</code>, or <code>Music</code> is a lint error, and the scenario
+does not load. A <code>Body</code> that no live body wears is refused with <code>unknown_body</code>.</p>
+</details>
+<h3 id="playmusic" tabindex="-1">PlayMusic</h3>
+<p>Play the scenario's own song, such as a boss theme or the music under a
+reveal. It replaces the songs the game picks for the situation (see
+<a href="../../wiki/settings/#music">Music</a>) until it ends, <code>StopMusic</code> ends it, or the
+scenario ends.</p>
+<pre><code class="hljs">play_music(sound = &quot;self://music/boss.ogg&quot;, fade_in = 2, then = loop, in_combat = keep)
+play_music(
+  sound = &quot;dep://base/music/unseen.ogg&quot;,
+  fade_in = 4,
+  then = resume,
+  in_combat = yield,
+)
+</code></pre>
+<details class="explain">
+<summary>Show explanation</summary>
+<div class="table-scroll">
+<table>
+<thead>
+<tr>
+<th>field</th>
+<th>type</th>
+<th>default</th>
+<th>meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>sound</code></td>
+<td>asset ref</td>
+<td>required</td>
+<td>the song; an <code>.ogg</code> file</td>
+</tr>
+<tr>
+<td><code>fade_in</code></td>
+<td>seconds</td>
+<td>required</td>
+<td>the crossfade from the song that plays; <code>0.0</code> or more</td>
+</tr>
+<tr>
+<td><code>then</code></td>
+<td><code>Resume</code> | <code>Loop</code></td>
+<td>required</td>
+<td>at its end: <code>Resume</code> hands back to the situation's songs after their normal gap, <code>Loop</code> plays it again</td>
+</tr>
+<tr>
+<td><code>in_combat</code></td>
+<td><code>Yield</code> | <code>Keep</code></td>
+<td>required</td>
+<td>in a fight: <code>Yield</code> lets the combat songs take over and the song does not come back, <code>Keep</code> plays it through</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Music must be OGG Vorbis. Any other file is a lint error that shows the
+command to convert it:</p>
+<pre><code class="hljs">ffmpeg -i song.wav -c:a libvorbis -q:a 4 song.ogg
+</code></pre>
+<p>A negative or not-a-number fade is a lint error. A menu backdrop
+(<code>role: Backdrop</code>) may not author <code>PlayMusic</code> or <code>StopMusic</code>: the menu theme
+plays behind the menu. A second <code>PlayMusic</code> replaces the first, with its own
+fade.</p>
+</details>
+<h3 id="stopmusic" tabindex="-1">StopMusic</h3>
+<p>End the scenario's own song. The situation's songs come back after their
+normal gap. With no scenario song playing, the song that plays fades out and
+the situation waits its gap.</p>
+<pre><code class="hljs">stop_music(fade_out = 3)
+</code></pre>
+<details class="explain">
+<summary>Show explanation</summary>
+<div class="table-scroll">
+<table>
+<thead>
+<tr>
+<th>field</th>
+<th>type</th>
+<th>default</th>
+<th>meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>fade_out</code></td>
+<td>seconds</td>
+<td>required</td>
+<td>the fade out; <code>0.0</code> or more</td>
+</tr>
+</tbody>
+</table>
+</div>
 </details>
 <h2 id="pacing" tabindex="-1">Pacing</h2>
 <h3 id="sequence" tabindex="-1">Sequence</h3>
 <p>Run an ordered list of BEATS. The ENGINE holds the cursor, so a paced chain
 costs one action and no scenario variable.</p>
-<pre><code class="hljs language-ron"><span class="ron-type">Sequence</span><span class="ron-punct">((</span>
-    <span class="ron-key">key</span><span class="ron-punct">:</span> <span class="ron-string">&quot;opening&quot;</span><span class="ron-punct">,</span>
-    <span class="ron-key">steps</span><span class="ron-punct">:</span> <span class="ron-punct">[</span>
-        <span class="ron-punct">(</span>
-            <span class="ron-key">after</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-literal">2.0</span><span class="ron-punct">),</span>
-            <span class="ron-key">actions</span><span class="ron-punct">:</span> <span class="ron-punct">[</span>
-                <span class="ron-type">NarrativeCue</span><span class="ron-punct">((</span>
-                    <span class="ron-key">speaker</span><span class="ron-punct">:</span> <span class="ron-string">&quot;Capt. Halloran&quot;</span><span class="ron-punct">,</span>
-                    <span class="ron-key">text</span><span class="ron-punct">:</span> <span class="ron-string">&quot;Kestrel, you are cleared to burn.&quot;</span><span class="ron-punct">,</span>
-                <span class="ron-punct">)),</span>
-            <span class="ron-punct">],</span>
-        <span class="ron-punct">),</span>
-        <span class="ron-punct">(</span>
-            <span class="ron-key">after</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-literal">8.4</span><span class="ron-punct">),</span>
-            <span class="ron-key">actions</span><span class="ron-punct">:</span> <span class="ron-punct">[</span>
-                <span class="ron-type">Objective</span><span class="ron-punct">((</span><span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;b1_burn&quot;</span><span class="ron-punct">,</span> <span class="ron-key">message</span><span class="ron-punct">:</span> <span class="ron-string">&quot;Fly to BEACON 1.&quot;</span><span class="ron-punct">)),</span>
-            <span class="ron-punct">],</span>
-        <span class="ron-punct">),</span>
-    <span class="ron-punct">],</span>
-<span class="ron-punct">)),</span>
+<pre><code class="hljs">sequence(
+  key = &quot;opening&quot;,
+  steps = [
+    {
+      after = 2,
+      actions = [
+        narrative_cue(
+          speaker = &quot;Capt. Halloran&quot;,
+          text = &quot;Kestrel, you are cleared to burn.&quot;,
+        ),
+      ],
+    },
+    { after = 8.4, actions = [objective(id = &quot;b1_burn&quot;, text = &quot;Fly to BEACON 1.&quot;)] },
+  ],
+)
 </code></pre>
 <details class="explain">
 <summary>Show explanation</summary>
@@ -1222,18 +1335,17 @@ costs one action and no scenario variable.</p>
 still owes the delay, and a delay that elapses first still owes the gate. A
 step with neither runs the moment it becomes current - which is how a hand-off
 beat rides the end of a chain.</p>
-<pre><code class="hljs language-ron"><span class="ron-punct">(</span>
-    <span class="ron-key">after</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-literal">6.0</span><span class="ron-punct">),</span>
-    <span class="ron-key">until</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">((</span>
-        <span class="ron-key">name</span><span class="ron-punct">:</span> <span class="ron-type">OnUpdate</span><span class="ron-punct">,</span>
-        <span class="ron-key">filters</span><span class="ron-punct">:</span> <span class="ron-punct">[</span><span class="ron-type">Expression</span><span class="ron-punct">((</span><span class="ron-type">Equal</span><span class="ron-punct">(</span>
-            <span class="ron-type">Term</span><span class="ron-punct">(</span><span class="ron-type">Factor</span><span class="ron-punct">(</span><span class="ron-type">Name</span><span class="ron-punct">(</span><span class="ron-string">&quot;surveyed&quot;</span><span class="ron-punct">))),</span>
-            <span class="ron-type">Term</span><span class="ron-punct">(</span><span class="ron-type">Factor</span><span class="ron-punct">(</span><span class="ron-type">Literal</span><span class="ron-punct">(</span><span class="ron-type">Number</span><span class="ron-punct">(</span><span class="ron-literal">1.0</span><span class="ron-punct">)))),</span>
-        <span class="ron-punct">)))],</span>
-    <span class="ron-punct">)),</span>
-    <span class="ron-key">deadline</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-literal">600.0</span><span class="ron-punct">),</span>
-    <span class="ron-key">actions</span><span class="ron-punct">:</span> <span class="ron-punct">[</span> <span class="ron-comment">/* the beat */</span> <span class="ron-punct">],</span>
-<span class="ron-punct">),</span>
+<pre><code class="hljs">{
+  after = 6,
+  until = {
+    name = on_update,
+    filters = [
+      expression(equal(term(factor(name(&quot;surveyed&quot;))), term(factor(literal(number(1)))))),
+    ],
+  },
+  deadline = 600,
+  actions = [],  // the beat
+},
 </code></pre>
 <p>The semantics are WAIT, never SKIP: a step whose gate stays shut blocks the
 beats behind it. That is why a gated step must carry a <code>deadline</code> - when it
@@ -1263,25 +1375,34 @@ a step runs when its wait ends and only a handler can re-check.</p>
 Mechanically a <a href="#sequence"><code>Sequence</code></a> with a different contract: a sequence is
 scenario logic and always runs to its end; a scene takes the camera and the
 controls away, and a player who has seen it once must be able to get them back.</p>
-<pre><code class="hljs language-ron"><span class="ron-type">Cinematic</span><span class="ron-punct">((</span>
-    <span class="ron-key">key</span><span class="ron-punct">:</span> <span class="ron-string">&quot;strike_approach&quot;</span><span class="ron-punct">,</span>
-    <span class="ron-key">skippable</span><span class="ron-punct">:</span> <span class="ron-literal">true</span><span class="ron-punct">,</span>
-    <span class="ron-key">steps</span><span class="ron-punct">:</span> <span class="ron-punct">[</span>
-        <span class="ron-punct">(</span>
-            <span class="ron-key">after</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-literal">0.0</span><span class="ron-punct">),</span>
-            <span class="ron-key">actions</span><span class="ron-punct">:</span> <span class="ron-punct">[</span>
-                <span class="ron-type">SuspendPlayerControl</span><span class="ron-punct">(()),</span>
-                <span class="ron-type">SetCameraAnchor</span><span class="ron-punct">((</span><span class="ron-key">anchor</span><span class="ron-punct">:</span> <span class="ron-string">&quot;cutter&quot;</span><span class="ron-punct">,</span> <span class="ron-key">offset</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">440.0</span><span class="ron-punct">,</span> <span class="ron-literal">25.0</span><span class="ron-punct">,</span> <span class="ron-literal">-235.0</span><span class="ron-punct">),</span> <span class="ron-key">frame</span><span class="ron-punct">:</span> <span class="ron-type">World</span><span class="ron-punct">,</span> <span class="ron-key">look_at</span><span class="ron-punct">:</span> <span class="ron-type">Object</span><span class="ron-punct">(</span><span class="ron-string">&quot;warship&quot;</span><span class="ron-punct">))),</span>
-            <span class="ron-punct">],</span>
-        <span class="ron-punct">),</span>
-        <span class="ron-punct">(</span>
-            <span class="ron-key">after</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-literal">14.0</span><span class="ron-punct">),</span>
-            <span class="ron-key">actions</span><span class="ron-punct">:</span> <span class="ron-punct">[</span>
-                <span class="ron-type">NarrativeCue</span><span class="ron-punct">((</span><span class="ron-key">speaker</span><span class="ron-punct">:</span> <span class="ron-string">&quot;Unknown Signal&quot;</span><span class="ron-punct">,</span> <span class="ron-key">text</span><span class="ron-punct">:</span> <span class="ron-string">&quot;- vessel this net -&quot;</span><span class="ron-punct">,</span> <span class="ron-key">accent</span><span class="ron-punct">:</span> <span class="ron-type">LinearRgba</span><span class="ron-punct">((</span><span class="ron-key">red</span><span class="ron-punct">:</span> <span class="ron-literal">1.0</span><span class="ron-punct">,</span> <span class="ron-key">green</span><span class="ron-punct">:</span> <span class="ron-literal">0.55</span><span class="ron-punct">,</span> <span class="ron-key">blue</span><span class="ron-punct">:</span> <span class="ron-literal">0.2</span><span class="ron-punct">,</span> <span class="ron-key">alpha</span><span class="ron-punct">:</span> <span class="ron-literal">1.0</span><span class="ron-punct">)))),</span>
-            <span class="ron-punct">],</span>
-        <span class="ron-punct">),</span>
-    <span class="ron-punct">],</span>
-<span class="ron-punct">)),</span>
+<pre><code class="hljs">cinematic(
+  key = &quot;strike_approach&quot;,
+  skippable = true,
+  steps = [
+    {
+      after = 0,
+      actions = [
+        suspend_player_control(()),
+        set_camera_anchor(
+          anchor = &quot;cutter&quot;,
+          offset = (440, 25, -235),
+          frame = world,
+          look_at = object(&quot;warship&quot;),
+        ),
+      ],
+    },
+    {
+      after = 14,
+      actions = [
+        narrative_cue(
+          speaker = &quot;Unknown Signal&quot;,
+          text = &quot;- vessel this net -&quot;,
+          accent = linear_rgba(red = 1, green = 0.55, blue = 0.2, alpha = 1),
+        ),
+      ],
+    },
+  ],
+)
 </code></pre>
 <details class="explain">
 <summary>Show explanation</summary>
@@ -1328,7 +1449,7 @@ objective it was covering) is authored there, ONCE, so no path can forget it.</l
 and carries only the catch-up: what the beats that never played would have
 left behind - the actors spawned, moved or destroyed, the variables latched.</li>
 </ul>
-<p>Filter both with <a href="../filters/#cinematic"><code>Cinematic((key: &quot;...&quot;))</code></a>, or a
+<p>Filter both with <a href="../filters/#cinematic"><code>cinematic(key = &quot;...&quot;)</code></a>, or a
 scenario with two scenes answers the wrong one. A filter naming a key no
 <code>Cinematic</code> plays is a lint Error, and a lint error refuses the scenario at
 load.</p>
@@ -1357,7 +1478,7 @@ started.</p>
 </details>
 <h3 id="cancelcinematic" tabindex="-1">CancelCinematic</h3>
 <p>End a running scene now, from the scenario rather than from the player.</p>
-<pre><code class="hljs language-ron"><span class="ron-type">CancelCinematic</span><span class="ron-punct">((</span><span class="ron-key">key</span><span class="ron-punct">:</span> <span class="ron-string">&quot;strike_approach&quot;</span><span class="ron-punct">)),</span>
+<pre><code class="hljs">cancel_cinematic(key = &quot;strike_approach&quot;)
 </code></pre>
 <details class="explain">
 <summary>Show explanation</summary>
@@ -1388,13 +1509,13 @@ leave. Cancelling a key that is not running is a quiet no-op.</p>
 <h3 id="cinematictitle" tabindex="-1">CinematicTitle</h3>
 <p>The shot's title card: where this is, when it is, and one line about it. Fades
 in top-left, holds, fades out.</p>
-<pre><code class="hljs language-ron"><span class="ron-type">CinematicTitle</span><span class="ron-punct">((</span>
-    <span class="ron-key">corner</span><span class="ron-punct">:</span> <span class="ron-type">TopLeft</span><span class="ron-punct">,</span>
-    <span class="ron-key">location</span><span class="ron-punct">:</span> <span class="ron-string">&quot;SECTOR M, THE RINGS OF SATURN&quot;</span><span class="ron-punct">,</span>
-    <span class="ron-key">date</span><span class="ron-punct">:</span> <span class="ron-string">&quot;Y0&quot;</span><span class="ron-punct">,</span>
-    <span class="ron-key">note</span><span class="ron-punct">:</span> <span class="ron-string">&quot;The EWI carrier Meridian: a refinery that moves to the ice.&quot;</span><span class="ron-punct">,</span>
-    <span class="ron-key">seconds</span><span class="ron-punct">:</span> <span class="ron-literal">9.0</span><span class="ron-punct">,</span>
-<span class="ron-punct">)),</span>
+<pre><code class="hljs">cinematic_title(
+  corner = top_left,
+  location = &quot;SECTOR M, THE RINGS OF SATURN&quot;,
+  date = &quot;Y0&quot;,
+  note = &quot;The EWI carrier Meridian: a refinery that moves to the ice.&quot;,
+  seconds = 9,
+)
 </code></pre>
 <details class="explain">
 <summary>Show explanation</summary>
@@ -1462,8 +1583,8 @@ reading of &quot;show this for half a second&quot;.</p>
 <p>Declare the scenario's win or lose: the gold VICTORY / red DEFEAT banner,
 an optional message, and buttons - and it freezes the simulation behind it
 exactly like the pause menu until it clears.</p>
-<pre><code class="hljs language-ron"><span class="ron-type">Outcome</span><span class="ron-punct">((</span><span class="ron-key">outcome</span><span class="ron-punct">:</span> <span class="ron-type">Defeat</span><span class="ron-punct">,</span> <span class="ron-key">message</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-string">&quot;The cutter is lost.&quot;</span><span class="ron-punct">))),</span>
-<span class="ron-type">NextScenario</span><span class="ron-punct">((</span><span class="ron-key">scenario_id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;the_wreck&quot;</span><span class="ron-punct">,</span> <span class="ron-key">linger</span><span class="ron-punct">:</span> <span class="ron-literal">true</span><span class="ron-punct">)),</span>
+<pre><code class="hljs">outcome(kind = defeat, message = &quot;The cutter is lost.&quot;)
+next_scenario(scenario_id = &quot;the_wreck&quot;, linger = true)
 </code></pre>
 <details class="explain">
 <summary>Show explanation</summary>
@@ -1488,7 +1609,7 @@ exactly like the pause menu until it clears.</p>
 <td><code>message</code></td>
 <td><code>Option</code> string</td>
 <td><code>None</code></td>
-<td>the line under the banner; strict RON <code>Some(&quot;...&quot;)</code></td>
+<td>the line under the banner, such as <code>&quot;...&quot;</code></td>
 </tr>
 <tr>
 <td><code>auto_advance_secs</code></td>
@@ -1508,14 +1629,14 @@ the same frame and SWALLOWS the banner (lint warns on that composition).</p>
 <h3 id="nextscenario" tabindex="-1">NextScenario</h3>
 <p>Queue a switch to another scenario by id - a hard cut, a delayed cut, or a
 modal hold behind the outcome overlay.</p>
-<pre><code class="hljs language-ron"><span class="ron-type">NextScenario</span><span class="ron-punct">((</span><span class="ron-key">scenario_id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;the_wreck&quot;</span><span class="ron-punct">,</span> <span class="ron-key">linger</span><span class="ron-punct">:</span> <span class="ron-literal">true</span><span class="ron-punct">)),</span>
+<pre><code class="hljs">next_scenario(scenario_id = &quot;the_wreck&quot;, linger = true)
 </code></pre>
 <details class="explain">
 <summary>Show explanation</summary>
 <p>Three gears:</p>
 <ul>
 <li><strong>Hard cut</strong> - <code>linger: false</code>, no delay: switches on the next sync.</li>
-<li><strong>Delayed cut</strong> - <code>linger: false, delay: Some(4.0)</code>: the world keeps
+<li><strong>Delayed cut</strong> - <code>linger = false, delay = 4</code>: the world keeps
 playing for the delay (a story line can land), then cuts. Ticks on
 pause-frozen time; Enter skips the wait.</li>
 <li><strong>Modal hold</strong> - <code>linger: true</code>: waits for the scenario-advance input
@@ -1561,7 +1682,7 @@ one and resets its clock.</p>
 <h3 id="backdropdone" tabindex="-1">BackdropDone</h3>
 <p>Report that a menu backdrop's act is finished. The menu holds the shot for
 one second, then cuts to the next backdrop in its rotation.</p>
-<pre><code class="hljs language-ron"><span class="ron-type">BackdropDone</span><span class="ron-punct">(()),</span>
+<pre><code class="hljs">backdrop_done(())
 </code></pre>
 <details class="explain">
 <summary>Show explanation</summary>
@@ -1586,9 +1707,9 @@ grants one per beat, GOTO after the cadet's first lock).</p>
 <code>SetShipCapabilityOrbit</code>, <code>SetShipCapabilityLock</code>, <code>SetShipCapabilityRcs</code>,
 <code>SetShipCapabilityPointDefense</code>. All six take the same two fields. The ship's
 seventh capability, <code>dock_enabled</code>, is authored at spawn and has no action.</p>
-<pre><code class="hljs language-ron"><span class="ron-type">SetShipCapabilityGoto</span><span class="ron-punct">((</span><span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;player_spaceship&quot;</span><span class="ron-punct">,</span> <span class="ron-key">enabled</span><span class="ron-punct">:</span> <span class="ron-literal">true</span><span class="ron-punct">)),</span>
-<span class="ron-comment">// The battery answers a salvo by itself - until this takes it away.</span>
-<span class="ron-type">SetShipCapabilityPointDefense</span><span class="ron-punct">((</span><span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;player_spaceship&quot;</span><span class="ron-punct">,</span> <span class="ron-key">enabled</span><span class="ron-punct">:</span> <span class="ron-literal">false</span><span class="ron-punct">)),</span>
+<pre><code class="hljs">set_ship_capability_goto(id = &quot;player_spaceship&quot;, enabled = true)
+// The battery answers a salvo by itself - until this takes it away.
+set_ship_capability_point_defense(id = &quot;player_spaceship&quot;, enabled = false)
 </code></pre>
 <details class="explain">
 <summary>Show explanation</summary>
@@ -1628,7 +1749,7 @@ actions are its runtime mirror.</p>
 <h3 id="setallegiance" tabindex="-1">SetAllegiance</h3>
 <p>Overwrite a scoped ship's side at runtime - the neutral-until-provoked
 primitive: spawn a bystander <code>Neutral</code>, flip it <code>Enemy</code> on a trigger.</p>
-<pre><code class="hljs language-ron"><span class="ron-type">SetAllegiance</span><span class="ron-punct">((</span><span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;magpie&quot;</span><span class="ron-punct">,</span> <span class="ron-key">allegiance</span><span class="ron-punct">:</span> <span class="ron-type">Enemy</span><span class="ron-punct">)),</span>
+<pre><code class="hljs">set_allegiance(id = &quot;magpie&quot;, allegiance = enemy)
 </code></pre>
 <details class="explain">
 <summary>Show explanation</summary>
@@ -1690,12 +1811,12 @@ until something else takes the helm - the hold is the point of both.</p>
 <p>Fly an ordered ship to a mark and report when it gets there. The ship's own
 GOTO maneuver, so it accelerates, coasts and arrives on its authored thrust -
 this is the cinematic approach, not a teleport.</p>
-<pre><code class="hljs language-ron"><span class="ron-type">MoveShipTo</span><span class="ron-punct">((</span>
-    <span class="ron-key">order</span><span class="ron-punct">:</span> <span class="ron-string">&quot;close_the_gap&quot;</span><span class="ron-punct">,</span>
-    <span class="ron-key">ship</span><span class="ron-punct">:</span> <span class="ron-string">&quot;warship&quot;</span><span class="ron-punct">,</span>
-    <span class="ron-key">position</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">-1200.0</span><span class="ron-punct">),</span>
-    <span class="ron-key">arrival_standoff</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-literal">60.0</span><span class="ron-punct">),</span>
-<span class="ron-punct">)),</span>
+<pre><code class="hljs">move_ship_to(
+  order = &quot;close_the_gap&quot;,
+  ship = &quot;warship&quot;,
+  position = (0, 0, -1200),
+  arrival_standoff = 60,
+)
 </code></pre>
 <details class="explain">
 <summary>Show explanation</summary>
@@ -1732,7 +1853,7 @@ this is the cinematic approach, not a teleport.</p>
 <td><code>arrival_standoff</code></td>
 <td><code>Option</code> meters</td>
 <td><code>None</code></td>
-<td>the margin to leave between the ship's own hull and the mark; <code>Some(0.0)</code> parks the hull's face on it</td>
+<td>the margin to leave between the ship's own hull and the mark; <code>0</code> parks the hull's face on it</td>
 </tr>
 </tbody>
 </table>
@@ -1756,12 +1877,12 @@ the approach yourself if something is in it.</p>
 <p>Turn an ordered ship's whole hull onto a point and HOLD it there. Rotation
 only - no autopilot, so no drive ever burns for translation and the ship keeps
 whatever velocity it had.</p>
-<pre><code class="hljs language-ron"><span class="ron-type">ForceAlign</span><span class="ron-punct">((</span>
-    <span class="ron-key">order</span><span class="ron-punct">:</span> <span class="ron-string">&quot;bore_on_target&quot;</span><span class="ron-punct">,</span>
-    <span class="ron-key">ship</span><span class="ron-punct">:</span> <span class="ron-string">&quot;warship&quot;</span><span class="ron-punct">,</span>
-    <span class="ron-key">look_at</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">),</span>
-    <span class="ron-key">tolerance_degrees</span><span class="ron-punct">:</span> <span class="ron-literal">1.5</span><span class="ron-punct">,</span>
-<span class="ron-punct">)),</span>
+<pre><code class="hljs">force_align(
+  order = &quot;bore_on_target&quot;,
+  ship = &quot;warship&quot;,
+  look_at = (0, 0, 0),
+  tolerance_degrees = 1.5,
+)
 </code></pre>
 <details class="explain">
 <summary>Show explanation</summary>
@@ -1817,7 +1938,7 @@ impossible tolerance is refused outright rather than left never completing.</p>
 <p>Brake an ordered ship with the real STOP maneuver - the same
 flip-retrograde-and-burn the player's X key runs, so it costs fuel and time,
 visibly.</p>
-<pre><code class="hljs language-ron"><span class="ron-type">StopShip</span><span class="ron-punct">((</span><span class="ron-key">order</span><span class="ron-punct">:</span> <span class="ron-string">&quot;hold_here&quot;</span><span class="ron-punct">,</span> <span class="ron-key">ship</span><span class="ron-punct">:</span> <span class="ron-string">&quot;warship&quot;</span><span class="ron-punct">)),</span>
+<pre><code class="hljs">stop_ship(order = &quot;hold_here&quot;, ship = &quot;warship&quot;)
 </code></pre>
 <details class="explain">
 <summary>Show explanation</summary>
@@ -1860,15 +1981,11 @@ this order alone.</p>
 <p>Fly ONE loop of an authored waypoint route: the ship visits each mark in
 order, returns to the first one, and reports. This is the sweep-and-come-back
 beat - not a standing assignment.</p>
-<pre><code class="hljs language-ron"><span class="ron-type">PatrolShip</span><span class="ron-punct">((</span>
-    <span class="ron-key">order</span><span class="ron-punct">:</span> <span class="ron-string">&quot;sweep_the_belt&quot;</span><span class="ron-punct">,</span>
-    <span class="ron-key">ship</span><span class="ron-punct">:</span> <span class="ron-string">&quot;picket&quot;</span><span class="ron-punct">,</span>
-    <span class="ron-key">waypoints</span><span class="ron-punct">:</span> <span class="ron-punct">[</span>
-        <span class="ron-punct">(</span><span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">-800.0</span><span class="ron-punct">),</span>
-        <span class="ron-punct">(</span><span class="ron-literal">900.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">-800.0</span><span class="ron-punct">),</span>
-        <span class="ron-punct">(</span><span class="ron-literal">900.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">),</span>
-    <span class="ron-punct">],</span>
-<span class="ron-punct">)),</span>
+<pre><code class="hljs">patrol_ship(
+  order = &quot;sweep_the_belt&quot;,
+  ship = &quot;picket&quot;,
+  waypoints = [(0, 0, -800), (900, 0, -800), (900, 0, 0)],
+)
 </code></pre>
 <details class="explain">
 <summary>Show explanation</summary>
@@ -1916,8 +2033,8 @@ the routine it returns to when nothing is happening.</p>
 <h3 id="orbitship" tabindex="-1">OrbitShip</h3>
 <p>Put a ship in a stable ring around a gravity well and hold it there. The
 ship's own ORBIT maneuver, so it aligns, burns into the band, and stays.</p>
-<pre><code class="hljs language-ron"><span class="ron-type">OrbitShip</span><span class="ron-punct">((</span><span class="ron-key">order</span><span class="ron-punct">:</span> <span class="ron-string">&quot;take_the_ring&quot;</span><span class="ron-punct">,</span> <span class="ron-key">ship</span><span class="ron-punct">:</span> <span class="ron-string">&quot;surveyor&quot;</span><span class="ron-punct">,</span> <span class="ron-key">well</span><span class="ron-punct">:</span> <span class="ron-type">Authored</span><span class="ron-punct">(</span><span class="ron-string">&quot;planetoid&quot;</span><span class="ron-punct">))),</span>
-<span class="ron-type">OrbitShip</span><span class="ron-punct">((</span><span class="ron-key">order</span><span class="ron-punct">:</span> <span class="ron-string">&quot;park&quot;</span><span class="ron-punct">,</span> <span class="ron-key">ship</span><span class="ron-punct">:</span> <span class="ron-string">&quot;surveyor&quot;</span><span class="ron-punct">,</span> <span class="ron-key">well</span><span class="ron-punct">:</span> <span class="ron-type">NearestToShip</span><span class="ron-punct">)),</span>
+<pre><code class="hljs">orbit_ship(order = &quot;take_the_ring&quot;, ship = &quot;surveyor&quot;, well = authored(&quot;planetoid&quot;))
+orbit_ship(order = &quot;park&quot;, ship = &quot;surveyor&quot;, well = nearest_to_ship)
 </code></pre>
 <details class="explain">
 <summary>Show explanation</summary>
@@ -1946,9 +2063,9 @@ ship's own ORBIT maneuver, so it aligns, burns into the band, and stays.</p>
 </tr>
 <tr>
 <td><code>well</code></td>
-<td><code>Authored(id)</code> or <code>NearestToShip</code></td>
+<td><code>authored(id)</code> or <code>nearest_to_ship</code></td>
 <td>required</td>
-<td><code>Authored</code> names one gravity-well object this scenario spawned; a dangling id is a lint Error. <code>NearestToShip</code> takes, among loaded wells with a stable ring, the one whose gravity owns the ship when the order engages, else the one whose surface is nearest, streamed wells included. The ring can still cross a neighbouring world. An order resumed after an interruption picks again and can take another well</td>
+<td><code>authored</code> names one gravity-well object this scenario spawned; a dangling id is a lint Error. <code>nearest_to_ship</code> takes, among loaded wells with a stable ring, the one whose gravity owns the ship when the order engages, else the one whose surface is nearest, streamed wells included. The ring can still cross a neighbouring world. An order resumed after an interruption picks again and can take another well</td>
 </tr>
 </tbody>
 </table>
@@ -1968,7 +2085,7 @@ goes back to the ship. It does not pick the well up again if it reloads.</p>
 <h3 id="clearshiporder" tabindex="-1">ClearShipOrder</h3>
 <p>Release a ship's helm. The counterpart to the five orders above: whatever the
 ship was told, it is no longer being told it.</p>
-<pre><code class="hljs language-ron"><span class="ron-type">ClearShipOrder</span><span class="ron-punct">((</span><span class="ron-key">ship</span><span class="ron-punct">:</span> <span class="ron-string">&quot;warship&quot;</span><span class="ron-punct">)),</span>
+<pre><code class="hljs">clear_ship_order(ship = &quot;warship&quot;)
 </code></pre>
 <details class="explain">
 <summary>Show explanation</summary>
@@ -2006,7 +2123,7 @@ that is under no order does nothing and says nothing.</p>
 frame, with no maneuver flown and no fuel spent.</p>
 <p>NOT a helm order. It installs nothing, reports nothing, cancels nothing, and
 it is the one stop a PLAYER hull accepts.</p>
-<pre><code class="hljs language-ron"><span class="ron-type">ZeroShipMotion</span><span class="ron-punct">((</span><span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;kaveri&quot;</span><span class="ron-punct">)),</span>
+<pre><code class="hljs">zero_ship_motion(id = &quot;kaveri&quot;)
 </code></pre>
 <details class="explain">
 <summary>Show explanation</summary>
@@ -2053,7 +2170,7 @@ trigger pull cutting across that would fight the same weapon seams every
 frame.</p>
 <h3 id="forcerailgunfire" tabindex="-1">ForceRailgunFire</h3>
 <p>Fire one named <a href="../sections/#railgun">railgun</a> section of a scripted ship.</p>
-<pre><code class="hljs language-ron"><span class="ron-type">ForceRailgunFire</span><span class="ron-punct">((</span><span class="ron-key">ship</span><span class="ron-punct">:</span> <span class="ron-string">&quot;warship&quot;</span><span class="ron-punct">,</span> <span class="ron-key">section</span><span class="ron-punct">:</span> <span class="ron-string">&quot;spinal&quot;</span><span class="ron-punct">)),</span>
+<pre><code class="hljs">force_railgun_fire(ship = &quot;warship&quot;, section = &quot;spinal&quot;)
 </code></pre>
 <details class="explain">
 <summary>Show explanation</summary>
@@ -2095,7 +2212,7 @@ second shell with a second action.</p>
 <h3 id="forcetorpedofire" tabindex="-1">ForceTorpedoFire</h3>
 <p>Launch one named <a href="../sections/#torpedo">torpedo bay</a> of a scripted ship at one
 named target.</p>
-<pre><code class="hljs language-ron"><span class="ron-type">ForceTorpedoFire</span><span class="ron-punct">((</span><span class="ron-key">ship</span><span class="ron-punct">:</span> <span class="ron-string">&quot;battery_west&quot;</span><span class="ron-punct">,</span> <span class="ron-key">section</span><span class="ron-punct">:</span> <span class="ron-string">&quot;bay&quot;</span><span class="ron-punct">,</span> <span class="ron-key">target</span><span class="ron-punct">:</span> <span class="ron-string">&quot;patrol_ship&quot;</span><span class="ron-punct">)),</span>
+<pre><code class="hljs">force_torpedo_fire(ship = &quot;battery_west&quot;, section = &quot;bay&quot;, target = &quot;patrol_ship&quot;)
 </code></pre>
 <details class="explain">
 <summary>Show explanation</summary>
@@ -2142,8 +2259,8 @@ is mid-respawn. The order is one shot, like the railgun's.</p>
 <h3 id="setinfiniteammo" tabindex="-1">SetInfiniteAmmo</h3>
 <p>Suspend (or restore) the finite magazine on every weapon of a scoped ship, so
 a training range or a set-piece is not decided by a reload.</p>
-<pre><code class="hljs language-ron"><span class="ron-type">SetInfiniteAmmo</span><span class="ron-punct">((</span><span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;player_spaceship&quot;</span><span class="ron-punct">,</span> <span class="ron-key">enabled</span><span class="ron-punct">:</span> <span class="ron-literal">true</span><span class="ron-punct">)),</span>
-<span class="ron-type">SetInfiniteAmmo</span><span class="ron-punct">((</span><span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;player_spaceship&quot;</span><span class="ron-punct">,</span> <span class="ron-key">enabled</span><span class="ron-punct">:</span> <span class="ron-literal">false</span><span class="ron-punct">)),</span>
+<pre><code class="hljs">set_infinite_ammo(id = &quot;player_spaceship&quot;, enabled = true)
+set_infinite_ammo(id = &quot;player_spaceship&quot;, enabled = false)
 </code></pre>
 <details class="explain">
 <summary>Show explanation</summary>
@@ -2189,8 +2306,8 @@ it, in either direction.</p>
 </details>
 <h3 id="refillammo" tabindex="-1">RefillAmmo</h3>
 <p>Top a scoped ship's finite magazines back up without changing how they work.</p>
-<pre><code class="hljs language-ron"><span class="ron-type">RefillAmmo</span><span class="ron-punct">((</span><span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;player_spaceship&quot;</span><span class="ron-punct">)),</span>                          <span class="ron-comment">// every weapon</span>
-<span class="ron-type">RefillAmmo</span><span class="ron-punct">((</span><span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;player_spaceship&quot;</span><span class="ron-punct">,</span> <span class="ron-key">section</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-string">&quot;turret_dorsal&quot;</span><span class="ron-punct">))),</span> <span class="ron-comment">// just one</span>
+<pre><code class="hljs">refill_ammo(id = &quot;player_spaceship&quot;)                            // every weapon
+refill_ammo(id = &quot;player_spaceship&quot;, section = &quot;turret_dorsal&quot;)  // just one
 </code></pre>
 <details class="explain">
 <summary>Show explanation</summary>
@@ -2215,7 +2332,7 @@ it, in either direction.</p>
 <td><code>section</code></td>
 <td><code>Option</code> string</td>
 <td><code>None</code></td>
-<td>one section's authored id, written <code>Some(&quot;...&quot;)</code>; omitted refills every weapon on the ship</td>
+<td>one section's authored id, written <code>&quot;...&quot;</code>; omitted refills every weapon on the ship</td>
 </tr>
 </tbody>
 </table>
@@ -2243,8 +2360,8 @@ runtime mirrors.</p>
 <h3 id="setaileash" tabindex="-1">SetAILeash</h3>
 <p>Tether an AI ship's combat to a centre and a radius, or release it. Past the
 radius the ship breaks off and comes home.</p>
-<pre><code class="hljs language-ron"><span class="ron-type">SetAILeash</span><span class="ron-punct">((</span><span class="ron-key">ship</span><span class="ron-punct">:</span> <span class="ron-string">&quot;picket&quot;</span><span class="ron-punct">,</span> <span class="ron-key">leash</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">((</span><span class="ron-key">center</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">-800.0</span><span class="ron-punct">),</span> <span class="ron-key">radius</span><span class="ron-punct">:</span> <span class="ron-literal">2000.0</span><span class="ron-punct">)))),</span>
-<span class="ron-type">SetAILeash</span><span class="ron-punct">((</span><span class="ron-key">ship</span><span class="ron-punct">:</span> <span class="ron-string">&quot;picket&quot;</span><span class="ron-punct">)),</span>   <span class="ron-comment">// let it chase freely</span>
+<pre><code class="hljs">set_ai_leash(ship = &quot;picket&quot;, leash = { center = (0, 0, -800), radius = 2000 })
+set_ai_leash(ship = &quot;picket&quot;)  // let it chase freely
 </code></pre>
 <details class="explain">
 <summary>Show explanation</summary>
@@ -2269,7 +2386,7 @@ radius the ship breaks off and comes home.</p>
 <td><code>leash</code></td>
 <td><code>Option</code> leash</td>
 <td><code>None</code></td>
-<td><code>Some((center: ..., radius: ...))</code> installs or updates the tether; omitted RELEASES it</td>
+<td><code>{ center = ..., radius = ... }</code> installs or updates the tether; omitted RELEASES it</td>
 </tr>
 <tr>
 <td><code>leash.center</code></td>
@@ -2293,8 +2410,8 @@ not the ship - moving the ship does not move the tether.</p>
 <h3 id="setaiengagerange" tabindex="-1">SetAIEngageRange</h3>
 <p>Change how far an AI ship looks for hostiles, or restore the engine's 4 km
 default.</p>
-<pre><code class="hljs language-ron"><span class="ron-type">SetAIEngageRange</span><span class="ron-punct">((</span><span class="ron-key">ship</span><span class="ron-punct">:</span> <span class="ron-string">&quot;watchtower&quot;</span><span class="ron-punct">,</span> <span class="ron-key">range</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-literal">16000.0</span><span class="ron-punct">))),</span>
-<span class="ron-type">SetAIEngageRange</span><span class="ron-punct">((</span><span class="ron-key">ship</span><span class="ron-punct">:</span> <span class="ron-string">&quot;watchtower&quot;</span><span class="ron-punct">)),</span>   <span class="ron-comment">// back to the default</span>
+<pre><code class="hljs">set_ai_engage_range(ship = &quot;watchtower&quot;, range = 16000)
+set_ai_engage_range(ship = &quot;watchtower&quot;)  // back to the default
 </code></pre>
 <details class="explain">
 <summary>Show explanation</summary>
@@ -2319,7 +2436,7 @@ default.</p>
 <td><code>range</code></td>
 <td><code>Option</code> meters</td>
 <td><code>None</code></td>
-<td><code>Some(16000.0)</code> installs or updates the range; omitted RESTORES the default; must be positive</td>
+<td><code>16000</code> installs or updates the range; omitted RESTORES the default; must be positive</td>
 </tr>
 </tbody>
 </table>
@@ -2331,8 +2448,8 @@ Narrowing it mid-fight does NOT drop a target it has already acquired.</p>
 <h3 id="setaipointdefenserange" tabindex="-1">SetAIPointDefenseRange</h3>
 <p>Change how close an inbound torpedo gets before an AI ship's guns answer it,
 or restore the engine's 1.5 km default.</p>
-<pre><code class="hljs language-ron"><span class="ron-type">SetAIPointDefenseRange</span><span class="ron-punct">((</span><span class="ron-key">ship</span><span class="ron-punct">:</span> <span class="ron-string">&quot;escort&quot;</span><span class="ron-punct">,</span> <span class="ron-key">range</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-literal">600.0</span><span class="ron-punct">))),</span>
-<span class="ron-type">SetAIPointDefenseRange</span><span class="ron-punct">((</span><span class="ron-key">ship</span><span class="ron-punct">:</span> <span class="ron-string">&quot;escort&quot;</span><span class="ron-punct">)),</span>   <span class="ron-comment">// back to the default</span>
+<pre><code class="hljs">set_ai_point_defense_range(ship = &quot;escort&quot;, range = 600)
+set_ai_point_defense_range(ship = &quot;escort&quot;)  // back to the default
 </code></pre>
 <details class="explain">
 <summary>Show explanation</summary>
@@ -2357,7 +2474,7 @@ or restore the engine's 1.5 km default.</p>
 <td><code>range</code></td>
 <td><code>Option</code> meters</td>
 <td><code>None</code></td>
-<td><code>Some(600.0)</code> installs or updates the range; omitted RESTORES the default; must be positive</td>
+<td><code>600</code> installs or updates the range; omitted RESTORES the default; must be positive</td>
 </tr>
 </tbody>
 </table>
@@ -2366,49 +2483,11 @@ or restore the engine's 1.5 km default.</p>
 turret's own ~1.8 km reach it only wastes the opening shots, so authoring
 wider than the guns can shoot buys nothing.</p>
 </details>
-<h3 id="settradeprofile" tabindex="-1">SetTradeProfile</h3>
-<p>Give a generated AI trader the <a href="../trade-profiles/">trade profile</a> it runs on
-its station visits, or take it away.</p>
-<pre><code class="hljs language-ron"><span class="ron-type">SetTradeProfile</span><span class="ron-punct">((</span><span class="ron-key">ship</span><span class="ron-punct">:</span> <span class="ron-string">&quot;sector_1_0_0_cluster_1_0_0_hull_2&quot;</span><span class="ron-punct">,</span> <span class="ron-key">profile</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-string">&quot;base/ore_hauler&quot;</span><span class="ron-punct">))),</span>
-<span class="ron-type">SetTradeProfile</span><span class="ron-punct">((</span><span class="ron-key">ship</span><span class="ron-punct">:</span> <span class="ron-string">&quot;sector_1_0_0_cluster_1_0_0_hull_2&quot;</span><span class="ron-punct">)),</span>   <span class="ron-comment">// no further visits</span>
-</code></pre>
-<details class="explain">
-<summary>Show explanation</summary>
-<div class="table-scroll">
-<table>
-<thead>
-<tr>
-<th>field</th>
-<th>type</th>
-<th>default</th>
-<th>meaning</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>ship</code></td>
-<td>string</td>
-<td>required</td>
-<td>scoped AI ship root with a trade market: a generated trader, never a station</td>
-</tr>
-<tr>
-<td><code>profile</code></td>
-<td><code>Option</code> profile id</td>
-<td><code>None</code></td>
-<td><code>Some(&quot;id&quot;)</code> sets the profile its next visit runs; omitted takes it away</td>
-</tr>
-</tbody>
-</table>
-</div>
-<p>A visit already under way keeps the profile it started with. An unknown
-profile id or a ship that is not AI-driven fails lint. At run time a station,
-a ship without a trade market or an unknown profile is refused with an error
-in the log, and nothing changes.</p>
-</details>
 <h3 id="grantcredits" tabindex="-1">GrantCredits</h3>
 <p>Grant credits to one ship or station, or charge it.</p>
-<pre><code class="hljs language-ron"><span class="ron-type">GrantCredits</span><span class="ron-punct">((</span><span class="ron-key">ship</span><span class="ron-punct">:</span> <span class="ron-string">&quot;player&quot;</span><span class="ron-punct">,</span> <span class="ron-key">amount</span><span class="ron-punct">:</span> <span class="ron-literal">500</span><span class="ron-punct">)),</span>    <span class="ron-comment">// grant 500 cr</span>
-<span class="ron-type">GrantCredits</span><span class="ron-punct">((</span><span class="ron-key">ship</span><span class="ron-punct">:</span> <span class="ron-string">&quot;player&quot;</span><span class="ron-punct">,</span> <span class="ron-key">amount</span><span class="ron-punct">:</span> <span class="ron-literal">-200</span><span class="ron-punct">)),</span>   <span class="ron-comment">// charge 200 cr</span>
+<pre><code class="hljs">grant_credits(ship = &quot;player&quot;, amount = 500)    // grant 500 cr
+grant_credits(ship = &quot;player&quot;, amount = -200)   // charge 200 cr
+grant_credits(ship = &quot;$other_id&quot;, amount = 50)  // under on OnJobHandedIn: the hull that handed the job in
 </code></pre>
 <details class="explain">
 <summary>Show explanation</summary>
@@ -2427,7 +2506,7 @@ in the log, and nothing changes.</p>
 <td><code>ship</code></td>
 <td>string</td>
 <td>required</td>
-<td>scoped ship or station; the id a <code>SpawnStartRole</code> gives the player's ship works</td>
+<td>scoped ship or station; the id a <code>SpawnStartRole</code> gives the player's ship works - or <code>$other_id</code> in an <a href="../events/#onjobhandedin"><code>OnJobHandedIn</code></a> handler, the hull that handed the job in</td>
 </tr>
 <tr>
 <td><code>amount</code></td>
@@ -2460,19 +2539,24 @@ An action that cannot run moves no credits, logs an error and raises
 </tr>
 <tr>
 <td><code>unknown_ship</code></td>
-<td>no live ship or station carries the id</td>
+<td>no live ship or station carries the id, or the hull that handed the job in is gone</td>
 </tr>
 </tbody>
 </table>
 </div>
+<p><code>$other_id</code> pays the hull itself, not whatever carries its id when the
+grant runs: a Switch that leaves the hull, parks it and takes its id first
+does not move the grant, and a hull that is gone by then is refused, never
+looked up by id.</p>
 <p>A write that goes through raises
-<a href="../events/#hold-events"><code>OnCreditsChanged</code></a> with <code>cause: Scenario</code>. An
-<code>amount</code> of 0, and an id the scenario gives to a body that is neither a ship
-nor a station, fail lint.</p>
+<a href="../events/#hold-events"><code>OnCreditsChanged</code></a> with <code>cause: Scenario</code>; for a
+parked hull, which has no id, its <code>id</code> is empty. An <code>amount</code> of 0, an id the
+scenario gives to a body that is neither a ship nor a station, and any other
+binding fail lint.</p>
 </details>
 <h3 id="giveitems" tabindex="-1">GiveItems</h3>
-<p>Put items into the hold of one ship or station.</p>
-<pre><code class="hljs language-ron"><span class="ron-type">GiveItems</span><span class="ron-punct">((</span><span class="ron-key">ship</span><span class="ron-punct">:</span> <span class="ron-string">&quot;player&quot;</span><span class="ron-punct">,</span> <span class="ron-key">item</span><span class="ron-punct">:</span> <span class="ron-string">&quot;IronOre&quot;</span><span class="ron-punct">,</span> <span class="ron-key">count</span><span class="ron-punct">:</span> <span class="ron-literal">4</span><span class="ron-punct">)),</span>
+<p>Put items into the cargo of one ship or station.</p>
+<pre><code class="hljs">give_items(ship = &quot;player&quot;, item = &quot;base/IronOre&quot;, count = 4)
 </code></pre>
 <details class="explain">
 <summary>Show explanation</summary>
@@ -2521,7 +2605,7 @@ error and raises <a href="../events/#onactionrefused"><code>OnActionRefused</cod
 <tbody>
 <tr>
 <td><code>hold_full</code></td>
-<td>the stack weighs more than the free room in the hold</td>
+<td>the stack weighs more than the free room in the cargo</td>
 </tr>
 <tr>
 <td><code>unknown_ship</code></td>
@@ -2538,9 +2622,9 @@ of 0, an item no loaded mod defines, and an id the scenario gives to a body
 that is neither a ship nor a station fail lint, then load.</p>
 </details>
 <h3 id="takeitems" tabindex="-1">TakeItems</h3>
-<p>Take items out of the hold of one ship or station. The items are gone;
+<p>Take items out of the cargo of one ship or station. The items are gone;
 nothing drops into the world.</p>
-<pre><code class="hljs language-ron"><span class="ron-type">TakeItems</span><span class="ron-punct">((</span><span class="ron-key">ship</span><span class="ron-punct">:</span> <span class="ron-string">&quot;player&quot;</span><span class="ron-punct">,</span> <span class="ron-key">item</span><span class="ron-punct">:</span> <span class="ron-string">&quot;IronOre&quot;</span><span class="ron-punct">,</span> <span class="ron-key">count</span><span class="ron-punct">:</span> <span class="ron-literal">4</span><span class="ron-punct">)),</span>
+<pre><code class="hljs">take_items(ship = &quot;player&quot;, item = &quot;base/IronOre&quot;, count = 4)
 </code></pre>
 <details class="explain">
 <summary>Show explanation</summary>
@@ -2590,7 +2674,7 @@ action that cannot run takes nothing, logs an error and raises
 <tbody>
 <tr>
 <td><code>short_items</code></td>
-<td>the hold carries fewer of the item than <code>count</code></td>
+<td>cargo has fewer of the item than <code>count</code></td>
 </tr>
 <tr>
 <td><code>unknown_ship</code></td>
@@ -2604,11 +2688,15 @@ authoring faults fail lint, then load.</p>
 </details>
 <h3 id="postjob" tabindex="-1">PostJob</h3>
 <p>Post one procurement on the job board of a station of a generated world.</p>
-<pre><code class="hljs language-ron"><span class="ron-punct">(</span>
-    <span class="ron-key">name</span><span class="ron-punct">:</span> <span class="ron-type">OnDocked</span><span class="ron-punct">,</span>
-    <span class="ron-key">once</span><span class="ron-punct">:</span> <span class="ron-literal">true</span><span class="ron-punct">,</span>
-    <span class="ron-key">actions</span><span class="ron-punct">:</span> <span class="ron-punct">[</span><span class="ron-type">PostJob</span><span class="ron-punct">((</span><span class="ron-key">station</span><span class="ron-punct">:</span> <span class="ron-string">&quot;$id&quot;</span><span class="ron-punct">,</span> <span class="ron-key">key</span><span class="ron-punct">:</span> <span class="ron-string">&quot;ore_run&quot;</span><span class="ron-punct">,</span> <span class="ron-key">item</span><span class="ron-punct">:</span> <span class="ron-string">&quot;IronOre&quot;</span><span class="ron-punct">,</span> <span class="ron-key">count</span><span class="ron-punct">:</span> <span class="ron-literal">4</span><span class="ron-punct">,</span> <span class="ron-key">reward_cr</span><span class="ron-punct">:</span> <span class="ron-literal">250</span><span class="ron-punct">))],</span>
-<span class="ron-punct">),</span>
+<pre><code class="hljs">on OnDocked once ore_run_posted {
+  post_job(
+    station = &quot;$id&quot;,
+    key = &quot;ore_run&quot;,
+    item = &quot;base/IronOre&quot;,
+    count = 4,
+    reward_cr = 250,
+  )
+}
 </code></pre>
 <details class="explain">
 <summary>Show explanation</summary>
@@ -2651,7 +2739,7 @@ authoring faults fail lint, then load.</p>
 <td><code>reward_cr</code></td>
 <td>whole number</td>
 <td>required</td>
-<td>credits the station pays on the hand-in, 1 or more</td>
+<td>credits the player gets on the hand-in, 1 or more</td>
 </tr>
 </tbody>
 </table>
@@ -2662,23 +2750,17 @@ Under <a href="../events/#docking-lifecycle"><code>OnDocked</code></a> <code>$id
 player docked with.</p>
 <p>The job shows on the station's board in the Jobs pane beside the jobs the
 board drew. The player brings the items and hands the job in at the same
-station. The station pays the reward out of its own credits, and a station
-that cannot pay refuses the hand-in. The job has no time limit: it stays on
+station. The player gets the whole reward; the station's credits do not
+change and never refuse the hand-in. The job has no time limit: it stays on
 the board until the player hands it in or drops it. A world save keeps it.</p>
 <p>A <code>key</code> is a lowercase letter, then lowercase letters, digits and <code>_</code>. The
 job's id is <code>&lt;station id&gt;#&lt;key&gt;</code>. The four
 <a href="../events/#job-events">job events</a> report the job like any other, with
 <code>event.post_key</code> equal to the key, so one filter finds it:</p>
-<pre><code class="hljs language-ron"><span class="ron-punct">(</span>
-    <span class="ron-key">name</span><span class="ron-punct">:</span> <span class="ron-type">OnJobHandedIn</span><span class="ron-punct">,</span>
-    <span class="ron-key">filters</span><span class="ron-punct">:</span> <span class="ron-punct">[</span>
-        <span class="ron-type">Expression</span><span class="ron-punct">((</span><span class="ron-type">Equal</span><span class="ron-punct">(</span>
-            <span class="ron-type">Term</span><span class="ron-punct">(</span><span class="ron-type">Factor</span><span class="ron-punct">(</span><span class="ron-type">Event</span><span class="ron-punct">(</span><span class="ron-string">&quot;post_key&quot;</span><span class="ron-punct">))),</span>
-            <span class="ron-type">Term</span><span class="ron-punct">(</span><span class="ron-type">Factor</span><span class="ron-punct">(</span><span class="ron-type">Literal</span><span class="ron-punct">(</span><span class="ron-type">String</span><span class="ron-punct">(</span><span class="ron-string">&quot;ore_run&quot;</span><span class="ron-punct">)))),</span>
-        <span class="ron-punct">))),</span>
-    <span class="ron-punct">],</span>
-    <span class="ron-key">actions</span><span class="ron-punct">:</span> <span class="ron-punct">[</span><span class="ron-type">NarrativeCue</span><span class="ron-punct">((</span><span class="ron-key">speaker</span><span class="ron-punct">:</span> <span class="ron-string">&quot;Dockmaster&quot;</span><span class="ron-punct">,</span> <span class="ron-key">text</span><span class="ron-punct">:</span> <span class="ron-string">&quot;That ore keeps us running.&quot;</span><span class="ron-punct">))],</span>
-<span class="ron-punct">),</span>
+<pre><code class="hljs">on OnJobHandedIn {
+  filter expression(equal(term(factor(event(&quot;post_key&quot;))), term(factor(literal(string(&quot;ore_run&quot;))))))
+  narrative_cue(speaker = &quot;Dockmaster&quot;, text = &quot;That ore keeps us running.&quot;)
+}
 </code></pre>
 <p>A station uses a key once in a run. An action that cannot run posts nothing,
 logs an error and raises <a href="../events/#onactionrefused"><code>OnActionRefused</code></a>:</p>
@@ -2712,13 +2794,12 @@ event's payload does not carry, a <code>PostJob</code> inside a
 payload), a bad <code>key</code>, a <code>count</code> or a <code>reward_cr</code> of 0, an item no loaded
 mod defines, and a <code>PostJob</code> in a scenario with no generated <code>world</code>.</p>
 </details>
-<h3 id="setstance" tabindex="-1">SetStance</h3>
-<p>Set the stance one civilization of a generated world holds toward the
+<h3 id="setrelation" tabindex="-1">SetRelation</h3>
+<p>Set the relation one civilization of a generated world holds with the
 player: <code>Ally</code>, <code>Neutral</code> or <code>Enemy</code>.</p>
-<pre><code class="hljs language-ron"><span class="ron-punct">(</span>
-    <span class="ron-key">name</span><span class="ron-punct">:</span> <span class="ron-type">OnDocked</span><span class="ron-punct">,</span>
-    <span class="ron-key">actions</span><span class="ron-punct">:</span> <span class="ron-punct">[</span><span class="ron-type">SetStance</span><span class="ron-punct">((</span><span class="ron-key">body</span><span class="ron-punct">:</span> <span class="ron-string">&quot;$id&quot;</span><span class="ron-punct">,</span> <span class="ron-key">stance</span><span class="ron-punct">:</span> <span class="ron-type">Enemy</span><span class="ron-punct">))],</span>
-<span class="ron-punct">),</span>
+<pre><code class="hljs">on OnDocked {
+  set_relation(body = &quot;$id&quot;, relation = enemy)
+}
 </code></pre>
 <details class="explain">
 <summary>Show explanation</summary>
@@ -2740,10 +2821,10 @@ player: <code>Ally</code>, <code>Neutral</code> or <code>Enemy</code>.</p>
 <td><code>$id</code> or <code>$other_id</code>: a body of the civilization, read from the event</td>
 </tr>
 <tr>
-<td><code>stance</code></td>
+<td><code>relation</code></td>
 <td><code>Ally</code> / <code>Neutral</code> / <code>Enemy</code></td>
 <td>required</td>
-<td>the stance the civilization takes</td>
+<td>the relation the civilization takes</td>
 </tr>
 </tbody>
 </table>
@@ -2754,17 +2835,17 @@ or an intact generated ship. <code>$id</code> is the subject of the event and
 <code>$other_id</code> its other party. Under
 <a href="../events/#docking-lifecycle"><code>OnDocked</code></a> <code>$id</code> is the station the player
 docked with.</p>
-<p>The civilization takes the stance at once. Its pending offences, merits and
+<p>The civilization takes the relation at once. Its pending offences, merits and
 provocation clear. Its ships and stations change side on the same frame, and
-<a href="../events/#onstancechanged"><code>OnStanceChanged</code></a> fires with <code>from</code> and <code>to</code>.
-No neighbour follows. A civilization already on the stance is left as it is
+<a href="../events/#onrelationchanged"><code>OnRelationChanged</code></a> fires with <code>from</code> and <code>to</code>.
+No neighbour follows. A civilization already on the relation is left as it is
 and fires nothing.</p>
 <p>An <code>Enemy</code> the action makes is like one the player earned: it returns to
-<code>Neutral</code> after two hours of play with no new offence, and a paid fine
-settles it. To hold it, set it again from an <code>OnStanceChanged</code> handler. A
-civilization set back to the stance its world drew keeps that stance with no
+<code>Neutral</code> after two hours of play with no new offence, and a bought
+Ceasefire ends it. To hold it, set it again from an <code>OnRelationChanged</code> handler. A
+civilization set back to the relation its world drew keeps that relation with no
 clock.</p>
-<p>An action that cannot run moves no stance, logs an error and raises
+<p>An action that cannot run moves no relation, logs an error and raises
 <a href="../events/#onactionrefused"><code>OnActionRefused</code></a>:</p>
 <div class="table-scroll">
 <table>
@@ -2787,17 +2868,14 @@ clock.</p>
 </table>
 </div>
 <p>Lint, then load, refuses a <code>body</code> that is not a binding, a binding the
-event's payload does not carry, a <code>SetStance</code> inside a
+event's payload does not carry, a <code>SetRelation</code> inside a
 <a href="#sequence"><code>Sequence</code></a> or <a href="#cinematic"><code>Cinematic</code></a> step (a step has no
-payload), and a <code>SetStance</code> in a scenario with no generated <code>world</code>.</p>
+payload), and a <code>SetRelation</code> in a scenario with no generated <code>world</code>.</p>
 </details>
 <h2 id="variables-timers-debugging" tabindex="-1">Variables, timers &amp; debugging</h2>
 <h3 id="timerstart" tabindex="-1">TimerStart</h3>
 <p>Start a keyed scenario timer. Starting an existing key restarts its deadline.</p>
-<pre><code class="hljs language-ron"><span class="ron-type">TimerStart</span><span class="ron-punct">((</span>
-    <span class="ron-key">key</span><span class="ron-punct">:</span> <span class="ron-string">&quot;orbit_hold&quot;</span><span class="ron-punct">,</span>
-    <span class="ron-key">seconds</span><span class="ron-punct">:</span> <span class="ron-type">Term</span><span class="ron-punct">(</span><span class="ron-type">Factor</span><span class="ron-punct">(</span><span class="ron-type">Literal</span><span class="ron-punct">(</span><span class="ron-type">Number</span><span class="ron-punct">(</span><span class="ron-literal">8.0</span><span class="ron-punct">)))),</span>
-<span class="ron-punct">)),</span>
+<pre><code class="hljs">timer_start(key = &quot;orbit_hold&quot;, seconds = term(factor(literal(number(8)))))
 </code></pre>
 <details class="explain">
 <summary>Show explanation</summary>
@@ -2838,17 +2916,17 @@ waits for later is a <a href="#sequence"><code>Sequence</code></a> instead.</p>
 </details>
 <h3 id="timercancel" tabindex="-1">TimerCancel</h3>
 <p>Cancel a running timer. A missing key is a no-op.</p>
-<pre><code class="hljs language-ron"><span class="ron-type">TimerCancel</span><span class="ron-punct">((</span><span class="ron-key">key</span><span class="ron-punct">:</span> <span class="ron-string">&quot;orbit_hold&quot;</span><span class="ron-punct">)),</span>
+<pre><code class="hljs">timer_cancel(key = &quot;orbit_hold&quot;)
 </code></pre>
 <h3 id="variableset" tabindex="-1">VariableSet</h3>
 <p>Evaluate an expression against the CURRENT variables and store the result -
 the write half of the whole
 <a href="../expressions/">variable vocabulary</a>. Re-evaluated per event, so
 <code>n = n + 1</code> accumulates.</p>
-<pre><code class="hljs language-ron"><span class="ron-type">VariableSet</span><span class="ron-punct">((</span>
-    <span class="ron-key">key</span><span class="ron-punct">:</span> <span class="ron-string">&quot;asteroids_destroyed&quot;</span><span class="ron-punct">,</span>
-    <span class="ron-key">expression</span><span class="ron-punct">:</span> <span class="ron-type">Add</span><span class="ron-punct">(</span><span class="ron-type">Factor</span><span class="ron-punct">(</span><span class="ron-type">Name</span><span class="ron-punct">(</span><span class="ron-string">&quot;asteroids_destroyed&quot;</span><span class="ron-punct">)),</span> <span class="ron-type">Term</span><span class="ron-punct">(</span><span class="ron-type">Factor</span><span class="ron-punct">(</span><span class="ron-type">Literal</span><span class="ron-punct">(</span><span class="ron-type">Number</span><span class="ron-punct">(</span><span class="ron-literal">1.0</span><span class="ron-punct">))))),</span>
-<span class="ron-punct">)),</span>
+<pre><code class="hljs">variable_set(
+  key = &quot;asteroids_destroyed&quot;,
+  expression = add(factor(name(&quot;asteroids_destroyed&quot;)), term(factor(literal(number(1))))),
+)
 </code></pre>
 <details class="explain">
 <summary>Show explanation</summary>
@@ -2886,7 +2964,7 @@ filter holds its condition. See
 <h3 id="debugmessage" tabindex="-1">DebugMessage</h3>
 <p>Log a line (debug builds; run with <code>--features dev</code> while iterating). No
 game effect - sprinkle these to watch handlers fire.</p>
-<pre><code class="hljs language-ron"><span class="ron-type">DebugMessage</span><span class="ron-punct">((</span><span class="ron-key">message</span><span class="ron-punct">:</span> <span class="ron-string">&quot;gate 3 armed&quot;</span><span class="ron-punct">)),</span>
+<pre><code class="hljs">debug_message(message = &quot;gate 3 armed&quot;)
 </code></pre>
 <details class="explain">
 <summary>Show explanation</summary>
@@ -2915,9 +2993,13 @@ game effect - sprinkle these to watch handlers fire.</p>
 <h3 id="setcamera" tabindex="-1">SetCamera</h3>
 <p>Pin the scenario camera at a pose (drops free-fly control; the pose is
 re-enforced every frame).</p>
-<pre><code class="hljs language-ron"><span class="ron-type">SetCamera</span><span class="ron-punct">((</span><span class="ron-key">position</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">300.0</span><span class="ron-punct">,</span> <span class="ron-literal">800.0</span><span class="ron-punct">),</span> <span class="ron-key">look_at</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">))),</span>
-<span class="ron-comment">// The same pose as a MOVE rather than a cut.</span>
-<span class="ron-type">SetCamera</span><span class="ron-punct">((</span><span class="ron-key">position</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">300.0</span><span class="ron-punct">,</span> <span class="ron-literal">800.0</span><span class="ron-punct">),</span> <span class="ron-key">look_at</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">),</span> <span class="ron-key">blend</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">((</span><span class="ron-key">seconds</span><span class="ron-punct">:</span> <span class="ron-literal">4.0</span><span class="ron-punct">)))),</span>
+<pre><code class="hljs">set_camera(position = (0, 300, 800), look_at = (0, 0, 0))
+// The same pose as a MOVE rather than a cut.
+set_camera(
+  position = (0, 300, 800),
+  look_at = (0, 0, 0),
+  blend = { seconds = 4, easing = smooth },
+)
 </code></pre>
 <details class="explain">
 <summary>Show explanation</summary>
@@ -2948,7 +3030,7 @@ re-enforced every frame).</p>
 <td><code>blend</code></td>
 <td><code>Option</code> blend</td>
 <td><code>None</code></td>
-<td>omitted is a CUT; <code>Some((seconds: 4.0))</code> moves the camera there over four seconds</td>
+<td>omitted is a CUT; <code>{ seconds = 4 }</code> moves the camera there over four seconds</td>
 </tr>
 </tbody>
 </table>
@@ -2957,7 +3039,7 @@ re-enforced every frame).</p>
 keeps tracking its subject all the way in. <code>seconds</code> is how long the move takes;
 <code>easing</code> is how those seconds are spent - omitted is <code>Smooth</code>, and <code>Linear</code> is
 the special case that wants to look like a rig on a rail
-(<code>Some((seconds: 4.0, easing: Linear))</code>). A pose authored as a cut also REMOVES
+(<code>{ seconds = 4, easing = linear }</code>). A pose authored as a cut also REMOVES
 any blend still running, or the cut would be swallowed by the move it was meant
 to interrupt.</p>
 <p>Part of the screenshot/photo surface; no scenario camera present is a warn
@@ -2967,10 +3049,20 @@ no-op.</p>
 <p>Ride the camera on a scenario object at a fixed offset, facing what you name.
 The shot follows the object every frame, so a cinematic can hold the player's
 own ship in frame while they are still flying it.</p>
-<pre><code class="hljs language-ron"><span class="ron-comment">// Over the player's shoulder, watching the carrier come apart.</span>
-<span class="ron-type">SetCameraAnchor</span><span class="ron-punct">((</span><span class="ron-key">anchor</span><span class="ron-punct">:</span> <span class="ron-string">&quot;cutter&quot;</span><span class="ron-punct">,</span> <span class="ron-key">offset</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">140.0</span><span class="ron-punct">,</span> <span class="ron-literal">55.0</span><span class="ron-punct">,</span> <span class="ron-literal">-195.0</span><span class="ron-punct">),</span> <span class="ron-key">frame</span><span class="ron-punct">:</span> <span class="ron-type">World</span><span class="ron-punct">,</span> <span class="ron-key">look_at</span><span class="ron-punct">:</span> <span class="ron-type">Point</span><span class="ron-punct">((</span><span class="ron-literal">-1000.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">2500.0</span><span class="ron-punct">)))),</span>
-<span class="ron-comment">// Riding the hull, watching whatever is coming.</span>
-<span class="ron-type">SetCameraAnchor</span><span class="ron-punct">((</span><span class="ron-key">anchor</span><span class="ron-punct">:</span> <span class="ron-string">&quot;cutter&quot;</span><span class="ron-punct">,</span> <span class="ron-key">offset</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">-165.0</span><span class="ron-punct">,</span> <span class="ron-literal">30.0</span><span class="ron-punct">,</span> <span class="ron-literal">70.0</span><span class="ron-punct">),</span> <span class="ron-key">look_at</span><span class="ron-punct">:</span> <span class="ron-type">Object</span><span class="ron-punct">(</span><span class="ron-string">&quot;warship&quot;</span><span class="ron-punct">))),</span>
+<pre><code class="hljs">// Over the player's shoulder, watching the carrier come apart.
+set_camera_anchor(
+  anchor = &quot;cutter&quot;,
+  offset = (140, 55, -195),
+  frame = world,
+  look_at = point((-1000, 0, 2500)),
+)
+// Riding the hull, watching whatever is coming.
+set_camera_anchor(
+  anchor = &quot;cutter&quot;,
+  offset = (-165, 30, 70),
+  frame = local,
+  look_at = object(&quot;warship&quot;),
+)
 </code></pre>
 <details class="explain">
 <summary>Show explanation</summary>
@@ -3005,8 +3097,8 @@ own ship in frame while they are still flying it.</p>
 </tr>
 <tr>
 <td><code>look_at</code></td>
-<td><code>Anchor</code> | <code>Point((x,y,z))</code> | <code>Object(&quot;id&quot;)</code></td>
-<td><code>Anchor</code></td>
+<td><code>anchor</code> | <code>point(x,y,z)</code> | <code>object(&quot;id&quot;)</code></td>
+<td><code>anchor</code></td>
 <td>what the shot faces</td>
 </tr>
 <tr>
@@ -3037,7 +3129,7 @@ nothing warns and leaves the camera alone.</p>
 <h3 id="releasecamera" tabindex="-1">ReleaseCamera</h3>
 <p>Drop every scripted camera override and hand the view back to the player's
 normal chase rig.</p>
-<pre><code class="hljs language-ron"><span class="ron-type">ReleaseCamera</span><span class="ron-punct">(()),</span>
+<pre><code class="hljs">release_camera(())
 </code></pre>
 <details class="explain">
 <summary>Show explanation</summary>
@@ -3051,7 +3143,7 @@ resume player control.</p>
 <h3 id="suspendplayercontrol" tabindex="-1">SuspendPlayerControl</h3>
 <p>Block human flight, look, targeting, combat-stance, and weapon input while the
 simulation and scripted scene continue.</p>
-<pre><code class="hljs language-ron"><span class="ron-type">SuspendPlayerControl</span><span class="ron-punct">(()),</span>
+<pre><code class="hljs">suspend_player_control(())
 </code></pre>
 <details class="explain">
 <summary>Show explanation</summary>
@@ -3066,7 +3158,7 @@ but authored content should still pair each interval with
 </details>
 <h3 id="resumeplayercontrol" tabindex="-1">ResumePlayerControl</h3>
 <p>Restore human gameplay input after an explicit suspension.</p>
-<pre><code class="hljs language-ron"><span class="ron-type">ResumePlayerControl</span><span class="ron-punct">(()),</span>
+<pre><code class="hljs">resume_player_control(())
 </code></pre>
 <details class="explain">
 <summary>Show explanation</summary>
@@ -3076,7 +3168,7 @@ but authored content should still pair each interval with
 <h3 id="screenshot" tabindex="-1">Screenshot</h3>
 <p>Capture the primary window to a PNG. A dev tool - pair <code>SetCamera</code> + settle
 frames + <code>Screenshot</code> to script a framed shot.</p>
-<pre><code class="hljs language-ron"><span class="ron-type">Screenshot</span><span class="ron-punct">((</span><span class="ron-key">path</span><span class="ron-punct">:</span> <span class="ron-string">&quot;shots/my_scene.png&quot;</span><span class="ron-punct">)),</span>
+<pre><code class="hljs">screenshot(path = &quot;shots/my_scene.png&quot;)
 </code></pre>
 <details class="explain">
 <summary>Show explanation</summary>
@@ -3105,7 +3197,7 @@ directories are created.</p>
 </details>
 <h3 id="setskybox" tabindex="-1">SetSkybox</h3>
 <p>Swap the scenario's skybox mid-scenario.</p>
-<pre><code class="hljs language-ron"><span class="ron-type">SetSkybox</span><span class="ron-punct">((</span><span class="ron-key">cubemap</span><span class="ron-punct">:</span> <span class="ron-string">&quot;self://textures/nebula.png&quot;</span><span class="ron-punct">,</span> <span class="ron-key">brightness</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-literal">700.0</span><span class="ron-punct">))),</span>
+<pre><code class="hljs">set_skybox(cubemap = &quot;self://textures/nebula.png&quot;, brightness = 700)
 </code></pre>
 <details class="explain">
 <summary>Show explanation</summary>
@@ -3140,5 +3232,6 @@ the sky unchanged (warned).</p>
 </details>
 <div id="wiki-seealso"></div></article></div></main><footer class="site-footer">
     <span>Nova Protocol - a 3D space shooter built with Bevy.</span>
+    <a href="/nova-protocol/support/">Support</a>
 </footer>
 </body></html>

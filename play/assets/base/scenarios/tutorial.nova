@@ -1,0 +1,1126 @@
+scenario base/tutorial {
+  name = "Basic Training"
+  description = "Fleet gunnery qualification: fly the pattern, take the flight computer out to the planetoid and back, clear the line of target hulks, then beat two live drones. Range Control talks you through it."
+  role = chapter
+  cubemap = "self://textures/cubemap.png"
+  world = void(interface = [map, hull, inventory])
+  thumbnail = "self://thumbnails/tutorial.png"
+  on OnStart once start {
+    spawn_scenario_object(
+      base = { id = "trainer", name = "Trainer Seven", position = (0, 0, 0), rotation = (0, 0, 0, 1) },
+      kind = spaceship(
+        design = prototype(
+          id = "base/training_picket",
+          section_patches = {
+            bridge = { config = { integrity = 1300 } },
+            pdc = { config = { integrity = 1300 } },
+          },
+        ),
+        look = { style = "base/armoured" },
+        controller = player(input_mapping = { pdc = [mouse(left), gamepad(right_trigger2)] }),
+        initial_velocity = (0, 0, 0),
+        capabilities = {
+          stop_enabled = false,
+          goto_enabled = false,
+          orbit_enabled = false,
+          lock_enabled = false,
+          rcs_enabled = false,
+        },
+        inventory = { "base/PdcRound" = 2000 },
+        lootable = false,
+        credits = 2000,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "range_planetoid",
+        name = "Range Planetoid",
+        position = (-5600, -1100, -3800),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = planet(radius = 600, planet_type = barren_rock, seed = 20260815, mass = 10000),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "target_1",
+        name = "Target 1",
+        position = (-600, 200, -1700),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = spaceship(
+        design = inline(
+          sections = [
+            {
+              id = "spine",
+              position = (0, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "bow",
+              position = (0, 0, -1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "stern",
+              position = (0, 0, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "port",
+              position = (-1, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "starboard",
+              position = (1, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+          ],
+          voice = { warn_hull_fraction = 0.3 },
+        ),
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        inventory = {},
+        lootable = false,
+        credits = 2000,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "target_2",
+        name = "Target 2",
+        position = (-1400, -250, -2400),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = spaceship(
+        design = inline(
+          sections = [
+            {
+              id = "spine",
+              position = (0, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "bow",
+              position = (0, 0, -1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "stern",
+              position = (0, 0, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "port",
+              position = (-1, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "starboard",
+              position = (1, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+          ],
+          voice = { warn_hull_fraction = 0.3 },
+        ),
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        inventory = {},
+        lootable = false,
+        credits = 2000,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "target_3",
+        name = "Target 3",
+        position = (-700, 500, -3000),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = spaceship(
+        design = inline(
+          sections = [
+            {
+              id = "spine",
+              position = (0, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "bow",
+              position = (0, 0, -1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "stern",
+              position = (0, 0, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "port",
+              position = (-1, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "starboard",
+              position = (1, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+          ],
+          voice = { warn_hull_fraction = 0.3 },
+        ),
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        inventory = {},
+        lootable = false,
+        credits = 2000,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "target_4",
+        name = "Target 4",
+        position = (-2000, 150, -3600),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = spaceship(
+        design = inline(
+          sections = [
+            {
+              id = "spine",
+              position = (0, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "bow",
+              position = (0, 0, -1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "stern",
+              position = (0, 0, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "port",
+              position = (-1, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "starboard",
+              position = (1, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+          ],
+          voice = { warn_hull_fraction = 0.3 },
+        ),
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        inventory = {},
+        lootable = false,
+        credits = 2000,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "target_5",
+        name = "Target 5",
+        position = (-950, -550, -4300),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = spaceship(
+        design = inline(
+          sections = [
+            {
+              id = "spine",
+              position = (0, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "bow",
+              position = (0, 0, -1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "stern",
+              position = (0, 0, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "port",
+              position = (-1, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "starboard",
+              position = (1, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+          ],
+          voice = { warn_hull_fraction = 0.3 },
+        ),
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        inventory = {},
+        lootable = false,
+        credits = 2000,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "drone_1",
+        name = "Range Drone 1",
+        position = (2200, -300, -3200),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = spaceship(
+        design = prototype(
+          id = "base/training_picket",
+          section_patches = {
+            bridge = { config = { integrity = 24 } },
+            drive_port = { config = { integrity = 24 } },
+            drive_starboard = { config = { integrity = 24 } },
+            pdc = { config = { integrity = 24, kind = turret(ammunition = limited(150)) } },
+            plate_0 = { config = { integrity = 24 } },
+            plate_1 = { config = { integrity = 24 } },
+            plate_10 = { config = { integrity = 24 } },
+            plate_11 = { config = { integrity = 24 } },
+            plate_12 = { config = { integrity = 24 } },
+            plate_13 = { config = { integrity = 24 } },
+            plate_14 = { config = { integrity = 24 } },
+            plate_15 = { config = { integrity = 24 } },
+            plate_2 = { config = { integrity = 24 } },
+            plate_3 = { config = { integrity = 24 } },
+            plate_4 = { config = { integrity = 24 } },
+            plate_5 = { config = { integrity = 24 } },
+            plate_6 = { config = { integrity = 24 } },
+            plate_7 = { config = { integrity = 24 } },
+            plate_8 = { config = { integrity = 24 } },
+            plate_9 = { config = { integrity = 24 } },
+            port_collar = { config = { integrity = 24 } },
+          },
+        ),
+        look = { style = "base/armoured" },
+        controller = ai(leash = 3500),
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = {},
+        lootable = false,
+        credits = 2000,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "drone_2",
+        name = "Range Drone 2",
+        position = (-2600, 400, -3800),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = spaceship(
+        design = prototype(
+          id = "base/training_picket",
+          section_patches = {
+            bridge = { config = { integrity = 24 } },
+            drive_port = { config = { integrity = 24 } },
+            drive_starboard = { config = { integrity = 24 } },
+            pdc = { config = { integrity = 24, kind = turret(ammunition = limited(150)) } },
+            plate_0 = { config = { integrity = 24 } },
+            plate_1 = { config = { integrity = 24 } },
+            plate_10 = { config = { integrity = 24 } },
+            plate_11 = { config = { integrity = 24 } },
+            plate_12 = { config = { integrity = 24 } },
+            plate_13 = { config = { integrity = 24 } },
+            plate_14 = { config = { integrity = 24 } },
+            plate_15 = { config = { integrity = 24 } },
+            plate_2 = { config = { integrity = 24 } },
+            plate_3 = { config = { integrity = 24 } },
+            plate_4 = { config = { integrity = 24 } },
+            plate_5 = { config = { integrity = 24 } },
+            plate_6 = { config = { integrity = 24 } },
+            plate_7 = { config = { integrity = 24 } },
+            plate_8 = { config = { integrity = 24 } },
+            plate_9 = { config = { integrity = 24 } },
+            port_collar = { config = { integrity = 24 } },
+          },
+        ),
+        look = { style = "base/armoured" },
+        controller = ai(leash = 3500),
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = {},
+        lootable = false,
+        credits = 2000,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "tutorial_key",
+        name = "Key Light",
+        position = (-1500, 1250, -500),
+        rotation = (-0.24307884, -0.36920026, -0.10068656, 0.8913283),
+      },
+      kind = light(
+        directional(
+          illuminance = 11000,
+          color = srgba(red = 1, green = 0.96, blue = 0.9, alpha = 1),
+          shadows = true,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "tutorial_rim",
+        name = "Rim Light",
+        position = (750, 1000, -4000),
+        rotation = (-0.03875094, 0.9604674, 0.21369855, 0.17416595),
+      },
+      kind = light(
+        directional(
+          illuminance = 16000,
+          color = srgba(red = 0.72, green = 0.86, blue = 1, alpha = 1),
+          shadows = false,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "tutorial_fill",
+        name = "Fill Light",
+        position = (1750, -500, -1000),
+        rotation = (0.10489727, 0.49822173, -0.060874246, 0.8585255),
+      },
+      kind = light(
+        directional(
+          illuminance = 2600,
+          color = srgba(red = 0.62, green = 0.72, blue = 0.95, alpha = 1),
+          shadows = false,
+        ),
+      ),
+    )
+    scatter_objects(
+      id_prefix = "shallow_rock_",
+      count = 30,
+      seed = 433757351519980343,
+      region = box(min = (700, -500, -4400), max = (4300, 500, -400)),
+      template = {
+        base = {
+          id = "shallow_rock_",
+          name = "Shallow Belt Rock",
+          position = (0, 0, 0),
+          rotation = (0, 0, 0, 1),
+        },
+        kind = asteroid(
+          design = "base/rock",
+          radius = 10,
+          initial_velocity = (0, 0, 0),
+          texture = "self://textures/asteroid.png",
+          kind = "rock",
+          destroy_sound = "self://sounds/destroy_rock.wav",
+        ),
+      },
+      asteroid_radius = (10, 30),
+      asteroid_designs = [
+        ("base/rock", "rock", 10),
+        ("base/carbon", "carbon", 3),
+        ("base/ice", "ice", 2),
+        ("base/metal", "metal", 1),
+      ],
+      min_separation = 450,
+    )
+    scatter_objects(
+      id_prefix = "deep_rock_",
+      count = 34,
+      seed = 433757353748728849,
+      region = box(min = (-2800, -600, -8400), max = (3000, 600, -5400)),
+      template = {
+        base = {
+          id = "deep_rock_",
+          name = "Deep Belt Rock",
+          position = (0, 0, 0),
+          rotation = (0, 0, 0, 1),
+        },
+        kind = asteroid(
+          design = "base/rock",
+          radius = 15,
+          initial_velocity = (0, 0, 0),
+          texture = "self://textures/asteroid.png",
+          kind = "rock",
+          destroy_sound = "self://sounds/destroy_rock.wav",
+        ),
+      },
+      asteroid_radius = (15, 40),
+      asteroid_designs = [
+        ("base/rock", "rock", 10),
+        ("base/carbon", "carbon", 3),
+        ("base/ice", "ice", 2),
+        ("base/metal", "metal", 1),
+      ],
+      min_separation = 550,
+    )
+    create_scenario_area(
+      id = "range_boundary",
+      name = "Range Boundary",
+      position = (0, 0, -2500),
+      rotation = (0, 0, 0, 1),
+      radius = 7000,
+    )
+    variable_set(key = "beat", expression = term(factor(literal(number(1)))))
+    variable_set(key = "targets_scrapped", expression = term(factor(literal(number(0)))))
+    variable_set(key = "target_1_down", expression = term(factor(literal(number(0)))))
+    variable_set(key = "target_1_locked", expression = term(factor(literal(number(0)))))
+    variable_set(key = "drones_down", expression = term(factor(literal(number(0)))))
+    variable_set(key = "drone_1_down", expression = term(factor(literal(number(0)))))
+    variable_set(key = "drone_2_down", expression = term(factor(literal(number(0)))))
+    suspend_player_control(())
+    set_camera_anchor(
+      anchor = "trainer",
+      offset = (-140, 50, 160),
+      frame = world,
+      look_at = object("trainer"),
+    )
+    cinematic_title(
+      corner = top_left,
+      location = "FLEET GUNNERY RANGE",
+      date = "QUALIFICATION DAY",
+      note = "Trainer Seven, on the line.",
+      seconds = 8,
+    )
+    sequence(
+      key = "briefing",
+      steps = [
+        {
+          after = 2,
+          actions = [
+            narrative_cue(
+              speaker = "Range Control",
+              text = "Trainer Seven, Range Control. Morning, cadet. You are on the gunnery range and the range is cold.",
+              icon = "self://portraits/range-control.png",
+            ),
+          ],
+        },
+        {
+          after = 4.5,
+          actions = [
+            narrative_cue(
+              speaker = "Range Control",
+              text = "Today is your qualification: fly the pattern, put five target hulks on the scrap list, then deal with two live drones.",
+              icon = "self://portraits/range-control.png",
+            ),
+          ],
+        },
+        {
+          after = 2.5,
+          actions = [
+            narrative_cue(
+              speaker = "You",
+              text = "Trainer Seven copies. Ready on the line.",
+              icon = "self://portraits/player.png",
+            ),
+          ],
+        },
+        {
+          after = 2.5,
+          actions = [
+            narrative_cue(
+              speaker = "Range Control",
+              text = "Helm is yours. [W] opens the throttle, the mouse steers. Burn to mark ALPHA, dead ahead.",
+              icon = "self://portraits/range-control.png",
+            ),
+          ],
+        },
+        {
+          after = 4,
+          actions = [
+            release_camera(()),
+            resume_player_control(()),
+            objective(
+              id = "burn",
+              text = "Burn to mark ALPHA - [W] opens the throttle, the mouse steers.",
+            ),
+            spawn_scenario_object(
+              base = {
+                id = "mark_alpha",
+                name = "ALPHA",
+                position = (0, 0, -900),
+                rotation = (0, 0, 0, 1),
+              },
+              kind = beacon(
+                label = "ALPHA",
+                radius = 20,
+                color = srgba(red = 0.3, green = 0.9, blue = 1, alpha = 1),
+                area_radius = 300,
+              ),
+            ),
+            objective_marker_attach(target_id = "mark_alpha", label = "ALPHA"),
+            create_scenario_area(
+              id = "mark_alpha_gate",
+              name = "ALPHA Gate",
+              position = (0, 0, -900),
+              rotation = (0, 0, 0, 1),
+              radius = 300,
+            ),
+          ],
+        },
+      ],
+    )
+  }
+  on OnEnter once alpha_reached {
+    filter entity(id = "mark_alpha_gate", other_id = "trainer"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(1))))))
+    objective_complete(id = "burn")
+    objective_marker_detach(target_id = "mark_alpha")
+    despawn_scenario_object(id = "mark_alpha")
+    despawn_scenario_object(id = "mark_alpha_gate")
+    narrative_cue(
+      speaker = "Range Control",
+      text = "On the mark. Now kill the drift: press [X] and the flight computer flies you to a stop. Hands off until it is done.",
+      icon = "self://portraits/range-control.png",
+    )
+    sequence(
+      key = "beat_2",
+      steps = [
+        {
+          after = 4,
+          actions = [
+            variable_set(key = "beat", expression = term(factor(literal(number(2))))),
+            set_ship_capability_stop(id = "trainer", enabled = true),
+            objective(id = "stop", text = "Press [X] and let STOP bring Trainer Seven to rest."),
+            hint_emphasis_set(verb = "STOP"),
+          ],
+        },
+      ],
+    )
+  }
+  on OnStopComplete once stop_complete {
+    filter entity(id = "trainer"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(2))))))
+    hint_emphasis_clear(verb = "STOP")
+    objective_complete(id = "stop")
+    narrative_cue(
+      speaker = "Range Control",
+      text = "At rest. Thrusters next: hold [SHIFT] and the mouse slides the hull instead of turning it. Slide across to mark BRAVO.",
+      icon = "self://portraits/range-control.png",
+    )
+    sequence(
+      key = "beat_3",
+      steps = [
+        {
+          after = 4,
+          actions = [
+            variable_set(key = "beat", expression = term(factor(literal(number(3))))),
+            set_ship_capability_rcs(id = "trainer", enabled = true),
+            objective(
+              id = "rcs",
+              text = "Hold [SHIFT] and move the mouse to slide across to mark BRAVO.",
+            ),
+            spawn_scenario_object(
+              base = {
+                id = "mark_bravo",
+                name = "BRAVO",
+                position = (350, 0, -900),
+                rotation = (0, 0, 0, 1),
+              },
+              kind = beacon(
+                label = "BRAVO",
+                radius = 20,
+                color = srgba(red = 0.3, green = 0.9, blue = 1, alpha = 1),
+                area_radius = 100,
+              ),
+            ),
+            objective_marker_attach(target_id = "mark_bravo", label = "BRAVO"),
+            create_scenario_area(
+              id = "mark_bravo_gate",
+              name = "BRAVO Gate",
+              position = (350, 0, -900),
+              rotation = (0, 0, 0, 1),
+              radius = 100,
+            ),
+            hint_emphasis_set(verb = "RCS"),
+          ],
+        },
+      ],
+    )
+  }
+  on OnEnter once bravo_reached {
+    filter entity(id = "mark_bravo_gate", other_id = "trainer"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(3))))))
+    hint_emphasis_clear(verb = "RCS")
+    objective_complete(id = "rcs")
+    objective_marker_detach(target_id = "mark_bravo")
+    despawn_scenario_object(id = "mark_bravo")
+    despawn_scenario_object(id = "mark_bravo_gate")
+    narrative_cue(
+      speaker = "Range Control",
+      text = "That is the pattern. Now the flight computer. Keep weapons down, put the planetoid off the far corner in front of you, and hold [CTRL] until the white travel lock takes.",
+      icon = "self://portraits/range-control.png",
+    )
+    sequence(
+      key = "beat_4",
+      steps = [
+        {
+          after = 4,
+          actions = [
+            variable_set(key = "beat", expression = term(factor(literal(number(4))))),
+            set_ship_capability_lock(id = "trainer", enabled = true),
+            objective(
+              id = "nav_lock",
+              text = "Weapons down: hold [CTRL] on the planetoid until the white travel lock takes.",
+            ),
+            objective_marker_attach(target_id = "range_planetoid", label = "PLANETOID"),
+            hint_emphasis_set(verb = "RADAR"),
+          ],
+        },
+      ],
+    )
+  }
+  on OnCombatLockStart once planetoid_combat_lock_nudge {
+    filter entity(id = "range_planetoid", other_id = "trainer"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(4))))))
+    narrative_cue(
+      speaker = "Range Control",
+      text = "Red is the gun's lock, cadet. The computer flies only the white one. Weapons down and sweep the planetoid again.",
+      icon = "self://portraits/range-control.png",
+    )
+  }
+  on OnTravelLockStart once planetoid_travel_locked {
+    filter entity(id = "range_planetoid", other_id = "trainer"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(4))))))
+    hint_emphasis_clear(verb = "RADAR")
+    objective_complete(id = "nav_lock")
+    narrative_cue(
+      speaker = "Range Control",
+      text = "Locked. Press [G] and the computer flies the leg: burn, flip, and a stop just off the rock. Hands off the stick until it is parked - a manual input takes the ship back.",
+      icon = "self://portraits/range-control.png",
+    )
+    sequence(
+      key = "beat_5",
+      steps = [
+        {
+          after = 4,
+          actions = [
+            variable_set(key = "beat", expression = term(factor(literal(number(5))))),
+            set_ship_capability_goto(id = "trainer", enabled = true),
+            objective(
+              id = "goto",
+              text = "Press [G] and let the computer fly you to the planetoid.",
+            ),
+            hint_emphasis_set(verb = "GOTO"),
+          ],
+        },
+      ],
+    )
+  }
+  on OnGotoComplete once goto_complete {
+    filter entity(id = "range_planetoid", other_id = "trainer"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(5))))))
+    hint_emphasis_clear(verb = "GOTO")
+    objective_complete(id = "goto")
+    narrative_cue(
+      speaker = "Range Control",
+      text = "Clean arrival, and you are in its pull. Press [O]: the computer circularises and holds the orbit for you.",
+      icon = "self://portraits/range-control.png",
+    )
+    sequence(
+      key = "beat_6",
+      steps = [
+        {
+          after = 1.5,
+          actions = [
+            variable_set(key = "beat", expression = term(factor(literal(number(6))))),
+            set_ship_capability_orbit(id = "trainer", enabled = true),
+            objective(
+              id = "orbit",
+              text = "Press [O] and hold orbit until the computer calls it stable.",
+            ),
+            hint_emphasis_set(verb = "ORBIT"),
+          ],
+        },
+      ],
+    )
+  }
+  on OnOrbitStable once orbit_stable {
+    filter entity(id = "range_planetoid", other_id = "trainer"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(6))))))
+    hint_emphasis_clear(verb = "ORBIT")
+    objective_complete(id = "orbit")
+    objective_marker_detach(target_id = "range_planetoid")
+    narrative_cue(
+      speaker = "Range Control",
+      text = "Orbit is stable. Enjoy the view, then bring it home: mark CHARLIE is up on the line. Travel-lock it - wait for it to clear the rock if you cannot see it - and [G]. The computer drops the orbit on its own.",
+      icon = "self://portraits/range-control.png",
+    )
+    sequence(
+      key = "beat_7",
+      steps = [
+        {
+          after = 4,
+          actions = [
+            variable_set(key = "beat", expression = term(factor(literal(number(7))))),
+            objective(
+              id = "return",
+              text = "Travel-lock mark CHARLIE and press [G] to fly back to the line.",
+            ),
+            spawn_scenario_object(
+              base = {
+                id = "mark_charlie",
+                name = "CHARLIE",
+                position = (0, 0, -1500),
+                rotation = (0, 0, 0, 1),
+              },
+              kind = beacon(
+                label = "CHARLIE",
+                radius = 20,
+                color = srgba(red = 0.3, green = 0.9, blue = 1, alpha = 1),
+                area_radius = 700,
+              ),
+            ),
+            objective_marker_attach(target_id = "mark_charlie", label = "CHARLIE"),
+            create_scenario_area(
+              id = "mark_charlie_gate",
+              name = "CHARLIE Gate",
+              position = (0, 0, -1500),
+              rotation = (0, 0, 0, 1),
+              radius = 700,
+            ),
+            hint_emphasis_set(verb = "GOTO"),
+          ],
+        },
+      ],
+    )
+  }
+  on OnCombatLockStart once charlie_combat_lock_nudge {
+    filter entity(id = "mark_charlie", other_id = "trainer"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(7))))))
+    narrative_cue(
+      speaker = "Range Control",
+      text = "White lock for the computer, cadet, not red. Weapons down and sweep CHARLIE again.",
+      icon = "self://portraits/range-control.png",
+    )
+  }
+  on OnEnter once charlie_reached {
+    filter entity(id = "mark_charlie_gate", other_id = "trainer"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(7))))))
+    hint_emphasis_clear(verb = "GOTO")
+    objective_complete(id = "return")
+    objective_marker_detach(target_id = "mark_charlie")
+    despawn_scenario_object(id = "mark_charlie")
+    despawn_scenario_object(id = "mark_charlie_gate")
+    narrative_cue(
+      speaker = "Range Control",
+      text = "Back on the line. Now the gun's lock: weapons up - hold [Right Mouse] - then put Target 1 in front of you and hold [CTRL] until the red lock takes.",
+      icon = "self://portraits/range-control.png",
+    )
+    sequence(
+      key = "beat_8",
+      steps = [
+        {
+          after = 4,
+          actions = [
+            variable_set(key = "beat", expression = term(factor(literal(number(8))))),
+            objective(
+              id = "lock",
+              text = "Weapons up ([Right Mouse]) and lock Target 1 - hold [CTRL] until the lock is red.",
+            ),
+            objective_marker_attach(target_id = "target_1", label = "Target 1"),
+            hint_emphasis_set(verb = "RADAR"),
+          ],
+        },
+      ],
+    )
+  }
+  on OnTravelLockStart once target_1_travel_lock_nudge {
+    filter entity(id = "target_1", other_id = "trainer"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(8))))))
+    narrative_cue(
+      speaker = "Range Control",
+      text = "White is a travel lock, cadet - it flies you places, it shoots nothing. Weapons up, hold [Right Mouse], and sweep Target 1 again for the red one.",
+      icon = "self://portraits/range-control.png",
+    )
+  }
+  on OnCombatLockStart once target_1_combat_locked {
+    filter entity(id = "target_1", other_id = "trainer"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(8))))))
+    variable_set(key = "target_1_locked", expression = term(factor(literal(number(1)))))
+    hint_emphasis_clear(verb = "RADAR")
+    objective_complete(id = "lock")
+    narrative_cue(
+      speaker = "Range Control",
+      text = "Lock is good. Range is hot. Hold [Left Mouse] and the gun follows the lock - keep the rounds on it until it comes apart.",
+      icon = "self://portraits/range-control.png",
+    )
+    sequence(
+      key = "beat_9",
+      steps = [
+        {
+          after = 4,
+          actions = [
+            variable_set(key = "beat", expression = term(factor(literal(number(9))))),
+            objective(
+              id = "fire",
+              text = "Hold [Left Mouse] and put rounds into Target 1 until it comes apart.",
+            ),
+          ],
+        },
+      ],
+    )
+  }
+  on OnUpdate once target_1_down_early {
+    filter expression(equal(term(factor(name("beat"))), term(factor(literal(number(8)))))),
+           expression(
+      greater_than(term(factor(name("target_1_down"))), term(factor(literal(number(0.5))))),
+    ),
+           expression(
+      less_than(term(factor(name("target_1_locked"))), term(factor(literal(number(0.5))))),
+    )
+    hint_emphasis_clear(verb = "RADAR")
+    objective_complete(id = "lock")
+    narrative_cue(
+      speaker = "Range Control",
+      text = "Target 1 is scrap - no lock, but scrap. We will call that initiative. Four more on the line, marked. Work them in any order.",
+      icon = "self://portraits/range-control.png",
+    )
+    sequence(
+      key = "beat_10",
+      steps = [
+        {
+          after = 6,
+          actions = [
+            variable_set(key = "beat", expression = term(factor(literal(number(10))))),
+            objective_complete(id = "fire"),
+            objective(id = "line", text = "Destroy every target on the line."),
+            objective_marker_attach(target_id = "target_2", label = "Target 2"),
+            objective_marker_attach(target_id = "target_3", label = "Target 3"),
+            objective_marker_attach(target_id = "target_4", label = "Target 4"),
+            objective_marker_attach(target_id = "target_5", label = "Target 5"),
+          ],
+        },
+      ],
+    )
+  }
+  on OnUpdate once target_1_down {
+    filter expression(equal(term(factor(name("beat"))), term(factor(literal(number(9)))))),
+           expression(
+      greater_than(term(factor(name("target_1_down"))), term(factor(literal(number(0.5))))),
+    )
+    objective_complete(id = "fire")
+    narrative_cue(
+      speaker = "Range Control",
+      text = "Target 1 is scrap. Four more on the line - they are marked. Work them in any order.",
+      icon = "self://portraits/range-control.png",
+    )
+    sequence(
+      key = "beat_10",
+      steps = [
+        {
+          after = 6,
+          actions = [
+            variable_set(key = "beat", expression = term(factor(literal(number(10))))),
+            objective_complete(id = "fire"),
+            objective(id = "line", text = "Destroy every target on the line."),
+            objective_marker_attach(target_id = "target_2", label = "Target 2"),
+            objective_marker_attach(target_id = "target_3", label = "Target 3"),
+            objective_marker_attach(target_id = "target_4", label = "Target 4"),
+            objective_marker_attach(target_id = "target_5", label = "Target 5"),
+          ],
+        },
+      ],
+    )
+  }
+  on OnUpdate once line_clear {
+    filter expression(equal(term(factor(name("beat"))), term(factor(literal(number(10)))))),
+           expression(
+      greater_than(term(factor(name("targets_scrapped"))), term(factor(literal(number(4.5))))),
+    )
+    objective_complete(id = "line")
+    narrative_cue(
+      speaker = "Range Control",
+      text = "Line is clear. Now the part that shoots back: two range drones are going live. Weapons free, cadet.",
+      icon = "self://portraits/range-control.png",
+    )
+    sequence(
+      key = "beat_11",
+      steps = [
+        {
+          after = 8.4,
+          actions = [
+            variable_set(key = "beat", expression = term(factor(literal(number(11))))),
+            set_allegiance(id = "drone_1", allegiance = enemy),
+            set_allegiance(id = "drone_2", allegiance = enemy),
+            objective(id = "live", text = "Defeat both range drones."),
+            objective_marker_attach(target_id = "drone_1", label = "Range Drone 1"),
+            objective_marker_attach(target_id = "drone_2", label = "Range Drone 2"),
+          ],
+        },
+      ],
+    )
+  }
+  on OnUpdate once drones_down {
+    filter expression(equal(term(factor(name("beat"))), term(factor(literal(number(11)))))),
+           expression(
+      greater_than(term(factor(name("drones_down"))), term(factor(literal(number(1.5))))),
+    )
+    variable_set(key = "beat", expression = term(factor(literal(number(12)))))
+    objective_complete(id = "live")
+    narrative_cue(
+      speaker = "Range Control",
+      text = "Both drones down. Range is cold.",
+      icon = "self://portraits/range-control.png",
+    )
+    sequence(
+      key = "outro",
+      steps = [
+        {
+          after = 4,
+          actions = [
+            narrative_cue(
+              speaker = "Range Control",
+              text = "Qualification logged, cadet. Welcome to the Fleet. Start a New Game for your first posting.",
+              icon = "self://portraits/range-control.png",
+            ),
+          ],
+        },
+        {
+          after = 5,
+          actions = [
+            variable_set(key = "beat", expression = term(factor(literal(number(13))))),
+            outcome(kind = victory, message = "Trainer Seven qualified. Welcome to the Fleet."),
+          ],
+        },
+      ],
+    )
+  }
+  on OnDestroyed once target_1_tally {
+    filter entity(id = "target_1")
+    variable_set(
+      key = "targets_scrapped",
+      expression = add(factor(name("targets_scrapped")), term(factor(literal(number(1))))),
+    )
+    objective_marker_detach(target_id = "target_1")
+    variable_set(key = "target_1_down", expression = term(factor(literal(number(1)))))
+  }
+  on OnDestroyed once target_2_tally {
+    filter entity(id = "target_2")
+    variable_set(
+      key = "targets_scrapped",
+      expression = add(factor(name("targets_scrapped")), term(factor(literal(number(1))))),
+    )
+    objective_marker_detach(target_id = "target_2")
+  }
+  on OnDestroyed once target_3_tally {
+    filter entity(id = "target_3")
+    variable_set(
+      key = "targets_scrapped",
+      expression = add(factor(name("targets_scrapped")), term(factor(literal(number(1))))),
+    )
+    objective_marker_detach(target_id = "target_3")
+  }
+  on OnDestroyed once target_4_tally {
+    filter entity(id = "target_4")
+    variable_set(
+      key = "targets_scrapped",
+      expression = add(factor(name("targets_scrapped")), term(factor(literal(number(1))))),
+    )
+    objective_marker_detach(target_id = "target_4")
+  }
+  on OnDestroyed once target_5_tally {
+    filter entity(id = "target_5")
+    variable_set(
+      key = "targets_scrapped",
+      expression = add(factor(name("targets_scrapped")), term(factor(literal(number(1))))),
+    )
+    objective_marker_detach(target_id = "target_5")
+  }
+  on OnDefeated once drone_1_defeated {
+    filter entity(id = "drone_1"),
+           expression(equal(term(factor(name("drone_1_down"))), term(factor(literal(number(0))))))
+    variable_set(key = "drone_1_down", expression = term(factor(literal(number(1)))))
+    variable_set(
+      key = "drones_down",
+      expression = add(factor(name("drones_down")), term(factor(literal(number(1))))),
+    )
+    objective_marker_detach(target_id = "drone_1")
+  }
+  on OnExit once drone_1_adrift {
+    filter entity(id = "range_boundary", other_id = "drone_1"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(11)))))),
+           expression(equal(term(factor(name("drone_1_down"))), term(factor(literal(number(0))))))
+    variable_set(key = "drone_1_down", expression = term(factor(literal(number(1)))))
+    variable_set(
+      key = "drones_down",
+      expression = add(factor(name("drones_down")), term(factor(literal(number(1))))),
+    )
+    objective_marker_detach(target_id = "drone_1")
+    narrative_cue(
+      speaker = "Range Control",
+      text = "That drone is adrift and off the range - the recovery tug has it. It counts, cadet.",
+      icon = "self://portraits/range-control.png",
+    )
+    despawn_scenario_object(id = "drone_1")
+  }
+  on OnDefeated once drone_2_defeated {
+    filter entity(id = "drone_2"),
+           expression(equal(term(factor(name("drone_2_down"))), term(factor(literal(number(0))))))
+    variable_set(key = "drone_2_down", expression = term(factor(literal(number(1)))))
+    variable_set(
+      key = "drones_down",
+      expression = add(factor(name("drones_down")), term(factor(literal(number(1))))),
+    )
+    objective_marker_detach(target_id = "drone_2")
+  }
+  on OnExit once drone_2_adrift {
+    filter entity(id = "range_boundary", other_id = "drone_2"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(11)))))),
+           expression(equal(term(factor(name("drone_2_down"))), term(factor(literal(number(0))))))
+    variable_set(key = "drone_2_down", expression = term(factor(literal(number(1)))))
+    variable_set(
+      key = "drones_down",
+      expression = add(factor(name("drones_down")), term(factor(literal(number(1))))),
+    )
+    objective_marker_detach(target_id = "drone_2")
+    narrative_cue(
+      speaker = "Range Control",
+      text = "That drone is adrift and off the range - the recovery tug has it. It counts, cadet.",
+      icon = "self://portraits/range-control.png",
+    )
+    despawn_scenario_object(id = "drone_2")
+  }
+  on OnDestroyed once defeat_destroyed {
+    filter entity(id = "trainer"),
+           expression(less_than(term(factor(name("beat"))), term(factor(literal(number(12))))))
+    outcome(kind = defeat, message = "Trainer Seven broke up on the range.")
+    next_scenario(scenario_id = "base/tutorial", linger = true)
+  }
+  on OnNeutralized once defeat_neutralized {
+    filter entity(id = "trainer"),
+           expression(less_than(term(factor(name("beat"))), term(factor(literal(number(12))))))
+    outcome(
+      kind = defeat,
+      message = "Trainer Seven is disarmed. The range recovers what is left.",
+    )
+    next_scenario(scenario_id = "base/tutorial", linger = true)
+  }
+}

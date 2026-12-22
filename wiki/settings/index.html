@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Settings - Nova Protocol Wiki</title><meta name="description" content="The Settings menu: a master audio volume slider, the Low/Medium/High graphics-quality preset (juice plus low-end visual gating and render scale), and the Controls tab that rebinds every action - reachable from the main menu and the pause menu, remembered across restarts."/><link rel="icon" href="/nova-protocol/favicon.svg"/><script defer="defer" src="/nova-protocol/docs.js"></script></head><body><header class="site-header">
+<!doctype html><html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Settings - Nova Protocol Wiki</title><meta name="description" content="The Settings menu: the Master, Interface, Effects and Music volume sliders, when each song plays (menu, cruise, enemies near, combat, docked), the Low/Medium/High graphics-quality preset (juice plus low-end visual gating and render scale), and the Controls tab that rebinds every action - reachable from the main menu and the pause menu, remembered across restarts."/><link rel="icon" href="/nova-protocol/favicon.svg"/><script defer="defer" src="/nova-protocol/docs.js"></script></head><body><header class="site-header">
     <a href="/nova-protocol/" class="site-header__brand">Nova<b>Protocol</b></a>
     <nav class="site-nav" aria-label="Primary">
         <a href="/nova-protocol/">Home</a>
@@ -17,12 +17,12 @@ on the web.</p>
     <div class="figure__placeholder">
         <span class="figure__placeholder-tag">Screenshot</span>
         <span class="figure__placeholder-name">assets/wiki-settings.png</span>
-        <span class="figure__placeholder-note">The Settings modal open over the main menu on its Audio tab: the tab bar, the three volume sliders and the Back button.</span>
+        <span class="figure__placeholder-note">The Settings modal open over the main menu on its Audio tab: the tab bar, the four volume sliders and the Back button.</span>
     </div>
     <figcaption class="figure__caption">One Settings modal, reachable from the main menu and the pause menu.</figcaption>
 </figure>
 <h2 id="audio" tabindex="-1">Audio</h2>
-<p>Three draggable sliders, top to bottom. Each shows its level as a whole percent
+<p>Four draggable sliders, top to bottom. Each shows its level as a whole percent
 and takes effect live as you drag. Each step of a slider changes the level by
 the same number of decibels, so the sound fades evenly across the whole travel.</p>
 <div class="table-scroll">
@@ -46,14 +46,124 @@ the same number of decibels, so the sound fades evenly across the whole travel.<
 <td>Effects</td>
 <td>The engine hum, weapons, hits, the rocks breaking up - everything out there, your own ship included, heard from your ship at the distance it happens.</td>
 </tr>
+<tr>
+<td>Music</td>
+<td>The background music. At 0% the songs stay silent.</td>
+</tr>
 </tbody>
 </table>
 </div>
-<p>Master multiplies the other two, so a track you have turned down stays down
+<p>Master multiplies the other three, so a track you have turned down stays down
 when you raise Master.</p>
 <p>Most buttons tick when the pointer reaches them and play a press sound, at the
 Interface level. Most refused presses buzz instead. A disabled button stays
 silent, and the NOVA OS monitor's controls follow its SND switch.</p>
+<h2 id="music" tabindex="-1">Music</h2>
+<p>The game picks its songs from what happens to you. It checks these in order and
+plays the songs of the first one that is true.</p>
+<div class="table-scroll">
+<table>
+<thead>
+<tr>
+<th>Situation</th>
+<th>When</th>
+<th>Songs</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Silence</td>
+<td>The first load, the editor and the Mod Hub.</td>
+<td>none</td>
+</tr>
+<tr>
+<td>Menu</td>
+<td>The main menu, with the scenes behind it.</td>
+<td>Exploration Theme, again and again</td>
+</tr>
+<tr>
+<td>Mod song</td>
+<td>A scenario plays its own song.</td>
+<td>the scenario's song</td>
+</tr>
+<tr>
+<td>Combat</td>
+<td>An enemy ship's fire hits your ship, or your fire hits an enemy ship. A collision, or a hit between you and a neutral or friendly ship, is not a fight; a ship that fires back at you is an enemy. Ends 15 s after the last hit.</td>
+<td>Intense Electronic Action Soundtrack, The Hunter</td>
+</tr>
+<tr>
+<td>Enemies near</td>
+<td>An enemy holds its lock on you for 2 s, or an enemy ship attacks you. Ends 10 s after neither.</td>
+<td>Unseen, Unknown</td>
+</tr>
+<tr>
+<td>Docked</td>
+<td>Your ship is docked at a station.</td>
+<td>Ambient Soundtrack, Hidden Nebula</td>
+</tr>
+<tr>
+<td>Cruise</td>
+<td>Any other flight.</td>
+<td>Stellar Cruise, Little Blue Speck, Uncharted</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="table-scroll">
+<table>
+<thead>
+<tr>
+<th>Change</th>
+<th>Fade</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Into combat</td>
+<td>1.5 s</td>
+</tr>
+<tr>
+<td>Combat to enemies near</td>
+<td>5 s</td>
+</tr>
+<tr>
+<td>Between other situations</td>
+<td>3-4 s</td>
+</tr>
+<tr>
+<td>Pause menu, NOVA COMMANDS, debug window</td>
+<td>the music drops 8 dB</td>
+</tr>
+<tr>
+<td>Tab screens</td>
+<td>no change</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Between two cruise songs there is 30-120 s of silence, and 10-30 s between two
+docked songs. In a fight the next song starts at once. A song never plays twice
+in a row unless it is the only one.</p>
+<p>When the situation changes to cruise or docked, the song that plays does not
+stop. It plays on for a short wait, then the new situation's song fades in over
+it: 10-30 s after you dock, 20-40 s after you undock, and 10-20 s after a fight.
+If the old song ends before the wait does, the rest of the wait is silent. If
+the situation changes back during the wait, the song plays on. A fight, enemies
+near, the menu and a mod song change the song at once.</p>
+<details class="explain">
+<summary>Show explanation</summary>
+<p>A lock that blinks on and off does not change the song: the threat holds for
+10 s after the last lock, and the fight holds for 15 s after the last hit. The
+songs play in a shuffled order, a new shuffle each time every song of the
+situation has played.</p>
+<p>Mods add songs to a situation with a <code>MusicTrack</code> content row, and a scenario
+plays its own song with the <code>PlayMusic</code> and <code>StopMusic</code> actions. See
+<a href="../../create/mod-files/#music-tracks">Mod files</a> and
+<a href="../../create/actions/#playmusic">Actions</a>.</p>
+<p>Music: Exploration Theme by Cleyton Kauffman (CC0). Music by Type 42 -
+<a href="http://type42.bandcamp.com">type42.bandcamp.com</a>, CC BY 4.0. Full credits ship with the game in
+<code>credits/CREDITS.md</code>.</p>
+</details>
 <h2 id="graphics-quality" tabindex="-1">Graphics quality</h2>
 <p>The <strong>Preset</strong> row offers <strong>Low / Medium / High</strong>; the four lever rows under
 it are what a preset sets. Move any lever on its own and the preset row reads
@@ -181,28 +291,31 @@ a browser tab.</p>
     <figcaption class="figure__caption">One group at a time, drawn as the buttons you press.</figcaption>
 </figure>
 <p>The <strong>Controls</strong> tab is where you REBIND. It shows one binding group at a time -
-FLIGHT, TARGETING, CAMERA, SCENARIO, SYSTEM, INTERFACE, MAP, SHIP and
+FLIGHT, TARGETING, CAMERA, SCENARIO, SYSTEM, INTERFACE, MAP, HULL and
 INVENTORY -
 with the keyboard and gamepad columns side by side, drawn as the keycaps and pad
 glyphs you actually press. The same table is laid out on the
 <a href="../keybinds/">Keybinds</a> page.</p>
-<p>Click a chip and it prompts <code>PRESS A KEY</code>; the next key, mouse button or pad
+<p>Click a chip and it lights up, waiting; the next key, mouse button or pad
 button you press becomes that column's whole binding. <kbd>Esc</kbd> backs out,
 which is why no row can be bound to it, and <strong>Reset Defaults</strong> puts the whole
-table back. It asks twice: the first press puts <strong>Cancel</strong> where the button
-was, beside a red <strong>Confirm</strong> and what it resets. <strong>Cancel</strong>, <kbd>Esc</kbd>
-or any other button cancels.</p>
-<p>A press something else could answer at the same instant is refused by name -
-<code>W is already bound to Main Drive</code> - and the chip stays armed for another try.
+table back. It is greyed until a row differs from its default, and it asks
+twice: the first press puts <strong>Cancel</strong> where the button was, beside a red
+<strong>Reset N</strong> that counts the rows it puts back. <strong>Cancel</strong>, <kbd>Esc</kbd> or any
+other button cancels.</p>
+<p>A press something else could answer at the same instant is refused with a deny
+buzz: the chip that holds the key turns red, and so does its group's tab when
+that row is in another group. The armed chip stays armed for another try.
 Sharing a key across screens is fine and deliberate: <kbd>G</kbd> is GO TO in
-flight and the mates overlay on the interface's Ship pane, and only one of them is ever
+flight and the mates overlay on the interface's Hull pane, and only one of them is ever
 listening.</p>
 <p>Two rows are read-only, drawn greyed: <kbd>Esc</kbd> and the pad's pause chord.
 They are the way out of every other screen, including this one.</p>
 <p>A section's weapon, thruster or mining beam key is not here - that is per
-ship, assigned in the editor or on the interface's Ship pane. From the pause
-menu, a flight row cannot take a key that a section of your ship holds:
-<code>V is already bound to the ship's mining_beam section</code>.</p>
+ship, assigned in the editor or on the interface's Hull pane. From the pause
+menu, a flight row cannot take a key that a section of your ship holds: the
+armed chip turns red instead. So does a chip offered <kbd>Left Mouse</kbd>,
+which stays the pointer.</p>
 <h3 id="mouse" tabindex="-1">Mouse</h3>
 <p><strong>MOUSE</strong> is a group in the same list, and the one page with nothing to rebind
 on it: three sliders and the <strong>Invert Y</strong> switch, and no <strong>Reset Defaults</strong> -
@@ -269,12 +382,17 @@ to feel like. If the old speed was right for you, put Look at <code>300%</code>.
 <tr>
 <td>Theme</td>
 <td>Phosphor, Hardware, and any theme an enabled mod declares</td>
-<td>The look of every panel, button and readout. A theme that fails to load says so under the row and the game falls back to Phosphor.</td>
+<td>The look of every panel, button and readout. A theme that fails to load shows as a greyed red choice on the row, and the game falls back to Phosphor.</td>
 </tr>
 <tr>
 <td>UI scale</td>
 <td>75%, 100%, 125%, 150%</td>
 <td>How large the interface draws. Panels are capped at a share of the window, so a larger scale still keeps them on screen.</td>
+</tr>
+<tr>
+<td>Keybind ribbon</td>
+<td>Auto, Shown, Off</td>
+<td>When the <a href="../hud/#flight-readouts">key row</a> at the bottom of the flight screen shows. Auto shows it after a scenario starts, after Tab closes and while a tutorial points at a key, then hides it. Shown keeps it up. Off shows only a key a tutorial points at.</td>
 </tr>
 <tr>
 <td>Training prompt</td>
@@ -291,5 +409,6 @@ to feel like. If the old speed was right for you, put Look at <code>300%</code>.
 </div>
 <div id="wiki-seealso"></div></article></div></main><footer class="site-footer">
     <span>Nova Protocol - a 3D space shooter built with Bevy.</span>
+    <a href="/nova-protocol/support/">Support</a>
 </footer>
 </body></html>

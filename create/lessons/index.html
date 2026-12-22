@@ -8,7 +8,7 @@
         <a href="/nova-protocol/play/" class="is-cta">Play</a>
     </nav>
 </header>
-<main><div class="wiki"><aside class="wiki__nav" id="wiki-nav" aria-label="Create navigation"></aside><article class="wiki__body prose" data-doc-section="create"><p class="wiki__crumb"><a href="/nova-protocol/create/">Create</a> / <a href="/nova-protocol/create/mod-files/">Mod files</a> / Training lessons for mods</p><h1>Training lessons for mods</h1><div class="wiki__tags" id="wiki-tags"></div><nav class="wiki-toc" aria-label="Contents"><p class="wiki-toc__title">Contents</p><ol><li><a href="#the-lesson-item">The Lesson item</a><ol></ol></li><li><a href="#categories">Categories</a><ol></ol></li><li><a href="#media">Media</a><ol></ol></li><li><a href="#practice">Practice</a><ol></ol></li><li><a href="#field-notes">Field notes</a><ol></ol></li><li><a href="#overlay">Overlay</a><ol></ol></li><li><a href="#check-it">Check it</a><ol></ol></li></ol></nav><p>A <code>Lesson</code> is one screen of the in-game handbook: a demonstration, a few lines,
+<main><div class="wiki"><aside class="wiki__nav" id="wiki-nav" aria-label="Create navigation"></aside><article class="wiki__body prose" data-doc-section="create"><p class="wiki__crumb"><a href="/nova-protocol/create/">Create</a> / <a href="/nova-protocol/create/mod-files/">Mod files</a> / Training lessons for mods</p><h1>Training lessons for mods</h1><div class="wiki__tags" id="wiki-tags"></div><nav class="wiki-toc" aria-label="Contents"><p class="wiki-toc__title">Contents</p><ol><li><a href="#the-lesson-item">The Lesson item</a><ol></ol></li><li><a href="#categories">Categories</a><ol></ol></li><li><a href="#media">Media</a><ol></ol></li><li><a href="#practice">Practice</a><ol></ol></li><li><a href="#completion">Completion</a><ol></ol></li><li><a href="#field-notes">Field notes</a><ol></ol></li><li><a href="#overlay">Overlay</a><ol></ol></li><li><a href="#check-it">Check it</a><ol></ol></li></ol></nav><p>A <code>Lesson</code> is one screen of the in-game handbook: a demonstration, a few lines,
 the actions it names, a link into this manual, and sometimes a range to fly. The
 handbook is the CONDENSED companion to these pages - a player reads a lesson in
 the menu and comes here for the whole story.</p>
@@ -17,7 +17,7 @@ enabled mod can add lessons to any category or replace a base lesson by
 declaring its id.</p>
 <p>This page is the field-by-field lesson reference. For general RON spelling rules
 such as double parentheses, <code>Some(...)</code>, and asset schemes, see
-<a href="../reference/#how-ron-content-is-written">RON spelling rules</a>.</p>
+<a href="../reference/#ron-spelling">RON spelling rules</a>.</p>
 <h2 id="the-lesson-item" tabindex="-1">The Lesson item</h2>
 <pre><code class="hljs language-ron"><span class="ron-punct">[</span>
     <span class="ron-type">Lesson</span><span class="ron-punct">((</span>
@@ -38,7 +38,7 @@ such as double parentheses, <code>Some(...)</code>, and asset schemes, see
                off course.&quot;</span><span class="ron-punct">,</span>
         <span class="ron-key">actions</span><span class="ron-punct">:</span> <span class="ron-punct">[</span><span class="ron-string">&quot;autopilot_stop&quot;</span><span class="ron-punct">],</span>
         <span class="ron-key">wiki_path</span><span class="ron-punct">:</span> <span class="ron-string">&quot;wiki/flight-autopilot#manual-flight&quot;</span><span class="ron-punct">,</span>
-        <span class="ron-key">practice</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-string">&quot;my_mod_drill_towing&quot;</span><span class="ron-punct">),</span>
+        <span class="ron-key">practice</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-string">&quot;my_mod/drill_towing&quot;</span><span class="ron-punct">),</span>
         <span class="ron-key">field_notes</span><span class="ron-punct">:</span> <span class="ron-punct">[</span>
             <span class="ron-string">&quot;Match the other ship's velocity before you start a tow.&quot;</span><span class="ron-punct">,</span>
         <span class="ron-punct">],</span>
@@ -108,7 +108,13 @@ such as double parentheses, <code>Some(...)</code>, and asset schemes, see
 <td><code>practice</code></td>
 <td><code>Option</code> string</td>
 <td><code>None</code></td>
-<td>A <a href="../scenarios/#roles"><code>role: Lesson</code></a> scenario the Practice button launches.</td>
+<td>A <a href="../scenarios/#roles"><code>role = lesson</code></a> scenario the Practice button launches.</td>
+</tr>
+<tr>
+<td><code>proven_by</code></td>
+<td>list of strings</td>
+<td><code>[]</code></td>
+<td>Scenarios whose Victory completes the lesson - see <a href="#completion">Completion</a>.</td>
 </tr>
 <tr>
 <td><code>field_notes</code></td>
@@ -120,7 +126,7 @@ such as double parentheses, <code>Some(...)</code>, and asset schemes, see
 </table>
 </div>
 <h2 id="categories" tabindex="-1">Categories</h2>
-<p>Six, fixed. A mod adds lessons to them; it does not add a seventh.</p>
+<p>Seven, fixed. A mod adds lessons to them; it does not add an eighth.</p>
 <div class="table-scroll">
 <table>
 <thead>
@@ -151,6 +157,10 @@ such as double parentheses, <code>Some(...)</code>, and asset schemes, see
 <td>The TAB interface panes and the <code>;</code> command shell. It draws as <code>INTERFACE</code>.</td>
 </tr>
 <tr>
+<td><code>OpenWorld</code></td>
+<td>The verbs of the open world New Game starts: jobs, stations, the fleet, relation, SOS, crafting, stripping. It draws as <code>OPEN WORLD</code>.</td>
+</tr>
+<tr>
 <td><code>Advanced</code></td>
 <td>Scenarios, mods, bindings - the game around the game.</td>
 </tr>
@@ -158,7 +168,7 @@ such as double parentheses, <code>Some(...)</code>, and asset schemes, see
 </table>
 </div>
 <p>An empty category draws no header, so a mod that only writes Flight lessons does
-not put five empty groups on a player's screen.</p>
+not put six empty groups on a player's screen.</p>
 <h2 id="media" tabindex="-1">Media</h2>
 <p>Every lesson carries a demonstration, in one of two forms.</p>
 <p>A still:</p>
@@ -234,9 +244,13 @@ channel rather than on the objective board, light the chip for the verb in
 hand, and END it in a banner the player can earn or retry. The
 <a href="../scenarios/#roles">practice-range contract</a> spells out each of the four.</p>
 <p>Pressing Practice never marks the lesson completed. Reading a lesson marks it
-read; only an outcome that asserts the skill can claim more.</p>
+read; only an outcome that asserts the skill can claim more - see
+<a href="#completion">Completion</a>.</p>
 <p>A lesson with nothing focused to fly carries <code>practice: None</code>. Leave it out
 rather than pointing at the nearest approximation.</p>
+<h2 id="completion" tabindex="-1">Completion</h2>
+<p>Only the Victory of a scenario its <code>proven_by</code> names completes a lesson. A
+lesson with an empty <code>proven_by</code> is read and never completed.</p>
 <h2 id="field-notes" tabindex="-1">Field notes</h2>
 <p>A field note is the same fact the lesson teaches, cut to the two short lines the
 menu card and the loading screen draw. The claim is written ONCE, on the lesson
@@ -263,5 +277,6 @@ that names an unknown scenario or one that is not a practice range. It warns
 about a practice range no lesson sends the player to.</p>
 <div id="wiki-seealso"></div></article></div></main><footer class="site-footer">
     <span>Nova Protocol - a 3D space shooter built with Bevy.</span>
+    <a href="/nova-protocol/support/">Support</a>
 </footer>
 </body></html>

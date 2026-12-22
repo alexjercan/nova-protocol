@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Interface - Nova Protocol Wiki</title><meta name="description" content="The Tab interface: Map, Ship and Inventory panes over the frozen game - contacts, range and bearing, GOTO, section repair, reload, rebinding and what your ship carries."/><link rel="icon" href="/nova-protocol/favicon.svg"/><script defer="defer" src="/nova-protocol/docs.js"></script></head><body><header class="site-header">
+<!doctype html><html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Interface - Nova Protocol Wiki</title><meta name="description" content="The Tab interface: Map, Hull and Inventory panes over the frozen game - contacts, range and bearing, GOTO, section repair, reload, rebinding and what your ship carries."/><link rel="icon" href="/nova-protocol/favicon.svg"/><script defer="defer" src="/nova-protocol/docs.js"></script></head><body><header class="site-header">
     <a href="/nova-protocol/" class="site-header__brand">Nova<b>Protocol</b></a>
     <nav class="site-nav" aria-label="Primary">
         <a href="/nova-protocol/">Home</a>
@@ -8,7 +8,7 @@
         <a href="/nova-protocol/play/" class="is-cta">Play</a>
     </nav>
 </header>
-<main><div class="wiki"><aside class="wiki__nav" id="wiki-nav" aria-label="Wiki navigation"></aside><article class="wiki__body prose" data-doc-section="wiki"><p class="wiki__crumb"><a href="/nova-protocol/wiki/">Wiki</a> / Interface</p><h1>Interface</h1><div class="wiki__tags" id="wiki-tags"></div><p>Every ship carries a second seat of control: the <strong>interface</strong>. Press <kbd>Tab</kbd> in flight and a full-screen panel opens over the frozen world with four panes: <strong>Map</strong>, <strong>Ship</strong>, <strong>Inventory</strong> and <strong>Jobs</strong>. Docked at a living station, a fifth pane, <strong>Station</strong>, sells ships, escorts and the station itself. Flight resumes the moment you close it.</p>
+<main><div class="wiki"><aside class="wiki__nav" id="wiki-nav" aria-label="Wiki navigation"></aside><article class="wiki__body prose" data-doc-section="wiki"><p class="wiki__crumb"><a href="/nova-protocol/wiki/">Wiki</a> / Interface</p><h1>Interface</h1><div class="wiki__tags" id="wiki-tags"></div><p>Every ship carries a second seat of control: the <strong>interface</strong>. Press <kbd>Tab</kbd> in flight and a full-screen panel opens over the frozen world with nine panes: <strong>Map</strong>, <strong>Hull</strong>, <strong>Inventory</strong>, <strong>Jobs</strong>, <strong>Ships</strong>, <strong>Stations</strong>, <strong>Production</strong>, <strong>Research</strong> and <strong>Factions</strong>. Ships lists and orders every ship you own or hire and, docked at a living station, its ships for hire. Stations runs the stations you own from anywhere and, docked, sells the station itself. Production runs every production slot of the stations you own. Research queues your research, which applies at every station you own. Factions lists every civilization you have met and sells a Ceasefire with an Enemy. Flight resumes the moment you close it. The open world shows every pane; a <a href="#in-a-scenario">scenario</a> shows only the ones it uses.</p>
 <figure class="figure">
     <!-- Capture: assets/wiki-interface-map.png -->
     <div class="figure__placeholder">
@@ -20,8 +20,8 @@
         >
         <span class="figure__placeholder-note"
             >The Map pane over a frozen skirmish: range rings,
-            contact icons, the contact panel on a selected
-            hostile, and the footer legend.</span
+            contact icons, the detail panel on a selected
+            enemy, and the footer legend.</span
         >
     </div>
 </figure>
@@ -33,8 +33,7 @@
      (interface_toggle Tab / Right Thumb, interface_next_tab M / Y).
      Back-out owner (Escape, Start): crates/nova_interface/src/terminal/input.rs
      `close_surface_from_menu_keys`. First open shows Map, later opens the last
-     pane: `InterfacePaneType` in pane.rs. Station tab gate: `show_station_tab`
-     and `leave_station_pane` in pane.rs. -->
+     pane: `InterfacePaneType` in pane.rs. -->
 <div class="table-scroll">
 <table>
 <thead>
@@ -50,19 +49,19 @@
 </tr>
 <tr>
 <td><kbd>Tab</kbd> again, or click <strong>Close</strong> in the card's head</td>
-<td>Close it and return to flight. The <strong>Close</strong> button and the <strong>Next</strong> hint beside it show the keys or pad buttons you would press now.</td>
+<td>Close it and return to flight. The <strong>Close</strong> button and the <strong>Next</strong> hint beside it show the keys or pad buttons you would press now. Under 1120 px wide the <strong>Next</strong> hint hides, so the tabs and the docked station's name keep their room.</td>
 </tr>
 <tr>
 <td><kbd>Esc</kbd> or gamepad Start</td>
-<td>Back out one level: put away a held part, close the hull <strong>Info</strong>, cancel a Jobs confirm, clear a trade draft or cancel an armed station buy. With none of those open, close the interface. In a text field, <kbd>Esc</kbd> only leaves the field.</td>
+<td>Back out one level: put away a held part, leave the Hull pane's Catalogue view for Sections, close the hull <strong>Info</strong>, cancel a Jobs confirm, or cancel an armed station or slot buy. With none of those open, close the interface. In a text field, <kbd>Esc</kbd> only leaves the field.</td>
 </tr>
 <tr>
 <td><kbd>M</kbd> (or gamepad <kbd>Y</kbd>)</td>
-<td>Step to the next pane: Map, Ship, Inventory, Jobs, Station while you are docked at a living station, then Map again. While a text field has the caret, such as the Inventory quantity, <kbd>M</kbd> types instead.</td>
+<td>Step to the next pane: Map, Hull, Inventory, Jobs, Ships, Stations, Production, Research, Factions, then Map again. While a text field has the caret, such as the Inventory quantity, <kbd>M</kbd> types instead.</td>
 </tr>
 <tr>
-<td>Click <strong>Map</strong>, <strong>Ship</strong>, <strong>Inventory</strong>, <strong>Jobs</strong> or <strong>Station</strong></td>
-<td>Switch to that pane. The <strong>Station</strong> tab shows only while you are docked at a living station; undock and the interface opens on Ship instead.</td>
+<td>Click <strong>Map</strong>, <strong>Hull</strong>, <strong>Inventory</strong>, <strong>Jobs</strong>, <strong>Ships</strong>, <strong>Stations</strong>, <strong>Production</strong>, <strong>Research</strong> or <strong>Factions</strong></td>
+<td>Switch to that pane. Every tab shows, docked or not. The lit tab names the open pane.</td>
 </tr>
 <tr>
 <td><kbd>;</kbd></td>
@@ -71,6 +70,16 @@
 </tbody>
 </table>
 </div>
+<p>After a Load, <kbd>Tab</kbd> opens the saved pane. The save records picks, filters, sorts, views and drafts for panes other than the Map. The Map currently opens on the Local view, framed on your ship, with nothing picked, and <strong>Sectors</strong> opens on your own layer. Losing the Map state across save, close, and Load is a known continuity defect.</p>
+<h3 id="in-a-scenario" tabindex="-1">In a scenario</h3>
+<!-- Owner: crates/nova_gameplay/src/interface_features.rs `InterfaceFeatures`,
+     inserted by crates/nova_scenario/src/loader/lifecycle.rs `on_load_scenario`
+     from `ScenarioWorldType::interface_features`. Tabs: pane.rs
+     `InterfacePaneType::shown`; Sectors: pane.rs `sectors_shown`; Refit:
+     hull/rebuild.rs `StationSite::partner`; Craft: inventory/items.rs
+     `HeadView`. -->
+<p>A generated world, including a fixed-seed scenario, shows every pane and view. A void scenario shows only the parts its author lists, from <strong>Map</strong>, <strong>Hull</strong>, <strong>Inventory</strong> and <strong>Craft</strong>; the tutorial and the chapters show Map, Hull and Inventory. A part the scenario leaves out is gone, not disabled: it has no tab, <kbd>M</kbd> skips it, and no <strong>Open in</strong> row, link or hint leads to it. With one tab the <strong>Next</strong> hint is gone. A scenario that shows nothing has no interface: <kbd>Tab</kbd> does nothing, and the flight hint and the objective list do not name it.</p>
+<p>A void scenario has no streamed sectors, so its Map has no <strong>Sectors</strong> view. Its Hull pane keeps your ship's layout: you can repair and rebind, and a station that rebuilds puts a lost section back in its own slot. Refit is unavailable, so there is no <strong>Catalogue</strong> view, no part in hand and no <strong>Delete</strong>.</p>
 <details class="explain">
 <summary>Show explanation</summary>
 <!-- Freeze: crates/nova_menu/src/lib.rs OnEnter/OnExit(Interface) (clocks held,
@@ -78,22 +87,25 @@
      HUD hides: crates/nova_hud/src/lib.rs. Chips marked read:
      crates/nova_hud/src/objective_stack.rs. -->
 <p>While the interface is open the game is frozen: the clocks stop, so combat, physics, AI and every projectile hold mid-frame, and a held trigger cannot fire into the frozen world. The mouse cursor is freed, so you can point, read and click at your own pace. It is a pause without a pause menu: <kbd>Esc</kbd> closes the interface instead of opening the menu.</p>
-<p>Opening the interface hides the flight instruments behind it and marks every posted objective chip as read, except the <strong>Take a job</strong> chip of a new world, which stays until your first accepted job. The standing list is the <code>objectives</code> command, and <code>log</code> prints the comms and objective history.</p>
+<p>Opening the interface hides the flight instruments behind it and marks every posted objective chip as read, including the <strong>Take a job</strong> chip of a new world, which this first open also completes. The standing list is the <code>objectives</code> command, and <code>log</code> prints the comms and objective history.</p>
 <p>The interface and the command shell share one freeze. Opening <code>;</code> over a pane, and closing it again, never runs a frame of the world and never lets a key reach flight or the pane on the way.</p>
 </details>
 <h2 id="the-map" tabindex="-1">The map</h2>
 <!-- Contact kinds + codes: crates/nova_interface/src/map/contacts.rs
-     (`MapContactKind`, `code_prefix`). Contact panel: map/app.rs
-     `spawn_map_panel`. Blips, legend, selection, GOTO and its refusals:
+     (`MapContactKind`, `code_prefix`). Detail panel: map/detail.rs
+     (`update_map_detail`); its picture: map/picture.rs
+     (`film_map_pick`, `picture_body`); its foot and the viewport
+     overlays: map/app.rs (`spawn_map_panel`, `spawn_map_overlays`). Blips,
+     legend, selection, GOTO and its refusals:
      crates/nova_interface/src/map/scene.rs (`spawn_blip`, `refresh_map_legend`,
      `map_input`, `update_map_panel`, `on_map_goto_button`). Route and GOTO
-     tag: scene.rs `project_map_route`. Footer and its live key hints:
-     crates/nova_interface/src/pane.rs (`pane_footer`,
-     `refresh_pane_input_hints`). Icons: crates/nova_interface/src/icons.rs.
-     Keys: crates/nova_interface/src/bindings.rs. Chart view:
-     crates/nova_interface/src/map/chart.rs; what feeds the chart:
-     crates/nova_world_base/src/chart.rs (`Chart` in nova_gameplay). -->
-<p>The Map pane is a schematic 3D chart of local space: distance rings, a hub, and every contact as an icon - a chevron for a ship, a lump for an asteroid, a ringed disc for a planet, a diamond for an objective - tinted by what it is to you. Click one, or step through them with <kbd>[</kbd> / <kbd>]</kbd>, and the contact panel beside the chart gives its code, name and kind, then its range and bearing. A ship, station, rock or planet that wears a gold objective chip is one gold objective contact that keeps its own icon and name; its note shows the chip's text, then each job you hold that sends you there, such as <code>JOB-1 Bring 4 Iron ore: hand in.</code> A scenario objective shows its chip's text alone. Under them, the panel names your live GOTO destination over a <strong>GOTO</strong> button. An unselected contact has a faint frame; the selected one has a bright frame and always shows its label. The footer under the chart holds the legend of the icons on the chart now and <strong>Reframe</strong> with the keys the pane answers to. The key hints follow your bindings.</p>
+     tag: scene.rs `project_map_route`. Key hints: crates/nova_interface/src/pane.rs
+     (`spawn_map_hints`, `refresh_pane_input_hints`). Icons:
+     crates/nova_interface/src/icons.rs. Keys: crates/nova_interface/src/bindings.rs.
+     Sectors view: crates/nova_interface/src/map/chart.rs; what feeds the
+     chart: crates/nova_world_base/src/chart.rs
+     (`Chart` in nova_gameplay). -->
+<p>The Map pane is a schematic 3D chart of local space: distance rings, a hub, and every contact as an icon - a chevron for a ship, a lump for an asteroid, a ringed disc for a planet, a diamond for an objective - tinted by what it is to you. Click one, or step through them with <kbd>[</kbd> / <kbd>]</kbd>, and the detail panel beside it gives its code and name, then its <strong>Distance</strong>. The name is the one the <a href="../hud/#target-viewfinder">target inset</a> shows: a generated asteroid reads its kind, as <code>Ice asteroid</code>, and a planet its own name. A ship, station, rock or planet that wears a gold objective chip is one gold objective contact that keeps its own icon and name. A body that a job you hold sends you to, such as a recovery's wreck, reads the job's code on its blip, as <code>JOB-1</code>: the first such job you took. A station keeps its <code>STN-1</code> code. A scenario objective reads <code>OBJ-1</code>. At its foot, the panel names your live GOTO destination over <strong>Stop</strong> and <strong>Go to</strong>. An unselected contact has a faint frame; the selected one has a bright frame and always shows its label. The top-left of the view holds the <strong>Local</strong> / <strong>Sectors</strong> switch. The top-right holds <strong>Reframe</strong>, in the same place in every view and every scene, and in the Sectors view the layer stepper directly left of it; the bottom-left the legend of the icons in the view now; the bottom-right the hints for <strong>Move</strong>, <strong>Turn</strong>, <strong>Tilt</strong>, <strong>Reframe</strong>, <strong>Go to</strong>, the view switch, wheel zoom and right-drag orbit. The key hints follow your bindings.</p>
 <div class="table-scroll">
 <table>
 <thead>
@@ -112,8 +124,8 @@
 <td>A friendly ship.</td>
 </tr>
 <tr>
-<td><code>HOST-1</code></td>
-<td>A hostile ship, in the danger colour.</td>
+<td><code>ENEMY-1</code></td>
+<td>An enemy ship, in the danger colour.</td>
 </tr>
 <tr>
 <td><code>OBJ-1</code></td>
@@ -125,7 +137,7 @@
 </tr>
 <tr>
 <td><code>PLN-1</code></td>
-<td>A planet.</td>
+<td>A planet, in violet.</td>
 </tr>
 <tr>
 <td><code>AST-1</code></td>
@@ -152,7 +164,7 @@
 <tr>
 <td><kbd>Q</kbd> / <kbd>E</kbd>, <kbd>R</kbd> / <kbd>F</kbd></td>
 <td>D-pad</td>
-<td>Turn and tilt. Right-drag looks; the wheel zooms, and over the side panel scrolls it.</td>
+<td>Turn and tilt: the view turns all the way round and tilts from straight below to straight overhead. Right-drag looks; the wheel zooms, and over the side panel scrolls it.</td>
 </tr>
 <tr>
 <td><kbd>[</kbd> / <kbd>]</kbd></td>
@@ -160,36 +172,40 @@
 <td>Select the previous or next contact.</td>
 </tr>
 <tr>
-<td><kbd>G</kbd>, or click <strong>GOTO</strong></td>
+<td><kbd>G</kbd>, or click <strong>Go to</strong></td>
 <td><kbd>A</kbd></td>
-<td><strong>GOTO</strong>: engage the autopilot toward the selected contact and travel-lock it.</td>
+<td>GOTO: engage the autopilot toward the selected contact and travel-lock it.</td>
 </tr>
 <tr>
 <td><kbd>T</kbd>, or click <strong>Reframe</strong></td>
 <td>left stick click</td>
-<td>Reset the view.</td>
+<td>Reset the view: clear the selection and centre the ship or station you control at the opening zoom. In Sectors, centre its sector.</td>
 </tr>
 <tr>
-<td><kbd>C</kbd>, or click <strong>Chart</strong></td>
+<td><kbd>C</kbd>, or click <strong>Local</strong> / <strong>Sectors</strong></td>
 <td>-</td>
-<td>Switch between the local view and the chart view.</td>
+<td>Switch between the Local view and the Sectors view.</td>
 </tr>
 <tr>
-<td><kbd>Z</kbd> / <kbd>X</kbd></td>
+<td><kbd>Z</kbd> / <kbd>X</kbd>, or click <strong>-</strong> / <strong>+</strong></td>
 <td>-</td>
-<td>In the chart only, step the focused sector layer up or down one Y cell.</td>
+<td>In the Sectors view only, step the focused sector layer down or up one Y cell.</td>
 </tr>
 </tbody>
 </table>
 </div>
-<p>In a generated world, the chart view draws your chart at sector scale: a grid of sectors on the focused Y layer. <kbd>Z</kbd> / <kbd>X</kbd> step up or down one layer and clear a selection; the grid and unvisited outlines follow the focus. Clicking a find focuses its layer. <strong>Reframe</strong> returns to your ship's layer. A sector you entered is a textured tile, one layer per cluster type it holds (an asteroid speckle, a rock scatter, a ringed planet, cracked derelict slivers) or a faint grid when it is empty; a sector you never entered is an outline. Crossing into a sector posts its coordinate on the <a href="../hud/#flight-readouts">HUD notice</a>, with <code>- FIRST VISIT</code> while it is still an outline. The stations and wrecks your sensors found stand on their tiles. A mark's label shows a code: <code>STN-1</code> for a station, <code>WRK-1</code> for a wreck, numbered in the order you found them. A dead station fades, a station that refuses you docking because it is Enemy or hostile to you wears a red ring whatever its ports hold, and a station with open jobs adds their count to its code, as <code>STN-1 (3)</code>; a station with none stays <code>STN-1</code>. Click a sector's coordinate or any mark to select it; the view centres on its sector, keeping your zoom and angle, the selected sector gets an accent outline and the panel opens a <strong>SECTOR</strong> block: its coordinate and the route from your cell, its contents as icon rows, when you entered it, every find there with its state (<code>living</code>, <code>dead</code>, <code>yours</code>, <code>refuses docking</code> for the same hostility as the ring), the services, trade stock and stored items you saw at your last dock at each station there, and the jobs you hold that point there. A station you never docked at shows <code>Not docked: no stock seen.</code> A station you bought shows in the ally colour as <code>OWNED STATION</code>. Every job you hold is marked <code>JOB-1</code>, <code>JOB-2</code> and so on, in accept order, in the sector of the body it sends you to (the wreck, the hauler, the caller or the hull), or of the posting station for a procurement; the mark stays there once the job is done, and a handed-in job has no mark; click one to read what it asks, its reward and where to hand it in. Click the selected label or row again to clear the selection and keep the view, or press <strong>Reframe</strong> to clear it and frame the whole grid. While nothing is selected, the panel shows the <strong>OBJECTIVES</strong> block: what you have to do now. Its heading carries the focused layer, as <code>OBJECTIVES  LAYER 6</code> (for example); hover it for the visited-cell count on that layer. It lists each job you hold as a row with its kind icon, its <code>JOB-1</code> code, title, <code>have / need</code> (or <code>done</code>) and the code of the station it hands in at, then your start role's goal title over its next unmet milestone with <code>have / need</code>. <code>EMPTY</code> shows only when no held job, open milestone or reached goal remains. A met milestone leaves the list. Once you meet the last one, the block reads <code>Goal reached at</code> the play time it happened, which the save keeps. Reaching it ends nothing: the world plays on. The <a href="#jobs">Jobs</a> pane shows the same milestone over your held jobs. Click a job's row to select its <code>JOB</code> mark. Under it, the <strong>discovery log</strong> lists your last twelve finds newest first as icon rows: the find's icon, its code, its sector and how long ago it happened (<code>just now</code>, <code>4 min ago</code>, <code>2 h ago</code>). Click a row to select that find. Under the log, the <strong>STANCES</strong> block lists each civilization you have moved or whose station you charted: its name, a stance badge and an <code>ADV 15%</code> chip for its seeded advancement (hover for its meaning), then compact status labels: <code>HOSTILE 0:12:40</code> while provoked, <code>CLEAR 1:42:10</code> for an Enemy due to thaw, <code>SEEDED</code> for an Enemy from the start, <code>FINE 1,090 cr @ STN-1</code> for the fine and a charted station that takes it, or <code>FINE NONE</code> when no charted station takes it, and <code>OFFENCES 2/3</code> and <code>MERITS 1/3</code> for the next stance step. Hover a label for its explanation. Select a station and the block lists each Enemy neighbour of it as a row: its name, <code>ENEMY</code>, its fine and <strong>Pay fine</strong>. The button works only while you are docked at that station with the fine in hand. While you are not, one line under the rows says <code>DOCK STN-1</code> or <code>STN-1 REFUSED</code>; hover a row to read what paying does, the charted stations that take the fine instead (<code>STN-1 refuses docking; pay at STN-2, STN-3</code>), or how short your balance is. Paying moves the fine to that station and returns the civilization to Neutral. The result shows on the Map's notice line over the side panel for four seconds, green for a result and red for a refusal, with one sound: the interface click for a result, the deny buzz for a refusal. The button is silent on press. The legend is an icon row naming the four cluster types, the station, wreck and job marks, and you. The chart view's footer drops the <strong>Select</strong> and <strong>GOTO</strong> hints: a click picks a mark, and the chart has nowhere to fly to. A scene with no generated world has no chart.</p>
+<p>In a generated world, the Sectors view draws your chart at sector scale: a grid of sectors on the focused Y layer, in the same 3D view and orbit camera as Local. <kbd>Z</kbd> / <kbd>X</kbd>, or <strong>-</strong> / <strong>+</strong> beside <code>Layer 6</code>, step down or up one layer and clear a selection; the grid and unvisited outlines follow the focus. Clicking a find focuses its layer. <strong>Reframe</strong> returns to your ship's layer, or the nearest layer of the world. A sector you entered is a flat fill for what it mostly holds: <strong>Planets</strong>, in violet, when two or more planets of its own stand in it, else <strong>Asteroids</strong> for an asteroid field or rocks, else <strong>Sparse</strong>, a light wash, for any other sector: empty, derelicts only or one planet. A sector you never entered is a dim outline. The stations your sensors found stand in their sectors, each labelled with a code, <code>STN-1</code>, numbered in the order you found them. Wrecks are not drawn. A station reads in the tone of your relation with the civilization that keeps it: blue for Ally, grey for Neutral, red for Enemy. Your own station reads in your cyan, and a dead station reads Neutral. A station that refuses you docking because it is Enemy to you wears a red frame whatever its ports hold. A sector with jobs you hold shows one job mark, the same diamond for one job or many, with no count. The jobs under it are each job you hold, in the sector of the body it sends you to (the wreck, the hauler, the caller or the hull), or of the posting station for a procurement, until you hand it in. A job a station posts that you have not taken marks nothing. Click a sector or a station to select it, or a job mark to select its sector; the view centres on its sector, keeping your zoom and angle, the selected sector gets an accent outline and the selected label is lit, the job mark with its sector. Click the selected label again to clear the selection and keep the view, or press <strong>Reframe</strong> to clear it and centre your sector at the opening zoom. The legend names <code>Sparse</code>, <code>Asteroids</code>, <code>Planets</code> and <code>Not visited</code>, an Ally, Neutral and Enemy station, <code>Yours</code>, the job mark and you, whether or not the chart holds one. A scenario world of a few sectors draws only those sectors, framed at the centre when the view opens, and space past them is empty, with nothing to pick. With one layer it has no layer stepper. A scene with no generated world has no Sectors view: the switch, the layer stepper and the <code>C Sectors</code> hint are hidden, and <kbd>C</kbd> does nothing.</p>
+<p>The detail panel is short, in both views. A pick reads a head (the icon the map draws it with, its name and, at the right end, its code; the icon's tone already says what it is to you), then a picture of it: a ship, station, asteroid or planet as the <a href="../hud/#target-viewfinder">target inset</a> films it, from your side, at the moment you picked it. A sector, a beacon and a station in the Sectors view that is not in the loaded sectors show their icon in its place. A generated ship or station is named <code>Faction / Ship</code>, as <code>Halurmar / Scavenger</code>, or <code>Faction / Station</code>, and a ship a station job puts in the world reads its poster's faction; a station you own, a ship you renamed and an encounter's ship read their own name. A ship or station in the loaded sectors reads its <strong>Status</strong>, <code>Live</code> or <code>Wreck</code> (<a href="../ships/#taking-a-ship-apart">neutralized</a> or derelict). Every pick in the loaded sectors, a wreck, a rock and a station too, reads its <strong>Distance</strong>, then <strong>Closing</strong> or <strong>Opening</strong> with its signed speed as the <a href="../hud/#target-viewfinder">lock lines</a> read it, such as <code>+56.8 m/s</code>. A speed that reads zero, either way, reads <strong>Closing</strong> <code>+0.0 m/s</code>. A pick with no measured motion reads neither. A station you pick in the Sectors view, by its label or by its row in a sector, reads the same <strong>Status</strong> and <strong>Closing</strong> or <strong>Opening</strong> as its Local pick while it is in the loaded sectors. A station in the Sectors view that is not in the loaded sectors reads its <strong>Distance</strong> alone. Local measures a station's <strong>Distance</strong> to the station and Sectors to the centre of its sector. Your own ship reads <code>SELF</code> at <code>0 m</code>. A sector heads with its coordinates and what it mostly holds, <code>Planets</code>, <code>Asteroids</code> or <code>Sparse</code>, or <code>Not visited</code> for a sector you never entered, then reads its <strong>Distance</strong> and a <strong>Jobs</strong> table with one row per job you hold there: its type icon, its code and title, such as <code>JOB-1  Recover 3 Hull plate from Drifting spar</code>, and an <code>Assigned</code> or <code>Done</code> chip; <strong>Map</strong> on the <a href="#jobs">Jobs</a> pane lights its row. A body that a job you hold sends you to reads its name in the head, with no code, and shows the job in a block under its <strong>Distance</strong>: <strong>Job</strong> with its code, its type tag, such as <code>SALVAGE</code>, and an <code>Assigned</code> or <code>Done</code> chip, then the job's title on its own line, then <strong>Reward</strong> and <strong>Hand in at</strong>. A station keeps its own head. A pick lasts until you leave the Map for another pane or close the interface, so a save keeps none.</p>
+<p>A sector you picked also lists a <strong>Stations</strong> table above its <strong>Jobs</strong>: one row per station you charted there, in the order you found them, with its icon in the station's map tone, its code and the name you know for it, such as <code>STN-2  HOME</code>, or its code alone. A station you have not found and a ship never list, and a sector with no charted station has no <strong>Stations</strong> table. Click a row to select its station, as a click on its map label does: the panel shows the station's detail and nothing flies until you press <strong>Go to</strong>.</p>
+<p>With nothing picked, the panel is empty above its foot, in either view. The jobs you hold and your start role's goal are on the <a href="#jobs">Jobs</a> pane, and the civilizations you have met on the <a href="#factions">Factions</a> pane.</p>
 <details class="explain">
 <summary>Show explanation</summary>
-<p>A typical panel reads <code>HOST-1</code>, <code>Raider</code>, <code>HOSTILE</code>, <code>Range 412 m</code>, <code>Bearing 214 mark +12</code> and <code>Hostile contact.</code> Selecting a contact re-centres the map once; <kbd>T</kbd> re-frames it. <kbd>G</kbd> or the <strong>GOTO</strong> button engages the flight autopilot toward the selection, sets your travel lock on it and flashes <code>GOTO SET: Raider</code> on the panel note - the burn keeps flying after you close the interface, so the map is a real navigation console, not a picture of one. With nothing or your own ship selected, the button is off and <kbd>G</kbd> does nothing. <kbd>G</kbd> or <strong>GOTO</strong> on the contact you already fly to cancels the trip and flashes <code>GOTO CANCELLED</code>; on another contact it flies there instead. <strong>CANCEL</strong> under it ends the GOTO in the local view, even after its target has left the map, where the panel reads <code>GOTO target lost</code>; with no GOTO flying it is off. A Map cancel clears your travel lock only while the lock is on the GOTO target, so a lock you hold on anything else stays. A target beyond your sensors loses the travel lock at once and takes it back by itself the moment it is in <a href="../targeting-radar/#line-of-sight">sight</a>.</p>
-<p>While the GOTO flies, the chart draws the <a href="../hud/#flight-readouts">predicted path</a> from your ship up to 30 seconds ahead, then a dim straight guide from its end to the target. The guide is not a forecast. Before the first forecast, and while the path hides because the target changes course or spin or a gravity well moves, the guide runs from your ship. For a moving target the path trims to its closest approach to where the target is now and the guide runs on from there, so it never doubles back along the target's track. The target carries a <code>GOTO</code> tag, and the panel reads <code>GOTO HOST-1  412 m</code>. With no GOTO flying it reads <code>No GOTO set</code>. They follow the autopilot, not the selection: select another contact, or close and reopen the Map, and they still point at the destination. When the GOTO is cancelled or arrives, the path, guide, tag and destination clear. On arrival the travel lock stays, ready for DOCK. A GOTO is not saved: a Load starts with none.</p>
-<p>Docked while you do not fly the pair - the other ship or a living station holds the <a href="../sections/docking/#what-the-clamp-holds">helm</a>, or the game cannot measure the pair - GOTO reads <code>GOTO SET</code> and waits: the trip starts when you undock with <kbd>D</kbd>. Until then <kbd>G</kbd>, <kbd>Z</kbd> or <strong>CANCEL</strong> drops it. Holding the helm, the GOTO flies the pair at once. GOTO never flies to the ship or station you are docked to (<code>GOTO REFUSED: DOCKED PARTNER</code>); the refusal changes only the note: your travel lock and any GOTO already flying stay as they were.</p>
+<p>A typical panel reads <code>ENEMY-1</code>, <code>Raider</code>, then <strong>Distance</strong> <code>412 m</code>. Selecting a contact re-centres the map once; <kbd>T</kbd> clears it and centres the ship or station you control. <kbd>G</kbd> or <strong>Go to</strong> engages the flight autopilot toward the selection and sets your travel lock on it - the burn keeps flying after you close the interface, so the map is a real navigation console, not a picture of one. With nothing selected, <strong>Go to</strong> is hidden; with your own ship selected it is disabled; on the ship you are docked with it is hidden. In those cases <kbd>G</kbd> does nothing. <kbd>G</kbd> or <strong>Go to</strong> on the contact you already fly to cancels the trip; on another contact it flies there instead. The destination line and <strong>Stop</strong> and <strong>Go to</strong> stay at the foot of the panel; the rest of the panel scrolls. <strong>Stop</strong> shows only while a GOTO flies, and ends it in the Local view, even after its target is gone (destroyed or out of the loaded sectors), where the panel reads <code>GOTO LOST</code>. A Map cancel clears your travel lock only while the lock is on the GOTO target, so a lock you hold on anything else stays. A target beyond your sensors loses the travel lock at once and takes it back by itself the moment it is in <a href="../targeting-radar/#line-of-sight">sight</a>.</p>
+<p>While the GOTO flies, the chart draws the <a href="../hud/#flight-readouts">predicted path</a> from your ship to where the leg arrives. There is no line until the first forecast is ready. For a moving target the path ends where your ship meets it, not at its blip now. A GOTO on something the Map does not show, such as a scenario beacon you locked in flight, still draws its path, with no tag, and the panel reads its name and range, as <code>GOTO Helm Beacon  2.10 km</code>. The wheel zooms out until the whole path fits, also past the furthest contact. The target carries a <code>GOTO</code> tag, and the panel reads <code>GOTO ENEMY-1  412 m</code>. With no GOTO flying that line is blank. They follow the autopilot, not the selection: select another contact, or close and reopen the Map, and they still point at the destination. When the GOTO is cancelled or arrives, the path, tag and destination clear. On arrival the travel lock stays, ready for DOCK. A save keeps the GOTO and the travel lock, and a chart GOTO with its target.</p>
+<p>In the Sectors view, select a station or a sector and press <kbd>G</kbd> or <strong>Go to</strong> to fly there, also to a station far outside your sensors. A station is flown to where it was when it left your window; a sector is flown to its centre. The panel reads <code>GOTO STN-4  128.40 km</code>, or the sector's coordinate and range, the mark's label wears the <code>GOTO</code> tag, and the HUD shows the <a href="../hud/#flight-readouts">waypoint chip</a>. When the station comes into your window, the trip becomes a GOTO of the station with your travel lock on it. A job mark selects its sector, so <strong>Go to</strong> flies to the sector's centre. The station you are docked to has no GOTO either. <kbd>G</kbd> on the flown mark, or <strong>Stop</strong>, ends the trip. The Sectors view draws no path: the local view and the HUD draw the predicted path once the forecast is ready. A sector's centre can be inside a rock or a planetoid; the trip then stops outside it. The autopilot does not fly round a station, so a sector whose centre is inside a station ends the trip when that station comes into your window. A GOTO the game cannot fly, such as a station with no known place, plays the deny buzz and changes nothing.</p>
+<p>Docked while you do not fly the pair - the other ship or a living station holds the <a href="../sections/docking/#what-the-clamp-holds">helm</a>, or the game cannot measure the pair - GOTO is set and waits: the trip starts when you undock with <kbd>D</kbd>. Until then <kbd>G</kbd>, <kbd>Z</kbd> or <strong>Stop</strong> drops it. Holding the helm, the GOTO flies the pair at once, and the path is the pair's flight. GOTO never flies to the ship or station you are docked to: with it selected <strong>Go to</strong> is hidden, and <kbd>G</kbd> plays the deny buzz and changes nothing: your travel lock and any GOTO already flying stay as they were.</p>
 </details>
-<h2 id="the-ship" tabindex="-1">The ship</h2>
+<h2 id="the-hull" tabindex="-1">The hull</h2>
 <figure class="figure">
     <!-- Capture: assets/wiki-interface-ship.png -->
     <div class="figure__placeholder">
@@ -200,22 +216,30 @@
             >assets/wiki-interface-ship.png</span
         >
         <span class="figure__placeholder-note"
-            >The Ship pane: family-tinted schematic blocks with
-            the bow arrow, section badges, and the section panel
-            on a damaged section.</span
+            >The Hull pane's Sections view: integrity-toned
+            schematic blocks with the bow arrow and section badges,
+            the Hull panel and the Section panel on a damaged
+            section.</span
         >
     </div>
 </figure>
-<!-- Codes: crates/nova_interface/src/ship/sections.rs `code_prefix`. Family
-     icons and tints: crates/nova_interface/src/icons.rs `SectionIconType`.
-     Blocks do not encode status; badges and the panel do:
-     crates/nova_interface/src/ship/scene.rs. Status words + thresholds:
-     `ShipSectionView::status`. Panel: ship/app.rs, sections.rs. Repair action:
-     `repair_section`; plate rule: `plan_plate_repair` in
-     crates/nova_gameplay/src/inventory.rs. Weapon magazines refill on their
+<!-- Codes: crates/nova_interface/src/hull/sections.rs `code_prefix`. Family
+     icons: crates/nova_interface/src/icons.rs `SectionIconType`. Block fills
+     follow integrity tone and lost sections draw dark and see-through:
+     crates/nova_interface/src/hull/scene.rs `HullRuntime::tone_fill`. Status words + thresholds:
+     `HullSectionView::status`. Panels: hull/app.rs, hull/panel.rs. Repair start:
+     `start_plate_repair`; plate rules: `plan_plate_repair`, `plan_plate_step`,
+     `PLATE_REPAIR_SECS` in crates/nova_gameplay/src/inventory.rs. Jobs and
+     their tick: crates/nova_ship/src/sections/repair_jobs.rs; job rows:
+     crates/nova_interface/src/hull/queue.rs; station rebuild:
+     crates/nova_interface/src/hull/rebuild.rs. SOS: stranded rule and bill in
+     crates/nova_gameplay/src/rescue.rs; the call in
+     crates/nova_ship/src/sections/rescue_call.rs; the answer in
+     crates/nova_world_base/src/rescue.rs; the block in
+     crates/nova_interface/src/hull/rescue.rs. Weapon magazines refill on their
      own idle timer instead: crates/nova_ship/src/sections/ammo.rs
      `SectionReload::advance`. -->
-<p>The Ship pane is a schematic 3D viewer of your own hull: one block per section, a badge on each, and a section panel beside it. The footer under the view holds the section legend on the left, one line of the keys that apply now in the middle and, on the right, <strong>Catalogue</strong> at a refit dock, <strong>Fit</strong> and <strong>Reset</strong>. The section panel is where the selection is named. Sections carry short codes, stable for the whole session, and a family icon:</p>
+<p>The Hull pane shows the ship you fly and nothing else. It has two views. <strong>Sections</strong> is a schematic 3D viewer of your hull: one block per section and a badge on each. Over the view stand the <strong>Sections</strong> / <strong>Catalogue</strong> switch at the top left, the section legend at the bottom left, and the keys that apply now with <strong>Fit</strong> and <strong>Reset</strong> at the bottom right. The switch shows only in the open world, docked at a living station that refits; <a href="#the-catalogue">Catalogue</a> is the parts table. Beside the view, the <strong>Hull</strong> panel is the hull: its name, with a pen beside it on a hull you own (see <a href="#naming-a-ship-or-station">Naming a ship or station</a>) and its <strong>Integrity</strong> in percent. Under it the <strong>Section</strong> panel names the picked section. At the foot of the column, <strong>In progress</strong> shows only your craft steps, including parts queued for a Rebuild. Sections carry short codes, stable for the whole session, and a family icon:</p>
 <div class="table-scroll">
 <table>
 <thead>
@@ -274,8 +298,8 @@
 </tbody>
 </table>
 </div>
-<p>The footer legend shows all seven family icons: Weapon, Thruster, Controller, Hull, Docking, Mining and Cargo Intake. The Dock and Helm keys are in <strong>Settings &gt; Controls &gt; FLIGHT</strong>; their defaults are <kbd>D</kbd> and <kbd>H</kbd>. Each mining beam has its own key, which you rebind here like a weapon's. A thruster fires on the Main Drive until you give it its own key here.</p>
-<p>Select a section by clicking its badge or with <kbd>[</kbd> / <kbd>]</kbd>. The panel shows its family icon, code and name, condition bar and, for a section with a key, its <strong>Control</strong> row, then the actions that apply: <strong>Rebind</strong>, and <strong>Delete</strong> under <strong>Salvage</strong>. A damaged section that repair can restore also shows the repair form below them; a section at full integrity, destroyed or with no integrity to restore shows no form.</p>
+<p>The legend shows all seven family icons: Weapon, Thruster, Controller, Hull, Docking, Mining and Cargo Intake. The Dock and Helm keys are in <strong>Settings &gt; Controls &gt; FLIGHT</strong>; their defaults are <kbd>D</kbd> and <kbd>H</kbd>. Each mining beam has its own key, which you rebind here like a weapon's. A thruster fires on the Main Drive until you give it its own key here.</p>
+<p>Select a section by clicking its block or badge, or with <kbd>[</kbd> / <kbd>]</kbd>; a lost one only by its block or badge. The view turns its centre to the section you select, live or lost, and keeps its zoom. The Section panel shows its code and name with a <code>Section</code> tag, its description, then its facts: <strong>Integrity</strong> with its bar, <strong>Status</strong> such as <code>● Damaged</code>, <strong>Type</strong>, <strong>Size</strong> in cells (<code>3 × 2 × 1</code>, in meters on hover) and <strong>Weight</strong> in tonnes (<code>6 t</code>). Hover a fact for its meaning; Integrity hovers its calculation, and while Repair can run it reads the integrity the plates restore, such as <code>64% → 76%</code>. Under the facts stand the <strong>Keybind</strong> block, the <strong>Repair</strong> block and the Salvage block. Repair shows its recipe card with the time on the arrow, the <strong>Quantity</strong> of plates, <strong>Total time</strong> and <strong>Total cost</strong> with their calculation on hover, a full-width <strong>Repair</strong>, and a <strong>Crafting plan</strong> when the plates are short. A shortage is amber if queued or craftable output covers it, red if not. A lost section shows <strong>Rebuild</strong> in its <strong>Assembly</strong> block. A live section that gives parts back shows them under <strong>Disassembly</strong>. The red <strong>Remove</strong> spans the block below them. Disabled Rebuild and Remove name their causes on hover. A short Repair or Rebuild shows a read-only plan, or no plan when the parts cannot be made; it does not add a second Craft action. Hover a part, a refund item or the section for its card.</p>
 <div class="table-scroll">
 <table>
 <thead>
@@ -289,12 +313,27 @@
 <tr>
 <td><kbd>P</kbd></td>
 <td><strong>Repair</strong></td>
-<td>Spend the selected number of hull plates to restore the section's integrity, up to 20 HP per plate.</td>
+<td>Start a repair job that fits the selected number of hull plates, one every 4 s of game time, up to 45 integrity per plate.</td>
 </tr>
 <tr>
 <td>-</td>
-<td>number field, slider, <strong>All</strong></td>
-<td>Choose how many hull plates the repair spends: type a count, drag the slider, or press <strong>All</strong>. The slider hides when only one plate can be spent.</td>
+<td>number field, slider, <strong>Max</strong></td>
+<td>Choose how many hull plates the repair fits: type a count, drag the slider, or press <strong>Max</strong>.</td>
+</tr>
+<tr>
+<td>-</td>
+<td><strong>Cancel</strong></td>
+<td>Stop a Repair or Rebuild on its selected section, or stop a craft in <strong>In progress</strong>. Fitted plates stay fitted. Cancelling a Rebuild removes crafts no other job needs and returns their held items.</td>
+</tr>
+<tr>
+<td>-</td>
+<td><strong>Rebuild</strong></td>
+<td>Rebuild the lost section picked on the view while docked at a station that rebuilds: at once when your cargo and the station's stock pay, else as a job that crafts the missing parts.</td>
+</tr>
+<tr>
+<td>-</td>
+<td><strong>Call SOS</strong></td>
+<td>Call a station to rescue a stranded ship, in the <strong>Distress</strong> block. Shown only undocked in the open world while the ship cannot fly or dock.</td>
 </tr>
 <tr>
 <td><kbd>B</kbd></td>
@@ -303,8 +342,8 @@
 </tr>
 <tr>
 <td><kbd>Delete</kbd></td>
-<td><strong>Delete</strong></td>
-<td><a href="#deleting-a-section">Delete</a> the section, its parts back in your hold. It sits under <strong>Salvage</strong>, which lists what you get back. A greyed <strong>Delete</strong> is refused: hover it for the reason.</td>
+<td><strong>Remove</strong></td>
+<td><a href="#deleting-a-section">Remove</a> the section, its parts back in your cargo. It sits at the bottom right of the Remove block, under the parts you get back, if any. For a live section, shown only docked at a station that refits. A <a href="#removing-a-lost-section">lost section</a> has the button anywhere, and no key.</td>
 </tr>
 <tr>
 <td><kbd>G</kbd> (gamepad <kbd>A</kbd>)</td>
@@ -319,80 +358,300 @@
 <tr>
 <td>right-drag (gamepad D-pad), <kbd>T</kbd></td>
 <td><strong>Reset</strong></td>
-<td>Turn and tilt the view, as the editor's camera looks; drag down past the hull to see its underside. The wheel zooms. Reset restores the opening angle, zoom and centre.</td>
+<td>Turn and tilt the view, as the editor's camera orbits; drag down past the hull to see its underside. The wheel zooms. Reset restores the opening angle, zoom and centre.</td>
 </tr>
 <tr>
 <td><kbd>Q</kbd></td>
 <td>-</td>
-<td>Pick: take the part the section under the pointer was built from in hand, as the editor's pipette does. Over empty space, put the part in hand away. Docked at a Refit station only.</td>
+<td>Pick: take the part the section under the pointer was built from in hand, as the editor's pipette does, if you hold its blueprint. Over empty space, put the part in hand away. Docked at a Refit station only.</td>
 </tr>
 </tbody>
 </table>
 </div>
 <details class="explain">
 <summary>Show explanation</summary>
-<p>The blocks are the shape of your ship - a fill in the section family's colour inside an outline per section, with a gap so neighbours read apart. An arrow past the foremost block points at the bow. Status lives on the badges and in the panel, not in the block colour: each badge carries a pip coloured by status (<code>nominal</code>, <code>degraded</code>, <code>critical</code>, <code>neutralized</code>), and the section you have selected spells out its code beside its badge. Only that one does - a development stress hull has two thousand sections, and a label on each is a wall of text with the ship somewhere behind it.</p>
-<p>Repair answers on the note line with what happened, or why not, and it is instant: a success reads <code>repaired HULL-3: 2 hull plates, 80/100 HP</code>. It works anywhere, docked or not, and spends <a href="#the-inventory">hull plates</a> from your ship: each plate restores up to 20 HP, and part of a plate's worth still costs a whole plate. The form shows your live plate stock, the count and the integrity the repair will reach. Selecting a section sets the count to <strong>All</strong>: the plates the damage needs, or your whole stock if that is fewer. A section at 55/100 with 12 plates starts at 3, which stop at 100; the unused HP of the last plate is lost. With 2 plates All is 2, which take 40/100 to 80/100. <kbd>P</kbd> and <strong>Repair</strong> spend exactly the selected count.</p>
-<p>While the count field has focus, keys type into it rather than controlling the Ship pane; leave the field to use pane keys such as <kbd>P</kbd> and <kbd>B</kbd>. <strong>Repair</strong> is disabled while the typed count is empty, not a whole number, zero, more than you carry or more than the damage needs. A damaged section with no plates in stock keeps its form, with <strong>Repair</strong> disabled and the refusal shown. The count is checked again against the live section and stock when you repair. Repair spends nothing when the section has no integrity to restore, is destroyed, is at full integrity, the count is zero or you carry no plates, the count is more than you carry, or the count is more than the damage needs, checked in that order: <code>repair: HULL-3 has no integrity to restore</code>, <code>repair: HULL-3 is destroyed</code>, <code>repair: HULL-3 is at full integrity</code>, <code>repair: no hull plates selected or in stock</code>, <code>repair: HULL-3 request exceeds live hull plate stock</code>, <code>repair: HULL-3 request exceeds live missing integrity</code>. A destroyed section is one at 0 HP, or one knocked out by a structural collapse with HP left; repair does not bring it back. In a saved Open World, spent plates stay spent across a Load, on the desktop build. Any other scenario saves nothing: spent plates return when it loads again.</p>
+<p>The blocks are the shape of your ship - a fill inside an outline per section, with a gap so neighbours read apart. An arrow past the foremost block points at the bow. The fill is the section's integrity: the theme's text colour at full integrity (green in Phosphor, light gray in Hardware), yellow below it, red at 25% or less, muted when neutralized. A lost section stays in place as a dark, see-through block with a dashed outline, solid while picked, and its badge, like a destroyed section's, has a dark pip and a dim icon. The family lives on the badge icon, and each badge carries a pip coloured by status (<code>nominal</code>, <code>degraded</code>, <code>critical</code>, <code>neutralized</code>), and the section you have selected spells out its code beside its badge. Only that one does - a development stress hull has two thousand sections, and a label on each is a wall of text with the ship somewhere behind it.</p>
+<p>Repair is a job, not an instant fix. <strong>Repair</strong> queues the selected plates on the section and spends nothing yet. Before you click, the card shows the plates, the seconds they take and the integrity they restore, such as <code>12 s</code> and <code>HULL-3 62% to 100%</code>. The job then fits one plate every 4 s of game time: the plate leaves your cargo and the section regains up to 45 integrity. The open interface and the pause menu stop the game clock, so a job only moves while you fly. Select the section to see <strong>Repair in progress</strong> in place of its Repair form. It shows plates fitted of those queued, such as <code>1 / 3</code>, a bar with time left, such as <code>8 s</code>, and <strong>Cancel</strong>. Pick the same section again to find its job after switching sections or loading a save. In flight, the <a href="../hud/#flight-readouts">speed chip</a> shows the first job as a plus in a filling ring, with <code>+1</code> for each other job. Jobs on different sections run side by side; a section runs one job at a time. Repair works anywhere, docked or not, and part of a plate's worth still costs a whole plate. The count's <code>/ 3</code> is the most the repair can use: the plates the damage needs, or your free plates if that is fewer. The plates a running job has still to fit are not free. Selecting a section sets the count to that most. A section at 130/250 with 12 plates starts at 3, which stop at 250; the unused integrity of the last plate is lost.</p>
+<p>While the count field has focus, keys type into it rather than controlling the Hull pane; leave the field to use pane keys such as <kbd>P</kbd> and <kbd>B</kbd>. A damaged section with no free plates keeps its block: the amount reads <code>0 / 0</code> with an empty meter, and <strong>Max</strong> and <strong>Repair</strong> are disabled. A <kbd>P</kbd> press that starts no job buzzes and changes nothing. A destroyed section is one at 0 integrity, or one knocked out by a structural collapse with integrity left; repair does not bring it back. A saved Open World keeps running jobs, on the desktop build: a Load resumes each job where it stopped, fitted plates stay spent and the plates a job had not fitted are still in your cargo. Any other scenario saves nothing: spent plates return when it loads again.</p>
+<p>A section you lost stays on the view as a dark, see-through block with a dashed outline and its badge. It cannot be repaired. Pick it, such as <code>DOCK-1</code>: its Status reads <code>● Destroyed</code> and the Section panel shows the parts its design takes under <strong>Assembly</strong>, even when <strong>Rebuild</strong> is not available. Docked at a station that rebuilds, the Assembly block is live: the recipe, <strong>Total time</strong> and <strong>Total cost</strong> (the fee and each part bought, on hover), <strong>Rebuild</strong>, and a <strong>Crafting plan</strong> when parts are short. <strong>Rebuild</strong> is priced as a <a href="../../create/stations/#rebuild">station rebuild</a> and is instant when your free cargo and the station's stock pay it; a price your balance is short of disables <strong>Rebuild</strong>. A lost part the station does not build has no <strong>Rebuild</strong>. A part short in your cargo and the station's stock has an amber or red count, as on <strong>Repair</strong>. When a craft here can make every short part, <strong>Rebuild</strong> starts a job: its parts go into the <a href="#crafting">craft queue</a> as craft steps. Select the lost section to see <strong>Rebuild pending</strong> and <strong>Cancel</strong>, even while undocked. Rebuild itself has no timer. Other repairs and rebuilds do not count the parts a job holds. The job rebuilds the section once you are docked at a station that rebuilds it and your parts and the station's stock pay the price; until then it waits, undocked too. A press the craft cannot plan changes nothing and plays the deny cue. A disabled <strong>Rebuild</strong> names its cause when you hover it: <code>Not enough credits: have 50 cr, need 324 cr</code>; <code>No mount</code> when no live section is left to hold the lost one; or why the craft of a short part cannot run, such as <code>No craft here for 1 x Frame</code>. Undocked, or docked at a hull that does not rebuild, you cannot start a Rebuild.</p>
+<p>Undocked in the open world, a ship with no working drive, flight computer or free docking port is stranded. A ship that lost only its guns still flies and docks, so it is not. In flight, a red <a href="../hud/#comms-and-objectives">CALL SOS</a> chip at the top of the screen tells you, and the interface key then opens on the Hull pane. The <strong>Distress</strong> block then tags why, such as <code>NO DRIVE</code> and <code>NO PORT</code>, in a red frame and shows the <strong>Total</strong> a rescue charges now; hover it for the bill: the fee, each section it rebuilds and the time. <strong>Call SOS</strong> spans the block. The fee is 200 cr plus the rebuild price of each section it restores, with parts taken from your cargo first and the rest at reference ask. A balance short of the bill pays all it has and is still rescued. A rescue rebuilds only lost sections. When your only drive, computer or port is still on the hull but does not work, <strong>Call SOS</strong> is tagged <code>NO FIX</code> and does nothing. <strong>Call SOS</strong> asks the nearest living station that is not Enemy to you; when none answers, it is tagged <code>NO STATION</code>. The call runs 20 s of game time, so it moves only while you fly: the block shows its bar with the time left, such as <code>15 s</code>, and <strong>Cancel</strong>, which is free, and in flight the <a href="../hud/#flight-readouts">speed chip</a> shows a red SOS icon whose ring drains as the answer nears. Dock anywhere first and the call ends for free (<code>SOS ENDED: DOCKED</code>). When the call is due, a station that would no longer let you dock refuses it (<code>SOS FAILED: NO ANSWER</code>): it died, its civilization turned Enemy, or you shot at it. Nothing is paid, and the Distress block offers SOS again. Otherwise the station answers and takes the bill then (<code>SOS ANSWERED: PAID 1,400 CR</code>): it rebuilds the shortest chain of lost sections to a docking port, a drive and a flight computer, moves your ship beside it at rest, puts your escorts that are not docked in clear slots round you, and docks you at the port it keeps for you. With that port taken, it docks you at another free port clear of every docked ship, and with none clear you wait beside it for a port to free. Weapons are not rebuilt. A pending <strong>Rebuild</strong> of a section the rescue rebuilds ends, and its crafts stay in your craft queue as ordinary crafts. A station that finds you no berth in time leaves you beside it (<code>NO FREE BERTH: SHIP FIXED</code>): you keep what you paid for, so fly in and dock by yourself. A saved Open World keeps a running call: a Load resumes it.</p>
+<p>Your other ships are not on this pane: order them from the <a href="#ships">Ships</a> pane.</p>
 <p>There is no manual reload. A weapon's magazine refills on its own from your inventory - see <a href="../combat-weapons/#magazines">Magazines</a> - and with no matching ammunition left in stock, an empty magazine stays empty until you restock it.</p>
 </details>
 <h2 id="rebinding-a-section" tabindex="-1">Rebinding a section</h2>
-<!-- Arm: crates/nova_interface/src/ship/scene.rs (`ship_rebind`, bindable
-     sections only; prompt text in `update_ship_panel`). Capture one key or
-     button, Esc cancels: ship/rebind.rs `apply_ship_rebind`. Refusal policy:
-     `RebindSurface::ShipPanel` in crates/nova_input/src/registry.rs
+<!-- Arm: crates/nova_interface/src/hull/scene.rs (`hull_rebind`, bindable
+     sections only; prompt in `update_hull_rebind_prompt`). Capture one key or
+     button, Esc cancels: hull/rebind.rs `apply_hull_rebind`. Refusal policy:
+     `RebindSurface::HullPanel` in crates/nova_input/src/registry.rs
      (`rebind_verdict`), against the LIVE table; the captured key replaces the
      half of its own device and keeps the other: `captured_binds`. The command shell
      will not open while a capture is armed: `open_command_shell` in
      crates/nova_menu/src/pause.rs; nor will TAB or M act:
      `toggle_interface` and `next_interface_pane` in
      crates/nova_interface/src/pane.rs. -->
-<p>Your weapon, thruster and mining beam sections answer rebindable keys, and the Ship pane is where you rebind them:</p>
+<p>Your weapon, thruster and mining beam sections answer rebindable keys, and the Hull pane is where you rebind them:</p>
 <ol>
-<li>Select a thruster, turret, torpedo bay, railgun or mining beam and press <kbd>B</kbd> (or click <strong>Rebind</strong>). A gun, bay, railgun or beam with no key reads <code>UNBOUND</code> and <strong>Rebind</strong> gives it one. A thruster with no key of its own reads <code>Main Drive: W / Space</code> (your Main Drive keys) and fires with the Main Drive.</li>
-<li>The <strong>Rebind</strong> button lights and a banner over the view reads <code>Press a key or button to bind PDC-1 PDC Turret (Kinetic), Esc to cancel</code>.</li>
-<li>The next key, mouse button or controller button you press takes over that device's half of the section's trigger: <code>Bound engine_port to K</code>. The other half is left alone, so a key never costs you the pad and a pad button never costs you the key. With both set, the <strong>Control</strong> row shows both, for example <code>J / Right Trigger 2</code>.</li>
+<li>Select a thruster, turret, torpedo bay, railgun or mining beam and press <kbd>B</kbd> (or click <strong>Rebind</strong>). A gun, bay, railgun or beam with no key reads <code>Unbound</code> and <strong>Rebind</strong> gives it one. A thruster with no key of its own shows your Main Drive keys, such as <kbd>W</kbd> and <kbd>Space</kbd>, and fires with the Main Drive.</li>
+<li>The <strong>Rebind</strong> button lights and a banner over the view reads <code>Bind PDC-1</code> beside the <kbd>Esc</kbd> key, and for a thruster the <kbd>Backspace</kbd> key.</li>
+<li>The next key, mouse button or controller button you press takes over that device's half of the section's trigger. The other half is left alone, so a key never costs you the pad and a pad button never costs you the key. With both set, the key row shows both, for example <code>J</code> and <code>Right Trigger 2</code>.</li>
 </ol>
-<p>A reserved flight control is refused on the spot - <code>Space is already bound to flight control: Main Drive</code> - and the capture stays armed for another try. <kbd>LMB</kbd> binds like any other button: the click that armed Rebind is not taken, and the next fresh click binds and reaches nothing under the pointer. Several sections may share one input (one key can fire every tube). <kbd>Esc</kbd> backs out with <code>Rebind cancelled</code> and leaves you on the pane.</p>
-<p>A thruster with its own key or button fires on that only: the Main Drive no longer fires it, from the keyboard or the controller, until you put it back. To put it back, press <kbd>B</kbd> and then <kbd>Backspace</kbd>: <code>engine_port fires on the Main Drive</code>, which clears both halves. The Main Drive inputs stay reserved, the controller's Right Trigger included, so the thruster's own input is any other free one. Every other common controller button already flies the ship or opens the interface, so a thruster's controller button is Right Trigger 2, which it then shares with your guns. While a capture is armed, <kbd>;</kbd> does not open the command shell, <kbd>Tab</kbd> is refused as the interface toggle and does not close the interface, and <kbd>M</kbd> binds like any other key instead of switching the pane. The key you bind does nothing else: binding <kbd>T</kbd> does not also reset the view.</p>
-<h2 id="swapping-a-section" tabindex="-1">Swapping a section</h2>
-<!-- Catalogue: crates/nova_interface/src/ship/catalogue.rs. Action:
-     crates/nova_interface/src/ship/refit.rs. Family rule and build checks:
-     crates/nova_ship/src/sections/design_sections.rs
-     (`section_swap_family`, `swap_build_fault`). -->
-<p>Docked at a living station that offers refit, the Ship pane footer shows a <strong>Catalogue</strong> button beside <strong>Fit</strong> and <strong>Reset</strong>. It opens the parts gallery over the pane, the same gallery the editor picks parts from: every part the game knows, priced from your hold and its stock. An <strong>All</strong>/<strong>Available</strong> pair beside the filter box narrows the grid to the parts you can place right now; switch back to <strong>All</strong> to see every part again. Switching tab or closing the interface closes the catalogue; it opens on <strong>All</strong> next time. A part this station does not build, or that neither hold has the parts for, is dimmed and its picture greyed; <strong>Place</strong> is off for it, and pointing at the tile or <strong>Place</strong> says why. The price is the part's build recipe, with parts taken from your hold first and the rest bought from the station. A part's card lists each recipe item as an icon with how many of it you already have over how many it needs, such as <code>1/2</code>, red when you are short; point at the row to see where each one comes from, and when any were bought, the row's right side shows what they cost together. Items of a part the station does not build are dimmed, with no price and no hover. Select a section first, and the card of each part of the same kind and size gets a <strong>Swap</strong> button with the swap price, such as <code>Swap PDC-2, 100 cr</code>. Click it to fit the part. The new part stands where the old one stood, at full health, with the same code and key. The old part is gone; nothing is refunded. A swap that would split the ship, block a gun or drive, or leave it short of thrust or flight computers is refused on the note line, as is a part of another kind: <code>swap: PDC-1 is a turret, Basic Thruster Section is a thruster</code>. A rebuild of a lost part the station does not build is refused the same way, on the note line. In a saved Open World the new part stays across a Load.</p>
+<p>A key a flight control holds, such as <kbd>Space</kbd> for the Main Drive, is refused on the spot: the banner tags it <code>IN USE</code>, or <code>RESERVED</code> for a key no section may take. The capture stays armed for another try. <kbd>LMB</kbd> binds like any other button: the click that armed Rebind is not taken, and the next fresh click binds and reaches nothing under the pointer. Several sections may share one input (one key can fire every tube). <kbd>Esc</kbd> backs out and leaves you on the pane.</p>
+<p>A thruster with its own key or button fires on that only: the Main Drive no longer fires it, from the keyboard or the controller, until you put it back. To put it back, press <kbd>B</kbd> and then <kbd>Backspace</kbd>, which clears both halves. The Main Drive inputs stay reserved, the controller's Right Trigger included, so the thruster's own input is any other free one. Every other common controller button already flies the ship or opens the interface, so a thruster's controller button is Right Trigger 2, which it then shares with your guns. While a capture is armed, <kbd>;</kbd> does not open the command shell, <kbd>Tab</kbd> is refused as the interface toggle and does not close the interface, and <kbd>M</kbd> binds like any other key instead of switching the pane. The key you bind does nothing else: binding <kbd>T</kbd> does not also reset the view.</p>
+<h2 id="the-catalogue" tabindex="-1">The Catalogue</h2>
+<!-- Catalogue view: crates/nova_interface/src/hull/catalogue.rs (`station_rows`,
+     `part_row`, `shown_rows`); the switch: hull/app.rs. -->
+<p>Docked at a living station that offers refit, <strong>Catalogue</strong> in the switch over the view shows the parts table in place of the 3D view: every part you hold the blueprint of, from your research or your start role, with its <strong>Type</strong>, <strong>Size</strong> in cells as width × height × depth (<code>3 × 2 × 1</code>), <strong>Mass</strong> in tonnes (size times density: most 1x1x1 cells weigh <code>1 t</code>, the Capital Bulkhead <code>1.5 t</code>), <strong>Integrity</strong> (its hit points when new), <strong>Price</strong> and <strong>Status</strong>. A part you have not researched is not listed. Click a column head to sort by it; the type filter in the head (<strong>All</strong>, <strong>Structure</strong>, <strong>Propulsion</strong>, <strong>Control</strong>, <strong>Weapons</strong>, <strong>Ordnance</strong>, <strong>Docking</strong>) narrows the rows, never the columns. <strong>Status</strong> says what stands between you and Place: <code>Ready</code> (neutral) when your cargo and owned station stock cover every part, <code>Buy</code> (amber) when a public station sells you the rest, <code>Queued</code> (amber) when your craft queue already makes what the cargo and the station lack, <code>Craft</code> (amber) when <strong>Craft</strong> can make them now, and <code>Unavailable</code> (red) when no plan can, or when Place can never pay for the parts: a price past any balance, which the Price column still shows, or a station balance that cannot take it. Place counts your cargo, owned Storage and station cargo. Parts on another of your ships do not count for Place, but Craft can still take them. Only <code>Ready</code> and <code>Buy</code> enable <strong>Place</strong>; the other rows are not placeable, and an <code>Unavailable</code> row is dimmed. A price your balance is short of disables Place too. The legend under the table names the five. <strong>Sections</strong> in the switch or <kbd>Esc</kbd> goes back; <kbd>Tab</kbd> closes the interface.</p>
+<p>Click a row. The detail panel shows the part, from the top:</p>
+<ol>
+<li>Its name, with its type tag at the right end.</li>
+<li>One turning 3D preview of the part and its description, then its <strong>Status</strong>, <strong>Size</strong>, <strong>Weight</strong>, <strong>Integrity</strong> and <strong>Sockets</strong>, each with its meaning on hover. Status reads the table's word in its tone.</li>
+<li><strong>Assembly</strong>: the section's recipe once, the <strong>Total time</strong> and <strong>Total cost</strong> of the available action with their calculation on hover, and a full-width <strong>Place</strong>, disabled until you can place the part. Place uses your cargo first, then owned Storage, then the station's cargo. Only parts from public station cargo are bought. When you can craft missing parts, the <strong>Crafting plan</strong> follows: its recipe rows in reverse execution order, then a full-width <strong>Craft</strong> that queues all the prerequisites. Amber counts show covered shortages; red counts show uncovered inputs, and no plan shows. Hover a part for its card, with its <strong>Price</strong> at the reference ask where Place buys it, and none at a station you own, and the section for its own card. Hover a disabled action for its refusal. A full cargo shows <code>CARGO</code>; a station balance that cannot receive payment shows <code>PRICE</code>.</li>
+</ol>
+<p>Craft and Place check your balance each on its own: the Cost of the craft is not counted against the Place price. <strong>Craft</strong> queues the missing parts as items in your craft queue; it never makes or places the section, which only Place does. Under the detail, <strong>In progress</strong> is the Inventory pane's <a href="#crafting">queue panel</a>: your whole craft queue, with <strong>Done in</strong>, each step's bar or state and <strong>Cancel</strong>, at most half the column, scrolling when longer. It shows only while the queue holds a step.</p>
 <h2 id="adding-a-section" tabindex="-1">Adding a section</h2>
-<!-- Ghost and click: crates/nova_interface/src/ship/ghost.rs. Free points,
+<!-- Ghost and click: crates/nova_interface/src/hull/ghost.rs. Free points,
      pose, fit and binding: crates/nova_ship/src/sections/section_add.rs. -->
-<p>Click a part in the catalogue, then <strong>Place</strong> on its card, to take that part in hand. Move the pointer over the ship: a ghost of the part snaps to the open point nearest the pointer on the section under it. Only a free point on the hull's surface, with room for the part, takes a ghost; a section inside the hull shows none. A green outline and its price beside the pointer mean it fits; a red outline and the reason mean it does not, such as a part that would block a gun or a drive. The section the ghost aims at turns solid, its badge hides, and the face the part mounts on is lit. <kbd>Q</kbd> over a section of your ship takes that section's part in hand instead, and <kbd>Q</kbd> over empty space puts the part away. <kbd>Esc</kbd> also puts it away and does nothing else: the interface stays open. While a part is in hand, the section panel shows it under <strong>Placing</strong> in place of the selection: its icon and name, its price, the parts from your hold and the parts bought, and the socket and roll. The footer shows Q/Esc Put away. When you put it away, the panel shows the selection again. With a part in hand <kbd>R</kbd> rolls it a quarter turn and <kbd>F</kbd> mates it by its next socket; the ghost, the fit and the price follow. The callout counts the parts your hold gives and the parts the click buys from the station at its ask. The docked station and the ships at its other docks show as dim outlines, and a part that would hit them is refused. Click to fit it. The new part spawns at full health under the next code of its kind, and the view eases onto it at the same zoom. A gun takes the key of your other guns of its kind, or none until you <strong>Rebind</strong> it; a drive is flown by the computer. The part stays in hand for the next one. With nothing in hand, a click on a section selects it. In a saved Open World the new part stays across a Load. The panel scrolls with the wheel while the pointer is over it.</p>
+<p>Click a part in the Catalogue, then <strong>Place</strong> in its detail, to take that part in hand; the view goes back to Sections. Move the pointer over the ship: a ghost of the part snaps to the open point nearest the pointer on the section under it. Only a free point on the hull's surface, with room for the part, takes a ghost; a section inside the hull shows none. A green outline and its price beside the pointer mean it fits; a red outline and one tag word mean it does not, such as <code>BLOCKED</code> for a part that would block a gun or a drive, <code>NO BLUEPRINT</code> for a part you have not researched. The section the ghost aims at turns solid, its badge hides, and the face the part mounts on is lit. <kbd>Q</kbd> over a section of your ship takes that section's part in hand instead, if you hold its blueprint, and <kbd>Q</kbd> over empty space puts the part away. <kbd>Esc</kbd> also puts it away and does nothing else: the interface stays open. While a part is in hand, the section panel shows it under <strong>Placing</strong> in place of the selection: its icon and name, its price, <strong>Owned parts</strong> and <strong>Bought</strong> counts, and the socket and roll. The key hints read Q/Esc Put away. When you put it away, the panel shows the selection again. With a part in hand <kbd>R</kbd> rolls it a quarter turn and <kbd>F</kbd> mates it by its next socket; the ghost, the fit and the price follow. <strong>Owned parts</strong> includes your cargo, owned Storage and owned station cargo. <strong>Bought</strong> counts the parts purchased from a public station at the reference ask. The docked station and the ships at its other docks show as dim outlines, and a part that would hit them is refused. Click to fit it. The new part spawns at full integrity under the next code of its kind, and the view eases onto it at the same zoom. A gun takes the key of your other guns of its kind, or none until you <strong>Rebind</strong> it; a drive is flown by the computer. The part stays in hand for the next one. With nothing in hand, a click on a section selects it. In a saved Open World the new part stays across a Load. The panels, the parts table and the part detail scroll with the wheel while the pointer is over them.</p>
 <h2 id="deleting-a-section" tabindex="-1">Deleting a section</h2>
-<!-- Rule and handler: crates/nova_interface/src/ship/delete.rs. Build
+<!-- Rule and handler: crates/nova_interface/src/hull/delete.rs. Build
      checks: crates/nova_ship/src/sections/design_sections.rs
      (`remove_build_fault`). Design and binding:
      crates/nova_scenario/src/objects/spaceship.rs (`remove_design_section`). -->
-<p>Docked at a living station that offers refit, select a section and press <kbd>Delete</kbd> (or click <strong>Delete</strong>) to take it off for good. Its parts go back in your hold as a strip of a wreck gives them: the recipe's strip share, less for a damaged section. <strong>Salvage</strong> lists them before you press it, over the <strong>Delete</strong> button, down a column of one tile per part such as <strong>+1 Frame spar</strong> and <strong>+3 Section panel</strong>, or <strong>nothing to salvage</strong>. After the delete the note line opens with <code>deleted PDC-2 to the hold:</code> and then lists the parts one per line, such as <code>+1 Frame spar</code> and <code>+3 Section panel</code>, or reads <code>deleted PDC-2: nothing to salvage</code> when it gave back none, and the plating closes over the hole. A rebuild does not list a deleted section, and in a saved Open World it stays gone across a Load. <strong>Delete</strong> is greyed, with the reason as its hover hint, when the delete would split the ship, take off your last working flight computer, take off the port the dock holds you by, leave the drives too weak or overfill the hold, or when the dock offers no refit. A delete that would split the ship paints the sections that would come off the dock red, fill and outline, while that section is selected. The <kbd>Delete</kbd> key then shows the same reason on the note line and changes nothing. A second flight computer is yours to take off: the ship flies on one. With a part in hand, <strong>Delete</strong> hides and the key does nothing; put the part away first.</p>
-<h2 id="the-station" tabindex="-1">The station</h2>
-<!-- Pane: crates/nova_interface/src/station/mod.rs. -->
-<p>Docked at a living station, the <strong>Station</strong> pane shows what it sells: <strong>This station</strong>, <strong>Ships for sale</strong> and <strong>Escorts for hire</strong>, each offer with its price and a button. A button you cannot use is greyed: hover it to read why. <strong>Buy station</strong> asks twice: the first press puts <strong>Cancel</strong> where the button was, beside a red <strong>Confirm</strong> and over <code>Buy &lt;station&gt; for &lt;price&gt;?</code>. <strong>Cancel</strong>, <kbd>Esc</kbd>, any other button or a pane switch cancels. When your credits fall short, the card shows <code>(missing &lt;amount&gt;)</code> in red beside the price. Above the ships for sale, <strong>Your ships</strong> lists the ships you own parked at that station, each with <strong>Board</strong>; it shows only while you have a ship parked there. The station's job board is on the <a href="#jobs">Jobs</a> pane. A station that offers none of these and holds none of your ships says so. Each result or refusal shows on the notice line above the lists for four seconds, green for a result and red for a refusal, with one sound: the interface click for a result, the deny buzz for a refusal. The buttons themselves are silent. Refit (rebuild, swap and add) stays in the Ship pane, beside the ship it changes. The wreck strip is in the Inventory pane, over the wreck's column. Goods, ammo and hull plates are not sold here: trade them in the <a href="#the-inventory">Inventory</a> pane against a docked partner that trades (see <a href="#buy-and-sell">Buy and sell</a>). The Station and <a href="#jobs">Jobs</a> buttons have no key or gamepad button of their own, so click them.</p>
-<h3 id="buying-a-ship" tabindex="-1">Buying a ship</h3>
-<!-- List and action: crates/nova_interface/src/station/shipyard.rs. Price
-     and parking: crates/nova_ship/src/sections/hull_buy.rs. 3D view:
-     crates/nova_interface/src/station/hull_preview.rs. Swap and
-     bindings: crates/nova_scenario/src/objects/station_hulls.rs. -->
-<p>Every ship a station sells is parked at one of its docking ports, and one port is always left free for you. Docked at a living station in an Open World that offers refit, open the Station pane: <strong>Ships for sale</strong> lists each parked ship. Each card shows the ship itself, turning slowly, then its name, length and price over <strong>Buy</strong>. Click <strong>Buy</strong> to take it: you pay the full price and take the controls of the parked ship. Your old ship stays yours. It stays parked at its port with its hold, and its hold shows in the Inventory pane as storage while you are docked at that station. It lists under <strong>Your ships</strong>, above the ships for sale, and its card says <code>your ship</code> in place of a price, over <strong>Board</strong>: Board swaps you back into it for free, and the ship you leave parks in the same way. The new ship has full health and an empty hold, and its keys are the default ones for its weapons, the same as a new game's. A price your credits cannot cover is refused. In a saved Open World your new ship and the parked ships stay across a Load.</p>
-<p><strong>Info</strong> on any card, a ship for sale or an escort for hire, opens that ship in the Ship pane to look at before you pay: turn it with the right mouse button, zoom with the wheel, and click a section to see its name and condition. Nothing can be changed there: no catalogue, no delete, no rebind, no repair. <strong>Close</strong> takes you back to the Station pane, and the Ship tab shows your own ship again.</p>
-<h3 id="hiring-an-escort" tabindex="-1">Hiring an escort</h3>
-<!-- List and action: crates/nova_interface/src/station/escorts.rs. Price and
-     fleet slots: crates/nova_ship/src/sections/escort_hire.rs. -->
-<p>Under <strong>Ships for sale</strong>, the same station lists its <strong>Escorts for hire</strong>: armed hulls with a crew, waiting outside the station. You can see them coast beside it, ahead of it and behind it. Each card shows the escort turning slowly, then its name, length and price, half again what the hull would cost. Click <strong>Hire</strong> and the escort joins your side where it waited, then comes to you. It flies on your starboard side, the second on your port side; a third hire is refused. The list's header shows both fleet slots, <strong>STBD</strong> and <strong>PORT</strong>, each with the name of the escort that holds it or <code>--</code> while it is free. An escort flies on its own drive: while you travel it takes its place 200 m off your side and 100 m behind, and matches your speed; while you stop or turn in place it holds where it is. It follows you across sectors and fights what attacks you. In a saved Open World your escorts stay across a Load. An escort that loses its last flight computer is out of your fleet and stays behind as a wreck.</p>
+<p>When docked at a living station that offers refit, or while controlling a living station you own, select a section and press <kbd>Delete</kbd> (or click <strong>Remove</strong>) to take it off for good. Its parts go back in your cargo as a strip of a wreck gives them: the recipe's strip share, less for a damaged section. A whole light hull, basic thruster or mining beam gives back one panel, nozzle or capacitor; damage loses it. Under <strong>Disassembly</strong>, the selected section's refund row shows its code on the left and the returned parts and counts in a group on the right. It can show even when removal is refused. If nothing comes back, there is no Disassembly. The red <strong>Remove</strong> spans the panel below it, under every other action. After the removal the parts are in your cargo and the plating closes over the hole. A rebuild does not list a removed section, and in a saved Open World it stays gone across a Load. Without a refit site, the <strong>Remove</strong> block of a live section is hidden. A removal that cannot go disables <strong>Remove</strong>, and its tooltip names the cause. <code>Splits ship</code>: on a docked ship, the sections that would come off the dock paint red, fill and outline, while that section is selected. <code>Cargo: 15 kg free / 20 kg</code>: the parts would overfill your cargo. <code>Docked port</code>: the ship's port holds it at the dock, or the station's port holds a visitor. An unused port can come off, including the station's kept berth. A station without ports cannot receive visitors. The <kbd>Delete</kbd> key on a refused removal changes nothing. You can remove the last weapon, flight computer, or drive without turning the hull into a wreck. The hull loses the use of that equipment until you fit a replacement. Fit parts before undocking if you need them to fly back. With a part in hand, <strong>Remove</strong> hides and the key does nothing; put the part away first.</p>
+<h3 id="removing-a-lost-section" tabindex="-1">Removing a lost section</h3>
+<p>A destroyed section stays in your ship's design as a dark block, so that you can rebuild it. If you do not want it back, select its block and click <strong>Remove</strong>. You can do this anywhere, docked or not; the <kbd>Delete</kbd> key does not. You get no parts back, and you cannot undo it. A pending <strong>Rebuild</strong> of the section is cancelled first, as <strong>Cancel</strong> does: its crafts that no other job needs leave your queue and their items come back, but not their fees. The section leaves the design: it is no longer listed for rebuild, the ship's maximum integrity drops by that section's, and in a saved Open World it stays gone across a Load. <strong>Remove</strong> is disabled, with the cause in its tooltip, while you still need the section. <code>SOS rebuilds it</code>: your running SOS call rebuilds it. <code>Holds a lost mount</code>: another lost section can be rebuilt only through it; remove the outer one first. <code>Last thruster</code>: the design's only thruster. <code>Last thruster</code>, <code>Last controller</code> or <code>Last docking port</code>: you have no working one, and this is the last one a rebuild can restore. <code>Cargo: 2 kg free / 4 kg</code>: the items that cancel gives back would not fit in your cargo. This is an open world action: scenarios outside it have no refit and show no <strong>Remove</strong> here.</p>
+<h2 id="ships" tabindex="-1">Ships</h2>
+<!-- Pane: crates/nova_interface/src/ships/mod.rs; rows: ships/view.rs
+     (`ShipsReads`); detail: ships/detail.rs. Deals: crates/nova_interface/src/deals/.
+     Orders: crates/nova_world_base/src/fleet_orders.rs. Books and Assign:
+     crates/nova_world_base/src/station_ledger.rs. -->
+<p>The <strong>Ships</strong> pane is one table of every ship you own or hire: the ship you control, your fleet, the ships you own parked at a station, and each owned station's workers. The ship you control shows once, its State <strong>PLAYER</strong>; a station's ship keeps its worker row and Job while you fly it. A station you control has no row, and the ship you left at it shows as its worker. Its columns are Ship, Station, Job, State, Where, Cargo, Integrity and Fee. A hire's name carries a <code>Hired</code> tag. A hire and a ship for hire read their maker, as <code>Renpra / Civilian</code>; a ship you own reads its own name. <strong>Station</strong> is a tag: a station ship's home, the station a parked ship is parked at or the station that offers a hire, lit when it is yours; <code>Fleet</code> for a fleet ship; <code>None</code> otherwise. <strong>Job</strong> is a tag too: <code>None</code> for the ship you control off any station's books and for a parked ship. <strong>Cargo</strong> reads the load over the capacity in kilograms, such as <code>1350/3000 kg</code>. <strong>Integrity</strong> shows a bar and its percent, red under 50%. <strong>Fee</strong> reads credits per run of a station job, or per shift of a hire or an offer; hover its head to read which. Click a column head to sort by it. The section head filters the rows with three selects: <strong>Station</strong> picks one owned station, <strong>Job</strong> picks All, Mine, Trade, Patrol, Idle, Fleet or For hire, and <strong>State</strong> picks what a ship does now. One row is picked; its verbs sit in the detail panel on the right. The detail head reads the ship's name and its state. Under it, <strong>Info</strong> shows the ship in the Hull pane: the ship you control as the Hull tab does, any other read-only (see <a href="#hiring-a-worker">Hiring a worker</a>). A ship out of the live window has no hull to show: its Info is off, and its hover reads <code>Out of sector</code>.</p>
+<div class="table-scroll">
+<table>
+<thead>
+<tr>
+<th>Row</th>
+<th>Detail</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A fleet ship</td>
+<td><strong>Job</strong>: Mine, Trade, Patrol, Idle and Fleet, with Fleet lit. A hired ship has only <strong>Fleet</strong>. A ship you own takes a job at the station you own nearest to it: of the stations in the live window the nearest, else the first by name. Pick a job to put the ship on that station's books: it leaves your fleet, flies to the station and starts its run there, paying its fee like every run. <strong>Mine</strong> starts on <strong>Nearest</strong> and is off while that station has no ore-bearing rock in reach. <strong>Idle</strong> costs nothing: the ship docks at the station and waits. While you own no station, each station job is off and its hover reads <code>Needs an owned station</code>. Under Job, <strong>Order</strong> shows <strong>Follow</strong> and <strong>Hold</strong>, the lit one the escort's order now. <strong>Hold</strong> brakes the ship to rest where it is; <strong>Follow</strong> flies it in formation on you again. A click on the lit one sends nothing.</td>
+</tr>
+<tr>
+<td>A ship homed at a station</td>
+<td><strong>Job</strong>: Mine, Trade, Patrol, Idle and Fleet, the lit one its job now. Click another station job to put it on that job: the ship flies home first and the run starts there, paying its fee like every run. A job repeats by itself: every run starts at the home gate and pays the job fee once, from the station's balance. A trade run with no trip pays nothing. When the balance cannot pay the next run's fee, the job turns Idle, the ship stays or docks at home and one HUD notice posts, such as <code>HAULER IDLE: HOME CANNOT PAY 52 CR</code> (ship, station, fee). It does not start again by itself, and a transfer alone does not restart it: pick a job, and that run pays at the gate. A Load shows the ship on Idle with no notice. A click on <strong>Mine</strong> starts on the station's nearest ore-bearing rock, with Ore on <strong>Nearest</strong>, and Mine is off while no such rock stands in reach. <strong>Fleet</strong> takes the ship into your fleet on a free side, on Follow; Fleet is off while the ship is out of the live window (<code>Out of sector</code>) or your fleet is full (<code>Fleet is full</code>). With two or more stations you own, <strong>Station</strong> moves the ship to another free, on the same job: it flies to the new station first, a patrol flies a loop round it, and a miner keeps its Ore when the new station has a rock of it in reach and cuts there, or turns Idle when it has none. Under Job, a ship on Mine shows the <strong>Ore</strong> list to change the target: <strong>Nearest</strong>, then each ore with a rock in reach of its station, by name with the raw-goods icon in that ore's own colour, the ore it cuts now lit. Click an ore to cut it; a click on the lit one sends nothing. The ore it keeps with no rock left in reach shows dim, its hover <code>No rock in reach</code>, and a click on it sends nothing. Nearest cuts the nearest rock of any ore; an ore cuts only the nearest rock of that ore, and when its last rock in reach is gone the ship turns Idle. Other jobs show no Ore; a click on Mine from one of them sets Ore back to <strong>Nearest</strong>. A save keeps the Ore. A patrol flies a loop round its station. Idle costs nothing: the ship docks at its station, hands in what it carries and waits. While the station has no free port it may dock at, an Idle ship flies to it and waits off it, and its State reads <strong>Waiting</strong>, its hover naming the station, such as <code>HOME has no free port</code>. A trader also shows <strong>Trade targets</strong> (see below).</td>
+</tr>
+<tr>
+<td>A hired ship</td>
+<td>A <strong>Hire</strong> block with <strong>Dismiss</strong> (see <a href="#hiring-a-worker">Hiring a worker</a>).</td>
+</tr>
+<tr>
+<td>A ship you own, not a hire</td>
+<td>A pen beside its name in the head. See <a href="#naming-a-ship-or-station">Naming a ship or station</a>.</td>
+</tr>
+<tr>
+<td>A fleet ship, a ship you own parked at a station, or a station's ship, docked to you or at the station you are docked at</td>
+<td><strong>Switch</strong>, at the end of the Info row.</td>
+</tr>
+</tbody>
+</table>
+</div>
+<!-- Switch rule and move: crates/nova_scenario/src/objects/switch.rs; the
+     panes: crates/nova_interface/src/deals/switch.rs; release:
+     crates/nova_ship/src/input/player/control.rs; parked hulls:
+     crates/nova_ship/src/sections/parked_hull.rs. -->
+<p><strong>Switch</strong> hands your control to another hull of yours, ship or station: a fleet ship, hired or your own, a ship you own parked at a station, a station's ship, or a living station you own. The two must be together: docked to each other, or both docked at one station. It costs nothing and moves no credits, parts or ships. You fly the hull you take and fire its guns, with the default keys for its weapons, the same as a new game's; the Hull pane shows it, so you refit and craft on it there. The hull you leave keeps none of your control and goes back to its own job: a station holds its place and fires its own guns, a station's ship flies its run again, a fleet ship returns to its place in your fleet, and a ship of your own becomes a worker on Idle of the station it is docked at when you switch to that station, parks where it lies when you switch to another ship docked there, or joins your fleet when you switch to a ship docked to it. That last Switch is refused while your fleet is full. Each hull keeps its own cargo and balance. A save keeps the hull you control.</p>
+<p>The save records each escort's Hold order. An escort on Follow has no held order.</p>
+<h3 id="naming-a-ship-or-station" tabindex="-1">Naming a ship or station</h3>
+<!-- Rule and command: crates/nova_world_base/src/hull_names.rs; the pen
+     and the field: crates/nova_interface/src/rename.rs (`rename_title`). -->
+<p>A ship or station you own has a pen beside its name in the head of the Ships detail, the Stations detail and the Hull pane while you control the hull. A hire keeps its owner's name and has no pen. Click the pen: the name turns into a field with the caret at its end. A name holds 1 to 24 characters, spaces at its ends dropped, and no other ship or station of yours may carry it, in any case. While the name breaks a rule the field is outlined. <kbd>Enter</kbd> renames the hull; on a name that breaks a rule it buzzes and keeps the caret. <kbd>Esc</kbd> puts the old name back. A click anywhere else renames the hull too, or puts the old name back while the name breaks a rule, and does nothing more: the button under it does not fire. An unchanged name changes nothing. The new name shows everywhere the hull is named: the tables, the Map, the target readout and the Hull pane. A save keeps it. A station you own keeps its name when it dies; its <code>Dead</code> state shows the rest.</p>
+<h3 id="trade-targets" tabindex="-1">Trade targets</h3>
+<p>A trader's detail lists its station's <strong>Trade targets</strong>, shared by every trader of the station. The station's traders trade only the items on this list. Each item on it is a row: <strong>Have</strong>, the <strong>Target</strong> to keep, <strong>Next run</strong> and a remove mark. Type a Target and press <kbd>Enter</kbd> to set it; an empty field or <code>0</code> keeps none, so the traders sell all of it. Next run reads <code>Sell 3</code> when the station has more than its target, <code>Buy 36</code> when it has less, and <code>-</code> at the target. The remove mark at the row's end takes the item off the list: the traders never sell or buy it again, and the station keeps what it holds of it. The last row is <strong>+ Add item</strong>: click it to open a list of every item off the list, each row the item's icon and name, and type to filter it. The list shows at most ten rows, fewer in a short window, and scrolls with the wheel or its scroll bar. Click an item to put it on the list, keeping 10 of it. <kbd>Esc</kbd> or a click outside closes the list and adds nothing. A station you buy starts with an empty list: its traders wait beside it and pay no fee until you add an item. A save keeps the list.</p>
+<h3 id="hiring-a-worker" tabindex="-1">Hiring a worker</h3>
+<!-- Rows: crates/nova_interface/src/ships/view.rs. Fees and
+     fleet slots: crates/nova_ship/src/sections/escort_hire.rs. Deal:
+     crates/nova_interface/src/deals/worker_deal.rs. Join:
+     crates/nova_scenario/src/objects/fleet.rs. Shifts:
+     crates/nova_world_base/src/hire_shifts.rs. -->
+<p>No station sells a ship. Refurbish a wreck to own it, or hire an escort for a shift. Docked at a living station in an Open World that shows Refit, the Ships pane ends its table with the station's own <a href="../ships/">workers</a> that are free right now, muted, each docked at the station or flying no job within 8 km of it, with empty cargo, with Job <code>For hire</code> and the shift fee under Fee. <strong>For hire</strong> in the Job filter shows only these offers. A miner out at its rock or a trader with a load is not free until it is back. Pick one: its detail reads its name and state, then <strong>Info</strong>, then a <strong>Hire</strong> block: the fee and the shift's length on one line with <strong>Hire</strong> at its right. <strong>Hire</strong> asks once: a check takes its place, with an X at its left. The check hires, so a double click on <strong>Hire</strong> hires too; the X cancels. The hire pays one shift's fee, a small share of the hull price, to no one: the worker stays on the station's roster and flies for you for one hour of play. It joins your side where it stood, then comes to you. It flies on your starboard side, the second on your port side; with both sides held, <strong>Hire</strong> is greyed behind a <code>FLEET FULL</code> tag. A fee your credits cannot cover reads red and Hire is disabled. Each escort then has its own row in the table, Job <code>Fleet</code>. A hired one is tagged <code>Hired</code>, and its detail shows <strong>Dismiss</strong>, from anywhere. A hire renews by itself: each shift's end pays the next fee from your ship, and a balance short of it ends the hire with one HUD notice, such as <code>SHOP HAULER HIRE ENDED: CANNOT PAY 266 CR</code>. <strong>Dismiss</strong> ends it at once, with no notice. A worker whose hire ends goes back to its run. An escort flies on its own drive: while you travel it takes its place 200 m off your side and 100 m behind, and matches your speed; while you stop or turn in place it holds where it is. It follows you across sectors and fights what attacks you. In a saved Open World your escorts, and the shift a hired one is on, stay across a Load. An escort that loses its last flight computer is out of your fleet and stays behind as a wreck.</p>
+<p><strong>Info</strong> on a worker for hire, or on any ship of yours you do not control, opens that ship in the Hull pane to look at, and your control stays where it is: turn it with the right mouse button, zoom with the wheel, and click a section to see its name and condition. Nothing can be changed there: no Catalogue, no removal, no rebind, no repair. <strong>Close</strong> takes you back to the Ships pane, and the Hull tab shows your own ship again.</p>
+<h2 id="stations" tabindex="-1">Stations</h2>
+<!-- Pane: crates/nova_interface/src/stations/mod.rs; reads:
+     stations/view.rs (`StationsReads`); detail: stations/detail.rs. Books,
+     Transfer, Make and BuySlot: crates/nova_world_base/src/station_ledger.rs. -->
+<p>The <strong>Stations</strong> pane lists stations on the left and shows the picked one on the right, docked or not. Docked at a living station, that station leads the list with a <code>Docked</code> tag, yours or not. Under it come the stations you own, each a name with its <code>Owned</code> tag. No other station is listed. Opening the pane, or picking another row, brings every owned station's books up to date first, frozen ones too.</p>
+<p>Pick a station you own to run it from anywhere:</p>
+<div class="table-scroll">
+<table>
+<thead>
+<tr>
+<th>Block</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Head</td>
+<td>Its name with a pen beside it to rename it (see <a href="#naming-a-ship-or-station">Naming a ship or station</a>), and <strong>Show on map</strong>, which opens the Map's <strong>Sectors</strong> view on the station. <strong>Switch</strong> stands beside it while the station is living and together with the hull you control; see <a href="#controlling-a-station">Controlling a station</a>.</td>
+</tr>
+<tr>
+<td><strong>Credits</strong></td>
+<td>The station's balance; yours is in the title row. Type an amount, drag the slider or click <strong>Max</strong> to fill it to the larger balance; the slider ticks as it moves: <strong>In</strong> moves it from your ship to the station, <strong>Out</strong> moves it back. The verb of a side that cannot pay the amount is disabled, and the station's balance reads red while it cannot.</td>
+</tr>
+<tr>
+<td><strong>Production</strong></td>
+<td>The head counts the running slots; hover it for the research bonuses that change its batch times. One table row per production slot, under <code>#</code>, <strong>Recipe</strong> and <strong>State</strong>: its number, its recipe, or <code>Empty</code>, its state, <code>Running</code>, <code>Blocked</code> or <code>Idle</code>, and beside it in red the input a <code>Blocked</code> slot misses, or <code>Cargo full</code>. <strong>Show in Production</strong> opens the <a href="#production">Production</a> pane on this station's slots. The <code>+</code> row under the slots reads <code>Buy slot</code> and the next slot's price. It buys the slot from your balance, from anywhere, with no limit, on the two clicks the <a href="#production">Production</a> pane's <code>+</code> row takes: 10,000 cr for the second, 15,000 cr for the third, 25,000 cr for the fourth, then 10,000 cr more for each slot after. While your balance is short the price reads red and the row takes no press.</td>
+</tr>
+<tr>
+<td><strong>Inventory</strong></td>
+<td>Its load against its cargo in tonnes and its three heaviest stacks. <strong>Show in Inventory</strong> opens the Inventory pane on it while you are docked there.</td>
+</tr>
+<tr>
+<td><strong>Ships</strong></td>
+<td>One row per ship of its books: its name, its state and its fee per run, red while the station's balance cannot pay it now, <code>-</code> while it has no job. A worker on Idle owes no fee, so it never turns the balance red. <strong>Show in Ships</strong> opens the Ships pane filtered to this station.</td>
+</tr>
+</tbody>
+</table>
+</div>
+<h3 id="controlling-a-station" tabindex="-1">Controlling a station</h3>
+<!-- Rule and move: crates/nova_scenario/src/objects/switch.rs; verbs:
+     crates/nova_interface/src/stations/detail.rs, ships/detail.rs; refit
+     site: crates/nova_interface/src/ship/rebuild.rs (`StationSite`). -->
+<p>A station is a hull that cannot carry thrusters. <strong>Switch</strong> on a station you own, while your ship is docked at it, hands your control to the station: you turn it and move it with RCS, at the same rate as a ship, and fire its guns. The camera orbits it and the <a href="#the-hull">Hull</a> pane shows it under a <code>Station</code> tag. The station refits at itself: Catalogue lists your blueprints and fits them up to your research tier, and a part uses items from the station's cargo without a flat credit fee. A Thruster is refused. The station runs its own craft queue. Undock (<kbd>D</kbd>) does nothing and its hint hides. The ship you leave stays at its port as the station's worker on Idle: the Ships pane lists it, and its Assignment works as any worker's. It keeps its cargo and credits until you give it a job other than Idle. <strong>Switch</strong> on any of your ships docked at the station takes you there; the station holds its new place and fires its own guns again.</p>
+<p>Docked at a living station you do not own, its detail shows its name, a <code>Docked</code> tag, its civilization and your relation with it, then its price with <strong>Buy station</strong> at its right. Every living station trades, stores, rebuilds, refits, crafts and posts jobs, so the detail lists none of them: use the tabs. <strong>Buy station</strong> plays one sound for its result: the interface click, or the deny buzz for a refusal. Refit (rebuild and add) stays in the Hull pane, beside the ship it changes. The wreck strip is in the Inventory pane, over its tables. Goods, ammo and hull plates are not sold here: trade them in the <a href="#the-inventory">Inventory</a> pane against a docked partner that trades (see <a href="#buy-and-sell">Buy and sell</a>). The Ships, Stations, <a href="#production">Production</a>, <a href="#research">Research</a> and <a href="#jobs">Jobs</a> buttons have no key or gamepad button of their own, so click them.</p>
 <h3 id="buying-a-station" tabindex="-1">Buying a station</h3>
-<!-- Block and action: crates/nova_interface/src/station/station_buy.rs. Price:
+<!-- Block: crates/nova_interface/src/stations/detail.rs; action:
+     crates/nova_interface/src/deals/station_buy.rs. Price:
      crates/nova_ship/src/sections/station_buy.rs. -->
-<p>Docked at a living station in an Open World, the Station pane shows <strong>This station</strong>: its name and its price, twice what its sections, its hold and its credits are worth at ask. Click <strong>Buy station</strong> to make it yours; the credits go to its civilization. The station leaves its civilization: it joins your side, so its guns fire on your foes, and it is named <strong>Owned station</strong>. An owned station wears <strong>OWNED</strong>: hover it for what owning changes. A station sold to allies only wears <strong>ALLIES ONLY</strong>, with Buy greyed. An owned station lets you dock whatever side you are flagged, and its hold sells to you at the price it would pay. It earns nothing yet. In a saved Open World it stays yours across a Load. A price your credits cannot cover is refused.</p>
+<p>Docked at a living station in an Open World, the Stations pane shows its price with <strong>Buy station</strong> at its right. The price is twice what its sections, its cargo and its credits are worth at ask. <strong>Buy station</strong> asks twice: the first press puts a green <strong>Confirm</strong> in its place and a red <strong>Cancel</strong> at the left of it, with the price kept. <strong>Cancel</strong>, <kbd>Esc</kbd>, any other button or a pane switch cancels. Confirm makes it yours; the credits go to its civilization. The station leaves its civilization: it joins your side, so its guns fire on your foes, and it is named <strong>Owned station</strong> until you <a href="#naming-a-ship-or-station">rename it</a>. Its row then shows its books in place, and it stays in the list wherever you fly. At a station sold to allies only, <strong>Buy station</strong> is greyed behind an <code>ALLIES ONLY</code> tag. An owned station lets you dock whatever side you are flagged. Its cargo is yours: you Give and Take there, never Buy or Sell, and a recipe crafted there at the station pays no fee. It keeps books of its own credits, its production slots and its workers' run fees. Its workers become yours: they join its books and your side, and a worker of it you hired stays in your fleet as your own ship. It no longer posts jobs, and its old civilization no longer counts what you do there. In a saved Open World it stays yours across a Load. A price your credits cannot cover reads red and Buy station is disabled.</p>
+<h2 id="production" tabindex="-1">Production</h2>
+<!-- Pane: crates/nova_interface/src/production/mod.rs; rows:
+     production/view.rs; detail: production/detail.rs. Slots, Make and
+     BuySlot: crates/nova_world_base/src/station_ledger.rs. Prices:
+     crates/nova_authoring/src/base_content/market.rs. -->
+<p>The <strong>Production</strong> pane lists every production slot of every station you own, from anywhere, on one table. A station starts with one slot; buy more from its <code>+</code> row at the foot of the table, or on its <a href="#stations">Stations</a> detail. Each row is one slot: the <strong>Station</strong>, the slot number, the <strong>Recipe</strong> it runs, its <strong>State</strong>, then, beside it, what a <code>Blocked</code> slot is missing, and <strong>Time left</strong>: a bar of the batch with the time it has left.</p>
+<div class="table-scroll">
+<table>
+<thead>
+<tr>
+<th>State</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Running</code></td>
+<td>The station's cargo has every input of one batch and room for what it makes. The bar fills and the time counts down.</td>
+</tr>
+<tr>
+<td><code>Blocked</code></td>
+<td>The slot runs a recipe its cargo does not cover. Beside the state, red text names the first input the cargo is short of, or <code>Cargo full</code> when the output has no room. The slot banks no time while it waits: its bar stands dim and its time reads <code>-</code>.</td>
+</tr>
+<tr>
+<td><code>Idle</code></td>
+<td>The slot is <code>Empty</code>: it runs nothing.</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The head's <strong>Station</strong> select and <strong>State</strong> filter narrow the rows; the columns stay. Under the slots, a <code>+</code> row per station the Station select shows (every station you own under <strong>All</strong>) names the station, the slot it buys next and, under State, its price, the same as the Stations detail's <strong>Buy slot</strong>. Click it to arm the buy; nothing is spent yet. The row then ends in a check and an X: only the check, or a second click on the same <code>+</code> row, buys the slot, and only while the station's next slot and its price are the ones you armed and your credits cover them. <kbd>Esc</kbd>, the X, any other button, another pane, closing the interface, or a change of the slot or the price, or a balance short of the price, cancels the buy. A row your credits do not cover is dim, with its price in red, and does nothing. Click a slot row to pick it. Its detail shows the recipe's name and state and, on a configured slot, the description of the item it makes. An empty slot lists the recipes the station can run, including ones whose inputs are short. Hover a recipe to see its authored batch. Click it to run it. A configured slot shows <strong>Stop</strong> on the Recipe title row, then the batch with its input counts, output and time. A running batch shows its progress; a blocked batch shows red ratios for short inputs. Hover the batch arrow for base time x duration scale = effective time. Craft Speed and Ammo Craft Speed also apply to Inventory Craft and Hull prerequisites. The extra Ammo Craft Speed multiplier applies only to batches with an Ammo output. <strong>Stop</strong> empties the slot and drops its batch.</p>
+<p>All slots of a station take from the same cargo, the first slot first. A new recipe starts its batch from zero. A slot runs for free at its station, apart from your ship's own <a href="#crafting">Craft</a> queue. The pane holds the clock, so the bars stand still while it is open. In a saved Open World the slots and their recipes stay across a Load.</p>
+<h2 id="research" tabindex="-1">Research</h2>
+<!-- Pane: crates/nova_interface/src/research/mod.rs; the tree's columns and
+     links: research/tree.rs; node states and the
+     your research: research/view.rs; detail: research/detail.rs.
+     Queue, units, Research, Cancel and Move (`ResearchCommand`):
+     crates/nova_world_base/src/player_research.rs and
+     crates/nova_gameplay/src/research.rs (`PlayerResearch::settle`). Nodes:
+     crates/nova_authoring/src/base_content/research.rs. -->
+<p>The <strong>Research</strong> pane shows your research tree: one set of nodes done and one queue. It works anywhere, docked or in flight, with no station you own. The queue pays its packs from the cargo of the ship or station you control.</p>
+<p>The tree reads left to right: nodes group under a <strong>Complexity</strong> head by the crafting complexity of the packs they cost, then by how long their chain of needed nodes is. Nodes in one column keep the order the content lists them in. A line runs from each node into each node that needs it. No two lines share a stretch or run under a node; where two lines must cross, they cross square. The lines from a done node are brighter; with a node picked, the lines into it take the accent colour and the lines out of it the nav colour. Each node chip shows its state; a node with units done has a bar in it, lit while the node runs. The tree pans on both axes: the wheel scrolls it, <kbd>Shift</kbd> and the wheel scroll it sideways, a drag pans it, and the bar under it drags it sideways. A press that moves more than a few pixels pans and picks nothing.</p>
+<div class="table-scroll">
+<table>
+<thead>
+<tr>
+<th>State</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Done</code></td>
+<td>You hold the node: you researched it and it does not repeat, or your start role grants it.</td>
+</tr>
+<tr>
+<td><code>Running</code></td>
+<td>The head of the queue. One unit runs on the play clock.</td>
+</tr>
+<tr>
+<td><code>Blocked</code></td>
+<td>The head of the queue, and the cargo of the hull you control has fewer packs than one unit takes, or you control no hull. It waits; the time it ran stays and the wait adds none.</td>
+</tr>
+<tr>
+<td><code>Queued n</code></td>
+<td>In the queue at place <code>n</code>.</td>
+</tr>
+<tr>
+<td><code>Ready</code></td>
+<td>Not queued, and you hold every node it needs. A done <a href="../research/#repeating-nodes">repeating node</a> reads <code>Ready</code> too: you can research its next level.</td>
+</tr>
+<tr>
+<td><code>Locked</code></td>
+<td>Not queued, and a node it needs is not done.</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The queue has no limit, and research takes no production slot. The head runs one unit at a time; each unit takes its packs from the cargo of the hull you control when it ends. A <a href="#ships">Switch</a> keeps the queue and its units; the next unit pays from the new hull. A done node joins your research at once: its sections, bonuses and Production recipes apply at every station you own. It never changes a station's tier. A repeating node that you already have gains a level. The <strong>Queue</strong> overlay at the foot of the tree lists the queue, head first, each node as the tree draws it: its name, its state and, while it has units done, its units bar, and <strong>Work time</strong>, the whole queue at one unit at a time. It wraps, grows up to half the pane, then scrolls inside; the wheel over it never moves the tree. The tree scrolls far enough that the overlay never hides its last row. With nothing queued there is no overlay.</p>
+<p>Click a node to pick it; click it again to clear the pick. Double-click a node to pick it and press its <strong>Research</strong> at once; on a node that offers no Research, a double click only picks it. Double-click a node in the <strong>Queue</strong> overlay to pick it and press its <strong>Cancel</strong> at once; one click there only picks it. With nothing picked, the detail shows your research: your <strong>Bonuses</strong> (a zero is dim) and the <strong>Packs</strong>: a full-width row per pack with what the whole queue needs as <code>xN</code>, red where the cargo of the hull you control is short. With no hull controlled, a red line says research pauses. Hover a row for the pack's item card and its recipe. A picked node shows its name, state, and its <strong>Level</strong> if it repeats. Under <strong>Research</strong>, one row per pack shows the remaining cost, red if short. The first row also shows the node's remaining work time, the time for all the packs; the other rows show no time. The progress bar shows the share done. Below it, a full-width green <strong>Research</strong>, or a red <strong>Cancel</strong> on a queued node, acts on the node. A <code>Done</code> node shows under <strong>Research</strong> each pack it took and a full bar in the <code>Done</code> colour, with no action.</p>
+<ul>
+<li><strong>Research</strong> adds the node to the end of the queue. A <code>Locked</code> node first adds each node it needs that is not done or queued.</li>
+<li><strong>Cancel</strong> takes a queued node out with every queued node that needs it. The units stay: a later <strong>Research</strong> resumes from them.</li>
+<li><strong>First</strong>, <strong>Up</strong> and <strong>Down</strong> move a queued node. A node never goes ahead of a node it needs: First and Up take its queued prerequisites along, and Down takes the nodes that need it along. A move with no place to go is disabled.</li>
+</ul>
+<p>Hover a pack for its item and original batch. Each effect has an icon: the item or section it opens, or a symbol for a tier or bonus. Hover for the original recipe or an explanation. These recipes do not quote stock or fees. Hover the work time on the first pack row for the original and effective research duration per unit and the remaining unit count. A change of the head drops only the time toward the old head's next unit, never a unit or a pack. <strong>Bonuses</strong> lists <strong>Crafting time</strong>, <strong>Ammo crafting time</strong>, <strong>Research time</strong>, <strong>Storage cap</strong>, <strong>Rail recoil</strong> and <strong>Rail reload</strong>; each time and rail bonus reads as the percent in effect, see <a href="../research/#bonuses">Bonuses</a>. The pane holds the clock, as Production does, so the queue runs again when you close it. In a saved Open World your nodes done, their levels, the queue, its units and the time toward the next unit stay across a Load.</p>
+<h2 id="factions" tabindex="-1">Factions</h2>
+<!-- Pane: crates/nova_interface/src/factions/mod.rs; rows and the
+     Ceasefire gate: factions/view.rs; detail: factions/detail.rs; the
+     Ceasefire command: factions/ceasefire.rs. Relation table and price:
+     crates/nova_world_base/src/relation.rs (`civilization_relation`, `ceasefire_cr`,
+     `CEASEFIRE_CR`). -->
+<p>The <strong>Factions</strong> pane lists every civilization you have met: each one with a relation record, and the keeper of each living station you charted. A neighbour you never met is not listed. Each row is one civilization: its <strong>Name</strong>, its <strong>Relation</strong> tag, <strong>Clears</strong>, its seeded <strong>Adv</strong> and, for an Enemy, the <strong>Ceasefire</strong> price. The head's <strong>Relation</strong> filter (All, Ally, Neutral, Enemy) narrows the rows; the columns stay.</p>
+<div class="table-scroll">
+<table>
+<thead>
+<tr>
+<th>Relation</th>
+<th>Clears</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Ally</code>, <code>Neutral</code></td>
+<td><code>-</code>.</td>
+</tr>
+<tr>
+<td><code>Enemy</code>, provoked</td>
+<td>The time left of a provocation. Its ships and stations act Enemy until then. It has no Ceasefire: it clears on its own.</td>
+</tr>
+<tr>
+<td><code>Enemy</code></td>
+<td>The time left until a war you made returns to Neutral with no new offence. <code>Never</code> for an Enemy from the start.</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Click a row to pick it. Its detail shows the name with its advancement, as <code>Adv 40 %</code>, at the right end. The other figures stay in the table. <strong>Neighbours</strong> lists each living neighbour. Its <strong>Relation</strong> is the seeded edge between it and the picked civilization, not your relation with it: when your offence moves the picked one a step, an <code>Ally</code> neighbour steps the same way and an <code>Enemy</code> neighbour the other way. Your own relation with a civilization you have met is in its table row. A neighbour can be the picked civilization's ally and your enemy at once.</p>
+<p>An Enemy, unless only a provocation makes it one, also shows <strong>Ceasefire</strong>: its price, with the <strong>Ceasefire</strong> button at the right. The button works anywhere, docked or in flight, while you hold the price. While you are short, it is disabled and the price reads red. It takes the price from your ship's balance and returns the civilization to Neutral, and every offence and provocation of it clears. Each result plays one sound: the interface click, or the deny buzz for a refusal.</p>
+<p>In a saved Open World every relation, offence, provocation and the time left of each come back on a Load and keep running from the saved clock.</p>
 <h2 id="jobs" tabindex="-1">Jobs</h2>
-<!-- Pane: crates/nova_interface/src/jobs.rs. Board and gate: crates/nova_gameplay/src/jobs.rs
-     (`plan_job_hull_fit`); starter board: crates/nova_world_base/src/jobs.rs `StarterBoardMarker`. -->
-<p>Every living generated station posts a board of three jobs. The board is fixed by the world seed, the station and your start: a board slot's offer stands 20 minutes of play, or 60 minutes for an escort offer (the pause menu, the interface and a Load all stop that clock), then the slot posts a new offer. An offer does not change while it stands, and a Load shows the same offers. Two boards never offer the same wreck or hull at once. A job you hold never expires, and a job you hand in is replaced at once. Which kinds a board leans to follows your start role: a trader's boards post procurements and escorts, a scavenger's recoveries, a hunter's distress calls, supply runs and bounties. A trader that docks for a visit may post up to three extra procurements below the board's three jobs. An extra you do not take goes when one of the station's offers runs out, or after 20 minutes of play; one you take stays until you hand it in or lose it.</p>
+<!-- Pane: crates/nova_interface/src/jobs.rs and jobs/page.rs. Board and gate: crates/nova_gameplay/src/jobs.rs
+     (`plan_job_hull_fit`, `station_job_offers`); starter board: crates/nova_world_base/src/jobs.rs
+     (`post_station_boards`, `StarterBoardMarker`). -->
+<p>Every living generated station posts a board of three jobs. The board is fixed by the world seed, the station and your start: a board slot's offer stands 20 minutes of play, or 60 minutes for an escort offer (the pause menu, the interface and a Load all stop that clock), then the slot posts a new offer. An offer does not change while it stands, and a Load shows the same offers. Two boards never offer the same wreck or hull at once. A job you hold never expires, and a job you hand in is replaced at once. Which kinds a board leans to follows your start role: a miner's and a hauler's boards post procurements and supply runs, a scavenger's recoveries, a bounty hunter's bounties, a patrol's escorts and bounties, a pirate's bounties and recoveries. A trader that docks for a visit may post up to three extra procurements below the board's three jobs. An extra you do not take goes when one of the station's offers runs out, or after 20 minutes of play; one you take stays until you hand it in or lose it.</p>
 <div class="table-scroll">
 <table>
 <thead>
@@ -403,42 +662,84 @@
 </thead>
 <tbody>
 <tr>
-<td><code>Bring 4 Iron ore</code></td>
-<td>bring that many units to the station that posted it. A station asks for what its sector lacks: raw material in an asteroid or rock sector, food and raw material near a planet, parts and plates in a derelict field</td>
+<td><code>Bring 8 Iron ore</code></td>
+<td>bring that many units to the station that posted it. A station asks for what its sector lacks: raw material in an asteroid or rock sector, food and raw material near a planet, parts and plates in a derelict field. A board asks for raw material by the lot of four: 8 to 32 units</td>
 </tr>
 <tr>
 <td><code>Recover 2 Hull plate from &lt;wreck&gt;</code></td>
-<td>dock with the named wreck nearby, take the stack aboard and undock with it</td>
+<td>dock with the named wreck and take the stack aboard, by <strong>Take</strong> or <strong>Strip</strong>. With no wreck near the station, the job puts a derelict of its own 6 to 16 km out when you accept</td>
 </tr>
 <tr>
 <td><code>Escort a hauler carrying 1,200 cr</code></td>
-<td>a hauler waits 1 km off the station and leaves for a mark 10 km out once you are undocked and within 1 km of it, cruising at 100 m/s; stay with it and see it there. Raiders spring about 2 km on: near your start one small raider about your own ship's size with one turret, up to three larger raiders where the station's civilization is more advanced. Each raider adds 150 cr to the reward. The hauler carries a spare pair of drives beside its flight computer, so one cut through its hull does not leave it adrift</td>
+<td>a hauler waits 2 km off the station and leaves for a mark 12 to 16 km out once you are undocked and within 1 km of it, cruising at 100 m/s; stay with it and see it there. Raiders wait three quarters of the way along: near your start one small raider about your own ship's size with one turret, up to three larger raiders where the station's civilization is more advanced. The hauler carries a spare pair of drives beside its flight computer, so one cut through its hull does not leave it adrift</td>
 </tr>
 <tr>
 <td><code>Answer a distress call</code></td>
-<td>a neutral drifting caller 10 km out: dock with the caller</td>
+<td>a neutral drifting caller 6 to 16 km out: dock with the caller</td>
 </tr>
 <tr>
 <td><code>Neutralize &lt;hull&gt;</code></td>
-<td>neutralize the named hostile hull nearby</td>
+<td>neutralize the named enemy hull. With no enemy near the station, the job puts one raider in wait 8 to 16 km out when you accept</td>
 </tr>
 <tr>
 <td><code>Rescue a stranded crew with 3 Medkit</code></td>
-<td>a neutral drifting caller 10 km out asks for goods: dock with the caller with the whole stack in your hold and the dock takes it. The reward covers the goods at ask plus half. With the hold short the dock takes nothing, the HUD reads <code>JOB-1: SHORT 2 MEDKIT</code> and the job stays open: dock again with the rest. The goods name the job: medkits are a rescue, food a resupply, ammunition a rearm, hull plates a repair, cheap ore or parts a supply run. Generated stations sell medkits, rations, plates and ammunition</td>
+<td>a neutral drifting caller 6 to 16 km out asks for goods: dock with the caller with the whole stack in your cargo and the dock takes it. With the cargo short the dock takes nothing, the HUD reads <code>JOB-1: SHORT 2 MEDKIT</code> and the job stays open: dock again with the rest. The goods name the job: medkits are a rescue, food a resupply, ammunition a rearm, hull plates a repair, cheap ore or parts a supply run. Generated stations sell medkits, rations, plates and ammunition</td>
 </tr>
 </tbody>
 </table>
 </div>
-<p>The <strong>Jobs</strong> pane shows two lists and an inspector. Each list scrolls, a long title ends in <code>...</code>, and in a narrow window a row moves its meter and buttons to a second line. Undocked, the board panel reads <code>Dock at a station to see its job board.</code>, and an empty list says what to do next. Docked at a living station, <strong>Jobs posted here</strong> lists its board, less the jobs you hold, completed or lost and less any offer whose window has passed: each row is the kind's icon, the title, the reward in credits, a meter of the time left with its minutes beside it and <strong>Accept</strong>. At the issuing station, a row also carries a 100 cr <strong>Delete</strong>: it asks <code>Delete offer?</code> beside the title and the 100 cr fee, and confirming pays the station and posts a fresh offer in the slot at once in its place. A short balance or a posting that renewed since you opened the row refuses it and changes nothing. <strong>Your jobs</strong> lists every job you hold, from any station, docked or not: the icon, the title, a <code>have / need</code> meter (the units in your hold for a procurement or a recovery, done or not for the rest) and <strong>Hand in</strong>, plus an <code>X</code> to drop the job. <code>X</code> asks <code>Drop job?</code> beside the title and replaces the row's actions with <strong>Drop</strong> and <strong>Back</strong>; <strong>Back</strong> keeps the job. <strong>Drop</strong> is always free, at the job's posting station or away: it gives the job up and despawns any bodies it spawned, with no payout, and the posting station's slot waits out its normal offer window before it posts a fresh one there, same as any offer you never held that expired. Docked at the hand-in station the row reads <strong>HAND IN HERE</strong>; select the row to see where any other job hands in. Over the list, one row shows your start role's milestone: the goal's title, its next unmet line and a <code>have / need</code> meter; the first unmet line is always <code>Stations owned</code> until you own one. Once you meet the goal, the row reads <code>Goal reached at</code> the play time.</p>
-<p>Every job asks something of your hull: a procurement needs hold room for the stack, a recovery or a distress call a docking section, a supply job hold room for its stack and a docking section, an escort or a bounty a weapon. Your <strong>starting station's</strong> board lists only the jobs your current hull can do, so a fresh transport sees no escorts until it carries a gun, and when a slot there renews, the board keeps at least one job your hull can do open; every other board lists them all and greys <strong>Accept</strong>, with the reason under the pointer (<code>accept: the hull has no weapon</code>, <code>accept: 6,000 kg does not fit the 4,000 kg hold</code>). A recovery or a bounty whose target is already gone is greyed the same way. <strong>Hand in</strong> is greyed, with the reason, while you are not docked at the job's station, the job is not done, the hold is short or the station cannot pay (<code>dock at &lt;station&gt; to hand in</code>, <code>the hold carries 2 of 4 Iron ore</code>, <code>not done yet</code>).</p>
-<p>Click a row and the inspector reads the job: what to do, its target and where that is, the hand-in station, the reward, the time left or your progress, and <strong>Show on Map</strong>, which opens the Map's chart view on the job's mark. A done job shows <strong>DONE</strong> beside its title. A hand-in takes a procurement's goods out of your hold, pays the reward from the station's balance (<code>OnCreditsChanged</code> with cause <code>JobReward</code> on both sides) and moves the job to completed. The notice line under the lists reports the result for four seconds, green for a result and red for a refusal, with one sound: <code>accepted: Bring 4 Iron ore</code>, or <code>handed in Bring 4 Iron ore for 146 cr; balance 2,146 cr</code>, with <code>; Vell now holds you ally</code> added when the hand-in steps the station's civilization. <strong>Accept</strong> and <strong>Hand in</strong> make no sound of their own.</p>
-<p>Held jobs stay on the pane undocked, and the Map's chart view marks each in the sector of its mark, the wreck, the hauler, the caller or the hull, or the posting station for a procurement; its note says what is left to do (see <a href="#the-map">the map</a>). In flight, the body a held job sends you to wears a gold objective chip with the job's code, what to do and the distance, such as <code>JOB-1 Answer  4.2 km</code>, or the supply job's verb, such as <code>JOB-2 Rescue</code>; off screen the chip pins to the edge and points at it. The moment a job's work is done, a <a href="../hud/#flight-readouts">HUD notice</a> reads <code>JOB-1 done: hand in at STN-1</code>; the reward is paid at the hand-in. The chip moves to the station that pays it (<code>JOB-1 Hand in</code>), and jobs that hand in at one station share its chip (<code>JOB-1, JOB-2 Hand in</code>). A procurement has no chip. A body in a sector that is not streamed in has no chip; its chart mark shows where it is. A saved Open World keeps the jobs you hold, have done and have completed; a Load brings them back. A held job never expires. You lose a job if its hauler is disabled, neutralized or destroyed, if its wreck or caller is destroyed before the job is done, or if its station dies. A lost job is dropped for free: its slot waits out its normal offer window, same as an offer that expired unheld, before the station posts a fresh one, and a Load keeps the lost job off it.</p>
+<p>A reward is the sum of up to four parts, and a longer or more dangerous job pays more:</p>
+<div class="table-scroll">
+<table>
+<thead>
+<tr>
+<th>part</th>
+<th>what it pays</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Base</strong></td>
+<td>the kind's own pay: nothing for a procurement, 100 cr for a recovery, 200 cr for an escort, a distress call or a supply run, 300 cr for a bounty. A more advanced civilization pays more, up to three times at the top. A posting fee of 50 to 250 cr is added</td>
+</tr>
+<tr>
+<td><strong>Goods</strong></td>
+<td>a procurement or a supply run pays its goods at ask plus half. A recovery pays half its stack at ask, at most 2,000 cr, and you keep the stack. An escort pays a quarter of the hauler's cargo, shown as <strong>Cargo</strong></td>
+</tr>
+<tr>
+<td><strong>Range</strong></td>
+<td>30 cr per km to the job's mark, and up to three times that at an advanced station: the leg of an escort, the way to a caller, or the distance from the station to the wreck or the hull when the job was posted, or to where the job puts its own</td>
+</tr>
+<tr>
+<td><strong>Threat</strong></td>
+<td>300 cr for each weapon the job puts against you: for an escort the number of raiders times the turrets planned for one raider at the station's advancement (one to four; a raider you meet can mount a different number), or the live turrets, torpedo bays and lances of a bounty's hull, or the turrets planned for the one raider a bounty puts in wait. An unarmed hull pays none</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The <strong>Jobs</strong> pane is three tables, docked or not, with no detail panel. Each table row is one line and ends in up to three icons: <strong>Map</strong>, a sector mark, then the row's verb, then an X. <strong>Map</strong> opens the Map's <strong>Sectors</strong> view on the job's sector, the sector selected and, for a job you hold, its row lit: the sector of the wreck, the hauler, the caller or the hull, or of the posting station for a procurement. A goal step has none, nor has an offer whose target is gone. <strong>Available</strong> lists the jobs you can take now: undocked, the job of a hull that hails you (see <a href="#a-hail-job">A hail job</a>); docked at a living station, its board less the jobs you hold, completed or lost, with the station's name beside the head. Its columns are <strong>Type</strong> (<code>Delivery</code>, <code>Salvage</code>, <code>Escort</code>, <code>Distress</code>, <code>Bounty</code> or <code>Supply</code>), <strong>Job</strong>, <strong>Time left</strong> as a bar with the minutes, and <strong>Reward</strong>; its verb is a check, <strong>Accept</strong>. Hover a disabled <strong>Accept</strong> to read why it is refused, such as <code>Needs a docking section</code>; a working <strong>Accept</strong> has no hover, as <strong>Reward</strong> already reads the pay. <strong>Assigned</strong> lists every job you hold, from any station: <strong>Type</strong>, <strong>Job</strong> (its <code>JOB-1</code> code, then its title), <strong>Progress</strong> (a <code>have / need</code> bar, red while a procurement or a recovery is short) and <strong>Reward</strong>. Hover a short procurement's or supply run's <strong>Progress</strong> for where to get the item: a recipe that makes it on board, with how many you can make now, and each charted station that sells it, with its stock. A job whose work is done reads a <code>Done</code> chip with a green mark in place of its bar, docked or not, so you see it is done before you fly back. A procurement or a recovery is done while its stack is in your cargo, and reads its bar again if some of the stack leaves the cargo. On a station job, until the job is done and you are docked at the station that pays it, its verb is a station mark: hover it for <code>Hand in at &lt;station&gt;</code>, click it to open the Sectors view with that station selected. Done and docked there, the verb is <strong>Hand in</strong>, a green credit with no hover. The station's credits do not matter: a station with none still pays the whole reward. If the reward would overflow your balance, it reads <code>FULL</code> instead. <strong>Goal</strong> lists your start role's goal under the goal's title: one row per step, <code>GOAL-1</code>, <code>GOAL-2</code>. A paid step reads dim with how long ago you handed it in, such as <code>Paid 1 h ago</code>; the current step is lit with its <code>have / need</code> bar and its reward, and shows <strong>Hand in</strong> once its line is met, docked or in flight, or <code>FULL</code> while its reward would overflow your balance; a later step reads dim. Once you hand the last step in, every row reads paid; meeting the goal ends nothing, and the world plays on. Click a row to light it; a row stays lit until you click another or it leaves the table. A board offer's X shows only at the posting station: it costs 100 cr, pays the station and posts a fresh offer in the slot at once, and is disabled while your balance is short. Hover it for <code>Discard 100 cr</code>; any other X is free and hovers <code>Discard</code>. A held job's X drops it. Both ask first: <strong>Back</strong> takes the place of the row's verb and <strong>Confirm</strong>, the X lit red, stands where the X was, so a second click on the same spot confirms. <strong>Back</strong>, <kbd>Esc</kbd> or a click on another row keeps the job or offer and puts the X back. A posting that renewed since you asked refuses it and changes nothing. Drop is always free, at the posting station or away: it gives the job up and despawns any bodies it spawned, with no payout, and the slot waits out its normal offer window before it posts a fresh one. A goal step's <strong>Hand in</strong> pays the step's reward, plays the payout sound, counts the balance up, and after you shut the interface the HUD notice reads <code>GOAL-1 PAID 3,000 CR</code>.</p>
+<p>Every job asks something of your hull: a procurement needs cargo room for the stack, a distress call a docking section, a recovery or a supply job cargo room for its stack and a docking section, an escort or a bounty a weapon. Your <strong>starting station's</strong> board posts only jobs your hull can do when a slot posts, so a fresh transport is offered no escort there until it carries a gun, and all three rows show. Every board disables <strong>Accept</strong> on a job your hull cannot do. Hover <strong>Accept</strong> for the reason: <code>Needs a docking section</code>, <code>Needs a weapon section</code>, or <code>Cargo too small: needs 120 kg, has 100 kg</code>, with the stack's mass and your cargo's. A recovery or a bounty whose target is already gone tags <strong>Accept</strong> <code>GONE</code>. A living station that paid out regains credits while its sector is unloaded, up to the balance it started with: from nothing to full in 30 minutes of play. A station you own regains none, and neither does a station a scenario placed.</p>
+<p>Section heads show no count. A hand-in takes a procurement's goods out of your cargo, pays you the whole reward (<code>OnCreditsChanged</code> with cause <code>JobReward</code> on your ship) and moves the job to completed. The station's balance does not change. It plays the payout sound in place of the click, and the balance in the title row counts up to the new figure in under a second with the amount it rises by before it, such as <code>+1,460</code>, in place of the docked tags, which come back when it goes about two seconds later. A bonus paid with the reward is part of that amount. A <a href="../hud/#flight-readouts">HUD notice</a> reads <code>JOB-1 PAID 1,460 CR</code> once you close the interface. Each other result plays one sound, the interface click for a result and the deny buzz for a refusal; the balance and the lists show what changed. <strong>Accept</strong> and <strong>Hand in</strong> make no sound of their own.</p>
+<p>Held jobs stay on the pane undocked, and the Map's Sectors view marks each with the job mark of its sector, whose detail lists it: the sector of the wreck, the hauler, the caller or the hull, or of the posting station for a procurement (see <a href="#the-map">the map</a>). In flight, the body a held job sends you to wears a gold objective chip with the job's code, what to do and the distance, such as <code>JOB-1 Answer  4.2 km</code>, or the supply job's verb, such as <code>JOB-2 Rescue</code>; on screen it settles to its gold diamond after 4 s (see <a href="../hud/#comms-and-objectives">objective markers</a>), and off screen the chip pins to the edge and points at it. The moment a job's work is done, a <a href="../hud/#flight-readouts">HUD notice</a> reads <code>JOB-1 done: hand in at STN-1</code>; the reward is paid at the hand-in. The chip moves to the station that pays it (<code>JOB-1 Hand in</code>), and jobs that hand in at one station share its chip (<code>JOB-1, JOB-2 Hand in</code>). A procurement has no chip until its stack is in your cargo. A body in a sector that is not streamed in has no chip; its chart mark shows where it is. A saved Open World keeps the jobs you hold, have done and have completed; a Load brings them back. A held job never expires. You lose a job if its hauler is disabled, neutralized or destroyed, if its wreck or caller is destroyed before the job is done, or if its station dies. A lost job is dropped for free: its slot waits out its normal offer window, same as an offer that expired unheld, before the station posts a fresh one, and a Load keeps the lost job off it.</p>
+<h3 id="a-hail-job" tabindex="-1">A hail job</h3>
+<!-- Row and gate: crates/nova_interface/src/jobs.rs
+     (`update_jobs_pane`, `JOB_HAIL_DECLINE`, `hail_gate`). Offer, accept,
+     hand-in and pay rules: crates/nova_gameplay/src/encounter.rs
+     (`plan_hail_offer`, HAIL_OFFER_SECONDS 300) and
+     crates/nova_gameplay/src/jobs.rs (`plan_hail_accept`,
+     `plan_hail_hand_in`, `plan_hail_pay`). Notices:
+     crates/nova_hud/src/hud_notice.rs `post_hail_notice`. -->
+<p>A stranded hull that <a href="../ships/#encounters">hails</a> you offers one job. <strong>Available</strong> lists it as its first row, in space and docked, over any station's board, with a bar of the 5 minutes of play the offer stands. Its row ends in <strong>Map</strong>, <strong>Accept</strong> and an X, <strong>Decline</strong>, which declines at one press with no fee. <strong>Accept</strong> works with no dock, and is disabled as for a board job when your hull cannot do the job; hover it for the reason. A dock with the caller while the offer stands accepts the job too. The offer is never under <strong>Assigned</strong>: the job moves there when you accept it.</p>
+<p>A hail job is a distress call or a supply run and pays by the same parts as a board job, with the caller as the poster. Once accepted it lists under <strong>Assigned</strong>, and its row has <strong>Drop</strong>. The dock with the caller does the job and pays it at once, from no station's balance. The payout sound plays and a <a href="../hud/#flight-readouts">HUD notice</a> reads <code>JOB-1 PAID 589 CR</code>. A supply dock with the cargo short takes nothing and the job stays open, as for a board job. Its <strong>Map</strong> finds the caller. While you stay docked with the caller and the goods are aboard, its row shows <strong>Hand in</strong>; with the cargo short the count reads red: get the goods aboard and press it, with no second dock. If the reward would overflow your balance, the row reads <code>FULL</code> instead. You lose the job if its caller is destroyed. The Map's Sectors view lists the job under the job mark of the caller's sector.</p>
+<h2 id="refurbishing-a-wreck" tabindex="-1">Refurbishing a wreck</h2>
+<p>While docked to an eligible unowned wreck, choose <strong>Refurbish</strong> in the Inventory pane instead of <strong>Strip</strong>. The quote lists all parts. A ship needs a free fleet slot and costs at least 10 units. If its repairs use fewer, the quote adds Frame, Panel, Mechanism and Nozzle in turn until it reaches 10. An intact station costs one Frame; a damaged station pays only for the work it needs.</p>
+<p>Work takes 3 game seconds per unit. The HUD speed chip fills an up-arrow ring for Refurbish. If another activity takes priority, Refurbish counts toward <code>+n</code>. It spends nothing until it completes and you own the hull. Started work keeps the parts and time it was quoted. If you undock or lose the required materials, the work stops without payment. A saved Open World resumes valid work after Load. The wreck keeps its cargo, credits and optional damage. Claiming a job wreck does not complete the job or pay its reward.</p>
 <h2 id="stripping-a-wreck" tabindex="-1">Stripping a wreck</h2>
 <!-- Block, timer and action: crates/nova_interface/src/inventory/strip/mod.rs.
      Rule: crates/nova_gameplay/src/inventory.rs `plan_hull_strip`,
-     `plan_section_yield`. Order and removal:
+     `plan_strip_step`, `StripRecovery`. Order and removal:
      crates/nova_ship/src/sections/section_strip.rs. -->
-<p>Docked with a derelict wreck or a neutralized ship, the Inventory pane shows a strip block over the wreck's column: a <strong>Strip</strong> button and four meters. <strong>Total</strong> shows the whole strip and its time, <strong>Step</strong> the section coming off now, <strong>Sections</strong> the sections taken of all, and <strong>Hold</strong> your hold's mass of its capacity, with the mass of the parts still to come. Under them, one tile per part shows what the strip has recovered so far of what it plans to give, such as <code>2/23 Section panel</code>. The plan counts the sections still on the wreck at their current health, so it drops if they take damage. <strong>Strip</strong> first takes everything in the wreck's hold, everything you stored at a dead station, and all its credits into your ship, as <strong>Take all</strong> does (see <a href="#the-inventory">The inventory</a>). If your hold has no room for all of it, <strong>Strip</strong> is disabled and nothing moves; point at it for what has no room, such as <code>no room for 6 Hull plate</code>. Make room in your hold, then strip. The note line names what the strip took, such as <code>took 6 Hull plate and 50 cr; stripping the wreck: 40 s</code>. A strip takes the wreck apart one section at a time, the section farthest from your port first, and the port you are docked through last. Each section takes 1 s per part of its build recipe, at least 3 s, and runs only while the game runs: close the interface and fly on docked, and the HUD chip over your ship reads <code>STRIP 40%</code>. As each section comes off, its parts go into your hold: each part of its recipe times its strip yield times its health, rounded down. When the port comes off, the wreck is gone and your ship floats free, and the note line names the loot and the parts together, such as <code>the wreck is stripped and gone: took 6 Hull plate and 50 cr, stripped 3 Section panel</code>. Anything put into its hold during the strip comes off before the port, as much as fits, and the strip holds there until the rest fits. A hold without room holds the strip at that section until you make room: the HUD chip reads <code>STRIP HELD: HOLD FULL</code>, the <strong>Total</strong> meter reads <code>Held</code> and the <strong>Hold</strong> meter names what the section needs, such as <code>needs 70 kg</code>. Undock and the strip stops; what it took stays taken, when its sector streams away and back and across a Load. A strip is refused at a living station, while one is already running and at a hull that is not a wreck you may loot. At your own dead station, or while a ship you own is parked at a dead station, <strong>Strip</strong> is disabled: point at it for the reason, such as <code>this is your station</code> or <code>1 of your ships is parked here</code>.</p>
+<p>Docked with a derelict wreck or a neutralized ship, the Inventory pane shows a strip block over its lists: a <strong>Strip</strong> button and four meters. While the <strong>Ship</strong> / <strong>Target</strong> / <strong>Craft</strong> switch shows one list at a time, the block shows over <strong>Target</strong> only; a running strip goes on while another list shows. <strong>Total</strong> shows the whole strip and its time, <strong>Step</strong> the section coming off now, <strong>Sections</strong> the sections taken of all, and <strong>Cargo</strong> stacks what your cargo holds (<strong>Onboard</strong>), the wreck's cargo (<strong>Target cargo</strong>) and the parts still to come (<strong>Salvage est.</strong>) up to a mark at its capacity, with the room left as <strong>Free after</strong>. Mass past the capacity shows outlined past the mark as <strong>Over by</strong>; the strip holds at the first section that does not fit. Under the <strong>Sections</strong> bar, one tile per part shows what the strip has recovered so far of what it plans to give, such as <code>2/23 Section panel</code>. The plan counts the sections still on the wreck at their current integrity, so it drops if they take damage. <strong>Strip</strong> first takes everything in the wreck's cargo, everything you stored at a dead station, and all its credits into your ship, as <strong>Take all</strong> does (see <a href="#the-inventory">The inventory</a>). If your cargo has no room for all of it, or your credits cannot hold the wreck's balance, <strong>Strip</strong> is disabled and nothing moves; hover it for the reason. Make room in your cargo, then strip. A strip takes the wreck apart one section at a time, the section farthest from your port first, and the port you are docked through last. Each section takes 1 s per part of its build recipe, at least 3 s, and runs only while the game runs: close the interface and fly on docked, and the HUD speed chip shows the strip icon in a filling ring. As each section comes off, its parts go into your cargo: each part of its recipe times its strip yield times its integrity share, rounded down. A whole light hull, basic thruster or mining beam gives back one panel, nozzle or capacitor; damage loses it. The port also brings the parts of every section the wreck lost before, and the plan counts them. With <a href="../research/#salvage-recovery">Salvage Recovery</a>, each section also brings back its share of the parts the sections taken so far lost, per part type, rounded down once over the whole strip; the share is the one you hold when the strip starts, and the plan and tiles count it. The parts that sections shot off before the strip lost are not counted. If the strip stops, you keep the recovered parts it already gave and lose the part of a part still owed; a new strip on the same wreck counts only the sections still on it. When the port comes off, the wreck is gone and your ship floats free. Anything put into its cargo during the strip comes off before the port, as much as fits, and the strip holds there until the rest fits. With no room in cargo, the strip waits at that section until you make room: the strip icon on the HUD speed chip turns amber, the <strong>Total</strong> meter reads <code>Cargo full</code>; hover it for the mass the section needs and the room free now, such as <code>NOZ-2 needs 70 kg, 5 kg free</code>. Undock and the strip stops; what it took stays taken, when its sector streams away and back and across a Load. A strip is refused at a living station, while one is already running and at a hull that is not a wreck you may loot. At your own dead station, or while a ship you own is parked at a dead station, <strong>Strip</strong> is disabled behind a tag, <code>OWN STATION</code> or <code>OWN SHIP PARKED</code>.</p>
 <h2 id="the-inventory" tabindex="-1">The inventory</h2>
 <figure class="figure">
     <!-- Capture: assets/wiki-interface-inventory.png -->
@@ -450,39 +751,85 @@
             >assets/wiki-interface-inventory.png</span
         >
         <span class="figure__placeholder-note"
-            >The Inventory pane while undocked: category filters,
-            your ship's empty store and the item inspector. The
-            partner column appears only while docked.</span
+            >The Inventory pane docked at a station: your ship's
+            list, the station's Target list, the Craft list and the
+            item detail with its amount and verb.</span
         >
     </div>
 </figure>
 <!-- Items and categories: crates/nova_gameplay/src/inventory.rs (`ItemDesign`,
      `ItemCategoryType`, `GameItems`, `ShipInventory`, required by
      `SpaceshipRootMarker`).
-     Pane: crates/nova_interface/src/inventory/app.rs `update_inventory_panel`
-     (partner through `DockedShip` -> `DockingConnection`); keys and their
-     cues: `inventory_keys`; clipped description: `about_box`,
-     `update_inventory_about`, `ABOUT_LINES`; filter order
-     `FILTER_ORDER`. Open-world stock: crates/nova_authoring/src/base_content/
-     scenarios/open_world.rs `player`; generated stock and credits:
-     crates/nova_world_base/src/sector_ships.rs `ship_stock`, `ship_credits`,
-     spawned lootable by crates/nova_world/src/streaming.rs
-     `spawn_sector_ship`. Ship pane repair spends
-     hull plates: crates/nova_interface/src/ship/sections.rs `repair_section`.
-     Hold: `HULL_SECTION_CARGO_G` and `ResolvedShipDesign::cargo_capacity_g`
+     Page: crates/nova_interface/src/inventory/items.rs `inventory_body`,
+     `update_inventory_view` (partner through `DockedShip` ->
+     `DockingConnection`), `detail_view`, cargo summary `hold_tally`,
+     `spawn_hold`, `inventory_keys`, filter order
+     `FILTER_ORDER`; remote owned stations: `read_owned_stocks`. The verb
+     rule: crates/nova_interface/src/inventory/verbs.rs `partner_sources`,
+     `offered_action`, `action_word`. Open-world stock:
+     crates/nova_authoring/src/base_content/scenarios/open_world.rs `player`;
+     generated stock and credits: crates/nova_world_base/src/sector_ships.rs
+     `ship_stock`, `ship_credits`, spawned lootable by
+     crates/nova_world/src/streaming.rs `spawn_sector_ship`. Hull pane repair
+     jobs fit hull plates: crates/nova_ship/src/sections/repair_jobs.rs
+     `advance_ship_repair_jobs`.
+     Cargo: `HULL_SECTION_CARGO_G` and `ResolvedShipDesign::cargo_capacity_g`
      in crates/nova_scenario/src/objects/ship_design.rs.
      Take and Give: crates/nova_gameplay/src/inventory.rs `plan_item_transfer`;
      Take credits: `plan_credit_take`, applied by
      `apply_credit_take_commands`; Take all: `apply_take_all_commands`; Buy and Sell: `plan_item_trade` (a lawful market: `market_deals_in`), prices
      `ItemPrice::buy_cr` and `ItemPrice::sell_cr` of `ItemDesign::reference_price`, balance `ShipCredits` from
-     `SpaceshipConfig::credits`; Refine: `plan_item_refine` over `ItemDesign::refine`,
-     the recipe `GameItems::refined_from`, the gate `REFINE_ADVANCEMENT` in
-     crates/nova_world_base/src/station_layout.rs; Jettison: `plan_item_jettison`; all but Take
-     credits applied by crates/nova_interface/src/inventory/app.rs
-     `apply_inventory_action_commands`; the action a row opens:
-     `offered_action`, the Sell/Give switch: `draft_fits`. The intake's door, drop and pickup
-     live on wiki/sections/cargo-intake.md. -->
-<p>The Inventory pane lists what your ship carries in the left column and, while you are docked, what the docked ship carries in the right column. Undocked, the right column is blank. A ship that carries nothing reads <code>Inventory empty.</code> A ship's hold takes 100 kg per hull section. Under your ship's name, <strong>Cargo</strong> shows your load against the hold, for example <code>3520 kg / 13100 kg</code>. Your balance shows in the interface title row on every pane, beside the play clock, as the credit mark (a ring cut by a vertical bar) and the number, for example <code>2,000</code>. The docked ship's column shows its <strong>Credits</strong> the same way, and so do row prices and job rewards. In the open world your ship starts with its <a href="../getting-started/">start role</a>'s kit of credits and cargo; a hull with point-defense mounts carries 1,000 PDC rounds in its hold. A generated ship, intact or a derelict wreck, starts with its own role-specific goods and a credit balance too (see <a href="../ships/#generated-ships">Generated ships</a>): stop with one of your docking collars beside one of its docking ports to <a href="../sections/docking/">dock</a>, then Take what a neutralized or derelict one carries, or Take credits for its whole balance in one click. Other ships start as their scenario authors them; an AI raider or a tutorial drone carries no reserve of its own, so its magazines do not refill once spent. A <a href="#the-ship">repair</a> spends hull plates, and a weapon's idle <a href="../combat-weapons/#magazines">reload</a> spends matching ammunition. In a saved Open World, spent and moved items and credits persist for your ship and for every ship in the world: a Load brings them back from the last save, on the desktop build (see <a href="../getting-started/#saved-worlds">Saved worlds</a>); within a session, a retired sector already keeps a generated ship's stock and credits as you left them. Any other scenario saves nothing: items and credits return to their starting values when it loads again. With cheats armed, <a href="../commands/#cheats"><code>item give</code></a> adds items to a ship's hold, and <a href="../commands/#cheats"><code>credits give</code> and <code>credits set</code></a> change its credits.</p>
+     `SpaceshipConfig::credits`; Jettison: `plan_item_jettison`; all but Take
+     credits applied by crates/nova_interface/src/inventory/act.rs
+     `apply_inventory_action_commands`. The fit of the lists:
+     crates/nova_interface/src/inventory/layout.rs `inventory_layout`. The
+     intake's door, drop and pickup live on wiki/sections/cargo-intake.md. -->
+<p>The Inventory pane shows three lists of the same shape side by side, <strong>Your ship</strong>, <strong>Target</strong> and <a href="#crafting">Craft</a>, and the detail panel beside them. A row shows the item's icon, its name and its count, such as <code>Iron plate x8</code>. Hover a row for its card. The card and the selected detail share the item name, category, description, <strong>Weight</strong>, <strong>Price</strong> and any original recipe under <strong>RECIPE</strong>. <strong>Price</strong> is what the item is dealt at where you see it. At a market that deals in the item, your ship's list shows what the trader pays for one and the market's list what it asks, then in brackets the reference of that side and the trader's signed change in its own colour, such as <code>93 cr (89 cr +4.5%)</code>. Hover <strong>Price</strong> for the change, the reference, the stock, cluster and civilization factors and the rounding. A trader that deals at the reference shows its price alone. With no trader, <strong>Price</strong> reads the reference bid alone. Docked at a station or ship you own, nothing trades, and no <strong>Price</strong> shows. Hover <strong>Weight</strong> for what it means. The heads of <strong>Your ship</strong> and <strong>Target</strong> each show a meter of the load against that cargo, such as <code>1.2 / 1.6 t</code>. Left of the <strong>Target</strong> meter stands the shown place's balance, such as <code>500 cr</code>: a market's, a wreck's, your own ship's or your station's; a Storage shows none. A ship's cargo space is 100 kg per hull section. <strong>Target</strong> lists the stock of the place the <strong>Target</strong> select in its head picks; with nothing docked it reads <code>No target.</code> only. When the window is too narrow for three lists, a <strong>Ship</strong> / <strong>Target</strong> / <strong>Craft</strong> switch over the pane shows one list at a time beside the detail. Narrower still, a click on a row shows its detail in place of the list, and the switch brings the list back with the pick and the amount kept. Click the <strong>Item</strong> head to sort the list by name; click it again to reverse it. Your balance shows in the interface title row on every pane, left of the play clock, as the number and <code>cr</code>, for example <code>2,000 cr</code>. A job reward counts it up, with the amount it rises by beside it for a moment (see <a href="#jobs">Jobs</a>); every other change shows at once.</p>
+<p>The Target select lists, in order:</p>
+<div class="table-scroll">
+<table>
+<thead>
+<tr>
+<th>Target</th>
+<th>Shows</th>
+<th>When</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>SHOP Market</strong></td>
+<td>The docked ship's or station's stock, with its prices.</td>
+<td>Docked with a partner that trades.</td>
+</tr>
+<tr>
+<td><strong>HOME</strong></td>
+<td>The stock of the station you own and are docked at.</td>
+<td>Docked at a station you own.</td>
+</tr>
+<tr>
+<td><strong>Wreck Cargo</strong></td>
+<td>The docked ship's stock.</td>
+<td>Docked with a wreck or a neutralized ship.</td>
+</tr>
+<tr>
+<td><strong>SHOP Storage</strong></td>
+<td>What a station keeps for you.</td>
+<td>Docked at a living station that offers storage.</td>
+</tr>
+<tr>
+<td>A ship's name</td>
+<td>That own ship's cargo.</td>
+<td>One of your ships is docked at the same station, or docked with you.</td>
+</tr>
+<tr>
+<td>A station's name</td>
+<td>That station's stock. It reads only.</td>
+<td>A station you own that you are not docked at.</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>In the open world your ship starts with its <a href="../getting-started/">start role</a>'s kit of credits and cargo; a hull with point-defense mounts carries 3,000 PDC rounds in its cargo. A generated ship, intact or a derelict wreck, starts with its own role-specific goods and a credit balance too (see <a href="../ships/#generated-ships">Generated ships</a>): stop with one of your docking collars beside one of its docking ports to <a href="../sections/docking/">dock</a>, then Take what a neutralized or derelict one carries, or Take credits for its whole balance in one click. Other ships start as their scenario authors them; an AI raider or a tutorial drone carries no reserve of its own, so its magazines do not refill once spent. A <a href="#the-hull">repair</a> fits hull plates over time, a station rebuild takes recipe parts and credits, and a weapon's idle <a href="../combat-weapons/#magazines">reload</a> spends matching ammunition. In a saved Open World, spent and moved items and credits persist for your ship and for every ship in the world: a Load brings them back from the last save, on the desktop build (see <a href="../getting-started/#saved-worlds">Saved worlds</a>); within a session, a retired sector already keeps a generated ship's stock and credits as you left them. Any other scenario saves nothing: items and credits return to their starting values when it loads again. With cheats armed, <a href="../commands/#cheats"><code>give</code> and <code>take</code></a> change a ship's cargo, and <a href="../commands/#cheats"><code>credits &lt;target&gt; add</code> and <code>set</code></a> change its credits.</p>
 <div class="table-scroll">
 <table>
 <thead>
@@ -497,76 +844,90 @@
 <td>Every item.</td>
 </tr>
 <tr>
-<td><strong>Food</strong></td>
-<td>Provisions carried for trade.</td>
+<td><strong>Raw</strong></td>
+<td>Mined or salvaged bulk material.</td>
+</tr>
+<tr>
+<td><strong>Repair</strong></td>
+<td>Hull plates and repair kits.</td>
+</tr>
+<tr>
+<td><strong>Medical</strong></td>
+<td>Medical supplies for rescue jobs.</td>
+</tr>
+<tr>
+<td><strong>Parts</strong></td>
+<td>Section build parts and scavenged objects for a story, an objective or trade.</td>
 </tr>
 <tr>
 <td><strong>Ammo</strong></td>
 <td>Weapon magazine supply.</td>
 </tr>
 <tr>
-<td><strong>Repair</strong></td>
-<td>Material a repair or a rescue consumes: hull plates and medkits.</td>
-</tr>
-<tr>
-<td><strong>Raw</strong></td>
-<td>Mined or salvaged bulk material.</td>
-</tr>
-<tr>
-<td><strong>Parts</strong></td>
-<td>Scavenged objects for a story, an objective or trade.</td>
+<td><strong>Food</strong></td>
+<td>Provisions carried for trade.</td>
 </tr>
 <tr>
 <td><strong>Contraband</strong></td>
 <td>Goods a lawful station's market does not buy or sell. See <a href="#buy-and-sell">Buy and sell</a>.</td>
 </tr>
+<tr>
+<td><strong>Research</strong></td>
+<td>Research packs. No market stocks them, but a market buys one you hold at its price.</td>
+</tr>
 </tbody>
 </table>
 </div>
-<p>Click an item to inspect it, or step through the shown items with <kbd>[</kbd> / <kbd>]</kbd>, your column first; a step opens the same form a click does. The inspector shows its category, what it is, how many the selected ship carries and the weight of one item. A PDC round weighs 0.2 kg. While a Take, Give, Buy, Sell or Jettison is open, <strong>Total weight</strong> shows the weight of the quantity you chose: 2 hull plates read 20 kg however many you carry. The description keeps four lines, so the rows under it stay in place as you change items. A longer one is cut off with an <code>I Full text</code> cue: point at it, or press <kbd>I</kbd>, to read all of it. <kbd>I</kbd> again, or another item, closes it. You can rebind <kbd>I</kbd> as <strong>Item Details</strong> in <strong>Settings &gt; Controls &gt; INVENTORY</strong>.</p>
+<p>A filter changes the rows of every list, never their columns. The pane opens with nothing picked, and the detail panel shows your cargo: your ship's name and hull class, then one row per filter with its items, weight and value at the reference bid. Click an item to show it in the detail panel, or step through the shown items with <kbd>[</kbd> / <kbd>]</kbd>. Double-click an item to pick it and move one by the detail's verb: <strong>Buy</strong>, <strong>Sell</strong>, <strong>Give</strong> or <strong>Take</strong>. <kbd>Shift</kbd>+click an item to pick it and move the most that verb allows. A gesture does nothing more than the verb would: where the verb is refused, or the detail offers no verb or only <strong>Jettison</strong>, it only picks the item. The pick stays until its row leaves the table, as when you sell the whole stack or filter it out, or until you click a table under its rows. Then the detail shows the cargo again. The detail panel separates the item identity and visible actions with a divider. The identity shows the item's icon, its name, the ship or place that holds it, its category, its description, <strong>Weight</strong> per unit (a PDC round weighs 0.2 kg) and its <strong>Price</strong> for the lot it names, such as <code>7 cr / 100</code>. The name and the place stay on one line: a long one ends in <code>...</code> and its hover names it whole. The action section shows only while the row offers a verb. <strong>Quantity</strong> heads the amount, slider and <strong>Max</strong>. <strong>Total weight</strong> follows and, for a trade, <strong>Total cost</strong> for a Buy or <strong>Total income</strong> for a Sell, then the action button across the panel, such as <strong>Sell</strong>. Hover a total for its calculation: the quantity, the weight per unit or the <strong>Price</strong> per lot with its reference and change, and the result. A lot past one rounds as the trade does. A move refused for room or credits turns that figure red with the limit beside it, such as <code>300 kg, room 280 kg</code> or <code>120 cr, balance 100</code>. <strong>Use</strong> for an item of your ship stands in the action box too. The verb buttons are only in the detail panel, never in the table rows. Under the detail, the column shows the craft queue while it holds a step: the <a href="#crafting"><strong>In progress</strong></a> panel, with <strong>Cancel</strong>. It takes at most half the column, and it and the detail scroll apart.</p>
 <h3 id="take-and-give" tabindex="-1">Take and give</h3>
-<p>Docked, a click on an item opens a transfer form in the inspector at a quantity of 1:</p>
+<p>Docked, the verb of an item follows who owns the partner:</p>
 <div class="table-scroll">
 <table>
 <thead>
 <tr>
-<th>Click</th>
-<th>Opens</th>
-<th>When</th>
+<th>Partner</th>
+<th>An item in your ship</th>
+<th>An item in the partner</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>An item in your column</td>
-<td><strong>Sell</strong> to the docked ship</td>
-<td>When the docked ship trades. The <strong>Sell</strong> and <strong>Give</strong> buttons switch the form and keep the quantity, so you can still give cargo away.</td>
+<td>A ship or station that trades</td>
+<td><strong>Sell</strong></td>
+<td><strong>Buy</strong></td>
 </tr>
 <tr>
-<td>An item in your column</td>
-<td><strong>Give</strong> to the docked ship</td>
-<td>When the docked ship is neutralized or a lootable derelict, for example to deliver cargo.</td>
+<td>A station you own, or one of your own ships</td>
+<td><strong>Give</strong></td>
+<td><strong>Take</strong></td>
 </tr>
 <tr>
-<td>An item in the docked ship's column</td>
-<td><strong>Take</strong> from it</td>
-<td>Only when the docked ship is neutralized or a lootable derelict. Taking from a live ship would be stealing.</td>
+<td>The Storage of any station</td>
+<td><strong>Give</strong></td>
+<td><strong>Take</strong></td>
 </tr>
 <tr>
-<td>An item in the docked ship's column</td>
-<td><strong>Buy</strong> from it</td>
-<td>When the docked ship trades: it is neither neutralized nor lootable.</td>
+<td>A wreck or a neutralized ship</td>
+<td><strong>Give</strong></td>
+<td><strong>Take</strong></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p>Set the quantity with the mouse wheel over the quantity row, the slider, the number field, or <strong>All</strong> for the whole stack. The slider hides when the stack holds one item. <strong>Confirm</strong> moves the items at once and the note line reads <code>TOOK x3 Hull plate</code> or <code>GAVE x3 Hull plate</code>. The partner is named in the column beside the form. A refused move changes nothing and keeps the form open so you can fix the quantity: <code>Refused: enter a quantity</code>, <code>Refused: quantity is zero</code>, <code>Refused: only 2 Hull plate in &lt;ship&gt;</code>, <code>Refused: &lt;ship&gt; has room for 30 kg more</code>, <code>Refused: &lt;ship&gt; is not neutralized or lootable</code>, or <code>Refused: not docked</code>. A move never splits to fit: with room for 30 kg, a move of 5 hull plates is refused whole. Take and Give have no price. Items you give a ship stay with it even if the open world streams it away, and a wreck you emptied stays empty when its sector streams back in.</p>
-<p>The partner column's <strong>Credits</strong> row carries a <strong>Take all</strong> button while the partner is neutralized or lootable and holds a stack, a stored item or a credit. One click takes as much of every stack as your hold has room for, then as much of what you stored at a dead station, then the whole credit balance, and the note line names what was taken and what stayed, for example <code>TOOK x2 Hull plate, +50 cr; no room for 6 Hull plate</code>. With no room for any of it, it refuses with <code>Refused: no room for 6 Hull plate</code> and changes nothing.</p>
-<p>The <strong>Credits</strong> row also carries a <strong>Take credits</strong> button, shown only while the partner is neutralized or lootable and holds a credit above zero. One click moves its whole balance into your ship and leaves the partner at zero, and the note line reads <code>TOOK +500 cr</code>. Repeating it against the now-empty balance refuses with <code>Refused: &lt;ship&gt; holds no credits</code>, an intact, non-neutralized partner refuses with <code>Refused: &lt;ship&gt; is not neutralized or lootable</code>, and a take that would overflow your own balance refuses with <code>Refused: your ship cannot hold more credits</code> - every refusal changes nothing. Take credits has no form and no quantity: it always moves the whole balance in one click.</p>
+<p>A partner you own never shows Sell or Buy, and no credits move. Set the amount on the amount row: type it in the field, drag the slider, turn the mouse wheel over the row, or press <strong>Max</strong> for the whole stack. The row runs from 1 to the stack, shown as <code>/ 60</code>. The verb moves the items at once; the rows and the meters show the move. The verb is disabled while the move would be refused, and the figure that blocks it turns red: the <code>/ 2</code> of the row when the source holds fewer, or the <strong>Weight</strong> with the room left beside it, such as <code>50 kg, room 30 kg</code>. A move never splits to fit: with room for 30 kg, a move of 5 hull plates is refused whole. Take and Give have no price. Items you give a ship stay with it even if the open world streams it away, and a wreck you emptied stays empty when its sector streams back in.</p>
+<p>While the partner is neutralized or lootable and the Target shows it, <strong>Take all</strong> stands at the left edge of the Strip block's <strong>Cargo</strong> row, under <strong>Strip</strong>, and under it <strong>Take credits</strong> on a <strong>Credits</strong> row that shows the partner's balance. Where the Strip block is hidden, they stand in a row over the lists. <strong>Take all</strong> takes as much of every stack as your cargo has room for, then as much of what you stored at a dead station, then the whole credit balance, and what stayed stays listed. With no room for any of it, the button is disabled. <strong>Take credits</strong> moves the partner's whole balance into your ship in one click. When the partner has no credits, the Strip block's Credits row is blank and the other controls, meters, and lists stay in place. <strong>Take credits</strong> is disabled while your own balance cannot hold the partner's credits.</p>
 <h3 id="buy-and-sell" tabindex="-1">Buy and sell</h3>
-<p>Every live ship trades: any docked ship that is neither neutralized nor lootable. It sells only what its hold carries and pays only from its own credits. A generated trader restocks toward the goods it spawned with by the play time its sector stood unloaded; an authored scenario's ship never restocks. A generated wreck is lootable, not a trader.</p>
-<p>The table lists each item's reference price. Every item prices by one
+<p>Every live ship trades: any docked ship that is neither neutralized nor lootable. It sells only what is in its cargo and pays only from its own credits. A generated trader restocks toward the goods it spawned with by the play time its sector stood unloaded; an authored scenario's ship never restocks. A generated station that sells PDC rounds spawns with at least 4,000, so a bought-out one comes back to at least that. A generated wreck is lootable, not a trader.</p>
+<!-- Reference prices: crates/nova_authoring/src/base_content/items.rs
+     `item_catalog` (authored rows) and `derived_price` (crafted materials
+     and parts), generated into assets/base/items/base.nova. -->
+<p>The table lists each item's authored reference price. Every item prices by one
 except the PDC round, which prices by its lot of 100: a trade of any other
-count pays its share, rounded up for a Buy and down for a Sell.</p>
+count pays its share, rounded up for a Buy and down for a Sell. A material or
+part that a recipe makes takes its price from that recipe: its bid is 1.25
+times the bids of its inputs for each unit made, rounded down, and its ask
+is 4/3 of its bid, rounded up. Iron plate, made from 2 iron ore, is 40 cr ask and 30 cr bid. A research
+pack takes its price from its recipe too; no market stocks one.</p>
 <div class="table-scroll">
 <table>
 <thead>
@@ -623,14 +984,14 @@ count pays its share, rounded up for a Buy and down for a Sell.</p>
 <td>6 cr</td>
 </tr>
 <tr>
-<td>Salvaged parts</td>
-<td>120 cr</td>
-<td>90 cr</td>
-</tr>
-<tr>
 <td>Medkit</td>
 <td>60 cr</td>
 <td>45 cr</td>
+</tr>
+<tr>
+<td>Repair kit</td>
+<td>120 cr</td>
+<td>90 cr</td>
 </tr>
 <tr>
 <td>Unmarked cores</td>
@@ -640,47 +1001,43 @@ count pays its share, rounded up for a Buy and down for a Sell.</p>
 </tbody>
 </table>
 </div>
-<p>A living generated station or ship computes its own prices from the reference when you trade: its stock against the stock it started with (scarce goods cost and pay more, a glut less), the type of the cluster it stands in (ore is cheap where asteroids are many and dear among planets), and what its civilization's ships do. While the partner trades, each row shows the <strong>Price</strong> of one item, what the partner pays for yours and asks for its own, with a <strong>Deal</strong> badge of the percent off the reference: green when it favours you (a bid over the reference, an ask under it), amber when not. The PDC round's row shows the price of its lot of 100, as <code>10 cr / 100</code>. Select an item and the inspector shows the <strong>Reference</strong>, <strong>Pays</strong> and <strong>Asks</strong> with the same percent, each as <code>4 cr / 3 cr</code> for a lot of one or <code>10 cr / 100 | 7 cr / 100</code> for the PDC round's lot of 100, and the <strong>Scarcity</strong>, <strong>Cluster</strong> and <strong>Civilization</strong> factors that made it, with their <strong>Total</strong>, marked <code>clamped</code> when the price hit its limit. Under the columns, a generated trader's <strong>MARKET</strong> strip names the three items it pays most over the reference for and the three it sells cheapest among what it holds, its restock gap (the item furthest under its target, a meter of stock against target, and the play minutes until it is full) and, while its civilization refuses you, a red <strong>REFUSED</strong> badge with the minutes left or none when only a settlement ends it. The interface title row shows the play clock while a world runs. A station or ship placed by a scenario deals at the reference price and shows no strip. A Buy pays the ask and a Sell earns the bid, each as its share of the item's lot, rounded up for a Buy and down for a Sell; a Sell that would earn 0 cr is refused, and otherwise selling back what you bought loses credits. At a station you <a href="#buying-a-station">own</a>, a Buy pays the bid instead, rounded up the same way. While the form is open it shows the price and your balance after, for example <code>Price 20 cr  Balance 1,980 cr</code>. <strong>Confirm</strong> moves the items and the credits at once, and <strong>Buy all</strong> or <strong>Sell all</strong> beside it confirms the whole stack in one click, disabled while that trade would be refused; and the note line reads <code>BOUGHT x5 Stone ore -20 cr</code> or <code>SOLD x10 Stone ore +30 cr</code>. A refused trade changes nothing and keeps the form open: <code>Refused: enter a quantity</code>, <code>Refused: quantity is zero</code>, <code>Refused: sale pays 0 cr</code>, <code>Refused: only 2 Stone ore in Light Freighter</code>, <code>Refused: Line Warship has room for 30 kg more</code>, <code>Refused: Light Freighter has only 20 cr</code>, <code>Refused: Light Freighter cannot hold more credits</code>, <code>Refused: Light Freighter does not trade</code>, or <code>Refused: not docked</code>. A trade never splits to fit the hold or the credits.</p>
-<p>About half the civilizations of a generated world are <strong>lawful</strong>. The market of a living lawful station does not deal in contraband: it buys none and sells none. A Sell of the item there reads <code>Refused: &lt;station&gt; does not deal in contraband</code> with <strong>Confirm</strong> disabled, the item's row and inspector show no price, and the <strong>MARKET</strong> strip does not name it. The station still lets you dock with the item in your hold and <a href="#store-and-withdraw">stores</a> it. Sell it at a station that is not lawful. A station you own, a dead station and a station placed by a scenario are not lawful.</p>
-<h3 id="store-and-withdraw" tabindex="-1">Store and withdraw</h3>
-<p>Docked at a living station that offers storage, a <strong>Storage</strong> column lists what the station keeps for you, with <strong>Stored</strong> showing its load against the station's cap. From 1200 px wide your column, the station's and Storage share the width equally; in a narrower window Storage sits under the station's column, which keeps two thirds of the height. A column whose rows run past its height scrolls with the mouse wheel. Click an item in your column to open <strong>Store</strong>, or an item in the storage column to open <strong>Withdraw</strong>. At a station that also trades, your item opens <strong>Sell</strong>: click the <strong>Store</strong> button to switch the form. <strong>Confirm</strong> moves the items at once and the note line reads <code>Stored 5 Hull plate at &lt;station&gt;</code> or <code>Withdrew 5 Hull plate from &lt;station&gt;</code>. No credits move. A refused move changes nothing: <code>Refused: storage full, 70 kg free</code>, <code>Refused: only 3 Hull plate in storage</code>, <code>Refused: &lt;ship&gt; has room for 5 kg more</code>, or <code>Refused: &lt;station&gt; offers no storage</code>.</p>
-<p>Your own ships are storage too. Each of your ships docked at the same station, or docked with you directly, shows as its own section of the storage column, headed by its name and its load against its own hold, for example <code>Escort  300 kg / 400 kg</code>. Click its item to <strong>Withdraw</strong> it into your hold. To store into it, click an item in your column, then the <strong>To Escort</strong> button. The note line reads <code>Stored 12 Hull plate in Escort</code> or <code>Withdrew 30 Hull plate from Escort</code>. A move that does not fit is refused whole: <code>Refused: &lt;ship&gt; has room for 0 kg more</code>. Docked directly with one of your ships, it does not trade and has no column of its own: its hold is the storage section.</p>
-<h3 id="refine" tabindex="-1">Refine</h3>
-<p>Docked at a living station that refines, your ore can become a part. Click an item a recipe uses, such as iron ore, then the <strong>Refine</strong> button beside <strong>Sell</strong>. The form now counts batches and states each one whole: <code>2 Iron ore + 1 Carbon ore + 30 cr -&gt; 1 Alloy plate</code>, over your balance after the fee. <strong>Confirm</strong> takes the ore from your hold, adds the alloy plate and pays the fee to the station, and the note line reads <code>REFINED x1 Alloy plate -30 cr</code>. The base waystation refines, and so does a generated station of a civilization at advancement 0.25 or more. Alloy plates go into the second-tier section recipes a shipyard builds.</p>
-<p>A refine that cannot run changes nothing. The form keeps the batch line, shows the reason under it and disables <strong>Confirm</strong>: <code>Refused: only 1 Iron ore in &lt;ship&gt;, needs 2</code>, <code>Refused: &lt;ship&gt; has only 20 cr, the fee is 30 cr</code>, <code>Refused: &lt;ship&gt; has room for 10 kg more</code>, or <code>Refused: &lt;station&gt; does not refine</code>. An item no recipe uses shows no <strong>Refine</strong> button.</p>
-<h3 id="quick-moves" tabindex="-1">Quick moves</h3>
-<p>Double-click an item to move its whole stack at once: the double click confirms the form a click opens, with the stack as the quantity. Hold <kbd>Shift</kbd> while you double-click to move one item instead.</p>
-<div class="table-scroll">
-<table>
-<thead>
-<tr>
-<th>Double-click</th>
-<th>Does</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>An item in your column</td>
-<td>The action the form shows: <strong>Sell</strong> at a trader, <strong>Store</strong> at a station that keeps items, <strong>Refine</strong> at a station that refines, <strong>Give</strong> to a lootable ship.</td>
-</tr>
-<tr>
-<td>An item in the storage column, or in one of your ships' sections</td>
-<td><strong>Withdraw</strong> it into your hold.</td>
-</tr>
-<tr>
-<td>An item in the docked ship's or station's column</td>
-<td><strong>Buy</strong> it, or <strong>Take</strong> it from a lootable ship.</td>
-</tr>
-</tbody>
-</table>
-</div>
-<p>The Give, Sell, Store, Refine and To buttons stay as you set them from item to item, so after one click on <strong>Store</strong>, each double click stores. With <strong>Refine</strong> set, a double click on an ore runs every batch your hold covers, or one with <kbd>Shift</kbd>; an item no recipe uses falls back to <strong>Sell</strong>. A quick move is refused exactly as <strong>Confirm</strong> would refuse it, with the reason on the note line and in the form, and nothing changes: double-clicking a stack the storage cannot take reads <code>Refused: storage full, 100 kg free</code>. Jettison has no quick move. Two clicks count as a double click when they land on the same item within half a second.</p>
+<p>A live market prices items against its stock targets. Scarce goods cost and pay more; surplus goods cost and pay less. A scenario station with a cargo table also has a live market. A trading partner without a market uses reference prices. An item's <strong>Price</strong> (see <a href="#the-inventory">The inventory</a>) shows the trader's live price for one item, such as <code>10 cr</code>, then the reference and the trader's change, such as <code>(12 cr −16.7%)</code>. The change is the trader's exact factor. The price is rounded to a credit; its hover shows the product before the round. A generated trader whose civilization refuses you shows a red <strong>Refused</strong> chip in the <strong>Target</strong> head.</p>
+<p>A Buy pays the ask; a Sell earns the bid. For a live market, a bulk trade totals the quotes at successive stock levels. A Sell that would earn 0 cr is refused. The action box shows the total: <strong>Total income</strong> for a Sell, such as <code>920 cr</code>, or <strong>Total cost</strong> for a Buy. The verb moves items and credits together. A refused trade changes nothing and disables the verb. The pane marks the short balance, stock, or cargo space in red. A trade never splits to fit.</p>
+<p>About half the civilizations of a generated world are <strong>lawful</strong>. The market of a living lawful station does not deal in contraband: it buys none and sells none. A Sell of the item there disables the verb, and the item's <strong>Price</strong> shows the reference bid alone. The station still lets you dock with the item in your cargo and keeps it in <a href="#storage-and-your-ships">Storage</a>. Sell it at a station that is not lawful. A station you own, a dead station and a station placed by a scenario are not lawful.</p>
+<h3 id="storage-and-your-ships" tabindex="-1">Storage and your ships</h3>
+<p>Docked at a living station that offers storage, pick <strong>SHOP Storage</strong> in the Target select: it lists what the station keeps for you, with its load against the station's cap. <strong>Give</strong> moves an item of your ship into it and <strong>Take</strong> brings one back, at a station you own or not. No credits move. A move that does not fit disables the verb and turns the weight red with the room left beside it, such as <code>80 kg, room 70 kg</code>.</p>
+<p>Your own ships are Targets too. Each of your ships docked at the same station, or docked with you directly, is an option named by the ship, such as <strong>Mule-3</strong>: <strong>Give</strong> moves an item into its cargo, <strong>Take</strong> brings one back. Docked directly with one of your ships, it is the only Target.</p>
+<h3 id="using-a-repair-kit" tabindex="-1">Using a repair kit</h3>
+<!-- Button: crates/nova_interface/src/inventory/use_item.rs
+     (`spawn_inventory_use_button`, `on_inventory_use_button`); the use
+     itself: crates/nova_ship/src/sections/consumables.rs `use_consumables`. -->
+<p>In Open World, select a repair kit in your ship's table to see <strong>Use</strong> beside the move verb, docked or not. A mission shows <strong>Use</strong> only for items that mission lets you use. It is the only way to use one: there is no flight key. One click takes one kit. <strong>Use</strong> is disabled while the use would be refused: none held (kits a running repair job holds back do not count), a kit already runs, or no live section is damaged. A refused use plays the deny cue. The interface holds the game clock, so the kit runs once you close it. See <a href="../crafting/#consumables">Consumables</a>.</p>
 <h3 id="jettison-and-pickup" tabindex="-1">Jettison and pickup</h3>
-<p>Undocked, with a working <a href="../sections/cargo-intake/">cargo intake</a>, a click on an item in your column opens a <strong>Jettison</strong> form. <strong>Confirm</strong> takes the whole quantity out of your hold at once and packs it into canisters queued on the intake, and the note line reads <code>Jettisoned 4 Hull plate: 1 canister queued</code> with the number of canisters now waiting. A canister holds at most 1,000 kg across all its stacks, so a larger quantity fills several: 6 torpedoes of 150 kg, 50 rail slugs of 20 kg, 100 hull plates of 10 kg or 5,000 PDC rounds of 0.2 kg each. A confirmed stack first tops up the last waiting canister where whole items still fit, even in the same frame. A refused jettison changes nothing: <code>Refused: undock to jettison</code>, <code>Refused: no working cargo intake</code>, <code>Refused: enter a quantity</code>, <code>Refused: quantity is zero</code>, or <code>Refused: only 2 Hull plate in Line Warship</code>.</p>
-<p>Once you close the interface, the intake's door folds open and the canisters leave through it one at a time. To take a canister back in, or one a <a href="../sections/mining-beam/">mining beam</a> cut loose, fly the intake's door onto it. <a href="../sections/cargo-intake/">Cargo intake</a> has the door, the pickup sight, the drop and the canister rules.</p>
+<p>Undocked, with a working <a href="../sections/cargo-intake/">cargo intake</a>, the verb of an item in your ship is <strong>Jettison</strong>. It takes the whole amount out of your cargo at once and packs it into canisters queued on the intake. A canister holds at most 1,000 kg across all its stacks, so a larger quantity fills several: 6 torpedoes of 150 kg, 50 rail slugs of 20 kg, 100 hull plates of 10 kg or 5,000 PDC rounds of 0.2 kg each. A confirmed stack first tops up the last waiting canister where whole items still fit, even in the same frame. <strong>Jettison</strong> is disabled while the amount is more than you hold, with the <code>/ stock</code> red.</p>
+<p>Once you close the interface, the intake's door folds open and the canisters leave through it one at a time. To take a canister back in, or one a <a href="../sections/mining-beam/">mining beam</a> cut loose, turn the intake's door toward it within 120 m and the intake pulls it in while the door opens. A canister you dropped is pulled only after it has drifted out of that 120 m. <a href="../sections/cargo-intake/">Cargo intake</a> has the door, the pickup sight, the drop and the canister rules.</p>
+<h2 id="crafting" tabindex="-1">Crafting</h2>
+<p>The <strong>Craft</strong> list of the Inventory pane turns ore into materials, and materials into parts, ammunition and repair kits, docked or in flight. It lists the recipes that run where you are. A row shows what the recipe makes and <code>xN</code>, the units the most batches you can craft now make, dim at <code>x0</code>. Hover a list row for the item card and <strong>Recipe</strong>. This hover keeps the one-batch inputs, time and output. A short input reads <code>have/need</code> in amber when a buy or sub-craft covers it, or in red when it is uncovered. That ratio uses the selected batch count for the selected recipe and one batch for other rows. <strong>Your ship</strong> and <strong>Target</strong> hovers show item details, not recipes. A scenario that hides Craft shows no Craft list. A recipe runs on your ship, anywhere, in flight and docked too, with no fee, when no node opens it or you hold any unlocker. Otherwise it runs only while you are docked at a living station whose own research opens it. Craft has no station fee. A recipe that does not run where you are is not listed: undocked, that is every recipe whose node you do not hold. The category filter over the lists changes the rows of all three lists, never their columns. Click the <strong>Craft</strong> head to sort the recipes by name; click it again to reverse it.</p>
+<p>Click a recipe to show it in the <strong>Craft</strong> panel. No recipe is picked when the pane opens, and one pick holds for the whole pane: a picked recipe clears the item pick. Double-click a recipe to pick it and queue one batch. <kbd>Shift</kbd>+click a recipe to pick it and queue the most the amount row allows. A gesture does nothing more than <strong>Craft</strong> would: at <code>0 / 0</code> it only picks the recipe. The panel starts with the same item identity as an item's detail: the icon, what the recipe makes, your ship's name, its category, the description, <strong>Weight</strong> and its <strong>Price</strong>: the docked market's ask, else the reference, and none at a station you own. <strong>RECIPE</strong> below it shows the one step you ask for, scaled to the batch count: an input you lack reads red, such as <code>0/1</code>, and one the plan buys or crafts reads amber, such as <code>0/1 × Iron ore</code>. A divider separates it from <strong>Quantity</strong>: type a batch count, drag the slider, turn the wheel over it or press <strong>Max</strong>. The amount runs from 1 to the most batches the planner can make with your stocks, the market, your credits and the cargo room left after queued work. A smaller count can still lack room: some batches use more cargo than they make.</p>
+<p>Below the amount, <strong>Total time</strong> and <strong>Total cost</strong> show the live plan's time and the cost of its buys, and the <strong>Craft</strong> button across the panel queues it. Hover <strong>Total time</strong> for each step's time, the craft-time modifier the steps take and the sum; steps at different speeds read as a sum, never as one rate. Hover <strong>Total cost</strong> for each buy with its unit <strong>Price</strong>. When the craft can run and needs more than its own step, <strong>CRAFTING PLAN</strong> lists the steps that feed it, nearest first, then the market buys, each as its credits on the left and the items on the right. The queue still runs prerequisites first. Each row shows the inputs, the time on the arrow and the output, each item as <code>N × Name</code> on one line; a long name ends in <code>...</code>. A blocked craft shows dashes instead of totals, and their hover names the reason, such as missing inputs, insufficient credits or cargo room. It shows no <strong>CRAFTING PLAN</strong>: the red counts in <strong>RECIPE</strong> show what is missing. Hover any ingredient, output or bought item for its card, and a credit figure for its price. If it has a recipe, the hover shows the original batch without live ratios. At <code>0 / 0</code>, <strong>Max</strong> and <strong>Craft</strong> are disabled and the recipe shows one requested batch. Hover the time on a step's arrow for <strong>Crafting time</strong>: the base time, the craft-time modifier and the result.</p>
+<p><strong>Craft</strong> queues the craft, and is disabled when it cannot. The inputs leave at once: first from your ship, Storage and your docked ships, then from a recipe that makes what you lack, then bought from the docked market at its price, with no confirm. The station charges for bought inputs, not for crafting. A craft queues one step for each recipe in the chain, the steps that make an input before the step that takes it: one torpedo from ore at a station that researched torpedoes is 10 steps. The queue has no cap.</p>
+<p><strong>In progress</strong>, under the card, shows only craft steps in run order, including parts queued for a Rebuild, with <strong>Done in</strong> in its head. The queue takes at most half the column; a longer queue scrolls. To see or cancel a Repair or Rebuild job, select its section in <strong>Hull &gt; Sections</strong>. Each row shows the item, the batches done of all, such as <code>0 / 2</code>, and its state; a step that feeds another is indented under it. Only the front step runs, with a bar and its time left; the rest read <strong>Waiting</strong>. A Station step away from a living station that reaches it reads <strong>Dock</strong> and waits until you dock at one. The queue runs only while you fly: close the interface and the HUD chip over your ship reads <code>CRAFT PDC ROUND 40%</code>. A batch whose output does not fit your cargo waits at its end. <strong>Cancel</strong> shows on each step you asked for. It removes that step and the steps that feed it, returns the items they hold to your cargo and keeps the batches already made; buys are not refunded. It is disabled while those items would not fit. The queue is saved with your ship.</p>
+<p><a href="../crafting/#recipes">Crafting and consumables</a> lists the base recipes and explains <a href="../crafting/#recipe-unlocks">recipe unlocks</a>.</p>
+<!-- View: crates/nova_interface/src/craft.rs (`spawn_craft_column`,
+     `spawn_craft_card`, `update_craft_view`, `sync_craft_view`,
+     `apply_craft_start_commands`). Checks and batch plan:
+     crates/nova_gameplay/src/crafting.rs `plan_craft`; crates/nova_interface/src/craft.rs
+     `craft_most`, `craft_fits`.
+     Queue: crates/nova_ship/src/sections/craft_job.rs
+     `advance_ship_craft_queues`, `cancel_craft_step`.
+     HUD: crates/nova_hud/src/flight_status.rs `drive_repair_chip`. Base recipes:
+     crates/nova_authoring/src/base_content/recipes.rs `recipe_catalog`.
+     Craft at
+     every living station: crates/nova_ship/src/sections/craft_job.rs
+     `CraftStations::site`. -->
 <h2 id="the-command-shell" tabindex="-1">The command shell</h2>
 <p>Press <kbd>;</kbd> for <code>NOVA COMMANDS</code>: a text prompt on the ship's CRT monitor, over the interface, flight, the menus and the editor. It reads the run, changes your settings and prints the flight log. The <a href="../commands/">Commands</a> page has the whole catalog, and the monitor's own knobs and sounds.</p>
 <div id="wiki-seealso"></div></article></div></main><footer class="site-footer">
     <span>Nova Protocol - a 3D space shooter built with Bevy.</span>
+    <a href="/nova-protocol/support/">Support</a>
 </footer>
 </body></html>

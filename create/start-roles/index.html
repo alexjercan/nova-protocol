@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Start roles for mods - Nova Protocol Creator Docs</title><meta name="description" content="Author a New Game start as content: the catalog hull the player flies and a kit of credits and items that fits its hold."/><link rel="icon" href="/nova-protocol/favicon.svg"/><script defer="defer" src="/nova-protocol/docs.js"></script></head><body><header class="site-header">
+<!doctype html><html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Start roles for mods - Nova Protocol Creator Docs</title><meta name="description" content="Author a New Game start as content: the catalog hull the player flies and a kit of credits and items that fits its cargo space."/><link rel="icon" href="/nova-protocol/favicon.svg"/><script defer="defer" src="/nova-protocol/docs.js"></script></head><body><header class="site-header">
     <a href="/nova-protocol/" class="site-header__brand">Nova<b>Protocol</b></a>
     <nav class="site-nav" aria-label="Primary">
         <a href="/nova-protocol/">Home</a>
@@ -8,40 +8,38 @@
         <a href="/nova-protocol/play/" class="is-cta">Play</a>
     </nav>
 </header>
-<main><div class="wiki"><aside class="wiki__nav" id="wiki-nav" aria-label="Create navigation"></aside><article class="wiki__body prose" data-doc-section="create"><p class="wiki__crumb"><a href="/nova-protocol/create/">Create</a> / <a href="/nova-protocol/create/mod-files/">Mod files</a> / Start roles for mods</p><h1>Start roles for mods</h1><div class="wiki__tags" id="wiki-tags"></div><nav class="wiki-toc" aria-label="Contents"><p class="wiki-toc__title">Contents</p><ol><li><a href="#the-startrole-item">The StartRole item</a><ol></ol></li><li><a href="#the-goal">The goal</a><ol></ol></li><li><a href="#overlay-and-lint">Overlay and lint</a><ol></ol></li><li><a href="#in-the-game">In the game</a><ol></ol></li><li><a href="#base-start-roles">Base start roles</a><ol></ol></li></ol></nav><p>A <code>StartRole</code> is one New Game start: the icon its row shows, the catalog
-hull the player flies, the kit it starts with, a sum of credits and a hold
-of items, the job mix its station boards lean to, and its goal, one finite
-milestone. Roles are content like ships and stations. Create a new id to
-add a role, or reuse a base id to replace that role. The New Game wizard
-lists the roles in merge order.</p>
-<p>This page is the field-by-field start role reference. For general RON
-spelling rules, see
-<a href="../reference/#how-ron-content-is-written">RON spelling rules</a>.</p>
-<h2 id="the-startrole-item" tabindex="-1">The StartRole item</h2>
-<pre><code class="hljs language-ron"><span class="ron-punct">[</span>
-    <span class="ron-type">StartRole</span><span class="ron-punct">((</span>
-        <span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;my_courier&quot;</span><span class="ron-punct">,</span>
-        <span class="ron-key">name</span><span class="ron-punct">:</span> <span class="ron-string">&quot;Courier&quot;</span><span class="ron-punct">,</span>
-        <span class="ron-key">icon</span><span class="ron-punct">:</span> <span class="ron-type">Container</span><span class="ron-punct">,</span>
-        <span class="ron-key">about</span><span class="ron-punct">:</span> <span class="ron-string">&quot;A light freighter with no weapons. Carry cargo between stations.&quot;</span><span class="ron-punct">,</span>
-        <span class="ron-key">hull</span><span class="ron-punct">:</span> <span class="ron-string">&quot;light_freighter&quot;</span><span class="ron-punct">,</span>
-        <span class="ron-key">kit</span><span class="ron-punct">:</span> <span class="ron-punct">(</span>
-            <span class="ron-key">credits</span><span class="ron-punct">:</span> <span class="ron-literal">2000</span><span class="ron-punct">,</span>
-            <span class="ron-key">stock</span><span class="ron-punct">:</span> <span class="ron-punct">{</span>
-                <span class="ron-string">&quot;Rations&quot;</span><span class="ron-punct">:</span> <span class="ron-literal">50</span><span class="ron-punct">,</span>
-                <span class="ron-string">&quot;WaterIce&quot;</span><span class="ron-punct">:</span> <span class="ron-literal">50</span><span class="ron-punct">,</span>
-            <span class="ron-punct">},</span>
-        <span class="ron-punct">),</span>
-        <span class="ron-key">jobs</span><span class="ron-punct">:</span> <span class="ron-type">Trade</span><span class="ron-punct">,</span>
-        <span class="ron-key">goal</span><span class="ron-punct">:</span> <span class="ron-punct">(</span>
-            <span class="ron-key">title</span><span class="ron-punct">:</span> <span class="ron-string">&quot;A courier network&quot;</span><span class="ron-punct">,</span>
-            <span class="ron-key">kind</span><span class="ron-punct">:</span> <span class="ron-type">StationNetwork</span><span class="ron-punct">(</span><span class="ron-key">stations</span><span class="ron-punct">:</span> <span class="ron-literal">4</span><span class="ron-punct">),</span>
-        <span class="ron-punct">),</span>
-        <span class="ron-key">lore</span><span class="ron-punct">:</span> <span class="ron-string">&quot;Stations need what they cannot make. Couriers carry it.&quot;</span><span class="ron-punct">,</span>
-    <span class="ron-punct">)),</span>
-<span class="ron-punct">]</span>
+<main><div class="wiki"><aside class="wiki__nav" id="wiki-nav" aria-label="Create navigation"></aside><article class="wiki__body prose" data-doc-section="create"><p class="wiki__crumb"><a href="/nova-protocol/create/">Create</a> / <a href="/nova-protocol/create/mod-files/">Mod files</a> / Start roles for mods</p><h1>Start roles for mods</h1><div class="wiki__tags" id="wiki-tags"></div><nav class="wiki-toc" aria-label="Contents"><p class="wiki-toc__title">Contents</p><ol><li><a href="#the-start_role-declaration">The startrole declaration</a><ol></ol></li><li><a href="#the-goal">The goal</a><ol></ol></li><li><a href="#research-grants">Research grants</a><ol></ol></li><li><a href="#overlay-and-lint">Overlay and lint</a><ol></ol></li><li><a href="#in-the-game">In the game</a><ol></ol></li><li><a href="#base-start-roles">Base start roles</a><ol></ol></li></ol></nav><p>A <code>start_role</code> is one New Game start: the icon and difficulty its row
+shows, the catalog
+hull the player flies, the kit it starts with, a sum of credits and cargo,
+and its goal, a finite chain of steps that each pay a reward. Roles are
+<code>.nova</code> declarations like ships and stations. Declare a new id to add a
+role, or a base id to replace that role. The New Game wizard lists the roles
+in merge order.</p>
+<p>This page is the field-by-field start role reference. See
+<a href="../mod-files/#content-files">Mod files</a> for the <code>.nova</code> file.</p>
+<h2 id="the-start_role-declaration" tabindex="-1">The start_role declaration</h2>
+<pre><code class="hljs">start_role my_mod/courier {
+  name = &quot;Courier&quot;
+  icon = container
+  difficulty = 1
+  description = &quot;A light freighter with no weapons. Carry cargo between stations.&quot;
+  lore = &quot;Stations need what they cannot make. Couriers carry it.&quot;
+  ship = base/light_freighter
+  style = base/civilian
+  cargo {
+    credits = 2000
+    items = [
+      { item = base/Rations, qty = 50 },
+      { item = base/WaterIce, qty = 50 },
+    ]
+  }
+  goal {
+    title = &quot;Courier runs&quot;
+    steps = [freight = 3 x base/freight_delivery, station = 1 x base/first_station]
+  }
+}
 </code></pre>
-<p>Every field is required.</p>
+<p>Every field is required, except <code>grants</code>.</p>
 <div class="table-scroll">
 <table>
 <thead>
@@ -53,8 +51,8 @@ spelling rules, see
 </thead>
 <tbody>
 <tr>
-<td><code>id</code></td>
-<td>string</td>
+<td>id</td>
+<td><code>&lt;namespace&gt;/&lt;name&gt;</code></td>
 <td>the id the role is picked by. A mod reusing a base id REPLACES that role</td>
 </tr>
 <tr>
@@ -64,43 +62,53 @@ spelling rules, see
 </tr>
 <tr>
 <td><code>icon</code></td>
-<td><code>Drill</code>, <code>Claw</code>, <code>Container</code>, <code>Star</code>, <code>Shield</code> or <code>Blades</code></td>
-<td>the shape drawn beside the name in the New Game role list and on the Load list. Lint refuses any other value</td>
+<td><code>drill</code>, <code>claw</code>, <code>container</code>, <code>star</code>, <code>shield</code> or <code>blades</code></td>
+<td>the shape drawn beside the name in the New Game role list and on the Load list. Any other value fails</td>
 </tr>
 <tr>
-<td><code>about</code></td>
+<td><code>difficulty</code></td>
+<td><code>1</code>, <code>2</code> or <code>3</code></td>
+<td>the filled stars the New Game role list shows for the role, out of three: how much experience its goal takes. Only the list reads it. Any other value fails</td>
+</tr>
+<tr>
+<td><code>description</code></td>
 <td>string</td>
 <td>how the role plays, for a reader</td>
-</tr>
-<tr>
-<td><code>hull</code></td>
-<td>string</td>
-<td>the id of a <a href="../ships/">ship design</a> the player starts in: a base ship id, one of your mod's own, or one from a mod you depend on</td>
-</tr>
-<tr>
-<td><code>kit</code></td>
-<td>kit</td>
-<td>what the ship starts with, see below</td>
-</tr>
-<tr>
-<td><code>jobs</code></td>
-<td><code>Trade</code>, <code>Salvage</code> or <code>Combat</code></td>
-<td>the job mix every station board leans to for this start, see <a href="../stations/#jobs">Jobs</a></td>
-</tr>
-<tr>
-<td><code>goal</code></td>
-<td>goal</td>
-<td>the role's goal, one finite milestone, see <a href="#the-goal">The goal</a></td>
 </tr>
 <tr>
 <td><code>lore</code></td>
 <td>string</td>
 <td>background text for the role</td>
 </tr>
+<tr>
+<td><code>ship</code></td>
+<td>ship id</td>
+<td>the <a href="../ships/">ship design</a> the player starts in: a base ship id, one of your mod's own, or one from a mod you depend on</td>
+</tr>
+<tr>
+<td><code>style</code></td>
+<td>style id</td>
+<td>the <a href="../styles/">style</a> the start ship wears, <code>base/industrial</code>. A hull names no style of its own. Each base role names the style of its hull</td>
+</tr>
+<tr>
+<td><code>cargo</code></td>
+<td>block</td>
+<td>what the ship starts with, see below</td>
+</tr>
+<tr>
+<td><code>goal</code></td>
+<td>block</td>
+<td>the role's goal, a chain of steps, see <a href="#the-goal">The goal</a></td>
+</tr>
+<tr>
+<td><code>grants</code></td>
+<td>list</td>
+<td><code>grant_research(&lt;node&gt;)</code> for each <a href="../research/">research node</a> the player holds from the New Game on, see <a href="#research-grants">Research grants</a>. Leave it out to grant nothing</td>
+</tr>
 </tbody>
 </table>
 </div>
-<p>A <code>kit</code> has two fields, both required:</p>
+<p>A <code>cargo</code> block has two fields:</p>
 <div class="table-scroll">
 <table>
 <thead>
@@ -117,23 +125,23 @@ spelling rules, see
 <td>the credits the ship starts with</td>
 </tr>
 <tr>
-<td><code>stock</code></td>
-<td>stock</td>
-<td>the items the hold starts with, in the <a href="../objects/#inventory">stock format</a>. It must fit the hull's hold (100 kg per hull section)</td>
+<td><code>items</code></td>
+<td>list</td>
+<td><code>{ item = &lt;id&gt;, qty = &lt;count&gt; }</code> for each item the cargo starts with. It must fit the hull's cargo (100 kg per hull section)</td>
 </tr>
 </tbody>
 </table>
 </div>
 <h2 id="the-goal" tabindex="-1">The goal</h2>
-<p>A <code>goal</code> is one finite milestone the role plays toward, read off the saved
-world. Every role's progress opens with the same shared first line,
-<code>Stations owned</code>, which needs one station the player owns, live or kept in
-a sector left behind; the goal's own flavour line follows it. The Map's
-chart view OBJECTIVES block lists the next unmet line, station line first,
-until both are met, then reads <code>Goal reached at</code> the play time it happened.
-It is not an ending: the world is an endless sandbox, a met goal stamps the
-save and nothing else, and there is no completion screen. It has two
-fields, both required:</p>
+<p>A <code>goal</code> is a finite chain of steps the role plays toward, read off the
+saved world. The first step not yet paid is the current step. Once its line
+is met, the HUD notice reads <code>GOAL-n done: hand in</code> and its row in the Jobs
+pane enables <strong>Hand in</strong>, from anywhere: docked or in flight. The hand-in
+pays the referenced job's <code>reward_cr</code> formula to the player, from no station, and the next
+step is current. The last paid step meets the goal. It is not an ending:
+the world is an endless sandbox, a met goal stamps the save and nothing
+else, and there is no completion screen. A goal has two fields, both
+required:</p>
 <div class="table-scroll">
 <table>
 <thead>
@@ -147,161 +155,170 @@ fields, both required:</p>
 <tr>
 <td><code>title</code></td>
 <td>string</td>
-<td>the name the New Game role step and the Load screen show</td>
+<td>the name the New Game role step, the Jobs pane and the Load screen show</td>
 </tr>
 <tr>
-<td><code>kind</code></td>
-<td>goal kind</td>
-<td>the flavour line after the shared station line, one of the kinds below</td>
+<td><code>steps</code></td>
+<td>list of steps</td>
+<td>the steps in the order they are handed in. At least one</td>
 </tr>
 </tbody>
 </table>
 </div>
-<div class="table-scroll">
-<table>
-<thead>
-<tr>
-<th>kind</th>
-<th>fields</th>
-<th>met when</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>OreDeliveries</code></td>
-<td><code>jobs</code></td>
-<td>the player handed in <code>jobs</code> Procure jobs whose item is in the <code>Raw</code> category: ore and ice</td>
-</tr>
-<tr>
-<td><code>Recoveries</code></td>
-<td><code>jobs</code></td>
-<td>the player handed in <code>jobs</code> Recover jobs</td>
-</tr>
-<tr>
-<td><code>StationNetwork</code></td>
-<td><code>stations</code></td>
-<td>the player handed in Procure or Escort jobs posted by <code>stations</code> distinct stations</td>
-</tr>
-<tr>
-<td><code>KillList</code></td>
-<td><code>hulls</code></td>
-<td>the player handed in Neutralize jobs naming <code>hulls</code> distinct hulls</td>
-</tr>
-<tr>
-<td><code>Patrols</code></td>
-<td><code>jobs</code></td>
-<td>the player handed in <code>jobs</code> Distress, Supply or Escort jobs</td>
-</tr>
-<tr>
-<td><code>Outlaw</code></td>
-<td><code>hulls</code></td>
-<td>the player's own kills turned a civilization <code>Enemy</code> (a seeded <code>Enemy</code> does not count) and the player neutralized <code>hulls</code> more intact hulls of it while it stands <code>Enemy</code>; the kill that flips it does not count, and a settlement or the decay clears the count, see <a href="../stations/#civilization-stances">Civilization stances</a></td>
-</tr>
-</tbody>
-</table>
-</div>
-<p>Every count is a whole number above zero. The base <code>industrial</code> role asks
-for six ore deliveries; the base <code>scavenger</code> asks for six recoveries; the
-base <code>transport</code> asks for a station network of four stations; the base
-<code>bounty_hunter</code> asks for a kill list of six hulls; the base <code>military</code> asks
-for a patrol record of six jobs; the base <code>pirate</code> asks for an outlaw's
-name (<code>Outlaw</code>): one civilization its own kills turned Enemy, then six more
-intact hulls of it neutralized while it stands Enemy.</p>
-<p>Progress is derived from the saved world each frame: the stations you own,
-live or frozen in a sector you left, the jobs you handed in, and the
-<a href="../stations/#civilization-stances">civilizations</a> your kills turned Enemy
-with the hulls you took from them since. The frame both lines are met, the
-save records the play time; the OBJECTIVES block then reads <code>Goal reached at</code> that time, and a Load brings it back. The world does not change on a
-met goal.</p>
+<p>A step is <code>&lt;id&gt; = &lt;count&gt; x &lt;job&gt;</code>: a local id, the number of hand-ins or
+milestone units needed (a positive whole number), and the exact job definition
+that supplies the step and its reward. For example,
+<code>steps = [ore = 3 x base/ore_delivery, station = 1 x base/first_station]</code>.
+The id is a local name and must be unique in the goal. The save records a paid
+step by its id, not by its position. You can insert or reorder steps and the
+saved progress still holds. If a save names a step id that the goal no longer
+has, the game refuses to load that save.
+A board step counts only hand-ins of that exact definition. A scripted job, trader
+visit, or hail does not count. An <code>own_station</code> step counts currently owned
+stations, including stations in frozen sectors. A <code>raid_ships</code> step counts saved
+player or fleet takedowns of non-player, non-station ships. Both milestone kinds
+have weight zero and never appear on station boards.</p>
+<p>When a board step is met, its reward formula reads the cargo and target facts of
+the hand-in that reached the threshold. <code>count</code> is the required number of
+hand-ins or milestone units. Milestone formulas can also read <code>owned_stations</code>
+and <code>hulls_taken</code>.</p>
+<p>Progress is derived from the saved world each frame: the jobs you handed
+in, the ships you raided, a count the save keeps, and the
+stations you own. A count reached before its step is current counts: a
+station bought before step 1 is handed in readies step 2 the moment step 1
+is paid. The save records the play time of each hand-in; the goal is met at
+the last one, and a Load brings them back. The world does not change on a
+met goal. Two scenario events follow the chain,
+<a href="../events/"><code>OnGoalStepDone</code> and <code>OnGoalStepHandedIn</code></a>, and a reward fires
+<code>OnCreditsChanged</code> with cause <code>GoalReward</code>.</p>
+<h2 id="research-grants" tabindex="-1">Research grants</h2>
+<p>A grant gives the player one research node from the New Game on, alone.
+The node's effects apply at every station the player owns, as a researched
+node's do. A grant does not give the player the node's prerequisites. A node
+that needs the granted node can use it as a prerequisite. The save keeps
+grants separate from completed research. Load uses the saved grants, and
+each node must still exist. A change to the role's list affects new worlds
+only. A granted <a href="../research/#repeating-nodes">repeating node</a> holds one level and
+cannot be researched again. Three base roles grant research: Industrial
+holds <code>base/mining_beam</code>, Bounty Hunter holds <code>base/pdc_ammo</code> and Scavenger
+holds <code>base/refit_cost_1</code> (Salvage Recovery I).
+The other base roles grant none.</p>
 <h2 id="overlay-and-lint" tabindex="-1">Overlay and lint</h2>
-<p>Overlay is last-wins by id, as for every content kind: a mod that defines a
-<code>StartRole</code> with a base id replaces it whole. Roles keep their load order, so
+<p>Overlay is last-wins by id, as for every content kind: a mod that declares a
+<code>start_role</code> with a base id replaces it whole. Roles keep their load order, so
 a replaced role keeps its place in the list and a new role comes after the
 base roles.</p>
+<p>A <code>start_role</code> without a <code>difficulty</code>, or with one other than <code>1</code>, <code>2</code> or
+<code>3</code>, fails <code>content lint</code>, and the game disables the mod at load.</p>
 <p><code>content lint</code> and the content check at load both report an error for a
 role that:</p>
 <ul>
-<li>names a <code>hull</code> no visible ship design has (the base ships, your own, and
+<li>names a <code>ship</code> no visible ship design has (the base ships, your own, and
 those of the mods you depend on);</li>
-<li>names a <code>hull</code> with no cargo intake section: an open-world ship jettisons
+<li>names a <code>ship</code> with no cargo intake section: an open-world ship jettisons
 and takes cargo in through one;</li>
-<li>names a <code>hull</code> whose cargo intake reaches as far out as a docking port's
+<li>names a <code>ship</code> whose cargo intake reaches as far out as a docking port's
 face, where a berthed ship parks;</li>
-<li>seeds its kit <code>stock</code> with an unknown item;</li>
-<li>seeds a kit heavier than the hull's hold;</li>
-<li>gives its <code>goal</code> a count of zero.</li>
+<li>names a <code>style</code> no loaded style authors;</li>
+<li>seeds its <code>cargo</code> with an unknown item;</li>
+<li>seeds a kit heavier than the hull's cargo;</li>
+<li>gives its <code>goal</code> no step, a duplicate step id, a step a count of zero or a job with a <code>reward_cr</code> of 0;</li>
+<li>grants a research node the merged tree does not hold, the research root,
+which every run holds, or one node twice.</li>
 </ul>
 <h2 id="in-the-game" tabindex="-1">In the game</h2>
 <p>The second step of the New Game wizard lists the roles and selects the
-first. The details pane shows the selected role's <code>name</code>, <code>about</code>, the
-hull's design name, the kit, the goal's <code>title</code> as its milestone, and the
-<code>lore</code>. In the game the Map's chart view OBJECTIVES block lists the goal's
-next unmet line, station line first, until all are met. <strong>Create</strong> starts
-the base <code>open_world</code> scenario, whose
+first. Each row shows the role's <code>icon</code>, its <code>name</code> and its <code>difficulty</code>
+as filled stars out of three, in a fixed Difficulty column. A screen reader
+reads the stars as <code>Difficulty: 1 star out of 3</code>. The details pane shows
+the selected role's <code>name</code>, <code>description</code>, the hull's design name, the kit,
+the goal's <code>title</code> as its milestone, and the
+<code>lore</code>. In the game the Jobs pane lists every step of the goal under Goal, after
+the held jobs; the current step shows its Hand in once its line is met. <strong>Create</strong> starts
+the base <code>base/open_world</code> scenario, whose
 <a href="../actions/#spawnstartrole"><code>SpawnStartRole</code></a> action spawns the role's hull
 with its kit and binds its weapons, docked at the starting station: the
 nearest station of a civilization that begins as the player's Ally.</p>
 <p>The world save records the role id. A Load refuses a world whose role id
 the loaded content does not define, with
-<code>its start role '&lt;id&gt;' is not in the loaded content</code>. The content check runs
-first, so a role that a mod change removed shows <code>content changed</code>.</p>
+<code>its start role '&lt;id&gt;' is not in the loaded content</code>, also when a mod change
+removed the role.</p>
 <h2 id="base-start-roles" tabindex="-1">Base start roles</h2>
+<!-- Kits: crates/nova_authoring/src/base_content/start_roles.rs
+     `start_role_catalog`; prices: assets/base/items/base.nova. -->
 <p>A kit's worth at ask is its credits plus its items at their <code>ask_cr</code> per
-<code>price_lot</code>. Each unarmed kit is worth 3,000 cr. Each PDC-armed kit is worth 2,000 to 2,200 cr
-without its rounds. A PDC-armed hull also carries 1,000 <code>PdcRound</code> in its
-shared hold, not per mount. That is 10 whole lots of 100 at 10 cr each, so
-the rounds add 100 cr at ask and an armed kit is worth 2,100 to 2,300 cr. The
-rounds sell for 70 cr at their reference <code>bid_cr</code>.</p>
+<code>lot</code>. An unarmed role starts with 2,200 cr, an armed one with
+1,800 cr and the scavenger, whose hull is the dearest, with 1,500 cr. A
+PDC-armed hull also carries 3,000 <code>base/PdcRound</code> in its shared cargo, not per
+mount: 30 whole lots of 100 at 10 cr each, so 300 cr at ask. Every kit also
+carries 3 <code>base/RepairKit</code>, 360 cr at ask, and 1 <code>base/Frame</code> and 2 <code>base/Panel</code>, 268 cr
+at ask, so each start can rebuild one light hull section before it can craft
+a frame or a panel.</p>
+<p>The base roles are listed in the order the wizard shows them.</p>
 <div class="table-scroll">
 <table>
 <thead>
 <tr>
 <th>id</th>
+<th>difficulty</th>
 <th>hull</th>
 <th>kit</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>industrial</code></td>
-<td><code>mining_tug</code></td>
-<td>2,200 cr, 15 <code>HullPlate</code>, 25 <code>Rations</code></td>
+<td><code>base/industrial</code></td>
+<td><code>1</code></td>
+<td><code>base/mining_tug</code></td>
+<td>2,200 cr, 15 <code>base/HullPlate</code>, 25 <code>base/Rations</code>, 1 <code>base/Frame</code>, 2 <code>base/Panel</code>, 3 <code>base/RepairKit</code></td>
 </tr>
 <tr>
-<td><code>scavenger</code></td>
-<td><code>salvage_hauler</code></td>
-<td>1,800 cr, 1,000 <code>PdcRound</code>, 10 <code>HullPlate</code></td>
+<td><code>base/transport</code></td>
+<td><code>1</code></td>
+<td><code>base/light_freighter</code></td>
+<td>2,200 cr, 50 <code>base/Rations</code>, 50 <code>base/WaterIce</code>, 10 <code>base/HullPlate</code>, 1 <code>base/Frame</code>, 2 <code>base/Panel</code>, 3 <code>base/RepairKit</code></td>
 </tr>
 <tr>
-<td><code>transport</code></td>
-<td><code>light_freighter</code></td>
-<td>2,000 cr, 50 <code>Rations</code>, 50 <code>WaterIce</code></td>
+<td><code>base/scavenger</code></td>
+<td><code>1</code></td>
+<td><code>base/salvage_hauler</code></td>
+<td>1,500 cr, 3,000 <code>base/PdcRound</code>, 10 <code>base/HullPlate</code>, 1 <code>base/Frame</code>, 2 <code>base/Panel</code>, 3 <code>base/RepairKit</code></td>
 </tr>
 <tr>
-<td><code>bounty_hunter</code></td>
-<td><code>interceptor</code></td>
-<td>1,600 cr, 1,000 <code>PdcRound</code>, 10 <code>HullPlate</code></td>
+<td><code>base/bounty_hunter</code></td>
+<td><code>2</code></td>
+<td><code>base/interceptor</code></td>
+<td>1,800 cr, 3,000 <code>base/PdcRound</code>, 10 <code>base/HullPlate</code>, 1 <code>base/Frame</code>, 2 <code>base/Panel</code>, 3 <code>base/RepairKit</code></td>
 </tr>
 <tr>
-<td><code>military</code></td>
-<td><code>patrol_picket</code></td>
-<td>1,000 cr, 2 <code>Torpedo</code>, 1,000 <code>PdcRound</code>, 10 <code>HullPlate</code></td>
+<td><code>base/military</code></td>
+<td><code>2</code></td>
+<td><code>base/patrol_picket</code></td>
+<td>1,800 cr, 2 <code>base/Torpedo</code>, 3,000 <code>base/PdcRound</code>, 10 <code>base/HullPlate</code>, 1 <code>base/Frame</code>, 2 <code>base/Panel</code>, 3 <code>base/RepairKit</code></td>
 </tr>
 <tr>
-<td><code>pirate</code></td>
-<td><code>raider</code></td>
-<td>1,800 cr, 1,000 <code>PdcRound</code>, 10 <code>HullPlate</code></td>
+<td><code>base/pirate</code></td>
+<td><code>3</code></td>
+<td><code>base/raider</code></td>
+<td>1,800 cr, 3,000 <code>base/PdcRound</code>, 10 <code>base/HullPlate</code>, 1 <code>base/Frame</code>, 2 <code>base/Panel</code>, 3 <code>base/RepairKit</code></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p>The roles are generated into <code>assets/base/roles/base.content.ron</code>.</p>
+<p>The base roles are <code>.nova</code> <code>start_role</code>s, generated into
+<code>assets/base/roles/base.nova</code>; each holds its kit as exact inline <code>cargo</code>.</p>
 <p>The proof is <code>system_start_roles</code>: for each base role, New Game spawns the
 role's hull with its kit and its weapons bound, the hull passes the post-build
 checks, docks at a generated station and jettisons an item through its cargo
 intake and takes it back in, and Load last save brings the role,
-the hull and the kit back from disk.</p>
+the hull and the kit back from disk. The <code>base/military</code> walk of <code>start_role_sandbox</code>
+(<code>NOVA_AUTOPILOT=1</code>) proves the fitted perk: its start station, at T1,
+refuses a second Serpent bay at every free socket with no blueprint, still
+refuses it once the station holds Torpedo bays, and once the player holds
+Torpedo bays refuses it above the T1 station's tier. With the station at T2,
+a walk fixture, the same add places one.</p>
 <div id="wiki-seealso"></div></article></div></main><footer class="site-footer">
     <span>Nova Protocol - a 3D space shooter built with Bevy.</span>
+    <a href="/nova-protocol/support/">Support</a>
 </footer>
 </body></html>

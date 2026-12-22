@@ -1,0 +1,227 @@
+<!doctype html><html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Faction palettes for mods - Nova Protocol Creator Docs</title><meta name="description" content="Author the colours a civilization paints its generated hulls in: a plate finish per role and for stations, a greeble density, accent pieces, and the magenta key a greeble tints."/><link rel="icon" href="/nova-protocol/favicon.svg"/><script defer="defer" src="/nova-protocol/docs.js"></script></head><body><header class="site-header">
+    <a href="/nova-protocol/" class="site-header__brand">Nova<b>Protocol</b></a>
+    <nav class="site-nav" aria-label="Primary">
+        <a href="/nova-protocol/">Home</a>
+        <a href="/nova-protocol/wiki/">Wiki</a>
+        <a href="/nova-protocol/create/">Create</a>
+        <a href="/nova-protocol/news/">News</a>
+        <a href="/nova-protocol/play/" class="is-cta">Play</a>
+    </nav>
+</header>
+<main><div class="wiki"><aside class="wiki__nav" id="wiki-nav" aria-label="Create navigation"></aside><article class="wiki__body prose" data-doc-section="create"><p class="wiki__crumb"><a href="/nova-protocol/create/">Create</a> / <a href="/nova-protocol/create/mod-files/">Mod files</a> / Faction palettes for mods</p><h1>Faction palettes for mods</h1><div class="wiki__tags" id="wiki-tags"></div><nav class="wiki-toc" aria-label="Contents"><p class="wiki-toc__title">Contents</p><ol><li><a href="#how-the-world-picks-a-palette">How the world picks a palette</a><ol></ol></li><li><a href="#the-faction_profile-declaration">The factionprofile declaration</a><ol><li><a href="#role-cargo">Role cargo</a></li><li><a href="#role-colors">Role colors</a></li><li><a href="#role-styles">Role styles</a></li></ol></li><li><a href="#greeble-tint-the-key-colour">Greeble tint: the key colour</a><ol></ol></li><li><a href="#lint">Lint</a><ol></ol></li><li><a href="#using-a-palette">Using a palette</a><ol></ol></li></ol></nav><!-- Source: crates/nova_ship/src/sections/faction_palette.rs
+     (`FactionPaletteConfig`, `PaletteRoleStylesConfig`,
+     `FactionPaletteConfig::faults`, DECOR_KEY_COLOR). Pick per civilization:
+     crates/nova_world_base/src/ship_parts.rs `ShipPartSnapshot::palette`,
+     `ShipPartSnapshot::role_style`, `ShipPartSnapshot::station_style`.
+     Style lint:
+     crates/nova_authoring/src/lint_walk.rs.
+     Key tint: crates/nova_ship/src/sections/skin_decor.rs `tint_decor_keys`.
+     Base palettes: crates/nova_authoring/src/base_content/palettes.rs.
+     Role cargo pools: crates/nova_authoring/src/base_content/cargo.rs
+     `faction_role_cargo`; roll: crates/nova_world_base/src/layered.rs
+     `CargoInput::select`. -->
+<p>A palette defines the plate finishes for a civilization and the style each
+generated ship role wears. In a New Game world
+the generator gives every civilization one
+palette from the catalog. Its civilians, industrials, scavengers, armored
+ships, wrecks and stations all wear it, so a ship's colour says whose it is.</p>
+<p>A palette changes the plate finish and names a <a href="../styles/">style</a> per ship
+role and one for its stations. The style controls which greebles a hull
+carries and where they go. A generated station of every archetype wears the
+palette's station style.</p>
+<p>A palette is a <code>.nova</code> <code>faction_profile</code>. The base palettes are in
+<code>assets/base/palettes/base.nova</code>. A profile with no <code>name_variants</code> and empty
+role <code>blueprints</code> is a palette: each role holds <code>colors</code> (a <code>top</code> and a <code>wall</code>
+finish, each <code>(&quot;&lt;hex sRGB&gt;&quot;, roughness, metallic)</code>), a <code>style</code> and a <code>cargo</code>
+pool.</p>
+<h2 id="how-the-world-picks-a-palette" tabindex="-1">How the world picks a palette</h2>
+<p>Civilizations stand on a lattice. A civilization at node <code>(x, y, z)</code> takes</p>
+<pre><code class="hljs language-text">order[(x + 2y + 4z) mod N]
+</code></pre>
+<p>where <code>N</code> is the number of palettes in the catalog and <code>order</code> is the catalog
+shuffled by the world seed. For any neighbour node the step <code>dx + 2dy + 4dz</code> is
+between -7 and 7 and never 0, so with 8 or more palettes no two neighbouring
+civilizations share one. The catalog needs at least 8: with fewer the world
+refuses to start, and lint names the catalog. The base game ships 15: maroon,
+rust, crimson, ochre, bone, olive, moss, emerald, teal, sky, steel blue,
+cobalt, indigo, plum and slate.</p>
+<p>The shuffle can make any two palettes neighbours, so a new palette must read
+apart from every other one, not only from the next hue. Two near hues can still
+read apart by saturation or lightness: the base maroon is a dark red and
+crimson a bright one.</p>
+<p>The pick is a function of the seed and the node, so a save stores nothing new
+for it. A generated hull writes its palette id into its design, so a hull you
+buy keeps the colours of the station that sold it, and a wreck keeps its
+builder's colours.</p>
+<p>Ships that are not generated name no palette: start hulls, scenario ships and
+editor builds wear their style's own palette.</p>
+<h2 id="the-faction_profile-declaration" tabindex="-1">The faction_profile declaration</h2>
+<pre><code class="hljs">faction_profile my_mod/rust_belt {
+  name = &quot;Rust Belt&quot;
+  roles {
+    armored = {
+      colors = { top = (&quot;#47402A&quot;, 0.6, 0.5), wall = (&quot;#17140D&quot;, 0.65, 0.5) }
+      style = base/armoured
+      blueprints = []
+      cargo = [base/ship_armored]
+    }
+    civilian = {
+      colors = { top = (&quot;#9E8C66&quot;, 0.45, 0.1), wall = (&quot;#362E21&quot;, 0.50, 0.1) }
+      style = base/civilian
+      blueprints = []
+      cargo = [base/ship_civilian]
+    }
+    industrial = {
+      colors = { top = (&quot;#7A663D&quot;, 0.9, 0.15), wall = (&quot;#292114&quot;, 0.95, 0.15) }
+      style = base/industrial
+      blueprints = []
+      cargo = [base/ship_industrial]
+    }
+    scavenger = {
+      colors = { top = (&quot;#544D3D&quot;, 0.95, 0.2), wall = (&quot;#1C1A14&quot;, 1.00, 0.2) }
+      style = base/salvage
+      blueprints = []
+      cargo = [base/ship_scavenger]
+    }
+    station = {
+      colors = { top = (&quot;#80735C&quot;, 0.7, 0.3), wall = (&quot;#2B261F&quot;, 0.75, 0.3) }
+      style = base/station
+      blueprints = []
+      cargo = [base/station_ring, base/station_spire, base/station_yard]
+    }
+  }
+}
+</code></pre>
+<div class="table-scroll">
+<table>
+<thead>
+<tr>
+<th>field</th>
+<th>type</th>
+<th>meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>id</td>
+<td><code>&lt;namespace&gt;/&lt;name&gt;</code></td>
+<td>what a generated design names this palette by. A base id REPLACES that palette</td>
+</tr>
+<tr>
+<td><code>name</code></td>
+<td>string</td>
+<td>display name</td>
+</tr>
+<tr>
+<td><code>roles</code></td>
+<td>block</td>
+<td>one entry per ship role and one for stations, all five required</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Each role entry holds:</p>
+<div class="table-scroll">
+<table>
+<thead>
+<tr>
+<th>field</th>
+<th>type</th>
+<th>meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>colors</code></td>
+<td>finish pair</td>
+<td>the <code>top</code> and <code>wall</code> plate finish, each <code>(&quot;&lt;hex sRGB&gt;&quot;, roughness, metallic)</code></td>
+</tr>
+<tr>
+<td><code>style</code></td>
+<td>style id</td>
+<td>the style the role wears</td>
+</tr>
+<tr>
+<td><code>blueprints</code></td>
+<td>list</td>
+<td>empty for a palette</td>
+</tr>
+<tr>
+<td><code>cargo</code></td>
+<td>list of <a href="../cargo/">cargo table</a> ids</td>
+<td>the pool a generated hull of the role draws one table from</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Every field is required. There is no default palette and no default finish.</p>
+<h3 id="role-cargo" tabindex="-1">Role cargo</h3>
+<p>A generated ship or station draws one table from its role's <code>cargo</code> pool with
+the world seed. The table sets its opening stock and credits and, for a
+station, its trade targets. A role with an empty pool gives its hulls no
+stock, no credits and no targets, so a station with an empty pool has nothing
+to trade. The base profiles name one table per ship role and
+<code>base/station_ring</code>, <code>base/station_spire</code> and <code>base/station_yard</code> for stations.
+The Mod Editor keeps a palette's pools as written; it has no control for them.</p>
+<h3 id="role-colors" tabindex="-1">Role colors</h3>
+<p><code>civilian</code>, <code>industrial</code>, <code>scavenger</code>, <code>armored</code> and <code>station</code>. Each
+<code>colors</code> is a finish pair like a style's <code>palette</code> - see
+<a href="../styles/#palette">Ship skin styles</a>. A generated ship wears the finish of
+its role; a generated station wears <code>station</code>.</p>
+<p>The base palettes keep one tone per role in every hue, so the hue says whose
+hull it is and the tone says what it does: civilian light and smooth,
+industrial matte, scavenger dull, armored dark and metallic, station mid-grey
+of the hue. A few base palettes (maroon, plum, bone, emerald, sky)
+make every tone darker or lighter by one factor and keep the role order. A mod
+palette may break that order, but a player reads the role by it.</p>
+<h3 id="role-styles" tabindex="-1">Role styles</h3>
+<p>For <code>civilian</code>, <code>industrial</code>, <code>scavenger</code> and <code>armored</code>, <code>style</code> is the id
+of a loaded style. A generated ship and its wreck wear the style of their role. The
+base palettes all name the base styles shown above.</p>
+<p><code>station</code> is the style id every station the palette's civilization
+generates wears, ring, spire or yard. Every base palette names
+<code>base/station</code>.</p>
+<p>A <code>faction_profile</code> may not yet list role <code>blueprints</code> or
+<code>name_variants</code>: the compiler refuses either at the profile. Generated hulls
+are built shape first, and civilization names come from the world seed.</p>
+<h2 id="greeble-tint-the-key-colour" tabindex="-1">Greeble tint: the key colour</h2>
+<p>A greeble model may leave part of itself for the hull to colour. Paint that
+part of the <code>.glb</code> the KEY colour, pure magenta <code>(1, 0, 1)</code>, and give the
+style's fixture <code>tint: Hull</code>. When the model spawns, every keyed material is
+replaced by the hull's top finish: the palette's top for the ship's role, or
+the style's own top when the ship names no palette. A stripe or a fin then
+matches the plate it stands on in every palette.</p>
+<p>A fixture with <code>tint: Baked</code> keeps every colour of its model.</p>
+<h2 id="lint" tabindex="-1">Lint</h2>
+<p>Lint refuses a palette, and the load drops it with an error, when:</p>
+<ul>
+<li>a <code>top</code> or <code>wall</code> colour has a hue within 20 degrees of the key magenta
+(hue 300): a piece that missed its tint must still show.</li>
+</ul>
+<p>A grey colour, with a saturation under 0.15, has no hue and passes the hue
+check. Reds are allowed. Keep a red or a purple well clear of magenta, so a
+missed tint still stands out on the hull.</p>
+<p>Lint also refuses:</p>
+<ul>
+<li>a palette whose role <code>style</code> names a style that no visible content authors,
+its station style included;</li>
+<li>a fixture with <code>tint: Hull</code> whose model has no key colour, and a fixture
+with <code>tint: Baked</code> whose model has one: the first would never tint, and the
+second would show magenta;</li>
+<li>a catalog with fewer than 8 palettes.</li>
+</ul>
+<p>A keyed piece that is spawned with no tint shows magenta. That is a bug to
+report, not a look.</p>
+<h2 id="using-a-palette" tabindex="-1">Using a palette</h2>
+<p>A mod adds a palette by writing a new id, or recolours a base one by reusing
+its id. Generated ships pick from the whole merged catalog, so a new palette
+can change which palette a civilization selects. Editing the catalog does
+not itself block Load; the save must still resolve its references and pass
+validation. See <a href="../mod-files/#saved-worlds">Saved worlds</a>.</p>
+<p>A <a href="../ships/">ship</a> declaration names no palette. Its spawn, start role or
+faction names the style it wears, and it wears that style's own palette.</p>
+<div id="wiki-seealso"></div></article></div></main><footer class="site-footer">
+    <span>Nova Protocol - a 3D space shooter built with Bevy.</span>
+    <a href="/nova-protocol/support/">Support</a>
+</footer>
+</body></html>

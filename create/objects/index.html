@@ -13,7 +13,7 @@
 <a href="../actions/#scatterobjects"><code>ScatterObjects</code></a>): a shared <code>base</code> block plus a
 <code>kind</code> that picks one of the SEVEN kinds below. Every object gets the base's
 id, name and pose, is scenario-scoped (teardown removes it), and carries a
-type name the <code>type_name</code> filters match:</p>
+type name the <code>type</code> filters match:</p>
 <div class="table-scroll">
 <table>
 <thead>
@@ -111,17 +111,36 @@ responds to one.</p>
 </tbody>
 </table>
 </div>
-<pre><code class="hljs language-ron"><span class="ron-type">SpawnScenarioObject</span><span class="ron-punct">((</span>
-    <span class="ron-key">base</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;patrol_anchor&quot;</span><span class="ron-punct">,</span> <span class="ron-key">name</span><span class="ron-punct">:</span> <span class="ron-string">&quot;Patrol Anchor&quot;</span><span class="ron-punct">,</span> <span class="ron-key">position</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">),</span> <span class="ron-key">rotation</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">1.0</span><span class="ron-punct">)),</span>
-    <span class="ron-key">kind</span><span class="ron-punct">:</span> <span class="ron-type">Anchor</span><span class="ron-punct">((</span>
-        <span class="ron-key">body_radius</span><span class="ron-punct">:</span> <span class="ron-literal">800.0</span><span class="ron-punct">,</span>
-        <span class="ron-key">mass</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-literal">30000.0</span><span class="ron-punct">),</span>
-    <span class="ron-punct">)),</span>
-<span class="ron-punct">)),</span>
+<pre><code class="hljs">spawn_scenario_object(
+  base = {
+    id = &quot;patrol_anchor&quot;,
+    name = &quot;Patrol Anchor&quot;,
+    position = (0, 0, 0),
+    rotation = (0, 0, 0, 1),
+  },
+  kind = anchor(body_radius = 800, mass = 30000),
+)
 </code></pre>
 <p>An anchor is indestructible (there is nothing to hit) and static; it never
 fires destruction events.</p>
 <h2 id="asteroid" tabindex="-1">Asteroid</h2>
+<p>In <code>.nova</code>, <code>spawn_asteroid</code> names both a placed object (<code>id</code>) and an
+asteroid blueprint (<code>asteroid</code>). An <code>OnAsteroidMined</code> filter for
+<code>asteroid(id = mod/blueprint)</code> matches the blueprint, not the placed name.</p>
+<p>A <code>.nova</code> asteroid declares only its <code>kind</code>. Its <code>texture</code> and
+<code>destroy_sound</code> come from a RON <code>AsteroidPresentation</code> with the same id:</p>
+<pre><code class="hljs language-ron"><span class="ron-type">AsteroidPresentation</span><span class="ron-punct">((</span>
+    <span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;my_mod/iron_rock&quot;</span><span class="ron-punct">,</span>
+    <span class="ron-key">texture</span><span class="ron-punct">:</span> <span class="ron-string">&quot;dep://base/textures/asteroid.png&quot;</span><span class="ron-punct">,</span>
+    <span class="ron-key">destroy_sound</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-string">&quot;dep://base/sounds/destroy_rock.wav&quot;</span><span class="ron-punct">),</span>
+<span class="ron-punct">)),</span>
+</code></pre>
+<p>It resolves in dependency order like a
+<a href="../sections/#nova-sections">section presentation</a>, and the same faults with
+<code>asteroid</code> in the code refuse the mod at lint and at load:
+<code>missing_asteroid_presentation</code>, <code>orphan_asteroid_presentation</code>,
+<code>duplicate_asteroid_presentation</code>, <code>foreign_asteroid_presentation</code> and
+<code>asteroid_presentation_collision</code>.</p>
 <p>A noise-generated destructible rock. <code>radius</code> drives the mesh, collider
 and radar signature together. Every asteroid can be carved and
 destroyed. An asteroid never sources a gravity well - only a <a href="#planet">planet</a>
@@ -140,6 +159,12 @@ always FEELS one it is near. A body that must last the whole scenario is a
 </thead>
 <tbody>
 <tr>
+<td><code>design</code></td>
+<td>string</td>
+<td>required</td>
+<td>the <code>.nova</code> asteroid this rock is, such as <code>&quot;base/rock&quot;</code>. Applicable <code>OnAsteroidMined</code> rules pay for a cut, and <code>filter asteroid(id = ..)</code> matches this design. See <a href="../cargo/#asteroid-drops">asteroid drops</a>. A design that no <code>.nova</code> file declares is a <code>content lint</code> error and refuses the start</td>
+</tr>
+<tr>
 <td><code>radius</code></td>
 <td>number</td>
 <td>required</td>
@@ -155,19 +180,19 @@ always FEELS one it is near. A body that must last the whole scenario is a
 <td><code>texture</code></td>
 <td>asset ref</td>
 <td>required</td>
-<td>the fine crevice GRAIN the kind modulates, not the rock's colour (<code>dep://base/textures/asteroid.png</code> is the stock one)</td>
+<td><code>dep://base/textures/asteroid.png</code> selects the stock look. Other keys keep their authored image; <code>&quot;plain&quot;</code> always samples the image.</td>
 </tr>
 <tr>
 <td><code>kind</code></td>
 <td>string</td>
 <td>required</td>
-<td>the rock's KIND: <code>&quot;rock&quot;</code>, <code>&quot;metal&quot;</code>, <code>&quot;ice&quot;</code>, <code>&quot;carbon&quot;</code> or <code>&quot;plain&quot;</code>. It decides how the rock LOOKS - see <a href="#what-a-rock-is-made-of">below</a>. There is no default and no fallback</td>
+<td>surface look preset: <code>&quot;rock&quot;</code>, <code>&quot;metal&quot;</code>, <code>&quot;ice&quot;</code>, <code>&quot;carbon&quot;</code> or <code>&quot;plain&quot;</code>. It must match the preset on <code>design</code>. There is no default. It does not change mining behavior</td>
 </tr>
 <tr>
 <td><code>destroy_sound</code></td>
 <td><code>Option</code> asset ref</td>
 <td><code>None</code></td>
-<td>played on destruction (<code>Some(&quot;dep://base/sounds/destroy_rock.wav&quot;)</code>); omitted = silent</td>
+<td>played on destruction (<code>&quot;dep://base/sounds/destroy_rock.wav&quot;</code>); omitted = silent</td>
 </tr>
 <tr>
 <td><code>lock_signature</code></td>
@@ -184,21 +209,26 @@ always FEELS one it is near. A body that must last the whole scenario is a
 </tbody>
 </table>
 </div>
-<pre><code class="hljs language-ron"><span class="ron-type">SpawnScenarioObject</span><span class="ron-punct">((</span>
-    <span class="ron-key">base</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;boulder&quot;</span><span class="ron-punct">,</span> <span class="ron-key">name</span><span class="ron-punct">:</span> <span class="ron-string">&quot;Boulder&quot;</span><span class="ron-punct">,</span> <span class="ron-key">position</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">2500.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">),</span> <span class="ron-key">rotation</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">1.0</span><span class="ron-punct">)),</span>
-    <span class="ron-key">kind</span><span class="ron-punct">:</span> <span class="ron-type">Asteroid</span><span class="ron-punct">((</span>
-        <span class="ron-key">radius</span><span class="ron-punct">:</span> <span class="ron-literal">200.0</span><span class="ron-punct">,</span>
-        <span class="ron-key">initial_velocity</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">),</span>
-        <span class="ron-key">texture</span><span class="ron-punct">:</span> <span class="ron-string">&quot;dep://base/textures/asteroid.png&quot;</span><span class="ron-punct">,</span>
-        <span class="ron-key">kind</span><span class="ron-punct">:</span> <span class="ron-string">&quot;rock&quot;</span><span class="ron-punct">,</span>
-    <span class="ron-punct">)),</span>
-<span class="ron-punct">)),</span>
+<pre><code class="hljs">spawn_scenario_object(
+  base = { id = &quot;boulder&quot;, name = &quot;Boulder&quot;, position = (2500, 0, 0), rotation = (0, 0, 0, 1) },
+  kind = asteroid(
+    design = &quot;base/rock&quot;,
+    radius = 200,
+    initial_velocity = (0, 0, 0),
+    texture = &quot;dep://base/textures/asteroid.png&quot;,
+    kind = &quot;rock&quot;,
+  ),
+)
 </code></pre>
+<p>The base game declares <code>base/rock</code>, <code>base/metal</code>, <code>base/ice</code> and
+<code>base/carbon</code>, each paying one ore per cut corner, and <code>base/plain</code>, which
+carves but has no reward rule. The base manifest authors the natural pool and
+editor default by design ID; neither uses the look preset as a gameplay type
+(see <a href="../base-content/">Base content</a>).</p>
 <h3 id="what-a-rock-is-made-of" tabindex="-1">What a rock is made of</h3>
-<p><code>kind</code> is the rock's KIND, and it is REQUIRED. It answers one question: how the
-body is SHADED. It does NOT decide what the rock sounds like when something
-hits it - every asteroid is stone to the engine's impact voice, whatever it is
-made of, and only the damage type changes the bang.</p>
+<p><code>kind</code> selects the surface shading. It does not set ore or impact audio.
+The design ID selects the reward rule. All asteroids use the same impact
+surface.</p>
 <div class="table-scroll">
 <table>
 <thead>
@@ -231,19 +261,21 @@ made of, and only the damage type changes the bang.</p>
 </tbody>
 </table>
 </div>
-<p>The kind supplies the palette, the large-scale character and the specular; the
-<code>texture</code> supplies the fine crevice grain the kind modulates. They are two
-different questions, so a mod keeps its own rock texture and still picks a kind.</p>
+<p>Stock <code>&quot;rock&quot;</code>, <code>&quot;metal&quot;</code>, <code>&quot;ice&quot;</code>, and <code>&quot;carbon&quot;</code> use seeded colour bands and
+flat lighting instead of sampling the stock image. The choice uses the full
+resolved asset key, not the filename. A mod can keep its own image with kind
+shading, or use <code>&quot;plain&quot;</code> to show the image without kind colouring.</p>
 <p><strong>There is no default and no fallback.</strong> A rock that does not say what it is
 made of fails to load, and one that names a kind nobody ships is a <code>content lint</code> error, and the scenario refuses to start. A body this big in the frame
 does not get to be a shrug.</p>
 <p><strong>Migrating an older file:</strong> the field was called <code>material:</code> in 0.13.x - rename
 it to <code>kind:</code>, and nothing else about it changed. A file written for 0.12.0 or
-earlier has no such line at all and needs one on every <code>Asteroid((..))</code>;
+earlier has no such line at all and needs one on every <code>asteroid(..)</code>;
 <code>kind: &quot;rock&quot;</code> is what those files were drawn as, so it is the mechanical
 migration, and picking a kind per rock is the point of the field. A field
-scattered by <a href="../actions/#scatterobjects"><code>ScatterObjects</code></a> states its kinds
-once, in <code>asteroid_kinds</code>, and the scatter writes them into every copy.</p>
+scattered by <a href="../actions/#scatterobjects"><code>ScatterObjects</code></a> states its designs
+and kinds once, in <code>asteroid_designs</code>, and the scatter writes them into every
+copy.</p>
 <p>A normal asteroid has no health pool. Hits remove signed geometry and severed
 pieces become debris. When no viable connected solid remains, destruction fires
 <a href="../events/#ondestroyed"><code>OnDestroyed</code></a> with the rock's id and <code>&quot;asteroid&quot;</code>.</p>
@@ -260,9 +292,9 @@ that, one at <code>radius: 3</code> a couple of seconds. Both read against the M
 than the nominal figure - the noise silhouette reaches several times the
 authored radius, and that swell is the solid the guns have to chew.</p>
 <p>Author the size you want the fight to take. The shipped tutorial targets are
-<code>radius: 2.5</code> and <code>3.0</code> for exactly this reason: small size, not hidden health,
+<code>radius = 2.5</code> and <code>3</code> for exactly this reason: small size, not hidden health,
 is what keeps a target brief now that there is no <code>health</code> field to turn down.</p>
-<!-- Numbers verified against crates/nova_gameplay/src/integrity/carve.rs (DAMAGE_PER_UNIT_VOLUME 8.0 per cubic world unit :83, mark_radius :264-277) and crates/nova_authoring/src/base_content/sections/turret.rs (KINETIC_PDC_BULLET_DAMAGE 4.0, GATLING_FIRE_RATE 100.0). Tutorial radii from assets/mods/example/example.content.ron (:409, :424). -->
+<!-- Numbers verified against crates/nova_gameplay/src/integrity/carve.rs (DAMAGE_PER_UNIT_VOLUME 8.0 per cubic world unit :83, mark_radius :264-277) and crates/nova_authoring/src/base_content/sections/turret.rs (KINETIC_PDC_BULLET_DAMAGE 4.0, GATLING_FIRE_RATE 100.0). Tutorial radii from assets/mods/example/example.nova (:229, :244). -->
 <h2 id="planet" tabindex="-1">Planet</h2>
 <p>A world. Pick a TYPE and a SEED and you get a body with its own terrain,
 palette and polar cap - mountains, basins, seas where the type has them.
@@ -273,6 +305,8 @@ got and where.</p>
 with a big radius is a rock the size of a planet, and it looks like one.</p>
 <p>A planet can never be destroyed. Weapons fire leaves it alone, and its gravity
 well lasts the whole scenario.</p>
+<p>The base <code>name</code> is what the target inset and the Map show for the planet. It
+is required, and a blank one is a <code>content lint</code> error and refuses the load.</p>
 <div class="table-scroll">
 <table>
 <thead>
@@ -288,7 +322,7 @@ well lasts the whole scenario.</p>
 <td><code>planet_type</code></td>
 <td>type name</td>
 <td>required</td>
-<td><code>BarrenRock</code>, <code>DustWorld</code>, <code>IceWorld</code>, <code>Volcanic</code>, <code>Greenhouse</code> or <code>Temperate</code>. A name outside that list is a LOAD ERROR, not a fallback</td>
+<td><code>barren_rock</code>, <code>dust_world</code>, <code>ice_world</code>, <code>volcanic</code>, <code>greenhouse</code>, <code>temperate</code> or <code>gas_giant</code>. A name outside that list is a LOAD ERROR, not a fallback</td>
 </tr>
 <tr>
 <td><code>radius</code></td>
@@ -312,13 +346,13 @@ well lasts the whole scenario.</p>
 <td><code>relief</code></td>
 <td><code>Option</code> number</td>
 <td><code>None</code></td>
-<td>how far the highest ground stands above the mean radius, in meters. <code>None</code> = the type's own (2% of the radius on a hazy greenhouse, 6% on a volcanic world). Must be positive and smaller than the radius</td>
+<td>how far the highest ground stands above the mean radius, in meters. <code>None</code> = the type's own (2% of the radius on a hazy greenhouse or a gas giant, 6% on a volcanic world). Must be positive and smaller than the radius</td>
 </tr>
 <tr>
 <td><code>sea_level</code></td>
 <td><code>Option</code> number</td>
 <td><code>None</code></td>
-<td>where the surface flattens into sea, as a fraction 0-1 of the height range. <code>Some(0.0)</code> drains a sea; <code>None</code> = the type's own (only <code>IceWorld</code> and <code>Temperate</code> have one)</td>
+<td>height of the flat surface as a fraction from 0 to 1. A positive value sets the water level on <code>temperate</code>, the lava level on <code>volcanic</code>, and the terrain floor on other types. <code>0</code> drains the sea or removes the floor. <code>None</code> keeps the type's own treatment. <code>gas_giant</code> has no ground, so any level on one is a <code>content lint</code> error and refuses the load</td>
 </tr>
 <tr>
 <td><code>lock_signature</code></td>
@@ -329,15 +363,10 @@ well lasts the whole scenario.</p>
 </tbody>
 </table>
 </div>
-<pre><code class="hljs language-ron"><span class="ron-type">SpawnScenarioObject</span><span class="ron-punct">((</span>
-    <span class="ron-key">base</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;planetoid&quot;</span><span class="ron-punct">,</span> <span class="ron-key">name</span><span class="ron-punct">:</span> <span class="ron-string">&quot;Planetoid&quot;</span><span class="ron-punct">,</span> <span class="ron-key">position</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">2500.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">),</span> <span class="ron-key">rotation</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">1.0</span><span class="ron-punct">)),</span>
-    <span class="ron-key">kind</span><span class="ron-punct">:</span> <span class="ron-type">Planet</span><span class="ron-punct">((</span>
-        <span class="ron-key">planet_type</span><span class="ron-punct">:</span> <span class="ron-type">DustWorld</span><span class="ron-punct">,</span>
-        <span class="ron-key">radius</span><span class="ron-punct">:</span> <span class="ron-literal">950.0</span><span class="ron-punct">,</span>
-        <span class="ron-key">seed</span><span class="ron-punct">:</span> <span class="ron-literal">7</span><span class="ron-punct">,</span>
-        <span class="ron-key">mass</span><span class="ron-punct">:</span> <span class="ron-literal">27000.0</span><span class="ron-punct">,</span>
-    <span class="ron-punct">)),</span>
-<span class="ron-punct">)),</span>
+<pre><code class="hljs">spawn_scenario_object(
+  base = { id = &quot;planetoid&quot;, name = &quot;Planetoid&quot;, position = (2500, 0, 0), rotation = (0, 0, 0, 1) },
+  kind = planet(radius = 950, planet_type = dust_world, seed = 7, mass = 27000),
+)
 </code></pre>
 <h3 id="sizing-a-planet" tabindex="-1">Sizing a planet</h3>
 <p>Author the size you want the body to BE. A rock's <code>radius</code> is a designation
@@ -348,57 +377,54 @@ sphere of influence, the ring <a href="../actions/#orbitship"><code>OrbitShip</c
 <p>That also means porting old content is not a copy of the number. An asteroid with <code>radius: 200.0</code> draws a body about 1 km across; written
 as a planet it wants <code>radius: 950.0</code>, not <code>200.0</code>, or every distance around it
 collapses by about five.</p>
-<p>The MESH follows the radius too: a world is built to a 20 m facet whatever its
-size, so a small planetoid is no longer paying for a big world's triangles and
-a big one is round. Detail is capped, so a body past about 1.4 km of radius is
-meshed coarser than 20 m rather than without limit.</p>
+<p>The mesh targets 20 m facets (smooth cloud tops on a <code>gas_giant</code>), with a cap that makes detail coarser on bodies
+past about 1.4 km of radius. The editor uses a coarser preview of the same
+seeded visual. Craters, water, lava, clouds and atmosphere do not change the collision
+sphere or make a landing surface.</p>
 <h3 id="picking-a-type" tabindex="-1">Picking a type</h3>
 <p>Each type is a palette and a terrain character, not a single look - a seed
-moves the biomes, the cap and the tint, so two <code>DustWorld</code>s are two worlds.</p>
+moves the biomes, the cap and the tint, so two <code>dust_world</code>s are two worlds.</p>
 <div class="table-scroll">
 <table>
 <thead>
 <tr>
 <th>type</th>
-<th>reads as</th>
-<th>has a sea</th>
+<th>default look</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>BarrenRock</code></td>
-<td>airless grey stone, dark mare against pale highland</td>
-<td>no</td>
+<td><code>barren_rock</code></td>
+<td>grey stone, seeded craters, dark maria and terraced highlands</td>
 </tr>
 <tr>
-<td><code>DustWorld</code></td>
-<td>ochre and rust plains under thin polar frost</td>
-<td>no</td>
+<td><code>dust_world</code></td>
+<td>ochre dunes and rust mesas, with thin polar frost</td>
 </tr>
 <tr>
-<td><code>IceWorld</code></td>
-<td>blue-white sheets and frost peaks</td>
-<td>yes</td>
+<td><code>ice_world</code></td>
+<td>blue fissures, raised glacial shelves and flat ice basins</td>
 </tr>
 <tr>
-<td><code>Volcanic</code></td>
-<td>black basalt cut by glowing fissures</td>
-<td>no</td>
+<td><code>volcanic</code></td>
+<td>dark basalt, glowing lava channels and cooling crust</td>
 </tr>
 <tr>
-<td><code>Greenhouse</code></td>
-<td>pale choking haze, almost no silhouette</td>
-<td>no</td>
+<td><code>greenhouse</code></td>
+<td>subdued sulphur and cream bands with low relief</td>
 </tr>
 <tr>
-<td><code>Temperate</code></td>
-<td>deep sea, sand shelves, green continents, ice cap</td>
-<td>yes</td>
+<td><code>temperate</code></td>
+<td>deep water, stepped shallows, green continents, ice caps and a thin atmosphere</td>
+</tr>
+<tr>
+<td><code>gas_giant</code></td>
+<td>smooth cloud tops in tilted mauve, rose and cream belts, with three storms and no ground</td>
 </tr>
 </tbody>
 </table>
 </div>
-<!-- Fields verified against crates/nova_scenario/src/objects/planet_type.rs (PlanetConfig :332, PlanetType::relief :227, sea_level :246) and the lint in crates/nova_scenario/src/lint/scenario.rs (check_planet). -->
+<!-- Fields verified against crates/nova_scenario/src/objects/planet_type.rs (PlanetConfig :279, PlanetType::relief :206, sea_level :230) and the lint in crates/nova_scenario/src/lint/scenario.rs (check_planet). -->
 <h2 id="spaceship" tabindex="-1">Spaceship</h2>
 <p>A spawn of a SHIP: where it sits, who flies it, which side it is on. What it
 IS - its section layout, its cladding - is a <a href="../ships/">ship</a>, named here by
@@ -418,7 +444,7 @@ id or authored inline.</p>
 <td><code>design</code></td>
 <td>design source</td>
 <td>required</td>
-<td><code>Prototype(id: &quot;interceptor&quot;)</code> names a <a href="../ships/">ship design</a> by id, with this spawn's own <code>section_patches</code> over it; <code>Inline((..))</code> carries a one-off design (below)</td>
+<td><code>prototype(id = &quot;base/interceptor&quot;)</code> names a <a href="../ships/">ship design</a> by id, with this spawn's own <code>section_patches</code> over it; <code>inline(..)</code> carries a one-off design (below)</td>
 </tr>
 <tr>
 <td><code>controller</code></td>
@@ -436,7 +462,7 @@ id or authored inline.</p>
 <td><code>allegiance</code></td>
 <td><code>Option</code> side</td>
 <td><code>None</code></td>
-<td>side override, strict RON <code>Some(Neutral)</code>. Omitted = the controller default: Player ships fight for the player, AI ships are hostile</td>
+<td>side override, such as <code>neutral</code>. Omitted = the controller default: Player ships fight for the player, AI ships are hostile</td>
 </tr>
 <tr>
 <td><code>capabilities</code></td>
@@ -465,14 +491,10 @@ id or authored inline.</p>
 </tbody>
 </table>
 </div>
-<p><code>design: Inline((..))</code> carries the same fields a <a href="../ships/">ship design</a> does</p>
-<ul>
-<li><code>sections</code>, <code>integrity</code>, <code>presentation</code>. Author one for a genuine one-off (a
-scripted battery that is a single torpedo tube); anything a second scenario
-would spawn belongs in the ship catalog. An inline design takes no
-<code>section_patches</code>: it is already this spawn's own, so anything a patch would
-say it can simply say.</li>
-</ul>
+<p><code>design = inline(..)</code> carries the section list and required <code>voice</code> for a
+<a href="../ships/#one-off-designs">one-off hull</a>. It takes no <code>section_patches</code>.
+The optional <code>look</code> goes on the spawn, not the design. Omit it for a bare
+hull, or set <code>look = { style = &quot;base/armoured&quot; }</code> next to <code>design</code>.</p>
 <h3 id="capabilities" tabindex="-1">Capabilities</h3>
 <p>What the ship may do, on the SHIP, not on its flight computer. Every field is
 <code>true</code> when omitted, and the whole block is omitted for a ship that can do
@@ -526,14 +548,14 @@ permissions.</p>
 </tbody>
 </table>
 </div>
-<pre><code class="hljs language-ron"><span class="ron-comment">// A cadet trainer: guns on the mount, nothing else handed over yet.</span>
-<span class="ron-key">capabilities</span><span class="ron-punct">:</span> <span class="ron-punct">(</span>
-    <span class="ron-key">stop_enabled</span><span class="ron-punct">:</span> <span class="ron-literal">false</span><span class="ron-punct">,</span>
-    <span class="ron-key">goto_enabled</span><span class="ron-punct">:</span> <span class="ron-literal">false</span><span class="ron-punct">,</span>
-    <span class="ron-key">orbit_enabled</span><span class="ron-punct">:</span> <span class="ron-literal">false</span><span class="ron-punct">,</span>
-    <span class="ron-key">lock_enabled</span><span class="ron-punct">:</span> <span class="ron-literal">false</span><span class="ron-punct">,</span>
-    <span class="ron-key">rcs_enabled</span><span class="ron-punct">:</span> <span class="ron-literal">false</span><span class="ron-punct">,</span>
-<span class="ron-punct">),</span>
+<pre><code class="hljs">// A cadet trainer: guns on the mount, nothing else handed over yet.
+capabilities = {
+  stop_enabled = false,
+  goto_enabled = false,
+  orbit_enabled = false,
+  lock_enabled = false,
+  rcs_enabled = false,
+},
 </code></pre>
 <p>Runtime mirror: the
 <a href="../actions/#ship-capabilities"><code>SetShipCapability*</code></a> actions, which is how a
@@ -541,17 +563,17 @@ tutorial hands them over one lesson at a time. <code>dock_enabled</code> is auth
 spawn only; it has no runtime action yet.</p>
 <h3 id="inventory" tabindex="-1">Inventory</h3>
 <p>What the ship carries at spawn: a map from item id to stack count, with
-quoted keys (<code>inventory: {&quot;HullPlate&quot;: 8}</code>; a bare key fails to load). The
-field is required; write <code>inventory: {}</code> for an empty hold. A count of <code>0</code> or
+quoted keys (<code>inventory: {&quot;base/HullPlate&quot;: 8}</code>; a bare key fails to load). The
+field is required; write <code>inventory: {}</code> for no cargo. A count of <code>0</code> or
 the same item listed twice fails lint and load. An item id no loaded mod
-defines fails lint, then load. The design sets the hold: 100 kg per
-hull section. Stock heavier than the hold fails lint, then load. Stock shows
-in the TAB interface's Inventory pane. A Ship pane repair spends hull plates,
+defines fails lint, then load. The design sets the cargo: 100 kg per
+hull section. Stock heavier than the cargo fails lint, then load. Stock shows
+in the TAB interface's Inventory pane. A Hull pane repair spends hull plates,
 and every weapon's idle reload draws its matching round from this same stock</p>
 <ul>
 <li>see <a href="../sections/#turret">Turret <code>reload</code></a>. A docked player can
 Give items to any ship and Take them from a neutralized or <code>lootable: true</code>
-one, never past the receiving ship's hold. The player can also Buy items from
+one, never past the receiving ship's cargo. The player can also Buy items from
 any other docked ship at the item's ask and Sell to it at the item's bid,
 moving <code>credits</code> between the two ships at once. A trade takes only stock the
 seller carries and credits the buyer holds; nothing restocks. A scenario
@@ -563,12 +585,9 @@ saved: stock and credits return to their authored values when the scenario loads
 </ul>
 <p>The table below is the base catalog; a mod adds its own items under its own
 ids, and any ship's stock, a canister or a trade may carry them the same way.
-The base game must define all eleven ids below, each in its category:
-<code>HullPlate</code> feeds a repair, the ammunition a weapon's reload, the ores mining
-yield, generated ship holds draw <code>Rations</code> and <code>SalvagedParts</code>, and a
-supply job that asks for <code>Medkit</code> reads as a rescue. A dependent mod may
-replace one with its own mass and prices, never another category; a mod item
-of its own is generic authored stock. See <a href="../mod-files/#content-files">Content files</a>.</p>
+The base content references these items in repair rules, weapon ammo fields,
+<a href="../cargo/">asteroid cargo tables</a>, recipes, or stock tables. A dependent mod
+may replace the definitions. See <a href="../mod-files/#content-files">Content files</a>.</p>
 <div class="table-scroll">
 <table>
 <thead>
@@ -583,7 +602,7 @@ of its own is generic authored stock. See <a href="../mod-files/#content-files">
 </thead>
 <tbody>
 <tr>
-<td><code>HullPlate</code></td>
+<td><code>base/HullPlate</code></td>
 <td>10 kg</td>
 <td>Repair</td>
 <td>1</td>
@@ -591,7 +610,7 @@ of its own is generic authored stock. See <a href="../mod-files/#content-files">
 <td>30</td>
 </tr>
 <tr>
-<td><code>PdcRound</code></td>
+<td><code>base/PdcRound</code></td>
 <td>0.2 kg</td>
 <td>Ammo</td>
 <td>100</td>
@@ -599,7 +618,7 @@ of its own is generic authored stock. See <a href="../mod-files/#content-files">
 <td>7</td>
 </tr>
 <tr>
-<td><code>RailSlug</code></td>
+<td><code>base/RailSlug</code></td>
 <td>20 kg</td>
 <td>Ammo</td>
 <td>1</td>
@@ -607,7 +626,7 @@ of its own is generic authored stock. See <a href="../mod-files/#content-files">
 <td>30</td>
 </tr>
 <tr>
-<td><code>Torpedo</code></td>
+<td><code>base/Torpedo</code></td>
 <td>150 kg</td>
 <td>Ammo</td>
 <td>1</td>
@@ -615,7 +634,7 @@ of its own is generic authored stock. See <a href="../mod-files/#content-files">
 <td>300</td>
 </tr>
 <tr>
-<td><code>StoneOre</code></td>
+<td><code>base/StoneOre</code></td>
 <td>10 kg</td>
 <td>Raw</td>
 <td>1</td>
@@ -623,7 +642,7 @@ of its own is generic authored stock. See <a href="../mod-files/#content-files">
 <td>3</td>
 </tr>
 <tr>
-<td><code>IronOre</code></td>
+<td><code>base/IronOre</code></td>
 <td>10 kg</td>
 <td>Raw</td>
 <td>1</td>
@@ -631,7 +650,7 @@ of its own is generic authored stock. See <a href="../mod-files/#content-files">
 <td>12</td>
 </tr>
 <tr>
-<td><code>WaterIce</code></td>
+<td><code>base/WaterIce</code></td>
 <td>10 kg</td>
 <td>Raw</td>
 <td>1</td>
@@ -639,7 +658,7 @@ of its own is generic authored stock. See <a href="../mod-files/#content-files">
 <td>9</td>
 </tr>
 <tr>
-<td><code>CarbonOre</code></td>
+<td><code>base/CarbonOre</code></td>
 <td>10 kg</td>
 <td>Raw</td>
 <td>1</td>
@@ -647,7 +666,7 @@ of its own is generic authored stock. See <a href="../mod-files/#content-files">
 <td>6</td>
 </tr>
 <tr>
-<td><code>Rations</code></td>
+<td><code>base/Rations</code></td>
 <td>2 kg</td>
 <td>Food</td>
 <td>1</td>
@@ -655,17 +674,9 @@ of its own is generic authored stock. See <a href="../mod-files/#content-files">
 <td>6</td>
 </tr>
 <tr>
-<td><code>SalvagedParts</code></td>
-<td>25 kg</td>
-<td>Parts</td>
-<td>1</td>
-<td>120</td>
-<td>90</td>
-</tr>
-<tr>
-<td><code>Medkit</code></td>
+<td><code>base/Medkit</code></td>
 <td>2 kg</td>
-<td>Repair</td>
+<td>Medical</td>
 <td>1</td>
 <td>60</td>
 <td>45</td>
@@ -677,10 +688,15 @@ of its own is generic authored stock. See <a href="../mod-files/#content-files">
 trade of a count that is not a whole lot pays its share, rounded up for a
 Buy and down for a Sell; a Sell whose share rounds to 0 cr is refused. A
 lot of 1 prices each item, like every item but the PDC round.</p>
-<p>Base also ships eleven <code>Parts</code> items that section build recipes spend (see
+<p>Base also ships seven <code>Material</code> items and eight <code>Parts</code> items. A ship
+refines or combines five of the <code>Material</code> items from ore with no research;
+the player's ship makes the rest once a node opens their recipe, else a
+station of the recipe's tier does. A ship assembles the <code>Parts</code>
+from materials, and section build recipes spend them (see
 <a href="../sections/#build-recipe">Build recipe</a>). They are not role ids: a mod may
-replace or skip them, and its own recipes may name its own <code>Parts</code> items.
-Every one has a lot of 1.</p>
+replace or skip them, and its own recipes may name its own items. Every one
+has a lot of 1. The tier is the tier of the base recipe that makes the item,
+see <a href="../mod-files/#recipes">Recipes</a> for the format.</p>
 <div class="table-scroll">
 <table>
 <thead>
@@ -690,93 +706,161 @@ Every one has a lot of 1.</p>
 <th>Category</th>
 <th>Ask</th>
 <th>Bid</th>
+<th>Made by</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>SectionPanel</code></td>
-<td>10 kg</td>
-<td>Parts</td>
+<td><code>base/IronPlate</code></td>
+<td>16 kg</td>
+<td>Material</td>
+<td>40</td>
+<td>30</td>
+<td>2 <code>base/IronOre</code>, T1</td>
+</tr>
+<tr>
+<td><code>base/Graphite</code></td>
+<td>16 kg</td>
+<td>Material</td>
 <td>20</td>
 <td>15</td>
+<td>2 <code>base/CarbonOre</code>, T1</td>
 </tr>
 <tr>
-<td><code>FrameSpar</code></td>
-<td>40 kg</td>
-<td>Parts</td>
-<td>60</td>
-<td>45</td>
-</tr>
-<tr>
-<td><code>ActuatorPack</code></td>
-<td>15 kg</td>
-<td>Parts</td>
-<td>80</td>
-<td>60</td>
-</tr>
-<tr>
-<td><code>TurretBody</code></td>
-<td>60 kg</td>
-<td>Parts</td>
-<td>200</td>
-<td>150</td>
-</tr>
-<tr>
-<td><code>TurretBarrel</code></td>
-<td>20 kg</td>
-<td>Parts</td>
-<td>60</td>
-<td>45</td>
-</tr>
-<tr>
-<td><code>DriveBell</code></td>
-<td>80 kg</td>
-<td>Parts</td>
-<td>160</td>
-<td>120</td>
-</tr>
-<tr>
-<td><code>FlightCore</code></td>
+<td><code>base/Water</code></td>
 <td>10 kg</td>
-<td>Parts</td>
-<td>400</td>
-<td>300</td>
+<td>Material</td>
+<td>15</td>
+<td>11</td>
+<td>1 <code>base/WaterIce</code>, T1</td>
 </tr>
 <tr>
-<td><code>CapacitorBank</code></td>
+<td><code>base/Ceramic</code></td>
+<td>20 kg</td>
+<td>Material</td>
+<td>28</td>
+<td>21</td>
+<td>2 <code>base/StoneOre</code>, 1 <code>base/Water</code>, T1</td>
+</tr>
+<tr>
+<td><code>base/Silicon</code></td>
+<td>12 kg</td>
+<td>Material</td>
+<td>35</td>
+<td>26</td>
+<td>2 <code>base/StoneOre</code>, 1 <code>base/Graphite</code>, T1</td>
+</tr>
+<tr>
+<td><code>base/Steel</code></td>
 <td>40 kg</td>
-<td>Parts</td>
-<td>240</td>
-<td>180</td>
+<td>Material</td>
+<td>124</td>
+<td>93</td>
+<td>2 <code>base/IronPlate</code>, 1 <code>base/Graphite</code>, T2</td>
 </tr>
 <tr>
-<td><code>TorpedoTube</code></td>
-<td>80 kg</td>
-<td>Parts</td>
-<td>240</td>
-<td>180</td>
+<td><code>base/CarbonFibre</code></td>
+<td>20 kg</td>
+<td>Material</td>
+<td>75</td>
+<td>56</td>
+<td>3 <code>base/Graphite</code>, T3</td>
 </tr>
 <tr>
-<td><code>DockingCollar</code></td>
-<td>80 kg</td>
-<td>Parts</td>
-<td>200</td>
-<td>150</td>
-</tr>
-<tr>
-<td><code>AlloyPlate</code></td>
+<td><code>base/Frame</code></td>
 <td>30 kg</td>
 <td>Parts</td>
-<td>90</td>
-<td>68</td>
+<td>100</td>
+<td>75</td>
+<td>2 <code>base/IronPlate</code>, T1</td>
+</tr>
+<tr>
+<td><code>base/Panel</code></td>
+<td>30 kg</td>
+<td>Parts</td>
+<td>84</td>
+<td>63</td>
+<td>1 <code>base/IronPlate</code>, 1 <code>base/Ceramic</code>, T1</td>
+</tr>
+<tr>
+<td><code>base/Mechanism</code></td>
+<td>40 kg</td>
+<td>Parts</td>
+<td>124</td>
+<td>93</td>
+<td>2 <code>base/IronPlate</code>, 1 <code>base/Graphite</code>, T1</td>
+</tr>
+<tr>
+<td><code>base/Circuit</code></td>
+<td>10 kg</td>
+<td>Parts</td>
+<td>94</td>
+<td>70</td>
+<td>1 <code>base/Silicon</code>, 1 <code>base/IronPlate</code>, T1</td>
+</tr>
+<tr>
+<td><code>base/Nozzle</code></td>
+<td>50 kg</td>
+<td>Parts</td>
+<td>95</td>
+<td>71</td>
+<td>2 <code>base/Ceramic</code>, 1 <code>base/Graphite</code>, T1</td>
+</tr>
+<tr>
+<td><code>base/Capacitor</code></td>
+<td>40 kg</td>
+<td>Parts</td>
+<td>84</td>
+<td>63</td>
+<td>2 <code>base/Graphite</code>, 1 <code>base/Ceramic</code>, T1</td>
+</tr>
+<tr>
+<td><code>base/ArmorPlate</code></td>
+<td>50 kg</td>
+<td>Parts</td>
+<td>190</td>
+<td>142</td>
+<td>1 <code>base/Steel</code>, 1 <code>base/Ceramic</code>, T2</td>
+</tr>
+<tr>
+<td><code>base/Composite</code></td>
+<td>60 kg</td>
+<td>Parts</td>
+<td>342</td>
+<td>256</td>
+<td>2 <code>base/CarbonFibre</code>, 1 <code>base/Steel</code>, T3</td>
 </tr>
 </tbody>
 </table>
 </div>
-<p><code>AlloyPlate</code> is the one base item with a refine recipe: a station that
-offers <code>Refine</code> makes one from 2 <code>IronOre</code>, 1 <code>CarbonOre</code> and a 30 cr fee.
-See <a href="../stations/#refine">Refine</a> for the rule and
-<a href="../mod-files/#content-files">Content files</a> for the <code>refine</code> field.</p>
+<p>A generated station stocks the <code>Material</code> and <code>Parts</code> items whose recipe
+its advancement reaches, see <a href="../stations/#craft">Craft</a>.</p>
+<p>Base ships one <a href="../mod-files/#consumables">consumable</a> item. It is not a
+role id: a mod may replace it, or replace its consumable. It has a lot of 1.</p>
+<div class="table-scroll">
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Mass</th>
+<th>Category</th>
+<th>Ask</th>
+<th>Bid</th>
+<th>Use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>base/RepairKit</code></td>
+<td>20 kg</td>
+<td>Repair</td>
+<td>120</td>
+<td>90</td>
+<td><code>Repair</code>, the Inventory <strong>Use</strong> button</td>
+</tr>
+</tbody>
+</table>
+</div>
 <p>Base ships one <code>Contraband</code> item. It is not a role id either: a mod may add
 its own <code>Contraband</code> items, and a lawful market refuses every one the same
 way.</p>
@@ -793,7 +877,7 @@ way.</p>
 </thead>
 <tbody>
 <tr>
-<td><code>UnmarkedCores</code></td>
+<td><code>base/UnmarkedCores</code></td>
 <td>10 kg</td>
 <td>Contraband</td>
 <td>300</td>
@@ -807,18 +891,16 @@ buy or sell a <code>Contraband</code> item; the station still docks the ship tha
 carries one and stores the item. A station that is not lawful trades it like
 any other item. No station stocks one and no job board asks for one. The
 <code>base/salvage_broker</code> profile sells them, and an intact generated scavenger
-carries one unit in half its holds.</p>
-<p><code>PdcRound</code> feeds both Kinetic and Pierce turret mounts - the mount decides the
-round's damage type, not the item. <code>Torpedo</code> feeds every torpedo bay type,
+carries one unit in half of them.</p>
+<p><code>base/PdcRound</code> feeds both Kinetic and Pierce turret mounts - the mount decides the
+round's damage type, not the item. <code>base/Torpedo</code> feeds every torpedo bay type,
 Serpent, Lance and Dart alike - the bay decides the flight.</p>
-<pre><code class="hljs language-ron"><span class="ron-comment">// The open world's derelict: nobody aboard, free to loot.</span>
-<span class="ron-key">controller</span><span class="ron-punct">:</span> <span class="ron-type">None</span><span class="ron-punct">,</span>
-<span class="ron-key">allegiance</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-type">Neutral</span><span class="ron-punct">),</span>
-<span class="ron-key">inventory</span><span class="ron-punct">:</span> <span class="ron-punct">{</span>
-    <span class="ron-string">&quot;HullPlate&quot;</span><span class="ron-punct">:</span> <span class="ron-literal">8</span><span class="ron-punct">,</span>
-<span class="ron-punct">},</span>
-<span class="ron-key">lootable</span><span class="ron-punct">:</span> <span class="ron-literal">true</span><span class="ron-punct">,</span>
-<span class="ron-key">credits</span><span class="ron-punct">:</span> <span class="ron-literal">0</span><span class="ron-punct">,</span>
+<pre><code class="hljs">// The open world's derelict: nobody aboard, free to loot.
+controller = none,
+allegiance = neutral,
+inventory = { &quot;base/HullPlate&quot; = 8 },
+lootable = true,
+credits = 0,
 </code></pre>
 <!-- Fields: crates/nova_scenario/src/objects/spaceship.rs (`SpaceshipConfig::inventory`,
      `SpaceshipConfig::lootable`, which inserts `LootableShipMarker` at spawn in
@@ -826,12 +908,12 @@ Serpent, Lance and Dart alike - the bay decides the flight.</p>
      which `spaceship_scenario_object` inserts as `ShipCredits`).
      Trade: crates/nova_gameplay/src/inventory.rs `plan_item_trade`.
      Parse: crates/nova_gameplay/src/inventory.rs (`ShipInventoryStock` Deserialize).
-     Hold: crates/nova_scenario/src/objects/ship_design.rs
+     Cargo: crates/nova_scenario/src/objects/ship_design.rs
      (`ResolvedShipDesign::cargo_capacity_g` :402, `HULL_SECTION_CARGO_G` :393);
      overstock lint in crates/nova_scenario/src/lint/ship.rs
      `check_object_prototypes`. Item catalog: crates/nova_gameplay/src/inventory.rs
-     `ItemDesign` (`mass_g`, `category`, `price_lot`, `ask_cr`, `bid_cr`,
-     `refine`) and `plan_item_refine`; the base
+     `ItemDesign` (`mass_g`, `category`, `market`: `ItemMarketType`);
+     recipes: crates/nova_gameplay/src/crafting.rs `RecipeDesign`; the base
      catalog's values: crates/nova_authoring/src/base_content/items.rs
      `item_catalog`. Lot pricing: crates/nova_gameplay/src/market.rs
      `ItemPrice::buy_cr`, `ItemPrice::sell_cr`. -->
@@ -872,73 +954,60 @@ is a lint error, and so is a patch that argues with the section's kind.</p>
 </table>
 </div>
 <p>An abbreviated player ship:</p>
-<pre><code class="hljs language-ron"><span class="ron-type">SpawnScenarioObject</span><span class="ron-punct">((</span>
-    <span class="ron-key">base</span><span class="ron-punct">:</span> <span class="ron-punct">(</span>
-        <span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;player_spaceship&quot;</span><span class="ron-punct">,</span>
-        <span class="ron-key">name</span><span class="ron-punct">:</span> <span class="ron-string">&quot;Player Ship&quot;</span><span class="ron-punct">,</span>
-        <span class="ron-key">position</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">),</span>
-        <span class="ron-key">rotation</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">1.0</span><span class="ron-punct">),</span>
-    <span class="ron-punct">),</span>
-    <span class="ron-key">kind</span><span class="ron-punct">:</span> <span class="ron-type">Spaceship</span><span class="ron-punct">((</span>
-        <span class="ron-key">controller</span><span class="ron-punct">:</span> <span class="ron-type">Player</span><span class="ron-punct">((</span>
-            <span class="ron-key">input_mapping</span><span class="ron-punct">:</span> <span class="ron-punct">{</span>
-                <span class="ron-string">&quot;pdc_port&quot;</span><span class="ron-punct">:</span> <span class="ron-punct">[</span><span class="ron-type">Mouse</span><span class="ron-punct">(</span><span class="ron-type">Left</span><span class="ron-punct">)],</span>
-            <span class="ron-punct">},</span>
-        <span class="ron-punct">)),</span>
-        <span class="ron-key">initial_velocity</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">),</span>
-        <span class="ron-comment">// The shipped interceptor, by id, with this spawn's own flight</span>
-        <span class="ron-comment">// computer hardened; every other interceptor is untouched.</span>
-        <span class="ron-key">design</span><span class="ron-punct">:</span> <span class="ron-type">Prototype</span><span class="ron-punct">(</span>
-            <span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;interceptor&quot;</span><span class="ron-punct">,</span>
-            <span class="ron-key">section_patches</span><span class="ron-punct">:</span> <span class="ron-punct">{</span>
-                <span class="ron-string">&quot;bridge&quot;</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-key">config</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-key">health</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-literal">500.0</span><span class="ron-punct">))),</span>
-            <span class="ron-punct">},</span>
-        <span class="ron-punct">),</span>
-        <span class="ron-key">inventory</span><span class="ron-punct">:</span> <span class="ron-punct">{},</span>
-        <span class="ron-key">lootable</span><span class="ron-punct">:</span> <span class="ron-literal">false</span><span class="ron-punct">,</span>
-        <span class="ron-key">credits</span><span class="ron-punct">:</span> <span class="ron-literal">2000</span><span class="ron-punct">,</span>
-    <span class="ron-punct">)),</span>
-<span class="ron-punct">)),</span>
+<pre><code class="hljs">spawn_scenario_object(
+  base = {
+    id = &quot;player_spaceship&quot;,
+    name = &quot;Player Ship&quot;,
+    position = (0, 0, 0),
+    rotation = (0, 0, 0, 1),
+  },
+  kind = spaceship(
+    // The shipped interceptor, by id, with this spawn's own flight
+    // computer hardened; every other interceptor is untouched.
+    design = prototype(
+      id = &quot;base/interceptor&quot;,
+      section_patches = { bridge = { config = { integrity = 500 } } },
+    ),
+    controller = player(input_mapping = { pdc_port = [mouse(left)] }),
+    initial_velocity = (0, 0, 0),
+    inventory = {},
+    lootable = false,
+    credits = 2000,
+  ),
+)
 </code></pre>
 <p>A one-off design, authored inline:</p>
-<pre><code class="hljs language-ron"><span class="ron-key">kind</span><span class="ron-punct">:</span> <span class="ron-type">Spaceship</span><span class="ron-punct">((</span>
-    <span class="ron-key">controller</span><span class="ron-punct">:</span> <span class="ron-type">None</span><span class="ron-punct">,</span>
-    <span class="ron-key">initial_velocity</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">),</span>
-    <span class="ron-key">design</span><span class="ron-punct">:</span> <span class="ron-type">Inline</span><span class="ron-punct">((</span>
-        <span class="ron-key">sections</span><span class="ron-punct">:</span> <span class="ron-punct">[</span>
-            <span class="ron-punct">(</span>
-                <span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;bay&quot;</span><span class="ron-punct">,</span>
-                <span class="ron-key">position</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">),</span>
-                <span class="ron-key">rotation</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">1.0</span><span class="ron-punct">),</span>
-                <span class="ron-key">source</span><span class="ron-punct">:</span> <span class="ron-type">Prototype</span><span class="ron-punct">(</span><span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;torpedo_section&quot;</span><span class="ron-punct">),</span>
-            <span class="ron-punct">),</span>
-        <span class="ron-punct">],</span>
-    <span class="ron-punct">)),</span>
-    <span class="ron-key">inventory</span><span class="ron-punct">:</span> <span class="ron-punct">{},</span>
-    <span class="ron-key">lootable</span><span class="ron-punct">:</span> <span class="ron-literal">false</span><span class="ron-punct">,</span>
-    <span class="ron-key">credits</span><span class="ron-punct">:</span> <span class="ron-literal">2000</span><span class="ron-punct">,</span>
-<span class="ron-punct">)),</span>
+<pre><code class="hljs">kind = spaceship(
+  design = inline(
+    sections = [
+      {
+        id = &quot;bay&quot;,
+        position = (0, 0, 0),
+        rotation = (0, 0, 0, 1),
+        source = prototype(id = &quot;base/torpedo_section&quot;),
+      },
+    ],
+    voice = { warn_hull_fraction = 0.0 },
+  ),
+  controller = none,
+  initial_velocity = (0, 0, 0),
+  inventory = {},
+  lootable = false,
+  credits = 2000,
+),
 </code></pre>
 <p>An abbreviated AI ship:</p>
-<pre><code class="hljs language-ron"><span class="ron-type">SpawnScenarioObject</span><span class="ron-punct">((</span>
-    <span class="ron-key">base</span><span class="ron-punct">:</span> <span class="ron-punct">(</span>
-        <span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;raider_1&quot;</span><span class="ron-punct">,</span>
-        <span class="ron-key">name</span><span class="ron-punct">:</span> <span class="ron-string">&quot;Picket&quot;</span><span class="ron-punct">,</span>
-        <span class="ron-key">position</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">-3000.0</span><span class="ron-punct">),</span>
-        <span class="ron-key">rotation</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">1.0</span><span class="ron-punct">),</span>
-    <span class="ron-punct">),</span>
-    <span class="ron-key">kind</span><span class="ron-punct">:</span> <span class="ron-type">Spaceship</span><span class="ron-punct">((</span>
-        <span class="ron-key">controller</span><span class="ron-punct">:</span> <span class="ron-type">AI</span><span class="ron-punct">((</span>
-            <span class="ron-key">patrol</span><span class="ron-punct">:</span> <span class="ron-punct">[(</span><span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">-3000.0</span><span class="ron-punct">),</span> <span class="ron-punct">(</span><span class="ron-literal">800.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">-2200.0</span><span class="ron-punct">)],</span>
-            <span class="ron-key">engage_delay</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-literal">8.0</span><span class="ron-punct">),</span>
-        <span class="ron-punct">)),</span>
-        <span class="ron-key">initial_velocity</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">),</span>
-        <span class="ron-key">design</span><span class="ron-punct">:</span> <span class="ron-type">Prototype</span><span class="ron-punct">(</span><span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;patrol_picket&quot;</span><span class="ron-punct">),</span>
-        <span class="ron-key">inventory</span><span class="ron-punct">:</span> <span class="ron-punct">{},</span>
-        <span class="ron-key">lootable</span><span class="ron-punct">:</span> <span class="ron-literal">false</span><span class="ron-punct">,</span>
-        <span class="ron-key">credits</span><span class="ron-punct">:</span> <span class="ron-literal">2000</span><span class="ron-punct">,</span>
-    <span class="ron-punct">)),</span>
-<span class="ron-punct">)),</span>
+<pre><code class="hljs">spawn_scenario_object(
+  base = { id = &quot;raider_1&quot;, name = &quot;Picket&quot;, position = (0, 0, -3000), rotation = (0, 0, 0, 1) },
+  kind = spaceship(
+    design = prototype(id = &quot;base/patrol_picket&quot;),
+    controller = ai(patrol = [(0, 0, -3000), (800, 0, -2200)], engage_delay = 8),
+    initial_velocity = (0, 0, 0),
+    inventory = {},
+    lootable = false,
+    credits = 2000,
+  ),
+)
 </code></pre>
 <p>A ship id nothing authored spawns an empty root and logs an error rather than
 crashing, so a missing dependency is visible instead of fatal.</p>
@@ -957,7 +1026,7 @@ crashing, so a missing dependency is visible instead of fatal.</p>
 <td>nobody drives; the ship station-keeps</td>
 </tr>
 <tr>
-<td><code>Player((..))</code></td>
+<td><code>player(..)</code></td>
 <td>human-driven</td>
 </tr>
 <tr>
@@ -967,7 +1036,7 @@ crashing, so a missing dependency is visible instead of fatal.</p>
 </tbody>
 </table>
 </div>
-<p><code>Player((..))</code> fields:</p>
+<p><code>player(..)</code> fields:</p>
 <div class="table-scroll">
 <table>
 <thead>
@@ -983,12 +1052,14 @@ crashing, so a missing dependency is visible instead of fatal.</p>
 <td><code>input_mapping</code></td>
 <td>map</td>
 <td><code>{}</code></td>
-<td>per-SECTION bindings, keyed by section id: <code>{ &quot;turret_port&quot;: [ Mouse(Left) ] }</code>. Values are <code>Keyboard(&lt;KeyCode&gt;)</code> / <code>Mouse(&lt;MouseButton&gt;)</code> / <code>Gamepad(&lt;GamepadButton&gt;)</code> - modifier-free buttons only. Every <code>Mining</code> section on the ship needs its own non-empty entry, and no two of them may share a button: lint and load refuse the ship</td>
+<td>per-SECTION bindings, keyed by section id: <code>{ &quot;turret_port&quot;: [ mouse(left) ] }</code>. Values are <code>keyboard(&lt;key_code&gt;)</code> / <code>mouse(&lt;mouse_button&gt;)</code> / <code>gamepad(&lt;gamepad_button&gt;)</code> - modifier-free buttons only. Every <code>Mining</code> section on the ship needs its own non-empty entry, and no two of them may share a button: lint and load refuse the ship</td>
 </tr>
 </tbody>
 </table>
 </div>
-<p><code>Player((..))</code> is STRICT: a key that is not in that table is a load error
+<p>A <code>.nova</code> <code>spawn_ship</code> with <code>controller = player</code> assigns the standard
+weapon and mining bindings to the blueprint's sections.</p>
+<p><code>player(..)</code> is STRICT: a key that is not in that table is a load error
 naming the key, not a key quietly dropped.</p>
 <p><code>AI((..))</code> fields:</p>
 <div class="table-scroll">
@@ -1006,7 +1077,7 @@ naming the key, not a key quietly dropped.</p>
 <td><code>patrol</code></td>
 <td>list of 3-tuples</td>
 <td><code>[]</code></td>
-<td>waypoint loop in world METERS while nothing hostile is detected; empty = station-keep. The autopilot routes every GOTO/GotoPos leg this ship flies - patrol legs and helm orders alike - around a solid body blocking it; the clearance is the body's geometric radius plus this ship's own live hull radius plus <code>avoid_margin</code>, so routes need not measure every rock. Nav beacons and other ships/stations are never obstacles, so a route can be its own beacons</td>
+<td>waypoint loop in world METERS while nothing hostile is detected; empty = station-keep. The autopilot routes every GOTO/GotoPos leg this ship flies - patrol legs and helm orders alike - around a solid body, ship, station or wreck blocking it; the clearance is the body's geometric radius (a hull's live envelope) plus this ship's own live hull radius plus <code>avoid_margin</code>, so routes need not measure every rock. Nav beacons are never obstacles, so a route can be its own beacons; nor are the leg's target, hulls docked to it, this ship's leader or its escorts</td>
 </tr>
 <tr>
 <td><code>patrol_stops</code></td>
@@ -1018,13 +1089,13 @@ naming the key, not a key quietly dropped.</p>
 <td><code>orbit</code></td>
 <td><code>Option</code> well target</td>
 <td><code>None</code></td>
-<td>gravity well to orbit passively: <code>Some(Authored(&quot;planetoid&quot;))</code> names a well this scenario spawned (a dangling id is a lint Error), <code>Some(NearestToShip)</code> takes, among loaded wells with a stable ring, the one whose gravity owns the ship when the orbit engages, else the nearest, and picks again when the ship comes back from a fight. With no match the ship drifts and tries again until one loads. Precedence: orbit &gt; patrol &gt; idle</td>
+<td>gravity well to orbit passively: <code>authored(&quot;planetoid&quot;)</code> names a well this scenario spawned (a dangling id is a lint Error), <code>nearest_to_ship</code> takes, among loaded wells with a stable ring, the one whose gravity owns the ship when the orbit engages, else the nearest, and picks again when the ship comes back from a fight. With no match the ship drifts and tries again until one loads. Precedence: orbit &gt; patrol &gt; idle</td>
 </tr>
 <tr>
 <td><code>sensor_range</code></td>
 <td><code>Option</code> number</td>
 <td><code>None</code></td>
-<td>scanner-reach override in meters: how far this ship can hear anything at all, instead of the default 20,000 m. It is a CEILING over the <a href="../../wiki/targeting-radar/#lock-ranges">signature model</a>, not a replacement for it - a target is seen inside <code>min(this, its own signature x 30)</code> - so authoring it wide does not make a quiet target loud. <code>Some(0.0)</code> is a ship that sees nothing (a decoy, a derelict that must never react), and so is any hull whose last flight computer is dead, whatever is authored here. Not <code>engage_range</code>: this decides whether the ship CAN see something, that one decides whether it leaves its routine for it</td>
+<td>scanner-reach override in meters: how far this ship can hear anything at all, instead of the default 20,000 m. It is a CEILING over the <a href="../../wiki/targeting-radar/#lock-ranges">signature model</a>, not a replacement for it - a target is seen inside <code>min(this, its own signature x 30)</code> - so authoring it wide does not make a quiet target loud. <code>0</code> is a ship that sees nothing (a decoy, a derelict that must never react), and so is any hull whose last flight computer is dead, whatever is authored here. Not <code>engage_range</code>: this decides whether the ship CAN see something, that one decides whether it leaves its routine for it</td>
 </tr>
 <tr>
 <td><code>engage_range</code></td>
@@ -1036,7 +1107,7 @@ naming the key, not a key quietly dropped.</p>
 <td><code>standoff_clearance</code></td>
 <td><code>Option</code> number</td>
 <td><code>None</code></td>
-<td>combat standoff override in meters: the clear space this ship wants between its own hull and its target's while it fights, instead of the default 1,000 m. A FACE distance - the engine adds both ships' live hull radii to it - so the same number means the same thing whether the fight is two skiffs or two carriers. Author what a player should SEE between the two skins. <code>Some(0.0)</code> is legal and closes until the hulls meet: a boarder, a rammer. Not where the guns open, which is the weapon's own reach, and not <code>arrival_standoff</code>, which is navigation</td>
+<td>combat standoff override in meters: the clear space this ship wants between its own hull and its target's while it fights, instead of the default 1,000 m. A FACE distance - the engine adds both ships' live hull radii to it - so the same number means the same thing whether the fight is two skiffs or two carriers. Author what a player should SEE between the two skins. <code>0</code> is legal and closes until the hulls meet: a boarder, a rammer. Not where the guns open, which is the weapon's own reach, and not <code>arrival_standoff</code>, which is navigation</td>
 </tr>
 <tr>
 <td><code>pd_range</code></td>
@@ -1054,13 +1125,13 @@ naming the key, not a key quietly dropped.</p>
 <td><code>avoid_margin</code></td>
 <td><code>Option</code> number</td>
 <td><code>None</code></td>
-<td>avoidance margin override in meters, applied to every GOTO/GotoPos leg this ship's autopilot flies (patrol, helm orders, player GOTO): the daylight this ship wants between its own hull and a sized body's, instead of the default 200 m. A FACE distance - the engine adds this ship's live hull radius - so the same number is the same visible gap for a skiff and for a carrier. <code>Some(0.0)</code> is legal and passes on the hull's own skin: a miner who knows the belt</td>
+<td>avoidance margin override in meters, applied to every GOTO/GotoPos leg this ship's autopilot flies (patrol, helm orders, player GOTO): the daylight this ship wants between its own hull and a sized body's or another hull's, instead of the default 200 m. A FACE distance - the engine adds this ship's live hull radius - so the same number is the same visible gap for a skiff and for a carrier. <code>0</code> is legal and passes on the hull's own skin: a miner who knows the belt</td>
 </tr>
 <tr>
 <td><code>arrival_standoff</code></td>
 <td><code>Option</code> number</td>
 <td><code>None</code></td>
-<td>the navigation margin in meters between this ship's own hull and a GOTO goal's surface, instead of the engine's default 500 m. <code>Some(0.0)</code> is legal and parks the hull's face on the mark. Pair a small margin with a small <code>waypoint_slack</code> so a nav ship visibly REACHES its marks (the patrol turns at <code>hull + margin + slack</code>)</td>
+<td>the navigation margin in meters between this ship's own hull and a GOTO goal's surface, instead of the engine's default 500 m. <code>0</code> is legal and parks the hull's face on the mark. Pair a small margin with a small <code>waypoint_slack</code> so a nav ship visibly REACHES its marks (the patrol turns at <code>hull + margin + slack</code>)</td>
 </tr>
 <tr>
 <td><code>leash</code></td>
@@ -1084,7 +1155,7 @@ naming the key, not a key quietly dropped.</p>
 <td><code>order_interruption</code></td>
 <td><code>Option</code> policy</td>
 <td><code>None</code></td>
-<td>when a scenario <a href="../actions/#helm-orders">helm order</a> may be broken off to fight: <code>Some(OnHostileContact)</code> while a hostile is acquired, <code>Some(OnDamage)</code> while it is being shot. Omitted = never - the order runs to its end</td>
+<td>when a scenario <a href="../actions/#helm-orders">helm order</a> may be broken off to fight: <code>on_hostile_contact</code> while a hostile is acquired, <code>on_damage</code> while it is being shot. Omitted = never - the order runs to its end</td>
 </tr>
 </tbody>
 </table>
@@ -1149,14 +1220,14 @@ still hurts it). Runtime flip:
 <td><code>source</code></td>
 <td>source</td>
 <td>required</td>
-<td><code>Prototype(id: &quot;&lt;id&gt;&quot;)</code> - a <a href="../base-content/#section-prototypes">catalog id</a>, the compact reusable form, with an optional <code>patch</code> over it - or <code>Inline((..))</code> with a full section config (<a href="../sections/">Ship sections for mods</a>)</td>
+<td><code>prototype(id = &quot;&lt;id&gt;&quot;)</code> - a <a href="../base-content/#section-prototypes">catalog id</a>, the compact reusable form, with an optional <code>patch</code> over it - or <code>inline(..)</code> with a full section config (<a href="../sections/">Ship sections for mods</a>)</td>
 </tr>
 </tbody>
 </table>
 </div>
 <p>A <code>Prototype</code> reference may carry a <code>patch</code>: a typed, curated delta over the
 section it resolves to. An omitted field INHERITS the prototype's value,
-<code>Some(value)</code> replaces it, and for a nullable field <code>Some(None)</code> clears it. An
+<code>value</code> replaces it, and for a nullable field <code>none</code> clears it. An
 <code>Inline</code> source takes no patch - it is the config, so anything a patch would
 say it simply says.</p>
 <div class="table-scroll">
@@ -1171,16 +1242,16 @@ say it simply says.</p>
 </thead>
 <tbody>
 <tr>
-<td><code>health</code></td>
+<td><code>integrity</code></td>
 <td><code>Option</code> number</td>
 <td>inherit</td>
-<td>the section's starting health (current and max)</td>
+<td>the section's starting integrity (current and max)</td>
 </tr>
 <tr>
 <td><code>kind</code></td>
 <td><code>Option</code> kind patch</td>
 <td>inherit</td>
-<td>the kind-specific delta, tagged with the section's own kind: <code>Turret((..))</code>, <code>Torpedo((..))</code>, <code>Railgun((..))</code>, <code>Thruster((..))</code>, <code>Controller((..))</code>, <code>Hull(())</code>. A kind that argues with the prototype is a lint error</td>
+<td>the kind-specific delta, tagged with the section's own kind: <code>turret(..)</code>, <code>torpedo(..)</code>, <code>railgun(..)</code>, <code>thruster(..)</code>, <code>controller(..)</code>, <code>hull()</code>. A kind that argues with the prototype is a lint error</td>
 </tr>
 </tbody>
 </table>
@@ -1217,7 +1288,7 @@ say it simply says.</p>
 </tr>
 <tr>
 <td><code>Hull</code></td>
-<td>nothing of its own - a hull's health is the common <code>health</code> above</td>
+<td>nothing of its own - a hull's integrity is the common <code>integrity</code> above</td>
 </tr>
 </tbody>
 </table>
@@ -1232,19 +1303,23 @@ patch, so the part's own value reaches the ship again - and a later change to
 the part reaches every ship that did not tune the field. A gun with more than
 one barrel shows a group of rows per muzzle id, which is what <code>muzzles</code> is
 keyed by. An edit no patch can say falls back to an <code>Inline</code> copy.</p>
-<pre><code class="hljs language-ron"><span class="ron-comment">// A catalog mount that carries one dry magazine on this build.</span>
-<span class="ron-punct">(</span><span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;turret_port&quot;</span><span class="ron-punct">,</span> <span class="ron-key">position</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">1.2</span><span class="ron-punct">,</span> <span class="ron-literal">0.7</span><span class="ron-punct">,</span> <span class="ron-literal">0.5</span><span class="ron-punct">),</span> <span class="ron-key">rotation</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">1.0</span><span class="ron-punct">),</span>
- <span class="ron-key">source</span><span class="ron-punct">:</span> <span class="ron-type">Prototype</span><span class="ron-punct">(</span>
-     <span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;pdc_kinetic_turret_section&quot;</span><span class="ron-punct">,</span>
-     <span class="ron-key">patch</span><span class="ron-punct">:</span> <span class="ron-punct">(</span>
-         <span class="ron-key">health</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-literal">90.0</span><span class="ron-punct">),</span>
-         <span class="ron-key">kind</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-type">Turret</span><span class="ron-punct">((</span>
-             <span class="ron-key">ammunition</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-type">Limited</span><span class="ron-punct">(</span><span class="ron-literal">200</span><span class="ron-punct">)),</span>
-             <span class="ron-key">reload</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-type">Disabled</span><span class="ron-punct">),</span>
-             <span class="ron-key">muzzles</span><span class="ron-punct">:</span> <span class="ron-punct">{</span> <span class="ron-string">&quot;main&quot;</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-key">fire_rate</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-literal">80.0</span><span class="ron-punct">))</span> <span class="ron-punct">},</span>
-         <span class="ron-punct">))),</span>
-     <span class="ron-punct">),</span>
- <span class="ron-punct">)),</span>
+<pre><code class="hljs">// A catalog mount that carries one dry magazine on this build.
+{
+  id = &quot;turret_port&quot;,
+  position = (1.2, 0.7, 0.5),
+  rotation = (0, 0, 0, 1),
+  source = prototype(
+    id = &quot;base/pdc_kinetic_turret_section&quot;,
+    patch = {
+      integrity = 90,
+      kind = turret(
+        ammunition = limited(200),
+        reload = disabled,
+        muzzles = { main = { fire_rate = 80 } },
+      ),
+    },
+  ),
+},
 </code></pre>
 <p>Ship structure is linted from authoritative link-point mates. A multi-section
 ship must form one graph. Collider AABB overlap is an Error unless the two
@@ -1272,7 +1347,25 @@ it lives, point defense.</p>
 <td><code>design</code></td>
 <td>source</td>
 <td>required</td>
-<td><code>Prototype(&quot;&lt;id&gt;&quot;)</code> names a <a href="../stations/">station design</a> by id; an id no loaded content declares fails at lint and at load. <code>Inline((..))</code> carries the station's <code>design</code> fields whole, linted as a <code>Station</code> item</td>
+<td><code>prototype(&quot;&lt;id&gt;&quot;)</code> names a <a href="../stations/">station design</a> by id; an id no loaded content declares fails at lint and at load. <code>inline(..)</code> carries the station's <code>design</code> fields whole, linted as a <code>Station</code> item</td>
+</tr>
+<tr>
+<td><code>advancement</code></td>
+<td>number</td>
+<td>required</td>
+<td>the station's advancement, in [0, 1]. Its tier and credit refill read it: <code>T1</code> below 0.25, <code>T2</code> from 0.25, <code>T3</code> from 0.5 (see <a href="../stations/#craft">Craft</a>). A generated station takes its civilization's advancement</td>
+</tr>
+<tr>
+<td><code>inventory</code></td>
+<td>stock</td>
+<td>required</td>
+<td>what the hull's own cargo opens with, in the <a href="#inventory">stock format</a>. It must fit the hull's cargo (100 kg per hull section) and list only priced items</td>
+</tr>
+<tr>
+<td><code>credits</code></td>
+<td>whole number</td>
+<td>required</td>
+<td>the credits the station trades with at spawn</td>
 </tr>
 <tr>
 <td><code>allegiance</code></td>
@@ -1284,7 +1377,7 @@ it lives, point defense.</p>
 <td><code>derelict</code></td>
 <td>bool</td>
 <td>required</td>
-<td><code>true</code> spawns a dead station: its systems inactive, its hold open to Take</td>
+<td><code>true</code> spawns a dead station: its systems inactive, its cargo open to Take</td>
 </tr>
 <tr>
 <td><code>initial_velocity</code></td>
@@ -1295,19 +1388,26 @@ it lives, point defense.</p>
 </tbody>
 </table>
 </div>
-<p>The hold opens with the design's <code>stock</code> and the design's <code>credits</code>; the
-storage opens empty. A station takes no <code>controller</code>, <code>capabilities</code>,
-<code>inventory</code>, <code>lootable</code> or <code>credits</code> of its own: those are the design's, or
-fixed by what a station is.</p>
-<pre><code class="hljs language-ron"><span class="ron-type">SpawnScenarioObject</span><span class="ron-punct">((</span>
-    <span class="ron-key">base</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;waystation&quot;</span><span class="ron-punct">,</span> <span class="ron-key">name</span><span class="ron-punct">:</span> <span class="ron-string">&quot;WAYSTATION&quot;</span><span class="ron-punct">,</span> <span class="ron-key">position</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">-1500.0</span><span class="ron-punct">),</span> <span class="ron-key">rotation</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">1.0</span><span class="ron-punct">)),</span>
-    <span class="ron-key">kind</span><span class="ron-punct">:</span> <span class="ron-type">Station</span><span class="ron-punct">((</span>
-        <span class="ron-key">design</span><span class="ron-punct">:</span> <span class="ron-type">Prototype</span><span class="ron-punct">(</span><span class="ron-string">&quot;block_waystation&quot;</span><span class="ron-punct">),</span>
-        <span class="ron-key">allegiance</span><span class="ron-punct">:</span> <span class="ron-type">Neutral</span><span class="ron-punct">,</span>
-        <span class="ron-key">derelict</span><span class="ron-punct">:</span> <span class="ron-literal">false</span><span class="ron-punct">,</span>
-        <span class="ron-key">initial_velocity</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">),</span>
-    <span class="ron-punct">)),</span>
-<span class="ron-punct">)),</span>
+<p>The cargo opens with the spawn's <code>inventory</code> and <code>credits</code>; the storage opens
+empty. A station takes no <code>controller</code>, <code>capabilities</code> or <code>lootable</code>: those
+are fixed by what a station is.</p>
+<pre><code class="hljs">spawn_scenario_object(
+  base = {
+    id = &quot;waystation&quot;,
+    name = &quot;WAYSTATION&quot;,
+    position = (0, 0, -1500),
+    rotation = (0, 0, 0, 1),
+  },
+  kind = station(
+    design = prototype(&quot;base/block_waystation&quot;),
+    advancement = 0.25,
+    inventory = { &quot;base/HullPlate&quot; = 8, &quot;base/Rations&quot; = 20 },
+    credits = 5000,
+    allegiance = neutral,
+    derelict = false,
+    initial_velocity = (0, 0, 0),
+  ),
+)
 </code></pre>
 <h2 id="beacon" tabindex="-1">Beacon</h2>
 <p>A static, lockable, blinking nav marker with an automatic HUD chip (label,
@@ -1339,7 +1439,7 @@ live distance, edge-clamped direction cue).</p>
 <td><code>color</code></td>
 <td>color</td>
 <td>required</td>
-<td>orb + emissive tint, tagged: <code>Srgba((red: 0.3, green: 0.9, blue: 1.0, alpha: 1.0))</code></td>
+<td>orb + emissive tint, tagged: <code>srgba(red = 0.3, green = 0.9, blue = 1, alpha = 1)</code></td>
 </tr>
 <tr>
 <td><code>area_radius</code></td>
@@ -1356,15 +1456,15 @@ live distance, edge-clamped direction cue).</p>
 </tbody>
 </table>
 </div>
-<pre><code class="hljs language-ron"><span class="ron-type">SpawnScenarioObject</span><span class="ron-punct">((</span>
-    <span class="ron-key">base</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;beacon_1&quot;</span><span class="ron-punct">,</span> <span class="ron-key">name</span><span class="ron-punct">:</span> <span class="ron-string">&quot;BEACON 1&quot;</span><span class="ron-punct">,</span> <span class="ron-key">position</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">-3500.0</span><span class="ron-punct">),</span> <span class="ron-key">rotation</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">1.0</span><span class="ron-punct">)),</span>
-    <span class="ron-key">kind</span><span class="ron-punct">:</span> <span class="ron-type">Beacon</span><span class="ron-punct">((</span>
-        <span class="ron-key">label</span><span class="ron-punct">:</span> <span class="ron-string">&quot;BEACON 1&quot;</span><span class="ron-punct">,</span>
-        <span class="ron-key">radius</span><span class="ron-punct">:</span> <span class="ron-literal">20.0</span><span class="ron-punct">,</span>
-        <span class="ron-key">color</span><span class="ron-punct">:</span> <span class="ron-type">Srgba</span><span class="ron-punct">((</span><span class="ron-key">red</span><span class="ron-punct">:</span> <span class="ron-literal">0.3</span><span class="ron-punct">,</span> <span class="ron-key">green</span><span class="ron-punct">:</span> <span class="ron-literal">0.9</span><span class="ron-punct">,</span> <span class="ron-key">blue</span><span class="ron-punct">:</span> <span class="ron-literal">1.0</span><span class="ron-punct">,</span> <span class="ron-key">alpha</span><span class="ron-punct">:</span> <span class="ron-literal">1.0</span><span class="ron-punct">)),</span>
-        <span class="ron-key">area_radius</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-literal">700.0</span><span class="ron-punct">),</span>
-    <span class="ron-punct">)),</span>
-<span class="ron-punct">)),</span>
+<pre><code class="hljs">spawn_scenario_object(
+  base = { id = &quot;beacon_1&quot;, name = &quot;BEACON 1&quot;, position = (0, 0, -3500), rotation = (0, 0, 0, 1) },
+  kind = beacon(
+    label = &quot;BEACON 1&quot;,
+    radius = 20,
+    color = srgba(red = 0.3, green = 0.9, blue = 1, alpha = 1),
+    area_radius = 700,
+  ),
+)
 </code></pre>
 <h2 id="light" tabindex="-1">Light</h2>
 <p>The scene's own lighting - and it is load-bearing: the engine spawns NO
@@ -1394,7 +1494,7 @@ workhorse.</p>
 <td><code>color</code></td>
 <td>color</td>
 <td>required</td>
-<td>tagged <code>Srgba((..))</code></td>
+<td>tagged <code>srgba(..)</code></td>
 </tr>
 <tr>
 <td><code>shadows</code></td>
@@ -1446,7 +1546,7 @@ glow.</p>
 <td><code>color</code></td>
 <td>color</td>
 <td>required</td>
-<td>tagged <code>Srgba((..))</code></td>
+<td>tagged <code>srgba(..)</code></td>
 </tr>
 <tr>
 <td><code>shadows</code></td>
@@ -1457,20 +1557,22 @@ glow.</p>
 </tbody>
 </table>
 </div>
-<pre><code class="hljs language-ron"><span class="ron-type">SpawnScenarioObject</span><span class="ron-punct">((</span>
-    <span class="ron-key">base</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;key&quot;</span><span class="ron-punct">,</span> <span class="ron-key">name</span><span class="ron-punct">:</span> <span class="ron-string">&quot;Key Light&quot;</span><span class="ron-punct">,</span> <span class="ron-key">position</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">-600.0</span><span class="ron-punct">,</span> <span class="ron-literal">500.0</span><span class="ron-punct">,</span> <span class="ron-literal">600.0</span><span class="ron-punct">),</span> <span class="ron-key">rotation</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">1.0</span><span class="ron-punct">)),</span>
-    <span class="ron-key">kind</span><span class="ron-punct">:</span> <span class="ron-type">Light</span><span class="ron-punct">(</span><span class="ron-type">Directional</span><span class="ron-punct">(</span>
-        <span class="ron-key">illuminance</span><span class="ron-punct">:</span> <span class="ron-literal">11000.0</span><span class="ron-punct">,</span>
-        <span class="ron-key">color</span><span class="ron-punct">:</span> <span class="ron-type">Srgba</span><span class="ron-punct">((</span><span class="ron-key">red</span><span class="ron-punct">:</span> <span class="ron-literal">1.0</span><span class="ron-punct">,</span> <span class="ron-key">green</span><span class="ron-punct">:</span> <span class="ron-literal">0.96</span><span class="ron-punct">,</span> <span class="ron-key">blue</span><span class="ron-punct">:</span> <span class="ron-literal">0.9</span><span class="ron-punct">,</span> <span class="ron-key">alpha</span><span class="ron-punct">:</span> <span class="ron-literal">1.0</span><span class="ron-punct">)),</span>
-        <span class="ron-key">shadows</span><span class="ron-punct">:</span> <span class="ron-literal">true</span><span class="ron-punct">,</span>
-        <span class="ron-key">aim</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">((</span><span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span> <span class="ron-literal">0.0</span><span class="ron-punct">)),</span>
-    <span class="ron-punct">)),</span>
-<span class="ron-punct">)),</span>
+<pre><code class="hljs">spawn_scenario_object(
+  base = { id = &quot;key&quot;, name = &quot;Key Light&quot;, position = (-600, 500, 600), rotation = (0, 0, 0, 1) },
+  kind = light(
+    directional(
+      illuminance = 11000,
+      color = srgba(red = 1, green = 0.96, blue = 0.9, alpha = 1),
+      shadows = true,
+      aim = (0, 0, 0),
+    ),
+  ),
+)
 </code></pre>
 <p>The shipped scenes all use the same three-point rig - an 11000 lux warm key
 (the only shadow caster), a 16000 lux cold rim from behind, and a 2600 lux cool
 fill from the shadow side. Copy the full light blocks from
-<code>assets/mods/example/example.content.ron</code>.</p>
+<code>assets/mods/example/example.nova</code>.</p>
 <h2 id="radar-line-of-sight" tabindex="-1">Radar line of sight</h2>
 <p>Asteroids and planets are the two object kinds that block radar. While one sits
 on the line between a sensor and a body, that body is not there: it cannot be
@@ -1511,5 +1613,6 @@ by hand, stop and reference <a href="../base-content/">prototypes</a> instead.</
 </ul>
 <div id="wiki-seealso"></div></article></div></main><footer class="site-footer">
     <span>Nova Protocol - a 3D space shooter built with Bevy.</span>
+    <a href="/nova-protocol/support/">Support</a>
 </footer>
 </body></html>

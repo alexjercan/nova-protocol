@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Mod files - Nova Protocol Creator Docs</title><meta name="description" content="The mod folder and bundle manifest, content and resource lists, asset schemes, overlay rules, and the content items: campaigns, scenarios, sections, ships, styles, lessons, UI themes, and items."/><link rel="icon" href="/nova-protocol/favicon.svg"/><script defer="defer" src="/nova-protocol/docs.js"></script></head><body><header class="site-header">
+<!doctype html><html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Mod files - Nova Protocol Creator Docs</title><meta name="description" content="The mod folder and bundle manifest, content and resource lists, asset schemes, overlay rules, and the content items: campaigns, scenarios, sections, ships, styles, palettes, lessons, UI themes, items, recipes, consumables, research packs and nodes, and encounters."/><link rel="icon" href="/nova-protocol/favicon.svg"/><script defer="defer" src="/nova-protocol/docs.js"></script></head><body><header class="site-header">
     <a href="/nova-protocol/" class="site-header__brand">Nova<b>Protocol</b></a>
     <nav class="site-nav" aria-label="Primary">
         <a href="/nova-protocol/">Home</a>
@@ -8,15 +8,17 @@
         <a href="/nova-protocol/play/" class="is-cta">Play</a>
     </nav>
 </header>
-<main><div class="wiki"><aside class="wiki__nav" id="wiki-nav" aria-label="Create navigation"></aside><article class="wiki__body prose" data-doc-section="create"><p class="wiki__crumb"><a href="/nova-protocol/create/">Create</a> / <a href="/nova-protocol/create/reference/">Modding reference</a> / Mod files</p><h1>Mod files</h1><div class="wiki__tags" id="wiki-tags"></div><nav class="wiki-toc" aria-label="Contents"><p class="wiki-toc__title">Contents</p><ol><li><a href="#folder-structure">Folder structure</a><ol></ol></li><li><a href="#the-bundle-manifest">The bundle manifest</a><ol></ol></li><li><a href="#the-installed-catalog">The installed catalog</a><ol></ol></li><li><a href="#balance-acknowledgments">Balance acknowledgments</a><ol></ol></li><li><a href="#content-files">Content files</a><ol></ol></li><li><a href="#the-content-chapters">The content chapters</a><ol></ol></li><li><a href="#paths-and-dependencies">Paths and dependencies</a><ol></ol></li><li><a href="#overlay-behavior">Overlay behavior</a><ol></ol></li></ol></nav><p>A Nova Protocol mod is a folder that contains one bundle manifest, one or more
+<main><div class="wiki"><aside class="wiki__nav" id="wiki-nav" aria-label="Create navigation"></aside><article class="wiki__body prose" data-doc-section="create"><p class="wiki__crumb"><a href="/nova-protocol/create/">Create</a> / <a href="/nova-protocol/create/reference/">Modding reference</a> / Mod files</p><h1>Mod files</h1><div class="wiki__tags" id="wiki-tags"></div><nav class="wiki-toc" aria-label="Contents"><p class="wiki-toc__title">Contents</p><ol><li><a href="#folder-structure">Folder structure</a><ol></ol></li><li><a href="#the-bundle-manifest">The bundle manifest</a><ol></ol></li><li><a href="#the-installed-catalog">The installed catalog</a><ol></ol></li><li><a href="#balance-acknowledgments">Balance acknowledgments</a><ol></ol></li><li><a href="#content-files">Content files</a><ol><li><a href="#hull-repairs">Hull repairs</a></li><li><a href="#refurbishment-parts">Refurbishment parts</a></li><li><a href="#recipes">Recipes</a></li><li><a href="#research-nodes">Research nodes</a></li><li><a href="#consumables">Consumables</a></li><li><a href="#encounters">Encounters</a></li><li><a href="#music-tracks">Music tracks</a></li></ol></li><li><a href="#migrate-an-old-mod">Migrate an old mod</a><ol></ol></li><li><a href="#the-content-chapters">The content chapters</a><ol></ol></li><li><a href="#paths-and-dependencies">Paths and dependencies</a><ol></ol></li><li><a href="#overlay-behavior">Overlay behavior</a><ol></ol></li><li><a href="#saved-worlds">Saved worlds</a><ol></ol></li></ol></nav><p>A Nova Protocol mod is a folder that contains one bundle manifest, one or more
 content files, and any art or audio that the mod owns. Content files can define
-twelve kinds of reusable item: campaigns, scenarios, ship sections, whole
-ships, stations, ship skin styles, training lessons, UI themes, items, start
-roles, price tables, and trade profiles.</p>
+nineteen kinds of reusable item: campaigns, scenarios, ship sections, whole
+ships, stations, ship skin styles, faction palettes, training lessons, UI
+themes, items, start roles, cargo tables, recipes,
+consumables, research nodes, encounters, and music tracks.</p>
 <p>The editor writes this same layout. Open <strong>Sandbox</strong> on the main menu to
 make a mod without hand-editing a file. Its Assets tab shows the items as file
-tiles with a count per kind, and opens each kind but lessons, which stay as
-written; ships and stations are edited in their scenario. <strong>Mod Settings</strong> edits the manifest and the
+tiles with a count per kind, and opens each kind but lessons and research
+nodes, which it lists and keeps as written; ships and stations are edited in
+their scenario. <strong>Mod Settings</strong> edits the manifest and the
 dependencies. To release
 the result, see <a href="../publish-a-mod/">Publish a mod</a>.</p>
 <p>Use this page to choose the right file. Then open the detailed reference for the
@@ -25,9 +27,8 @@ item you want to author.</p>
 <p>A small mod can use this layout:</p>
 <pre><code class="hljs language-text">my-mod/
 |- my-mod.bundle.ron
-|- campaign.content.ron
-|- scenarios.content.ron
-|- sections.content.ron
+|- my-mod.nova
+|- presentations.content.ron
 |- icon.png
 |- screenshots/
 |  `- mission.png
@@ -35,17 +36,16 @@ item you want to author.</p>
    `- skybox.png
 </code></pre>
 <p>Only the bundle manifest has a fixed role. The content filenames and folder
-layout are your choice, but every content file must end in <code>.content.ron</code> and be
-listed by the manifest.</p>
+layout are your choice, but every content file must end in <code>.nova</code> or
+<code>.content.ron</code> and be listed by the manifest.</p>
 <p>The manifest filename must use the mod id as its stem:
 <code>my-mod.bundle.ron</code>. Do not name it only <code>bundle.ron</code>.</p>
 <h2 id="the-bundle-manifest" tabindex="-1">The bundle manifest</h2>
 <p>The bundle tells the loader which files belong to the mod:</p>
 <pre><code class="hljs language-ron"><span class="ron-punct">(</span>
     <span class="ron-key">content</span><span class="ron-punct">:</span> <span class="ron-punct">[</span>
-        <span class="ron-string">&quot;campaign.content.ron&quot;</span><span class="ron-punct">,</span>
-        <span class="ron-string">&quot;scenarios.content.ron&quot;</span><span class="ron-punct">,</span>
-        <span class="ron-string">&quot;sections.content.ron&quot;</span><span class="ron-punct">,</span>
+        <span class="ron-string">&quot;my-mod.nova&quot;</span><span class="ron-punct">,</span>
+        <span class="ron-string">&quot;presentations.content.ron&quot;</span><span class="ron-punct">,</span>
     <span class="ron-punct">],</span>
     <span class="ron-key">resources</span><span class="ron-punct">:</span> <span class="ron-punct">[</span>
         <span class="ron-string">&quot;icon.png&quot;</span><span class="ron-punct">,</span>
@@ -133,6 +133,18 @@ listed by the manifest.</p>
 <td><code>Option</code> scenario id</td>
 <td><code>None</code></td>
 <td>Base-game-only setting. The game warns and ignores it in ordinary mods.</td>
+</tr>
+<tr>
+<td><code>training_scenario</code></td>
+<td><code>Option</code> scenario id</td>
+<td><code>None</code></td>
+<td>Base-game-only setting: the scenario Basic Training starts. The game warns and ignores it in ordinary mods.</td>
+</tr>
+<tr>
+<td><code>rock_designs</code></td>
+<td><code>Option</code> of <code>(default, natural)</code></td>
+<td><code>None</code></td>
+<td>Base-only selection by asteroid design ID. <code>default</code> is the editor's stock asteroid; <code>natural</code> is the ordered pool for the generator and editor range belts. See <a href="../base-content/">Base content</a>.</td>
 </tr>
 </tbody>
 </table>
@@ -253,65 +265,111 @@ warning.</p>
 <p>An ack that matches no live finding is STALE and fails the lint: once the
 content is rebalanced, prune the entry.</p>
 <h2 id="content-files" tabindex="-1">Content files</h2>
-<p>Every <code>*.content.ron</code> file is a RON list. One file may contain any mix of the
-twelve item kinds:</p>
+<p>A mod declares its gameplay in <code>*.nova</code> files and its assets in
+<code>*.content.ron</code> files, and lists both in the manifest's <code>content</code>. Gameplay is
+every item, recipe, research node, hull repair, item use, faction profile,
+job, start role, encounter, scenario, section, ship and station. Lint and load
+refuse gameplay in a RON file; <code>content migrate --target &lt;mod&gt;</code> moves an old
+mod once (see <a href="#migrate-an-old-mod">Migrate an old mod</a>).</p>
+<p>A <code>.nova</code> file is a list of declarations. Each id is
+<code>&lt;namespace&gt;/&lt;name&gt;</code>, and your mod owns the namespace of its id:</p>
+<pre><code class="hljs">section my_mod/hull {
+  name = &quot;My Hull&quot;
+  description = &quot;A custom armor block.&quot;
+  integrity = 150
+  density = 1
+  collider = cuboid(1, 1, 1)
+  link_points = all_six_faces()
+  kind = hull()
+}
+
+item my_mod/survey_core {
+  name = &quot;Survey core&quot;
+  description = &quot;A sealed sensor core.&quot;
+  category = parts
+  mass_g = 5000
+  target_price_cr = 60
+}
+
+recipe my_mod/survey_core {
+  inputs {
+    base/Frame = 1
+  }
+  outputs {
+    item my_mod/survey_core = 1
+  }
+  duration = 12s
+}
+
+recipe my_mod/assemble_hull {
+  inputs {
+    base/Frame = 1
+    base/Panel = 1
+  }
+  outputs {
+    section my_mod/hull = 1
+  }
+}
+
+station my_mod/outpost {
+  name = &quot;My Outpost&quot;
+  sections = [
+    { id = &quot;bridge&quot;, section = base/basic_controller_section, pos = (0, 0, 0) },
+    { id = &quot;collar&quot;, section = base/docking_port_section, pos = (-1, 0, 0), rot = (0, 90, 0) },
+  ]
+}
+
+start_role my_mod/courier {
+  name = &quot;Courier&quot;
+  icon = container
+  difficulty = 1
+  description = &quot;A light freighter with no weapons.&quot;
+  lore = &quot;Couriers carry what stations cannot make.&quot;
+  ship = base/light_freighter
+  style = base/civilian
+  cargo {
+    credits = 2000
+    items = [{ item = base/Rations, qty = 50 }]
+  }
+  goal {
+    title = &quot;Courier runs&quot;
+    steps = [freight = 3 x base/freight_delivery]
+  }
+}
+
+encounter my_mod/survey_call {
+  weight = 1
+  player_filter = any
+  kind = hail(supply, &quot;Survey boat calling any ship. Our stores are empty. Can you spare some?&quot;)
+}
+
+scenario my_mod/first_mission {
+  name = &quot;First Mission&quot;
+  description = &quot;Clear the shipping lane.&quot;
+  role = chapter
+  cubemap = &quot;self://textures/skybox.png&quot;
+  world = void(interface = [map, hull, inventory])
+}
+</code></pre>
+<p>A <code>*.content.ron</code> file is a RON list of asset items. The kinds are
+<code>SectionPresentation</code>, <code>ShipPresentation</code>, <code>AsteroidPresentation</code>, <code>Campaign</code>,
+<code>Style</code>, <code>Lesson</code>, <code>UiTheme</code> and <code>MusicTrack</code>. Any other tag fails lint and
+load with <code>`&lt;Kind&gt;` is not a RON asset kind</code> and the <code>content migrate</code>
+command to run. A <code>.nova</code>
+section needs a <code>SectionPresentation</code> of its id for its mesh and sounds, and
+a <code>.nova</code> ship or station needs a <code>ShipPresentation</code> (see
+<a href="../sections/">Sections</a> and <a href="../ships/">Ships</a>):</p>
 <pre><code class="hljs language-ron"><span class="ron-punct">[</span>
-    <span class="ron-type">Campaign</span><span class="ron-punct">((</span>
-        <span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;my_campaign&quot;</span><span class="ron-punct">,</span>
-        <span class="ron-key">name</span><span class="ron-punct">:</span> <span class="ron-string">&quot;My Campaign&quot;</span><span class="ron-punct">,</span>
-        <span class="ron-key">scenarios</span><span class="ron-punct">:</span> <span class="ron-punct">[</span><span class="ron-string">&quot;my_first_mission&quot;</span><span class="ron-punct">],</span>
-    <span class="ron-punct">)),</span>
-    <span class="ron-type">Scenario</span><span class="ron-punct">((</span>
-        <span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;my_first_mission&quot;</span><span class="ron-punct">,</span>
-        <span class="ron-key">name</span><span class="ron-punct">:</span> <span class="ron-string">&quot;First Mission&quot;</span><span class="ron-punct">,</span>
-        <span class="ron-key">description</span><span class="ron-punct">:</span> <span class="ron-string">&quot;Clear the shipping lane.&quot;</span><span class="ron-punct">,</span>
-        <span class="ron-key">cubemap</span><span class="ron-punct">:</span> <span class="ron-string">&quot;self://textures/skybox.png&quot;</span><span class="ron-punct">,</span>
-        <span class="ron-key">events</span><span class="ron-punct">:</span> <span class="ron-punct">[],</span>
-    <span class="ron-punct">)),</span>
-    <span class="ron-type">Section</span><span class="ron-punct">((</span>
-        <span class="ron-key">base</span><span class="ron-punct">:</span> <span class="ron-punct">(</span>
-            <span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;my_mod_hull&quot;</span><span class="ron-punct">,</span>
-            <span class="ron-key">name</span><span class="ron-punct">:</span> <span class="ron-string">&quot;My Hull&quot;</span><span class="ron-punct">,</span>
-            <span class="ron-key">description</span><span class="ron-punct">:</span> <span class="ron-string">&quot;A custom armor block.&quot;</span><span class="ron-punct">,</span>
-            <span class="ron-key">health</span><span class="ron-punct">:</span> <span class="ron-literal">150.0</span><span class="ron-punct">,</span>
-            <span class="ron-key">build</span><span class="ron-punct">:</span> <span class="ron-punct">(</span>
-                <span class="ron-key">credits</span><span class="ron-punct">:</span> <span class="ron-literal">80</span><span class="ron-punct">,</span>
-                <span class="ron-key">parts</span><span class="ron-punct">:</span> <span class="ron-punct">{</span><span class="ron-string">&quot;SectionPanel&quot;</span><span class="ron-punct">:</span> <span class="ron-literal">2</span><span class="ron-punct">},</span>
-                <span class="ron-key">strip_yield</span><span class="ron-punct">:</span> <span class="ron-literal">0.5</span><span class="ron-punct">,</span>
-            <span class="ron-punct">),</span>
-        <span class="ron-punct">),</span>
+    <span class="ron-type">SectionPresentation</span><span class="ron-punct">((</span>
+        <span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;my_mod/hull&quot;</span><span class="ron-punct">,</span>
         <span class="ron-key">kind</span><span class="ron-punct">:</span> <span class="ron-type">Hull</span><span class="ron-punct">((</span>
             <span class="ron-key">render_mesh</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-string">&quot;dep://base/gltf/hull-01.glb#Scene0&quot;</span><span class="ron-punct">),</span>
         <span class="ron-punct">)),</span>
     <span class="ron-punct">)),</span>
-    <span class="ron-type">Ship</span><span class="ron-punct">((</span>
-        <span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;my_corvette&quot;</span><span class="ron-punct">,</span>
-        <span class="ron-key">name</span><span class="ron-punct">:</span> <span class="ron-string">&quot;My Corvette&quot;</span><span class="ron-punct">,</span>
-        <span class="ron-key">design</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-key">sections</span><span class="ron-punct">:</span> <span class="ron-punct">[]),</span>
-    <span class="ron-punct">)),</span>
-    <span class="ron-type">Station</span><span class="ron-punct">((</span>
-        <span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;my_outpost&quot;</span><span class="ron-punct">,</span>
-        <span class="ron-key">name</span><span class="ron-punct">:</span> <span class="ron-string">&quot;My Outpost&quot;</span><span class="ron-punct">,</span>
-        <span class="ron-key">about</span><span class="ron-punct">:</span> <span class="ron-string">&quot;A collar, a bridge and a plate.&quot;</span><span class="ron-punct">,</span>
-        <span class="ron-key">hull</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-key">sections</span><span class="ron-punct">:</span> <span class="ron-punct">[],</span> <span class="ron-key">integrity</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-key">collapse_threshold</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">(</span><span class="ron-literal">0.5</span><span class="ron-punct">))),</span>
-        <span class="ron-key">services</span><span class="ron-punct">:</span> <span class="ron-punct">[</span><span class="ron-type">Trade</span><span class="ron-punct">],</span>
-        <span class="ron-key">storage_cap_g</span><span class="ron-punct">:</span> <span class="ron-literal">0</span><span class="ron-punct">,</span>
-        <span class="ron-key">stock</span><span class="ron-punct">:</span> <span class="ron-punct">{},</span>
-        <span class="ron-key">credits</span><span class="ron-punct">:</span> <span class="ron-literal">500</span><span class="ron-punct">,</span>
-    <span class="ron-punct">)),</span>
-    <span class="ron-type">StartRole</span><span class="ron-punct">((</span>
-        <span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;my_courier&quot;</span><span class="ron-punct">,</span>
-        <span class="ron-key">name</span><span class="ron-punct">:</span> <span class="ron-string">&quot;Courier&quot;</span><span class="ron-punct">,</span>
-        <span class="ron-key">icon</span><span class="ron-punct">:</span> <span class="ron-type">Container</span><span class="ron-punct">,</span>
-        <span class="ron-key">about</span><span class="ron-punct">:</span> <span class="ron-string">&quot;A light freighter with no weapons.&quot;</span><span class="ron-punct">,</span>
-        <span class="ron-key">hull</span><span class="ron-punct">:</span> <span class="ron-string">&quot;light_freighter&quot;</span><span class="ron-punct">,</span>
-        <span class="ron-key">kit</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-key">credits</span><span class="ron-punct">:</span> <span class="ron-literal">2000</span><span class="ron-punct">,</span> <span class="ron-key">stock</span><span class="ron-punct">:</span> <span class="ron-punct">{</span><span class="ron-string">&quot;Rations&quot;</span><span class="ron-punct">:</span> <span class="ron-literal">50</span><span class="ron-punct">}),</span>
-        <span class="ron-key">jobs</span><span class="ron-punct">:</span> <span class="ron-type">Trade</span><span class="ron-punct">,</span>
-        <span class="ron-key">goal</span><span class="ron-punct">:</span> <span class="ron-punct">(</span>
-            <span class="ron-key">title</span><span class="ron-punct">:</span> <span class="ron-string">&quot;A courier network&quot;</span><span class="ron-punct">,</span>
-            <span class="ron-key">kind</span><span class="ron-punct">:</span> <span class="ron-type">StationNetwork</span><span class="ron-punct">(</span><span class="ron-key">stations</span><span class="ron-punct">:</span> <span class="ron-literal">4</span><span class="ron-punct">),</span>
-        <span class="ron-punct">),</span>
-        <span class="ron-key">lore</span><span class="ron-punct">:</span> <span class="ron-string">&quot;Couriers carry what stations cannot make.&quot;</span><span class="ron-punct">,</span>
+    <span class="ron-type">Campaign</span><span class="ron-punct">((</span>
+        <span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;my_campaign&quot;</span><span class="ron-punct">,</span>
+        <span class="ron-key">name</span><span class="ron-punct">:</span> <span class="ron-string">&quot;My Campaign&quot;</span><span class="ron-punct">,</span>
+        <span class="ron-key">scenarios</span><span class="ron-punct">:</span> <span class="ron-punct">[</span><span class="ron-string">&quot;my_mod/first_mission&quot;</span><span class="ron-punct">],</span>
     <span class="ron-punct">)),</span>
     <span class="ron-type">Style</span><span class="ron-punct">((</span>
         <span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;my_look&quot;</span><span class="ron-punct">,</span>
@@ -332,67 +390,396 @@ twelve item kinds:</p>
         <span class="ron-key">metrics</span><span class="ron-punct">:</span> <span class="ron-type">None</span><span class="ron-punct">,</span>
         <span class="ron-key">roles</span><span class="ron-punct">:</span> <span class="ron-punct">(),</span>
     <span class="ron-punct">)),</span>
-    <span class="ron-type">Item</span><span class="ron-punct">((</span>
-        <span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;my_mod/survey_core&quot;</span><span class="ron-punct">,</span>
-        <span class="ron-key">name</span><span class="ron-punct">:</span> <span class="ron-string">&quot;Survey core&quot;</span><span class="ron-punct">,</span>
-        <span class="ron-key">about</span><span class="ron-punct">:</span> <span class="ron-string">&quot;A sealed sensor core.&quot;</span><span class="ron-punct">,</span>
-        <span class="ron-key">category</span><span class="ron-punct">:</span> <span class="ron-type">Parts</span><span class="ron-punct">,</span>
-        <span class="ron-key">mass_g</span><span class="ron-punct">:</span> <span class="ron-literal">5000</span><span class="ron-punct">,</span>
-        <span class="ron-key">price_lot</span><span class="ron-punct">:</span> <span class="ron-literal">1</span><span class="ron-punct">,</span>
-        <span class="ron-key">ask_cr</span><span class="ron-punct">:</span> <span class="ron-literal">60</span><span class="ron-punct">,</span>
-        <span class="ron-key">bid_cr</span><span class="ron-punct">:</span> <span class="ron-literal">45</span><span class="ron-punct">,</span>
+    <span class="ron-type">MusicTrack</span><span class="ron-punct">((</span>
+        <span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;my_mod/drift&quot;</span><span class="ron-punct">,</span>
+        <span class="ron-key">sound</span><span class="ron-punct">:</span> <span class="ron-string">&quot;self://music/drift.ogg&quot;</span><span class="ron-punct">,</span>
+        <span class="ron-key">contexts</span><span class="ron-punct">:</span> <span class="ron-punct">[</span><span class="ron-type">Cruise</span><span class="ron-punct">],</span>
+        <span class="ron-key">title</span><span class="ron-punct">:</span> <span class="ron-string">&quot;Drift&quot;</span><span class="ron-punct">,</span>
+        <span class="ron-key">artist</span><span class="ron-punct">:</span> <span class="ron-string">&quot;Jane Doe&quot;</span><span class="ron-punct">,</span>
+        <span class="ron-key">licence</span><span class="ron-punct">:</span> <span class="ron-type">Own</span><span class="ron-punct">,</span>
+        <span class="ron-key">credit</span><span class="ron-punct">:</span> <span class="ron-string">&quot;Drift, made for my_mod by Jane Doe.&quot;</span><span class="ron-punct">,</span>
     <span class="ron-punct">)),</span>
 <span class="ron-punct">]</span>
 </code></pre>
-<p>An <code>Item</code> adds a new entry to the item catalog, or replaces one your mod
-depends on. Every field but <code>refine</code> is required: <code>id</code>, <code>name</code> and <code>about</code> are not blank;
-<code>category</code> is one of <code>Raw</code>, <code>Repair</code>, <code>Ammo</code>, <code>Food</code>, <code>Parts</code>, <code>Contraband</code>;
-the market of a living lawful station does not buy or sell a <code>Contraband</code>
-item, see <a href="../stations/">Stations</a>. <code>mass_g</code> is
-above 0; <code>price_lot</code> is above 0; <code>bid_cr</code> is at most <code>ask_cr</code>. <code>ask_cr</code> and
-<code>bid_cr</code> price one lot of <code>price_lot</code> items, not one item: a trade pays its
-share, rounded up for a Buy and down for a Sell, see
-<a href="../prices/#how-a-trader-prices">Reference price</a>. Any ship's stock, a cargo
-canister, or a trade may carry the id, mod items included. The base game
-must define eleven role ids that the game itself uses: <code>HullPlate</code> feeds a
-repair, the ammunition feeds a weapon's reload, the ores are mining yield,
-generated ship holds draw the two trade goods <code>Rations</code> and
-<code>SalvagedParts</code>, and a supply job that asks for <code>Medkit</code> reads as a
-rescue. A role id keeps its category: <code>HullPlate</code> and <code>Medkit</code> are <code>Repair</code>;
-<code>PdcRound</code>, <code>RailSlug</code> and <code>Torpedo</code> are <code>Ammo</code>; <code>StoneOre</code>, <code>IronOre</code>,
-<code>WaterIce</code> and <code>CarbonOre</code> are <code>Raw</code>; <code>Rations</code> is <code>Food</code>; <code>SalvagedParts</code>
-is <code>Parts</code>. Every item fits one cargo canister, so its <code>mass_g</code> is at most
-<code>1000000</code>. A mod that depends on the base game may replace a role id whole,
-with its own <code>name</code>, <code>about</code>, <code>mass_g</code>, <code>price_lot</code>, <code>ask_cr</code> and <code>bid_cr</code>,
-but not another <code>category</code>. A replacement that breaks either rule is an
-error. An id two unrelated packs both define is refused in both, whatever
-load order; a pack that depends on the id's owner may replace it whole. See
-<a href="../objects/#inventory">Scenario objects</a> for the item table and the stock
-format.</p>
-<p>An item that a station makes carries a refine recipe. Leave <code>refine</code> out for
-an item nothing refines.</p>
-<pre><code class="hljs language-ron"><span class="ron-key">refine</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">((</span>
-    <span class="ron-key">inputs</span><span class="ron-punct">:</span> <span class="ron-punct">[(</span><span class="ron-string">&quot;IronOre&quot;</span><span class="ron-punct">,</span> <span class="ron-literal">2</span><span class="ron-punct">),</span> <span class="ron-punct">(</span><span class="ron-string">&quot;CarbonOre&quot;</span><span class="ron-punct">,</span> <span class="ron-literal">1</span><span class="ron-punct">)],</span>
-    <span class="ron-key">fee_cr</span><span class="ron-punct">:</span> <span class="ron-literal">30</span><span class="ron-punct">,</span>
+<p>An <code>item</code> adds a new entry to the item catalog, or replaces one your mod
+depends on. <code>name</code>, <code>description</code>, <code>category</code> and <code>mass_g</code> are required, and
+<code>name</code> and <code>description</code> are not blank. <code>category</code> is one of <code>raw</code>,
+<code>material</code>, <code>repair</code>, <code>ammo</code>, <code>medical</code>, <code>food</code>, <code>parts</code>, <code>contraband</code> or
+<code>research</code>; a missing or unknown one fails to parse. No generated stock,
+cargo or job pool draws a <code>research</code> item. A supply job for <code>medical</code> stock reads
+as a rescue. A lawful market does not deal in <code>contraband</code>; see
+<a href="../stations/">Stations</a>. <code>mass_g</code> must be above 0 and no greater than
+<code>1000000</code>, so one item fits a canister. <code>target_price_cr</code> is a positive
+credit anchor. With no price, an item that one single-output recipe of
+priced inputs makes takes a derived price (see <a href="../prices/">Prices</a>); an
+item that resolves neither is an error. An unknown field fails to parse.</p>
+<p>Content references item IDs directly. A weapon authors its <code>ammo</code> ID, an
+asteroid kind names an <a href="../cargo/">asteroid cargo table</a>, and a hull repair
+names the item to consume. A dependent mod may replace an item definition.
+Two unrelated packs cannot define the same ID.</p>
+<h3 id="hull-repairs" tabindex="-1">Hull repairs</h3>
+<p>A <code>hull_repair</code> rule gives a section pattern, an item, health restored per
+item, and the time per item. The matching exact prototype rule wins over the
+matching namespace rule (<code>base/*</code>), then the global rule (<code>*</code>). The base rule
+consumes one hull plate to restore up to 45 HP in 4 s:</p>
+<pre><code class="hljs">hull_repair * {
+  item = base/HullPlate
+  health = 45
+  duration = 4s
+}
+</code></pre>
+<h3 id="refurbishment-parts" tabindex="-1">Refurbishment parts</h3>
+<p><code>consts refurbishment</code> names the parts a refurbishment charges on top of
+its real repair. A ship whose patches and replacements come to fewer than
+<code>ship_min_units</code> items is topped up from <code>ship_basket</code>, one item each in
+turn. An intact station takes one <code>station_part</code>. Every field is required.
+Each named item must exist and have an item recipe that makes it, or lint
+refuses the world. The last loaded declaration wins. A world with no
+declaration offers no refurbishment. The base game declares:</p>
+<pre><code class="hljs">consts refurbishment {
+  ship_min_units = 10
+  ship_basket = [base/Frame, base/Panel, base/Mechanism, base/Nozzle]
+  station_part = base/Frame
+}
+</code></pre>
+<p>Splitting content into several files is a readability convention, not a
+loader requirement. Large mods can use one scenario per file and list all of
+them in <code>content</code>.</p>
+<h3 id="recipes" tabindex="-1">Recipes</h3>
+<p>Item outputs go to <a href="../stations/#craft">Craft</a>; section outputs supply
+instant assembly costs to <a href="../sections/#build-recipe">Hull</a>. The base iron plate:</p>
+<pre><code class="hljs">recipe base/iron_plate {
+  inputs {
+    base/IronOre = 2
+  }
+  outputs {
+    item base/IronPlate = 1
+  }
+  duration = 6s
+}
+</code></pre>
+<div class="table-scroll">
+<table>
+<thead>
+<tr>
+<th>field</th>
+<th>meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>id</td>
+<td>what the recipe is known by, in your namespace. A base id such as <code>base/pdc_round</code> replaces that recipe whole</td>
+</tr>
+<tr>
+<td><code>inputs</code></td>
+<td><code>item = count</code> lines one batch takes, in the order the pane shows them</td>
+</tr>
+<tr>
+<td><code>outputs</code></td>
+<td><code>item &lt;id&gt; = count</code> for Craft, or <code>section &lt;id&gt; = 1</code> for Hull</td>
+</tr>
+<tr>
+<td><code>duration</code></td>
+<td>the time of one item batch; none for instant section assembly</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Lint, then load, refuse a recipe that:</p>
+<ul>
+<li>has a blank id, lists no input, lists an input twice, or lists one with a
+count of <code>0</code>;</li>
+<li>makes <code>0</code> of its output, takes its own output, or names an id no loaded
+mod defines;</li>
+<li>makes an output another recipe already makes: one recipe per output, so a
+Craft can queue the craft of an input it lacks. Replace the other recipe by
+its id instead;</li>
+<li>has a nonpositive, nonfinite or absent item craft time, or a duration on a section assembly;</li>
+<li>costs less than its output sells for: the inputs at their <code>ask_cr</code> must be
+at least the output's <code>bid_cr</code>, as a recipe may run on board. Otherwise a player buys the inputs, crafts and sells at a profit
+from reference prices alone;</li>
+<li>makes an output heavier than its inputs, so a batch always fits the cargo;
+The price and mass rules read the merged catalog. A mod that breaks a rule
+by replacing a recipe or item is refused.</li>
+</ul>
+<h3 id="research-nodes" tabindex="-1">Research nodes</h3>
+<!-- Format and rules: crates/nova_gameplay/src/research.rs
+     (`ResearchNodeDesign`, `research_tree_faults`, `GameResearchTree`);
+     merged-tree rules: crates/nova_assets/src/items.rs `item_pack_faults`;
+     base: assets/base/research/base.nova. -->
+<p>A <code>research</code> node is one node of the station research tree. A station holds a
+set of nodes; the sections those nodes open are what it rebuilds, and the player's nodes are the player's blueprints to fit at a <code>Refit</code> station. Its key is
+id. The example mod's node:</p>
+<pre><code class="hljs">research example/plated_hulls {
+  name = &quot;Plated hulls (Example Mod)&quot;
+  description = &quot;The plated hull section.&quot;
+  needs = [base/t1_core]
+  cost {
+    15 x base/ResearchPack duration 20s
+  }
+  effects = [
+    unlock_recipe(example/assemble_example_plated_hull_section),
+  ]
+}
+</code></pre>
+<div class="table-scroll">
+<table>
+<thead>
+<tr>
+<th>field</th>
+<th>meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>id</td>
+<td>the node id; a station's research names it</td>
+</tr>
+<tr>
+<td><code>name</code>, <code>description</code></td>
+<td>what the Research pane shows. Not empty</td>
+</tr>
+<tr>
+<td><code>needs</code></td>
+<td>the nodes it needs: known ids, no repeats, no cycle. A node may have no prerequisites.</td>
+</tr>
+<tr>
+<td><code>cost</code></td>
+<td><code>&lt;units&gt; x &lt;pack item&gt; duration &lt;time of one unit&gt;</code>. Leave it out for a free starting node</td>
+</tr>
+<tr>
+<td><code>effects</code></td>
+<td>Recipe unlocks by recipe ID, stat bonuses or salvage recovery. See <a href="../research/#effects">Effects</a>.</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>See <a href="../research/#repeating-nodes">Repeating nodes</a> for a node the player may
+research again.</p>
+<p>Lint and load reject unknown IDs, cyclic prerequisites, invalid costs and
+invalid effects. Multiple nodes may unlock the same recipe; any one is
+enough. A mod may replace a research node from a dependency by ID.</p>
+<h3 id="consumables" tabindex="-1">Consumables</h3>
+<!-- Format and rules: crates/nova_lang/src/compile.rs
+     (`compile_item_use`, `MAX_ITEM_USE_SECS`); base: assets/base/repairs/base.nova. -->
+<p>Legacy RON <code>Consumable</code> is refused at load and by <code>content migrate</code>. Author
+an item and its <code>.nova</code> use rule directly.</p>
+<p>An engine <code>OnItemUsed</code> handler makes an item usable from Inventory in its
+scope. One use takes one item and starts its effect. There is no flight key.
+The base game makes <code>base/RepairKit</code> usable in session-seeded worlds:</p>
+<pre><code class="hljs">world {
+  on OnItemUsed {
+    filter item(id = base/RepairKit)
+    consume_item(base/RepairKit, 1)
+    repair_section(target = most_damaged, health = 80, duration = 10s)
+  }
+}
+</code></pre>
+<p>To make an item usable in a void or fixed-seed mission, author the handler
+inside that scenario. If no rule applies, the item has no Use action. See
+<a href="../scenarios/#handler-scope">Handler scope</a> for when <code>world</code> applies.</p>
+<p><code>repair_section</code> heals <code>health</code> over <code>duration</code> on the game clock, each tick
+to the live, enabled section with the lowest health share. Never a lost
+section. It ends early when nothing is damaged, and the rest is lost.
+If you omit <code>duration</code>, the compiler uses one second. A use takes one item
+with or without the explicit <code>consume_item</code> action.</p>
+<p>A world consumable from a dependent pack can replace another pack's world
+rule for the same item. Two rules for the same item cannot coexist across
+world and local scopes in a session-seeded scenario. A ship runs one repair
+at a time.</p>
+<p>Lint, then load, refuse a pack whose consumable:</p>
+<ul>
+<li>names an item no loaded pack defines;</li>
+<li>runs a <code>duration</code> that is not above 0 and at most 60 s;</li>
+<li>heals a <code>health</code> that is not finite or not above 0;</li>
+<li>is defined twice in one pack.</li>
+</ul>
+<p>The rules run on the merged catalog, so a refused pack is switched off with
+every pack that depends on it, as for an item error.</p>
+<p>Station cargo tables still decide what generated stations stock. A running
+repair is saved with the ship by item and resumes on Load. Load refuses a save whose running repair names an item
+the catalog does not make usable, or whose clock is outside its duration.</p>
+<h3 id="encounters" tabindex="-1">Encounters</h3>
+<!-- Format and rules: crates/nova_gameplay/src/encounter.rs
+     (`EncounterDesign`, `EncounterType`, `EncounterPlayerType`,
+     `HailJobType`, `encounter_faults`, HAIL_LINE_MAX_CHARS 120,
+     `plan_encounter_draw`, ENCOUNTER_GAP_S); pack rules:
+     crates/nova_assets/src/items.rs `item_pack_faults`; base:
+     assets/base/encounters/base.nova. -->
+<p>An <code>encounter</code> is one thing the open world may put ahead of the player on a
+long flight. The game owns the director: it decides when an encounter is due
+and what each kind does. A mod changes which encounters exist, how often each
+one is drawn and what a hailing crew says. Every field is required:</p>
+<pre><code class="hljs">encounter base/distress_call {
+  weight = 3
+  player_filter = any
+  kind = hail(distress, &quot;Mayday, mayday. Our drive is dead and we are adrift. Any ship, please dock with us.&quot;)
+}
+</code></pre>
+<div class="table-scroll">
+<table>
+<thead>
+<tr>
+<th>field</th>
+<th>meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>id</td>
+<td>the encounter id, in your namespace</td>
+</tr>
+<tr>
+<td><code>weight</code></td>
+<td>its share of the draw among the encounters the player qualifies for: a weight of 3 is drawn three times as often as a weight of 1</td>
+</tr>
+<tr>
+<td><code>player_filter</code></td>
+<td><code>any</code> for every hull, or <code>armed</code> for a hull that carries a weapon only</td>
+</tr>
+<tr>
+<td><code>kind</code></td>
+<td>the kind below</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="table-scroll">
+<table>
+<thead>
+<tr>
+<th>kind</th>
+<th>is</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>hail(job, line)</code></td>
+<td>a stranded hull that calls the player and offers a job. <code>job</code> is <code>distress</code> (dock with the caller) or <code>supply</code> (bring the caller goods and dock with it). <code>line</code> is what the caller says on comms</td>
+</tr>
+<tr>
+<td><code>ambush</code></td>
+<td>hostile hulls that wait ahead</td>
+</tr>
+<tr>
+<td><code>derelict</code></td>
+<td>a derelict hull that drifts ahead</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The base game defines <code>base/distress_call</code>, <code>base/supply_call</code>, <code>base/ambush</code>
+and <code>base/derelict_find</code>. An encounter with the id of one another pack defines
+replaces it whole, so a mod retunes a base weight or rewrites a base line by
+reusing its id. The kinds are a closed set: a mod cannot add one.</p>
+<p>The draw is fixed by the world seed and the count of encounters the world has
+had, so one world meets the same encounters in the same order. A draw the
+player's hull cannot take is spent with no encounter: a hail whose job the
+hull cannot do (no docking section, or no cargo room for a supply stack), or a
+place where no civilization builds the hulls. The
+<a href="../../wiki/ships/#encounters">wiki</a> says when an encounter comes, where it
+stands and how each kind ends. The cheat command <code>encounter start &lt;id&gt;</code> puts
+one ahead of the ship at once, to test a pack.</p>
+<p>Lint, then load, refuse a pack whose encounter:</p>
+<ul>
+<li>has an empty <code>id</code>;</li>
+<li>has a <code>weight</code> of 0;</li>
+<li>hails with an empty <code>line</code>, a <code>line</code> of more than one line, or a <code>line</code> of
+more than 120 characters;</li>
+<li>is defined twice in one pack.</li>
+</ul>
+<p>A refused pack is switched off with every pack that depends on it, as for an
+item error. A mod with no encounter is valid.</p>
+<h3 id="music-tracks" tabindex="-1">Music tracks</h3>
+<!-- Format and rules: crates/nova_scenario/src/music/catalog.rs
+     (`MusicTrackDesign`, `MusicLicenceType`, `music_track_faults`,
+     `music_format_fault`); situations: crates/nova_scenario/src/music/rule.rs
+     (`MusicContextType`); pack rules: crates/nova_assets/src/items.rs
+     `item_pack_faults`; base: assets/base/music/base.content.ron. -->
+<p>A <code>MusicTrack</code> adds one song to the playlist of one or more situations. The
+game picks the situation; the <a href="../../wiki/settings/#music">wiki</a> lists them
+and when each one plays. Its key is <code>id</code>. Every field is required.</p>
+<pre><code class="hljs language-ron"><span class="ron-type">MusicTrack</span><span class="ron-punct">((</span>
+    <span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;my_mod/drift&quot;</span><span class="ron-punct">,</span>
+    <span class="ron-key">sound</span><span class="ron-punct">:</span> <span class="ron-string">&quot;self://music/drift.ogg&quot;</span><span class="ron-punct">,</span>
+    <span class="ron-key">contexts</span><span class="ron-punct">:</span> <span class="ron-punct">[</span><span class="ron-type">Cruise</span><span class="ron-punct">,</span> <span class="ron-type">Docked</span><span class="ron-punct">],</span>
+    <span class="ron-key">title</span><span class="ron-punct">:</span> <span class="ron-string">&quot;Drift&quot;</span><span class="ron-punct">,</span>
+    <span class="ron-key">artist</span><span class="ron-punct">:</span> <span class="ron-string">&quot;Jane Doe&quot;</span><span class="ron-punct">,</span>
+    <span class="ron-key">licence</span><span class="ron-punct">:</span> <span class="ron-type">CcBy4</span><span class="ron-punct">,</span>
+    <span class="ron-key">credit</span><span class="ron-punct">:</span> <span class="ron-string">&quot;\&quot;Drift\&quot; by Jane Doe, CC BY 4.0, https://example.org/drift&quot;</span><span class="ron-punct">,</span>
 <span class="ron-punct">)),</span>
 </code></pre>
-<p>One batch takes every input and <code>fee_cr</code> credits and makes one of the item,
-at a station that offers <code>Refine</code>, see <a href="../stations/#refine">Refine</a>. Lint,
-then load, refuse a recipe that:</p>
+<div class="table-scroll">
+<table>
+<thead>
+<tr>
+<th>field</th>
+<th>meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>id</code></td>
+<td>the track id, prefixed with your mod id</td>
+</tr>
+<tr>
+<td><code>sound</code></td>
+<td>the song: an <code>.ogg</code> file, listed in the manifest's <code>resources</code></td>
+</tr>
+<tr>
+<td><code>contexts</code></td>
+<td>the situations it plays in: <code>Menu</code>, <code>Cruise</code>, <code>Threat</code> (enemies near), <code>Combat</code>, <code>Docked</code></td>
+</tr>
+<tr>
+<td><code>title</code></td>
+<td>the song's title</td>
+</tr>
+<tr>
+<td><code>artist</code></td>
+<td>who made it</td>
+</tr>
+<tr>
+<td><code>licence</code></td>
+<td><code>Cc0</code>, <code>CcBy3</code>, <code>CcBy4</code>, or <code>Own</code> for a song you made</td>
+</tr>
+<tr>
+<td><code>credit</code></td>
+<td>the licence record: title, artist, licence and the source URL</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Music must be OGG Vorbis. Convert any other file before you ship it:</p>
+<pre><code class="hljs">ffmpeg -i song.wav -c:a libvorbis -q:a 4 song.ogg
+</code></pre>
+<p>The base game defines ten tracks, <code>base/exploration_theme</code> and nine Type 42
+songs (<code>base/stellar_cruise</code> and so on). A track with the id of one another
+pack defines replaces it whole. A scenario can also play its own song with
+<a href="../actions/#playmusic"><code>PlayMusic</code></a>.</p>
+<p>Lint, then load, refuse a pack whose track:</p>
 <ul>
-<li>lists no input, lists an input twice, or lists one with a count of <code>0</code>;</li>
-<li>lists the item itself, or an id no loaded mod defines;</li>
-<li>costs less than the item sells for: the inputs at their <code>ask_cr</code> plus
-<code>fee_cr</code> must be at least the item's <code>bid_cr</code>, each price as the share of
-its <code>price_lot</code>. Otherwise a player buys the inputs, refines and sells at a
-profit from reference prices alone.</li>
+<li>has an empty <code>id</code>, <code>title</code> or <code>artist</code>;</li>
+<li>names no situation, a situation twice, or a situation that is not one of the
+five;</li>
+<li>names a file that is not <code>.ogg</code>, or a file the manifest does not list;</li>
+<li>has an empty <code>credit</code>, or a <code>credit</code> with no source URL for a licence other
+than <code>Own</code>;</li>
+<li>is defined twice in one pack.</li>
 </ul>
-<p>The price rule reads the merged catalog. When a mod replaces an input or the
-refined item and breaks the rule, that mod is refused, not the pack it
-depends on.</p>
-<p>Splitting these into <code>campaign.content.ron</code>, <code>scenarios.content.ron</code>, and
-<code>sections.content.ron</code> is a readability convention, not a loader requirement.
-Large mods can use one scenario per file and list all of them in <code>content</code>.</p>
+<h2 id="migrate-an-old-mod" tabindex="-1">Migrate an old mod</h2>
+<p>A mod made before <code>.nova</code> declares its gameplay in RON. Convert it once:</p>
+<pre><code class="hljs">nix develop --command cargo run content migrate --target path/to/my-mod
+</code></pre>
+<p>The command writes a <code>.nova</code> file for each RON file that holds supported
+gameplay, keeps asset items in RON, and updates the manifest's <code>content</code>.
+A legacy RON <code>Consumable</code> stops the command before it writes any files.
+Replace that record with a hand-authored <code>.nova</code> handler. The command
+renames ids into your namespace, <code>&lt;namespace&gt;/&lt;name&gt;</code>, and updates every
+reference to them. A Mod Editor save keeps each spawn id; its scenario is
+<code>&lt;namespace&gt;/&lt;slug&gt;</code> and a design it owns is <code>&lt;scenario&gt;__&lt;node&gt;</code>. The
+command prints a note for each thing it drops, such as a palette. Read the
+result and run <code>content lint --target</code> before you publish.</p>
 <h2 id="the-content-chapters" tabindex="-1">The content chapters</h2>
 <div id="wiki-children"></div>
 <ul>
@@ -411,19 +798,28 @@ id.</li>
 and a kit of credits and items.</li>
 <li>A <a href="../styles/">style</a> defines the look a ship's derived cladding wears: the
 two plate surfaces, and the destructible decoration placed on them.</li>
+<li>A <a href="../palettes/">palette</a> is the colours one civilization paints its
+generated hulls in, a finish per role and for stations, and its greeble
+habit.</li>
 <li>A <a href="../lessons/">lesson</a> is one screen of the in-game training handbook: a
 demonstration, a few lines, the actions it names, and sometimes a focused
 range to fly.</li>
 <li>A <a href="../ui-themes/">UI theme</a> is the look the whole interface paints in: the
 palette, the metrics, and the paint of every control in every state. The
 player picks one in Settings.</li>
-<li>A <a href="../prices/">price table</a> holds the factors a generated trader prices
-every item by. One table: a mod that states one replaces it.</li>
-<li>A <a href="../trade-profiles/">trade profile</a> says what a visiting ship trades with a
-station and which jobs it posts on the station's board.</li>
+<li><a href="../prices/">Market pricing</a> uses <code>.nova</code> pricing constants for generated traders.</li>
+<li>A <a href="../cargo/">cargo table</a> gives generated bodies starting items and credits.</li>
 <li>An <a href="../objects/#inventory">item</a> is one entry in the catalog a ship's stock,
 a cargo canister, or a trade can carry - what it is called, what it is for,
 what it weighs, and what a trader pays for it.</li>
+<li>A <a href="#recipes">recipe</a> turns cargo items into another item, on the ship or at
+a station.</li>
+<li>A <a href="#consumables">consumable</a> makes an item usable from the Inventory pane,
+such as a repair kit.</li>
+<li>A <a href="../research/">research node</a> makes the station
+research tree: what each node opens, what it costs, and the packs it spends.</li>
+<li>An <a href="#encounters">encounter</a> is one thing the open world may put ahead of the
+player on a long flight, such as a distress call.</li>
 </ul>
 <h2 id="paths-and-dependencies" tabindex="-1">Paths and dependencies</h2>
 <p>Content uses explicit asset schemes:</p>
@@ -438,29 +834,67 @@ the <a href="../base-content/">base content catalog</a> for reusable base ids an
 <h2 id="overlay-behavior" tabindex="-1">Overlay behavior</h2>
 <p>Content merges by id:</p>
 <ul>
-<li>A new id adds a campaign, scenario, section, ship, style, lesson, or theme.</li>
-<li>An id that already exists replaces that whole entry.</li>
-<li>A duplicate id inside one bundle is a conflict: the load logs it, keeps the
-first entry, and loads the rest of the bundle.</li>
+<li>A new id adds a declaration or an asset item.</li>
+<li>A <code>.nova</code> declaration replaces an existing one whole, only through the
+namespace rule below.</li>
+<li>An existing RON asset id is replaced whole.</li>
+<li>A duplicate RON asset id inside one bundle is a conflict: the load logs it,
+keeps the first entry, and loads the rest of the bundle.</li>
 </ul>
-<p>For sections, the key is <code>base.id</code>. For campaigns, scenarios, ships, styles,
-lessons, and UI themes, the key is <code>id</code>. Prefix new ids with your mod id to
-avoid accidental collisions.</p>
-<p>An item id follows a stricter rule: a new id adds, but an id another pack
-already defines is replaced only when your mod depends on that pack, directly
-or through others (base counts as a dependency of every mod). Two packs that
-share an id with no such one-way chain between them are BOTH refused, in
-either load order. A pack that defines one item id twice is refused too. Any
-item error refuses the WHOLE pack, not only the item: a mod is switched off
-with every mod that depends on it, as for a failing section, and an error in
-<code>base</code> stops the game.</p>
+<p>Prefix new RON asset ids with your mod id to avoid accidental collisions.</p>
+<p>A <code>.nova</code> file follows a namespace rule. Its <code>mod &quot;&lt;id&gt;&quot;</code> header, when it has
+one, must name the mod that lists the file. Your namespace is your mod id with
+each <code>-</code> written <code>_</code>: mod <code>red-run</code> owns <code>red_run</code>. A mod from the Mod Editor
+owns the namespace of the id it publishes under, so <code>editor_red-run</code> owns
+<code>red_run</code> too; the game reads that from its install record, never from the
+mod's files. Two enabled mods may not own one namespace. A declaration in your
+namespace, <code>&lt;namespace&gt;/name</code>, defines that id. A declaration <code>X/name</code> in
+another namespace overrides a declaration of the same kind that the mod owning
+<code>X</code> makes, and that mod must be a dependency of yours, directly or through
+others (base counts). These fail <code>content lint</code> and refuse your mod at load:</p>
+<ul>
+<li><code>missing_override_target</code>: <code>X</code> declares no <code>X/name</code> of that kind.</li>
+<li><code>wrong_override_kind</code>: <code>X</code> declares <code>X/name</code> as another kind.</li>
+<li><code>foreign_namespace</code>: <code>X</code> is neither your mod nor a dependency.</li>
+<li><code>mod_header_mismatch</code>: the header names another mod.</li>
+<li><code>namespace_collision</code>: two enabled mods own one namespace.</li>
+</ul>
+<p>At load, each enabled mod's <code>.nova</code> files compile with its dependencies, as
+<code>content lint</code> does. A fault refuses that mod and every mod that depends on
+it; the other mods load. A fault in <code>base</code> stops the game.</p>
+<p>Styles are RON only: <code>.nova</code> has no <code>style</code> declaration. A style id that a
+<code>.nova</code> <code>faction_profile</code>, <code>start_role</code>, <code>encounter</code> or <code>spawn_ship</code> names must
+be a loaded RON style such as <code>base/industrial</code>, else it fails as
+<code>unknown_style</code>.</p>
+<p>A <code>.nova</code> section declares gameplay only. Its meshes, sounds, effects and
+turret rig come from a RON <code>SectionPresentation</code> with the same id, which
+resolves in dependency order. <a href="../sections/#nova-sections">Sections</a> lists
+the fields and the faults that refuse a mod. A <code>.nova</code> asteroid
+takes its texture and sound from a RON <code>AsteroidPresentation</code> the same way;
+see <a href="../objects/#asteroid">Asteroid</a>. A <code>.nova</code> ship or station takes its
+sounds and hull alarm from a RON <code>ShipPresentation</code>; see
+<a href="../ships/#the-presentation">Ship presentation</a>.</p>
+<p>Gameplay is <code>.nova</code> only. A RON content file that holds an item, recipe,
+research node, hull repair, consumable, palette, job, start role, encounter,
+scenario, section, ship or station fails <code>content lint</code> and refuses the mod
+at load. The message names the first such id and <code>content migrate</code>.</p>
 <p><code>content lint</code> is stricter than the game here. The game checks only the mods
 you enable together. Lint checks every mod in the repository at once, so two
 repository mods that share an item id fail lint even when no one enables
 both. <code>content lint --target &lt;dir&gt;</code> checks your mod against every repository
 mod the same way. Lint cannot see mods from outside the repository, so such a
 mod can still conflict with yours when the game loads them together.</p>
+<h2 id="saved-worlds" tabindex="-1">Saved worlds</h2>
+<p>A save records world state, not the content catalog. Changing the catalog
+does not by itself block Load. Load uses the current content: saved references
+must still resolve and saved state must still be valid. For example, removing
+a recipe used by a queued craft, or removing a section named by a saved repair
+from the ship's design, can block Load.</p>
+<p>The save must also match the current schema (<code>v1</code>). A v0.18.0 world is refused;
+there is no migration. See <a href="../../wiki/getting-started/#a-refused-load">A refused Load</a>
+for the Load screen's tags.</p>
 <div id="wiki-seealso"></div></article></div></main><footer class="site-footer">
     <span>Nova Protocol - a 3D space shooter built with Bevy.</span>
+    <a href="/nova-protocol/support/">Support</a>
 </footer>
 </body></html>

@@ -35,10 +35,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-3244a3e6.js";
+            window.path_to_searchindex_js = "searchindex-f45d4b0e.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-6ac6c19d.js"></script>
+        <script src="toc-fec75047.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -313,6 +313,11 @@ per-run JSON, and the <code>capture_simulated</code> check fails the run and lis
 refused capture. A refusal rather than a flag, because a stopped scene keeps
 drawing at a steady cost - the mean and median it produces are exactly the shape
 a validity gate admits.</p>
+<p>The scenario loader’s hold is the one stopped clock the capture waits out
+instead of refusing. While <code>ScenarioLoadGate</code> reads <code>Loading</code> - the first build,
+or any reload - a warm-up starts again and a capture frame is excluded with the
+release frame after it, the same as an announced reload. A <code>Failed</code> build never
+releases, so it is still refused as <code>simulation_stopped</code>.</p>
 <p>So a scene that can REACH AN END needs a window that closes before it does. An
 example declares its own with <code>NovaProbePlugin::frametime_window(warmup, frames)</code>, sized from a measured run of that scene rather than guessed;
 <code>wfc_arena</code> does, because its 4v4 is a match that can be won.</p>
@@ -473,12 +478,12 @@ rendered run, never instead of one.</p>
 <code>run --scenario</code>: it launches the game binary itself and needs no example.
 <code>run --scenario</code> only sets <code>NOVA_PROBE_SCENARIO</code>, which no cataloged example
 reads on the native side; on <code>--platform web</code> it is load-bearing, because
-<code>nova_perf_web</code> takes the scenario id from the URL. The shipped binary opens
-its window only once the scenario is BUILT - its camera is up and the loader’s
-gate is released - because the loader holds <code>Time&lt;Virtual&gt;</code> through the build
-and a window opened on that hold is refused as <code>simulation_stopped</code>. A build
-that fails never releases the gate, so the capture stays armed and silent and
-the probe’s own timeout ends the run; nothing admits a failed start.</p>
+<code>nova_perf_web</code> takes the scenario id from the URL. Without a scenario
+parameter, it loads the base bundle’s Basic Training entry. The shipped binary
+opens its window only once the scenario is BUILT - its camera is up and the loader’s
+gate is released. A build that fails never releases the gate, so the capture
+stays armed and silent and the probe’s own timeout ends the run; nothing admits
+a failed start.</p>
 <p>Every capture records run metadata (wgpu backend + GPU adapter, resolution,
 graphics preset, git SHA, host and the BUILD PROFILE) so a results file names
 its own renderer. That metadata is required, not optional: the reader accepts

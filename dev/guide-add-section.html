@@ -35,10 +35,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-3244a3e6.js";
+            window.path_to_searchindex_js = "searchindex-f45d4b0e.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-6ac6c19d.js"></script>
+        <script src="toc-fec75047.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -266,10 +266,10 @@ else to fill in on the damage NUMBER. How much a section takes is its
 <code>health</code>; how far a round gets through it is the travel rule, which reads
 <code>Health.max</code> and never the class. What the section LOOKS like as it is
 damaged is a separate, authored decision - step 8.</p>
-<p>The interface’s Ship pane labels sections by this enum: add an arm to the
+<p>The interface’s Hull pane labels sections by this enum: add an arm to the
 exhaustive matches <code>code_prefix</code> and <code>kind_index</code> in
-<code>crates/nova_interface/src/ship/sections.rs</code>, <code>class_noun</code> in
-<code>crates/nova_interface/src/ship/refit.rs</code>, and <code>SectionIconType::of</code> in
+<code>crates/nova_interface/src/hull/sections.rs</code>, <code>class_noun</code> in
+<code>crates/nova_interface/src/hull/refit.rs</code>, and <code>SectionIconType::of</code> in
 <code>crates/nova_interface/src/icons.rs</code>.</p>
 </li>
 <li>
@@ -357,16 +357,16 @@ reach <code>nova_authoring</code> has to name it.</p>
         name: "Basic Shield Section".to_string(),
         description: "A basic shield section for spaceships.".to_string(),
         health: 100.0,
-        build: recipes::shield(),
+        density: 1.0, // tonnes per cubic cell of the collider
         damage_effects: DamageEffects(vec![DamageEffect::Cracks, DamageEffect::Sparks]),
         ..default()
     },
     kind: SectionKind::Shield(ShieldSectionConfig { /* ... */ }),
 },
 <span class="boring">}</span></code></pre>
-<p><code>build</code> is required: add a recipe row to
-<code>crates/nova_authoring/src/base_content/sections/recipes.rs</code> from the
-<code>Parts</code> items in <code>items.rs</code>. Content lint refuses a recipe that strips for
+<p>To make the section buildable, add a section-output recipe row to
+<code>crates/nova_authoring/src/base_content/sections/recipes.rs</code> using priced
+parts from <code>items.rs</code>. Content lint refuses a recipe that strips for
 as much as it costs (see <a href="sections.html#sections-nova_shipsections">Ship sections internals</a>).</p>
 <p><code>damage_effects</code> is a real design decision per kind, not boilerplate. The
 shipped rule: a hull authors nothing (defaulting to <code>[Cracks]</code>), anything
@@ -378,10 +378,10 @@ no section loses geometry, so every effect is a material or a particle. See
 <p>If your config needs a render-mesh <code>AssetRef</code>, add a field to
 <code>BaseContentAssets</code> and its <code>from_paths()</code> in
 <code>crates/nova_authoring/src/base_content/assets.rs</code>.</p>
-<p>The builders do not feed the game directly: regenerate the committed RON
-with <code>cargo run content gen</code> and commit
-<code>assets/base/sections/base.content.ron</code> with the code change - the
-<code>content_ron_parity</code> test fails on drift.</p>
+<p>The builders do not feed the game directly: regenerate the committed files
+with <code>cargo run content gen</code> and commit <code>assets/base/sections/base.nova</code>
+(gameplay) and <code>assets/base/sections/base.content.ron</code> (presentation) with
+the code change - the <code>content_ron_parity</code> test fails on drift.</p>
 </li>
 <li>
 <p><strong>Example.</strong>
@@ -411,7 +411,7 @@ runnable proof – so double-check those by hand.</p>
 <code>crates/nova_ship/src/sections/base_section.rs</code>; model modules
 <code>hull_section.rs</code> (minimal) and <code>turret_section/</code> beside it.</li>
 <li>Class label: <code>SectionClass</code> - <code>crates/nova_gameplay/src/damage.rs</code>; the
-interface’s label matches - <code>crates/nova_interface/src/ship/sections.rs</code>.</li>
+interface’s label matches - <code>crates/nova_interface/src/hull/sections.rs</code>.</li>
 <li>Spawn arm: <code>insert_spaceship_sections</code> -
 <code>crates/nova_scenario/src/objects/spaceship.rs</code>.</li>
 <li>Placement and preview arms: <code>default_binds</code> -

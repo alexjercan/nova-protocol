@@ -34,8 +34,8 @@
 </div>
 <details class="explain">
 <summary>Show explanation</summary>
-<p>Enemy gunships close to about a kilometer and fight there, inside everyone's guns. The railgun's reach is nine times that, which is its whole reason to exist: it is the weapon that answers a hostile still burning in, the one that outranges every mount on the ship carrying it, and the only one of the three that arrives before its target can react - a slug is unanswerable in flight, so the charge is the only window the other side gets.</p>
-<p>A torpedo owns the long end but pays for it in time. Fired at the edge of its reach a Serpent is a minute and a half out, and every one of those seconds is a second the defender's mounts are working on it. The lock readout's <code>TTI</code> line counts those seconds down. That is why the torpedo fight is about saturation, the railgun fight is about the line, and the gun fight is about closing.</p>
+<p>Enemy gunships close to about a kilometer and fight there, inside everyone's guns. The railgun's reach is nine times that, which is its whole reason to exist: it is the weapon that answers an enemy still burning in, the one that outranges every mount on the ship carrying it, and the only one of the three that arrives before its target can react - a slug is unanswerable in flight, so the charge is the only window the other side gets.</p>
+<p>A torpedo owns the long end but pays for it in time. Fired at the edge of its reach a Serpent is a minute and a half out, and every one of those seconds is a second the defender's mounts are working on it. The <code>TTI</code> on the target inset's lock lines counts those seconds down. That is why the torpedo fight is about saturation, the railgun fight is about the line, and the gun fight is about closing.</p>
 </details>
 <ul>
 <li><strong>Turrets</strong> are the close fight: a mount leads its target and chips it down over a burst, and everyone's guns reach the same 2 km. The <a href="../sections/turret/">Turret</a> page has the mount's arc, its barrel discipline and how it picks a torpedo to shoot down.</li>
@@ -56,7 +56,7 @@
 </thead>
 <tbody>
 <tr>
-<td>Detects hostiles</td>
+<td>Detects enemies</td>
 <td>up to 20 km; a target with a small radar signature only closer</td>
 <td>configured cap</td>
 </tr>
@@ -109,8 +109,8 @@
 </figure>
 <h2 id="cover-line-of-fire" tabindex="-1">Cover &amp; line of fire</h2>
 <p>Rounds are physical: a bullet expends itself on the <strong>first tangible thing</strong>
-it meets, so an asteroid between you and a hostile eats the burst that was
-meant for you. Hostiles respect the same geometry - a gunner with a rock on
+it meets, so an asteroid between you and an enemy eats the burst that was
+meant for you. Enemies respect the same geometry - a gunner with a rock on
 the firing line <strong>holds fire</strong> instead of hosing the rock, and won't waste a
 torpedo on cover either. It loses more than the shot: with the line blocked
 it loses the <strong>pick</strong>, and a ship with nothing picked goes back to its passive
@@ -171,8 +171,16 @@ shot away.</p>
     </div>
 </figure>
 <h2 id="magazines" tabindex="-1">Magazines</h2>
-<p>Every weapon with a magazine refills it on its own. A magazine is a <strong>rate limit</strong>, not a hard stop while you have the ammunition to feed it: what a weapon imposes is a rhythm, and it is the same rule for all of them - a batch lands only after a whole quiet interval, and every shot that lands restarts that interval. Each batch draws matching ammunition from your ship's <a href="../interface/#the-inventory">inventory</a> - PDC rounds, rail slugs, or torpedoes - and moves it into the magazine round for round. With none of that item left in your hold, the delay stops advancing and the magazine stays exactly where it ran dry, until you take on more.</p>
-<p>A station's point-defense turrets are the exception. They draw only on the station's own reserve of <strong>10,000</strong> rounds, never on the hold it sells from, so buying every PDC round off its market does not disarm it, and an empty reserve leaves its guns dry beside a full hold. A living station refills that reserve at a steady rate, empty to full in <strong>30 minutes</strong> of play, and the time its sector stood unloaded counts too. A dead station's reserve never refills. Its other weapons, and every ship's, draw on the hold as above.</p>
+<p>Every weapon with a magazine refills it on its own. A magazine is a <strong>rate limit</strong>, not a hard stop while you have the ammunition to feed it: what a weapon imposes is a rhythm, and it is the same rule for all of them - a batch lands only after a whole quiet interval, and every shot that lands restarts that interval. Each batch draws matching ammunition from your ship's <a href="../interface/#the-inventory">inventory</a> - PDC rounds, rail slugs, or torpedoes - and moves it into the magazine round for round. With none of that item left in your cargo, the delay stops advancing and the magazine stays exactly where it ran dry, until you take on more.</p>
+<p>Your ship warns before that. When you carry less than one full magazine of an item your weapons load (at least 2), the <a href="../hud/">HUD</a> posts <code>PDC ROUND LOW: 400</code> with one cockpit cue and the gauge flashes; when you carry none, it posts <code>PDC ROUND DRY</code>. The rounds already in the magazines are then all you have. Buying back over the line arms the warning again.</p>
+<p><strong>Getting rounds back.</strong> A start hull with point-defense mounts carries <strong>3,000</strong> PDC rounds in its cargo, on top of its full magazines. Past that, there are three ways to refill:</p>
+<ul>
+<li><strong>Buy them.</strong> Every generated station whose civilization fields a PDC sells PDC rounds and opens with at least <strong>4,000</strong>, enough to refill a dry two-gun ship and keep as much again. A station you buy out restocks toward that while its sector is unloaded: empty to full in <strong>30 minutes</strong> of play. See <a href="../interface/#buy-and-sell">Buy and sell</a>.</li>
+<li><strong>Make them.</strong> The <strong>PDC round</strong> recipe turns 1 iron plate and 1 graphite into 150 rounds in 8 seconds, in flight, with no station, once you hold <strong>Point Defence</strong>; until then a docked station crafts it for a fee. Your ship refines the plate and the graphite from iron and carbon ore with no research, or a station sells them. Start the job in the <a href="../interface/#crafting">Craft list</a> of the Inventory pane; see <a href="../crafting/#supply">Crafting</a>.</li>
+<li><strong>Take them.</strong> A neutralized or derelict ship can be <a href="../interface/#take-and-give">looted</a>, and an armed one often carries rounds.</li>
+</ul>
+<!-- Verified against crates/nova_authoring/src/base_content/start_roles.rs (PdcRound 3,000 in the scavenger, bounty_hunter, military and pirate kits), crates/nova_world_base/src/station_layout.rs (PDC_OPENING_ROUNDS 4,000, raised only when a known weapon reloads from PdcRound), crates/nova_world_base/src/sector_ships.rs trader_market (the opening stock is the restock target), crates/nova_gameplay/src/market.rs restocked_count with crates/nova_authoring/src/base_content/market.rs RESTOCK_RECOVERY_SECONDS 1,800 and crates/nova_world_base/src/economy.rs (restock runs on a thaw), crates/nova_authoring/src/base_content/recipes.rs (base/pdc_round). -->
+<p>A station's point-defense turrets are the exception. They draw only on the station's own reserve of <strong>10,000</strong> rounds, never on the cargo it sells from, so buying every PDC round off its market does not disarm it, and an empty reserve leaves its guns dry beside full cargo. A living station refills that reserve at a steady rate, empty to full in <strong>30 minutes</strong> of play, and the time its sector stood unloaded counts too. A dead station's reserve never refills. Its other weapons, and every ship's, draw on the cargo as above.</p>
 <!-- Verified against crates/nova_ship/src/sections/ammo.rs (StationPdcReserve, STATION_PDC_RESERVE_CAPACITY 10,000, STATION_PDC_RESERVE_RECHARGE_SECONDS 1,800; tick_section_reload draws a station's PdcRound turret from the reserve only; recharge_station_pdc_reserve skips DerelictShipMarker and NeutralizedMarker) and crates/nova_world_base/src/pdc_reserve.rs (thaw catch-up by ThawedAfter). -->
 <p>The level is diegetic, on a gauge riding the weapon itself: a <strong>ring</strong> on each turret that drains as it fires, and a <strong>row of pips</strong> on the torpedo bay, one per loaded torpedo. The gauges show while your weapons are hot: raised, or under a combat lock (see <a href="../hud/">HUD</a>). While a weapon stays quiet and its reserve can supply a batch, the incoming batch pulses above the solid live rounds and brightens toward completion. With no reserve left, the gauge shows no reload at all - just the rounds you still have. (Some tutorial or sandbox ships fly with unlimited ammo, and then carry no gauge at all.)</p>
 <p>The six are the torpedo bay's real weapon. Fired together they are a salvo the defender's guns cannot answer all of, and that is what makes a torpedo fight an attrition fight: a salvo costs the defender rounds whether or not it connects, and those rounds come back at a rate too. Patience wins nothing for either side. Torpedoes get through by arriving faster than the guns can answer, not by outlasting them.</p>
@@ -193,8 +201,9 @@ after a short pause, so a tap-clear on the way to your next lock does not make
 the mounts swing away and back.</p>
 <p>Scenarios can take the capability away: a hull whose flight computer does not
 grant point defense answers a salvo only by hand.</p>
-<p>A <strong>neutralized</strong> hull does not defend itself at all - take an armed ship's last gun or its flight computer, or an unarmed ship's last thruster, and it is out of the fight for good. <a href="../ships/#taking-a-ship-apart">Ships &amp; damage</a> has the rule.</p>
+<p>A <strong>neutralized</strong> hull does not defend itself at all - destroy an armed ship's last gun or flight computer, or an unarmed ship's last thruster, and it is out of the fight for good. Only your own ship comes back: repair what you lost and it fights again, and enemies target it again. <a href="../ships/#taking-a-ship-apart">Ships &amp; damage</a> has the rule.</p>
 <div id="wiki-seealso"></div></article></div></main><footer class="site-footer">
     <span>Nova Protocol - a 3D space shooter built with Bevy.</span>
+    <a href="/nova-protocol/support/">Support</a>
 </footer>
 </body></html>

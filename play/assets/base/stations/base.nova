@@ -1,0 +1,24 @@
+station base/block_waystation {
+  name = "Waystation"
+  sections = [
+    { id = "plate_0", section = base/reinforced_hull_section, pos = (-1, 0, -1) },
+    { id = "plate_1", section = base/reinforced_hull_section, pos = (-1, 0, 0) },
+    { id = "plate_2", section = base/reinforced_hull_section, pos = (-1, 0, 1) },
+    { id = "plate_3", section = base/reinforced_hull_section, pos = (-1, 1, -1) },
+    { id = "plate_4", section = base/reinforced_hull_section, pos = (-1, 1, 0) },
+    { id = "plate_5", section = base/reinforced_hull_section, pos = (-1, 1, 1) },
+    { id = "plate_6", section = base/reinforced_hull_section, pos = (0, 0, -1) },
+    { id = "plate_7", section = base/reinforced_hull_section, pos = (0, 0, 0) },
+    { id = "plate_8", section = base/reinforced_hull_section, pos = (0, 0, 1) },
+    { id = "plate_9", section = base/reinforced_hull_section, pos = (0, 1, -1) },
+    { id = "plate_10", section = base/reinforced_hull_section, pos = (0, 1, 1) },
+    { id = "plate_11", section = base/reinforced_hull_section, pos = (1, 0, -1) },
+    { id = "plate_12", section = base/reinforced_hull_section, pos = (1, 0, 0) },
+    { id = "plate_13", section = base/reinforced_hull_section, pos = (1, 1, -1) },
+    { id = "plate_14", section = base/reinforced_hull_section, pos = (1, 1, 0) },
+    { id = "plate_15", section = base/reinforced_hull_section, pos = (1, 1, 1) },
+    { id = "bridge", section = base/basic_controller_section, pos = (0, 1, 0) },
+    { id = "lower_bridge", section = base/basic_controller_section, pos = (1, 0, 1) },
+    { id = "port_collar", section = base/docking_port_section, pos = (-2, 0, 0), rot = (0, 90, 0) },
+  ]
+}

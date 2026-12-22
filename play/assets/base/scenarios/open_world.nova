@@ -1,0 +1,136 @@
+scenario base/open_world {
+  name = "Open World"
+  description = "An open world generated from your seed: sparse asteroid clusters, planetoids and generated ships, streamed in around your ship as you fly."
+  role = chapter
+  cubemap = "self://textures/cubemap.png"
+  world = generated(seed = none, bounds = none, extent = unbounded)
+  on OnStart once start {
+    spawn_start_role(())
+    spawn_scenario_object(
+      base = {
+        id = "open_world_key",
+        name = "Key Light",
+        position = (-1500, 1250, 1500),
+        rotation = (-0.24307884, -0.36920026, -0.10068656, 0.8913283),
+      },
+      kind = light(
+        directional(
+          illuminance = 11000,
+          color = srgba(red = 1, green = 0.96, blue = 0.9, alpha = 1),
+          shadows = true,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "open_world_rim",
+        name = "Rim Light",
+        position = (750, 1000, -2000),
+        rotation = (-0.03875094, 0.9604674, 0.21369855, 0.17416595),
+      },
+      kind = light(
+        directional(
+          illuminance = 16000,
+          color = srgba(red = 0.72, green = 0.86, blue = 1, alpha = 1),
+          shadows = false,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "open_world_fill",
+        name = "Fill Light",
+        position = (1750, -500, 1000),
+        rotation = (0.10489727, 0.49822173, -0.060874246, 0.8585255),
+      },
+      kind = light(
+        directional(
+          illuminance = 2600,
+          color = srgba(red = 0.62, green = 0.72, blue = 0.95, alpha = 1),
+          shadows = false,
+        ),
+      ),
+    )
+    objective(id = "take_a_job", text = "Take a job")
+    objective_chip_hold(id = "take_a_job")
+  }
+  on OnResume once resume {
+    spawn_start_role(())
+    spawn_scenario_object(
+      base = {
+        id = "open_world_key",
+        name = "Key Light",
+        position = (-1500, 1250, 1500),
+        rotation = (-0.24307884, -0.36920026, -0.10068656, 0.8913283),
+      },
+      kind = light(
+        directional(
+          illuminance = 11000,
+          color = srgba(red = 1, green = 0.96, blue = 0.9, alpha = 1),
+          shadows = true,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "open_world_rim",
+        name = "Rim Light",
+        position = (750, 1000, -2000),
+        rotation = (-0.03875094, 0.9604674, 0.21369855, 0.17416595),
+      },
+      kind = light(
+        directional(
+          illuminance = 16000,
+          color = srgba(red = 0.72, green = 0.86, blue = 1, alpha = 1),
+          shadows = false,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "open_world_fill",
+        name = "Fill Light",
+        position = (1750, -500, 1000),
+        rotation = (0.10489727, 0.49822173, -0.060874246, 0.8585255),
+      },
+      kind = light(
+        directional(
+          illuminance = 2600,
+          color = srgba(red = 0.62, green = 0.72, blue = 0.95, alpha = 1),
+          shadows = false,
+        ),
+      ),
+    )
+    objective_chip_hold(id = "take_a_job")
+  }
+  on OnDestroyed once ship_destroyed {
+    filter expression(equal(term(factor(event("controlled"))), term(factor(literal(boolean(true))))))
+    outcome(kind = defeat, message = "Your ship was destroyed.")
+  }
+  on OnInterfaceOpened once first_interface_open {
+    objective_complete(id = "take_a_job")
+  }
+  on OnJobDone once first_job_done {
+    narrative_cue(
+      speaker = "Station Control",
+      text = "Work confirmed. Return to the station that posted the job and hand it in.",
+    )
+  }
+  on OnJobHandedIn once first_job_handed_in {
+    grant_credits(ship = "$other_id", amount = 50)
+  }
+  on OnJobDropped once first_job_dropped {
+    filter expression(equal(term(factor(event("cause"))), term(factor(literal(string("Lost"))))))
+    narrative_cue(
+      speaker = "Station Control",
+      text = "Contract void. The target of the job is lost. The board has other work.",
+    )
+  }
+  on OnCreditsChanged once first_delivery_bonus {
+    filter expression(equal(term(factor(event("cause"))), term(factor(literal(string("Scenario"))))))
+    narrative_cue(
+      speaker = "Station Control",
+      text = "First delivery logged. A 50 cr bonus is on your account. The board has more work.",
+    )
+  }
+}

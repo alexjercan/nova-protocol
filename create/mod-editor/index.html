@@ -61,7 +61,7 @@ such as the one on a Hierarchy row, lights red.</p>
 <tr>
 <td>Inspector</td>
 <td>right, in Scene</td>
-<td>The fields of the selected node. In Form view the form of the open asset takes the main area, and the stage and its tools hide. A UI theme's palette is a grid of named swatches, the same rows for every theme. A dim name is inherited until you pick it here. Press a swatch for the picker: a square, a hue strip and a hex field. A colour with alpha also gets an alpha strip. The pick shows live. One pick is one undo step, and <kbd>Esc</kbd> takes it back. A list field, such as a section's build <strong>Parts</strong>, a start role's <strong>Stock</strong> or a campaign's <strong>Scenarios</strong>, has a row per entry: pick the id, type the count where the list counts, and <strong>x</strong> removes the row. <strong>+ Add</strong> at the foot searches the ids the mod sees; a build recipe takes only Parts items. A repeat, an unknown id or a count outside 1 to 9999 is refused, and the status line says why. Each change is one undo step. Any other list a form or a block holds, such as a price table's rules, a style's fixtures or a scatter's kind mix, has an <strong>x</strong> on each entry and <strong>Add</strong> after the last; a list of variants has one <strong>+</strong> button per variant. A new entry takes the first key no other entry holds, and the add is refused when none is left. A set of names, such as a section's damage effects, is one toggle per name. A rotation is three degree boxes: yaw, pitch and roll. A refill's section offers the sections of the ship it names, and a HUD slot offers the slots in use. An empty object id, scatter prefix, sequence key or HUD slot is refused, and so is an object id with a <code>/</code> or one that spells a generated body id.</td>
+<td>The fields of the selected node. In Form view the form of the open asset takes the main area, and the stage and its tools hide. A UI theme's palette is a grid of named swatches, the same rows for every theme. A dim name is inherited until you pick it here. Press a swatch for the picker: a square, a hue strip and a hex field. A colour with alpha also gets an alpha strip. The pick shows live. One pick is one undo step, and <kbd>Esc</kbd> takes it back. A list field, such as a start role's <strong>Stock</strong> or a campaign's <strong>Scenarios</strong>, has a row per entry: pick the id, type the count where the list counts, and <strong>x</strong> removes the row. <strong>+ Add</strong> at the foot searches the ids the mod sees. To set section assembly inputs, edit the standalone <a href="../sections/#build-recipe">recipe</a>. A repeat, an unknown id or a count outside 1 to 9999 is refused, and the status line says why. Each change is one undo step. Any other list a form or a block holds, such as a style's fixtures or a scatter's kind mix, has an <strong>x</strong> on each entry and <strong>Add</strong> after the last; a list of variants has one <strong>+</strong> button per variant. A new entry takes the first key no other entry holds, and the add is refused when none is left. A set of names, such as a section's damage effects, is one toggle per name. A rotation is three degree boxes: yaw, pitch and roll. A refill's section offers the sections of the ship it names, and a HUD slot offers the slots in use. An empty object id, scatter prefix, sequence key or HUD slot is refused, and so is an object id with a <code>/</code> or one that spells a generated body id.</td>
 </tr>
 <tr>
 <td>Package</td>
@@ -81,7 +81,7 @@ such as the one on a Hierarchy row, lights red.</p>
 <tr>
 <td>Assets</td>
 <td>strip</td>
-<td>Every item of the mod and every file in its folder as a tile, in one grid sorted by kind. A tile prints its name over its kind; two tiles of one name print what tells them apart, such as their scenario, in place of the kind. The column at the left filters the grid by kind, with a count per kind, in rows like the Hierarchy's. A double click or <kbd>Enter</kbd> opens a tile in its view: a scenario on Scene, a ship alone in the Ship editor, a section on Section, and any other kind on its Form. A ship a scenario made is listed under that scenario. Drag a ship design onto the stage, or right click it and choose <strong>Place in Scenario</strong>: the scenario spawns the design by its id, so an edit to the design reaches every placement. A right click holds the tile's verbs, and a hover shows the whole id. A right click on empty space holds New Asset and Import File. <strong>+</strong> opens New Asset: a blank item of a kind, with a new id. New Asset offers only the kinds the editor makes there. A lesson and a station are not offered: a lesson is kept as the file says, and a station is made from a ship marked as a station in a scenario. A mod with a price table is not offered a second one. A section first asks for its kind in a window: a tile per kind says what it does; the arrows pick, <kbd>Enter</kbd> makes it, <kbd>Esc</kbd> cancels. Problems lists what the blank still needs, and Save, Play and Package wait until it is filled.</td>
+<td>Every item of the mod and every file in its folder as a tile, in one grid sorted by kind. A tile prints its name over its kind; two tiles of one name print what tells them apart, such as their scenario, in place of the kind. The column at the left filters the grid by kind, with a count per kind, in rows like the Hierarchy's. A double click or <kbd>Enter</kbd> opens a tile in its view: a scenario on Scene, a ship alone in the Ship editor, a section on Section, and any other kind on its Form. A ship a scenario made is listed under that scenario. Drag a ship design onto the stage, or right click it and choose <strong>Place in Scenario</strong>: the scenario spawns the design by its id, so an edit to the design reaches every placement. A right click holds the tile's verbs, and a hover shows the whole id. A right click on empty space holds New Asset and Import File. <strong>+</strong> opens New Asset: a blank item of a kind, with a new id. New Asset offers only the kinds the editor makes there. A lesson and a station are not offered: a lesson is kept as the file says, and a station is made from a ship marked as a station in a scenario. A section first asks for its kind in a window: a tile per kind says what it does; the arrows pick, <kbd>Enter</kbd> makes it, <kbd>Esc</kbd> cancels. Problems lists what the blank still needs, and Save, Play and Package wait until it is filled.</td>
 </tr>
 <tr>
 <td>Assets files</td>
@@ -130,11 +130,7 @@ such as the one on a Hierarchy row, lights red.</p>
 <td>Swap the handles between world and local axes. Scenario only.</td>
 </tr>
 <tr>
-<td>right mouse held</td>
-<td>Look about</td>
-</tr>
-<tr>
-<td>middle drag, or <kbd>Alt</kbd> + left drag</td>
+<td>right drag, or <kbd>Alt</kbd> + left drag</td>
 <td>Orbit the pivot</td>
 </tr>
 <tr>
@@ -220,6 +216,19 @@ such as the one on a Hierarchy row, lights red.</p>
 <p><strong>Import</strong> on the Mod Hub brings a hand-written mod into the editor. One edit
 writes that edit. Each file that you did not change keeps its bytes. A file that
 you changed is written again from its items, so its comments and its layout go.</p>
+<p>The editor writes scenarios, ships, items, sections, recipes, research nodes,
+hull repairs, consumables and cargo tables to the mod's <code>.nova</code> file, with ids
+<code>&lt;namespace&gt;/&lt;name&gt;</code>. A ship a scenario made has the id
+<code>&lt;scenario&gt;__&lt;node&gt;</code>, such as <code>red_run/range__ship_1</code>. A ship names no style:
+its spawn does. A section's meshes, sounds and rig, and a ship's presentation,
+go to the RON file of the same name: <code>parts.nova</code> pairs with
+<code>parts.content.ron</code>. A station is saved whole in its spawn, with its hull and
+research, so it writes no design of its own. Other kinds stay RON.</p>
+<p>The consumable form edits its <code>OnItemUsed</code> rule inside <code>world</code>. Saving
+keeps the order of world handlers and does not add arguments you left out.
+To author a scenario-local engine rule, edit the <code>.nova</code> text. The editor
+keeps a scenario with local engine rules as source instead of rewriting it
+from the event graph.</p>
 <p>A hull stays as the file wrote it when a ship node cannot hold it all: a stock,
 a section patch, a spawn id of its own, or a design that the editor did not
 write. It stands on the stage and it moves. Its Inspector says
@@ -228,5 +237,6 @@ write. It stands on the stage and it moves. Its Inspector says
 <code>bounds</code> area is saved, and Play leaves it out.</p>
 <div id="wiki-seealso"></div></article></div></main><footer class="site-footer">
     <span>Nova Protocol - a 3D space shooter built with Bevy.</span>
+    <a href="/nova-protocol/support/">Support</a>
 </footer>
 </body></html>

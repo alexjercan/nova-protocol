@@ -3,13 +3,13 @@
   "entries": [
     {
       "id": "gauntlet",
-      "version": "1.15.0",
+      "version": "2.0.0",
       "bundle": "gauntlet.bundle.ron",
       "meta": {
         "name": "Gauntlet Run",
         "description": "A parkour course: thread six gates through asteroid slaloms and a gravity well, START to FINISH. Fly clean or wreck.",
         "author": "Nova Protocol",
-        "version": "1.15.0",
+        "version": "2.0.0",
         "dependencies": [
           "base"
         ],
@@ -19,23 +19,23 @@
       "files": [
         {
           "path": "CHANGELOG.md",
-          "size": 4684,
-          "sha256": "9adc6c759837436467bd5be959d4443efd0671d6f3854b4c056b0096981087f6"
+          "size": 4816,
+          "sha256": "52dfdc6370124c9cbc51224f90f17b3c09c3ab7d6748014a1d1674bb54eea7c1"
         },
         {
           "path": "README.md",
-          "size": 3626,
-          "sha256": "edc08b3bef8fbeccfec15da8af5e0ad5548365de76d98e4c3e0c11223c381ad9"
+          "size": 3536,
+          "sha256": "d96229260dad2c0101e970bbb5e72b0e033982294d66c64cd13cae347460f5dd"
         },
         {
           "path": "gauntlet.bundle.ron",
-          "size": 1354,
-          "sha256": "6819de08a1f3d9e00b9d65cece9040e50c30c7e5c1882acf76ef163edeeb2e03"
+          "size": 463,
+          "sha256": "a890897231109f82a73297a4d88010794c69c4981414957ced75f560a0a9bcd6"
         },
         {
-          "path": "gauntlet.content.ron",
-          "size": 38939,
-          "sha256": "ffe101b3777fa59d460b8ca3e7a46a583604c0acf7282d55b82517366b84b779"
+          "path": "gauntlet.nova",
+          "size": 16710,
+          "sha256": "9c22cd9b47934d63953f83820c6a5194558efbc5de04aece3e44a3cd1d5eb242"
         },
         {
           "path": "thumbnails/gauntlet_run.png",
@@ -43,7 +43,7 @@
           "sha256": "171e6eb2918105a3f526e04f84cf0fa5a1816701867f5a422a85d8df848a1ce9"
         }
       ],
-      "total_size": 52057
+      "total_size": 28979
     },
     {
       "id": "the-ledger",
@@ -63,8 +63,8 @@
       "files": [
         {
           "path": "CHANGELOG.md",
-          "size": 15542,
-          "sha256": "17b8b34771255b6fe50b769185b78fc1c267d70ebe5559d4edb1a65f82b5fd9e"
+          "size": 15907,
+          "sha256": "b582cee7619d2e271cc2e7f87bb9e9e8e297050ad6d5068f4a78b8d5f0b854f2"
         },
         {
           "path": "README.md",
@@ -182,54 +182,64 @@
           "sha256": "2967ea2faf8b6984b37e996fb9efaff114e59f34d784d88aebc52106dcdfe459"
         },
         {
-          "path": "ledger_01_drift_run.content.ron",
-          "size": 24530,
-          "sha256": "13bebbeb89181b148ca996f86b629fe81b4f9f33280abef96f4dc3140165c039"
+          "path": "ledger_01_drift_run.nova",
+          "size": 17520,
+          "sha256": "0a95d6a6f4e7187d6c5d03b85f4236a7c293ffb2912090cf44ecc654b58a0be1"
         },
         {
-          "path": "ledger_02_rock_garden.content.ron",
-          "size": 22305,
-          "sha256": "d046955b3b9ba3d773aadf87ac01cdbc1d056a69331fb5d5a889b40b311733dc"
+          "path": "ledger_02_rock_garden.nova",
+          "size": 26465,
+          "sha256": "38eff2cc5075d91e89f365eed644bd80bc03213813390cbc48492891ce8c8862"
         },
         {
-          "path": "ledger_03_blue_survey.content.ron",
-          "size": 28376,
-          "sha256": "14e78b0d776ea63566ab08cbc88dfd4ce9a61c8b65765da21a2b5b8145b0da34"
+          "path": "ledger_03_blue_survey.nova",
+          "size": 17013,
+          "sha256": "342c7becf032e5c6e2f754c8caffb80955ab96a5efd3c796524401773df44d6e"
         },
         {
-          "path": "ledger_04_cold_patrol.content.ron",
-          "size": 22280,
-          "sha256": "fbfd1b9b788fc703aa7cfabf99fdb36e9cbb093461454625e4988f98d334958d"
+          "path": "ledger_04_cold_patrol.nova",
+          "size": 25397,
+          "sha256": "2b1624a7ac3fb458b5c7fa32c8750c7a0e2612ac36f60268d79f4747180326bd"
         },
         {
-          "path": "ledger_05_freight_lane.content.ron",
-          "size": 29081,
-          "sha256": "22c42448b39a50775e8b929a48273079cdf776f288c22f87e2ded7032e8e1a5b"
+          "path": "ledger_05_freight_lane.nova",
+          "size": 27360,
+          "sha256": "9b8d92a43d010119c5246ff0a83d0e2772de5c22cfa1ceeac750b494e36d1f7e"
         },
         {
-          "path": "ledger_06_siege_line.content.ron",
-          "size": 19783,
-          "sha256": "ce63aaa516c7e3f6e66fd4d0a4c3cfb74bc4e74a9f2138af4d955a6405da14c6"
+          "path": "ledger_06_siege_line.nova",
+          "size": 20696,
+          "sha256": "a77faccb8500ad563fe0f514accc02eb3579ea4ef9dc5379bc1a471fc21c89c3"
         },
         {
           "path": "ledger_campaign.content.ron",
-          "size": 409,
-          "sha256": "c8cb77bf01a013897cfc3af4468a3fea65347d6ed9a10ee5120171b0f32ded50"
+          "size": 413,
+          "sha256": "accc1ed03a98cab0c0ef5f0709db8efa040632258de9611ce81b06b6c3adf9f5"
         },
         {
           "path": "ledger_sections.content.ron",
-          "size": 74881,
-          "sha256": "c852b0dcdeb71d421282755d7140f5526e5b9abdeaea68eb680332872f1d7dcd"
+          "size": 35208,
+          "sha256": "58a9297378e24b1ebdfd8a70d8fcac569f1b6ce3ea8eab3b277abe4717e560b7"
+        },
+        {
+          "path": "ledger_sections.nova",
+          "size": 20322,
+          "sha256": "fc7fcccbe7ae8edf1b6f5d45b5bc5186999552f370614b4bf823ff1f8da6e186"
         },
         {
           "path": "ledger_ships.content.ron",
-          "size": 35309,
-          "sha256": "2b96c5b888518f10aabef5054bc17d680dec55226d792e19b689fca916c25c61"
+          "size": 3824,
+          "sha256": "ad7d38a23f9f35b4e83af4574206b843629085f5ee75e0c8d7b9c7ffd383e1dc"
+        },
+        {
+          "path": "ledger_ships.nova",
+          "size": 4196,
+          "sha256": "3c5a2b04ec09540dbb8de0b879463c291d593e9320d2f69ecdeff0f8df62715b"
         },
         {
           "path": "the-ledger.bundle.ron",
-          "size": 1969,
-          "sha256": "126797c6695b09f02842380101df02cb6258aab2536db7f059d1c9508080ae6d"
+          "size": 2020,
+          "sha256": "fa99b5a568ded17b0a546e0a4bc1255da4b43b7fefa761adcbe9046973e60500"
         },
         {
           "path": "thumbnails/ledger_01_drift_run.png",
@@ -262,7 +272,7 @@
           "sha256": "e593f74b08b40a593de18e8fde93356a1be7bf07933dc4b6df35784172014b1f"
         }
       ],
-      "total_size": 575490
+      "total_size": 517366
     }
   ]
 }

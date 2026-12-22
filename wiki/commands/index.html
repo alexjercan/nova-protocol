@@ -70,8 +70,9 @@
 </div>
 <details class="explain">
 <summary>Show explanation</summary>
-<!-- Freeze: crates/nova_menu/src/lib.rs OnEnter/OnExit(Interface | Commands),
-     `hold_clocks_for_interface` (Playing only). -->
+<!-- Freeze: crates/nova_interface/src/pane.rs `add_interface_clock_hold`,
+     OnEnter/OnExit(Interface | Commands), `hold_clocks_for_interface`
+     (Playing only). -->
 <p>Opened over the game, the monitor freezes it: the clocks stop, the cursor is freed, and <kbd>Esc</kbd> belongs to the monitor rather than the pause menu. Opened over the interface, it shares the interface's freeze - the world never runs a frame between the two, and closing the monitor puts you back on the same pane with its camera and selection intact. Opened on the main menu it stops nothing - the backdrop behind it keeps flying, because that is a view and not a game you are being kept out of - but the monitor is still the front-most thing on the screen, so the menu buttons under it wait until you close it.</p>
 <p>Two places refuse the key. Mid-load there is nothing yet to inspect. While a ship section or a settings control waits for you to press a key to bind, <kbd>;</kbd> is the key being bound, so it does not open the monitor.</p>
 <p>While the monitor is open, nothing you type reaches flight or the pane behind it.</p>
@@ -114,42 +115,32 @@
 </tbody>
 </table>
 </div>
-<p>The prompt reads <code>cmd&gt;</code>. As you type, a dim ghost continues the line toward the nearest command, and a hint line under the prompt tracks what you have: an unknown word turns the input red and offers a <code>did you mean</code> suggestion, and a wrong argument shows the command's usage. <kbd>Tab</kbd> completes command names, subcommands, and the live ship and section ids an argument wants.</p>
+<p>The prompt reads <code>cmd&gt;</code>. As you type, a dim ghost continues the line toward the nearest command, and a hint line under the prompt tracks what you have: an unknown word turns the input red and offers a <code>did you mean</code> suggestion, and a wrong argument shows the command's usage. <kbd>Tab</kbd> completes command names, the words inside a command, the live ids an argument wants, and <code>@player</code> where a hull is wanted. A cheat wears a <code>[CHEAT]</code> tag in the list and the ghost; the tag is never part of the line.</p>
 <h2 id="what-the-introduction-tells-you" tabindex="-1">What the introduction tells you</h2>
 <pre><code class="hljs language-text">NOVA OS v0.13.0 // COMMANDS
 POST ......... command shell / ok
 CORE ......... local game runtime / attached
-REGISTRY ..... 30 commands / ready
+REGISTRY ..... 45 commands / ready
 WORLD ........ tutorial / paused
 CHEATS ....... disabled / run clean
 Hint: type `help` and press Enter.
 </code></pre>
 <p><code>WORLD</code> names what you opened over - a scenario id, <code>main menu</code>, or <code>no scenario</code> - and whether it is running. <code>CHEATS</code> is the line that matters: <code>disabled / run clean</code> while your run still counts, <code>enabled / run marked</code> once it does not. The header carries the same fact in the top right, where <code>CHEATS: OFF</code> turns amber and reads <code>CHEATS: ON</code>.</p>
 <h2 id="the-commands" tabindex="-1">The commands</h2>
-<p>Every command belongs to one of four classes, and the class is the whole permission model.</p>
+<p>Every command is in one of two groups. <code>commands normal</code> and <code>commands cheat</code> list one of them.</p>
 <div class="table-scroll">
 <table>
 <thead>
 <tr>
-<th>class</th>
+<th>group</th>
 <th>what it may do</th>
 <th>marks your run</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>utility</td>
-<td>control the shell; abandon one scenario for another</td>
-<td>no</td>
-</tr>
-<tr>
-<td>readonly</td>
-<td>look at the world and never touch it</td>
-<td>no</td>
-</tr>
-<tr>
-<td>setting</td>
-<td>change the same saved settings the menu changes</td>
+<td>normal</td>
+<td>read the world, change your saved settings, control the shell, load a scenario, start or load a world, do what a pane verb does</td>
 <td>no</td>
 </tr>
 <tr>
@@ -160,7 +151,9 @@ Hint: type `help` and press Enter.
 </tbody>
 </table>
 </div>
-<h3 id="utility" tabindex="-1">Utility</h3>
+<p>The same word can start both kinds: <code>credits</code> reads a balance, <code>credits @player add 500</code> is a cheat. The full form decides which one runs.</p>
+<p>A <code>&lt;ship&gt;</code> or <code>&lt;target&gt;</code> is a live hull's id, ship or station, as <code>ships</code> lists it, or one of two keywords: <code>@player</code>, the hull you control now, and <code>@lock</code>, the hull your <a href="../targeting-radar/">travel lock</a> is on. Where the argument is <code>[ship]</code> or <code>[target]</code>, leave it out for <code>@player</code>. Both keywords follow a Switch and a Load; they are no ids, and an answer names the hull by its real id. A bare <code>player</code> or <code>lock</code> is an ordinary id. <kbd>Tab</kbd> completes the keywords beside the live ids, and <code>section @player &lt;TAB&gt;</code> offers the sections of the hull you control. With nothing under your control, both are refused; so is <code>@lock</code> with no travel lock, or with one on anything but a live ship or station.</p>
+<h3 id="normal" tabindex="-1">Normal</h3>
 <div class="table-scroll">
 <table>
 <thead>
@@ -172,11 +165,11 @@ Hint: type `help` and press Enter.
 <tbody>
 <tr>
 <td><code>help [command]</code></td>
-<td>this text, or one command's usage, class, arguments and examples</td>
+<td>every command, or one command's usage, arguments and examples</td>
 </tr>
 <tr>
-<td><code>commands [class]</code></td>
-<td>the whole catalog, or one class of it</td>
+<td><code>commands [normal|cheat]</code></td>
+<td>the whole catalog, or one group of it</td>
 </tr>
 <tr>
 <td><code>clear</code></td>
@@ -187,22 +180,9 @@ Hint: type `help` and press Enter.
 <td>close the terminal and return to what was underneath</td>
 </tr>
 <tr>
-<td><code>scenario load &lt;id&gt;</code></td>
-<td>abandon this attempt and load a fresh scenario</td>
+<td><code>version</code></td>
+<td>the game version</td>
 </tr>
-</tbody>
-</table>
-</div>
-<h3 id="read-only" tabindex="-1">Read-only</h3>
-<div class="table-scroll">
-<table>
-<thead>
-<tr>
-<th>command</th>
-<th>what it does</th>
-</tr>
-</thead>
-<tbody>
 <tr>
 <td><code>status</code></td>
 <td>a compact run and world summary</td>
@@ -212,20 +192,60 @@ Hint: type `help` and press Enter.
 <td>the current scenario, its state and its outcome</td>
 </tr>
 <tr>
+<td><code>scenario load &lt;id&gt;</code></td>
+<td>abandon this attempt and load a fresh scenario, at once</td>
+</tr>
+<tr>
+<td><code>worlds</code></td>
+<td>the saved worlds, as the Load list shows them, with each one's state: <code>ready</code>, <code>checking</code>, <code>opening</code> or <code>refused</code> and why</td>
+</tr>
+<tr>
+<td><code>world new &lt;seed&gt; &lt;role&gt; [name]</code></td>
+<td>on the main menu, start a New Game as Create does, e.g. <code>world new 424242 industrial</code></td>
+</tr>
+<tr>
+<td><code>world load &lt;world&gt;</code></td>
+<td>on the main menu, open a saved world by its name in <code>worlds</code>, as Load does</td>
+</tr>
+<tr>
 <td><code>ships</code></td>
-<td>live ships by id</td>
+<td>every live hull, stations included (see <a href="#the-ships-columns">the columns</a>)</td>
 </tr>
 <tr>
-<td><code>ship &lt;id&gt;</code></td>
-<td>one ship: side, hull, sections, magazines</td>
+<td><code>ship &lt;ship&gt;</code></td>
+<td>one hull: side, integrity, sections, magazines</td>
 </tr>
 <tr>
-<td><code>sections &lt;ship-id&gt;</code></td>
-<td>that ship's sections, with health and ammunition</td>
+<td><code>stations</code></td>
+<td>every live station</td>
 </tr>
 <tr>
-<td><code>section &lt;ship-id&gt; &lt;section-id&gt;</code></td>
-<td>one section of one ship</td>
+<td><code>station &lt;station&gt;</code></td>
+<td>one station: side, integrity, sections, tier, state</td>
+</tr>
+<tr>
+<td><code>sections [ship]</code></td>
+<td>a hull's sections, with integrity and ammunition</td>
+</tr>
+<tr>
+<td><code>section &lt;ship&gt; &lt;section&gt;</code></td>
+<td>one section of one hull</td>
+</tr>
+<tr>
+<td><code>inventory [target]</code></td>
+<td>a hull's items and how much of its hold they fill</td>
+</tr>
+<tr>
+<td><code>credits [target]</code></td>
+<td>a hull's credits</td>
+</tr>
+<tr>
+<td><code>research [node]</code></td>
+<td>your tier, the queue and every research node, or one node</td>
+</tr>
+<tr>
+<td><code>where [target]</code></td>
+<td>a hull's sector, its position in meters and, in the open world, the place <code>teleport &lt;ship&gt; to</code> takes back there</td>
 </tr>
 <tr>
 <td><code>objectives</code></td>
@@ -236,12 +256,8 @@ Hint: type `help` and press Enter.
 <td>the flight log: comms, objective updates and ship events</td>
 </tr>
 <tr>
-<td><code>variables</code></td>
-<td>the scenario's variables</td>
-</tr>
-<tr>
-<td><code>variable &lt;name&gt;</code></td>
-<td>one of them</td>
+<td><code>variables [name]</code></td>
+<td>the scenario's variables, or one of them</td>
 </tr>
 <tr>
 <td><code>bindings [action]</code></td>
@@ -252,8 +268,200 @@ Hint: type `help` and press Enter.
 <td>every current setting</td>
 </tr>
 <tr>
+<td><code>graphics [preset]</code></td>
+<td>the graphics-quality preset: <code>low</code>, <code>medium</code> or <code>high</code></td>
+</tr>
+<tr>
+<td><code>volume [channel [value]]</code></td>
+<td>one mixer channel (<code>master</code>, <code>effects</code>, <code>interface</code> or <code>music</code>), from 0 to 1; <code>volume music 0</code> silences the songs</td>
+</tr>
+<tr>
+<td><code>window [mode]</code></td>
+<td>the window mode: <code>windowed</code> or <code>borderless</code></td>
+</tr>
+<tr>
+<td><code>bind &lt;action&gt; &lt;input&gt;</code></td>
+<td>rebind one action by its qualified name, e.g. <code>bind system.interface_toggle F1</code></td>
+</tr>
+<tr>
+<td><code>bind reset &lt;action&gt;</code></td>
+<td>put an action back on its default</td>
+</tr>
+<tr>
+<td><code>encounters</code></td>
+<td>the loaded <a href="../ships/#encounters">encounters</a>, and which one is live</td>
+</tr>
+<tr>
 <td><code>cheats status</code></td>
 <td>whether cheats are armed, and whether the run is marked</td>
+</tr>
+</tbody>
+</table>
+</div>
+<!-- World commands: crates/nova_console/src/worlds.rs, through
+     crates/nova_menu/src/world_setup.rs `run_new_world` (the step Create
+     runs) and crates/nova_menu/src/load_screen.rs `run_world_load` and
+     `worlds_view` (the open and the list the Load panel runs). -->
+<p><code>world new</code> takes the seed and the role the New Game panel takes; the role is its id, and <kbd>Tab</kbd> completes it. With no name, the world gets the next free default name. A taken name, an unknown role and a seed with no start are refused, and nothing is made. <code>world load</code> reads the save off the main thread, as Load does, so its answer says only that the open began: the world resumes when the read lands, or <code>worlds</code> shows it <code>refused</code> with the reason. Both are refused outside the main menu.</p>
+<p><code>graphics</code>, <code>volume</code> and <code>window</code> keep one rule: the command <strong>without</strong> a value prints the setting, the command <strong>with</strong> one changes it. A change here is the same change the settings menu makes, and it is saved the same way.</p>
+<h3 id="actions" tabindex="-1">Actions</h3>
+<!-- Commands: crates/nova_console/src/actions.rs. Play gate:
+     `refuse_out_of_play`, checked once on the class in dispatch.rs execute.
+     Jobs: crates/nova_interface/src/jobs.rs `run_job_command`, through
+     `run_job_operation`, the function the Jobs pane runs; a hail row through
+     `run_hail_answer`, crates/nova_world_base/src/encounters.rs, the answer
+     the pane's hail verbs raise. Trade:
+     crates/nova_interface/src/inventory/act.rs `market_view`,
+     `listed_goods`, `run_trade`, the function the Buy and Sell confirm runs. -->
+<p>These do what a verb in the <a href="../interface/">Jobs or Inventory pane</a> does, through the same operation, with the same price and the same refusals. They are normal commands: they need no arming and do not mark the run.</p>
+<div class="table-scroll">
+<table>
+<thead>
+<tr>
+<th>command</th>
+<th>what it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>jobs</code></td>
+<td>the job offers you can accept, numbered from 1, and the jobs you hold, by code</td>
+</tr>
+<tr>
+<td><code>job accept &lt;offer&gt;</code></td>
+<td>accept an offer by its number in <code>jobs</code>, e.g. <code>job accept 2</code>; a hail offer too, in space</td>
+</tr>
+<tr>
+<td><code>job hand-in &lt;job&gt;</code></td>
+<td>hand in a held job by its code, e.g. <code>job hand-in JOB-2</code>: at its station, or docked with a hail's caller</td>
+</tr>
+<tr>
+<td><code>job drop &lt;job&gt;</code></td>
+<td>drop a held job, from anywhere, for nothing and with no payout</td>
+</tr>
+<tr>
+<td><code>job refresh &lt;offer&gt;</code></td>
+<td>pay the fee to replace a board offer with a fresh one, as the offer's paid Drop does</td>
+</tr>
+<tr>
+<td><code>job decline &lt;offer&gt;</code></td>
+<td>decline the standing hail offer, for no fee; the caller stays where it is</td>
+</tr>
+<tr>
+<td><code>contacts</code></td>
+<td>list Local map contact codes, names and distances in meters</td>
+</tr>
+<tr>
+<td><code>lock &lt;contact&gt;</code></td>
+<td>set the travel lock by Local map code. Ambiguous codes and contacts out of sensor sight are refused.</td>
+</tr>
+<tr>
+<td><code>goto</code></td>
+<td>fly to the current travel lock with ordinary GOTO. A later lock does not reroute the trip until another <code>goto</code>.</td>
+</tr>
+<tr>
+<td><code>stop</code></td>
+<td>brake the controlled hull with ordinary STOP. Repeating the order does not cancel it. A docked hull needs the helm.</td>
+</tr>
+<tr>
+<td><code>flight dock</code></td>
+<td>capture a real dock with the locked hull. The ports must already be close, facing and within the relative motion limits. Does not move the hulls into place.</td>
+</tr>
+<tr>
+<td><code>flight undock</code></td>
+<td>release the controlled hull's current dock using normal undocking</td>
+</tr>
+<tr>
+<td><code>fleet &lt;ship&gt; hold</code></td>
+<td>order a fleet escort to brake and hold position</td>
+</tr>
+<tr>
+<td><code>fleet &lt;ship&gt; follow</code></td>
+<td>order a fleet escort to resume formation</td>
+</tr>
+<tr>
+<td><code>workers</code></td>
+<td>list the worker IDs and home stations on your station books</td>
+</tr>
+<tr>
+<td><code>worker &lt;id&gt; &lt;idle|mine|trade|patrol|release&gt;</code></td>
+<td>change a worker's job, mine the nearest ore, or release a live worker to the fleet</td>
+</tr>
+<tr>
+<td><code>worker &lt;ship&gt; assign &lt;station&gt;</code></td>
+<td>put an owned fleet ship on an owned station's books on Idle</td>
+</tr>
+<tr>
+<td><code>worker &lt;id&gt; move &lt;station&gt;</code></td>
+<td>move a worker to another owned station</td>
+</tr>
+<tr>
+<td><code>recipes</code></td>
+<td>list the recipe IDs available at the controlled hull's Craft site</td>
+</tr>
+<tr>
+<td><code>craft &lt;recipe&gt; [batches]</code></td>
+<td>queue the same Craft plan as Inventory. Defaults to one batch. Inputs leave the hold and any market purchases are paid at once. Work runs on the play clock.</td>
+</tr>
+<tr>
+<td><code>research start &lt;node&gt;</code></td>
+<td>queue the node and its unmet prerequisites, in order</td>
+</tr>
+<tr>
+<td><code>research cancel &lt;node&gt;</code></td>
+<td>remove the node and its queued dependents, keeping finished units</td>
+</tr>
+<tr>
+<td><code>research move &lt;node&gt; &lt;first|up|down&gt;</code></td>
+<td>move a node without breaking prerequisite order</td>
+</tr>
+<tr>
+<td><code>market</code></td>
+<td>what you and the docked trader hold, at the trader's buy and sell prices</td>
+</tr>
+<tr>
+<td><code>buy &lt;count&gt; &lt;item&gt;</code></td>
+<td>buy from the docked trader, e.g. <code>buy 2 Hull plate</code></td>
+</tr>
+<tr>
+<td><code>sell &lt;count&gt; &lt;item&gt;</code></td>
+<td>sell to the docked trader, e.g. <code>sell 4 Iron ore</code></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>An item is its name as the Inventory pane shows it, in any case. An offer number and a job code are read again when the command runs, so run <code>jobs</code> again after the list changes. An action runs only in live play: it is refused on the main menu, while the game is paused, while the debug window is open and after the run has ended. Opened over live play, the monitor itself does not stop an action.</p>
+<p>The monitor pauses the flight clock. After <code>flight undock</code>, close the monitor and let flight resume before you open it again to lock a newly visible contact. A contact in the Local list is not necessarily in sensor sight.</p>
+<h3 id="the-ships-columns" tabindex="-1">The ships columns</h3>
+<!-- `ships` rows: crates/nova_console/src/inspect.rs `ships`. -->
+<div class="table-scroll">
+<table>
+<thead>
+<tr>
+<th>column</th>
+<th>what it reads</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ID</code></td>
+<td>the hull's permanent id, the one a command takes</td>
+</tr>
+<tr>
+<td><code>KIND</code></td>
+<td><code>ship</code> or <code>station</code></td>
+</tr>
+<tr>
+<td><code>SIDE</code></td>
+<td>the combat side: <code>player</code>, <code>enemy</code>, <code>neutral</code> or <code>unaligned</code>; a side, not an owner</td>
+</tr>
+<tr>
+<td><code>INTEGRITY</code></td>
+<td>hit points left, over the full amount</td>
+</tr>
+<tr>
+<td><code>CONTROL</code></td>
+<td><code>@player</code> on the hull you control, <code>owned</code> on your other hulls, <code>-</code> on the rest</td>
 </tr>
 </tbody>
 </table>
@@ -287,46 +495,12 @@ Hint: type `help` and press Enter.
 </tr>
 <tr>
 <td><code>0004 SYS ! Combat lock lost: target out of lock range.</code></td>
-<td>Your ship's own report. Today that is a dropped combat lock, with its reason: target gone, out of range, behind cover, or no longer hostile.</td>
+<td>Your ship's own report. Today that is a dropped combat lock, with its reason: target gone, out of range, behind cover, or no longer an Enemy.</td>
 </tr>
 </tbody>
 </table>
 </div>
 <p>The log is empty until something happens. It answers the question a player asks afterwards - &quot;why did I lose my lock?&quot; - without putting anything on screen mid-fight.</p>
-<h3 id="settings" tabindex="-1">Settings</h3>
-<p>One rule: the command <strong>without</strong> a value prints the setting, the command <strong>with</strong> one changes it. A change here is the same change the settings menu makes, and it is saved the same way.</p>
-<div class="table-scroll">
-<table>
-<thead>
-<tr>
-<th>command</th>
-<th>what it does</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>graphics [low|medium|high]</code></td>
-<td>the graphics-quality preset</td>
-</tr>
-<tr>
-<td><code>volume [master|effects|interface [0..1]]</code></td>
-<td>one mixer channel</td>
-</tr>
-<tr>
-<td><code>window [windowed|borderless]</code></td>
-<td>the window mode</td>
-</tr>
-<tr>
-<td><code>bind &lt;action&gt; &lt;source&gt;</code></td>
-<td>rebind one action by its bare name, e.g. <code>bind interface_toggle F1</code></td>
-</tr>
-<tr>
-<td><code>bind reset &lt;action&gt;</code></td>
-<td>put an action back on its default</td>
-</tr>
-</tbody>
-</table>
-</div>
 <h3 id="cheats" tabindex="-1">Cheats</h3>
 <p>Every one of these is refused until you run <code>cheats enable</code>. That command is the deliberate act, and it marks the run the moment it succeeds - there is no command that unmarks it.</p>
 <div class="table-scroll">
@@ -343,28 +517,76 @@ Hint: type `help` and press Enter.
 <td>arm cheats and mark this run, one way</td>
 </tr>
 <tr>
-<td><code>ammo infinite &lt;ship-id&gt; &lt;on|off&gt;</code></td>
-<td>unlimited ammunition on one ship's weapons</td>
+<td><code>give &lt;target&gt; &lt;item&gt; [count]</code></td>
+<td>add items to a hull's hold, one when you type no count, e.g. <code>give @player base/HullPlate 12</code></td>
 </tr>
 <tr>
-<td><code>ammo refill &lt;ship-id&gt;</code></td>
-<td>top up every finite magazine on a ship</td>
+<td><code>take &lt;target&gt; &lt;item&gt; [count]</code></td>
+<td>remove items from a hull's hold, one when you type no count, e.g. <code>take @player base/HullPlate 12</code></td>
 </tr>
 <tr>
-<td><code>ammo refill section &lt;ship-id&gt; &lt;section-id&gt;</code></td>
-<td>top up one magazine</td>
+<td><code>credits &lt;target&gt; add &lt;amount&gt;</code></td>
+<td>add a signed amount to a hull's credits, e.g. <code>credits @player add -500</code></td>
 </tr>
 <tr>
-<td><code>item give &lt;ship-id&gt; &lt;item-id&gt; &lt;quantity&gt;</code></td>
-<td>add items to one ship's inventory, e.g. <code>item give player_spaceship HullPlate 12</code></td>
+<td><code>credits &lt;target&gt; set &lt;amount&gt;</code></td>
+<td>set a hull's credits, e.g. <code>credits @player set 5000</code></td>
 </tr>
 <tr>
-<td><code>credits give &lt;ship-id&gt; &lt;amount&gt;</code></td>
-<td>add a signed amount to one ship's credits, e.g. <code>credits give player_spaceship -500</code></td>
+<td><code>ammo &lt;ship&gt; refill [section]</code></td>
+<td>top up every finite magazine on a hull, or one</td>
 </tr>
 <tr>
-<td><code>credits set &lt;ship-id&gt; &lt;amount&gt;</code></td>
-<td>set one ship's credits, e.g. <code>credits set player_spaceship 5000</code></td>
+<td><code>ammo &lt;ship&gt; infinite &lt;on|off&gt;</code></td>
+<td>unlimited ammunition on one hull's weapons</td>
+</tr>
+<tr>
+<td><code>rcs &lt;target&gt; refill</code></td>
+<td>fill a hull's RCS budget</td>
+</tr>
+<tr>
+<td><code>repair &lt;target&gt; [section]</code></td>
+<td>restore every surviving section of a hull to full integrity, or one, e.g. <code>repair @lock</code></td>
+</tr>
+<tr>
+<td><code>section &lt;ship&gt; rebuild &lt;lost-section&gt;</code></td>
+<td>rebuild a lost section on the controlled hull. Uses the ordinary Hull Rebuild site, anchor, parts, station purchase and credit rules. May queue the missing parts instead of fitting immediately.</td>
+</tr>
+<tr>
+<td><code>section &lt;ship&gt; add &lt;section&gt; &lt;socket&gt; &lt;part&gt;</code></td>
+<td>place a catalogue part in its default orientation on the controlled hull. Requires a valid Refit site, a fitting socket, clear placement, and the normal payment from cargo, owned Storage or purchases.</td>
+</tr>
+<tr>
+<td><code>section &lt;ship&gt; damage &lt;section&gt; &lt;hp&gt;</code></td>
+<td>apply positive, unattributed HP damage through normal integrity and severing. Refuses a hit that would sever a section or start collapse on the controlled hull.</td>
+</tr>
+<tr>
+<td><code>ship &lt;ship&gt; destroy</code></td>
+<td>start normal structural collapse. Ordinary destruction, loot and mission rules still apply. Refuses the controlled hull and stations.</td>
+</tr>
+<tr>
+<td><code>research unlock &lt;node&gt;</code></td>
+<td>finish one level of a node and its missing prerequisites</td>
+</tr>
+<tr>
+<td><code>encounter start &lt;id&gt;</code></td>
+<td>put one <a href="../ships/#encounters">encounter</a> ahead of your ship at once, e.g. <code>encounter start base/ambush</code>. Open world only; refused while an encounter is live or you hold a hail job</td>
+</tr>
+<tr>
+<td><code>teleport &lt;ship&gt; near &lt;target&gt;</code></td>
+<td>put a ship beside another hull, moving as that hull moves</td>
+</tr>
+<tr>
+<td><code>teleport &lt;ship&gt; to &lt;sector&gt; &lt;x&gt; &lt;y&gt; &lt;z&gt;</code></td>
+<td>put a ship at rest, meters off a loaded sector's centre, e.g. <code>teleport @player to sector_1_0_n2 0 -500 12000</code>. Open world only</td>
+</tr>
+<tr>
+<td><code>dock &lt;ship&gt; &lt;target&gt; [port]</code></td>
+<td>put a ship at a hull's free docking port, or at the one you name, and clamp it there</td>
+</tr>
+<tr>
+<td><code>undock &lt;ship&gt;</code></td>
+<td>let a docked ship go</td>
 </tr>
 </tbody>
 </table>
@@ -374,20 +596,31 @@ Hint: type `help` and press Enter.
 <!-- The mark: crates/nova_gameplay/src/cheats.rs:43-63 (arm() is one-way, begin_new_run clears).
      Arming checked once, on the class: crates/nova_console/src/dispatch.rs.
      Restoration rule: SuspendedSectionAmmo, crates/nova_ship/src/sections/ammo.rs:98.
-     `item give`: crates/nova_console/src/cheats.rs `item_give` (mass from the
+     `give`, `take`: crates/nova_console/src/cheats.rs `hold_change` (mass from the
      loaded `GameItems`); base item masses: crates/nova_authoring/src/
      base_content/items.rs `item_catalog`; Tab
      completion from the loaded catalog: crates/nova_console/src/completion.rs
-     (`GameItems`). `credits give` / `credits set`: crates/nova_console/src/
+     (`GameItems`). `credits add` / `credits set`: crates/nova_console/src/
      cheats.rs `credits_write`, through `ShipInventoryReports::change_credits`
-     (crates/nova_gameplay/src/inventory.rs), cause `Cheat`. -->
+     (crates/nova_gameplay/src/inventory.rs), cause `Cheat`. `research unlock`:
+     `PlayerResearch::unlock`, crates/nova_gameplay/src/research.rs. `repair`:
+     crates/nova_console/src/cheats.rs. `teleport`,
+     `dock`, `undock`: crates/nova_console/src/movement.rs; the sector guard:
+     `sector_spot`, crates/nova_world/src/streaming.rs; the berth search:
+     `dock_at_clear_port`, crates/nova_ship/src/sections/docking_section/
+     clear_dock.rs. -->
 <p><strong>Why the mark is one-way.</strong> A run that was ever armed was never clean, whether or not you went on to use a cheat. Marking at the moment you ask, rather than at the moment you benefit, is what makes the mark honest - and it gives the refusal something true to say rather than pretending the command does not exist.</p>
 <p><strong>Why a fresh scenario clears it.</strong> A new attempt is a new run. <code>scenario load &lt;id&gt;</code> abandons the current attempt without giving it an outcome and without advancing campaign progress, then resets both the arming and the mark.</p>
-<p><strong>What <code>ammo infinite off</code> gives back.</strong> Turning it on suspends the magazine; turning it off restores the authored capacity <strong>full</strong>, and re-seeds the reload from the section's own configuration. It does not try to remember the count you had when you switched it on - a number from before the cheat is not a number the run earned either way, and a full magazine is the state you can reason about.</p>
-<p><strong>The <code>ammo</code> cheats do not touch your hold.</strong> The ordinary idle reload spends matching ammunition from the ship's own inventory (see <a href="../combat-weapons/#magazines">Magazines</a>); both <code>ammo</code> cheats bypass that and act on the magazine directly, spending and returning nothing from stock.</p>
-<p><strong><code>item give</code> fills the hold instead.</strong> The item id is any id in the loaded catalog, in the exact case the content authored it, mod items included - Tab completes it for you. An unknown id lists every id the catalog holds. The quantity is a whole number above zero, and each item weighs what the loaded catalog says: in base content a hull plate 10 kg, a PDC round 0.2 kg, a rail slug 20 kg, a torpedo 150 kg, and a mod that replaces an item can change its mass. The whole quantity fits the ship's free hold or none of it is added: with 280 kg free, 29 base hull plates are refused whole. An unknown ship or quantity adds nothing either. The idle reload then loads from the new stock as usual.</p>
-<p><strong><code>credits give</code> and <code>credits set</code> change the purse.</strong> The amount is a whole number: <code>give</code> adds it, and a negative amount takes credits away; <code>set</code> replaces the balance. A write that would leave the balance below zero is refused and changes nothing, so <code>credits give player_spaceship -500</code> on a ship that holds 410 cr leaves it at 410 cr. A non-integer amount, an unknown ship or a ship without a purse changes nothing either. Each change raises <code>OnCreditsChanged</code> with <code>cause: Cheat</code>, so a scenario that watches the purse sees it.</p>
-<p><strong>This is not the scenario language.</strong> A scenario author has a much larger vocabulary (spawning, despawning, allegiance, forced launches, outcomes). None of it is reachable from this prompt. The catalog above is the whole public surface, and a new scenario action does not appear here unless somebody deliberately adds it.</p>
+<p><strong>What <code>ammo &lt;ship&gt; infinite off</code> gives back.</strong> Turning it on suspends the magazine; turning it off restores the authored capacity <strong>full</strong>, and re-seeds the reload from the section's own configuration. It does not try to remember the count you had when you switched it on - a number from before the cheat is not a number the run earned either way, and a full magazine is the state you can reason about.</p>
+<p><strong>The <code>ammo</code> cheats do not touch your cargo.</strong> The ordinary idle reload spends matching ammunition from the ship's own inventory (see <a href="../combat-weapons/#magazines">Magazines</a>); both <code>ammo</code> cheats bypass that and act on the magazine directly, spending and returning nothing from stock.</p>
+<p><strong><code>give</code> and <code>take</code> change the cargo instead.</strong> The item id is any id in the loaded catalog, in the exact case the content authored it, mod items included - Tab completes it for you. An unknown id lists every id the catalog holds. The count is a whole number above zero, and each item weighs what the loaded catalog says: in base content a hull plate 10 kg, a PDC round 0.2 kg, a rail slug 20 kg, a torpedo 150 kg, and a mod that replaces an item can change its mass. The whole quantity fits the ship's free cargo space or none of it is added: with 280 kg free, 29 base hull plates are refused whole. <code>take</code> is the same the other way: a hull that holds fewer than the count loses none. An unknown hull or a bad count changes nothing either. The idle reload then loads from the new stock as usual.</p>
+<p><strong><code>credits ... add</code> and <code>credits ... set</code> change the purse.</strong> The amount is a whole number: <code>add</code> adds it, and a negative amount takes credits away; <code>set</code> replaces the balance. A write that would leave the balance below zero is refused and changes nothing, so <code>credits @player add -500</code> on a ship that holds 410 cr leaves it at 410 cr. A non-integer amount, an unknown hull or a hull without a purse changes nothing either. Each change raises <code>OnCreditsChanged</code> with <code>cause: Cheat</code>, so a scenario that watches the purse sees it.</p>
+<p><strong><code>ship destroy</code> is not direct deletion.</strong> It starts normal collapse. There is no <code>ship delete</code> command. Save/Load keeps the resulting game state, not the command line.</p>
+<p><strong><code>repair</code> rebuilds nothing.</strong> It spends no hull plate and works on any live ship or station, away from a dock. A lost section stays lost, and so does one that is breaking off: naming either is refused. A dead hull, such as a derelict, is refused whole.</p>
+<p><strong><code>research unlock</code> completes research without packs or a station.</strong> It finishes the named node and its missing prerequisites. A repeatable node starts at level 1; each later unlock of that node adds one level and lists it. A held prerequisite never gains a level, a finished non-repeatable node stays finished, and start-role grants stay grants. Only completed nodes leave the queue and lose their partial progress. An unlock beyond the supported level or unit limit is refused without changes.</p>
+<p><strong>What <code>teleport</code> refuses.</strong> A station, a docked ship and a ship that waits for its berth do not move, and neither does a ship with something in the place it would stand. In the open world every sector the hull would reach into must be loaded; <kbd>Tab</kbd> lists those. <code>to</code> counts its meters from the centre of the sector, and an offset that leaves the sector is refused. <code>near</code> leaves 200 m between the two hulls, takes the side the ship is on first, and does not dock. A refusal moves nothing.</p>
+<p><strong><code>dock</code> follows the rules of the <code>DOCK</code> key.</strong> Both ships must be free to dock, the target must admit the ship, and the ship must fit at a free port: it takes the best port where it stands clear. In the open world it also refuses a pair that no save can keep, such as two ships that are neither yours nor at a station. A refusal moves neither hull. <code>undock</code> is the release the <code>DOCK</code> key makes.</p>
+<p><strong>This is not the scenario language.</strong> A scenario author has a much larger vocabulary (spawning, despawning, allegiance, forced launches, outcomes). None of it is reachable from this prompt. The tables above are the whole public surface, and a new scenario action does not appear here unless somebody deliberately adds it.</p>
 </details>
 <h2 id="the-monitor" tabindex="-1">The monitor</h2>
 <figure class="figure">
@@ -451,9 +684,16 @@ Hint: type `help` and press Enter.
 <p>The monitor sounds like it looks, when SND is up: a key tick per character, a heavier clack on Enter, an ok blip when a command runs and an error buzz when it does not, a completion tick per Tab step, the power sweep up and down, and a low ambient bed humming the whole time it is on. Around the glass, the casing carries its bezel, corner screws, a vent grille and the spec line <code>P22 GREEN PHOSPHOR . 15 IN . TYPE CQ-4</code>.</p>
 </details>
 <h2 id="driving-it-from-outside" tabindex="-1">Driving it from outside</h2>
-<!-- The wire's command lane: crates/nova_channel/src/protocol.rs, apply.rs. -->
-<p>The development process channel carries the same lines. <code>{&quot;tick&quot;:120,&quot;command&quot;:&quot;graphics low&quot;}</code> is the text you would have typed, resolved by the same parser and run by the same dispatcher, and the acknowledgement names the command, its class and its result. There is no separate wire vocabulary to learn or to drift.</p>
+<!-- The wire's command lane: crates/nova_channel/src/protocol.rs, apply.rs.
+     Launch lock: crates/nova_gameplay/src/cheats.rs CheatsLockedAtLaunch,
+     checked in crates/nova_console/src/dispatch.rs execute.
+     Command scope: crates/nova_command/src/scope.rs PlayerScopedCommands,
+     applied in crates/nova_console/src/lookup.rs, dispatch.rs, completion.rs. -->
+<p>The development process channel carries the same lines. <code>{&quot;tick&quot;:120,&quot;command&quot;:&quot;graphics low&quot;}</code> is the text you would have typed, resolved by the same parser and run by the same dispatcher, and the acknowledgement names the command, its class (<code>utility</code>, <code>readonly</code>, <code>setting</code>, <code>action</code> or <code>cheat</code>) and its result. Every class but <code>cheat</code> is the normal group. There is no separate wire vocabulary to learn or to drift: the input lane named <code>action</code> is refused, and <code>job accept 1</code> goes on the <code>command</code> lane. The line may start with <code>;</code>, the key that opens the prompt: <code>{&quot;tick&quot;:120,&quot;command&quot;:&quot;;graphics low&quot;}</code> is the same line.</p>
+<p>A channel session refuses every cheat, <code>cheats enable</code> included, unless the game was launched with <code>--cheats</code>. The refusal holds for lines typed into the prompt and for an armed save you load. <code>--cheats</code> arms nothing by itself: <code>cheats enable</code> still arms and marks the run.</p>
+<p>In a channel session, a ship or station ID resolves only a hull you control or own, including your fleet. <code>ships</code> and <code>status</code> list and count only yours, and <kbd>Tab</kbd> offers only their IDs in ship or station arguments. <code>contacts</code> and <code>lock</code> use Local map codes, not hull IDs or diagnostic state. <code>variables</code>, <code>encounters</code> and <code>encounter start</code> are refused.</p>
 <div id="wiki-seealso"></div></article></div></main><footer class="site-footer">
     <span>Nova Protocol - a 3D space shooter built with Bevy.</span>
+    <a href="/nova-protocol/support/">Support</a>
 </footer>
 </body></html>

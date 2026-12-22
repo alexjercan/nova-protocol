@@ -35,10 +35,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-3244a3e6.js";
+            window.path_to_searchindex_js = "searchindex-f45d4b0e.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-6ac6c19d.js"></script>
+        <script src="toc-fec75047.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -321,6 +321,23 @@ both, and a muted run says <code>nova audio: output muted for this run</code> on
 <p>The bench sets <code>NOVA_SEED</code> on the child game from <code>--seed</code>, and points the
 child at an empty profile under the run directory, so a play never reads or
 writes the settings on disk.</p>
+<h2 id="test-harnesses"><a class="header" href="#test-harnesses">Test harnesses</a></h2>
+<p>These variables are read by integration tests, not by the game.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Variable</th><th>Gates</th><th>Owner</th><th>For</th></tr>
+</thead>
+<tbody>
+<tr><td><code>NOVA_CENSUS_OUT</code></td><td>writes the start-role census Markdown report to this file, in addition to stdout</td><td><code>nova_authoring</code> <code>start_role_census</code> test</td><td>harness</td></tr>
+<tr><td><code>NOVA_CENSUS_ROWS</code></td><td>writes the judged board rows to this file, one tab-separated line per row</td><td><code>nova_authoring</code> <code>start_role_census</code> test</td><td>harness</td></tr>
+<tr><td><code>NOVA_REFURBISHMENT_PROOF</code></td><td>enables the desktop proof and gives the output directory for screenshots and scratch saves; unset, the runner returns without opening a window</td><td><code>refurbishment_game</code> test (<code>debug</code> only)</td><td>harness</td></tr>
+<tr><td><code>NOVA_REFURBISHMENT_CASE</code></td><td>required when the proof is enabled: <code>job</code> claims a Salvage wreck; <code>station</code> claims a station and assigns it a refurbished ship</td><td><code>refurbishment_game</code> test</td><td>harness</td></tr>
+<tr><td><code>NOVA_REFURBISHMENT_NARROW</code></td><td>if set, uses a 1000x760 window instead of 1920x1080 and opens the Inventory Target list before the screenshot if the list is present</td><td><code>refurbishment_game</code> test</td><td>harness</td></tr>
+<tr><td><code>NOVA_REFURBISHMENT_PRIOR_SAVE</code></td><td>optional path to an earlier build’s world folder; checks two copies for Load refusals and leaves the original unchanged</td><td><code>refurbishment_game</code> test</td><td>harness</td></tr>
+</tbody>
+</table>
+</div>
 <h2 id="the-replay-seed"><a class="header" href="#the-replay-seed">The replay seed</a></h2>
 <p>Owned by <code>nova_gameplay</code>, next to the entropy plugin it seeds.</p>
 <div class="table-wrapper">
@@ -363,6 +380,19 @@ names its own root on <code>SettingsStorePlugin</code> instead.</p>
 </thead>
 <tbody>
 <tr><td><code>NOVA_MENU_BACKDROP</code></td><td>pins the first backdrop of each menu entry to one <code>role: Backdrop</code> scenario id; the rotation continues from there; an unknown id warns and falls back to the draw</td><td><code>nova_menu</code></td><td>harness</td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="experiments"><a class="header" href="#experiments">Experiments</a></h2>
+<p>Owned by <code>nova_world_base</code>. Read only by a build with its <code>debug</code> feature
+(<code>--features dev</code>); remove each row with its experiment.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Variable</th><th>Gates</th><th>For</th></tr>
+</thead>
+<tbody>
+<tr><td><code>NOVA_EXPERIMENT_SUPPLY_RESERVE_G</code></td><td>EXPERIMENT (#947): arms Supply trips for the miners of public stations, keeping this many grams of station room free; a value that is no <code>u32</code> refuses the boot</td><td>harness</td></tr>
 </tbody>
 </table>
 </div>

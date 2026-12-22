@@ -39,7 +39,7 @@ id and URL segment.</p>
 <p>Create this directory and file layout manually:</p>
 <pre><code class="hljs language-text">webmods/my-mod/
 |- my-mod.bundle.ron
-|- my-mod.content.ron
+|- my-mod.nova
 |- CHANGELOG.md
 `- thumbnails/
    `- mission.png
@@ -48,7 +48,7 @@ id and URL segment.</p>
 reuse a shipped mod id.</p>
 <p>Create <code>webmods/my-mod/my-mod.bundle.ron</code> and write:</p>
 <pre><code class="hljs language-ron"><span class="ron-punct">(</span>
-    <span class="ron-key">content</span><span class="ron-punct">:</span> <span class="ron-punct">[</span><span class="ron-string">&quot;my-mod.content.ron&quot;</span><span class="ron-punct">],</span>
+    <span class="ron-key">content</span><span class="ron-punct">:</span> <span class="ron-punct">[</span><span class="ron-string">&quot;my-mod.nova&quot;</span><span class="ron-punct">],</span>
     <span class="ron-key">resources</span><span class="ron-punct">:</span> <span class="ron-punct">[</span><span class="ron-string">&quot;thumbnails/mission.png&quot;</span><span class="ron-punct">],</span>
     <span class="ron-key">meta</span><span class="ron-punct">:</span> <span class="ron-punct">(</span>
         <span class="ron-key">name</span><span class="ron-punct">:</span> <span class="ron-string">&quot;My Mod&quot;</span><span class="ron-punct">,</span>
@@ -59,23 +59,19 @@ reuse a shipped mod id.</p>
     <span class="ron-punct">),</span>
 <span class="ron-punct">)</span>
 </code></pre>
-<p>Create <code>webmods/my-mod/my-mod.content.ron</code>. Put the tested <code>Scenario((...))</code>
-item from your local mod inside its content list:</p>
-<pre><code class="hljs language-ron"><span class="ron-punct">[</span>
-    <span class="ron-type">Scenario</span><span class="ron-punct">((</span>
-        <span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;my_mod_first_mission&quot;</span><span class="ron-punct">,</span>
-        <span class="ron-key">name</span><span class="ron-punct">:</span> <span class="ron-string">&quot;My First Mission&quot;</span><span class="ron-punct">,</span>
-        <span class="ron-key">description</span><span class="ron-punct">:</span> <span class="ron-string">&quot;One complete mission.&quot;</span><span class="ron-punct">,</span>
-        <span class="ron-key">cubemap</span><span class="ron-punct">:</span> <span class="ron-string">&quot;dep://base/textures/cubemap.png&quot;</span><span class="ron-punct">,</span>
-        <span class="ron-key">events</span><span class="ron-punct">:</span> <span class="ron-punct">[</span>
-            <span class="ron-comment">// Use the handlers you already tested.</span>
-        <span class="ron-punct">],</span>
-    <span class="ron-punct">)),</span>
-<span class="ron-punct">]</span>
+<p>Create <code>webmods/my-mod/my-mod.nova</code>. Put the tested <code>scenario</code> declaration
+from your local mod in it:</p>
+<pre><code class="hljs">scenario my_mod/first_mission {
+  name = &quot;My First Mission&quot;
+  description = &quot;One complete mission.&quot;
+  cubemap = &quot;dep://base/textures/cubemap.png&quot;
+  world = void(interface = [map, hull, inventory])
+  // Use the handlers you already tested.
+}
 </code></pre>
 <p>Copy any images, models, or sounds that the scenario uses into this directory
-and list each path under <code>resources</code>. Keep your own ids unique; prefix them with
-<code>my_mod_</code>. The bundle must contain exactly one root <code>*.bundle.ron</code> file, and
+and list each path under <code>resources</code>. Declare your own ids in the <code>my_mod/</code>
+namespace: the mod id with <code>-</code> written <code>_</code>. The bundle must contain exactly one root <code>*.bundle.ron</code> file, and
 every listed content file, resource, and dependency must exist.</p>
 <p><code>base</code> is always available, so declaring it is optional. The portal mods declare
 it for clarity.</p>
@@ -120,7 +116,7 @@ error. It writes:</p>
 `- my-mod/
    `- 1.0.0/
       |- my-mod.bundle.ron
-      |- my-mod.content.ron
+      |- my-mod.nova
       `- thumbnails/mission.png
 </code></pre>
 <p>Each <code>catalog.json</code> file entry includes its size and SHA-256 hash. The game
@@ -209,5 +205,6 @@ mod adds no row players can launch.</li>
 </ul>
 <div id="wiki-seealso"></div></article></div></main><footer class="site-footer">
     <span>Nova Protocol - a 3D space shooter built with Bevy.</span>
+    <a href="/nova-protocol/support/">Support</a>
 </footer>
 </body></html>

@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>UI themes for mods - Nova Protocol Creator Docs</title><meta name="description" content="Author the look the whole interface paints in: the UiTheme item, the palette and metrics, colours, fills and effects, the sixteen roles, the slider and badge shapes, inheritance, restyling a base theme, and what the player picks in Settings."/><link rel="icon" href="/nova-protocol/favicon.svg"/><script defer="defer" src="/nova-protocol/docs.js"></script></head><body><header class="site-header">
+<!doctype html><html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>UI themes for mods - Nova Protocol Creator Docs</title><meta name="description" content="Author the look the whole interface paints in: the UiTheme item, the palette and metrics, colours, fills and effects, the sixteen roles, the slider shape and badge alphas, inheritance, restyling a base theme, and what the player picks in Settings."/><link rel="icon" href="/nova-protocol/favicon.svg"/><script defer="defer" src="/nova-protocol/docs.js"></script></head><body><header class="site-header">
     <a href="/nova-protocol/" class="site-header__brand">Nova<b>Protocol</b></a>
     <nav class="site-nav" aria-label="Primary">
         <a href="/nova-protocol/">Home</a>
@@ -12,24 +12,29 @@
 pause screen, the shipyard, the HUD chrome and every widget on them. The base
 game ships two - <code>base/phosphor</code>, the green terminal, and <code>base/hardware</code>, the
 moulded casing - and a mod adds a third by declaring a new id.</p>
-<p>A theme is DATA. It names colours, three metrics and the paint of every control
+<p>A theme is DATA. It names colours, two radii and the paint of every control
 in every state it has. It runs no code, so a broken theme is a lint finding
 rather than a crash.</p>
 <p>This page is the field-by-field theme reference. For general RON spelling rules
 such as double parentheses, <code>Some(...)</code>, and asset schemes, see
-<a href="../reference/#how-ron-content-is-written">RON spelling rules</a>.</p>
+<a href="../reference/#ron-spelling">RON spelling rules</a>.</p>
 <h2 id="what-a-theme-can-and-cannot-change" tabindex="-1">What a theme can and cannot change</h2>
-<p>A theme owns PAINT and two shapes:</p>
+<p>A theme owns PAINT and three shapes:</p>
 <ul>
 <li>foreground, background and border colour;</li>
-<li>border width and corner radius;</li>
+<li>corner radius;</li>
 <li>solid, linear and radial fills;</li>
 <li>glows and drop shadows;</li>
 <li>whether a slider meters in blocks or in one continuous fill;</li>
-<li>whether a badge is a <code>[TAG]</code> or a bordered chip.</li>
+<li>the whole checkbox: its side, frame width, corners and the shape of its
+mark;</li>
+<li>the band width of a progress ring. The ring's size stays fixed.</li>
 </ul>
-<p>A theme owns NO layout. It cannot set a position, a size, padding, a gap, a
-flex or grid rule, a z order, visibility, pointer behaviour or a font size.
+<p>Apart from these, a theme owns NO layout. It cannot set a position, a
+size, a border width, padding, a gap, a flex or grid rule, a z order,
+visibility, pointer behaviour or a font size. Every control has the same
+height and alignment in every theme; a row that holds a checkbox keeps its
+own height whatever side the box has.
 Those are the screen's, and a theme that could move them could make a screen
 unusable rather than ugly.</p>
 <p>A theme also cannot move the gameplay colours. A hostile reticle is red and an
@@ -52,9 +57,6 @@ ships:</p>
         <span class="ron-key">metrics</span><span class="ron-punct">:</span> <span class="ron-type">None</span><span class="ron-punct">,</span>
         <span class="ron-key">roles</span><span class="ron-punct">:</span> <span class="ron-punct">(</span>
             <span class="ron-key">badge</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">((</span>
-                <span class="ron-key">bracketed</span><span class="ron-punct">:</span> <span class="ron-literal">false</span><span class="ron-punct">,</span>
-                <span class="ron-key">padding_x</span><span class="ron-punct">:</span> <span class="ron-literal">8.0</span><span class="ron-punct">,</span>
-                <span class="ron-key">border_width</span><span class="ron-punct">:</span> <span class="ron-literal">1.0</span><span class="ron-punct">,</span>
                 <span class="ron-key">border_alpha</span><span class="ron-punct">:</span> <span class="ron-literal">0.4</span><span class="ron-punct">,</span>
                 <span class="ron-key">fill_alpha</span><span class="ron-punct">:</span> <span class="ron-literal">0.06</span><span class="ron-punct">,</span>
             <span class="ron-punct">)),</span>
@@ -101,7 +103,7 @@ ships:</p>
 <td><code>metrics</code></td>
 <td><code>Option</code> metrics</td>
 <td>required</td>
-<td>Border width and the two radii, or <code>None</code> to take the parent's - see <a href="#metrics">Metrics</a>.</td>
+<td>The two radii, or <code>None</code> to take the parent's - see <a href="#metrics">Metrics</a>.</td>
 </tr>
 <tr>
 <td><code>roles</code></td>
@@ -231,7 +233,15 @@ all use this list:</p>
 </tr>
 <tr>
 <td><code>info</code></td>
-<td>Information.</td>
+<td>Information, and what a thing holds that is neither good nor bad: ammunition, a comms line.</td>
+</tr>
+<tr>
+<td><code>nav</code></td>
+<td>What the player owns and where the player goes: an owned station or ship, a route, the own ship's mark.</td>
+</tr>
+<tr>
+<td><code>research</code></td>
+<td>Research bonuses and unlocks. Also a planet, and a sector of planets, on the Map and charts.</td>
 </tr>
 <tr>
 <td><code>control_off</code></td>
@@ -263,9 +273,8 @@ draws a white ONLINE badge.</p>
 copies another theme's ink and surfaces cannot differ from it anywhere a
 screen paints by job, whatever its role table says.</p>
 <h2 id="metrics" tabindex="-1">Metrics</h2>
-<p>Three numbers the whole interface is drawn with:</p>
+<p>Two numbers the whole interface is drawn with:</p>
 <pre><code class="hljs language-ron"><span class="ron-key">metrics</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">((</span>
-    <span class="ron-key">border_width</span><span class="ron-punct">:</span> <span class="ron-literal">1.0</span><span class="ron-punct">,</span>
     <span class="ron-key">radius</span><span class="ron-punct">:</span> <span class="ron-literal">2.0</span><span class="ron-punct">,</span>
     <span class="ron-key">panel_radius</span><span class="ron-punct">:</span> <span class="ron-literal">2.0</span><span class="ron-punct">,</span>
 <span class="ron-punct">)),</span>
@@ -280,22 +289,24 @@ screen paints by job, whatever its role table says.</p>
 </thead>
 <tbody>
 <tr>
-<td><code>border_width</code></td>
-<td>Hairline border width, in logical pixels.</td>
-</tr>
-<tr>
 <td><code>radius</code></td>
-<td>Control corner radius. Phosphor is 2.0 and square-ish, hardware 7.0 and moulded.</td>
+<td>Control corner radius. Phosphor is 0.0, a square corner; hardware is 2.0, one small corner.</td>
 </tr>
 <tr>
 <td><code>panel_radius</code></td>
-<td>Panel corner radius. Phosphor is 2.0, the same hard corner as its controls; hardware 10.0, a moulded case.</td>
+<td>Panel corner radius. Both base themes use their control radius, so a panel and its controls share one corner: 0.0 on phosphor, 2.0 on hardware.</td>
 </tr>
 </tbody>
 </table>
 </div>
-<p><code>metrics: None</code> takes the nearest ancestor's three whole. A root theme must
+<p><code>metrics: None</code> takes the nearest ancestor's two whole. A root theme must
 carry them.</p>
+<p>Corners are a theme property. No screen writes its own corner: every box the
+interface draws - a button, a field, a chip, a tag, a well, a HUD box, a card,
+a window, a modal - takes <code>radius</code> or <code>panel_radius</code> from the active theme.
+Only a shape that is round by nature, such as a dot, a pip or a ring, keeps its
+own radius. The <code>;</code> command monitor is a CRT casing, not a box, and keeps its
+own look in every theme.</p>
 <h2 id="colours" tabindex="-1">Colours</h2>
 <p>Every colour in a role table is a value plus an alpha:</p>
 <pre><code class="hljs language-ron"><span class="ron-key">border</span><span class="ron-punct">:</span> <span class="ron-punct">(</span>
@@ -321,7 +332,7 @@ carry them.</p>
 </tr>
 <tr>
 <td><code>alpha</code></td>
-<td><code>0.0</code> to <code>1.0</code>. Omitted means opaque. It REPLACES the source colour's alpha rather than multiplying it, so the same colour at <code>0.12</code> reads the same in every theme.</td>
+<td><code>0.0</code> to <code>1.0</code>. Omitted means opaque. It REPLACES the source colour's alpha rather than multiplying it, so the same colour at <code>0.12</code> reads the same in every theme. It is CSS coverage: the game blends it as a web page does, so <code>rgba(54,255,121,.05)</code> from a mockup is <code>alpha: 0.05</code> here.</td>
 </tr>
 </tbody>
 </table>
@@ -367,8 +378,10 @@ a player sees. State it.</p>
 </code></pre>
 <p>One type serves both. A drop shadow is an offset dark blur, and a glow an
 un-offset coloured one.</p>
+<p><code>blur</code> is a CSS <code>box-shadow</code> blur radius in px, so a value copied from a web
+page draws the same width in the game.</p>
 <h2 id="roles" tabindex="-1">Roles</h2>
-<p>Sixteen roles name every control the interface paints. Each is an <code>Option</code>:
+<p>Twenty-five roles name every control the interface paints. Each is an <code>Option</code>:
 <code>None</code> INHERITS that role whole from the parent, and a root theme must fill
 every one.</p>
 <div class="table-scroll">
@@ -397,6 +410,11 @@ every one.</p>
 <td>the same six</td>
 </tr>
 <tr>
+<td><code>button_nominal</code></td>
+<td>The go-ahead button, such as an armed Confirm.</td>
+<td>the same six</td>
+</tr>
+<tr>
 <td><code>button_ghost</code></td>
 <td>The border-only button.</td>
 <td>the same six</td>
@@ -408,7 +426,7 @@ every one.</p>
 </tr>
 <tr>
 <td><code>panel_head</code></td>
-<td>A panel's header band: <code>border</code>, <code>title</code>, <code>rule</code>, <code>tag</code>.</td>
+<td>A panel's header band: <code>border</code>, <code>title</code>, <code>rule</code>, <code>tag</code>, <code>tag_border</code>.</td>
 <td>one band</td>
 </tr>
 <tr>
@@ -418,7 +436,7 @@ every one.</p>
 </tr>
 <tr>
 <td><code>segmented</code></td>
-<td>A segmented control's recessed container.</td>
+<td>A segmented control's recessed container: its fill and its corner. Its <code>border</code> is not painted; the options carry the control's only line.</td>
 <td>one surface</td>
 </tr>
 <tr>
@@ -428,23 +446,23 @@ every one.</p>
 </tr>
 <tr>
 <td><code>text_field</code></td>
-<td>A text field.</td>
+<td>A text field, plus the <code>placeholder</code> colour of an empty one. A select and a colour swatch wear its idle and hover frames.</td>
 <td><code>normal</code>, <code>hovered</code>, <code>focused</code>, <code>error</code></td>
 </tr>
 <tr>
 <td><code>checkbox</code></td>
-<td>A checkbox, plus its own <code>radius</code>.</td>
-<td><code>off</code>, <code>on</code></td>
+<td>A checkbox: its whole box - see <a href="#shape">Shape</a>.</td>
+<td><code>off</code>, <code>off_hovered</code>, <code>on</code>, <code>on_hovered</code></td>
 </tr>
 <tr>
 <td><code>toggle</code></td>
-<td>A pill toggle, plus <code>radius</code> and <code>knob_radius</code>.</td>
+<td>A toggle track and its knob, plus <code>radius</code> and <code>knob_radius</code>.</td>
 <td><code>off</code>, <code>on</code></td>
 </tr>
 <tr>
 <td><code>badge</code></td>
-<td>A status badge - see <a href="#shape">Shape</a>.</td>
-<td>shape and alpha only</td>
+<td>A status tag - see <a href="#shape">Shape</a>.</td>
+<td>two alphas</td>
 </tr>
 <tr>
 <td><code>scroll_bar</code></td>
@@ -459,6 +477,56 @@ every one.</p>
 <tr>
 <td><code>separator</code></td>
 <td>A rule between sections.</td>
+<td>one colour</td>
+</tr>
+<tr>
+<td><code>state_chip</code></td>
+<td>A state chip's pip and word, plus <code>pip_radius</code> (<code>0.0</code> square, half of 6 px round). Each state is <code>pip</code>, <code>pip_effect</code>, <code>word</code>.</td>
+<td><code>working</code>, <code>waiting</code>, <code>fault</code>, <code>nav</code>, <code>off</code></td>
+</tr>
+<tr>
+<td><code>icon_button</code></td>
+<td>A glyph-only close or delete: <code>rest</code> and <code>disabled</code> glyph colours, the <code>hover_fill_alpha</code> and <code>press_fill_alpha</code> of its lit colour, and <code>radius</code>. Lint refuses a <code>disabled</code> that is not the <code>rest</code> colour at 0.5 to 0.7 of its alpha.</td>
+<td>one table</td>
+</tr>
+<tr>
+<td><code>ring</code></td>
+<td>The outline on a plain clickable box: <code>hover</code>, <code>press</code>.</td>
+<td>two colours</td>
+</tr>
+<tr>
+<td><code>progress_ring</code></td>
+<td>A radial ring that fills clockwise, such as the lock dwell over a target: <code>color</code>, and <code>stroke</code>, the band's width in logical pixels, above <code>0</code>. Its size is fixed.</td>
+<td>one colour, one width</td>
+</tr>
+<tr>
+<td><code>recipe</code></td>
+<td>The recipe card: <code>card</code>, <code>need</code>, <code>need_short</code> and <code>out</code> surfaces; the arrow's <code>arrow</code>, <code>arrow_run</code>, <code>arrow_run_effect</code>, <code>arrow_head</code>; the gain bar's <code>gain_track</code>, <code>gain_base</code>, <code>gain_add</code>.</td>
+<td>four surfaces, seven colours</td>
+</tr>
+<tr>
+<td><code>rules</code></td>
+<td>The thin lines in a pane: <code>table_head</code>, <code>block</code>, <code>divider</code>.</td>
+<td>three colours</td>
+</tr>
+<tr>
+<td><code>table</code></td>
+<td>A data table's cell inks: <code>dim</code>, the ink of an empty or placeholder cell such as <code>-</code>. A picked row lights it and a muted row dims it like any other cell.</td>
+<td>one colour</td>
+</tr>
+<tr>
+<td><code>card</code></td>
+<td>An inspector <code>card</code> and the <code>preview</code> frame round a selection's icon.</td>
+<td>two surfaces</td>
+</tr>
+<tr>
+<td><code>meter</code></td>
+<td>A progress bar: <code>track_alpha</code>, the alpha of the measured colour on the empty track.</td>
+<td>one alpha</td>
+</tr>
+<tr>
+<td><code>scrim</code></td>
+<td>The wash behind a modal or overlay.</td>
 <td>one colour</td>
 </tr>
 </tbody>
@@ -476,13 +544,20 @@ every one.</p>
 out and inherit it from another state, because a button that painted five of
 its six states would carry a dead state nobody noticed.</p>
 <p>A <code>panel</code>, a <code>segmented</code> and a slider's well carry <code>radius: Option&lt;f32&gt;</code> -
-<code>None</code> takes the metric, and a number overrides it for that surface alone.</p>
+<code>None</code> takes the metric, and a number overrides it for that surface alone. A
+panel's <code>None</code> takes <code>panel_radius</code>; every other surface takes <code>radius</code>, and
+so do the <code>recipe</code> and <code>card</code> surfaces. The <code>toggle</code> track carries the same
+<code>radius: Option&lt;f32&gt;</code>. The <code>checkbox</code> and the <code>icon_button</code> carry a required
+<code>radius: f32</code>: they have no metric to fall back to.</p>
+<p>Both base themes leave every one of these <code>None</code>, so each control takes the
+theme's control corner. A toggle is a square box with a square knob on
+phosphor (<code>knob_radius: 0.0</code>) and a box with a 2 px corner and a 2 px knob on
+hardware (<code>knob_radius: 2.0</code>).</p>
 <p>A list row carries no text colour. What a row holds is arbitrary - icons,
 badges, several spans - and each of those is already themed.</p>
 <h2 id="shape" tabindex="-1">Shape</h2>
-<p>Two roles carry shape as well as paint, because the shipped looks differ there
-and the difference IS the look.</p>
-<p>A slider meters in discrete blocks or in one continuous fill:</p>
+<p>A slider carries a shape as well as paint, because the shipped looks differ
+there and the difference IS the look. A slider meters in discrete blocks or in one continuous fill:</p>
 <pre><code class="hljs language-ron"><span class="ron-key">slider_track</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">((</span>
     <span class="ron-key">surface</span><span class="ron-punct">:</span> <span class="ron-punct">(</span>
         <span class="ron-key">fill</span><span class="ron-punct">:</span> <span class="ron-type">Solid</span><span class="ron-punct">((</span><span class="ron-key">value</span><span class="ron-punct">:</span> <span class="ron-type">Variable</span><span class="ron-punct">(</span>shadow<span class="ron-punct">),</span> <span class="ron-key">alpha</span><span class="ron-punct">:</span> <span class="ron-literal">0.5</span><span class="ron-punct">)),</span>
@@ -490,34 +565,60 @@ and the difference IS the look.</p>
         <span class="ron-key">effect</span><span class="ron-punct">:</span> <span class="ron-type">None</span><span class="ron-punct">,</span>
         <span class="ron-key">radius</span><span class="ron-punct">:</span> <span class="ron-type">None</span><span class="ron-punct">,</span>
     <span class="ron-punct">),</span>
-    <span class="ron-key">height</span><span class="ron-punct">:</span> <span class="ron-literal">14.0</span><span class="ron-punct">,</span>
     <span class="ron-key">meter</span><span class="ron-punct">:</span> <span class="ron-type">Blocks</span><span class="ron-punct">(</span><span class="ron-key">segments</span><span class="ron-punct">:</span> <span class="ron-literal">24</span><span class="ron-punct">,</span> <span class="ron-key">gap</span><span class="ron-punct">:</span> <span class="ron-literal">2.0</span><span class="ron-punct">),</span>
     <span class="ron-key">lit</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-key">value</span><span class="ron-punct">:</span> <span class="ron-type">Variable</span><span class="ron-punct">(</span>text<span class="ron-punct">)),</span>
     <span class="ron-key">unlit</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-key">value</span><span class="ron-punct">:</span> <span class="ron-type">Variable</span><span class="ron-punct">(</span>text<span class="ron-punct">),</span> <span class="ron-key">alpha</span><span class="ron-punct">:</span> <span class="ron-literal">0.16</span><span class="ron-punct">),</span>
 <span class="ron-punct">)),</span>
 </code></pre>
-<p><code>meter: Fill</code> draws one bar filled to the value instead, which is what the
-hardware look does behind its moulded well. <code>height</code> is authored because the
-two meters are not legible at one height.</p>
-<p>A badge is the terminal's bracketed tag or a bordered chip:</p>
+<p><code>meter: Fill(min_width: 4.0)</code> draws one bar filled to the value instead,
+which is what the hardware look does behind its moulded well. Any value above
+the start draws at least <code>min_width</code> pixels, as a block meter lights one block,
+so a small amount on a wide range never reads empty. Lint refuses a
+<code>min_width</code> below <code>0</code> and a block meter with no <code>segments</code>. The track is one
+height in every theme.</p>
+<p>A tag is one word, one height in every theme. With both alphas <code>0.0</code> it is the
+bare word; with either above <code>0.0</code> it is a framed chip, padded off its frame:</p>
 <pre><code class="hljs language-ron"><span class="ron-key">badge</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">((</span>
-    <span class="ron-key">bracketed</span><span class="ron-punct">:</span> <span class="ron-literal">true</span><span class="ron-punct">,</span>
-    <span class="ron-key">padding_x</span><span class="ron-punct">:</span> <span class="ron-literal">2.0</span><span class="ron-punct">,</span>
-    <span class="ron-key">border_width</span><span class="ron-punct">:</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span>
     <span class="ron-key">border_alpha</span><span class="ron-punct">:</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span>
     <span class="ron-key">fill_alpha</span><span class="ron-punct">:</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span>
 <span class="ron-punct">)),</span>
 </code></pre>
-<p><code>bracketed: true</code> renders <code>[TAG]</code> as text with no chrome. <code>bracketed: false</code>
-draws the chip, and then <code>padding_x</code>, <code>border_width</code>, <code>border_alpha</code> and
-<code>fill_alpha</code> shape it. A badge's HUE comes from what it reports: a nominal
-badge reads <code>text</code>, a warning <code>accent</code>, a fault <code>danger</code>. The theme sets
-those colours in its palette, so the role itself carries alphas rather than
-colours.</p>
+<p>A tag's HUE comes from what it reports: a nominal tag reads <code>nominal</code>, a
+warning <code>accent</code>, a fault <code>danger</code>. The theme sets those colours in its
+palette, so the role carries only the alphas of the chip's border and fill.</p>
+<p>A checkbox is the theme's whole: the box's <code>size</code>, its <code>border_width</code>, its
+<code>radius</code>, and its <code>mark</code>, which is a lit square <code>inset</code> inside the frame or a
+glyph:</p>
+<pre><code class="hljs language-ron"><span class="ron-key">checkbox</span><span class="ron-punct">:</span> <span class="ron-type">Some</span><span class="ron-punct">((</span>
+    <span class="ron-key">size</span><span class="ron-punct">:</span> <span class="ron-literal">14.0</span><span class="ron-punct">,</span>
+    <span class="ron-key">border_width</span><span class="ron-punct">:</span> <span class="ron-literal">1.0</span><span class="ron-punct">,</span>
+    <span class="ron-key">radius</span><span class="ron-punct">:</span> <span class="ron-literal">0.0</span><span class="ron-punct">,</span>
+    <span class="ron-key">mark</span><span class="ron-punct">:</span> <span class="ron-type">Square</span><span class="ron-punct">(</span><span class="ron-key">inset</span><span class="ron-punct">:</span> <span class="ron-literal">2.0</span><span class="ron-punct">,</span> <span class="ron-key">radius</span><span class="ron-punct">:</span> <span class="ron-literal">0.0</span><span class="ron-punct">),</span>
+    <span class="ron-key">off</span><span class="ron-punct">:</span> <span class="ron-punct">(</span>
+        <span class="ron-key">face</span><span class="ron-punct">:</span> <span class="ron-type">Solid</span><span class="ron-punct">((</span><span class="ron-key">value</span><span class="ron-punct">:</span> <span class="ron-type">Variable</span><span class="ron-punct">(</span>text<span class="ron-punct">),</span> <span class="ron-key">alpha</span><span class="ron-punct">:</span> <span class="ron-literal">0.035</span><span class="ron-punct">)),</span>
+        <span class="ron-key">border</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-key">value</span><span class="ron-punct">:</span> <span class="ron-type">Variable</span><span class="ron-punct">(</span>text<span class="ron-punct">),</span> <span class="ron-key">alpha</span><span class="ron-punct">:</span> <span class="ron-literal">0.4</span><span class="ron-punct">),</span>
+        <span class="ron-key">effect</span><span class="ron-punct">:</span> <span class="ron-type">None</span><span class="ron-punct">,</span>
+        <span class="ron-key">mark</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-key">value</span><span class="ron-punct">:</span> <span class="ron-type">Variable</span><span class="ron-punct">(</span>text<span class="ron-punct">),</span> <span class="ron-key">alpha</span><span class="ron-punct">:</span> <span class="ron-literal">0.0</span><span class="ron-punct">),</span>
+        <span class="ron-key">mark_effect</span><span class="ron-punct">:</span> <span class="ron-type">None</span><span class="ron-punct">,</span>
+    <span class="ron-punct">),</span>
+    <span class="ron-key">off_hovered</span><span class="ron-punct">:</span> <span class="ron-punct">(</span> ... <span class="ron-punct">),</span>
+    <span class="ron-key">on</span><span class="ron-punct">:</span> <span class="ron-punct">(</span> ... <span class="ron-punct">),</span>
+    <span class="ron-key">on_hovered</span><span class="ron-punct">:</span> <span class="ron-punct">(</span> ... <span class="ron-punct">),</span>
+<span class="ron-punct">)),</span>
+</code></pre>
+<p><code>mark: Glyph(glyph: &quot;x&quot;, size: 12.0)</code> draws a character instead of a square.
+Each state paints the box (<code>face</code>, <code>border</code>, <code>effect</code>) and the mark (<code>mark</code>,
+<code>mark_effect</code>); a mark at alpha <code>0.0</code> draws nothing. Phosphor draws the
+page's terminal box: a faint wash, and when checked an ink square in a 2 px
+ring of the screen. Hardware draws a moulded key with a lamp in it: dark when
+off, green with a glow when on.</p>
+<p>The lint refuses a checkbox that cannot draw: a frame and inset that leave a
+square mark under 2 px, a corner wider than half the box, an empty glyph, or a
+checked mark that is clear or the same as the unchecked one.</p>
 <h2 id="inheritance" tabindex="-1">Inheritance</h2>
-<p><code>inherit: None</code> marks a ROOT theme. A root theme must define every one of the
-sixteen roles, every palette colour, and its metrics. Nothing stands behind
-it.</p>
+<p><code>inherit: None</code> marks a ROOT theme. A root theme must define every one of
+the <a href="#roles">roles</a>, every palette colour, and its metrics. Nothing stands
+behind it.</p>
 <p><code>inherit: Some(&quot;base/phosphor&quot;)</code> marks a DERIVED theme. Every role it omits
 comes from its parent, and so does every palette colour it does not set. This
 is the normal way to ship a look: recolour a few palette colours, override the
@@ -530,7 +631,9 @@ half-painted in two looks.</p>
 <li>an <code>inherit</code> that names a theme nothing declares;</li>
 <li>an inheritance cycle, by the names in it;</li>
 <li>a theme whose chain sets no value for a role, a palette colour or the metrics;</li>
-<li>a hex that does not parse.</li>
+<li>a hex that does not parse;</li>
+<li>a <code>disabled</code> button state that looks live: its text alpha must be at most
+half the <code>normal</code> text alpha, with no gradient fill and no effect.</li>
 </ul>
 <p>Each is one lint finding naming the theme and what is missing.</p>
 <p>A theme can only inherit from a theme it can SEE: one the base game ships, one
@@ -567,5 +670,6 @@ and fall back from.</p>
 <p>Then run the game and open Settings. Headless output cannot prove appearance.</p>
 <div id="wiki-seealso"></div></article></div></main><footer class="site-footer">
     <span>Nova Protocol - a 3D space shooter built with Bevy.</span>
+    <a href="/nova-protocol/support/">Support</a>
 </footer>
 </body></html>

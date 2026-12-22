@@ -23,8 +23,8 @@ factor      Literal | Name | Query | Event | Parens (the atoms)
 </code></pre>
 <p>Every node is a tuple variant - operands are written positionally, nested
 inline. The simplest full chains, worth memorizing:</p>
-<pre><code class="hljs language-ron"><span class="ron-type">Term</span><span class="ron-punct">(</span><span class="ron-type">Factor</span><span class="ron-punct">(</span><span class="ron-type">Literal</span><span class="ron-punct">(</span><span class="ron-type">Number</span><span class="ron-punct">(</span><span class="ron-literal">0.0</span><span class="ron-punct">))))</span>     <span class="ron-comment">// the number 0</span>
-<span class="ron-type">Term</span><span class="ron-punct">(</span><span class="ron-type">Factor</span><span class="ron-punct">(</span><span class="ron-type">Name</span><span class="ron-punct">(</span><span class="ron-string">&quot;beat&quot;</span><span class="ron-punct">)))</span>             <span class="ron-comment">// read the variable &quot;beat&quot;</span>
+<pre><code class="hljs">term(factor(literal(number(0))))     // the number 0
+term(factor(name(&quot;beat&quot;)))           // read the variable &quot;beat&quot;
 </code></pre>
 <h2 id="values-the-literal-types" tabindex="-1">Values: the literal types</h2>
 <p>Three value types (<code>VariableLiteral</code>):</p>
@@ -39,19 +39,19 @@ inline. The simplest full chains, worth memorizing:</p>
 </thead>
 <tbody>
 <tr>
-<td><code>Number(..)</code></td>
+<td><code>number(..)</code></td>
 <td>64-bit float</td>
-<td><code>Literal(Number(4.0))</code></td>
+<td><code>literal(number(4))</code></td>
 </tr>
 <tr>
-<td><code>String(..)</code></td>
+<td><code>string(..)</code></td>
 <td>string</td>
-<td><code>Literal(String(&quot;act_two&quot;))</code></td>
+<td><code>literal(string(&quot;act_two&quot;))</code></td>
 </tr>
 <tr>
-<td><code>Boolean(..)</code></td>
+<td><code>boolean(..)</code></td>
 <td>bool</td>
-<td><code>Literal(Boolean(true))</code></td>
+<td><code>literal(boolean(true))</code></td>
 </tr>
 </tbody>
 </table>
@@ -69,27 +69,27 @@ inline. The simplest full chains, worth memorizing:</p>
 </thead>
 <tbody>
 <tr>
-<td><code>Literal(&lt;literal&gt;)</code></td>
+<td><code>literal(&lt;literal&gt;)</code></td>
 <td>a value</td>
 <td>a constant</td>
 </tr>
 <tr>
-<td><code>Name(&quot;var&quot;)</code></td>
+<td><code>name(&quot;var&quot;)</code></td>
 <td>a variable key</td>
 <td>read that variable; an UNDEFINED name is an evaluation error (the enclosing filter fails closed, a <code>VariableSet</code> skips the write)</td>
 </tr>
 <tr>
-<td><code>Query(&lt;query&gt;)</code></td>
+<td><code>query(&lt;query&gt;)</code></td>
 <td>a typed query</td>
 <td>a live read of the world; see <a href="#queries-and-watched-variables">Queries</a></td>
 </tr>
 <tr>
-<td><code>Event(&quot;field&quot;)</code></td>
+<td><code>event(&quot;field&quot;)</code></td>
 <td>a payload field name</td>
 <td>read that field of the event being handled; see <a href="#event-fields">Event fields</a></td>
 </tr>
 <tr>
-<td><code>Parens(&lt;expression&gt;)</code></td>
+<td><code>parens(&lt;expression&gt;)</code></td>
 <td>a whole expression</td>
 <td>parenthesized subexpression - how you put an <code>Add</code> under a <code>Multiply</code></td>
 </tr>
@@ -108,17 +108,17 @@ inline. The simplest full chains, worth memorizing:</p>
 </thead>
 <tbody>
 <tr>
-<td><code>Factor(&lt;factor&gt;)</code></td>
+<td><code>factor(&lt;factor&gt;)</code></td>
 <td>-</td>
 <td>a bare factor</td>
 </tr>
 <tr>
-<td><code>Multiply(&lt;factor&gt;, &lt;term&gt;)</code></td>
+<td><code>multiply(&lt;factor&gt;, &lt;term&gt;)</code></td>
 <td>factor x term</td>
 <td>Number x Number = product; Boolean x Boolean = logical AND; anything else = type error</td>
 </tr>
 <tr>
-<td><code>Divide(&lt;factor&gt;, &lt;term&gt;)</code></td>
+<td><code>divide(&lt;factor&gt;, &lt;term&gt;)</code></td>
 <td>factor / term</td>
 <td>Numbers only; dividing by 0.0 is an evaluation error (fails closed, never NaN)</td>
 </tr>
@@ -138,17 +138,17 @@ inline. The simplest full chains, worth memorizing:</p>
 </thead>
 <tbody>
 <tr>
-<td><code>Term(&lt;term&gt;)</code></td>
+<td><code>term(&lt;term&gt;)</code></td>
 <td>-</td>
 <td>a bare term</td>
 </tr>
 <tr>
-<td><code>Add(&lt;term&gt;, &lt;expression&gt;)</code></td>
+<td><code>add(&lt;term&gt;, &lt;expression&gt;)</code></td>
 <td>term + expression</td>
 <td>Number + Number = sum; Boolean + Boolean = logical OR; String + String = concatenation; mixed = type error</td>
 </tr>
 <tr>
-<td><code>Subtract(&lt;term&gt;, &lt;expression&gt;)</code></td>
+<td><code>subtract(&lt;term&gt;, &lt;expression&gt;)</code></td>
 <td>term - expression</td>
 <td>Numbers only</td>
 </tr>
@@ -158,20 +158,14 @@ inline. The simplest full chains, worth memorizing:</p>
 <p>Note the asymmetric arms: the LEFT operand is a term (or factor, one level
 down), the RIGHT is a full expression. That is ordinary precedence
 plumbing - it is why the shipped increment reads
-<code>Add(Factor(Name(&quot;n&quot;)), Term(Factor(Literal(Number(1.0)))))</code>: the left arm
+<code>add(factor(name(&quot;n&quot;)), term(factor(literal(number(1)))))</code>: the left arm
 skips straight to a factor, the right arm is a complete expression.</p>
 <p>Chains associate RIGHTWARD: <code>a - b - c</code> authored as
-<code>Subtract(a, Subtract(b, Term(c)))</code> computes <code>a - (b - c)</code>. Chained <code>Add</code> is
+<code>subtract(a, subtract(b, term(c)))</code> computes <code>a - (b - c)</code>. Chained <code>Add</code> is
 safe (associative); for subtraction, use <code>Parens</code> to force the grouping you
 mean.</p>
 <p>A three-term sum, for the record:</p>
-<pre><code class="hljs language-ron"><span class="ron-type">Add</span><span class="ron-punct">(</span>
-    <span class="ron-type">Factor</span><span class="ron-punct">(</span><span class="ron-type">Name</span><span class="ron-punct">(</span><span class="ron-string">&quot;a&quot;</span><span class="ron-punct">)),</span>
-    <span class="ron-type">Add</span><span class="ron-punct">(</span>
-        <span class="ron-type">Factor</span><span class="ron-punct">(</span><span class="ron-type">Name</span><span class="ron-punct">(</span><span class="ron-string">&quot;b&quot;</span><span class="ron-punct">)),</span>
-        <span class="ron-type">Term</span><span class="ron-punct">(</span><span class="ron-type">Factor</span><span class="ron-punct">(</span><span class="ron-type">Name</span><span class="ron-punct">(</span><span class="ron-string">&quot;c&quot;</span><span class="ron-punct">))),</span>
-    <span class="ron-punct">),</span>
-<span class="ron-punct">)</span>
+<pre><code class="hljs">add(factor(name(&quot;a&quot;)), add(factor(name(&quot;b&quot;)), term(factor(name(&quot;c&quot;)))))
 </code></pre>
 <h2 id="conditions-the-boolean-root" tabindex="-1">Conditions: the boolean root</h2>
 <p>The node an <a href="../filters/#expression"><code>Expression</code> filter</a> wraps. Compares
@@ -187,17 +181,17 @@ two value expressions; yields a boolean.</p>
 </thead>
 <tbody>
 <tr>
-<td><code>LessThan(&lt;expr&gt;, &lt;expr&gt;)</code></td>
+<td><code>less_than(&lt;expr&gt;, &lt;expr&gt;)</code></td>
 <td>numeric</td>
 <td><code>l &lt; r</code>; non-numbers = type error</td>
 </tr>
 <tr>
-<td><code>GreaterThan(&lt;expr&gt;, &lt;expr&gt;)</code></td>
+<td><code>greater_than(&lt;expr&gt;, &lt;expr&gt;)</code></td>
 <td>numeric</td>
 <td><code>l &gt; r</code>; non-numbers = type error</td>
 </tr>
 <tr>
-<td><code>Equal(&lt;expr&gt;, &lt;expr&gt;)</code></td>
+<td><code>equal(&lt;expr&gt;, &lt;expr&gt;)</code></td>
 <td>same type</td>
 <td>Numbers compare within epsilon 1e-6 (exact float equality burned an author once); Strings/Booleans compare exactly; mixed types = type error</td>
 </tr>
@@ -205,38 +199,29 @@ two value expressions; yields a boolean.</p>
 </table>
 </div>
 <p>There is NO <code>NotEqual</code>, <code>LessOrEqual</code> or <code>GreaterOrEqual</code>. Compose instead:
-wrap the filter in <a href="../filters/#conditional"><code>Conditional(Not(..))</code></a>, or
+wrap the filter in <a href="../filters/#conditional"><code>conditional(not(..))</code></a>, or
 flip the comparison (<code>&gt;= n</code> on an integer counter is <code>&gt; n - 1</code> - and that
 form is the <a href="#recipes">count-gate</a> convention anyway).</p>
 <h2 id="queries-and-watched-variables" tabindex="-1">Queries and watched variables</h2>
 <p>Queries are typed, read-only world observations. A scenario can expose one as
 an auto-updating variable with <code>watches</code>:</p>
-<pre><code class="hljs language-ron"><span class="ron-key">watches</span><span class="ron-punct">:</span> <span class="ron-punct">[</span>
-    <span class="ron-punct">(</span>
-        <span class="ron-key">variable</span><span class="ron-punct">:</span> <span class="ron-string">&quot;scenario_elapsed&quot;</span><span class="ron-punct">,</span>
-        <span class="ron-key">query</span><span class="ron-punct">:</span> <span class="ron-type">Scenario</span><span class="ron-punct">((</span><span class="ron-key">property</span><span class="ron-punct">:</span> <span class="ron-type">Elapsed</span><span class="ron-punct">)),</span>
-    <span class="ron-punct">),</span>
-    <span class="ron-punct">(</span>
-        <span class="ron-key">variable</span><span class="ron-punct">:</span> <span class="ron-string">&quot;courier_speed&quot;</span><span class="ron-punct">,</span>
-        <span class="ron-key">query</span><span class="ron-punct">:</span> <span class="ron-type">Entity</span><span class="ron-punct">((</span>
-            <span class="ron-key">filter</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;courier&quot;</span><span class="ron-punct">),</span>
-            <span class="ron-key">property</span><span class="ron-punct">:</span> <span class="ron-type">Speed</span><span class="ron-punct">,</span>
-        <span class="ron-punct">)),</span>
-    <span class="ron-punct">),</span>
-<span class="ron-punct">],</span>
+<pre><code class="hljs">watches = [
+  { variable = &quot;scenario_elapsed&quot;, query = scenario(property = elapsed) },
+  {
+    variable = &quot;courier_speed&quot;,
+    query = entity(filter = { id = &quot;courier&quot; }, property = speed),
+  },
+]
 </code></pre>
 <p>Use watched values through the normal variable syntax, including HUD readouts:
-<code>Name(&quot;scenario_elapsed&quot;)</code>. A watched name is read-only; <code>VariableSet</code> on it is
+<code>name(&quot;scenario_elapsed&quot;)</code>. A watched name is read-only; <code>VariableSet</code> on it is
 a lint error.</p>
 <p>Queries can also be inline expression factors. This takes a one-shot speed
 snapshot when the action runs:</p>
-<pre><code class="hljs language-ron"><span class="ron-type">VariableSet</span><span class="ron-punct">((</span>
-    <span class="ron-key">key</span><span class="ron-punct">:</span> <span class="ron-string">&quot;speed_at_gate&quot;</span><span class="ron-punct">,</span>
-    <span class="ron-key">expression</span><span class="ron-punct">:</span> <span class="ron-type">Term</span><span class="ron-punct">(</span><span class="ron-type">Factor</span><span class="ron-punct">(</span><span class="ron-type">Query</span><span class="ron-punct">(</span><span class="ron-type">Entity</span><span class="ron-punct">((</span>
-        <span class="ron-key">filter</span><span class="ron-punct">:</span> <span class="ron-punct">(</span><span class="ron-key">id</span><span class="ron-punct">:</span> <span class="ron-string">&quot;courier&quot;</span><span class="ron-punct">),</span>
-        <span class="ron-key">property</span><span class="ron-punct">:</span> <span class="ron-type">Speed</span><span class="ron-punct">,</span>
-    <span class="ron-punct">))))),</span>
-<span class="ron-punct">))</span>
+<pre><code class="hljs">variable_set(
+  key = &quot;speed_at_gate&quot;,
+  expression = term(factor(query(entity(filter = { id = &quot;courier&quot; }, property = speed)))),
+)
 </code></pre>
 <p>Supported queries:</p>
 <div class="table-scroll">
@@ -250,29 +235,29 @@ snapshot when the action runs:</p>
 </thead>
 <tbody>
 <tr>
-<td><code>Scenario((property: Elapsed))</code></td>
+<td><code>scenario(property = elapsed)</code></td>
 <td>Number</td>
 <td>live, unpaused scenario seconds; resets on teardown</td>
 </tr>
 <tr>
-<td><code>Scenario((property: Sector))</code></td>
+<td><code>scenario(property = sector)</code></td>
 <td>String</td>
 <td>slug of the generated-world sector the player stands in: <code>sector_0_0_0</code>, with <code>n</code> for a minus sign (<code>sector_1_0_n2</code>). The same text <code>OnSectorEntered</code> carries as <code>sector</code></td>
 </tr>
 <tr>
-<td><code>Entity((filter: (id: &quot;...&quot;), property: Speed))</code></td>
+<td><code>entity(filter = { id = &quot;...&quot; }, property = speed)</code></td>
 <td>Number</td>
 <td>speed of exactly one matching entity, in METERS PER SECOND - so a literal compared against it is a real m/s figure (the shipped manual cap is 250)</td>
 </tr>
 <tr>
-<td><code>Entity((filter: (id: &quot;...&quot;), property: Credits))</code></td>
+<td><code>entity(filter = { id = &quot;...&quot; }, property = credits)</code></td>
 <td>Number</td>
 <td>the credits that ship or station holds</td>
 </tr>
 <tr>
-<td><code>Entity((filter: (id: &quot;...&quot;), property: Items(&quot;IronOre&quot;)))</code></td>
+<td><code>entity(filter = { id = &quot;...&quot; }, property = items(&quot;base/IronOre&quot;))</code></td>
 <td>Number</td>
-<td>how many units of that item the ship's or station's hold carries; 0 for an item the hold lacks</td>
+<td>how many units of that item the ship's or station's cargo has; 0 for an item it lacks</td>
 </tr>
 </tbody>
 </table>
@@ -282,35 +267,28 @@ for <code>Speed</code>, or a target that is neither a ship nor a station for <co
 and <code>Items</code> make the query unavailable. Expressions fail closed. Missing is
 not zero.</p>
 <p><code>content lint</code> refuses <code>Credits</code> and <code>Items</code> on an id the scenario spawns as
-neither a ship nor a station (<code>&quot;player&quot;</code> from <code>SpawnStartRole</code> is a ship), an
-<code>Items</code> id no loaded bundle defines, and <code>Sector</code> on a scenario with no
-generated <code>world</code>: a <code>Void</code> world has no sectors.</p>
+neither a ship nor a station, an <code>Items</code> id no loaded bundle defines, and
+<code>Sector</code> on a scenario with no generated <code>world</code>: a <code>Void</code> world has no
+sectors.</p>
 <h2 id="event-fields" tabindex="-1">Event fields</h2>
-<p><code>Event(&quot;field&quot;)</code> reads one field of the payload of the event the handler is
+<p><code>event(&quot;field&quot;)</code> reads one field of the payload of the event the handler is
 running for. The field names are the ones the
 <a href="../events/">event reference</a> lists in its payload column.
 Typed, it is <code>event.field</code>.</p>
 <p>It is how a handler tells two firings of one event apart by what they carry:</p>
-<pre><code class="hljs language-ron"><span class="ron-punct">(</span>
-    <span class="ron-key">name</span><span class="ron-punct">:</span> <span class="ron-type">OnTraded</span><span class="ron-punct">,</span>
-    <span class="ron-key">filters</span><span class="ron-punct">:</span> <span class="ron-punct">[</span>
-        <span class="ron-type">Expression</span><span class="ron-punct">((</span><span class="ron-type">Equal</span><span class="ron-punct">(</span>
-            <span class="ron-type">Term</span><span class="ron-punct">(</span><span class="ron-type">Factor</span><span class="ron-punct">(</span><span class="ron-type">Event</span><span class="ron-punct">(</span><span class="ron-string">&quot;item&quot;</span><span class="ron-punct">))),</span>
-            <span class="ron-type">Term</span><span class="ron-punct">(</span><span class="ron-type">Factor</span><span class="ron-punct">(</span><span class="ron-type">Literal</span><span class="ron-punct">(</span><span class="ron-type">String</span><span class="ron-punct">(</span><span class="ron-string">&quot;StoneOre&quot;</span><span class="ron-punct">)))),</span>
-        <span class="ron-punct">))),</span>
-        <span class="ron-type">Expression</span><span class="ron-punct">((</span><span class="ron-type">GreaterThan</span><span class="ron-punct">(</span>
-            <span class="ron-type">Term</span><span class="ron-punct">(</span><span class="ron-type">Factor</span><span class="ron-punct">(</span><span class="ron-type">Event</span><span class="ron-punct">(</span><span class="ron-string">&quot;price_cr&quot;</span><span class="ron-punct">))),</span>
-            <span class="ron-type">Term</span><span class="ron-punct">(</span><span class="ron-type">Factor</span><span class="ron-punct">(</span><span class="ron-type">Literal</span><span class="ron-punct">(</span><span class="ron-type">Number</span><span class="ron-punct">(</span><span class="ron-literal">100.0</span><span class="ron-punct">)))),</span>
-        <span class="ron-punct">))),</span>
-    <span class="ron-punct">],</span>
-    <span class="ron-key">actions</span><span class="ron-punct">:</span> <span class="ron-punct">[</span>
-        <span class="ron-type">VariableSet</span><span class="ron-punct">((</span><span class="ron-key">key</span><span class="ron-punct">:</span> <span class="ron-string">&quot;last_sale_cr&quot;</span><span class="ron-punct">,</span> <span class="ron-key">expression</span><span class="ron-punct">:</span> <span class="ron-type">Term</span><span class="ron-punct">(</span><span class="ron-type">Factor</span><span class="ron-punct">(</span><span class="ron-type">Event</span><span class="ron-punct">(</span><span class="ron-string">&quot;price_cr&quot;</span><span class="ron-punct">))))),</span>
-    <span class="ron-punct">],</span>
-<span class="ron-punct">),</span>
+<pre><code class="hljs">on OnTraded {
+  filter expression(
+    equal(term(factor(event(&quot;item&quot;))), term(factor(literal(string(&quot;base/StoneOre&quot;))))),
+  ),
+         expression(
+    greater_than(term(factor(event(&quot;price_cr&quot;))), term(factor(literal(number(100))))),
+  )
+  variable_set(key = &quot;last_sale_cr&quot;, expression = term(factor(event(&quot;price_cr&quot;))))
+}
 </code></pre>
 <p>A text field reads as a <code>String</code>, a numeric field as a <code>Number</code> and a
 boolean field as a <code>Boolean</code>. A name the payload spells as a word (<code>trade</code>,
-<code>cause</code>, <code>kind</code>) is a <code>String</code>: compare it with <code>Literal(String(&quot;Sell&quot;))</code>. A
+<code>cause</code>, <code>kind</code>) is a <code>String</code>: compare it with <code>literal(string(&quot;Sell&quot;))</code>. A
 field that holds a list of parts (<code>parts</code>) is not a value and cannot be read.</p>
 <p>Where a read is legal:</p>
 <div class="table-scroll">
@@ -323,7 +301,7 @@ field that holds a list of parts (<code>parts</code>) is not a value and cannot 
 </thead>
 <tbody>
 <tr>
-<td>a handler's <code>filters</code></td>
+<td>a handler's <code>filter</code> lines</td>
 <td>the handler's event</td>
 </tr>
 <tr>
@@ -348,12 +326,12 @@ the variable in the step.</p>
 it has. At run time a missing field is an evaluation error, the same as an
 undefined name: the filter fails closed and a <code>VariableSet</code> skips the write.</p>
 <h2 id="the-typed-form-in-the-editor" tabindex="-1">The typed form (in the editor)</h2>
-<p>The RON above is the authored form, and it is the one the file holds. In the
+<p>The tree above is the authored form, and it is the one the file holds. In the
 in-game editor an expression filter is ONE BLOCK on the canvas; its <code>...</code> chip
 opens the condition as a PAGE in a pop-up, a row per node: <code>Compare</code> at the top with <code>Left</code> and
 <code>Right</code> stepped in under it, each offering the operators its place allows. A
 leaf holds one value, typed in the short form below rather than as a nest of
-<code>Add(Term(Factor(...</code>. A leaf that names a variable can PICK one instead of
+<code>add(term(factor(...</code>. A leaf that names a variable can PICK one instead of
 spelling it: the chip beside the box lists what the scenario declares.</p>
 <p>A query is a block of its own, <code>Query</code> in the palette. It is PICKED, not
 typed: one chip lists every read (<code>Elapsed</code>, <code>Sector</code>, <code>Speed</code>, <code>Credits</code>,
@@ -374,55 +352,55 @@ never a comparison.</p>
 <tbody>
 <tr>
 <td><code>4</code></td>
-<td><code>Term(Factor(Literal(Number(4.0))))</code></td>
+<td><code>term(factor(literal(number(4))))</code></td>
 </tr>
 <tr>
 <td><code>&quot;act_two&quot;</code></td>
-<td><code>Term(Factor(Literal(String(&quot;act_two&quot;))))</code></td>
+<td><code>term(factor(literal(string(&quot;act_two&quot;))))</code></td>
 </tr>
 <tr>
 <td><code>true</code></td>
-<td><code>Term(Factor(Literal(Boolean(true))))</code></td>
+<td><code>term(factor(literal(boolean(true))))</code></td>
 </tr>
 <tr>
 <td><code>beat</code></td>
-<td><code>Term(Factor(Name(&quot;beat&quot;)))</code></td>
+<td><code>term(factor(name(&quot;beat&quot;)))</code></td>
 </tr>
 <tr>
 <td><code>beat + 1</code></td>
-<td><code>Add(Factor(Name(&quot;beat&quot;)), Term(Factor(Literal(Number(1.0)))))</code></td>
+<td><code>add(factor(name(&quot;beat&quot;)), term(factor(literal(number(1)))))</code></td>
 </tr>
 <tr>
 <td><code>(a + b) * 2</code></td>
-<td><code>Term(Multiply(Parens(..), Factor(Literal(Number(2.0)))))</code></td>
+<td><code>term(multiply(parens(..), factor(literal(number(2)))))</code></td>
 </tr>
 <tr>
 <td><code>scenario.elapsed</code></td>
-<td><code>Term(Factor(Query(Scenario((property: Elapsed)))))</code></td>
+<td><code>term(factor(query(scenario(property = elapsed))))</code></td>
 </tr>
 <tr>
 <td><code>scenario.sector</code></td>
-<td><code>Term(Factor(Query(Scenario((property: Sector)))))</code></td>
+<td><code>term(factor(query(scenario(property = sector))))</code></td>
 </tr>
 <tr>
 <td><code>entity(&quot;courier&quot;).speed</code></td>
-<td><code>Term(Factor(Query(Entity((filter: (id: &quot;courier&quot;), property: Speed)))))</code></td>
+<td><code>term(factor(query(entity(filter = { id = &quot;courier&quot; }, property = speed))))</code></td>
 </tr>
 <tr>
 <td><code>entity(&quot;player&quot;).credits</code></td>
-<td><code>Term(Factor(Query(Entity((filter: (id: &quot;player&quot;), property: Credits)))))</code></td>
+<td><code>term(factor(query(entity(filter = { id = &quot;player&quot; }, property = credits))))</code></td>
 </tr>
 <tr>
-<td><code>entity(&quot;player&quot;).items(&quot;IronOre&quot;)</code></td>
-<td><code>Term(Factor(Query(Entity((filter: (id: &quot;player&quot;), property: Items(&quot;IronOre&quot;))))))</code></td>
+<td><code>entity(&quot;player&quot;).items(&quot;base/IronOre&quot;)</code></td>
+<td><code>term(factor(query(entity(filter = { id = &quot;player&quot; }, property = items(&quot;base/IronOre&quot;)))))</code></td>
 </tr>
 <tr>
 <td><code>event.price_cr</code></td>
-<td><code>Term(Factor(Event(&quot;price_cr&quot;)))</code></td>
+<td><code>term(factor(event(&quot;price_cr&quot;)))</code></td>
 </tr>
 <tr>
 <td><code>beat == 3</code></td>
-<td><code>Equal(Term(Factor(Name(&quot;beat&quot;))), Term(Factor(Literal(Number(3.0)))))</code></td>
+<td><code>equal(term(factor(name(&quot;beat&quot;))), term(factor(literal(number(3)))))</code></td>
 </tr>
 </tbody>
 </table>
@@ -436,7 +414,7 @@ start, so the <code>-</code> in <code>a - 3</code> stays an operator.</p>
 <p>The text round-trips. Reading a file and writing it back gives the same tree,
 and the same text - so opening a scenario in the editor and saving it does not
 rewrite a condition you did not touch. <code>a - b - c</code> still groups RIGHTWARD, as
-<code>Subtract(a, Subtract(b, c))</code> does; parenthesize when you mean otherwise.</p>
+<code>subtract(a, subtract(b, c))</code> does; parenthesize when you mean otherwise.</p>
 <p>A line that does not parse is REFUSED: the field says why (<code>'&amp;' is not part of an expression</code>, <code>unterminated string</code>) and the config keeps the value it had.</p>
 <p>Typing a whole expression into one leaf is allowed - <code>(a + b) * 2</code> in a single
 row reads exactly as it does here - so the tree is how deep you want it to be.
@@ -447,61 +425,47 @@ hanging under a product is written <code>(a + b) * 2</code>, never <code>a + b *
 one rule: <strong>seed every variable in <code>OnStart</code></strong> - expression filters
 <a href="../filters/#traps-for-the-unwary">fail closed</a> on unset names.</p>
 <p>Increment a counter (re-evaluated per event, so it accumulates):</p>
-<pre><code class="hljs language-ron"><span class="ron-type">VariableSet</span><span class="ron-punct">((</span>
-    <span class="ron-key">key</span><span class="ron-punct">:</span> <span class="ron-string">&quot;points_reached&quot;</span><span class="ron-punct">,</span>
-    <span class="ron-key">expression</span><span class="ron-punct">:</span> <span class="ron-type">Add</span><span class="ron-punct">(</span><span class="ron-type">Factor</span><span class="ron-punct">(</span><span class="ron-type">Name</span><span class="ron-punct">(</span><span class="ron-string">&quot;points_reached&quot;</span><span class="ron-punct">)),</span> <span class="ron-type">Term</span><span class="ron-punct">(</span><span class="ron-type">Factor</span><span class="ron-punct">(</span><span class="ron-type">Literal</span><span class="ron-punct">(</span><span class="ron-type">Number</span><span class="ron-punct">(</span><span class="ron-literal">1.0</span><span class="ron-punct">))))),</span>
-<span class="ron-punct">))</span>
+<pre><code class="hljs">variable_set(
+  key = &quot;points_reached&quot;,
+  expression = add(factor(name(&quot;points_reached&quot;)), term(factor(literal(number(1))))),
+)
 </code></pre>
 <p>The count gate - a second handler (often <code>OnUpdate</code>, so it never depends on
 handler order) that fires when the counter crosses a threshold.
-<a href="../scenarios/#once-a-beat-that-happens-one-time"><code>once: true</code></a> is what makes
+<a href="../scenarios/#once---a-beat-that-happens-one-time"><code>once</code></a> is what makes
 it fire one time. Prefer <code>&gt; n-1</code> over <code>== n</code> on a count gate: a double-fire
 that jumps the counter past <code>n</code> cannot skip a <code>&gt;</code> gate, but sails clean over
 an <code>==</code> one.</p>
-<pre><code class="hljs language-ron"><span class="ron-punct">(</span>
-    <span class="ron-key">name</span><span class="ron-punct">:</span> <span class="ron-type">OnUpdate</span><span class="ron-punct">,</span>
-    <span class="ron-key">once</span><span class="ron-punct">:</span> <span class="ron-literal">true</span><span class="ron-punct">,</span>
-    <span class="ron-key">filters</span><span class="ron-punct">:</span> <span class="ron-punct">[</span>
-        <span class="ron-type">Expression</span><span class="ron-punct">((</span><span class="ron-type">GreaterThan</span><span class="ron-punct">(</span>
-            <span class="ron-type">Term</span><span class="ron-punct">(</span><span class="ron-type">Factor</span><span class="ron-punct">(</span><span class="ron-type">Name</span><span class="ron-punct">(</span><span class="ron-string">&quot;points_reached&quot;</span><span class="ron-punct">))),</span>
-            <span class="ron-type">Term</span><span class="ron-punct">(</span><span class="ron-type">Factor</span><span class="ron-punct">(</span><span class="ron-type">Literal</span><span class="ron-punct">(</span><span class="ron-type">Number</span><span class="ron-punct">(</span><span class="ron-literal">1.0</span><span class="ron-punct">)))),</span>      <span class="ron-comment">// fires at 2 or more</span>
-        <span class="ron-punct">))),</span>
-    <span class="ron-punct">],</span>
-    <span class="ron-key">actions</span><span class="ron-punct">:</span> <span class="ron-punct">[</span>
-        <span class="ron-comment">// ... the beat ...</span>
-    <span class="ron-punct">],</span>
-<span class="ron-punct">),</span>
+<pre><code class="hljs">on OnUpdate once count_reached {
+  // fires at 2 or more
+  filter expression(
+    greater_than(term(factor(name(&quot;points_reached&quot;))), term(factor(literal(number(1))))),
+  )
+  // ... the beat ...
+}
 </code></pre>
 <p>A timed beat is the same shape - a clock threshold and <code>once</code>:</p>
-<pre><code class="hljs language-ron"><span class="ron-punct">(</span>
-    <span class="ron-key">name</span><span class="ron-punct">:</span> <span class="ron-type">OnUpdate</span><span class="ron-punct">,</span>
-    <span class="ron-key">once</span><span class="ron-punct">:</span> <span class="ron-literal">true</span><span class="ron-punct">,</span>
-    <span class="ron-key">filters</span><span class="ron-punct">:</span> <span class="ron-punct">[</span>
-        <span class="ron-type">Expression</span><span class="ron-punct">((</span><span class="ron-type">GreaterThan</span><span class="ron-punct">(</span>
-            <span class="ron-type">Term</span><span class="ron-punct">(</span><span class="ron-type">Factor</span><span class="ron-punct">(</span><span class="ron-type">Name</span><span class="ron-punct">(</span><span class="ron-string">&quot;scenario_elapsed&quot;</span><span class="ron-punct">))),</span>
-            <span class="ron-type">Term</span><span class="ron-punct">(</span><span class="ron-type">Factor</span><span class="ron-punct">(</span><span class="ron-type">Literal</span><span class="ron-punct">(</span><span class="ron-type">Number</span><span class="ron-punct">(</span><span class="ron-literal">30.0</span><span class="ron-punct">)))),</span>
-        <span class="ron-punct">))),</span>
-    <span class="ron-punct">],</span>
-    <span class="ron-key">actions</span><span class="ron-punct">:</span> <span class="ron-punct">[</span> <span class="ron-comment">/* ... */</span> <span class="ron-punct">],</span>
-<span class="ron-punct">),</span>
+<pre><code class="hljs">on OnUpdate once time_reached {
+  filter expression(
+    greater_than(term(factor(name(&quot;scenario_elapsed&quot;))), term(factor(literal(number(30))))),
+  )
+}
 </code></pre>
 <p>Keep a flag only where it is a SIGNAL some OTHER handler reads - &quot;the quota is
 met&quot;, &quot;wave two is on the board&quot;. A flag whose only reader is its own filter
 is what <code>once</code> replaces.</p>
 <p>A repeating wave - gate on <code>elapsed &gt; next_at</code>, re-arm inside the action:</p>
-<pre><code class="hljs language-ron"><span class="ron-key">actions</span><span class="ron-punct">:</span> <span class="ron-punct">[</span>
-    <span class="ron-type">VariableSet</span><span class="ron-punct">((</span>
-        <span class="ron-key">key</span><span class="ron-punct">:</span> <span class="ron-string">&quot;next_at&quot;</span><span class="ron-punct">,</span>
-        <span class="ron-key">expression</span><span class="ron-punct">:</span> <span class="ron-type">Add</span><span class="ron-punct">(</span><span class="ron-type">Factor</span><span class="ron-punct">(</span><span class="ron-type">Name</span><span class="ron-punct">(</span><span class="ron-string">&quot;next_at&quot;</span><span class="ron-punct">)),</span> <span class="ron-type">Term</span><span class="ron-punct">(</span><span class="ron-type">Factor</span><span class="ron-punct">(</span><span class="ron-type">Literal</span><span class="ron-punct">(</span><span class="ron-type">Number</span><span class="ron-punct">(</span><span class="ron-literal">30.0</span><span class="ron-punct">))))),</span>
-    <span class="ron-punct">)),</span>
-    <span class="ron-comment">// ... spawn the wave ...</span>
-<span class="ron-punct">],</span>
+<pre><code class="hljs">variable_set(
+  key = &quot;next_at&quot;,
+  expression = add(factor(name(&quot;next_at&quot;)), term(factor(literal(number(30))))),
+)
+// ... spawn the wave ...
 </code></pre>
 <p>Snapshot the clock to measure &quot;since X&quot;: store <code>scenario_elapsed</code> into your
 own variable when X happens, then gate on
 <code>elapsed &gt; snapshot + grace</code> via <code>Add</code> under <code>Parens</code>.</p>
 <p>A linear state machine: one numeric <code>beat</code> counter, every handler filtered
-on <code>Equal(beat, N)</code> and ending with <code>VariableSet(beat, N+1)</code>. This scales
+on <code>equal(beat, N)</code> and ending with <code>variable_set(beat, N+1)</code>. This scales
 better than a boolean per step; Basic Training and the Gauntlet are both
 built this way (see the scenario-engine chapter of the
 <a href="../../dev/">developer book</a>).</p>
@@ -514,12 +478,11 @@ crash, no default value - the handler just never fires. Seed in
 <code>OnStart</code>.</li>
 <li>No boolean node exists at the VALUE level beyond the <code>Add</code>/<code>Multiply</code>
 overloads (OR / AND on booleans). For filter logic, prefer multiple
-<code>filters</code> entries (already ANDed) and
+<code>filter</code> lines (already ANDed) and
 <a href="../filters/#conditional"><code>Conditional</code></a> for OR / NOT.</li>
-<li>RON's recursion limit (128) bounds nesting depth; a pathological
-expression is a parse error, not a hang.</li>
 </ul>
 <div id="wiki-seealso"></div></article></div></main><footer class="site-footer">
     <span>Nova Protocol - a 3D space shooter built with Bevy.</span>
+    <a href="/nova-protocol/support/">Support</a>
 </footer>
 </body></html>

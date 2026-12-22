@@ -1,0 +1,207 @@
+scenario base/menu_weave {
+  name = "Asteroid Weave"
+  description = "An AI ship weaves a waypoint circuit through a dense rock band."
+  role = backdrop
+  cubemap = "self://textures/cubemap.png"
+  world = void(interface = [])
+  on OnStart {
+    spawn_scenario_object(
+      base = {
+        id = "weave_key",
+        name = "Key Light",
+        position = (-1200, 1000, 1200),
+        rotation = (-0.24307884, -0.36920026, -0.10068656, 0.8913283),
+      },
+      kind = light(
+        directional(
+          illuminance = 11000,
+          color = srgba(red = 1, green = 0.96, blue = 0.9, alpha = 1),
+          shadows = true,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "weave_rim",
+        name = "Rim Light",
+        position = (600, 800, -1600),
+        rotation = (-0.03875094, 0.9604674, 0.21369855, 0.17416595),
+      },
+      kind = light(
+        directional(
+          illuminance = 16000,
+          color = srgba(red = 0.72, green = 0.86, blue = 1, alpha = 1),
+          shadows = false,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "weave_fill",
+        name = "Fill Light",
+        position = (1400, -400, 800),
+        rotation = (0.104897276, 0.49822173, -0.060874254, 0.8585255),
+      },
+      kind = light(
+        directional(
+          illuminance = 2600,
+          color = srgba(red = 0.62, green = 0.72, blue = 0.95, alpha = 1),
+          shadows = false,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "weave_lamp",
+        name = "Planetoid Glow",
+        position = (-600, 200, 900),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = light(
+        point(
+          intensity = 2500000,
+          range = 4000,
+          radius = 120,
+          color = srgba(red = 1, green = 0.82, blue = 0.6, alpha = 1),
+          shadows = false,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = { id = "weave_nav_0", name = "NAV-1", position = (1000, 100, 0), rotation = (0, 0, 0, 1) },
+      kind = beacon(
+        label = "NAV-1",
+        radius = 20,
+        color = srgba(red = 0.55, green = 0.85, blue = 1, alpha = 1),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "weave_nav_2",
+        name = "NAV-2",
+        position = (33, 100, 1331),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = beacon(
+        label = "NAV-2",
+        radius = 20,
+        color = srgba(red = 0.55, green = 0.85, blue = 1, alpha = 1),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "weave_nav_4",
+        name = "NAV-3",
+        position = (-1533, 100, 823),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = beacon(
+        label = "NAV-3",
+        radius = 20,
+        color = srgba(red = 0.55, green = 0.85, blue = 1, alpha = 1),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "weave_nav_6",
+        name = "NAV-4",
+        position = (-1533, 100, -823),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = beacon(
+        label = "NAV-4",
+        radius = 20,
+        color = srgba(red = 0.55, green = 0.85, blue = 1, alpha = 1),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "weave_nav_8",
+        name = "NAV-5",
+        position = (33, 100, -1331),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = beacon(
+        label = "NAV-5",
+        radius = 20,
+        color = srgba(red = 0.55, green = 0.85, blue = 1, alpha = 1),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "weave_runner",
+        name = "Weave Runner",
+        position = (1000, 100, 0),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/mining_tug"),
+        look = { style = "base/industrial" },
+        controller = ai(
+          patrol = [
+            (1000, 100, 0),
+            (733, -1050, 823),
+            (33, 100, 1331),
+            (-833, -1050, 1331),
+            (-1533, 100, 823),
+            (-1800, -1050, 0),
+            (-1533, 100, -823),
+            (-833, -1050, -1331),
+            (33, 100, -1331),
+            (733, -1050, -823),
+          ],
+          waypoint_slack = 50,
+          arrival_standoff = 100,
+        ),
+        initial_velocity = (0, 0, 0),
+        inventory = {},
+        lootable = false,
+        credits = 2000,
+      ),
+    )
+    set_camera(position = (0, 1010, 3380), look_at = (0, 0, 0))
+    scatter_objects(
+      id_prefix = "weave_rock_",
+      count = 40,
+      seed = 433757350076153860,
+      region = ring(center = (-400, 0, 0), inner = 1000, outer = 1900, y_min = -600, y_max = -280),
+      template = {
+        base = {
+          id = "weave_rock_",
+          name = "Weave Rock",
+          position = (0, 0, 0),
+          rotation = (0, 0, 0, 1),
+        },
+        kind = asteroid(
+          design = "base/rock",
+          radius = 10,
+          initial_velocity = (0, 0, 0),
+          texture = "self://textures/asteroid.png",
+          kind = "rock",
+          destroy_sound = "self://sounds/destroy_rock.wav",
+        ),
+      },
+      asteroid_radius = (10, 30),
+      asteroid_designs = [
+        ("base/rock", "rock", 12),
+        ("base/carbon", "carbon", 4),
+        ("base/ice", "ice", 3),
+        ("base/metal", "metal", 1),
+      ],
+      min_separation = 450,
+    )
+    timer_start(key = "weave_rotate", seconds = term(factor(literal(number(150)))))
+  }
+  on OnTimerEnd {
+    filter timer(key = "weave_rotate")
+    backdrop_done(())
+  }
+  on OnDefeated {
+    filter entity(id = "weave_runner")
+    timer_start(key = "weave_reset", seconds = term(factor(literal(number(6)))))
+  }
+  on OnTimerEnd {
+    filter timer(key = "weave_reset")
+    backdrop_done(())
+  }
+}

@@ -8,7 +8,7 @@
         <a href="/nova-protocol/play/" class="is-cta">Play</a>
     </nav>
 </header>
-<main><div class="wiki"><aside class="wiki__nav" id="wiki-nav" aria-label="Wiki navigation"></aside><article class="wiki__body prose" data-doc-section="wiki"><p class="wiki__crumb"><a href="/nova-protocol/wiki/">Wiki</a> / Keybinds</p><h1>Keybinds</h1><div class="wiki__tags" id="wiki-tags"></div><p>The full control reference, keyboard and gamepad side by side. Thrust is analog on the gamepad and on/off on the keyboard. The autopilot verbs each fly a whole maneuver and hand control back; CANCEL, a main-drive burn, a bound thruster key, entering RCS or the engaged verb pressed again disengages them immediately, while the mouse only swings the camera. New players should start with <a href="../getting-started/">Your first flight</a>, which teaches these one at a time. Every one of these is REBINDABLE in-game under <strong>Settings &gt; Controls</strong>, reachable from both the main menu and the pause menu - one binding group at a time, keyboard and gamepad in their own columns. Pressing a key another action in the same live set already holds is refused by name, and <code>Reset Defaults</code> puts the whole table back. The MOUSE group in that same list holds no bindings - it is the three mouse sensitivity sliders, covered in <a href="../settings/#mouse">Settings</a>.</p>
+<main><div class="wiki"><aside class="wiki__nav" id="wiki-nav" aria-label="Wiki navigation"></aside><article class="wiki__body prose" data-doc-section="wiki"><p class="wiki__crumb"><a href="/nova-protocol/wiki/">Wiki</a> / Keybinds</p><h1>Keybinds</h1><div class="wiki__tags" id="wiki-tags"></div><p>The full control reference, keyboard and gamepad side by side. Thrust is analog on the gamepad and on/off on the keyboard. The autopilot verbs each fly a whole maneuver and hand control back; CANCEL, a main-drive burn, a bound thruster key, entering RCS or the engaged verb pressed again disengages them immediately, while the mouse only swings the camera. A wheel step or a deliberate mouse move with <kbd>Shift</kbd> held from the MATCH press ends MATCH too. New players should start with <a href="../getting-started/">Your first flight</a>, which teaches these one at a time. Every one of these is REBINDABLE in-game under <strong>Settings &gt; Controls</strong>, reachable from both the main menu and the pause menu - one binding group at a time, keyboard and gamepad in their own columns. Pressing a key another action in the same live set already holds is refused, and the chip that holds it turns red; <code>Reset Defaults</code> puts the whole table back. The MOUSE group in that same list holds no bindings - it is the three mouse sensitivity sliders, covered in <a href="../settings/#mouse">Settings</a>.</p>
 <p>Q and E are now the default roll keys. If an older saved control setting assigned either key to another action, that conflicting override returns to its default on load. Check <strong>Settings &gt; Controls</strong> to rebind the displaced action to a free key.</p>
 <p>A dash means the action has no binding on that device.</p>
 <h2 id="flight" tabindex="-1">Flight</h2>
@@ -168,7 +168,7 @@
 <p>Dock and Helm appear in <strong>Settings &gt; Controls &gt; FLIGHT</strong> with <kbd>D</kbd> and <kbd>H</kbd> as rebindable defaults.</p>
 <p>On a gamepad DOCK and HELM are chords on the RCS button, like MATCH. GOTO and ORBIT do nothing useful while RCS is held, so while you hold the left stick click the GOTO button docks and lets go, and the ORBIT button takes and hands back the helm. The keybind dock draws both buttons on the DOCK and HELM chips. The chord follows the RCS, GOTO and ORBIT bindings, so <kbd>Shift</kbd> + <kbd>G</kbd> and <kbd>Shift</kbd> + <kbd>O</kbd> do the same on a keyboard. The gamepad column of the Dock and Helm rows in Settings stays empty until you bind a button of your own there.</p>
 <p>Roll turns the view and the hull together at a quarter turn a second, through the same controller that points the nose, and draws no RCS. <kbd>Q</kbd> rolls left and <kbd>E</kbd> rolls right; holding both holds still. Roll does nothing in free look, with weapons raised, while RCS is held or while an autopilot verb is flying. Roll Left and Roll Right appear in <strong>Settings &gt; Controls &gt; FLIGHT</strong>; no gamepad button is free for them, and a ship's own section keys cannot take <kbd>Q</kbd> or <kbd>E</kbd>.</p>
-<p>Mining has no flight key. Each mining beam section has its own key, like a weapon or a thruster: a ship's first beam answers <kbd>V</kbd> and the right trigger on a gamepad, on the mining tug's bow and on a beam placed in the editor alike. A second beam takes <kbd>B</kbd> and no gamepad button. The right trigger is also FIRE: with the weapons cold it only mines, and with them hot it does both. Hold a beam's key with an ore rock travel-locked, in front of that emitter and within 100 m; it opens, runs its tip out and cuts the rock once a second where it hits. Release the key and that beam retracts. Rebind each beam on the <a href="../interface/#rebinding-a-section">Ship pane</a>. See <a href="../sections/mining-beam/">Mining beam</a>.</p>
+<p>Mining has no flight key. Each mining beam section has its own key, like a weapon or a thruster: a ship's first beam answers <kbd>V</kbd> and the right trigger on a gamepad, on the mining tug's bow and on a beam placed in the editor alike. A second beam takes <kbd>B</kbd> and no gamepad button. The right trigger is also FIRE: with the weapons cold it only mines, and with them hot it does both. Hold a beam's key with a rock in front of that emitter and within 100 m. It opens, extends and pulses once a second. No travel lock is needed. Release the key and that beam retracts. Rebind each beam on the <a href="../interface/#rebinding-a-section">Hull pane</a>. See <a href="../sections/mining-beam/">Mining beam</a>.</p>
 <p>RCS is a docking aid on top of standard flight. Every ship has it unless a scenario withholds it: the RCS chip in the keybind dock stays dark while it is withheld, and Basic Training hands it over at the beat that teaches it. See <a href="../flight-autopilot/#rcs-fine-docking-thrusters">Flight &amp; autopilot</a>.</p>
 <h2 id="targeting-and-camera" tabindex="-1">Targeting and camera</h2>
 <table class="controls controls--split">
@@ -229,7 +229,7 @@
             </td>
         </tr>
         <tr>
-            <td>Radar lock (hold to sweep)</td>
+            <td>Radar lock (hold to sweep the screen centre)</td>
             <td><kbd>Ctrl</kbd> (hold)</td>
             <td>
                 <span
@@ -352,7 +352,7 @@
     </tbody>
 </table>
 <p>One weapon, one button. A gun takes its own key the moment it is placed or generated, so a hull you never drew can be flown as it comes: the thrusters answer <kbd>Space</kbd>, the PDC turrets the left mouse button, the tubes <kbd>F</kbd>, a <a href="../sections/railgun/">railgun</a> <kbd>R</kbd>, a <a href="../sections/mining-beam/">mining beam</a> <kbd>V</kbd>. The railgun key is a tap that commits the charge rather than a burst you hold, and a torpedo only launches while you hold a raised (red) combat lock.</p>
-<p>On a gamepad the torpedo button is the left bumper and the railgun button is Select, the buttons free look and the HUD toggle use. A torpedo and a railgun only answer while the weapons are hot, so while they are hot the left bumper does not free look and Select does not toggle the HUD; <kbd>Alt</kbd> and <kbd>`</kbd> still do. A ship in a save from an earlier version keeps the bindings it had: rebind it on the <a href="../interface/#rebinding-a-section">Ship pane</a>.</p>
+<p>On a gamepad the torpedo button is the left bumper and the railgun button is Select, the buttons free look and the HUD toggle use. A torpedo and a railgun only answer while the weapons are hot, so while they are hot the left bumper does not free look and Select does not toggle the HUD; <kbd>Alt</kbd> and <kbd>`</kbd> still do. A ship in a save from an earlier version keeps the bindings it had: rebind it on the <a href="../interface/#rebinding-a-section">Hull pane</a>.</p>
 <p>None of this is fixed: in the editor, click a section to bind it to any key or mouse button, so a ship's controls are whatever its build assigns.</p>
 <h2 id="interface" tabindex="-1">Interface</h2>
 <table class="controls controls--split">
@@ -377,8 +377,7 @@
         </tr>
         <tr>
             <td>
-                <a href="../interface/">Interface</a> (Map, Ship, Inventory and Jobs panes;
-                pauses, frees the cursor; <kbd>Esc</kbd> also closes it)
+                <a href="../interface/">Interface</a> (pauses, frees the cursor; <kbd>Esc</kbd> also closes it)
             </td>
             <td><kbd>Tab</kbd></td>
             <td>
@@ -390,7 +389,7 @@
             </td>
         </tr>
         <tr>
-            <td>Switch interface pane (Map / Ship / Inventory / Jobs / Station)</td>
+            <td>Next visible pane (Map / Hull / Inventory / Jobs / Ships / Stations / Production / Research / Factions in generated worlds)</td>
             <td><kbd>M</kbd></td>
             <td>
                 <span
@@ -487,9 +486,9 @@ filter and a text filter. In the Log and Problems a click marks a row,
 <kbd>Shift</kbd>+click a range, and <strong>Copy</strong> copies the marked rows as text, or
 every shown row when none is marked. Drag the strip's top edge to resize it.</li>
 </ul>
-<p>The stage camera has no fly keys: in a scenario the letters are the tools. Hold
-right mouse to look about, and orbit, pan and dolly to move. The wheel always
-dollies. A right click without a drag opens the stage menu: the Add menu,
+<p>The stage camera has no fly keys: in a scenario the letters are the tools.
+Orbit, pan and dolly to move; a right drag orbits, as in the Hull pane. The
+wheel always dollies. A right click without a drag opens the stage menu: the Add menu,
 Paste, and Frame and Delete on a node.</p>
 <p><strong>Add</strong> holds what the open document takes, in groups: a scenario has Ship (New
 Ship and each ship design of the mod), Objects, Lights and Markers; a ship has
@@ -508,7 +507,15 @@ there. A placed design opens the design. <kbd>Esc</kbd> or <strong>Back to {name
 the bar returns to the document you came from, with its camera, selection and
 view. The Ship editor has no stage tools: parts mate where they go, so
 <kbd>Q</kbd>, <kbd>R</kbd> and <kbd>F</kbd> are part keys there, as in the
-game's Ship pane.</p>
+game's Hull pane.</p>
+<p>An overlap or blocked exit warns under the part, but the click still builds.
+Play starts your ship as built, even if parts overlap, have no connection, or
+leave the ship unable to fly. File Problems and Package still flag overlaps
+and disconnected hulls as errors. Station hull checks are unchanged.</p>
+<p>Play flies your scenario in an empty void, and it checks that range before it
+leaves the editor. A block only a generated world can run, or any other fault
+the void cannot start, stops Play on the status line, and your document stays
+open.</p>
 <p>Keys are verbs only while nothing else has the keyboard. With the parts gallery
 up, the arrow keys move its grid and <kbd>Esc</kbd> closes the gallery rather
 than backing out of the ship; with the caret in a text field, every key is a
@@ -519,13 +526,9 @@ character; and while a rebind waits for a key, it takes all of them except
 pending rebind.</p>
 <table class="controls">
     <tr>
-        <td>Look about</td>
-        <td>hold right mouse and move the mouse</td>
-    </tr>
-    <tr>
         <td>Orbit the pivot; pan; dolly</td>
         <td>
-            middle drag or <kbd>Alt</kbd>+left drag;
+            right drag or <kbd>Alt</kbd>+left drag;
             <kbd>Shift</kbd>+middle drag; wheel or <kbd>Alt</kbd>+right drag
         </td>
     </tr>
@@ -669,15 +672,15 @@ repainted as you place. Five lines, values aligned:</p>
 </tr>
 <tr>
 <td><code>Mass</code></td>
-<td>the hull's mass, which is the volume of the parts - a section is solid ship at one density, so its box IS its mass</td>
+<td>the hull's mass in tonnes: each part's volume times its density, summed. Most 1x1x1 cells weigh 1 t</td>
 </tr>
 <tr>
 <td><code>Thrust</code></td>
 <td>every thruster's magnitude, summed</td>
 </tr>
 <tr>
-<td><code>HP</code></td>
-<td>every section's health, summed</td>
+<td><code>Integrity</code></td>
+<td>every section's integrity, summed</td>
 </tr>
 <tr>
 <td><code>Parts</code></td>
@@ -690,7 +693,7 @@ repainted as you place. Five lines, values aligned:</p>
 because nothing has failed - nothing has been built. The numbers are measured
 off the parts as they are POSED, through the same arithmetic the flown ship
 spawns with, so the readout and the hull cannot disagree; a design that mounts its
-engine at half health is counted at half health here too.</p>
+engine at half integrity is counted at half integrity here too.</p>
 <p>Under the block sits one line naming the limit that holds <code>Turn</code> down, and the
 one thing that raises it: <strong><code>torque-limited - fit another computer</code></strong> or
 <strong><code>structure-limited - shorten the hull</code></strong>. The two ceilings want opposite
@@ -722,7 +725,7 @@ from the structure you have assembled, and it is re-derived as you build -
 including around the part you are still holding, so a hull is dragged about UNDER
 the skin and the plating closes over it before you click. A placement the editor
 refuses stays bare. The toggle carries through to Play, so the ship you built
-clad is the ship you fly clad.</p>
+clad shows what the ship will fly with.</p>
 <p><strong>Station</strong>, a checkbox on a ship's inspector, spawns that hull as a station:
 parked, docked with, and offering Rebuild, Refit, Trade and Storage. The hull
 needs a docking port and a controller, and no thruster. Under the box, the
@@ -769,5 +772,6 @@ is. The status bar names the seed and the part count it built.</p>
 <p>Button glyphs from <a href="https://shinmera.com/promptfont/">PromptFont</a> by Yukari &quot;Shinmera&quot; Hafner (SIL Open Font License).</p>
 <div id="wiki-seealso"></div></article></div></main><footer class="site-footer">
     <span>Nova Protocol - a 3D space shooter built with Bevy.</span>
+    <a href="/nova-protocol/support/">Support</a>
 </footer>
 </body></html>

@@ -1,0 +1,358 @@
+scenario base/menu_duel {
+  name = "Duel Cycle"
+  description = "An interceptor and a raider duel; a siege torpedo erases the winner; repeat."
+  role = backdrop
+  cubemap = "self://textures/cubemap.png"
+  world = void(interface = [])
+  on OnStart {
+    spawn_scenario_object(
+      base = {
+        id = "duel_key",
+        name = "Key Light",
+        position = (-1200, 1000, 1200),
+        rotation = (-0.24307884, -0.36920026, -0.10068656, 0.8913283),
+      },
+      kind = light(
+        directional(
+          illuminance = 11000,
+          color = srgba(red = 1, green = 0.96, blue = 0.9, alpha = 1),
+          shadows = true,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "duel_rim",
+        name = "Rim Light",
+        position = (600, 800, -1600),
+        rotation = (-0.03875094, 0.9604674, 0.21369855, 0.17416595),
+      },
+      kind = light(
+        directional(
+          illuminance = 16000,
+          color = srgba(red = 0.72, green = 0.86, blue = 1, alpha = 1),
+          shadows = false,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "duel_fill",
+        name = "Fill Light",
+        position = (1400, -400, 800),
+        rotation = (0.104897276, 0.49822173, -0.060874254, 0.8585255),
+      },
+      kind = light(
+        directional(
+          illuminance = 2600,
+          color = srgba(red = 0.62, green = 0.72, blue = 0.95, alpha = 1),
+          shadows = false,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "duel_lamp",
+        name = "Planetoid Glow",
+        position = (-600, 200, 900),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = light(
+        point(
+          intensity = 2500000,
+          range = 4000,
+          radius = 120,
+          color = srgba(red = 1, green = 0.82, blue = 0.6, alpha = 1),
+          shadows = false,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "duel_finisher",
+        name = "Duel Finisher",
+        position = (-9500, 0, 0),
+        rotation = (0, -0.70710677, 0, 0.70710677),
+      },
+      kind = spaceship(
+        design = inline(
+          sections = [
+            {
+              id = "siege_bay",
+              position = (0, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = inline(
+                base = {
+                  id = "siege_bay",
+                  name = "Siege Torpedo Bay Section",
+                  description = "A capital-grade siege torpedo battery: slow salvo, armored ordnance, ship-killing blast.",
+                  integrity = 100,
+                  density = 1,
+                  destroy_sound = "self://sounds/explosion.wav",
+                  collider = cuboid(size = (1, 1, 2)),
+                  link_points = [
+                    { id = "positive_z", position = (0, 0, 1), normal = (0, 0, 1) },
+                    { id = "positive_x_fore", position = (0.5, 0, -0.5), normal = (1, 0, 0) },
+                    { id = "positive_x_aft", position = (0.5, 0, 0.5), normal = (1, 0, 0) },
+                    { id = "negative_x_fore", position = (-0.5, 0, -0.5), normal = (-1, 0, 0) },
+                    { id = "negative_x_aft", position = (-0.5, 0, 0.5), normal = (-1, 0, 0) },
+                    { id = "positive_y_fore", position = (0, 0.5, -0.5), normal = (0, 1, 0) },
+                    { id = "positive_y_aft", position = (0, 0.5, 0.5), normal = (0, 1, 0) },
+                    { id = "negative_y_fore", position = (0, -0.5, -0.5), normal = (0, -1, 0) },
+                    { id = "negative_y_aft", position = (0, -0.5, 0.5), normal = (0, -1, 0) },
+                  ],
+                  hide_in_editor = true,
+                  damage_effects = [cracks, sparks],
+                  animations = [
+                    {
+                      cue = muzzle_door,
+                      node_prefix = "door_petal_",
+                      motion = rotate_x(degrees = 105),
+                      open_seconds = 0.25,
+                      close_seconds = 0.7,
+                    },
+                  ],
+                },
+                kind = torpedo(
+                  ammo = "base/Torpedo",
+                  render_mesh = "self://gltf/bay_tube.glb#Scene0",
+                  spawn_offset = (0, 0, -1),
+                  spawn_rotation = (-0.70710677, 0, 0, 0.70710677),
+                  spawn_recess = 1,
+                  fire_rate = 1,
+                  spawner_speed = 80,
+                  projectile_lifetime = 60,
+                  arm_time = 0.5,
+                  arm_distance = 50,
+                  nav_constant = 4,
+                  linear_damping = 0.4,
+                  blast_radius = 450,
+                  blast_damage = 6000,
+                  launch_sound = "self://sounds/torpedo_launch.wav",
+                  door_sound = "self://sounds/bay_door.wav",
+                  detonation_sound = "self://sounds/torpedo_detonate.wav",
+                  dud_sound = "self://sounds/torpedo_dud.wav",
+                  intercept_sound = "self://sounds/torpedo_intercept.wav",
+                  ignition_sound = "self://sounds/torpedo_ignite.wav",
+                  reload_sound = "self://sounds/torpedo_rack.wav",
+                  projectile_health = 50000,
+                  torpedo_type = {
+                    name = "Breaker",
+                    tint = srgba(red = 0.75, green = 0.1, blue = 0.12, alpha = 1),
+                    max_speed = 700,
+                    weave_angle = 0.22,
+                    weave_rate = 1.4,
+                  },
+                  ammunition = limited(6),
+                  reload = batch(delay = 10, amount = 1),
+                ),
+              ),
+            },
+          ],
+          voice = { warn_hull_fraction = 0.3 },
+        ),
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = {},
+        lootable = false,
+        credits = 2000,
+      ),
+    )
+    set_camera(position = (0, 570, 1920), look_at = (0, 0, 0))
+    scatter_objects(
+      id_prefix = "duel_rock_",
+      count = 12,
+      seed = 433757350076153861,
+      region = ring(center = (0, 0, 0), inner = 1500, outer = 2200, y_min = -700, y_max = -350),
+      template = {
+        base = { id = "duel_rock_", name = "Duel Rock", position = (0, 0, 0), rotation = (0, 0, 0, 1) },
+        kind = asteroid(
+          design = "base/rock",
+          radius = 10,
+          initial_velocity = (0, 0, 0),
+          texture = "self://textures/asteroid.png",
+          kind = "rock",
+          destroy_sound = "self://sounds/destroy_rock.wav",
+        ),
+      },
+      asteroid_radius = (10, 30),
+      asteroid_designs = [("base/rock", "rock", 7), ("base/carbon", "carbon", 3)],
+    )
+    create_scenario_area(
+      id = "duel_arena",
+      name = "Duel Arena",
+      position = (0, 0, 0),
+      rotation = (0, 0, 0, 1),
+      radius = 1800,
+    )
+    variable_set(key = "duel_decided", expression = term(factor(literal(number(0)))))
+    timer_start(key = "duel_respawn", seconds = term(factor(literal(number(0.5)))))
+    timer_start(key = "duel_watchdog", seconds = term(factor(literal(number(300)))))
+  }
+  on OnTimerEnd {
+    filter timer(key = "duel_respawn")
+    spawn_scenario_object(
+      base = {
+        id = "duel_victor",
+        name = "Duel Victor",
+        position = (-4350, 50, 1000),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = spaceship(
+        design = prototype(
+          id = "base/interceptor",
+          section_patches = {
+            bridge = { config = { integrity = 500 } },
+            pdc_port = { config = { kind = turret(bullet_damage = 2, ammunition = limited(1000)) } },
+            pdc_starboard = { config = { kind = turret(bullet_damage = 2, ammunition = limited(1000)) } },
+          },
+        ),
+        look = { style = "base/armoured" },
+        controller = ai(
+          patrol = [(-850, 150, 500), (550, 100, -500), (-150, 50, 700)],
+          leash = 2500,
+          engage_delay = 6,
+          arrival_standoff = 100,
+        ),
+        initial_velocity = (0, 0, 0),
+        allegiance = player,
+        inventory = { "base/PdcRound" = 2000 },
+        lootable = false,
+        credits = 2000,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "duel_rival",
+        name = "Duel Rival",
+        position = (4050, 450, -1000),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = spaceship(
+        design = prototype(
+          id = "base/raider",
+          section_patches = {
+            bridge = { config = { integrity = 500 } },
+            pdc_port = { config = { kind = turret(bullet_damage = 0.25) } },
+            pdc_starboard = { config = { kind = turret(bullet_damage = 0.25) } },
+          },
+        ),
+        look = { style = "base/scrap" },
+        controller = ai(
+          patrol = [(550, 300, -500), (-850, 350, 500), (-150, 250, -700)],
+          leash = 2500,
+          engage_delay = 6,
+          arrival_standoff = 100,
+        ),
+        initial_velocity = (0, 0, 0),
+        inventory = { "base/PdcRound" = 2000 },
+        lootable = false,
+        credits = 2000,
+      ),
+    )
+    patrol_ship(
+      order = "duel_victor_patrol",
+      ship = "duel_victor",
+      waypoints = [(-850, 150, 500), (550, 100, -500), (-150, 50, 700)],
+    )
+    patrol_ship(
+      order = "duel_rival_patrol",
+      ship = "duel_rival",
+      waypoints = [(550, 300, -500), (-850, 350, 500), (-150, 250, -700)],
+    )
+  }
+  on OnShipOrderComplete {
+    filter ship_order(order = "duel_victor_patrol", ship = "duel_victor", kind = patrol),
+           expression(equal(term(factor(name("duel_decided"))), term(factor(literal(number(0))))))
+    patrol_ship(
+      order = "duel_victor_patrol",
+      ship = "duel_victor",
+      waypoints = [(-850, 150, 500), (550, 100, -500), (-150, 50, 700)],
+    )
+  }
+  on OnShipOrderComplete {
+    filter ship_order(order = "duel_victor_hold", ship = "duel_victor", kind = move)
+    force_align(
+      order = "duel_victor_face",
+      ship = "duel_victor",
+      look_at = (-9500, 0, 0),
+      tolerance_degrees = 5,
+    )
+  }
+  on OnShipOrderComplete {
+    filter ship_order(order = "duel_rival_patrol", ship = "duel_rival", kind = patrol)
+    patrol_ship(
+      order = "duel_rival_patrol",
+      ship = "duel_rival",
+      waypoints = [(550, 300, -500), (-850, 350, 500), (-150, 250, -700)],
+    )
+  }
+  on OnDamage once rival_collapse {
+    filter entity(id = "duel_rival"),
+           expression(
+      less_than(
+        term(factor(event("hp_fraction"))),
+        term(factor(literal(number(0.800000011920929)))),
+      ),
+    )
+    destroy_ship(id = "duel_rival")
+  }
+  on OnDefeated {
+    filter entity(id = "duel_rival"),
+           expression(equal(term(factor(name("duel_decided"))), term(factor(literal(number(0))))))
+    variable_set(key = "duel_decided", expression = term(factor(literal(number(1)))))
+    timer_start(key = "duel_finisher_beat", seconds = term(factor(literal(number(4)))))
+    move_ship_to(
+      order = "duel_victor_hold",
+      ship = "duel_victor",
+      position = (50, 300, 0),
+      arrival_standoff = 0,
+    )
+  }
+  on OnExit {
+    filter entity(id = "duel_arena", other_id = "duel_rival"),
+           expression(equal(term(factor(name("duel_decided"))), term(factor(literal(number(0))))))
+    variable_set(key = "duel_decided", expression = term(factor(literal(number(1)))))
+    set_allegiance(id = "duel_rival", allegiance = neutral)
+    timer_start(key = "duel_finisher_beat", seconds = term(factor(literal(number(4)))))
+    move_ship_to(
+      order = "duel_victor_hold",
+      ship = "duel_victor",
+      position = (50, 300, 0),
+      arrival_standoff = 0,
+    )
+  }
+  on OnExit {
+    filter entity(id = "duel_arena", other_id = "duel_victor"),
+           expression(equal(term(factor(name("duel_decided"))), term(factor(literal(number(0))))))
+    variable_set(key = "duel_decided", expression = term(factor(literal(number(1)))))
+    set_allegiance(id = "duel_victor", allegiance = neutral)
+    timer_start(key = "duel_reset", seconds = term(factor(literal(number(8)))))
+  }
+  on OnTimerEnd {
+    filter timer(key = "duel_finisher_beat")
+    set_allegiance(id = "duel_finisher", allegiance = enemy)
+    force_torpedo_fire(ship = "duel_finisher", section = "siege_bay", target = "duel_victor")
+    timer_start(key = "duel_finisher_beat", seconds = term(factor(literal(number(20)))))
+  }
+  on OnDefeated {
+    filter entity(id = "duel_victor"),
+           expression(equal(term(factor(name("duel_decided"))), term(factor(literal(number(0))))))
+    variable_set(key = "duel_decided", expression = term(factor(literal(number(1)))))
+    timer_start(key = "duel_reset", seconds = term(factor(literal(number(8)))))
+  }
+  on OnDestroyed {
+    filter entity(id = "duel_victor")
+    timer_cancel(key = "duel_finisher_beat")
+    timer_start(key = "duel_reset", seconds = term(factor(literal(number(8)))))
+  }
+  on OnTimerEnd {
+    filter timer(key = "duel_reset")
+    backdrop_done(())
+  }
+  on OnTimerEnd {
+    filter timer(key = "duel_watchdog")
+    backdrop_done(())
+  }
+}

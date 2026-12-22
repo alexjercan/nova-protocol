@@ -1,0 +1,23 @@
+encounter base/distress_call {
+  weight = 3
+  player_filter = any
+  kind = hail(distress, "Mayday, mayday. Our drive is dead and we are adrift. Any ship, please dock with us.")
+}
+
+encounter base/supply_call {
+  weight = 2
+  player_filter = any
+  kind = hail(supply, "Any ship, please respond. We are stranded and out of supplies. Can you bring some?")
+}
+
+encounter base/ambush {
+  weight = 2
+  player_filter = armed
+  kind = ambush()
+}
+
+encounter base/derelict_find {
+  weight = 3
+  player_filter = any
+  kind = derelict()
+}
