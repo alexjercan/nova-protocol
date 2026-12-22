@@ -217,6 +217,8 @@ fn damage_range(game_assets: &GameAssets, ships: &GameShipDesigns) -> ScenarioCo
             // a turret to disable and a real mate graph to sever along, and
             // both come from the catalog rather than from a hand-typed copy.
             design: ShipDesignSource::Inline(kit::catalog_ship(ships, SUBJECT_HULL)),
+            // The style the game spawns this catalog hull in.
+            look: nova_authoring::prelude::look(SUBJECT_HULL),
             ..default()
         }),
     });

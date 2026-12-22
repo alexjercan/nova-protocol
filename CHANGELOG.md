@@ -15,6 +15,10 @@ does NOT get an entry. Another page that states a different rule is wrong.
 
 ## [Unreleased]
 
+### Web & Platform
+
+- Landing page loops and wiki figures show the current game: faceted asteroids, the nebula sky, the ice planet, styled hulls, and a skinned hull taking two turrets in the editor.
+
 ## [0.19.0] - 2026-12-22
 
 ### Gameplay & Flight

@@ -1,36 +1,23 @@
 # captured at commit a5da7efdb on master
 # a frozen row shipped with an earlier post and predates that commit
 # file<TAB>example<TAB>duration_s<TAB>bytes<TAB>state
-hero-wfc-duel.webm	wfc_arena	10.1	1922938	fresh
-landing-wfc-2v2.webm	wfc_arena	10.1	2208501	fresh
-torpedo-blast.webm	loop_torpedo_blast	3.2	412935	fresh
-spine-cut.webm	loop_spine_cut	5.3	132500	fresh
-goto-arrival.webm	loop_goto_arrival	11.1	802122	fresh
-landing-player-flight.webm	loop_player_flight	4.8	489728	fresh
 news-0110-derived-skin.webm	loop_derived_skin	6.9	114029	frozen
 news-0110-round-types.webm	loop_round_types	15.0	1036973	frozen
 loop-section-torpedo-bay.webm	system_torpedo_launch	2.7	98538	fresh
 news-0110-torpedo-types.webm	system_torpedo_launch	4.1	111627	frozen
 loop-section-turret.webm	stress_point_defense	4.1	557543	fresh
 loop-section-turret-stow.webm	loop_turret_stow	6.4	93182	fresh
-landing-cockpit.webm	loop_cockpit	10.9	1155077	fresh
-command-shell-open.webm	loop_command_shell	5.2	328215	fresh
-loop-section-controller.webm	screenshot_flip_burn	2.9	92608	fresh
-lock-dwell.webm	screenshot_radar_lock	2.2	55642	fresh
-landing-editor-build.webm	screenshot_editor	3.2	139603	fresh
 news-0110-editor-skin.webm	screenshot_editor	10.5	118553	frozen
 loop-section-hull.webm	screenshot_damage_levels	5.7	115028	fresh
 news-0120-editor-events.webm	screenshot_editor	2.9	140961	frozen
 vfx-range.webm	loop_vfx_range	15.9	855776	fresh
 vfx-cold-launch.webm	loop_vfx_range	2.1	72490	fresh
-landing-damage-sequence.webm	loop_damage_sequence	5.5	137927	fresh
 loop-section-railgun.webm	screenshot_railgun	10.7	472756	fresh
 loop-section-railgun-live.webm	screenshot_railgun	2.3	671543	fresh
 loop-section-docking.webm	lesson_dock_envelope	3.0	98981	fresh
 loop-section-mining-beam.webm	screenshot_mining_beam	3.7	181920	fresh
 loop-section-cargo-intake.webm	mine_and_sell	3.3	172685	fresh
 loop-section-cargo-jettison.webm	lesson_cargo	4.1	134439	fresh
-loop-section-thruster.webm	loop_player_flight	4.8	489728	fresh
 news-0110-release-lead.webm	loop_spine_cut	5.3	169087	frozen
 news-0110-spine-cut.webm	loop_spine_cut	5.3	169087	frozen
 news-0110-parts-gallery.webm	screenshot_editor	11.2	185082	frozen
@@ -107,3 +94,17 @@ news-0190-hail.webm	encounter_sandbox	7.3	163851	fresh
 news-0190-tab-tour.webm	ships_stations_sandbox	16.5	271450	fresh
 news-0190-sos-rescue.webm	sos_rescue_sandbox	7.9	165835	fresh
 news-0190-pdc-carve.webm	carve_asteroids	7.0	440715	fresh
+# web-0190 group: the 13 rows below were captured by hand on master from e9be1ebd1 with the producer edits shipped beside them, one isolated run per producer; the rows above keep their own headers
+hero-wfc-duel.webm	wfc_arena	10.1	1528480	fresh
+landing-wfc-2v2.webm	wfc_arena	10.1	1853854	fresh
+landing-player-flight.webm	loop_player_flight	4.8	378531	fresh
+loop-section-thruster.webm	loop_player_flight	4.8	378531	fresh
+landing-damage-sequence.webm	loop_damage_sequence	5.5	258172	fresh
+landing-cockpit.webm	loop_cockpit	10.7	785118	fresh
+landing-editor-build.webm	screenshot_editor	1.9	51229	fresh
+goto-arrival.webm	loop_goto_arrival	12.0	1056483	fresh
+command-shell-open.webm	loop_command_shell	5.2	316583	fresh
+loop-section-controller.webm	screenshot_flip_burn	1.9	131617	fresh
+lock-dwell.webm	screenshot_radar_lock	2.2	85276	fresh
+spine-cut.webm	loop_spine_cut	5.3	157144	fresh
+torpedo-blast.webm	loop_torpedo_blast	3.2	659406	fresh

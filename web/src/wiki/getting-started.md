@@ -131,9 +131,9 @@ You open on the Fleet gunnery range in an exterior shot of **Trainer Seven**, an
     <div class="figure__placeholder">
         <span class="figure__placeholder-tag">Screenshot</span>
         <span class="figure__placeholder-name">assets/tutorial-radar-lock.png</span>
-        <span class="figure__placeholder-note">The red combat crosshair mid-sweep while holding CTRL with weapons raised, with the lock brackets snapping onto Target 1.</span>
+        <span class="figure__placeholder-note">The white travel-lock bracket on a WAYPOINT 8 km ahead, taken with weapons lowered, with the G GOTO hint under it.</span>
     </div>
-    <figcaption class="figure__caption">Locking is deliberate: raise weapons, hold CTRL, and the radar locks whatever you look at.</figcaption>
+    <figcaption class="figure__caption">Hold CTRL and the radar locks whatever you look at. Weapons lowered, as here, give a white travel lock; raise them first for the red combat lock.</figcaption>
 </figure>
 
 8. **Lock Target 1.** Hold the right mouse button to raise weapons, put Target 1 in front of you and hold <kbd>Ctrl</kbd> until the red combat lock takes. A white lock means you swept with weapons lowered: it is a travel lock, it feeds no gun, and Range Control asks you to sweep again.
@@ -154,7 +154,7 @@ You open on the Fleet gunnery range in an exterior shot of **Trainer Seven**, an
     <div class="figure__placeholder">
         <span class="figure__placeholder-tag">Screenshot</span>
         <span class="figure__placeholder-name">assets/wiki-sandbox-range.png</span>
-        <span class="figure__placeholder-note">The sandbox free-flight range from the player ship: the rock belts ahead, target hulks to port, and the F1 back-to-editor objective chip visible.</span>
+        <span class="figure__placeholder-note">The sandbox free-flight range from the player ship: the rock belts ahead and target hulks to port.</span>
     </div>
     <figcaption class="figure__caption">The sandbox range: nothing to win, nothing to lose but the ship.</figcaption>
 </figure>

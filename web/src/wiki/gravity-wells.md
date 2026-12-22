@@ -12,7 +12,7 @@ Only a planet (or an invisible authored anchor) carries a gravity well - it is o
             >assets/wiki-gravity.png</span
         >
         <span class="figure__placeholder-note"
-            >A cutter holding a clean ORBIT around an ice
+            >A mining tug holding a clean ORBIT around an ice
             world: the flight computer's ring drawn across
             the body, the radius spoke out to the hull, and
             the debris ring beyond it.</span

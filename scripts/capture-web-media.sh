@@ -79,8 +79,8 @@ done
 # the two sides read apart at knife range, where the team chevrons are the only
 # other thing telling them apart.
 LOOPS=(
-    "wfc_arena|hero-wfc-duel|--ship amber:armoured --ship onyx:salvage|"
-    "wfc_arena|landing-wfc-2v2|--ship amber:armoured --ship amber:armoured --ship onyx:salvage --ship onyx:salvage|"
+    "wfc_arena|hero-wfc-duel|--ship amber:base/armoured --ship onyx:base/salvage|"
+    "wfc_arena|landing-wfc-2v2|--ship amber:base/armoured --ship amber:base/armoured --ship onyx:base/salvage --ship onyx:base/salvage|"
     "loop_torpedo_blast|torpedo-blast||"
     "loop_spine_cut|spine-cut||"
     "loop_goto_arrival|goto-arrival||"

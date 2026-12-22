@@ -2,22 +2,6 @@
 
 Your ship refines four ores into materials and assembles the materials into parts, ammunition and repair stock, anywhere. A recipe runs on your ship once you hold the research node that opens it, and some need no node. Until then a station can craft it if its own research opens it. Parts build and rebuild sections.
 
-<figure class="figure">
-    <!-- Capture: assets/wiki-crafting-loop.png -->
-    <div class="figure__placeholder">
-        <span class="figure__placeholder-tag"
-            >Screenshot</span
-        >
-        <span class="figure__placeholder-name"
-            >assets/wiki-crafting-loop.png</span
-        >
-        <span class="figure__placeholder-note"
-            >In flight with a damaged hull: the speed chip
-            with the kit icon in its draining ring.</span
-        >
-    </div>
-</figure>
-
 ## The tree
 
 <!-- Widget data: web/src/widgets.ts CRAFT_RECIPES and CRAFT_ITEMS, checked

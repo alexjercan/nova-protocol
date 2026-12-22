@@ -275,8 +275,21 @@ fn editor_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameSt
         .place("hull ahead of the controller", Vec3::ZERO, Vec3::X)
         .place("hull ahead of that", Vec3::new(1.0, 0.0, 0.0), Vec3::X)
         .arm("arm the thruster", "base/basic_thruster_section")
-        .place("thruster on the tail", Vec3::new(2.0, 0.0, 0.0), Vec3::X);
+        .place("thruster on the tail", Vec3::new(2.0, 0.0, 0.0), Vec3::X)
+        // A new editor ship wears the derived skin from the start (`ShipNode`'s
+        // default), so the walk only checks it: a click on the toggle would
+        // take the skin off.
+        .click("open the Ship tab", "Browser Tab Ship")
+        .step("the skin is on the structure")
+        .until(the_skin_is_on())
+        .deadline(STEP_DEADLINE_SECS)
+        .add()
+        .arm("arm the turret", "base/pdc_kinetic_turret_section");
 
+    // The loop opens in the build view, with the turret armed. The gallery
+    // draws partial frames as it opens, narrows and closes: empty tiles for one
+    // frame after each rebuild, and on the close one frame of the parked
+    // camera under the editor chrome. The loop shows none of them.
     if capturing() {
         script = script
             .step("open the editor build loop")
@@ -285,24 +298,20 @@ fn editor_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameSt
     }
 
     script = script
-        .click("open the Ship tab", "Browser Tab Ship")
-        .click("derive the ship skin", "Ship Skin Toggle")
-        .step("let the skin close around the structure")
-        .until(the_skin_is_on())
-        .deadline(STEP_DEADLINE_SECS)
-        .add()
-        .arm("arm the turret", "base/pdc_kinetic_turret_section")
         .place("turret on the spine", Vec3::new(1.0, 0.0, 0.0), Vec3::Y)
+        // The part stays in hand after a placement, so the second turret
+        // needs no second trip through the gallery.
+        .place("turret on the aft hull", Vec3::new(2.0, 0.0, 0.0), Vec3::Y)
         .step("the ship was built")
         .on_enter(|world: &mut World| {
-            // The founding controller plus the four sections the gestures
+            // The founding controller plus the five sections the gestures
             // placed. A short count means a click missed its face and the shot
             // shows a thinner ship than the figure claims.
             let sections = count_sections(world);
             assert_eq!(
-                sections, 5,
+                sections, 6,
                 "the build gestures must leave a controller, two hulls, a \
-                 thruster and a turret on the preview ship"
+                 thruster and two turrets on the preview ship"
             );
             info!("editor build: {sections} sections on the preview ship");
         })

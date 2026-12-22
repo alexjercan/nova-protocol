@@ -171,7 +171,8 @@ pub fn ambush_hollow(
         // The player holds fire through several beats; running dry mid-capture
         // would leave a reload where the tracers should be.
         unlimited_turrets(sections, player_hull.clone()),
-        ShipLook::default(),
+        // The style the game spawns this catalog hull in.
+        nova_authoring::prelude::look("base/interceptor"),
         ShipInventoryStock::new([]),
     );
 
@@ -212,7 +213,7 @@ pub fn ambush_hollow(
         ]),
         Some(Allegiance::Player),
         kit::catalog_ship(ships, "base/interceptor"),
-        ShipLook::default(),
+        nova_authoring::prelude::look("base/interceptor"),
         ShipInventoryStock::new([]),
     );
     let wingman_b = ship(
@@ -227,7 +228,7 @@ pub fn ambush_hollow(
         ]),
         Some(Allegiance::Player),
         kit::catalog_ship(ships, "base/interceptor"),
-        ShipLook::default(),
+        nova_authoring::prelude::look("base/interceptor"),
         ShipInventoryStock::new([]),
     );
     let hostile_a = ship(
@@ -329,7 +330,8 @@ pub fn ordnance_hollow(game_assets: &GameAssets, ships: &GameShipDesigns) -> Sce
         }),
         None,
         kit::catalog_ship(ships, "base/interceptor"),
-        ShipLook::default(),
+        // The style the game spawns this catalog hull in.
+        nova_authoring::prelude::look("base/interceptor"),
         ShipInventoryStock::new([]),
     );
     let raider = ship(

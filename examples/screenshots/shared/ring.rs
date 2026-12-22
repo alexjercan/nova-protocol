@@ -153,7 +153,9 @@ pub fn the_ring_with_hull(
     hull: &str,
     input_mapping: BTreeMap<String, Vec<nova_input::prelude::InputSource>>,
 ) -> ScenarioConfig {
-    let player = ship(
+    // The catalog hull wears the style the game spawns it in. The bare hull is
+    // a look no player sees.
+    let player = styled_ship(
         PLAYER_ID,
         "Player Ship",
         start_position(),
@@ -161,6 +163,7 @@ pub fn the_ring_with_hull(
         SpaceshipController::Player(PlayerControllerConfig { input_mapping }),
         None,
         kit::catalog_ship(ships, hull),
+        nova_authoring::prelude::look(hull),
     );
 
     // The ring debris: OUTSIDE the flight path, and small. Two rules, both
@@ -296,7 +299,7 @@ pub fn beacon() -> EventActionConfig {
     })
 }
 
-/// One posed ship in the set.
+/// One posed ship in the set, in the bare hull look.
 pub fn ship(
     id: &str,
     name: &str,
@@ -305,6 +308,29 @@ pub fn ship(
     controller: SpaceshipController,
     allegiance: Option<Allegiance>,
     hull: ShipDesign,
+) -> EventActionConfig {
+    styled_ship(
+        id,
+        name,
+        position,
+        rotation,
+        controller,
+        allegiance,
+        hull,
+        ShipLook::default(),
+    )
+}
+
+/// One posed ship in the set, wearing `look`.
+fn styled_ship(
+    id: &str,
+    name: &str,
+    position: Meters3,
+    rotation: Quat,
+    controller: SpaceshipController,
+    allegiance: Option<Allegiance>,
+    hull: ShipDesign,
+    look: ShipLook,
 ) -> EventActionConfig {
     EventActionConfig::SpawnScenarioObject(ScenarioObjectConfig {
         base: BaseScenarioObjectConfig {
@@ -317,6 +343,7 @@ pub fn ship(
             controller,
             allegiance,
             design: ShipDesignSource::Inline(hull),
+            look,
             ..default()
         }),
     })

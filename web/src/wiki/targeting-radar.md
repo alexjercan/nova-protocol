@@ -12,9 +12,10 @@ Locking is deliberate: there is no passive auto-targeting, except that a GOTO yo
             >assets/wiki-radar.png</span
         >
         <span class="figure__placeholder-note"
-            >Mid-sweep with CTRL held: the hollow radar box
-            and a lock landing, ideally showing both a white
-            nav lock and a red combat lock.</span
+            >A white travel lock on a WAYPOINT 8 km ahead,
+            taken with weapons lowered: the lock bracket with
+            its G GOTO hint, and the target inset naming the
+            Waypoint BEACON.</span
         >
     </div>
 </figure>
@@ -44,9 +45,10 @@ The clocks, exactly: the tap/hold threshold is 0.25 s - at or past it the press 
             >assets/loops/lock-dwell.webm</span
         >
         <span class="figure__placeholder-note"
-            >A short loop: CTRL held on a distant ship, the
-            white dwell ring filling clockwise, and the lock
-            snapping with its cue.</span
+            >A short loop: CTRL held with weapons lowered on a
+            WAYPOINT 8 km ahead, the white dwell ring filling
+            clockwise, and the white travel lock snapping on
+            with its G GOTO hint.</span
         >
     </div>
     <figcaption class="figure__caption">The dwell ring fills while you hold steady; the snap is the commit.</figcaption>
