@@ -1126,8 +1126,15 @@ The workflow uploads four assets to a release named after the tag: macOS
 universal `.dmg`, Linux `.tar.gz`, Windows `.zip`, and a wasm-opt'd web zip.
 The macOS job writes `CFBundleShortVersionString` and `CFBundleVersion` from the
 tag, then refuses to create the DMG unless `Info.plist` declares the copied
-`nova-protocol` executable. The workflow can also be re-run via
-`workflow_dispatch` with a `version` input.
+`nova-protocol` executable.
+
+`get-version` resolves the tag once to its commit SHA. The probe gate and every
+build and packaging job check out that SHA. A manual `workflow_dispatch` run
+takes the `version` of an existing tag and builds that tag's commit; the branch
+it is dispatched from supplies only the workflow file (the run's head SHA).
+`native_recovery: true` rebuilds only the native assets with thin LTO and keeps
+the published web asset. `RELEASE.md` "Recover native assets" owns when to use
+it.
 
 ### Deploying a release to itch.io
 

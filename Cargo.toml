@@ -2338,7 +2338,8 @@ debug = 0
 # This is used by trunk as it doesn't support custom profiles: https://github.com/trunk-rs/trunk/issues/605
 # xbuild also uses this profile for building android AABs because I couldn't find a configuration for it.
 # Release CI overrides LTO to thin for the wasm-only jobs. Fat LTO exceeded the
-# hosted runner after the v0.11.0 graph grew, while native dist builds keep it.
+# hosted runner after the v0.11.0 graph grew, while native dist builds keep it
+# except in an owner-approved native recovery (RELEASE.md).
 [profile.release]
 opt-level = "s"
 lto = true
@@ -2375,12 +2376,13 @@ opt-level = 3
 # paths - ECS iteration, system params, math - cross crate boundaries constantly,
 # and inlining those is the whole point.
 #
-# It is bought with build time, and the price is real: about 65 minutes per
-# macOS arch, which is most of the release workflow. That is the trade, made
-# knowingly - a release runs every couple of weeks, and the binary it produces
-# runs on every player's machine. `lto = "thin"` is the lever if that ever stops
-# being worth it, but it would need frame-time evidence against THIS game rather
-# than the general advice, and no such measurement has been made.
+# It is bought with build time, and the price is real: v0.18.0 spent about 4.5
+# hours per macOS arch. At v0.19.0 the macOS ARM and Windows builds hit the
+# 6-hour hosted job limit and the Linux runner was lost. RELEASE.md "Recover
+# native assets" is the owner-approved thin LTO path for that failure; a tag
+# push still builds this profile. `lto = "thin"` is the lever for every
+# release, but it would need frame-time evidence against THIS game rather than
+# the general advice, and no such measurement has been made.
 [profile.dist]
 inherits = "release"
 opt-level = 3

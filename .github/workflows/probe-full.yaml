@@ -14,6 +14,13 @@ name: probe-full
 # the suite twice for one tag. Do not add one.
 on:
   workflow_call:
+    inputs:
+      # The commit `release.yaml` resolved from the release tag. The gate
+      # probes that source, not the ref that started the release run.
+      ref:
+        description: Commit SHA to check out and probe
+        required: true
+        type: string
   workflow_dispatch:
 
 # Only the checkout needs the token. `release.yaml` runs with `contents: write`
@@ -76,6 +83,9 @@ jobs:
               system_headless_replay system_open_world_identity
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Empty on a manual run, which probes the dispatched ref.
+          ref: ${{ inputs.ref }}
 
       # Both dep tiers: this job is the one that actually LAUNCHES examples, so
       # it needs the Vulkan loader, mesa's lavapipe rasterizer and Xvfb on top

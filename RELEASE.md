@@ -35,3 +35,15 @@ game version. See the [comic publishing procedure](web/src/comics/README.md#publ
 - [ ] Run the current GitHub Pages deploy workflow, which preserves the independently published comic. Complete the comic bootstrap before the first site-only deployment. Verify the published site and download links.
 - [ ] Confirm the itch.io page is still Draft, then run the manually approved `deploy-itch` workflow with the release tag after all four GitHub release assets exist.
 - [ ] Verify the four itch.io channels and complete their clean-platform launch checks before changing the page from Draft to Public.
+
+## Recover native assets
+
+Use this procedure when a tag run passed the full probe gate and published the web asset, but a native build failed. Do not move, delete, or recreate the tag. The owner must approve thin LTO for the native binaries of that release.
+
+- [ ] Record the tagged source: `git rev-parse vX.Y.Z^{commit}`.
+- [ ] Push the recovery workflow to `master` if it is not there, then start ONE run: `gh workflow run release.yaml --ref master -f version=vX.Y.Z -f native_recovery=true`.
+- [ ] Check provenance. The run's head SHA is the workflow revision on `master`, not the release source. The `get-version` log line `Release vX.Y.Z source: <sha>` is the tagged source and must equal the recorded SHA. The probe shards and every build and packaging job check out that SHA.
+- [ ] Confirm that the run uploaded the macOS, Linux, and Windows assets, and that the web asset kept its size and upload time.
+- [ ] Continue with the GitHub Pages and itch.io steps in "Publish".
+
+A recovery run builds the native binaries with thin LTO (`CARGO_PROFILE_DIST_LTO=thin`) and does not build web. It runs the full probe gate on the tagged source again. Uploads replace native assets that have the same name. They keep the release notes, draft state, and latest state, and they set the release name to the tag. A tag push always uses the fat `dist` profile. A manual run without `native_recovery` rebuilds all four assets from the tag with the normal profiles.
