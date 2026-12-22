@@ -182,11 +182,8 @@ fn custom_plugin(app: &mut App) {
     app.add_systems(OnEnter(GameAssetsStates::Loaded), load_scene);
 }
 
-fn load_scene(mut commands: Commands, game_assets: Res<GameAssets>, sections: Res<GameSections>) {
-    commands.trigger(LoadScenario::strict(interface_plot_range(
-        &game_assets,
-        &sections,
-    )));
+fn load_scene(mut commands: Commands, game_assets: Res<GameAssets>) {
+    commands.trigger(LoadScenario::strict(interface_plot_range(&game_assets)));
 }
 
 /// Advance once the interface is open on `pane`.

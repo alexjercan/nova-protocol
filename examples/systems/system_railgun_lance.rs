@@ -198,8 +198,8 @@ fn hold_combat_stance(mut mouse: ResMut<ButtonInput<MouseButton>>) {
     mouse.press(MouseButton::Right);
 }
 
-fn load_range(mut commands: Commands, game_assets: Res<GameAssets>, sections: Res<GameSections>) {
-    commands.trigger(LoadScenario::strict(lance_rig(&game_assets, &sections)));
+fn load_range(mut commands: Commands, game_assets: Res<GameAssets>) {
+    commands.trigger(LoadScenario::strict(lance_rig(&game_assets)));
 }
 
 /// The rig scenario: one PLAYER ship, bore down -Z, nothing in front of it.
@@ -214,18 +214,12 @@ fn load_range(mut commands: Commands, game_assets: Res<GameAssets>, sections: Re
 /// starts at +1. Cell -3 is empty, which the exit-clearance rule requires: a
 /// lance cannot traverse off its bore, so anything standing there is a shot
 /// taken through the ship's own hull.
-fn lance_rig(game_assets: &GameAssets, sections: &GameSections) -> ScenarioConfig {
-    let section = |id: &str| {
-        sections
-            .get_section(id)
-            .unwrap_or_else(|| panic!("section '{id}' not found"))
-            .clone()
-    };
+fn lance_rig(game_assets: &GameAssets) -> ScenarioConfig {
     let at = |id: &str, kind: &str, position: Vec3| SpaceshipSectionConfig {
         id: id.to_string(),
         position,
         rotation: Quat::IDENTITY,
-        source: SectionSource::Inline(section(kind)),
+        source: SectionSource::prototype(kind),
     };
 
     let ship = SpaceshipConfig {

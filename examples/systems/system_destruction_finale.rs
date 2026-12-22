@@ -584,8 +584,8 @@ fn assert_one_finale_per_death(world: &mut World) {
     );
 }
 
-fn setup_rig(mut commands: Commands, game_assets: Res<GameAssets>, sections: Res<GameSections>) {
-    commands.trigger(LoadScenario::strict(finale_rig(&game_assets, &sections)));
+fn setup_rig(mut commands: Commands, game_assets: Res<GameAssets>) {
+    commands.trigger(LoadScenario::strict(finale_rig(&game_assets)));
 }
 
 /// The rig: one ship carrying every section kind whose art comes from a
@@ -607,18 +607,12 @@ fn setup_rig(mut commands: Commands, game_assets: Res<GameAssets>, sections: Res
 /// carries an exit face and does not link on every side - mounted beside the
 /// controller it is a disconnected component and the ship refuses its own link
 /// graph.
-fn finale_rig(game_assets: &GameAssets, sections: &GameSections) -> ScenarioConfig {
-    let section = |id: &str| {
-        sections
-            .get_section(id)
-            .unwrap_or_else(|| panic!("section '{id}' not found"))
-            .clone()
-    };
+fn finale_rig(game_assets: &GameAssets) -> ScenarioConfig {
     let at = |id: &str, kind: &str, position: Vec3| SpaceshipSectionConfig {
         id: id.to_string(),
         position,
         rotation: Quat::IDENTITY,
-        source: SectionSource::Inline(section(kind)),
+        source: SectionSource::prototype(kind),
     };
 
     let ship = SpaceshipConfig {
@@ -649,7 +643,7 @@ fn finale_rig(game_assets: &GameAssets, sections: &GameSections) -> ScenarioConf
                     // from it, rolled so the gun stands out of that face.
                     position: Vec3::new(0.75, 0.0, 0.0),
                     rotation: Quat::from_rotation_z(-std::f32::consts::FRAC_PI_2),
-                    source: SectionSource::Inline(section("base/pdc_kinetic_turret_section")),
+                    source: SectionSource::prototype("base/pdc_kinetic_turret_section"),
                 },
             ],
             ..default()

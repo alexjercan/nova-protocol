@@ -40,18 +40,12 @@ use nova_protocol::prelude::*;
 /// It carries a turret and a torpedo bay on its flanks as well as the spine, so
 /// the Hull pane has something to be a schematic OF and both shots show the
 /// weapon section codes the page talks about, not three blocks in a line.
-pub fn interface_range(game_assets: &GameAssets, sections: &GameSections) -> ScenarioConfig {
-    let section = |id: &str| {
-        sections
-            .get_section(id)
-            .unwrap_or_else(|| panic!("section '{id}' not found"))
-            .clone()
-    };
+pub fn interface_range(game_assets: &GameAssets) -> ScenarioConfig {
     let at = |id: &str, kind: &str, position: Vec3| SpaceshipSectionConfig {
         id: id.to_string(),
         position,
         rotation: Quat::IDENTITY,
-        source: SectionSource::Inline(section(kind)),
+        source: SectionSource::prototype(kind),
     };
 
     let player = SpaceshipConfig {
@@ -96,7 +90,7 @@ pub fn interface_range(game_assets: &GameAssets, sections: &GameSections) -> Sce
                     // stand out of it.
                     position: Vec3::new(0.75, 0.0, 1.0),
                     rotation: Quat::from_rotation_z(-std::f32::consts::FRAC_PI_2),
-                    source: SectionSource::Inline(section("base/pdc_kinetic_turret_section")),
+                    source: SectionSource::prototype("base/pdc_kinetic_turret_section"),
                 },
                 // The 1x1x2 tube seats on the half cell; its aft flank socket
                 // at z 1.0 mates the hull's -X face.
@@ -183,13 +177,7 @@ const PLOT_CONTACT_HEIGHTS: [f32; 3] = [30.0, -60.0, 90.0];
 /// contact, each drawn at its own projected size, which buries the two ships
 /// the lesson is about under a field of white discs. A plot is READ, so the
 /// range it is read on carries the traffic and nothing else.
-pub fn interface_plot_range(game_assets: &GameAssets, sections: &GameSections) -> ScenarioConfig {
-    let section = |id: &str| {
-        sections
-            .get_section(id)
-            .unwrap_or_else(|| panic!("section '{id}' not found"))
-            .clone()
-    };
+pub fn interface_plot_range(game_assets: &GameAssets) -> ScenarioConfig {
     let contact = |index: usize| {
         let (id, name, allegiance, side, range) = PLOT_CONTACTS[index];
         let offset = PLOT_SCREEN_RIGHT * side * range;
@@ -209,19 +197,19 @@ pub fn interface_plot_range(game_assets: &GameAssets, sections: &GameSections) -
                             id: format!("{id}_controller"),
                             position: Vec3::ZERO,
                             rotation: Quat::IDENTITY,
-                            source: SectionSource::Inline(section("base/basic_controller_section")),
+                            source: SectionSource::prototype("base/basic_controller_section"),
                         },
                         SpaceshipSectionConfig {
                             id: format!("{id}_hull"),
                             position: Vec3::new(0.0, 0.0, 1.0),
                             rotation: Quat::IDENTITY,
-                            source: SectionSource::Inline(section("base/reinforced_hull_section")),
+                            source: SectionSource::prototype("base/reinforced_hull_section"),
                         },
                         SpaceshipSectionConfig {
                             id: format!("{id}_thruster"),
                             position: Vec3::new(0.0, 0.0, 2.0),
                             rotation: Quat::IDENTITY,
-                            source: SectionSource::Inline(section("base/basic_thruster_section")),
+                            source: SectionSource::prototype("base/basic_thruster_section"),
                         },
                     ],
                     ..default()
@@ -231,7 +219,7 @@ pub fn interface_plot_range(game_assets: &GameAssets, sections: &GameSections) -
         })
     };
 
-    let mut config = interface_range(game_assets, sections);
+    let mut config = interface_range(game_assets);
     let event = config
         .events
         .first_mut()

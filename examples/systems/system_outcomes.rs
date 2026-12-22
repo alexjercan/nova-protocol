@@ -195,9 +195,8 @@ fn setup_probe(
     mut commands: Commands,
     mut scenarios: ResMut<GameScenarios>,
     game_assets: Res<GameAssets>,
-    sections: Res<GameSections>,
 ) {
-    let a = outcome_probe_a(&game_assets, &sections);
+    let a = outcome_probe_a(&game_assets);
     let b = outcome_probe_b(&game_assets);
     scenarios.insert(a.id.clone(), a.clone());
     scenarios.insert(b.id.clone(), b);
@@ -221,14 +220,7 @@ fn by_id(id: &str) -> EventFilterConfig {
 /// that advances its own chain after N seconds would let the run pass without
 /// the script's `Activate` ever being the cause - a vacuous proof of the exact
 /// path this example exists to walk.
-fn outcome_probe_a(game_assets: &GameAssets, sections: &GameSections) -> ScenarioConfig {
-    let section = |id: &str| {
-        sections
-            .get_section(id)
-            .unwrap_or_else(|| panic!("section '{id}' not found"))
-            .clone()
-    };
-
+fn outcome_probe_a(game_assets: &GameAssets) -> ScenarioConfig {
     let ship = SpaceshipConfig {
         allegiance: None,
         controller: SpaceshipController::Player(PlayerControllerConfig::default()),
@@ -238,13 +230,13 @@ fn outcome_probe_a(game_assets: &GameAssets, sections: &GameSections) -> Scenari
                     id: "controller".to_string(),
                     position: Vec3::ZERO,
                     rotation: Quat::IDENTITY,
-                    source: SectionSource::Inline(section("base/basic_controller_section")),
+                    source: SectionSource::prototype("base/basic_controller_section"),
                 },
                 SpaceshipSectionConfig {
                     id: "hull".to_string(),
                     position: Vec3::new(0.0, 0.0, 1.0),
                     rotation: Quat::IDENTITY,
-                    source: SectionSource::Inline(section("base/reinforced_hull_section")),
+                    source: SectionSource::prototype("base/reinforced_hull_section"),
                 },
             ],
             ..default()
@@ -260,7 +252,7 @@ fn outcome_probe_a(game_assets: &GameAssets, sections: &GameSections) -> Scenari
                 id: "target_hull".to_string(),
                 position: Vec3::ZERO,
                 rotation: Quat::IDENTITY,
-                source: SectionSource::Inline(section("base/light_hull_section")),
+                source: SectionSource::prototype("base/light_hull_section"),
             }],
             ..default()
         }),
@@ -431,21 +423,12 @@ fn outcome_probe_b(game_assets: &GameAssets) -> ScenarioConfig {
 /// re-trigger scenario A. The step after the loop point closes the interval
 /// once the fixture has re-seeded itself.
 ///
-/// Silently does nothing before the loader has inserted the asset resources - a
-/// loop cannot happen that early, but reading them unguarded would panic.
+/// The loader has inserted the game assets before this loop point.
 #[cfg(feature = "debug")]
 fn reload_the_probe(world: &mut World) {
-    let (Some(game_assets), Some(sections)) = (
-        world.get_resource::<GameAssets>().cloned(),
-        world.get_resource::<GameSections>().cloned(),
-    ) else {
-        return;
-    };
+    let scenario = outcome_probe_a(world.resource::<GameAssets>());
     nova_probe::capture_reload_begin(world);
-    world.trigger(LoadScenario::strict(outcome_probe_a(
-        &game_assets,
-        &sections,
-    )));
+    world.trigger(LoadScenario::strict(scenario));
 }
 
 /// The live outcome kind, if one is declared.
