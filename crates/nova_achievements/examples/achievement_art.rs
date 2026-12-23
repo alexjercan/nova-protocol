@@ -1,78 +1,38 @@
-//! Write the Steamworks Bulk Import files for every achievement in the
-//! catalog: the definitions CSV, the English localization CSV, and a 256x256
-//! achieved and unachieved PNG per achievement.
+//! Draw the achievement art from the catalog.
 //!
 //! ```fish
-//! nix develop --command cargo run -p nova_achievements --example steam_export -- /tmp/steam-achievements
+//! # The menu's badge masks, written into the asset tree:
+//! nix develop --command cargo run -p nova_achievements --example achievement_art -- glyphs
+//! # The Steamworks Bulk Import files:
+//! nix develop --command cargo run -p nova_achievements --example achievement_art -- steam /tmp/steam-achievements
 //! ```
 //!
-//! Drag every file in the output folder onto Steamworks > Stats &
-//! Achievements > Bulk Import/Export. The format follows Valve's
-//! achievements guide: definitions keyed by `api_name`, names and
-//! descriptions in the localization file (`field` = `name` or
-//! `description`), icons named `<api_name>_ACHIEVED.png` and
-//! `<api_name>_UNACHIEVED.png`. The API name is the catalog id the game
-//! passes to Steam, so the catalog is the one source.
+//! `glyphs` writes one white-on-transparent mask per
+//! [`AchievementGlyphType`] to `assets/icons/achievements/`; the menu tints
+//! it with the theme. Rerun it after changing a glyph; never edit the PNGs.
+//!
+//! `steam` writes the definitions CSV, the English localization CSV, and a
+//! 256x256 achieved and unachieved PNG per achievement. Drag every file onto
+//! Steamworks > Stats & Achievements > Bulk Import/Export. The format follows
+//! Valve's achievements guide and Steamworks' own export: definitions keyed by
+//! `api_name`, names and descriptions in the localization file (`field` =
+//! `name` or `description`), icons named `<api_name>_ACHIEVED.png` and
+//! `<api_name>_UNACHIEVED.png`. The API name is the catalog id the game passes
+//! to Steam, so the catalog is the one source.
 //!
 //! The glyphs are the design handoff's (`tasks/20261220-193356/
-//! achievements-design.html`), drawn on its Phosphor badge. A tiered set
-//! shares a glyph and adds one pip per tier.
+//! achievements-design.html`). A Steam icon draws one on the Phosphor badge;
+//! a tiered set shares a glyph and adds one pip per tier.
 
 use std::{fs, path::PathBuf};
 
-use nova_achievements::prelude::AchievementType;
+use nova_achievements::prelude::{AchievementGlyphType, AchievementType};
 use tiny_skia::{
     Color, FillRule, LineCap, LineJoin, Paint, Path, PathBuilder, Pixmap, Rect, Stroke, Transform,
 };
 
 /// Steam's recommended icon edge, in px.
 const ICON_PX: u32 = 256;
-
-/// The design glyphs, drawn in a 36-unit box like the design's SVG viewBox.
-#[derive(Clone, Copy, Debug)]
-enum GlyphType {
-    Dock,
-    Orbit,
-    Star,
-    Map,
-    Mine,
-    Wrench,
-    Cargo,
-    Credits,
-    Job,
-    Crosshair,
-    Tech,
-    Station,
-    Fleet,
-    Signal,
-}
-
-/// The glyph and the tier (0 for no pips) the design gives an achievement.
-fn glyph(achievement: AchievementType) -> (GlyphType, u8) {
-    use AchievementType as A;
-    use GlyphType as G;
-    match achievement {
-        A::FirstDock | A::DeadStickDock => (G::Dock, 0),
-        A::StableOrbit => (G::Orbit, 0),
-        A::AcademyGraduate | A::CharterComplete | A::AllRolesCharter => (G::Star, 0),
-        A::CustomScenario | A::DeepSpacePioneer => (G::Map, 0),
-        A::RockBreaker => (G::Mine, 0),
-        A::DownToTheBolts | A::FieldMechanic | A::CustomRig => (G::Wrench, 0),
-        A::FreeportRegular | A::StandAndDeliver => (G::Cargo, 0),
-        A::Credits10k => (G::Credits, 1),
-        A::Credits100k => (G::Credits, 2),
-        A::FirstContract => (G::Job, 1),
-        A::Contractor5 => (G::Job, 2),
-        A::Contractor10 => (G::Job, 3),
-        A::FirstBlood => (G::Crosshair, 1),
-        A::AceOfTheBelt => (G::Crosshair, 2),
-        A::Railgunner => (G::Crosshair, 0),
-        A::CapitalClass | A::BleedingEdge => (G::Tech, 0),
-        A::LandlordOfTheVoid | A::FlyingBrick | A::Industrialist => (G::Station, 0),
-        A::Wingman => (G::Fleet, 0),
-        A::GoodSamaritan | A::DiplomaticImmunity | A::Mayday => (G::Signal, 0),
-    }
-}
 
 /// One stroked or filled shape of a glyph.
 struct Shape {
@@ -149,14 +109,14 @@ fn arc_to(
 }
 
 /// The design's SVG for each glyph, shape for shape.
-fn shapes(glyph: GlyphType) -> Vec<Shape> {
+fn shapes(glyph: AchievementGlyphType) -> Vec<Shape> {
     match glyph {
-        GlyphType::Dock => vec![
+        AchievementGlyphType::Dock => vec![
             stroked(rect(6.0, 13.0, 8.0, 10.0), 1.8),
             stroked(rect(22.0, 13.0, 8.0, 10.0), 1.8),
             stroked(line(14.0, 18.0, 22.0, 18.0), 2.0),
         ],
-        GlyphType::Orbit => {
+        AchievementGlyphType::Orbit => {
             let ellipse = Rect::from_xywh(5.0, 12.0, 26.0, 12.0)
                 .and_then(PathBuilder::from_oval)
                 .and_then(|path| path.transform(Transform::from_rotate_at(-24.0, 18.0, 18.0)));
@@ -165,7 +125,7 @@ fn shapes(glyph: GlyphType) -> Vec<Shape> {
                 stroked(ellipse, 1.6),
             ]
         }
-        GlyphType::Star => vec![stroked(
+        AchievementGlyphType::Star => vec![stroked(
             polygon(&[
                 (18.0, 5.0),
                 (21.5, 13.5),
@@ -180,7 +140,7 @@ fn shapes(glyph: GlyphType) -> Vec<Shape> {
             ]),
             1.7,
         )],
-        GlyphType::Map => vec![
+        AchievementGlyphType::Map => vec![
             stroked(
                 polygon(&[
                     (6.0, 10.0),
@@ -197,7 +157,7 @@ fn shapes(glyph: GlyphType) -> Vec<Shape> {
             stroked(line(14.0, 7.0, 14.0, 25.0), 1.4),
             stroked(line(22.0, 11.0, 22.0, 29.0), 1.4),
         ],
-        GlyphType::Mine => vec![
+        AchievementGlyphType::Mine => vec![
             stroked(
                 polygon(&[
                     (18.0, 6.0),
@@ -211,7 +171,7 @@ fn shapes(glyph: GlyphType) -> Vec<Shape> {
             ),
             stroked(line(18.0, 6.0, 18.0, 18.0), 1.4),
         ],
-        GlyphType::Wrench => {
+        AchievementGlyphType::Wrench => {
             // M25 8 a6 6 0 0 0-7.6 7.6 L9 24 l3 3 8.4-8.4 A6 6 0 0 0 28 11
             // l-3.5 3.5-3-3Z
             let mut pb = PathBuilder::new();
@@ -226,29 +186,29 @@ fn shapes(glyph: GlyphType) -> Vec<Shape> {
             pb.close();
             vec![stroked(pb.finish(), 1.6)]
         }
-        GlyphType::Cargo => vec![
+        AchievementGlyphType::Cargo => vec![
             stroked(rect(8.0, 9.0, 20.0, 18.0), 1.7),
             stroked(line(8.0, 15.0, 28.0, 15.0), 1.4),
             stroked(line(18.0, 15.0, 18.0, 27.0), 1.4),
         ],
-        GlyphType::Credits => vec![
+        AchievementGlyphType::Credits => vec![
             stroked(rect(6.0, 10.0, 24.0, 16.0), 1.7),
             stroked(PathBuilder::from_circle(18.0, 18.0, 4.0), 1.6),
         ],
-        GlyphType::Job => vec![
+        AchievementGlyphType::Job => vec![
             stroked(rect(9.0, 6.0, 18.0, 24.0), 1.6),
             stroked(line(13.0, 13.0, 23.0, 13.0), 1.5),
             stroked(line(13.0, 18.0, 23.0, 18.0), 1.5),
             stroked(line(13.0, 23.0, 19.0, 23.0), 1.5),
         ],
-        GlyphType::Crosshair => vec![
+        AchievementGlyphType::Crosshair => vec![
             stroked(PathBuilder::from_circle(18.0, 18.0, 9.0), 1.6),
             stroked(line(18.0, 5.0, 18.0, 12.0), 1.6),
             stroked(line(18.0, 24.0, 18.0, 31.0), 1.6),
             stroked(line(5.0, 18.0, 12.0, 18.0), 1.6),
             stroked(line(24.0, 18.0, 31.0, 18.0), 1.6),
         ],
-        GlyphType::Tech => vec![
+        AchievementGlyphType::Tech => vec![
             stroked(
                 polygon(&[
                     (18.0, 6.0),
@@ -262,11 +222,11 @@ fn shapes(glyph: GlyphType) -> Vec<Shape> {
             ),
             filled(PathBuilder::from_circle(18.0, 18.0, 3.0)),
         ],
-        GlyphType::Station => vec![
+        AchievementGlyphType::Station => vec![
             stroked(rect(13.0, 6.0, 10.0, 24.0), 1.6),
             stroked(rect(5.0, 14.0, 26.0, 8.0), 1.6),
         ],
-        GlyphType::Fleet => vec![
+        AchievementGlyphType::Fleet => vec![
             stroked(
                 polygon(&[(18.0, 7.0), (23.0, 19.0), (18.0, 16.0), (13.0, 19.0)]),
                 1.6,
@@ -280,7 +240,7 @@ fn shapes(glyph: GlyphType) -> Vec<Shape> {
                 1.4,
             ),
         ],
-        GlyphType::Signal => {
+        AchievementGlyphType::Signal => {
             let arc = |from: (f32, f32), to: (f32, f32), r: f32| {
                 let mut pb = PathBuilder::new();
                 pb.move_to(from.0, from.1);
@@ -353,7 +313,7 @@ fn draw_shapes(
     }
 }
 
-fn icon(glyph: GlyphType, tier: u8, palette: &Palette) -> Pixmap {
+fn icon(glyph: AchievementGlyphType, tier: u8, palette: &Palette) -> Pixmap {
     let size = ICON_PX as f32;
     let mut pixmap = Pixmap::new(ICON_PX, ICON_PX).expect("a non-zero icon");
     let [r, g, b] = palette.face;
@@ -448,12 +408,58 @@ fn steam_csv(header: &str, rows: &[String]) -> String {
     text
 }
 
+/// Where `glyphs` writes, from the crate root.
+const GLYPH_DIR: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../assets/icons/achievements"
+);
+
+/// The menu mask edge, in px: twice the badge glyph's on-screen size.
+const GLYPH_PX: u32 = 96;
+
+/// One white-on-transparent glyph filling its box, for the menu to tint.
+fn glyph_mask(glyph: AchievementGlyphType) -> Pixmap {
+    let mut pixmap = Pixmap::new(GLYPH_PX, GLYPH_PX).expect("a non-zero mask");
+    let scale = GLYPH_PX as f32 / 36.0;
+    let ts = Transform::from_scale(scale, scale);
+    draw_shapes(&mut pixmap, &shapes(glyph), ts, [255, 255, 255], 255, 0.0);
+    pixmap
+}
+
+fn write_glyphs() {
+    let out = PathBuf::from(GLYPH_DIR);
+    fs::create_dir_all(&out).expect("create the glyph folder");
+    for glyph in AchievementGlyphType::ALL {
+        let path = out.join(format!("{}.png", glyph.stem()));
+        glyph_mask(glyph)
+            .save_png(&path)
+            .unwrap_or_else(|error| panic!("write {}: {error}", path.display()));
+    }
+    println!(
+        "wrote {} glyphs to {}",
+        AchievementGlyphType::ALL.len(),
+        out.display()
+    );
+}
+
 fn main() {
-    let mut args = std::env::args().skip(1);
-    let out = PathBuf::from(args.next().unwrap_or_else(|| {
-        eprintln!("usage: steam_export <out-dir>");
-        std::process::exit(2);
-    }));
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    match args
+        .iter()
+        .map(String::as_str)
+        .collect::<Vec<_>>()
+        .as_slice()
+    {
+        ["glyphs"] => write_glyphs(),
+        ["steam", out] => write_steam(PathBuf::from(out)),
+        _ => {
+            eprintln!("usage: achievement_art glyphs | achievement_art steam <out-dir>");
+            std::process::exit(2);
+        }
+    }
+}
+
+fn write_steam(out: PathBuf) {
     fs::create_dir_all(&out).expect("create the output folder");
 
     // `Client`: the game sets the achievement. No set (Steam files it under
@@ -469,7 +475,7 @@ fn main() {
             "{id},description,{}",
             csv(achievement.description())
         ));
-        let (glyph, tier) = glyph(achievement);
+        let (glyph, tier) = achievement.glyph();
         for (suffix, palette) in [("ACHIEVED", &ACHIEVED), ("UNACHIEVED", &UNACHIEVED)] {
             let path = out.join(format!("{id}_{suffix}.png"));
             icon(glyph, tier, palette)

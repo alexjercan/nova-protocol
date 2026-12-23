@@ -33,7 +33,7 @@ pub mod triggers;
 pub mod prelude {
     pub use super::{
         award::{AchievementUnlocked, Achievements},
-        catalog::{AchievementType, CareerCounterType},
+        catalog::{AchievementGlyphType, AchievementType, CareerCounterType},
         progress::{AchievementProgress, CareerCounters},
         remote::{AchievementRemote, RemoteAchievements},
         store::{

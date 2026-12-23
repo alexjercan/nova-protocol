@@ -1,8 +1,11 @@
 //! The Achievements screen: a main-menu modal reached from the `Achievements`
 //! row of the menu card.
 //!
-//! One flat list in catalog order beside one details pane, in the menu's own
-//! list-beside-details language. No category headers and no filters: 31
+//! One flat list in catalog order beside one details card, as the design
+//! handoff draws it (`tasks/20261220-193356/achievements-design.html`): the
+//! list scrolls in its own framed box, the card fills the height beside it
+//! with the badge, title and state over a rule and the description, and a
+//! rule closes both above `Back`. No category headers and no filters: 31
 //! titles fit one scroll, and the head carries the whole summary. The record
 //! belongs to `nova_achievements`; this screen only reads it.
 
@@ -16,16 +19,16 @@ use nova_gameplay::prelude::GameStates;
 use nova_scenario::prelude::GameStartRoles;
 use nova_ui::{
     screen::{
-        details_pane, footer_back_slot, list_detail_screen, list_pane, overlay_root, scroll_bar,
-        scroll_column, scroll_row, scroll_viewport,
+        footer_back_slot, list_detail_screen, list_pane, overlay_root, scroll_bar, scroll_column,
+        scroll_row, scroll_viewport,
     },
     theme,
     theme::UiColorType,
     widget::{
-        list_row,
+        bar, divider, list_row,
         metrics::{GAP, GAP_L, PANEL_PAD_MENU, TEXT_LABEL},
         panel, panel_head, tag, text, PanelHeadType, Selected, TextRole, ThemedBorder, ThemedFill,
-        ThemedRadius, ThemedText, UiText,
+        ThemedImageTint, ThemedRadius, ThemedText, UiText,
     },
 };
 
@@ -97,7 +100,7 @@ impl AchievementStateType {
         }
     }
 
-    /// The row's trailing word and the ink both mark and word take.
+    /// The row's state tag and the tone the mark, tag and badge take.
     fn meta(self) -> (String, UiColorType) {
         match self {
             Self::Unlocked => ("UNLOCKED".to_string(), UiColorType::Nominal),
@@ -105,6 +108,50 @@ impl AchievementStateType {
             Self::Locked => ("LOCKED".to_string(), UiColorType::TextMuted),
         }
     }
+
+    /// The details card's state tag: a word, not the count, which the
+    /// description's counter already carries in the row.
+    fn word(self) -> &'static str {
+        match self {
+            Self::Unlocked => "UNLOCKED",
+            Self::Progress(..) => "IN PROGRESS",
+            Self::Locked => "LOCKED",
+        }
+    }
+
+    /// The row title's ink: a locked row is greyed out.
+    fn title_ink(self) -> UiColorType {
+        match self {
+            Self::Locked => UiColorType::TextMuted,
+            _ => UiColorType::TextBody,
+        }
+    }
+}
+
+/// The badge edge and the glyph inside it, in px.
+const BADGE_PX: f32 = 56.0;
+const BADGE_GLYPH_PX: f32 = 40.0;
+
+/// The framed box the list and the card each stand in: a muted frame over
+/// `fill`, filling the pane's height. The list sits in a sunken well so it
+/// reads apart from the card.
+fn framed_box(padding: f32, fill: UiColorType) -> impl Bundle {
+    (
+        Node {
+            flex_direction: FlexDirection::Column,
+            flex_grow: 1.0,
+            min_height: px(0),
+            min_width: px(0),
+            padding: UiRect::all(px(padding)),
+            border: UiRect::all(px(theme::BORDER_W)),
+            ..default()
+        },
+        ThemedRadius::control(),
+        BorderColor::all(Color::NONE),
+        ThemedBorder::new(UiColorType::TextMuted),
+        BackgroundColor(Color::NONE),
+        ThemedFill::new(fill),
+    )
 }
 
 /// The head readout: unlocked count over the catalog, and the share rounded
@@ -148,6 +195,15 @@ pub(crate) fn spawn_achievements_panel(commands: &mut Commands) {
                             Name::new("Achievements Head"),
                             panel_head("Achievements", PanelHeadType::Inset, &[]),
                         ))
+                        // The head's own bottom edge is near invisible in
+                        // Hardware; the design rules the head in the footer
+                        // rule's colour, so draw that divider instead.
+                        .entry::<Node>()
+                        .and_modify(|mut node| {
+                            node.border = UiRect::ZERO;
+                            node.margin = UiRect::ZERO;
+                        })
+                        .entity()
                         .with_child((
                             Name::new("Achievements Count"),
                             AchievementsCountLabel,
@@ -166,6 +222,12 @@ pub(crate) fn spawn_achievements_panel(commands: &mut Commands) {
                             },
                         ));
 
+                    parent
+                        .spawn((Name::new("Achievements Head Rule"), divider()))
+                        .entry::<Node>()
+                        .and_modify(|mut node| {
+                            node.margin = UiRect::new(px(0), px(0), px(GAP), px(GAP_L));
+                        });
                     parent.spawn((
                         Name::new("Achievements Content"),
                         list_detail_screen(
@@ -173,27 +235,39 @@ pub(crate) fn spawn_achievements_panel(commands: &mut Commands) {
                                 Name::new("Achievements Left Pane"),
                                 list_pane(),
                                 children![(
-                                    Name::new("Achievements List Row"),
-                                    scroll_row(),
-                                    children![
-                                        (
-                                            Name::new("Achievements List"),
-                                            AchievementsList,
-                                            scroll_column(),
-                                            scroll_viewport(),
-                                        ),
-                                        (Name::new("Achievements List Scroll Bar"), scroll_bar()),
-                                    ],
+                                    Name::new("Achievements List Box"),
+                                    framed_box(GAP, UiColorType::SurfaceSunken),
+                                    children![(
+                                        Name::new("Achievements List Row"),
+                                        scroll_row(),
+                                        children![
+                                            (
+                                                Name::new("Achievements List"),
+                                                AchievementsList,
+                                                scroll_column(),
+                                                scroll_viewport(),
+                                            ),
+                                            (
+                                                Name::new("Achievements List Scroll Bar"),
+                                                scroll_bar()
+                                            ),
+                                        ],
+                                    )],
                                 )],
                             ),
                             (
                                 Name::new("Achievements Details Panel"),
                                 AchievementsDetailsPanel,
-                                details_pane(),
+                                framed_box(GAP_L, UiColorType::Surface),
                             ),
                         ),
                     ));
 
+                    // Close both boxes with a rule above `Back`, as the design does.
+                    parent
+                        .spawn((Name::new("Achievements Footer Rule"), divider()))
+                        .entry::<Node>()
+                        .and_modify(|mut node| node.margin = UiRect::vertical(px(GAP_L)));
                     parent.spawn((
                         Name::new("Achievements Footer"),
                         footer_back_slot((
@@ -309,29 +383,14 @@ fn spawn_achievement_row(
                 ..default()
             },
             TextColor(Color::NONE),
-            ThemedText::new(UiColorType::TextBody),
+            ThemedText::new(state.title_ink()),
             Node {
                 flex_grow: 1.0,
                 min_width: px(0),
                 ..default()
             },
         ));
-        row.spawn((
-            Name::new("Achievement State"),
-            UiText,
-            Text::new(meta),
-            TextFont {
-                font_size: FontSize::Px(TEXT_LABEL),
-                ..default()
-            },
-            TextLayout::new(Justify::Right, LineBreak::NoWrap),
-            TextColor(Color::NONE),
-            ThemedText::new(tone),
-            Node {
-                flex_shrink: 0.0,
-                ..default()
-            },
-        ));
+        row.spawn((Name::new("Achievement State"), tag(&meta, tone)));
     });
 }
 
@@ -366,10 +425,12 @@ pub(crate) fn achievements_details_dirty(
     !spawned.is_empty() || progress.is_changed() || selected.is_changed()
 }
 
-/// Rebuild the details pane: title, state tag, description and, for a
-/// counted achievement, how far along it is.
+/// Rebuild the details card: the badge beside the title with the state under
+/// it, a rule, the description, and for a counted achievement part of the
+/// way, a meter and its count.
 pub(crate) fn refresh_achievements_details(
     mut commands: Commands,
+    server: Res<AssetServer>,
     progress: Res<AchievementProgress>,
     roles: Option<Res<GameStartRoles>>,
     selected: Res<SelectedAchievement>,
@@ -383,57 +444,95 @@ pub(crate) fn refresh_achievements_details(
         return;
     };
     let state = AchievementStateType::of(achievement, &progress, roles.as_deref());
-    let (meta, tone) = state.meta();
-    commands.entity(pane).with_children(|pane| {
-        pane.spawn((
-            Name::new("Achievement Text Box"),
+    let (_, tone) = state.meta();
+    let glyph = server.load(achievement.glyph().0.asset_path());
+    commands.entity(pane).with_children(|card| {
+        card.spawn((
+            Name::new("Achievement Heading"),
             Node {
-                flex_direction: FlexDirection::Column,
-                row_gap: px(GAP),
-                padding: UiRect::all(px(GAP_L)),
-                border: UiRect::all(px(theme::BORDER_W)),
+                flex_direction: FlexDirection::Row,
+                align_items: AlignItems::Center,
+                column_gap: px(GAP_L),
+                flex_shrink: 0.0,
                 ..default()
             },
-            ThemedRadius::control(),
-            BorderColor::all(Color::NONE),
-            ThemedBorder::new(UiColorType::TextMuted),
-            BackgroundColor(Color::NONE),
-            ThemedFill::new(UiColorType::Surface),
         ))
-        .with_children(|box_| {
-            box_.spawn((
-                Name::new("Achievement Heading"),
+        .with_children(|head| {
+            head.spawn((
+                Name::new("Achievement Badge"),
                 Node {
-                    flex_direction: FlexDirection::Row,
+                    width: px(BADGE_PX),
+                    height: px(BADGE_PX),
+                    flex_shrink: 0.0,
                     align_items: AlignItems::Center,
-                    column_gap: px(GAP),
+                    justify_content: JustifyContent::Center,
+                    border: UiRect::all(px(theme::BORDER_W)),
+                    ..default()
+                },
+                ThemedRadius::control(),
+                BorderColor::all(Color::NONE),
+                ThemedBorder::new(tone),
+                BackgroundColor(Color::NONE),
+                ThemedFill::new(UiColorType::SurfaceSunken),
+            ))
+            .with_child((
+                Name::new("Achievement Glyph"),
+                ImageNode::new(glyph),
+                ThemedImageTint::new(tone),
+                Node {
+                    width: px(BADGE_GLYPH_PX),
+                    height: px(BADGE_GLYPH_PX),
+                    ..default()
+                },
+            ));
+            head.spawn((
+                Name::new("Achievement Title Block"),
+                Node {
+                    flex_direction: FlexDirection::Column,
+                    align_items: AlignItems::FlexStart,
+                    row_gap: px(GAP),
+                    flex_grow: 1.0,
+                    min_width: px(0),
                     ..default()
                 },
             ))
-            .with_children(|head| {
-                head.spawn((
+            .with_children(|block| {
+                block.spawn((
                     Name::new("Achievement Details Title"),
                     UiText,
                     Text::new(achievement.title()),
                     TextFont {
-                        font_size: FontSize::Px(17.0),
+                        font_size: FontSize::Px(20.0),
                         ..default()
                     },
                     TextColor(Color::NONE),
                     ThemedText::new(UiColorType::TextBody),
-                    Node {
-                        flex_grow: 1.0,
-                        min_width: px(0),
-                        ..default()
-                    },
                 ));
-                head.spawn((Name::new("Achievement Details State"), tag(&meta, tone)));
+                block.spawn((
+                    Name::new("Achievement Details State"),
+                    tag(state.word(), tone),
+                ));
             });
-            box_.spawn((
-                Name::new("Achievement Description"),
-                text(achievement.description(), TextRole::Body),
-            ));
         });
+        card.spawn((Name::new("Achievement Rule"), divider()))
+            .entry::<Node>()
+            .and_modify(|mut node| node.margin = UiRect::vertical(px(GAP_L)));
+        card.spawn((
+            Name::new("Achievement Description"),
+            text(achievement.description(), TextRole::Body),
+        ));
+        if let AchievementStateType::Progress(have, need) = state {
+            card.spawn((
+                Name::new("Achievement Meter"),
+                bar(have as f32 / need as f32, tone),
+            ))
+            .entry::<Node>()
+            .and_modify(|mut node| node.margin = UiRect::vertical(px(GAP_L)));
+            card.spawn((
+                Name::new("Achievement Count"),
+                text(format!("{have} / {need}"), TextRole::Label),
+            ));
+        }
     });
 }
 
