@@ -1,6 +1,6 @@
 # Release v0.19.0: changelog, docs, news, tag
 
-- STATUS: OPEN
+- STATUS: CLOSED
 - PRIORITY: 10
 - TAGS: v0.19.0
 
