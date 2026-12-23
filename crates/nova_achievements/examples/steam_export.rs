@@ -18,7 +18,7 @@
 //! achievements-design.html`), drawn on its Phosphor badge. A tiered set
 //! shares a glyph and adds one pip per tier.
 
-use std::{fmt::Write as _, fs, path::PathBuf};
+use std::{fs, path::PathBuf};
 
 use nova_achievements::prelude::AchievementType;
 use tiny_skia::{
@@ -424,6 +424,30 @@ fn csv(field: &str) -> String {
     }
 }
 
+/// The definitions header exactly as Steamworks exports it, notes included.
+const DEFINITIONS_HEADER: &str = "\"api_name (required, unique; the name your game passes to the \
+     API)\",setid (optional; the id of a set that already exists),\"permission (one of Client, \
+     GameServer, OfficialGameServer)\",spoiler (true or false),archived (true or false),\
+     \"progress_stat_name (optional; the name of a stat that already exists, blank for no \
+     progress bar)\",\"progress_stat_min (number, no lower than the stat's own min)\",\
+     \"progress_stat_max (number, above min and no higher than the stat's own max)\"";
+
+/// The localization header. Taken from Valve's guide, not from an export:
+/// an app with no achievements exports no localization file.
+const LOCALIZATION_HEADER: &str = "api_name,field,english";
+
+/// A CSV in the shape Steamworks exports: UTF-8 BOM, CRLF line ends, no
+/// line end after the last row.
+fn steam_csv(header: &str, rows: &[String]) -> String {
+    let mut text = String::from("\u{feff}");
+    text.push_str(header);
+    for row in rows {
+        text.push_str("\r\n");
+        text.push_str(row);
+    }
+    text
+}
+
 fn main() {
     let mut args = std::env::args().skip(1);
     let out = PathBuf::from(args.next().unwrap_or_else(|| {
@@ -432,31 +456,19 @@ fn main() {
     }));
     fs::create_dir_all(&out).expect("create the output folder");
 
-    // `permission` 0: the game client sets the achievement. No spoilers, no
-    // archived entries and no progress stats yet; the catalog has none.
-    let mut definitions = String::from(
-        "api_name,setid,permission,spoiler,archived,progress_stat_name,progress_stat_min,\
-         progress_stat_max\n",
-    );
-    let mut localization = String::from("api_name,field,english\n");
+    // `Client`: the game sets the achievement. No set (Steam files it under
+    // the base game set), no spoilers, no archived entries and no progress
+    // stat; the catalog has none, and Steam's own export writes 0,0 then.
+    let mut definitions = Vec::new();
+    let mut localization = Vec::new();
     for achievement in AchievementType::ALL {
-        let id = achievement.id();
-        writeln!(definitions, "{},,0,false,false,,,", csv(id)).expect("write to a string");
-        writeln!(
-            localization,
-            "{},name,{}",
-            csv(id),
-            csv(achievement.title())
-        )
-        .expect("write to a string");
-        writeln!(
-            localization,
-            "{},description,{}",
-            csv(id),
+        let id = csv(achievement.id());
+        definitions.push(format!("{id},,Client,false,false,,0,0"));
+        localization.push(format!("{id},name,{}", csv(achievement.title())));
+        localization.push(format!(
+            "{id},description,{}",
             csv(achievement.description())
-        )
-        .expect("write to a string");
-
+        ));
         let (glyph, tier) = glyph(achievement);
         for (suffix, palette) in [("ACHIEVED", &ACHIEVED), ("UNACHIEVED", &UNACHIEVED)] {
             let path = out.join(format!("{id}_{suffix}.png"));
@@ -465,10 +477,16 @@ fn main() {
                 .unwrap_or_else(|error| panic!("write {}: {error}", path.display()));
         }
     }
-    fs::write(out.join("achievements-definitions.csv"), definitions)
-        .expect("write the definitions CSV");
-    fs::write(out.join("achievements-localization.csv"), localization)
-        .expect("write the localization CSV");
+    fs::write(
+        out.join("achievements-definitions.csv"),
+        steam_csv(DEFINITIONS_HEADER, &definitions),
+    )
+    .expect("write the definitions CSV");
+    fs::write(
+        out.join("achievements-localization.csv"),
+        steam_csv(LOCALIZATION_HEADER, &localization),
+    )
+    .expect("write the localization CSV");
     println!(
         "wrote {} achievements to {}",
         AchievementType::ALL.len(),
