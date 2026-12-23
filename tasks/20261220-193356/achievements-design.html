@@ -1,0 +1,1562 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
+  <title>Steam &amp; Local Achievements Design | Nova Protocol</title>
+  <style>
+:root {
+  color-scheme: dark;
+  --canvas: #03060b;
+  --text: #e2ebe5;
+  --muted: #a2b8ab;
+  --ink: #b9ffc9;
+  --accent: #36ff79;
+  --focus: #4de6ff;
+  --rule: #284637;
+  --review: #0d1914;
+  --gold: #ffb84a;
+  --red: #ff4e42;
+  --mono: "Nova Report Mono", ui-monospace, monospace;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0;
+  background: var(--canvas);
+  color: var(--text);
+  font: 15px/1.53 system-ui, sans-serif;
+  overflow-wrap: anywhere;
+}
+a { color: var(--ink); text-underline-offset: .2em; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+button { border-radius: 0; font: inherit; cursor: pointer; }
+button:disabled { cursor: default; }
+
+.report {
+  width: min(72rem, 100%);
+  margin: auto;
+  padding: 2.2rem clamp(1rem, 4vw, 3rem) 4rem;
+}
+.report header > p, .prose { max-width: 70ch; }
+.report header > p:not(.eyebrow) { color: var(--muted); }
+.report :is(h1, h2, h3, p) { margin: 0 0 .65rem; }
+.report h1 { font-size: clamp(1.9rem, 5.2vw, 3.4rem); line-height: 1.05; letter-spacing: -.045em; }
+.report h2 { font-size: clamp(1.35rem, 2.8vw, 1.85rem); line-height: 1.18; }
+.report h3 { font-size: 1.04rem; color: var(--ink); }
+.report section { margin-top: 2.6rem; scroll-margin-top: 1rem; }
+.report nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .45rem 1.15rem;
+  margin-top: 1.3rem;
+  padding-top: .85rem;
+  border-top: 1px solid var(--rule);
+  font-size: .87rem;
+}
+.report :is(ul, ol) { margin: .4rem 0 .85rem; padding-left: 1.4rem; }
+.report li + li { margin-top: .4rem; }
+
+.eyebrow, .label { font: 13px/1.3 var(--mono); }
+.eyebrow { color: var(--accent); }
+.label { color: var(--ink); }
+.aside, figcaption, caption { color: var(--muted); font-size: .89rem; }
+.contract { border-left: 3px solid #267a48; padding: .15rem 0 .15rem 1rem; margin: .85rem 0; }
+.contract + .contract { margin-top: 1.1rem; }
+.contract p:last-child { margin-bottom: 0; }
+code { color: var(--ink); font: .85em/1.4 ui-monospace, monospace; }
+
+.status-tag {
+  display: inline-block;
+  font: 11px/1.3 var(--mono);
+  padding: 1px 6px;
+  border: 1px solid var(--rule);
+  color: var(--ink);
+  background: var(--review);
+  vertical-align: middle;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+}
+.status-tag.mock { border-color: #73531d; color: var(--gold); }
+.status-tag.source { border-color: #267a48; color: var(--accent); }
+
+.cols {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem 1.5rem;
+  margin: .9rem 0;
+}
+.note {
+  min-width: 0;
+  border-top: 1px solid var(--rule);
+  padding: .65rem 0;
+}
+
+/* Review controls sit outside the game mock. */
+.review {
+  margin-top: .75rem;
+  padding: .75rem .9rem;
+  background: var(--review);
+  border: 1px solid var(--rule);
+}
+.review-label {
+  color: var(--muted);
+  font: 12px/1.35 var(--mono);
+  margin: 0 0 .5rem;
+}
+.rig-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  align-items: center;
+}
+.rig-row button {
+  border: 1px solid #385347;
+  background: #08120e;
+  color: #c5d8ce;
+  font: 12px/1.25 var(--mono);
+  padding: 5px 9px;
+}
+.rig-row button[aria-pressed="true"] {
+  border-color: #5e9f77;
+  background: #193728;
+  color: #def5e6;
+}
+.rig-row button:hover:not(:disabled) { border-color: var(--accent); color: var(--ink); }
+.rig-sep {
+  width: 1px;
+  height: 18px;
+  background: var(--rule);
+  margin: 0 2px;
+}
+.review-status {
+  margin: .5rem 0 0;
+  color: var(--muted);
+  font: 12px/1.35 var(--mono);
+}
+
+/* Tables for catalog & evidence (article style). */
+.table-wrap { width: 100%; overflow-x: auto; }
+.evidence, .catalog-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: .9rem;
+}
+.evidence { table-layout: fixed; }
+.evidence caption, .catalog-table caption {
+  caption-side: top;
+  text-align: left;
+  padding-bottom: .5rem;
+}
+.evidence :is(th, td), .catalog-table :is(th, td) {
+  border-top: 1px solid var(--rule);
+  padding: .5rem .45rem;
+  text-align: left;
+  vertical-align: top;
+}
+.evidence th, .catalog-table th { color: var(--ink); font-weight: 600; }
+.evidence th:first-child { width: 24%; }
+.evidence th:nth-child(2) { width: 20%; }
+
+.catalog-table .cat-row td {
+  background: var(--review);
+  color: var(--accent);
+  font: 12px/1.3 var(--mono);
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  padding: .45rem .5rem;
+  border-top: 1px solid #385347;
+}
+.catalog-table .id-col { font: 12px/1.35 var(--mono); color: var(--ink); white-space: nowrap; }
+.catalog-table .title-col { font-weight: 600; color: var(--text); }
+.catalog-table .hook-col { font: 12px/1.35 var(--mono); color: var(--muted); }
+.pill {
+  display: inline-block;
+  font: 11px/1.2 var(--mono);
+  padding: 1px 5px;
+  border: 1px solid var(--rule);
+  color: var(--muted);
+  white-space: nowrap;
+}
+.pill.counter { border-color: #73531d; color: var(--gold); }
+
+/* ==========================================================================
+   PHOSPHOR GAME MOCK SURFACE ONLY (.game-mock)
+   Tokens match Nova Protocol's Phosphor skin (presentation.md + refurbishment-design.html).
+   ========================================================================== */
+.game-mock {
+  --game-face: #001304;
+  --game-panel: #001505;
+  --game-frame: #092d15;
+  --game-divider: #0b4222;
+  --game-grid: #06220f;
+  --game-active: #36ff79;
+  --game-dim: #19a64f;
+  --game-ink: #b9ffc9;
+  --game-work: #ffb84a;
+  --game-short: #ff4e42;
+  --game-nav: #4de6ff;
+  --game-inverted: #04140a;
+  background: var(--canvas);
+  color: var(--game-active);
+  font: 13px/1.25 var(--mono);
+  font-synthesis: none;
+  border: 1px solid var(--game-frame);
+  padding: 14px;
+}
+
+.gm-chrome-tag {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin-bottom: 10px;
+  font-size: 11px;
+  color: var(--game-dim);
+  text-transform: uppercase;
+  letter-spacing: .04em;
+}
+.gm-chrome-tag strong { color: var(--game-work); font-weight: 400; }
+
+/* Main Menu Overlay Panel (list_detail_screen geometry) */
+.gm-panel {
+  border: 1px solid var(--game-frame);
+  background: var(--game-panel);
+  padding: 12px;
+}
+
+.gm-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--game-divider);
+}
+.gm-head-rule {
+  flex: 1;
+  min-width: 16px;
+  height: 1px;
+  background: var(--game-divider);
+}
+.gm-keycap {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 0 5px;
+  font-size: 11px;
+  line-height: 16px;
+  border: 1px solid rgba(255, 184, 74, .5);
+  background: rgba(0, 0, 0, .3);
+  color: #ffb84a;
+  text-transform: none;
+}
+.gm-title-group {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.gm-title {
+  color: var(--game-active);
+  font-size: 15px;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.gm-subtitle {
+  color: var(--game-dim);
+  font-size: 11px;
+}
+.gm-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.gm-chip {
+  font-size: 11px;
+  line-height: 18px;
+  padding: 0 7px;
+  border: 1px solid var(--game-divider);
+  background: var(--game-face);
+  color: var(--game-ink);
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.gm-chip.live { border-color: #235139; color: var(--game-active); }
+.gm-chip.warn { border-color: #73531d; color: var(--game-work); }
+
+/* Segmented filter bar (segmented_container) */
+.gm-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 10px 0;
+}
+.gm-seg {
+  display: flex;
+  flex-wrap: wrap;
+  border: 1px solid var(--game-divider);
+  padding: 1px;
+  background: var(--game-face);
+}
+.gm-seg button {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--game-dim);
+  font: 12px/21px var(--mono);
+  padding: 0 9px;
+  white-space: nowrap;
+}
+.gm-seg button:hover { color: var(--game-ink); }
+.gm-seg button[aria-pressed="true"] {
+  background: var(--game-active);
+  color: var(--game-inverted);
+}
+
+/* Two-pane list + details body */
+.gm-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr);
+  gap: 12px;
+  margin-top: 10px;
+  min-height: 430px;
+}
+.gm-list-pane, .gm-detail-pane {
+  border: 1px solid var(--game-frame);
+  background: var(--game-face);
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.gm-list-scroll {
+  overflow-y: auto;
+  max-height: 440px;
+  flex: 1;
+}
+.gm-cat-head {
+  padding: 5px 10px;
+  font-size: 11px;
+  color: var(--game-work);
+  text-transform: uppercase;
+  letter-spacing: .05em;
+  border-bottom: 1px solid var(--game-divider);
+  background: #021a08;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.gm-cat-head span:last-child { color: var(--game-dim); }
+
+.gm-row {
+  width: 100%;
+  appearance: none;
+  border: 0;
+  border-bottom: 1px solid var(--game-grid);
+  background: transparent;
+  color: var(--game-ink);
+  font: 13px/1.25 var(--mono);
+  text-align: left;
+  padding: 7px 10px;
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+.gm-row:hover { background: #04240d; }
+.gm-row[aria-selected="true"] {
+  background: #073315;
+  outline: 1px solid var(--game-active);
+  outline-offset: -1px;
+}
+.gm-row.locked { color: var(--game-dim); }
+.gm-row .gm-mark { font-size: 12px; }
+.gm-row.unlocked .gm-mark { color: var(--game-active); }
+.gm-row.progress .gm-mark { color: var(--game-work); }
+.gm-row.locked .gm-mark { color: #0e6330; }
+.gm-row .gm-row-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gm-row .gm-row-meta {
+  font-size: 11px;
+  white-space: nowrap;
+  color: var(--game-dim);
+}
+.gm-row.unlocked .gm-row-meta { color: var(--game-active); }
+.gm-row.progress .gm-row-meta { color: var(--game-work); }
+
+/* Detail pane */
+.gm-detail-pane {
+  padding: 12px;
+  gap: 10px;
+}
+.gm-detail-top {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--game-divider);
+}
+.gm-badge {
+  width: 52px;
+  height: 52px;
+  flex: none;
+  border: 1px solid var(--game-divider);
+  background: #021b08;
+  display: grid;
+  place-items: center;
+  color: var(--game-dim);
+}
+.gm-badge.unlocked {
+  border-color: var(--game-active);
+  color: var(--game-active);
+  background: #052910;
+}
+.gm-badge.progress {
+  border-color: #73531d;
+  color: var(--game-work);
+}
+.gm-detail-head { min-width: 0; flex: 1; }
+.gm-detail-title {
+  color: var(--game-active);
+  font-size: 15px;
+  margin: 0 0 4px;
+}
+.gm-detail-title.locked { color: var(--game-ink); }
+.gm-detail-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.gm-detail-desc {
+  margin: 0;
+  color: var(--game-ink);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.gm-meter-block {
+  border: 1px solid var(--game-frame);
+  background: var(--game-panel);
+  padding: 8px 10px;
+}
+.gm-meter-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--game-dim);
+  margin-bottom: 5px;
+}
+.gm-meter-row strong { color: var(--game-work); font-weight: 400; }
+.gm-meter {
+  height: 8px;
+  background: #022c10;
+  display: block;
+}
+.gm-meter > i {
+  display: block;
+  height: 100%;
+  background: var(--game-active);
+}
+.gm-meter.work > i { background: var(--game-work); }
+
+.gm-kv {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  margin-top: auto;
+}
+.gm-kv th, .gm-kv td {
+  border-top: 1px solid var(--game-grid);
+  padding: 5px 4px;
+  text-align: left;
+  vertical-align: top;
+}
+.gm-kv th { color: var(--game-dim); width: 38%; font-weight: 400; }
+.gm-kv td { color: var(--game-ink); }
+
+.gm-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--game-divider);
+}
+.gm-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 0 12px;
+  border: 1px solid #0a612b;
+  background: #03170a;
+  color: var(--game-active);
+  font: 12px/20px var(--mono);
+  text-transform: uppercase;
+}
+.gm-btn:hover { background: #073315; }
+.gm-footer-note { font-size: 11px; color: var(--game-dim); }
+
+/* Mock B: In-Flight HUD Notice Column (HudNotice) */
+.gm-hud-stage {
+  border: 1px solid var(--game-frame);
+  background: #01070c;
+  padding: 18px 14px 26px;
+  position: relative;
+}
+.gm-hud-column {
+  width: min(460px, 100%);
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.gm-notice {
+  width: 100%;
+  padding: 6px 12px;
+  border: 1px solid var(--game-divider);
+  background: #001304;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: baseline;
+  gap: 4px 10px;
+  text-align: center;
+  font-size: 13px;
+}
+.gm-notice.achievement {
+  border-color: #73531d;
+  background: #0c1406;
+  color: var(--game-work);
+}
+.gm-notice.achievement .gm-notice-tail { color: var(--game-ink); }
+.gm-notice.plain { color: var(--game-active); }
+.gm-notice .gm-notice-tail { color: var(--game-dim); font-size: 12px; }
+.gm-notice.fading { opacity: .62; }
+
+.gm-hud-meta {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin-top: 14px;
+  padding-top: 8px;
+  border-top: 1px solid var(--game-grid);
+  font-size: 11px;
+  color: var(--game-dim);
+}
+
+/* ==========================================================================
+   HARDWARE THEME TOKENS (.game-mock.theme-hardware)
+   Calibrated to crates/nova_ui/src/theme/base.rs:652-966 and real game captures
+   (s19-menu-settings-hardware-before.png, widget_zoo-hardware.png).
+   ========================================================================== */
+.game-mock.theme-hardware {
+  --game-face: #0c1014;
+  --game-panel: #161b20;
+  --game-frame: #05070a;
+  --game-divider: #2f383f;
+  --game-grid: rgba(255, 255, 255, .08);
+  --game-active: #ffffff;
+  --game-dim: #8b9aa3;
+  --game-ink: #dcefe0;
+  --game-work: #ffb84a;
+  --game-short: #ff4e42;
+  --game-nav: #4de6ff;
+  --game-inverted: #0a0d10;
+  background: #06090d;
+  border-color: #161b20;
+}
+.game-mock.theme-hardware .gm-panel {
+  border: 1px solid #05070a;
+  border-radius: 4px;
+  background: linear-gradient(168deg, #232a31 0%, #12171d 55%, #0a0d10 92%, #05070a 100%);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, .82), inset 0 1px 0 rgba(255, 255, 255, .06);
+  padding: 16px;
+}
+.game-mock.theme-hardware .gm-head {
+  border-bottom: 1px solid rgba(255, 255, 255, .08);
+  padding-bottom: 12px;
+}
+.game-mock.theme-hardware .gm-title {
+  color: #ffffff;
+  font-size: 14px;
+  letter-spacing: .07em;
+}
+.game-mock.theme-hardware .gm-head-rule {
+  background: rgba(255, 255, 255, .14);
+}
+.game-mock.theme-hardware .gm-head .gm-chip {
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, .36);
+  background: rgba(0, 0, 0, .28);
+  color: rgba(255, 255, 255, .86);
+  padding: 1px 10px;
+}
+.game-mock.theme-hardware .gm-list-pane,
+.game-mock.theme-hardware .gm-detail-pane {
+  border: 1px solid rgba(255, 255, 255, .07);
+  border-radius: 3px;
+  background: rgba(6, 9, 12, .55);
+}
+.game-mock.theme-hardware .gm-list-scroll {
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.game-mock.theme-hardware .gm-row {
+  border: 1px solid rgba(255, 255, 255, .14);
+  border-radius: 3px;
+  background: rgba(255, 255, 255, .055);
+  padding: 8px 10px;
+  color: #dcefe0;
+}
+.game-mock.theme-hardware .gm-row:hover {
+  background: rgba(255, 255, 255, .11);
+  border-color: rgba(255, 255, 255, .24);
+}
+.game-mock.theme-hardware .gm-row[aria-selected="true"] {
+  background: #232a31;
+  border-color: rgba(255, 184, 74, .82);
+  outline: none;
+  box-shadow: 0 0 0 1px rgba(255, 184, 74, .22);
+  color: #ffffff;
+}
+.game-mock.theme-hardware .gm-row.locked {
+  background: rgba(255, 255, 255, .025);
+  border-color: rgba(255, 255, 255, .08);
+  color: #8b9aa3;
+}
+.game-mock.theme-hardware .gm-row.unlocked .gm-mark { color: #36ff79; }
+.game-mock.theme-hardware .gm-row.locked .gm-mark { color: #55636c; }
+.game-mock.theme-hardware .gm-row .gm-row-meta {
+  font-size: 10px;
+  padding: 1px 6px;
+  border-radius: 2px;
+  border: 1px solid rgba(105, 119, 127, .35);
+  background: rgba(105, 119, 127, .12);
+  color: #8b9aa3;
+}
+.game-mock.theme-hardware .gm-row.unlocked .gm-row-meta {
+  border-color: rgba(54, 255, 121, .62);
+  background: rgba(54, 255, 121, .16);
+  color: #36ff79;
+}
+.game-mock.theme-hardware .gm-row.progress .gm-row-meta {
+  border-color: rgba(255, 184, 74, .65);
+  background: rgba(255, 184, 74, .16);
+  color: #ffb84a;
+}
+.game-mock.theme-hardware .gm-detail-pane {
+  padding: 16px;
+}
+.game-mock.theme-hardware .gm-detail-top {
+  border-bottom-color: rgba(255, 255, 255, .1);
+}
+.game-mock.theme-hardware .gm-detail-title { color: #ffffff; }
+.game-mock.theme-hardware .gm-detail-desc { color: #c3d2d8; }
+.game-mock.theme-hardware .gm-chip {
+  border-radius: 2px;
+  border: 1px solid rgba(105, 119, 127, .42);
+  background: rgba(105, 119, 127, .16);
+  color: #c3d2d8;
+}
+.game-mock.theme-hardware .gm-chip.live {
+  border-color: rgba(54, 255, 121, .67);
+  background: rgba(54, 255, 121, .2);
+  color: #36ff79;
+}
+.game-mock.theme-hardware .gm-chip.warn {
+  border-color: rgba(255, 184, 74, .67);
+  background: rgba(255, 184, 74, .2);
+  color: #ffb84a;
+}
+.game-mock.theme-hardware .gm-badge {
+  border-radius: 3px;
+  border: 1px solid #05070a;
+  background: linear-gradient(180deg, #2f383f 0%, #161b20 55%, #0a0d10 100%);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .77);
+  color: #69777f;
+}
+.game-mock.theme-hardware .gm-badge.unlocked {
+  border-color: rgba(54, 255, 121, .7);
+  color: #36ff79;
+  box-shadow: 0 0 8px rgba(54, 255, 121, .25), 0 2px 8px rgba(0, 0, 0, .77);
+}
+.game-mock.theme-hardware .gm-badge.progress {
+  border-color: rgba(255, 184, 74, .75);
+  color: #ffb84a;
+  box-shadow: 0 0 8px rgba(255, 184, 74, .22), 0 2px 8px rgba(0, 0, 0, .77);
+}
+.game-mock.theme-hardware .gm-meter-block {
+  border-radius: 3px;
+  border: 1px solid rgba(255, 255, 255, .1);
+  background: rgba(0, 0, 0, .35);
+}
+.game-mock.theme-hardware .gm-meter {
+  border-radius: 2px;
+  background: rgba(0, 0, 0, .77);
+  border: 1px solid #05070a;
+}
+.game-mock.theme-hardware .gm-meter > i { background: #12b552; }
+.game-mock.theme-hardware .gm-meter.work > i { background: #ffb84a; }
+.game-mock.theme-hardware .gm-footer {
+  border-top-color: rgba(255, 255, 255, .08);
+  padding-top: 12px;
+}
+.game-mock.theme-hardware .gm-btn {
+  min-height: 30px;
+  padding: 0 18px;
+  border-radius: 3px;
+  border: 1px solid #05070a;
+  background: linear-gradient(180deg, #2f383f 0%, #161b20 55%, #0a0d10 100%);
+  color: #dcefe0;
+  text-transform: none;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .77), inset 0 1px 0 rgba(255, 255, 255, .08);
+}
+.game-mock.theme-hardware .gm-btn:hover {
+  background: linear-gradient(180deg, #3a444c 0%, #222a31 55%, #12171b 100%);
+  color: #ffffff;
+}
+.game-mock.theme-hardware .gm-hud-stage {
+  border-color: #161b20;
+  background: #06090d;
+}
+.game-mock.theme-hardware .gm-notice {
+  border-radius: 3px;
+  border: 1px solid #05070a;
+  background: linear-gradient(168deg, #232a31 0%, #12171d 100%);
+  color: #dcefe0;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .77);
+}
+.game-mock.theme-hardware .gm-notice.achievement {
+  border-color: rgba(255, 184, 74, .75);
+  background: linear-gradient(168deg, #2b2416 0%, #17130c 100%);
+  color: #ffb84a;
+}
+.game-mock.theme-hardware .gm-notice.achievement .gm-notice-tail { color: #dcefe0; }
+.game-mock.theme-hardware .gm-notice .gm-notice-tail { color: #8b9aa3; }
+
+@media (max-width: 52rem) {
+  .gm-body { grid-template-columns: minmax(0, 1fr); }
+  .gm-list-scroll { max-height: 290px; }
+}
+@media (max-width: 43rem) {
+  .cols { grid-template-columns: minmax(0, 1fr); }
+  .evidence, .catalog-table { font-size: .84rem; }
+  .evidence :is(th, td), .catalog-table :is(th, td) { padding: .4rem .25rem; }
+  .game-mock { padding: 9px; }
+  .gm-panel { padding: 8px; }
+  .gm-row { padding: 6px 7px; gap: 6px; }
+  .gm-detail-top { flex-direction: column; gap: 8px; }
+}
+</style>
+</head>
+<body>
+<main class="report">
+  <header>
+    <p class="eyebrow">Nova Protocol / Design Proposal · TASK 20261220-193356</p>
+    <h1>Steam &amp; Local Achievements</h1>
+    <p>How should Nova Protocol define, persist, display, and sync achievements across Steam-enabled and non-Steam (native + WASM) builds? This page proposes a 31-achievement starter catalog and Phosphor + Hardware UI mocks for the Main Menu overlay and in-flight HUD unlock toast.</p>
+    <p class="aside"><span class="status-tag mock">Mock / Proposed</span> Every game surface below is an interactive HTML/CSS proposal using Nova's Phosphor skin tokens and shipped Iosevka Term font. No runtime captures exist yet for this feature.</p>
+    <nav aria-label="Report sections">
+      <a href="#mock-menu">Menu Overlay Mock</a>
+      <a href="#mock-hud">HUD Toast Mock</a>
+      <a href="#catalog">31-Achievement Catalog</a>
+      <a href="#architecture">Persistence &amp; Steam</a>
+      <a href="#decisions">Open Decisions</a>
+      <a href="#evidence">Evidence</a>
+      <a href="#limits">Limitations</a>
+      <a href="#verification">Verification</a>
+    </nav>
+  </header>
+
+  <section id="mock-menu" aria-labelledby="mock-menu-title">
+    <h2 id="mock-menu-title">Main Menu Overlay <span class="status-tag mock">Mock</span></h2>
+    <p class="prose">Follows the existing <code>nova_ui::screen::list_detail_screen</code> layout used by <code>TrainingPanel</code> and <code>ScenariosPanel</code> in <code>crates/nova_menu/src/menu_ui.rs</code>. Reached from an <strong>Achievements</strong> button in the main menu card (under <em>Learn</em> or <em>Setup</em>). Minimal chrome: just the title, unlock count, a flat scrollable list, detail pane, and Back button.</p>
+
+    <div class="game-mock" id="menu-mock-surface" aria-label="Mock Achievements menu overlay">
+      <div class="gm-chrome-tag">
+        <span><strong>MOCK · PROPOSED SURFACE</strong> · Main Menu Overlay (<span id="menu-theme-tag">base/phosphor</span>)</span>
+        <span>FIXTURE DATA: 13 / 31 UNLOCKED</span>
+      </div>
+      <div class="gm-panel">
+        <div class="gm-head">
+          <span class="gm-title">Achievements</span>
+          <span class="gm-head-rule" aria-hidden="true"></span>
+          <span class="gm-chip" id="gm-count-chip">13 / 31 UNLOCKED · 42%</span>
+        </div>
+
+        <div class="gm-body">
+          <div class="gm-list-pane" aria-label="Achievement list">
+            <div class="gm-list-scroll" id="gm-list">
+              <noscript>
+                <p style="padding:12px;color:#b9ffc9;">JavaScript is disabled. The complete 30-achievement catalog is listed in the static table below under <a href="#catalog">30-Achievement Catalog</a>.</p>
+              </noscript>
+            </div>
+          </div>
+          <aside class="gm-detail-pane" id="gm-detail" aria-label="Selected achievement details">
+            <noscript>
+              <h3 class="gm-detail-title">Dead Stick Dock</h3>
+              <p class="gm-detail-desc">Neutralize a hostile ship and dock to its disabled hull. (Enable JS to browse all 30 items interactively, or read the full table below.)</p>
+            </noscript>
+          </aside>
+        </div>
+
+        <div class="gm-footer">
+          <button type="button" class="gm-btn">Back <span class="gm-keycap">Esc</span></button>
+        </div>
+      </div>
+    </div>
+
+    <div class="review" aria-label="Prototype review controls">
+      <p class="review-label">Review rig (outside the game) · Switch shipped theme or simulate an unlock</p>
+      <div class="rig-row">
+        <button type="button" data-theme="phosphor" aria-pressed="true">Phosphor theme</button>
+        <button type="button" data-theme="hardware" aria-pressed="false">Hardware theme</button>
+        <span class="rig-sep" aria-hidden="true"></span>
+        <button type="button" id="rig-sim-unlock">Simulate next unlock</button>
+        <button type="button" id="rig-reset">Reset fixture</button>
+      </div>
+      <p class="review-status" id="rig-state" aria-live="polite">Fixture ready (13 / 31 unlocked, Phosphor theme).</p>
+    </div>
+  </section>
+
+  <section id="mock-hud" aria-labelledby="mock-hud-title">
+    <h2 id="mock-hud-title">In-Flight HUD Unlock Toast <span class="status-tag mock">Mock</span></h2>
+    <p class="prose">In-flight unlocks reuse the existing centered <code>HudNotice</code> column (<code>crates/nova_hud/src/hud_notice.rs:97-134</code>): max 3 lines, 13 px Iosevka Term, 4.0 s dwell + 0.4 s fade on virtual time, capped at 45 % viewport width. An amber-bordered achievement notice stacks cleanly above normal pickup and sector notices without introducing a second toast system.</p>
+
+    <div class="game-mock" id="hud-mock-surface" aria-label="Mock HUD notice column showing an achievement unlock">
+      <div class="gm-chrome-tag">
+        <span><strong>MOCK · PROPOSED SURFACE</strong> · In-Flight <code>HudNotice</code> Column (<span id="hud-theme-tag">base/phosphor</span>)</span>
+        <span>4.0s DWELL · 0.4s FADE · MAX 3 LINES</span>
+      </div>
+      <div class="gm-hud-stage">
+        <div class="gm-hud-column">
+          <div class="gm-notice achievement" role="status">
+            <span id="hud-toast-title">ACHIEVEMENT UNLOCKED · DEAD STICK DOCK</span>
+            <span class="gm-notice-tail" id="hud-toast-tail">Neutralize a hostile ship and dock to its disabled hull.</span>
+          </div>
+          <div class="gm-notice plain">
+            <span>+ 120</span>
+            <span class="gm-notice-tail">IRON ORE (480)</span>
+          </div>
+          <div class="gm-notice plain fading">
+            <span>SECTOR (12, 0, -4)</span>
+            <span class="gm-notice-tail">FRONTIER BAND</span>
+          </div>
+        </div>
+        <div class="gm-hud-meta">
+          <span>TONE: ChipTone::Amber (Proposed)</span>
+          <span>CUE: HudNoticeCueType::Payout or dedicated chime</span>
+          <span>GUARD: Only fires on first transition locked -&gt; unlocked</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="catalog" aria-labelledby="catalog-title">
+    <h2 id="catalog-title">Starter Catalog (31 Achievements) <span class="status-tag">Proposed</span></h2>
+    <p class="prose">Every entry below maps to an existing Nova Protocol mechanic and event or state hook. Incorporates owner feedback: <code>academy_graduate</code> covers the Tutorial only, <code>custom_scenario</code> rewards launching a scenario from the Scenarios tab, credits include 10k / 100k tiers, and job board contracts include 1 / 5 / 10 tiered milestones.</p>
+
+    <div class="table-wrap">
+      <table class="catalog-table">
+        <caption>Proposed starter set of 31 achievements across 7 categories. All thresholds and titles are Proposed.</caption>
+        <thead>
+          <tr>
+            <th scope="col">ID</th>
+            <th scope="col">Title</th>
+            <th scope="col">Unlock Condition</th>
+            <th scope="col">Type</th>
+            <th scope="col">Codebase Hook</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="cat-row"><td colspan="5">Flight, Training &amp; Scenarios (4)</td></tr>
+          <tr><td class="id-col">first_dock</td><td class="title-col">Cleared for Departure</td><td>Complete your first manual docking with a station or ship.</td><td><span class="pill">One-shot</span></td><td class="hook-col">OnDocked (nova_events:526)</td></tr>
+          <tr><td class="id-col">stable_orbit</td><td class="title-col">Gravity Well</td><td>Establish a stable orbit around a celestial body and complete a full lap.</td><td><span class="pill">One-shot</span></td><td class="hook-col">OnOrbitLap (nova_events:439-463)</td></tr>
+          <tr><td class="id-col">academy_graduate</td><td class="title-col">Academy Graduate</td><td>Complete the Tutorial (<code>base/tutorial</code>).</td><td><span class="pill">One-shot</span></td><td class="hook-col">TrainingProgress (nova_training:38-42)</td></tr>
+          <tr><td class="id-col">custom_scenario</td><td class="title-col">Off the Beaten Path</td><td>Launch and play a scenario from the Scenarios tab.</td><td><span class="pill">One-shot</span></td><td class="hook-col">ScenariosPanel launch -&gt; Playing</td></tr>
+
+          <tr class="cat-row"><td colspan="5">Mining, Salvage &amp; Trade (8)</td></tr>
+          <tr><td class="id-col">rock_breaker</td><td class="title-col">Rock Breaker</td><td>Carve ore from an asteroid and scoop a canister into your hold.</td><td><span class="pill">One-shot</span></td><td class="hook-col">OnMined + OnPickedUp (nova_events:1081, 1140)</td></tr>
+          <tr><td class="id-col">down_to_the_bolts</td><td class="title-col">Down to the Bolts</td><td>Strip a derelict or neutralized wreck down to its last section.</td><td><span class="pill">One-shot</span></td><td class="hook-col">OnStripped (nova_events:1823)</td></tr>
+          <tr><td class="id-col">freeport_regular</td><td class="title-col">Freeport Regular</td><td>Sell <code>Unmarked Cores</code> contraband at a station that accepts it.</td><td><span class="pill">One-shot</span></td><td class="hook-col">OnTraded (nova_events:1181) + base/UnmarkedCores</td></tr>
+          <tr><td class="id-col">credits_10k</td><td class="title-col">Working Capital</td><td>Hold 10,000 credits.</td><td><span class="pill counter">10k cr</span></td><td class="hook-col">OnCreditsChanged (nova_events:1238)</td></tr>
+          <tr><td class="id-col">credits_100k</td><td class="title-col">Fat Ledger</td><td>Hold 100,000 credits.</td><td><span class="pill counter">100k cr</span></td><td class="hook-col">OnCreditsChanged (nova_events:1238)</td></tr>
+          <tr><td class="id-col">first_contract</td><td class="title-col">Paid in Full</td><td>Accept and hand in your first station job board contract.</td><td><span class="pill">One-shot</span></td><td class="hook-col">OnJobHandedIn (nova_events:1469-1500)</td></tr>
+          <tr><td class="id-col">contractor_5</td><td class="title-col">Reliable Hand</td><td>Hand in 5 job board contracts across your career.</td><td><span class="pill counter">5 jobs</span></td><td class="hook-col">Career counter on OnJobHandedIn</td></tr>
+          <tr><td class="id-col">contractor_10</td><td class="title-col">Veteran Contractor</td><td>Hand in 10 job board contracts across your career.</td><td><span class="pill counter">10 jobs</span></td><td class="hook-col">Career counter on OnJobHandedIn</td></tr>
+
+          <tr class="cat-row"><td colspan="5">Combat &amp; Piracy (5)</td></tr>
+          <tr><td class="id-col">first_blood</td><td class="title-col">First Blood</td><td>Destroy or neutralize your first hostile ship.</td><td><span class="pill">One-shot</span></td><td class="hook-col">OnDestroyedEvent / OnNeutralizedEvent (:308, :338)</td></tr>
+          <tr><td class="id-col">dead_stick_dock</td><td class="title-col">Dead Stick Dock</td><td>Neutralize a hostile ship and dock to its disabled hull.</td><td><span class="pill">One-shot</span></td><td class="hook-col">OnNeutralizedEvent + OnDocked</td></tr>
+          <tr><td class="id-col">stand_and_deliver</td><td class="title-col">Stand and Deliver</td><td>Force a ship to surrender/jettison cargo and scoop the loot.</td><td><span class="pill">One-shot</span></td><td class="hook-col">OnNeutralizedEvent + OnPickedUp</td></tr>
+          <tr><td class="id-col">railgunner</td><td class="title-col">15 km/s</td><td>Destroy a hostile ship with a Railgun.</td><td><span class="pill">One-shot</span></td><td class="hook-col">OnDestroyedEvent + weapon source tag</td></tr>
+          <tr><td class="id-col">ace_of_the_belt</td><td class="title-col">Ace of the Belt</td><td>Destroy or neutralize 25 hostile ships across your career.</td><td><span class="pill counter">25 kills</span></td><td class="hook-col">Career counter on combat defeat</td></tr>
+
+          <tr class="cat-row"><td colspan="5">Engineering, Refit &amp; Research (4)</td></tr>
+          <tr><td class="id-col">field_mechanic</td><td class="title-col">Field Mechanic</td><td>Repair a hull section in open space (undocked) or use a Repair Kit mid-flight.</td><td><span class="pill">One-shot</span></td><td class="hook-col">OnRepaired (undocked) / OnItemUsed (:1293, :1318)</td></tr>
+          <tr><td class="id-col">custom_rig</td><td class="title-col">Custom Rig</td><td>Refit your ship with a newly built or upgraded section.</td><td><span class="pill">One-shot</span></td><td class="hook-col">OnAdded / OnRebuilt (:1354, :1393)</td></tr>
+          <tr><td class="id-col">capital_class</td><td class="title-col">Capital Class</td><td>Research any Tier 3 capital tech (Railgun, Capital Thrust, Capital Hulls, Heavy Railgun).</td><td><span class="pill">One-shot</span></td><td class="hook-col">Research completion (research.rs:441-617)</td></tr>
+          <tr><td class="id-col">bleeding_edge</td><td class="title-col">Bleeding Edge</td><td>Complete any repeating Tier 3+ (<code>III+</code>) endgame research node.</td><td><span class="pill">One-shot</span></td><td class="hook-col">Research completion (research.rs:499-571)</td></tr>
+
+          <tr class="cat-row"><td colspan="5">Stations, Fleet &amp; Empire (4)</td></tr>
+          <tr><td class="id-col">landlord_of_the_void</td><td class="title-col">Landlord of the Void</td><td>Purchase your first space station.</td><td><span class="pill">One-shot</span></td><td class="hook-col">OnStationBought (nova_events:1792)</td></tr>
+          <tr><td class="id-col">flying_brick</td><td class="title-col">Flying Brick</td><td>Switch control onto an owned station and pilot it yourself.</td><td><span class="pill">One-shot</span></td><td class="hook-col">Control switch onto owned station</td></tr>
+          <tr><td class="id-col">wingman</td><td class="title-col">Wingman</td><td>Hire your first escort ship or station worker.</td><td><span class="pill">One-shot</span></td><td class="hook-col">OnEscortHired (nova_events:1437)</td></tr>
+          <tr><td class="id-col">industrialist</td><td class="title-col">Lights On, Shifts Running</td><td>Run an owned station with active production and an assigned miner or trader worker.</td><td><span class="pill">One-shot</span></td><td class="hook-col">Station production + worker state</td></tr>
+
+          <tr class="cat-row"><td colspan="5">Exploration, Encounters &amp; Diplomacy (4)</td></tr>
+          <tr><td class="id-col">good_samaritan</td><td class="title-col">Good Samaritan</td><td>Answer an open-world distress hail and complete the rescue.</td><td><span class="pill">One-shot</span></td><td class="hook-col">OnJobHandedIn (distress_call)</td></tr>
+          <tr><td class="id-col">deep_space_pioneer</td><td class="title-col">Into the Core</td><td>Reach the Core civilization band (3,000+ km from origin).</td><td><span class="pill">One-shot</span></td><td class="hook-col">OnSectorEntered (nova_events:1707, r &gt;= 3000 km)</td></tr>
+          <tr><td class="id-col">diplomatic_immunity</td><td class="title-col">Truce Bought</td><td>Negotiate and pay for a Ceasefire with a hostile civilization.</td><td><span class="pill">One-shot</span></td><td class="hook-col">OnRelationChanged (Enemy -&gt; Neutral, :1681)</td></tr>
+          <tr><td class="id-col">mayday</td><td class="title-col">Mayday!</td><td>Call SOS while stranded and get towed back to a station.</td><td><span class="pill">One-shot</span></td><td class="hook-col">SOS rescue handler (rescue.rs:1-12)</td></tr>
+
+          <tr class="cat-row"><td colspan="5">Role Mastery (2)</td></tr>
+          <tr><td class="id-col">charter_complete</td><td class="title-col">Charter Complete</td><td>Complete any Start Role's full charter (3 role jobs + first station).</td><td><span class="pill">One-shot</span></td><td class="hook-col">OnGoalStepHandedIn (nova_events:1521)</td></tr>
+          <tr><td class="id-col">all_roles_charter</td><td class="title-col">Six of Six</td><td>Complete charters across all 6 Start Roles.</td><td><span class="pill counter">6 roles</span></td><td class="hook-col">Persistent per-role charter set</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="architecture" aria-labelledby="architecture-title">
+    <h2 id="architecture-title">Persistence &amp; Steam Integration <span class="status-tag">Proposed</span></h2>
+    <div class="cols">
+      <div class="note">
+        <h3>Local-first RON profile store</h3>
+        <p>Mirrors <code>TrainingProgressPlugin</code> (<code>crates/nova_menu/src/training_store.rs:149-190</code>) using <code>nova_assets::storage::PlatformStorage</code>. Writes atomically to <code>achievements.ron</code> under <code>$NOVA_CONFIG_ROOT</code> / config dir on native and <code>nova_protocol.achievements</code> in <code>localStorage</code> on WASM. Stays <code>Inert</code> under probe/test harnesses and supports temp-root injection via <code>AppBuilder</code>.</p>
+      </div>
+      <div class="note">
+        <h3>Feature-gated Steam backend</h3>
+        <p>A thin <code>steam</code> Cargo feature enables a <code>SteamAchievementBackend</code> (native only, excluded on <code>wasm32</code>). Non-Steam builds compile and run with zero Steam SDK or client dependencies using the <code>LocalOnly</code> backend. Duplicate triggers are no-ops because unlock state is checked in the local <code>BTreeSet&lt;AchievementId&gt;</code> before firing toasts or Steam API calls.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="decisions" aria-labelledby="decisions-title">
+    <h2 id="decisions-title">Open Decisions <span class="status-tag">Pending Owner Approval</span></h2>
+    <div class="contract prose">
+      <h3>1. Offline Steam play &amp; local reconciliation (TASK.md)</h3>
+      <p><strong>Proposed:</strong> Always write unlocks locally first. When Steam is unavailable or offline, mark the unlock as pending sync (or simply reconcile the full local <code>BTreeSet</code> on next Steam startup). On Steam init, perform a one-way or bidirectional <strong>set union</strong>: push local unlocks to Steam and pull Steam unlocks into <code>achievements.ron</code> without re-firing HUD toasts for already-earned Steam items.</p>
+    </div>
+    <div class="contract prose">
+      <h3>2. In-flight toast when Steam overlay is active</h3>
+      <p><strong>Proposed:</strong> Still emit the subtle 1-line <code>HudNotice</code> in-game on all builds (consistent with non-Steam/WASM/Steam Deck offline play), or suppress it only when Steam overlay is confirmed active. Needs owner preference.</p>
+    </div>
+    <div class="contract prose">
+      <h3>3. Modded worlds &amp; sandbox/debug runs</h3>
+      <p><strong>Proposed:</strong> Disable achievement unlocks when <code>harness_env_active()</code> is true or inside the Sandbox editor. Decide whether modded Open World sessions should allow achievements (except <code>custom_scenario</code>, which explicitly encourages Scenarios tab play).</p>
+    </div>
+  </section>
+
+  <section id="evidence" aria-labelledby="evidence-title">
+    <h2 id="evidence-title">Evidence</h2>
+    <table class="evidence">
+      <caption>What backs each claim in this design doc, and what has not been run yet.</caption>
+      <thead>
+        <tr>
+          <th scope="col">Claim</th>
+          <th scope="col">Status</th>
+          <th scope="col">Source / Artifact</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <th scope="row">Gameplay event hooks</th>
+          <td><span class="status-tag source">Source audit</span></td>
+          <td><code>crates/nova_events/src/lib.rs</code>, <code>start_roles.rs</code>, <code>research.rs</code>, <code>jobs.rs</code>, <code>encounters.rs</code>, <code>civilizations.rs</code>, <code>rescue.rs</code>.</td>
+        </tr>
+        <tr>
+          <th scope="row">Local cross-save storage</th>
+          <td><span class="status-tag source">Source audit</span></td>
+          <td><code>crates/nova_assets/src/storage.rs:42-222</code> and <code>crates/nova_menu/src/training_store.rs:92-190</code>.</td>
+        </tr>
+        <tr>
+          <th scope="row">Menu &amp; HUD UI geometry</th>
+          <td><span class="status-tag source">Source audit</span></td>
+          <td><code>crates/nova_menu/src/menu_ui.rs</code>, <code>training.rs</code>, and <code>crates/nova_hud/src/hud_notice.rs:97-248</code>.</td>
+        </tr>
+        <tr>
+          <th scope="row">Achievements UI &amp; Steam sync</th>
+          <td><span class="status-tag mock">Mock / Not run</span></td>
+          <td>HTML mocks on this page only. No game code has been written or captured yet.</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section id="limits" aria-labelledby="limits-title">
+    <h2 id="limits-title">Limitations</h2>
+    <ul class="prose">
+      <li>No runtime game screenshots of an Achievements screen exist yet; the Phosphor surfaces above are HTML/CSS proposals calibrated to Nova's Phosphor skin tokens and Iosevka Term font.</li>
+      <li><code>railgunner</code> (<code>15 km/s</code>) requires verifying whether <code>OnDestroyedEvent</code> carries the killing weapon/section kind or needs a small payload addition.</li>
+      <li>Steamworks crate selection (e.g. <code>steamworks</code> Rust crate + redistributable library packaging in Nix/CI) is not yet prototyped in Cargo.</li>
+    </ul>
+  </section>
+
+  <section id="verification" aria-labelledby="verification-title">
+    <h2 id="verification-title">Verification</h2>
+    <ul class="prose">
+      <li><strong>Document check:</strong> Bundled offline with <code>.agents/skills/nova-html/bundle.py --game-font</code> and inspected in headless Chromium at wide (1280 px) and narrow (320 px) viewports, with zero horizontal overflow and readable static fallback when JS is disabled.</li>
+      <li><strong>Future implementation check (from TASK.md):</strong> Verify Steam-enabled unlock + idempotency (no double award), non-Steam local unlock + persistence across restart, and non-Steam compilation/run with zero Steam dependencies.</li>
+    </ul>
+  </section>
+</main>
+<script>
+'use strict';
+
+const ACHIEVEMENTS = [
+  // Flight, Training & Scenarios (4)
+  {
+    id: 'first_dock',
+    title: 'Cleared for Departure',
+    category: 'Flight',
+    desc: 'Complete your first manual docking with a station or ship.',
+    hook: 'OnDocked (crates/nova_events/src/lib.rs:526)',
+    kind: 'One-shot',
+    state: 'unlocked',
+    progress: [1, 1],
+    icon: 'dock',
+    unlockedAt: 'Local profile · 2026-12-23'
+  },
+  {
+    id: 'stable_orbit',
+    title: 'Gravity Well',
+    category: 'Flight',
+    desc: 'Establish a stable orbit around a celestial body and complete a full lap.',
+    hook: 'OnOrbitLap (crates/nova_events/src/lib.rs:439-463)',
+    kind: 'One-shot',
+    state: 'unlocked',
+    progress: [1, 1],
+    icon: 'orbit',
+    unlockedAt: 'Local profile · 2026-12-23'
+  },
+  {
+    id: 'academy_graduate',
+    title: 'Academy Graduate',
+    category: 'Flight',
+    desc: 'Complete the Tutorial (base/tutorial).',
+    hook: 'Tutorial completion (crates/nova_training/src/progress.rs:38-42)',
+    kind: 'One-shot',
+    state: 'unlocked',
+    progress: [1, 1],
+    icon: 'star',
+    unlockedAt: 'Local profile · 2026-12-23'
+  },
+  {
+    id: 'custom_scenario',
+    title: 'Off the Beaten Path',
+    category: 'Flight',
+    desc: 'Play a scenario launched from the Scenarios tab (e.g. Season One Ch. 1, a drill, or a modded scenario).',
+    hook: 'Scenarios tab launch / OnEnter(Playing) with non-open-world scenario',
+    kind: 'One-shot',
+    state: 'locked',
+    progress: [0, 1],
+    icon: 'map'
+  },
+
+  // Mining, Salvage & Trade (7)
+  {
+    id: 'rock_breaker',
+    title: 'Rock Breaker',
+    category: 'Mining & Trade',
+    desc: 'Carve ore from an asteroid and scoop a canister into your hold.',
+    hook: 'OnMined + OnPickedUp (crates/nova_events/src/lib.rs:1081, 1140)',
+    kind: 'One-shot',
+    state: 'unlocked',
+    progress: [1, 1],
+    icon: 'mine',
+    unlockedAt: 'Local profile · 2026-12-23'
+  },
+  {
+    id: 'down_to_the_bolts',
+    title: 'Down to the Bolts',
+    category: 'Mining & Trade',
+    desc: 'Strip a derelict or neutralized wreck completely down to its last section.',
+    hook: 'OnStripped (crates/nova_events/src/lib.rs:1823) on final section',
+    kind: 'One-shot',
+    state: 'unlocked',
+    progress: [1, 1],
+    icon: 'wrench',
+    unlockedAt: 'Local profile · 2026-12-23'
+  },
+  {
+    id: 'freeport_regular',
+    title: 'Freeport Regular',
+    category: 'Mining & Trade',
+    desc: 'Sell Unmarked Cores contraband at a station that accepts it.',
+    hook: 'OnTraded (crates/nova_events/src/lib.rs:1181) with base/UnmarkedCores',
+    kind: 'One-shot',
+    state: 'locked',
+    progress: [0, 1],
+    icon: 'cargo'
+  },
+  {
+    id: 'credits_10k',
+    title: 'Working Capital',
+    category: 'Mining & Trade',
+    desc: 'Hold 10,000 credits.',
+    hook: 'OnCreditsChanged (crates/nova_events/src/lib.rs:1238)',
+    kind: 'Counter (10,000 cr)',
+    state: 'unlocked',
+    progress: [10000, 10000],
+    icon: 'credits',
+    unlockedAt: 'Local profile · 2026-12-23'
+  },
+  {
+    id: 'credits_100k',
+    title: 'Fat Ledger',
+    category: 'Mining & Trade',
+    desc: 'Hold 100,000 credits.',
+    hook: 'OnCreditsChanged (crates/nova_events/src/lib.rs:1238)',
+    kind: 'Counter (100,000 cr)',
+    state: 'progress',
+    progress: [64200, 100000],
+    icon: 'credits'
+  },
+  {
+    id: 'first_contract',
+    title: 'Paid in Full',
+    category: 'Mining & Trade',
+    desc: 'Accept and hand in your first station job board contract.',
+    hook: 'OnJobHandedIn (crates/nova_events/src/lib.rs:1469-1500)',
+    kind: 'One-shot',
+    state: 'unlocked',
+    progress: [1, 1],
+    icon: 'job',
+    unlockedAt: 'Local profile · 2026-12-23'
+  },
+  {
+    id: 'contractor_5',
+    title: 'Reliable Hand',
+    category: 'Mining & Trade',
+    desc: 'Hand in 5 job board contracts across your career.',
+    hook: 'Career counter on OnJobHandedIn >= 5',
+    kind: 'Counter (5)',
+    state: 'unlocked',
+    progress: [5, 5],
+    icon: 'job',
+    unlockedAt: 'Local profile · 2026-12-23'
+  },
+  {
+    id: 'contractor_10',
+    title: 'Veteran Contractor',
+    category: 'Mining & Trade',
+    desc: 'Hand in 10 job board contracts across your career.',
+    hook: 'Career counter on OnJobHandedIn >= 10',
+    kind: 'Counter (10)',
+    state: 'progress',
+    progress: [7, 10],
+    icon: 'job'
+  },
+
+  // Combat & Piracy (5)
+  {
+    id: 'first_blood',
+    title: 'First Blood',
+    category: 'Combat',
+    desc: 'Destroy or neutralize your first hostile ship.',
+    hook: 'OnDestroyedEvent / OnNeutralizedEvent (crates/nova_events/src/lib.rs:308, 338)',
+    kind: 'One-shot',
+    state: 'unlocked',
+    progress: [1, 1],
+    icon: 'crosshair',
+    unlockedAt: 'Local profile · 2026-12-23'
+  },
+  {
+    id: 'dead_stick_dock',
+    title: 'Dead Stick Dock',
+    category: 'Combat',
+    desc: 'Neutralize a hostile ship and dock to its disabled hull.',
+    hook: 'OnNeutralizedEvent + OnDocked onto neutralized hull',
+    kind: 'One-shot',
+    state: 'unlocked',
+    progress: [1, 1],
+    icon: 'dock',
+    unlockedAt: 'Local profile · 2026-12-23'
+  },
+  {
+    id: 'stand_and_deliver',
+    title: 'Stand and Deliver',
+    category: 'Combat',
+    desc: 'Force a ship to surrender / jettison its cargo and scoop the loot.',
+    hook: 'OnNeutralizedEvent + OnPickedUp (or outlaw_raid milestone)',
+    kind: 'One-shot',
+    state: 'locked',
+    progress: [0, 1],
+    icon: 'cargo'
+  },
+  {
+    id: 'railgunner',
+    title: '15 km/s',
+    category: 'Combat',
+    desc: 'Destroy a hostile ship with a Railgun.',
+    hook: 'OnDestroyedEvent + killer weapon check (needs weapon tag if absent)',
+    kind: 'One-shot',
+    state: 'locked',
+    progress: [0, 1],
+    icon: 'crosshair'
+  },
+  {
+    id: 'ace_of_the_belt',
+    title: 'Ace of the Belt',
+    category: 'Combat',
+    desc: 'Destroy or neutralize 25 hostile ships across your career.',
+    hook: 'Career counter on OnDestroyedEvent / OnNeutralizedEvent >= 25',
+    kind: 'Counter (25)',
+    state: 'progress',
+    progress: [14, 25],
+    icon: 'crosshair'
+  },
+
+  // Engineering, Refit & Research (4)
+  {
+    id: 'field_mechanic',
+    title: 'Field Mechanic',
+    category: 'Engineering',
+    desc: 'Repair a damaged hull section in open space (undocked) or use a Repair Kit mid-flight.',
+    hook: 'OnRepaired (undocked) or OnItemUsed (crates/nova_events/src/lib.rs:1293, 1318)',
+    kind: 'One-shot',
+    state: 'unlocked',
+    progress: [1, 1],
+    icon: 'wrench',
+    unlockedAt: 'Local profile · 2026-12-23'
+  },
+  {
+    id: 'custom_rig',
+    title: 'Custom Rig',
+    category: 'Engineering',
+    desc: 'Refit your ship with a newly built or upgraded section.',
+    hook: 'OnAdded / OnRebuilt (crates/nova_events/src/lib.rs:1354, 1393)',
+    kind: 'One-shot',
+    state: 'unlocked',
+    progress: [1, 1],
+    icon: 'wrench',
+    unlockedAt: 'Local profile · 2026-12-23'
+  },
+  {
+    id: 'capital_class',
+    title: 'Capital Class',
+    category: 'Engineering',
+    desc: 'Research any Tier 3 capital technology (Railgun, Capital Thrust, Capital Hulls, or Heavy Railgun).',
+    hook: 'Research completion on T3 node (research.rs:441-617)',
+    kind: 'One-shot',
+    state: 'locked',
+    progress: [0, 1],
+    icon: 'tech'
+  },
+  {
+    id: 'bleeding_edge',
+    title: 'Bleeding Edge',
+    category: 'Engineering',
+    desc: 'Complete any repeating Tier 3+ (III+) endgame research node.',
+    hook: 'Research completion on III+ node (research.rs:499-571)',
+    kind: 'One-shot',
+    state: 'locked',
+    progress: [0, 1],
+    icon: 'tech'
+  },
+
+  // Stations, Fleet & Empire (4)
+  {
+    id: 'landlord_of_the_void',
+    title: 'Landlord of the Void',
+    category: 'Stations',
+    desc: 'Purchase your first space station.',
+    hook: 'OnStationBought (crates/nova_events/src/lib.rs:1792)',
+    kind: 'One-shot',
+    state: 'unlocked',
+    progress: [1, 1],
+    icon: 'station',
+    unlockedAt: 'Local profile · 2026-12-23'
+  },
+  {
+    id: 'flying_brick',
+    title: 'Flying Brick',
+    category: 'Stations',
+    desc: 'Switch control onto an owned station and pilot it yourself.',
+    hook: 'Control switch onto an owned station',
+    kind: 'One-shot',
+    state: 'locked',
+    progress: [0, 1],
+    icon: 'station'
+  },
+  {
+    id: 'wingman',
+    title: 'Wingman',
+    category: 'Stations',
+    desc: 'Hire your first escort ship or station worker.',
+    hook: 'OnEscortHired (crates/nova_events/src/lib.rs:1437)',
+    kind: 'One-shot',
+    state: 'locked',
+    progress: [0, 1],
+    icon: 'fleet'
+  },
+  {
+    id: 'industrialist',
+    title: 'Lights On, Shifts Running',
+    category: 'Stations',
+    desc: 'Run an owned station with active production and an assigned miner or trader worker.',
+    hook: 'Station production + worker automation state check',
+    kind: 'One-shot',
+    state: 'locked',
+    progress: [0, 1],
+    icon: 'station'
+  },
+
+  // Exploration, Encounters & Diplomacy (4)
+  {
+    id: 'good_samaritan',
+    title: 'Good Samaritan',
+    category: 'Exploration',
+    desc: 'Answer an open-world distress hail and complete the rescue.',
+    hook: 'OnJobHandedIn for distress_call (encounters.rs:13-51)',
+    kind: 'One-shot',
+    state: 'locked',
+    progress: [0, 1],
+    icon: 'signal'
+  },
+  {
+    id: 'deep_space_pioneer',
+    title: 'Into the Core',
+    category: 'Exploration',
+    desc: 'Reach the Core civilization band (3,000+ km from origin).',
+    hook: 'OnSectorEntered (crates/nova_events/src/lib.rs:1707) at radius >= 3,000 km',
+    kind: 'One-shot',
+    state: 'locked',
+    progress: [0, 1],
+    icon: 'map'
+  },
+  {
+    id: 'diplomatic_immunity',
+    title: 'Truce Bought',
+    category: 'Exploration',
+    desc: 'Negotiate and pay for a Ceasefire with a hostile civilization.',
+    hook: 'OnRelationChanged (crates/nova_events/src/lib.rs:1681) Enemy -> Neutral',
+    kind: 'One-shot',
+    state: 'locked',
+    progress: [0, 1],
+    icon: 'signal'
+  },
+  {
+    id: 'mayday',
+    title: 'Mayday!',
+    category: 'Exploration',
+    desc: 'Call SOS while stranded and get towed back to a station.',
+    hook: 'SOS rescue handler (rescue.rs:1-12)',
+    kind: 'One-shot',
+    state: 'locked',
+    progress: [0, 1],
+    icon: 'signal'
+  },
+
+  // Role Mastery (2)
+  {
+    id: 'charter_complete',
+    title: 'Charter Complete',
+    category: 'Mastery',
+    desc: 'Complete any Start Role charter (3 role jobs + first station).',
+    hook: 'OnGoalStepHandedIn (crates/nova_events/src/lib.rs:1521, start_roles.rs:60-190)',
+    kind: 'One-shot',
+    state: 'locked',
+    progress: [0, 1],
+    icon: 'star'
+  },
+  {
+    id: 'all_roles_charter',
+    title: 'Six of Six',
+    category: 'Mastery',
+    desc: 'Complete charters across all 6 Start Roles (Industrial, Transport, Scavenger, Bounty Hunter, Military, Pirate).',
+    hook: 'Persistent per-role charter set (6 roles)',
+    kind: 'Counter (6 roles)',
+    state: 'progress',
+    progress: [2, 6],
+    icon: 'star'
+  }
+];
+
+const ICONS = {
+  dock: '<rect x="6" y="13" width="8" height="10" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="22" y="13" width="8" height="10" fill="none" stroke="currentColor" stroke-width="1.8"/><line x1="14" y1="18" x2="22" y2="18" stroke="currentColor" stroke-width="2"/>',
+  orbit: '<circle cx="18" cy="18" r="4" fill="currentColor"/><ellipse cx="18" cy="18" rx="13" ry="6" transform="rotate(-24 18 18)" fill="none" stroke="currentColor" stroke-width="1.6"/>',
+  star: '<polygon points="18,5 21.5,13.5 30.5,14.2 23.5,20 25.8,29 18,24.2 10.2,29 12.5,20 5.5,14.2 14.5,13.5" fill="none" stroke="currentColor" stroke-width="1.7"/>',
+  map: '<polygon points="6,10 14,7 22,11 30,8 30,26 22,29 14,25 6,28" fill="none" stroke="currentColor" stroke-width="1.6"/><line x1="14" y1="7" x2="14" y2="25" stroke="currentColor" stroke-width="1.4"/><line x1="22" y1="11" x2="22" y2="29" stroke="currentColor" stroke-width="1.4"/>',
+  mine: '<polygon points="18,6 28,12 26,24 16,29 8,22 10,11" fill="none" stroke="currentColor" stroke-width="1.7"/><line x1="18" y1="6" x2="18" y2="18" stroke="currentColor" stroke-width="1.4"/>',
+  wrench: '<path d="M25 8a6 6 0 0 0-7.6 7.6L9 24l3 3 8.4-8.4A6 6 0 0 0 28 11l-3.5 3.5-3-3Z" fill="none" stroke="currentColor" stroke-width="1.6"/>',
+  cargo: '<rect x="8" y="9" width="20" height="18" fill="none" stroke="currentColor" stroke-width="1.7"/><line x1="8" y1="15" x2="28" y2="15" stroke="currentColor" stroke-width="1.4"/><line x1="18" y1="15" x2="18" y2="27" stroke="currentColor" stroke-width="1.4"/>',
+  credits: '<rect x="6" y="10" width="24" height="16" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="18" cy="18" r="4" fill="none" stroke="currentColor" stroke-width="1.6"/>',
+  job: '<rect x="9" y="6" width="18" height="24" fill="none" stroke="currentColor" stroke-width="1.6"/><line x1="13" y1="13" x2="23" y2="13" stroke="currentColor" stroke-width="1.5"/><line x1="13" y1="18" x2="23" y2="18" stroke="currentColor" stroke-width="1.5"/><line x1="13" y1="23" x2="19" y2="23" stroke="currentColor" stroke-width="1.5"/>',
+  crosshair: '<circle cx="18" cy="18" r="9" fill="none" stroke="currentColor" stroke-width="1.6"/><line x1="18" y1="5" x2="18" y2="12" stroke="currentColor" stroke-width="1.6"/><line x1="18" y1="24" x2="18" y2="31" stroke="currentColor" stroke-width="1.6"/><line x1="5" y1="18" x2="12" y2="18" stroke="currentColor" stroke-width="1.6"/><line x1="24" y1="18" x2="31" y2="18" stroke="currentColor" stroke-width="1.6"/>',
+  tech: '<polygon points="18,6 28,12 28,24 18,30 8,24 8,12" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="18" cy="18" r="3" fill="currentColor"/>',
+  station: '<rect x="13" y="6" width="10" height="24" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="5" y="14" width="26" height="8" fill="none" stroke="currentColor" stroke-width="1.6"/>',
+  fleet: '<polygon points="18,7 23,19 18,16 13,19" fill="none" stroke="currentColor" stroke-width="1.6"/><polygon points="9,19 13,28 9,26 5,28" fill="none" stroke="currentColor" stroke-width="1.4"/><polygon points="27,19 31,28 27,26 23,28" fill="none" stroke="currentColor" stroke-width="1.4"/>',
+  signal: '<circle cx="18" cy="24" r="2.5" fill="currentColor"/><path d="M12 19a8.5 8.5 0 0 1 12 0" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 14a14 14 0 0 1 20 0" fill="none" stroke="currentColor" stroke-width="1.6"/>'
+};
+
+function initMock() {
+  const listEl = document.getElementById('gm-list');
+  const countChipEl = document.getElementById('gm-count-chip');
+  const detailEl = document.getElementById('gm-detail');
+  const rigStatusEl = document.getElementById('rig-state');
+  const hudTitleEl = document.getElementById('hud-toast-title');
+  const hudTailEl = document.getElementById('hud-toast-tail');
+  if (!listEl || !detailEl) return;
+
+  const initialStates = ACHIEVEMENTS.map(a => ({ state: a.state, progress: [...a.progress] }));
+  let items = ACHIEVEMENTS.map((a, idx) => ({ ...a, progress: [...a.progress], idx }));
+  let selectedId = 'dead_stick_dock';
+
+  function fmt(n) { return n.toLocaleString('en-US'); }
+
+  function renderHeader() {
+    const unlocked = items.filter(i => i.state === 'unlocked').length;
+    const pct = Math.round((unlocked / items.length) * 100);
+    if (countChipEl) countChipEl.textContent = `${unlocked} / ${items.length} UNLOCKED · ${pct}%`;
+  }
+
+  function renderList() {
+    listEl.innerHTML = '';
+    for (const item of items) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `gm-row ${item.state}`;
+      btn.setAttribute('aria-selected', item.id === selectedId ? 'true' : 'false');
+
+      const mark = item.state === 'unlocked' ? '[+]' : item.state === 'progress' ? '[~]' : '[ ]';
+      const meta = item.state === 'unlocked'
+        ? 'UNLOCKED'
+        : item.state === 'progress'
+          ? `${fmt(item.progress[0])} / ${fmt(item.progress[1])}`
+          : 'LOCKED';
+
+      btn.innerHTML = `<span class="gm-mark" aria-hidden="true">${mark}</span><span class="gm-row-title">${item.title}</span><span class="gm-row-meta">${meta}</span>`;
+      btn.addEventListener('click', () => {
+        selectedId = item.id;
+        renderList();
+        renderDetail();
+      });
+      listEl.append(btn);
+    }
+  }
+
+  function renderDetail() {
+    const item = items.find(i => i.id === selectedId) || items[0];
+    if (!item) return;
+    const pct = Math.min(100, Math.round((item.progress[0] / item.progress[1]) * 100));
+    const stateBadgeClass = item.state === 'unlocked' ? 'live' : item.state === 'progress' ? 'warn' : '';
+    const stateText = item.state === 'unlocked' ? 'UNLOCKED' : item.state === 'progress' ? 'IN PROGRESS' : 'LOCKED';
+    const svg = ICONS[item.icon] || ICONS.star;
+    const showMeter = item.progress[1] > 1;
+
+    detailEl.innerHTML = `
+      <div class="gm-detail-top">
+        <div class="gm-badge ${item.state}" aria-hidden="true">
+          <svg viewBox="0 0 36 36" width="32" height="32">${svg}</svg>
+        </div>
+        <div class="gm-detail-head">
+          <h3 class="gm-detail-title ${item.state}">${item.title}</h3>
+          <div class="gm-detail-tags">
+            <span class="gm-chip ${stateBadgeClass}">${stateText}</span>
+          </div>
+        </div>
+      </div>
+      <p class="gm-detail-desc">${item.desc}</p>
+      ${showMeter ? `
+      <div class="gm-meter-block">
+        <div class="gm-meter-row">
+          <span>PROGRESS</span>
+          <strong>${fmt(item.progress[0])} / ${fmt(item.progress[1])} (${pct}%)</strong>
+        </div>
+        <span class="gm-meter ${item.state === 'progress' ? 'work' : ''}"><i style="width:${pct}%"></i></span>
+      </div>` : ''}
+    `;
+  }
+
+  const themeButtons = document.querySelectorAll('[data-theme]');
+  const menuSurface = document.getElementById('menu-mock-surface');
+  const hudSurface = document.getElementById('hud-mock-surface');
+  const menuThemeTag = document.getElementById('menu-theme-tag');
+  const hudThemeTag = document.getElementById('hud-theme-tag');
+
+  function applyTheme(theme) {
+    const isHardware = theme === 'hardware';
+    if (menuSurface) menuSurface.classList.toggle('theme-hardware', isHardware);
+    if (hudSurface) hudSurface.classList.toggle('theme-hardware', isHardware);
+    const label = isHardware ? 'base/hardware' : 'base/phosphor';
+    if (menuThemeTag) menuThemeTag.textContent = label;
+    if (hudThemeTag) hudThemeTag.textContent = label;
+    for (const b of themeButtons) {
+      b.setAttribute('aria-pressed', b.dataset.theme === theme ? 'true' : 'false');
+    }
+  }
+
+  for (const btn of themeButtons) {
+    btn.addEventListener('click', () => {
+      applyTheme(btn.dataset.theme);
+      if (rigStatusEl) rigStatusEl.textContent = `Switched game mocks to ${btn.textContent}.`;
+    });
+  }
+
+  const simUnlockBtn = document.getElementById('rig-sim-unlock');
+  if (simUnlockBtn) {
+    simUnlockBtn.addEventListener('click', () => {
+      const nextLocked = items.find(i => i.state !== 'unlocked');
+      if (!nextLocked) {
+        if (rigStatusEl) rigStatusEl.textContent = 'All 31 fixture achievements are already unlocked.';
+        return;
+      }
+      nextLocked.state = 'unlocked';
+      nextLocked.progress = [nextLocked.progress[1], nextLocked.progress[1]];
+      selectedId = nextLocked.id;
+      renderHeader();
+      renderList();
+      renderDetail();
+      if (hudTitleEl) hudTitleEl.textContent = `ACHIEVEMENT UNLOCKED · ${nextLocked.title.toUpperCase()}`;
+      if (hudTailEl) hudTailEl.textContent = nextLocked.desc;
+      if (rigStatusEl) {
+        rigStatusEl.textContent = `Simulated unlock: "${nextLocked.title}" (${nextLocked.id}). HUD toast mock updated below.`;
+      }
+    });
+  }
+
+  const resetBtn = document.getElementById('rig-reset');
+  if (resetBtn) {
+    resetBtn.addEventListener('click', () => {
+      items = ACHIEVEMENTS.map((a, idx) => ({
+        ...a,
+        state: initialStates[idx].state,
+        progress: [...initialStates[idx].progress],
+        idx
+      }));
+      selectedId = 'dead_stick_dock';
+      renderHeader();
+      renderList();
+      renderDetail();
+      if (hudTitleEl) hudTitleEl.textContent = 'ACHIEVEMENT UNLOCKED · DEAD STICK DOCK';
+      if (hudTailEl) hudTailEl.textContent = 'Neutralize a hostile ship and dock to its disabled hull.';
+      if (rigStatusEl) rigStatusEl.textContent = 'Fixture reset to default sample profile (13 / 31 unlocked).';
+    });
+  }
+
+  renderHeader();
+  renderList();
+  renderDetail();
+  if (location.hash === '#hardware') applyTheme('hardware');
+}
+
+initMock();
+</script>
+</body>
+</html>
