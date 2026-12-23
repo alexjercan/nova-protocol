@@ -7,6 +7,7 @@ use bevy::{
     prelude::*,
     ui_widgets::{observe, Activate, Button},
 };
+use nova_achievements::prelude::PlayedFromScenarioMenu;
 use nova_gameplay::prelude::*;
 use nova_scenario::prelude::*;
 use nova_ui::{
@@ -642,10 +643,12 @@ pub(crate) fn on_scenario_play(
     mut pick: ResMut<NewGameScenario>,
     mut mode: ResMut<GameMode>,
     mut state: ResMut<NextState<GameStates>>,
+    mut played: MessageWriter<PlayedFromScenarioMenu>,
 ) {
     let Ok(play) = plays.get(activate.entity) else {
         return;
     };
+    played.write(PlayedFromScenarioMenu);
     pick.0 = Some(play.id.clone());
     *mode = GameMode::NewGame;
     state.set(GameStates::Playing);

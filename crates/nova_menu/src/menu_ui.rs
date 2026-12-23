@@ -32,16 +32,8 @@ use nova_world_base::prelude::{list_worlds, WorldListing, WorldSaveSession};
 use crate::widgets::button_variant;
 #[cfg(target_arch = "wasm32")]
 use crate::world_setup::new_game_button;
-#[cfg(not(target_arch = "wasm32"))]
 use crate::{
-    leave::{begin_leave, LeaveTarget},
-    load_screen::{
-        now_unix, on_load_back, on_load_screen, spawn_primary_actions, ContinueSlot,
-        LoadMenuButton, LoadPanel, LoadWorldDetails, LoadWorldList, WorldChecks,
-    },
-    world_setup::WorldsRoot,
-};
-use crate::{
+    achievements::{on_achievements, spawn_achievements_panel},
     mods::{
         on_mods, on_mods_back, on_mods_tab, ModDetailsPanel, ModsActiveTab, ModsList, ModsPanel,
         ModsTab, ModsTabKind, SelectedModId,
@@ -56,6 +48,15 @@ use crate::{
     },
     training::{on_training, spawn_menu_aside, spawn_training_panel},
     widgets::{back_button, button, MenuScreen},
+};
+#[cfg(not(target_arch = "wasm32"))]
+use crate::{
+    leave::{begin_leave, LeaveTarget},
+    load_screen::{
+        now_unix, on_load_back, on_load_screen, spawn_primary_actions, ContinueSlot,
+        LoadMenuButton, LoadPanel, LoadWorldDetails, LoadWorldList, WorldChecks,
+    },
+    world_setup::WorldsRoot,
 };
 
 /// The menu panel: title on top, buttons below, anchored bottom-right per the
@@ -393,6 +394,7 @@ pub(crate) fn setup_menu_ui(
     // because the corner is never reconciled and a note must not change while
     // the player is reading it.
     spawn_training_panel(&mut commands);
+    spawn_achievements_panel(&mut commands);
     let notes = catalog_field_notes(&catalog);
     let note = rotation.pick(&notes, time.elapsed().subsec_nanos() as usize);
     spawn_menu_aside(&mut commands, note);
@@ -616,6 +618,11 @@ fn spawn_menu_buttons(
                 Name::new("Sandbox Button"),
                 button("Sandbox"),
                 observe(on_sandbox),
+            ));
+            group.spawn((
+                Name::new("Achievements Button"),
+                button("Achievements"),
+                observe(on_achievements),
             ));
         });
     list.spawn(button_group("Menu Setup Group"))

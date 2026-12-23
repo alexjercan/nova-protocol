@@ -17,6 +17,9 @@ bevy = { version = "0.20.1", features = ["webp"] }
 # entity (EntropyPlugin is registered by nova_gameplay's plugin in production).
 bevy_rand = { version = "0.16.0", default-features = false, features = ["wyrand"] }
 rand = { version = "0.10.2" }
+# The achievement record and its plugin; the menu owns the Achievements
+# screen and the write direction of the record.
+nova_achievements = { path = "../nova_achievements" }
 nova_assets = { path = "../nova_assets" }
 nova_events = { path = "../nova_events" }
 nova_info = { path = "../nova_info" }
@@ -61,3 +64,5 @@ workspace = true
 
 [features]
 debug = ["bevy/track_location", "nova_gameplay/debug", "nova_hud/debug", "nova_interface/debug"]
+# Mirror achievements to Steam. Native only; see nova_achievements.
+steam = ["nova_achievements/steam"]

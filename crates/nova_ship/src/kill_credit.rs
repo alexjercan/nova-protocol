@@ -41,6 +41,10 @@ pub(crate) const KILL_CREDIT_WINDOW: f32 = 0.5;
 pub struct PlayerKillCredit {
     /// `Time<Virtual>::elapsed_secs` when the hit reached the hull.
     pub at_secs: f32,
+    /// The hit was a railgun slug. A thawed credit reads `false`: the freeze
+    /// keeps only the credit's age, and a kill inside the half-second window
+    /// across a freeze is not worth a save format field.
+    pub railgun: bool,
 }
 
 impl PlayerKillCredit {
@@ -82,6 +86,7 @@ pub fn thaw_kill_credit(ship: &mut EntityCommands, seconds_ago: f32) {
         let now = root.resource::<Time<Virtual>>().elapsed_secs();
         root.insert(PlayerKillCredit {
             at_secs: now - seconds_ago,
+            railgun: false,
         });
     });
 }
@@ -113,6 +118,7 @@ pub(crate) fn on_damage_stamp_player_credit(
     q_ship_root: Query<(), With<SpaceshipRootMarker>>,
     q_player: Query<(), With<PlayerSpaceshipMarker>>,
     q_credit: Query<&PlayerKillCredit>,
+    q_slug: Query<(), With<RailgunSlugProjectileMarker>>,
     mut commands: Commands,
 ) {
     if damage.entity != damage.original_event_target() {
@@ -137,15 +143,16 @@ pub(crate) fn on_damage_stamp_player_credit(
         return;
     }
     let at_secs = time.elapsed_secs();
+    let railgun = q_slug.contains(source);
     if q_credit
         .get(ship)
-        .is_ok_and(|credit| credit.at_secs == at_secs)
+        .is_ok_and(|credit| credit.at_secs == at_secs && credit.railgun == railgun)
     {
         return;
     }
     commands
         .entity(ship)
-        .try_insert(PlayerKillCredit { at_secs });
+        .try_insert(PlayerKillCredit { at_secs, railgun });
 }
 
 /// Confirm the player's kill when a credited hull is defeated: destroyed or
@@ -197,12 +204,15 @@ fn confirm_player_kill(
     let Ok((mut credit, at)) = q_credit.get_mut(ship) else {
         return;
     };
+    let railgun = credit.railgun;
     let fresh = credit.take(now);
     commands.entity(ship).try_remove::<PlayerKillCredit>();
     if fresh {
         debug!("confirm_player_kill: player kill on {ship:?}");
         commands.trigger(PlayerKillConfirmed {
+            ship,
             at: at.translation(),
+            railgun,
         });
     }
 }
@@ -227,9 +237,10 @@ mod tests {
     use super::*;
     use crate::prelude::*;
 
-    /// How many kills the rig confirmed.
+    /// How many kills the rig confirmed, and how many of them a railgun slug
+    /// finished.
     #[derive(Resource, Default)]
-    struct Confirmed(usize);
+    struct Confirmed(usize, usize);
 
     fn kill_app() -> App {
         let mut app = App::new();
@@ -239,8 +250,9 @@ mod tests {
         app.add_plugins(PlayerKillCreditPlugin);
         app.init_resource::<Confirmed>();
         app.add_observer(
-            |_: On<PlayerKillConfirmed>, mut confirmed: ResMut<Confirmed>| {
+            |kill: On<PlayerKillConfirmed>, mut confirmed: ResMut<Confirmed>| {
                 confirmed.0 += 1;
+                confirmed.1 += usize::from(kill.railgun);
             },
         );
         app
@@ -398,6 +410,11 @@ mod tests {
             .entity_mut(late)
             .insert((IntegrityDestroyMarker, DefeatedMarker));
         assert_eq!(confirmed(&app), 5, "a kill outside the window is nobody's");
+        assert_eq!(
+            app.world().resource::<Confirmed>().1,
+            1,
+            "only the slug kill reads as a railgun kill"
+        );
         assert!(
             app.world().get::<PlayerKillCredit>(late).is_none(),
             "a stale credit is spent, not kept"

@@ -92,16 +92,20 @@ pub enum JuiceEventKind {
 #[reflect(Component)]
 pub struct QuietDestroyMarker;
 
-/// The player's ship got the kill: a hull its torpedo blast damaged was
-/// defeated (destroyed or neutralized) inside the kill-credit window.
+/// The player's ship got the kill: a hull its fire damaged was defeated
+/// (destroyed or neutralized) inside the kill-credit window.
 ///
-/// Fired once per defeated hull by `nova_ship`'s torpedo kill credit. Declared
-/// here, below every consumer, so the juice and the audio layers can both
-/// answer it.
+/// Fired once per defeated hull by `nova_ship`'s kill credit. Declared here,
+/// below every consumer, so the juice, the audio and the achievement layers
+/// can all answer it.
 #[derive(Event, Clone, Copy, Debug)]
 pub struct PlayerKillConfirmed {
+    /// The defeated hull's root.
+    pub ship: Entity,
     /// Where the defeated hull was, in world space.
     pub at: Vec3,
+    /// The player's last hit on the hull was a railgun slug.
+    pub railgun: bool,
 }
 
 /// Tunables for the trauma-driven camera shake. Fed into a [`CameraShake`] on the

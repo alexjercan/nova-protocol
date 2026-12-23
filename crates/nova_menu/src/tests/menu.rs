@@ -582,7 +582,8 @@ fn the_main_menu_buttons_stand_apart_and_fit_a_720p_window() {
     assert_stacked(&mut app, "Scenarios Button", "Sandbox Button", GAP);
     assert_stacked(&mut app, "Mods Button", "Settings Button", GAP);
     assert_stacked(&mut app, "Load Button", "Lessons Button", GAP_L);
-    assert_stacked(&mut app, "Sandbox Button", "Mods Button", GAP_L);
+    assert_stacked(&mut app, "Sandbox Button", "Achievements Button", GAP);
+    assert_stacked(&mut app, "Achievements Button", "Mods Button", GAP_L);
     assert_stacked(&mut app, "Settings Button", "Exit Button", GAP_L);
 
     let card = laid_out(&mut app, "Menu Panel");

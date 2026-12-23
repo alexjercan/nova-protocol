@@ -3600,6 +3600,7 @@ mod tests {
             },
             PlayerKillCredit {
                 at_secs: now as f32 - 0.25,
+                railgun: false,
             },
             RetaliationTarget(Some(shooter)),
         ));

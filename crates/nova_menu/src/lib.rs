@@ -62,6 +62,7 @@ pub mod prelude {
     };
 }
 
+mod achievements;
 mod ambience;
 mod back_out;
 #[cfg(not(target_arch = "wasm32"))]
@@ -90,6 +91,10 @@ mod world_stopped;
 #[cfg(test)]
 mod tests;
 
+use achievements::{
+    achievements_details_dirty, achievements_list_dirty, refresh_achievements_details,
+    refresh_achievements_list, sync_achievement_rows, SelectedAchievement,
+};
 use ambience::{
     advance_menu_backdrop, hide_hud_chrome, load_menu_ambience, restore_hud_chrome,
     stage_menu_camera, unload_menu_ambience,
@@ -105,6 +110,9 @@ use menu_ui::{setup_menu_ui, start_new_game_scenario};
 use mods::{
     mod_details_dirty, mods_list_dirty, refresh_mod_details, refresh_mods_list,
     sync_mod_checkboxes, ModsActiveTab, SelectedModId,
+};
+use nova_achievements::prelude::{
+    allow_achievement_saves, AchievementStoreRoot, AchievementsPlugin,
 };
 use nova_training::prelude::{FieldNoteRotation, TrainingCatalog};
 #[cfg(not(target_arch = "wasm32"))]
@@ -261,6 +269,24 @@ impl Plugin for NovaMenuPlugin {
         // where a player asks for a setting to be KEPT. An app without one
         // reads the file and leaves it alone.
         settings_store::allow_settings_saves(app);
+        // The achievement record lives beside the settings and the training
+        // record, so the settings root override redirects it too. Read after
+        // the settings store is in, and inserted before the plugin's own
+        // `init_resource`, so a test root wins.
+        if !app.world().contains_resource::<AchievementStoreRoot>() {
+            let root = app
+                .world()
+                .get_resource::<settings_store::SettingsStoreRoot>()
+                .and_then(|root| root.0.clone());
+            app.insert_resource(AchievementStoreRoot(root));
+        }
+        if !app.is_plugin_added::<AchievementsPlugin>() {
+            app.add_plugins(AchievementsPlugin::default());
+        }
+        // The shipped game is the app that keeps the record, the same bargain
+        // as the training record above.
+        allow_achievement_saves(app);
+        app.init_resource::<SelectedAchievement>();
         app.init_resource::<SettingsActiveTab>();
         app.init_resource::<SettingsControlsGroup>();
         app.init_resource::<PendingRebind>();
@@ -461,6 +487,18 @@ impl Plugin for NovaMenuPlugin {
                 refresh_training_details.run_if(training_details_dirty),
                 advance_lesson_loops,
                 sync_menu_aside,
+            )
+                .chain()
+                .run_if(in_state(GameStates::MainMenu)),
+        );
+        // The list writes the default selection; the details pane renders it
+        // in the same frame.
+        app.add_systems(
+            Update,
+            (
+                refresh_achievements_list.run_if(achievements_list_dirty),
+                sync_achievement_rows,
+                refresh_achievements_details.run_if(achievements_details_dirty),
             )
                 .chain()
                 .run_if(in_state(GameStates::MainMenu)),

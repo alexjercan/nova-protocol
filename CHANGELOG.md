@@ -15,8 +15,17 @@ does NOT get an entry. Another page that states a different rule is wrong.
 
 ## [Unreleased]
 
+### Gameplay & Flight
+
+- Achievements: 31 to earn in New Game, Load, Lessons and Scenarios play, not the Sandbox editor. Each unlocks once, posts an amber HUD notice and is kept in a local record across restarts.
+
+### Interface & HUD
+
+- Main menu Achievements screen: the unlocked count and share, every achievement with its state or count toward it, and a details pane.
+
 ### Web & Platform
 
+- Steam builds (`steam` feature) mirror achievements to Steam: startup merges both records with no notice, and an unlock reaches Steam once. Other builds need no Steam SDK or client.
 - Landing loops and wiki figures show the current game: faceted asteroids, nebula sky, ice planet, styled hulls, a skinned editor hull, and a hero duel whose torpedo hits the enemy.
 
 ## [0.19.0] - 2026-12-22

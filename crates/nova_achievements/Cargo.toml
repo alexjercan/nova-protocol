@@ -1,0 +1,33 @@
+[package]
+name = "nova_achievements"
+version = { workspace = true }
+edition = { workspace = true }
+license = { workspace = true }
+publish = false
+description = "Player achievements: the catalog, the cross-save record, the gameplay triggers and the optional Steam mirror"
+
+[dependencies]
+bevy = { version = "0.20.1" }
+# The store seam (`persist` + `storage`): `achievements.ron` beside the
+# settings on native, `nova_protocol.achievements` in localStorage on the web.
+nova_assets = { path = "../nova_assets" }
+nova_events = { path = "../nova_events" }
+nova_gameplay = { path = "../nova_gameplay" }
+nova_hud = { path = "../nova_hud" }
+nova_scenario = { path = "../nova_scenario" }
+nova_ship = { path = "../nova_ship" }
+# The owned-station ledgers and the open-world sector edge.
+nova_world_base = { path = "../nova_world_base" }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1" }
+
+# Steamworks is native only and opt-in. A build without `steam` links no Steam
+# SDK and needs no Steam client.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+steamworks = { version = "0.13.1", optional = true }
+
+[features]
+steam = ["dep:steamworks"]
+
+[lints]
+workspace = true

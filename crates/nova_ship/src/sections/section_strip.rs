@@ -35,7 +35,8 @@ use nova_gameplay::prelude::{
 /// The strip job, the strip order and the removal request.
 pub mod prelude {
     pub use super::{
-        next_strip_section, HullStripJob, HullStripStep, SectionStripCauseType, SectionStripRequest,
+        next_strip_section, HullStripJob, HullStripStep, HullStrippedWhole, SectionStripCauseType,
+        SectionStripRequest,
     };
 }
 
@@ -150,6 +151,19 @@ pub struct SectionStripRequest {
     pub entity: Entity,
     /// Whether this is a voluntary refit or salvage.
     pub cause: SectionStripCauseType,
+}
+
+/// A whole-hull strip took its last section, the berth: the stripping ship
+/// lets go of the dock and the hull leaves the world.
+///
+/// Triggered by the Inventory pane in the frame it queues the hull's despawn,
+/// so `hull` is still live while an observer runs.
+#[derive(Event, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct HullStrippedWhole {
+    /// The ship root that stripped the hull.
+    pub ship: Entity,
+    /// The stripped hull's root.
+    pub hull: Entity,
 }
 
 /// The live section a whole-hull strip takes next: the one farthest from

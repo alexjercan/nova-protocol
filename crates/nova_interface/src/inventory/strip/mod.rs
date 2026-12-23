@@ -1844,6 +1844,10 @@ pub(crate) fn advance_hull_strip(
         "strip: '{}' is stripped whole after {} sections",
         hull.0, job.taken
     );
+    commands.trigger(HullStrippedWhole {
+        ship: player,
+        hull: partner.entity,
+    });
     commands.trigger(DockingReleaseRequest { entity: player });
     commands.entity(partner.entity).despawn();
     commands.entity(player).remove::<HullStripJob>();

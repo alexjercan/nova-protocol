@@ -2413,6 +2413,11 @@ dev = ["debug"]
 # contaminates frame times, so never combine a trace build with an FPS
 # capture - two passes, one clean, one profiled.
 trace = ["nova_core/trace", "bevy/trace", "bevy/trace_chrome"]
+# The Steam store build: unlocks reach Steam as well as the local record.
+# Needs the Steam client running and the app id (launched by Steam, or a
+# `steam_appid.txt` in the working directory);
+# without them the game logs once and keeps the local record only.
+steam = ["nova_core/steam"]
 
 [workspace.lints.rust]
 # dead_code = "allow"
@@ -2430,6 +2435,7 @@ license = "MIT"
 
 [workspace]
 members = [
+  "crates/nova_achievements",
   "crates/nova_assets",
   # The offline content toolchain (builders + `content` CLI + lint walk).
   # Originally carved out of nova_assets so the game never linked it; since

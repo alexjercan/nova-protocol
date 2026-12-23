@@ -49,6 +49,7 @@ for responsibilities and the dependency graph.
 | `nova_modding` | Bundle/content/catalog asset loaders, the `RonAssetType` presentation file enum. |
 | `nova_mod_format` | Pure serde types for the mod formats (engine-free); re-exported by `nova_modding`. The static mod portal is built by `scripts/gen-portal.py`. |
 | `nova_editor` | The Mod Editor (`NovaEditorPlugin`), shown in `GameMode::Sandbox`. |
+| `nova_achievements` | Achievements: the catalog, the triggers that award them, the local record and the optional Steam mirror (`steam` feature). |
 | `nova_menu` | Main menu + the ESC pause overlay; hands off to `Playing`. New Game opens the world seed modal first. |
 | `nova_training` | The training handbook's data: the `Lesson` content type, catalog ordering, field notes, progress, and the pure lesson validation both `content lint` and the runtime merge run. A leaf under `nova_modding`, `nova_assets` and `nova_menu`. |
 | `nova_input` | The bindings registry: the one table of named actions and the sources each holds, the shared rebind capture, and the by-name dispatch. A leaf under every rig and every rebind surface. |
