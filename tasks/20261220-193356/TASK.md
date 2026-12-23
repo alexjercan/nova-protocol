@@ -1,6 +1,6 @@
 # Add Steam and local achievements
 
-- STATUS: OPEN
+- STATUS: CLOSED
 - PRIORITY: 0
 - TAGS: backlog
 
@@ -34,3 +34,12 @@
 - Not verified: a real Steam client and app (no client or app id here, so Done-when 1 is proven only against a fake platform); whether this SDK needs a stats request before the first read; the HUD notice in a rendered flight; most triggers in live play (only dock, contract, kill and railgun have ECS tests).
 - Achievement art: `cargo run -p nova_achievements --example achievement_art -- steam <out>` writes the Steam Bulk Import CSVs (definitions in the Steamworks export shape, english localization) and `<id>_ACHIEVED.png` / `<id>_UNACHIEVED.png` (256x256). `-- glyphs` writes the 14 white glyph masks in `assets/icons/achievements/` that the menu badge tints. Uploaded to Steamworks app 5925260 on 2026-12-23; all rows imported with names, descriptions and icons.
 - Remaining: upload those files to Steamworks; run the Steam build once under the Steam client. Shipping the Steam library and the upload are [task 20261223-111831](../20261223-111831/TASK.md). A kill credit restored from a save reads `railgun: false`.
+
+## Resolution
+
+Closed on 2026-12-23 at the owner's request. Local achievements, the menu
+screen and the Steam mirror shipped; the 31 achievements and icons are
+imported into Steamworks. Not proven here: a real Steam client unlock.
+Packaging `libsteam_api` and the Steam CI upload move to
+[task 20261223-111831](../20261223-111831/TASK.md), whose done-when includes
+an unlock on a Steam profile.
