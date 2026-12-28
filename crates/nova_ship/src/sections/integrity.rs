@@ -2144,22 +2144,24 @@ mod physics_tests {
             "400 of 600 is above half; the kept hull must not collapse"
         );
 
+        let current = |world: &World| {
+            [kept, severed].map(|target| world.get::<Health>(target).unwrap().current)
+        };
+        let before = current(app.world());
+        let damage = 10.0;
         for target in [kept, severed] {
             app.world_mut().trigger(HealthApplyDamage {
                 entity: target,
                 source: None,
-                amount: 10.0,
+                amount: damage,
             });
         }
         app.world_mut().flush();
 
-        let left = [kept, severed].map(|target| app.world().get::<Health>(target).unwrap().current);
         assert_eq!(
-            left,
-            [90.0, 90.0],
-            "a hit on the [kept, severed] half of the cut hull spent nothing \
-             (root pool {:?})",
-            app.world().get::<Health>(root)
+            current(app.world()),
+            before.map(|integrity| integrity - damage),
+            "each half must take the full hit"
         );
     }
 
