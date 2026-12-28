@@ -52,7 +52,7 @@ Cruise tracks pause 30–120 s between songs, and docked tracks pause 10–30 s.
 <details class="explain">
 <summary>Show explanation</summary>
 
-Mods can add tracks with `MusicTrack` and control scenario music with `PlayMusic` and `StopMusic` (see [Mod files](../../create/mod-files/#music-tracks) and [Actions](../../create/actions/#playmusic)). Full music credits are included in `credits/CREDITS.md`.
+Mods can add tracks with `music_track` and control scenario music with `PlayMusic` and `StopMusic` (see [Mod files](../../create/mod-files/#music-tracks) and [Actions](../../create/actions/#playmusic)). Full music credits are included in `credits/CREDITS.md`.
 
 </details>
 

@@ -21,9 +21,9 @@ The three files in the mod are:
 
 ```text
 assets/mods/example/
-|- example.bundle.ron    # lists the mod's content and resources
-|- example.nova          # sections, items, scenarios: the gameplay
-`- example.content.ron   # the art and sound the .nova sections need
+|- example.bundle.nova    # lists the mod's content and resources
+|- example.nova           # sections, items, scenarios: the gameplay
+`- example.content.nova   # the art and sound the .nova sections need
 ```
 
 Open `example.nova` and find `scenario example/arena`, which defines the shooting range used below.
@@ -170,7 +170,7 @@ After testing this scenario, browse the [Actions reference](../actions/) for obj
 <a id="8-load-and-play-it"></a>
 ## 8. Load and play the scenario
 
-The Example Mod is listed in `assets/mods.catalog.ron`. Run these steps from the repository root:
+The Example Mod is listed in `assets/mods.catalog.nova`. Run these steps from the repository root:
 
 1. Check the mod:
 

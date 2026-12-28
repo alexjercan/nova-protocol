@@ -9,7 +9,7 @@ This page lists the ids and assets shipped in the base game so your mod can refe
 - **UI theme ids** for `inherit:` in UI themes.
 - **Base asset paths** for `dep://base/<path>`.
 
-The base catalog is generated from Rust builders by `cargo run content gen` into `assets/base/**/*.nova` (items, sections, recipes, research, repairs, ships, stations, faction palettes, jobs, start roles, encounters, ship and station cargo, and global handlers) and `assets/base/**/*.content.ron` (presentations, styles, campaigns, lessons, UI themes, and music tracks). `content -- lint` validates your references against those generated files.
+The base catalog is generated from Rust builders by `cargo run content gen` into `assets/base/**/*.nova` (items, sections, recipes, research, repairs, ships, stations, faction palettes, jobs, start roles, encounters, ship and station cargo, and global handlers) and `assets/base/**/*.content.nova` (presentations, styles, campaigns, lessons, UI themes, and music tracks). `content -- lint` validates your references against those generated files.
 
 `base` is an implicit dependency of every mod. You can reference base ids and `dep://base/` assets without listing `base` in `meta.dependencies` (listing it explicitly is also allowed).
 
@@ -81,7 +81,7 @@ The appearance of cladding is controlled by a [skin style](../styles/), which do
 | `base/patrol` | Slate plates, cobalt stripe, belt, sensor blister, and red beacons built from `base/armoured`, `base/civilian`, and `base/station` fixtures. Used on the Patrol Picket. |
 | `base/station` | Pale habitat plating with navigation red, antennas, lit windows, radiators, beacons, hatches, and approach chevrons. Used on the ring station. |
 
-Ship and station blueprints do not name a style. Set a style in a spawn's `look = { style = "base/industrial" }`, in a start role, or in a faction profile role. Declaring a `Style` with a base id replaces that style everywhere, and a new id adds a new style. See [Ship skin styles](../styles/).
+Ship and station blueprints do not name a style. Set a style in a spawn's `look = { style = "base/industrial" }`, in a start role, or in a faction profile role. Declaring a `style` with a base id replaces that style everywhere, and a new id adds a new style. See [Ship skin styles](../styles/).
 
 Open-world ships use the style named by their faction profile role (`base/civilian`, `base/industrial`, `base/salvage`, `base/armoured`, and `base/station` in base profiles). Override a base style id to restyle those ships. Open World will not start if a faction profile names an undefined style.
 
@@ -94,7 +94,7 @@ A mod that adds custom modelled ships declares its own section prototypes and sh
 
 ## Scenario ids
 
-These ids can be targeted by `next_scenario(scenario_id = ...)`, a `Campaign` member list, and the Scenarios picker. Only scenarios with [`role = chapter`](../scenarios/#roles) appear in the Scenarios picker; menu backdrops and practice levels stay hidden from the picker but can still be launched by id.
+These ids can be targeted by `next_scenario(scenario_id = ...)`, a `campaign` member list, and the Scenarios picker. Only scenarios with [`role = chapter`](../scenarios/#roles) appear in the Scenarios picker; menu backdrops and practice levels stay hidden from the picker but can still be launched by id.
 
 | id | display name | in picker | description |
 |---|---|---|---|
@@ -170,7 +170,7 @@ The base bundle also ships 51 practice levels, each opened from the Practice but
 | `base/practice_production` | Putting a station to work | Buy a station and tell it what to make. |
 | `base/practice_peace` | Saying sorry | A station is angry with you. Pay for peace and fly in. |
 
-The base bundle ships four campaigns in `assets/base/campaigns/base.content.ron`:
+The base bundle ships four campaigns in `assets/base/campaigns/base.content.nova`:
 
 | id | header | chapters |
 |---|---|---|
@@ -181,9 +181,9 @@ The base bundle ships four campaigns in `assets/base/campaigns/base.content.ron`
 
 A campaign groups chapters in order under a header on the Scenarios screen while each chapter remains launchable on its own. A mod can add new campaigns or replace `season_one` by reusing its id. See [Campaigns](../campaigns/).
 
-`.nova` files hold gameplay declarations (listed in [Mod files](../mod-files/#content-files)). `*.content.ron` files hold `SectionPresentation`, `AsteroidPresentation`, `ShipPresentation`, `Style`, `Campaign`, `Lesson`, `UiTheme`, and `MusicTrack` items. Base songs are listed in [Mod files](../mod-files/#music-tracks), research fields in [Research for mods](../research/#the-research-declaration), and the base tree in the [Research wiki](../../wiki/research/#the-base-tree). Factions, impact audio, comms channels, and generated hull tables are engine-owned. Base ship ids are in [Ships](../ships/#base-ships), start role ids in [Start roles](../start-roles/#base-start-roles), style ids [above](#skin-styles), and theme ids [below](#ui-theme-ids).
+`*.nova` files hold gameplay declarations (listed in [Mod files](../mod-files/#content-files)). `*.content.nova` files hold `section_presentation`, `asteroid_presentation`, `ship_presentation`, `station_presentation`, `style`, `campaign`, `lesson`, `ui_theme`, and `music_track` declarations. Base songs are listed in [Mod files](../mod-files/#music-tracks), research fields in [Research for mods](../research/#the-research-declaration), and the base tree in the [Research wiki](../../wiki/research/#the-base-tree). Factions, impact audio, comms channels, and generated hull tables are engine-owned. Base ship ids are in [Ships](../ships/#base-ships), start role ids in [Start roles](../start-roles/#base-start-roles), style ids [above](#skin-styles), and theme ids [below](#ui-theme-ids).
 
-`new_game_scenario: Some("base/open_world")` and `training_scenario: Some("base/tutorial")` in `assets/base/base.bundle.ron` are base-owned. If another mod declares either field, the game logs a warning and ignores it.
+`new_game_scenario = "base/open_world"` and `training_scenario = "base/tutorial"` in `assets/base/base.bundle.nova` are base-owned. If another mod declares either field, the game logs a warning and ignores it.
 
 Asteroid selection is also base-owned. `rock_designs.default` sets the editor's stock asteroid. `rock_designs.natural` is an ordered list of entries, each with a `design` id, positive `weight`, non-negative `boost`, `influence`, and `belt_weight`. Open World picks from this list with weight `weight + boost * a * b`, where `DryMaterial` uses material density and `1 - volatiles`, `QuietVolatiles` uses volatiles and `1 - human activity`, and `VolatileMaterial` uses volatiles and material density. Editor range belts use `belt_weight`.
 
@@ -263,13 +263,13 @@ Skybox `.png.meta` sidecar files load alongside their image and are not listed i
 
 A mod overrides a base gameplay declaration by declaring the same `base/<name>` id and kind in `.nova`. The override replaces the entire declaration, so include every field you want to keep. A new id in your own namespace adds a new entry. See [Mod files](../mod-files/#overlay-behavior) (`compile_world` in `crates/nova_lang`, run by `crates/nova_assets/src/merge.rs`).
 
-A `*.content.ron` item (presentation, style, campaign, lesson, UI theme, or music track) with a base id replaces that entire item. Presentations resolve in dependency order (`crates/nova_assets/src/merge/overrides.rs`).
+A `*.content.nova` declaration (presentation, style, campaign, lesson, UI theme, or music track) with a base id replaces that entire declaration. Presentations resolve in dependency order (`crates/nova_assets/src/merge/overrides.rs`).
 
 ## See the source
 
 The Rust builders for base content live under `crates/nova_authoring/src/base_content/`:
 
-- `sections/` — section prototypes (`hull`, `controller`, `thruster`, `turret`, `torpedo_bay`, `railgun`, `docking_port`, `cargo_intake`, `mining_beam`), generated into `assets/base/sections/base.nova` and `assets/base/sections/base.content.ron`.
+- `sections/` — section prototypes (`hull`, `controller`, `thruster`, `turret`, `torpedo_bay`, `railgun`, `docking_port`, `cargo_intake`, `mining_beam`), generated into `assets/base/sections/base.nova` and `assets/base/sections/base.content.nova`.
 - `styles.rs` — skin styles.
 - `ships/` — ship blueprints.
 - `scenarios/` — training chapters and menu backdrops, generated into `assets/base/scenarios/*.nova`.
@@ -280,4 +280,4 @@ The Rust builders for base content live under `crates/nova_authoring/src/base_co
 - Recipes, research tree, Hull pane repair, and repair kit generate into `assets/base/{recipes,research,repairs}/base.nova`.
 - The two base UI themes are defined in `crates/nova_ui/src/theme/base.rs`.
 
-If this page and the generated files disagree, the generated files are authoritative (`content_ron_parity` checks them against the builders).
+If this page and the generated files disagree, the generated files are authoritative (`content_parity` checks them against the builders).

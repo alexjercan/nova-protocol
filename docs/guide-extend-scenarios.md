@@ -1,6 +1,6 @@
 # Extend the scenario engine
 
-The scenario engine is config-open but code-closed. Authoring a scenario in RON
+The scenario engine is config-open but code-closed. Authoring a scenario in `.nova`
 from the primitives that already exist is a data change and lives in its own
 guide (see [Create your first scenario](https://alexjercan.github.io/nova-protocol/create/author-a-scenario/)). Adding a NEW
 primitive - a new event, filter, action, or object kind - is a Rust change, and
@@ -119,7 +119,7 @@ closest shipped pair to read beside it is the docking lifecycle: `OnDocked` /
    health-zero marker.
 
 `EventConfig` is `Copy` and derives serde, so the new variant is authorable from
-RON with no extra work.
+`.nova` with no extra work.
 
 ## Recipe 2: add an event filter
 
@@ -391,24 +391,19 @@ integrity graph entirely.
    }
    ```
 
-The new kind is now spawnable from any handler, in RON, as a
-`SpawnScenarioObject` action:
+The new kind is now spawnable from any `.nova` handler, as a
+`spawn_scenario_object` action:
 
-```ron
-SpawnScenarioObject(ScenarioObjectConfig(
-    base: BaseScenarioObjectConfig(
-        id: "mine_1",
-        name: "Proximity Mine",
-        position: (0.0, 0.0, -2000.0),
-        rotation: (0.0, 0.0, 0.0, 1.0),
-    ),
-    kind: Mine(MineConfig(radius: 50.0, damage: 40.0)),
-))
+```nova
+spawn_scenario_object(
+  base = { id = "mine_1", name = "Proximity Mine", position = (0, 0, -2000), rotation = (0, 0, 0, 1) },
+  kind = mine(radius = 50, damage = 40),
+)
 ```
 
 ## Two surfaces author the vocabulary
 
-A RON file is one way to write a handler; the editor's EVENTS mode is the other,
+A `.nova` file is one way to write a handler; the editor's EVENTS mode is the other,
 and it draws every row it shows by REFLECTION off the same config structs. So a
 config that is not `Reflect` is a construct the editor cannot show, and a string
 field with no [`Names`](scenario-system.md#the-vocabulary-and-who-documents-it)
@@ -451,8 +446,8 @@ attribute; every file a builder may change is an `AssetRef<A>` the reflection
 can see; the table has its row (and, for a nesting action, its `step_chain`
 arm); the type is exported from its module prelude; the editor has its `stock`
 value (events excepted); the lint refuses a name that cannot resolve; and (for
-an event) something fires it. Then it is reachable from code-built scenarios, from a RON
-data file, and from the editor.
+an event) something fires it. Then it is reachable from code-built scenarios, from a `.nova`
+file, and from the editor.
 
 ## Find it in the code
 

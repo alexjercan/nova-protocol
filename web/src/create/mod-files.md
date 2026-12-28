@@ -22,9 +22,9 @@ A small mod can use this layout:
 
 ```text
 my-mod/
-|- my-mod.bundle.ron
+|- my-mod.bundle.nova
 |- my-mod.nova
-|- presentations.content.ron
+|- presentations.content.nova
 |- icon.png
 |- screenshots/
 |  `- mission.png
@@ -33,37 +33,30 @@ my-mod/
 ```
 
 Only the bundle manifest has a fixed purpose. You can choose the names of the content
-files and the folder layout. Each content file must end in `.nova` or `.content.ron`,
+files and the folder layout. Each content file must end in `.nova` or `.content.nova`,
 and the manifest must list it.
 
-The filename of the manifest must start with the mod id: `my-mod.bundle.ron`. Do not
-use only `bundle.ron` as the name.
+The filename of the manifest must start with the mod id: `my-mod.bundle.nova`. Do not
+use only `bundle.nova` as the name.
 
 ## The bundle manifest
 
 The bundle manifest lists the files that belong to the mod:
 
-```ron
-(
-    content: [
-        "my-mod.nova",
-        "presentations.content.ron",
-    ],
-    resources: [
-        "icon.png",
-        "screenshots/mission.png",
-        "textures/skybox.png",
-    ],
-    meta: (
-        name: "My Mod",
-        description: "A short campaign with custom ship parts.",
-        author: "Your Name",
-        version: "0.1.0",
-        dependencies: [],
-        icon: Some("icon.png"),
-        screenshots: ["screenshots/mission.png"],
-    ),
-)
+```nova
+bundle {
+  content = ["my-mod.nova", "presentations.content.nova"],
+  resources = ["icon.png", "screenshots/mission.png", "textures/skybox.png"],
+  meta = {
+    name = "My Mod",
+    description = "A short campaign with custom ship parts.",
+    author = "Your Name",
+    version = "0.1.0",
+    dependencies = [],
+    icon = "icon.png",
+    screenshots = ["screenshots/mission.png"],
+  },
+}
 ```
 
 | field | type | default | meaning |
@@ -75,11 +68,11 @@ The bundle manifest lists the files that belong to the mod:
 | `meta.author` | string | empty | Author or team name. |
 | `meta.version` | string | empty | The version of the release. It is required for portal publishing. Change it for each release. |
 | `meta.dependencies` | list of mod ids | `[]` | Other mods whose content and `dep://<id>/` resources this mod uses. Base is always available. |
-| `meta.icon` | `Option` path | `None` | Mod icon relative to this folder. Use `Some("icon.png")`. |
+| `meta.icon` | optional path | `none` | Mod icon relative to this folder, such as `"icon.png"`. |
 | `meta.screenshots` | list of paths | `[]` | Mod screenshots relative to this folder. |
-| `new_game_scenario` | `Option` scenario id | `None` | A setting for the base game only. In other mods, the game shows a warning and ignores it. |
-| `training_scenario` | `Option` scenario id | `None` | A setting for the base game only. It names the scenario that Basic Training starts. In other mods, the game shows a warning and ignores it. |
-| `rock_designs` | `Option` of `(default, natural)` | `None` | A setting for the base game only. It selects asteroids by design ID. `default` is the standard asteroid of the editor. `natural` is the ordered list of asteroid designs for the world generator and for the asteroid belts of the editor. See [Base content](../base-content/). |
+| `new_game_scenario` | optional scenario id | `none` | A setting for the base game only. In other mods, the game shows a warning and ignores it. |
+| `training_scenario` | optional scenario id | `none` | A setting for the base game only. It names the scenario that Basic Training starts. In other mods, the game shows a warning and ignores it. |
+| `rock_designs` | optional record with `default` and `natural` | `none` | A setting for the base game only. It selects asteroids by design ID. `default` is the standard asteroid of the editor. `natural` is the ordered list of asteroid designs for the world generator and for the asteroid belts of the editor. See [Base content](../base-content/). |
 
 `resources` must list each file separately. It cannot list a folder. If a listed image
 has a `.meta` file next to it, the game includes the `.meta` file automatically. Do not
@@ -87,15 +80,24 @@ list the `.meta` file.
 
 ## The installed catalog
 
-`assets/mods.catalog.ron` lists each mod that the build includes, in load order. The
+`assets/mods.catalog.nova` lists each mod that the build includes, in load order. The
 loader reads only this list and does not search folders. The web build uses the same
 file. Each entry names the bundle of a mod. The name, author and version of the mod are
 in the `meta` block of its bundle.
 
+```nova
+catalog {
+  mods = [
+    { id = "base", bundle = "base/base.bundle.nova", base = true },
+    { id = "example", bundle = "mods/example/example.bundle.nova" },
+  ],
+}
+```
+
 | field | type | default | meaning |
 |---|---|---|---|
 | `id` | string | required | The mod id. The game uses it to enable the mod, and other mods use it as `<id>` in `dep://<id>/` references. |
-| `bundle` | path | required | The path of the `*.bundle.ron` file of the mod, relative to the assets folder. |
+| `bundle` | path | required | The path of the `*.bundle.nova` file of the mod, relative to the assets folder. |
 | `base` | bool | `false` | Marks the base game. It is enabled by default, and the player cannot disable it in the Mods menu. |
 
 Each mod in the catalog has a row in the Mods menu, so the player can see and disable all
@@ -132,19 +134,21 @@ and how to add it to the catalog.
 `content lint` checks the balance of each combat scenario. A `close-spawn` warning means
 that a hostile ship spawns so near the player that its weapons can already hit. This can
 be intentional, for example for a boss or an ambush. In this case, add the warning to a
-`balance_acks.ron` file next to the manifest. The lint reads this file from the bundle
+`balance_acks.nova` file next to the manifest. The lint reads this file from the bundle
 that it checks:
 
-```ron
-[
-    (
-        scenario: "my_first_mission",
-        hostile: "boss_1",
-        kind: "close-spawn",
-        reason: "The finale entrance. It telegraphs with an 8s engage_delay and a warning line.",
-        task: "2026-08-16",
-    ),
-]
+```nova
+balance_acks {
+  entries = [
+    {
+      scenario = "my_mod/first_mission",
+      hostile = "boss_1",
+      kind = "close-spawn",
+      reason = "The finale entrance. It telegraphs with an 8s engage_delay and a warning line.",
+      task = "2026-08-16",
+    },
+  ],
+}
 ```
 
 This file is optional. Do not list it in `content`. The lint still prints an accepted
@@ -163,14 +167,13 @@ the entry when the scenario no longer has the warning.
 
 ## Content files
 
-A mod defines its gameplay in `*.nova` files and its assets in `*.content.ron` files. The
+A mod defines its gameplay in `*.nova` files and its assets in `*.content.nova` files. The
 `content` field of the manifest lists both. Gameplay includes each item, recipe, research
 node, hull repair, item use, faction profile, job, start role, encounter, scenario,
-section, ship and station. Lint reports an error for gameplay in a RON file, and the game
-does not load the mod. To convert an old mod, run `content migrate --target <mod>` one
-time. See [Migrate an old mod](#migrate-an-old-mod).
+section, ship and station. A `*.content.nova` file cannot
+contain gameplay. If it does, lint reports an error and the game does not load the mod.
 
-A `.nova` file is a list of declarations. Each id has the form `<namespace>/<name>`. The
+A gameplay `.nova` file is a list of declarations. Each id has the form `<namespace>/<name>`. The
 namespace comes from the id of your mod:
 
 ```nova
@@ -217,6 +220,7 @@ station my_mod/outpost {
   sections = [
     { id = "bridge", section = base/basic_controller_section, pos = (0, 0, 0) },
     { id = "collar", section = base/docking_port_section, pos = (-1, 0, 0), rot = (0, 90, 0) },
+    { id = "storage", section = base/cargo_hull_section, pos = (1, 0, 0) },
   ]
 }
 
@@ -253,57 +257,69 @@ scenario my_mod/first_mission {
 }
 ```
 
-A `*.content.ron` file is a RON list of asset items. The kinds are
-`SectionPresentation`, `ShipPresentation`, `AsteroidPresentation`, `Campaign`,
-`Style`, `Lesson`, `UiTheme` and `MusicTrack`. For any other kind, lint and load report
-`` `<Kind>` is not a RON asset kind `` and show the `content migrate` command to run.
-Each `.nova` section needs a `SectionPresentation` with the same id for its mesh and
-sounds. Each `.nova` ship or station needs a `ShipPresentation` (see
-[Sections](../sections/) and [Ships](../ships/)):
+A `*.content.nova` file is a list of asset declarations. Each one is a block with a kind
+and an `id` field. The kinds are `section_presentation`, `asteroid_presentation`,
+`ship_presentation`, `station_presentation`, `campaign`, `style`, `lesson`, `ui_theme` and
+`music_track`. For any other kind, lint and load report an error with the line, the unknown
+kind and the list of valid kinds.
 
-```ron
-[
-    SectionPresentation((
-        id: "my_mod/hull",
-        kind: Hull((
-            render_mesh: Some("dep://base/gltf/hull-01.glb#Scene0"),
-        )),
-    )),
-    Campaign((
-        id: "my_campaign",
-        name: "My Campaign",
-        scenarios: ["my_mod/first_mission"],
-    )),
-    Style((
-        id: "my_look",
-        name: "My Look",
-        palette: (
-            top: (color: Srgba((red: 0.4, green: 0.4, blue: 0.42, alpha: 1.0)), roughness: 0.8, metallic: 0.2),
-            wall: (color: Srgba((red: 0.1, green: 0.1, blue: 0.12, alpha: 1.0)), roughness: 0.9, metallic: 0.2),
-        ),
-        fixtures: [],
-        greeble_rules: (link_types: [], greebles: []),
-    )),
-    UiTheme((
-        id: "my-mod/amber",
-        name: "Amber CRT",
-        inherit: Some("base/phosphor"),
-        palette: (
-            text: "#ffb84a",
-        ),
-        metrics: None,
-        roles: (),
-    )),
-    MusicTrack((
-        id: "my_mod/drift",
-        sound: "self://music/drift.ogg",
-        contexts: [Cruise],
-        title: "Drift",
-        artist: "Jane Doe",
-        licence: Own,
-        credit: "Drift, made for my_mod by Jane Doe.",
-    )),
-]
+Each section needs a `section_presentation` with the same id for its mesh and sounds. Each
+asteroid needs an `asteroid_presentation`, each ship needs a `ship_presentation`, and each
+station needs a `station_presentation`. See [Sections](../sections/),
+[Asteroid](../objects/#asteroid) and [Ships](../ships/#the-presentation). This example
+contains the presentations for the declarations above and one asset of most other kinds:
+
+```nova
+section_presentation {
+  id = "my_mod/hull",
+  kind = hull(render_mesh = "dep://base/gltf/hull-01.glb#Scene0"),
+}
+
+station_presentation { id = "my_mod/outpost", warn_hull_fraction = 0.3 }
+
+campaign {
+  id = "my_campaign",
+  name = "My Campaign",
+  scenarios = ["my_mod/first_mission"],
+}
+
+style {
+  id = "my_look",
+  name = "My Look",
+  palette = {
+    top = {
+      color = srgba(red = 0.4, green = 0.4, blue = 0.42, alpha = 1),
+      roughness = 0.8,
+      metallic = 0.2,
+    },
+    wall = {
+      color = srgba(red = 0.1, green = 0.1, blue = 0.12, alpha = 1),
+      roughness = 0.9,
+      metallic = 0.2,
+    },
+  },
+  fixtures = [],
+  greeble_rules = { link_types = [], greebles = [] },
+}
+
+ui_theme {
+  id = "my-mod/amber",
+  name = "Amber CRT",
+  inherit = "base/phosphor",
+  palette = { text = "#ffb84a" },
+  metrics = none,
+  roles = {},
+}
+
+music_track {
+  id = "my_mod/drift",
+  sound = "self://music/drift.ogg",
+  contexts = [cruise],
+  title = "Drift",
+  artist = "Jane Doe",
+  licence = own,
+  credit = "Drift, made for my_mod by Jane Doe.",
+}
 ```
 
 An `item` adds an item to the item catalog, or replaces an item of a mod that your mod
@@ -454,9 +470,6 @@ these nodes. A mod can replace a research node of a mod that it depends on, with
 <!-- Format and rules: crates/nova_lang/src/compile.rs
      (`compile_item_use`, `MAX_ITEM_USE_SECS`); base: assets/base/repairs/base.nova. -->
 
-The game no longer loads the old RON `Consumable` item, and `content migrate` cannot
-convert it. Write the item and its use rule in a `.nova` file.
-
 An `OnItemUsed` handler lets the player use an item from the Inventory tab. One use
 removes one item and starts the effect of the handler. The player cannot use an item with
 a flight key. The base game defines the use of `base/RepairKit` for worlds that take their
@@ -568,32 +581,32 @@ to define an encounter.
      (`MusicTrackDesign`, `MusicLicenceType`, `music_track_faults`,
      `music_format_fault`); situations: crates/nova_scenario/src/music/rule.rs
      (`MusicContextType`); pack rules: crates/nova_assets/src/items.rs
-     `item_pack_faults`; base: assets/base/music/base.content.ron. -->
+     `item_pack_faults`; base: assets/base/music/base.content.nova. -->
 
-A `MusicTrack` adds one song to the playlist of one or more situations. The game selects
+A `music_track` adds one song to the playlist of one or more situations. The game selects
 the situation. The [Wiki](../../wiki/settings/#music) lists the situations and explains
 when each one plays. All fields are required.
 
-```ron
-MusicTrack((
-    id: "my_mod/drift",
-    sound: "self://music/drift.ogg",
-    contexts: [Cruise, Docked],
-    title: "Drift",
-    artist: "Jane Doe",
-    licence: CcBy4,
-    credit: "\"Drift\" by Jane Doe, CC BY 4.0, https://example.org/drift",
-)),
+```nova
+music_track {
+  id = "my_mod/drift",
+  sound = "self://music/drift.ogg",
+  contexts = [cruise, docked],
+  title = "Drift",
+  artist = "Jane Doe",
+  licence = cc_by4,
+  credit = "\"Drift\" by Jane Doe, CC BY 4.0, https://example.org/drift",
+}
 ```
 
 | field | meaning |
 |---|---|
 | `id` | the id of the track. Start it with your mod id |
 | `sound` | the song: an `.ogg` file, listed in the manifest's `resources` |
-| `contexts` | the situations in which the song plays: `Menu`, `Cruise`, `Threat` (enemies are near), `Combat`, `Docked` |
+| `contexts` | the situations in which the song plays: `menu`, `cruise`, `threat` (enemies are near), `combat`, `docked` |
 | `title` | the song's title |
 | `artist` | the artist of the song |
-| `licence` | `Cc0`, `CcBy3`, `CcBy4`, or `Own` for your own song |
+| `licence` | `cc0`, `cc_by3`, `cc_by4`, or `own` for your own song |
 | `credit` | the credit text with the title, the artist, the licence and the source URL |
 
 Music files must use the OGG Vorbis format. Convert other files before you add them to the mod:
@@ -613,32 +626,9 @@ Lint reports an error, and the game does not load the mod, if a track:
 - has no situation, lists a situation twice, or has a situation that is not one of the
   five;
 - uses a file that is not `.ogg`, or a file that the manifest does not list;
-- has an empty `credit`, or has a licence other than `Own` and a `credit` without a source
+- has an empty `credit`, or has a licence other than `own` and a `credit` without a source
   URL;
 - is defined twice in one mod.
-
-## Migrate an old mod
-
-Old mods, from before the `.nova` format, define their gameplay in RON. Convert the mod one time:
-
-```fish
-nix develop --command cargo run content migrate --target path/to/my-mod
-```
-
-The command does the following:
-
-- It writes a `.nova` file for each RON file that contains supported gameplay.
-- It keeps asset items in RON and updates `content` in the manifest.
-- It changes ids to the form `<namespace>/<name>` with your namespace, and updates each
-  reference to them.
-- For a mod that the Mod Editor saved, it keeps each spawn id. The id of the scenario
-  becomes `<namespace>/<slug>`, and the id of a design in the scenario becomes
-  `<scenario>__<node>`.
-- It prints a note for each thing that it removes, such as a palette.
-
-If the mod contains an old RON `Consumable`, the command stops before it writes any files.
-Replace the `Consumable` with a `.nova` handler that you write yourself. Read the result and
-run `content lint --target` before you publish the mod.
 
 <a id="the-content-chapters"></a>
 ## Reference pages for each kind of content
@@ -694,16 +684,16 @@ An asset path must start with `self://` or `dep://`. See
 
 The game combines the content of all enabled mods by id:
 
-- A new id adds a new declaration or asset item.
-- A `.nova` declaration with an existing id replaces the complete declaration. The
+- A new id adds a new declaration.
+- A gameplay declaration with an existing id replaces the complete declaration. The
   namespace rule below says which ids you can replace.
-- A RON asset item with an existing id replaces the complete asset item.
-- If one bundle contains the same RON asset id twice, the game writes an error to the log,
+- A `*.content.nova` declaration with an existing id replaces the complete declaration.
+- If one bundle contains the same asset kind and id twice, the game writes an error to the log,
   keeps the first item, and loads the rest of the bundle.
 
-Start new RON asset ids with your mod id, so that they do not replace other content by mistake.
+Start new asset ids with your mod id, so that they do not replace other content by mistake.
 
-Each `.nova` file follows a namespace rule:
+Each gameplay `.nova` file follows a namespace rule:
 
 - Your namespace is your mod id with `_` in place of each `-`. The mod `red-run` owns the
   namespace `red_run`.
@@ -730,22 +720,17 @@ dependencies, in the same way as `content lint`. If a mod has an error, the game
 load that mod or the mods that depend on it. It loads the other mods. An error in `base`
 stops the game.
 
-Styles exist only in RON. A `.nova` file has no `style` declaration. If a `.nova`
-`faction_profile`, `start_role`, `encounter` or `spawn_ship` names a style, a loaded mod
-must define this style in RON. `base/industrial` is an example. If the style does not
+Declare a `style` in a `*.content.nova` file. If a `faction_profile`, `start_role`,
+`encounter` or `spawn_ship` names a style, a loaded mod must define this style. `base/industrial` is an example. If the style does not
 exist, the error is `unknown_style`.
 
-A `.nova` section contains only gameplay values. Its meshes, sounds, effects and turret
-parts come from a RON `SectionPresentation` with the same id.
-[Sections](../sections/#nova-sections) lists the fields and the errors. A `.nova` asteroid
-gets its texture and sound from a RON `AsteroidPresentation` with the same id. See
-[Asteroid](../objects/#asteroid). A `.nova` ship or station gets its sounds and hull alarm
-from a RON `ShipPresentation`. See [Ship presentation](../ships/#the-presentation).
-
-Gameplay must be in `.nova` files. A RON content file must not contain an item, recipe,
-research node, hull repair, consumable, palette, job, start role, encounter, scenario,
-section, ship or station. If it does, `content lint` reports an error and the game does not
-load the mod. The message names the first of these ids and the `content migrate` command.
+A `section` contains only gameplay values. Its meshes, sounds, effects and turret
+parts come from a `section_presentation` with the same id.
+[Sections](../sections/#nova-sections) lists the fields and the errors. An asteroid
+gets its texture and sound from an `asteroid_presentation`. See
+[Asteroid](../objects/#asteroid). A ship gets its sounds and hull alarm from a
+`ship_presentation`, and a station from a `station_presentation`. See
+[Ship and station presentations](../ships/#the-presentation).
 
 `content lint` checks more than the game for these conflicts. The game checks only the mods
 that you enable together. Lint checks all mods in the repository at the same time. If two

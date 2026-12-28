@@ -1,10 +1,10 @@
 # Ship skin styles for mods
 
-A `Style` defines the plate materials and decoration for a ship's derived cladding. A [ship](../ships/) spawn selects a style by id in its `look` field, or through a start role or faction profile role.
+A `style` defines the plate materials and decoration for a ship's derived cladding. A [ship](../ships/) spawn selects a style by id in its `look` field, or through a start role or faction profile role.
 
 Create a new style id to add a look, or reuse a base style id to replace that look on every ship that references it. Ship custom decoration models as `.glb` files in your bundle and reference them with `self://`.
 
-This page is the field-by-field style reference. For general RON spelling rules such as double parentheses, `Some(...)`, and asset schemes, see [RON spelling rules](../reference/#ron-spelling).
+This page is the field-by-field style reference. Declare a style in a `*.content.nova` file. For general syntax rules and asset schemes, see [`*.content.nova` syntax](../reference/#content-file-syntax).
 
 <a id="what-a-style-can-and-cannot-change"></a>
 ## What a style can and cannot change
@@ -38,61 +38,59 @@ Each decoration piece has its own health and collision box. Shots hit it and des
     </figcaption>
 </figure>
 
-## The Style item
+## The style declaration
 
-```ron
-[
-    Style((
-        id: "my_raider_look",
-        name: "Raider",
-        palette: (
-            top: (
-                color: Srgba((red: 0.4, green: 0.3, blue: 0.25, alpha: 1.0)),
-                roughness: 0.8,
-                metallic: 0.1,
-            ),
-            wall: (
-                color: Srgba((red: 0.2, green: 0.15, blue: 0.12, alpha: 1.0)),
-                roughness: 0.9,
-                metallic: 0.1,
-            ),
-        ),
-        fixtures: [
-            (
-                id: "antenna",
-                model: "self://gltf/greebles/antenna.glb#Scene0",
-                health: 8.0,
-                collider: (0.12, 0.38, 0.12),
-                tint: Baked,
-            ),
-        ],
-        greeble_rules: (
-            link_types: [
-                (id: "any", connects: ["any", "empty"]),
-                (id: "empty", connects: ["any", "empty", "spaced"]),
-                (id: "spaced", connects: ["empty"]),
-            ],
-            greebles: [
-                (
-                    id: "empty",
-                    fixture: None,
-                    weight: 6.0,
-                    rotate: r#None,
-                    link_points: (up: "empty", right: "empty", down: "empty", left: "empty"),
-                ),
-                (
-                    id: "antenna",
-                    fixture: Some("antenna"),
-                    weight: 0.3,
-                    rotate: r#None,
-                    link_points: (up: "spaced", right: "spaced", down: "spaced", left: "spaced"),
-                    near: [(greebles: ["antenna"], radius: 4, factor: 0.0)],
-                    max_count: Some(2),
-                ),
-            ],
-        ),
-    )),
-]
+```nova
+style {
+  id = "my_raider_look",
+  name = "Raider",
+  palette = {
+    top = {
+      color = srgba(red = 0.4, green = 0.3, blue = 0.25, alpha = 1),
+      roughness = 0.8,
+      metallic = 0.1,
+    },
+    wall = {
+      color = srgba(red = 0.2, green = 0.15, blue = 0.12, alpha = 1),
+      roughness = 0.9,
+      metallic = 0.1,
+    },
+  },
+  fixtures = [
+    {
+      id = "antenna",
+      model = "self://gltf/greebles/antenna.glb#Scene0",
+      health = 8,
+      collider = (0.12, 0.38, 0.12),
+      tint = baked,
+    },
+  ],
+  greeble_rules = {
+    link_types = [
+      { id = "any", connects = ["any", "empty"] },
+      { id = "empty", connects = ["any", "empty", "spaced"] },
+      { id = "spaced", connects = ["empty"] },
+    ],
+    greebles = [
+      {
+        id = "empty",
+        fixture = none,
+        weight = 6,
+        rotate = none,
+        link_points = { up = "empty", right = "empty", down = "empty", left = "empty" },
+      },
+      {
+        id = "antenna",
+        fixture = "antenna",
+        weight = 0.3,
+        rotate = none,
+        link_points = { up = "spaced", right = "spaced", down = "spaced", left = "spaced" },
+        near = [{ greebles = ["antenna"], radius = 4, factor = 0 }],
+        max_count = 2,
+      },
+    ],
+  },
+}
 ```
 
 | field | type | default | meaning |
@@ -118,7 +116,7 @@ Each finish sets three properties:
 
 | field | type | meaning |
 |---|---|---|
-| `color` | color | Base color as `Srgba((red: .., green: .., blue: .., alpha: ..))` or `LinearRgba((..))`. Base styles use `LinearRgba`. |
+| `color` | color | Base color as `srgba(red = .., green = .., blue = .., alpha = ..)` or `linear_rgba(..)`. Base styles use `linear_rgba`. |
 | `roughness` | float | `0` (mirror) to `1` (matte). |
 | `metallic` | float | `0` (non-metal) to `1` (metal). |
 
@@ -132,7 +130,7 @@ Each finish sets three properties:
 | `model` | asset ref | required | Schemed `.glb` scene reference. See [Greeble model axes and collider footprint](#the-frame-a-greeble-is-authored-in). |
 | `health` | float | required | Damage the fixture can take before it is destroyed. |
 | `collider` | `(x, y, z)` | required | Collision box in build cells, resting on the mounting face. |
-| `tint` | `Baked` or `Hull` | required | `Hull` replaces the model's magenta key color with the hull's `top` finish. `Baked` keeps the model's own colors. See [Greeble tint](../palettes/#greeble-tint-the-key-colour). |
+| `tint` | `baked` or `hull` | required | `hull` replaces the model's magenta key color with the hull's `top` finish. `baked` keeps the model's own colors. See [Greeble tint](../palettes/#greeble-tint-the-key-colour). |
 
 Every decoration fixture uses the engine's `DECOR_DENSITY` of `0.25` (the same density as cladding). The physics engine derives fixture mass from that density and the authored `collider` volume.
 
@@ -145,7 +143,7 @@ The game treats a ship's cladding as a grid of cells, one cell per plate, with f
 | field | type | default | meaning |
 |---|---|---|---|
 | `link_types` | list | required | All link types used by the greebles, up to 64. |
-| `greebles` | list | required | All greebles, with at least one `fixture: None`. An empty list places no decoration. |
+| `greebles` | list | required | All greebles, with at least one `fixture = none`. An empty list places no decoration. |
 
 ### `link_types`
 
@@ -161,12 +159,12 @@ If a link type does not connect to any link type of an empty greeble, it forces 
 | field | type | default | meaning |
 |---|---|---|---|
 | `id` | string | required | Greeble id referenced by `near` terms. |
-| `fixture` | `Option` string | required | Fixture id to place, or `None` for an empty cell. |
+| `fixture` | optional string | required | Fixture id to place, or `none` for an empty cell. |
 | `weight` | float | required | Positive relative weight among the greebles allowed on that cell. Shared across all allowed rotations. |
-| `rotate` | `All`, `Half`, or `r#None` | required | Allowed quarter turns: all four (`All`), 0 and 180 degrees (`Half`), or none (`r#None`, escaped so RON does not read it as `Option::None`). |
+| `rotate` | `all`, `half`, or `none` | required | Allowed quarter turns: all four (`all`), 0 and 180 degrees (`half`), or no turn (`none`). |
 | `link_points` | `(up, right, down, left)` | required | Link type on each edge. |
 | `near` | list | `[]` | Distance-based weight modifiers, described below. |
-| `max_count` | `Option` integer | `None` | Maximum number of cells this greeble can occupy on one ship. |
+| `max_count` | optional integer | `none` | Maximum number of cells this greeble can occupy on one ship. |
 
 ### `near`
 
@@ -185,11 +183,11 @@ If a link type does not connect to any link type of an empty greeble, it forces 
 - a `connects`, `link_points`, or `near` reference to an unknown id;
 - a non-symmetric `connects` relation;
 - a `weight` that is not a finite number above 0, a `factor` that is not a finite number of at least 0, or a `radius` of 0;
-- a rule set with no `fixture: None` greeble;
+- a rule set with no `fixture = none` greeble;
 - a greeble whose `fixture` id does not exist in `fixtures`;
 - a fixture whose `collider` exceeds 1 cell in `x` or `z`;
-- a `factor: 0` ban on a greeble that a forcing link type can require;
-- a `factor: 0` ban or `max_count` on an empty greeble.
+- a `factor = 0` ban on a greeble that a forcing link type can require;
+- a `factor = 0` ban or `max_count` on an empty greeble.
 
 <a id="when-a-hull-contradicts-the-rules"></a>
 ### Solver fallback
@@ -273,35 +271,35 @@ A ship spawned without a style uses built-in plate colors and no decoration. In 
 
 The base kits combine five placement patterns (see `crates/nova_authoring/src/base_content/styles.rs`):
 
-- **Empty space.** One `fixture: None` greeble with `empty` on all four edges and the highest weight in the kit. Raising its weight makes the hull sparser.
-- **Filler.** `any` on all four edges and `rotate: r#None`. Can sit next to anything except a spaced piece. Used for hatches, vents, and stencils.
+- **Empty space.** One `fixture = none` greeble with `empty` on all four edges and the highest weight in the kit. Raising its weight makes the hull sparser.
+- **Filler.** `any` on all four edges and `rotate = none`. Can sit next to anything except a spaced piece. Used for hatches, vents, and stencils.
 - **Spaced piece.** `spaced` on all four edges, connecting only to `empty`, so adjacent cells stay bare. Add a `near` ban on itself and a `max_count` for masts, dishes, and cranes.
 - **Cluster.** A filler with a `near` rule targeting itself at radius 1 with a factor above 1, encouraging adjacent radiators, applique tiles, or patches.
-- **Line.** A `line` link type that connects only to itself, paired with a body greeble (`line` on `up` and `down`, `any` on the sides, `rotate: Half`) and an end greeble (`line` on `up` only, `rotate: All`). Both place the same fixture. Because `line` forces its neighbor, a started line continues until an end greeble closes it. Use a second link type such as `line_2` for a separate line fixture that should not join the first.
+- **Line.** A `line` link type that connects only to itself, paired with a body greeble (`line` on `up` and `down`, `any` on the sides, `rotate = half`) and an end greeble (`line` on `up` only, `rotate = all`). Both place the same fixture. Because `line` forces its neighbor, a started line continues until an end greeble closes it. Use a second link type such as `line_2` for a separate line fixture that should not join the first.
 
-```ron
-link_types: [
-    (id: "any", connects: ["any", "empty"]),
-    (id: "empty", connects: ["any", "empty", "spaced"]),
-    (id: "spaced", connects: ["empty"]),
-    (id: "line", connects: ["line"]),
+```nova
+link_types = [
+  { id = "any", connects = ["any", "empty"] },
+  { id = "empty", connects = ["any", "empty", "spaced"] },
+  { id = "spaced", connects = ["empty"] },
+  { id = "line", connects = ["line"] },
 ],
-greebles: [
-    // ... the empty greeble ...
-    (
-        id: "stripe",
-        fixture: Some("stripe"),
-        weight: 1.2,
-        rotate: Half,
-        link_points: (up: "line", right: "any", down: "line", left: "any"),
-    ),
-    (
-        id: "stripe_end",
-        fixture: Some("stripe"),
-        weight: 0.3,
-        rotate: All,
-        link_points: (up: "line", right: "any", down: "any", left: "any"),
-    ),
+greebles = [
+  // ... the empty greeble ...
+  {
+    id = "stripe",
+    fixture = "stripe",
+    weight = 1.2,
+    rotate = half,
+    link_points = { up = "line", right = "any", down = "line", left = "any" },
+  },
+  {
+    id = "stripe_end",
+    fixture = "stripe",
+    weight = 0.3,
+    rotate = all,
+    link_points = { up = "line", right = "any", down = "any", left = "any" },
+  },
 ],
 ```
 

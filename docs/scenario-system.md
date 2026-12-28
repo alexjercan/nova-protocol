@@ -1,7 +1,7 @@
 # Scenario / modding system
 
 > How-to companions: [Create your first scenario](https://alexjercan.github.io/nova-protocol/create/author-a-scenario/) to write one
-> in RON with existing primitives, or [Extend the scenario engine](guide-extend-scenarios.md)
+> in `.nova` with existing primitives, or [Extend the scenario engine](guide-extend-scenarios.md)
 > to add new event, filter, action, or object kinds in Rust. The exhaustive
 > construct-by-construct catalog for authors is the
 > [modding reference](https://alexjercan.github.io/nova-protocol/create/reference/); this page is the engine's
@@ -13,7 +13,7 @@ event handlers; each pairs an event with filters (all must pass) and actions
 (run in order). It builds on `GameEventsPlugin`/`EventWorld` from
 `nova_events`; nova_scenario provides `NovaEventWorld` and the enums below.
 
-Three surfaces write that list: a RON file, a Rust builder under
+Three surfaces write that list: a `.nova` file, a Rust builder under
 `nova_authoring`, and the editor's EVENTS mode, which lifts a handler into nodes
 and lowers them back on save (`crates/nova_editor/src/event.rs`). All three
 produce the same `ScenarioEventConfig`, so nothing below cares which one wrote
@@ -72,7 +72,7 @@ it, because a save would otherwise drop the half-built block without a word.
   WorldExtentType, interface: [..]))`: the list is required too and may name
   any of the 13 parts. The
   base generator streams sectors around the ONE player ship the scenario spawns
-  in `OnStart` (lint refuses zero or two). `seed: None` takes the seed the
+  in `OnStart` (lint refuses zero or two). `seed = none` takes the seed the
   player typed on New Game, carried by `nova_scenario::OpenWorldSession`
   with the start role the player picked and the `StartingStation` New Game
   chose (the nearest living Ally station to the origin; a seed without one is
@@ -84,14 +84,14 @@ it, because a save would otherwise drop the half-built block without a word.
   hangs it on both;
   only New Game and Load may start such a scenario, so the picker renders no
   row for it, a campaign may not list it, and `--scenario <id>` refuses it at
-  boot. `seed: Some(n)` is a fixed seed: the scenario is a bounded world the
+  boot. `seed = n` is a fixed seed: the scenario is a bounded world the
   picker lists and launches with no session, and it is session-only on every
   build: no world folder, no `WorldSaveSession`, so the pause Retry reloads
   the scenario and Load last save is never offered. Only a chapter may take
-  `seed: None`; a backdrop or a lesson range with it is a lint Error, since
+  `seed = none`; a backdrop or a lesson range with it is a lint Error, since
   the menu and the handbook start them with no session.
 
-`bounds: Some((position, radius))` is a sphere in metres the player is meant
+`bounds = (position, radius)` is a sphere in metres the player is meant
 to stay in. `configure_scenario_shape` (`loader/wake.rs`) queues it as ONE
 scenario area through `ScenarioAreaConfig::bounds` and the same `queue` path
 `CreateScenarioArea` uses, under the id `BOUNDS_AREA_ID` (`"bounds"`), before
@@ -130,7 +130,7 @@ Lint for `extent`:
 
 - `Sectors([])`, a cell listed twice, and cells not joined face to face to
   the first are Errors, at lint and at load.
-- `Sectors(..)` with `seed: None` is an Error, at lint and at load: only the
+- `sectors(..)` with `seed = none` is an Error, at lint and at load: only the
   open world saves, and it is `Unbounded`.
 - `Sectors(..)` with no `bounds` is a Warn.
 - In `nova_authoring` (it knows the cell edge), lint only: the `bounds`
@@ -333,7 +333,7 @@ Three closed enums are the whole authored language, one dispatch match each:
 | `EventActionConfig` | `actions/mod.rs` | `EventAction<NovaEventWorld>` | `/create/actions/` |
 
 **The construct-by-construct catalog is `/create/`, not this page.** Every
-event's exact firing condition, every filter field, every action's RON and
+event's exact firing condition, every filter field, every action's syntax and
 defaults are the authored CONTRACT and have to be exact; a second copy here
 would be nobody's job to update, and a reader would have no way to tell which
 one was true. This chapter covers what the enums do not show.
@@ -432,7 +432,7 @@ because one drain pass walks the whole queue against a single index snapshot
 and two queued events of the same name would otherwise reach the same handler
 twice.
 
-### What an action does that its RON cannot show
+### What an action does that its syntax cannot show
 
 Most actions are a straight write into `NovaEventWorld`. Six are not, and the
 difference is engine behaviour rather than authored syntax:
@@ -601,7 +601,7 @@ and an action logs an error and does nothing.
 
 The tree has a TEXT form (`syntax.rs`): `Display` renders it as
 `scenario.elapsed > 90` and `FromStr` parses that back. The authored form is
-still the RON nest - the text is what one editor row can hold, and what a tree
+still the nested calls - the text is what one editor row can hold, and what a tree
 row reads as when it is shut. Round trip is the contract in both directions,
 parse-of-render and render-of-parse, which is what lets a panel own a condition
 without a save quietly rewriting it. The syntax spells the grammar and nothing
@@ -624,7 +624,7 @@ place for is dropped rather than left hanging where no row would show it.
 `/create/actions/` documents the three gears a scenario switch has - hard cut,
 delayed cut and modal hold. The engine fact underneath them is that they do not
 all run on the same clock, which is the only part that is not obvious from the
-RON:
+authored fields:
 
 - A `NextScenario` **delay** ticks on `Time<Virtual>`, the pause-frozen
   scenario clock, so a player who pauses holds the cut. The menu's one-second
@@ -1094,7 +1094,7 @@ counter (handler order within one event is not load-bearing). The builders are
 an OFFLINE inventory, not the runtime path: `content -- gen` writes them to
 the committed `assets/base/scenarios/*.nova`, the bundle manifest lists them,
 and `crates/nova_assets/src/merge/nova.rs` (`project`, `scenario`) lowers the
-compiled `.nova` into `GameScenarios` like any mod's. `content_ron_parity`
+compiled `.nova` into `GameScenarios` like any mod's. `content_parity`
 pins builders == committed files.
 
 The orbit tracker derives lifecycle edges from live autopilot state. Once the

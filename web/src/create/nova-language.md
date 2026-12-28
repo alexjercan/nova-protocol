@@ -15,35 +15,31 @@ all fields.
 
 A mod is stored in a folder named after the mod ID. Define gameplay content in
 `.nova` files. Define meshes, sounds, styles, campaigns, lessons, UI themes, and
-music in `.content.ron` files. The bundle manifest `<mod-id>.bundle.ron` lists
+music in `.content.nova` files. The bundle manifest `<mod-id>.bundle.nova` lists
 every content file and resource in the mod.
 
-`my-mod/my-mod.bundle.ron`:
+`my-mod/my-mod.bundle.nova`:
 
-```ron
-(
-    content: ["my-mod.nova", "my-mod.content.ron"],
-    resources: [],
-    meta: (
-        name: "My Mod",
-        description: "Syntax sample.",
-        author: "You",
-        version: "0.1.0",
-    ),
-)
+```nova
+bundle {
+  content = ["my-mod.nova", "my-mod.content.nova"],
+  resources = [],
+  meta = {
+    name = "My Mod",
+    description = "Syntax sample.",
+    author = "You",
+    version = "0.1.0",
+  },
+}
 ```
 
-`my-mod/my-mod.content.ron`:
+`my-mod/my-mod.content.nova`:
 
-```ron
-[
-    SectionPresentation((
-        id: "my_mod/thick_hull",
-        kind: Hull((
-            render_mesh: Some("dep://base/gltf/hull-01.glb#Scene0"),
-        )),
-    )),
-]
+```nova
+section_presentation {
+  id = "my_mod/thick_hull",
+  kind = hull(render_mesh = "dep://base/gltf/hull-01.glb#Scene0"),
+}
 ```
 
 ## Complete .nova example
@@ -352,7 +348,7 @@ Check these rules if a mod fails to load or produces an unexpected result.
 | Mistake | Rule |
 |---|---|
 | Wrong folder name | Name the folder after the mod ID and use the same ID in the `mod "..."` header. Replace hyphens with underscores in content IDs (for example, mod `my-mod` uses `my_mod/thick_hull`). |
-| Missing RON presentation | Add a RON presentation with the same ID for every `section`, `ship`, `station`, and `asteroid`. Missing one causes an error such as `missing_section_presentation`. |
+| Missing presentation | Add a presentation with the same ID in a `.content.nova` file for every `section`, `ship`, `station`, and `asteroid`. Missing one causes an error such as `missing_section_presentation`. |
 | Wrong math syntax | Use infix formulas such as `n + 1` in numeric fields like `reward_cr`. Use nested calls such as `add(factor(name("n")), term(factor(literal(number(1)))))` in scenario filters and `variable_set`. See [Variables and expressions](../expressions/). |
 | Wrong `controller` value | Use `controller = player` in `spawn_ship`. Use `controller = player(input_mapping = {...})` in `spawn_scenario_object`, and bind each weapon and mining beam. |
 | `spawn_ship` with a base game ship | In a mod, `content lint` reports `undeclared mod resource` for base cockpit sounds with `spawn_ship`. Use `spawn_scenario_object` as shown in the complete example. |

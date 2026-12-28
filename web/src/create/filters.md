@@ -31,10 +31,10 @@ filter entity()
 
 | field | type | default | matches |
 |---|---|---|---|
-| `id` | `Option` string | `None` | the event subject's ID |
-| `type` | `Option` string | `None` | the subject's object kind (`"anchor"`, `"asteroid"`, `"planet"`, `"spaceship"`, `"living_station"`, `"derelict_station"`, `"beacon"`, `"light"`) |
-| `other_id` | `Option` string | `None` | the other party's ID |
-| `other_type` | `Option` string | `None` | the other party's object kind |
+| `id` | optional string | `none` | the event subject's ID |
+| `type` | optional string | `none` | the subject's object kind (`"anchor"`, `"asteroid"`, `"planet"`, `"spaceship"`, `"living_station"`, `"derelict_station"`, `"beacon"`, `"light"`) |
+| `other_id` | optional string | `none` | the other party's ID |
+| `other_type` | optional string | `none` | the other party's object kind |
 
 Each event defines which object is the subject and which is the other party; see the payload tables in the [Events reference](../events/). Summary:
 
@@ -108,9 +108,9 @@ filter ship_order(kind = align)
 
 | field | type | default | matches |
 |---|---|---|---|
-| `order` | `Option` string | `None` | the key given to the helm action |
-| `ship` | `Option` string | `None` | the ordered ship's ID |
-| `kind` | `Option` kind | `None` | `Move` / `Align` / `Stop` / `Patrol` / `Orbit` (bare enum, no quotes) |
+| `order` | optional string | `none` | the key given to the helm action |
+| `ship` | optional string | `none` | the ordered ship's ID |
+| `kind` | optional kind | `none` | `Move` / `Align` / `Stop` / `Patrol` / `Orbit` (bare enum, no quotes) |
 
 The event selects the outcome (completion, interruption, resume, cancellation, or failure), and the filter selects which order it applies to. Use two handlers with the same filter to handle both completion and failure.
 

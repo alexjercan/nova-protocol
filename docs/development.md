@@ -597,23 +597,20 @@ subcommand of the game binary, not a separate bin) authors and validates the
 game's content. Run these commands from the repo root:
 
 ```sh
-cargo run content gen                                   # regenerate the base *.nova and *.content.ron
+cargo run content gen                                   # regenerate the base *.nova and *.content.nova
 cargo run content lint                                  # lint the whole content tree
 cargo run content lint --target <mod>                   # lint one mod (dir, id, or `base`)
 cargo run content lint --target <mod> --report r.md     # + write a per-mod report (md|html)
 ```
 
 - `gen` serializes the code-built base content into the committed
-  `assets/base/**/*.nova` (gameplay) and `assets/base/**/*.content.ron`
+  `assets/base/**/*.nova` (gameplay) and `assets/base/**/*.content.nova`
   (presentations and other assets). Both are GENERATED from Rust builders
   (`nova_authoring::generation`, backed by private `base_content`) - edit the
-  builder and regenerate, never hand-edit them, or the `content_ron_parity`
+  builder and regenerate, never hand-edit them, or the `content_parity`
   test goes red. The base manifest is authored directly: its `rock_designs`
   selects `.nova` asteroid design IDs, not surface presets. The merge pins the
   ordered selection in the content digest.
-- `migrate` converts supported legacy gameplay files. A RON `Consumable`
-  refuses the conversion without writing files. Author its replacement
-  `OnItemUsed` rule in `.nova`.
 - `lint` runs EVERY content check in one pass (the `audit` subcommand was folded
   in here - balance is a kind of lint):
   - the identifier + geometry + resource checks the load/publish gates cannot
@@ -631,7 +628,7 @@ cargo run content lint --target <mod> --report r.md     # + write a per-mod repo
     raises it;
   - the combat balance/fairness audit - every combat scenario's derived sheet,
     graded for spawned-dead (ERROR) and close-spawn (WARN) hostiles; a bundle
-    acknowledges its OWN deliberate imbalances in a `balance_acks.ron` beside
+    acknowledges its OWN deliberate imbalances in a `balance_acks.nova` beside
     its manifest, so the justification travels with the mod (a stale ack that
     matches no live finding is an ERROR, so every list stays pruned);
   - the reserved-source input-overlap check - a content `input_mapping`
@@ -859,7 +856,7 @@ python3 scripts/gen-greebles.py --self-test # internal checks, no I/O
 A recipe is a palette plus a list of primitives - `box`, `cylinder`, `taper`,
 `ribs`, `disc` - each with a size, an `at` offset and an optional `rotate`.
 Solids compose by overlap, not by CSG. Adding a piece is a new recipe file plus
-one entry in `assets/base/base.bundle.ron`'s `resources`; no code changes.
+one entry in `assets/base/base.bundle.nova`'s `resources`; no code changes.
 
 Pieces are authored in the PLATE's frame (the unit cell, out along `+Y`, `y = 0`
 the mounting face) and the generator refuses anything behind that plane, wider
@@ -898,7 +895,7 @@ you the resize, not the change.
 `web/design/nova_ui_rework_poc.html` - the interface palette and its control
 vocabulary. That PoC is the single source: change it first, then both
 consumers. The builders are content: `content gen` writes them to
-`assets/base/ui_themes/base.content.ron`, so regenerate after a change.
+`assets/base/ui_themes/base.content.nova`, so regenerate after a change.
 
 The PoC ships two skins and the site wears only one. Everything the site draws
 comes from the PHOSPHOR skin (the PoC's `body[data-skin="phosphor"]` widget
@@ -917,7 +914,7 @@ game themes' `radius` and `panel_radius`.
 the PoC and `style.css` and fails if the site's tokens go missing or drift in
 value, if the phosphor vocabulary stops being consumed, if any hardware
 material token is read outside `:root`, or if a skin's corner tokens drift from
-its game theme in `assets/base/ui_themes/base.content.ron`.
+its game theme in `assets/base/ui_themes/base.content.nova`.
 
 ## Run verification (probe)
 
@@ -961,12 +958,12 @@ verification uses the full run. Three verbs are the whole surface - `run`,
 
 `probe scenario` takes those same passes to a scenario, with nothing in
 between: the SHIPPED GAME BINARY is the program, launched with `--scenario
-<id>` or `--scenario-file <path.ron>` and carrying the probe collectors under
-its `debug` feature. A positional ending in `.ron` is a loose content file,
+<id>` or `--scenario-file <path.nova>` and carrying the probe collectors under
+its `debug` feature. A positional ending in `.nova` is a loose content file,
 registered for that run whether or not it is installed - so a scenario a
 contributor or a mod author is still writing is measurable without adding it to
 any catalog. Its `self://` art resolves against the nearest enclosing
-`*.bundle.ron` folder, the same place the merge would have resolved it. There
+`*.bundle.nova` folder, the same place the merge would have resolved it. There
 is no spec to expand and no aggregate: one subject, one run dir, the same
 `report.html` + `checks.json`. Measuring a scenario needs NO example, no
 `[[example]]` block and no Rust file - that is the point of the verb. Its
@@ -1003,7 +1000,7 @@ no `settings.ron` at all and writes none. The sandbox is what isolates the mod
 state. Without it, a mod cached in a structure an older commit cannot
 parse, or a saved enabled-mod set, fails or shifts a run for reasons unrelated
 to the code under measurement. Shipped content is untouched: `assets/` and
-`assets/mods.catalog.ron` load exactly as they do for a player, only YOUR saved
+`assets/mods.catalog.nova` load exactly as they do for a player, only YOUR saved
 state is swapped out. To probe your real installed mods, export the variable
 yourself - probe preserves any of the three it finds already set, and prints
 which ones it left alone:

@@ -73,7 +73,7 @@ When the beam hits an asteroid, it draws the beam, shows sparks, and plays a pul
 <a id="where-the-ore-goes"></a>
 ## Asteroid ore and canister collection
 
-<!-- Ore by asteroid: the base `on OnAsteroidMined` handlers in assets/base/asteroids/base.nova (builder crates/nova_authoring/src/base_content/asteroids.rs); their one-ore table rolls once per field corner cut (crates/nova_scenario/src/mining.rs `carve`), paid once the rock's remesh lands; canisters of at most CARGO_CANISTER_MAX_MASS_G 1,000 kg (crates/nova_gameplay/src/inventory.rs), born MINED_CANISTER_OFFSET 1 unit (10 m) off the last cut back along the beam, or further out by the same step until the rock leaves it room, and drifting at MINED_CANISTER_SPEED 0.2 units/s (2 m/s) plus the rock's own motion there. Ore mass 10 kg each: mass_g in crates/nova_authoring/src/base_content/items.rs `item_catalog`. Open-world asteroid pool: rock_designs.natural in assets/base/base.bundle.ron. -->
+<!-- Ore by asteroid: the base `on OnAsteroidMined` handlers in assets/base/asteroids/base.nova (builder crates/nova_authoring/src/base_content/asteroids.rs); their one-ore table rolls once per field corner cut (crates/nova_scenario/src/mining.rs `carve`), paid once the rock's remesh lands; canisters of at most CARGO_CANISTER_MAX_MASS_G 1,000 kg (crates/nova_gameplay/src/inventory.rs), born MINED_CANISTER_OFFSET 1 unit (10 m) off the last cut back along the beam, or further out by the same step until the rock leaves it room, and drifting at MINED_CANISTER_SPEED 0.2 units/s (2 m/s) plus the rock's own motion there. Ore mass 10 kg each: mass_g in crates/nova_authoring/src/base_content/items.rs `item_catalog`. Open-world asteroid pool: rock_designs.natural in assets/base/base.bundle.nova. -->
 
 In Open World, the asteroid type determines which ore a cut produces. Scenarios can define their own mining rewards or disable ore drops; for example, the Chapter One Mining Tug cuts asteroids but produces no ore canisters. Each unit of base ore weighs 10 kg, so one canister holds up to 100 units.
 
@@ -108,7 +108,7 @@ To sell mined ore in New Game, dock at a station that trades. Open **Inventory**
 ## Variants
 
 <div class="catalog">
-<!-- Stats verified against crates/nova_authoring/src/base_content/sections/mining_beam.rs and assets/base/sections/base.content.ron. Mounted by crates/nova_authoring/src/base_content/ships/block.rs: `mining_beam` at the mining tug's boom tip, cell (0, 0, -6). -->
+<!-- Stats verified against crates/nova_authoring/src/base_content/sections/mining_beam.rs and assets/base/sections/base.content.nova. Mounted by crates/nova_authoring/src/base_content/ships/block.rs: `mining_beam` at the mining tug's boom tip, cell (0, 0, -6). -->
 <div class="catalog__head"><span class="catalog__title">All mining beam sections</span></div>
 <table>
 <thead>

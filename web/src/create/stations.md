@@ -37,10 +37,10 @@ station my_mod/outpost {
 |---|---|---|
 | id | `<namespace>/<name>` | the id that a spawn uses. If a mod uses a base id, it replaces that station everywhere |
 | `name` | string | the name in selection lists. In the world, a station has the name of the scenario object that spawned it |
-| `sections` | list | the section layout, in the same format as for a [ship](../ships/#the-ship-declaration). It must have a `Docking` section and a `Controller` section. It must not have a `Thruster` section |
+| `sections` | list | the section layout, in the same format as for a [ship](../ships/#the-ship-declaration). It must have a `docking` section, a `controller` section and a `hull` section. It must not have a `thruster` section |
 
-Both fields are required. The sounds of a station come from a RON `ShipPresentation` with the same id,
-as for a [ship](../ships/#the-presentation). A station from a `.nova` file has all research nodes that
+Both fields are required. The sounds of a station come from a `station_presentation` with the same id,
+with the same fields as for a [ship](../ships/#the-presentation). A station from a `.nova` file has all research nodes that
 have no `needs`. It can rebuild the sections that these nodes unlock, and the player can craft the
 item recipes that they unlock at this station (see [Craft](#craft)). The spawn sets the style. A generated station uses
 the station style of its faction profile.

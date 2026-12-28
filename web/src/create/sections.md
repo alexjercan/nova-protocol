@@ -1,20 +1,20 @@
 # Ship sections for mods
 
 A section is a ship part that you can use many times. A `section` declaration in a `.nova` file contains its
-gameplay values. A `SectionPresentation` with the same id in a RON content file contains its art and sounds.
+gameplay values. A `section_presentation` with the same id in a `*.content.nova` file contains its art and sounds.
 Use a new id to add a part to the editor, or use a base id to replace that part everywhere. There are nine
 kinds: `hull`, `thruster`, `controller`, `turret`, `torpedo`, `railgun`, `docking`, `cargo_intake` and
 `mining`.
 
 Start with the two sections in `assets/mods/example/example.nova` and their presentations in
-`example.content.ron`. One replaces `base/reinforced_hull_section`, and one adds
+`example.content.nova`. One replaces `base/reinforced_hull_section`, and one adds
 `example/plated_hull_section`. [Base content](../base-content/#section-prototypes) lists the prototype ids
 and the `dep://base/` assets that you can use. See [Mod files](../mod-files/) for the bundle structure and
 [Publish a mod](../publish-a-mod/) for the release.
 
 This page is the reference for all fields of a section. [Scenario files](../scenarios/#file-shape) explains the
-`.nova` syntax. [RON spelling rules](../reference/#ron-spelling) explains the RON syntax of a presentation, such
-as `Some(...)` and asset paths.
+syntax of a declaration. [`*.content.nova` syntax](../reference/#content-file-syntax) explains the syntax of a
+presentation and its asset paths.
 
 **Units.** Distances and speeds on this page are in meters and meters per second. For example,
 `blast_radius_m = 300` is 300 m. The geometry of a section uses build cells, and one cell is 10 m wide. These
@@ -40,24 +40,18 @@ section my_mod/thruster {
 }
 ```
 
-This is its presentation, in a RON content file that the bundle lists:
+This is its presentation, in a `*.content.nova` file that the bundle lists:
 
-```ron
-[
-    SectionPresentation((
-        id: "my_mod/thruster",
-        kind: Thruster((
-            mesh: (
-                render_mesh: Some("dep://base/gltf/shell_bell.glb#Scene0"),
-            ),
-        )),
-    )),
-]
+```nova
+section_presentation {
+  id = "my_mod/thruster",
+  kind = thruster(mesh = { render_mesh = "dep://base/gltf/shell_bell.glb#Scene0" }),
+}
 ```
 
 ### Common fields
 
-Fields of the `.nova` declaration:
+Fields of the `section` declaration:
 
 | field | type | default | meaning |
 |---|---|---|---|
@@ -72,16 +66,16 @@ Fields of the `.nova` declaration:
 | `strip_keep` | item id | none | A recipe part of which the player gets at least one, before damage and rounding. |
 | `kind` | section kind | required | `hull()`, `thruster(..)`, `controller(..)`, `turret(..)`, `torpedo(..)`, `railgun(..)`, `docking(..)`, `cargo_intake(..)` or `mining(..)`. |
 
-Fields of the RON `SectionPresentation`:
+Fields of the `section_presentation`:
 
 | field | type | default | meaning |
 |---|---|---|---|
-| `id` | string | required | The id of the `.nova` section that this presentation belongs to. |
-| `destroy_sound` | `Option` asset ref | `None` | The sound when this section is destroyed. If you omit it, there is no sound. |
+| `id` | string | required | The id of the `section` that this presentation belongs to. |
+| `destroy_sound` | optional asset ref | `none` | The sound when this section is destroyed. If you omit it, there is no sound. |
 | `hide_in_editor` | bool | `false` | With `true`, the editor does not show this section in its parts list. Ships can still use it. |
-| `damage_effects` | effect list | `([Cracks])` | The visual effects of damage. If you omit it, the surface of the section shows cracks. |
+| `damage_effects` | effect list | `[cracks]` | The visual effects of damage. If you omit it, the surface of the section shows cracks. |
 | `animations` | track list | `[]` | The moving parts of the section, such as the door of a torpedo bay or the lift of a turret. If you omit it, no parts move. |
-| `kind` | presentation kind | required | The art for the kind of the section, such as `Hull((render_mesh: ..))`. It must be the same kind as in the `.nova` declaration. |
+| `kind` | presentation kind | required | The art for the kind of the section, such as `hull(render_mesh = ..)`. It must be the same kind as in the `section` declaration. |
 
 Forms of the collider:
 
@@ -212,11 +206,11 @@ Generated ships do not use a section without link points or a section that does 
 part for each cell. Ships that you design can still use these sections. Generate in the editor does not use a part that breaks one
 of the last two rules.
 
-### `.nova` sections
+<a id="nova-sections"></a>
+### How a section and its presentation combine
 
-The section list contains the declaration of the mod that loads last for each id. Declare sections only in `.nova`. The
-game does not load a mod with a RON `Section`. To convert an old mod, run `content migrate --target <mod>` one time. See
-[Migrate an old mod](../mod-files/#migrate-an-old-mod).
+The section list contains the declaration of the mod that loads last for each id. Declare each `section` in a gameplay
+`.nova` file and its presentation in a `*.content.nova` file.
 
 All arguments of `kind` are required, unless this list marks them as optional. Write each argument only once:
 
@@ -255,32 +249,36 @@ kind = mining(range_m, pulse_interval, carve_radius_cells)
 lifetime of a projectile is `range_m` divided by its speed. The speed is `muzzle_speed_mps` for a turret,
 `max_speed_mps` for a torpedo and `speed_mps` for a railgun.
 
-The art and the sounds come from a RON `SectionPresentation` with the same id. It contains the meshes, sounds and
+The art and the sounds come from a `section_presentation` with the same id. It contains the meshes, sounds and
 effects, `destroy_sound`, `damage_effects`, `animations`, and the joint `rig` of a turret. Its `kind` must be the same
-as in `.nova`. A rig joint that turns has a pivot `role` and an `axis`. A muzzle joint has the `id` of the muzzle. Each
+as in the `section`. A rig joint that turns has a pivot `role` and an `axis`. A muzzle joint has the `id` of the muzzle. Each
 `.nova` `pivot` and `muzzle` needs exactly one rig joint with the same role or id, and each role and id in the rig needs
 one `.nova` entry:
 
-```ron
-SectionPresentation((
-    id: "my_mod/turret",
-    kind: Turret((
-        rig: (
-            offset: (0.0, -0.5, 0.0),
-            render_mesh: Some("dep://base/gltf/pdc_housing.glb#Scene0"),
-            children: [(
-                offset: (0.0, 0.1, 0.0),
-                pivot: Some((role: "yaw", axis: (0.0, 1.0, 0.0))),
-                children: [(
-                    offset: (0.0, 0.2, 0.0),
-                    pivot: Some((role: "pitch", axis: (1.0, 0.0, 0.0))),
-                    children: [(offset: (0.1, 0.2, -0.5), muzzle: Some((id: "main")))],
-                )],
-            )],
-        ),
-        fire_sound: Some("dep://base/sounds/turret_fire.wav"),
-    )),
-)),
+```nova
+section_presentation {
+  id = "my_mod/turret",
+  kind = turret(
+    rig = {
+      offset = (0, -0.5, 0),
+      render_mesh = "dep://base/gltf/pdc_housing.glb#Scene0",
+      children = [
+        {
+          offset = (0, 0.1, 0),
+          pivot = { role = "yaw", axis = (0, 1, 0) },
+          children = [
+            {
+              offset = (0, 0.2, 0),
+              pivot = { role = "pitch", axis = (1, 0, 0) },
+              children = [{ offset = (0.1, 0.2, -0.5), muzzle = { id = "main" } }],
+            },
+          ],
+        },
+      ],
+    },
+    fire_sound = "dep://base/sounds/turret_fire.wav",
+  ),
+}
 ```
 
 If several mods have a presentation for the same id, the game uses the presentation of the mod that depends on all the
@@ -310,28 +308,26 @@ other faces.
 
 `damage_effects` sets the visual effects when the section takes damage. It is a list in the presentation:
 
-```ron
-damage_effects: ([Cracks, Sparks, Plume]),
+```nova
+damage_effects = [cracks, sparks, plume]
 ```
 
 | effect | description |
 |---|---|
-| `Cracks` | The surface shows cracks where the section is damaged. The cracks glow when the damage is critical. A destroyed section is dark. |
-| `Sparks` | The section makes sparks. More damage makes more sparks. |
-| `Plume` | The exhaust becomes weaker and flickers. This works only for thrusters, because other sections have no exhaust. |
+| `cracks` | The surface shows cracks where the section is damaged. The cracks glow when the damage is critical. A destroyed section is dark. |
+| `sparks` | The section makes sparks. More damage makes more sparks. |
+| `plume` | The exhaust becomes weaker and flickers. This works only for thrusters, because other sections have no exhaust. |
 
-`Cracks` has eight steps. The first cracks appear when the section has lost about 7% of its HP. `Sparks` and `Plume`
+`cracks` has eight steps. The first cracks appear when the section has lost about 7% of its HP. `sparks` and `plume`
 start when the section has lost more than 35% of its HP.
 
 <!-- Numbers verified against crates/nova_ship/src/sections/damage_cracks.rs (SECTION_CRACK_BUCKETS 8 :90, crack_bucket rounds to nearest :98-102). -->
 
-If you omit the field, the section uses `([Cracks])`. Write `([])` for a section that shows no damage.
+If you omit the field, the section uses `[cracks]`. Write `[]` for a section that shows no damage.
 
 These effects change only the material or add particles. They do not change the shape of the section. The shape of a ship
 changes only when a cladding plate is shot off or a section is destroyed. Weapons remove the cladding before they damage
 the section below it. See [ships](../ships/).
-
-The effect `Carve` no longer exists. A mod that uses it does not load.
 
 You can combine the effects. They do not change the function of the section. For example, a damaged thruster keeps its
 full thrust.
@@ -392,12 +388,12 @@ A sound field contains only the file. See [How sounds play](#how-sounds-play).
 A presentation can move the render mesh of a section without a change to the collider. This works for all kinds except the
 turret:
 
-```ron
-render_mesh_transform: Some((
-    position: (0.0, 0.1, 0.0),
-    rotation: (0.0, 0.0, 0.0, 1.0),
-    scale: (0.5, 0.5, 0.5),
-)),
+```nova
+render_mesh_transform = {
+  position = (0, 0.1, 0),
+  rotation = (0, 0, 0, 1),
+  scale = (0.5, 0.5, 0.5),
+}
 ```
 
 You can omit each field. The default `position` is zero, the default `rotation` is no rotation, and the default `scale` is
@@ -426,16 +422,16 @@ Sound fields and sound actions have no volume. These three things set the volume
 `animations` in a presentation moves parts of the model. It is a list of tracks. Each track connects a game event, called a
 cue, with one or more nodes of the model and describes their movement:
 
-```ron
-animations: [
-    (
-        cue: MuzzleDoor,
-        node_prefix: "door_petal_",
-        motion: RotateX(degrees: 105.0),
-        open_seconds: 0.25,
-        close_seconds: 0.7,
-    ),
-],
+```nova
+animations = [
+  {
+    cue = muzzle_door,
+    node_prefix = "door_petal_",
+    motion = rotate_x(degrees = 105),
+    open_seconds = 0.25,
+    close_seconds = 0.7,
+  },
+]
 ```
 
 This is the animation of the base torpedo bay. The model `bay_tube.glb` has six door parts, `door_petal_0` to `door_petal_5`.
@@ -444,19 +440,19 @@ They turn by 105 degrees to open the door in 0.25 s and close it in 0.7 s.
 Each track has a progress value from 0 to 1. At 0, the part is in its original position. At 1, the movement is complete. The
 content sets which parts move and how. The game sets the progress from the cue.
 
-- `cue` is the game event that moves this track: `MuzzleDoor`, `StowLift`, `StowDoors`, `Charge`, `DockTube` or `IntakeDoor`. See
+- `cue` is the game event that moves this track: `muzzle_door`, `stow_lift`, `stow_doors`, `charge`, `dock_tube` or `intake_door`. See
   the table below. A mod cannot add a new cue. Several tracks can use the same cue. If the section does not use this cue, the
   progress stays at 0.
 - `node_prefix` is the start of the names of the nodes that move. For example, `"door_petal_"` moves `door_petal_0` to
   `door_petal_5`. The game checks all nodes with a name in the section. This includes nodes in the `.glb` file and turret joints
   with a `name`.
 - `motion` is the movement at full progress. It has one of three forms:
-  - `RotateX(degrees: N)` turns each node around its own local X axis. In the model, put the origin of the part on the hinge and
+  - `rotate_x(degrees = N)` turns each node around its own local X axis. In the model, put the origin of the part on the hinge and
     point X along the hinge. One track can then move several parts with different hinges.
-  - `Translate(offset: (x, y, z))` moves each node by `offset`, relative to the rotation of the node. One track can also move
+  - `translate(offset = (x, y, z))` moves each node by `offset`, relative to the rotation of the node. One track can also move
     several nodes. For example, the two lids of the PDC turret are mirrored in the model, so the same offset moves them toward
     each other.
-  - `Fold(degrees: N, slat_width: W, slat_thickness: T)` folds a door with several slats to two sides. After the prefix, the name
+  - `fold(degrees = N, slat_width = W, slat_thickness = T)` folds a door with several slats to two sides. After the prefix, the name
     of each node must end in `l<index>` or `r<index>`. `l` folds to the +X side of the parent and `r` to the -X side. The index
     starts with 0 at the wall. Each slat turns by `degrees` around its local X axis, and the direction changes from one slat to the
     next. The slats also move along the X axis of the parent, so that their edges stay together. `slat_width` and
@@ -472,14 +468,14 @@ The game uses the cues in this way:
 
 | cue | when it moves | progress 1 |
 |---|---|---|
-| `MuzzleDoor` | While the player holds the trigger of a torpedo bay and the bay can fire. With weapons safety on or with an empty magazine, the door stays closed. After a launch, the door stays open until the torpedo has left the bay. | open |
-| `StowLift` | When a turret or a mining emitter moves into or out of its housing. | inside the housing |
-| `StowDoors` | When a turret or a mining emitter is stowed. The lids close after the turret or the tip is inside, and they open before it moves out. | closed |
-| `Charge` | While a railgun charges, from the trigger to the shot. The game sets the progress directly from the charge time, so `open_seconds` and `close_seconds` have no effect. At the shot, the progress returns to 0. | fully charged, immediately before the shot |
-| `DockTube` | When a docking port is connected. The tube moves out after the connection is complete, and moves back when the ship undocks. | the tube is fully out, 0.5 cells in front of the port |
-| `IntakeDoor` | When a canister with an item that fits in the cargo is in range of the cargo intake, or when a canister waits for a jettison. The intake drops a canister only at progress 1. | the door is fully open |
+| `muzzle_door` | While the player holds the trigger of a torpedo bay and the bay can fire. With weapons safety on or with an empty magazine, the door stays closed. After a launch, the door stays open until the torpedo has left the bay. | open |
+| `stow_lift` | When a turret or a mining emitter moves into or out of its housing. | inside the housing |
+| `stow_doors` | When a turret or a mining emitter is stowed. The lids close after the turret or the tip is inside, and they open before it moves out. | closed |
+| `charge` | While a railgun charges, from the trigger to the shot. The game sets the progress directly from the charge time, so `open_seconds` and `close_seconds` have no effect. At the shot, the progress returns to 0. | fully charged, immediately before the shot |
+| `dock_tube` | When a docking port is connected. The tube moves out after the connection is complete, and moves back when the ship undocks. | the tube is fully out, 0.5 cells in front of the port |
+| `intake_door` | When a canister with an item that fits in the cargo is in range of the cargo intake, or when a canister waits for a jettison. The intake drops a canister only at progress 1. | the door is fully open |
 
-A turret can move into its housing only if it has a `StowLift` track. It spawns stowed. It moves out when the ship turns its
+A turret can move into its housing only if it has a `stow_lift` track. It spawns stowed. It moves out when the ship turns its
 weapons on, when the turret tracks a target, or when it has a point defense task. After four seconds without one of these, it
 moves in again. A stowed turret cannot track or fire until it is fully out. A ship without a weapons safety always counts as
 ready to fire, so its turrets move out at spawn. The editor preview always shows the turret in its open position.
@@ -488,7 +484,7 @@ Animations move only the model. The collider, the link points, the mass and the 
 track that moves a turret joint is the exception. It also moves the muzzles on this joint. For this reason, a stowed turret
 cannot track or fire.
 
-<!-- Grammar verified against crates/nova_ship/src/sections/section_animation.rs (cues :35-49, motions :55-97, fields :105-118, prefix match :267, travel + snap :303-321) and crates/nova_ship/src/sections/turret_section/stow.rs (armed on StowLift :101, live turrets only :82-92, spawns stowed :104-105, deploy gate :72-74, demand and unmanaged fail-open :169-172, settle 4.0 s :21, sequencing :190-231) and crates/nova_ship/src/sections/torpedo_section/bay.rs (held trigger :551-568). Values from the bay and PDC rows of assets/base/sections/base.content.ron. -->
+<!-- Grammar verified against crates/nova_ship/src/sections/section_animation.rs (cues :35-49, motions :55-97, fields :105-118, prefix match :267, travel + snap :303-321) and crates/nova_ship/src/sections/turret_section/stow.rs (armed on StowLift :101, live turrets only :82-92, spawns stowed :104-105, deploy gate :72-74, demand and unmanaged fail-open :169-172, settle 4.0 s :21, sequencing :190-231) and crates/nova_ship/src/sections/torpedo_section/bay.rs (held trigger :551-568). Values from the bay and PDC rows of assets/base/sections/base.content.nova. -->
 
 ## Hull
 
@@ -508,13 +504,11 @@ section base/reinforced_hull_section {
 
 This is its presentation:
 
-```ron
-SectionPresentation((
-    id: "base/reinforced_hull_section",
-    kind: Hull((
-        render_mesh: Some("dep://base/gltf/hull-01.glb#Scene0"),
-    )),
-)),
+```nova
+section_presentation {
+  id = "base/reinforced_hull_section",
+  kind = hull(render_mesh = "dep://base/gltf/hull-01.glb#Scene0"),
+}
 ```
 
 - `render_mesh` (optional) is the mesh of the hull. If you omit it, the game shows a cuboid of 1x1x1.
@@ -532,11 +526,11 @@ A thruster pushes the ship forward.
 kind = thruster(magnitude = 1)
 ```
 
-```ron
-kind: Thruster((
-    mesh: (render_mesh: Some("dep://base/gltf/shell_bell.glb#Scene0")),
-    loop_sound: Some("dep://base/sounds/thruster_loop.wav"),
-)),
+```nova
+kind = thruster(
+  mesh = { render_mesh = "dep://base/gltf/shell_bell.glb#Scene0" },
+  loop_sound = "dep://base/sounds/thruster_loop.wav",
+)
 ```
 
 - `magnitude` is the impulse at full throttle in each physics step. A larger value accelerates the ship faster. Compare it with the
@@ -549,8 +543,8 @@ These are the fields of the presentation:
 - `loop_sound` (optional) is the engine sound. The base sound is `dep://base/sounds/thruster_loop.wav`. Thrusters of one ship with
   the same sound play it only one time, from the thruster with the highest throttle. The volume follows this throttle. The sound
   plays only while the exhaust is visible. If you omit it, there is no sound.
-- `exhaust` (optional) sets the position and the shape of the exhaust flame. With `None`, the game uses the standard cone. Write
-  `Some((...))` for your own values.
+- `exhaust` (optional) sets the position and the shape of the exhaust flame. With `none`, the game uses the standard cone. Write
+  a record for your own values.
 
 `exhaust` fields:
 
@@ -558,8 +552,8 @@ These are the fields of the presentation:
 |---|---|---|---|
 | `offset` | 3-tuple | `(0.0, 0.0, 0.3)` | The start of the flame relative to the section. |
 | `rotation` | 4-tuple | standard rear-facing rotation | The rotation of the flame. Without a rotation, the flame points along the local +Y axis. |
-| `shape.geometry` | `Cone` or `Rect` | `Cone` | A round or a rectangular flame. |
-| `shape.width`, `shape.height` | number | `0.8`, `0.8` | The full size of a rectangular nozzle. `Cone` ignores it. |
+| `shape.geometry` | `cone` or `rect` | `cone` | A round or a rectangular flame. |
+| `shape.width`, `shape.height` | number | `0.8`, `0.8` | The full size of a rectangular nozzle. `cone` ignores it. |
 | `shape.exhaust_height`, `shape.exhaust_radius` | number | `0.1`, `0.4` | The length and the radius of the outer flame. |
 | `shape.exhaust_max` | number | `1.0` | The maximum brightness of the outer flame. |
 | `shape.exhaust_inner_height`, `shape.exhaust_inner_radius` | number | `0.05`, `0.1` | The length and the radius of the inner flame. |
@@ -567,7 +561,7 @@ These are the fields of the presentation:
 | `shape.emissive_color`, `shape.emissive_inner_color` | linear color | cyan, blue | The colours of the outer and the inner flame. |
 
 All sizes of the exhaust are in build cells of 10 m. Each field has a default, so you can set only the values that you want to
-change. For a complete example with a rectangular nozzle, copy a thruster from `assets/base/sections/base.content.ron`.
+change. For a complete example with a rectangular nozzle, copy a thruster from `assets/base/sections/base.content.nova`.
 
 ## Controller
 
@@ -587,7 +581,7 @@ kind = controller(torque = 9760, steering_lag = 0.5s)
   omit the mesh, the game shows a default controller.
 
 The sounds for lock, radar, safety and alarm and the value `warn_hull_fraction` are fields of the ship. See
-[`ShipPresentation`](../ships/).
+[`ship_presentation`](../ships/#the-presentation).
 
 <a id="what-a-hull-does-with-the-torque"></a>
 ### How torque sets the turn rate
@@ -665,68 +659,78 @@ section base/pdc_kinetic_turret_section {
 }
 ```
 
-```ron
-SectionPresentation((
-    id: "base/pdc_kinetic_turret_section",
-    damage_effects: ([Cracks, Sparks]),
-    animations: [
-        (
-            cue: StowLift,
-            node_prefix: "stow_lift",
-            motion: Translate(offset: (0.0, -0.8, 0.0)),              // sink the column
-            open_seconds: 0.9,
-            close_seconds: 0.35,
-        ),
-        (
-            cue: StowDoors,
-            node_prefix: "stow_lid_",
-            motion: Translate(offset: (-0.24, 0.0, 0.0)),             // slide both lids shut
-            open_seconds: 0.5,
-            close_seconds: 0.25,
-        ),
-    ],
-    kind: Turret((
-        rig: (
-            offset: (0.0, -0.25, 0.0),                                // housing (fixed)
-            render_mesh: Some("dep://base/gltf/pdc_housing.glb#Scene0"),
-            children: [(
-                offset: (0.0, 0.0, 0.0),                              // stow elevator (fixed)
-                name: Some("stow_lift"),
-                render_mesh_transform: Some((position: (0.0, 0.33, 0.0), scale: (0.44, 0.44, 0.44))),
-                children: [(
-                    offset: (0.0, 0.4, 0.0),
-                    pivot: Some((role: "yaw", axis: (0.0, 1.0, 0.0))), // yaw hinge (Y)
-                    render_mesh: Some("dep://base/gltf/pdc_gatling_yaw.glb#Scene0"),
-                    render_mesh_transform: Some((scale: (0.5, 0.5, 0.5))),
-                    children: [(
-                        offset: (0.0, 0.2, 0.0),
-                        pivot: Some((role: "pitch", axis: (1.0, 0.0, 0.0))), // pitch hinge (X)
-                        render_mesh: Some("dep://base/gltf/pdc_gatling_pitch.glb#Scene0"),
-                        render_mesh_transform: Some((scale: (0.5, 0.5, 0.5))),
-                        children: [(
-                            offset: (0.0, 0.01, -0.05),               // barrel (fixed)
-                            render_mesh: Some("dep://base/gltf/pdc_gatling_barrel.glb#Scene0"),
-                            render_mesh_transform: Some((scale: (0.5, 0.5, 0.5))),
-                            children: [(
-                                offset: (0.0, 0.0, -0.475),           // muzzle (fixed)
-                                muzzle: Some((id: "main")),
-                            )],
-                        )],
-                    )],
-                )],
-            )],
-        ),
-        fire_sound: Some("dep://base/sounds/turret_fire.wav"),
-        dry_fire_sound: Some("dep://base/sounds/dry_fire.wav"),
-    )),
-)),
+```nova
+section_presentation {
+  id = "base/pdc_kinetic_turret_section",
+  damage_effects = [cracks, sparks],
+  animations = [
+    {
+      cue = stow_lift,
+      node_prefix = "stow_lift",
+      motion = translate(offset = (0, -0.8, 0)), // sink the column
+      open_seconds = 0.9,
+      close_seconds = 0.35,
+    },
+    {
+      cue = stow_doors,
+      node_prefix = "stow_lid_",
+      motion = translate(offset = (-0.24, 0, 0)), // slide both lids shut
+      open_seconds = 0.5,
+      close_seconds = 0.25,
+    },
+  ],
+  kind = turret(
+    rig = {
+      offset = (0, -0.25, 0), // housing (fixed)
+      render_mesh = "dep://base/gltf/pdc_housing.glb#Scene0",
+      children = [
+        {
+          offset = (0, 0, 0), // stow elevator (fixed)
+          name = "stow_lift",
+          render_mesh_transform = { position = (0, 0.33, 0), scale = (0.44, 0.44, 0.44) },
+          children = [
+            {
+              offset = (0, 0.4, 0),
+              pivot = { role = "yaw", axis = (0, 1, 0) }, // yaw hinge (Y)
+              render_mesh = "dep://base/gltf/pdc_gatling_yaw.glb#Scene0",
+              render_mesh_transform = { scale = (0.5, 0.5, 0.5) },
+              children = [
+                {
+                  offset = (0, 0.2, 0),
+                  pivot = { role = "pitch", axis = (1, 0, 0) }, // pitch hinge (X)
+                  render_mesh = "dep://base/gltf/pdc_gatling_pitch.glb#Scene0",
+                  render_mesh_transform = { scale = (0.5, 0.5, 0.5) },
+                  children = [
+                    {
+                      offset = (0, 0.01, -0.05), // barrel (fixed)
+                      render_mesh = "dep://base/gltf/pdc_gatling_barrel.glb#Scene0",
+                      render_mesh_transform = { scale = (0.5, 0.5, 0.5) },
+                      children = [
+                        {
+                          offset = (0, 0, -0.475), // muzzle (fixed)
+                          muzzle = { id = "main" },
+                        },
+                      ],
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+    fire_sound = "dep://base/sounds/turret_fire.wav",
+    dry_fire_sound = "dep://base/sounds/dry_fire.wav",
+  ),
+}
 ```
 
 Fields of a rig joint, in the presentation (for `rig` and for each joint in `children`):
 
 - `offset` is the position relative to the parent joint. For `rig`, it is relative to the origin of the section. If a joint turns, its
   `children` turn with it.
-- `pivot` (optional), such as `Some((role: "yaw", axis: (0.0, 1.0, 0.0)))`, makes the joint turn around the local `axis`. Without it, the
+- `pivot` (optional), such as `{ role = "yaw", axis = (0, 1, 0) }`, makes the joint turn around the local `axis`. Without it, the
   joint is fixed. The `.nova` `pivot` with the same `role` sets the turn speed and the angles. A muzzle points along its local `-Z` axis.
   The game uses all pivots above the muzzle to aim it.
 - `render_mesh` (optional) is the mesh of this joint. If you omit it, the game shows a simple default shape.
@@ -734,8 +738,8 @@ Fields of a rig joint, in the presentation (for `rig` and for each joint in `chi
   the default shape of a joint without a mesh. This shape is one cell wide, so make it smaller for a small turret. The lift joint of the
   PDC turret uses this shape as the disc below the turret.
 - `name` (optional) is the name of the joint. An [animation track](#animation-tracks) uses it to find the joint. For example, the
-  `StowLift` track of the PDC turret moves the joint `stow_lift`. Omit it if no track moves the joint.
-- `muzzle` (optional) makes the joint a point where bullets start: `Some((id: "main"))`. The id must be unique in the turret. Use `main`
+  `stow_lift` track of the PDC turret moves the joint `stow_lift`. Omit it if no track moves the joint.
+- `muzzle` (optional) makes the joint a point where bullets start: `{ id = "main" }`. The id must be unique in the turret. Use `main`
   for one barrel, and `left` and `right` for two. You can also set `muzzle_effect` for the flash. The `.nova` `muzzle` with the same id
   sets the fire rate. A [patch](../objects/#the-sections-list) and the editor also use this id. If two muzzles have the same id, lint
   reports an error. A turret fires all its muzzles, and all muzzles draw from the same `magazine`. The total fire rate is the sum of the muzzles' `rpm` values.
@@ -754,7 +758,7 @@ Fields for the complete section (sounds and meshes in the presentation, the othe
 - `dry_fire_sound` (optional) is the sound when the player fires with an empty magazine. The base sound is
   `dep://base/sounds/dry_fire.wav`. If you omit it, there is no sound.
 - `stow_open_sound` and `stow_close_sound` (optional) are the sounds when the lids of the turret open and close. The base sounds are
-  `dep://base/sounds/pdc_stow_open.wav` and `pdc_stow_close.wav`. They play only on a turret with a `StowLift`
+  `dep://base/sounds/pdc_stow_open.wav` and `pdc_stow_close.wav`. They play only on a turret with a `stow_lift`
   [animation track](#animation-tracks). If you omit one of them, this movement has no sound.
 - `muzzle_speed_mps` is the speed of the bullets in meters per second. All muzzles use the same speed.
 - `range_m` is the range in meters. The base PDC turret has a range of 2 km. A bullet exists for `range_m / muzzle_speed_mps` seconds. An
@@ -811,16 +815,16 @@ kind = torpedo(
 )
 ```
 
-```ron
-kind: Torpedo((
-    mesh: (render_mesh: Some("dep://base/gltf/bay_tube.glb#Scene0")),
-    spawn_offset: (0.0, 0.0, -1.0),
-    spawn_rotation: (-0.70710677, 0.0, 0.0, 0.70710677),
-    spawn_recess: 1.0,
-    torpedo_name: "Serpent",
-    torpedo_tint: Srgba((red: 0.95, green: 0.45, blue: 0.1, alpha: 1.0)),
-    launch_sound: Some("dep://base/sounds/torpedo_launch.wav"),
-)),
+```nova
+kind = torpedo(
+  mesh = { render_mesh = "dep://base/gltf/bay_tube.glb#Scene0" },
+  spawn_offset = (0, 0, -1),
+  spawn_rotation = (-0.70710677, 0, 0, 0.70710677),
+  spawn_recess = 1,
+  torpedo_name = "Serpent",
+  torpedo_tint = srgba(red = 0.95, green = 0.45, blue = 0.1, alpha = 1),
+  launch_sound = "dep://base/sounds/torpedo_launch.wav",
+)
 ```
 
 Fields of the presentation:
@@ -837,9 +841,9 @@ Fields of the presentation:
 - `reload_sound` (optional) is the sound of each reload. The base sound is `dep://base/sounds/torpedo_rack.wav`. A bay without `reload` does not
   play it. If you omit it, there is no sound.
 - `door_sound` (optional) is the sound when the door opens and when it closes. The base sound is `dep://base/sounds/bay_door.wav`. It plays only on a
-  bay with a `MuzzleDoor` [animation track](#animation-tracks).
+  bay with a `muzzle_door` [animation track](#animation-tracks).
 - `mesh.render_mesh` and `projectile_render_mesh` (optional) are the meshes of the bay and of the torpedo. If you omit
-  `projectile_render_mesh`, the game shows a default torpedo. The base model has the nodes `door_petal_*`, which its `MuzzleDoor`
+  `projectile_render_mesh`, the game shows a default torpedo. The base model has the nodes `door_petal_*`, which its `muzzle_door`
   [animation track](#animation-tracks) moves. If your model has no such nodes, the bay has no moving door.
 - `mesh.render_mesh_transform` (optional) sets the position, rotation and scale of the bay mesh. It does not move the launch point.
 - `spawn_offset` and `spawn_rotation` (a 4-tuple) set the muzzle point relative to the section. The torpedo leaves the bay at this point, and the
@@ -848,7 +852,7 @@ Fields of the presentation:
   starts inside the tube and moves out. With `0.0`, it spawns at the muzzle point. Each depth is safe, because the torpedo has no colliders until its
   engine starts.
 - `torpedo_name` is the name of the torpedo that the player sees, such as `"Lance"`, `"Serpent"` or `"Dart"`.
-- `torpedo_tint` is the colour of the torpedo in flight: `Srgba((red: .., green: .., blue: .., alpha: 1.0))`. Use different colours for different
+- `torpedo_tint` is the colour of the torpedo in flight: `srgba(red = .., green = .., blue = .., alpha = 1)`. Use different colours for different
   types, so that the player can recognize them early.
 - `blast_effect` and `launch_effect` (optional) are particle effects. If you omit them, the game uses the default effects.
 
@@ -929,15 +933,15 @@ kind = railgun(
 )
 ```
 
-```ron
-kind: Railgun((
-    mesh: (render_mesh: Some("dep://base/gltf/railgun_lance.glb#Scene0")),
-    muzzle_offset: (0.0, 0.0, -1.5),
-    fire_sound: Some("dep://base/sounds/railgun_fire.wav"),
-    charge_sound: Some("dep://base/sounds/railgun_charge.wav"),
-    reload_sound: Some("dep://base/sounds/railgun_reload.wav"),
-    impact_sound: Some("dep://base/sounds/railgun_impact.wav"),
-)),
+```nova
+kind = railgun(
+  mesh = { render_mesh = "dep://base/gltf/railgun_lance.glb#Scene0" },
+  muzzle_offset = (0, 0, -1.5),
+  fire_sound = "dep://base/sounds/railgun_fire.wav",
+  charge_sound = "dep://base/sounds/railgun_charge.wav",
+  reload_sound = "dep://base/sounds/railgun_reload.wav",
+  impact_sound = "dep://base/sounds/railgun_impact.wav",
+)
 ```
 
 The mesh, `muzzle_offset` and the sounds are fields of the presentation. The other fields are `.nova` arguments.
@@ -984,7 +988,7 @@ power of the slug and the HP of the cells. For example, light plating has 60 HP 
 A scenario fires a railgun with [`ForceRailgunFire`](../actions/#forcerailgunfire) and the id of the section. This action does not turn the ship. Use
 [`ForceAlign`](../actions/#forcealign) to point the ship at the target while the railgun charges.
 
-Use a [`Charge` animation track](#animation-tracks) to show the charge on the model. The base railgun moves the node `charge_bolt` along the barrel. The player and the enemy can see how
+Use a [`charge` animation track](#animation-tracks) to show the charge on the model. The base railgun moves the node `charge_bolt` along the barrel. The player and the enemy can see how
 much charge time is left. Without this track, the railgun still charges, but the model does not show it.
 
 <!-- Grammar verified against crates/nova_ship/src/sections/railgun_section/mod.rs (config :61-147 including rake_radius, commit :179-185, charge state :187-193) and firing.rs (Pierce :207, authored-or-narrow rake :215). Rake rules: crates/nova_gameplay/src/rounds.rs sweep_raking. Values from the railgun sections of assets/base/sections/base.nova. Radius comparison measured in examples/systems/system_railgun_lance.rs's stand bank. -->
@@ -1003,12 +1007,12 @@ kind = docking(
 )
 ```
 
-```ron
-kind: Docking((
-    mesh: (render_mesh: Some("dep://base/gltf/dock_flush.glb#Scene0")),
-    clamp_sound: Some("dep://base/sounds/dock_clamp.wav"),
-    release_sound: Some("dep://base/sounds/dock_release.wav"),
-)),
+```nova
+kind = docking(
+  mesh = { render_mesh = "dep://base/gltf/dock_flush.glb#Scene0" },
+  clamp_sound = "dep://base/sounds/dock_clamp.wav",
+  release_sound = "dep://base/sounds/dock_release.wav",
+)
 ```
 
 - `mesh.render_mesh` and `mesh.render_mesh_transform` (optional, in the presentation) set the mesh and its position, rotation and scale. If you omit the mesh, the port is a cuboid of one
@@ -1023,7 +1027,7 @@ kind: Docking((
 - `max_speed_mps` (meters per second) is the maximum speed between the two ships for docking. Two ships that fly side by side at the same speed can dock.
 - `max_angular_speed_deg_s` (degrees per second) is the maximum difference between the turn speeds of the two ships.
 
-If the two ports have different values, the game uses the stricter value. Use a [`DockTube` animation track](#animation-tracks) to show a tube between the ports. The tube of the base port moves out
+If the two ports have different values, the game uses the stricter value. Use a [`dock_tube` animation track](#animation-tracks) to show a tube between the ports. The tube of the base port moves out
 by 0.5 cells along the local `-Z` axis, so two ports can close a gap of one cell. If the gap is smaller, the two tubes overlap. The tube has no collider and cannot touch the other ship.
 
 A port can have only one connection at a time. It must not have a link point on its outer face, because this face is the door. The ship also needs the `dock` capability. See
@@ -1061,14 +1065,14 @@ kind = cargo_intake(
 )
 ```
 
-```ron
-kind: CargoIntake((
-    render_mesh: "dep://base/gltf/intake_accordion_3x2x1.glb#Scene0",
-    canister_mesh: "dep://base/gltf/cargo_canister_cuboid.glb#Scene0",
-    door_sound: "dep://base/sounds/bay_door.wav",
-    eject_sound: "dep://base/sounds/cargo_eject.wav",
-    take_sound: "dep://base/sounds/salvage_pickup.wav",
-)),
+```nova
+kind = cargo_intake(
+  render_mesh = "dep://base/gltf/intake_accordion_3x2x1.glb#Scene0",
+  canister_mesh = "dep://base/gltf/cargo_canister_cuboid.glb#Scene0",
+  door_sound = "dep://base/sounds/bay_door.wav",
+  eject_sound = "dep://base/sounds/cargo_eject.wav",
+  take_sound = "dep://base/sounds/salvage_pickup.wav",
+)
 ```
 
 The meshes and sounds are fields of the presentation. The other fields are `.nova` arguments.
@@ -1098,10 +1102,10 @@ These rules apply to a cargo intake:
   If the intake is destroyed, the waiting canisters are lost.
 - **Dropped canisters:** a dropped canister starts 1.5 m in front of the door and moves away. Intakes do not pull it and do not open for it until it has been outside the `reach_m` of all intakes. The save also stores this. An
   intake can still collect the canister if the ship turns and touches it with the trigger area.
-- **Door:** use an [`IntakeDoor` track](#animation-tracks) with a `Fold` motion.
+- **Door:** use an [`intake_door` track](#animation-tracks) with a `fold` motion.
 - **Link points:** do not put a link point on the `-Z` face, because this face is the door.
 
-Lint reports an error if the intake has no `Cuboid` collider or no `IntakeDoor` track, if `reach_m`, the gap, the aperture or a speed is not finite and above 0, if `capture_gap_m` is not less than `reach_m`, or if the aperture
+Lint reports an error if the intake has no `Cuboid` collider or no `intake_door` track, if `reach_m`, the gap, the aperture or a speed is not finite and above 0, if `capture_gap_m` is not less than `reach_m`, or if the aperture
 is wider than the face of the collider. A missing sound, `reach_m` or `pull_speed_mps` and an unknown field are load errors.
 
 <!-- Grammar verified against crates/nova_ship/src/sections/cargo_intake_section.rs (config, trigger, run_cargo_intakes, in_pull_reach, pull_canisters_to_intakes) and crates/nova_scenario/src/lint/ship.rs check_cargo_intake_config. Values from assets/base/sections/base.nova cargo_intake_section. -->
@@ -1117,19 +1121,19 @@ A mining emitter makes a mining beam from its local `-Z` face. The beam cuts ore
 kind = mining(range_m = 100, pulse_interval = 1s, carve_radius_cells = 1.5)
 ```
 
-```ron
-kind: Mining((
-    render_mesh: "dep://base/gltf/mining_beam_compact.glb#Scene0",
-    pulse_sound: "dep://base/sounds/mining_pulse.wav",
-    refusal_sound: "dep://base/sounds/radar_deny.wav",
-    door_open_sound: "dep://base/sounds/mining_door_open.wav",
-    door_close_sound: "dep://base/sounds/mining_door_close.wav",
-)),
+```nova
+kind = mining(
+  render_mesh = "dep://base/gltf/mining_beam_compact.glb#Scene0",
+  pulse_sound = "dep://base/sounds/mining_pulse.wav",
+  refusal_sound = "dep://base/sounds/radar_deny.wav",
+  door_open_sound = "dep://base/sounds/mining_door_open.wav",
+  door_close_sound = "dep://base/sounds/mining_door_close.wav",
+)
 ```
 
 The mesh and the sounds are fields of the presentation. The other fields are `.nova` arguments.
 
-- `render_mesh` is the model of the emitter with its housing, the doors for the `StowDoors` track and the tip for the `StowLift` track. `render_mesh_transform` (optional) moves only the model.
+- `render_mesh` is the model of the emitter with its housing, the doors for the `stow_doors` track and the tip for the `stow_lift` track. `render_mesh_transform` (optional) moves only the model.
 - `pulse_sound` is the sound at the hit point of each successful pulse. The base sound is `mining_pulse.wav`.
 - `refusal_sound` is the sound at the emitter when a pulse has no effect. It plays for each such pulse while the player holds the key. The base sound is `radar_deny.wav`.
 - `door_open_sound` and `door_close_sound` are the sounds when the doors start to open and start to close. The base sounds are `mining_door_open.wav` and `mining_door_close.wav`.
@@ -1146,7 +1150,7 @@ A pulse checks for an asteroid along its firing line within `range_m` and does n
 
 The beam is visible only while the emitter is out and its last pulse hit an asteroid. Each successful pulse makes the beam brighter and shows sparks at the hit point. These effects do not change the quantity of ore.
 
-The beam starts at the `-Z` face of the collider, so the section must have a `Cuboid` collider. It also needs a [`StowDoors` track and a `StowLift` track](#animation-tracks). For both tracks, progress 1 is the closed position.
+The beam starts at the `-Z` face of the collider, so the section must have a `Cuboid` collider. It also needs a [`stow_doors` track and a `stow_lift` track](#animation-tracks). For both tracks, progress 1 is the closed position.
 Lint reports an error for a missing collider or track and for a value that is not finite and above 0. A missing sound is a load error. Do not put a link point on the `-Z` face, because the beam starts there.
 
 <!-- Grammar verified against crates/nova_ship/src/sections/mining_section.rs (config, validate, drive_mining_emitters), crates/nova_scenario/src/mining.rs (pulse_mining_beams, aim_beam, carve) and crates/nova_scenario/src/lint/ship.rs check_mining_config. Values from assets/base/sections/base.nova mining_beam_section. -->
@@ -1169,7 +1173,7 @@ section base/reinforced_hull_section {
 }
 ```
 
-Its presentation is in `example.content.ron`. A `.nova` section without a presentation is an error at lint and at load.
+Its presentation is in `example.content.nova`. A section without a presentation is an error at lint and at load.
 
 You can also make a section in the Mod Editor. Open your mod in the **Sandbox**, press **+** in the Assets tab and select **Sections**. Start from a loaded section or from a simple hull. You cannot create a new kind of section.
 

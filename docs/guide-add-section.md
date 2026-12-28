@@ -12,9 +12,9 @@ ending at a runnable example.
 
 Section kinds are first-class engine concepts, not content. Each kind carries
 its own typed config, its own spawn bundle, its own behavior systems, and its
-own arm in every exhaustive match over section kinds -- none of which a RON
+own arm in every exhaustive match over section kinds -- none of which a content
 author could supply. What IS data-extensible is the section CATALOG: a `SectionConfig`
-(base stats + one `SectionKind` instance) is authored in RON and loaded at
+(base stats + one `SectionKind` instance) is authored in `.nova` and loaded at
 runtime (see the [Ship sections](sections.md) reference and
 [modding](https://alexjercan.github.io/nova-protocol/create/sections/)). New KINDS are code; new INSTANCES of an existing
 kind are data. This guide is about the former. The editor's section bench
@@ -64,7 +64,7 @@ Replace `<kind>` / `<Kind>` below with your section name (e.g. `shield` /
    Any distance, speed or acceleration on `<Kind>SectionConfig` is typed
    `Meters`, `MetersPerSecond` or `MetersPerSecondSquared` (`nova_events::units`)
    and never a bare `f32` - a reach, a blast radius, a muzzle speed. The type is
-   what documents the unit for the RON author and what the editor stamps the
+   what documents the unit for the content author and what the editor stamps the
    row's `m` / `m/s` / `m/s2` from, and `to_engine()` where the value reaches
    Bevy or avian is the one crossing. What stays a bare `f32` is what the engine
    owns: a collider extent or a build-grid offset, which are cells. See
@@ -173,7 +173,7 @@ Replace `<kind>` / `<Kind>` below with your section name (e.g. `shield` /
    `crates/nova_authoring/src/base_content/sections/` (or extend the one this
    kind belongs to) and return your `SectionConfig` from its `prototypes()`, so
    the catalog ships a ready-to-place instance. Give it a stable snake_case `id` (this is what
-   `sections.get_section("...")` and RON authors reference). The id is a
+   `sections.get_section("...")` and content authors reference). The id is a
    runtime STRING that nothing type-checks: keep it a literal beside the
    builder, and promote it to a `const` in
    `crates/nova_ship/src/sections/catalog_ids.rs` only when a crate that cannot
@@ -213,8 +213,8 @@ Replace `<kind>` / `<Kind>` below with your section name (e.g. `shield` /
 
    The builders do not feed the game directly: regenerate the committed files
    with `cargo run content gen` and commit `assets/base/sections/base.nova`
-   (gameplay) and `assets/base/sections/base.content.ron` (presentation) with
-   the code change - the `content_ron_parity` test fails on drift.
+   (gameplay) and `assets/base/sections/base.content.nova` (presentation) with
+   the code change - the `content_parity` test fails on drift.
 
 9. **Example.**
    Add `examples/systems/<what it proves>.rs`, modelled on the existing

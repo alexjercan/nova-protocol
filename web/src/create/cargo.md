@@ -29,4 +29,4 @@ An asteroid spawn names a `.nova` asteroid in `design`. Each matching `OnAsteroi
 
 An engine `OnDestroyed` rule with `spawn_canister(cargo = entity.cargo)` ejects a destroyed ship's cargo. The base rule belongs to `world`; a fixed-seed or void scenario must declare its own rule if destroyed ships should eject cargo. Neutralization and station drops have separate rules.
 
-The base asteroids, their ore tables, and their handlers live in `assets/base/asteroids/base.nova`. Base ship and station cargo tables live in `assets/base/cargo/base.nova`. Declare cargo tables in `.nova`; the loader rejects RON `Cargo` items, and `content migrate` converts them.
+The base asteroids, their ore tables, and their handlers live in `assets/base/asteroids/base.nova`. Base ship and station cargo tables live in `assets/base/cargo/base.nova`. Declare cargo tables in a gameplay `.nova` file. A `*.content.nova` file cannot contain them.

@@ -20,81 +20,35 @@ function escapeHtml(s) {
         .replace(/"/g, "&quot;");
 }
 
-// Semantic highlighter for ```ron fences. highlight.js has no RON grammar, so
-// every RON snippet used to render as plain escaped text; this small tokenizer
-// understands just enough of the real lexical shape to color it like an IDE
-// would. Classes (styled in src/style.css):
-// - ron-type:    PascalCase tagged type/variant names (Campaign, Some, None)
-// - ron-key:     field keys - an ident directly followed by ":"
-// - ron-string:  double-quoted strings, escapes included
-// - ron-literal: numbers, true, false
-// - ron-comment: // line and /* block */ comments
-// - ron-punct:   structural punctuation, dimmed
+// Semantic highlighter for ```nova fences. highlight.js has no .nova grammar, so
+// this small tokenizer understands just enough of the real lexical shape
+// (crates/nova_lang/src/lexer.rs) to color a snippet like an IDE would. Classes
+// (styled in src/style.css):
+// - nova-type:    call names and PascalCase event names (hull(...), OnStart)
+// - nova-key:     field keys - a name or id directly followed by "="
+// - nova-string:  double-quoted strings, escapes included
+// - nova-literal: numbers with their duration unit, true, false, none
+// - nova-comment: // line and /* block */ comments
+// - nova-punct:   structural punctuation, dimmed
 // Everything is HTML-escaped; concatenating the span texts always reproduces
 // the escaped source exactly (the tokenizer never drops or reorders input).
-function highlightRon(code) {
-    const span = (cls, text) =>
-        `<span class="${cls}">${escapeHtml(text)}</span>`;
-    const isIdentStart = (c) => /[A-Za-z_]/.test(c);
-    const isIdent = (c) => /[A-Za-z0-9_]/.test(c);
-    const n = code.length;
-    let out = "";
-    let i = 0;
-    while (i < n) {
-        const c = code[i];
-        if (c === "/" && code[i + 1] === "/") {
-            let j = code.indexOf("\n", i);
-            if (j === -1) j = n;
-            out += span("ron-comment", code.slice(i, j));
-            i = j;
-        } else if (c === "/" && code[i + 1] === "*") {
-            let j = code.indexOf("*/", i + 2);
-            j = j === -1 ? n : j + 2;
-            out += span("ron-comment", code.slice(i, j));
-            i = j;
-        } else if (c === '"') {
-            let j = i + 1;
-            while (j < n && code[j] !== '"') {
-                if (code[j] === "\\") j++;
-                j++;
-            }
-            j = Math.min(j + 1, n);
-            out += span("ron-string", code.slice(i, j));
-            i = j;
-        } else if (
-            /\d/.test(c) ||
-            (c === "-" && /[\d.]/.test(code[i + 1] || "")) ||
-            (c === "." && /\d/.test(code[i + 1] || ""))
-        ) {
-            const m =
-                /^-?(?:0x[0-9a-fA-F_]+|0b[01_]+|\d[\d_]*(?:\.\d*)?(?:[eE][+-]?\d+)?|\.\d+(?:[eE][+-]?\d+)?)/.exec(
-                    code.slice(i)
-                );
-            out += span("ron-literal", m[0]);
-            i += m[0].length;
-        } else if (isIdentStart(c)) {
-            let j = i + 1;
-            while (j < n && isIdent(code[j])) j++;
-            const word = code.slice(i, j);
-            let k = j;
-            while (k < n && (code[k] === " " || code[k] === "\t")) k++;
-            let cls = null;
-            if (code[k] === ":") cls = "ron-key";
-            else if (word === "true" || word === "false") cls = "ron-literal";
-            else if (/^[A-Z]/.test(word)) cls = "ron-type";
-            out += cls ? span(cls, word) : escapeHtml(word);
-            i = j;
-        } else if (/[(){}[\]:,]/.test(c)) {
-            let j = i + 1;
-            while (j < n && /[(){}[\]:,]/.test(code[j])) j++;
-            out += span("ron-punct", code.slice(i, j));
-            i = j;
-        } else {
-            out += escapeHtml(c);
-            i += 1;
+const NOVA_TOKEN =
+    /(?<comment>\/\/[^\n]*|\/\*[^]*?(?:\*\/|$))|(?<string>"(?:\\[^]|[^"\\])*"?)|(?<literal>-?\d[\d_]*(?:\.\d+)?(?:[eE][+-]?\d+)?[a-z]*)|(?<name>[A-Za-z_]\w*(?:\/[A-Za-z_]\w*)*)|(?<punct>[(){}[\],]+)|[^]/g;
+
+function highlightNova(code) {
+    return code.replace(NOVA_TOKEN, (text, ...rest) => {
+        const groups = rest[rest.length - 1];
+        const after = code.slice(rest[rest.length - 3] + text.length);
+        let cls = Object.keys(groups).find((key) => groups[key] !== undefined);
+        if (cls === "name") {
+            if (/^[ \t]*=(?!=)/.test(after)) cls = "key";
+            else if (/^(?:true|false|none)$/.test(text)) cls = "literal";
+            else if (after[0] === "(" || /^[A-Z]\w*$/.test(text)) cls = "type";
+            else cls = undefined;
         }
-    }
-    return out;
+        const body = escapeHtml(text);
+        return cls ? `<span class="nova-${cls}">${body}</span>` : body;
+    });
 }
 
 // Build-time markdown -> HTML for the registered doc sections.
@@ -105,7 +59,7 @@ function highlightRon(code) {
 //
 // - A fenced ```mermaid block becomes a <pre class="mermaid"> holding the escaped
 //   diagram source; docs.ts renders it client-side (mermaid needs the DOM). A
-//   ```ron fence goes through highlightRon above (highlight.js has no RON). Every
+//   ```nova fence goes through highlightNova above (highlight.js has no .nova). Every
 //   other fence is highlighted with highlight.js into <pre><code class="hljs ...">.
 // - markdown-it-anchor gives every h2/h3 a slug id, so headings deep-link and the
 //   manifest's `headings` search terms line up with real anchors.
@@ -119,8 +73,8 @@ const md = new MarkdownIt({
         if (lang === "mermaid") {
             return `<pre class="mermaid">${md.utils.escapeHtml(code)}</pre>`;
         }
-        if (lang === "ron") {
-            return `<pre><code class="hljs language-ron">${highlightRon(code)}</code></pre>`;
+        if (lang === "nova") {
+            return `<pre><code class="hljs language-nova">${highlightNova(code)}</code></pre>`;
         }
         const language = lang && hljs.getLanguage(lang) ? lang : null;
         const body = language
@@ -610,5 +564,5 @@ module.exports = {
     docPage,
     indexRows,
     newsPostPage,
-    highlightRon,
+    highlightNova,
 };

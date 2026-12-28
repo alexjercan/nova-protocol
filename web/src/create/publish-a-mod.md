@@ -23,7 +23,7 @@ Create this layout:
 
 ```text
 webmods/my-mod/
-|- my-mod.bundle.ron
+|- my-mod.bundle.nova
 |- my-mod.nova
 |- CHANGELOG.md
 `- thumbnails/
@@ -32,20 +32,20 @@ webmods/my-mod/
 
 Use only lowercase ASCII letters, digits, and `-` for the directory ID, and do not reuse a shipped mod ID.
 
-Create `webmods/my-mod/my-mod.bundle.ron`:
+Create `webmods/my-mod/my-mod.bundle.nova`:
 
-```ron
-(
-    content: ["my-mod.nova"],
-    resources: ["thumbnails/mission.png"],
-    meta: (
-        name: "My Mod",
-        description: "One complete mission.",
-        author: "Your Name",
-        version: "1.0.0",
-        dependencies: ["base"],
-    ),
-)
+```nova
+bundle {
+  content = ["my-mod.nova"],
+  resources = ["thumbnails/mission.png"],
+  meta = {
+    name = "My Mod",
+    description = "One complete mission.",
+    author = "Your Name",
+    version = "1.0.0",
+    dependencies = ["base"],
+  },
+}
 ```
 
 Create `webmods/my-mod/my-mod.nova` with your tested `scenario` declaration:
@@ -60,7 +60,7 @@ scenario my_mod/first_mission {
 }
 ```
 
-Copy any images, models, or sounds used by the scenario into this folder and list each path under `resources`. Declare your IDs in the `my_mod/` namespace (the mod ID with `-` replaced by `_`). Keep exactly one root `*.bundle.ron` file, and make sure every listed content file, resource, and dependency exists.
+Copy any images, models, or sounds used by the scenario into this folder and list each path under `resources`. Declare your IDs in the `my_mod/` namespace (the mod ID with `-` replaced by `_`). Keep exactly one root `*.bundle.nova` file, and make sure every listed content file, resource, and dependency exists.
 
 `base` is always available, so declaring it in `dependencies` is optional; portal mods list it for clarity.
 
@@ -93,7 +93,7 @@ nix develop --command cargo run content lint \
 
 Open `/tmp/my-mod-report.html`, fix every error, and review every warning. The report checks references, duplicate IDs, asset membership, ship geometry, scenario flow, and other content rules.
 
-To document an intentional balance warning, add its reason to the mod's [`balance_acks.ron`](../mod-files/#balance-acknowledgments). The linter reads that file from the bundle.
+To document an intentional balance warning, add its reason to the mod's [`balance_acks.nova`](../mod-files/#balance-acknowledgments). The linter reads that file from the bundle.
 
 ## 4. Generate the portal
 
@@ -102,7 +102,7 @@ Generate a local portal tree:
 ```sh
 python3 scripts/gen-portal.py \
     --source webmods \
-    --shipped assets/mods.catalog.ron \
+    --shipped assets/mods.catalog.nova \
     --out /tmp/nova-mod-portal
 ```
 
@@ -113,7 +113,7 @@ The script validates every portal mod, exits non-zero on publishing errors, and 
 |- catalog.json
 `- my-mod/
    `- 1.0.0/
-      |- my-mod.bundle.ron
+      |- my-mod.bundle.nova
       |- my-mod.nova
       `- thumbnails/mission.png
 ```
@@ -195,7 +195,7 @@ The generated catalog is deterministic and includes each mod's ID, version, mani
 
 - **No mod found.** Set `--source` to the portal source directory.
 - **Invalid id.** Rename the folder using lowercase ASCII letters, digits, and `-`.
-- **Wrong bundle count.** Keep exactly one root `*.bundle.ron` file.
+- **Wrong bundle count.** Keep exactly one root `*.bundle.nova` file.
 - **Missing member.** Add each missing file listed in `content` or `resources`, or remove its entry.
 - **Unknown dependency.** Publish the dependency or use a shipped ID.
 - **Shipped id collision.** Choose a new portal ID.
