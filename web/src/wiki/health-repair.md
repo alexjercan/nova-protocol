@@ -10,6 +10,10 @@ Every ship section has its own hit points (HP). The game shows them as **Integri
 By default, a ship collapses when its total hull HP drops to 10% or less of its recorded maximum. Surviving sections then break off one after another.
 <!-- /wiki-data:collapse -->
 
+### Crash damage
+
+A crash into an asteroid, a planet, a station or another ship damages your ship when you hit it faster than 10 m/s. Only the speed straight into the surface counts, so sliding along a hull costs little. The damage grows steeply with speed. The plating takes the first damage, and the rest goes into the sections behind it. A crash at 30 m/s dents the ship, a crash at 100 m/s destroys its front sections, and a crash at 200 m/s can destroy the whole ship.
+
 ## Repair a damaged section
 
 <!-- wiki-data:repairs -->

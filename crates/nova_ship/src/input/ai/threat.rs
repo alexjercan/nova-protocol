@@ -120,7 +120,9 @@ impl AIThreat {
 ///
 /// Sized against the shipped weapons and hulls: a PDC round lands 4 and a PDC
 /// fires 100 a second, so one short burst crosses it, while a single round or
-/// a scrape does not. It is half of a light hull plate (60).
+/// a scrape does not. It is half of a light hull plate (60). A bump is priced
+/// by its speed and the mass behind it: square on, two hulls of 54 sections
+/// cross it at about 35 m/s, and two of 180 at about 22 m/s.
 pub const NEUTRAL_RETALIATION_THRESHOLD: f32 = 30.0;
 
 /// Hit points per second that drain from each attacker's tally on a Neutral

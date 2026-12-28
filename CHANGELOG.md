@@ -18,6 +18,8 @@ does NOT get an entry. Another page that states a different rule is wrong.
 ### Gameplay & Flight
 
 - Achievements: 31 to earn in New Game, Load, Lessons and Scenarios play, not the Sandbox editor. Each unlocks once, posts an amber HUD notice and is kept in a local record across restarts.
+- Crashes are much harsher. Damage goes past the plating into the sections behind it and grows steeply with speed, so a fast crash wrecks a ship. A contact under 10 m/s stays free.
+- **Go to** steers around the place where a moving ship will be when the two pass. Before, it could fly into a ship that crossed its path.
 
 ### Scenarios & Objectives
 

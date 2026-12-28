@@ -19,10 +19,20 @@
 //! [`NovaBlast`](crate::damage::NovaBlast) volume's job and lives in
 //! [`crate::damage`].
 
-use std::collections::BTreeMap;
+use std::{
+    cmp::Reverse,
+    collections::{BTreeMap, BinaryHeap},
+};
 
 use avian3d::prelude::*;
-use bevy::prelude::*;
+use bevy::{
+    ecs::{
+        entity::{EntityHashMap, EntityHashSet},
+        system::SystemParam,
+    },
+    math::FloatOrd,
+    prelude::*,
+};
 use nova_events::{prelude::EntityTypeName, units::prelude::*};
 
 use super::{components::prelude::*, health::prelude::*};
@@ -67,6 +77,22 @@ const ENERGY_DAMAGE_MODIFIER: f32 = 0.05;
 /// minus a little", it is a 1 m/s one, so the curve leaves the safe speed
 /// smoothly instead of stepping over it.
 const SAFE_CONTACT_SPEED: MetersPerSecond = MetersPerSecond(10.0);
+
+/// How much more over [`SAFE_CONTACT_SPEED`] makes a crash cost its impact
+/// damage once more, up to [`CRASH_SEVERITY_LIMIT`]: a crash 10 m/s over it
+/// costs twice the ram formula, one 90 m/s over it ten times.
+///
+/// The ram formula alone prices one struck plate, and it is shared with the
+/// turrets. A hull that flies into a rock spends its whole motion there, so
+/// the crash side is steepened here, where no turret reads it.
+const CRASH_STEEPENING_SPEED: MetersPerSecond = MetersPerSecond(10.0);
+
+/// The most a crash multiplies the ram formula by, reached at 200 m/s.
+///
+/// The hull that flies in is lost at that speed already, so steepening further
+/// would only charge what it hits: unlimited, a skiff of 4,000 hit points took
+/// 390,000 off a carrier at 800 m/s. The ram formula itself still grows.
+const CRASH_SEVERITY_LIMIT: f32 = 20.0;
 
 /// The share of the health a section was BUILT with that its own structure
 /// soaks before an impact's ENERGY term does anything at all.
@@ -254,12 +280,21 @@ fn on_collider_of_spawn_insert_collision_events(
 ///
 /// Damage enters as KINETIC, which is what a ram is: solid meeting solid, and
 /// the one class whose debris is chips off the surface.
+///
+/// A body with hit points takes the crash steepened by [`crash_severity`], and
+/// what the struck collider cannot absorb goes on into the structure behind it
+/// ([`CrashStructure::carry_inward`]). The solver stops a hull in one step, so
+/// damage dropped at the plating is never charged again. A body without hit
+/// points, such as a rock, is carved by the plain ram formula.
 fn deal_contact_impact_damage(
     mut commands: Commands,
     mut tally: ResMut<ImpactTally>,
     collisions: Collisions,
     q_collider: Query<(Option<&Health>, &GlobalTransform), With<ColliderOf>>,
+    structure: CrashStructure,
+    mut ledger: Local<CrashLedger>,
 ) {
+    ledger.spent.clear();
     for pair in collisions.iter() {
         if pair.body1.is_none() || pair.body2.is_none() {
             continue;
@@ -272,13 +307,15 @@ fn deal_contact_impact_damage(
         };
         // One pass over the manifolds for both sides: the impulse and the
         // energy are the contact's, and only the absorption is the section's.
-        let (impulse, energy) = pair
+        let (impulse, energy, approach) = pair
             .manifolds
             .iter()
             .flat_map(|manifold| manifold.points.iter())
-            .map(|point| contact_bite(point.normal_impulse, -point.normal_speed))
-            .fold((0.0, 0.0), |(impulse, energy), (this, that)| {
-                (impulse + this, energy + that)
+            .filter(|point| point.normal_impulse > 0.0)
+            .fold((0.0, 0.0, 0.0_f32), |(impulse, energy, approach), point| {
+                let speed = -point.normal_speed;
+                let (this, that) = contact_bite(point.normal_impulse, speed);
+                (impulse + this, energy + that, approach.max(speed))
             });
         if impulse <= f32::EPSILON {
             continue;
@@ -289,7 +326,8 @@ fn deal_contact_impact_damage(
             (pair.collider2, pair.collider1, health2, where1),
         ] {
             let absorbed = health.map_or(0.0, |health| absorbed_energy(health.max));
-            let amount = impact_damage(impulse, energy, absorbed);
+            let severity = health.map_or(1.0, |_| crash_severity(approach));
+            let amount = impact_damage(impulse, energy, absorbed) * severity;
             if amount <= f32::EPSILON {
                 continue;
             }
@@ -304,18 +342,136 @@ fn deal_contact_impact_damage(
                 tally.worst = amount;
                 tally.worst_at = Some(target);
             }
-            // Where the OTHER collider is, which for a contact is where it hit
-            // to within the half-cell the carve is quantized to anyway.
-            apply_damage(
-                &mut commands,
-                target,
-                Some(source),
-                amount,
-                DamageType::Kinetic,
-                Some(at.translation().into()),
-            );
+            let landed = match health {
+                Some(health) => ledger.absorb(target, health, amount),
+                None => amount,
+            };
+            if landed > 0.0 {
+                // Where the OTHER collider is, which for a contact is where it
+                // hit to within the half-cell the carve is quantized to anyway.
+                apply_damage(
+                    &mut commands,
+                    target,
+                    Some(source),
+                    landed,
+                    DamageType::Kinetic,
+                    Some(at.translation().into()),
+                );
+            }
+            structure.carry_inward(&mut commands, &mut ledger, target, source, amount - landed);
         }
     }
+}
+
+/// What the crashes of one physics step have already taken, and the scratch
+/// their walk through a structure reuses.
+#[derive(Default)]
+struct CrashLedger {
+    /// Hit points taken this step. The damage events are queued, so [`Health`]
+    /// still reads its value from before the step, and a hull lands many
+    /// contacts in one step.
+    spent: EntityHashMap<f32>,
+    seen: EntityHashSet,
+    frontier: BinaryHeap<Reverse<(FloatOrd, Entity)>>,
+}
+
+impl CrashLedger {
+    /// Take as much of `amount` as `node` has left, and return it.
+    fn absorb(&mut self, node: Entity, health: &Health, amount: f32) -> f32 {
+        let spent = self.spent.entry(node).or_default();
+        let taken = amount.min((health.current - *spent).max(0.0));
+        *spent += taken;
+        taken
+    }
+}
+
+/// The structure a crash is carried through.
+#[derive(SystemParam)]
+struct CrashStructure<'w, 's> {
+    q_node: Query<
+        'w,
+        's,
+        (
+            Option<&'static Health>,
+            Option<&'static ConnectedTo>,
+            Has<HealthIsolated>,
+            Option<&'static ChildOf>,
+            &'static GlobalTransform,
+        ),
+    >,
+}
+
+impl CrashStructure<'_, '_> {
+    /// Spend `overflow`, the crash damage that `struck` could not absorb, on
+    /// the structure behind it: a plate passes it to the section that wears
+    /// it, and a section to the sections it is connected to. The section
+    /// nearest to `struck` absorbs first, up to all it has left, so a crash
+    /// crushes a hull from the point of impact inward and leaves the far end
+    /// for last.
+    fn carry_inward(
+        &self,
+        commands: &mut Commands,
+        ledger: &mut CrashLedger,
+        struck: Entity,
+        source: Entity,
+        mut overflow: f32,
+    ) {
+        if overflow <= f32::EPSILON {
+            return;
+        }
+        let Ok((.., struck_at)) = self.q_node.get(struck) else {
+            return;
+        };
+        let origin = struck_at.translation();
+        ledger.seen.clear();
+        ledger.seen.insert(struck);
+        ledger.frontier.clear();
+        self.reach_behind(ledger, struck, origin);
+        while let Some(Reverse((_, node))) = ledger.frontier.pop() {
+            let Ok((Some(health), ..)) = self.q_node.get(node) else {
+                continue;
+            };
+            let landed = ledger.absorb(node, health, overflow);
+            if landed > 0.0 {
+                commands.trigger(HealthApplyDamage {
+                    entity: node,
+                    source: Some(source),
+                    amount: landed,
+                });
+                overflow -= landed;
+                if overflow <= f32::EPSILON {
+                    return;
+                }
+            }
+            self.reach_behind(ledger, node, origin);
+        }
+    }
+
+    /// Queue what stands directly behind `node`, nearest to `origin` first.
+    fn reach_behind(&self, ledger: &mut CrashLedger, node: Entity, origin: Vec3) {
+        let Ok((_, connected, isolated, parent, _)) = self.q_node.get(node) else {
+            return;
+        };
+        let wearer = parent.filter(|_| isolated).map(ChildOf::parent);
+        let neighbours = connected.map_or(&[][..], |connected| connected.as_slice());
+        for next in wearer.into_iter().chain(neighbours.iter().copied()) {
+            if !ledger.seen.insert(next) {
+                continue;
+            }
+            if let Ok((.., at)) = self.q_node.get(next) {
+                let distance = FloatOrd(at.translation().distance_squared(origin));
+                ledger.frontier.push(Reverse((distance, next)));
+            }
+        }
+    }
+}
+
+/// How many times the ram formula a crash at `approach_speed` costs: once at
+/// the safe contact speed, and once more for every [`CRASH_STEEPENING_SPEED`]
+/// over it, up to [`CRASH_SEVERITY_LIMIT`].
+fn crash_severity(approach_speed: f32) -> f32 {
+    let excess = (approach_speed - SAFE_CONTACT_SPEED.to_engine()).max(0.0);
+    (1.0 + excess / CRASH_STEEPENING_SPEED.to_engine()).min(CRASH_SEVERITY_LIMIT)
 }
 
 /// The unsafe share of one contact point: the part of the solved normal
@@ -893,5 +1049,142 @@ mod physics_tests {
                 hurt(&app, plate),
             );
         }
+    }
+
+    /// Health of every section of [`spawn_plated_hull`], and of the plate on
+    /// each section of its front face.
+    const SECTION_HP: f32 = 100.0;
+    const PLATE_HP: f32 = 20.0;
+
+    /// A ship-shaped body, `depth` sections long along -X and three by three
+    /// across, linked face to face, wearing an isolated plate on each front
+    /// section. The front face stands at x = 0. Returns the body, the sections
+    /// as `(layer, section)` with layer 0 in front, and the plates.
+    fn spawn_plated_hull(
+        app: &mut App,
+        depth: usize,
+    ) -> (Entity, Vec<(usize, Entity)>, Vec<Entity>) {
+        let body = app
+            .world_mut()
+            .spawn((RigidBody::Dynamic, Transform::default()))
+            .id();
+        let mut cells = Vec::new();
+        for layer in 0..depth {
+            for y in -1..=1 {
+                for z in -1..=1 {
+                    let at = IVec3::new(-(layer as i32), y, z);
+                    let section = app
+                        .world_mut()
+                        .spawn((
+                            ChildOf(body),
+                            Transform::from_translation(at.as_vec3() - Vec3::X * 0.5),
+                            Collider::cuboid(1.0, 1.0, 1.0),
+                            ColliderDensity(1.0),
+                            Health::new(SECTION_HP),
+                        ))
+                        .id();
+                    cells.push((at, section));
+                }
+            }
+        }
+        for &(at, section) in &cells {
+            let neighbours = cells
+                .iter()
+                .filter(|(other, _)| (*other - at).abs().element_sum() == 1)
+                .map(|&(_, other)| other)
+                .collect();
+            app.world_mut()
+                .entity_mut(section)
+                .insert(ConnectedTo(neighbours));
+        }
+        let plates = cells
+            .iter()
+            .filter(|(at, _)| at.x == 0)
+            .map(|&(_, section)| section)
+            .collect::<Vec<_>>()
+            .into_iter()
+            .map(|section| {
+                app.world_mut()
+                    .spawn((
+                        ChildOf(section),
+                        Transform::from_xyz(0.55, 0.0, 0.0),
+                        Collider::cuboid(0.1, 0.9, 0.9),
+                        ColliderDensity(0.1),
+                        Health::new(PLATE_HP),
+                        HealthIsolated,
+                    ))
+                    .id()
+            })
+            .collect();
+        let sections = cells
+            .into_iter()
+            .map(|(at, section)| (at.x.unsigned_abs() as usize, section))
+            .collect();
+        (body, sections, plates)
+    }
+
+    /// Fly a [`spawn_plated_hull`] of `depth` sections into a static rock at
+    /// `speed`, and return the hit points each layer of sections lost, front
+    /// first, with what the plates lost.
+    fn crash_into_rock(depth: usize, speed: MetersPerSecond) -> (Vec<f32>, f32) {
+        const ROCK_RADIUS: f32 = 60.0;
+        let mut app = integrity_physics_app();
+        let (body, sections, plates) = spawn_plated_hull(&mut app, depth);
+        app.world_mut().spawn((
+            RigidBody::Static,
+            Collider::sphere(ROCK_RADIUS),
+            Transform::from_xyz(ROCK_RADIUS + 0.3, 0.0, 0.0),
+        ));
+        settle(&mut app);
+        app.world_mut().get_mut::<LinearVelocity>(body).unwrap().0 = Vec3::X * speed.to_engine();
+        for _ in 0..60 {
+            app.update();
+        }
+        let left = |node: Entity| {
+            app.world()
+                .get::<Health>(node)
+                .map_or(0.0, |health| health.current)
+        };
+        let mut layers = vec![0.0; depth];
+        for (layer, section) in sections {
+            layers[layer] += SECTION_HP - left(section);
+        }
+        let plating = plates.into_iter().map(|plate| PLATE_HP - left(plate)).sum();
+        (layers, plating)
+    }
+
+    /// A crash goes past the plating: what a plate cannot absorb lands on the
+    /// sections behind it from the front inward, and a fast enough one leaves
+    /// no section standing.
+    #[test]
+    fn a_fast_crash_destroys_the_sections_behind_the_plating() {
+        let whole_layer = SECTION_HP * 9.0;
+        let (hard, plating) = crash_into_rock(6, MetersPerSecond(100.0));
+        assert!(plating > 0.0, "the plating is struck first");
+        assert!(
+            hard[0] > whole_layer * 0.5 && hard[1] > 0.0,
+            "a 100 m/s crash crushes the front and reaches the layer behind it: {hard:?}"
+        );
+        assert!(
+            hard[0] > hard[1] && hard[5] == 0.0,
+            "the front pays before the far end: {hard:?}"
+        );
+        let (wreck, _) = crash_into_rock(6, MetersPerSecond(200.0));
+        assert!(
+            wreck.iter().all(|&lost| lost == whole_layer),
+            "a 200 m/s crash leaves no section standing: {wreck:?}"
+        );
+    }
+
+    /// A touch under the safe speed costs a plated hull nothing, and a scrape
+    /// a little over it stays in the plating.
+    #[test]
+    fn a_slow_scrape_never_reaches_the_sections_behind_the_plating() {
+        let (touch, plating) = crash_into_rock(6, MetersPerSecond(9.0));
+        assert_eq!(plating, 0.0, "a touch under the safe speed is free");
+        assert!(touch.iter().all(|&lost| lost == 0.0), "{touch:?}");
+        let (scrape, plating) = crash_into_rock(6, MetersPerSecond(15.0));
+        assert!(plating > 0.0, "a scrape over it marks the plating");
+        assert!(scrape.iter().all(|&lost| lost == 0.0), "{scrape:?}");
     }
 }
