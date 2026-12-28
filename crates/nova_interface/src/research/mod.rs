@@ -1,8 +1,9 @@
 //! The TAB interface's Research pane: the player's research tree, queue and
 //! detail ([`PlayerResearch`]). The queue is global: it runs on the play
 //! clock docked or not, with or without an owned station, and pays each
-//! unit from the packs on any ship or station the player owns. The pane opens over a paused
-//! world, so the queue it changes runs once the interface closes.
+//! unit from the packs on any ship or station the player owns. The pane opens
+//! over a paused world, so the queue it changes runs once the interface
+//! closes.
 //!
 //! The page splits into the tree panel and the detail panel. The
 //! tree reads left to right (`tree`): a column per band and depth under the

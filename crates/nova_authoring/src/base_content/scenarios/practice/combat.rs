@@ -212,13 +212,13 @@ fn lock(assets: &BaseContentAssets) -> Practice {
                 .hint(HINT_AIM)
                 .hint(HINT_FIRE)
                 .at("barge", "RUSTY DUCK")
-                .remember_outcome(EventConfig::OnNeutralized, "barge"),
+                .remember_outcome(EventConfig::OnDefeated, "barge"),
         ],
         asides: vec![],
         fails: vec![(
             "target_gone_before_lock",
             (
-                EventConfig::OnNeutralized,
+                EventConfig::OnDefeated,
                 vec![entity("barge"), number_less_than(VAR_STEP, 1.5)],
             ),
             "Too early! Lock the Rusty Duck first, then shoot. Starting again.",
@@ -587,6 +587,22 @@ fn reload(assets: &BaseContentAssets) -> Practice {
 /// "Your first fight": one raider with a pilot in it, as strong as the player's ship.
 fn duel(assets: &BaseContentAssets) -> Practice {
     const RIVAL: &str = "rival";
+    // Twice as far from the start as the armed rival keeps, so the zone does
+    // not cut a normal fight short.
+    const FIGHT_ZONE: &str = "fight_zone";
+    const FIGHT_ZONE_RADIUS: f32 = 3_500.0;
+    // 1 while the player is out of the zone.
+    const PLAYER_OUT: &str = "player_out";
+    // 1 while the rival is out of the zone.
+    const RIVAL_OUT: &str = "rival_out";
+    let rival_returns = || {
+        EventActionConfig::MoveShipTo(MoveShipToActionConfig {
+            order: "rival_returns".to_string(),
+            ship: RIVAL.to_string(),
+            position: at(300.0, 90.0, -800.0),
+            arrival_standoff: Some(Meters(100.0)),
+        })
+    };
     let mut stage = vec![
         Pilot::new(INTERCEPTOR_SHIP_ID, GUNNER)
             .key("pdc_port", guns())
@@ -624,6 +640,9 @@ fn duel(assets: &BaseContentAssets) -> Practice {
             100.0,
             at(-3_800.0, 1_200.0, -5_400.0),
         ),
+        area(FIGHT_ZONE, Meters3::ZERO, FIGHT_ZONE_RADIUS),
+        set_number(PLAYER_OUT, 0.0),
+        set_number(RIVAL_OUT, 0.0),
     ];
     stage.extend(light("practice_duel", at(0.0, 0.0, -1_500.0), 160.0, DUSK));
 
@@ -666,7 +685,49 @@ fn duel(assets: &BaseContentAssets) -> Practice {
                 .open([wake_drone(RIVAL)])
                 .remember_outcome(EventConfig::OnDefeated, RIVAL),
         ],
-        asides: vec![],
+        // A rival that lost its guns runs. A pilot who stands still cannot
+        // follow it, so it comes back through the range of the player's guns
+        // when it leaves the zone, or when the player returns to the zone
+        // before it. A rival that follows the player out keeps fighting.
+        asides: vec![
+            always(
+                EventConfig::OnExit,
+                vec![entity_pair(FIGHT_ZONE, ID_TRAINER)],
+                vec![set_number(PLAYER_OUT, 1.0)],
+            ),
+            always(
+                EventConfig::OnEnter,
+                vec![entity_pair(FIGHT_ZONE, ID_TRAINER)],
+                vec![set_number(PLAYER_OUT, 0.0)],
+            ),
+            always(
+                EventConfig::OnExit,
+                vec![entity_pair(FIGHT_ZONE, RIVAL)],
+                vec![set_number(RIVAL_OUT, 1.0)],
+            ),
+            always(
+                EventConfig::OnEnter,
+                vec![entity_pair(FIGHT_ZONE, RIVAL)],
+                vec![set_number(RIVAL_OUT, 0.0)],
+            ),
+            always(
+                EventConfig::OnExit,
+                vec![
+                    entity_pair(FIGHT_ZONE, RIVAL),
+                    number_equals(PLAYER_OUT, 0.0),
+                ],
+                vec![rival_returns()],
+            ),
+            // The player comes back and the rival is still out.
+            always(
+                EventConfig::OnEnter,
+                vec![
+                    entity_pair(FIGHT_ZONE, ID_TRAINER),
+                    number_equals(RIVAL_OUT, 1.0),
+                ],
+                vec![rival_returns()],
+            ),
+        ],
         fails: vec![(
             "target_gone_before_lock",
             (

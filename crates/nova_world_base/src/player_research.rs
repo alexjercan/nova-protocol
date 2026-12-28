@@ -39,7 +39,9 @@ use nova_world::prelude::FrozenSectors;
 
 /// A change to the player's research ([`PlayerResearch`]). The queue has
 /// already settled to this frame ([`settle_player_research`]) when one
-/// applies. Works from anywhere; a refusal changes nothing.
+/// applies, except while a save or a cell job holds a frozen record: the
+/// missed time then goes to the node that is first after the change. Works
+/// from anywhere; a refusal changes nothing.
 #[derive(Message, Clone, Debug, PartialEq)]
 pub enum ResearchCommand {
     /// Add research node `node` to the end of the queue, its prerequisites

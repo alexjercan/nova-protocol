@@ -8,8 +8,8 @@
 //! Neutral trader, an Enemy raider with no market and a friendly ship on the
 //! Player side round it, each a patrol picket. Nothing streams. The range
 //! takes each target out through the production damage path: one
-//! `HealthApplyDamage` from the player's ship on each of the target's flight
-//! computers, so the hit is the player's (`LastAttacker`) and the hull's own
+//! `HealthApplyDamage` from the player's ship on each of the target's weapons
+//! and thrusters, so the hit is the player's (`LastAttacker`) and the hull's own
 //! neutralize rule lands its `NeutralizedMarker`. Flying and shooting are
 //! not the subject.
 //!
@@ -134,9 +134,14 @@ fn assert_the_cast(world: &mut World) {
 
 /// Every flight computer's health node under `root`.
 #[cfg(feature = "debug")]
-fn flight_computers(world: &mut World, root: Entity) -> Vec<Entity> {
+fn fighting_parts(world: &mut World, root: Entity) -> Vec<Entity> {
     let sections: Vec<Entity> = world
-        .query_filtered::<(Entity, &ChildOf), With<ControllerSectionMarker>>()
+        .query_filtered::<(Entity, &ChildOf), Or<(
+            With<TurretSectionMarker>,
+            With<TorpedoSectionMarker>,
+            With<RailgunSectionMarker>,
+            With<ThrusterSectionMarker>,
+        )>>()
         .iter(world)
         .filter(|(_, parent)| parent.parent() == root)
         .map(|(section, _)| section)
@@ -156,15 +161,15 @@ fn flight_computers(world: &mut World, root: Entity) -> Vec<Entity> {
         .collect()
 }
 
-/// Land one staged hit from the player's ship on each flight computer of
-/// target `index`.
+/// Land one staged hit from the player's ship on each weapon and thruster
+/// of target `index`.
 #[cfg(feature = "debug")]
 fn hit_target(world: &mut World, index: usize) {
     let (player, targets) = cast(world).expect("pirate raids: the cast is up");
-    let nodes = flight_computers(world, targets[index]);
+    let nodes = fighting_parts(world, targets[index]);
     assert!(
         !nodes.is_empty(),
-        "pirate raids: the {} has a flight computer",
+        "pirate raids: the {} has a weapon or a thruster",
         TARGET_LABELS[index]
     );
     for node in nodes {

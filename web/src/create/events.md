@@ -26,7 +26,7 @@ All events:
 | [`OnDefeated`](#ondefeated) | `id`, `type` | a ship is neutralized, or is destroyed without being neutralized first |
 | [`OnDamage`](#ondamage) | `id`, `type`, `hp_fraction` | a hit reduces the HP of a ship |
 | [`OnDestroyed`](#ondestroyed) | `id`, `type`, `controlled` | a scenario object is destroyed |
-| [`OnNeutralized`](#onneutralized) | `id`, `type` | an armed ship loses all its weapons, or a ship loses its flight computer |
+| [`OnNeutralized`](#onneutralized) | `id`, `type` | damage leaves a ship with no working weapon and no working thruster |
 | [`OnEnter`](#onenter) | `id`, `other_id`, `other_type` | a body enters a trigger area |
 | [`OnExit`](#onexit) | `id`, `other_id`, `other_type` | a body leaves a trigger area |
 | [`OnGotoComplete`](#player-maneuver-completion) | `id`, `other_id`, `other_type` | the GOTO maneuver of the player reaches its target and stops |
@@ -449,7 +449,7 @@ The values of `type` are `"anchor"`, `"asteroid"`, `"planet"`, `"spaceship"`, `"
 
 ## OnNeutralized
 
-Fires when an armed ship loses all working weapons, or when a ship loses its flight computer. The ship stays in the world. The fields `id` and `type` are the neutralized ship. The event has no `other_id`.
+Fires when damage leaves a ship with no working weapon and no working thruster. The ship stays in the world. The fields `id` and `type` are the neutralized ship. The event has no `other_id`.
 
 ```nova
 on OnNeutralized {
@@ -462,8 +462,7 @@ on OnNeutralized {
 <details class="explain">
 <summary>Show explanation</summary>
 
-A ship without a flight computer cannot aim or fly. The loss of thrusters does not neutralize a ship. The ship still exists, so `OnDestroyed` does not fire. A ship that had no flight computer at its spawn is neutralized
-only when it loses its weapons.
+An armed AI ship that loses all its weapons flees until its thrusters are destroyed too. A ship that spawns without thrusters is neutralized when it loses its last weapon. A ship that spawns without weapons is neutralized when it loses its last thruster. The loss of the flight computer does not neutralize a ship. The ship still exists, so `OnDestroyed` does not fire. To react to neutralization and to destruction, use `OnDefeated`.
 
 An AI ship stays neutralized. The player's ship can recover after a repair, a rebuild or an SOS rescue. Enemies then attack it again. If it is neutralized again, `OnNeutralized` fires again.
 

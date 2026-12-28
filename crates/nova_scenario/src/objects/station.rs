@@ -32,8 +32,8 @@
 //! [`STATION_COLLAPSE_THRESHOLD`] of its pool (a sever that
 //! leaves the kept half there included) it is peeled apart and its root
 //! destroyed, and its hold and the player's storage drop as canisters
-//! (`wreck_cargo`). A living station that is neutralized - its last turret
-//! or its last flight computer lost - turns into a dead station
+//! (`wreck_cargo`). A living station that is neutralized - its last
+//! weapon lost - turns into a dead station
 //! ([`on_station_neutralized_turn_derelict`]) first, and a dead station can
 //! still be shot apart.
 //!
@@ -664,9 +664,9 @@ pub(crate) fn station_ai() -> SpaceshipController {
 /// It keeps its place, its hold and its storage; nothing despawns.
 ///
 /// Neutralization is the generic rule (`nova_gameplay::integrity::neutralize`):
-/// an armed station loses its last weapon or its last flight computer, an
-/// unarmed one its last flight computer. A station thawed already dead
-/// carries [`DerelictShipMarker`] before its neutralized marker and is left
+/// a station has no thruster, so it loses its last weapon. An unarmed station
+/// is never neutralized; it stands until it is destroyed. A station thawed
+/// already dead carries [`DerelictShipMarker`] before its neutralized marker and is left
 /// alone.
 pub(crate) fn on_station_neutralized_turn_derelict(
     add: On<Add<NeutralizedMarker>>,

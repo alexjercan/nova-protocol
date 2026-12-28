@@ -27,7 +27,7 @@ An **armed** Neutral ship or station retaliates if a ship deals 30 HP of damage 
 <details class="explain">
 <summary>Show explanation</summary>
 
-Damage from each attacker is tracked separately and decays at 10 HP per second, so spread-out bumps do not accumulate. Retaliation ends when the attacker is destroyed or neutralized, the Neutral ship loses its weapons or changes allegiance via `SetAllegiance`, or either ship leaves the Neutral's leash range. A docked Neutral ship undocks immediately if provoked. Unarmed Neutral ships do not retaliate, and Player-aligned ships stay allied even if you hit them.
+Damage from each attacker is tracked separately and decays at 10 HP per second, so spread-out bumps do not accumulate. Retaliation ends when the attacker is destroyed or neutralized, the Neutral ship is neutralized or changes allegiance via `SetAllegiance`, or either ship leaves the Neutral's leash range. A docked Neutral ship undocks immediately if provoked. Unarmed Neutral ships do not retaliate, and Player-aligned ships stay allied even if you hit them.
 
 </details>
 
@@ -45,7 +45,7 @@ Allegiance drives most combat behavior:
 - **Projectiles:** Rounds and torpedoes copy the shooter's allegiance at launch and keep it even if the shooter is destroyed, so your own torpedoes do not hit your hull.
 - **Targeting:** Relation and radar [signature](../targeting-radar/) determine what you can lock and what AI ships attack.
 - **AI targets:** Enemy ships engage their enemies, remember who shot them, and ready their weapons when they have a target.
-- **AI flight:** Enemy ships use the same flight computer and thrusters as you. They close to their standoff distance (measured between hull surfaces), orbit relative to your velocity while keeping weapons pointed at you, and weave sideways when you aim at them. Larger ships maneuver more slowly than small ships. If an enemy loses its thrusters or flight computer, it stops maneuvering.
+- **AI flight:** Enemy ships use the same flight computer and thrusters as you. They close to their standoff distance (measured between hull surfaces), orbit relative to your velocity while keeping weapons pointed at you, and weave sideways when you aim at them. Larger ships maneuver more slowly than small ships. If an enemy loses its thrusters or flight computer, it stops maneuvering. If it loses all of its weapons, it flees at 150 m/s.
 
 ## Allegiance on the HUD
 

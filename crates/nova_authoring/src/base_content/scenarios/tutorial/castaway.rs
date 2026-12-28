@@ -26,8 +26,9 @@ use crate::{
             REINFORCED_HULL_SECTION_ID,
         },
         ships::{
-            turret_magazine, FREIGHTER_DERELICT_SHIP_ID, LINE_WARSHIP_PDC_IDS,
-            LINE_WARSHIP_SHIP_ID, SALVAGE_HAULER_SHIP_ID, TRAINING_PICKET_SHIP_ID,
+            picket_without_drives, turret_magazine, FREIGHTER_DERELICT_SHIP_ID,
+            LINE_WARSHIP_PDC_IDS, LINE_WARSHIP_SHIP_ID, SALVAGE_HAULER_SHIP_ID,
+            TRAINING_PICKET_SHIP_ID,
         },
         BaseContentAssets,
     },
@@ -583,6 +584,9 @@ pub(super) fn reckoning(assets: &BaseContentAssets) -> Chapter {
                         TRAINING_PICKET_SHIP_ID,
                         at(300.0, 60.0, -2_100.0),
                     )
+                    // Its drive is cold: the loss of the gun alone ends the
+                    // fight.
+                    .built(picket_without_drives())
                     .side(Allegiance::Enemy)
                     .turned(Quat::from_rotation_y(2.3))
                     .spawn()])

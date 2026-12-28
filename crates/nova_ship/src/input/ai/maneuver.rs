@@ -347,6 +347,10 @@ pub(super) fn ai_target_anchor(
     Some(live_structure_anchor(transform, com))
 }
 
+/// The speed a disarmed ship runs at (u/s), 150 m/s: fast enough to open the
+/// range on a player who stops, slow enough that every start hull catches it.
+const AI_RETREAT_SPEED: f32 = 15.0;
+
 /// Fly the combat states through the flight computer: the standoff envelope
 /// (or the jink leg) becomes a held velocity, and the nose is asked to stay on
 /// the target while the computer holds it.
@@ -433,11 +437,11 @@ pub(super) fn update_combat_flight(
         let held = autopilot.as_deref().is_some_and(|autopilot| {
             matches!(autopilot.action, AutopilotAction::MatchVelocity { .. })
         });
-        // A non-engaging state, or no target left to chase, hands the helm
+        let retreats = *state == AIBehaviorState::Retreat;
+        // A non-combat state, or no target left to chase or run from, hands the helm
         // back EXPLICITLY: a held velocity never completes itself, and the
         // passive pilot only engages its own maneuver on a free helm.
-        let engagement = state
-            .engages()
+        let engagement = (state.engages() || retreats)
             .then_some(**target)
             .flatten()
             .filter(|_| {
@@ -458,6 +462,23 @@ pub(super) fn update_combat_flight(
         // they are destroyed.
         let anchor = live_structure_anchor(transform, com);
         let to_target = target_anchor - anchor;
+        if retreats {
+            // The world frame, not the target's: a speed held on top of the
+            // pursuer's own could never be caught.
+            let away = (-to_target).try_normalize().unwrap_or(Vec3::Z);
+            let action = AutopilotAction::MatchVelocity {
+                velocity: away * AI_RETREAT_SPEED,
+                facing: Dir3::new(away).ok(),
+                rcs: true,
+            };
+            match autopilot {
+                Some(mut autopilot) if held => autopilot.action = action,
+                _ => {
+                    commands.entity(ship).insert(Autopilot::engage(action));
+                }
+            }
+            continue;
+        }
         // A target with no rigid body of its own is a fixed installation.
         let target_velocity = q_target_velocity
             .get(enemy)
@@ -595,6 +616,26 @@ mod combat_flight_tests {
             ),
             "the held velocity is the envelope's"
         );
+    }
+
+    /// A disarmed ship points its nose away from the hostile and runs in the
+    /// world frame, so a faster pursuer closes on it.
+    #[test]
+    fn a_retreating_ship_runs_away_at_a_speed_a_pursuer_can_beat() {
+        let (mut world, ship, target) = combat_world(AIBehaviorState::Retreat, 100.0);
+        world
+            .entity_mut(target)
+            .insert(LinearVelocity(Vec3::new(0.0, 0.0, 40.0)));
+        world.run_system_once(update_combat_flight).unwrap();
+
+        let Some(AutopilotAction::MatchVelocity {
+            velocity, facing, ..
+        }) = engaged(&world, ship)
+        else {
+            panic!("a retreating ship must hold a velocity");
+        };
+        assert!((velocity - Vec3::Z * AI_RETREAT_SPEED).length() < 1e-4);
+        assert!(facing.is_some_and(|facing| facing.dot(Vec3::Z) > 0.999));
     }
 
     #[test]

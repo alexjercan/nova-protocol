@@ -87,7 +87,7 @@ The railgun is fixed and cannot turn, so point your ship at the target first. Th
 
 ## When is an enemy ship neutralized? {nav="Neutralized ships"}
 
-An armed ship is **neutralized** when it loses all of its weapons. It stops fighting, and you can dock with it to collect its cargo. If you keep firing after it is neutralized, the ship breaks apart and you lose most of its cargo.
+A ship is **neutralized** when it has no working weapon and no working thruster. An armed ship that loses all of its weapons flees until you also destroy its thrusters. A neutralized ship stops fighting, and you can dock with it to collect its cargo. If you keep firing after it is neutralized, the ship breaks apart and you lose most of its cargo.
 
 <figure class="figure">
     <!-- Capture: assets/loops/howto-combat-collapse.webm -->

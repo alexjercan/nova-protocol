@@ -83,6 +83,15 @@ scenario base/practice_duel {
       },
       kind = planet(radius = 1900, planet_type = dust_world, seed = 91, mass = 100),
     )
+    create_scenario_area(
+      id = "fight_zone",
+      name = "fight_zone",
+      position = (0, 0, 0),
+      rotation = (0, 0, 0, 1),
+      radius = 3500,
+    )
+    variable_set(key = "player_out", expression = term(factor(literal(number(0)))))
+    variable_set(key = "rival_out", expression = term(factor(literal(number(0)))))
     spawn_scenario_object(
       base = {
         id = "practice_duel_key",
@@ -501,6 +510,42 @@ scenario base/practice_duel {
     hint_emphasis_clear(verb = "RADAR")
     objective_marker_detach(target_id = "rival")
     objective_complete(id = "task_1")
+  }
+  on OnExit {
+    filter entity(id = "fight_zone", other_id = "trainer")
+    variable_set(key = "player_out", expression = term(factor(literal(number(1)))))
+  }
+  on OnEnter {
+    filter entity(id = "fight_zone", other_id = "trainer")
+    variable_set(key = "player_out", expression = term(factor(literal(number(0)))))
+  }
+  on OnExit {
+    filter entity(id = "fight_zone", other_id = "rival")
+    variable_set(key = "rival_out", expression = term(factor(literal(number(1)))))
+  }
+  on OnEnter {
+    filter entity(id = "fight_zone", other_id = "rival")
+    variable_set(key = "rival_out", expression = term(factor(literal(number(0)))))
+  }
+  on OnExit {
+    filter entity(id = "fight_zone", other_id = "rival"),
+           expression(equal(term(factor(name("player_out"))), term(factor(literal(number(0))))))
+    move_ship_to(
+      order = "rival_returns",
+      ship = "rival",
+      position = (300, 90, -800),
+      arrival_standoff = 100,
+    )
+  }
+  on OnEnter {
+    filter entity(id = "fight_zone", other_id = "trainer"),
+           expression(equal(term(factor(name("rival_out"))), term(factor(literal(number(1))))))
+    move_ship_to(
+      order = "rival_returns",
+      ship = "rival",
+      position = (300, 90, -800),
+      arrival_standoff = 100,
+    )
   }
   on OnDestroyed once ship_destroyed {
     filter entity(id = "trainer"),

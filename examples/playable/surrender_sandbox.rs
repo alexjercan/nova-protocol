@@ -9,8 +9,9 @@
 //!
 //! What to try:
 //!
-//! 1. press `1`: the raider loses its flight computer and is neutralized;
-//! 2. its hold and the computer's parts share leave in one canister off the
+//! 1. press `1`: the raider loses its gun and is neutralized, because it
+//!    has no thruster;
+//! 2. its hold and the gun's parts share leave in one canister off the
 //!    top of its hull;
 //! 3. the canister is in the intake's reach, so the intake's beam pulls it
 //!    in. The raider's top faces away from the door, so the canister comes
@@ -53,8 +54,8 @@ struct Cli;
 const PLAYER_ID: &str = "surrender_player";
 /// Scenario id of the raider.
 const RAIDER_ID: &str = "surrender_raider";
-/// The raider's flight computer, the section `1` kills.
-const RAIDER_COMPUTER: &str = "surrender_computer";
+/// The raider's PDC turret, the section `1` kills.
+const RAIDER_GUN: &str = "surrender_guns";
 /// The start role the player flies.
 const PLAYER_ROLE: &str = "base/industrial";
 /// How far out from the intake door the raider stands, in cells (10 m). Its
@@ -147,7 +148,8 @@ fn role_ship(world: &World, role: &str) -> (String, SpaceshipConfig, Vec3, Vec3)
     (name, ship, door, normal)
 }
 
-/// The raider: a hull, the computer `1` kills and a turret, no docking port.
+/// The raider: a hull, a computer and the turret `1` kills, no thruster and
+/// no docking port.
 /// A ten-metre engage range keeps it parked and passive.
 fn raider(world: &World) -> SpaceshipConfig {
     let items = world.resource::<GameItems>();
@@ -175,12 +177,12 @@ fn raider(world: &World) -> SpaceshipConfig {
             &[
                 SectionSpec::new("surrender_hull", "base/reinforced_hull_section", Vec3::ZERO),
                 SectionSpec::new(
-                    RAIDER_COMPUTER,
+                    "surrender_computer",
                     "base/basic_controller_section",
                     Vec3::new(0.0, 0.0, 1.0),
                 ),
                 SectionSpec::new(
-                    "surrender_guns",
+                    RAIDER_GUN,
                     "base/pdc_kinetic_turret_section",
                     Vec3::new(0.0, 0.75, 0.0),
                 ),
@@ -253,23 +255,23 @@ fn ship_by_id(world: &World, id: &str) -> Option<Entity> {
         })
 }
 
-/// Kill the raider's flight computer: an armed ship without one is
+/// Kill the raider's gun: a ship with no working weapon and no thruster is
 /// neutralized.
 fn neutralize_the_raider(world: &mut World) {
-    let computer = world
+    let gun = world
         .query_filtered::<(Entity, &EntityId), With<SectionMarker>>()
         .iter(world)
-        .find(|(_, live)| live.0 == RAIDER_COMPUTER)
+        .find(|(_, live)| live.0 == RAIDER_GUN)
         .map(|(entity, _)| entity);
-    let Some(computer) = computer else {
+    let Some(gun) = gun else {
         return;
     };
     world.trigger(HealthApplyDamage {
-        entity: computer,
+        entity: gun,
         source: None,
         amount: 1e6,
     });
-    info!("surrender sandbox: the raider's flight computer is gone");
+    info!("surrender sandbox: the raider's gun is gone");
 }
 
 /// `1` neutralizes the raider.

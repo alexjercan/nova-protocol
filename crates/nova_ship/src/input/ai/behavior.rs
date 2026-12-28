@@ -4,7 +4,10 @@
 
 use avian3d::prelude::*;
 use bevy::prelude::*;
-use nova_gameplay::prelude::Cooldown;
+use nova_gameplay::prelude::{
+    Cooldown, RailgunSectionMarker, SectionInactiveMarker, TorpedoSectionMarker,
+    TurretSectionMarker, WasArmedCombatant,
+};
 
 #[cfg(test)]
 use super::guns::{on_projectile_input, update_turret_target_input};
@@ -20,9 +23,6 @@ use crate::prelude::*;
 /// arc. One state per ship root, driven by `update_behavior_state`; every AI
 /// system gates its behavior on it.
 ///
-/// `Engage`, `Patrol`, `Idle` and `Evade` have real behavior today. `Retreat`
-/// exists so the low-integrity disengage slots into a stable enum instead of
-/// reshaping it (stubs to `Engage` today).
 #[derive(Component, Debug, Clone, Copy, Default, PartialEq, Eq, Reflect)]
 #[reflect(Component)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
@@ -44,17 +44,18 @@ pub enum AIBehaviorState {
     /// Under-fire jinking: timed maneuvers off the pursuit vector while the
     /// guns keep fighting, decaying back to `Engage`.
     Evade,
-    /// Low-integrity disengage; stubs to `Engage` until then.
+    /// Disarmed: run straight away from the hostile. The ship has no working
+    /// weapon left, so it holds no fight; it stops running when the hostile
+    /// is out of its sensors, and fights again if a weapon is repaired.
     Retreat,
 }
 
 impl AIBehaviorState {
     /// Whether this state runs the engage-style chase/aim/fire pipeline.
     /// `Evade` fights it too - the jink only swaps the flight direction,
-    /// the guns stay on target. `Retreat` deliberately stubs to Engage
-    /// behavior until it is built (see the variant docs).
+    /// the guns stay on target. `Retreat` does not: it has nothing to fire.
     pub fn engages(&self) -> bool {
-        matches!(self, Self::Engage | Self::Evade | Self::Retreat)
+        matches!(self, Self::Engage | Self::Evade)
     }
 
     /// Whether this state runs a passive routine (no fire, autopilot-flown);
@@ -222,7 +223,9 @@ pub struct AIEngageRange(pub f32);
 /// routine at any acquired distance. Under threat, `Engage` breaks into
 /// `Evade` (gated by the refractory cooldown and by having the authority to
 /// jink at all), which decays back to `Engage` when its legs are flown or its
-/// authority is gone. Pure for unit testing.
+/// authority is gone. A `disarmed` ship goes to `Retreat` wherever an armed
+/// one would fight; the leash and the arrival grace still come first. Pure for
+/// unit testing.
 fn next_behavior_state(
     current: AIBehaviorState,
     hostile_distance: Option<f32>,
@@ -261,7 +264,16 @@ fn next_behavior_state(
     let Some(distance) = hostile_distance else {
         return passive;
     };
+    if threat.disarmed {
+        return if current.is_passive() && distance > engage_range && !threat.recently_damaged {
+            passive
+        } else {
+            AIBehaviorState::Retreat
+        };
+    }
     match current {
+        // A repaired weapon puts the ship back in the fight.
+        AIBehaviorState::Retreat => AIBehaviorState::Engage,
         state if state.is_passive() && (distance <= engage_range || threat.recently_damaged) => {
             AIBehaviorState::Engage
         }
@@ -300,6 +312,9 @@ struct ThreatSignals {
     /// The hull has drive and attitude left to fly a jink leg with
     /// ([`FlightAuthority`]).
     can_evade: bool,
+    /// Damage took the last working weapon of an armed ship
+    /// ([`WasArmedCombatant`]).
+    disarmed: bool,
 }
 
 impl ThreatSignals {
@@ -336,8 +351,20 @@ pub(super) fn update_behavior_state(
             Option<&AILeash>,
             Option<&AIEngageRange>,
             Option<&mut AIEngageGrace>,
+            (Has<WasArmedCombatant>, Has<AIFollow>, Option<&Children>),
         ),
         With<AISpaceshipMarker>,
+    >,
+    q_weapon: Query<
+        (),
+        (
+            Or<(
+                With<TurretSectionMarker>,
+                With<TorpedoSectionMarker>,
+                With<RailgunSectionMarker>,
+            )>,
+            Without<SectionInactiveMarker>,
+        ),
     >,
     q_target: Query<(&Transform, Option<&ComputedCenterOfMass>)>,
 ) {
@@ -355,6 +382,7 @@ pub(super) fn update_behavior_state(
         leash,
         engage_range,
         mut grace,
+        (was_armed, following, children),
     ) in &mut q_spaceship
     {
         threat.damage_memory.tick(time.delta_secs());
@@ -429,10 +457,16 @@ pub(super) fn update_behavior_state(
             evade_ready: evade.cooldown.ready(),
             evade_expired: evade.legs_left == 0,
             can_evade: authority.linear_acceleration > 0.0 && authority.turn_rate > 0.0,
+            disarmed: was_armed
+                && !children
+                    .is_some_and(|children| children.iter().any(|part| q_weapon.contains(part))),
         };
 
         let beyond_leash = leash
             .is_some_and(|leash| leash_exceeded(*state, own_anchor.distance(leash.center), leash));
+        // A disarmed follower stays with its leader, which protects it better
+        // than running alone; without a hostile it keeps its formation slot.
+        let hostile_distance = hostile_distance.filter(|_| !(signals.disarmed && following));
         let next = next_behavior_state(
             *state,
             hostile_distance,
@@ -785,19 +819,6 @@ mod behavior_state_tests {
                 calm()
             ),
             Evade
-        );
-        assert_eq!(
-            next_behavior_state(
-                Retreat,
-                near,
-                AI_ENGAGE_RANGE,
-                false,
-                false,
-                false,
-                false,
-                calm()
-            ),
-            Retreat
         );
     }
 
@@ -1414,6 +1435,67 @@ mod behavior_state_tests {
         assert!(
             !**world.entity(turret).get::<TurretSectionInput>().unwrap(),
             "Idle holds fire"
+        );
+    }
+
+    /// A ship that lost its guns runs from a fight it would take, still obeys
+    /// its leash and its arrival grace, and fights again after a repair.
+    #[test]
+    fn a_disarmed_ship_retreats_where_it_would_fight() {
+        let near = Some(AI_ENGAGE_RANGE * 0.5);
+        let disarmed = ThreatSignals {
+            disarmed: true,
+            ..Default::default()
+        };
+        let next = |current, distance, leash, grace, threat| {
+            next_behavior_state(
+                current,
+                distance,
+                AI_ENGAGE_RANGE,
+                false,
+                true,
+                leash,
+                grace,
+                threat,
+            )
+        };
+        for state in [
+            AIBehaviorState::Engage,
+            AIBehaviorState::Evade,
+            AIBehaviorState::Patrol,
+            AIBehaviorState::Retreat,
+        ] {
+            assert_eq!(
+                next(state, near, false, false, disarmed),
+                AIBehaviorState::Retreat,
+                "from {state:?}"
+            );
+        }
+        let far = Some(AI_ENGAGE_RANGE * 2.0);
+        assert_eq!(
+            next(AIBehaviorState::Patrol, far, false, false, disarmed),
+            AIBehaviorState::Patrol,
+            "a hostile out of engage range does not scare it off its route"
+        );
+        for (hostile, leash, grace) in [
+            (near, true, false),
+            (near, false, true),
+            (None, false, false),
+        ] {
+            assert_eq!(
+                next(AIBehaviorState::Retreat, hostile, leash, grace, disarmed),
+                AIBehaviorState::Patrol
+            );
+        }
+        assert_eq!(
+            next(
+                AIBehaviorState::Retreat,
+                near,
+                false,
+                false,
+                ThreatSignals::default()
+            ),
+            AIBehaviorState::Engage
         );
     }
 }

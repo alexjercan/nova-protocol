@@ -1073,10 +1073,6 @@ name = "system_outcomes"
 path = "examples/systems/system_outcomes.rs"
 
 [[example]]
-name = "bug_neutralized_quiet"
-path = "examples/systems/bug_neutralized_quiet.rs"
-
-[[example]]
 name = "system_borrowed_battery"
 path = "examples/systems/system_borrowed_battery.rs"
 

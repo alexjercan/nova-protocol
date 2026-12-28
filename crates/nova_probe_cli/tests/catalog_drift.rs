@@ -481,18 +481,6 @@ const SYSTEMS_ROSTER: &[(&str, &[&str])] = &[
         ],
     ),
     (
-        "bug_neutralized_quiet",
-        &[
-            "the live hull defends itself",
-            "the wreck holds no defence target",
-            "the wreck still carries a working gun",
-            "no mount is firing on a wreck",
-            "a torpedo is inside the envelope",
-            "the wreck still takes damage",
-            "the wreck stays defeated once",
-        ],
-    ),
-    (
         "system_borrowed_battery",
         &[
             "the computer claims an idle mount",
@@ -1026,6 +1014,7 @@ const SYSTEMS_ROSTER: &[(&str, &[&str])] = &[
             "a trade fires OnCreditsChanged once per party with the signed delta",
             "a Hull pane repair fires OnRepaired once naming the section code and the plates",
             "a jettison fires OnJettisoned once per stack when the intake drops the canister",
+            "with the world running, a jettison leaves while the interface is open",
             "a canister the intake takes fires OnPickedUp once per stack",
             "a paying mining pulse fires OnMined once naming the rock and the miner",
             "each hold event completes its authored objective and the tour ends in Victory",
@@ -1394,7 +1383,7 @@ const SYSTEMS_ROSTER: &[(&str, &[&str])] = &[
 ];
 
 /// How many invariants the `systems/` ranges assert between them.
-const SYSTEMS_INVARIANTS: usize = 686;
+const SYSTEMS_INVARIANTS: usize = 680;
 
 /// Every `systems/` range names EXACTLY the invariants on its roster.
 ///
