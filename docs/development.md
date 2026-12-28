@@ -82,9 +82,14 @@ also why sccache is transparent to CI: an empty cache is just a cold build.
 
 Because `nova-rustc-wrapper` bypasses `sccache` whenever `-C incremental` is
 present, persistent worktrees get both shared third-party `sccache` hits and
-fast local red/green incremental rebuilds on workspace crates. If an older
-`sccache` daemon is still running with the 10 GiB default cap, run
-`sccache --stop-server` once so it restarts with `SCCACHE_CACHE_SIZE=100G`.
+fast local red/green incremental rebuilds on workspace crates. It also runs
+`rustc`, `sccache`, and `mold` at `nice -n 19` and `ionice -c 3` (idle I/O) by
+default — and `scripts/test-tier.py` applies the same priority to test binaries
+— so background agent builds yield cleanly to the interactive desktop and game
+(`cargo run` still launches the game itself at normal priority `NI = 0`). Set
+`NOVA_BUILD_NICE=0` to opt out. If an older `sccache` daemon is still running
+with the old 10 GiB cap or at `NI = 0`, run `sccache --stop-server` once so it
+restarts with `SCCACHE_CACHE_SIZE=100G` and `NI = 19`.
 
 ## Features
 
