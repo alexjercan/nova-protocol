@@ -83,7 +83,7 @@ find_one() {
 
 require_payload_dirs() {
     local root="$1"
-    [[ -f "$root/assets/base/base.bundle.ron" ]] || \
+    [[ -f "$root/assets/base/base.bundle.nova" ]] || \
         fail "payload assets are missing or nested incorrectly: $root/assets"
     [[ -f "$root/credits/CREDITS.md" ]] || \
         fail "payload credits are missing or nested incorrectly: $root/credits"

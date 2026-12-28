@@ -6,9 +6,8 @@
 // namespace REPLACES that base declaration, because base is a dependency of
 // every mod. A new id ADDS.
 //
-// Art and sound stay RON, in `example.content.ron`: each section and the
-// station has a presentation of the same id there (meshes, sounds, rig,
-// cockpit voice). The music track is RON too.
+// `example.content.nova` holds the section and station presentations and the
+// music track. Each presentation uses the ID of its gameplay declaration.
 //
 // The tour, in file order:
 //
@@ -41,7 +40,7 @@
 
 // 1. SECTION OVERRIDE. The base id, so this replaces the base section
 // everywhere: the editor palette and every ship that places it. Its
-// presentation in `example.content.ron` must come with it.
+// presentation in `example.content.nova` must come with it.
 section base/reinforced_hull_section {
   name = "Reinforced Hull Section (Example Mod)"
   description = "Base hull, up-armored by the example mod to show section overlay by id."

@@ -49,17 +49,22 @@ fn load(root: &Path, refit: Option<&str>) -> bevy::prelude::App {
         .canonicalize()
         .expect("the shipped base exists");
     std::os::unix::fs::symlink(shipped, root.join("base")).expect("link the shipped base");
-    let mut catalog = r#"(id: "base", bundle: "base/base.bundle.ron", base: true),"#.to_string();
+    let mut catalog =
+        r#"{ id = "base", bundle = "base/base.bundle.nova", base = true },"#.to_string();
     if let Some(source) = refit {
         fixture::write_asset(
             root,
-            "mods/refit/refit.bundle.ron",
-            r#"(content: ["refit.nova"], meta: (name: "Refit", version: "0.1.0"))"#,
+            "mods/refit/refit.bundle.nova",
+            r#"bundle {content = ["refit.nova"], meta = {name = "Refit", version = "0.1.0"}}"#,
         );
         fixture::write_asset(root, "mods/refit/refit.nova", source);
-        catalog.push_str(r#"(id: "refit", bundle: "mods/refit/refit.bundle.ron"),"#);
+        catalog.push_str(r#"{ id = "refit", bundle = "mods/refit/refit.bundle.nova" },"#);
     }
-    fixture::write_asset(root, "mods.catalog.ron", &format!("(mods: [{catalog}])"));
+    fixture::write_asset(
+        root,
+        "mods.catalog.nova",
+        &format!("catalog {{ mods = [{catalog}] }}"),
+    );
     let enabled: &[&str] = if refit.is_some() {
         &["base", "refit"]
     } else {

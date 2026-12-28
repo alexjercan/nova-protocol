@@ -736,7 +736,7 @@ impl std::fmt::Display for NewGameStartFault {
 /// names (`resumed`) when one is waiting, else the [`NewGameScenario`] pick
 /// when the picker, the handbook or `--scenario` set one, else the base
 /// bundle's declared start ([`NewGameStart`], written by the bundle merge
-/// from `base.bundle.ron`'s `new_game_scenario`).
+/// from `base.bundle.nova`'s `new_game_scenario`).
 ///
 /// A Load loads what it saved, not today's declared start: the saved state
 /// belongs to that scenario. The declared start must take its seed from the

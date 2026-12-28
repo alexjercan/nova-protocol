@@ -3,24 +3,23 @@
 //! subcommand per task.
 //!
 //! ```text
-//! cargo run content gen
-//! cargo run content lint [--target <mod-dir-or-id>] \
+//! cargo run --features debug -- content gen
+//! cargo run --features debug -- content lint [--target <mod-dir-or-id>] \
 //!     [--report <path>] [--format md|html]
-//! cargo run content migrate --target <mod-dir-or-id>
 //! ```
 //!
 //! - `gen` writes the builder-backed base content files: the
 //!   private [`crate::base_content`] inventory serialized by [`crate::generation`] is the
 //!   single definition of each built-in; this serializes them into the
-//!   committed `assets/base/**/*.content.ron` the game loads. Run it (and
-//!   commit the result) after any builder change - the `content_ron_parity`
+//!   committed `assets/base/**/*.content.nova` the game loads. Run it (and
+//!   commit the result) after any builder change - the `content_parity`
 //!   test asserts the files match and names this command when they drift.
 //! - `lint` runs EVERY content check in one pass: the identifier + geometry +
 //!   resource checks the load/publish gates cannot make (unknown section
 //!   prototypes, dangling NextScenario targets, unspawnable filter targets,
 //!   duplicate ids, mount-base adjacency, resource-ref membership, canonical
 //!   schemes), the combat balance/fairness audit (spawned-dead ERROR,
-//!   close-spawn WARN, graded against the `balance_acks.ron` each bundle
+//!   close-spawn WARN, graded against the `balance_acks.nova` each bundle
 //!   declares beside its own manifest; a stale ack is an
 //!   ERROR), and the reserved-source input-overlap check (a content
 //!   `input_mapping` section on a source the always-on flight or camera rig
@@ -34,10 +33,6 @@
 //!   HTML). Exits non-zero on any Error (broken reference, spawned-dead,
 //!   stale ack); CI runs the same walks via the `content_lint_gate` and
 //!   `balance_audit_gate` tests.
-//!
-//! - `migrate` moves one RON mod to `.nova` in place, once
-//!   ([`crate::migrate`]): the runtime refuses RON gameplay. It prints what it
-//!   wrote, deleted and dropped; lint the mod after it.
 //!
 //! A NATIVE tool over the repo's content tree: `gen` writes files through
 //! `storage::write_atomic`, which is native-only by design - hence the
@@ -53,7 +48,7 @@ use crate::content_report::ContentReport;
 #[derive(Parser)]
 #[command(
     name = "content",
-    about = "Author and validate Nova Protocol content (gen/lint/migrate)."
+    about = "Author and validate Nova Protocol content (gen/lint)."
 )]
 struct Cli {
     #[command(subcommand)]
@@ -62,7 +57,7 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Serialize the code-built base content to the committed *.content.ron.
+    /// Serialize the code-built base content to the committed *.content.nova.
     Gen,
     /// Lint the content tree (or one mod with --target) for every check the
     /// load/publish gates cannot make: references/geometry, combat balance,
@@ -81,13 +76,6 @@ enum Command {
         /// in `.html`.
         #[arg(long, value_enum)]
         format: Option<ReportFormat>,
-    },
-    /// Move one RON mod's gameplay to `.nova`, in place. The runtime refuses
-    /// RON gameplay, so a mod made before `.nova` runs this once.
-    Migrate {
-        /// A mod directory (the dir name is the mod id) or an in-repo id.
-        #[arg(long)]
-        target: String,
     },
 }
 
@@ -109,7 +97,6 @@ pub fn main(args: &[OsString]) -> ExitCode {
             report,
             format,
         } => run_lint(target.as_deref(), report, format),
-        Command::Migrate { target } => run_migrate(&target),
     }
 }
 
@@ -124,31 +111,6 @@ fn run_gen() -> ExitCode {
         println!("wrote {}", path.display());
     }
     ExitCode::SUCCESS
-}
-
-fn run_migrate(target: &str) -> ExitCode {
-    let Some(dir) = crate::migrate::resolve(target) else {
-        eprintln!("content migrate: no mod named '{target}'");
-        return ExitCode::FAILURE;
-    };
-    match crate::migrate::migrate_dir(&dir) {
-        Ok(migration) => {
-            for path in &migration.written {
-                println!("wrote {path}");
-            }
-            for path in &migration.removed {
-                println!("deleted {path}");
-            }
-            for note in &migration.notes {
-                println!("note: {note}");
-            }
-            ExitCode::SUCCESS
-        }
-        Err(error) => {
-            eprintln!("content migrate: {}: {error}", dir.display());
-            ExitCode::FAILURE
-        }
-    }
 }
 
 fn run_lint(

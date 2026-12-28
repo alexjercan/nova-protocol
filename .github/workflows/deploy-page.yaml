@@ -117,7 +117,7 @@ jobs:
         run: |
           python3 scripts/gen-portal.py \
             --source webmods \
-            --shipped assets/mods.catalog.ron \
+            --shipped assets/mods.catalog.nova \
             --out site/mods
 
       - name: Reject private art references in the site artifact

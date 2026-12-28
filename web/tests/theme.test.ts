@@ -27,7 +27,7 @@ const GAME_THEMES_PATH = join(
     "assets",
     "base",
     "ui_themes",
-    "base.content.ron"
+    "base.content.nova"
 );
 for (const p of [CSS_PATH, POC_PATH, GAME_THEMES_PATH])
     assert.ok(existsSync(p), `expected to read ${p} - run this from web/`);
@@ -305,15 +305,15 @@ const readOf = (token: string): RegExp =>
 //     `radius` / `panel_radius` in the generated base theme content.
 // ---------------------------------------------------------------------------
 {
-    const ron = readFileSync(GAME_THEMES_PATH, "utf8");
+    const themes = readFileSync(GAME_THEMES_PATH, "utf8")
+        .split(/^ui_theme\s*\{/m)
+        .slice(1);
     /** The `metrics` radii of one theme, by its content id. */
     const gameCorners = (id: string): [number, number] => {
-        const at = ron.indexOf(`id: "${id}"`);
-        assert.notEqual(at, -1, `${GAME_THEMES_PATH}: no theme ${id}`);
-        const m = ron
-            .slice(at)
-            .match(/radius:\s*([\d.]+),\s*panel_radius:\s*([\d.]+)/);
-        assert.ok(m, `${id}: no metrics radii after its id`);
+        const theme = themes.find((body) => body.includes(`id = "${id}"`));
+        assert.ok(theme, `${GAME_THEMES_PATH}: no theme ${id}`);
+        const m = theme.match(/\bradius\s*=\s*([\d.]+),\s*panel_radius\s*=\s*([\d.]+)/);
+        assert.ok(m, `${id}: no metrics radii`);
         return [Number(m[1]), Number(m[2])];
     };
     const px = (value: string | undefined, label: string): number => {

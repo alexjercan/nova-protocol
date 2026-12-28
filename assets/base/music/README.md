@@ -1,7 +1,7 @@
 # Music
 
 The songs the music director plays. Each one is a `MusicTrack` row in
-`base.content.ron`, which `content gen` writes from
+`base.content.nova`, which `content gen` writes from
 `crates/nova_authoring/src/base_content/music.rs`. Do not edit that file by
 hand. The row names the situations whose playlist the song joins and its
 licence record. The files are declared in the base bundle's `resources`

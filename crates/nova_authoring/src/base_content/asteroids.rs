@@ -1,6 +1,6 @@
 //! The base game's asteroid designs and mining rewards. `content gen` writes the gameplay into
 //! `assets/base/asteroids/base.nova` and the look into
-//! `assets/base/asteroids/base.content.ron`.
+//! `assets/base/asteroids/base.content.nova`.
 //!
 //! A mined asteroid pays from the engine `on OnAsteroidMined` handler that
 //! names it: its one-ore table rolls once per corner a pulse cuts.
@@ -14,17 +14,17 @@ use nova_scenario::prelude::{AsteroidPresentation, RockDesigns};
 
 use super::items::{CARBON_ORE, IRON_ORE, STONE_ORE, WATER_ICE};
 
-/// The `.nova` asteroid `base.bundle.ron` names for a `rock` body. Its
+/// The `.nova` asteroid `base.bundle.nova` names for a `rock` body. Its
 /// engine `OnAsteroidMined` handler names the stone ore a cut pays.
 const ROCK_ASTEROID_ID: &str = "base/rock";
 
-/// The `.nova` asteroid `base.bundle.ron` names for a `metal` body.
+/// The `.nova` asteroid `base.bundle.nova` names for a `metal` body.
 const METAL_ASTEROID_ID: &str = "base/metal";
 
-/// The `.nova` asteroid `base.bundle.ron` names for an `ice` body.
+/// The `.nova` asteroid `base.bundle.nova` names for an `ice` body.
 const ICE_ASTEROID_ID: &str = "base/ice";
 
-/// The `.nova` asteroid `base.bundle.ron` names for a `carbon` body.
+/// The `.nova` asteroid `base.bundle.nova` names for a `carbon` body.
 const CARBON_ASTEROID_ID: &str = "base/carbon";
 
 /// Each base asteroid: design id, surface look preset and ore per cut corner.
@@ -54,11 +54,11 @@ fn call(name: &str, arg: &str, value: CallArgValue) -> CallExpr {
 /// The shipped pool and default for builder-based rigs that skip the merge.
 pub(crate) fn rock_designs() -> RockDesigns {
     let path =
-        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/base/base.bundle.ron");
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/base/base.bundle.nova");
     let source = std::fs::read_to_string(&path)
         .unwrap_or_else(|error| panic!("{}: {error}", path.display()));
-    let manifest: nova_mod_format::BundleManifest =
-        ron::from_str(&source).unwrap_or_else(|error| panic!("{}: {error}", path.display()));
+    let manifest = nova_mod_format::parse_bundle(&source)
+        .unwrap_or_else(|error| panic!("{}: {error}", path.display()));
     RockDesigns::checked(
         &manifest.rock_designs.expect("base authors rock selection"),
         |design| {

@@ -15,11 +15,11 @@ use tempfile::TempDir;
 fn write_world(root: &std::path::Path, refit_nova: &str) {
     write_asset(
         root,
-        "base/base.bundle.ron",
-        r#"(
-            content: ["items.nova"],
-            meta: (name: "Base Game", version: "0.1.0"),
-        )"#,
+        "base/base.bundle.nova",
+        r#"bundle {
+            content = ["items.nova"],
+            meta = {name = "Base Game", version = "0.1.0"},
+        }"#,
     );
     write_asset(
         root,
@@ -37,29 +37,29 @@ item base/plate {
     );
     write_asset(
         root,
-        "mods/relay/relay.bundle.ron",
-        r#"(
-            content: [],
-            meta: (name: "Relay", version: "0.1.0", dependencies: ["base"]),
-        )"#,
+        "mods/relay/relay.bundle.nova",
+        r#"bundle {
+            content = [],
+            meta = {name = "Relay", version = "0.1.0", dependencies = ["base"]},
+        }"#,
     );
     write_asset(
         root,
-        "mods/refit/refit.bundle.ron",
-        r#"(
-            content: ["refit.nova"],
-            meta: (name: "Refit", version: "0.1.0", dependencies: ["relay"]),
-        )"#,
+        "mods/refit/refit.bundle.nova",
+        r#"bundle {
+            content = ["refit.nova"],
+            meta = {name = "Refit", version = "0.1.0", dependencies = ["relay"]},
+        }"#,
     );
     write_asset(root, "mods/refit/refit.nova", refit_nova);
     write_asset(
         root,
-        "mods.catalog.ron",
-        r#"(mods: [
-            (id: "base", bundle: "base/base.bundle.ron", base: true),
-            (id: "relay", bundle: "mods/relay/relay.bundle.ron"),
-            (id: "refit", bundle: "mods/refit/refit.bundle.ron"),
-        ])"#,
+        "mods.catalog.nova",
+        r#"catalog {mods = [
+            {id = "base", bundle = "base/base.bundle.nova", base = true},
+            {id = "relay", bundle = "mods/relay/relay.bundle.nova"},
+            {id = "refit", bundle = "mods/refit/refit.bundle.nova"},
+        ]}"#,
     );
 }
 

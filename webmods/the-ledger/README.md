@@ -72,7 +72,7 @@ live under `gltf/parts/` (Kenney Space Kit, CC0; see `credits/CREDITS.md` at
 repository root). Effects, sounds, and skies use `dep://base/`. Picker art
 remains generated title-card placeholders.
 
-The six new scenario ids and their order are in `ledger_campaign.content.ron`.
+The six new scenario ids and their order are in `ledger_campaign.content.nova`.
 Old chapter ids are removed. The campaign id remains `the_ledger`.
 
 ```sh

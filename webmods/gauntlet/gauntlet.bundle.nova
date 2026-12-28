@@ -1,0 +1,19 @@
+bundle {
+    content = [
+        "gauntlet.nova",
+    ],
+    resources = [
+        "thumbnails/gauntlet_run.png",
+    ],
+    meta = {
+        name = "Gauntlet Run",
+        description = "A parkour course: thread six gates through asteroid slaloms and a gravity well, START to FINISH. Fly clean or wreck.",
+        author = "Nova Protocol",
+        version = "2.0.1",
+        dependencies = [
+            "base",
+        ],
+        icon = none,
+        screenshots = [],
+    },
+}

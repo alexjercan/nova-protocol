@@ -1,0 +1,23 @@
+asteroid_presentation {
+  id = "base/rock",
+  texture = "self://textures/asteroid.png",
+  destroy_sound = "self://sounds/destroy_rock.wav",
+}
+
+asteroid_presentation {
+  id = "base/metal",
+  texture = "self://textures/asteroid.png",
+  destroy_sound = "self://sounds/destroy_rock.wav",
+}
+
+asteroid_presentation {
+  id = "base/ice",
+  texture = "self://textures/asteroid.png",
+  destroy_sound = "self://sounds/destroy_rock.wav",
+}
+
+asteroid_presentation {
+  id = "base/carbon",
+  texture = "self://textures/asteroid.png",
+  destroy_sound = "self://sounds/destroy_rock.wav",
+}

@@ -111,8 +111,9 @@ impl FixtureCargo {
 
 /// The rock defaults of the generated-world fixture, under the base ids.
 pub fn fixture_rocks() -> RockDesigns {
-    let manifest: nova_mod_format::BundleManifest =
-        ron::from_str(include_str!("../../../assets/base/base.bundle.ron")).unwrap();
+    let manifest =
+        nova_mod_format::parse_bundle(include_str!("../../../assets/base/base.bundle.nova"))
+            .unwrap();
     fixture_asteroids()
         .rock_designs(&manifest.rock_designs.unwrap())
         .expect("the fixture has every shipped natural design")

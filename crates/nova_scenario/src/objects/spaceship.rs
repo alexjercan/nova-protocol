@@ -92,7 +92,7 @@ pub struct PlayerControllerConfig {
     /// rig construction and nowhere in the data model.
     ///
     /// Ordered, not hashed: this writes `input_mapping:` into the GENERATED
-    /// `assets/base/**/*.content.ron`, and a hash-ordered map makes
+    /// `assets/base/**/*.content.nova`, and a hash-ordered map makes
     /// `content -- gen` produce a different file every run.
     pub input_mapping: BTreeMap<SectionId, Vec<InputSource>>,
 }

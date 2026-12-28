@@ -26,9 +26,9 @@ use nova_lang::{
 };
 use nova_mod_format::{
     deps::{transitive_deps, DepGraph},
-    is_nova_content_path, BundleManifest, BASE_MOD_ID,
+    is_nova_content_path, is_presentation_path, BundleManifest, BASE_MOD_ID,
 };
-use nova_modding::prelude::RonAssetType;
+use nova_modding::prelude::ContentDeclarationType;
 use nova_scenario::prelude::{
     lint_campaign, lint_scenario, lint_ship_design_config, lint_start_role, lint_station_design,
     CampaignConfig, EventActionConfig, EventConfig, GeneratedWorldConfig, KnownAsteroidDesigns,
@@ -99,10 +99,10 @@ struct WalkedBundle {
     content: Vec<(String, LintAsset)>,
     nova: Vec<(String, Result<NovaFile, String>)>,
     nova_errors: Vec<(String, String, String)>,
-    /// `*.content.ron` files that do not parse as presentation, as (file,
-    /// message). A gameplay kind in RON lands here: lint reports it as an
+    /// `*.content.nova` files that do not parse as presentation, as (file,
+    /// message). A gameplay kind in a presentation file lands here: lint reports it as an
     /// error the way load refuses it.
-    ron_errors: Vec<(String, String)>,
+    content_errors: Vec<(String, String)>,
     /// The `.nova` asteroids this bundle sees with what it depends on: what a
     /// scenario rock's `design` must name. Empty when that world did not
     /// compile.
@@ -118,14 +118,14 @@ struct WalkedBundle {
 }
 
 enum LintAsset {
-    Ron(Box<RonAssetType>),
+    Content(Box<ContentDeclarationType>),
     Gameplay(Box<GameplayAssetType>),
 }
 
 impl LintAsset {
     fn identity(&self) -> (&'static str, &str) {
         match self {
-            Self::Ron(asset) => (asset.kind(), asset.id()),
+            Self::Content(asset) => (asset.kind(), asset.id()),
             Self::Gameplay(asset) => (asset.kind(), asset.id()),
         }
     }
@@ -145,20 +145,20 @@ fn workspace_root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
-/// Parse the single `*.bundle.ron` at `dir`'s root plus its content
+/// Parse the single `*.bundle.nova` at `dir`'s root plus its content
 /// files. Panics with a readable message on an unreadable file or manifest.
 /// A content file that does not parse is kept as a lint error, because an
-/// author can write one (a gameplay kind in RON) and lint must name it.
+/// author can write one (a gameplay kind in a presentation file) and lint must name it.
 fn read_bundle(id: &str, dir: &Path) -> WalkedBundle {
     let manifest_path = std::fs::read_dir(dir)
         .unwrap_or_else(|err| panic!("read {}: {err}", dir.display()))
         .filter_map(|e| Some(e.ok()?.path()))
         .find(|p| {
             p.file_name()
-                .is_some_and(|n| n.to_string_lossy().ends_with(".bundle.ron"))
+                .is_some_and(|n| n.to_string_lossy().ends_with(".bundle.nova"))
         })
-        .unwrap_or_else(|| panic!("{} has no *.bundle.ron at its root", dir.display()));
-    let manifest: BundleManifest = ron::de::from_str(
+        .unwrap_or_else(|| panic!("{} has no *.bundle.nova at its root", dir.display()));
+    let manifest = nova_mod_format::parse_bundle(
         &std::fs::read_to_string(&manifest_path)
             .unwrap_or_else(|err| panic!("read {}: {err}", manifest_path.display())),
     )
@@ -166,7 +166,7 @@ fn read_bundle(id: &str, dir: &Path) -> WalkedBundle {
 
     let mut content = Vec::new();
     let mut nova = Vec::new();
-    let mut ron_errors = Vec::new();
+    let mut content_errors = Vec::new();
     for rel in &manifest.content {
         let path = dir.join(rel);
         if is_nova_content_path(rel) {
@@ -180,15 +180,26 @@ fn read_bundle(id: &str, dir: &Path) -> WalkedBundle {
             nova.push((rel.clone(), parsed));
             continue;
         }
-        match nova_modding::prelude::parse_content(
-            &std::fs::read(&path).unwrap_or_else(|err| panic!("read {}: {err}", path.display())),
-        ) {
+        if !is_presentation_path(rel) {
+            content_errors.push((
+                rel.clone(),
+                "ERR[content_path]: expected a .nova content file".into(),
+            ));
+            continue;
+        }
+        let items = std::fs::read(&path)
+            .map_err(|error| format!("ERR[content_read]: {error}"))
+            .and_then(|bytes| {
+                nova_modding::prelude::parse_content(&bytes)
+                    .map_err(|error| format!("ERR[content_parse]: {error}"))
+            });
+        match items {
             Ok(items) => content.extend(
                 items
                     .into_iter()
-                    .map(|item| (rel.clone(), LintAsset::Ron(Box::new(item)))),
+                    .map(|item| (rel.clone(), LintAsset::Content(Box::new(item)))),
             ),
-            Err(err) => ron_errors.push((rel.clone(), format!("ERR[ron_parse]: {err}"))),
+            Err(error) => content_errors.push((rel.clone(), error)),
         }
     }
     let mut bundle = WalkedBundle {
@@ -216,7 +227,7 @@ fn read_bundle(id: &str, dir: &Path) -> WalkedBundle {
         content: Vec::new(),
         nova,
         nova_errors: Vec::new(),
-        ron_errors,
+        content_errors,
         asteroids: KnownAsteroidDesigns::default(),
         acks: read_acks(dir),
     };
@@ -229,15 +240,18 @@ fn read_bundle(id: &str, dir: &Path) -> WalkedBundle {
 impl WalkedBundle {
     fn add_content(&mut self, file: String, item: LintAsset) {
         match &item {
-            LintAsset::Ron(asset) => match asset.as_ref() {
-                RonAssetType::SectionPresentation(_)
-                | RonAssetType::AsteroidPresentation(_)
-                | RonAssetType::ShipPresentation(_) => {}
-                RonAssetType::MusicTrack(track) => self.music_tracks.push(track.clone()),
-                RonAssetType::Campaign(campaign) => self.campaigns.push(campaign.clone()),
-                RonAssetType::Lesson(lesson) => self.lessons.push(lesson.clone()),
-                RonAssetType::UiTheme(theme) => self.ui_themes.push(theme.as_ref().clone()),
-                RonAssetType::Style(style) => self.styles.push(style.clone()),
+            LintAsset::Content(asset) => match asset.as_ref() {
+                ContentDeclarationType::SectionPresentation(_)
+                | ContentDeclarationType::AsteroidPresentation(_)
+                | ContentDeclarationType::ShipPresentation(_)
+                | ContentDeclarationType::StationPresentation(_) => {}
+                ContentDeclarationType::MusicTrack(track) => self.music_tracks.push(track.clone()),
+                ContentDeclarationType::Campaign(campaign) => self.campaigns.push(campaign.clone()),
+                ContentDeclarationType::Lesson(lesson) => self.lessons.push(lesson.clone()),
+                ContentDeclarationType::UiTheme(theme) => {
+                    self.ui_themes.push(theme.as_ref().clone())
+                }
+                ContentDeclarationType::Style(style) => self.styles.push(style.clone()),
             },
             LintAsset::Gameplay(asset) => match asset.as_ref() {
                 GameplayAssetType::Item(design) => self.items.push(design.clone()),
@@ -259,15 +273,15 @@ impl WalkedBundle {
 }
 
 fn project_nova_bundles(all: &mut [WalkedBundle]) {
-    // Keep only RON assets in the inputs shared with the runtime projection.
-    let ron: BTreeMap<String, Vec<(String, RonAssetType)>> = all
+    // Keep only presentation assets in the inputs shared with the runtime projection.
+    let content: BTreeMap<String, Vec<(String, ContentDeclarationType)>> = all
         .iter()
         .map(|walked| {
             let assets = walked
                 .content
                 .iter()
                 .filter_map(|(file, item)| match item {
-                    LintAsset::Ron(asset) => Some((file.clone(), asset.as_ref().clone())),
+                    LintAsset::Content(asset) => Some((file.clone(), asset.as_ref().clone())),
                     LintAsset::Gameplay(_) => None,
                 })
                 .collect();
@@ -279,12 +293,13 @@ fn project_nova_bundles(all: &mut [WalkedBundle]) {
         // A bundle that only dresses `.nova` content still resolves its presentations
         // against the `.nova` world it sees, or each one is an orphan.
         if bundle.nova.is_empty()
-            && !ron[&bundle.id].iter().any(|(_, asset)| {
+            && !content[&bundle.id].iter().any(|(_, asset)| {
                 matches!(
                     asset,
-                    RonAssetType::SectionPresentation(_)
-                        | RonAssetType::AsteroidPresentation(_)
-                        | RonAssetType::ShipPresentation(_)
+                    ContentDeclarationType::SectionPresentation(_)
+                        | ContentDeclarationType::AsteroidPresentation(_)
+                        | ContentDeclarationType::ShipPresentation(_)
+                        | ContentDeclarationType::StationPresentation(_)
                 )
             })
         {
@@ -309,7 +324,7 @@ fn project_nova_bundles(all: &mut [WalkedBundle]) {
                     )),
                 }
             }
-            // A RON-only bundle is a package too, as at load: it carries
+            // A presentation-only bundle is a package too, as at load: it carries
             // dependencies and style IDs.
             let mut dependencies = dependency.manifest.meta.dependencies.clone();
             if dependency.id != BASE_MOD_ID && !dependencies.iter().any(|dep| dep == BASE_MOD_ID) {
@@ -321,7 +336,7 @@ fn project_nova_bundles(all: &mut [WalkedBundle]) {
                 namespace: nova_assets::mod_cache::package_namespace(&dependency.id),
                 dependencies,
                 files,
-                external: ron[&dependency.id]
+                external: content[&dependency.id]
                     .iter()
                     .filter_map(|(_, asset)| asset.external_declaration())
                     .collect(),
@@ -346,7 +361,7 @@ fn project_nova_bundles(all: &mut [WalkedBundle]) {
                 id: &walked.id,
                 namespace: nova_assets::mod_cache::package_namespace(&walked.id),
                 dependencies: &walked.manifest.meta.dependencies,
-                ron: ron[&walked.id].iter().map(|(_, item)| item).collect(),
+                content: content[&walked.id].iter().map(|(_, item)| item).collect(),
             })
             .collect();
         // A presentation fault, at the content file that declares the
@@ -356,7 +371,7 @@ fn project_nova_bundles(all: &mut [WalkedBundle]) {
                 .iter()
                 .find(|walked| walked.id == fault.pack)
                 .and_then(|walked| {
-                    ron[&walked.id].iter().find(|(_, item)| {
+                    content[&walked.id].iter().find(|(_, item)| {
                         fault.target.presentation_id(item) == Some(fault.id.as_str())
                     })
                 })
@@ -459,10 +474,22 @@ fn lesson_issue(issue: LessonIssue) -> LintIssue {
 /// silently dropped ack turns an intended exception back into a warning.
 fn read_acks(dir: &Path) -> Vec<BalanceAck> {
     let path = dir.join(BALANCE_ACKS_FILE);
-    let Ok(text) = std::fs::read_to_string(&path) else {
-        return Vec::new();
+    #[derive(serde::Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Acks {
+        entries: Vec<BalanceAck>,
+    }
+
+    let text = match std::fs::read_to_string(&path) {
+        Ok(text) => text,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Vec::new(),
+        Err(error) => panic!("read {}: {error}", path.display()),
     };
-    ron::de::from_str(&text).unwrap_or_else(|err| panic!("parse {}: {err}", path.display()))
+    let value = nova_lang::parser::parse_record_document(&text, "balance_acks")
+        .unwrap_or_else(|error| panic!("parse {}: {error}", path.display()));
+    nova_lang::value::from_value::<Acks>(&value, &nova_lang::value::Surface::SERDE)
+        .unwrap_or_else(|error| panic!("parse {}: {error}", path.display()))
+        .entries
 }
 
 /// Every mod directory under `parent` (one bundle per subdirectory).
@@ -699,7 +726,7 @@ fn lint_bundle<'a>(
                 },
             )
         })
-        .chain(bundle.ron_errors.iter().map(|(file, message)| {
+        .chain(bundle.content_errors.iter().map(|(file, message)| {
             (
                 bundle.id.clone(),
                 Some(file.as_str()),
@@ -1153,7 +1180,7 @@ fn lint_bundle<'a>(
         let (kind, id) = item.identity();
         let scenario = id.to_owned();
         let (violations, bare_refs) = match item {
-            LintAsset::Ron(asset) => nova_assets::mod_refs::ron_ref_findings(asset, &scope),
+            LintAsset::Content(asset) => nova_assets::mod_refs::content_ref_findings(asset, &scope),
             LintAsset::Gameplay(asset) => asset.resource_ref_findings(&scope),
         };
         for message in violations {
@@ -1172,8 +1199,8 @@ fn lint_bundle<'a>(
         // greeble names listed by the style. The merge drops a style that
         // fails, so the fault is an error here.
         let style = match item {
-            LintAsset::Ron(asset) => match asset.as_ref() {
-                RonAssetType::Style(style) => Some(style),
+            LintAsset::Content(asset) => match asset.as_ref() {
+                ContentDeclarationType::Style(style) => Some(style),
                 _ => None,
             },
             LintAsset::Gameplay(_) => None,
@@ -1207,7 +1234,7 @@ fn lint_bundle<'a>(
                 GameplayAssetType::Palette(palette) => Some(palette),
                 _ => None,
             },
-            LintAsset::Ron(_) => None,
+            LintAsset::Content(_) => None,
         };
         if let Some(palette) = palette {
             for fault in palette.faults() {
@@ -2112,8 +2139,8 @@ mod tests {
             rock_designs: None,
         };
         std::fs::write(
-            dir.path().join("test.bundle.ron"),
-            ron::ser::to_string(&manifest).unwrap(),
+            dir.path().join("test.bundle.nova"),
+            nova_mod_format::write_bundle(&manifest).unwrap(),
         )
         .unwrap();
         for (name, source) in files {
@@ -2317,8 +2344,8 @@ section base/plate {
             "art",
             &[],
             &[(
-                "art.content.ron",
-                r#"[SectionPresentation((id: "art/ghost", kind: Hull(())))]"#,
+                "art.content.nova",
+                r#"section_presentation { id = "art/ghost", kind = hull() }"#,
             )],
         );
         let mut bundles = vec![base, art];
@@ -2341,8 +2368,8 @@ section base/plate {
             errors("art"),
             [(
                 "art".to_owned(),
-                "art.content.ron".to_owned(),
-                "art/art.content.ron: ERR[orphan_section_presentation]: mod `art` dresses section \
+                "art.content.nova".to_owned(),
+                "art/art.content.nova: ERR[orphan_section_presentation]: mod `art` dresses section \
                  `art/ghost`, which no .nova section declares"
                     .to_owned()
             )]
@@ -2364,11 +2391,11 @@ section base/plate {
             "art",
             &[],
             &[(
-                "art.content.ron",
-                r#"[
-                    AsteroidPresentation((id: "art/ice", texture: "self://ice.png")),
-                    ShipPresentation((id: "art/skiff", warn_hull_fraction: 0.3)),
-                ]"#,
+                "art.content.nova",
+                r#"
+                    asteroid_presentation { id = "art/ice", texture = "self://ice.png" }
+                    ship_presentation { id = "art/skiff", warn_hull_fraction = 0.3 }
+                "#,
             )],
         );
         let mut bundles = vec![base, art];
@@ -2392,16 +2419,16 @@ section base/plate {
             [
                 (
                     "art".to_owned(),
-                    "art.content.ron".to_owned(),
-                    "art/art.content.ron: ERR[orphan_asteroid_presentation]: mod `art` dresses \
+                    "art.content.nova".to_owned(),
+                    "art/art.content.nova: ERR[orphan_asteroid_presentation]: mod `art` dresses \
                      asteroid `art/ice`, which no .nova asteroid declares"
                         .to_owned()
                 ),
                 (
                     "art".to_owned(),
-                    "art.content.ron".to_owned(),
-                    "art/art.content.ron: ERR[orphan_ship_presentation]: mod `art` dresses ship \
-                     `art/skiff`, which no .nova ship or station declares"
+                    "art.content.nova".to_owned(),
+                    "art/art.content.nova: ERR[orphan_ship_presentation]: mod `art` dresses ship \
+                     `art/skiff`, which no .nova ship declares"
                         .to_owned()
                 )
             ]
@@ -2414,7 +2441,7 @@ section base/plate {
         let target = tempfile::tempdir().unwrap();
         let write_mod = |dir: &std::path::Path, deps: Vec<String>, source: &str| {
             let manifest = BundleManifest {
-                content: vec!["content.nova".into(), "art.content.ron".into()],
+                content: vec!["content.nova".into(), "art.content.nova".into()],
                 resources: vec![],
                 meta: ModMeta {
                     dependencies: deps,
@@ -2425,17 +2452,17 @@ section base/plate {
                 rock_designs: None,
             };
             std::fs::write(
-                dir.join("test.bundle.ron"),
-                ron::ser::to_string(&manifest).unwrap(),
+                dir.join("test.bundle.nova"),
+                nova_mod_format::write_bundle(&manifest).unwrap(),
             )
             .unwrap();
             std::fs::write(dir.join("content.nova"), source).unwrap();
             let art = if source.contains("section ore/drive") {
-                r#"[SectionPresentation((id: "ore/drive", kind: Thruster((mesh: ()))))]"#
+                r#"section_presentation { id = "ore/drive", kind = thruster(mesh = {}) }"#
             } else {
-                "[]"
+                ""
             };
-            std::fs::write(dir.join("art.content.ron"), art).unwrap();
+            std::fs::write(dir.join("art.content.nova"), art).unwrap();
         };
         write_mod(
             dep.path(),
@@ -2574,8 +2601,8 @@ recipe works/plate { inputs { ore/raw = 2 }, outputs { item works/plate = 1 }, d
     }
 
     fn lint_fixture(draft: AssetDraft) -> LintAsset {
-        let draft = match draft.into_ron() {
-            Ok(asset) => return LintAsset::Ron(Box::new(asset)),
+        let draft = match draft.into_content_declaration() {
+            Ok(asset) => return LintAsset::Content(Box::new(asset)),
             Err(gameplay) => *gameplay,
         };
         LintAsset::Gameplay(Box::new(match draft {
@@ -2591,7 +2618,7 @@ recipe works/plate { inputs { ore/raw = 2 }, outputs { item works/plate = 1 }, d
             AssetDraft::Recipe(value) => GameplayAssetType::Recipe(value),
             AssetDraft::ResearchNode(value) => GameplayAssetType::ResearchNode(value),
             AssetDraft::Encounter(value) => GameplayAssetType::Encounter(value),
-            _ => unreachable!("RON fixtures returned above"),
+            _ => unreachable!("presentation assets returned above"),
         }))
     }
 
@@ -2702,14 +2729,14 @@ recipe works/plate { inputs { ore/raw = 2 }, outputs { item works/plate = 1 }, d
             // synthetic file name carries every item.
             content: content
                 .into_iter()
-                .map(|c| ("content.ron".to_string(), lint_fixture(c)))
+                .map(|c| ("content.content.nova".to_string(), lint_fixture(c)))
                 .collect(),
             acks: Vec::new(),
             sound_faults: Vec::new(),
             asteroids: nova_scenario::prelude::KnownAsteroidDesigns::default(),
             nova: Vec::new(),
             nova_errors: Vec::new(),
-            ron_errors: Vec::new(),
+            content_errors: Vec::new(),
         }
     }
 
@@ -2786,8 +2813,8 @@ recipe works/plate { inputs { ore/raw = 2 }, outputs { item works/plate = 1 }, d
             rock_designs: None,
         };
         std::fs::write(
-            dir.path().join("sounds.bundle.ron"),
-            ron::ser::to_string(&manifest).unwrap(),
+            dir.path().join("sounds.bundle.nova"),
+            nova_mod_format::write_bundle(&manifest).unwrap(),
         )
         .unwrap();
 
@@ -2904,12 +2931,12 @@ recipe works/plate { inputs { ore/raw = 2 }, outputs { item works/plate = 1 }, d
             (
                 "base".to_string(),
                 "base_hull".to_string(),
-                Some("content.ron".to_string()),
+                Some("content.content.nova".to_string()),
             ),
             (
                 "mod".to_string(),
                 "mod_hull".to_string(),
-                Some("content.ron".to_string()),
+                Some("content.content.nova".to_string()),
             ),
         ];
 
@@ -3091,13 +3118,13 @@ recipe works/plate { inputs { ore/raw = 2 }, outputs { item works/plate = 1 }, d
             (
                 "base".to_string(),
                 "base_bay".to_string(),
-                Some("content.ron".to_string()),
+                Some("content.content.nova".to_string()),
                 ReportSeverity::Error,
             ),
             (
                 "mod".to_string(),
                 "mod_bay".to_string(),
-                Some("content.ron".to_string()),
+                Some("content.content.nova".to_string()),
                 ReportSeverity::Error,
             ),
         ];
@@ -3505,8 +3532,9 @@ recipe works/plate { inputs { ore/raw = 2 }, outputs { item works/plate = 1 }, d
             )
         };
         let mut base = walked("base", &[], &[], vec![]);
-        let manifest: BundleManifest =
-            ron::from_str(include_str!("../../../assets/base/base.bundle.ron")).unwrap();
+        let manifest =
+            nova_mod_format::parse_bundle(include_str!("../../../assets/base/base.bundle.nova"))
+                .unwrap();
         base.manifest.rock_designs = manifest.rock_designs;
         base.asteroids = declared(&[]);
         let mut granite = walked("granite", &["base"], &[], vec![]);

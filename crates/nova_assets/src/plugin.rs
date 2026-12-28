@@ -84,7 +84,7 @@ impl Plugin for GameAssetsPlugin {
     fn build(&self, app: &mut App) {
         trace!("GameAssetsPlugin: build");
 
-        // The modding plugin registers the `*.content.ron` asset + loader.
+        // The modding plugin registers the `*.content.nova` asset + loader.
         // Add it before the loading state runs so the loader exists when
         // bevy_asset_loader starts loading the content files below.
         app.add_plugins(nova_modding::prelude::NovaModdingPlugin);
@@ -516,7 +516,7 @@ mod tests {
             let entry = CatalogEntry {
                 decl: ModEntry {
                     id: id.to_string(),
-                    bundle: format!("mods/{id}/{id}.bundle.ron"),
+                    bundle: format!("mods/{id}/{id}.bundle.nova"),
                     base,
                 },
                 bundle: Some(bundle),
@@ -822,7 +822,7 @@ mod tests {
         let missing = app
             .world()
             .resource::<AssetServer>()
-            .load::<BundleAsset>("missing/missing.bundle.ron");
+            .load::<BundleAsset>("missing/missing.bundle.nova");
         app.world_mut()
             .resource_mut::<DownloadedMods>()
             .0
@@ -831,7 +831,7 @@ mod tests {
                     namespace: None,
                     id: "late".to_string(),
                     version: "1".to_string(),
-                    bundle: "missing.bundle.ron".to_string(),
+                    bundle: "missing.bundle.nova".to_string(),
                 },
                 bundle: missing.clone(),
             });
@@ -950,7 +950,7 @@ mod tests {
         let missing = app
             .world()
             .resource::<AssetServer>()
-            .load::<BundleAsset>("missing/missing.bundle.ron");
+            .load::<BundleAsset>("missing/missing.bundle.nova");
         app.world_mut()
             .resource_mut::<DownloadedMods>()
             .0
@@ -959,7 +959,7 @@ mod tests {
                     namespace: None,
                     id: "late".to_string(),
                     version: "1".to_string(),
-                    bundle: "missing.bundle.ron".to_string(),
+                    bundle: "missing.bundle.nova".to_string(),
                 },
                 bundle: missing.clone(),
             });
@@ -1081,7 +1081,7 @@ mod tests {
                     namespace: None,
                     id: "late".to_string(),
                     version: "1".to_string(),
-                    bundle: "late.bundle.ron".to_string(),
+                    bundle: "late.bundle.nova".to_string(),
                 },
                 bundle,
             });

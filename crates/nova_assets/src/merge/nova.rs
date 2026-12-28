@@ -183,17 +183,13 @@ pub struct ProjectionError<'a> {
 }
 
 /// The `.nova` sections, asteroids, ships and stations of `world`, the ids a
-/// RON presentation may dress.
+/// presentation may dress.
 pub fn dressable(world: &CompiledWorld) -> NovaDressable<'_> {
     NovaDressable {
         sections: world.sections.keys().map(|id| id.as_str()).collect(),
         asteroids: world.asteroids.keys().map(|id| id.as_str()).collect(),
-        ships: world
-            .ships
-            .keys()
-            .chain(world.stations.keys())
-            .map(|id| id.as_str())
-            .collect(),
+        ships: world.ships.keys().map(|id| id.as_str()).collect(),
+        stations: world.stations.keys().map(|id| id.as_str()).collect(),
     }
 }
 
@@ -246,7 +242,7 @@ fn authored<'w, T>(
 }
 
 /// Builds live registry content and dispatched global handlers from a
-/// compiled `.nova` world and the RON presentation of each of its sections,
+/// compiled `.nova` world and the presentation of each of its sections,
 /// asteroids, ships and stations (see
 /// [`presentations`](super::overrides::presentations)).
 ///
@@ -310,7 +306,7 @@ pub fn project<'w>(
                         .get(decl.id.as_str())
                         .ok_or_else(|| {
                             format!(
-                                "ERR[missing_section_presentation]: section '{}' has no RON \
+                                "ERR[missing_section_presentation]: section '{}' has no \
                          `SectionPresentation` with its id",
                                 decl.id
                             )
@@ -382,7 +378,7 @@ pub fn project<'w>(
         content.push(wrap(
             source,
             (|| {
-                let hull = hull(decl, "station", &presentations.ships)?;
+                let hull = hull(decl, "station", &presentations.stations)?;
                 Ok(GameplayAssetType::Station(StationDesignPrototype {
                     id: decl.id.as_str().into(),
                     name: decl.name.clone(),
@@ -429,7 +425,7 @@ pub fn project<'w>(
             return Err(ProjectionError {
                 source: world.named_source("asteroid", id.as_str()),
                 message: format!(
-                    "ERR[missing_asteroid_presentation]: asteroid '{id}' has no RON \
+                    "ERR[missing_asteroid_presentation]: asteroid '{id}' has no \
                      `AsteroidPresentation` with its id"
                 ),
             });
@@ -1304,7 +1300,7 @@ fn finish(id: &ast::SlashId, surface: &ast::SurfaceFinish) -> Result<SurfaceFini
     })
 }
 
-/// The design of a `.nova` ship or station (`kind`), voiced by the RON
+/// The design of a `.nova` ship or station (`kind`), with a voice from the
 /// presentation of its id.
 fn hull(
     decl: &ast::HullBlueprintDecl,
@@ -1313,7 +1309,7 @@ fn hull(
 ) -> Result<ShipDesign, String> {
     let presentation = presentations.get(decl.id.as_str()).ok_or_else(|| {
         format!(
-            "ERR[missing_ship_presentation]: {kind} '{}' has no RON `ShipPresentation` with its \
+            "ERR[missing_ship_presentation]: {kind} '{}' has no `ShipPresentation` with its \
              id",
             decl.id
         )
@@ -1321,7 +1317,7 @@ fn hull(
     Ok(hull_design(decl, presentation))
 }
 
-/// The design a `.nova` hull blueprint and its RON voice compose to. A
+/// The design a `.nova` hull blueprint and its voice presentation compose to. A
 /// rotation reads as YXZ Euler degrees.
 pub(crate) fn hull_design(
     decl: &ast::HullBlueprintDecl,

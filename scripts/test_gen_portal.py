@@ -17,17 +17,17 @@ class NovaPublishTests(unittest.TestCase):
         self.source = self.root / "mods"
         self.mod = self.source / "demo"
         self.mod.mkdir(parents=True)
-        (self.mod / "demo.bundle.ron").write_text(
-            '(content: ["content.nova"], resources: ["own.png"], '
-            'meta: (name: "Demo", version: "1", dependencies: ["other"]))',
+        (self.mod / "demo.bundle.nova").write_text(
+            'bundle { content = ["content.nova"], resources = ["own.png"], '
+            'meta = { name = "Demo", version = "1", dependencies = ["other"] } }',
             encoding="utf-8",
         )
         (self.mod / "own.png").touch()
         other = self.source / "other"
         other.mkdir()
-        (other / "other.bundle.ron").write_text(
-            '(content: [], resources: ["other.png"], '
-            'meta: (name: "Other", version: "1"))',
+        (other / "other.bundle.nova").write_text(
+            'bundle { content = [], resources = ["other.png"], '
+            'meta = { name = "Other", version = "1" } }',
             encoding="utf-8",
         )
         (other / "other.png").touch()

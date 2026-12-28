@@ -58,7 +58,8 @@ pub(crate) fn with_id(item: &mut AssetDraft, id: &str) {
         AssetDraft::Section(config) => config.base.id = id.to_string(),
         AssetDraft::SectionPresentation(presentation) => presentation.id = id.to_string(),
         AssetDraft::AsteroidPresentation(presentation) => presentation.id = id.to_string(),
-        AssetDraft::ShipPresentation(presentation) => presentation.id = id.to_string(),
+        AssetDraft::ShipPresentation(presentation)
+        | AssetDraft::StationPresentation(presentation) => presentation.id = id.to_string(),
         AssetDraft::Campaign(config) => config.id = id.to_string(),
         AssetDraft::Style(config) => config.id = id.to_string(),
         AssetDraft::Palette(draft) => draft.palette.id = id.into(),

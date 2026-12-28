@@ -237,55 +237,54 @@ encounter base/ambush {
 }
 "##;
 
-/// `.nova` declares no styles: the base fixture authors its one style in RON.
-const BASE_STYLES_RON: &str = r#"[
-    Style((
-        id: "base/industrial",
-        name: "Industrial Hull",
-        palette: (
-            top: (
-                color: LinearRgba((red: 0.2, green: 0.15, blue: 0.05, alpha: 1.0)),
-                roughness: 0.65,
-                metallic: 0.35,
-            ),
-            wall: (
-                color: LinearRgba((red: 0.04, green: 0.035, blue: 0.025, alpha: 1.0)),
-                roughness: 0.8,
-                metallic: 0.25,
-            ),
-        ),
-        fixtures: [
-            (
-                id: "antenna",
-                model: "models/antenna.glb",
-                health: 20.0,
-                collider: (0.3, 0.8, 0.3),
-                tint: Hull,
-            ),
-        ],
-        greeble_rules: (
-            link_types: [(id: "plate", connects: ["plate"])],
-            greebles: [
-                (
-                    id: "antenna",
-                    fixture: Some("antenna"),
-                    weight: 1.0,
-                    rotate: r#None,
-                    link_points: (up: "plate", right: "plate", down: "plate", left: "plate"),
-                    near: [(greebles: ["antenna"], radius: 1, factor: 0.0)],
-                    max_count: Some(3),
-                ),
-                (
-                    id: "empty",
-                    fixture: None,
-                    weight: 4.0,
-                    rotate: r#None,
-                    link_points: (up: "plate", right: "plate", down: "plate", left: "plate"),
-                ),
-            ],
-        ),
-    )),
-]"#;
+/// The paint and fixture rules for the base fixture's hulls.
+const BASE_STYLES_NOVA: &str = r#"style {
+  id = "base/industrial",
+  name = "Industrial Hull",
+  palette = {
+    top = {
+      color = linear_rgba( red = 0.2, green = 0.15, blue = 0.05, alpha = 1.0 ),
+      roughness = 0.65,
+      metallic = 0.35,
+    },
+    wall = {
+      color = linear_rgba( red = 0.04, green = 0.035, blue = 0.025, alpha = 1.0 ),
+      roughness = 0.8,
+      metallic = 0.25,
+    },
+  },
+  fixtures = [
+    {
+      id = "antenna",
+      model = "models/antenna.glb",
+      health = 20.0,
+      collider = (0.3, 0.8, 0.3),
+      tint = hull,
+    },
+  ],
+  greeble_rules = {
+    link_types = [ { id = "plate", connects = [ "plate" ] } ],
+    greebles = [
+      {
+        id = "antenna",
+        fixture = "antenna",
+        weight = 1.0,
+        rotate = none,
+        link_points = { up = "plate", right = "plate", down = "plate", left = "plate" },
+        near = [ { greebles = [ "antenna" ], radius = 1, factor = 0.0 } ],
+        max_count = 3,
+      },
+      {
+        id = "empty",
+        fixture = none,
+        weight = 4.0,
+        rotate = none,
+        link_points = { up = "plate", right = "plate", down = "plate", left = "plate" },
+      },
+    ],
+  },
+}
+"#;
 
 const BASE_RECIPES_NOVA: &str = r#"
 mod "base"
@@ -488,40 +487,39 @@ hull_repair frontier/ion_thruster {
 }
 "#;
 
-/// The RON presentation of every base fixture `.nova` section.
 /// Art entries for the standard section fixtures.
-pub const BASE_SECTION_ART_RON: &str = r#"[
-    SectionPresentation((
-        id: "base/hull",
-        destroy_sound: Some("self://sounds/hull_break.ogg"),
-        kind: Hull((render_mesh: Some("self://gltf/hull.glb"))),
-    )),
-    SectionPresentation((id: "base/controller", kind: Controller(()))),
-    SectionPresentation((id: "base/thruster", kind: Thruster((mesh: ())))),
-    SectionPresentation((
-        id: "base/turret",
-        kind: Turret((
-            rig: (
-                offset: (0.0, -0.5, 0.0),
-                children: [(
-                    offset: (0.0, 0.1, 0.0),
-                    pivot: Some((role: "yaw", axis: (0.0, 1.0, 0.0))),
-                    children: [(
-                        offset: (0.0, 0.2, 0.0),
-                        pivot: Some((role: "pitch", axis: (1.0, 0.0, 0.0))),
-                        children: [(
-                            offset: (0.1, 0.2, -0.5),
-                            muzzle: Some((id: "main")),
-                        )],
-                    )],
-                )],
-            ),
-        )),
-    )),
-    SectionPresentation((id: "base/docking", kind: Docking((mesh: ())))),
-]"#;
+pub const BASE_SECTION_ART_NOVA: &str = r#"section_presentation {
+  id = "base/hull",
+  destroy_sound = "self://sounds/hull_break.ogg",
+  kind = hull( render_mesh = "self://gltf/hull.glb" ),
+}
+section_presentation { id = "base/controller", kind = controller() }
+section_presentation { id = "base/thruster", kind = thruster( mesh = {} ) }
+section_presentation {
+  id = "base/turret",
+  kind = turret(
+    rig = {
+      offset = (0.0, -0.5, 0.0),
+      children = [
+        {
+          offset = (0.0, 0.1, 0.0),
+          pivot = { role = "yaw", axis = (0.0, 1.0, 0.0) },
+          children = [
+            {
+              offset = (0.0, 0.2, 0.0),
+              pivot = { role = "pitch", axis = (1.0, 0.0, 0.0) },
+              children = [ { offset = (0.1, 0.2, -0.5), muzzle = { id = "main" } } ],
+            },
+          ],
+        },
+      ],
+    },
+  ),
+}
+section_presentation { id = "base/docking", kind = docking( mesh = {} ) }
+"#;
 
-/// The resources [`BASE_SECTION_ART_RON`], [`intake_art`] and [`mining_art`]
+/// The resources [`BASE_SECTION_ART_NOVA`], [`intake_art`] and [`mining_art`]
 /// name.
 const BASE_RESOURCES: &str = r#"[
     "sounds/hull_break.ogg",
@@ -534,23 +532,30 @@ const BASE_RESOURCES: &str = r#"[
     "textures/iron.png",
 ]"#;
 
-/// The presentation of `.nova` ship or station `id`: a collapse sound and
-/// the default hull alarm.
-/// Make an art entry for a fixture ship.
+/// Make a ship presentation for a fixture ship.
 pub fn ship_art(id: &str) -> String {
     format!(
-        r#"ShipPresentation((
-        id: "{id}",
-        warn_hull_fraction: 0.3,
-        collapse_sound: Some("self://sounds/hull_break.ogg"),
-    )),"#
+        r#"ship_presentation {{
+  id = "{id}",
+  warn_hull_fraction = 0.3,
+  collapse_sound = "self://sounds/hull_break.ogg",
+}}
+"#
     )
+}
+
+/// Make a station presentation for a fixture station.
+pub fn station_art(id: &str) -> String {
+    ship_art(id).replacen("ship_presentation", "station_presentation", 1)
 }
 
 /// The presentation of `.nova` asteroid `id`: the base iron texture.
 /// Make an art entry for a fixture asteroid.
 pub fn asteroid_art(id: &str) -> String {
-    format!(r#"AsteroidPresentation((id: "{id}", texture: "self://textures/iron.png")),"#)
+    format!(
+        r#"asteroid_presentation {{ id = "{id}", texture = "self://textures/iron.png" }}
+"#
+    )
 }
 
 /// A cargo intake presentation for `.nova` section `id`, with the door track
@@ -558,23 +563,26 @@ pub fn asteroid_art(id: &str) -> String {
 /// Make art for a fixture cargo intake.
 pub fn intake_art(id: &str) -> String {
     format!(
-        r#"SectionPresentation((
-        id: "{id}",
-        animations: [(
-            cue: IntakeDoor,
-            node_prefix: "intake_slat_",
-            motion: Fold(degrees: 80.0, slat_width: 0.2292, slat_thickness: 0.02),
-            open_seconds: 1.2,
-            close_seconds: 1.2,
-        )],
-        kind: CargoIntake((
-            render_mesh: "self://gltf/intake.glb",
-            canister_mesh: "self://gltf/canister.glb",
-            door_sound: "self://sounds/intake_door.wav",
-            eject_sound: "self://sounds/intake_eject.wav",
-            take_sound: "self://sounds/intake_take.wav",
-        )),
-    )),"#
+        r#"section_presentation {{
+  id = "{id}",
+  animations = [
+    {{
+      cue = intake_door,
+      node_prefix = "intake_slat_",
+      motion = fold( degrees = 80.0, slat_width = 0.2292, slat_thickness = 0.02 ),
+      open_seconds = 1.2,
+      close_seconds = 1.2,
+    }},
+  ],
+  kind = cargo_intake(
+    render_mesh = "self://gltf/intake.glb",
+    canister_mesh = "self://gltf/canister.glb",
+    door_sound = "self://sounds/intake_door.wav",
+    eject_sound = "self://sounds/intake_eject.wav",
+    take_sound = "self://sounds/intake_take.wav",
+  ),
+}}
+"#
     )
 }
 
@@ -583,44 +591,41 @@ pub fn intake_art(id: &str) -> String {
 /// Make art for a fixture mining section.
 pub fn mining_art(id: &str) -> String {
     format!(
-        r#"SectionPresentation((
-        id: "{id}",
-        animations: [
-            (
-                cue: StowDoors,
-                node_prefix: "stow_lid_",
-                motion: Translate(offset: (-0.22, 0.0, 0.0)),
-                open_seconds: 0.3,
-                close_seconds: 0.3,
-            ),
-            (
-                cue: StowLift,
-                node_prefix: "beam_tip",
-                motion: Translate(offset: (0.0, 0.0, 0.16)),
-                open_seconds: 0.3,
-                close_seconds: 0.3,
-            ),
-        ],
-        kind: Mining((
-            render_mesh: "self://gltf/hull.glb",
-            pulse_sound: "self://sounds/intake_take.wav",
-            refusal_sound: "self://sounds/intake_take.wav",
-            door_open_sound: "self://sounds/intake_door.wav",
-            door_close_sound: "self://sounds/intake_door.wav",
-        )),
-    )),"#
+        r#"section_presentation {{
+  id = "{id}",
+  animations = [
+    {{
+      cue = stow_doors,
+      node_prefix = "stow_lid_",
+      motion = translate( offset = (-0.22, 0.0, 0.0) ),
+      open_seconds = 0.3,
+      close_seconds = 0.3,
+    }},
+    {{
+      cue = stow_lift,
+      node_prefix = "beam_tip",
+      motion = translate( offset = (0.0, 0.0, 0.16) ),
+      open_seconds = 0.3,
+      close_seconds = 0.3,
+    }},
+  ],
+  kind = mining(
+    render_mesh = "self://gltf/hull.glb",
+    pulse_sound = "self://sounds/intake_take.wav",
+    refusal_sound = "self://sounds/intake_take.wav",
+    door_open_sound = "self://sounds/intake_door.wav",
+    door_close_sound = "self://sounds/intake_door.wav",
+  ),
+}}
+"#
     )
 }
 
-/// Adds presentation `items` (comma-terminated RON) to the base fixture's
-/// section art, for a `.nova` section a test adds to the base.
-/// Appends RON presentations to the base art file.
-/// Replace the base art pack with the standard entries and extra `items`.
+/// Append the supplied .nova presentation declarations to the base art pack.
 pub fn add_base_art(root: &Path, items: &str) {
-    let path = root.join("base/section_art.content.ron");
+    let path = root.join("base/section_art.content.nova");
     let art = fs::read_to_string(&path).expect("read the base section art");
-    let body = art.trim_end().strip_suffix(']').expect("a RON list");
-    fs::write(path, format!("{body}{items}\n]")).expect("write the base section art");
+    fs::write(path, format!("{art}\n{items}\n")).expect("write the base section art");
 }
 
 /// Write one fixture asset relative to `root`.
@@ -636,25 +641,23 @@ pub fn write_asset(root: &Path, rel: &str, body: &str) {
 pub fn write_base_nova_bundle(root: &Path) {
     write_asset(
         root,
-        "base/base.bundle.ron",
-        &r#"(
-            content: [
-                "consts.nova",
-                "items.nova",
-                "sections.nova",
-                "recipes.nova",
-                "research.nova",
-                "events.nova",
-                "world.nova",
-                "styles.content.ron",
-                "section_art.content.ron",
-            ],
-            resources: RESOURCES,
-            meta: (
-                name: "Base Game",
-                version: "0.1.0",
-            ),
-        )"#
+        "base/base.bundle.nova",
+        &r#"bundle {
+  content = [
+    "consts.nova",
+    "items.nova",
+    "sections.nova",
+    "recipes.nova",
+    "research.nova",
+    "events.nova",
+    "world.nova",
+    "styles.content.nova",
+    "section_art.content.nova",
+  ],
+  resources = RESOURCES,
+  meta = { name = "Base Game", version = "0.1.0" },
+}
+"#
         .replace("RESOURCES", BASE_RESOURCES),
     );
     write_asset(root, "base/consts.nova", BASE_CONSTS_NOVA);
@@ -664,11 +667,11 @@ pub fn write_base_nova_bundle(root: &Path) {
     write_asset(root, "base/research.nova", BASE_RESEARCH_NOVA);
     write_asset(root, "base/events.nova", BASE_EVENTS_NOVA);
     write_asset(root, "base/world.nova", BASE_WORLD_NOVA);
-    write_asset(root, "base/styles.content.ron", BASE_STYLES_RON);
-    write_asset(root, "base/section_art.content.ron", BASE_SECTION_ART_RON);
+    write_asset(root, "base/styles.content.nova", BASE_STYLES_NOVA);
+    write_asset(root, "base/section_art.content.nova", BASE_SECTION_ART_NOVA);
     add_base_art(
         root,
-        &(intake_art("base/intake") + &ship_art("base/courier") + &ship_art("base/outpost")),
+        &(intake_art("base/intake") + &ship_art("base/courier") + &station_art("base/outpost")),
     );
 }
 
@@ -733,12 +736,12 @@ fn game_assets_with_catalog(catalog: Handle<InstalledCatalog>) -> GameAssets {
 pub fn load_catalog_and_merge(root: &Path, enabled: &[&str]) -> App {
     let mut app = headless_app_for_dir(root);
     let asset_server = app.world().resource::<AssetServer>().clone();
-    let catalog: Handle<InstalledCatalog> = asset_server.load("mods.catalog.ron");
+    let catalog: Handle<InstalledCatalog> = asset_server.load("mods.catalog.nova");
     wait_recursive_loaded(
         &mut app,
         &asset_server,
         catalog.id().untyped(),
-        "mods.catalog.ron",
+        "mods.catalog.nova",
     );
 
     let optional: Vec<OptionalBundle> = {
@@ -820,27 +823,29 @@ pub fn write_base_and_frontier(root: &Path) {
     write_base_nova_bundle(root);
     write_asset(
         root,
-        "mods/frontier/frontier.bundle.ron",
-        r#"(
-            content: ["frontier.nova", "section_art.content.ron"],
-            meta: (
-                name: "Frontier Drives",
-                version: "1.0.0",
-            ),
-        )"#,
+        "mods/frontier/frontier.bundle.nova",
+        r#"bundle {
+  content = [ "frontier.nova", "section_art.content.nova" ],
+  meta = { name = "Frontier Drives", version = "1.0.0" },
+}
+"#,
     );
     write_asset(root, "mods/frontier/frontier.nova", FRONTIER_MOD_NOVA);
     write_asset(
         root,
-        "mods/frontier/section_art.content.ron",
-        r#"[SectionPresentation((id: "frontier/ion_thruster", kind: Thruster((mesh: ()))))]"#,
+        "mods/frontier/section_art.content.nova",
+        r#"section_presentation { id = "frontier/ion_thruster", kind = thruster( mesh = {} ) }
+"#,
     );
     write_asset(
         root,
-        "mods.catalog.ron",
-        r#"(mods: [
-            (id: "base", bundle: "base/base.bundle.ron", base: true),
-            (id: "frontier", bundle: "mods/frontier/frontier.bundle.ron"),
-        ])"#,
+        "mods.catalog.nova",
+        r#"catalog {
+  mods = [
+    { id = "base", bundle = "base/base.bundle.nova", base = true },
+    { id = "frontier", bundle = "mods/frontier/frontier.bundle.nova" },
+  ],
+}
+"#,
     );
 }

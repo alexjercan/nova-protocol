@@ -5,7 +5,7 @@ and its AVIONICS cues, the ship's own cockpit instruments.
 
 These live under `assets/base/` because the base game is just a mod and a mod
 can reship or reference any of them. They are
-declared in the base bundle's `resources` list (`assets/base/base.bundle.ron`),
+declared in the base bundle's `resources` list (`assets/base/base.bundle.nova`),
 so a mod reaches them with `dep://base/sounds/<name>.wav` - the same scheme the
 base uses with `self://`. Engine chrome (menus, the editor, objectives, comms)
 lives at the asset ROOT in `assets/sounds/`; see the README there for the rule

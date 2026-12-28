@@ -1,7 +1,7 @@
 // The INSTALLED-mods catalog: every mod the build ships, in LOAD order (base
 // first, so mods overlay it). This is the wasm-safe index the loader loads -
 // never a directory scan. A THIN pointer list: each entry is id (enable key +
-// overlay namespace), bundle (the mod's `*.bundle.ron`, asset-root-relative),
+// overlay namespace), bundle (the mod's `*.bundle.nova`, asset-root-relative),
 // base (true = the base game: enabled by default, locked on in the UI, and the
 // only entry a fresh install switches on - every other mod starts off and is
 // the player's own toggle). EVERY entry here gets a player-facing row in the
@@ -10,14 +10,9 @@
 // The mod's METADATA (name, description, author, version...) lives in its own
 // bundle's `meta` block; which entries are ENABLED is a runtime concern
 // (EnabledMods, persisted separately).
-(mods: [
-    (
-        id: "base",
-        bundle: "base/base.bundle.ron",
-        base: true,
-    ),
-    (
-        id: "example",
-        bundle: "mods/example/example.bundle.ron",
-    ),
-])
+catalog {
+    mods = [
+        { id = "base", bundle = "base/base.bundle.nova", base = true },
+        { id = "example", bundle = "mods/example/example.bundle.nova" },
+    ],
+}

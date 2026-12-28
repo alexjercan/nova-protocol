@@ -18,7 +18,7 @@ pub(crate) mod range;
 use super::staging::world::Haven;
 use crate::base_content::BaseContentAssets;
 
-/// The scenario id Basic Training runs under. `base.bundle.ron` names it as
+/// The scenario id Basic Training runs under. `base.bundle.nova` names it as
 /// `training_scenario`, and the base lessons practise on it.
 pub(crate) const TUTORIAL_SCENARIO_ID: &str = "base/tutorial";
 /// The cadet's second chapter: a loose wreck.

@@ -126,63 +126,42 @@ fn a_nova_section_with_a_socket_on_its_exit_face_refuses_the_load() {
     );
 }
 
-/// Adds the old RON mod `refit`, whose one hull section has id `section_id`.
+/// Add a mod that puts gameplay in its presentation file.
 fn write_refit_mod(root: &Path, section_id: &str) {
     write_asset(
         root,
-        "mods/refit/refit.bundle.ron",
-        r#"(
-            content: ["refit.content.ron"],
-            meta: (
-                name: "Refit",
-                version: "1.0.0",
-            ),
-        )"#,
+        "mods/refit/refit.bundle.nova",
+        r#"bundle {
+            content = ["refit.content.nova"],
+            meta = {
+                name = "Refit",
+                version = "1.0.0",
+            },
+        }"#,
     );
     write_asset(
         root,
-        "mods/refit/refit.content.ron",
-        &format!(
-            r#"[
-    Section((
-        base: (
-            id: "{section_id}",
-            name: "Refit Plate",
-            description: "A RON hull plate.",
-            health: 100.0,
-            density: 1.0,
-            link_points: [
-                (id: "positive_x", position: (0.5, 0.0, 0.0), normal: (1.0, 0.0, 0.0)),
-                (id: "negative_x", position: (-0.5, 0.0, 0.0), normal: (-1.0, 0.0, 0.0)),
-            ],
-        ),
-        kind: Hull((render_mesh: None)),
-    )),
-]"#
-        ),
+        "mods/refit/refit.content.nova",
+        &format!(r#"section {{ id = "{section_id}" }}"#),
     );
     write_asset(
         root,
-        "mods.catalog.ron",
-        r#"(mods: [
-            (id: "base", bundle: "base/base.bundle.ron", base: true),
-            (id: "frontier", bundle: "mods/frontier/frontier.bundle.ron"),
-            (id: "refit", bundle: "mods/refit/refit.bundle.ron"),
-        ])"#,
+        "mods.catalog.nova",
+        r#"catalog {mods = [
+            {id = "base", bundle = "base/base.bundle.nova", base = true},
+            {id = "frontier", bundle = "mods/frontier/frontier.bundle.nova"},
+            {id = "refit", bundle = "mods/refit/refit.bundle.nova"},
+        ]}"#,
     );
 }
 
-/// A RON section is gameplay, which a mod declares in `.nova`: the old mod's
-/// bundle fails to load, which disables it, and the reason names the kind
-/// where the file holds it and `content migrate`.
 #[test]
-fn a_mod_with_a_ron_section_fails_to_load_and_names_content_migrate() {
+fn a_gameplay_declaration_in_a_presentation_file_fails_to_load() {
     let tmp = TempDir::new().expect("create temp asset dir");
     write_refit_mod(tmp.path(), "refit/plate");
-    let reason = bundle_load_failure(tmp.path(), "mods/refit/refit.bundle.ron");
+    let reason = bundle_load_failure(tmp.path(), "mods/refit/refit.bundle.nova");
     assert!(
-        reason.contains("`Section` is not a RON asset kind"),
+        reason.contains("`section`") && reason.contains("variant"),
         "{reason}"
     );
-    assert!(reason.contains("content migrate"), "{reason}");
 }

@@ -19,7 +19,7 @@ use nova_assets::{
 };
 use nova_gameplay::prelude::{AssetRef, GameStates};
 use nova_modding::prelude::{
-    parse_content, BundleAsset, InstalledCatalog, NovaModdingPlugin, RonAssetType,
+    parse_content, BundleAsset, ContentDeclarationType, InstalledCatalog, NovaModdingPlugin,
 };
 use nova_scenario::prelude::{EventConfig, GameScenarios, GameShipDesigns, ScenarioObjectKind};
 
@@ -180,7 +180,7 @@ pub(crate) fn one_of_every_other_kind() -> Vec<AssetDraft> {
             let path = entry.expect("an entry").path();
             if path.is_dir() {
                 walk(&path, found);
-            } else if path.to_string_lossy().ends_with(".content.ron") {
+            } else if nova_mod_format::is_presentation_path(&path.to_string_lossy()) {
                 let bytes = std::fs::read(&path).expect("a content file reads");
                 for item in parse_content(&bytes).expect("a shipped file parses") {
                     let item = AssetDraft::from(item);
@@ -189,17 +189,17 @@ pub(crate) fn one_of_every_other_kind() -> Vec<AssetDraft> {
                         found.entry(item.kind()).or_insert(item);
                     }
                 }
-            } else if path.to_string_lossy().ends_with(".nova") {
+            } else if is_nova_file(&path.to_string_lossy()) {
                 let text = std::fs::read_to_string(&path).expect("a .nova file reads");
                 let parsed = nova_lang::prelude::parse_nova(&text).expect("a shipped file parses");
-                let paired = path.with_extension("content.ron");
+                let paired = path.with_extension("content.nova");
                 let presentations = std::fs::read(&paired)
                     .map(|bytes| parse_content(&bytes).expect("a shipped file parses"))
                     .unwrap_or_default();
                 let mut lifted = nova_assets::lift_nova_file(&parsed);
                 nova_assets::lift_nova_sections(&mut lifted, |id| {
                     presentations.iter().find_map(|item| match item {
-                        RonAssetType::SectionPresentation(presentation)
+                        ContentDeclarationType::SectionPresentation(presentation)
                             if presentation.id == id =>
                         {
                             Some(&**presentation)
@@ -209,7 +209,9 @@ pub(crate) fn one_of_every_other_kind() -> Vec<AssetDraft> {
                 });
                 nova_assets::lift_nova_ships(&mut lifted, |id| {
                     presentations.iter().find_map(|item| match item {
-                        RonAssetType::ShipPresentation(presentation) if presentation.id == id => {
+                        ContentDeclarationType::ShipPresentation(presentation)
+                            if presentation.id == id =>
+                        {
                             Some(&**presentation)
                         }
                         _ => None,
@@ -236,10 +238,10 @@ pub(crate) fn one_of_every_other_kind() -> Vec<AssetDraft> {
 }
 
 /// `items` as the files a save writes, a `.nova` file for each `.nova` kind
-/// and its paired RON file for the rest and the presentations, then what a
+/// and its paired presentation file for the rest and the presentations, then what a
 /// load reads back from those bytes. The text is both files, `.nova` first.
 pub(crate) fn saved_and_read(items: &[AssetDraft]) -> (String, Vec<AssetDraft>) {
-    let (nova, ron): (Vec<_>, Vec<_>) = items
+    let (nova, presentation): (Vec<_>, Vec<_>) = items
         .iter()
         .cloned()
         .map(Arc::new)
@@ -257,8 +259,8 @@ pub(crate) fn saved_and_read(items: &[AssetDraft]) -> (String, Vec<AssetDraft>) 
                 kept: Arc::default(),
             },
             ContentFile {
-                path: "kept.content.ron".to_string(),
-                items: ron,
+                path: "kept.content.nova".to_string(),
+                items: presentation,
                 kept: Arc::default(),
             },
         ],
@@ -272,7 +274,7 @@ pub(crate) fn saved_and_read(items: &[AssetDraft]) -> (String, Vec<AssetDraft>) 
             (file.path.clone(), written)
         })
         .collect();
-    let text = ["kept.nova", "kept.content.ron"]
+    let text = ["kept.nova", "kept.content.nova"]
         .map(|path| String::from_utf8(bytes[path].clone()).expect("a content file is text"))
         .concat();
     let read = project_of(manifest_of(&data), |path| bytes.get(path).cloned())
@@ -403,7 +405,7 @@ fn a_project_round_trip_keeps_every_content_kind() {
     let _disk = disk();
     let mut app = project_app();
     new_mod(&mut app, "editor_kept");
-    let (nova, ron): (Vec<_>, Vec<_>) = one_of_every_other_kind()
+    let (nova, presentation): (Vec<_>, Vec<_>) = one_of_every_other_kind()
         .into_iter()
         .map(Arc::new)
         .partition(|item| is_nova_kind(item.kind()));
@@ -422,24 +424,25 @@ fn a_project_round_trip_keeps_every_content_kind() {
             ),
         });
         project.edit().files.push(ContentFile {
-            path: "packs/kept.content.ron".to_string(),
-            items: ron,
+            path: "packs/kept.content.nova".to_string(),
+            items: presentation,
             kept: Default::default(),
         });
     }
     let before = written(&data(&app));
     write_project(app.world().resource::<ModProject>()).expect("the mod writes");
-    let saved = read_mod_file("editor_kept", "packs/kept.content.ron").expect("the RON file");
+    let saved =
+        read_mod_file("editor_kept", "packs/kept.content.nova").expect("the presentation file");
     let bytes = format!(
         "// written by hand\n{}",
-        String::from_utf8(saved).expect("a RON file is text")
+        String::from_utf8(saved).expect("a presentation file is text")
     );
     mod_cache::install_local(
         "editor_kept",
         "0.1.0",
-        "editor_kept.bundle.ron",
+        "editor_kept.bundle.nova",
         &[(
-            "packs/kept.content.ron".to_string(),
+            "packs/kept.content.nova".to_string(),
             bytes.clone().into_bytes(),
         )],
     )
@@ -473,7 +476,7 @@ fn a_project_round_trip_keeps_every_content_kind() {
         "Edited"
     );
     assert_eq!(
-        read_mod_file("editor_kept", "packs/kept.content.ron"),
+        read_mod_file("editor_kept", "packs/kept.content.nova"),
         Some(bytes.into_bytes()),
         "a save leaves a file nothing touched alone"
     );
@@ -657,7 +660,7 @@ fn an_unedited_ship_design_writes_back_unchanged() {
     app.world_mut()
         .resource_mut::<ModProject>()
         .edit()
-        .add_item(design.clone(), "kept.content.ron");
+        .add_item(design.clone(), "kept.content.nova");
 
     open_asset(app.world_mut(), "ship", &id);
     app.update();
@@ -687,7 +690,7 @@ fn a_placed_design_stays_a_reference_to_the_design() {
     app.world_mut()
         .resource_mut::<ModProject>()
         .edit()
-        .add_item(design, "kept.content.ron");
+        .add_item(design, "kept.content.nova");
     let steps = depth(&app);
 
     crate::placement::place_design(app.world_mut(), &id, Some(Vec3::new(40.0, 0.0, 0.0)));
@@ -881,7 +884,7 @@ fn a_copy_and_a_package_of_a_mod_named_late_both_load() {
     }
 
     let files = package_files("editor_scratch-mod", &data(&app), vec![]).expect("it packages");
-    mod_cache::install_local("scratch-mod", "0.1.0", "scratch-mod.bundle.ron", &files)
+    mod_cache::install_local("scratch-mod", "0.1.0", "scratch-mod.bundle.nova", &files)
         .expect("the package installs");
     let game = merged(&["scratch-mod"]);
     let quarantine = game.world().resource::<ModQuarantine>();
@@ -1019,7 +1022,7 @@ pub(crate) fn load_bundle_with_nova(
         entries: vec![nova_modding::prelude::CatalogEntry {
             decl: nova_modding::prelude::ModEntry {
                 id: id.to_string(),
-                bundle: format!("mods/{id}/{id}.bundle.ron"),
+                bundle: format!("mods/{id}/{id}.bundle.nova"),
                 base: true,
             },
             bundle: Some(bundle),
@@ -1199,7 +1202,7 @@ fn crafted(entries: &[(&str, &[u8])]) -> Vec<u8> {
 /// An archive names its own paths, so a `../` entry would write outside the mod.
 #[test]
 fn import_refuses_a_parent_entry() {
-    let archive = crafted(&[("../evil.bundle.ron", b"()")]);
+    let archive = crafted(&[("../evil.bundle.nova", b"()")]);
 
     let refused = unzip_bytes(&archive).expect_err("the entry is refused");
 
@@ -1209,7 +1212,7 @@ fn import_refuses_a_parent_entry() {
 /// The same for an absolute path.
 #[test]
 fn import_refuses_an_absolute_entry() {
-    let archive = crafted(&[("/etc/evil.bundle.ron", b"()")]);
+    let archive = crafted(&[("/etc/evil.bundle.nova", b"()")]);
 
     assert!(unzip_bytes(&archive).is_err());
 }
@@ -1240,9 +1243,12 @@ fn a_package_adopts_back_to_its_local_id() {
     )
     .expect("it adopts");
 
-    assert_eq!(files[0].0, "red-run.bundle.ron", "the portal takes this id");
+    assert_eq!(
+        files[0].0, "red-run.bundle.nova",
+        "the portal takes this id"
+    );
     assert_eq!(adopted.id, "editor_red-run");
-    assert_eq!(adopted.bundle, "editor_red-run.bundle.ron");
+    assert_eq!(adopted.bundle, "editor_red-run.bundle.nova");
 }
 
 /// Two local mods packaged together stay joined: a dependency publishes as the
@@ -1333,7 +1339,7 @@ pub(crate) fn merged(enabled: &[&str]) -> App {
         .run_system_once(nova_assets::load_downloaded_mods)
         .expect("the cache index reads");
     let server = app.world().resource::<AssetServer>().clone();
-    let catalog: Handle<InstalledCatalog> = server.load("mods.catalog.ron");
+    let catalog: Handle<InstalledCatalog> = server.load("mods.catalog.nova");
     wait_loaded(&mut app, &server, catalog.id().untyped(), "the catalog");
     let bundles: Vec<UntypedAssetId> = app
         .world()
@@ -1378,7 +1384,8 @@ fn mixed_item_use_handlers_keep_order_omissions_and_digest_through_the_editor() 
 
     let _disk = disk();
     let id = "editor_item_use";
-    let manifest = br#"(content: ["mixed.nova"], meta: (name: "Mixed", version: "0.1.0"))"#;
+    let manifest =
+        br#"bundle { content = ["mixed.nova"], meta = { name = "Mixed", version = "0.1.0" } }"#;
     let source = r#"
 item item_use/kit { name = "Kit", description = "Repair stock", category = repair, mass_g = 100, target_price_cr = 10 }
 item item_use/patch { name = "Patch", description = "Repair stock", category = repair, mass_g = 100, target_price_cr = 10 }
@@ -1403,9 +1410,9 @@ world {
             id,
             "item_use",
             "0.1.0",
-            "editor_item_use.bundle.ron",
+            "editor_item_use.bundle.nova",
             &[
-                ("editor_item_use.bundle.ron".to_owned(), manifest.to_vec()),
+                ("editor_item_use.bundle.nova".to_owned(), manifest.to_vec()),
                 ("mixed.nova".to_owned(), source),
             ],
         )
@@ -1521,7 +1528,7 @@ fn a_package_zip_extracted_merges_through_register_bundles() {
     let extracted = unzip_bytes(&archive).expect("it unzips");
     mod_cache::prelude::remove_mod("editor_red_run").expect("the local copy goes");
     mod_cache::prelude::remove_index_record("editor_red_run");
-    mod_cache::install_local("red-run", "0.1.0", "red-run.bundle.ron", &extracted)
+    mod_cache::install_local("red-run", "0.1.0", "red-run.bundle.nova", &extracted)
         .expect("the extracted files install");
 
     let game = merged(&["red-run"]);
@@ -1643,14 +1650,14 @@ fn a_failed_save_keeps_the_old_manifest() {
     let mut project = read_project("editor_torn").expect("it stands");
     let held = project.data.files.len();
     let extra = ContentFile {
-        path: "blocked.content.ron".to_string(),
+        path: "blocked.content.nova".to_string(),
         items: vec![],
         kept: Default::default(),
     };
     Arc::make_mut(&mut project.data).files.push(extra);
     mod_cache::prelude::store_mod_files(
         "editor_torn",
-        &[("blocked.content.ron/held".to_string(), b"x".to_vec())],
+        &[("blocked.content.nova/held".to_string(), b"x".to_vec())],
     )
     .expect("a directory stands where the file would go");
 
@@ -1766,7 +1773,7 @@ fn hand_written_mods() -> Vec<ModProject> {
             .expect("the mod stands")
             .flatten()
             .map(|entry| entry.file_name().to_string_lossy().into_owned())
-            .find(|name| name.ends_with(".bundle.ron"))
+            .find(|name| name.ends_with(".bundle.nova"))
             .expect("the mod has a manifest");
         let manifest = nova_modding::prelude::parse_manifest(
             &std::fs::read(dir.join(&bundle)).expect("the manifest reads"),
@@ -1775,7 +1782,7 @@ fn hand_written_mods() -> Vec<ModProject> {
         let data = store::project_of(manifest, |path| std::fs::read(dir.join(path)).ok())
             .expect("the content parses");
         let data = Arc::new(data);
-        let id = bundle.trim_end_matches(".bundle.ron").to_string();
+        let id = bundle.trim_end_matches(".bundle.nova").to_string();
         ModProject {
             id: Some(id.clone()),
             namespace: id,

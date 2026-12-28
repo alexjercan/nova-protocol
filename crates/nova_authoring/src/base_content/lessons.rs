@@ -43,7 +43,7 @@ mod shipbuilding;
 mod start;
 
 /// Where a lesson's demonstration lives inside the base bundle. Listed in
-/// `assets/base/base.bundle.ron` like every other base resource, so the
+/// `assets/base/base.bundle.nova` like every other base resource, so the
 /// content gate can prove each one exists and a mod can reuse one through
 /// `dep://base/training/<id>.webp`.
 ///

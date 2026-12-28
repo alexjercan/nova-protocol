@@ -40,6 +40,38 @@ pub fn parse_nova(src: &str) -> Result<NovaFile, ParseError> {
     parser.parse_file()
 }
 
+/// Parse a single named record document such as `bundle { ... }`.
+///
+/// The opening keyword and record are required. Trailing declarations or
+/// values are rejected.
+pub fn parse_record_document(src: &str, keyword: &str) -> Result<CallArgValue, ParseError> {
+    let tokens = tokenize(src)?;
+    let mut parser = Parser { tokens, pos: 0 };
+    let (found, span) = parser.expect_ident(keyword)?;
+    if found != keyword {
+        return Err(ParseError {
+            span,
+            message: format!("expected `{keyword}`, got `{found}`"),
+        });
+    }
+    let body = parser.parse_record_body()?;
+    parser.expect(&TokenKind::Eof, "end of file")?;
+    Ok(body)
+}
+
+/// Parse consecutive named record declarations and retain their starting spans.
+pub fn parse_record_documents(src: &str) -> Result<Vec<(String, Span, CallArgValue)>, ParseError> {
+    let tokens = tokenize(src)?;
+    let mut parser = Parser { tokens, pos: 0 };
+    let mut declarations = Vec::new();
+    while parser.peek().kind != TokenKind::Eof {
+        let (keyword, span) = parser.expect_ident("declaration keyword")?;
+        let body = parser.parse_record_body()?;
+        declarations.push((keyword, span, body));
+    }
+    Ok(declarations)
+}
+
 struct Parser {
     tokens: Vec<Token>,
     pos: usize,
@@ -1865,6 +1897,13 @@ impl Parser {
         }
         self.expect(&TokenKind::RParen, "`)`")?;
         Ok(CallExpr { name, args, span })
+    }
+
+    fn parse_record_body(&mut self) -> Result<CallArgValue, ParseError> {
+        if self.peek().kind != TokenKind::LBrace {
+            return self.err("expected a record body");
+        }
+        self.parse_call_arg_value()
     }
 
     fn parse_call_arg_value(&mut self) -> Result<CallArgValue, ParseError> {

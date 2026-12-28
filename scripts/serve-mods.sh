@@ -50,7 +50,7 @@ generate() {
     mkdir -p "$SERVE_ROOT"
     python3 scripts/gen-portal.py \
         --source webmods \
-        --shipped assets/mods.catalog.ron \
+        --shipped assets/mods.catalog.nova \
         --out "$OUT"
 }
 
@@ -89,13 +89,13 @@ echo ">> portal: http://localhost:${PORT}/mods/catalog.json  (Ctrl-C to stop)"
 echo ">> watching webmods/ - edits regenerate the portal in place"
 
 # --postpone: we already generated above, so only react to real edits.
-# assets/mods.catalog.ron is watched too because it is the collision gate - a new
+# assets/mods.catalog.nova is watched too because it is the collision gate - a new
 # shipped id can invalidate a portal id.
 watchexec \
     --postpone \
     --debounce 500ms \
     --watch webmods \
-    --watch assets/mods.catalog.ron \
+    --watch assets/mods.catalog.nova \
     -- "$ROOT/scripts/serve-mods.sh" --once &
 PIDS+=("$!")
 

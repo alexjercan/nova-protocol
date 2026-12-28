@@ -58,15 +58,15 @@ fn cache_root_guard() -> CacheRootGuard {
 /// a real Scenario, so enabling can assert registration through the actual
 /// merge machinery.
 fn fixture_files() -> Vec<(String, Vec<u8>)> {
-    let bundle = r#"(
-    content: ["fixture-slalom.nova"],
-    meta: (
-        name: "Fixture Slalom",
-        description: "Synthetic install fixture.",
-        author: "tests",
-        version: "1.0.0",
-    ),
-)
+    let bundle = r#"bundle {
+    content = ["fixture-slalom.nova"],
+    meta = {
+        name = "Fixture Slalom",
+        description = "Synthetic install fixture.",
+        author = "tests",
+        version = "1.0.0",
+    },
+}
 "#;
     let content = r#"scenario fixture_slalom/run {
   name = "Fixture Slalom Run"
@@ -77,7 +77,7 @@ fn fixture_files() -> Vec<(String, Vec<u8>)> {
 "#;
     vec![
         (
-            "fixture-slalom.bundle.ron".to_string(),
+            "fixture-slalom.bundle.nova".to_string(),
             bundle.as_bytes().to_vec(),
         ),
         (
@@ -211,7 +211,7 @@ fn installed_fixture_merges_when_enabled_and_unmerges_on_uninstall() {
     mod_cache::install_local(
         "fixture-slalom",
         "1.0.0",
-        "fixture-slalom.bundle.ron",
+        "fixture-slalom.bundle.nova",
         &files,
     )
     .expect("install into the temp cache root");
@@ -221,7 +221,7 @@ fn installed_fixture_merges_when_enabled_and_unmerges_on_uninstall() {
             namespace: None,
             id: "fixture-slalom".to_string(),
             version: "1.0.0".to_string(),
-            bundle: "fixture-slalom.bundle.ron".to_string(),
+            bundle: "fixture-slalom.bundle.nova".to_string(),
         }]),
         "the public (env-rooted) index round-trips the installed record"
     );
@@ -252,7 +252,7 @@ fn installed_fixture_merges_when_enabled_and_unmerges_on_uninstall() {
     };
 
     let asset_server = app.world().resource::<AssetServer>().clone();
-    let catalog: Handle<InstalledCatalog> = asset_server.load("mods.catalog.ron");
+    let catalog: Handle<InstalledCatalog> = asset_server.load("mods.catalog.nova");
     wait_recursive_loaded(
         &mut app,
         &asset_server,
@@ -343,14 +343,14 @@ fn mod_catalog_lists_the_downloaded_mod_with_its_bundle_meta() {
     mod_cache::install_local(
         "fixture-slalom",
         "1.0.0",
-        "fixture-slalom.bundle.ron",
+        "fixture-slalom.bundle.nova",
         &fixture_files(),
     )
     .expect("install into the temp cache root");
 
     let mut app = app_with_mods_source();
     let asset_server = app.world().resource::<AssetServer>().clone();
-    let catalog: Handle<InstalledCatalog> = asset_server.load("mods.catalog.ron");
+    let catalog: Handle<InstalledCatalog> = asset_server.load("mods.catalog.nova");
     wait_recursive_loaded(
         &mut app,
         &asset_server,
@@ -434,7 +434,7 @@ fn enabled_mod_merges_when_its_bundle_load_lands() {
     mod_cache::install_local(
         "fixture-slalom",
         "1.0.0",
-        "fixture-slalom.bundle.ron",
+        "fixture-slalom.bundle.nova",
         &fixture_files(),
     )
     .expect("install into the temp cache root");
@@ -452,7 +452,7 @@ fn enabled_mod_merges_when_its_bundle_load_lands() {
     // The shipped catalog must be loaded before GameAssets points at it; the
     // fixture bundle is deliberately NOT waited for.
     let asset_server = app.world().resource::<AssetServer>().clone();
-    let catalog: Handle<InstalledCatalog> = asset_server.load("mods.catalog.ron");
+    let catalog: Handle<InstalledCatalog> = asset_server.load("mods.catalog.nova");
     wait_recursive_loaded(
         &mut app,
         &asset_server,
@@ -550,7 +550,7 @@ fn loaded_event_flags_downloaded_mods_changed() {
                 namespace: None,
                 id: "fixture-slalom".to_string(),
                 version: "1.0.0".to_string(),
-                bundle: "fixture-slalom.bundle.ron".to_string(),
+                bundle: "fixture-slalom.bundle.nova".to_string(),
             },
             bundle: bundle.clone(),
         });
@@ -593,10 +593,10 @@ fn unsafe_index_records_are_skipped_at_load() {
     std::fs::write(
         guard.root.path().join("installed.mods.ron"),
         r#"[
-            (id: "good", version: "1.0.0", bundle: "good.bundle.ron"),
-            (id: "../escape", version: "1.0.0", bundle: "x.bundle.ron"),
-            (id: "sneaky", version: "1.0.0", bundle: "../../x.bundle.ron"),
-            (id: "nested/id", version: "1.0.0", bundle: "x.bundle.ron"),
+            (id: "good", version: "1.0.0", bundle: "good.bundle.nova"),
+            (id: "../escape", version: "1.0.0", bundle: "x.bundle.nova"),
+            (id: "sneaky", version: "1.0.0", bundle: "../../x.bundle.nova"),
+            (id: "nested/id", version: "1.0.0", bundle: "x.bundle.nova"),
         ]"#,
     )
     .expect("write the poisoned index");
@@ -641,10 +641,10 @@ fn escaping_bundle_manifest_cannot_read_outside_the_mods_root() {
     mod_cache::install_local(
         "sneaky",
         "1.0.0",
-        "sneaky.bundle.ron",
+        "sneaky.bundle.nova",
         &[(
-            "sneaky.bundle.ron".to_string(),
-            b"(content: [\"../../evil.nova\"])".to_vec(),
+            "sneaky.bundle.nova".to_string(),
+            br#"bundle { content = ["../../evil.nova"] }"#.to_vec(),
         )],
     )
     .expect("install the mod with the escaping manifest");
@@ -680,7 +680,7 @@ fn escaping_bundle_manifest_cannot_read_outside_the_mods_root() {
 
     // And the production merge path never registers the decoy scenario, even
     // with the mod's id enabled: the failed bundle is skipped.
-    let catalog: Handle<InstalledCatalog> = asset_server.load("mods.catalog.ron");
+    let catalog: Handle<InstalledCatalog> = asset_server.load("mods.catalog.nova");
     wait_recursive_loaded(
         &mut app,
         &asset_server,
@@ -717,7 +717,7 @@ fn downloaded_id_shadowing_a_shipped_mod_is_skipped() {
     mod_cache::install_local(
         "example",
         "9.9.9",
-        "fixture-slalom.bundle.ron",
+        "fixture-slalom.bundle.nova",
         &fixture_files(),
     )
     .expect("install a downloaded mod under the shipped 'example' id");
@@ -732,7 +732,7 @@ fn downloaded_id_shadowing_a_shipped_mod_is_skipped() {
         .untyped();
 
     let asset_server = app.world().resource::<AssetServer>().clone();
-    let catalog: Handle<InstalledCatalog> = asset_server.load("mods.catalog.ron");
+    let catalog: Handle<InstalledCatalog> = asset_server.load("mods.catalog.nova");
     wait_recursive_loaded(
         &mut app,
         &asset_server,
@@ -789,10 +789,10 @@ fn downloaded_id_shadowing_a_shipped_mod_is_skipped() {
 /// The files of an editor project that declares one `.nova` item in the
 /// namespace `red_run`.
 fn editor_project_files() -> Vec<(String, Vec<u8>)> {
-    let bundle = r#"(
-    content: ["editor_red-run.nova"],
-    meta: (name: "Red Run", version: "0.1.0"),
-)
+    let bundle = r#"bundle {
+    content = ["editor_red-run.nova"],
+    meta = {name = "Red Run", version = "0.1.0"},
+}
 "#;
     let nova = r#"item red_run/bolt {
   name = "Bolt"
@@ -803,7 +803,7 @@ fn editor_project_files() -> Vec<(String, Vec<u8>)> {
 }
 "#;
     vec![
-        ("editor_red-run.bundle.ron".to_string(), bundle.into()),
+        ("editor_red-run.bundle.nova".to_string(), bundle.into()),
         ("editor_red-run.nova".to_string(), nova.into()),
     ]
 }
@@ -827,7 +827,7 @@ fn merged_with_editor_project() -> App {
         .id()
         .untyped();
     let asset_server = app.world().resource::<AssetServer>().clone();
-    let catalog: Handle<InstalledCatalog> = asset_server.load("mods.catalog.ron");
+    let catalog: Handle<InstalledCatalog> = asset_server.load("mods.catalog.nova");
     wait_recursive_loaded(
         &mut app,
         &asset_server,
@@ -856,7 +856,7 @@ fn an_editor_project_owns_the_namespace_its_record_names() {
         "editor_red-run",
         "red_run",
         "0.1.0",
-        "editor_red-run.bundle.ron",
+        "editor_red-run.bundle.nova",
         &files,
     )
     .expect("install the project");
@@ -879,7 +879,7 @@ fn an_editor_id_without_a_recorded_namespace_owns_no_other_namespace() {
     mod_cache::install_local(
         "editor_red-run",
         "0.1.0",
-        "editor_red-run.bundle.ron",
+        "editor_red-run.bundle.nova",
         &files,
     )
     .expect("install the project");

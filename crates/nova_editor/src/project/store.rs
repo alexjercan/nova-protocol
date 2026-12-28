@@ -20,7 +20,7 @@ use nova_assets::{
 };
 use nova_lang::prelude::{format_nova, parse_nova};
 use nova_modding::prelude::{
-    parse_content, serialize_content, BundleManifest, ModMeta, RonAssetType,
+    parse_content, serialize_content, BundleManifest, ContentDeclarationType, ModMeta,
 };
 #[cfg(not(target_arch = "wasm32"))]
 use nova_modding::prelude::{parse_manifest, serialize_manifest};
@@ -60,12 +60,12 @@ pub(crate) struct HubEntry {
 
 /// The bundle manifest of a mod first written by the editor.
 pub(crate) fn bundle_file(id: &str) -> String {
-    format!("{id}.bundle.ron")
+    format!("{id}.bundle.nova")
 }
 
-/// The RON content file a mod first written by the editor lists.
+/// The presentation file a mod first written by the editor lists.
 pub(crate) fn content_file(id: &str) -> String {
-    format!("{id}.content.ron")
+    format!("{id}.content.nova")
 }
 
 /// The `.nova` file the editor writes a mod's first item to.
@@ -73,9 +73,9 @@ pub(crate) fn nova_file(id: &str) -> String {
     format!("{id}.nova")
 }
 
-/// The RON file that holds the presentations of the sections the `.nova` file
+/// The presentation file that holds the presentations for the section and ship declarations in the `.nova` file
 /// at `nova` declares: the content file of its stem, as the base game pairs
-/// `sections/base.nova` with `sections/base.content.ron`.
+/// `sections/base.nova` with `sections/base.content.nova`.
 pub(crate) fn presentation_file(nova: &str) -> String {
     content_file(nova.strip_suffix(".nova").unwrap_or(nova))
 }
@@ -92,7 +92,7 @@ pub(crate) fn manifest_of(data: &ProjectData) -> BundleManifest {
     }
 }
 
-/// The bytes of one content file of `data`. A RON file also carries the
+/// The bytes of one content file of `data`. A presentation file also carries the
 /// presentations of the sections and ships of the `.nova` file it pairs with
 /// ([`presentation_file`]).
 pub(crate) fn file_bytes(data: &ProjectData, file: &ContentFile) -> Result<Vec<u8>, String> {
@@ -116,7 +116,7 @@ pub(crate) fn file_bytes(data: &ProjectData, file: &ContentFile) -> Result<Vec<u
         .items
         .iter()
         .map(|item| {
-            (**item).clone().into_ron().map_err(|item| {
+            (**item).clone().into_content_declaration().map_err(|item| {
                 format!(
                     "{}: {} '{}' is gameplay; it belongs in a .nova file",
                     file.path,
@@ -133,12 +133,16 @@ pub(crate) fn file_bytes(data: &ProjectData, file: &ContentFile) -> Result<Vec<u
                     let (_, presentation) = split_section(config).map_err(|error| {
                         format!("{}: section '{}': {error}", nova.path, config.base.id)
                     })?;
-                    items.push(RonAssetType::SectionPresentation(Box::new(presentation)));
+                    items.push(ContentDeclarationType::SectionPresentation(Box::new(
+                        presentation,
+                    )));
                 }
                 AssetDraft::Ship(ship) => {
                     let (_, presentation) = split_hull(ship.id.as_str(), &ship.name, &ship.design)
                         .map_err(|error| format!("{}: ship '{}': {error}", nova.path, ship.id))?;
-                    items.push(RonAssetType::ShipPresentation(Box::new(presentation)));
+                    items.push(ContentDeclarationType::ShipPresentation(Box::new(
+                        presentation,
+                    )));
                 }
                 _ => {}
             }
@@ -160,6 +164,9 @@ fn read_file(path: String, bytes: &[u8]) -> Result<ContentFile, String> {
             items: vec![],
             kept: Arc::new(parsed.decls),
         });
+    }
+    if !nova_mod_format::is_presentation_path(&path) {
+        return Err(format!("{path}: expected a .nova content file"));
     }
     let items = parse_content(bytes).map_err(|error| format!("{path}: {error}"))?;
     Ok(ContentFile {
@@ -200,8 +207,8 @@ pub(crate) fn project_of(
 }
 
 /// Lifts each `.nova` file's declarations in file order: sections and ships
-/// with the presentations its paired RON file holds ([`presentation_file`]),
-/// which leave the RON file - the item carries them until a write splits it
+/// with the presentations its paired presentation file holds ([`presentation_file`]),
+/// which leave the presentation file - the item carries them until a write splits it
 /// again. A declaration no lift covers, and a section or ship with no
 /// presentation there, stays kept as written.
 fn compose_sections(files: &mut [ContentFile]) {
@@ -210,7 +217,7 @@ fn compose_sections(files: &mut [ContentFile]) {
             continue;
         }
         let paired = presentation_file(&files[at].path);
-        let ron = files.iter().position(|file| file.path == paired);
+        let presentation_index = files.iter().position(|file| file.path == paired);
         let decls = files[at].kept.to_vec();
         let mut content = Vec::new();
         let mut kept = Vec::new();
@@ -219,40 +226,52 @@ fn compose_sections(files: &mut [ContentFile]) {
                 mod_header: None,
                 decls: vec![decl],
             });
-            if let Some(ron) = ron {
+            if let Some(presentation_index) = presentation_index {
                 lift_nova_sections(&mut lifted, |id| {
-                    files[ron].items.iter().find_map(|item| match &**item {
-                        AssetDraft::SectionPresentation(presentation) if presentation.id == id => {
-                            Some(&**presentation)
-                        }
-                        _ => None,
-                    })
+                    files[presentation_index]
+                        .items
+                        .iter()
+                        .find_map(|item| match &**item {
+                            AssetDraft::SectionPresentation(presentation)
+                                if presentation.id == id =>
+                            {
+                                Some(&**presentation)
+                            }
+                            _ => None,
+                        })
                 });
                 lift_nova_ships(&mut lifted, |id| {
-                    files[ron].items.iter().find_map(|item| match &**item {
-                        AssetDraft::ShipPresentation(presentation) if presentation.id == id => {
-                            Some(&**presentation)
-                        }
-                        _ => None,
-                    })
+                    files[presentation_index]
+                        .items
+                        .iter()
+                        .find_map(|item| match &**item {
+                            AssetDraft::ShipPresentation(presentation) if presentation.id == id => {
+                                Some(&**presentation)
+                            }
+                            _ => None,
+                        })
                 });
             }
             content.extend(lifted.content);
             kept.extend(lifted.kept);
         }
-        if let Some(ron) = ron {
+        if let Some(presentation_index) = presentation_index {
             let composed: BTreeSet<String> = content
                 .iter()
                 .filter(|item| matches!(item, AssetDraft::Section(_) | AssetDraft::Ship(_)))
                 .map(|item| item.id().to_string())
                 .collect();
-            files[ron].items.retain(|item| match &**item {
-                AssetDraft::SectionPresentation(presentation) => {
-                    !composed.contains(&presentation.id)
-                }
-                AssetDraft::ShipPresentation(presentation) => !composed.contains(&presentation.id),
-                _ => true,
-            });
+            files[presentation_index]
+                .items
+                .retain(|item| match &**item {
+                    AssetDraft::SectionPresentation(presentation) => {
+                        !composed.contains(&presentation.id)
+                    }
+                    AssetDraft::ShipPresentation(presentation) => {
+                        !composed.contains(&presentation.id)
+                    }
+                    _ => true,
+                });
         }
         files[at].items = content.into_iter().map(Arc::new).collect();
         files[at].kept = Arc::new(kept);
