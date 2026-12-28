@@ -29,10 +29,10 @@
 //! what the pulse cut.
 //!
 //! An untouched rock has no field. The first pulse asks for one with
-//! [`AsteroidFieldSeedRequest`] and takes nothing, as does each one until the
-//! field is there. A pulse that comes due while a remesh is in flight waits for
-//! it and fires when it lands, so no pulse writes a field that a finished
-//! remesh would replace, and none is lost to a slow cut.
+//! [`AsteroidFieldSeedRequest`], waits the few steps it takes and fires when it
+//! lands. A pulse that comes due while a remesh is in flight waits the same
+//! way, so no pulse writes a field that a finished remesh would replace, and
+//! none is lost to a slow cut.
 //!
 //! An AI ship's beam cuts straight into its own hold: the pulse's rolled
 //! cargo goes into the ship's [`ShipInventory`] item by item, in id order,
@@ -48,10 +48,11 @@
 //! first in, first out in a [`MinedCanisterQueue`] on the same node. The queue
 //! drops one canister at a time, back along the beam at the first place where a
 //! canister-sized box is clear of the rock, so ore cut deep in a narrow hole
-//! comes out at its mouth. It drifts on the same way, and is born only while
-//! that box touches no other solid collider or canister. A rock that runs out of
-//! material hands its
-//! queue to a drop entity at its last pose, which drains the same way.
+//! comes out at its mouth. When another solid collider or canister is in that
+//! place, the canister takes the nearest free one beside or behind it
+//! ([`birth_places`]), so each cut lets its ore out at once. A rock that runs
+//! out of material hands its queue to a drop entity at its last pose, which
+//! drains the same way.
 //!
 //! Owed ore and queued canisters freeze with their rock or drop when a
 //! streamed sector retires, and come back with it: see [`freeze_ore_drop`]
@@ -116,6 +117,15 @@ pub const MINED_CANISTER_MESH: &str = "base/gltf/cargo_canister_cuboid.glb#Scene
 /// How far off the mined surface a canister is born, in engine units, and how
 /// much further out each next try is while the rock is in the way.
 const MINED_CANISTER_OFFSET: f32 = 1.0;
+
+/// How far beside the beam the first ring of spare birth places stands, in
+/// engine units; the second ring stands at twice that. More than a canister's
+/// diagonal, so neighbours on a ring do not crowd each other.
+const MINED_CANISTER_RING: f32 = 1.3;
+
+/// How many steps of [`MINED_CANISTER_OFFSET`] back along the beam have spare
+/// birth places. Enough to pass a ship that stands right at the rock.
+const MINED_CANISTER_ROWS: u32 = 8;
 
 /// How fast a new canister drifts away, in engine units per second,
 /// on top of the rock's own motion at the birth point.
@@ -535,18 +545,21 @@ fn pulse_mining_beams(
         }
 
         let interval = config.pulse_interval_seconds;
-        // A pulse that comes due while the rock is being cut waits: its clock
-        // stands at zero until the cut lands, and it owes that one pulse.
-        let rock_is_cut = aim.as_ref().is_ok_and(|aim| {
-            q_nodes
-                .get(aim.node)
-                .is_ok_and(|(.., remeshing, _)| remeshing)
-        });
+        // A pulse that comes due while the rock is being cut, or has no field
+        // yet, waits: its clock stands at zero until the job lands, and it owes
+        // that one pulse.
+        let (rock_is_busy, lacks_field) = aim
+            .as_ref()
+            .ok()
+            .and_then(|aim| q_nodes.get(aim.node).ok())
+            .map_or((false, false), |(_, _, field, _, remeshing, seeding)| {
+                (remeshing || field.is_none(), field.is_none() && !seeding)
+            });
         let due = match clock {
             Some(mut clock) => {
                 clock.0 -= time.delta_secs();
                 let due = clock.0 <= 0.0;
-                if due && rock_is_cut {
+                if due && rock_is_busy {
                     clock.0 = 0.0;
                 } else if due {
                     clock.0 += interval;
@@ -554,12 +567,18 @@ fn pulse_mining_beams(
                 due
             }
             None => {
-                let next = if rock_is_cut { 0.0 } else { interval };
+                let next = if rock_is_busy { 0.0 } else { interval };
                 commands.entity(section).insert(MiningPulseClock(next));
                 true
             }
-        } && !rock_is_cut;
+        };
         if !due {
+            continue;
+        }
+        if let (true, Ok(aim)) = (lacks_field, &aim) {
+            commands.entity(aim.node).insert(AsteroidFieldSeedRequest);
+        }
+        if rock_is_busy {
             continue;
         }
         let mut held = Vec::new();
@@ -695,9 +714,9 @@ fn fire_on_mined(
     });
 }
 
-/// Carve one pulse into the rock `aim` meets: ask for a field if it has none,
-/// wait out a seed or a remesh, else march a sphere of `radius_cells` along
-/// the beam `direction` until it flips solid corners. Returns the corners
+/// Carve one pulse into the rock `aim` meets, which has its field and no
+/// remesh in flight: march a sphere of `radius_cells` along the beam
+/// `direction` until it flips solid corners. Returns the corners
 /// flipped, and rolls the rock's cargo tables once per corner. An AI ship's
 /// `hold` takes what it has room for and `held` lists it; the rest is owed
 /// in `owed`.
@@ -717,15 +736,10 @@ fn carve(
     nova: Option<&ActiveEngineRules>,
     rng: Option<&mut WyRand>,
 ) -> u32 {
-    let (_, frame, field, mined, _, seeding) = q_nodes
+    let (_, frame, field, mined, ..) = q_nodes
         .get_mut(aim.node)
         .expect("the node was found in this query");
-    let Some(mut field) = field else {
-        if !seeding {
-            commands.entity(aim.node).insert(AsteroidFieldSeedRequest);
-        }
-        return 0;
-    };
+    let mut field = field.expect("a pulse waits for the rock's field");
     let (_, rock_rotation, _) = frame.to_scale_rotation_translation();
     let to_local = frame.affine().inverse();
     let at = to_local.transform_point3(aim.at);
@@ -1151,12 +1165,39 @@ fn release_mined_ore(
     }
 }
 
-/// Drop the front canister of every queue whose birth point is clear: no
-/// solid collider inside a canister-sized box there and no canister centre
+/// The spare places for a canister that finds `birth` taken, nearest first,
+/// each with the point on the beam it stands beside: on the beam behind
+/// `birth`, and on two rings round it, all facing out along `facing`'s X.
+fn birth_places(birth: Vec3, facing: Quat) -> Vec<(Vec3, Vec3)> {
+    let mut places: Vec<(Vec3, Vec3)> = (0..MINED_CANISTER_ROWS)
+        .flat_map(|row| {
+            let beam = birth + facing * Vec3::X * (row as f32 * MINED_CANISTER_OFFSET);
+            [(0.0, 1), (1.0, 6), (2.0, 12)]
+                .into_iter()
+                .flat_map(move |(ring, count)| {
+                    (0..count).map(move |place| {
+                        let round = Quat::from_rotation_x(TAU * place as f32 / count as f32);
+                        let beside = round * Vec3::Y * (ring * MINED_CANISTER_RING);
+                        (beam + facing * beside, beam)
+                    })
+                })
+        })
+        .collect();
+    places.sort_by(|(a, _), (b, _)| {
+        a.distance_squared(birth)
+            .total_cmp(&b.distance_squared(birth))
+    });
+    places
+}
+
+/// Drop the front canister of every queue at its birth point, or at the
+/// nearest free one of its [`birth_places`]. A place is free when no solid
+/// collider is inside a canister-sized box there and no canister centre is
 /// within a canister diagonal of it. A sensor is not solid: a trigger area
-/// round the rock would else hold its ore for good. One canister per queue per frame; a blocked queue
-/// waits. The rock itself never blocks its queue: the birth point is the first
-/// one on the way out where it leaves the box room.
+/// round the rock would else hold its ore for good. One canister per queue per
+/// frame; a queue with no free place at all waits. The rock itself never
+/// blocks its queue: the birth point is the first one on the way out where it
+/// leaves the box room.
 #[expect(
     clippy::type_complexity,
     reason = "each queue with its owner's pose and the rock's motion"
@@ -1176,6 +1217,7 @@ fn eject_mined_canisters(
     q_rocks: Query<(&Collider, &Position, &Rotation, &ColliderAabb)>,
     q_canisters: Query<&GlobalTransform, With<CargoCanister>>,
     q_sensors: Query<(), With<Sensor>>,
+    q_carved: Query<(), With<AsteroidField>>,
     mut canister_ids: ResMut<CargoCanisterIdAllocator>,
 ) {
     let size = CARGO_CANISTER_SIZE;
@@ -1202,21 +1244,47 @@ fn eject_mined_canisters(
                 })
                 .expect("a rock ends inside its own bounds");
         }
-        let crowded = q_canisters
-            .iter()
-            .map(GlobalTransform::translation)
-            .chain(born.iter().copied())
-            .any(|centre| centre.distance(birth) < size.length());
-        let mut blockers =
-            spatial.shape_intersections(&shape, birth, facing, &SpatialQueryFilter::default());
-        blockers.retain(|&hit| !q_sensors.contains(hit));
-        if crowded || !blockers.is_empty() {
-            trace!(
-                "eject_mined_canisters: {owner:?} waits, cut {cut}, birth {birth}, \
-                 crowded {crowded}, in the way {blockers:?}"
-            );
+        let is_free = |at: Vec3| {
+            let crowded = q_canisters
+                .iter()
+                .map(GlobalTransform::translation)
+                .chain(born.iter().copied())
+                .any(|centre| centre.distance(at) < size.length());
+            !crowded
+                && spatial
+                    .shape_intersections(&shape, at, facing, &SpatialQueryFilter::default())
+                    .iter()
+                    .all(|&hit| q_sensors.contains(hit))
+        };
+        // A carved rock's collider is only its surface, so a box deep inside
+        // the solid touches nothing: rock between the beam and the place says
+        // the place is in there.
+        let is_in_rock = |at: Vec3, beam: Vec3| {
+            Dir3::new_and_length(at - beam).is_ok_and(|(way, distance)| {
+                spatial
+                    .cast_ray_predicate(
+                        beam,
+                        way,
+                        distance,
+                        true,
+                        &SpatialQueryFilter::default(),
+                        &|hit| q_carved.contains(hit),
+                    )
+                    .is_some()
+            })
+        };
+        let place = if is_free(birth) {
+            Some(birth)
+        } else {
+            birth_places(birth, facing)
+                .into_iter()
+                .find(|&(at, beam)| is_free(at) && !is_in_rock(at, beam))
+                .map(|(at, _)| at)
+        };
+        let Some(birth) = place else {
+            trace!("eject_mined_canisters: {owner:?} waits, cut {cut}, no room near {birth}");
             continue;
-        }
+        };
         let rock_velocity = match (drop, child_of) {
             (false, Some(&ChildOf(root))) => {
                 q_motion
@@ -1925,10 +1993,9 @@ scenario demo/cut {{
         }
 
         app.update();
-        assert_eq!(
-            app.world().resource::<Pulses>().0,
-            [(upper, Ok(0)), (lower, Ok(0))],
-            "the first pulses on an untouched rock only ask for its field"
+        assert!(
+            app.world().resource::<Pulses>().0.is_empty(),
+            "the first pulses on an untouched rock wait for its field"
         );
 
         let mut released = false;
@@ -2122,8 +2189,9 @@ scenario demo/cut {{
     #[test]
     fn every_deployed_emitter_pulses_on_its_own_aim_and_clock() {
         let mut app = mining_app();
-        let (_, node) = spawn_rock(&mut app, KIND_ROCK);
-        let ship = spawn_player(&mut app, node, 5.0);
+        // Too thick for one cut to pierce, so the beam still meets it after.
+        let (_, node) = spawn_rock_at(&mut app, "rock", KIND_ROCK, Meters(25.0), Meters3::ZERO);
+        let ship = spawn_player(&mut app, node, 1.0);
         let aimed = spawn_emitter(&mut app, ship, Vec3::ZERO, 0.0, 1.0);
         let turned = spawn_emitter(&mut app, ship, Vec3::Y, std::f32::consts::PI, 0.5);
         let destroyed = spawn_emitter(&mut app, ship, Vec3::NEG_Y, 0.0, 1.0);
@@ -2139,7 +2207,8 @@ scenario demo/cut {{
         for _ in 0..FRAME_CAP {
             app.update();
             std::thread::sleep(std::time::Duration::from_millis(1));
-            if app.world().resource::<Pulses>().paid() > 0 {
+            let pulses = app.world().resource::<Pulses>();
+            if pulses.paid() > 0 && pulses.of(turned).len() > 1 {
                 break;
             }
         }
@@ -2196,15 +2265,16 @@ scenario demo/cut {{
                 .insert(MiningSectionHeld(true));
         }
 
-        // Three game seconds and a little: four pulses from the aimed
-        // emitter and seven from the turned one.
+        // Three game seconds and a little: four pulses from the aimed emitter,
+        // the first of which cuts through the small rock, and seven from the
+        // turned one.
         for _ in 0..185 {
             app.update();
         }
         let pulses = &app.world().resource::<Pulses>().0;
         let passed = pulses.iter().filter(|(_, outcome)| outcome.is_ok()).count();
         let refused = pulses.len() - passed;
-        assert!(passed >= 2, "{pulses:?}");
+        assert!(passed >= 1, "{pulses:?}");
         assert!(refused >= 1, "{pulses:?}");
         let played = &app.world().resource::<Played>().0;
         assert_eq!(played.len(), pulses.len(), "{played:?}");
@@ -2364,7 +2434,10 @@ scenario demo/cut {{
             .entity_mut(emitter)
             .insert(MiningSectionHeld(true));
         app.update();
-        assert_eq!(app.world().resource::<Pulses>().of(emitter), [Ok(0)]);
+        assert!(
+            app.world().resource::<Pulses>().of(emitter).is_empty(),
+            "the first pulse waits for the field"
+        );
         let (origin, _) = beam_ray(&app, emitter);
         let hit = app
             .world()
@@ -2436,7 +2509,10 @@ scenario demo/cut {{
             .entity_mut(emitter)
             .insert(MiningSectionHeld(true));
         app.update();
-        assert_eq!(app.world().resource::<Pulses>().of(emitter), [Ok(0)]);
+        assert!(
+            app.world().resource::<Pulses>().of(emitter).is_empty(),
+            "the first pulse waits for the field"
+        );
         let hit = app
             .world()
             .get::<MiningBeamHit>(emitter)
@@ -2515,13 +2591,13 @@ scenario demo/cut {{
         untouched(&mut app, node, emitter);
     }
 
-    /// A rock that runs out of material while its canisters' birth point is
-    /// blocked hands them to a drop that keeps them all and waits. Once the
-    /// point clears, the drop lets them out first in, first out, one at a
+    /// A rock that runs out of material while every birth place of its
+    /// canisters is blocked hands them to a drop that keeps them all and waits. Once the
+    /// places clear, the drop lets them out first in, first out, one at a
     /// time, and despawns with the last: all 205 ore, none lost. A trigger area
     /// round the whole place never blocks the point.
     #[test]
-    fn an_exhausted_rock_keeps_blocked_canisters_until_the_birth_point_clears() {
+    fn an_exhausted_rock_keeps_blocked_canisters_until_the_birth_places_clear() {
         let iron = ItemDesignId::from("base/IronOre");
         let mut app = mining_app();
         let sector = app
@@ -2550,7 +2626,7 @@ scenario demo/cut {{
             .world_mut()
             .spawn((
                 RigidBody::Static,
-                Collider::sphere(0.5),
+                Collider::sphere(20.0),
                 Transform::from_translation(birth),
             ))
             .id();
@@ -2618,6 +2694,62 @@ scenario demo/cut {{
         );
         let counts: Vec<u32> = born.iter().map(|(_, count)| *count).collect();
         assert_eq!(counts, [100, 100, 5], "first in, first out, one at a time");
+    }
+
+    /// Every pulse that meets a rock cuts ore and lets out a canister of its
+    /// own, the first one on an untouched rock too. The beam swings through a
+    /// narrow hole and nobody takes a canister, so each one finds the last
+    /// still in the way; none is born inside the rock.
+    #[test]
+    fn every_pulse_into_a_rock_lets_out_a_canister() {
+        let stone = ItemDesignId::from("base/StoneOre");
+        let mut app = mining_app();
+        let (_, node) = spawn_rock_at(&mut app, "rock", KIND_ROCK, Meters(25.0), Meters3::ZERO);
+        let ship = spawn_player(&mut app, node, 1.0);
+        let emitter = spawn_emitter(&mut app, ship, Vec3::ZERO, 0.0, 1.0);
+        let mut seen = Vec::new();
+        for frame in 0..1_300 {
+            app.world_mut()
+                .entity_mut(emitter)
+                .insert(MiningSectionHeld(frame < 1_200));
+            let phase = frame as f32 / 128.0;
+            app.world_mut()
+                .get_mut::<Transform>(ship)
+                .expect("the ship has a place")
+                .rotation =
+                Quat::from_rotation_y(phase.sin() * 0.2) * Quat::from_rotation_z(phase.cos() * 0.2);
+            app.update();
+            for canister in canisters(app.world_mut()) {
+                if seen.contains(&canister) {
+                    continue;
+                }
+                seen.push(canister);
+                let world = app.world();
+                let at = world.get::<Transform>(canister).unwrap().translation;
+                let to_rock = world
+                    .get::<GlobalTransform>(node)
+                    .unwrap()
+                    .affine()
+                    .inverse();
+                let field = world.get::<AsteroidField>(node).unwrap().solid();
+                let depth = field.value_at(to_rock.transform_point3(at));
+                assert!(
+                    depth > 0.0,
+                    "a canister was born in the rock at {at}: {depth}"
+                );
+            }
+        }
+        let pulses = app.world().resource::<Pulses>().of(emitter);
+        assert!(pulses.len() > 15, "{pulses:?}");
+        assert!(
+            pulses
+                .iter()
+                .all(|outcome| outcome.is_ok_and(|corners| corners > 0)),
+            "{pulses:?}"
+        );
+        assert_eq!(seen.len(), pulses.len(), "one canister for each pulse");
+        let paid = app.world().resource::<Pulses>().paid();
+        assert_eq!(drifting(app.world_mut(), &stone), paid);
     }
 
     /// What one frame of the carve chain leaves on `rock`: its whole frozen
@@ -2735,7 +2867,7 @@ scenario demo/cut {{
         }
     }
 
-    /// A rock still owed ore and a drop still waiting on a blocked birth point
+    /// A rock still owed ore and a drop still waiting on blocked birth places
     /// both freeze with their sector and come back owing the same: nothing of
     /// either is in the world while frozen, the rock is owed its unpaid
     /// corners again, and the drop drains its queue as it would have.
@@ -2751,7 +2883,7 @@ scenario demo/cut {{
         };
         app.world_mut().entity_mut(node).insert(owed.clone());
 
-        // A drop far from the rock, its birth point blocked.
+        // A drop far from the rock, its birth places blocked.
         let sector = app
             .world_mut()
             .spawn((Transform::from_xyz(100.0, 0.0, 0.0), Visibility::default()))
@@ -2777,7 +2909,7 @@ scenario demo/cut {{
             .world_mut()
             .spawn((
                 RigidBody::Static,
-                Collider::sphere(0.5),
+                Collider::sphere(20.0),
                 Transform::from_xyz(101.5, 0.0, 0.0),
             ))
             .id();
