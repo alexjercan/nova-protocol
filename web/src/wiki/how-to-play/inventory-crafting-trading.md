@@ -6,6 +6,8 @@
 
 Open the **Inventory** tab. Use the buttons at the top to filter items by type.
 
+Every item adds its weight to your ship, so a ship with a full hold accelerates a little more slowly.
+
 To discard an item, select it and press **Jettison**. Your ship releases the item through the cargo intake.
 
 <figure class="figure">
