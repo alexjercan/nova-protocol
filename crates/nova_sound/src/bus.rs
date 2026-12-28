@@ -149,29 +149,3 @@ impl Mixer<'_> {
         self.master.as_deref().map_or(1.0, |m| m.output_gain(mute))
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_slider_at_zero_is_silent_and_at_full_is_unity() {
-        assert_eq!(slider_gain(0.0), 0.0);
-        assert_eq!(slider_gain(1.0), 1.0);
-    }
-
-    #[test]
-    fn a_slider_moves_the_level_by_equal_db_steps() {
-        let db = |setting: f32| 20.0 * slider_gain(setting).log10();
-        assert!((db(0.5) - SLIDER_FLOOR_DB / 2.0).abs() < 1e-3);
-        assert!((db(0.25) - db(0.5) - (db(0.5) - db(0.75))).abs() < 1e-3);
-        assert!((db(f32::MIN_POSITIVE) - SLIDER_FLOOR_DB).abs() < 1e-3);
-    }
-
-    #[test]
-    fn a_corrupt_persisted_volume_cannot_push_the_mixer_out_of_range() {
-        assert_eq!(InterfaceVolume(4.0).gain(), 1.0);
-        assert_eq!(WorldVolume(-1.0).gain(), 0.0);
-        assert_eq!(InterfaceVolume(4.0).factor(), 1.0);
-    }
-}

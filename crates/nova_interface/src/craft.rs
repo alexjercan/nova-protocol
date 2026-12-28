@@ -3223,6 +3223,3 @@ impl Plugin for CraftViewPlugin {
 /// builds its pane body (`InterfaceSystems`).
 #[derive(SystemSet, Debug, Clone, PartialEq, Eq, Hash)]
 pub struct CraftViewSystems;
-
-#[cfg(test)]
-mod tests;

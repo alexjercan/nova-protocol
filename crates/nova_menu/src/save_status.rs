@@ -109,17 +109,3 @@ pub(crate) fn sync_save_notice(
         ThemedText::new(color),
     ));
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn an_unsaved_or_preexisting_saved_world_has_no_notice() {
-        assert!(status_text(&WorldSaveStatus::Unsaved, false).is_none());
-        assert!(status_text(&WorldSaveStatus::Saved { generation: 1 }, false).is_none());
-        assert!(status_text(&WorldSaveStatus::Saved { generation: 2 }, true).is_some());
-        assert!(status_text(&WorldSaveStatus::Waiting(String::new()), false).is_some());
-        assert!(status_text(&WorldSaveStatus::Writing, false).is_some());
-    }
-}

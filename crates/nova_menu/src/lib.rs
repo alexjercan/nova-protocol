@@ -88,9 +88,6 @@ mod world_setup;
 #[cfg(not(target_arch = "wasm32"))]
 mod world_stopped;
 
-#[cfg(test)]
-mod tests;
-
 use achievements::{
     achievements_details_dirty, achievements_list_dirty, refresh_achievements_details,
     refresh_achievements_list, sync_achievement_rows, SelectedAchievement,

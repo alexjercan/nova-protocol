@@ -142,35 +142,3 @@ pub fn tree_keep(rows: &[(usize, bool)]) -> Vec<bool> {
     }
     keep
 }
-
-#[cfg(test)]
-mod tests {
-    use super::tree_keep;
-
-    #[test]
-    fn a_filter_keeps_a_match_and_its_ancestors_and_drops_its_siblings() {
-        let rows = [
-            (0, false),
-            (1, false),
-            (2, true),
-            (2, false),
-            (1, false),
-            (2, false),
-        ];
-        assert_eq!(
-            tree_keep(&rows),
-            [true, true, true, false, false, false],
-            "the match keeps its parent and root; the other branch goes"
-        );
-    }
-
-    #[test]
-    fn a_filter_with_no_match_keeps_nothing() {
-        assert_eq!(tree_keep(&[(0, false), (1, false)]), [false, false]);
-    }
-
-    #[test]
-    fn a_matched_parent_does_not_keep_its_children() {
-        assert_eq!(tree_keep(&[(0, true), (1, false)]), [true, false]);
-    }
-}

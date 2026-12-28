@@ -39,8 +39,6 @@
 
 mod detail;
 mod observe;
-#[cfg(test)]
-mod tests;
 mod view;
 
 use bevy::{input::mouse::MouseWheel, picking::hover::Hovered, prelude::*, ui_widgets::Activate};

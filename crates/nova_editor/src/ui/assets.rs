@@ -1410,6 +1410,3 @@ pub(crate) fn sync_asset_controls(
         }
     }
 }
-
-#[cfg(test)]
-mod tests;

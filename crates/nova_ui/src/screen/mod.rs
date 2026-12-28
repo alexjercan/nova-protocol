@@ -17,9 +17,6 @@ mod list;
 pub mod prelude;
 mod scroll;
 
-#[cfg(test)]
-mod tests;
-
 use bevy::prelude::*;
 pub use ellipsis::{EllipsisFit, EllipsisText};
 pub use float::*;

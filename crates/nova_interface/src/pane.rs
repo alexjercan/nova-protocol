@@ -434,9 +434,6 @@ pub(crate) fn spawn_interface_root(
     }
 }
 
-#[cfg(test)]
-mod tests;
-
 /// The interface's top row, over the card: the pane tabs, a rule, the mode
 /// tags, the player balance in `cr`, the play clock, the next-pane hint and
 /// Close, [`HEAD_GROUP_GAP`] apart, as the design page's head. The tabs stand

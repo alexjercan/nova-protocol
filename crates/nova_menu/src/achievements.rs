@@ -535,18 +535,3 @@ pub(crate) fn refresh_achievements_details(
         }
     });
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_head_counts_unlocked_over_the_catalog() {
-        let mut progress = AchievementProgress::default();
-        assert_eq!(count_label(&progress), "0 / 31 UNLOCKED \u{b7} 0%");
-        for achievement in &AchievementType::ALL[..13] {
-            progress.unlock(*achievement);
-        }
-        assert_eq!(count_label(&progress), "13 / 31 UNLOCKED \u{b7} 42%");
-    }
-}

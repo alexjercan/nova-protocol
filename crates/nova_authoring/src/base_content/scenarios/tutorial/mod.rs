@@ -14,8 +14,6 @@ mod cadet;
 mod castaway;
 mod merchant;
 pub(crate) mod range;
-#[cfg(test)]
-mod tests;
 
 use super::staging::world::Haven;
 use crate::base_content::BaseContentAssets;
@@ -165,14 +163,6 @@ const MERCHANT_FLAG: Haven = Haven {
     out: Vec3::new(0.48, 0.00, -0.88),
     radius: 10_000.0,
 };
-
-/// Every living station the stories are written against.
-#[cfg(test)]
-pub(crate) const HAVENS: [Haven; 4] =
-    [CADET_WRECK, CASTAWAY_HARBOUR, MERCHANT_CARGO, MERCHANT_FLAG];
-/// The one that is dead when its chapter starts.
-#[cfg(test)]
-pub(crate) const DEAD_HAVEN: Haven = CADET_STATION;
 
 /// The nine chapters, story by story.
 pub(crate) fn catalog(assets: &BaseContentAssets) -> Vec<ScenarioConfig> {

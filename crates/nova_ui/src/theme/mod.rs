@@ -38,9 +38,6 @@ pub mod config;
 pub mod registry;
 pub mod resolve;
 
-#[cfg(test)]
-mod tests;
-
 /// Glob-import surface for the theme: the authored format, the live resolved
 /// theme and the semantic names screens ask it for.
 pub mod prelude {

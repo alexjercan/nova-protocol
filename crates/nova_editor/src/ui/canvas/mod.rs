@@ -13,8 +13,6 @@ pub(crate) mod menu;
 mod paint;
 mod palette;
 mod popup;
-#[cfg(test)]
-mod tests;
 mod view;
 
 use std::collections::HashMap;

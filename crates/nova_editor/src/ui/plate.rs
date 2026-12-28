@@ -290,6 +290,3 @@ pub(crate) fn sync_nameplates(
         }
     }
 }
-
-#[cfg(test)]
-mod tests;

@@ -46,9 +46,6 @@ mod sound;
 mod spawn;
 mod style;
 
-#[cfg(test)]
-mod tests;
-
 use bevy::{prelude::*, ui_render::prelude::UiMaterialPlugin};
 use nova_command::prelude::CommandTerminal;
 

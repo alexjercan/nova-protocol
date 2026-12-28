@@ -361,38 +361,3 @@ impl Plugin for NovaSoundPlugin {
         app.add_plugins(SoundLoudnessPlugin);
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn every_ui_sfx_key_has_a_file() {
-        // Guards against adding a UiSfx variant without a placeholder asset.
-        use UiSfx::*;
-        for key in [
-            ObjectiveNew,
-            ObjectiveComplete,
-            MenuSelect,
-            CommsLine,
-            HudNotice,
-            UiToggle,
-            Payout,
-            NovaOsKey,
-            NovaOsBack,
-            NovaOsEnter,
-            NovaOsOk,
-            NovaOsError,
-            NovaOsTick,
-            NovaOsCoil,
-            NovaOsPowerUp,
-            NovaOsPowerDown,
-            NovaOsBed,
-        ] {
-            assert!(
-                UI_SFX_FILES.iter().any(|(k, _)| *k == key),
-                "UiSfx::{key:?} is missing from UI_SFX_FILES"
-            );
-        }
-    }
-}

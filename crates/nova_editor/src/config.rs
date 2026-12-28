@@ -61,14 +61,6 @@ pub(crate) struct SelectedNode {
 }
 
 impl SelectedNode {
-    /// A selection of `node` alone, or of nothing.
-    #[cfg(test)]
-    pub(crate) fn of(node: Option<Entity>) -> Self {
-        Self {
-            nodes: node.into_iter().collect(),
-        }
-    }
-
     /// The node a single-node reader shows.
     pub(crate) fn primary(&self) -> Option<Entity> {
         self.nodes.last().copied()

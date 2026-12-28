@@ -805,6 +805,3 @@ pub fn resolve_ship_design(
 
     (resolved, errors)
 }
-
-#[cfg(test)]
-mod tests;

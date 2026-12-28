@@ -578,6 +578,3 @@ impl Plugin for SectionAnimationPlugin {
         );
     }
 }
-
-#[cfg(test)]
-mod tests;

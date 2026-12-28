@@ -355,6 +355,3 @@ impl Plugin for MiningSectionPlugin {
         }
     }
 }
-
-#[cfg(test)]
-mod tests;

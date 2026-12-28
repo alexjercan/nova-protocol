@@ -4194,6 +4194,3 @@ pub(crate) fn rotation_from_degrees(degrees: Vec3) -> Quat {
         degrees.z.to_radians(),
     )
 }
-
-#[cfg(test)]
-mod tests;

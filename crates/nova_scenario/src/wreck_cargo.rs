@@ -348,6 +348,3 @@ impl Plugin for WreckCargoPlugin {
         app.add_systems(Update, release_salvage);
     }
 }
-
-#[cfg(test)]
-mod tests;

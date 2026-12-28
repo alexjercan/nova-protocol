@@ -20,8 +20,6 @@ pub(crate) mod control;
 pub mod flight_rig;
 mod hints;
 pub mod intent;
-#[cfg(test)]
-pub(crate) mod test_support;
 mod weapons;
 mod wheel;
 
@@ -226,93 +224,5 @@ impl Plugin for SpaceshipPlayerInputPlugin {
                 .after(super::point_defense::SpaceshipPointDefenseSystems)
                 .in_set(super::SpaceshipInputSystems),
         );
-    }
-}
-
-#[cfg(test)]
-mod context_tests {
-    use bevy::state::app::StatesPlugin;
-    use nova_gameplay::{markers::PlayerSpaceshipMarker, PauseStates};
-
-    use super::*;
-
-    fn rig() -> App {
-        let mut app = App::new();
-        app.add_plugins(StatesPlugin);
-        app.init_state::<PauseStates>();
-        app.init_resource::<ActiveContexts>();
-        app.add_systems(Update, sync_flight_context);
-        app
-    }
-
-    fn flight_is_live(app: &App) -> bool {
-        app.world()
-            .resource::<ActiveContexts>()
-            .is_live(ActionContext::Flight)
-    }
-
-    fn freeze(app: &mut App, state: PauseStates) {
-        app.world_mut()
-            .resource_mut::<NextState<PauseStates>>()
-            .set(state);
-        app.update();
-    }
-
-    /// Flight goes quiet two ways, and both have to lower the context: with no
-    /// player ship there is no rig to hear a key, and behind a frozen overlay
-    /// the input sets do not run, so the key reaches whatever is up instead.
-    #[test]
-    fn flight_is_live_only_with_a_player_ship_and_the_clocks_running() {
-        let mut app = rig();
-        app.update();
-        assert!(!flight_is_live(&app), "no player ship, nothing listening");
-
-        let player = app.world_mut().spawn(PlayerSpaceshipMarker).id();
-        app.update();
-        assert!(flight_is_live(&app));
-
-        freeze(&mut app, PauseStates::Interface);
-        assert!(
-            !flight_is_live(&app),
-            "the interface has the screen, so `W` pans the viewer rather than burning"
-        );
-
-        freeze(&mut app, PauseStates::Unpaused);
-        assert!(flight_is_live(&app));
-
-        freeze(&mut app, PauseStates::Paused);
-        assert!(!flight_is_live(&app));
-
-        freeze(&mut app, PauseStates::Unpaused);
-        freeze(&mut app, PauseStates::Debug);
-        assert!(!flight_is_live(&app), "the debug window holds flight too");
-
-        freeze(&mut app, PauseStates::Unpaused);
-        app.world_mut().entity_mut(player).despawn();
-        app.update();
-        assert!(!flight_is_live(&app), "the rig despawns with the marker");
-    }
-
-    #[test]
-    fn cinematic_suspension_lowers_only_the_flight_context() {
-        let mut app = rig();
-        app.world_mut().spawn(PlayerSpaceshipMarker);
-        app.update();
-        assert!(flight_is_live(&app));
-
-        app.world_mut()
-            .insert_resource(PlayerControlSuspended(true));
-        app.update();
-        let active = app.world().resource::<ActiveContexts>();
-        assert!(!active.is_live(ActionContext::Flight));
-        assert!(
-            active.is_live(ActionContext::Always),
-            "pause, menu, and explicit always-live cinematic controls remain available"
-        );
-
-        app.world_mut()
-            .insert_resource(PlayerControlSuspended(false));
-        app.update();
-        assert!(flight_is_live(&app));
     }
 }

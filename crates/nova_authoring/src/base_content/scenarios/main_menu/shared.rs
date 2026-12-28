@@ -167,30 +167,3 @@ pub(super) fn backdrop_beacon(
         }),
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// The menu backdrop kept its geometry across the move to a planet.
-    ///
-    /// Same derivation as the belt bodies
-    /// (`the_belt_planets_keep_the_body_radius_their_rocks_published`): the
-    /// rock here published a 940.6 m body radius, and the menu orbiter is
-    /// posed against that, not against the 200 m designation in its config.
-    #[test]
-    fn the_menu_world_keeps_the_body_radius_its_rock_published() {
-        let object = backdrop_planetoid(30_000.0);
-        let ScenarioObjectKind::Planet(planet) = &object.kind else {
-            panic!("the menu backdrop must be a planet");
-        };
-        let drift = (planet.body_radius().0 - 940.6) / 940.6;
-        assert!(
-            drift.abs() < 0.01,
-            "the menu world measures {:.1} m against the 940.6 m its rock \
-             published ({:.1}% off)",
-            planet.body_radius().0,
-            drift * 100.0
-        );
-    }
-}

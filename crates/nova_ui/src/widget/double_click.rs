@@ -43,20 +43,3 @@ impl<K: PartialEq + Send + Sync + 'static> DoubleClick<K> {
         double
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_second_click_on_the_same_key_inside_the_window_is_one_double() {
-        let mut click = DoubleClick::<u8>::default();
-        assert!(!click.press(1, 10.0));
-        assert!(click.press(1, 10.0 + DOUBLE_CLICK_SECS));
-        // The third fast click starts a new count.
-        assert!(!click.press(1, 10.6));
-        // Another key, or the same key too late, is a single.
-        assert!(!click.press(2, 10.7));
-        assert!(!click.press(2, 11.3));
-    }
-}

@@ -552,15 +552,6 @@ impl HullSections<'_, '_> {
         views.sort_by(|a, b| a.code.cmp(&b.code));
         views
     }
-
-    /// Resolve a code (case-insensitive) to its section view, for the tests.
-    #[cfg(test)]
-    pub(crate) fn resolve(&self, code: &str) -> Option<HullSectionView> {
-        let wanted = code.to_ascii_uppercase();
-        self.collect()
-            .into_iter()
-            .find(|view| view.code.eq_ignore_ascii_case(&wanted))
-    }
 }
 
 /// Whether a section of `kind` takes a player binding, so Rebind offers it

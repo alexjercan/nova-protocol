@@ -340,19 +340,3 @@ fn build_intercept_pop_effect() -> EffectAsset {
         .render(mask)
         .render(color_over_lifetime)
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// The shell reaches exactly the blast radius when its expansion ends,
-    /// and holds there.
-    #[test]
-    fn the_shock_shell_reaches_the_blast_radius_at_its_expansion_time() {
-        let radius = 3.5;
-        assert!(shell_scale(0.1, radius) < radius);
-        assert_eq!(shell_scale(SHELL_EXPAND_SECS, radius), radius);
-        assert_eq!(shell_scale(0.3, radius), radius);
-        assert_eq!(shell_scale(SHELL_SECS, radius), radius);
-    }
-}

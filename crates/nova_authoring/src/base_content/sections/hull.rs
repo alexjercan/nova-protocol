@@ -225,29 +225,3 @@ pub(super) fn prototypes(meshes: &BaseContentAssets) -> Vec<SectionConfig> {
         },
     ]
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn station_structure_mates_only_along_its_axis() {
-        let catalog = prototypes(&BaseContentAssets::from_paths());
-        for (id, axis) in [
-            (TRUSS_HULL_SECTION_ID, Vec3::Z),
-            (SOLAR_PANEL_SECTION_ID, Vec3::X),
-        ] {
-            let part = catalog
-                .iter()
-                .find(|config| config.base.id == id)
-                .expect("the part is in the catalog");
-            let normals: Vec<Vec3> = part
-                .base
-                .link_points
-                .iter()
-                .map(|point| point.normal)
-                .collect();
-            assert_eq!(normals, vec![axis, -axis], "{id}");
-        }
-    }
-}

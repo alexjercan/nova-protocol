@@ -1,6 +1,11 @@
 //! Shared rigs for the flight integration tests: the harness apps, the
 //! ships they fly, and the accessors every module reads state through.
 
+#![expect(
+    dead_code,
+    reason = "shared flight test helpers across flight test modules"
+)]
+
 use avian3d::prelude::*;
 use bevy::prelude::*;
 use nova_gameplay::{

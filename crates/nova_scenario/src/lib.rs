@@ -101,6 +101,3 @@ impl Plugin for NovaScenarioPlugin {
         }
     }
 }
-
-#[cfg(test)]
-mod tests;

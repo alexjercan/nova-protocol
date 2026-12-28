@@ -345,20 +345,6 @@ impl ProjectData {
         self.items().find(|item| same_item(item, kind, id))
     }
 
-    /// Every id held by an item of `kind`.
-    #[cfg(test)]
-    pub(crate) fn ids_of(&self, kind: &str) -> HashSet<String> {
-        self.items()
-            .filter(|item| item.kind() == kind)
-            .map(|item| item.id().to_string())
-            .chain(
-                self.item_uses()
-                    .filter(|_| kind == "consumable")
-                    .map(|(id, _)| id.to_owned()),
-            )
-            .collect()
-    }
-
     /// The repair handlers authored in world blocks.
     pub(crate) fn item_uses(&self) -> impl Iterator<Item = (&str, &EventHandler)> {
         self.files
