@@ -2466,7 +2466,8 @@ pub(super) fn autopilot_step(
                             *blocked_s = Some(blocked);
                             if blocked >= DOCK_BLOCKED_SECS {
                                 warn!(
-                                    "autopilot_step: no clear way to the dock queue of station                                      {station:?} after holding {blocked:.1} s"
+                                    "autopilot_step: no clear way to the dock queue of station \
+                                     {station:?} after holding {blocked:.1} s"
                                 );
                                 return disengaged(DisengageType::NoSafeDockPath);
                             }
