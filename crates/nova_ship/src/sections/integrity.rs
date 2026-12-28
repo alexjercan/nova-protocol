@@ -123,7 +123,7 @@ pub struct ShipCollapseSound(#[reflect(ignore)] pub Option<AssetRef<AudioSource>
 
 /// An inert, persistent compound body made from structure severed from a ship.
 /// It is not a spaceship and owns no control, allegiance, or scenario identity.
-/// The saved salvage pool is retained for fragments from older saves.
+/// Older saves can carry a salvage pool on the fragment. Breaking it pays no salvage.
 #[derive(Component, Clone, Copy, Debug, Default, PartialEq, Reflect)]
 #[reflect(Component)]
 #[require(ShipSalvage)]

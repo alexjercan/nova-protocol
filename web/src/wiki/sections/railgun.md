@@ -155,7 +155,7 @@ The slug drags a 10 m trailing sphere behind its tip, so it also hits sections i
 
 The Railgun Lance has a single penetration budget of **1,800 power** (2,700 for Heavy Lance). Each section hit consumes power based on its maximum integrity, at the best speed multiplier allowed by the Pierce rule. Both corridor width and depth spend from this same budget.
 
-Loose wreckage has 25% of the maximum Integrity of the section it came from, so a slug spends less penetration power on it than on an intact section. A slug that has used up its power stops in the wreckage. Asteroids and planets always stop the slug.
+Loose wreckage has 25% of the maximum Integrity of the section it came from, so a slug spends less penetration power on it than on an intact section. Hull cladding on a wreck fragment keeps its full Integrity. A slug that has used up its power stops in the wreckage. Asteroids and planets always stop the slug.
 
 | Target | Radius 0 m | Radius 10 m (Railgun Lance) | Radius 40 m |
 |---|---|---|---|

@@ -62,7 +62,7 @@ use bevy::prelude::*;
 use bevy_hanabi::prelude::*;
 use nova_events::prelude::*;
 
-use super::components::prelude::*;
+use super::{components::prelude::*, explode::WreckageSectionMarker};
 use crate::{
     integrity::spew::prelude::{inherited_material, CarveDebris},
     lifetime::TempEntity,
@@ -836,7 +836,7 @@ fn light_the_pyre(
             Has<IntegrityRoot>,
             Option<&IntegrityEnvelope>,
         ),
-        With<IntegrityDestroyMarker>,
+        (With<IntegrityDestroyMarker>, Without<WreckageSectionMarker>),
     >,
     q_drift: Query<&avian3d::prelude::LinearVelocity>,
     q_parents: Query<&ChildOf>,
@@ -848,8 +848,8 @@ fn light_the_pyre(
 
     let entity = add.entity;
     let Ok((frame, root, envelope)) = q_dead.get(entity) else {
-        // Nothing that carries no transform: a health node hanging off a
-        // section, which the section's own fireball already covers.
+        // Severed sections are already wreckage. Health nodes without a
+        // transform use their section's fireball.
         return;
     };
 
@@ -1226,6 +1226,19 @@ mod tests {
             .entity_mut(hull)
             .insert((IntegrityRoot, IntegrityEnvelope(envelope)));
         hull
+    }
+
+    #[test]
+    fn breaking_a_wreck_fragment_section_does_not_light_a_pyre() {
+        let mut app = pyre_app();
+        let body = a_body(&mut app);
+        app.world_mut()
+            .entity_mut(body)
+            .insert(WreckageSectionMarker);
+        kill(&mut app, body);
+        app.update();
+
+        assert!(bursts(&mut app).is_empty());
     }
 
     #[test]
