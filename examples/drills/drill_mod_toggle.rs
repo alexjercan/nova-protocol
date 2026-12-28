@@ -301,15 +301,15 @@ fn told(book: &Book, enough: bool, what: String) -> Result<String, String> {
 // ---- The drill's own mods ----
 
 fn bundle_name(id: &str) -> String {
-    format!("{id}.bundle.ron")
+    format!("{id}.bundle.nova")
 }
 
 /// The files of the mod `id`: a manifest and one `.nova` file.
 fn files_of(id: &str, needs: &[&str], version: u32) -> Vec<(String, Vec<u8>)> {
     let bundle = format!(
-        "(\n    content: [\"{id}.nova\"],\n    meta: (\n        name: \"{id}\",\n        \
-         description: \"A mod of the toggle drill.\",\n        author: \"drill\",\n        \
-         version: \"{version}.0.0\",\n        dependencies: {needs:?},\n    ),\n)\n"
+        "bundle {{\n    content = [\"{id}.nova\"],\n    meta = {{\n        name = \"{id}\",\n        \
+         description = \"A mod of the toggle drill.\",\n        author = \"drill\",\n        \
+         version = \"{version}.0.0\",\n        dependencies = {needs:?},\n    }},\n}}\n"
     );
     vec![
         (bundle_name(id), bundle.into_bytes()),

@@ -51,7 +51,7 @@ echo ">> generating the mod portal…"
 rm -rf web/dist/mods
 python3 scripts/gen-portal.py \
     --source webmods \
-    --shipped assets/mods.catalog.ron \
+    --shipped assets/mods.catalog.nova \
     --out web/dist/mods
 
 # Mirror the deploy's /dev/ sibling: the developer book rides along like the

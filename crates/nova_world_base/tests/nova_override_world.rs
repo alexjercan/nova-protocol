@@ -34,10 +34,11 @@ section base/light_hull_section {
 
 /// The presentation the `.nova` override needs: it dresses the base hull
 /// with the base hull's own shipped mesh.
-const REFIT_ART_RON: &str = r#"[SectionPresentation((
-    id: "base/light_hull_section",
-    kind: Hull((render_mesh: Some("dep://base/gltf/hull_personnel.glb#Scene0"))),
-))]"#;
+const REFIT_ART_RON: &str = r#"section_presentation {
+  id = "base/light_hull_section",
+  kind = hull( render_mesh = "dep://base/gltf/hull_personnel.glb#Scene0" ),
+}
+"#;
 
 /// The seed the save continuity test starts its New Game on.
 const SEED: u32 = 42;
@@ -55,18 +56,18 @@ fn a_nova_override_of_a_shipped_base_section_reaches_the_generator_and_a_start()
     std::os::unix::fs::symlink(shipped, root.join("base")).expect("link the shipped base");
     fixture::write_asset(
         root,
-        "mods/refit/refit.bundle.ron",
-        r#"(content: ["refit.nova", "refit_art.content.ron"], meta: (name: "Refit", version: "0.1.0"))"#,
+        "mods/refit/refit.bundle.nova",
+        r#"bundle {content = ["refit.nova", "refit_art.content.nova"], meta = {name = "Refit", version = "0.1.0"}}"#,
     );
     fixture::write_asset(root, "mods/refit/refit.nova", REFIT_NOVA);
-    fixture::write_asset(root, "mods/refit/refit_art.content.ron", REFIT_ART_RON);
+    fixture::write_asset(root, "mods/refit/refit_art.content.nova", REFIT_ART_RON);
     fixture::write_asset(
         root,
-        "mods.catalog.ron",
-        r#"(mods: [
-            (id: "base", bundle: "base/base.bundle.ron", base: true),
-            (id: "refit", bundle: "mods/refit/refit.bundle.ron"),
-        ])"#,
+        "mods.catalog.nova",
+        r#"catalog {mods = [
+            {id = "base", bundle = "base/base.bundle.nova", base = true},
+            {id = "refit", bundle = "mods/refit/refit.bundle.nova"},
+        ]}"#,
     );
 
     let app = fixture::load_catalog_and_merge(root, &["base", "refit"]);

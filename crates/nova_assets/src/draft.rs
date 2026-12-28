@@ -9,7 +9,7 @@ use nova_gameplay::prelude::{
     CargoDesign, CargoDesignId, EncounterDesign, ItemDesign, JobDesign, RecipeDesign,
     ResearchNodeDesign,
 };
-use nova_modding::prelude::RonAssetType;
+use nova_modding::prelude::ContentDeclarationType;
 use nova_scenario::prelude::{
     AsteroidPresentation, CampaignConfig, MusicTrackDesign, ScenarioConfig, ShipDesignPrototype,
     ShipPresentation, StartRole, StationDesignPrototype,
@@ -21,7 +21,7 @@ use nova_training::prelude::Lesson;
 use nova_ui::theme::UiThemeConfig;
 
 /// An authoring draft with concrete values the editor can inspect and change.
-/// Gameplay drafts lower to `.nova`; other assets lower to `RonAssetType`.
+/// Gameplay drafts lower to `.nova`; other assets lower to `ContentDeclarationType`.
 #[derive(Clone, Debug)]
 pub enum AssetDraft {
     /// A section-prototype ([`SectionConfig`]) the ships reference by id -
@@ -47,6 +47,8 @@ pub enum AssetDraft {
     /// [`AssetDraft::SectionPresentation`]. Boxed for the same reason
     /// [`AssetDraft::Section`] is.
     ShipPresentation(Box<ShipPresentation>),
+    /// Cockpit voice and hull alarm for a station blueprint.
+    StationPresentation(Box<ShipPresentation>),
     /// A [`ScenarioConfig`] - registers into `GameScenarios` keyed by its id.
     Scenario(ScenarioConfig),
     /// A [`CampaignConfig`] - registers into `GameCampaigns` keyed by its id.
@@ -219,6 +221,7 @@ impl AssetDraft {
             AssetDraft::SectionPresentation(_) => "section presentation",
             AssetDraft::AsteroidPresentation(_) => "asteroid presentation",
             AssetDraft::ShipPresentation(_) => "ship presentation",
+            AssetDraft::StationPresentation(_) => "station presentation",
             AssetDraft::Scenario(_) => "scenario",
             AssetDraft::Campaign(_) => "campaign",
             AssetDraft::Style(_) => "style",
@@ -245,7 +248,8 @@ impl AssetDraft {
             AssetDraft::Section(cfg) => &cfg.base.id,
             AssetDraft::SectionPresentation(presentation) => &presentation.id,
             AssetDraft::AsteroidPresentation(presentation) => &presentation.id,
-            AssetDraft::ShipPresentation(presentation) => &presentation.id,
+            AssetDraft::ShipPresentation(presentation)
+            | AssetDraft::StationPresentation(presentation) => &presentation.id,
             AssetDraft::Scenario(cfg) => &cfg.id,
             AssetDraft::Campaign(cfg) => &cfg.id,
             AssetDraft::Style(cfg) => &cfg.id,
@@ -265,23 +269,30 @@ impl AssetDraft {
         }
     }
 
-    /// This item as a RON asset, or itself back for a gameplay kind, which
+    /// This item as a .nova content declaration, or itself back for a gameplay kind, which
     /// only `.nova` declares.
     ///
     /// # Errors
     /// The item is gameplay.
-    pub fn into_ron(self) -> Result<RonAssetType, Box<AssetDraft>> {
+    pub fn into_content_declaration(self) -> Result<ContentDeclarationType, Box<AssetDraft>> {
         Ok(match self {
-            AssetDraft::SectionPresentation(payload) => RonAssetType::SectionPresentation(payload),
-            AssetDraft::AsteroidPresentation(payload) => {
-                RonAssetType::AsteroidPresentation(payload)
+            AssetDraft::SectionPresentation(payload) => {
+                ContentDeclarationType::SectionPresentation(payload)
             }
-            AssetDraft::ShipPresentation(payload) => RonAssetType::ShipPresentation(payload),
-            AssetDraft::Campaign(payload) => RonAssetType::Campaign(payload),
-            AssetDraft::Style(payload) => RonAssetType::Style(payload),
-            AssetDraft::Lesson(payload) => RonAssetType::Lesson(payload),
-            AssetDraft::UiTheme(payload) => RonAssetType::UiTheme(payload),
-            AssetDraft::MusicTrack(payload) => RonAssetType::MusicTrack(payload),
+            AssetDraft::AsteroidPresentation(payload) => {
+                ContentDeclarationType::AsteroidPresentation(payload)
+            }
+            AssetDraft::ShipPresentation(payload) => {
+                ContentDeclarationType::ShipPresentation(payload)
+            }
+            AssetDraft::StationPresentation(payload) => {
+                ContentDeclarationType::StationPresentation(payload)
+            }
+            AssetDraft::Campaign(payload) => ContentDeclarationType::Campaign(payload),
+            AssetDraft::Style(payload) => ContentDeclarationType::Style(payload),
+            AssetDraft::Lesson(payload) => ContentDeclarationType::Lesson(payload),
+            AssetDraft::UiTheme(payload) => ContentDeclarationType::UiTheme(payload),
+            AssetDraft::MusicTrack(payload) => ContentDeclarationType::MusicTrack(payload),
             gameplay @ (AssetDraft::Section(_)
             | AssetDraft::Scenario(_)
             | AssetDraft::Palette(_)
@@ -307,6 +318,7 @@ impl AssetDraft {
             AssetDraft::SectionPresentation(payload) => serde_json::to_value(payload),
             AssetDraft::AsteroidPresentation(payload) => serde_json::to_value(payload),
             AssetDraft::ShipPresentation(payload) => serde_json::to_value(payload),
+            AssetDraft::StationPresentation(payload) => serde_json::to_value(payload),
             AssetDraft::Scenario(payload) => serde_json::to_value(payload),
             AssetDraft::Campaign(payload) => serde_json::to_value(payload),
             AssetDraft::Style(payload) => serde_json::to_value(payload),
@@ -342,6 +354,7 @@ impl AssetDraft {
                 AssetDraft::AsteroidPresentation(payload(value)?)
             }
             AssetDraft::ShipPresentation(_) => AssetDraft::ShipPresentation(payload(value)?),
+            AssetDraft::StationPresentation(_) => AssetDraft::StationPresentation(payload(value)?),
             AssetDraft::Scenario(_) => AssetDraft::Scenario(payload(value)?),
             AssetDraft::Campaign(_) => AssetDraft::Campaign(payload(value)?),
             AssetDraft::Style(_) => AssetDraft::Style(payload(value)?),
@@ -362,19 +375,26 @@ impl AssetDraft {
     }
 }
 
-impl From<RonAssetType> for AssetDraft {
-    fn from(asset: RonAssetType) -> Self {
+impl From<ContentDeclarationType> for AssetDraft {
+    fn from(asset: ContentDeclarationType) -> Self {
         match asset {
-            RonAssetType::SectionPresentation(payload) => AssetDraft::SectionPresentation(payload),
-            RonAssetType::AsteroidPresentation(payload) => {
+            ContentDeclarationType::SectionPresentation(payload) => {
+                AssetDraft::SectionPresentation(payload)
+            }
+            ContentDeclarationType::AsteroidPresentation(payload) => {
                 AssetDraft::AsteroidPresentation(payload)
             }
-            RonAssetType::ShipPresentation(payload) => AssetDraft::ShipPresentation(payload),
-            RonAssetType::Campaign(payload) => AssetDraft::Campaign(payload),
-            RonAssetType::Style(payload) => AssetDraft::Style(payload),
-            RonAssetType::Lesson(payload) => AssetDraft::Lesson(payload),
-            RonAssetType::UiTheme(payload) => AssetDraft::UiTheme(payload),
-            RonAssetType::MusicTrack(payload) => AssetDraft::MusicTrack(payload),
+            ContentDeclarationType::ShipPresentation(payload) => {
+                AssetDraft::ShipPresentation(payload)
+            }
+            ContentDeclarationType::StationPresentation(payload) => {
+                AssetDraft::StationPresentation(payload)
+            }
+            ContentDeclarationType::Campaign(payload) => AssetDraft::Campaign(payload),
+            ContentDeclarationType::Style(payload) => AssetDraft::Style(payload),
+            ContentDeclarationType::Lesson(payload) => AssetDraft::Lesson(payload),
+            ContentDeclarationType::UiTheme(payload) => AssetDraft::UiTheme(payload),
+            ContentDeclarationType::MusicTrack(payload) => AssetDraft::MusicTrack(payload),
         }
     }
 }

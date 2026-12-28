@@ -9,8 +9,8 @@ Follow [AGENTS.md](../../../AGENTS.md) and the approved `nova-implement` plan.
 Read a nearby builder or fixture before editing.
 
 - Edit Rust builders, then regenerate base content. Never hand-edit generated
-  files under `assets/base/**/*.content.ron`.
-- Treat loose bench fixtures as authored RON. Inspect a nearby fixture under
+  files under `assets/base/**/*.content.nova`.
+- Treat loose bench fixtures as authored .nova. Inspect a nearby fixture under
   `crates/nova_bench/scenarios/` before changing one.
 - Require authored values that the game needs. Do not add a Serde default,
   optional field, alias, or legacy parser to make an incomplete refactor load.

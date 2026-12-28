@@ -34,6 +34,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 ### Modding & Mod Portal
 
 - **(breaking)** The asteroid kind `plain` and the design `base/plain` are removed. Use `rock`, `metal`, `ice` or `carbon`; a mod that names `plain` does not load.
+- **(breaking)** Mod content, bundle manifests, the installed catalog, and balance acknowledgments now use `.nova`. The Mod Editor requires `.nova` project files.
 - Scenarios can react to more of what the player does: a matched speed, a taken helm, a component lock, trade, repair, stripping, crafting, research, hiring and station ownership.
 - Scenario handlers of one event always run in the order they are written. Before, a `once` handler could run out of turn, and a step that relied on the order could be missed.
 - Message and lesson text can hold a key: `{key:free_look}` draws the icon of the live binding, and `{look}` names the mouse or the stick, whichever is in use.
@@ -295,7 +296,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - **(breaking)** `SpawnStartRole` takes no `id`: write `SpawnStartRole(())`. The start ship gets a generated id at New Game and keeps it through every Switch and Load.
 - **(breaking)** Lint and the editor's id field refuse the object ids `@player` and `@lock`: the terminal reserves them.
 - **(breaking)** A ship design drops `integrity`: a ship collapses at 10% of its built integrity, a station at 50%.
-- Mods may list `.nova` files in the manifest, beside RON. A `.nova` fault refuses only its mod and dependents. Base gameplay and scenarios are `.nova`.
+- Invalid `.nova` content prevents its mod and dependent mods from loading.
 - **(breaking)** A `.nova` `item` needs a `category` and a price: `target_price_cr` or one recipe of priced inputs. The Mod Editor writes `.nova` gameplay kinds as `<namespace>/<name>`.
 - A `.nova` `ship` or `station` blueprint is a name and its sections. Style, cargo, controller and position come from the spawn or the start role.
 - **(breaking)** `.nova` catalog handlers use `world { ... }`, only for session-seeded generated worlds. Root `on` and overlapping world and scenario engine rules are refused.

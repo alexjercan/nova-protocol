@@ -11,7 +11,7 @@ description = "Offline content authoring and validation for Nova Protocol"
 # derives): the authoring toolchain never builds an App.
 bevy = { version = "0.20.1" }
 # The builders serialize the code-built configs to RON; the walk parses bundle
-# manifests and content files back. serde carries balance_acks.ron's derive.
+# manifests and content files back. serde carries balance_acks.nova's derive.
 proc-macro2 = "1"
 ron = { version = "0.12" }
 serde = { version = "1", features = ["derive"] }

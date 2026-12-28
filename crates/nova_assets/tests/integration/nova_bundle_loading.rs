@@ -711,11 +711,11 @@ fn a_nova_mod_with_an_unpriced_item_is_refused_and_the_base_world_loads() {
     write_base_nova_bundle(tmp.path());
     write_asset(
         tmp.path(),
-        "mods/broken/broken.bundle.ron",
-        r#"(
-            content: ["broken.nova"],
-            meta: (name: "Broken Mod", version: "0.1.0"),
-        )"#,
+        "mods/broken/broken.bundle.nova",
+        r#"bundle {
+            content = ["broken.nova"],
+            meta = {name = "Broken Mod", version = "0.1.0"},
+        }"#,
     );
     write_asset(
         tmp.path(),
@@ -769,11 +769,11 @@ faction_profile broken/market {
     );
     write_asset(
         tmp.path(),
-        "mods.catalog.ron",
-        r#"(mods: [
-            (id: "base", bundle: "base/base.bundle.ron", base: true),
-            (id: "broken", bundle: "mods/broken/broken.bundle.ron"),
-        ])"#,
+        "mods.catalog.nova",
+        r#"catalog {mods = [
+            {id = "base", bundle = "base/base.bundle.nova", base = true},
+            {id = "broken", bundle = "mods/broken/broken.bundle.nova"},
+        ]}"#,
     );
 
     let app = load_catalog_and_merge(tmp.path(), &["base", "broken"]);
@@ -802,11 +802,11 @@ fn unrelated_nova_mods_that_override_one_item_are_both_refused() {
     write_base_nova_bundle(tmp.path());
     write_asset(
         tmp.path(),
-        "mods/mod_a/mod_a.bundle.ron",
-        r#"(
-            content: ["mod_a.nova"],
-            meta: (name: "Mod A", version: "0.1.0"),
-        )"#,
+        "mods/mod_a/mod_a.bundle.nova",
+        r#"bundle {
+            content = ["mod_a.nova"],
+            meta = {name = "Mod A", version = "0.1.0"},
+        }"#,
     );
     write_asset(
         tmp.path(),
@@ -825,11 +825,11 @@ item base/iron_ore {
     );
     write_asset(
         tmp.path(),
-        "mods/mod_b/mod_b.bundle.ron",
-        r#"(
-            content: ["mod_b.nova"],
-            meta: (name: "Mod B", version: "0.1.0"),
-        )"#,
+        "mods/mod_b/mod_b.bundle.nova",
+        r#"bundle {
+            content = ["mod_b.nova"],
+            meta = {name = "Mod B", version = "0.1.0"},
+        }"#,
     );
     write_asset(
         tmp.path(),
@@ -848,12 +848,12 @@ item base/iron_ore {
     );
     write_asset(
         tmp.path(),
-        "mods.catalog.ron",
-        r#"(mods: [
-            (id: "base", bundle: "base/base.bundle.ron", base: true),
-            (id: "mod_a", bundle: "mods/mod_a/mod_a.bundle.ron"),
-            (id: "mod_b", bundle: "mods/mod_b/mod_b.bundle.ron"),
-        ])"#,
+        "mods.catalog.nova",
+        r#"catalog {mods = [
+            {id = "base", bundle = "base/base.bundle.nova", base = true},
+            {id = "mod_a", bundle = "mods/mod_a/mod_a.bundle.nova"},
+            {id = "mod_b", bundle = "mods/mod_b/mod_b.bundle.nova"},
+        ]}"#,
     );
 
     let app = load_catalog_and_merge(tmp.path(), &["base", "mod_a", "mod_b"]);

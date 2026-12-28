@@ -8,7 +8,7 @@
 //! live under both. Nothing here builds an `App`.
 //!
 //! Lessons are CONTENT, not code. The types in [`catalog`] are `serde`, a
-//! lesson is one `Lesson((..))` item in an ordinary `*.content.ron` file, and
+//! lesson is one `Lesson((..))` item in an ordinary `*.content.nova` file, and
 //! the base game ships its lessons through the base bundle exactly as a mod
 //! would - so `nova_modding` carries the variant, `nova_assets` merges them by
 //! id and publishes the [`TrainingCatalog`](catalog::TrainingCatalog), and

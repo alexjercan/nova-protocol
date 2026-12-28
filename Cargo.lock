@@ -5233,7 +5233,7 @@ dependencies = [
 name = "nova_mod_format"
 version = "0.19.0"
 dependencies = [
- "ron",
+ "nova_lang",
  "serde",
  "serde_json",
 ]
@@ -5250,7 +5250,6 @@ dependencies = [
  "nova_ship",
  "nova_training",
  "nova_ui",
- "ron",
  "serde",
 ]
 

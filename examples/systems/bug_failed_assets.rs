@@ -46,7 +46,7 @@ use nova_ui::widget::TextFieldValue;
 struct Cli;
 
 /// The cataloged optional mod this range breaks: declared in the mirrored
-/// catalog, with a bundle file that is not parseable RON.
+/// catalog, with a bundle file that is invalid .nova syntax.
 #[cfg(feature = "debug")]
 const BROKEN_SHIPPED: &str = "broken-shipped";
 /// The downloaded mod this range breaks: installed into the cache the same way
@@ -140,7 +140,7 @@ impl StagedFailures {
 /// Build the broken installation this range boots on, and point the game at it.
 ///
 /// The asset root is a MIRROR: every shipped directory is symlinked into a temp
-/// tree, and only `mods.catalog.ron` is rewritten - with one more optional entry
+/// tree, and only `mods.catalog.nova` is rewritten - with one more optional entry
 /// whose bundle file is garbage. Nothing in `assets/` is touched, so the range
 /// cannot leave a broken mod behind in the repository.
 #[cfg(feature = "debug")]
@@ -161,7 +161,7 @@ fn stage_broken_mods() -> StagedFailures {
         let name = entry.file_name();
         match name.to_string_lossy().as_ref() {
             // Rewritten below, with the broken entry added.
-            "mods.catalog.ron" => {}
+            "mods.catalog.nova" => {}
             // One level deeper, so the broken mod can live beside the shipped
             // ones without a directory of its own in the repository.
             "mods" => {
@@ -179,20 +179,20 @@ fn stage_broken_mods() -> StagedFailures {
 
     let broken_dir = mirror.join("mods").join(BROKEN_SHIPPED);
     std::fs::create_dir_all(&broken_dir).expect("the broken mod's dir");
-    std::fs::write(broken_dir.join("broken.bundle.ron"), NOT_A_BUNDLE)
+    std::fs::write(broken_dir.join("broken.bundle.nova"), NOT_A_BUNDLE)
         .expect("the broken bundle manifest");
 
-    let catalog = std::fs::read_to_string(source.join("mods.catalog.ron")).expect("the catalog");
-    let close = catalog.rfind("])").expect("the catalog's mod list closes");
-    let mut patched = catalog.clone();
-    patched.insert_str(
+    let mut catalog =
+        std::fs::read_to_string(source.join("mods.catalog.nova")).expect("the catalog");
+    let close = catalog.rfind(']').expect("the catalog's mod list closes");
+    catalog.insert_str(
         close,
         &format!(
-            "    (\n        id: \"{BROKEN_SHIPPED}\",\n        \
-             bundle: \"mods/{BROKEN_SHIPPED}/broken.bundle.ron\",\n    ),\n"
+            "    {{ id = \"{BROKEN_SHIPPED}\", \
+             bundle = \"mods/{BROKEN_SHIPPED}/broken.bundle.nova\" }},\n"
         ),
     );
-    std::fs::write(mirror.join("mods.catalog.ron"), patched).expect("the mirrored catalog");
+    std::fs::write(mirror.join("mods.catalog.nova"), catalog).expect("the mirrored catalog");
     std::env::set_var("BEVY_ASSET_ROOT", &root);
 
     // The profile: this run's own cache and config, never the operator's.
@@ -204,8 +204,8 @@ fn stage_broken_mods() -> StagedFailures {
     nova_assets::mod_cache::install_local(
         BROKEN_DOWNLOAD,
         "1.0.0",
-        "broken.bundle.ron",
-        &[("broken.bundle.ron".to_string(), NOT_A_BUNDLE.to_vec())],
+        "broken.bundle.nova",
+        &[("broken.bundle.nova".to_string(), NOT_A_BUNDLE.to_vec())],
     )
     .expect("the broken download installs into the cache");
 

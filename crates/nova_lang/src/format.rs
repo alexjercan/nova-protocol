@@ -39,6 +39,14 @@ pub fn format_expr(expr: &Expr) -> String {
     out
 }
 
+/// Format a named record document such as `bundle { ... }`.
+pub fn format_record_document(keyword: &str, fields: Vec<(String, CallArgValue)>) -> String {
+    let mut out = format!("{keyword} ");
+    write_call_arg_value_block(&mut out, &CallArgValue::Record(fields), 0);
+    out.push('\n');
+    out
+}
+
 fn quote_str(s: &str) -> String {
     let mut out = String::with_capacity(s.len() + 2);
     out.push('"');

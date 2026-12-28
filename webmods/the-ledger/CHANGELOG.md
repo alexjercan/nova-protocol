@@ -1,7 +1,11 @@
 # Changelog
 
 All notable changes to The Ledger campaign mod. Versions are the `meta.version`
-in `the-ledger.bundle.ron`; the portal keeps every published version.
+in `the-ledger.bundle.nova`. The portal keeps every published version.
+
+## 2.1.1
+
+- **(breaking)** The mod manifest, campaign presentations, and balance acknowledgments use `.nova`.
 
 ## [Unreleased] - 2.1.0 preview
 

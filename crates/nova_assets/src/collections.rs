@@ -256,7 +256,7 @@ pub struct GameAssets {
         collection(mapped, typed)
     )]
     pub ui_sfx: bevy::platform::collections::HashMap<AssetFileStem, Handle<AudioSource>>,
-    /// The installed-mods catalog (`assets/mods.catalog.ron`): every installed mod
+    /// The installed-mods catalog (`assets/mods.catalog.nova`): every installed mod
     /// (base first, then mods), with a `BundleAsset` handle on the MANDATORY
     /// entries only. The `InstalledCatalog` asset visits exactly those as
     /// dependencies, so bevy_asset_loader gates the collection on the base
@@ -267,12 +267,9 @@ pub struct GameAssets {
     /// bundles actually merge (base enabled by default; the mods menu toggles the
     /// rest).
     ///
-    /// The `<name>.catalog.ron` STEM is load-bearing: bevy_asset_loader kicks off
-    /// each collection field with an UNTYPED `load_untyped`, which resolves the
-    /// loader by extension only. Bevy's full extension is everything after the FIRST
-    /// dot, so a bare `catalog.ron` resolves to `ron` (no loader) and fails;
-    /// `mods.catalog.ron` resolves to `catalog.ron` and matches `CatalogLoader`.
-    #[asset(path = "mods.catalog.ron")]
+    /// The untyped collection load selects the loader by full extension.
+    /// Use a stem before `.catalog.nova` so it selects `CatalogLoader`.
+    #[asset(path = "mods.catalog.nova")]
     pub catalog: Handle<InstalledCatalog>,
     /// The keycap and pad glyphs the HUD draws for bound sources, keyed by file
     /// stem. The explicit `paths(...)` list mirrors

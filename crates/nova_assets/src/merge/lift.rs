@@ -12,7 +12,7 @@ use nova_lang::{
     ast::{self, Decl, ItemDecl, NovaFile, SlashId},
     lexer::Span,
 };
-use nova_modding::prelude::RonAssetType;
+use nova_modding::prelude::ContentDeclarationType;
 use nova_ship::prelude::*;
 
 use crate::draft::prelude::{AssetDraft, PaletteDraft, RoleCargoPools};
@@ -574,22 +574,19 @@ pub fn lower_nova_file<'a>(
     })
 }
 
-/// The `.nova` file and the RON assets that carry `items` in one bundle: an
-/// asset kind stays RON, every other kind lowers by [`nova_decl`], and a
-/// section or ship leaves its presentation in RON. What a rig hands the merge
-/// in place of an author's two files.
+/// Split a bundle into gameplay declarations and presentation assets.
 ///
 /// # Errors
 /// An item [`nova_decl`] refuses.
 pub fn split_bundle_content(
     items: impl IntoIterator<Item = AssetDraft>,
-) -> Result<(NovaFile, Vec<RonAssetType>), String> {
+) -> Result<(NovaFile, Vec<ContentDeclarationType>), String> {
     let mut decls = Vec::new();
-    let mut ron = Vec::new();
+    let mut content = Vec::new();
     for item in items {
-        let item = match item.into_ron() {
+        let item = match item.into_content_declaration() {
             Ok(asset) => {
-                ron.push(asset);
+                content.push(asset);
                 continue;
             }
             Err(gameplay) => gameplay,
@@ -598,12 +595,16 @@ pub fn split_bundle_content(
             AssetDraft::Section(config) => {
                 let (decl, presentation) = split_section(config)?;
                 decls.push(Decl::Section(decl));
-                ron.push(RonAssetType::SectionPresentation(Box::new(presentation)));
+                content.push(ContentDeclarationType::SectionPresentation(Box::new(
+                    presentation,
+                )));
             }
             AssetDraft::Ship(ship) => {
                 let (decl, presentation) = split_hull(ship.id.as_str(), &ship.name, &ship.design)?;
                 decls.push(Decl::Ship(decl));
-                ron.push(RonAssetType::ShipPresentation(Box::new(presentation)));
+                content.push(ContentDeclarationType::ShipPresentation(Box::new(
+                    presentation,
+                )));
             }
             other => decls.push(nova_decl(other)?),
         }
@@ -613,11 +614,11 @@ pub fn split_bundle_content(
             mod_header: None,
             decls,
         },
-        ron,
+        content,
     ))
 }
 
-/// The section a `.nova` declaration and its RON presentation compose to,
+/// The section a `.nova` declaration and its presentation compose to,
 /// as the load projects it.
 ///
 /// # Errors
@@ -745,7 +746,7 @@ fn split_rig(
     })
 }
 
-/// `config` as a `.nova` section and its RON presentation: the inverse of
+/// `config` as a `.nova` section and its presentation: the inverse of
 /// [`compose_section`]. A missing collider is written as the unit cube, and
 /// a socket list other than the unit cube's six faces is numbered on parse.
 ///
@@ -1124,7 +1125,7 @@ fn whole_degrees(degrees: f32) -> f64 {
     }
 }
 
-/// A catalog hull split into its `.nova` blueprint and its RON voice, keyed
+/// A catalog hull split into its `.nova` blueprint and its voice presentation, keyed
 /// by `id`. The blueprint lowers as `ship` or `station`: the two share one
 /// form. A rotation lifts as the YXZ Euler degrees the projection reads.
 ///

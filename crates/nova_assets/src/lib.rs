@@ -3,7 +3,7 @@
 //! built-in sections and scenarios, and performs the MOD MERGE - resolving the
 //! installed-mods catalog and `EnabledMods` into the active section/scenario
 //! set. The base content it registers is GENERATED from Rust builders (edit the
-//! builder, not the committed `*.content.ron`); those builders and the
+//! builder, not the committed `*.content.nova`); those builders and the
 //! `content` CLI that writes and lints them live in `nova_authoring`, which the
 //! game never links.
 //!

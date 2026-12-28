@@ -86,7 +86,7 @@ pub struct Finding {
     pub suggestion: Option<String>,
 }
 
-/// A balance finding an author acknowledged in `balance_acks.ron` - reported as
+/// A balance finding an author acknowledged in `balance_acks.nova` - reported as
 /// context (not a problem) so a reader sees the exception and who owns it.
 #[derive(Debug, Clone)]
 pub struct AckedFinding {

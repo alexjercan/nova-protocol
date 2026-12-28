@@ -6,8 +6,8 @@ use std::path::PathBuf;
 
 use clap::{ArgAction, Args, Parser, Subcommand, ValueEnum};
 
-/// What `probe scenario` measures. Decided by SUFFIX so parsing stays pure: a
-/// positional ending in `.ron` is a file, anything else an id.
+/// What `probe scenario` measures. An argument that ends in `.nova` names a
+/// file. All other arguments name registry IDs.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum ScenarioTarget {
     /// An id resolved against the merged registry inside the game binary.
@@ -613,10 +613,8 @@ mod tests {
         assert_eq!(base.platform, Platform::Web);
     }
 
-    /// The positional is the subject, and its FORM says which kind. An id
-    /// never touches the filesystem here; a `.ron` never touches the registry.
     #[test]
-    fn a_scenario_positional_is_an_id_or_a_ron_file() {
+    fn a_scenario_positional_is_an_id_or_a_nova_file() {
         let Ok(Cmd::Scenario { base }) = parse(&s(&["scenario", "some_scenario"])) else {
             panic!("an id parses");
         };

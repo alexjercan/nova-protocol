@@ -5,7 +5,7 @@ demonstrates a little of *everything* a mod can do. Copy this whole folder to
 start your own mod.
 
 A mod is the same folder-bundle shape as the base game: a directory with a
-`*.bundle.ron` manifest listing its `*.nova` gameplay and `*.content.ron`
+`*.bundle.nova` manifest listing its `*.nova` gameplay and `*.content.nova`
 presentation files (plus, optionally, the binary assets it ships).
 
 ## What it demonstrates
@@ -74,10 +74,10 @@ presentation files (plus, optionally, the binary assets it ships).
 
 ```
 example/
-  example.bundle.ron     # manifest: content + resources + meta
+  example.bundle.nova     # manifest: content + resources + meta
   example.nova           # gameplay: sections, research, scenarios, item,
                          #   recipes, station, start role, encounter
-  example.content.ron    # presentations of its sections and station, music
+  example.content.nova    # presentations of its sections and station, music
   textures/
     nebula.png           # self:// skybox (stacked 1x6 cube faces)
     nebula.png.meta      # RowCount cube reinterpret sidecar (rides along, not listed)
@@ -88,7 +88,7 @@ The textures are PLACEHOLDERS (debug-colored).
 
 ## How to enable
 
-This mod is listed in `assets/mods.catalog.ron` (the installed-mods catalog), so
+This mod is listed in `assets/mods.catalog.nova` (the installed-mods catalog), so
 it ships **installed but disabled by default**. Enable it from the main-menu
 **Mods** section - the section palette then shows the buffed "Reinforced Hull
 Section (Example Mod)" and the "Plated Hull Section (Example Mod)", and

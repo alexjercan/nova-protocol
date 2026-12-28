@@ -125,7 +125,7 @@ pub(crate) struct ContentFile {
     /// The items, of any kind a file of this format holds.
     pub(crate) items: Vec<Arc<AssetDraft>>,
     /// The `.nova` declarations the editor does not lift, written back after
-    /// the items. Empty for a RON file.
+    /// the items. Empty for a presentation file.
     pub(crate) kept: Arc<Vec<nova_lang::ast::Decl>>,
 }
 
@@ -140,9 +140,9 @@ impl ContentFile {
     }
 }
 
-/// Whether the content file at `path` is `.nova` source rather than RON.
+/// Whether the content file at `path` is `.nova` source for gameplay declarations.
 pub(crate) fn is_nova_file(path: &str) -> bool {
-    path.ends_with(".nova")
+    nova_mod_format::is_nova_content_path(path)
 }
 
 /// Everything about a mod an undo step can change.
@@ -419,7 +419,7 @@ impl ProjectData {
     }
 
     /// Add `item` at the end of the first file of `file`'s format, or of a
-    /// new `file`. A section or ship in a `.nova` file also gets the RON file
+    /// new `file`. A section or ship in a `.nova` file also gets the presentation file
     /// its presentation is written to, when the mod holds none.
     pub(crate) fn add_item(&mut self, item: AssetDraft, file: &str) {
         let at = self.file_of_format(file);
@@ -427,7 +427,7 @@ impl ProjectData {
         self.pair_presentations(at);
     }
 
-    /// Add the RON file the presentations of file `at` are written to, when
+    /// Add the presentation file the presentations of file `at` are written to, when
     /// it is a `.nova` file holding a section or ship and the mod holds none.
     fn pair_presentations(&mut self, at: usize) {
         let file = &self.files[at];
@@ -444,7 +444,7 @@ impl ProjectData {
         }
     }
 
-    /// The `.nova` files whose section presentations the RON file at `path`
+    /// The `.nova` files whose section presentations the presentation file at `path`
     /// holds ([`store::presentation_file`]).
     pub(crate) fn nova_files_paired_with<'a>(
         &'a self,
@@ -455,7 +455,7 @@ impl ProjectData {
         })
     }
 
-    /// The first file of `file`'s format (`.nova` or RON), made at `file`
+    /// The first file of `file`'s format (`.nova` or presentation), made at `file`
     /// when the mod holds none.
     fn file_of_format(&mut self, file: &str) -> usize {
         let nova = is_nova_file(file);
@@ -826,7 +826,7 @@ impl ModProject {
         let Some(disk) = &self.on_disk else {
             return false;
         };
-        // A RON file also writes the presentations of its paired `.nova`
+        // A presentation file also writes the presentations of its paired `.nova`
         // file's sections.
         if self
             .data

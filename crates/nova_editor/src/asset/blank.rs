@@ -99,7 +99,7 @@ pub(crate) fn blank_item(kind: &str, section: Option<&str>) -> Result<AssetDraft
         nova_assets::nova_decl(&item).map(drop)
     } else {
         item.clone()
-            .into_ron()
+            .into_content_declaration()
             .map_err(|_| "it is gameplay; it belongs in a .nova file".to_string())
             .and_then(|asset| {
                 serialize_content(&[asset])

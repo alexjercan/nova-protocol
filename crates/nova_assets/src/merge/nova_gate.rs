@@ -10,7 +10,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use nova_lang::{ast::NovaFile, compile::ModPackage};
 use nova_mod_format::deps::{topological_order, transitive_deps, DepGraph};
-use nova_modding::prelude::{RonAssetType, BASE_MOD_ID};
+use nova_modding::prelude::{ContentDeclarationType, BASE_MOD_ID};
 
 use super::{
     nova::{self, GameplayAssetType},
@@ -29,8 +29,8 @@ pub(crate) struct GatePackage<'a> {
     pub nova: Vec<NovaFile>,
     /// The `.nova` files of the bundle that failed to load.
     pub missing: Vec<String>,
-    /// Its RON content.
-    pub ron: Vec<&'a RonAssetType>,
+    /// Its presentation content.
+    pub content: Vec<&'a ContentDeclarationType>,
 }
 
 /// A fault and the mods it is charged to.
@@ -76,7 +76,7 @@ fn build(packages: &[&GatePackage<'_>]) -> Result<Vec<(String, GameplayAssetType
                 dependencies,
                 files: package.nova.clone(),
                 external: package
-                    .ron
+                    .content
                     .iter()
                     .filter_map(|item| item.external_declaration())
                     .collect(),
@@ -95,7 +95,7 @@ fn build(packages: &[&GatePackage<'_>]) -> Result<Vec<(String, GameplayAssetType
             id: package.id,
             namespace: package.namespace.clone(),
             dependencies: package.dependencies,
-            ron: package.ron.clone(),
+            content: package.content.clone(),
         })
         .collect();
     let presentations =

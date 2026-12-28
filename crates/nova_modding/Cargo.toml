@@ -4,7 +4,7 @@ version = { workspace = true }
 edition = { workspace = true }
 license = { workspace = true }
 publish = false
-description = "RON scenario/mod format and asset loader for the Nova Protocol game"
+description = ".nova mod formats and asset loaders for the Nova Protocol game"
 
 [dependencies]
 bevy = { version = "0.20.1" }
@@ -13,8 +13,7 @@ bevy = { version = "0.20.1" }
 nova_mod_format = { path = "../nova_mod_format" }
 # The `.nova` modding language AST, parser, and canonical formatter.
 nova_lang = { path = "../nova_lang", features = ["serde"] }
-ron = { version = "0.12" }
-# `RonAssetType` derives Serialize/Deserialize (it wraps the asset config
+# `ContentDeclarationType` derives Serialize/Deserialize (it wraps the asset config
 # trees, whose derives come from the features enabled below).
 serde = { version = "1", features = ["derive"] }
 # Scenario presentation, campaigns and music use scenario's serde config types.
@@ -23,11 +22,11 @@ nova_scenario = { path = "../nova_scenario", features = ["serde"] }
 # types the config trees embed. SectionConfig itself lives in nova_ship.
 nova_gameplay = { path = "../nova_gameplay", features = ["serde"] }
 nova_ship = { path = "../nova_ship", features = ["serde"] }
-# `Lesson` (the `RonAssetType::Lesson` payload). The lesson format is serde
+# `Lesson` (the `ContentDeclarationType::Lesson` payload). The lesson format is serde
 # unconditionally, so no feature is needed - and nova_training depends on
 # nothing in this crate, which is what keeps the edge acyclic.
 nova_training = { path = "../nova_training" }
-# `UiThemeConfig` (the `RonAssetType::UiTheme` payload). The theme format is serde
+# `UiThemeConfig` (the `ContentDeclarationType::UiTheme` payload). The theme format is serde
 # unconditionally, and nova_ui depends on nothing here, so the edge is acyclic -
 # the same shape as nova_training above.
 nova_ui = { path = "../nova_ui" }

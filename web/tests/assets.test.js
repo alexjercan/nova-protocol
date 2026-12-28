@@ -27,7 +27,7 @@ const path = require("path");
 const SRC = path.join(__dirname, "..", "src");
 
 // A reference to a shipped still or loop. Prose naming a game asset path
-// (`assets/base/`, `assets/mods.catalog.ron`) is not a figure, so the
+// (`assets/base/`, `assets/mods.catalog.nova`) is not a figure, so the
 // extension is what selects.
 const REFERENCE = /assets\/(?:loops\/)?([A-Za-z0-9._-]+\.(?:png|webm))/g;
 

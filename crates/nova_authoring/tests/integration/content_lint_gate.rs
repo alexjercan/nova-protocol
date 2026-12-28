@@ -274,22 +274,19 @@ fn spawn_design(design: &str) -> String {
     )
 }
 
-/// A mod from before `.nova` keeps its gameplay in RON. Lint reports that file
-/// as one Error that names the kind and `content migrate`, as the load refuses
-/// it, rather than stop the walk.
 #[test]
-fn a_ron_gameplay_file_is_a_lint_error_that_names_content_migrate() {
+fn a_gameplay_declaration_in_a_presentation_file_is_a_lint_error() {
     let tmp = tempfile::tempdir().expect("tempdir");
     let dir = tmp.path().join("old-mod");
     std::fs::create_dir_all(&dir).expect("mod dir");
     std::fs::write(
-        dir.join("old-mod.bundle.ron"),
-        r#"(content: ["old.content.ron"], meta: (name: "Old Mod", version: "0.1.0"))"#,
+        dir.join("old-mod.bundle.nova"),
+        r#"bundle {content = ["old.content.nova"], meta = {name = "Old Mod", version = "0.1.0"}}"#,
     )
     .expect("bundle");
     std::fs::write(
-        dir.join("old.content.ron"),
-        r#"[Item((id: "old_mod/core", name: "Core"))]"#,
+        dir.join("old.content.nova"),
+        r#"item { id = "old_mod/core", name = "Core" }"#,
     )
     .expect("content");
 
@@ -301,10 +298,9 @@ fn a_ron_gameplay_file_is_a_lint_error_that_names_content_migrate() {
     assert_eq!(errors.len(), 1, "{issues:?}");
     let (bundle, issue) = errors[0];
     assert_eq!(bundle, "old-mod");
-    assert_eq!(issue.scenario, "old.content.ron");
+    assert_eq!(issue.scenario, "old.content.nova");
     assert!(
-        issue.message.contains("`Item` is not a RON asset kind")
-            && issue.message.contains("content migrate"),
+        issue.message.contains("ERR[content_parse]") && issue.message.contains("`item`"),
         "{}",
         issue.message
     );
@@ -321,9 +317,10 @@ fn a_ron_gameplay_file_is_a_lint_error_that_names_content_migrate() {
 /// reports as a STALE-ack Error the author must prune.
 #[test]
 fn a_mod_declares_its_own_balance_acks_and_the_linter_reads_them_there() {
+    const REASON: &str = "The encounter places this hostile at arrival.";
     let ack = |hostile: &str| {
         format!(
-            r#"[(scenario: "ack_mod/acked_scenario", hostile: "{hostile}", kind: "close-spawn", reason: "Intended: the drama entrance.", task: "20260816-122142")]"#
+            r#"balance_acks {{ entries = [{{ scenario = "ack_mod/acked_scenario", hostile = "{hostile}", kind = "close-spawn", reason = "{REASON}", task = "20260816-122142" }}] }}"#
         )
     };
 
@@ -371,7 +368,7 @@ fn a_mod_declares_its_own_balance_acks_and_the_linter_reads_them_there() {
         .expect("the finding reports as acked");
     assert_eq!(entry.bundle, "ack-mod", "attributed to the declaring mod");
     assert_eq!(entry.ack_task, "20260816-122142");
-    assert!(entry.ack_reason.contains("drama entrance"));
+    assert_eq!(entry.ack_reason, REASON);
 
     // 3. An ack naming nothing is STALE, and stale is an Error the mod's
     // author must prune - the exception list cannot rot quietly.
@@ -479,17 +476,17 @@ const ACKED_SCENARIO_NOVA: &str = r#"scenario ack_mod/acked_scenario {
 "#;
 
 /// Write a one-`.nova`-file mod at `dir` (its dir name is its id, portal-style),
-/// optionally with a declared `balance_acks.ron` beside the manifest.
+/// optionally with a declared `balance_acks.nova` beside the manifest.
 fn write_mod(dir: &std::path::Path, content: &str, acks: Option<&str>) {
     let id = dir.file_name().expect("named dir").to_string_lossy();
     std::fs::create_dir_all(dir).expect("mod dir");
     std::fs::write(
-        dir.join(format!("{id}.bundle.ron")),
-        r#"(content: ["mod.nova"], meta: (name: "Fixture Mod", version: "0.1.0"))"#,
+        dir.join(format!("{id}.bundle.nova")),
+        r#"bundle {content = ["mod.nova"], meta = {name = "Fixture Mod", version = "0.1.0"}}"#,
     )
     .expect("bundle");
     std::fs::write(dir.join("mod.nova"), content).expect("content");
     if let Some(acks) = acks {
-        std::fs::write(dir.join("balance_acks.ron"), acks).expect("acks");
+        std::fs::write(dir.join("balance_acks.nova"), acks).expect("acks");
     }
 }

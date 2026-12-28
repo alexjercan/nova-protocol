@@ -15,21 +15,21 @@ pub fn install() {
         ("editor_belt-patrol", "belt_patrol", "Belt Patrol"),
         ("editor_freight-route", "freight_route", "Freight Route"),
     ] {
-        let bundle = format!("{namespace}.bundle.ron");
+        let bundle = format!("{namespace}.bundle.nova");
         let file = format!("{namespace}.nova");
         let manifest = format!(
-            r#"(
-    content: ["{file}"],
-    meta: (
-        name: "{name}",
-        description: "A sample scenario project.",
-        author: "",
-        version: "0.1.0",
-        dependencies: [],
-        icon: None,
-        screenshots: [],
-    ),
-)"#
+            r#"bundle {{
+    content = ["{file}"],
+    meta = {{
+        name = "{name}",
+        description = "A sample scenario project.",
+        author = "",
+        version = "0.1.0",
+        dependencies = [],
+        icon = none,
+        screenshots = [],
+    }},
+}}"#
         );
         let scenario = format!(
             r#"scenario {namespace}/range {{

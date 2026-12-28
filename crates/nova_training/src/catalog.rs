@@ -2,7 +2,7 @@
 //! it draws, and the catalog that holds them in a stable order.
 //!
 //! These types are the AUTHORING surface. A lesson is mod content - one
-//! `Lesson((..))` item in an ordinary `*.content.ron` file - so everything here
+//! `Lesson((..))` item in an ordinary `*.content.nova` file - so everything here
 //! is `serde` and everything a lesson needs is an explicit field. The base game
 //! ships its lessons through the base bundle and an enabled mod adds or
 //! overlays them by id, through the same merge every other content kind uses.

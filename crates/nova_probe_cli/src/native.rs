@@ -35,7 +35,7 @@ use cli::{parse, Cmd};
 /// cargo run --features debug probe run <category>        # a category dir's examples
 /// cargo run --features debug probe run --all             # the whole catalog
 /// cargo run --features debug probe scenario <id>         # a scenario from the merged registry
-/// cargo run --features debug probe scenario <file.ron>   # a loose content file, catalog or not
+/// cargo run --features debug probe scenario <file.nova>  # a loose scenario file
 /// cargo run --features debug probe report <run-dir>      # re-render (manifest-gated)
 /// ```
 ///

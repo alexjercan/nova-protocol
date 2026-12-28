@@ -2,7 +2,7 @@
 // start your own mod: it demonstrates a little of EVERYTHING a mod can do in a
 // single, self-contained, playable package.
 //
-// A mod is the SAME folder-bundle shape as the base game: a `*.bundle.ron`
+// A mod is the SAME folder-bundle shape as the base game: a `*.bundle.nova`
 // manifest listing its content files (paths relative to THIS folder) plus a
 // `meta` self-description (name/description/author/version..., what the Mods
 // menu and details panel show), and optionally the binary assets it ships.
@@ -10,7 +10,7 @@
 // What this bundle carries:
 //   - content: `example.nova` holds the gameplay (sections, research, items,
 //     recipes, scenarios, a station, a start role and an encounter; see its
-//     header for the tour). `example.content.ron` holds the art and sound
+//     header for the tour). `example.content.nova` holds the art and sound
 //     the `.nova` sections and station need, and a music track.
 //   - resources: the binary files this mod ships itself (bundle-dir-relative,
 //     the same base as `content` and `meta.icon`). Content references them with
@@ -21,26 +21,26 @@
 //     one. The skybox's `.meta` sidecar (nebula.png.meta) rides along
 //     automatically and is NOT listed here.
 //
-// This mod is registered in `assets/mods.catalog.ron` (the installed-mods
+// This mod is registered in `assets/mods.catalog.nova` (the installed-mods
 // catalog) so it ships INSTALLED but disabled; enable it from the main-menu Mods
 // section, or add its id to `EnabledMods`. `base` is an IMPLICIT dependency and
 // is never declared.
-(
-    content: [
-        "example.content.ron",
+bundle {
+    content = [
+        "example.content.nova",
         "example.nova",
     ],
-    resources: [
+    resources = [
         "textures/nebula.png",
         "textures/rock.png",
     ],
-    meta: (
-        name: "Example Mod",
-        description: "The copy-me tutorial mod: a section overlay, a new section, a playable arena, mod-shipped art, a menu backdrop, an item, a bounded fixed-seed world, a cargo tour, a survey contact on a generated body, and a station - a little of everything.",
-        author: "Nova Protocol",
-        version: "2.0.0",
+    meta = {
+        name = "Example Mod",
+        description = "The copy-me tutorial mod: a section overlay, a new section, a playable arena, mod-shipped art, a menu backdrop, an item, a bounded fixed-seed world, a cargo tour, a survey contact on a generated body, and a station - a little of everything.",
+        author = "Nova Protocol",
+        version = "2.0.0",
         // base is an implicit dependency and is never declared (see the header
         // comment); list only OTHER mods this one depends on. This mod has none.
-        dependencies: [],
-    ),
-)
+        dependencies = [],
+    },
+}

@@ -2,7 +2,7 @@
 // SELF-DESCRIPTION (the single source of truth for name/description/author/...,
 // shown in the Mods menu); `version` stays empty for base because the GAME
 // version is authoritative here.
-(
+bundle {
     // This list is NOT a dependency order. Every file loads as a dependency of
     // this bundle and the merge only routes items into id-keyed registries;
     // nothing resolves a reference while merging, so a ship may name a section
@@ -15,11 +15,11 @@
     // id repeated inside one bundle keeps the FIRST and reports the second as a
     // conflict. So this is a reading order - the parts, then the paint, then
     // what is built out of them.
-    content: [
+    content = [
         // The looks the whole UI paints in, first: a theme is chrome rather
         // than a thing a scenario names, and the Settings picker reads this
         // order, so the shipped default has to stand first in it.
-        "ui_themes/base.content.ron",
+        "ui_themes/base.content.nova",
         "items/base.nova",
         // The global `on <Event>` rules: a destroyed ship drops its hold.
         "events/base.nova",
@@ -29,27 +29,27 @@
         "encounters/base.nova",
         // The songs the music director plays: catalog rows, read by no
         // other content.
-        "music/base.content.ron",
+        "music/base.content.nova",
         "sections/base.nova",
-        "sections/base.content.ron",
+        "sections/base.content.nova",
         // Research packs, after the items and recipes they name.
         "research/base.nova",
-        "styles/base.content.ron",
+        "styles/base.content.nova",
         // The hull colours the world generator deals to civilizations; read
         // after the styles, whose fixtures their accents name.
         "palettes/base.nova",
         // Hull blueprints; each RON file holds the voices of its `.nova` hulls.
         "ships/base.nova",
-        "ships/base.content.ron",
+        "ships/base.content.nova",
         "stations/base.nova",
-        "stations/base.content.ron",
+        "stations/base.content.nova",
         "jobs/base.nova",
         "roles/base.nova",
         "cargo/base.nova",
         // The asteroids a scenario rock names, their one-ore tables and the
         // `on OnAsteroidMined` rules that pay each cut corner from them.
         "asteroids/base.nova",
-        "asteroids/base.content.ron",
+        "asteroids/base.content.nova",
         "scenarios/menu_waystation.nova",
         "scenarios/menu_gauntlet.nova",
         "scenarios/menu_weave.nova",
@@ -126,16 +126,16 @@
         // picker renders no row.
         "scenarios/open_world.nova",
         // The training handbook itself: one item per lesson.
-        "training/base.content.ron",
+        "training/base.content.nova",
         // The campaigns, last: a campaign is a list of scenario ids, so it
         // reads after the scenarios it names.
-        "campaigns/base.content.ron",
+        "campaigns/base.content.nova",
     ],
     // The base game's own art, now shipped UNDER assets/base/ and referenced from
     // base content with `self://` (and by mods with `dep://base/<path>`). Every
     // `self://` ref in base content must name one of these (the content gate
     // enforces completeness; sidecar `.meta` files ride along and are not listed).
-    resources: [
+    resources = [
         "textures/cubemap.png",
         // The second sky. No base scenario flies under it - the campaign is one
         // hour of one day and wants one sky - but it ships as the thing a mod
@@ -459,7 +459,7 @@
         "sounds/turret_fire.wav",
         "sounds/warn_hull.wav",
         "sounds/warn_lock.wav",
-        // The songs of music/base.content.ron: OGG Vorbis, sources and
+        // The songs of music/base.content.nova: OGG Vorbis, sources and
         // licences in music/README.md.
         "music/ambient_soundtrack.ogg",
         "music/exploration_theme.ogg",
@@ -472,26 +472,26 @@
         "music/unknown.ogg",
         "music/unseen.ogg",
     ],
-    meta: (
-        name: "Base Game",
-        description: "Nova Protocol - the core sections, ships and scenarios.",
-        author: "Nova Protocol",
-    ),
+    meta = {
+        name = "Base Game",
+        description = "Nova Protocol - the core sections, ships and scenarios.",
+        author = "Nova Protocol",
+    },
     // The New Game start. Honored ONLY from the base bundle; the merge warns
     // and ignores it on any other bundle (mods cannot redirect New Game).
-    new_game_scenario: Some("base/open_world"),
+    new_game_scenario = "base/open_world",
     // The Basic Training start: the training menu entry and the first-launch
     // offer. Honored ONLY from the base bundle, like new_game_scenario.
-    training_scenario: Some("base/tutorial"),
+    training_scenario = "base/tutorial",
     // The base bundle chooses the stock editor design and the ordered natural
     // pool. Look presets do not identify entries or determine yield.
-    rock_designs: Some((
-        default: "base/rock",
-        natural: [
-            (design: "base/rock", weight: 0.3, boost: 0.4, influence: DryMaterial, belt_weight: 10),
-            (design: "base/metal", weight: 0.1, boost: 0.5, influence: DryMaterial, belt_weight: 1),
-            (design: "base/ice", weight: 0.05, boost: 0.8, influence: QuietVolatiles, belt_weight: 2),
-            (design: "base/carbon", weight: 0.1, boost: 0.6, influence: VolatileMaterial, belt_weight: 3),
+    rock_designs = {
+        default = "base/rock",
+        natural = [
+            { design = "base/rock", weight = 0.3, boost = 0.4, influence = dry_material, belt_weight = 10 },
+            { design = "base/metal", weight = 0.1, boost = 0.5, influence = dry_material, belt_weight = 1 },
+            { design = "base/ice", weight = 0.05, boost = 0.8, influence = quiet_volatiles, belt_weight = 2 },
+            { design = "base/carbon", weight = 0.1, boost = 0.6, influence = volatile_material, belt_weight = 3 },
         ],
-    )),
-)
+    },
+}

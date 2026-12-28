@@ -7,7 +7,7 @@ publish = false
 description = "Pure serde types for the Nova Protocol mod formats: bundle manifests, the installed catalog, and the mod-portal wire schema. Engine-free so the portal generator builds without bevy."
 
 [dependencies]
-ron = { version = "0.12" }
+nova_lang = { path = "../nova_lang", features = ["serde"] }
 serde = { version = "1", features = ["derive"] }
 
 [dev-dependencies]
