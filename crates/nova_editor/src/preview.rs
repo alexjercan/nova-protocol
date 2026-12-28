@@ -330,16 +330,6 @@ mod tests {
         }
     }
 
-    /// `plain` is the absence of a look, in the editor exactly as in the
-    /// shader: the texture, untouched.
-    #[test]
-    fn the_plain_kind_leaves_the_texture_alone() {
-        let plain =
-            asteroid_preview_material(&KIND_PLAIN.into(), &AssetRef::default(), Handle::default());
-
-        assert_eq!(plain.base_color, Color::WHITE);
-    }
-
     /// The lint refuses such a document and the loader refuses to render it, so
     /// a rock that reaches the stage with an unknown kind was hand-edited past
     /// both. It has to LOOK wrong.

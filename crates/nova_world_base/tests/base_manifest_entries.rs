@@ -215,7 +215,7 @@ fn a_pool_can_select_only_one_custom_design_with_a_cosmetic_preset() {
     write_mod(
         root,
         "slush",
-        "asteroid slush/glass { kind = plain }",
+        "asteroid slush/glass { kind = ice }",
         r#"AsteroidPresentation((id: "slush/glass", texture: "dep://base/textures/asteroid.png")),"#,
         "",
     );
@@ -227,12 +227,9 @@ fn a_pool_can_select_only_one_custom_design_with_a_cosmetic_preset() {
     assert!(!generated.is_empty());
     assert!(generated
         .iter()
-        .all(|(look, design)| look == "plain" && design == "slush/glass"));
+        .all(|(look, design)| look == "ice" && design == "slush/glass"));
     let stock = app.world().resource::<RockDesigns>().stock();
-    assert_eq!(
-        (stock.0.as_str(), stock.1.as_str()),
-        ("slush/glass", "plain")
-    );
+    assert_eq!((stock.0.as_str(), stock.1.as_str()), ("slush/glass", "ice"));
 }
 
 #[test]
@@ -242,7 +239,7 @@ fn a_base_manifest_naming_an_unknown_design_is_refused() {
     link_base(
         root,
         Some(base_manifest_with(
-            r#"rock_designs: Some((default: "base/nope", natural: [(design: "base/plain", weight: 1.0, boost: 0.0, influence: DryMaterial, belt_weight: 1)])),"#,
+            r#"rock_designs: Some((default: "base/nope", natural: [(design: "base/rock", weight: 1.0, boost: 0.0, influence: DryMaterial, belt_weight: 1)])),"#,
         )),
     );
     write_catalog(root, &[]);

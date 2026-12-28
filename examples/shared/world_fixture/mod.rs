@@ -74,8 +74,6 @@ pub const EXAMPLE_ACTIVE_RADIUS: i32 = 2;
 /// 210-720 m diameters. Four bodies in a 32 km cell read as scattered
 /// landmarks rather than a belt, which is what the crossing claim needs and is
 /// not a claim about how dense a real sector should be.
-/// The kinds are the four natural ones; `plain` is the texture control, not a
-/// rock a world would contain.
 ///
 /// Whoever arms this must write it ahead of `NovaWorldSystems::Cleanup`, which
 /// is nova_world's one ordering rule for a config writer. Every example here

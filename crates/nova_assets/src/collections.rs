@@ -188,7 +188,7 @@ pub struct GameAssets {
     /// The skybox cubemap texture.
     #[asset(path = "base/textures/cubemap.png")]
     pub cubemap: Handle<Image>,
-    /// The stock image sampled by `plain`. The attribute takes only a literal,
+    /// The stock asteroid image. The attribute takes only a literal,
     /// so it repeats [`nova_scenario::prelude::ASTEROID_TEXTURE_PATH`].
     #[asset(path = "base/textures/asteroid.png")]
     pub asteroid_texture: Handle<Image>,

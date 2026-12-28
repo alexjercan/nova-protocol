@@ -3,8 +3,7 @@
 //! (`AsteroidConfig` -> `asteroid_scenario_object` -> `draw_waiting_rocks`),
 //! so what the frame shows is what a scenario gets.
 //!
-//! Columns are kinds and rows are seeds. Hand play also shows a plain
-//! comparison column. Captures show Rock, Metal, Ice, and Carbon.
+//! Columns are kinds and rows are seeds.
 //!
 //! Hand-run (WASD + mouse free-fly):
 //! ```text
@@ -33,16 +32,8 @@ use nova_protocol::prelude::*;
 #[command(about = "Asteroid kinds across seeds, on the real rock mesh", long_about = None)]
 struct Cli;
 
-/// Keep the plain control for hand inspection. The web grid starts at Rock.
-const KINDS: [&str; 5] = [KIND_PLAIN, KIND_ROCK, KIND_METAL, KIND_ICE, KIND_CARBON];
-
-fn kinds() -> &'static [&'static str] {
-    if capture_run() {
-        &KINDS[1..]
-    } else {
-        &KINDS
-    }
-}
+/// The kinds, left to right.
+const KINDS: [&str; 4] = [KIND_ROCK, KIND_METAL, KIND_ICE, KIND_CARBON];
 
 /// The silhouette seeds, top to bottom. Small and hand-picked so a label is
 /// readable and a re-run is the same lineup.
@@ -109,7 +100,7 @@ fn capture_run() -> bool {
 
 /// Where the rock in this cell stands, in meters.
 fn cell_position(column: usize, row: usize) -> Meters3 {
-    let across = (column as f32 - (kinds().len() as f32 - 1.0) / 2.0) * COLUMN_SPACING;
+    let across = (column as f32 - (KINDS.len() as f32 - 1.0) / 2.0) * COLUMN_SPACING;
     let down = ((SEEDS.len() as f32 - 1.0) / 2.0 - row as f32) * ROW_SPACING;
     Meters3::new(across, down, 0.0)
 }
@@ -126,7 +117,7 @@ fn load_scene(mut commands: Commands, game_assets: Res<GameAssets>) {
     let mut stage = compare::compare_stage(&game_assets, "asteroid_kinds", "Asteroid Kinds");
     let texture: AssetRef<Image> = game_assets.asteroid_texture.clone().into();
 
-    let rocks = kinds()
+    let rocks = KINDS
         .iter()
         .enumerate()
         .flat_map(|(column, kind)| {

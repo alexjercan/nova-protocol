@@ -1520,7 +1520,10 @@ mod tests {
         );
         assert_eq!(allowance(Some(&beam(1.5)), &[]), Err("no rock is in reach"));
         assert_eq!(
-            allowance(Some(&beam(1.5)), &[&AsteroidDesignId::from("base/plain")]),
+            allowance(
+                Some(&beam(1.5)),
+                &[&AsteroidDesignId::from("base/no_reward")]
+            ),
             Err("a rock in reach has no engine handler")
         );
     }

@@ -1015,7 +1015,7 @@ fn a_world_block_accepts_only_handlers_and_root_on_is_refused() {
     let root = parse_nova("\non OnDestroyed {}\n").unwrap_err();
     assert_eq!((root.span.line, root.span.col), (2, 1));
     assert!(root.message.contains("root-level `on`"));
-    let body = parse_nova("world {\n  asteroid demo/rock { kind = plain }\n}").unwrap_err();
+    let body = parse_nova("world {\n  asteroid demo/rock { kind = rock }\n}").unwrap_err();
     assert_eq!((body.span.line, body.span.col), (2, 3));
     assert!(body.message.contains("only `on` handlers"));
 }
@@ -1025,8 +1025,8 @@ fn a_session_scenario_refuses_overlapping_world_rules_but_keeps_disjoint_rules()
     let source = r#"
 item demo/kit { name = "Kit", description = "Repair stock", category = repair, mass_g = 100, target_price_cr = 1 }
 item demo/spare { name = "Spare", description = "Repair stock", category = repair, mass_g = 100, target_price_cr = 1 }
-asteroid demo/rock { kind = plain }
-asteroid demo/other { kind = plain }
+asteroid demo/rock { kind = rock }
+asteroid demo/other { kind = rock }
 cargo demo/drop { items = [{ item = demo/kit, qty = 1 }] }
 world {
   on OnAsteroidMined {
