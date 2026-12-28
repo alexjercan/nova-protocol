@@ -246,7 +246,7 @@ const WIKI_PAGES = [
         summary:
             "Add ships to your fleet, give fleet orders, and switch to another ship.",
         related: [],
-        headings: ["Add ships", "Fleet orders", "Switch ships"],
+        headings: ["Add ships", "Fleet orders", "Switch ships", "Move credits"],
     },
     {
         slug: "how-to-play/stations",
@@ -920,6 +920,7 @@ const WIKI_PAGES = [
             "Owned and hired ships",
             "Fleet orders and station jobs",
             "Switch ships",
+            "Move credits between ships",
             "Rename a ship or station",
             "Trade targets",
             "Hire a ship",

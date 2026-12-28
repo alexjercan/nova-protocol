@@ -19,7 +19,7 @@ use super::{
     where_cell, DetailView, HeadView, JobPressType, ShipRow, ShipRowKindType, ShipsRuntime,
     CR_UNIT, HIRE_HINT, NO_ROCK, ORDER_OPTIONS, OUT_OF_SECTOR, SHIPS_DISMISS, SHIPS_HIRE,
     SHIPS_HIRE_CANCEL, SHIPS_HIRE_CONFIRM, SHIPS_INFO, SHIPS_JOB_FILTER, SHIPS_STATE_FILTER,
-    SHIPS_STATION, SHIPS_STATION_FILTER, SHIPS_SWITCH,
+    SHIPS_STATION, SHIPS_STATION_FILTER, SHIPS_SWITCH, SHIP_CREDITS,
 };
 use crate::{
     observe::{
@@ -32,7 +32,8 @@ use crate::{
 /// The Ships pane as last built; `None` until the pane built its head and
 /// table.
 pub(crate) fn observe_ships(world: &World) -> Option<ShipsPaneView> {
-    let view = &world.get_resource::<ShipsRuntime>()?.view;
+    let runtime = world.get_resource::<ShipsRuntime>()?;
+    let view = &runtime.view;
     let head = view.head.as_ref()?;
     let (rows, picked, _) = view.table.as_ref()?;
     let (station, job, state) = head_selects(head);
@@ -44,7 +45,10 @@ pub(crate) fn observe_ships(world: &World) -> Option<ShipsPaneView> {
             .iter()
             .map(|row| row_view(row, picked.as_ref() == Some(&row.key)))
             .collect(),
-        detail: view.detail.as_ref().map(detail_view),
+        detail: view
+            .detail
+            .as_ref()
+            .map(|detail| detail_view(detail, runtime.amount)),
     })
 }
 
@@ -139,8 +143,8 @@ fn choice(label: &str, button: String, selected: bool, off: bool, hint: &str) ->
     }
 }
 
-/// The detail panel as drawn.
-fn detail_view(detail: &DetailView) -> ShipDetailView {
+/// The detail panel as drawn, its Credits row at `amount`.
+fn detail_view(detail: &DetailView, amount: u32) -> ShipDetailView {
     let row = &detail.row;
     let info = match row.live_hull() {
         Some(_) => VerbView::gated(
@@ -182,6 +186,9 @@ fn detail_view(detail: &DetailView) -> ShipDetailView {
         station: None,
         order: Vec::new(),
         ores: Vec::new(),
+        credits: detail
+            .credits
+            .map(|(_, picker)| SHIP_CREDITS.view(picker, amount)),
         targets: None,
         dismiss: None,
         hire: None,

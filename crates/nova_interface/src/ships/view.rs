@@ -19,9 +19,10 @@ use nova_world_base::prelude::{
 
 use super::targets::{targets_view, TargetsView};
 use crate::{
+    credits::CreditPicker,
     deals::{
-        deal_gate, held_sides, hull_length_text, plan_worker_offer, FleetQuery, WorkerQuery,
-        ALLIES_ONLY_TAG,
+        deal_gate, held_sides, hull_length_text, plan_worker_offer, FleetQuery, ShipCreditTargets,
+        WorkerQuery, ALLIES_ONLY_TAG,
     },
     hull::{StationSite, StationSiteType},
     jobs::range_text,
@@ -623,6 +624,7 @@ pub(crate) struct ShipsReads<'w, 's> {
     station_holds: Query<'w, 's, &'static ShipInventory, With<StationMarker>>,
     offers: OfferReads<'w, 's>,
     pub(crate) switch: SwitchReads<'w, 's>,
+    credit_targets: ShipCreditTargets<'w, 's>,
     sites: StationSites<'w, 's>,
 }
 
@@ -742,6 +744,24 @@ impl ShipsReads<'_, '_> {
             .map_or(VerbGate::Hidden, |(player, _)| {
                 self.switch.hull(player, target)
             })
+    }
+
+    /// The ship of `row` and the balances its Credits block moves between,
+    /// while the player may move credits with it ([`ShipCreditTargets`]).
+    pub(crate) fn credits(&self, row: &ShipRow) -> Option<(Entity, CreditPicker)> {
+        let ship = row.live_hull()?;
+        let (player, _) = self.player.single().ok()?;
+        if !self.credit_targets.allows(player, ship) {
+            return None;
+        }
+        let balance = |hull| self.offers.q_credits.get(hull).ok().map(|held| held.0);
+        Some((
+            ship,
+            CreditPicker {
+                hull_cr: balance(ship)?,
+                player_cr: balance(player)?,
+            },
+        ))
     }
 
     /// Every row: the player's ships, then the docked station's offers.

@@ -779,6 +779,69 @@ fn the_ships_export_reads_the_drawn_rows_and_the_picked_escorts_verbs() {
     assert_no_entity(&ships, &[fixture.player, fixture.escort]);
 }
 
+/// The Credits block shows on an own ship docked to the player's, reads as
+/// drawn, keeps its amount under a rebuild, and In raises the amount; a ship
+/// flying apart has none.
+#[test]
+fn the_credits_block_shows_only_on_an_own_ship_at_hand_and_in_raises_its_amount() {
+    use bevy::{ecs::system::RunSystemOnce, ui_widgets::Activate};
+    use nova_ui::prelude::Amount;
+
+    use crate::{credits::sync_credits, deals::ShipCreditsCommand, observe::VerbStateType};
+
+    let (mut app, fixture) = fleet_app();
+    app.add_message::<ShipCreditsCommand>();
+    let FleetFixture { player, escort, .. } = fixture;
+    app.world_mut().resource_mut::<ShipsRuntime>().picked = Some(ShipKeyType::Ship(escort));
+    app.world_mut().entity_mut(escort).insert(ShipCredits(700));
+    app.update();
+    let credits = |app: &mut App| ships_export(app).detail.expect("the escort").credits;
+    assert_eq!(credits(&mut app), None, "the escort flies apart");
+    assert_eq!(drawn(&mut app, SHIPS_CREDITS_IN), None);
+
+    dock(app.world_mut(), escort, player);
+    let docked = app.world().get::<DockedShip>(escort).unwrap().clone();
+    app.world_mut().entity_mut(player).insert(docked);
+    app.world_mut().resource_mut::<ShipsRuntime>().amount = 1_000;
+    app.update();
+    app.world_mut().run_system_once(sync_credits).unwrap();
+    let block = credits(&mut app).expect("docked, the block shows");
+    assert_eq!(
+        (block.balance.as_str(), block.short, block.amount),
+        ("700 cr", true, 1_000)
+    );
+    let states: Vec<_> = block.verbs.iter().map(|verb| verb.state).collect();
+    assert_eq!(states, [VerbStateType::Ready, VerbStateType::Disabled]);
+    for (verb, name) in block
+        .verbs
+        .iter()
+        .zip([SHIPS_CREDITS_IN, SHIPS_CREDITS_OUT])
+    {
+        assert_eq!(Some(verb.clone()), drawn_verb(&mut app, verb.verb, name));
+    }
+    let mut rows = app
+        .world_mut()
+        .query_filtered::<&Amount, With<crate::credits::CreditsRow>>();
+    let row = *rows.single(app.world()).expect("one Credits row");
+    assert_eq!((row.value, row.max), (1_000, 5_000), "Max is the larger");
+
+    let inward = drawn(&mut app, SHIPS_CREDITS_IN).expect("In is drawn");
+    app.world_mut().trigger(Activate { entity: inward });
+    let sent: Vec<_> = app
+        .world()
+        .resource::<Messages<ShipCreditsCommand>>()
+        .iter_current_update_messages()
+        .cloned()
+        .collect();
+    assert_eq!(
+        sent,
+        [ShipCreditsCommand {
+            ship: escort,
+            credits_cr: 1_000
+        }]
+    );
+}
+
 /// A worker for hire is no row while the player is not docked at its
 /// station; docked there, the table lists it muted at the end, For hire
 /// joins the Job select, and its Hire reads as drawn, with no hull id.

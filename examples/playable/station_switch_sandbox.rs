@@ -23,7 +23,7 @@
 //!    come from SHOP's hold and credits; a Thruster reads NO DRIVE. The
 //!    Inventory tab's Craft list runs recipes on SHOP;
 //! 5. the Ships tab lists your tender as SHOP's worker: rename it with the
-//!    pen beside its name, and Switch on its row gives you the tender back, and
+//!    pen beside its name, move credits to it with In, and Switch on its row gives you the tender back, and
 //!    SHOP holds a fixed post where it stands. The tender's row then reads
 //!    PLAYER, still SHOP's worker.
 //!
@@ -39,7 +39,8 @@
 //! RCS and checks that it coasts once SHIFT lets go, opens the Catalogue and the Craft list, picks
 //! the tender on the Ships tab and checks that its detail names SHOP, the
 //! station it works for, renames the tender on its Ships row as it
-//! renamed SHOP, clicks Switch on the tender's Ships row and checks the
+//! renamed SHOP, moves credits from the tender and back with Max, Out and In,
+//! clicks Switch on the tender's Ships row and checks the
 //! control back on the tender and SHOP's fixed post, then checks that the
 //! tender's one Ships row reads PLAYER and SHOP has none. Raising the guns
 //! writes the component the player's key writes; the RCS push is the keys
@@ -52,7 +53,9 @@
 //! `station-switch-craft-<theme>.png`,
 //! `station-switch-rename-ship-<theme>.png`,
 //! `station-switch-ships-<theme>.png` (the table under the tender's new
-//! name), `station-switch-back-<theme>.png` and
+//! name), `station-switch-credits-out-<theme>.png` and
+//! `station-switch-credits-in-<theme>.png` (the Credits block at Max before
+//! each press), `station-switch-back-<theme>.png` and
 //! `station-switch-player-<theme>.png` (the tender's row as PLAYER).
 
 #[expect(dead_code, reason = "this example flies the tender and moors no spar")]
@@ -127,8 +130,8 @@ mod smoke {
             pane::InterfacePaneType,
             prelude::{HULL_RENAME, HULL_RENAME_FIELD},
             ships::prelude::{
-                ShipJobFilterType, ShipKeyType, ShipsRuntime, SHIPS_DETAIL, SHIPS_ROW_PREFIX,
-                SHIPS_SWITCH,
+                ShipJobFilterType, ShipKeyType, ShipsRuntime, SHIPS_CREDITS, SHIPS_CREDITS_IN,
+                SHIPS_CREDITS_OUT, SHIPS_DETAIL, SHIPS_ROW_PREFIX, SHIPS_SWITCH,
             },
             stations::prelude::{
                 StationPickType, StationsRuntime, STATIONS_ROW_PREFIX, STATIONS_SWITCH,
@@ -221,6 +224,43 @@ mod smoke {
         world
             .get::<LinearVelocity>(shop(world))
             .map_or(0.0, |velocity| velocity.0.length())
+    }
+
+    /// The balances of SHOP and the tender, credits.
+    fn balances(world: &World) -> (u32, u32) {
+        let of = |root| {
+            world
+                .get::<ShipCredits>(root)
+                .expect("a root has credits")
+                .0
+        };
+        (of(shop(world)), of(tender(world)))
+    }
+
+    /// Press Max, shoot the tender's Credits block, press `verb`, and wait
+    /// for the balances to pass `moved`.
+    fn move_credits(
+        script: AutopilotPlugin<GameStates>,
+        verb: &'static str,
+        shot: &'static str,
+        moved: fn((u32, u32)) -> bool,
+    ) -> AutopilotPlugin<GameStates> {
+        let script = script.click_named(
+            &format!("station switch sandbox: Max before {verb}"),
+            &format!("{SHIPS_CREDITS}Max"),
+            frames(SETTLE_FRAMES),
+            BEAT_SECS,
+        );
+        shoot_in_themes(script, shot)
+            .click_named(
+                &format!("station switch sandbox: press {verb}"),
+                verb,
+                when(move |world| moved(balances(world))),
+                BEAT_SECS,
+            )
+            .step(format!("station switch sandbox: settle {verb}"))
+            .until(frames(SETTLE_FRAMES))
+            .add()
     }
 
     /// Whether the chase camera anchors on `root`'s live centre of mass.
@@ -680,7 +720,28 @@ mod smoke {
             SHIP_NAME,
             SHIPS_ROW_PREFIX,
         );
-        let script = shoot_in_themes(script, "station-switch-ships").click_named(
+        // The tender holds the larger balance: Out takes all of it, then In
+        // gives SHOP's whole balance to the tender.
+        let script = shoot_in_themes(script, "station-switch-ships");
+        let script = move_credits(
+            script,
+            SHIPS_CREDITS_OUT,
+            "station-switch-credits-out",
+            |(shop, tender)| shop > 0 && tender == 0,
+        );
+        let script = move_credits(
+            script,
+            SHIPS_CREDITS_IN,
+            "station-switch-credits-in",
+            |(shop, tender)| shop == 0 && tender > 0,
+        )
+        .step("station switch sandbox: report the credits moved")
+        .on_enter(|_: &mut World| {
+            info!("station_switch_sandbox: PASS In and Out move credits with the tender");
+        })
+        .until(frames(1))
+        .add()
+        .click_named(
             "station switch sandbox: switch back to the tender",
             SHIPS_SWITCH,
             when(|world| player(world) == Some(tender(world))),
