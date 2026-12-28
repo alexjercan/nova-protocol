@@ -134,7 +134,7 @@ fn damage() -> Practice {
                 .hint(HINT_AIM)
                 .hint(HINT_RADAR)
                 .at("deep_target", "ARMORED CORE")
-                .on(EventConfig::OnDefeated, [entity("deep_target")]),
+                .remember_outcome(EventConfig::OnDefeated, "deep_target"),
         ],
         asides: vec![],
         fails: vec![],
@@ -443,7 +443,7 @@ fn torpedo(assets: &BaseContentAssets) -> Practice {
                 )
                 .hint(HINT_TORPEDO)
                 .at("condemned", "HOLLOW CROWN")
-                .on(EventConfig::OnDestroyed, [entity("condemned")]),
+                .remember_outcome(EventConfig::OnDestroyed, "condemned"),
         ],
         asides: vec![],
         fails: vec![],
@@ -501,21 +501,6 @@ fn warheads(assets: &BaseContentAssets) -> Practice {
         )
         .side(Allegiance::Enemy)
         .under_way(110.0)
-        .spawn(),
-        Block::new(
-            "defender",
-            "Stone Hand",
-            REINFORCED_HULL_SECTION_ID,
-            IVec3::new(5, 1, 5),
-            at(900.0, -200.0, -4_400.0),
-        )
-        .part("bridge", IVec3::new(2, 0, 2), BASIC_CONTROLLER_SECTION_ID)
-        .gun("gun_a", IVec3::new(2, 0, 4))
-        .side(Allegiance::Enemy)
-        .flown_by(AIControllerConfig {
-            leash: Some(Meters(200.0)),
-            ..Default::default()
-        })
         .spawn(),
         field(
             &assets.asteroid_texture,
@@ -575,6 +560,21 @@ fn warheads(assets: &BaseContentAssets) -> Practice {
                 )
                 .hint(HINT_RADAR)
                 .hint(HINT_TORPEDO)
+                .open([Block::new(
+                    "defender",
+                    "Stone Hand",
+                    REINFORCED_HULL_SECTION_ID,
+                    IVec3::new(5, 1, 5),
+                    at(900.0, -200.0, -4_400.0),
+                )
+                .part("bridge", IVec3::new(2, 0, 2), BASIC_CONTROLLER_SECTION_ID)
+                .gun("gun_a", IVec3::new(2, 0, 4))
+                .side(Allegiance::Enemy)
+                .flown_by(AIControllerConfig {
+                    leash: Some(Meters(200.0)),
+                    ..Default::default()
+                })
+                .spawn()])
                 .at("defender", "STONE HAND")
                 .on(EventConfig::OnDefeated, [entity("defender")]),
         ],
@@ -875,7 +875,7 @@ fn collapse(assets: &BaseContentAssets) -> Practice {
                 .hint(HINT_RADAR)
                 .hint(HINT_FIRE)
                 .at("old_raider", "LAST WORD")
-                .on(EventConfig::OnDestroyed, [entity("old_raider")]),
+                .remember_outcome(EventConfig::OnDestroyed, "old_raider"),
         ],
         asides: vec![],
         fails: vec![],

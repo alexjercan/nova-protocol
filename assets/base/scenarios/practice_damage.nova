@@ -459,6 +459,7 @@ scenario base/practice_damage {
       ),
     )
     variable_set(key = "step", expression = term(factor(literal(number(0)))))
+    variable_set(key = "task_2_outcome", expression = term(factor(literal(number(0)))))
     suspend_player_control(())
     set_camera_anchor(
       anchor = "deep_target",
@@ -804,14 +805,18 @@ scenario base/practice_damage {
     )
     outcome(kind = victory, message = "Kinetic and Pierce lesson complete.")
   }
-  on OnDefeated once task_2_done {
-    filter entity(id = "deep_target"),
-           expression(equal(term(factor(name("step"))), term(factor(literal(number(2))))))
+  on OnUpdate once task_2_done {
+    filter expression(equal(term(factor(name("step"))), term(factor(literal(number(2)))))),
+           expression(equal(term(factor(name("task_2_outcome"))), term(factor(literal(number(1))))))
     variable_set(key = "step", expression = term(factor(literal(number(2.5)))))
     hint_emphasis_clear(verb = "AIM")
     hint_emphasis_clear(verb = "RADAR")
     objective_marker_detach(target_id = "deep_target")
     objective_complete(id = "task_2")
+  }
+  on OnDefeated {
+    filter entity(id = "deep_target")
+    variable_set(key = "task_2_outcome", expression = term(factor(literal(number(1)))))
   }
   on OnUpdate once task_2_starts {
     filter expression(equal(term(factor(name("step"))), term(factor(literal(number(1.5)))))),

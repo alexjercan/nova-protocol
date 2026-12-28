@@ -114,6 +114,7 @@ scenario base/practice_lock {
       ),
     )
     variable_set(key = "step", expression = term(factor(literal(number(0)))))
+    variable_set(key = "task_2_outcome", expression = term(factor(literal(number(0)))))
     suspend_player_control(())
     set_camera_anchor(
       anchor = "barge",
@@ -470,14 +471,18 @@ scenario base/practice_lock {
     )
     outcome(kind = victory, message = "Lock and shoot lesson complete.")
   }
-  on OnNeutralized once task_2_done {
-    filter entity(id = "barge"),
-           expression(equal(term(factor(name("step"))), term(factor(literal(number(2))))))
+  on OnUpdate once task_2_done {
+    filter expression(equal(term(factor(name("step"))), term(factor(literal(number(2)))))),
+           expression(equal(term(factor(name("task_2_outcome"))), term(factor(literal(number(1))))))
     variable_set(key = "step", expression = term(factor(literal(number(2.5)))))
     hint_emphasis_clear(verb = "AIM")
     hint_emphasis_clear(verb = "FIRE")
     objective_marker_detach(target_id = "barge")
     objective_complete(id = "task_2")
+  }
+  on OnNeutralized {
+    filter entity(id = "barge")
+    variable_set(key = "task_2_outcome", expression = term(factor(literal(number(1)))))
   }
   on OnUpdate once task_2_starts {
     filter expression(equal(term(factor(name("step"))), term(factor(literal(number(1.5)))))),

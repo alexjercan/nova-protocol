@@ -94,183 +94,6 @@ scenario base/practice_warheads {
         credits = 0,
       ),
     )
-    spawn_scenario_object(
-      base = {
-        id = "defender",
-        name = "Stone Hand",
-        position = (900, -200, -4400),
-        rotation = (0, 0, 0, 1),
-      },
-      kind = spaceship(
-        design = inline(
-          sections = [
-            {
-              id = "cell_0_0_0",
-              position = (-2, 0, -2),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
-            },
-            {
-              id = "cell_0_0_1",
-              position = (-2, 0, -1),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
-            },
-            {
-              id = "cell_0_0_2",
-              position = (-2, 0, 0),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
-            },
-            {
-              id = "cell_0_0_3",
-              position = (-2, 0, 1),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
-            },
-            {
-              id = "cell_0_0_4",
-              position = (-2, 0, 2),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
-            },
-            {
-              id = "cell_1_0_0",
-              position = (-1, 0, -2),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
-            },
-            {
-              id = "cell_1_0_1",
-              position = (-1, 0, -1),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
-            },
-            {
-              id = "cell_1_0_2",
-              position = (-1, 0, 0),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
-            },
-            {
-              id = "cell_1_0_3",
-              position = (-1, 0, 1),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
-            },
-            {
-              id = "cell_1_0_4",
-              position = (-1, 0, 2),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
-            },
-            {
-              id = "cell_2_0_0",
-              position = (0, 0, -2),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
-            },
-            {
-              id = "cell_2_0_1",
-              position = (0, 0, -1),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
-            },
-            {
-              id = "bridge",
-              position = (0, 0, 0),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/basic_controller_section"),
-            },
-            {
-              id = "cell_2_0_3",
-              position = (0, 0, 1),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
-            },
-            {
-              id = "cell_2_0_4",
-              position = (0, 0, 2),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
-            },
-            {
-              id = "cell_3_0_0",
-              position = (1, 0, -2),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
-            },
-            {
-              id = "cell_3_0_1",
-              position = (1, 0, -1),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
-            },
-            {
-              id = "cell_3_0_2",
-              position = (1, 0, 0),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
-            },
-            {
-              id = "cell_3_0_3",
-              position = (1, 0, 1),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
-            },
-            {
-              id = "cell_3_0_4",
-              position = (1, 0, 2),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
-            },
-            {
-              id = "cell_4_0_0",
-              position = (2, 0, -2),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
-            },
-            {
-              id = "cell_4_0_1",
-              position = (2, 0, -1),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
-            },
-            {
-              id = "cell_4_0_2",
-              position = (2, 0, 0),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
-            },
-            {
-              id = "cell_4_0_3",
-              position = (2, 0, 1),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
-            },
-            {
-              id = "cell_4_0_4",
-              position = (2, 0, 2),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
-            },
-            {
-              id = "gun_a",
-              position = (0, 0.75, 2),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/pdc_kinetic_turret_section"),
-            },
-          ],
-          voice = { warn_hull_fraction = 0.3 },
-        ),
-        controller = ai(leash = 200),
-        initial_velocity = (0, 0, 0),
-        allegiance = enemy,
-        inventory = {},
-        lootable = false,
-        credits = 0,
-      ),
-    )
     scatter_objects(
       id_prefix = "types_rock_",
       count = 26,
@@ -723,6 +546,183 @@ scenario base/practice_warheads {
       ),
     )
     variable_set(key = "step", expression = term(factor(literal(number(2)))))
+    spawn_scenario_object(
+      base = {
+        id = "defender",
+        name = "Stone Hand",
+        position = (900, -200, -4400),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = spaceship(
+        design = inline(
+          sections = [
+            {
+              id = "cell_0_0_0",
+              position = (-2, 0, -2),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_0_1",
+              position = (-2, 0, -1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_0_2",
+              position = (-2, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_0_3",
+              position = (-2, 0, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_0_4",
+              position = (-2, 0, 2),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_0_0",
+              position = (-1, 0, -2),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_0_1",
+              position = (-1, 0, -1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_0_2",
+              position = (-1, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_0_3",
+              position = (-1, 0, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_0_4",
+              position = (-1, 0, 2),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_0_0",
+              position = (0, 0, -2),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_0_1",
+              position = (0, 0, -1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "bridge",
+              position = (0, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/basic_controller_section"),
+            },
+            {
+              id = "cell_2_0_3",
+              position = (0, 0, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_0_4",
+              position = (0, 0, 2),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_3_0_0",
+              position = (1, 0, -2),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_3_0_1",
+              position = (1, 0, -1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_3_0_2",
+              position = (1, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_3_0_3",
+              position = (1, 0, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_3_0_4",
+              position = (1, 0, 2),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_4_0_0",
+              position = (2, 0, -2),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_4_0_1",
+              position = (2, 0, -1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_4_0_2",
+              position = (2, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_4_0_3",
+              position = (2, 0, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_4_0_4",
+              position = (2, 0, 2),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "gun_a",
+              position = (0, 0.75, 2),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/pdc_kinetic_turret_section"),
+            },
+          ],
+          voice = { warn_hull_fraction = 0.3 },
+        ),
+        controller = ai(leash = 200),
+        initial_velocity = (0, 0, 0),
+        allegiance = enemy,
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
     objective_marker_attach(target_id = "defender", label = "STONE HAND")
     objective(id = "task_2", text = "Break the platform with Serpents.")
     hint_emphasis_set(verb = "RADAR")

@@ -108,86 +108,6 @@ scenario base/practice_reload {
         credits = 0,
       ),
     )
-    spawn_scenario_object(
-      base = {
-        id = "second_plate",
-        name = "Practice Plate",
-        position = (150, 40, -560),
-        rotation = (0, 0, 0, 1),
-      },
-      kind = spaceship(
-        design = inline(
-          sections = [
-            {
-              id = "cell_0_0_0",
-              position = (-1, -1, 0),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/light_hull_section"),
-            },
-            {
-              id = "cell_0_1_0",
-              position = (-1, 0, 0),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/light_hull_section"),
-            },
-            {
-              id = "cell_0_2_0",
-              position = (-1, 1, 0),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/light_hull_section"),
-            },
-            {
-              id = "cell_1_0_0",
-              position = (0, -1, 0),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/light_hull_section"),
-            },
-            {
-              id = "cell_1_1_0",
-              position = (0, 0, 0),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/light_hull_section"),
-            },
-            {
-              id = "cell_1_2_0",
-              position = (0, 1, 0),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/light_hull_section"),
-            },
-            {
-              id = "cell_2_0_0",
-              position = (1, -1, 0),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/light_hull_section"),
-            },
-            {
-              id = "cell_2_1_0",
-              position = (1, 0, 0),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/light_hull_section"),
-            },
-            {
-              id = "cell_2_2_0",
-              position = (1, 1, 0),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/light_hull_section"),
-            },
-            {
-              id = "engine",
-              position = (0, 0, 1),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/basic_thruster_section"),
-            },
-          ],
-          voice = { warn_hull_fraction = 0.3 },
-        ),
-        controller = none,
-        initial_velocity = (0, 0, 0),
-        inventory = {},
-        lootable = false,
-        credits = 0,
-      ),
-    )
     scatter_objects(
       id_prefix = "magazine_rock_",
       count = 30,
@@ -550,6 +470,86 @@ scenario base/practice_reload {
       ),
     )
     variable_set(key = "step", expression = term(factor(literal(number(3)))))
+    spawn_scenario_object(
+      base = {
+        id = "second_plate",
+        name = "Practice Plate",
+        position = (150, 40, -560),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = spaceship(
+        design = inline(
+          sections = [
+            {
+              id = "cell_0_0_0",
+              position = (-1, -1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_0_1_0",
+              position = (-1, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_0_2_0",
+              position = (-1, 1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_1_0_0",
+              position = (0, -1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_1_1_0",
+              position = (0, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_1_2_0",
+              position = (0, 1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_2_0_0",
+              position = (1, -1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_2_1_0",
+              position = (1, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_2_2_0",
+              position = (1, 1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "engine",
+              position = (0, 0, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/basic_thruster_section"),
+            },
+          ],
+          voice = { warn_hull_fraction = 0.3 },
+        ),
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
     objective_marker_attach(target_id = "second_plate", label = "PLATE 2")
     objective(id = "task_3", text = "Destroy the second plate.")
     hint_emphasis_set(verb = "AIM")

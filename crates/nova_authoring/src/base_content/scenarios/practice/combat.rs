@@ -55,12 +55,6 @@ fn fire(assets: &BaseContentAssets) -> Practice {
         .carry(items::PDC_ROUND, 6_000)
         .spawn(),
         target("plate_ahead", "Old Door", at(30.0, 20.0, -480.0)).spawn(),
-        target("plate_left", "Old Door", at(-430.0, 90.0, -420.0))
-            .turned(Quat::from_rotation_y(0.8))
-            .spawn(),
-        target("plate_right", "Old Door", at(460.0, -60.0, -380.0))
-            .turned(Quat::from_rotation_y(-0.9))
-            .spawn(),
         rock(
             &assets.asteroid_texture,
             "backstop",
@@ -118,18 +112,24 @@ fn fire(assets: &BaseContentAssets) -> Practice {
                 .hint(HINT_AIM)
                 .hint(HINT_FIRE)
                 .at("plate_ahead", "DOOR 1")
-                .on(EventConfig::OnDefeated, [entity("plate_ahead")])
+                .remember_outcome(EventConfig::OnDefeated, "plate_ahead")
                 .then("Knock knock! Two more, one on each side."),
             Step::new("Destroy the door on the left.")
                 .say("The left one. You don't have to turn the ship, the guns turn for you.")
                 .hint(HINT_AIM)
                 .hint(HINT_FIRE)
+                .open([target("plate_left", "Old Door", at(-430.0, 90.0, -420.0))
+                    .turned(Quat::from_rotation_y(0.8))
+                    .spawn()])
                 .at("plate_left", "DOOR 2")
                 .on(EventConfig::OnDefeated, [entity("plate_left")]),
             Step::new("Destroy the door on the right.")
                 .say("And the right one.")
                 .hint(HINT_AIM)
                 .hint(HINT_FIRE)
+                .open([target("plate_right", "Old Door", at(460.0, -60.0, -380.0))
+                    .turned(Quat::from_rotation_y(-0.9))
+                    .spawn()])
                 .at("plate_right", "DOOR 3")
                 .on(EventConfig::OnDefeated, [entity("plate_right")]),
         ],
@@ -212,7 +212,7 @@ fn lock(assets: &BaseContentAssets) -> Practice {
                 .hint(HINT_AIM)
                 .hint(HINT_FIRE)
                 .at("barge", "RUSTY DUCK")
-                .on(EventConfig::OnNeutralized, [entity("barge")]),
+                .remember_outcome(EventConfig::OnNeutralized, "barge"),
         ],
         asides: vec![],
         fails: vec![],
@@ -498,7 +498,6 @@ fn reload(assets: &BaseContentAssets) -> Practice {
             .carry(items::PDC_ROUND, 1_200)
             .spawn(),
         target("first_plate", "Practice Plate", at(-90.0, 20.0, -520.0)).spawn(),
-        target("second_plate", "Practice Plate", at(150.0, 40.0, -560.0)).spawn(),
         field(
             &assets.asteroid_texture,
             "magazine_rock_",
@@ -561,6 +560,7 @@ fn reload(assets: &BaseContentAssets) -> Practice {
                 .say("Now the second plate. Short bursts!")
                 .hint(HINT_AIM)
                 .hint(HINT_FIRE)
+                .open([target("second_plate", "Practice Plate", at(150.0, 40.0, -560.0)).spawn()])
                 .at("second_plate", "PLATE 2")
                 .on(EventConfig::OnDefeated, [entity("second_plate")]),
         ],
@@ -653,7 +653,7 @@ fn duel(assets: &BaseContentAssets) -> Practice {
                 .hint(HINT_AIM)
                 .hint(HINT_FIRE)
                 .open([wake_drone(RIVAL)])
-                .on(EventConfig::OnDefeated, [entity(RIVAL)]),
+                .remember_outcome(EventConfig::OnDefeated, RIVAL),
         ],
         asides: vec![],
         fails: vec![],

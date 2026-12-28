@@ -1046,7 +1046,7 @@ fn fly(world: &mut World, moves: &[Move]) {
         return;
     };
     // The board names its tasks `task_1`, `task_2`: the last one is live.
-    let Some(task) = world
+    let task = world
         .resource::<GameObjectives>()
         .objectives
         .last()
@@ -1056,8 +1056,15 @@ fn fly(world: &mut World, moves: &[Move]) {
             "orbit" => Some(2),
             "home" => Some(3),
             id => id.strip_prefix("task_")?.parse::<usize>().ok(),
-        })
-    else {
+        });
+    let flight = world.resource::<Flight>();
+    if flight.level == "base/practice_reload" && flight.task < 3 && task != Some(3) {
+        assert!(
+            kit::body_wearing_id(world, "second_plate").is_none(),
+            "Reloading: the second plate must stay out of reach until task 3"
+        );
+    }
+    let Some(task) = task else {
         // No task is up: the opening scene, or the words after a task.
         let_go(world, false);
         let mut flight = world.resource_mut::<Flight>();

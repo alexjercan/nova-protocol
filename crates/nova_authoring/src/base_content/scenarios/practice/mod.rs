@@ -313,6 +313,7 @@ pub(crate) struct Step {
     /// Every way to do the task. With several, each one counts towards
     /// [`Step::times`].
     done: Vec<Way>,
+    early_outcome: Option<Way>,
     /// The condition that must hold without a break until the step is done.
     hold: Option<EventFilterConfig>,
     times: u32,
@@ -328,6 +329,7 @@ impl Step {
             opens: Vec::new(),
             closes: Vec::new(),
             done: Vec::new(),
+            early_outcome: None,
             hold: None,
             times: 1,
         }
@@ -417,6 +419,12 @@ impl Step {
         filters: impl IntoIterator<Item = EventFilterConfig>,
     ) -> Self {
         self.done.push((event, filters.into_iter().collect()));
+        self
+    }
+
+    /// Remember a terminal event for a target that must exist before this task.
+    pub(crate) fn remember_outcome(mut self, event: EventConfig, target: &str) -> Self {
+        self.early_outcome = Some((event, vec![entity(target)]));
         self
     }
 
@@ -593,6 +601,11 @@ impl Practice {
         } = self;
         // No step is live in the scene, and a lost ship must still count.
         stage.push(advance(0.0));
+        for (index, step) in steps.iter().enumerate() {
+            if step.early_outcome.is_some() {
+                stage.push(set_number(format!("task_{}_outcome", index + 1), 0.0));
+            }
+        }
         stage.extend(opening.scene());
         let mut events = vec![
             always(EventConfig::OnStart, vec![], stage),
@@ -641,12 +654,33 @@ impl Practice {
             done.push(complete_objective(objective(index)));
             done.extend(step.then.iter().map(|line| comms(CHIEF_ADLER, *line)));
 
+            let handler = format!("task_{}_done", index + 1);
+            if let Some((event, filters)) = &step.early_outcome {
+                assert!(
+                    step.done.is_empty() && !step.counts(),
+                    "'{id}' task '{}' must have exactly one proof to remember it early",
+                    step.task,
+                );
+                let outcome = format!("task_{}_outcome", index + 1);
+                events.push(once(
+                    handler,
+                    EventConfig::OnUpdate,
+                    vec![in_step(live), number_equals(outcome.clone(), 1.0)],
+                    done,
+                ));
+                events.push(always(
+                    event.clone(),
+                    filters.clone(),
+                    vec![set_number(outcome, 1.0)],
+                ));
+                continue;
+            }
+
             assert!(
                 !step.done.is_empty(),
                 "'{id}' asks '{}' and nothing proves it",
                 step.task
             );
-            let handler = format!("task_{}_done", index + 1);
             let proofs = step.done.iter().cloned().map(|(event, mut filters)| {
                 filters.push(in_step(live));
                 (event, filters)

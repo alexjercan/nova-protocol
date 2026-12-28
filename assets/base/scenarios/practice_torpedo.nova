@@ -123,6 +123,7 @@ scenario base/practice_torpedo {
       ),
     )
     variable_set(key = "step", expression = term(factor(literal(number(0)))))
+    variable_set(key = "task_3_outcome", expression = term(factor(literal(number(0)))))
     suspend_player_control(())
     set_camera_anchor(
       anchor = "condemned",
@@ -482,13 +483,17 @@ scenario base/practice_torpedo {
     )
     outcome(kind = victory, message = "Torpedoes lesson complete.")
   }
-  on OnDestroyed once task_3_done {
-    filter entity(id = "condemned"),
-           expression(equal(term(factor(name("step"))), term(factor(literal(number(3))))))
+  on OnUpdate once task_3_done {
+    filter expression(equal(term(factor(name("step"))), term(factor(literal(number(3)))))),
+           expression(equal(term(factor(name("task_3_outcome"))), term(factor(literal(number(1))))))
     variable_set(key = "step", expression = term(factor(literal(number(3.5)))))
     hint_emphasis_clear(verb = "TORPEDO")
     objective_marker_detach(target_id = "condemned")
     objective_complete(id = "task_3")
+  }
+  on OnDestroyed {
+    filter entity(id = "condemned")
+    variable_set(key = "task_3_outcome", expression = term(factor(literal(number(1)))))
   }
   on OnUpdate once task_3_starts {
     filter expression(equal(term(factor(name("step"))), term(factor(literal(number(2.5)))))),
