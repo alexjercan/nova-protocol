@@ -277,8 +277,8 @@ scenario bench/hunt {
     filter entity(id = "player")
     outcome(kind = defeat, message = "The warship broke up.")
   }
-  on OnNeutralized once player_disarmed {
+  on OnNeutralized once player_neutralized {
     filter entity(id = "player")
-    outcome(kind = defeat, message = "The warship is disarmed.")
+    outcome(kind = defeat, message = "The warship is neutralized.")
   }
 }

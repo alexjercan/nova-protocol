@@ -271,8 +271,9 @@ const RIVAL_COLLAPSE_THRESHOLD: f32 = 0.8;
 const VICTOR_PDC_DAMAGE: f32 = 2.0;
 /// Low enough that the rounds the rival lands before its own hull masks its
 /// guns cannot break a 60-health plate. Both of the victor's mounts stand on
-/// one outboard plate each, and a victor with no gun flees: the
-/// finisher needs a whole, armed ship to kill.
+/// one outboard plate each. A victor with no gun cannot bring the rival down:
+/// it stays on its ordered loop until it is destroyed, it leaves the arena or
+/// the watchdog ends the act.
 const RIVAL_PDC_DAMAGE: f32 = 0.25;
 /// The victor's magazine per mount. The catalog 500 holds 100 back for point
 /// defense, so a mount fires 4 s at a ship and then reloads for 3 s: the
@@ -350,9 +351,10 @@ fn duelist(
             // merge a nose-to-nose joust, and a stock controller dies to the
             // opening burst, and a ship without one cannot steer. The 500 keeps
             // the DOGFIGHT on screen; when the loser is neutralized or
-            // destroyed, the defeat chain fires and the finale plays. No plate stands in for the 500: the interceptor bridge
-            // is open on four faces (top, bow, both sides) and the raider
-            // bridge on its keel face.
+            // destroyed, the defeat chain fires and the finale plays. No plate
+            // stands in for the 500: the interceptor bridge is open on four
+            // faces (top, bow, both sides) and the raider bridge on its keel
+            // face.
             design: ships::patched_section(
                 design,
                 ships::BLOCK_BRIDGE_SECTION_ID,
@@ -770,8 +772,8 @@ pub(crate) fn menu_duel(assets: &BaseContentAssets) -> ScenarioConfig {
         },
         // The victor loses the duel itself: there is no winner for the siege
         // torpedo to erase, so act two is skipped as in the forfeit above.
-        // Without the latch this handler also runs when the victor loses its
-        // last gun AFTER the rival fell, and the act ends with no torpedo.
+        // Without the latch this handler also runs when the victor is
+        // neutralized AFTER the rival fell, and the act ends with no torpedo.
         ScenarioEventConfig {
             label: None,
             position: None,

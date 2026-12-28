@@ -483,9 +483,9 @@ design inline without the section and drops its `input_mapping` entry
 longer holds), then triggers `SectionStripRequest` with cause `Refit`.
 The strip prunes the section's mates, lowers the root's pinned health by its
 pool and despawns it. At despawn `rebase_defeat_for_refit` clears the combat
-history stamp for each last working capability voluntarily removed. If
-disarming switches to the unarmed rule, previously lost thrust does not become
-a new defeat. Inactive spares do not restore these stamps; working
+history stamp for each last working capability voluntarily removed. If the
+removal leaves no working weapon and no working thruster, both stamps go, so
+the kind that combat damage took earlier does not cause a defeat. Inactive spares do not restore these stamps; working
 replacements do. Combat damage, existing defeat, and salvage do not rebase
 this history. Freeze and thaw keep the same combat history fields.
 `reclad_round_removal` (`shell_skin.rs`) observes the same request and
