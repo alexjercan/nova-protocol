@@ -280,4 +280,4 @@ The Rust builders for base content live under `crates/nova_authoring/src/base_co
 - Recipes, research tree, Hull pane repair, and repair kit generate into `assets/base/{recipes,research,repairs}/base.nova`.
 - The two base UI themes are defined in `crates/nova_ui/src/theme/base.rs`.
 
-If this page and the generated files disagree, the generated files are authoritative (`content_ron_parity` checks them against the builders).
+If this page and the generated files disagree, the generated files are authoritative (`content_parity` checks them against the builders).
