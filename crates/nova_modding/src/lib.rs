@@ -1,15 +1,10 @@
 //! The installed mod file formats of Nova Protocol and their loaders.
 //!
 //! - `*.nova` -> [`NovaFileAsset`]: a mod's gameplay, parsed by `nova_lang`.
-//! - `*.content.ron` -> [`ContentAsset`]: a RON `Vec<`[`RonAssetType`]`>`, the
-//!   assets a mod authors beside its gameplay. Each item carries its kind as
-//!   a data flag (`SectionPresentation((..))` / `Campaign((..))`).
-//! - `*.bundle.ron` -> [`BundleAsset`]: a manifest and the handles of the
-//!   content files it lists.
-//!
-//! A RON file holds no gameplay. An item kind that is not a [`RonAssetType`]
-//! variant fails the load with [`ModdingLoaderError::NotRonAsset`]; a mod
-//! from before `.nova` runs the offline `content migrate` once.
+//! - `*.content.nova` -> [`ContentAsset`]: presentation, styles, campaigns,
+//!   lessons, UI themes, and music declarations.
+//! - `*.bundle.nova` -> [`BundleAsset`]: a manifest and the loaded content it lists.
+//! - `*.catalog.nova` -> [`InstalledCatalog`]: the game's installed mod list.
 //!
 //! Asset references inside the configs (section render meshes, particle effects,
 //! the skybox cubemap, asteroid textures) are authored as paths and stay as paths
@@ -31,8 +26,8 @@ use bevy::{
 // crate so the portal generator builds without bevy; re-exported here so game
 // code keeps importing them from nova_modding.
 pub use nova_mod_format::{
-    is_nova_content_path, BundleManifest, CatalogManifest, ModEntry, ModMeta, RockDesignIds,
-    BASE_MOD_ID,
+    is_nova_content_path, is_presentation_path, BundleManifest, CatalogManifest, ManifestError,
+    ModEntry, ModMeta, RockDesignIds, BASE_MOD_ID,
 };
 use nova_scenario::prelude::{
     AsteroidPresentation, CampaignConfig, MusicTrackDesign, ShipPresentation,
@@ -46,30 +41,25 @@ use serde::{Deserialize, Serialize};
 /// asset types, their loaders, and [`NovaModdingPlugin`] into scope.
 pub mod prelude {
     pub use super::{
-        is_nova_content_path, parse_content, parse_manifest, parse_nova_bytes, pretty_config,
-        serialize_content, serialize_manifest, serialize_nova_file, BundleAsset, BundleAssetLoader,
-        BundleManifest, CatalogEntry, CatalogLoader, CatalogManifest, ContentAsset,
-        ContentAssetLoader, InstalledCatalog, ModEntry, ModMeta, ModdingLoaderError,
-        NovaAssetLoader, NovaFileAsset, NovaModdingPlugin, RockDesignIds, RonAssetType,
-        BASE_MOD_ID,
+        is_nova_content_path, parse_content, parse_manifest, parse_nova_bytes, serialize_content,
+        serialize_manifest, serialize_nova_file, BundleAsset, BundleAssetLoader, BundleManifest,
+        CatalogEntry, CatalogLoader, CatalogManifest, ContentAsset, ContentAssetLoader,
+        ContentDeclarationType, InstalledCatalog, ModEntry, ModMeta, ModdingLoaderError,
+        NovaAssetLoader, NovaFileAsset, NovaModdingPlugin, RockDesignIds, BASE_MOD_ID,
     };
 }
 
-/// One item of a `*.content.ron` file: an asset a mod authors beside its
-/// `.nova` gameplay.
-///
-/// An externally tagged enum, so the kind is in the data
-/// (`SectionPresentation((..))`). The only serde form of mod content: a kind
-/// not listed here, such as a pre-`.nova` `Scenario((..))`, fails the decode
-/// ([`ModdingLoaderError::NotRonAsset`]).
+/// One presentation or catalog declaration in a `*.content.nova` file.
 #[derive(Clone, Debug, Serialize, Deserialize)]
-pub enum RonAssetType {
+pub enum ContentDeclarationType {
     /// Art, sounds, effects and turret rig for a `.nova` section.
     SectionPresentation(Box<SectionPresentation>),
     /// Texture and destruction sound for a `.nova` asteroid.
     AsteroidPresentation(AsteroidPresentation),
-    /// Voice and hull alarm for a `.nova` ship or station.
+    /// Voice and hull alarm for a `.nova` ship.
     ShipPresentation(Box<ShipPresentation>),
+    /// Voice and hull alarm for a `.nova` station.
+    StationPresentation(Box<ShipPresentation>),
     /// A named, ordered group of playable scenarios.
     Campaign(CampaignConfig),
     /// Hull cladding style and WFC rules.
@@ -82,13 +72,14 @@ pub enum RonAssetType {
     MusicTrack(MusicTrackDesign),
 }
 
-impl RonAssetType {
+impl ContentDeclarationType {
     /// The kind label used in authoring diagnostics and catalog keys.
     pub fn kind(&self) -> &'static str {
         match self {
             Self::SectionPresentation(_) => "section presentation",
             Self::AsteroidPresentation(_) => "asteroid presentation",
             Self::ShipPresentation(_) => "ship presentation",
+            Self::StationPresentation(_) => "station presentation",
             Self::Campaign(_) => "campaign",
             Self::Style(_) => "style",
             Self::Lesson(_) => "lesson",
@@ -102,7 +93,7 @@ impl RonAssetType {
         match self {
             Self::SectionPresentation(asset) => &asset.id,
             Self::AsteroidPresentation(asset) => &asset.id,
-            Self::ShipPresentation(asset) => &asset.id,
+            Self::ShipPresentation(asset) | Self::StationPresentation(asset) => &asset.id,
             Self::Campaign(asset) => &asset.id,
             Self::Style(asset) => &asset.id,
             Self::Lesson(asset) => &asset.id,
@@ -111,7 +102,7 @@ impl RonAssetType {
         }
     }
 
-    /// A style declaration the `.nova` compiler can resolve from RON.
+    /// A style declaration the `.nova` compiler can resolve from a presentation file.
     pub fn external_declaration(&self) -> Option<nova_lang::compile::ExternalDeclaration> {
         match self {
             Self::Style(style) => Some(nova_lang::compile::ExternalDeclaration {
@@ -123,15 +114,15 @@ impl RonAssetType {
     }
 }
 
-/// The content of one `*.content.ron` file: a thin [`Asset`] wrapper around a
-/// `Vec` of [`RonAssetType`] items.
+/// The content of one `*.content.nova` file: a thin [`Asset`] wrapper around a
+/// `Vec` of [`ContentDeclarationType`] items.
 ///
 /// [`Asset`] is implemented by hand rather than derived: the derive would try to
 /// walk the wrapped configs for `Handle` dependencies, but asset references are
 /// [`AssetRef`](nova_gameplay::prelude::AssetRef) paths that resolve lazily at
 /// spawn, so this asset declares no dependencies of its own.
 #[derive(TypePath, Clone, Debug)]
-pub struct ContentAsset(pub Vec<RonAssetType>);
+pub struct ContentAsset(pub Vec<ContentDeclarationType>);
 
 impl VisitAssetDependencies for ContentAsset {
     fn visit_dependencies(&self, _visit: &mut impl FnMut(UntypedAssetId)) {}
@@ -165,7 +156,7 @@ impl Asset for NovaFileAsset {}
 /// RECURSIVE load state as `Loaded` once all its content has loaded.
 #[derive(TypePath, Clone, Debug)]
 pub struct BundleAsset {
-    /// One handle per legacy `*.content.ron` file the manifest listed, in manifest order.
+    /// One handle per `*.content.nova` file the manifest listed, in manifest order.
     pub content: Vec<Handle<ContentAsset>>,
     /// One handle per `*.nova` file the manifest listed, in manifest order.
     pub nova_files: Vec<Handle<NovaFileAsset>>,
@@ -205,52 +196,43 @@ impl VisitAssetDependencies for BundleAsset {
 
 impl Asset for BundleAsset {}
 
-/// Errors produced while loading a modding asset (`*.content.ron`,
-/// `*.bundle.ron`, `*.catalog.ron`, `*.nova`).
+/// Errors produced while loading a modding asset (`*.content.nova`,
+/// `*.bundle.nova`, `*.catalog.nova`, `*.nova`).
 #[derive(Debug)]
 pub enum ModdingLoaderError {
     /// The file could not be read.
     Io(std::io::Error),
-    /// The bytes were not valid RON for the expected type.
-    Ron(ron::error::SpannedError),
     /// A `.nova` file was not valid UTF-8.
     Utf8(std::string::FromUtf8Error),
     /// A `.nova` file failed to lex or parse.
     Nova(nova_lang::parser::ParseError),
+    /// A bundle or catalog failed its .nova grammar or schema.
+    Manifest(ManifestError),
     /// A bundle manifest lists a content path that resolves outside the
-    /// bundle's asset source, such as `../../x.content.ron` in a mod.
+    /// bundle's asset source, such as `../../x.content.nova` in a mod.
     EscapingContentPath(String),
-    /// A RON content file holds an item kind that is not a [`RonAssetType`]:
-    /// pre-`.nova` gameplay, or a typo.
-    NotRonAsset {
-        /// The kind as written.
-        found: String,
-        /// Where it stands in the file, as `line:column`.
-        at: String,
-    },
+    /// A bundle lists a path that does not name a .nova content file.
+    InvalidContentPath(String),
 }
 
 impl std::fmt::Display for ModdingLoaderError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             ModdingLoaderError::Io(err) => write!(f, "failed to read modding file: {err}"),
-            ModdingLoaderError::Ron(err) => write!(f, "failed to parse modding RON: {err}"),
             ModdingLoaderError::Utf8(err) => {
                 write!(f, "failed to decode .nova file as UTF-8: {err}")
             }
             ModdingLoaderError::Nova(err) => write!(f, "failed to parse .nova file: {err}"),
+            ModdingLoaderError::Manifest(err) => write!(f, "failed to parse .nova manifest: {err}"),
             ModdingLoaderError::EscapingContentPath(path) => {
                 write!(f, "bundle content path '{path}' leaves its asset source")
             }
-            ModdingLoaderError::NotRonAsset { found, at } if found == "Consumable" => write!(
-                f,
-                "{at}: legacy RON `Consumable` is not supported or migrated; author a .nova `OnItemUsed` rule"
-            ),
-            ModdingLoaderError::NotRonAsset { found, at } => write!(
-                f,
-                "{at}: `{found}` is not a RON asset kind; gameplay is declared in .nova, \
-                 and a mod from before .nova runs `content migrate --target <mod>` once"
-            ),
+            ModdingLoaderError::InvalidContentPath(path) => {
+                write!(
+                    f,
+                    "bundle content path '{path}' must name a .nova content file"
+                )
+            }
         }
     }
 }
@@ -259,12 +241,11 @@ impl std::error::Error for ModdingLoaderError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             ModdingLoaderError::Io(err) => Some(err),
-            ModdingLoaderError::Ron(err) => Some(err),
             ModdingLoaderError::Utf8(err) => Some(err),
             ModdingLoaderError::Nova(err) => Some(err),
-            ModdingLoaderError::EscapingContentPath(_) | ModdingLoaderError::NotRonAsset { .. } => {
-                None
-            }
+            ModdingLoaderError::Manifest(err) => Some(err),
+            ModdingLoaderError::EscapingContentPath(_)
+            | ModdingLoaderError::InvalidContentPath(_) => None,
         }
     }
 }
@@ -272,12 +253,6 @@ impl std::error::Error for ModdingLoaderError {
 impl From<std::io::Error> for ModdingLoaderError {
     fn from(err: std::io::Error) -> Self {
         ModdingLoaderError::Io(err)
-    }
-}
-
-impl From<ron::error::SpannedError> for ModdingLoaderError {
-    fn from(err: ron::error::SpannedError) -> Self {
-        ModdingLoaderError::Ron(err)
     }
 }
 
@@ -293,61 +268,81 @@ impl From<nova_lang::parser::ParseError> for ModdingLoaderError {
     }
 }
 
-/// The deterministic pretty-printer every writer of a content file shares.
-///
-/// Struct names omitted, indented, tuple members on their own lines - the
-/// style the hand-authored mods are written in
-/// (`assets/mods/example/example.content.ron`), so a generated file and an
-/// authored one read the same and a regenerated file diffs against itself
-/// rather than against its own formatting.
-pub fn pretty_config() -> ron::ser::PrettyConfig {
-    ron::ser::PrettyConfig::default()
-        .struct_names(false)
-        .separate_tuple_members(true)
-        .enumerate_arrays(false)
+/// Write presentation declarations in canonical .nova syntax.
+pub fn serialize_content(
+    content: &[ContentDeclarationType],
+) -> Result<String, nova_lang::value::ValueError> {
+    use nova_lang::{
+        format::format_record_document,
+        value::{to_variant_call, Surface, ValueError},
+    };
+    let mut source = String::new();
+    for declaration in content {
+        let call = to_variant_call(declaration, &Surface::SERDE)?;
+        let fields = call
+            .args
+            .into_iter()
+            .map(|arg| {
+                arg.name
+                    .map(|name| (name, arg.value))
+                    .ok_or_else(|| ValueError(format!("`{}` requires a record body", call.name)))
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        if !source.is_empty() {
+            source.push('\n');
+        }
+        source.push_str(&format_record_document(&call.name, fields));
+    }
+    Ok(source)
 }
 
-/// One content `Vec` as a `*.content.ron` file body: the pretty config above
-/// plus a trailing newline (POSIX-clean).
-///
-/// Here rather than in the offline authoring tool because the editor writes
-/// content files too, and two writers with two formatters would produce two
-/// dialects of one format.
-pub fn serialize_content(content: &[RonAssetType]) -> Result<String, ron::Error> {
-    let body = ron::ser::to_string_pretty(&content, pretty_config())?;
-    Ok(format!("{body}\n"))
+/// Read presentation declarations from a .nova file.
+pub fn parse_content(bytes: &[u8]) -> Result<Vec<ContentDeclarationType>, ModdingLoaderError> {
+    use nova_lang::{
+        ast::{CallArg, CallArgValue, CallExpr},
+        parser::{parse_record_documents, ParseError},
+        value::{from_value, Surface},
+    };
+    let source = String::from_utf8(bytes.to_vec())?;
+    parse_record_documents(&source)?
+        .into_iter()
+        .map(|(name, span, body)| {
+            let CallArgValue::Record(fields) = body else {
+                unreachable!("presentation declarations have record bodies");
+            };
+            let call = CallArgValue::Call(CallExpr {
+                name,
+                span,
+                args: fields
+                    .into_iter()
+                    .map(|(name, value)| CallArg {
+                        name: Some(name),
+                        value,
+                    })
+                    .collect(),
+            });
+            from_value(&call, &Surface::SERDE).map_err(|error| {
+                ModdingLoaderError::Nova(ParseError {
+                    span,
+                    message: error.to_string(),
+                })
+            })
+        })
+        .collect()
 }
 
-/// One bundle manifest as a `*.bundle.ron` file body, in the same style.
-pub fn serialize_manifest(manifest: &BundleManifest) -> Result<String, ron::Error> {
-    let body = ron::ser::to_string_pretty(manifest, pretty_config())?;
-    Ok(format!("{body}\n"))
+/// One bundle manifest as a `*.bundle.nova` file body, in the same style.
+pub fn serialize_manifest(
+    manifest: &BundleManifest,
+) -> Result<String, nova_lang::value::ValueError> {
+    nova_mod_format::write_bundle(manifest)
 }
 
-/// Decode a `*.content.ron` file body - the same read [`ContentAssetLoader`]
-/// does, for callers that hold the bytes rather than an asset path.
-///
-/// # Errors
-/// The bytes are not a RON `Vec<RonAssetType>`. An item kind that is not a
-/// [`RonAssetType`] is [`ModdingLoaderError::NotRonAsset`].
-pub fn parse_content(bytes: &[u8]) -> Result<Vec<RonAssetType>, ModdingLoaderError> {
-    ron::de::from_bytes(bytes).map_err(|error| match error.code {
-        ron::Error::NoSuchEnumVariant {
-            found,
-            outer: Some(outer),
-            ..
-        } if outer == "RonAssetType" => ModdingLoaderError::NotRonAsset {
-            found,
-            at: format!("{}:{}", error.span.start.line, error.span.start.col),
-        },
-        _ => ModdingLoaderError::Ron(error),
-    })
-}
-
-/// Decode a `*.bundle.ron` file body, for callers that hold the bytes rather
+/// Decode a `*.bundle.nova` file body, for callers that hold the bytes rather
 /// than an asset path.
-pub fn parse_manifest(bytes: &[u8]) -> Result<BundleManifest, ron::error::SpannedError> {
-    ron::de::from_bytes(bytes)
+pub fn parse_manifest(bytes: &[u8]) -> Result<BundleManifest, ModdingLoaderError> {
+    let source = String::from_utf8(bytes.to_vec())?;
+    nova_mod_format::parse_bundle(&source).map_err(ModdingLoaderError::Manifest)
 }
 
 /// Decode a `*.nova` file body as UTF-8 and parse it into a [`nova_lang::ast::NovaFile`]
@@ -388,7 +383,7 @@ impl AssetLoader for NovaAssetLoader {
     }
 }
 
-/// Bevy [`AssetLoader`] for `*.content.ron` files, a RON list of [`RonAssetType`].
+/// Bevy [`AssetLoader`] for `*.content.nova` files, a file of [`ContentDeclarationType`] declarations.
 #[derive(Default, TypePath)]
 pub struct ContentAssetLoader;
 
@@ -409,11 +404,11 @@ impl AssetLoader for ContentAssetLoader {
     }
 
     fn extensions(&self) -> &[&str] {
-        &["content.ron"]
+        &["content.nova"]
     }
 }
 
-/// Bevy [`AssetLoader`] for `*.bundle.ron` files (a RON [`BundleManifest`]).
+/// Bevy [`AssetLoader`] for `*.bundle.nova` files (a [`BundleManifest`] record).
 ///
 /// Decodes the manifest, then for each listed content path issues a
 /// `load_context.load::<ContentAsset>` and collects the handles into a
@@ -421,13 +416,8 @@ impl AssetLoader for ContentAssetLoader {
 /// file's own directory (via [`AssetPath::resolve`] against the bundle path's
 /// parent), so a bundle folder is self-contained and relocatable.
 ///
-/// NAMING: a bundle manifest MUST be named `<pack>.bundle.ron` (e.g.
-/// `base.bundle.ron`), never a bare `bundle.ron`. bevy resolves an UNTYPED load
-/// (which is how `bevy_asset_loader` kicks off collection fields) by the file's
-/// FULL extension - everything after the FIRST dot. `bundle.ron` yields the bare
-/// `ron` extension (this loader is registered for `bundle.ron`, so it would not
-/// match, and the load fails with "Could not find an asset loader"); a stemmed
-/// `base.bundle.ron` yields `bundle.ron` and matches.
+/// Use `<pack>.bundle.nova`. Bevy selects the manifest loader using the
+/// full extension. A bare `bundle.nova` selects the gameplay loader.
 #[derive(Default, TypePath)]
 pub struct BundleAssetLoader;
 
@@ -444,7 +434,7 @@ impl AssetLoader for BundleAssetLoader {
     ) -> Result<Self::Asset, Self::Error> {
         let mut bytes = Vec::new();
         reader.read_to_end(&mut bytes).await?;
-        let manifest: BundleManifest = ron::de::from_bytes(&bytes)?;
+        let manifest = parse_manifest(&bytes)?;
 
         // Content paths resolve against the bundle file's DIRECTORY, which
         // is what makes a bundle folder self-contained and relocatable.
@@ -469,8 +459,10 @@ impl AssetLoader for BundleAssetLoader {
             }
             if is_nova_content_path(rel) {
                 nova_files.push(load_context.load::<NovaFileAsset>(resolved));
-            } else {
+            } else if is_presentation_path(rel) {
                 content.push(load_context.load::<ContentAsset>(resolved));
+            } else {
+                return Err(ModdingLoaderError::InvalidContentPath(rel.clone()));
             }
         }
 
@@ -493,7 +485,7 @@ impl AssetLoader for BundleAssetLoader {
     }
 
     fn extensions(&self) -> &[&str] {
-        &["bundle.ron"]
+        &["bundle.nova"]
     }
 }
 
@@ -550,7 +542,7 @@ impl VisitAssetDependencies for InstalledCatalog {
 
 impl Asset for InstalledCatalog {}
 
-/// Bevy [`AssetLoader`] for `mods.catalog.ron` files (a RON [`CatalogManifest`]).
+/// Bevy [`AssetLoader`] for `mods.catalog.nova` files (a [`CatalogManifest`] record).
 ///
 /// Decodes the manifest, then for each MANDATORY installed mod issues a
 /// `load_context.load::<BundleAsset>` (the paths are asset-root-relative) and
@@ -564,12 +556,8 @@ impl Asset for InstalledCatalog {}
 /// to keep an optional mod out of the boot gate is not to load it here.
 /// `nova_assets` picks those up and loads them through the asset server.
 ///
-/// NAMING: same rule as bundles - the catalog MUST be named `<name>.catalog.ron`
-/// (e.g. `mods.catalog.ron`), never a bare `catalog.ron`. bevy_asset_loader loads it
-/// UNTYPED (as a `GameAssets` field), which resolves the loader by the file's full
-/// extension - everything after the FIRST dot. A single-dot name yields the bare
-/// `ron` extension (no loader, fails in-game); `mods.catalog.ron` yields
-/// `catalog.ron` and matches.
+/// Use `<name>.catalog.nova` so Bevy selects the catalog loader by its
+/// full extension during the untyped collection load.
 #[derive(Default, TypePath)]
 pub struct CatalogLoader;
 
@@ -586,7 +574,9 @@ impl AssetLoader for CatalogLoader {
     ) -> Result<Self::Asset, Self::Error> {
         let mut bytes = Vec::new();
         reader.read_to_end(&mut bytes).await?;
-        let manifest: CatalogManifest = ron::de::from_bytes(&bytes)?;
+        let source = String::from_utf8(bytes)?;
+        let manifest =
+            nova_mod_format::parse_catalog(&source).map_err(ModdingLoaderError::Manifest)?;
 
         // Bundle paths are asset-root-relative (the catalog lives at the
         // root), so they load as-is - no dir resolution, unlike a bundle's own
@@ -606,11 +596,11 @@ impl AssetLoader for CatalogLoader {
     }
 
     fn extensions(&self) -> &[&str] {
-        &["catalog.ron"]
+        &["catalog.nova"]
     }
 }
 
-/// Registers the modding asset types and their loaders (legacy RON and `.nova`).
+/// Registers the modding asset types and their loaders for .nova files.
 pub struct NovaModdingPlugin;
 
 impl Plugin for NovaModdingPlugin {
@@ -630,93 +620,28 @@ impl Plugin for NovaModdingPlugin {
 mod tests {
     use super::*;
 
-    /// A `*.content.ron` body decodes each item by its kind flag, in file
-    /// order.
     #[test]
-    fn a_ron_asset_file_decodes_each_item_by_its_kind() {
-        let ron = r#"[
-            SectionPresentation((
-                id: "demo/hull",
-                kind: Hull((render_mesh: Some("gltf/hull-01.glb#Scene0"))),
-            )),
-            Campaign((
-                id: "demo_campaign",
-                name: "Demo Campaign",
-                scenarios: ["demo/demo", "demo/two"],
-            )),
-        ]"#;
-
-        let items = parse_content(ron.as_bytes()).expect("asset RON decodes");
-
+    fn presentation_declarations_round_trip_in_file_order() {
+        let source = br#"
+section_presentation { id = "demo/hull", kind = hull(render_mesh = "self://hull.glb#Scene0") }
+campaign { id = "demo_campaign", name = "Demo", scenarios = ["demo/one", "demo/two"] }
+"#;
+        let items = parse_content(source).expect("declarations parse");
         assert!(matches!(
             &items[..],
-            [RonAssetType::SectionPresentation(hull), RonAssetType::Campaign(campaign)]
-                if hull.id == "demo/hull" && campaign.scenarios == ["demo/demo", "demo/two"]
+            [ContentDeclarationType::SectionPresentation(hull), ContentDeclarationType::Campaign(campaign)]
+                if hull.id == "demo/hull" && campaign.scenarios == ["demo/one", "demo/two"]
         ));
-    }
-
-    /// What [`serialize_content`] writes is what [`parse_content`] reads, and
-    /// it writes the same bytes twice. The editor saves through this pair, so a
-    /// file it cannot read back is a lost document and a file that differs from
-    /// itself is a save that diffs on every write.
-    #[test]
-    fn a_written_content_file_reads_back_and_writes_the_same_twice() {
-        let written = parse_content(
-            br#"[Campaign((id: "demo_campaign", name: "Demo", scenarios: ["demo/demo"]))]"#,
-        )
-        .expect("campaign RON");
-
-        let body = serialize_content(&written).expect("serialize");
+        let body = serialize_content(&items).expect("serialize");
         let read = parse_content(body.as_bytes()).expect("parse back");
-
-        assert_eq!(read.len(), 1);
-        match &read[0] {
-            RonAssetType::Campaign(campaign) => assert_eq!(campaign.id, "demo_campaign"),
-            other => panic!("expected a Campaign, got {other:?}"),
-        }
         assert_eq!(serialize_content(&read).expect("re-serialize"), body);
-        assert!(body.ends_with('\n'), "content files end in a newline");
-    }
-
-    /// A mod declares gameplay in `.nova`; a RON content file that still
-    /// holds a scenario is refused where it stands, with the migrate command.
-    #[test]
-    fn a_ron_content_file_with_gameplay_is_refused_and_names_migrate() {
-        let ron = r#"[
-            Campaign((id: "demo_campaign", name: "Demo", scenarios: ["demo"])),
-            Scenario((
-                id: "demo",
-                name: "Demo",
-                description: "a tiny scenario",
-                cubemap: "scenarios/space.cube.png",
-                world: Void((interface: [Map])),
-                events: [],
-            )),
-        ]"#;
-
-        let fault = parse_content(ron.as_bytes()).expect_err("gameplay RON is refused");
-
-        let message = fault.to_string();
-        assert!(
-            matches!(
-                fault,
-                ModdingLoaderError::NotRonAsset { ref found, ref at }
-                    if found == "Scenario" && at == "3:13"
-            ),
-            "{message}"
-        );
-        assert!(message.contains("content migrate"), "{message}");
     }
 
     #[test]
-    fn a_ron_consumable_is_refused_without_a_migration_suggestion() {
-        let source = br#"[
-  Consumable((item: "kit", effect: Repair(health: 80.0, duration_secs: 10.0))),
-]"#;
-        let error = parse_content(source).unwrap_err().to_string();
-        assert!(error.starts_with("2:3: legacy RON `Consumable`"), "{error}");
-        assert!(error.contains("not supported or migrated"), "{error}");
-        assert!(!error.contains("content migrate"), "{error}");
+    fn presentation_file_rejects_unknown_declarations_at_their_source() {
+        let error = parse_content(b"scenario { id = \"demo/run\" }").unwrap_err();
+        assert!(matches!(error, ModdingLoaderError::Nova(_)));
+        assert!(error.to_string().contains("scenario"), "{error}");
     }
 
     #[test]

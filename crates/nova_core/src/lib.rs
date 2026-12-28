@@ -119,7 +119,7 @@ pub fn offscreen_app(startup: Option<StartupScenario>) -> App {
 /// The id form resolves against the merged [`GameScenarios`] registry, so it
 /// reaches shipped content and an enabled mod's content alike. The file form
 /// reaches content that is not installed at all: a loose
-/// `*.content.ron` a contributor is authoring or measuring, registered into the
+/// `*.content.nova` a contributor is authoring or measuring, registered into the
 /// same registry before anything resolves an id against it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum StartupScenario {
@@ -130,7 +130,7 @@ pub enum StartupScenario {
     /// only - the wasm bundle has neither a filesystem nor a command line.
     #[cfg(not(target_arch = "wasm32"))]
     File {
-        /// Path to the `*.content.ron` file, resolved against the process cwd.
+        /// Path to the `*.content.nova` file, resolved against the process cwd.
         path: std::path::PathBuf,
         /// Which of the file's scenarios to boot into.
         id: Option<ScenarioId>,

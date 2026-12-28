@@ -164,12 +164,12 @@ fn main() -> bevy::app::AppExit {
 
 /// Install [`CONTENT`] as a mod in this run's profile.
 fn install_the_mod() {
-    let bundle = format!("{MOD_ID}.bundle.ron");
+    let bundle = format!("{MOD_ID}.bundle.nova");
     let file = format!("{MOD_ID}.nova");
     let manifest = format!(
-        "(\n    content: [\"{file}\"],\n    meta: (\n        name: \"Consumables Sandbox\",\n        \
-         description: \"A repair kit on a damaged hull.\",\n        author: \"\",\n        \
-         version: \"1.0.0\",\n        dependencies: [],\n    ),\n)\n"
+        "bundle {{\n    content = [\"{file}\"],\n    meta = {{\n        name = \"Consumables Sandbox\",\n        \
+         description = \"A repair kit on a damaged hull.\",\n        author = \"\",\n        \
+         version = \"1.0.0\",\n        dependencies = [],\n    }},\n}}\n"
     );
     nova_assets::mod_cache::install_local(
         MOD_ID,

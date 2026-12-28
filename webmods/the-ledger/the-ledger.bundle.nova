@@ -1,10 +1,10 @@
-(
-    content: [
-        "ledger_sections.content.ron",
+bundle {
+    content = [
+        "ledger_sections.content.nova",
         "ledger_sections.nova",
-        "ledger_ships.content.ron",
+        "ledger_ships.content.nova",
         "ledger_ships.nova",
-        "ledger_campaign.content.ron",
+        "ledger_campaign.content.nova",
         "ledger_01_drift_run.nova",
         "ledger_02_rock_garden.nova",
         "ledger_03_blue_survey.nova",
@@ -12,7 +12,7 @@
         "ledger_05_freight_lane.nova",
         "ledger_06_siege_line.nova",
     ],
-    resources: [
+    resources = [
         "thumbnails/ledger_01_drift_run.png",
         "thumbnails/ledger_02_rock_garden.png",
         "thumbnails/ledger_03_blue_survey.png",
@@ -41,15 +41,15 @@
         "gltf/parts/cargoa/pod_starboard.glb",
         "gltf/parts/cargoa/tail.glb",
     ],
-    meta: (
-        name: "The Ledger",
-        description: "Six field trials: a Racer time trial, arena combat, survey work, patrols, convoy escort and a gunship assault. Dense belts, planets and moving traffic.",
-        author: "Nova Protocol",
-        version: "2.1.0",
-        dependencies: [
+    meta = {
+        name = "The Ledger",
+        description = "Six field trials: a Racer time trial, arena combat, survey work, patrols, convoy escort and a gunship assault. Dense belts, planets and moving traffic.",
+        author = "Nova Protocol",
+        version = "2.1.1",
+        dependencies = [
             "base",
         ],
-        icon: None,
-        screenshots: [],
-    ),
-)
+        icon = none,
+        screenshots = [],
+    },
+}

@@ -108,7 +108,7 @@ fn game_assets_with_catalog(catalog: Handle<InstalledCatalog>) -> GameAssets {
 fn merge_with_enabled(enabled: &[&str]) -> App {
     let mut app = headless_app();
     let server = app.world().resource::<AssetServer>().clone();
-    let catalog: Handle<InstalledCatalog> = server.load("mods.catalog.ron");
+    let catalog: Handle<InstalledCatalog> = server.load("mods.catalog.nova");
     wait_recursive_loaded(
         &mut app,
         &server,
@@ -253,7 +253,7 @@ fn an_undeclared_self_ref_is_an_error_content_issue() {
         entries: vec![CatalogEntry {
             decl: ModEntry {
                 id: "base".to_string(),
-                bundle: "base/base.bundle.ron".to_string(),
+                bundle: "base/base.bundle.nova".to_string(),
                 base: true,
             },
             bundle: Some(bundle),
@@ -340,7 +340,7 @@ fn merge_cross_mod(reference: &str, consumer_deps: &[&str], art_resources: &[&st
     let entry = |id: &str, bundle| CatalogEntry {
         decl: ModEntry {
             id: id.to_string(),
-            bundle: format!("mods/{id}/{id}.bundle.ron"),
+            bundle: format!("mods/{id}/{id}.bundle.nova"),
             base: false,
         },
         bundle: Some(bundle),
@@ -516,7 +516,8 @@ fn a_nested_dep_ref_is_rewritten() {
         .resource_mut::<Assets<ContentAsset>>()
         .add(ContentAsset(
         parse_content(
-            br#"[AsteroidPresentation((id: "base/rock", texture: "self://textures/rock.png"))]"#,
+            br#"asteroid_presentation { id = "base/rock", texture = "self://textures/rock.png" }
+"#,
         )
         .expect("the base presentation parses"),
     ));
@@ -536,7 +537,7 @@ fn a_nested_dep_ref_is_rewritten() {
     let entry = |id: &str, bundle, base| CatalogEntry {
         decl: ModEntry {
             id: id.to_string(),
-            bundle: format!("mods/{id}/{id}.bundle.ron"),
+            bundle: format!("mods/{id}/{id}.bundle.nova"),
             base,
         },
         bundle: Some(bundle),
@@ -653,7 +654,7 @@ fn a_dep_ref_to_base_resolves_against_base_folder_without_declaring_base() {
             CatalogEntry {
                 decl: ModEntry {
                     id: "base".to_string(),
-                    bundle: "base/base.bundle.ron".to_string(),
+                    bundle: "base/base.bundle.nova".to_string(),
                     base: true,
                 },
                 bundle: Some(base_bundle),
@@ -661,7 +662,7 @@ fn a_dep_ref_to_base_resolves_against_base_folder_without_declaring_base() {
             CatalogEntry {
                 decl: ModEntry {
                     id: "consumer".to_string(),
-                    bundle: "mods/consumer/consumer.bundle.ron".to_string(),
+                    bundle: "mods/consumer/consumer.bundle.nova".to_string(),
                     base: false,
                 },
                 bundle: Some(consumer_bundle),

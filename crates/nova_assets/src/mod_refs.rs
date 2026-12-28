@@ -31,7 +31,7 @@ pub mod prelude {
 
 use std::collections::{HashMap, HashSet};
 
-use nova_modding::prelude::{RonAssetType, BASE_MOD_ID};
+use nova_modding::prelude::{ContentDeclarationType, BASE_MOD_ID};
 
 use crate::draft::prelude::AssetDraft;
 
@@ -318,7 +318,10 @@ pub fn resource_ref_violations(content: &AssetDraft, scope: &RefScope) -> Vec<St
 }
 
 /// Invalid resource references and bare asset paths in a presentation asset, respectively.
-pub fn ron_ref_findings(asset: &RonAssetType, scope: &RefScope) -> (Vec<String>, Vec<String>) {
+pub fn content_ref_findings(
+    asset: &ContentDeclarationType,
+    scope: &RefScope,
+) -> (Vec<String>, Vec<String>) {
     find_ref_faults(serde_json::to_value(asset).as_ref().ok(), scope)
 }
 

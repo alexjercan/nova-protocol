@@ -27,7 +27,7 @@ fn installed(id: &str, resources: &[&str]) -> World {
         entries: vec![CatalogEntry {
             decl: ModEntry {
                 id: id.to_string(),
-                bundle: format!("mods/{id}/{id}.bundle.ron"),
+                bundle: format!("mods/{id}/{id}.bundle.nova"),
                 base: true,
             },
             bundle: Some(bundle),
@@ -88,7 +88,7 @@ fn download(world: &mut World, id: &str, resources: &[&str]) {
             namespace: None,
             id: id.to_string(),
             version: "1.0.0".to_string(),
-            bundle: format!("{id}.bundle.ron"),
+            bundle: format!("{id}.bundle.nova"),
         },
         bundle,
     }]));

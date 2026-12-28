@@ -91,7 +91,7 @@ fn poisoned_home() -> tempfile::TempDir {
     std::fs::create_dir_all(&config).unwrap();
     std::fs::write(
         data.join("installed.mods.ron"),
-        format!("[(id:\"{POISON_ID}\",version:\"9.9.9\",bundle:\"poison.bundle.ron\")]"),
+        format!("[(id:\"{POISON_ID}\",version:\"9.9.9\",bundle:\"poison.bundle.nova\")]"),
     )
     .unwrap();
     std::fs::write(

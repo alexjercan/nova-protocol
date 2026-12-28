@@ -26,7 +26,7 @@
 //!
 //! Per run by construction (the sandbox is a child of the run dir), and
 //! visible next to the report rather than hidden in a temp dir. Shipped
-//! content is untouched: `assets/` and `assets/mods.catalog.ron` load exactly
+//! content is untouched: `assets/` and `assets/mods.catalog.nova` load exactly
 //! as they do for a player - only the USER's saved state is swapped out.
 //!
 //! ## Overriding it

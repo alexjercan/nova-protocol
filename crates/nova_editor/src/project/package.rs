@@ -263,8 +263,7 @@ fn lint_judged(
                 &items,
                 ship.id.as_str(),
             )),
-            // Project data holds no station design: RON refuses the kind and
-            // the `.nova` lift keeps a station a declaration.
+            // The editor keeps station designs as source declarations.
             AssetDraft::Station(_) => {}
             AssetDraft::StartRole(role) => issues.extend(lint_start_role(
                 role,
@@ -295,6 +294,7 @@ fn lint_judged(
             AssetDraft::SectionPresentation(_)
             | AssetDraft::AsteroidPresentation(_)
             | AssetDraft::ShipPresentation(_)
+            | AssetDraft::StationPresentation(_)
             | AssetDraft::Lesson(_)
             | AssetDraft::Item(_)
             | AssetDraft::Recipe(_)
@@ -832,7 +832,7 @@ mod native {
         let manifest = serialize_manifest(&manifest_of(&published))
             .map_err(|error| format!("manifest: {error}"))?;
         let mut files = vec![(
-            format!("{}.bundle.ron", publish_id(id)),
+            format!("{}.bundle.nova", publish_id(id)),
             manifest.into_bytes(),
         )];
         for file in &published.files {
@@ -939,7 +939,7 @@ mod native {
     ) -> Result<Adopted, String> {
         let mut roots = files
             .iter()
-            .filter(|(path, _)| !path.contains('/') && path.ends_with(".bundle.ron"));
+            .filter(|(path, _)| !path.contains('/') && path.ends_with(".bundle.nova"));
         let (root, _) = roots
             .next()
             .ok_or_else(|| "the package holds no manifest".to_string())?;
@@ -947,7 +947,7 @@ mod native {
             return Err("the package holds two manifests".to_string());
         }
         let root = root.clone();
-        let published = root.trim_end_matches(".bundle.ron").to_string();
+        let published = root.trim_end_matches(".bundle.nova").to_string();
         if published.is_empty()
             || !published.chars().all(|letter| {
                 letter.is_ascii_lowercase() || letter.is_ascii_digit() || letter == '-'
@@ -977,8 +977,7 @@ mod native {
                 *dep = local;
             }
         }
-        // Read as the project it was published from, so a ref in a `.nova`
-        // file comes home as one in a RON file does.
+        // Restore project paths and references from the published manifest.
         let mut data = store::project_of(manifest.clone(), |path| {
             files
                 .iter()

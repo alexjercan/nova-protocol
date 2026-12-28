@@ -367,6 +367,7 @@ pub struct BalanceFinding {
 /// no owning-bundle field: the walk supplies the id of the bundle the file was
 /// read from, and an ack can therefore only ever name its own content.
 #[derive(Debug, Clone, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct BalanceAck {
     /// The scenario the acked finding sits in.
     pub scenario: String,
@@ -381,14 +382,14 @@ pub struct BalanceAck {
 }
 
 /// The bundle-relative file a mod declares its [`BalanceAck`]s in - a sibling
-/// of the `*.bundle.ron` manifest, read by the lint walk only.
+/// of the `*.bundle.nova` manifest, read by the lint walk only.
 ///
 /// A sibling file rather than a manifest field: the manifest is a RUNTIME asset
 /// the game loads for every installed mod, and an ack is authoring-time data
 /// with a paragraph of prose attached. Keeping it out of `BundleManifest` keeps
 /// the shipped build from carrying every mod's difficulty essay in memory, and
 /// keeps `nova_mod_format` free of lint vocabulary.
-pub const BALANCE_ACKS_FILE: &str = "balance_acks.ron";
+pub const BALANCE_ACKS_FILE: &str = "balance_acks.nova";
 
 /// Split `(bundle, finding)` pairs into (active, acked) under `acks`, and
 /// return the stale acks (matched nothing). Acks are `(owning bundle, ack)`

@@ -1,11 +1,9 @@
-//! Dependency-ordered resolution of RON presentations onto the compiled
-//! `.nova` world. RON holds no gameplay (`RonAssetType`), so a RON
-//! and a `.nova` declaration never share a kind and id.
+//! Resolve presentations onto compiled gameplay in dependency order.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use nova_mod_format::deps::{transitive_deps, DepGraph};
-use nova_modding::prelude::{RonAssetType, BASE_MOD_ID};
+use nova_modding::prelude::{ContentDeclarationType, BASE_MOD_ID};
 use nova_scenario::prelude::{AsteroidPresentation, ShipPresentation};
 use nova_ship::prelude::SectionPresentation;
 
@@ -18,8 +16,8 @@ pub struct OverridePack<'a> {
     pub namespace: String,
     /// Declared dependencies. Every mod but the base game also depends on it.
     pub dependencies: &'a [String],
-    /// The mod's RON content.
-    pub ron: Vec<&'a RonAssetType>,
+    /// The mod's presentation content.
+    pub content: Vec<&'a ContentDeclarationType>,
 }
 
 /// Every pack's transitive dependencies. Every mod but the base game also
@@ -44,15 +42,17 @@ fn ancestors<'a>(packs: &[OverridePack<'a>]) -> BTreeMap<&'a str, BTreeSet<Strin
         .collect()
 }
 
-/// What a RON presentation dresses.
+/// The gameplay declaration a presentation describes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PresentationTargetType {
     /// A `.nova` section, dressed by a [`SectionPresentation`].
     Section,
     /// A `.nova` asteroid, dressed by an [`AsteroidPresentation`].
     Asteroid,
-    /// A `.nova` ship or station, dressed by a [`ShipPresentation`].
+    /// A .nova ship, dressed by a ship presentation.
     Ship,
+    /// A .nova station, dressed by a station presentation.
+    Station,
 }
 
 impl PresentationTargetType {
@@ -62,6 +62,7 @@ impl PresentationTargetType {
             Self::Section => "section",
             Self::Asteroid => "asteroid",
             Self::Ship => "ship",
+            Self::Station => "station",
         }
     }
 
@@ -70,26 +71,30 @@ impl PresentationTargetType {
         match self {
             Self::Section => "section",
             Self::Asteroid => "asteroid",
-            Self::Ship => "ship or station",
+            Self::Ship => "ship",
+            Self::Station => "station",
         }
     }
 
     /// The presentation of this target type, if `item` is one.
-    pub fn presentation_id(self, item: &RonAssetType) -> Option<&str> {
+    pub fn presentation_id(self, item: &ContentDeclarationType) -> Option<&str> {
         match (self, item) {
-            (Self::Section, RonAssetType::SectionPresentation(presentation)) => {
+            (Self::Section, ContentDeclarationType::SectionPresentation(presentation)) => {
                 Some(&presentation.id)
             }
-            (Self::Asteroid, RonAssetType::AsteroidPresentation(presentation)) => {
+            (Self::Asteroid, ContentDeclarationType::AsteroidPresentation(presentation)) => {
                 Some(&presentation.id)
             }
-            (Self::Ship, RonAssetType::ShipPresentation(presentation)) => Some(&presentation.id),
+            (Self::Ship, ContentDeclarationType::ShipPresentation(presentation))
+            | (Self::Station, ContentDeclarationType::StationPresentation(presentation)) => {
+                Some(&presentation.id)
+            }
             _ => None,
         }
     }
 }
 
-/// A RON presentation the resolution refuses.
+/// A presentation the resolution refuses.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PresentationFault {
     /// The mod that declares the refused presentation. Of colliding mods,
@@ -103,18 +108,20 @@ pub struct PresentationFault {
     pub message: String,
 }
 
-/// The `.nova` declarations a RON presentation may dress.
+/// The `.nova` declarations a presentation may dress.
 #[derive(Default)]
 pub struct NovaDressable<'w> {
     /// `.nova` section ids.
     pub sections: BTreeSet<&'w str>,
     /// `.nova` asteroid ids.
     pub asteroids: BTreeSet<&'w str>,
-    /// `.nova` ship and station ids.
+    /// .nova ship IDs.
     pub ships: BTreeSet<&'w str>,
+    /// .nova station IDs.
+    pub stations: BTreeSet<&'w str>,
 }
 
-/// The effective RON presentation of each `.nova` section, asteroid, ship and
+/// The effective presentation of each `.nova` section, asteroid, ship and
 /// station, keyed by its id.
 #[derive(Default)]
 pub struct Presentations<'a> {
@@ -122,20 +129,22 @@ pub struct Presentations<'a> {
     pub sections: BTreeMap<&'a str, &'a SectionPresentation>,
     /// Asteroid presentations by asteroid id.
     pub asteroids: BTreeMap<&'a str, &'a AsteroidPresentation>,
-    /// Ship presentations by ship or station id.
+    /// Ship presentations by ship ID.
     pub ships: BTreeMap<&'a str, &'a ShipPresentation>,
+    /// Station presentations by station ID.
+    pub stations: BTreeMap<&'a str, &'a ShipPresentation>,
 }
 
-/// Resolves the RON presentation of each `.nova` section, asteroid, ship and
+/// Resolves the presentation of each `.nova` section, asteroid, ship and
 /// station.
 ///
-/// A presentation resolves in dependency order like any RON item: of the
+/// A presentation resolves in dependency order like any presentation asset: of the
 /// mods that dress one id, the one that depends on all the others wins.
 /// Absence is the projection's fault (`missing_<target>_presentation`), not
 /// this one's.
 ///
 /// # Errors
-/// Every presentation fault, with `<target>` `section`, `asteroid` or `ship`:
+/// Every presentation fault, with `<target>` `section`, `asteroid`, `ship` or `station`:
 /// - One mod dresses an id twice: `duplicate_<target>_presentation`.
 /// - A mod dresses an id in a namespace it neither owns nor depends on:
 ///   `foreign_<target>_presentation`.
@@ -154,7 +163,7 @@ pub fn presentations<'a>(
         PresentationTargetType::Section,
         &nova.sections,
         |item| match item {
-            RonAssetType::SectionPresentation(presentation) => Some(&**presentation),
+            ContentDeclarationType::SectionPresentation(presentation) => Some(&**presentation),
             _ => None,
         },
         &mut faults,
@@ -165,7 +174,7 @@ pub fn presentations<'a>(
         PresentationTargetType::Asteroid,
         &nova.asteroids,
         |item| match item {
-            RonAssetType::AsteroidPresentation(presentation) => Some(presentation),
+            ContentDeclarationType::AsteroidPresentation(presentation) => Some(presentation),
             _ => None,
         },
         &mut faults,
@@ -176,7 +185,18 @@ pub fn presentations<'a>(
         PresentationTargetType::Ship,
         &nova.ships,
         |item| match item {
-            RonAssetType::ShipPresentation(presentation) => Some(&**presentation),
+            ContentDeclarationType::ShipPresentation(presentation) => Some(&**presentation),
+            _ => None,
+        },
+        &mut faults,
+    );
+    let stations = resolve(
+        packs,
+        &ancestors,
+        PresentationTargetType::Station,
+        &nova.stations,
+        |item| match item {
+            ContentDeclarationType::StationPresentation(presentation) => Some(&**presentation),
             _ => None,
         },
         &mut faults,
@@ -186,6 +206,7 @@ pub fn presentations<'a>(
             sections,
             asteroids,
             ships,
+            stations,
         })
     } else {
         Err(faults)
@@ -198,7 +219,7 @@ fn resolve<'a, T>(
     ancestors: &BTreeMap<&'a str, BTreeSet<String>>,
     target: PresentationTargetType,
     nova_ids: &BTreeSet<&str>,
-    presentation: impl Fn(&'a RonAssetType) -> Option<&'a T>,
+    presentation: impl Fn(&'a ContentDeclarationType) -> Option<&'a T>,
     faults: &mut Vec<PresentationFault>,
 ) -> BTreeMap<&'a str, &'a T> {
     let noun = target.noun();
@@ -219,7 +240,7 @@ fn resolve<'a, T>(
     let mut declared: BTreeMap<&'a str, Vec<(&'a str, &'a T)>> = BTreeMap::new();
     for pack in packs {
         let mut own = BTreeSet::new();
-        for &item in &pack.ron {
+        for &item in &pack.content {
             let Some(dressing) = presentation(item) else {
                 continue;
             };

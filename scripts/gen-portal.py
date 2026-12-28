@@ -17,7 +17,7 @@ exercised by
 The PUBLISH gates (each rejects with a non-zero exit):
   - the shipped catalog parses; a portal id may not collide with a shipped id
   - the source has at least one mod (refuse to publish an empty portal)
-  - each mod has exactly one *.bundle.ron at its root and it parses
+  - each mod has exactly one *.bundle.nova at its root and it parses
   - meta.name and meta.version are non-empty (publishable meta)
   - every listed content file AND declared resource is a MEMBER of the walked
     file set (not missing / escaping / un-normalized)
@@ -70,36 +70,30 @@ class GenError(Exception):
 
 
 # ---------------------------------------------------------------------------
-# Minimal RON reader.
-#
-# We only need a value TREE (to walk string leaves) plus structured access to a
-# handful of manifest fields. RON's full grammar is large; this parser covers the
-# subset the manifests and content files actually use: comments (// and /* */),
-# strings (with escapes) and raw strings, chars, numbers, bools, unit/None,
-# Some(x), sequences [ ], maps { }, tuples ( ), named structs `Name( k: v, ... )`
-# and named tuples / enum variants `Name(...)` / `Name`. Named structs become
-# dicts (string keys); unnamed tuples and enum-variant payloads become lists;
-# this matches how `ron::Value` flattens things for our ref walk (which only ever
-# inspects String leaves, Seq and Map children).
-# ---------------------------------------------------------------------------
+# The portal reads .nova manifest records without the game binary.
+# Gameplay and presentation files are scanned for asset references below.
 
 
-class _RonParser:
+class _ManifestParser:
     def __init__(self, text):
         self.s = text
         self.i = 0
         self.n = len(text)
 
     def error(self, msg):
-        # Approximate the offset with a 1-based char index for a readable message.
-        raise GenError(f"{msg} at char {self.i}")
+        raise GenError(f"{msg} at char {self.i + 1}")
 
-    def parse(self):
+    def parse(self, keyword):
         self._ws()
-        value = self._value()
+        if self._ident() != keyword:
+            self.error(f"expected {keyword} document")
+        self._ws()
+        if self._peek() != "{":
+            self.error("expected a record")
+        value = self._record()
         self._ws()
         if self.i != self.n:
-            self.error("trailing data after top-level value")
+            self.error("trailing data after manifest record")
         return value
 
     def _ws(self):
@@ -131,142 +125,31 @@ class _RonParser:
 
     def _value(self):
         self._ws()
-        c = self._peek()
-        if c == "":
-            self.error("unexpected end of input")
-        if c == '"':
+        char = self._peek()
+        if char == '"':
             return self._string()
-        if c == "r" and self._is_raw_string():
-            return self._raw_string()
-        if c == "'":
-            return self._char()
-        if c == "[":
+        if char == "[":
             return self._seq()
-        if c == "{":
-            return self._map()
-        if c == "(":
-            return self._tuple_or_struct()
-        if c == "-" or c.isdigit() or c == "+" or c == ".":
-            return self._number()
-        # An identifier: bool, None, Some(...), a named struct/tuple, or a bare
-        # enum-unit variant.
-        ident = self._ident()
-        if ident == "true":
-            return True
-        if ident == "false":
-            return False
-        if ident == "None":
-            return None
-        if ident == "Some":
-            self._ws()
-            if self._peek() != "(":
-                self.error("expected '(' after Some")
-            self.i += 1
-            inner = self._value()
-            self._ws()
-            if self._peek() != ")":
-                self.error("expected ')' to close Some(...)")
-            self.i += 1
-            return inner
-        # A named construct: `Name( ... )` or a bare unit variant `Name`.
-        self._ws()
-        if self._peek() == "(":
-            return self._tuple_or_struct(named=ident)
-        # Bare identifier / unit enum variant: a scalar leaf we do not walk into.
-        return _Unit(ident)
-
-    def _is_raw_string(self):
-        # r"..." or r#"..."#
-        j = self.i + 1
-        while j < self.n and self.s[j] == "#":
-            j += 1
-        return j < self.n and self.s[j] == '"'
-
-    def _raw_string(self):
-        self.i += 1  # 'r'
-        hashes = 0
-        while self._peek() == "#":
-            hashes += 1
-            self.i += 1
-        if self._peek() != '"':
-            self.error("malformed raw string")
-        self.i += 1
-        terminator = '"' + "#" * hashes
-        end = self.s.find(terminator, self.i)
-        if end == -1:
-            self.error("unterminated raw string")
-        out = self.s[self.i : end]
-        self.i = end + len(terminator)
-        return out
+        if char == "{":
+            return self._record()
+        if match := re.match(r"[+-]?[0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?", self.s[self.i:]):
+            token = match.group()
+            self.i += len(token)
+            return float(token) if any(c in token for c in ".eE") else int(token)
+        name = self._ident()
+        return {"true": True, "false": False, "none": None}.get(name, name)
 
     def _string(self):
-        self.i += 1  # opening quote
-        out = []
-        while self.i < self.n:
-            c = self.s[self.i]
-            if c == '"':
-                self.i += 1
-                return "".join(out)
-            if c == "\\":
-                self.i += 1
-                e = self.s[self.i] if self.i < self.n else ""
-                if e == "n":
-                    out.append("\n")
-                elif e == "t":
-                    out.append("\t")
-                elif e == "r":
-                    out.append("\r")
-                elif e == "\\":
-                    out.append("\\")
-                elif e == '"':
-                    out.append('"')
-                elif e == "'":
-                    out.append("'")
-                elif e == "0":
-                    out.append("\0")
-                elif e == "u":
-                    # \u{XXXX}
-                    if self.s[self.i + 1] == "{":
-                        end = self.s.find("}", self.i)
-                        hexv = self.s[self.i + 2 : end]
-                        out.append(chr(int(hexv, 16)))
-                        self.i = end
-                    else:
-                        self.error("malformed \\u escape")
-                elif e == "x":
-                    hexv = self.s[self.i + 1 : self.i + 3]
-                    out.append(chr(int(hexv, 16)))
-                    self.i += 2
-                else:
-                    out.append(e)
-                self.i += 1
-            else:
-                out.append(c)
-                self.i += 1
-        self.error("unterminated string")
-
-    def _char(self):
-        self.i += 1  # opening '
-        if self._peek() == "\\":
-            self.i += 1
-            self.i += 1  # skip escaped char (chars are scalar leaves we ignore)
-        else:
-            self.i += 1
-        if self._peek() != "'":
-            self.error("unterminated char")
-        self.i += 1
-        return _Unit("char")
-
-    def _number(self):
         start = self.i
-        if self._peek() in "+-":
+        self.i += 1
+        while self.i < self.n:
+            char = self._peek()
             self.i += 1
-        while self.i < self.n and (
-            self.s[self.i].isdigit()
-            or self.s[self.i] in "._eE+-xXaAbBcCdDfF"
-        ):
-            self.i += 1
-        return _Unit(self.s[start : self.i])
+            if char == '"':
+                return nova_strings(self.s[start:self.i])[0]
+            if char == "\\":
+                self.i += 1
+        self.error("unterminated string literal")
 
     def _ident(self):
         start = self.i
@@ -294,133 +177,27 @@ class _RonParser:
             else:
                 self.error("expected ',' or ']' in sequence")
 
-    def _map(self):
-        self.i += 1  # {
+    def _record(self):
+        self.i += 1
         out = {}
         while True:
             self._ws()
             if self._peek() == "}":
                 self.i += 1
                 return out
-            key = self._value()
+            key = self._string() if self._peek() == '"' else self._ident()
+            if key in out:
+                self.error(f"duplicate field {key}")
             self._ws()
-            if self._peek() != ":":
-                self.error("expected ':' in map")
+            if self._peek() != "=":
+                self.error("expected '='")
             self.i += 1
-            val = self._value()
-            out[_as_key(key)] = val
+            out[key] = self._value()
             self._ws()
             if self._peek() == ",":
                 self.i += 1
-            elif self._peek() == "}":
-                self.i += 1
-                return out
-            else:
-                self.error("expected ',' or '}' in map")
-
-    def _tuple_or_struct(self, named=None):
-        # At '('. Could be a struct `( k: v, ... )`, a tuple `( a, b )`, or a
-        # named variant. We disambiguate by looking for `ident :` at the head.
-        self.i += 1  # (
-        self._ws()
-        if self._peek() == ")":
-            self.i += 1
-            return {} if self._looks_struct_empty(named) else []
-        if self._is_struct_head():
-            return self._struct_body()
-        return self._tuple_body()
-
-    def _looks_struct_empty(self, named):
-        # An empty `()` is a unit tuple; treat as empty list (no leaves).
-        return False
-
-    def _is_struct_head(self):
-        # Save position, try to read `<key> :` where key is a bare ident or a
-        # plain "..." string (raw-string keys do not occur in webmods manifests
-        # and are not handled here).
-        save = self.i
-        try:
-            self._ws()
-            c = self._peek()
-            if c == '"':
-                self._string()
-            elif c.isalpha() or c == "_":
-                self._ident()
-            else:
-                self.i = save
-                return False
-            self._ws()
-            is_colon = self._peek() == ":"
-            self.i = save
-            return is_colon
-        except GenError:
-            self.i = save
-            return False
-
-    def _struct_body(self):
-        out = {}
-        while True:
-            self._ws()
-            if self._peek() == ")":
-                self.i += 1
-                return out
-            c = self._peek()
-            if c == '"':
-                key = self._string()
-            else:
-                key = self._ident()
-            self._ws()
-            if self._peek() != ":":
-                self.error("expected ':' in struct")
-            self.i += 1
-            val = self._value()
-            out[key] = val
-            self._ws()
-            if self._peek() == ",":
-                self.i += 1
-            elif self._peek() == ")":
-                self.i += 1
-                return out
-            else:
-                self.error("expected ',' or ')' in struct")
-
-    def _tuple_body(self):
-        items = []
-        while True:
-            self._ws()
-            if self._peek() == ")":
-                self.i += 1
-                return items
-            items.append(self._value())
-            self._ws()
-            if self._peek() == ",":
-                self.i += 1
-            elif self._peek() == ")":
-                self.i += 1
-                return items
-            else:
-                self.error("expected ',' or ')' in tuple")
-
-
-class _Unit:
-    """A scalar leaf we never walk into (number, char, bare enum variant)."""
-
-    __slots__ = ("raw",)
-
-    def __init__(self, raw):
-        self.raw = raw
-
-
-def _as_key(value):
-    if isinstance(value, str):
-        return value
-    if isinstance(value, _Unit):
-        return value.raw
-    return value
-
-
-def ron_parse(text):
-    return _RonParser(text).parse()
+            elif self._peek() != "}":
+                self.error("expected ',' or '}' in record")
 
 
 def nova_strings(text):
@@ -489,7 +266,6 @@ def _walk_strings(value):
     elif isinstance(value, dict):
         for v in value.values():
             yield from _walk_strings(v)
-    # None (Option::None), bool, _Unit: no string leaves.
 
 
 def collect_self_refs(value):
@@ -550,7 +326,7 @@ def shipped_ids(shipped_catalog):
     except OSError as e:
         raise GenError(f"cannot read shipped catalog {shipped_catalog}: {e}")
     try:
-        manifest = ron_parse(text)
+        manifest = _ManifestParser(text).parse("catalog")
     except GenError as e:
         raise GenError(f"shipped catalog {shipped_catalog} does not parse: {e}")
     ids = set()
@@ -585,15 +361,15 @@ def build_entry(mod_dir, mod_id):
     bundles = [
         p
         for p in mod_dir.iterdir()
-        if p.is_file() and p.name.endswith(".bundle.ron")
+        if p.is_file() and p.name.endswith(".bundle.nova")
     ]
     if len(bundles) == 1:
         bundle_path = bundles[0]
     elif len(bundles) == 0:
-        raise GenError(f"mod '{mod_id}': no *.bundle.ron at the mod root")
+        raise GenError(f"mod '{mod_id}': no *.bundle.nova at the mod root")
     else:
         raise GenError(
-            f"mod '{mod_id}': expected exactly one *.bundle.ron at the mod root, "
+            f"mod '{mod_id}': expected exactly one *.bundle.nova at the mod root, "
             f"found {len(bundles)}"
         )
 
@@ -602,7 +378,7 @@ def build_entry(mod_dir, mod_id):
     except OSError as e:
         raise GenError(f"mod '{mod_id}': cannot read bundle manifest: {e}")
     try:
-        manifest = ron_parse(manifest_text)
+        manifest = _ManifestParser(manifest_text).parse("bundle")
     except GenError as e:
         raise GenError(f"mod '{mod_id}': bundle manifest does not parse: {e}")
 
@@ -653,7 +429,9 @@ def build_entry(mod_dir, mod_id):
         except OSError as e:
             raise GenError(f"mod '{mod_id}': cannot read content '{content}': {e}")
         try:
-            value = nova_strings(content_text) if content.endswith(".nova") else ron_parse(content_text)
+            if not content.endswith(".nova"):
+                raise GenError("expected a .nova content file")
+            value = nova_strings(content_text)
         except GenError as e:
             raise GenError(f"mod '{mod_id}': content '{content}' does not parse: {e}")
 
@@ -796,7 +574,7 @@ def main(argv=None):
         "--shipped",
         type=Path,
         default=None,
-        help="The game's shipped mods.catalog.ron; portal ids must not collide with it.",
+        help="The game's shipped mods.catalog.nova; portal ids must not collide with it.",
     )
     parser.add_argument(
         "--out",

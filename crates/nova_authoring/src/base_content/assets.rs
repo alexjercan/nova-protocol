@@ -7,7 +7,7 @@ use nova_gameplay::prelude::AssetRef;
 ///
 /// The catalog itself (`standard_section_prototypes`) is defined ONCE and is agnostic to how
 /// these refs were sourced. Production no longer builds sections from `GameAssets`
-/// handles - it loads the serialized catalog (`assets/base/sections/base.content.ron`)
+/// handles - it loads the serialized catalog (`assets/base/sections/base.content.nova`)
 /// via `nova_modding`; the only remaining source is the RON generator/parity test,
 /// which builds them from asset PATHS (`from_paths`) so the serialized section
 /// configs carry authorable paths instead of opaque handles.

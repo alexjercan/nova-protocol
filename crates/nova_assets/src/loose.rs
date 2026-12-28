@@ -27,7 +27,7 @@ use crate::mod_refs::{resolve_serialized_refs, RefScope};
 /// catalog. A local engine rule also requires a compiled bundle and is refused.
 ///
 /// `self://` references resolve against the nearest ENCLOSING bundle, found by
-/// walking up for a `*.bundle.ron` - the same folder the merge would have
+/// walking up for a `*.bundle.nova` - the same folder the merge would have
 /// resolved them against, so a file that ships inside a bundle measures with
 /// its own art. With no enclosing bundle (or with the file outside any `assets`
 /// dir) the refs are left literal and fail loudly at load, which is the honest
@@ -90,7 +90,7 @@ struct LooseOwner {
     resources: Vec<String>,
 }
 
-/// Walk up from `path` for a directory holding a `*.bundle.ron`, and describe it
+/// Walk up from `path` for a directory holding a `*.bundle.nova`, and describe it
 /// as the file's owner.
 fn enclosing_bundle(path: &Path) -> Option<LooseOwner> {
     let mut dir = path.parent()?.to_path_buf();
@@ -112,10 +112,10 @@ fn bundle_manifest_in(dir: &Path) -> Option<BundleManifest> {
         entry
             .file_name()
             .to_str()
-            .is_some_and(|name| name.ends_with(".bundle.ron"))
+            .is_some_and(|name| name.ends_with(".bundle.nova"))
     })?;
     let bytes = std::fs::read(entry.path()).ok()?;
-    ron::de::from_bytes(&bytes).ok()
+    nova_modding::parse_manifest(&bytes).ok()
 }
 
 /// The asset-path prefix of `dir`: everything after the LAST `assets`
@@ -154,8 +154,8 @@ mod tests {
             .collect::<Vec<_>>()
             .join(", ");
         std::fs::write(
-            dir.join("some_bundle.bundle.ron"),
-            format!("(content: [], resources: [{resources}])"),
+            dir.join("some_bundle.bundle.nova"),
+            format!("bundle {{ content = [], resources = [{resources}] }}"),
         )
         .unwrap();
         let file = dir.join("scenarios").join("thing.nova");

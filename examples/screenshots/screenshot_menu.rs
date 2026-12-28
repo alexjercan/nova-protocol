@@ -499,16 +499,16 @@ fn capture_shot(path: &'static str) -> impl Fn(&mut World) + Send + Sync + 'stat
 #[cfg(feature = "debug")]
 fn install_fixture_mod() {
     let manifest = format!(
-        "(\n    content: [\"{FIXTURE_MOD_ID}.content.ron\"],\n    meta: (\n        name: \"Uninstall Fixture\",\n        description: \"A mod the screenshot walk installs and removes.\",\n        author: \"Nova Protocol\",\n        version: \"1.0.0\",\n        dependencies: [],\n    ),\n)\n"
+        "bundle {{\n    content = [\"{FIXTURE_MOD_ID}.content.nova\"],\n    meta = {{\n        name = \"Uninstall Fixture\",\n        description = \"A mod the screenshot walk installs and removes.\",\n        author = \"Nova Protocol\",\n        version = \"1.0.0\",\n        dependencies = [],\n    }},\n}}\n"
     );
-    let bundle = format!("{FIXTURE_MOD_ID}.bundle.ron");
+    let bundle = format!("{FIXTURE_MOD_ID}.bundle.nova");
     nova_assets::mod_cache::prelude::install_local(
         FIXTURE_MOD_ID,
         "1.0.0",
         &bundle,
         &[
             (bundle.clone(), manifest.into_bytes()),
-            (format!("{FIXTURE_MOD_ID}.content.ron"), b"[]\n".to_vec()),
+            (format!("{FIXTURE_MOD_ID}.content.nova"), Vec::new()),
         ],
     )
     .expect("screenshot_menu: the fixture mod installs into this run's own cache");

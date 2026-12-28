@@ -4,7 +4,7 @@
 //! The rule this module exists for: a mod the player merely has installed must
 //! never be able to stop the game from starting. Only the base game is
 //! mandatory. Everything else - a shipped optional mod from
-//! `mods.catalog.ron`, a mod downloaded from the portal - loads through the
+//! `mods.catalog.nova`, a mod downloaded from the portal - loads through the
 //! asset server on its own, and a failure disables that mod, says so once, and
 //! leaves the files where they are. A mod whose sections load but fail
 //! validation is disabled the same way, by the merge
@@ -365,11 +365,11 @@ mod tests {
     #[test]
     fn a_failure_reason_is_one_capped_line() {
         let reason = one_line(
-            "Failed to load asset 'mods/x/x.bundle.ron': expected colon\n   0: from<Error>\n   1: more",
+            "Failed to load asset 'mods/x/x.bundle.nova': expected colon\n   0: from<Error>\n   1: more",
         );
         assert_eq!(
             reason,
-            "Failed to load asset 'mods/x/x.bundle.ron': expected colon"
+            "Failed to load asset 'mods/x/x.bundle.nova': expected colon"
         );
 
         let long = "x".repeat(REASON_CHARS * 2);
@@ -412,7 +412,7 @@ mod tests {
         let entry = CatalogEntry {
             decl: nova_modding::prelude::ModEntry {
                 id: "art".to_string(),
-                bundle: "mods/art/art.bundle.ron".to_string(),
+                bundle: "mods/art/art.bundle.nova".to_string(),
                 base: false,
             },
             bundle: Some(carried.clone()),

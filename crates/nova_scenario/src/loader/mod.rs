@@ -153,13 +153,13 @@ pub struct ScenarioPulseSystems;
 /// A campaign owns the ORDERED list of its member scenario ids (see
 /// [`CampaignConfig`]); this registry is the single source of truth the
 /// Scenarios picker reads to render collapsible campaign groups and to launch
-/// any member. Written by the bundle merge from the merged `RonAssetType::Campaign`
+/// any member. Written by the bundle merge from the merged `ContentDeclarationType::Campaign`
 /// items, mirroring [`GameScenarios`].
 #[derive(Resource, Clone, Debug, Deref, DerefMut, Default)]
 pub struct GameCampaigns(pub HashMap<CampaignId, CampaignConfig>);
 
 /// The scenario New Game launches, declared by the BASE bundle's manifest
-/// (`new_game_scenario` in `base.bundle.ron`) and written by the bundle merge.
+/// (`new_game_scenario` in `base.bundle.nova`) and written by the bundle merge.
 /// Deliberately NOT a scenario flag and NOT overlayable: only the catalog entry
 /// marked `base: true` is honored, so a non-base mod can never redirect what
 /// New Game starts (mods add PICKER entries and `role: Backdrop` scenarios
@@ -169,7 +169,7 @@ pub struct GameCampaigns(pub HashMap<CampaignId, CampaignConfig>);
 pub struct NewGameStart(pub Option<ScenarioId>);
 
 /// The scenario Basic Training starts, declared by the base bundle's manifest
-/// (`training_scenario` in `base.bundle.ron`) and written by the bundle merge.
+/// (`training_scenario` in `base.bundle.nova`) and written by the bundle merge.
 /// Honored only from the base bundle, like [`NewGameStart`]. `None` when base
 /// declares nothing; the training menu then offers no Basic Training start.
 #[derive(Resource, Clone, Debug, Default, PartialEq, Eq)]
@@ -216,7 +216,7 @@ pub struct ScenarioStartFailureReport {
 
 /// A campaign: a named, ORDERED sequence of member scenario ids.
 ///
-/// A campaign is a first-class content entity (`RonAssetType::Campaign`, in
+/// A campaign is a first-class content entity (`ContentDeclarationType::Campaign`, in
 /// nova_modding) that owns its full membership - the single source of truth for
 /// which scenarios belong to it and in what order. Membership is the explicit
 /// `scenarios` list, so the order is unambiguous (the Vec order) and a chapter
@@ -227,10 +227,8 @@ pub struct ScenarioStartFailureReport {
 ///
 /// `id` is the stable key (e.g. `"nova_protocol"`); `name` is the DISPLAY name
 /// (e.g. `"Nova Protocol"`); `scenarios` are member scenario ids in play order.
-/// In strict RON a campaign content item is authored
-/// as `Campaign((id: "nova_protocol", name: "Nova Protocol", scenarios: ["a",
-/// "b"]))`. A member must be a player-launchable chapter: naming a
-/// `role: Backdrop` scenario is a lint Error.
+/// Use a `campaign { ... }` declaration in a .nova content file.
+/// Every member must be a player-launchable chapter.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Reflect)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct CampaignConfig {

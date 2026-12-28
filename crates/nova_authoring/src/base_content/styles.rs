@@ -2,7 +2,7 @@
 //!
 //! A style is content like a section is content, so this file is a builder and
 //! not a table of constants - `content gen` serializes it into
-//! `assets/base/styles/base.content.ron` and a mod overlays it by id.
+//! `assets/base/styles/base.content.nova` and a mod overlays it by id.
 //!
 //! Seven looks ship: `industrial`, `armoured`, `civilian`, `salvage`, `scrap`
 //! and `patrol` for ships, and `station` for the ring station. Each lists its

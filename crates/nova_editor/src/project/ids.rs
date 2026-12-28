@@ -107,7 +107,7 @@ pub(crate) fn local_id(published: &str) -> String {
 /// Whether a mod writes content `kind` as `.nova`. Its ids are then
 /// `<namespace>/<name>`, which the compiler checks against the namespace the
 /// install record says the mod owns. A section's or ship's presentation goes
-/// to the RON file its `.nova` file pairs with.
+/// to the presentation file its `.nova` file pairs with.
 pub(crate) fn is_nova_kind(kind: &str) -> bool {
     matches!(
         kind,
@@ -142,7 +142,7 @@ pub(crate) fn scratch_namespace_of(id: &str) -> Option<&str> {
 }
 
 /// What the ids of `kind` in mod `namespace` start with: `<namespace>/` for a
-/// `.nova` kind, `<namespace>__` for a RON kind. The namespace is the publish
+/// `.nova` kind, `<namespace>__` for a presentation kind. The namespace is the publish
 /// id's, `-` spelled `_`, so a local save and its package own one namespace.
 pub(crate) fn id_prefix(namespace: &str, kind: &str) -> String {
     let separator = if is_nova_kind(kind) { "/" } else { "__" };

@@ -1,0 +1,12 @@
+campaign {
+  id = "the_ledger",
+  name = "The Ledger: Field Trials",
+  scenarios = [
+    "the_ledger/ledger_01_drift_run",
+    "the_ledger/ledger_02_rock_garden",
+    "the_ledger/ledger_03_blue_survey",
+    "the_ledger/ledger_04_cold_patrol",
+    "the_ledger/ledger_05_freight_lane",
+    "the_ledger/ledger_06_siege_line",
+  ],
+}

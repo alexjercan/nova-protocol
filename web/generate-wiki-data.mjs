@@ -186,11 +186,11 @@ const rockYields = new Map(
         ),
     ].map(([, rock, cargo]) => [rock, cargo])
 );
-const bundle = read("assets/base/base.bundle.ron");
+const bundle = read("assets/base/base.bundle.nova");
 const beltWeights = new Map(
     [
         ...bundle.matchAll(
-            /design: "(base\/[^"]+)", weight: [^\n]+?belt_weight: (\d+)/g
+            /design\s*=\s*"(base\/[^"]+)"[^}]+?belt_weight\s*=\s*(\d+)/g
         ),
     ].map(([, id, weight]) => [id, weight])
 );

@@ -81,12 +81,12 @@ fn install_the_demo_mod(events_still: bool) {
                 1,
             )
     };
-    let bundle = format!("{MOD_ID}.bundle.ron");
+    let bundle = format!("{MOD_ID}.bundle.nova");
     let file = format!("{MOD_ID}.nova");
     let manifest = format!(
-        "(\n    content: [\n        \"{file}\",\n    ],\n    meta: (\n        name: \"Blocks Demo\",\n        \
-         description: \"A copy of the tutorial.\",\n        author: \"\",\n        version: \"1.0.0\",\n        \
-         dependencies: [],\n        icon: None,\n        screenshots: [],\n    ),\n)\n"
+        "bundle {{\n    content = [\n        \"{file}\",\n    ],\n    meta = {{\n        name = \"Blocks Demo\",\n        \
+         description = \"A copy of the tutorial.\",\n        author = \"\",\n        version = \"1.0.0\",\n        \
+         dependencies = [],\n        icon = none,\n        screenshots = [],\n    }},\n}}\n"
     );
     nova_assets::mod_cache::install_local(
         MOD_ID,

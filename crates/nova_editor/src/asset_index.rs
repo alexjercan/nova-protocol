@@ -25,7 +25,8 @@ use nova_assets::{
     prelude::{enabled_bundles, DownloadedMods, EnabledMods, OptionalBundles},
 };
 use nova_modding::prelude::{
-    BundleAsset, ContentAsset, InstalledCatalog, ModMeta, NovaFileAsset, RonAssetType, BASE_MOD_ID,
+    BundleAsset, ContentAsset, ContentDeclarationType, InstalledCatalog, ModMeta, NovaFileAsset,
+    BASE_MOD_ID,
 };
 use nova_scenario::prelude::ScenarioConfig;
 
@@ -102,7 +103,7 @@ pub(crate) struct VisiblePack<'a> {
     pub(crate) id: &'a str,
     /// What it declares.
     pub(crate) dependencies: &'a [String],
-    /// Its content, in load order: RON as loaded, then what its `.nova`
+    /// Its content, in load order: presentation assets as loaded, then what its `.nova`
     /// files lift to.
     pub(crate) items: Vec<Cow<'a, AssetDraft>>,
     /// The `.nova` asteroids it declares, which lift to no content item.
@@ -377,9 +378,9 @@ impl AssetIndex<'_> {
             .flat_map(|file| &file.0.decls)
     }
 
-    /// Every item of `bundle`: its RON content in file order, then what its
+    /// Every item of `bundle`: its presentation content in file order, then what its
     /// `.nova` files lift to, as the editor holds a mod's own. A `.nova`
-    /// section or ship lifts with the presentation of its id the bundle's RON
+    /// section or ship lifts with the presentation of its id the bundle's presentation file
     /// holds, as the load composes it.
     fn items_of<'a>(
         &'a self,
@@ -396,7 +397,9 @@ impl AssetIndex<'_> {
         };
         let presentation = move |id: &str| {
             ron().find_map(|item| match item {
-                RonAssetType::SectionPresentation(presentation) if presentation.id == id => {
+                ContentDeclarationType::SectionPresentation(presentation)
+                    if presentation.id == id =>
+                {
                     Some(&**presentation)
                 }
                 _ => None,
@@ -404,7 +407,7 @@ impl AssetIndex<'_> {
         };
         let voice = move |id: &str| {
             ron().find_map(|item| match item {
-                RonAssetType::ShipPresentation(presentation) if presentation.id == id => {
+                ContentDeclarationType::ShipPresentation(presentation) if presentation.id == id => {
                     Some(&**presentation)
                 }
                 _ => None,

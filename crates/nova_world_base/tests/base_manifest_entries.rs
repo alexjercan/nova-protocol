@@ -31,52 +31,53 @@ fn link_base(root: &Path, manifest: Option<String>) {
     std::fs::create_dir_all(&base).expect("create the base folder");
     for entry in std::fs::read_dir(&shipped).expect("read the shipped base") {
         let entry = entry.expect("a base entry");
-        if entry.file_name() != "base.bundle.ron" {
+        if entry.file_name() != "base.bundle.nova" {
             std::os::unix::fs::symlink(entry.path(), base.join(entry.file_name()))
                 .expect("link a base entry");
         }
     }
-    std::fs::write(base.join("base.bundle.ron"), manifest).expect("write the base manifest");
+    std::fs::write(base.join("base.bundle.nova"), manifest).expect("write the base manifest");
 }
 
 /// The shipped base manifest with its rock defaults replaced by `rocks`.
 fn base_manifest_with(rocks: &str) -> String {
     let shipped = shipped_manifest();
-    let (before, _) = shipped.split_once("rock_designs: Some((").unwrap();
-    format!("{before}{rocks}\n)")
+    let (before, _) = shipped.split_once("rock_designs =").unwrap();
+    format!("{before}{rocks}\n}}")
 }
 
 fn shipped_manifest() -> String {
     let path: PathBuf =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/base/base.bundle.ron");
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/base/base.bundle.nova");
     std::fs::read_to_string(path).expect("read the shipped base manifest")
 }
 
 fn write_catalog(root: &Path, mods: &[&str]) {
-    let mut entries = String::from(r#"(id: "base", bundle: "base/base.bundle.ron", base: true),"#);
+    let mut entries =
+        String::from(r#"{ id = "base", bundle = "base/base.bundle.nova", base = true },"#);
     for id in mods {
         entries.push_str(&format!(
-            r#"(id: "{id}", bundle: "mods/{id}/{id}.bundle.ron"),"#
+            r#"{{ id = "{id}", bundle = "mods/{id}/{id}.bundle.nova" }},"#
         ));
     }
-    fixture::write_asset(root, "mods.catalog.ron", &format!("(mods: [{entries}])"));
+    fixture::write_asset(
+        root,
+        "mods.catalog.nova",
+        &format!("catalog {{ mods = [{entries}] }}"),
+    );
 }
 
 /// A mod of one `.nova` file and the RON presentations it needs.
 fn write_mod(root: &Path, id: &str, nova: &str, art: &str, extra_manifest: &str) {
     fixture::write_asset(
         root,
-        &format!("mods/{id}/{id}.bundle.ron"),
+        &format!("mods/{id}/{id}.bundle.nova"),
         &format!(
-            r#"(content: ["{id}.nova", "{id}_art.content.ron"], meta: (name: "{id}", version: "0.1.0"){extra_manifest})"#
+            r#"bundle {{ content = ["{id}.nova", "{id}_art.content.nova"], meta = {{ name = "{id}", version = "0.1.0" }}{extra_manifest} }}"#
         ),
     );
     fixture::write_asset(root, &format!("mods/{id}/{id}.nova"), nova);
-    fixture::write_asset(
-        root,
-        &format!("mods/{id}/{id}_art.content.ron"),
-        &format!("[{art}]"),
-    );
+    fixture::write_asset(root, &format!("mods/{id}/{id}_art.content.nova"), art);
 }
 
 fn world_errors(app: &bevy::prelude::App) -> Vec<String> {
@@ -172,8 +173,9 @@ fn a_mod_may_add_a_same_kind_design_and_cannot_move_the_base_entries() {
         root,
         "granite",
         "mod \"granite\"\n\nasteroid granite/granite {\n  kind = rock\n}\n\nasteroid base/metal {\n  kind = metal\n}\n",
-        r#"AsteroidPresentation((id: "granite/granite", texture: "dep://base/textures/asteroid.png")),"#,
-        r#", training_scenario: Some("base/open_world"), rock_designs: Some((default: "granite/granite", natural: [(design: "granite/granite", weight: 1.0, boost: 0.0, influence: DryMaterial, belt_weight: 1)]))"#,
+        r#"asteroid_presentation { id = "granite/granite", texture = "dep://base/textures/asteroid.png" }
+"#,
+        r#", training_scenario = "base/open_world", rock_designs = { default = "granite/granite", natural = [{ design = "granite/granite", weight = 1.0, boost = 0.0, influence = dry_material, belt_weight = 1 }] }"#,
     );
     write_catalog(root, &["granite"]);
 
@@ -206,17 +208,18 @@ fn a_pool_can_select_only_one_custom_design_with_a_cosmetic_preset() {
     link_base(
         root,
         Some(base_manifest_with(
-            r#"rock_designs: Some((
-        default: "slush/glass",
-        natural: [(design: "slush/glass", weight: 1.0, boost: 0.0, influence: DryMaterial, belt_weight: 1)],
-    )),"#,
+            r#"rock_designs = {
+        default = "slush/glass",
+        natural = [{design = "slush/glass", weight = 1.0, boost = 0.0, influence = dry_material, belt_weight = 1}],
+    },"#,
         )),
     );
     write_mod(
         root,
         "slush",
         "asteroid slush/glass { kind = ice }",
-        r#"AsteroidPresentation((id: "slush/glass", texture: "dep://base/textures/asteroid.png")),"#,
+        r#"asteroid_presentation { id = "slush/glass", texture = "dep://base/textures/asteroid.png" }
+"#,
         "",
     );
     write_catalog(root, &["slush"]);
@@ -239,7 +242,7 @@ fn a_base_manifest_naming_an_unknown_design_is_refused() {
     link_base(
         root,
         Some(base_manifest_with(
-            r#"rock_designs: Some((default: "base/nope", natural: [(design: "base/rock", weight: 1.0, boost: 0.0, influence: DryMaterial, belt_weight: 1)])),"#,
+            r#"rock_designs = {default = "base/nope", natural = [{design = "base/rock", weight = 1.0, boost = 0.0, influence = dry_material, belt_weight = 1}]},"#,
         )),
     );
     write_catalog(root, &[]);
@@ -258,10 +261,10 @@ fn a_base_manifest_missing_a_stock_design_does_not_load() {
     let root = tmp.path();
     link_base(
         root,
-        Some(base_manifest_with(r#"rock_designs: Some((natural: [])),"#)),
+        Some(base_manifest_with(r#"rock_designs = {natural = [] },"#)),
     );
 
-    let failure = fixture::bundle_load_failure(root, "base/base.bundle.ron");
+    let failure = fixture::bundle_load_failure(root, "base/base.bundle.nova");
     assert!(failure.contains("default"), "{failure}");
 }
 

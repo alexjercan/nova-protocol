@@ -33,6 +33,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 ### Modding & Mod Portal
 
 - **(breaking)** The asteroid kind `plain` and the design `base/plain` are removed. Use `rock`, `metal`, `ice` or `carbon`; a mod that names `plain` does not load.
+- **(breaking)** Mod content, bundle manifests, the installed catalog, and balance acknowledgments now use .nova. Convert old RON files before opening the mod.
 - Scenarios can react to more of what the player does: a matched speed, a taken helm, a component lock, trade, repair, stripping, crafting, research, hiring and station ownership.
 - Scenario handlers of one event always run in the order they are written. Before, a `once` handler could run out of turn, and a step that relied on the order could be missed.
 - Message and lesson text can hold a key: `{key:free_look}` draws the icon of the live binding, and `{look}` names the mouse or the stick, whichever is in use.
