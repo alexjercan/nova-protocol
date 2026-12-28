@@ -5,10 +5,8 @@
 //! [`section_strip_parts_at`] of its recipe (`floor(strip_yield * count)`
 //! of each part, at least one unit of its `strip_keep` part; a part that
 //! rounds down to zero gives nothing), goes into the [`ShipSalvage`] pool of
-//! the body it hangs off: its ship root, or the severed wreck fragment it was
-//! cut onto. A fragment's pool
-//! drops where its last section dies. A ship's pool pays out whole in one
-//! of three ways:
+//! its ship root. Clearing a severed wreck fragment produces no salvage.
+//! A ship's pool pays out whole in one of three ways:
 //!
 //! - a destroyed ship root ([`IntegrityDestroyMarker`], once per entity)
 //!   drops every stack still in its hold with its whole pool, and a
@@ -62,22 +60,15 @@ pub mod prelude {
     pub use super::WreckCargoPlugin;
 }
 
-/// Pool a destroyed section's parts share on its body, dropping a wreck
-/// fragment's pool with its last section, or drop a destroyed ship's hold
-/// and pool, with a station's player storage.
-///
-/// # Panics
-///
-/// On a destroyed section whose parent carries no [`ShipSalvage`]: every
-/// section hangs off a ship root or a wreck fragment, and both require the
-/// pool.
+/// Pool a destroyed section's parts on its ship, or drop a destroyed ship's
+/// hold and pool, with a station's player storage.
 #[expect(
     clippy::type_complexity,
     reason = "the dying body's pose, owner, recipe, hold and storage"
 )]
 #[expect(
     clippy::too_many_arguments,
-    reason = "the dying body, the pools, the fragments and their standing sections"
+    reason = "the dying body, the salvage rules and the item catalog"
 )]
 fn drop_wreck_cargo(
     add: On<Add<IntegrityDestroyMarker>>,
@@ -92,8 +83,7 @@ fn drop_wreck_cargo(
         Has<StationMarker>,
     )>,
     mut q_pools: Query<&mut ShipSalvage>,
-    q_fragments: Query<(&Children, Option<&ChildOf>), With<ShipWreckFragmentMarker>>,
-    q_standing: Query<(), (With<SectionMarker>, Without<IntegrityDestroyMarker>)>,
+    q_fragments: Query<(), With<ShipWreckFragmentMarker>>,
     q_frames: Query<&GlobalTransform>,
     items: Option<Res<GameItems>>,
     assembly: (Option<Res<GameRecipes>>, Option<Res<GameSalvageConsts>>),
@@ -111,6 +101,9 @@ fn drop_wreck_cargo(
         let root = parent.unwrap_or_else(|| {
             panic!("drop_wreck_cargo: destroyed section {entity:?} hangs off no ship root")
         });
+        if q_fragments.contains(root) {
+            return;
+        }
         let mut pool = q_pools.get_mut(root).unwrap_or_else(|_| {
             panic!("drop_wreck_cargo: section {entity:?} hangs off {root:?}, which has no pool")
         });
@@ -136,42 +129,6 @@ fn drop_wreck_cargo(
                 pool.add(item, count);
             }
         }
-        // A fragment has no hold and no destruction of its own: it goes
-        // when its last section does, and its pool with that section.
-        let Ok((sections, fragment_parent)) = q_fragments.get(root) else {
-            return;
-        };
-        let last = !sections
-            .iter()
-            .any(|section| section != entity && q_standing.contains(section));
-        if !last || pool.is_empty() {
-            return;
-        }
-        let budget = pool.canister_budget();
-        let stacks = pool.take_all();
-        let items =
-            items.expect("drop_wreck_cargo: a wreck fragment pooled items but no GameItems");
-        debug!(
-            "drop_wreck_cargo: wreck fragment {root:?} dropped {} item stacks with its last \
-             section {entity:?}",
-            stacks.len()
-        );
-        let owner = fragment_parent.and_then(|&ChildOf(owner)| {
-            q_frames
-                .get(owner)
-                .ok()
-                .map(|owner_frame| (owner, *owner_frame))
-        });
-        spawn_cargo_drop(
-            &mut commands,
-            &items,
-            &stacks,
-            budget,
-            frame.translation(),
-            frame.rotation() * Vec3::Y,
-            owner,
-            None,
-        );
         return;
     };
     if !station

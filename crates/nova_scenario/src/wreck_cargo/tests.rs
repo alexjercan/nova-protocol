@@ -702,11 +702,8 @@ fn a_neutralize_drop_off_a_moving_ship_keeps_its_speed() {
     }
 }
 
-/// A severed wreck fragment has no hold and no death of its own: each lost
-/// section's parts wait in its pool, and the last one takes them all out in
-/// one drop where it died.
 #[test]
-fn a_wreck_fragment_drops_its_pool_once_with_its_last_section() {
+fn clearing_a_severed_fragment_drops_no_salvage() {
     let mut app = wreck_app();
     let world = app.world_mut();
     let sector = world
@@ -755,19 +752,13 @@ fn a_wreck_fragment_drops_its_pool_once_with_its_last_section() {
         app.world().resource::<Drops>().0.is_empty(),
         "a lost section drops nothing"
     );
-    assert_eq!(pool(&app, fragment), parts(1));
+    assert!(pool(&app, fragment).is_empty());
 
     hit(&mut app, sections[0], 100.0);
     for _ in 0..10 {
         app.update();
     }
-    let drops = &app.world().resource::<Drops>().0;
-    let [(_, parent, at, _)] = &drops[..] else {
-        panic!("the last section drops the pool once: {drops:?}");
-    };
-    assert_eq!(*parent, Some(sector));
-    assert!(at.distance(Vec3::new(102.0, 0.0, 0.0)) < 1e-3, "{at}");
-    assert_eq!(dropped(&app), parts(2), "both sections' parts, once");
+    assert!(app.world().resource::<Drops>().0.is_empty());
 }
 
 /// A hull neutralized the frame every section it has left dies pays out

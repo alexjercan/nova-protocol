@@ -775,7 +775,7 @@ scenario base/practice_railgun {
     variable_set(key = "step", expression = term(factor(literal(number(90)))))
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Two for the price of one! Just mind the junk, a floating plate can stop a slug.",
+      text = "Two for the price of one! A slug goes through floating junk too, but every piece takes some of its power.",
       icon = "self://portraits/adler.png",
     )
     outcome(kind = victory, message = "Railgun lesson complete.")

@@ -238,7 +238,6 @@ fn set_up(world: &mut World, lane: usize, setup: Setup) {
     for rock in rocks {
         world.despawn(rock);
     }
-    kit::clear_the_lanes(world);
 
     let tag = kit::next_number(world);
     let turn = tag as usize;

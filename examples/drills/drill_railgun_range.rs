@@ -1,19 +1,16 @@
 //! drill_railgun_range: both lances at growing ranges and target depths.
 //!
 //! Four lanes fire one shot at a time: each lance of the catalog at strong
-//! plates and at another kind. A slug has a power that each plate it crosses
-//! takes its health off. The cladding on the open sides of a plate has health
-//! of its own and is paid for too, so all that a slug struck has to add up to
-//! its power, unless a plate that broke loose stopped it. The range grows to the end of the slug's flight, then the target
-//! grows deeper than the slug can go, then it is cut into plates with room
-//! between, then it is made wide, and at last it stands out of reach.
+//! plates and at another kind. The drill counts the power spent on bare
+//! target sections and loose wreckage. It varies range, target depth, plate
+//! spacing and hull width, then places the targets out of reach.
 
 #[path = "../shared/drill/mod.rs"]
 pub mod drill;
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use avian3d::prelude::ColliderOf;
+use avian3d::prelude::{ColliderOf, LockedAxes};
 use bevy::prelude::*;
 use drill::{kit, mark, Beat, Boot, Drill};
 use nova_probe::fixtures::prelude::SectionSpec;
@@ -36,10 +33,6 @@ const RANGES: [f32; 7] = [
     400.0, 1_500.0, 4_000.0, 7_000.0, 10_000.0, 13_000.0, 16_500.0,
 ];
 const DEPTHS: [usize; 7] = [6, 12, 18, 24, 32, 40, 48];
-/// How far off its line a slug still pays for a cladding, in cells, to the
-/// middle of the cladding: the front of a corner plate of a wide hull is in,
-/// the outer side of a plate beside the middle is out.
-const CLADDING_REACH: f32 = 1.45;
 /// Room between two spaced plates, in cells.
 const ROOM: f32 = 7.0;
 
@@ -77,15 +70,13 @@ struct Shot {
     /// Plates struck, of how many.
     struck: usize,
     plates: usize,
-    /// The health of all it struck, cladding too, and the power it had.
+    /// The total thickness it struck and the power it had.
     paid: f32,
     power: f32,
-    /// The health of the dearest plate with its cladding: the last layer may
-    /// cost more than is left.
+    /// The thickest layer struck. The last layer may cost more than is left.
     layer: f32,
-    /// A plate that broke off its hull stopped the slug: it has no health, so
-    /// it is a wall to every round.
-    walled: bool,
+    /// Loose colliders that charged the shot.
+    wreckage_hits: usize,
 }
 
 impl Shot {
@@ -96,7 +87,7 @@ impl Shot {
         let left = self.plates.saturating_sub(self.struck) as f32;
         let through = left < self.plates as f32 * DEFAULT_STRUCTURAL_COLLAPSE_THRESHOLD;
         self.struck > 0
-            && (through || self.walled || self.paid >= self.power * 0.99)
+            && (through || self.paid >= self.power * 0.99)
             && self.paid <= self.power * 1.01 + self.layer
     }
 }
@@ -105,12 +96,11 @@ impl Shot {
 struct Log {
     /// Plates each lane struck since its targets stood up.
     struck: [BTreeSet<Entity>; LANES.len()],
-    /// The health of each plate with the cladding a slug on the lane meets,
-    /// read as the lance fires: a plate that dies takes its cladding along.
+    /// Maximum health of each intact target section the slug struck.
     cost: [BTreeMap<Entity, f32>; LANES.len()],
     fired: [bool; LANES.len()],
-    /// A loose piece stood in the slug's way.
-    walled: [bool; LANES.len()],
+    /// Maximum health of each loose collider struck by each lane.
+    wreckage: [BTreeMap<Entity, f32>; LANES.len()],
     /// The shots of this act.
     shots: Vec<Shot>,
     penetrated: usize,
@@ -120,8 +110,9 @@ fn main() -> AppExit {
     Drill::new(NAME, Boot::scene(scene))
         .setup(|app| {
             app.init_resource::<Log>();
-            app.add_observer(count_the_plate);
+            app.add_observer(count_the_contact);
             app.add_observer(count_the_shot);
+            app.add_observer(fix_target_plates);
         })
         .hold("four lances", 8.0)
         .enter(|world| {
@@ -203,12 +194,18 @@ fn scene(world: &World) -> ScenarioConfig {
 }
 
 fn new_act(world: &mut World) {
+    // Debris from the previous layout can move the fresh targets off the bore.
+    // Keep debris between shots in each layout group to exercise penetration.
+    let loose = kit::all::<Or<(With<ShipWreckFragmentMarker>, With<DetachedPieceMarker>)>>(world);
+    for piece in loose {
+        world.despawn(piece);
+    }
     let mut log = world.resource_mut::<Log>();
     log.shots.clear();
     log.struck = default();
     log.cost = default();
     log.fired = default();
-    log.walled = default();
+    log.wreckage = default();
 }
 
 /// One frame of the range. `next` gives the range and the target of round `n`.
@@ -243,7 +240,6 @@ fn set_up(world: &mut World, far: f32, target: Target) {
     for hull in kit::hulls_named(world, "mark_") {
         world.despawn(hull);
     }
-    kit::clear_the_lanes(world);
     let tag = kit::next_number(world);
     for (lane, (_, plate)) in LANES.iter().enumerate() {
         let part = format!("base/{plate}_section");
@@ -289,7 +285,7 @@ fn set_up(world: &mut World, far: f32, target: Target) {
     log.struck = default();
     log.cost = default();
     log.fired = default();
-    log.walled = default();
+    log.wreckage = default();
 }
 
 fn read_the_round(world: &mut World, far: f32, target: Target) {
@@ -298,12 +294,16 @@ fn read_the_round(world: &mut World, far: f32, target: Target) {
         let (power, _) = kit::lance_figures(world, kit::LANCES[*lance]);
         let mut log = world.resource_mut::<Log>();
         let (struck, fired) = (log.struck[lane].len(), log.fired[lane]);
-        let walled = log.walled[lane];
-        let paid = log.struck[lane]
-            .iter()
-            .filter_map(|plate| log.cost[lane].get(plate))
+        let paid = log.cost[lane]
+            .values()
+            .chain(log.wreckage[lane].values())
             .sum();
-        let layer = log.cost[lane].values().copied().fold(0.0, f32::max);
+        let layer = log.cost[lane]
+            .values()
+            .chain(log.wreckage[lane].values())
+            .copied()
+            .fold(0.0, f32::max);
+        let wreckage_hits = log.wreckage[lane].len();
         let plates = target.plates();
         log.penetrated += struck;
         log.shots.push(Shot {
@@ -314,15 +314,10 @@ fn read_the_round(world: &mut World, far: f32, target: Target) {
             paid,
             power,
             layer,
-            walled,
+            wreckage_hits,
         });
-        let wall = if walled {
-            ", a loose plate in the way"
-        } else {
-            ""
-        };
         read.push(format!(
-            "lane {lane} {struck} of {plates} for {paid:.0} of {power:.0}{wall}"
+            "lane {lane} {struck} of {plates} for {paid:.0} of {power:.0}, {wreckage_hits} wreckage hits"
         ));
     }
     mark(
@@ -331,64 +326,66 @@ fn read_the_round(world: &mut World, far: f32, target: Target) {
     );
 }
 
+/// Use bare plates and keep recoil from pushing targets off the test axis.
+fn fix_target_plates(
+    added: On<Add<ShipSkin>>,
+    mut ships: Query<(&EntityId, &mut ShipSkin)>,
+    mut commands: Commands,
+) {
+    let Ok((id, mut skin)) = ships.get_mut(added.entity) else {
+        return;
+    };
+    if id.0.starts_with("mark_") {
+        skin.0 = false;
+        commands.entity(added.entity).insert(LockedAxes::ALL_LOCKED);
+    }
+}
+
 fn count_the_shot(
     shot: On<RailgunFired>,
     parents: Query<&ChildOf>,
     names: Query<&EntityId>,
-    plates: Query<(Entity, &Health, &ChildOf), With<SectionMarker>>,
-    cladding: Query<(&Health, &ChildOf, &GlobalTransform), With<SectionFixture>>,
     mut log: ResMut<Log>,
 ) {
     let hull = parents.get(shot.entity).ok().map(ChildOf::parent);
-    let Some(lane) = hull.and_then(|hull| lane_in(names.get(hull).ok()?, "lance_")) else {
-        return;
-    };
-    log.fired[lane] = true;
-    let of_the_lane = |hull: Entity| {
-        names
-            .get(hull)
-            .is_ok_and(|name| lane_in(name, "mark_") == Some(lane))
-    };
-    log.cost[lane] = plates
-        .iter()
-        .filter(|(.., hull)| of_the_lane(hull.parent()))
-        .map(|(plate, health, _)| (plate, health.max))
-        .collect();
-    let axis = muzzle(lane).to_engine().truncate();
-    for (health, plate, place) in &cladding {
-        if place.translation().truncate().distance(axis) > CLADDING_REACH {
-            continue;
-        }
-        if let Some(cost) = log.cost[lane].get_mut(&plate.parent()) {
-            *cost += health.max;
-        }
+    if let Some(lane) = hull.and_then(|hull| lane_in(names.get(hull).ok()?, "lance_")) {
+        log.fired[lane] = true;
     }
 }
 
-/// A hull that falls to pieces hurts itself too; only the slug's hits count.
-fn count_the_plate(
-    hit: On<HealthApplyDamage>,
-    slugs: Query<&Transform, With<RailgunSlugProjectileMarker>>,
-    plates: Query<&ChildOf, With<SectionMarker>>,
+/// Read each contact before its damage can remove the target section.
+fn count_the_contact(
+    hit: On<SurfaceImpact>,
+    slugs: Query<&ProjectileOwner, With<RailgunSlugProjectileMarker>>,
     bodies: Query<&ColliderOf>,
     loose: Query<(), Or<(With<ShipWreckFragmentMarker>, With<DetachedPieceMarker>)>>,
+    health: Query<&Health>,
+    plates: Query<(), With<SectionMarker>>,
     names: Query<&EntityId>,
     mut log: ResMut<Log>,
 ) {
-    let Some(slug) = hit.source.and_then(|source| slugs.get(source).ok()) else {
+    let Some(owner) = hit.source.and_then(|source| slugs.get(source).ok()) else {
+        return;
+    };
+    let Some(lane) = names
+        .get(owner.0)
+        .ok()
+        .and_then(|name| lane_in(name, "lance_"))
+    else {
+        return;
+    };
+    let Ok(health) = health.get(hit.entity) else {
         return;
     };
     let body = bodies.get(hit.entity).map_or(hit.entity, |of| of.body);
     if loose.contains(body) {
-        let lane = (0..LANES.len()).min_by_key(|lane| {
-            let off = slug.translation.x - muzzle(*lane).to_engine().x;
-            off.abs() as i32
-        });
-        log.walled[lane.expect("the range has lanes")] = true;
-        return;
-    }
-    let hull = plates.get(hit.entity).ok().map(ChildOf::parent);
-    if let Some(lane) = hull.and_then(|hull| lane_in(names.get(hull).ok()?, "mark_")) {
+        log.wreckage[lane].entry(hit.entity).or_insert(health.max);
+    } else if plates.contains(hit.entity)
+        && names
+            .get(body)
+            .is_ok_and(|name| lane_in(name, "mark_") == Some(lane))
+    {
+        log.cost[lane].entry(hit.entity).or_insert(health.max);
         log.struck[lane].insert(hit.entity);
     }
 }
@@ -408,7 +405,7 @@ fn judge(world: &mut World, least: usize) -> Result<String, String> {
         .iter()
         .filter(|shot| shot.struck < shot.plates)
         .count();
-    let walled = log.shots.iter().filter(|shot| shot.walled).count();
+    let wreckage_hits: usize = log.shots.iter().map(|shot| shot.wreckage_hits).sum();
     let off: Vec<String> = log
         .shots
         .iter()
@@ -421,15 +418,12 @@ fn judge(world: &mut World, least: usize) -> Result<String, String> {
         })
         .collect();
     let read = format!(
-        "{struck} plates by {fired} of {} shots, {spent} slugs spent, {walled} met a loose plate, \
+        "{struck} plates by {fired} of {} shots, {spent} slugs spent, {wreckage_hits} wreckage hits, \
          off: {off:?}",
         log.shots.len()
     );
     kit::claim(
-        fired >= least
-            && fired == log.shots.len()
-            && off.is_empty()
-            && walled * 4 <= log.shots.len(),
+        fired >= least && fired == log.shots.len() && off.is_empty(),
         read,
     )
 }

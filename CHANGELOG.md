@@ -90,6 +90,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 ### Fixes
 
 - Combat practice lessons now introduce targets when needed and offer a retry if you take a target out before its required lock.
+- Railgun slugs pierce loose wreckage. A loose section costs one quarter of the penetration power of an intact section.
 - Leaving or loading a world right after a Load no longer crashes the game.
 - Losing your ship while the sectors around it still load no longer crashes the game.
 - A single hit that destroys a ship nobody hit before no longer crashes the game.

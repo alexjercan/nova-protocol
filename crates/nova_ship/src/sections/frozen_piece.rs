@@ -1609,6 +1609,8 @@ mod tests {
             let parsed: FrozenDetachedPiece = ron::from_str(&written).expect("and parses back");
             assert_eq!(parsed.style(), record.style());
             assert_eq!(parsed.nodes.len(), record.nodes.len());
+            assert_eq!(parsed.health.current, record.health.current);
+            assert_eq!(parsed.health.max, record.health.max);
             parsed
         };
 

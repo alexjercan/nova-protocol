@@ -66,6 +66,7 @@ use crate::{
         health::prelude::{Health, HealthZeroMarker},
         neutralize::prelude::DefeatedMarker,
     },
+    juice::prelude::QuietDestroyMarker,
     lifetime::TempEntity,
     prelude::{PlayerSpaceshipMarker, SpaceshipRootMarker},
 };
@@ -76,7 +77,7 @@ use crate::{
 pub mod prelude {
     pub use super::{
         default_detached_piece_health, inherited_motion, random_unit_vector, DetachedPieceMarker,
-        ExplodableEntity, WRECKAGE_INTEGRITY_SHARE,
+        ExplodableEntity, WreckageSectionMarker, WRECKAGE_INTEGRITY_SHARE,
     };
 }
 
@@ -91,6 +92,11 @@ const PIECE_LIFETIME_SECS: f32 = 30.0;
 
 /// Share of intact section integrity carried by loose wreckage.
 pub const WRECKAGE_INTEGRITY_SHARE: f32 = 0.25;
+
+/// A section on a severed fragment. It keeps graph cleanup when destroyed.
+#[derive(Component)]
+#[require(QuietDestroyMarker)]
+pub struct WreckageSectionMarker;
 
 /// Integrity of a light hull piece when an older save has no recorded pool.
 pub fn default_detached_piece_health() -> Health {
@@ -240,13 +246,20 @@ fn escape_clearance(
 fn despawn_destroyed_that_does_not_detach(
     add: On<Add<IntegrityDestroyMarker>>,
     mut commands: Commands,
-    q_destroyed: Query<(Has<ExplodableEntity>, Has<IntegrityRoot>), With<IntegrityDestroyMarker>>,
+    q_destroyed: Query<
+        (
+            Has<ExplodableEntity>,
+            Has<IntegrityRoot>,
+            Has<WreckageSectionMarker>,
+        ),
+        With<IntegrityDestroyMarker>,
+    >,
 ) {
     let entity = add.entity;
-    let Ok((explodable, is_root)) = q_destroyed.get(entity) else {
+    let Ok((explodable, is_root, wreckage)) = q_destroyed.get(entity) else {
         return;
     };
-    if explodable && !is_root {
+    if explodable && !is_root && !wreckage {
         // The detach owns this one and despawns it once its piece is standing.
         return;
     }
@@ -290,7 +303,7 @@ fn on_destroyed_entity(
             Has<DefeatedMarker>,
             Has<PlayerSpaceshipMarker>,
         ),
-        With<IntegrityDestroyMarker>,
+        (With<IntegrityDestroyMarker>, Without<WreckageSectionMarker>),
     >,
 ) {
     let entity = add.entity;
@@ -383,6 +396,7 @@ fn detach_destroyed_body(
             With<ExplodableEntity>,
             With<IntegrityDestroyMarker>,
             Without<IntegrityRoot>,
+            Without<WreckageSectionMarker>,
         ),
     >,
     q_parents: Query<&ChildOf>,

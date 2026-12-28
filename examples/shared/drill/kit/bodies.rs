@@ -95,15 +95,6 @@ pub fn trim_the_wrecks(world: &mut World, most: usize) {
     }
 }
 
-/// Take away every wreck and every loose piece of a broken hull. A piece has no
-/// health, so it is a wall to any round: left in a lane, it takes the next shot.
-pub fn clear_the_lanes(world: &mut World) {
-    let loose = all::<Or<(With<ShipWreckFragmentMarker>, With<DetachedPieceMarker>)>>(world);
-    for piece in loose {
-        world.despawn(piece);
-    }
-}
-
 /// A number no other call of this run gives, from 1 up: for the ids of hulls
 /// that replace each other.
 pub fn next_number(world: &mut World) -> u32 {
