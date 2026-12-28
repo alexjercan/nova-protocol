@@ -21,6 +21,7 @@ Select a row to open its detail panel on the right. **Info** opens that ship rea
 | Hired ship | **Hire** block with **Dismiss** (see [Hire a ship](#hiring-a-worker)). |
 | Owned ship (not hired) | Rename pen beside its name (see [Rename a ship or station](#naming-a-ship-or-station)). |
 | Eligible ship docked to you or at the same station | **Switch**, beside **Info**. |
+| Owned ship docked to you or at the same station, unless it works for a station | **Credits** block (see [Move credits between ships](#ship-credits)). |
 
 ## Switch ships
 
@@ -30,6 +31,21 @@ Select a row to open its detail panel on the right. **Info** opens that ship rea
      crates/nova_ship/src/sections/parked_hull.rs. -->
 
 **Switch** transfers your control to another eligible hull you own or hire (or an owned living station) that is docked to you or docked at the same station. Switching is free and keeps each hull's cargo and credits separate. Your previous hull returns to its role: stations hold position and defend themselves, station workers resume their jobs, fleet ships rejoin formation, and your previous personal ship becomes an Idle station worker (when switching to a station), parks at the station (when switching to another ship there), or joins your fleet (when switching to a ship docked directly to you). If your fleet is full, **Switch** is unavailable when leaving your current ship would require another fleet slot. Open World saves remember which hull you control.
+
+<a id="ship-credits"></a>
+## Move credits between ships
+
+<!-- Rule and move: crates/nova_interface/src/deals/ship_credits.rs; the
+     block: crates/nova_interface/src/credits.rs. -->
+
+Each ship has its own credits. To move credits, dock the other ship to yours or dock both at the same station, then select it in **Ships**. The **Credits** block shows that ship's balance.
+
+1. Type an amount, drag the slider, or press **Max**. **Max** selects the larger of the two balances.
+2. Press **In** to move credits from the ship you control to the selected ship, or **Out** to move credits from the selected ship to the ship you control.
+
+**In** is disabled if the ship you control does not have the amount. **Out** is disabled if the selected ship does not have it, and the selected ship's balance turns red.
+
+Hired ships have no **Credits** block. Ships that work for a station also have no block, because they give their credits to the station. If you leave a ship at your station with **Switch**, it keeps its credits and its **Credits** block until you give it a job.
 
 <a id="naming-a-ship-or-station"></a>
 ## Rename a ship or station

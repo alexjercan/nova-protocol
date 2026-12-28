@@ -1049,6 +1049,8 @@ pub enum CreditChangeCauseType {
     /// A role goal step handed in from the Jobs pane: its reward. The
     /// credits come from no station.
     GoalReward,
+    /// The player moved credits between two ships of its own.
+    Transfer,
 }
 
 impl CreditChangeCauseType {
@@ -1069,6 +1071,7 @@ impl CreditChangeCauseType {
             CreditChangeCauseType::Scenario => "Scenario",
             CreditChangeCauseType::Rescue => "Rescue",
             CreditChangeCauseType::GoalReward => "GoalReward",
+            CreditChangeCauseType::Transfer => "Transfer",
         }
     }
 }
@@ -2136,6 +2139,7 @@ mod inventory_event_tests {
             CreditChangeCauseType::Scenario,
             CreditChangeCauseType::Rescue,
             CreditChangeCauseType::GoalReward,
+            CreditChangeCauseType::Transfer,
         ] {
             let serialized = serde_json::to_value(cause).expect("a unit variant serializes");
             assert_eq!(serialized.as_str(), Some(cause.as_str()));

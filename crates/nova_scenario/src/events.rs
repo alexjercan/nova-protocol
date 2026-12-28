@@ -272,8 +272,8 @@ scenario_events! {
     /// A ship's credits balance moved (`id` = the ship; `previous_cr`,
     /// `current_cr`, `delta_cr`, `cause` = `Trade`, `Take`, `Rebuild`,
     /// `Add`, `EscortHire`, `StationBuy`, `JobReward`,
-    /// `JobRefresh`, `Ceasefire`, `Craft`, `Cheat`, `Scenario`, `Rescue` or
-    /// `GoalReward`).
+    /// `JobRefresh`, `Ceasefire`, `Craft`, `Cheat`, `Scenario`, `Rescue`,
+    /// `GoalReward` or `Transfer`).
     /// Once per ship per change, so a trade raises one for each party.
     OnCreditsChanged => OnCreditsChangedEvent { label: "On Credits Changed", category: Trade },
     /// A Hull pane repair spent hull plates (`id` = the ship; `section` = the

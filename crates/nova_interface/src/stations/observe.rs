@@ -11,17 +11,17 @@ use nova_ui::prelude::VerbGate;
 
 use super::{
     fill_line, production_bonus_tip, relation_tag, row_name, row_tags, running_line,
-    show_inventory_gate, worker_fee, CreditPicker, DetailView, DockedView, OwnedView,
-    StationsRuntime, CREDIT_VERBS, STATIONS_BUY_SLOT, STATIONS_CREDITS, STATIONS_SHOW_INVENTORY,
-    STATIONS_SHOW_ON_MAP, STATIONS_SHOW_PRODUCTION, STATIONS_SHOW_SHIPS, STATIONS_SWITCH,
+    show_inventory_gate, worker_fee, DetailView, DockedView, OwnedView, StationsRuntime,
+    STATIONS_BUY_SLOT, STATIONS_SHOW_INVENTORY, STATIONS_SHOW_ON_MAP, STATIONS_SHOW_PRODUCTION,
+    STATIONS_SHOW_SHIPS, STATIONS_SWITCH, STATION_CREDITS,
 };
 use crate::{
     deals::{STATION_BUY_BUTTON, STATION_BUY_CANCEL_BUTTON},
     inventory::category_label,
     observe::{
-        DockedStationView, OwnedStationView, StationCreditsView, StationInventoryView,
-        StationListRowView, StationProductionView, StationShipsView, StationStockView,
-        StationWorkerView, StationsPaneView, VerbView,
+        DockedStationView, OwnedStationView, StationInventoryView, StationListRowView,
+        StationProductionView, StationShipsView, StationStockView, StationWorkerView,
+        StationsPaneView, VerbView,
     },
     production::slot_view,
     rename::HULL_RENAME,
@@ -63,10 +63,6 @@ fn shown(word: &'static str, name: &str, gate: &VerbGate) -> VerbView {
 
 /// An owned station's hub as drawn, its Credits row at `amount`.
 fn owned_view(view: &OwnedView, amount: u32) -> OwnedStationView {
-    let picker = CreditPicker {
-        station_cr: view.credits_cr,
-        player_cr: view.player_cr,
-    };
     OwnedStationView {
         name: view.name.clone(),
         rename: HULL_RENAME.to_string(),
@@ -74,17 +70,7 @@ fn owned_view(view: &OwnedView, amount: u32) -> OwnedStationView {
         switch: view
             .switch
             .map(|_| shown("Switch", STATIONS_SWITCH, &VerbGate::Ready)),
-        credits: StationCreditsView {
-            station: format!("{} cr", cr_digits(u64::from(view.credits_cr))),
-            short: picker.station_short(amount),
-            amount,
-            field: format!("{STATIONS_CREDITS}Field"),
-            max: format!("{STATIONS_CREDITS}Max"),
-            verbs: CREDIT_VERBS
-                .iter()
-                .map(|(name, word, inward)| shown(word, name, &picker.gate(*inward, amount)))
-                .collect(),
-        },
+        credits: STATION_CREDITS.view(view.picker(), amount),
         production: StationProductionView {
             running: running_line(view),
             bonuses: production_bonus_tip(view),

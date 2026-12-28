@@ -1,5 +1,5 @@
 //! The docked station's deals: buy the station, hire a worker, Switch to a
-//! hull of your own, and the one cue each result plays.
+//! hull of your own, move credits to one, and the one cue each result plays.
 //!
 //! The Ships pane (`crate::ships`) raises [`WorkerDealCommand`] and
 //! [`ShipSwitchCommand`] from a row's detail; the Stations pane
@@ -14,10 +14,12 @@
 //!
 //! | Module | Concern |
 //! | --- | --- |
+//! | `ship_credits` | Move credits between the controlled hull and a ship of your own. |
 //! | `station_buy` | Buy station: its two-press confirm and its handler. |
 //! | `switch` | Switch to a hull of your own, and its handler. |
 //! | `worker_deal` | Hire a worker on offer, and the handler. |
 
+mod ship_credits;
 mod station_buy;
 mod switch;
 mod worker_deal;
@@ -27,19 +29,20 @@ use nova_gameplay::prelude::*;
 use nova_ship::prelude::*;
 use nova_sound::prelude::*;
 
-pub(crate) use self::{station_buy::*, switch::*, worker_deal::*};
 pub use self::{
+    ship_credits::ShipCreditsCommand,
     station_buy::{StationBuyCommand, STATION_BUY_BUTTON, STATION_BUY_CANCEL_BUTTON},
     switch::ShipSwitchCommand,
     worker_deal::WorkerDealCommand,
 };
+pub(crate) use self::{ship_credits::*, station_buy::*, switch::*, worker_deal::*};
 use crate::pane::ActionCue;
 
 /// Glob-import surface: `use nova_interface::deals::prelude::*`.
 pub mod prelude {
     pub use super::{
-        DealsRuntime, ShipSwitchCommand, StationBuyCommand, StationDealSystems, WorkerDealCommand,
-        STATION_BUY_BUTTON, STATION_BUY_CANCEL_BUTTON,
+        DealsRuntime, ShipCreditsCommand, ShipSwitchCommand, StationBuyCommand, StationDealSystems,
+        WorkerDealCommand, STATION_BUY_BUTTON, STATION_BUY_CANCEL_BUTTON,
     };
 }
 
@@ -95,6 +98,7 @@ impl Plugin for StationDealsPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<DealsRuntime>();
         app.add_message::<ShipSwitchCommand>();
+        app.add_message::<ShipCreditsCommand>();
         app.add_message::<WorkerDealCommand>();
         app.add_message::<HireDismissCommand>();
         app.add_message::<StationBuyCommand>();
@@ -105,6 +109,7 @@ impl Plugin for StationDealsPlugin {
                 disarm_station_buy,
                 apply_station_buy_commands,
                 apply_station_worker_deal_commands,
+                apply_ship_credits_commands,
                 apply_ship_switch_commands,
                 play_deal_cue,
             )

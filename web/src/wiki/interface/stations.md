@@ -41,7 +41,7 @@ Below the name are four blocks: **Credits**, **Production**, **Inventory**, and 
 
 ### Credits
 
-<!-- crates/nova_interface/src/stations/credits.rs `CreditPicker`;
+<!-- crates/nova_interface/src/credits.rs `CreditPicker`;
      `StationLedgerCommand::Transfer`. -->
 
 Each station has its own credits. The station uses them to pay the fees of its ships and to buy items on trade runs. The block shows the station's balance.
