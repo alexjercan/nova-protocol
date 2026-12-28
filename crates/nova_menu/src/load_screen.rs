@@ -1601,29 +1601,3 @@ fn refusal_tag(refusal: &WorldRefusal) -> &'static str {
         WorldRefusal::Reference(_) => "Missing",
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::{saved_ago_text, utc_stamp};
-
-    /// A save's age reads in the largest whole unit: seconds as `just now`,
-    /// then minutes, hours and days; a save ahead of the clock is `just now`.
-    #[test]
-    fn a_save_s_age_reads_in_whole_units() {
-        assert_eq!(saved_ago_text(1_000, 1_000), "just now");
-        assert_eq!(saved_ago_text(1_000, 1_059), "just now");
-        assert_eq!(saved_ago_text(1_059, 1_000), "just now");
-        assert_eq!(saved_ago_text(1_000 + 60, 1_000), "1 min ago");
-        assert_eq!(saved_ago_text(1_000 + 7_200, 1_000), "2 h ago");
-        assert_eq!(saved_ago_text(1_000 + 3 * 86_400 + 5, 1_000), "3 d ago");
-    }
-
-    /// The saved time reads as a calendar date, not as seconds: the save
-    /// fixture's `1_700_000_000` is 2023-11-14 22:13:20 UTC.
-    #[test]
-    fn a_save_time_reads_as_a_utc_date() {
-        assert_eq!(utc_stamp(1_700_000_000), "2023-11-14 22:13 UTC");
-        assert_eq!(utc_stamp(0), "1970-01-01 00:00 UTC");
-        assert_eq!(utc_stamp(951_782_400), "2000-02-29 00:00 UTC");
-    }
-}

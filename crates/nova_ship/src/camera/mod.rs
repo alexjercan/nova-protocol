@@ -38,8 +38,6 @@ pub mod wasd;
 pub mod wasd_controller;
 mod zoom;
 
-#[cfg(test)]
-pub(crate) use self::rig::player_input_rig;
 pub use self::{
     authority::{CameraAuthorityPlugin, CameraAuthoritySystems},
     framing::{chase_camera_opening_pose, BurnPush, CAMERA_HULL_CLEARANCE},

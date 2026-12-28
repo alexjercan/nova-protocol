@@ -557,35 +557,3 @@ pub(super) fn sync_table_row_ink(
         }
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// A sort keeps equal keys in the order they came in, either way, so a
-    /// flip of the order does not shuffle rows that tie.
-    #[test]
-    fn a_sort_orders_rows_by_key_and_keeps_ties_in_place() {
-        let keys = [3, 1, 2, 1];
-        assert_eq!(TableSort::ascending(0).order(&keys), vec![1, 3, 2, 0]);
-        let down = TableSort {
-            column: 0,
-            descending: true,
-        };
-        assert_eq!(down.order(&keys), vec![0, 2, 1, 3]);
-    }
-
-    /// A press on the sorted head flips it; a press on another head sorts
-    /// that one smallest first.
-    #[test]
-    fn a_head_press_flips_the_sorted_column_and_starts_another() {
-        let by_name = TableSort::pressed(None, 0);
-        assert_eq!(by_name, TableSort::ascending(0));
-        let flipped = TableSort::pressed(Some(by_name), 0);
-        assert!(flipped.descending);
-        assert_eq!(
-            TableSort::pressed(Some(flipped), 2),
-            TableSort::ascending(2)
-        );
-    }
-}

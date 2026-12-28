@@ -79,8 +79,6 @@ pub use nova_command;
 
 /// Live-tree rig for the pane pointer and the forwarded CRT pointer, shared by
 /// the CRT mapping, card, blip, filter and row tests.
-#[cfg(test)]
-mod pointer_rig;
 
 /// Glob-import surface: `use nova_interface::prelude::*`.
 pub mod prelude {

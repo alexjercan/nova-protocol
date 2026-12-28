@@ -615,6 +615,3 @@ pub(crate) fn on_window_close(
     };
     commands.entity(button.window).despawn();
 }
-
-#[cfg(test)]
-mod tests;

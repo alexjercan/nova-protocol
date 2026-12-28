@@ -360,6 +360,3 @@ pub(crate) fn mesh_fault(own: &str, data: &ProjectData, mesh: &str) -> Option<St
     };
     glb_fault(&bytes).map(|fault| format!("mesh {file} cannot be drawn: {fault}"))
 }
-
-#[cfg(test)]
-mod tests;

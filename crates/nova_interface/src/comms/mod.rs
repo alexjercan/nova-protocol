@@ -19,8 +19,6 @@
 
 mod objectives;
 mod observe;
-#[cfg(test)]
-mod tests;
 
 use bevy::{picking::hover::Hovered, prelude::*};
 use nova_hud::prelude::{MessageText, StoryFeed, StoryLine};

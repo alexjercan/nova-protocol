@@ -16,6 +16,8 @@
 //! production geometry formula - see `test-must-not-reuse-the-formula-under-test`
 //! in `LESSONS.md`.
 
+#![expect(dead_code, reason = "shared HUD chip layout test helpers")]
+
 use bevy::{
     asset::{AssetApp, AssetPlugin, RenderAssetUsages},
     camera::{Camera, ComputedCameraValues, RenderTargetInfo},

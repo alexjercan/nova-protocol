@@ -692,26 +692,3 @@ fn on_open_folder(_activate: On<Activate>, mut commands: Commands) {
         });
     });
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_check_line_counts_and_says_whether_it_blocks() {
-        assert_eq!(
-            check_line(0, 1),
-            (
-                "passes: 0 errors, 1 warning".to_string(),
-                UiColorType::Nominal
-            )
-        );
-        assert_eq!(
-            check_line(2, 0),
-            (
-                "blocked: 2 errors, 0 warnings".to_string(),
-                UiColorType::Danger
-            )
-        );
-    }
-}

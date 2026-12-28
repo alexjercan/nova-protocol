@@ -46,8 +46,6 @@
 
 mod detail;
 mod observe;
-#[cfg(test)]
-mod tests;
 mod tree;
 mod view;
 

@@ -57,9 +57,6 @@ pub mod feedback;
 mod loops;
 mod machinery;
 
-#[cfg(test)]
-mod test_support;
-
 use self::{
     combat::{
         on_collapse_play_hull_loss, on_destroyed_play_explosion, on_player_kill_play_stinger,

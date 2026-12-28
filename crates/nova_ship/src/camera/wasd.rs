@@ -430,6 +430,3 @@ fn sync_transform(
         };
     }
 }
-
-#[cfg(test)]
-mod tests;

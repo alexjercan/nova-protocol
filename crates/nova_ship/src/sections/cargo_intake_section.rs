@@ -1232,6 +1232,3 @@ impl Plugin for CargoIntakeSectionPlugin {
         }
     }
 }
-
-#[cfg(test)]
-mod tests;

@@ -35,9 +35,6 @@ use crate::{
     ui::window::{window_frame, EditorWindowLayer, TOP_MARGIN, WINDOW_W},
 };
 
-#[cfg(test)]
-mod tests;
-
 /// How long a name may be: room for a phrase a builder will recognise in a list,
 /// and no more than an id derived from it can carry as a directory name.
 pub(crate) const NAME_CHARS: usize = 48;

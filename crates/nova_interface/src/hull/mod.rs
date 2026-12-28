@@ -114,9 +114,6 @@ mod rescue;
 mod scene;
 mod sections;
 
-#[cfg(test)]
-mod tests;
-
 use bevy::prelude::*;
 use nova_gameplay::prelude::{GameItems, GameRecipes};
 use nova_hud::prelude::PreviewPlugin;

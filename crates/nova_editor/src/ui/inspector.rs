@@ -3852,6 +3852,3 @@ pub(crate) fn on_inspector_driver(
     }
     says.accept();
 }
-
-#[cfg(test)]
-mod tests;

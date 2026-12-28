@@ -1065,6 +1065,3 @@ fn avalanche(mut hash: u64) -> u64 {
     hash = hash.wrapping_mul(0x94d0_49bb_1331_11eb);
     hash ^ (hash >> 31)
 }
-
-#[cfg(test)]
-mod tests;

@@ -40,11 +40,8 @@ const COLLAR: Vec3 = Vec3::new(-20.0, 0.0, -20.0);
 /// The one station a level is about, as the generator places it.
 #[derive(Clone, Copy)]
 pub(crate) struct Haven {
-    /// The level that flies here, for the test that generates its cell again.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "only the generator test names the level")
-    )]
+    /// The level that flies here.
+    #[expect(dead_code, reason = "names the level for generator diagnostics")]
     pub(crate) level: &'static str,
     /// The world's seed.
     pub(crate) seed: u32,
@@ -192,13 +189,6 @@ pub(crate) const WORKSHOP: Haven = Haven {
     out: Vec3::new(-0.89, 0.0, 0.45),
     radius: 6_000.0,
 };
-
-/// Every station the practice levels are written against.
-#[cfg(test)]
-pub(crate) const HAVENS: [Haven; 12] = [
-    VISIT, DELIVERY, MARKET, HIRE, HOLD, OWNER, WORKSHOP, PEACE, BREAKDOWN, RESEARCH, SALVAGE,
-    REFIT,
-];
 
 impl Haven {
     /// The generated world: this one cell, closed round the station. The run

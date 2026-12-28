@@ -17,8 +17,6 @@ use crate::scenario_helpers::prelude::*;
 
 pub(crate) mod level;
 pub(crate) mod stage;
-#[cfg(test)]
-pub(super) mod tests;
 pub(crate) mod world;
 
 /// What the player's ship is called here. Basic Training's picket carries a

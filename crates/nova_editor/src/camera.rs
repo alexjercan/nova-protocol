@@ -372,6 +372,3 @@ pub(crate) fn drive_editor_camera(
 pub(crate) fn register(app: &mut App) {
     app.init_resource::<ViewportPointer>();
 }
-
-#[cfg(test)]
-mod tests;

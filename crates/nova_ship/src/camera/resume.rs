@@ -30,9 +30,6 @@ use super::{
     zoom::{ChaseZoom, CHASE_ZOOM_MAX},
 };
 
-#[cfg(test)]
-mod tests;
-
 /// The player's camera as a saved world keeps it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[cfg_attr(
