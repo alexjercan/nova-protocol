@@ -32,7 +32,7 @@ Firing thrusters eases the camera back slightly and returns it half a second aft
 <a id="the-hull-decides-the-handling"></a>
 ## How ship design affects handling
 
-Ship handling comes directly from the ship's live sections. Each section's mass is its collider volume multiplied by its density, and cargo adds its own weight. A full hold lowers the acceleration of a base ship by 6% to 9% and does not change its turn rate. Forward thrust comes from forward-facing thrusters, balanced through the ship's live center of mass so asymmetric or damaged hulls still fly straight. Turn rate is limited by controller torque and by an 8 G structural limit at the farthest section, so smaller ships turn faster than large freighters. See [Thruster](../sections/thruster/) and [Controller](../sections/controller/).
+Ship handling comes directly from the ship's live sections. Each section's mass is its collider volume multiplied by its density, and cargo adds its own weight. A full hold lowers the acceleration of a base ship by 6% to 7% and does not change its turn rate. Forward thrust comes from forward-facing thrusters, balanced through the ship's live center of mass so asymmetric or damaged hulls still fly straight. Turn rate is limited by controller torque and by an 8 G structural limit at the farthest section, so smaller ships turn faster than large freighters. See [Thruster](../sections/thruster/) and [Controller](../sections/controller/).
 
 <a id="the-autopilot-flies-the-hull"></a>
 ## Autopilot modes
