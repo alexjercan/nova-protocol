@@ -640,6 +640,19 @@ pub(crate) fn menu_duel(assets: &BaseContentAssets) -> ScenarioConfig {
                 tolerance_degrees: 5.0,
             })],
         },
+        // Start the finisher once the victor is holding its pose on the mark.
+        ScenarioEventConfig {
+            label: None,
+            position: None,
+            name: EventConfig::OnShipOrderComplete,
+            once: None,
+            filters: vec![EventFilterConfig::ShipOrder(ShipOrderFilterConfig {
+                order: Some(VICTOR_FACE_ORDER.to_string()),
+                ship: Some(VICTOR_ID.to_string()),
+                kind: Some(ShipOrderKind::Align),
+            })],
+            actions: vec![timer(TIMER_FINISHER_BEAT, 0.5)],
+        },
         ScenarioEventConfig {
             label: None,
             position: None,
@@ -683,11 +696,7 @@ pub(crate) fn menu_duel(assets: &BaseContentAssets) -> ScenarioConfig {
             name: EventConfig::OnDefeated,
             once: None,
             filters: vec![entity(RIVAL_ID), number_equals(VAR_DECIDED, 0.0)],
-            actions: vec![
-                set_number(VAR_DECIDED, 1.0),
-                timer(TIMER_FINISHER_BEAT, 4.0),
-                victor_hold.clone(),
-            ],
+            actions: vec![set_number(VAR_DECIDED, 1.0), victor_hold.clone()],
         },
         // The forfeit rule, both ways: a duelist that crosses the arena wall
         // is out, and the act resolves as if it had lost. The leaver goes
@@ -715,7 +724,6 @@ pub(crate) fn menu_duel(assets: &BaseContentAssets) -> ScenarioConfig {
                 forfeit(RIVAL_ID),
                 // The rival is out, so the interceptor has won: the same beat its
                 // defeat would have armed, and the finale plays unchanged.
-                timer(TIMER_FINISHER_BEAT, 4.0),
                 victor_hold,
             ],
         },

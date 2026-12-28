@@ -281,6 +281,10 @@ scenario base/menu_duel {
     )
   }
   on OnShipOrderComplete {
+    filter ship_order(order = "duel_victor_face", ship = "duel_victor", kind = align)
+    timer_start(key = "duel_finisher_beat", seconds = term(factor(literal(number(0.5)))))
+  }
+  on OnShipOrderComplete {
     filter ship_order(order = "duel_rival_patrol", ship = "duel_rival", kind = patrol)
     patrol_ship(
       order = "duel_rival_patrol",
@@ -302,7 +306,6 @@ scenario base/menu_duel {
     filter entity(id = "duel_rival"),
            expression(equal(term(factor(name("duel_decided"))), term(factor(literal(number(0))))))
     variable_set(key = "duel_decided", expression = term(factor(literal(number(1)))))
-    timer_start(key = "duel_finisher_beat", seconds = term(factor(literal(number(4)))))
     move_ship_to(
       order = "duel_victor_hold",
       ship = "duel_victor",
@@ -315,7 +318,6 @@ scenario base/menu_duel {
            expression(equal(term(factor(name("duel_decided"))), term(factor(literal(number(0))))))
     variable_set(key = "duel_decided", expression = term(factor(literal(number(1)))))
     set_allegiance(id = "duel_rival", allegiance = neutral)
-    timer_start(key = "duel_finisher_beat", seconds = term(factor(literal(number(4)))))
     move_ship_to(
       order = "duel_victor_hold",
       ship = "duel_victor",
