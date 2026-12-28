@@ -99,6 +99,6 @@ loop-section-thruster.webm	loop_player_flight	5.1	337500	fresh
 goto-arrival.webm	loop_goto_arrival	11.5	614876	fresh
 command-shell-open.webm	loop_command_shell	5.2	342247	fresh
 loop-section-controller.webm	screenshot_flip_burn	2.4	225335	fresh
-lock-dwell.webm	screenshot_radar_lock	4.0	88962	fresh
+lock-dwell.webm	screenshot_radar_lock	4.0	89446	fresh
 spine-cut.webm	loop_spine_cut	5.3	157144	fresh
 torpedo-blast.webm	loop_torpedo_blast	3.2	659406	fresh
