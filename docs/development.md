@@ -22,7 +22,9 @@ cargo run --features dev          # + debug tooling (inspector, wireframe)
 cargo run --example system_scenario_grammar   # run an example
 cargo build --release             # release profile: opt=s, lto, stripped
 cargo check && cargo fmt          # before committing
-cargo test --workspace            # full suite (CI runs this; skip locally unless asked)
+python3 scripts/test-tier.py smoke1  # ~5% core smoke suite (per-PR gate)
+python3 scripts/test-tier.py smoke2  # ~20% cross-subsystem suite (end-of-sprint gate)
+python3 scripts/test-tier.py full    # full CI/release suite (skip locally unless asked)
 cargo run content lint   # validate content: refs + ship parts + balance + input overlaps (also: gen)
 cargo run --features debug probe run system_player_path          # run-harness check (correctness + perf)
 ```
