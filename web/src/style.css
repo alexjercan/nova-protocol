@@ -1041,7 +1041,7 @@ a.platform-link:hover {
    edge to edge, a veil, and one text block on the hero's column. Even screens
    put the text on the right. A wide screen slides each picture away from its
    text so the subject stays clear, and fades the side that slides into view.
-   FIGHT does not slide: its raider is at the right edge of the picture. */
+   FIGHT and BUILD do not slide: their subject is on the right of the picture. */
 .landing .hero,
 .landing-screen,
 #features {
@@ -1097,10 +1097,14 @@ a.platform-link:hover {
         mask-image: linear-gradient(270deg, transparent, #000 23%);
     }
     .landing-screen--build .landing-screen__media {
-        left: 18%;
-        right: -18%;
         -webkit-mask-image: linear-gradient(90deg, transparent, #000 22%);
         mask-image: linear-gradient(90deg, transparent, #000 22%);
+    }
+    .landing-screen--build .landing-screen__media img {
+        object-position: 100% 50%;
+    }
+    .landing-screen--build .landing-screen__text {
+        max-width: 320px;
     }
 }
 .landing-screen::before {
@@ -1265,7 +1269,7 @@ a.platform-link:hover {
         object-position: 44% 0;
     }
     .landing-screen--build .landing-screen__media img {
-        object-position: 55% 0;
+        object-position: 90% 0;
     }
     .landing-screen::before,
     .landing-screen--right::before {
