@@ -238,6 +238,9 @@ fn main() -> bevy::app::AppExit {
     let mut app = AppBuilder::new()
         .with_game_plugins(ships_stations_void::plugin)
         .build();
+    // The pick camera films again when a body moves, and the walk checks that
+    // it stops after one still: the world stands still behind the interface.
+    app.insert_resource(InterfaceTimeType::Stops);
     app.init_resource::<MapStaging>();
     app.insert_resource(VoidExtras(bodies()));
     app.add_systems(
