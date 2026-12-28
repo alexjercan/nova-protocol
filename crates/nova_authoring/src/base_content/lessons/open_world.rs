@@ -54,8 +54,8 @@ fn research() -> Vec<Lesson> {
                 "research_run",
                 "Point Defence in the Research pane, half done",
             ),
-            "Pick a box, press Research, done. The packs come out of your cargo one by one while \
-             you fly, trade or fight. No packs left? Then it just waits for you.",
+            "Pick a box, press Research, done. The packs come out of your ships and stations one \
+             by one while you fly, trade or fight. No packs left? Then it just waits for you.",
             "wiki/research#the-research-queue",
             PRACTICE_RESEARCH_ID,
             &["Research runs while you fly."],

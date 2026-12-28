@@ -610,6 +610,24 @@ fn health_fraction_scale(world: &World, ship: Entity) -> f32 {
     1.0 - 0.49 * hp.max / hp.current
 }
 
+/// Settle `research` to `now` on the packs in `hold`, and take what it spends.
+fn settle_from(
+    research: &mut PlayerResearch,
+    now: f64,
+    tree: &GameResearchTree,
+    hold: &mut ShipInventory,
+) -> ResearchSettle {
+    let mut packs = ResearchPacks::default();
+    for (item, count) in hold.stacks() {
+        packs.add(item, count);
+    }
+    let done = research.settle(now, tree, &mut packs);
+    for (item, count) in &done.spent {
+        hold.remove(item, *count);
+    }
+    done
+}
+
 fn research_and_craft(app: &mut App, player: Entity) {
     let world = app.world_mut();
     let node = ResearchNodeDesignId::from("base/metallurgy");
@@ -620,11 +638,11 @@ fn research_and_craft(app: &mut App, player: Entity) {
             assert!(!tree.recipe_unlocked(&steel, &progress.held()));
             progress.set_queue(vec![node.clone()]);
             let mut hold = world.get_mut::<ShipInventory>(player).unwrap();
-            let first = progress.settle(6.0, &tree, Some(&mut hold));
+            let first = settle_from(&mut progress, 6.0, &tree, &mut hold);
             assert_eq!(first.units, 1);
             assert!(first.completed.is_empty());
             assert_eq!(
-                progress.settle(60.0, &tree, Some(&mut hold)).completed,
+                settle_from(&mut progress, 60.0, &tree, &mut hold).completed,
                 std::slice::from_ref(&node)
             );
             // Exercise formula repeat_scale (1.0 + 0.5 * level: 2 -> 3 plates) and approach_stat.
@@ -632,7 +650,7 @@ fn research_and_craft(app: &mut App, player: Entity) {
             assert_eq!(progress.next_units(&tree, &repeat), Some(2));
             progress.set_queue(vec![repeat.clone()]);
             assert_eq!(
-                progress.settle(70.0, &tree, Some(&mut hold)).completed,
+                settle_from(&mut progress, 70.0, &tree, &mut hold).completed,
                 std::slice::from_ref(&repeat)
             );
             assert_eq!(progress.level(&repeat), 1);
@@ -652,14 +670,14 @@ fn research_and_craft(app: &mut App, player: Entity) {
             parallel.done.insert(node.clone());
             parallel.done.insert("base/propulsion".into());
             parallel.set_queue(vec!["frontier/ion_drives".into()]);
-            let mid = parallel.settle(120.0, &tree, Some(&mut lab_hold));
+            let mid = settle_from(&mut parallel, 120.0, &tree, &mut lab_hold);
             // At 120s: 6 research_packs (120/20) and all 4 ion_cores (120/30) consumed in parallel.
             assert_eq!(mid.units, 10);
             assert!(mid.completed.is_empty());
             assert_eq!(lab_hold.count(&"frontier/ion_core".into()), 0);
             assert_eq!(lab_hold.count(&"base/research_pack".into()), 4);
             assert_eq!(
-                parallel.settle(200.0, &tree, Some(&mut lab_hold)).completed,
+                settle_from(&mut parallel, 200.0, &tree, &mut lab_hold).completed,
                 ["frontier/ion_drives".into()]
             );
             let held = progress.held();

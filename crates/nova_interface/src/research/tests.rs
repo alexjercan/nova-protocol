@@ -91,21 +91,17 @@ fn player(done: &[&str], queue: &[&str], units: &[(&str, u32)]) -> PlayerResearc
     }
 }
 
-fn hold(packs: u32) -> ShipInventory {
-    let items = test_items();
-    let stacks = if packs == 0 {
-        Vec::new()
-    } else {
-        vec![(pack(), packs)]
-    };
-    ShipInventory::new(&items, 10_000_000, stacks)
+fn owned(packs: u32) -> ResearchPacks {
+    let mut owned = ResearchPacks::default();
+    owned.add(&pack(), packs);
+    owned
 }
 
 #[test]
-fn each_node_reads_its_state_from_the_player_research_and_the_controlled_hold() {
+fn each_node_reads_its_state_from_the_player_research_and_the_owned_packs() {
     let tree = tree();
     let state = |research: &PlayerResearch, packs: u32, node: &str| {
-        node_state(&tree, research, Some(&hold(packs)), &id(node))
+        node_state(&tree, research, &owned(packs), &id(node))
     };
     let queued = player(&["root"], &["speed", "bays"], &[]);
     assert_eq!(state(&queued, 2, "root"), NodeStateType::Done);
@@ -114,11 +110,6 @@ fn each_node_reads_its_state_from_the_player_research_and_the_controlled_hold() 
         state(&queued, 0, "speed"),
         NodeStateType::Blocked,
         "a head short of packs waits"
-    );
-    assert_eq!(
-        node_state(&tree, &queued, None, &id("speed")),
-        NodeStateType::Blocked,
-        "a head with no controlled hull waits"
     );
     assert_eq!(state(&queued, 2, "bays"), NodeStateType::Queued(2));
     assert_eq!(state(&queued, 2, "t2"), NodeStateType::Locked);
@@ -129,15 +120,15 @@ fn each_node_reads_its_state_from_the_player_research_and_the_controlled_hold() 
     assert_eq!(NodeStateType::Ready.place(), None);
 }
 
-/// The view reads the player's units and queue against the controlled
-/// hull's hold, and the bonuses of the player's held nodes.
+/// The view reads the player's units and queue against the packs the player
+/// owns, and the bonuses of the player's held nodes.
 #[test]
 fn the_view_counts_the_queue_packs_and_the_player_bonuses() {
     let tree = tree();
     let view = player_research(
         &tree,
         &GameRecipes::default(),
-        Some(&hold(5)),
+        &owned(5),
         &player(&["root", "speed"], &["bays", "t2"], &[("bays", 2)]),
     );
     assert_eq!(view.queue, [id("bays"), id("t2")]);
@@ -306,7 +297,7 @@ fn pack_rows_show_work_left_in_the_node_not_just_the_current_unit() {
     let view = player_research(
         &tree,
         &GameRecipes::default(),
-        Some(&hold(9)),
+        &owned(9),
         &player(&["root"], &["bays", "speed"], &[]),
     );
     let head = HeadProgress {
@@ -406,7 +397,7 @@ fn only_the_first_pack_row_reads_the_node_time_left() {
     let view = player_research(
         &tree,
         &GameRecipes::default(),
-        Some(&hold(9)),
+        &owned(9),
         &player(&["root"], &["bays", "speed"], &[("bays", 1)]),
     );
     let head = HeadProgress {
@@ -466,7 +457,7 @@ fn a_queued_research_time_explains_the_duration_it_inherits_from_the_queue() {
     let view = player_research(
         &tree,
         &GameRecipes::default(),
-        Some(&hold(9)),
+        &owned(9),
         &player(&["root"], &["speed", "bays"], &[]),
     );
     let bays = view.node(&id("bays")).unwrap();
@@ -634,7 +625,7 @@ fn pane_recipes() -> GameRecipes {
 }
 
 /// The Research pane's own view systems and body, open on `tree` with the
-/// player's `research`, the controlled hull holding 5 packs.
+/// player's `research`, the player owning 5 packs.
 fn pane_app(tree: GameResearchTree, research: PlayerResearch) -> App {
     use bevy::{ecs::system::RunSystemOnce, state::app::StatesPlugin};
 
@@ -657,8 +648,7 @@ fn pane_app(tree: GameResearchTree, research: PlayerResearch) -> App {
             commands.spawn(Node::default()).with_children(research_body);
         })
         .expect("the body spawns");
-    app.world_mut()
-        .spawn((SpaceshipRootMarker, PlayerSpaceshipMarker, hold(5)));
+    app.insert_resource(owned(5));
     app.update();
     app.update();
     app
@@ -833,7 +823,6 @@ fn the_research_export_reads_the_tree_queue_and_detail_as_drawn() {
         })
     );
     assert_eq!(player.bonuses.len(), ResearchStatType::ALL.len());
-    assert_eq!(player.warning, None);
     // The queue spends 8 + 4 + 2 packs; the hold has 5. The tree's other
     // cost item, t2's steel, lists with nothing queued against it.
     assert_eq!(

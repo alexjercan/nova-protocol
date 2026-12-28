@@ -832,6 +832,46 @@ impl FrozenStation {
         &self.parked
     }
 
+    /// How many of `item` the player owns here: in the hold and the storage
+    /// of a station of their own, and in their hulls parked at any station.
+    pub fn player_stock(&self, item: &ItemDesignId) -> u32 {
+        let own = if self.owned {
+            self.ship
+                .inventory()
+                .count(item)
+                .saturating_add(self.storage.count(item))
+        } else {
+            0
+        };
+        self.parked.iter().fold(own, |sum, hull| {
+            sum.saturating_add(hull.ship().inventory().count(item))
+        })
+    }
+
+    /// Take up to `count` of `item` out of what [`Self::player_stock`]
+    /// counts. Returns how many it took.
+    pub fn take_player_stock(&mut self, item: &ItemDesignId, count: u32) -> u32 {
+        let mut left = count;
+        let mut holds: Vec<&mut ShipInventory> = Vec::new();
+        if self.owned {
+            let stored = left.min(self.storage.count(item));
+            if stored > 0 {
+                self.storage.remove(item, stored);
+                left -= stored;
+            }
+            holds.push(self.ship.books_mut().0);
+        }
+        holds.extend(self.parked.iter_mut().map(FrozenParkedHull::hold_mut));
+        for hold in holds {
+            let taken = left.min(hold.count(item));
+            if taken > 0 {
+                hold.remove(item, taken);
+                left -= taken;
+            }
+        }
+        count - left
+    }
+
     /// Name the parked hull at `at` of [`Self::parked`] `name`, as the
     /// player renames it. `None` when no hull is parked there.
     pub fn rename_parked(&mut self, at: usize, name: String) -> Option<()> {

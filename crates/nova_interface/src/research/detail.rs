@@ -1,8 +1,7 @@
 //! The Research pane's detail panel. With nothing picked it is the
 //! player's research: the Bonuses the held nodes give, and the Packs, one
 //! full-width `xN` need row per pack for what the queue still spends, short
-//! where the controlled hull's hold, the hold every unit pays from, has
-//! less. A picked node shows its name with its state at the head's right
+//! where the player owns less on every ship and station together. A picked node shows its name with its state at the head's right
 //! end and its level. Research lists the pack rows, the node's work time
 //! on the first row alone, and progress above a full-width Research or
 //! Cancel and the queue moves, then Effects. A Done node lists the packs it
@@ -94,7 +93,7 @@ pub(crate) fn spawn_research_detail(
 }
 
 /// The player's research: the Bonuses and the Packs, one need row per
-/// pack, under a warning while no hull is controlled.
+/// pack.
 fn spawn_player(panel: &mut ChildSpawnerCommands, view: &PlayerResearchView, packs: &[PackNeed]) {
     panel.spawn(detail_head("Research", ""));
     panel.spawn(block()).with_children(|block| {
@@ -114,22 +113,13 @@ fn spawn_player(panel: &mut ChildSpawnerCommands, view: &PlayerResearchView, pac
     });
     panel.spawn(block()).with_children(|block| {
         block.spawn(block_header("Packs", ""));
-        if let Some(warning) = packs_warning(view) {
-            block.spawn(text_toned(warning, TextRole::Label, UiColorType::Danger));
-        }
         for pack in packs {
             block.spawn(recipe_plan_need(pack_need(pack)));
         }
     });
 }
 
-/// The warning over the player's Packs rows: none while a hull is
-/// controlled.
-pub(crate) fn packs_warning(view: &PlayerResearchView) -> Option<&'static str> {
-    (!view.controlled).then_some("No controlled hull: research pauses.")
-}
-
-/// A remaining pack count, against the hold that pays for research.
+/// A remaining pack count, against the packs the player owns.
 pub(crate) fn pack_need(pack: &PackNeed) -> RecipeNeed {
     RecipeNeed::carded(
         pack.card.clone(),
@@ -139,7 +129,7 @@ pub(crate) fn pack_need(pack: &PackNeed) -> RecipeNeed {
 }
 
 /// A picked node's pack row: what it took, read only, on a Done node;
-/// else what it still spends against the hold.
+/// else what it still spends against the packs the player owns.
 pub(crate) fn node_pack_need(pack: &PackNeed, row: &NodeRow) -> RecipeNeed {
     if row.state == NodeStateType::Done {
         RecipeNeed::carded(pack.card.clone(), pack.need, RecipeTallyType::Count)

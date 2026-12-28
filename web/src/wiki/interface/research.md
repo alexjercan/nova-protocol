@@ -36,7 +36,7 @@ Read the tree from left to right. Research is grouped under headings such as `Co
 | `Ready` | You have all prerequisites and can start this research. |
 | `Locked` | At least one prerequisite is not complete. |
 | `Running` | This research is first in the queue and is using research packs. |
-| `Blocked` | This research is first in the queue, but your cargo has none of the packs it still needs. |
+| `Blocked` | This research is first in the queue, but you own none of the packs it still needs. |
 | `Queued 2` | This research waits in the queue. The number is its position. |
 | `Done` | This research is complete. |
 
@@ -50,7 +50,7 @@ Read the tree from left to right. Research is grouped under headings such as `Co
 
 Select research and press **Research**, or double-click it in the tree. The game adds it to the end of the queue. If the research is `Locked`, the game adds its missing prerequisites first.
 
-The research packs must be in the cargo of the ship or station you control. Packs in **Storage** or in the cargo of another ship do not count.
+Research uses the packs in the cargo of your ships and in the cargo and **Storage** of the stations you own. Packs on hired escorts and on station workers do not count. See [How packs are used](../../research/#how-packs-are-used).
 
 ## Research details
 
@@ -59,7 +59,7 @@ The research packs must be in the cargo of the ship or station you control. Pack
 With research selected, the details show:
 
 - **Level**, for infinite research that has at least one complete level.
-- The research packs that are still needed, compared with the packs in your cargo. The figures are red if you do not have enough. `Done` research shows the packs that it used.
+- The research packs that are still needed, compared with the packs on all your ships and stations. The figures are red if you do not have enough. `Done` research shows the packs that it used.
 - The work time that is left. Hover over it to see the base time and the effect of your **Research time** bonus. The work time does not include time spent waiting for missing packs.
 - The progress in percent.
 - **Effects**: the recipes, sections, and bonuses that you get. Hover over an effect to see more about it.
@@ -118,8 +118,8 @@ With no research selected, the details show two lists.
 
 A negative percentage for a time or for recoil means a shorter time or less recoil. A positive percentage for **Storage cap** means more room. See [Bonuses](../../research/#bonuses) for the limits.
 
-**Packs** shows the research packs that the whole queue still needs, compared with the packs in your cargo. If you control no ship or station, it shows `No controlled hull: research pauses.`
+**Packs** shows the research packs that the whole queue still needs, compared with the packs on all your ships and stations.
 
 ## When research runs
 
-Research continues while you fly and while the Tab interface is open. If **World in Tab** is set to **Stops** in **Settings**, research pauses while the interface is open. If you switch to another ship or station, the queue continues with the packs in its cargo. Open World saves keep your completed research, your queue, and its progress.
+Research continues while you fly and while the Tab interface is open. If **World in Tab** is set to **Stops** in **Settings**, research pauses while the interface is open. If you switch to another ship or station, the queue continues. Open World saves keep your completed research, your queue, and its progress.

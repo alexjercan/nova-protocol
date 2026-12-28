@@ -1315,10 +1315,8 @@ pub struct ResearchQueueView {
 pub struct ResearchPlayerView {
     /// The Bonuses: each stat and its change, `Crafting time` `-10 %`.
     pub bonuses: Vec<FactView>,
-    /// The red line over the Packs while no hull is controlled.
-    pub warning: Option<&'static str>,
     /// The Packs: what the queue still spends of each pack against the
-    /// controlled hull's hold.
+    /// packs the player owns.
     pub packs: Vec<ProductionNeedView>,
 }
 

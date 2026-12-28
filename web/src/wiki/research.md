@@ -1,6 +1,6 @@
 # Research
 
-Research unlocks crafting recipes and provides gameplay bonuses. You manage research in the [Research pane](../interface/research/). You have one research queue. Your completed research applies to every station you own. Your research queue consumes research packs from the cargo of the ship or station you currently control. You can research in flight or while docked, even before you own a station. Each civilization station starts with its own completed research, which you cannot change.
+Research unlocks crafting recipes and provides gameplay bonuses. You manage research in the [Research pane](../interface/research/). You have one research queue. Your completed research applies to every station you own. Your research queue uses research packs from any ship or station that you own. You can research in flight or while docked, even before you own a station. Each civilization station starts with its own completed research, which you cannot change.
 
 Some start roles begin a New Game with completed research: Industrial starts with **Mining Beam**, Bounty Hunter starts with **Point Defence**, and Scavenger starts with **Salvage Recovery I**. The other start roles begin with no completed research. A start role does not grant the prerequisites of its starting research, so you must research those separately if you need them.
 
@@ -14,7 +14,7 @@ When you complete research that unlocks an item or assembly recipe, that recipe 
      assets/base/recipes/base.nova; pack tiers:
      assets/base/research/base.nova. -->
 
-Research costs research packs. Craft research packs and keep them in the cargo of the ship or station you control. Station markets buy research packs at recipe-based prices, but stations do not sell research packs and jobs do not request them. Transfer packs into cargo in the [Inventory pane](../interface/inventory/#take-and-give), or have a station you own craft advanced and expert research packs in its Production slots.
+Research costs research packs. Craft research packs and keep them on any ship or station that you own. Station markets buy research packs at recipe-based prices, but stations do not sell research packs and jobs do not request them. A station that you own can also craft research packs in its [Production](../interface/production/) slots.
 
 <ul class="pack-cards">
 <li>
@@ -100,12 +100,15 @@ You cannot move research ahead of its prerequisites. When you change the order, 
 
 ### How packs are used
 
-- Research uses packs one at a time. Each pack takes a set time, and the game removes the pack from your cargo when that time ends. Used packs are not refunded.
+- Research uses packs one at a time. Each pack takes a set time, and the game removes the pack when that time ends. Used packs are not refunded.
 - If research needs two or three types of pack, the game uses one pack of each type at the same time. If you run out of one type, the other types continue.
-- If your cargo has none of the packs that are still needed, the queue waits. It continues when you add packs to your cargo.
+- Research uses packs from the ship or station you control first. After that it uses packs from your other ships and from the cargo and **Storage** of the stations you own.
+- Packs on hired escorts and on the workers of your stations do not count.
+- Stations that you own supply packs at any distance. If you are far away, the packs that a station makes in Production become available about once a minute.
+- If you own none of the packs that are still needed, the queue waits. It continues when you get more packs.
 - Cancelled or moved research keeps the packs that it has already used. If the running research is cancelled or loses its first place, you lose only the time already spent on the current packs.
 - Research pauses when the game is paused. It also pauses while the Tab interface is open if **World in Tab** is set to **Stops**.
-- If you [Switch](../interface/ships/) to another ship or station, the queue keeps its order and progress. It then uses packs from the cargo of the ship or station you switched to.
+- If you [Switch](../interface/ships/) to another ship or station, the queue keeps its order and progress.
 
 ### When research is complete
 

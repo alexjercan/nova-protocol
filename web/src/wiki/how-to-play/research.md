@@ -23,9 +23,9 @@ Research requires **research packs**. Station markets do not sell research packs
 
 <p class="guide-tip">To craft the basic research pack, you need iron plate, ceramic, and silicon. You can mine or buy the ore for those materials.</p>
 
-Research runs automatically while you fly, trade, or fight. It uses research packs from your current ship's cargo one by one. If you run out of packs, research pauses until you have more.
+Research runs automatically while you fly, trade, or fight. It uses the research packs on your ships and stations one by one. If you run out of packs, research pauses until you have more.
 
-<p class="guide-tip">Keep research packs in the cargo of the ship you control. Research does not use packs kept in station Storage.</p>
+<p class="guide-tip">You do not have to carry the research packs. Research also uses packs from the cargo and Storage of a station you own, so a station can make packs in Production while you are away.</p>
 
 ## How do I manage the research queue? {nav="Research queue"}
 

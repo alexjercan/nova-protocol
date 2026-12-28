@@ -43,8 +43,10 @@
 //!
 //! A ledger settles live every frame ([`settle_live_ledgers`], production,
 //! no runs), when its station thaws ([`settle_thawed_ledgers`], the frozen
-//! stretch with its runs; a run still in flight yields at once) and when a
-//! [`StationLedgerCommand`] reads it. A frozen station's settle writes
+//! stretch with its runs; a run still in flight yields at once), each step
+//! while it makes research packs a queue may spend
+//! ([`settle_frozen_pack_lines`]) and when a [`StationLedgerCommand`] reads
+//! it. A frozen station's settle writes
 //! through to its record ([`FrozenSectors::station_mut`]); a record a cell
 //! job or a save still shares refuses the write, and the command that read
 //! it changes nothing.
@@ -106,10 +108,10 @@ use nova_gameplay::prelude::{
     CraftStationAt, GameItems, GamePricingConsts, GameRecipes, GameResearchTree, HireContract,
     ItemDesignId, ItemTradeType, MarketOrder, MineOreType, OwnedShipMarker, OwnedStationMarker,
     PlayerFleetMarker, PlayerResearch, PlayerSpaceshipMarker, RecipeDesign, RecipeDesignId,
-    ResearchNodeDesignId, ResearchStatType, ShipCredits, ShipInventory, SpaceshipRootMarker,
-    StationAdvancement, StationAssignment, StationBuilds, StationEconomyRule, StationMarker,
-    StationResearch, StationStorage, TradeKeepType, TraderMarket, WorkerRunType, WorldClock,
-    STATION_ECONOMY,
+    ResearchNodeDesignId, ResearchPacks, ResearchStatType, ShipCredits, ShipInventory,
+    SpaceshipRootMarker, StationAdvancement, StationAssignment, StationBuilds, StationEconomyRule,
+    StationMarker, StationResearch, StationStorage, TradeKeepType, TraderMarket, WorkerRunType,
+    WorldClock, STATION_ECONOMY,
 };
 use nova_hud::prelude::HudNotice;
 use nova_scenario::prelude::{
@@ -125,7 +127,9 @@ use nova_world::prelude::{FrozenBodyType, FrozenSectors, ThawedAfter};
 use crate::{
     clusters::STATION_ROCK_REACH,
     jobs::event_subject,
-    player_research::{apply_research_commands, settle_player_research, ResearchCommand},
+    player_research::{
+        apply_research_commands, research_pack_items, settle_player_research, ResearchCommand,
+    },
     station_fleet::{is_trade_key, run_owns},
 };
 
@@ -1349,6 +1353,7 @@ pub(crate) fn build(app: &mut App) {
     app.add_message::<HudNotice>();
     app.add_message::<ResearchCommand>();
     app.init_resource::<PlayerResearch>();
+    app.init_resource::<ResearchPacks>();
     app.add_systems(
         Update,
         (
@@ -1356,6 +1361,7 @@ pub(crate) fn build(app: &mut App) {
             own_station_workers,
             settle_thawed_ledgers,
             settle_live_ledgers,
+            settle_frozen_pack_lines,
             // Both craft clocks spend this frame before a completion changes their speed.
             settle_player_research.after(CraftJobSystems),
             apply_station_ledger_commands,
@@ -1659,6 +1665,67 @@ pub(crate) fn settle_live_ledgers(
     }
     if ledgers_changed {
         ledgers.set_changed();
+    }
+}
+
+/// Settle each frozen owned station with a slot that makes a research pack,
+/// a whole step at a time, while the player's queue holds a node: the
+/// research spends the packs the line makes while the player is away. A
+/// record a cell job or a save still shares settles on a later frame.
+pub(crate) fn settle_frozen_pack_lines(
+    mut commands: Commands,
+    clock: Res<WorldClock>,
+    content: (
+        Res<GameItems>,
+        Res<GameRecipes>,
+        Option<Res<GameResearchTree>>,
+        Res<GamePricingConsts>,
+    ),
+    mut ledgers: ResMut<StationLedgers>,
+    player: Res<PlayerResearch>,
+    mut stations: OwnedStations,
+    frozen: Option<ResMut<FrozenSectors>>,
+) {
+    let (items, recipes, Some(tree), table) = content else {
+        return;
+    };
+    let Some(mut frozen) = frozen else {
+        return;
+    };
+    if player.queue.is_empty() {
+        return;
+    }
+    let packs = research_pack_items(&tree);
+    let step = f64::from(STATION_ECONOMY.settle_step_seconds);
+    let due: Vec<GeneratedBodyId> = ledgers
+        .iter()
+        .filter(|(_, ledger)| {
+            ledger.settled_at + step <= clock.play_seconds
+                && ledger.slots.iter().any(|slot| {
+                    slot.make
+                        .as_ref()
+                        .is_some_and(|id| packs.contains(&recipes.design(id).output_item()))
+                })
+        })
+        .map(|(id, _)| id.clone())
+        .filter(|id| frozen.station(&id.to_string()).is_some())
+        .collect();
+    let world = SettleWorld {
+        items: &items,
+        recipes: &recipes,
+        tree: &tree,
+        pricing: &table,
+        economy: &STATION_ECONOMY,
+    };
+    for id in due {
+        if let Err(why) = settle_station(
+            &mut commands,
+            (&mut *ledgers, &mut stations, Some(&mut *frozen)),
+            &id,
+            (clock.play_seconds, world, &player),
+        ) {
+            debug!("station ledger: a frozen pack line waits: {why}");
+        }
     }
 }
 

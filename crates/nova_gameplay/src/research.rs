@@ -12,7 +12,7 @@
 //! its own for what it builds, gains and makes in Production, never for the
 //! player's Craft there. The queue runs on the play clock wherever the player is, docked
 //! or not and with or without an owned station, and pays each unit's packs
-//! from the hold of the hull the player controls ([`PlayerResearch::settle`]).
+//! from the [`ResearchPacks`] the player owns ([`PlayerResearch::settle`]).
 
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -24,7 +24,7 @@ use nova_lang::{ast::Expr, expr::eval_expr};
 
 use crate::{
     crafting::prelude::{CraftSpeed, GameRecipes, RecipeDesignId},
-    inventory::prelude::{GameItems, ItemCategoryType, ItemDesignId, ShipInventory},
+    inventory::prelude::{GameItems, ItemCategoryType, ItemDesignId},
 };
 
 /// Glob-import surface: `use nova_gameplay::research::prelude::*`.
@@ -33,7 +33,7 @@ pub mod prelude {
         research_queue_adds, research_queue_cancel, research_queue_fault, research_queue_move,
         research_tree_faults, GameResearchTree, HeldResearchFault, PlayerResearch,
         ResearchCostLine, ResearchEffectType, ResearchFault, ResearchMoveType, ResearchNodeDesign,
-        ResearchNodeDesignId, ResearchNodePlace, ResearchSettle, ResearchStatType,
+        ResearchNodeDesignId, ResearchNodePlace, ResearchPacks, ResearchSettle, ResearchStatType,
         ResearchUnlockRefusalType, SectionFitRefusalType, SectionFitting, StationResearch,
     };
 }
@@ -701,6 +701,8 @@ pub struct StationResearch(pub BTreeSet<ResearchNodeDesignId>);
 pub struct ResearchSettle {
     /// The units done.
     pub units: u32,
+    /// The packs those units spent.
+    pub spent: BTreeMap<ItemDesignId, u32>,
     /// Each node that completed, or gained a repeat level, in completion
     /// order.
     pub completed: Vec<ResearchNodeDesignId>,
@@ -713,17 +715,50 @@ pub enum ResearchUnlockRefusalType {
     NextLevelDoesNotFit,
 }
 
+/// The research packs the player owns, on every ship and station together:
+/// what the queue may spend. A count, not a hold: `nova_world_base` counts it
+/// each frame and takes what a settle spends out of the holds.
+#[derive(Resource, Clone, Debug, PartialEq, Eq, Default)]
+pub struct ResearchPacks(BTreeMap<ItemDesignId, u32>);
+
+impl ResearchPacks {
+    /// How many of `item` the player owns.
+    pub fn count(&self, item: &ItemDesignId) -> u32 {
+        self.0.get(item).copied().unwrap_or(0)
+    }
+
+    /// Count `count` more of `item`.
+    pub fn add(&mut self, item: &ItemDesignId, count: u32) {
+        if count > 0 {
+            let held = self.0.entry(item.clone()).or_insert(0);
+            *held = held.saturating_add(count);
+        }
+    }
+
+    /// Spend one of `item`.
+    fn spend(&mut self, item: &ItemDesignId) {
+        let held = self
+            .0
+            .get_mut(item)
+            .filter(|held| **held > 0)
+            .unwrap_or_else(|| panic!("player research: spends '{item}' with none left"));
+        *held -= 1;
+        if *held == 0 {
+            self.0.remove(item);
+        }
+    }
+}
+
 /// The player's research: one done set and one queue for the whole run,
 /// saved with the world.
 ///
 /// The queue is global: no station runs it and no dock is needed. The head
 /// runs one unit at a time on the play clock
 /// ([`WorldClock::play_seconds`](crate::clock::WorldClock)) and pays each
-/// unit's packs when the unit ends, from the hold of the hull the player
-/// controls ([`Self::settle`]). While there is no controlled hold, or it is
-/// short of a unit's packs, the head pauses: no time banks and the time and
-/// units already done stay. A Switch moves neither the queue nor its
-/// progress; the next unit pays from the newly controlled hull's hold.
+/// unit's packs when the unit ends, from the [`ResearchPacks`] the player
+/// owns on any ship or station ([`Self::settle`]). While those are short of a
+/// unit's packs, the head pauses: no time banks and the time and units
+/// already done stay. A Switch moves neither the queue nor its progress.
 /// Every owned station adds the held nodes ([`Self::held`]) to its own
 /// [`StationResearch`]: the sections, bonuses and Production recipes of the
 /// union are the station's. The player's Craft there reads its own nodes
@@ -905,9 +940,9 @@ impl PlayerResearch {
     }
 
     /// Whether the queue head has at least one incomplete cost line whose pack
-    /// is available in `hold`.
-    pub fn head_can_advance(&self, tree: &GameResearchTree, hold: Option<&ShipInventory>) -> bool {
-        let (Some(id), Some(hold)) = (self.queue.first(), hold) else {
+    /// is in `packs`.
+    pub fn head_can_advance(&self, tree: &GameResearchTree, packs: &ResearchPacks) -> bool {
+        let Some(id) = self.queue.first() else {
             return false;
         };
         let Some(targets) = self.next_costs(tree, id) else {
@@ -915,7 +950,7 @@ impl PlayerResearch {
         };
         targets.iter().any(|line| {
             let done = self.line_done(tree, id, &line.item);
-            done < line.count && hold.count(&line.item) >= 1
+            done < line.count && packs.count(&line.item) >= 1
         })
     }
 
@@ -926,7 +961,7 @@ impl PlayerResearch {
         now: f64,
         tree: &GameResearchTree,
         node: &ResearchNodeDesignId,
-        hold: Option<&ShipInventory>,
+        packs: &ResearchPacks,
     ) -> f64 {
         let Some(targets) = self.next_costs(tree, node) else {
             return 0.0;
@@ -952,7 +987,7 @@ impl PlayerResearch {
                 } else {
                     0.0
                 };
-                let active = is_head && hold.is_some_and(|h| h.count(&line.item) >= 1);
+                let active = is_head && packs.count(&line.item) >= 1;
                 let live = if active { live_dt } else { 0.0 };
                 let partial = (banked + live).min(dur);
                 (f64::from(left_units) * dur - partial).max(0.0)
@@ -967,7 +1002,7 @@ impl PlayerResearch {
         now: f64,
         tree: &GameResearchTree,
         node: &ResearchNodeDesignId,
-        hold: Option<&ShipInventory>,
+        packs: &ResearchPacks,
     ) -> f32 {
         let Some(design) = tree.get(node) else {
             return 0.0;
@@ -1000,8 +1035,7 @@ impl PlayerResearch {
             } else {
                 0.0
             };
-            let active =
-                is_head && done < line.count && hold.is_some_and(|h| h.count(&line.item) >= 1);
+            let active = is_head && done < line.count && packs.count(&line.item) >= 1;
             let live = if active { live_dt } else { 0.0 };
             let partial = if done < line.count {
                 (banked + live).min(dur)
@@ -1194,8 +1228,8 @@ impl PlayerResearch {
     }
 
     /// Run the queue from [`Self::settled_at`] to play second `now`, advancing
-    /// every incomplete cost line of the head node in parallel whenever `hold`
-    /// carries at least one unit of that line's pack, paying each pack when
+    /// every incomplete cost line of the head node in parallel whenever `packs`
+    /// holds at least one unit of that line's pack, paying each pack when
     /// its line timer completes.
     ///
     /// A line whose pack is missing pauses and keeps its banked time while
@@ -1216,7 +1250,7 @@ impl PlayerResearch {
         &mut self,
         now: f64,
         tree: &GameResearchTree,
-        mut hold: Option<&mut ShipInventory>,
+        packs: &mut ResearchPacks,
     ) -> ResearchSettle {
         assert!(
             now >= self.settled_at,
@@ -1255,9 +1289,6 @@ impl PlayerResearch {
                 done.completed.push(id);
                 continue;
             }
-            let Some(hold_ref) = hold.as_deref_mut() else {
-                return done;
-            };
             let scale = self.time_scale(tree);
             // Active lines: incomplete and currently supplied with at least one pack.
             let mut active: Vec<(ItemDesignId, u32, f64, f64)> = Vec::new();
@@ -1269,7 +1300,7 @@ impl PlayerResearch {
                     .and_then(|lines| lines.get(&line.item))
                     .copied()
                     .unwrap_or(0);
-                if have_done >= line.count || hold_ref.count(&line.item) == 0 {
+                if have_done >= line.count || packs.count(&line.item) == 0 {
                     continue;
                 }
                 let dur = f64::from(line.duration_secs) * scale;
@@ -1291,7 +1322,8 @@ impl PlayerResearch {
             left = (left - step).max(0.0);
             for (item, _, dur, banked) in active {
                 if banked + step + 1e-12 >= dur {
-                    hold_ref.remove(&item, 1);
+                    packs.spend(&item);
+                    *done.spent.entry(item.clone()).or_insert(0) += 1;
                     self.head_banked.remove(&item);
                     *self
                         .progress
@@ -1326,12 +1358,12 @@ impl PlayerResearch {
     }
 
     /// Overall completion fraction `[0, 1]` of the queue head at play second
-    /// `now` against `hold`.
-    pub fn progress(&self, now: f64, tree: &GameResearchTree, hold: Option<&ShipInventory>) -> f32 {
+    /// `now` against `packs`.
+    pub fn progress(&self, now: f64, tree: &GameResearchTree, packs: &ResearchPacks) -> f32 {
         let Some(head) = self.queue.first() else {
             return 0.0;
         };
-        self.node_fraction(now, tree, head, hold)
+        self.node_fraction(now, tree, head, packs)
     }
 }
 
@@ -1842,6 +1874,10 @@ mod tests {
         ItemDesignId::from("base/ResearchPack")
     }
 
+    fn packs_of<const N: usize>(counts: [(ItemDesignId, u32); N]) -> ResearchPacks {
+        ResearchPacks(counts.into())
+    }
+
     fn linear_repeat_scale(slope: f64) -> Expr {
         Expr::Binary {
             lhs: Box::new(Expr::Number(1.0)),
@@ -1978,13 +2014,8 @@ mod tests {
                 ..node("frontier/ion_drives", false, Vec::new())
             },
         ]);
-        let items = crate::test_support::test_items();
         // Full supply: max(10 * 20s, 4 * 30s) = 200s wall-clock.
-        let mut hold = ShipInventory::new(
-            &items,
-            10_000_000,
-            [(pack_a.clone(), 10), (pack_b.clone(), 2)],
-        );
+        let mut hold = packs_of([(pack_a.clone(), 10), (pack_b.clone(), 2)]);
         let mut research = PlayerResearch {
             done: ids(&["base/t1_core"]),
             queue: vec!["frontier/ion_drives".into()],
@@ -1992,7 +2023,7 @@ mod tests {
         };
 
         // After 60s: pack_a completes 3 units (60/20), pack_b completes 2 units (60/30) and runs out.
-        let first = research.settle(60.0, &tree, Some(&mut hold));
+        let first = research.settle(60.0, &tree, &mut hold);
         assert_eq!(first.units, 5);
         assert!(first.completed.is_empty());
         assert_eq!(
@@ -2006,7 +2037,7 @@ mod tests {
         assert_eq!((hold.count(&pack_a), hold.count(&pack_b)), (7, 0));
 
         // After 200s total: pack_a finishes all 10 units while pack_b stayed paused at 2/4.
-        let second = research.settle(200.0, &tree, Some(&mut hold));
+        let second = research.settle(200.0, &tree, &mut hold);
         assert_eq!(second.units, 7);
         assert!(second.completed.is_empty());
         assert_eq!(
@@ -2017,12 +2048,12 @@ mod tests {
             research.line_done(&tree, &"frontier/ion_drives".into(), &pack_b),
             2
         );
-        assert!(!research.head_can_advance(&tree, Some(&hold)));
+        assert!(!research.head_can_advance(&tree, &hold));
 
         // Supply the final 2 pack_b: completes 60s later.
-        hold.add(&items, &pack_b, 2);
-        assert!(research.head_can_advance(&tree, Some(&hold)));
-        let finish = research.settle(260.0, &tree, Some(&mut hold));
+        hold.add(&pack_b, 2);
+        assert!(research.head_can_advance(&tree, &hold));
+        let finish = research.settle(260.0, &tree, &mut hold);
         assert_eq!(finish.units, 2);
         assert_eq!(finish.completed, ["frontier/ion_drives".into()]);
         assert!(research.progress.is_empty());
@@ -2107,41 +2138,40 @@ mod tests {
     #[test]
     fn research_pauses_without_a_hold_or_packs_and_pays_each_unit_once_when_it_ends() {
         let tree = pack_tree();
-        let items = crate::test_support::test_items();
         let pack = pack_id();
-        let mut hold = ShipInventory::new(&items, 1_000_000, [(pack.clone(), 2)]);
-        let mut empty = ShipInventory::new(&items, 1_000_000, []);
+        let mut hold = packs_of([(pack.clone(), 2)]);
+        let mut empty = packs_of([]);
         let mut research = PlayerResearch {
             queue: vec!["base/a".into()],
             ..PlayerResearch::default()
         };
 
-        assert_eq!(research.settle(0.5, &tree, Some(&mut hold)).units, 0);
+        assert_eq!(research.settle(0.5, &tree, &mut hold).units, 0);
         assert_eq!(
             (research.head_banked.get(&pack).copied(), hold.count(&pack)),
             (Some(0.5), 2)
         );
-        assert_eq!(research.settle(1.0, &tree, None).units, 0);
+        assert_eq!(research.settle(1.0, &tree, &mut empty).units, 0);
         assert_eq!(
             research.head_banked.get(&pack).copied(),
             Some(0.5),
             "no hold: the head keeps its bank"
         );
-        assert!((research.progress(9.0, &tree, None) - (0.5 / 3.0)).abs() < 1e-6);
-        assert_eq!(research.settle(2.0, &tree, Some(&mut empty)).units, 0);
+        assert!((research.progress(9.0, &tree, &empty) - (0.5 / 3.0)).abs() < 1e-6);
+        assert_eq!(research.settle(2.0, &tree, &mut empty).units, 0);
         assert_eq!(
             research.head_banked.get(&pack).copied(),
             Some(0.5),
             "no packs: the paused second banks nothing"
         );
 
-        assert_eq!(research.settle(2.75, &tree, Some(&mut hold)).units, 1);
+        assert_eq!(research.settle(2.75, &tree, &mut hold).units, 1);
         assert_eq!(
             (research.head_banked.get(&pack).copied(), hold.count(&pack)),
             (Some(0.25), 1),
             "the unit ends at 2.5 s and pays one pack"
         );
-        assert_eq!(research.settle(10.0, &tree, Some(&mut hold)).units, 1);
+        assert_eq!(research.settle(10.0, &tree, &mut hold).units, 1);
         assert_eq!(
             (
                 research.line_done(&tree, &"base/a".into(), &pack),
@@ -2156,10 +2186,9 @@ mod tests {
     #[test]
     fn kept_units_that_cover_a_lowered_cost_finish_the_level_once_without_packs() {
         let tree = pack_tree();
-        let items = crate::test_support::test_items();
         let pack = pack_id();
         let a: ResearchNodeDesignId = "base/a".into();
-        let mut hold = ShipInventory::new(&items, 1_000_000, [(pack.clone(), 2)]);
+        let mut hold = packs_of([(pack.clone(), 2)]);
         // A save kept 5 units toward 'base/a'; the content now asks for 3.
         let mut research = PlayerResearch {
             done: ids(&["base/t1_core"]),
@@ -2168,14 +2197,14 @@ mod tests {
             ..PlayerResearch::default()
         };
         assert_eq!(research.fault(&tree), None, "earned units are not a fault");
-        assert_eq!(research.node_left_secs(0.0, &tree, &a, Some(&hold)), 0.0);
+        assert_eq!(research.node_left_secs(0.0, &tree, &a, &hold), 0.0);
 
-        let still = research.settle(0.0, &tree, Some(&mut hold));
+        let still = research.settle(0.0, &tree, &mut hold);
         assert!(
             still.completed.is_empty(),
             "no play time: nothing completes"
         );
-        let first = research.settle(0.5, &tree, None);
+        let first = research.settle(0.5, &tree, &mut ResearchPacks::default());
         assert_eq!((first.completed, first.units), (vec![a.clone()], 0));
         assert_eq!(
             (
@@ -2187,7 +2216,7 @@ mod tests {
             (true, true, true, 2),
             "the level finishes from kept units and pays no pack"
         );
-        let after = research.settle(5.0, &tree, Some(&mut hold));
+        let after = research.settle(5.0, &tree, &mut hold);
         assert_eq!(
             (after.completed.len(), after.units, hold.count(&pack)),
             (0, 0, 2)
@@ -2212,7 +2241,7 @@ mod tests {
             ..PlayerResearch::default()
         };
         assert_eq!(research.fault(&tree), None);
-        let settled = research.settle(1.0, &tree, Some(&mut hold));
+        let settled = research.settle(1.0, &tree, &mut hold);
         assert_eq!((settled.completed, settled.units), (vec![r.clone()], 0));
         assert_eq!((research.level(&r), research.progress.get(&r)), (2, None));
         assert_eq!(hold.count(&pack), 2);
@@ -2220,7 +2249,6 @@ mod tests {
 
     #[test]
     fn units_of_an_item_the_cost_no_longer_spends_stay_inert_until_the_cost_spends_it_again() {
-        let items = crate::test_support::test_items();
         let pack = pack_id();
         let frame = ItemDesignId::from("base/Frame");
         let a: ResearchNodeDesignId = "base/a".into();
@@ -2241,15 +2269,15 @@ mod tests {
             ..PlayerResearch::default()
         };
         assert_eq!(kept.fault(&swapped), None, "inert units are not a fault");
-        let packs_only = ShipInventory::new(&items, 1_000_000, [(pack.clone(), 4)]);
+        let packs_only = packs_of([(pack.clone(), 4)]);
         assert_eq!(
             (
                 kept.units_of(&swapped, &a),
                 kept.line_done(&swapped, &a, &frame),
                 kept.next_units(&swapped, &a),
-                kept.node_fraction(0.0, &swapped, &a, Some(&packs_only)),
-                kept.node_left_secs(0.0, &swapped, &a, Some(&packs_only)),
-                kept.head_can_advance(&swapped, Some(&packs_only)),
+                kept.node_fraction(0.0, &swapped, &a, &packs_only),
+                kept.node_left_secs(0.0, &swapped, &a, &packs_only),
+                kept.head_can_advance(&swapped, &packs_only),
             ),
             (0, 0, Some(3), 0.0, 3.0, false),
             "no cost, readiness or units total reads the 'pack' units"
@@ -2257,7 +2285,7 @@ mod tests {
 
         let mut research = kept.clone();
         let mut hold = packs_only.clone();
-        let idle = research.settle(5.0, &swapped, Some(&mut hold));
+        let idle = research.settle(5.0, &swapped, &mut hold);
         assert_eq!((idle.completed.len(), idle.units), (0, 0));
         assert_eq!(
             (hold.count(&pack), &research.progress, &research.head_banked),
@@ -2265,8 +2293,8 @@ mod tests {
             "no 'pack' moves and the kept units and time stay"
         );
 
-        hold.add(&items, &frame, 5);
-        let first = research.settle(6.0, &swapped, Some(&mut hold));
+        hold.add(&frame, 5);
+        let first = research.settle(6.0, &swapped, &mut hold);
         assert_eq!((first.completed.len(), first.units), (0, 1));
         assert_eq!(
             (
@@ -2280,7 +2308,7 @@ mod tests {
                 1
             ),
         );
-        let last = research.settle(20.0, &swapped, Some(&mut hold));
+        let last = research.settle(20.0, &swapped, &mut hold);
         assert_eq!((last.completed, last.units), (vec![a.clone()], 2));
         assert_eq!(
             (
@@ -2299,15 +2327,15 @@ mod tests {
         let mut back = kept.clone();
         back.progress.get_mut(&a).unwrap().insert(frame.clone(), 1);
         assert_eq!(back.fault(&spent), None);
-        let mut hold = ShipInventory::new(&items, 1_000_000, [(pack.clone(), 4)]);
+        let mut hold = packs_of([(pack.clone(), 4)]);
         assert_eq!(
             (
                 back.units_of(&spent, &a),
-                back.node_left_secs(0.0, &spent, &a, Some(&hold))
+                back.node_left_secs(0.0, &spent, &a, &hold)
             ),
             (2, 0.5)
         );
-        let resumed = back.settle(0.5, &spent, Some(&mut hold));
+        let resumed = back.settle(0.5, &spent, &mut hold);
         assert_eq!((resumed.completed, resumed.units), (vec![a.clone()], 1));
         assert_eq!(
             (hold.count(&pack), back.progress.is_empty()),
@@ -2322,9 +2350,9 @@ mod tests {
             ..kept
         };
         assert_eq!(over.units_of(&swapped, &a), 0);
-        let covered = over.settle(1.0, &spent, Some(&mut hold));
+        let covered = over.settle(1.0, &spent, &mut hold);
         assert_eq!((covered.completed, covered.units), (vec![a.clone()], 0));
-        let after = over.settle(9.0, &spent, Some(&mut hold));
+        let after = over.settle(9.0, &spent, &mut hold);
         assert_eq!(
             (
                 after.completed.len(),
@@ -2499,20 +2527,19 @@ mod tests {
     #[test]
     fn one_long_settle_does_what_many_frames_do() {
         let tree = pack_tree();
-        let items = crate::test_support::test_items();
         let pack = pack_id();
         let start = PlayerResearch {
             queue: vec!["base/a".into()],
             ..PlayerResearch::default()
         };
-        let full = ShipInventory::new(&items, 1_000_000, [(pack, 4)]);
+        let full = packs_of([(pack, 4)]);
         let (mut jump, mut jump_hold) = (start.clone(), full.clone());
-        assert_eq!(jump.settle(3.625, &tree, Some(&mut jump_hold)).units, 3);
+        assert_eq!(jump.settle(3.625, &tree, &mut jump_hold).units, 3);
         let (mut frames, mut frames_hold) = (start, full);
         let done: u32 = (1..=58)
             .map(|frame| {
                 frames
-                    .settle(f64::from(frame) / 16.0, &tree, Some(&mut frames_hold))
+                    .settle(f64::from(frame) / 16.0, &tree, &mut frames_hold)
                     .units
             })
             .sum();

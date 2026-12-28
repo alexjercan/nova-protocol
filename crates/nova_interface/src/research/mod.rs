@@ -1,7 +1,7 @@
 //! The TAB interface's Research pane: the player's research tree, queue and
 //! detail ([`PlayerResearch`]). The queue is global: it runs on the play
 //! clock docked or not, with or without an owned station, and pays each
-//! unit from the controlled hull's hold. The pane opens over a paused
+//! unit from the packs on any ship or station the player owns. The pane opens over a paused
 //! world, so the queue it changes runs once the interface closes.
 //!
 //! The page splits into the tree panel and the detail panel. The
@@ -26,8 +26,8 @@
 //! starts it as its Research verb does, and does nothing more on a node whose
 //! detail offers no Research verb. A double click on a Queue overlay chip
 //! picks the node and cancels it as its Cancel verb does. The detail panel shows the player's
-//! research: the Bonuses and the packs the queue needs against the
-//! controlled hull's hold. A picked node's detail holds the only verbs (`detail`):
+//! research: the Bonuses and the packs the queue needs against
+//! the ones the player owns. A picked node's detail holds the only verbs (`detail`):
 //! Research or Cancel on the title row, then packs and work time, progress,
 //! and First, Up and Down for a queued node.
 //!

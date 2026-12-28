@@ -2425,9 +2425,11 @@ fn packs_at(app: &App, hull: Entity) -> u32 {
 /// `packs` Research packs in its hold.
 fn research_player(app: &mut App, packs: u32) -> Entity {
     let ship = spawn_player(app, 0);
+    // A hold refuses a stack of 0.
+    let stack = (packs > 0).then(|| (pack(), packs));
     app.world_mut()
         .entity_mut(ship)
-        .insert(hold(1_000_000, &[(pack(), packs)]));
+        .insert(hold(1_000_000, stack.as_slice()));
     ship
 }
 
@@ -2535,6 +2537,152 @@ fn a_switch_keeps_the_queue_and_the_next_unit_pays_from_the_new_controlled_hold(
         8,
         "YARD paid the two after the Switch"
     );
+}
+
+/// [`frozen_cell`]'s station [`yard_id`] with `stacks` in its hold.
+fn frozen_yard(app: &mut App, stacks: &[(ItemDesignId, u32)]) {
+    let mut frozen = frozen_cell(&yard_id(), 0, &[]);
+    let station = frozen
+        .station_mut(&yard_id().to_string())
+        .expect("the yard stands frozen");
+    for (item, count) in stacks {
+        station
+            .ship_mut()
+            .books_mut()
+            .0
+            .add(&test_items(), item, *count);
+    }
+    app.insert_resource(frozen);
+}
+
+fn frozen_yard_count(app: &App, item: &ItemDesignId) -> u32 {
+    app.world()
+        .resource::<FrozenSectors>()
+        .station(&yard_id().to_string())
+        .expect("the yard stands frozen")
+        .1
+        .player_stock(item)
+}
+
+/// Five units take one pack each from the controlled ship, a ship of the
+/// player's own, an owned station's hold and storage, and a frozen owned
+/// station. A hired escort's packs are not the player's: they do not count
+/// and stay.
+#[test]
+fn research_spends_packs_from_every_ship_and_station_the_player_owns() {
+    let mut app = research_app();
+    let ship = research_player(&mut app, 1);
+    let station = research_station(&mut app, station_id(), &["t1_core"], 1);
+    let mut storage = StationStorage::new(1_000_000);
+    storage.add(&test_items(), &pack(), 1);
+    app.world_mut().entity_mut(station).insert(storage);
+    let mut escort = |packs: u32| {
+        app.world_mut()
+            .spawn((
+                SpaceshipRootMarker,
+                PlayerFleetMarker,
+                hold(1_000_000, &[(pack(), packs)]),
+            ))
+            .id()
+    };
+    let (own, hired) = (escort(1), escort(4));
+    app.world_mut().entity_mut(own).insert(OwnedShipMarker);
+    frozen_yard(&mut app, &[(pack(), 1)]);
+    app.update();
+    let owned = |app: &App| app.world().resource::<ResearchPacks>().count(&pack());
+    assert_eq!(owned(&app), 5);
+
+    send_research(
+        &mut app,
+        [research_cmd("torpedo_bays"), research_cmd("line_speed_1")],
+    );
+    run_to(&mut app, 25.0);
+    assert_eq!(packs_at(&app, ship), 0, "the controlled ship pays first");
+    assert_eq!(owned(&app), 4);
+    run_to(&mut app, 95.0);
+    assert_eq!(
+        frozen_yard_count(&app, &pack()),
+        1,
+        "the frozen station pays last"
+    );
+    run_to(&mut app, 115.0);
+    let research = player(&app);
+    assert!(research.done.contains(&node("torpedo_bays")));
+    assert!(research.done.contains(&node("line_speed_1")));
+    assert_eq!((packs_at(&app, own), packs_at(&app, station)), (0, 0));
+    assert_eq!(
+        app.world()
+            .get::<StationStorage>(station)
+            .unwrap()
+            .count(&pack()),
+        0
+    );
+    assert_eq!(frozen_yard_count(&app, &pack()), 0);
+    assert_eq!(owned(&app), 0);
+    assert_eq!(packs_at(&app, hired), 4, "a hired escort does not pay");
+}
+
+/// A frozen station's slot makes a pack from one stone every 30 s. Its books
+/// settle each 60 s step while the queue holds a node, so the research runs
+/// on what it makes with the player away.
+#[test]
+fn research_runs_on_the_packs_a_frozen_station_makes() {
+    let mut app = research_app();
+    let recipe = RecipeDesign {
+        id: RecipeDesignId::from("test/pack"),
+        inputs: vec![(stone(), 1)],
+        output: RecipeOutput::Item(pack(), 1),
+        duration_secs: Some(30.0),
+    };
+    let mut ledger = StationLedger::open(0.0);
+    ledger.slots[0].make = Some(recipe.id.clone());
+    app.world_mut()
+        .resource_mut::<GameRecipes>()
+        .0
+        .insert(recipe.id.clone(), recipe);
+    app.world_mut()
+        .resource_mut::<StationLedgers>()
+        .open(yard_id(), ledger);
+    frozen_yard(&mut app, &[(stone(), 5)]);
+    research_player(&mut app, 0);
+    run_to(&mut app, 60.0);
+    assert_eq!(
+        frozen_yard_count(&app, &pack()),
+        0,
+        "nothing reads the books with an empty queue"
+    );
+
+    send_research(&mut app, [research_cmd("torpedo_bays")]);
+    run_to(&mut app, 61.0);
+    assert_eq!(frozen_yard_count(&app, &pack()), 2);
+    run_to(&mut app, 150.0);
+    assert!(player(&app).done.contains(&node("torpedo_bays")));
+    assert_eq!(
+        (
+            frozen_yard_count(&app, &pack()),
+            frozen_yard_count(&app, &stone())
+        ),
+        (1, 1),
+        "four packs made, three spent"
+    );
+}
+
+/// A save or a cell job that shares the frozen record refuses the write: the
+/// queue waits, spends nothing, and catches up once the record is free.
+#[test]
+fn research_waits_for_a_shared_frozen_record_and_loses_no_time() {
+    let mut app = research_app();
+    research_player(&mut app, 0);
+    frozen_yard(&mut app, &[(pack(), 3)]);
+    send_research(&mut app, [research_cmd("torpedo_bays")]);
+    let shared = app.world().resource::<FrozenSectors>().clone();
+    run_to(&mut app, 25.0);
+    assert!(player(&app).progress.is_empty());
+    assert_eq!(frozen_yard_count(&app, &pack()), 3);
+    drop(shared);
+    app.update();
+    assert_eq!(player(&app).progress[&node("torpedo_bays")][&pack()], 1);
+    assert_eq!(frozen_yard_count(&app, &pack()), 2);
 }
 
 /// A New Game's cleanup grants the start role's `t2` alone: the player
@@ -2788,7 +2936,7 @@ fn line_speed_one_moves_every_production_batch_and_leaves_the_unit_time() {
         ..PlayerResearch::new(&tree, &[])
     };
     assert_eq!(
-        player.node_left_secs(0.0, &tree, &node("torpedo_bays"), None),
+        player.node_left_secs(0.0, &tree, &node("torpedo_bays"), &ResearchPacks::default()),
         75.0,
         "three units still take 75 s"
     );
