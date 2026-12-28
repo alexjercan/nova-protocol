@@ -364,10 +364,30 @@ function docShell(title, basePath, opts = {}) {
 </html>`;
 }
 
-// Build one HtmlWebpackPlugin for a registered markdown doc page.
-// The rendered body rides on the plugin's `docBody` option;
-// HtmlPartialsPlugin injects it into the #doc-body placeholder at beforeEmit
-// (see webpack-partials.js). Shares the `docs` chunk so the sidebar/search/
+// Build one HtmlWebpackPlugin for a markdown file. The file is read again on
+// every compile, so an edit shows while serving. `render` turns the rendered
+// markdown into the page shell and the body; HtmlPartialsPlugin watches
+// `source` and puts `docBody()` into the #doc-body placeholder at beforeEmit
+// (see webpack-partials.js).
+function markdownPage({ filename, chunk, mdPath, publicPath, render }) {
+    const source = path.resolve(__dirname, mdPath);
+    let body;
+    return new HtmlWebpackPlugin({
+        filename,
+        chunks: [chunk],
+        basePath: publicPath,
+        cache: false,
+        source,
+        docBody: () => body,
+        templateContent: () => {
+            const page = render(renderMarkdownFile(source));
+            body = page.body;
+            return page.shell;
+        },
+    });
+}
+
+// Build the page of a registered markdown doc. Shares the `docs` chunk so the sidebar/search/
 // tags/see-also all render from the manifest. `description` sets the page
 // meta; `crumbParent` renders a child crumb and `crumbCategory` a group crumb;
 // `toc: true` renders the auto contents box; `guideNext` (page or null) ends a
@@ -385,34 +405,37 @@ function docPage({
     landing,
     publicPath,
 }) {
-    const abs = path.resolve(__dirname, mdPath);
-    const { html, title: h1, headings } = renderMarkdownFile(abs);
-    const pageTitle = title || h1;
-    // A guide page opens with its lead line, then the contents box.
-    const guide = guideNext !== undefined;
-    const lead = /<p class="guide-lead">[\s\S]*?<\/p>/;
-    if (guide && !lead.test(html))
-        throw new Error(`${mdPath}: a guide page starts with a guide-lead`);
-    const docBody = guide
-        ? html.replace(lead, (p) => p + tocBox(headings))
-        : html;
     const filename = landing
         ? `${section.root}/index.html`
         : `${section.root}/${slug}/index.html`;
-    return new HtmlWebpackPlugin({
+    return markdownPage({
         filename,
-        chunks: ["docs"],
-        basePath: publicPath,
-        docBody,
-        templateContent: docShell(pageTitle, publicPath, {
-            section,
-            description,
-            crumbParent,
-            crumbCategory,
-            toc: toc ? headings : undefined,
-            guideNext,
-            landing,
-        }),
+        chunk: "docs",
+        mdPath,
+        publicPath,
+        render: ({ html, title: h1, headings }) => {
+            // A guide page opens with its lead line, then the contents box.
+            const guide = guideNext !== undefined;
+            const lead = /<p class="guide-lead">[\s\S]*?<\/p>/;
+            if (guide && !lead.test(html))
+                throw new Error(
+                    `${mdPath}: a guide page starts with a guide-lead`
+                );
+            return {
+                body: guide
+                    ? html.replace(lead, (p) => p + tocBox(headings))
+                    : html,
+                shell: docShell(title || h1, publicPath, {
+                    section,
+                    description,
+                    crumbParent,
+                    crumbCategory,
+                    toc: toc ? headings : undefined,
+                    guideNext,
+                    landing,
+                }),
+            };
+        },
     });
 }
 
@@ -564,20 +587,20 @@ function newsPostPage({
     description,
     publicPath,
 }) {
-    const abs = path.resolve(__dirname, mdPath);
-    const { html, title: h1, headings } = renderMarkdownFile(abs);
-    const pageTitle = title || h1;
-    return new HtmlWebpackPlugin({
+    return markdownPage({
         filename: `news/${slug}/index.html`,
-        chunks: ["news"],
-        basePath: publicPath,
-        docBody: html,
-        templateContent: newsPostShell(pageTitle, publicPath, {
-            date,
-            draft,
-            version,
-            description,
-            headings,
+        chunk: "news",
+        mdPath,
+        publicPath,
+        render: ({ html, title: h1, headings }) => ({
+            body: html,
+            shell: newsPostShell(title || h1, publicPath, {
+                date,
+                draft,
+                version,
+                description,
+                headings,
+            }),
         }),
     });
 }

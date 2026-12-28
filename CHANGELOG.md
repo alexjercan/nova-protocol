@@ -132,6 +132,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 ### Internals & Tooling
 
 - Debug builds: F10 sends a ticket through the Clanker Office bridge with inline screenshots, the log, the world state, and a save.
+- `npm run serve` shows Markdown, page, picture and manifest edits in the open tab without a manual restart, and no longer redraws the comics on every save.
 
 ## [0.19.0] - 2026-12-22
 
