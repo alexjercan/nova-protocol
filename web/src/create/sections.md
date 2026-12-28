@@ -1142,7 +1142,7 @@ In the `input_mapping` of a player ship, each emitter needs its own key. If an e
 While the player holds the key, the emitter opens its doors and moves its tip out. It then sends pulses. When the player releases the key, the tip moves in and the doors close. Each emitter has its own pulse
 timer.
 
-A pulse checks for an asteroid along its firing line within `range_m` and does not need a travel lock. If no asteroid is in range, the pulse has no effect, the game writes a line to the log, and `refusal_sound` plays. A cut removes geometry even when the asteroid has no ore reward rule. When a reward rule matches, each removed cell corner rolls for ore (material removed earlier gives no ore). Whole items move into the mining ship's cargo up to its available capacity, and excess ore leaves the asteroid in canisters when space near the surface is clear. The emitter needs no energy and no ammunition.
+A pulse checks for an asteroid along its firing line within `range_m` and does not need a travel lock. If no asteroid is in range, the pulse has no effect, the game writes a line to the log, and `refusal_sound` plays. A cut removes geometry even when the asteroid has no ore reward rule. When a reward rule matches, each removed cell corner rolls for ore (material removed earlier gives no ore). Whole items move into the mining ship's cargo up to its available capacity, and excess ore leaves the asteroid in canisters, each at the nearest free place back along the beam. The emitter needs no energy and no ammunition.
 
 The beam is visible only while the emitter is out and its last pulse hit an asteroid. Each successful pulse makes the beam brighter and shows sparks at the hit point. These effects do not change the quantity of ore.
 

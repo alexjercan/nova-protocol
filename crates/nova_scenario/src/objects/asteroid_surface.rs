@@ -173,8 +173,8 @@ pub struct AsteroidSurfaceUniform {
     /// Metallic response.
     pub metallic: f32,
     /// This body's own 0..1 draw from its silhouette seed. Rotates and
-    /// offsets the whole sampling frame, so two rocks of the same kind wearing the same texture are not
-    /// the same rock. See [`seed_jitter`].
+    /// offsets the whole sampling frame, so two rocks of the same kind wearing
+    /// the same texture are not the same rock. See [`seed_jitter`].
     pub jitter: f32,
     /// 1 when the mesh carries the face paint as vertex colours, 0 when the
     /// texture is sampled. See [`asteroid_painted`].
@@ -536,7 +536,8 @@ mod tests {
         *,
     };
 
-    /// Every kind draws its own frame from its silhouette seed, or a field of one kind is a field of one rock.
+    /// Every kind draws its own frame from its silhouette seed, or a field of
+    /// one kind is a field of one rock.
     #[test]
     fn every_kind_takes_frame_jitter_from_its_seed() {
         for kind in ASTEROID_KINDS {

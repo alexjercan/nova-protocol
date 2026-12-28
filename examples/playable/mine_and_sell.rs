@@ -473,12 +473,7 @@ mod walk {
         if proof.seeded_corners.is_some() {
             return;
         }
-        if let Some(corners) = solid_corners(world) {
-            assert_eq!(
-                logged_corners(world),
-                0,
-                "a pulse carved the field before it was counted"
-            );
+        if let Some((corners, _)) = solid_corners(world) {
             info!("mine_and_sell: seeded field holds {corners} solid corner(s)");
             world.resource_mut::<FlowProof>().seeded_corners = Some(corners);
         }
@@ -493,11 +488,13 @@ mod walk {
             .sum()
     }
 
-    /// The rock's solid corners, once its field exists.
-    fn solid_corners(world: &mut World) -> Option<u32> {
+    /// The rock's solid corners before any cut and now, once its field exists.
+    fn solid_corners(world: &mut World) -> Option<(u32, u32)> {
         let mut fields = world.query::<&AsteroidField>();
-        let field = fields.iter(world).next()?.solid();
-        Some((field.solid_volume() / field.cell_size().powi(3)).round() as u32)
+        let field = fields.iter(world).next()?;
+        let [before, now] = [field.pristine(), field.solid()]
+            .map(|solid| (solid.solid_volume() / solid.cell_size().powi(3)).round() as u32);
+        Some((before, now))
     }
 
     /// Corners the pulse log says were flipped.
@@ -566,7 +563,7 @@ mod walk {
             .resource::<FlowProof>()
             .seeded_corners
             .expect("the seeded field was counted");
-        let left = solid_corners(world).expect("the rock keeps its field");
+        let (_, left) = solid_corners(world).expect("the rock keeps its field");
         assert_eq!(
             seeded - left,
             flipped,

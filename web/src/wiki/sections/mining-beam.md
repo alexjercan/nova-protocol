@@ -35,7 +35,7 @@ The emitter does not swivel, so turn the **ship** to aim it, the same way you ai
 <!-- Widget values: crates/nova_authoring/src/base_content/sections/mining_beam.rs:101-103 (reach 100 m, pulse 1 s, carve_radius_cells 1.5); FIELD_CELL_WORLD 0.5 units in crates/nova_scenario/src/objects/asteroid_carve.rs:108 (1.5 cells ~ 7.5 m); CARGO_CANISTER_MAX_MASS_G 1,000 kg in crates/nova_gameplay/src/inventory.rs; MINED_CANISTER_OFFSET 10 m and MINED_CANISTER_SPEED 2 m/s in crates/nova_scenario/src/mining.rs:93,97,895-925; direct nearest-asteroid aim and ore check in MiningRefusalType and aim_beam; a refusal is an info log and the authored refusal_sound at the emitter face in play_mining_pulse_sfx; canisters after the remesh :804-841. -->
 
 <div class="widget" data-widget="mining-beam-checks">
-<p>The mining beam cuts the nearest asteroid within 100 m. You can mine without a travel lock. Some cuts produce no ore. When a cut produces ore, cargo canisters of up to 1,000 kg appear after the asteroid surface updates, starting at least 10 m back along the beam and drifting at 2 m/s relative to the asteroid.</p>
+<p>The mining beam cuts the nearest asteroid within 100 m. You can mine without a travel lock. Every pulse that hits an ore asteroid cuts ore. The ore appears in cargo canisters of up to 1,000 kg after the asteroid surface updates, starting at least 10 m back along the beam and drifting at 2 m/s relative to the asteroid.</p>
 </div>
 
 <a id="cutting-ore"></a>
@@ -49,7 +49,7 @@ The emitter does not swivel, so turn the **ship** to aim it, the same way you ai
 
 The mining beam stops at the nearest asteroid within 100 m of its face, even if that asteroid contains no ore. If the beam misses, no beam is drawn and the game plays an error sound each pulse; check your aim and range. Ships and other bodies do not block the beam.
 
-When the beam hits an asteroid, it draws the beam, shows sparks, and plays a pulse sound. The first pulse on an untouched asteroid prepares it for mining; later pulses carve solid material. Visible cuts without ore canisters mean that asteroid yields no ore.
+When the beam hits an asteroid, it draws the beam, shows sparks, and plays a pulse sound. Every pulse carves solid material. On an untouched asteroid, the first pulse starts a fraction of a second later. Visible cuts without ore canisters mean that asteroid yields no ore.
 
 <figure class="figure">
     <!-- Capture: assets/loops/loop-section-mining-beam.webm (producer: screenshot_mining_beam) -->
@@ -84,7 +84,7 @@ In Open World, the asteroid type determines which ore a cut produces. Scenarios 
 | ice | Water ice |
 | carbon | Carbon ore |
 
-After the asteroid surface updates, mined ore appears in cargo canisters of up to 1,000 kg. Canisters appear one at a time, 10 m back along the beam from the last cut (or farther back if the hole is too narrow), drifting away at 2 m/s relative to the asteroid. Each canister waits until the spawn space is clear. Even if you mine away the entire asteroid, its remaining canisters still spawn. Aim your [cargo intake](../cargo-intake/#taking-a-canister-in) toward the canisters: any canister within 120 m shows a label and line, and the intake pulls it in. Open World saves preserve canisters; other scenarios keep them only for the current session.
+After the asteroid surface updates, mined ore appears in cargo canisters of up to 1,000 kg. Canisters appear one at a time, 10 m back along the beam from the last cut (or farther back if the hole is too narrow), drifting away at 2 m/s relative to the asteroid. If a ship or another canister is in that place, the canister appears in the nearest free place beside or behind it. Even if you mine away the entire asteroid, its remaining canisters still spawn. Aim your [cargo intake](../cargo-intake/#taking-a-canister-in) toward the canisters: any canister within 120 m shows a label and line, and the intake pulls it in. Open World saves preserve canisters; other scenarios keep them only for the current session.
 
 <figure class="figure">
     <!-- Capture: assets/wiki-section-mining-beam-carve.png (producer: screenshot_mining_beam) -->

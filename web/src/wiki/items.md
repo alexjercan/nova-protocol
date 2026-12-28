@@ -867,7 +867,7 @@ The base price is the reference value of one item in credits. Stations set their
 <summary><svg class="game-icon is-mining" width="16" height="16" aria-hidden="true"><use href="../../assets/icons/game.svg#mining"/></svg><span>Mining Beam Section</span></summary>
 <div class="item-card">
 <div class="item-card__head"><svg class="game-icon is-mining" width="16" height="16" aria-hidden="true"><use href="../../assets/icons/game.svg#mining"/></svg><strong>Mining Beam Section</strong><span class="is-mining">Mining beam</span></div>
-<p>A compact ore emitter behind sliding doors. Hold its key: the doors part, the tip runs out, and once a second the beam cuts the nearest rock straight ahead of the emitter face within 100 m, with no lock needed. A cut can pay no ore. When it pays, the ore leaves the rock as canisters. Release the key to retract the tip and shut the doors.</p>
+<p>A compact ore emitter behind sliding doors. Hold its key: the doors part, the tip runs out, and once a second the beam cuts the nearest rock straight ahead of the emitter face within 100 m, with no lock needed. The ore of each cut leaves the rock in canisters. Release the key to retract the tip and shut the doors.</p>
 <dl><div><dt>Integrity</dt><dd>90</dd></div><div><dt>Weight</dt><dd>1 t</dd></div></dl>
 <p class="item-card__label">Recipe</p>
 <div class="item-card__recipe">
