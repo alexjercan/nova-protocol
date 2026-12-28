@@ -10,8 +10,9 @@
 #[path = "../shared/drill/mod.rs"]
 pub mod drill;
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
+use avian3d::prelude::ColliderOf;
 use bevy::prelude::*;
 use drill::{kit, mark, Boot, Drill};
 use nova_probe::fixtures::prelude::SectionSpec;
@@ -31,8 +32,8 @@ const BACK: f32 = -300.0;
 const FACE_PLATES: usize = 5;
 /// Shots a lane fires through a hole before it gets a new rock, and those
 /// after which it gives a rock up.
-const THROUGH: u32 = 3;
-const ENOUGH: u32 = 40;
+const THROUGH: usize = 3;
+const ENOUGH: usize = 40;
 
 /// What stands in the lanes during one act.
 #[derive(Clone, Copy)]
@@ -69,22 +70,22 @@ const SPINNING: Setup = Setup {
 struct Lane {
     tag: u32,
     size: f32,
-    shots: u32,
-    /// Plates the first slug to meet them struck before the rock. A lance is
-    /// often charged when its lane is set up, and that slug is past the place
-    /// of the plates before they stand.
+    ready: bool,
+    /// Each slug fired at the current rock, in the order it was fired.
+    shots: BTreeMap<Entity, usize>,
     face: BTreeSet<Entity>,
-    first_slug: Option<Entity>,
+    first_hit_rock: bool,
     /// Plates struck behind it, and the shot that struck the first.
     back: BTreeSet<Entity>,
-    through: Option<u32>,
+    through: Option<usize>,
 }
 
 /// One rock that is done with.
 struct Row {
     size: f32,
-    through: Option<u32>,
+    through: Option<usize>,
     first_face: usize,
+    first_hit_rock: bool,
     back: usize,
     /// Share of the first rock that was cut away.
     gone: f32,
@@ -105,7 +106,7 @@ fn main() -> AppExit {
         .setup(|app| {
             app.init_resource::<Cores>();
             app.add_observer(count_the_shot);
-            app.add_observer(count_the_plate);
+            app.add_observer(count_the_impact);
         })
         .hold("four lances", 8.0)
         .enter(|world| {
@@ -151,9 +152,13 @@ fn main() -> AppExit {
                     .iter()
                     .filter(|row| row.through == Some(1))
                     .count();
-                let read = format!("plates struck by each first shot {faces:?}, {early} went on");
+                let reached_rock = cores.rows.iter().filter(|row| row.first_hit_rock).count();
+                let read = format!(
+                    "plates struck by each first shot {faces:?}, {reached_rock} hit rock, {early} went on"
+                );
                 let ok = faces.len() >= 4
                     && faces.iter().all(|struck| *struck == FACE_PLATES)
+                    && reached_rock == faces.len()
                     && early == 0;
                 kit::claim(ok, read)
             },
@@ -179,7 +184,7 @@ fn main() -> AppExit {
             }
             let cores = world.resource::<Cores>();
             let gone: Vec<f32> = cores.rows.iter().map(|row| row.gone).collect();
-            let through: Vec<u32> = cores.rows.iter().filter_map(|row| row.through).collect();
+            let through: Vec<usize> = cores.rows.iter().filter_map(|row| row.through).collect();
             let read = format!(
                 "share cut away {gone:.2?}, through after {through:?} shots, {:.1} when still",
                 cores.middle
@@ -223,6 +228,22 @@ fn set_up_all(world: &mut World, setup: Setup) {
 
 /// Clear the lane and stand a new rock and a new hull in it.
 fn set_up(world: &mut World, lane: usize, setup: Setup) {
+    // Releasing the trigger does not cancel a committed charge.
+    if let Some(lance) = kit::hull_named(world, &format!("lance_{lane}")) {
+        kit::pull::<RailgunSectionMarker, _>(
+            world,
+            &[lance],
+            (RailgunSectionInput(false), RailgunCharge::Ready),
+        );
+        let slugs: Vec<_> = world
+            .query_filtered::<(Entity, &ProjectileOwner), With<RailgunSlugProjectileMarker>>()
+            .iter(world)
+            .filter_map(|(slug, owner)| (owner.0 == lance).then_some(slug))
+            .collect();
+        for slug in slugs {
+            world.despawn(slug);
+        }
+    }
     for prefix in ["face_", "back_"] {
         for hull in kit::hulls_named(world, &format!("{prefix}{lane}_")) {
             world.despawn(hull);
@@ -292,13 +313,42 @@ fn rock_id(lane: usize, tag: u32, i: usize) -> String {
     format!("core_{lane}_{tag}_{i}")
 }
 
+fn lane_is_ready(world: &mut World, lane: usize, tag: u32, setup: Setup) -> bool {
+    if (0..setup.rocks.len()).any(|i| kit::rock_named(world, &rock_id(lane, tag, i)).is_none()) {
+        return false;
+    }
+    let Some(back) = kit::hull_named(world, &format!("back_{lane}_{tag}")) else {
+        return false;
+    };
+    if kit::parts_of::<ColliderOf>(world, back).is_empty() {
+        return false;
+    }
+    !setup.plates
+        || kit::hull_named(world, &format!("face_{lane}_{tag}"))
+            .is_some_and(|face| kit::parts_of::<ColliderOf>(world, face).len() == FACE_PLATES)
+}
+
 /// One frame: every lance fires as fast as it charges, and a lane that is
 /// through gets its next rock.
 fn core(world: &mut World, setup: Setup) {
     for lane in 0..LANES {
-        let state = world.resource::<Cores>().lanes[lane].clone();
+        let (tag, shots, through, ready) = {
+            let state = &world.resource::<Cores>().lanes[lane];
+            (state.tag, state.shots.len(), state.through, state.ready)
+        };
+        if through.is_some_and(|first| shots >= first + THROUGH) || shots >= ENOUGH {
+            close_the_lane(world, lane);
+            set_up(world, lane, setup);
+            continue;
+        }
+        if !ready {
+            if !lane_is_ready(world, lane, tag, setup) {
+                continue;
+            }
+            world.resource_mut::<Cores>().lanes[lane].ready = true;
+        }
         for i in 0..setup.rocks.len() {
-            kit::pin_rock(world, &rock_id(lane, state.tag, i), Vec3::Y * setup.spin);
+            kit::pin_rock(world, &rock_id(lane, tag, i), Vec3::Y * setup.spin);
         }
         let Some(hull) = kit::hull_named(world, &format!("lance_{lane}")) else {
             continue;
@@ -312,13 +362,6 @@ fn core(world: &mut World, setup: Setup) {
             MetersPerSecond3::ZERO,
         );
         kit::pull::<RailgunSectionMarker, _>(world, &[hull], RailgunSectionInput(true));
-        let done = state
-            .through
-            .is_some_and(|through| state.shots >= through + THROUGH);
-        if done || state.shots >= ENOUGH {
-            close_the_lane(world, lane);
-            set_up(world, lane, setup);
-        }
     }
 }
 
@@ -332,6 +375,7 @@ fn close_the_lane(world: &mut World, lane: usize) {
         size: state.size,
         through: state.through,
         first_face: state.face.len(),
+        first_hit_rock: state.first_hit_rock,
         back: state.back.len(),
         gone,
     });
@@ -341,7 +385,7 @@ fn close_the_lane(world: &mut World, lane: usize) {
             "lane {lane}, {:.0} m rock: through at {:?} of {} shots, {} plates behind, {gone:.2} gone",
             state.size,
             state.through,
-            state.shots,
+            state.shots.len(),
             state.back.len()
         ),
     );
@@ -349,56 +393,82 @@ fn close_the_lane(world: &mut World, lane: usize) {
 
 /// The mean shots it took to core a rock of this nominal size in this act.
 fn mean_shots(world: &World, size: f32) -> f32 {
-    let shots: Vec<u32> = world
+    let shots: Vec<usize> = world
         .resource::<Cores>()
         .rows
         .iter()
         .filter(|row| row.size == size)
         .filter_map(|row| row.through)
         .collect();
-    shots.iter().sum::<u32>() as f32 / shots.len().max(1) as f32
+    shots.iter().sum::<usize>() as f32 / shots.len().max(1) as f32
 }
 
 fn count_the_shot(
-    shot: On<RailgunFired>,
-    parents: Query<&ChildOf>,
+    added: On<Add<RailgunSlugProjectileMarker>>,
+    mut commands: Commands,
+    owners: Query<&ProjectileOwner>,
     names: Query<&EntityId>,
     mut cores: ResMut<Cores>,
 ) {
-    let hull = parents.get(shot.entity).ok().map(ChildOf::parent);
-    let lane = hull.and_then(|hull| lane_in(names.get(hull).ok()?, "lance_"));
-    if let Some(lane) = lane {
-        cores.lanes[lane].shots += 1;
-    }
-}
-
-fn count_the_plate(
-    hit: On<HealthApplyDamage>,
-    slugs: Query<(), With<RailgunSlugProjectileMarker>>,
-    plates: Query<&ChildOf, With<SectionMarker>>,
-    names: Query<&EntityId>,
-    mut cores: ResMut<Cores>,
-) {
-    let Some(slug) = hit.source.filter(|source| slugs.contains(*source)) else {
-        return;
-    };
-    let Some(name) = plates
-        .get(hit.entity)
+    let Some(lane) = owners
+        .get(added.entity)
         .ok()
-        .and_then(|parent| names.get(parent.parent()).ok())
+        .and_then(|owner| lane_in(names.get(owner.0).ok()?, "lance_"))
     else {
         return;
     };
-    if let Some(lane) = lane_in(name, "face_") {
-        let lane = &mut cores.lanes[lane];
-        if *lane.first_slug.get_or_insert(slug) == slug {
-            lane.face.insert(hit.entity);
+    let state = &mut cores.lanes[lane];
+    let slug = added.entity;
+    if !state.ready {
+        debug!("Discarded slug {slug:?} while staging lane {lane}");
+        commands.entity(slug).try_despawn();
+        return;
+    }
+    let number = state.shots.len() + 1;
+    state.shots.insert(slug, number);
+    if number == 1 {
+        debug!("First slug {slug:?} in lane {lane}, fixture {}", state.tag);
+    }
+}
+
+fn count_the_impact(
+    hit: On<SurfaceImpact>,
+    owners: Query<&ProjectileOwner, With<RailgunSlugProjectileMarker>>,
+    bodies: Query<&ColliderOf>,
+    names: Query<&EntityId>,
+    rocks: Query<(), With<AsteroidMarker>>,
+    plates: Query<(), With<SectionMarker>>,
+    mut cores: ResMut<Cores>,
+) {
+    let Some(slug) = hit.source else {
+        return;
+    };
+    let Some(lane) = owners
+        .get(slug)
+        .ok()
+        .and_then(|owner| lane_in(names.get(owner.0).ok()?, "lance_"))
+    else {
+        return;
+    };
+    let state = &mut cores.lanes[lane];
+    let Some(&shot) = state.shots.get(&slug) else {
+        return;
+    };
+    let body = bodies
+        .get(hit.entity)
+        .map_or(hit.entity, |collider| collider.body);
+    let Ok(name) = names.get(body) else {
+        return;
+    };
+    if shot == 1 && rocks.contains(body) && name.0 == rock_id(lane, state.tag, 0) {
+        state.first_hit_rock = true;
+    } else if plates.contains(hit.entity) {
+        if shot == 1 && name.0 == format!("face_{lane}_{}", state.tag) {
+            state.face.insert(hit.entity);
+        } else if name.0 == format!("back_{lane}_{}", state.tag) {
+            state.back.insert(hit.entity);
+            state.through = Some(state.through.map_or(shot, |first| first.min(shot)));
         }
-    } else if let Some(lane) = lane_in(name, "back_") {
-        let lane = &mut cores.lanes[lane];
-        let shot = lane.shots.max(1);
-        lane.back.insert(hit.entity);
-        lane.through.get_or_insert(shot);
     }
 }
 
