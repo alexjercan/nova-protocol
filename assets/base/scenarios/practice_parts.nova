@@ -6,6 +6,8 @@ scenario base/practice_parts {
   world = void(interface = [map, comms])
   keys = ["LOOK", "RADAR", "AIM", "FIRE"]
   on OnStart {
+    variable_set(key = "early_neutralized", expression = term(factor(literal(number(0)))))
+    variable_set(key = "picket_destroyed", expression = term(factor(literal(number(0)))))
     spawn_scenario_object(
       base = { id = "trainer", name = "Your ship", position = (0, 0, 0), rotation = (0, 0, 0, 1) },
       kind = spaceship(
@@ -103,6 +105,7 @@ scenario base/practice_parts {
       ),
     )
     variable_set(key = "step", expression = term(factor(literal(number(0)))))
+    variable_set(key = "task_3_outcome", expression = term(factor(literal(number(0)))))
     suspend_player_control(())
     set_camera_anchor(
       anchor = "hijacked",
@@ -459,12 +462,16 @@ scenario base/practice_parts {
     )
     outcome(kind = victory, message = "Pick a part lesson complete.")
   }
-  on OnNeutralized once task_3_done {
-    filter entity(id = "hijacked"),
-           expression(equal(term(factor(name("step"))), term(factor(literal(number(3))))))
+  on OnUpdate once task_3_done {
+    filter expression(equal(term(factor(name("step"))), term(factor(literal(number(3)))))),
+           expression(equal(term(factor(name("task_3_outcome"))), term(factor(literal(number(1))))))
     variable_set(key = "step", expression = term(factor(literal(number(3.5)))))
     hint_emphasis_clear(verb = "FIRE")
     objective_complete(id = "task_3")
+  }
+  on OnNeutralized {
+    filter entity(id = "hijacked")
+    variable_set(key = "task_3_outcome", expression = term(factor(literal(number(1)))))
   }
   on OnUpdate once task_3_starts {
     filter expression(equal(term(factor(name("step"))), term(factor(literal(number(2.5)))))),
@@ -517,6 +524,15 @@ scenario base/practice_parts {
     objective_marker_detach(target_id = "hijacked")
     objective_complete(id = "task_1")
   }
+  on OnNeutralized {
+    filter entity(id = "hijacked"),
+           expression(less_than(term(factor(name("step"))), term(factor(literal(number(2.5))))))
+    variable_set(key = "early_neutralized", expression = term(factor(literal(number(1)))))
+  }
+  on OnDestroyed {
+    filter entity(id = "hijacked")
+    variable_set(key = "picket_destroyed", expression = term(factor(literal(number(1)))))
+  }
   on OnDestroyed once ship_destroyed {
     filter entity(id = "trainer"),
            expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
@@ -527,6 +543,16 @@ scenario base/practice_parts {
     filter entity(id = "trainer"),
            expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
     outcome(kind = defeat, message = "Your ship was destroyed. Starting again.")
+    next_scenario(scenario_id = "base/practice_parts", linger = true)
+  }
+  on OnUpdate once gun_gone_before_lock {
+    filter expression(equal(term(factor(name("early_neutralized"))), term(factor(literal(number(1)))))),
+           expression(equal(term(factor(name("picket_destroyed"))), term(factor(literal(number(0)))))),
+           expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
+    outcome(
+      kind = defeat,
+      message = "Too early! Move the lock onto the gun first, then shoot. Starting again.",
+    )
     next_scenario(scenario_id = "base/practice_parts", linger = true)
   }
   on OnDestroyed once broke_the_picket {

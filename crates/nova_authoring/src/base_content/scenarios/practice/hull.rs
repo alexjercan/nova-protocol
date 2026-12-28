@@ -135,7 +135,6 @@ fn rebind(assets: &BaseContentAssets) -> Practice {
         )
         .carry(items::PDC_ROUND, 2_000)
         .spawn(),
-        target(TARGET, "Scrap Plate", at(-60.0, 130.0, -650.0)).spawn(),
         training_station(STATION, "Training Station", at(620.0, 80.0, -700.0)),
         field(
             &assets.asteroid_texture,
@@ -194,6 +193,7 @@ fn rebind(assets: &BaseContentAssets) -> Practice {
                 )
                 .hint(HINT_AIM)
                 .hint(HINT_RADAR)
+                .open([target(TARGET, "Scrap Plate", at(-60.0, 130.0, -650.0)).spawn()])
                 .at(TARGET, "SCRAP PLATE")
                 .on(EventConfig::OnDefeated, [entity(TARGET)]),
         ],

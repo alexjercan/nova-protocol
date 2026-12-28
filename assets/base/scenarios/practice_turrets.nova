@@ -110,166 +110,6 @@ scenario base/practice_turrets {
         credits = 0,
       ),
     )
-    spawn_scenario_object(
-      base = {
-        id = "beside",
-        name = "Target Beside",
-        position = (-680, 70, 40),
-        rotation = (0, 0.6816388, 0, 0.73168886),
-      },
-      kind = spaceship(
-        design = inline(
-          sections = [
-            {
-              id = "cell_0_0_0",
-              position = (-1, -1, 0),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/light_hull_section"),
-            },
-            {
-              id = "cell_0_1_0",
-              position = (-1, 0, 0),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/light_hull_section"),
-            },
-            {
-              id = "cell_0_2_0",
-              position = (-1, 1, 0),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/light_hull_section"),
-            },
-            {
-              id = "cell_1_0_0",
-              position = (0, -1, 0),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/light_hull_section"),
-            },
-            {
-              id = "cell_1_1_0",
-              position = (0, 0, 0),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/light_hull_section"),
-            },
-            {
-              id = "cell_1_2_0",
-              position = (0, 1, 0),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/light_hull_section"),
-            },
-            {
-              id = "cell_2_0_0",
-              position = (1, -1, 0),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/light_hull_section"),
-            },
-            {
-              id = "cell_2_1_0",
-              position = (1, 0, 0),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/light_hull_section"),
-            },
-            {
-              id = "cell_2_2_0",
-              position = (1, 1, 0),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/light_hull_section"),
-            },
-            {
-              id = "engine",
-              position = (0, 0, 1),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/basic_thruster_section"),
-            },
-          ],
-          voice = { warn_hull_fraction = 0.3 },
-        ),
-        controller = none,
-        initial_velocity = (0, 0, 0),
-        inventory = {},
-        lootable = false,
-        credits = 0,
-      ),
-    )
-    spawn_scenario_object(
-      base = {
-        id = "below",
-        name = "Target Below",
-        position = (50, -680, -140),
-        rotation = (0.64421767, 0, 0, 0.7648422),
-      },
-      kind = spaceship(
-        design = inline(
-          sections = [
-            {
-              id = "cell_0_0_0",
-              position = (-1, -1, 0),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/light_hull_section"),
-            },
-            {
-              id = "cell_0_1_0",
-              position = (-1, 0, 0),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/light_hull_section"),
-            },
-            {
-              id = "cell_0_2_0",
-              position = (-1, 1, 0),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/light_hull_section"),
-            },
-            {
-              id = "cell_1_0_0",
-              position = (0, -1, 0),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/light_hull_section"),
-            },
-            {
-              id = "cell_1_1_0",
-              position = (0, 0, 0),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/light_hull_section"),
-            },
-            {
-              id = "cell_1_2_0",
-              position = (0, 1, 0),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/light_hull_section"),
-            },
-            {
-              id = "cell_2_0_0",
-              position = (1, -1, 0),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/light_hull_section"),
-            },
-            {
-              id = "cell_2_1_0",
-              position = (1, 0, 0),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/light_hull_section"),
-            },
-            {
-              id = "cell_2_2_0",
-              position = (1, 1, 0),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/light_hull_section"),
-            },
-            {
-              id = "engine",
-              position = (0, 0, 1),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/basic_thruster_section"),
-            },
-          ],
-          voice = { warn_hull_fraction = 0.3 },
-        ),
-        controller = none,
-        initial_velocity = (0, 0, 0),
-        inventory = {},
-        lootable = false,
-        credits = 0,
-      ),
-    )
     scatter_objects(
       id_prefix = "turret_ice_",
       count = 30,
@@ -352,7 +192,7 @@ scenario base/practice_turrets {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (112.34884, 120, 153.22447),
+              offset = (110.48349, 120, 154.57489),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -364,7 +204,7 @@ scenario base/practice_turrets {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (128.36214, 120, 140.08269),
+              offset = (124.92906, 120, 143.15282),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -376,7 +216,7 @@ scenario base/practice_turrets {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (142.84956, 120, 125.2757),
+              offset = (138.20099, 120, 130.38593),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -388,7 +228,7 @@ scenario base/practice_turrets {
           actions = [
             narrative_cue(
               speaker = "Chief Adler",
-              text = "Welcome Cadet, this old hauler has one gun, up there on its back. Three targets around you. Let's see what it can reach.",
+              text = "Welcome Cadet, this old hauler has one gun, up there on its back. You get three targets, one after the other. Let's see what it can reach.",
               icon = "self://portraits/adler.png",
             ),
           ],
@@ -398,7 +238,7 @@ scenario base/practice_turrets {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (155.63889, 120, 108.97952),
+              offset = (150.1746, 120, 116.394104),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -410,7 +250,7 @@ scenario base/practice_turrets {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (166.57808, 120, 91.38786),
+              offset = (160.73743, 120, 101.308846),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -422,7 +262,7 @@ scenario base/practice_turrets {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (175.53711, 120, 72.709854),
+              offset = (169.7902, 120, 85.27184),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -434,7 +274,19 @@ scenario base/practice_turrets {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (182.40947, 120, 53.167515),
+              offset = (177.2479, 120, 68.43378),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (183.04047, 120, 50.952797),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -458,7 +310,7 @@ scenario base/practice_turrets {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (189.5932, 120, 12.426607),
+              offset = (189.42867, 120, 14.723554),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -470,7 +322,7 @@ scenario base/practice_turrets {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (189.81917, 120, -8.28769),
+              offset = (189.96426, 120, -3.6843731),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -482,7 +334,7 @@ scenario base/practice_turrets {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (187.7887, 120, -28.903448),
+              offset = (188.7153, 120, -22.057642),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -494,7 +346,7 @@ scenario base/practice_turrets {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (183.52591, 120, -49.175617),
+              offset = (185.69344, 120, -40.223736),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -506,7 +358,7 @@ scenario base/practice_turrets {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (177.0815, 120, -68.86323),
+              offset = (180.92711, 120, -58.011932),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -518,7 +370,7 @@ scenario base/practice_turrets {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (168.53206, 120, -87.73225),
+              offset = (174.46106, 120, -75.255165),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -530,7 +382,19 @@ scenario base/practice_turrets {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (157.97923, 120, -105.558334),
+              offset = (166.35606, 120, -91.79141),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (156.68825, 120, -107.465324),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -554,7 +418,7 @@ scenario base/practice_turrets {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (131.3875, 120, -137.24915),
+              offset = (133.0413, 120, -135.64665),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -566,7 +430,7 @@ scenario base/practice_turrets {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (115.66467, 120, -150.73714),
+              offset = (119.28432, 120, -147.88933),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -578,7 +442,7 @@ scenario base/practice_turrets {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (98.56691, 120, -162.43326),
+              offset = (104.406685, 120, -158.7427),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -590,7 +454,7 @@ scenario base/practice_turrets {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (80.297485, 120, -172.19847),
+              offset = (88.548256, 120, -168.10474),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -602,7 +466,7 @@ scenario base/practice_turrets {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (61.073494, 120, -179.91673),
+              offset = (71.85801, 120, -175.88754),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -614,7 +478,7 @@ scenario base/practice_turrets {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (41.123547, 120, -185.49625),
+              offset = (54.492615, 120, -182.018),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -626,7 +490,19 @@ scenario base/practice_turrets {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (20.684708, 120, -188.87071),
+              offset = (36.61534, 120, -186.4385),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (18.394085, 120, -189.10753),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -699,6 +575,86 @@ scenario base/practice_turrets {
       ),
     )
     variable_set(key = "step", expression = term(factor(literal(number(3)))))
+    spawn_scenario_object(
+      base = {
+        id = "below",
+        name = "Target Below",
+        position = (50, -680, -140),
+        rotation = (0.64421767, 0, 0, 0.7648422),
+      },
+      kind = spaceship(
+        design = inline(
+          sections = [
+            {
+              id = "cell_0_0_0",
+              position = (-1, -1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_0_1_0",
+              position = (-1, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_0_2_0",
+              position = (-1, 1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_1_0_0",
+              position = (0, -1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_1_1_0",
+              position = (0, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_1_2_0",
+              position = (0, 1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_2_0_0",
+              position = (1, -1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_2_1_0",
+              position = (1, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_2_2_0",
+              position = (1, 1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "engine",
+              position = (0, 0, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/basic_thruster_section"),
+            },
+          ],
+          voice = { warn_hull_fraction = 0.3 },
+        ),
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
     objective_marker_attach(target_id = "below", label = "BELOW")
     objective(id = "task_3", text = "Roll the ship and destroy the target below.")
     hint_emphasis_set(verb = "ROLL")
@@ -732,6 +688,86 @@ scenario base/practice_turrets {
       ),
     )
     variable_set(key = "step", expression = term(factor(literal(number(2)))))
+    spawn_scenario_object(
+      base = {
+        id = "beside",
+        name = "Target Beside",
+        position = (-680, 70, 40),
+        rotation = (0, 0.6816388, 0, 0.73168886),
+      },
+      kind = spaceship(
+        design = inline(
+          sections = [
+            {
+              id = "cell_0_0_0",
+              position = (-1, -1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_0_1_0",
+              position = (-1, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_0_2_0",
+              position = (-1, 1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_1_0_0",
+              position = (0, -1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_1_1_0",
+              position = (0, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_1_2_0",
+              position = (0, 1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_2_0_0",
+              position = (1, -1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_2_1_0",
+              position = (1, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_2_2_0",
+              position = (1, 1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "engine",
+              position = (0, 0, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/basic_thruster_section"),
+            },
+          ],
+          voice = { warn_hull_fraction = 0.3 },
+        ),
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
     objective_marker_attach(target_id = "beside", label = "LEFT")
     objective(id = "task_2", text = "Destroy the target on the left.")
     hint_emphasis_set(verb = "AIM")

@@ -129,6 +129,7 @@ scenario base/practice_duel {
       ),
     )
     variable_set(key = "step", expression = term(factor(literal(number(0)))))
+    variable_set(key = "task_2_outcome", expression = term(factor(literal(number(0)))))
     suspend_player_control(())
     set_camera_anchor(
       anchor = "rival",
@@ -461,13 +462,17 @@ scenario base/practice_duel {
     )
     outcome(kind = victory, message = "Your first fight lesson complete.")
   }
-  on OnDefeated once task_2_done {
-    filter entity(id = "rival"),
-           expression(equal(term(factor(name("step"))), term(factor(literal(number(2))))))
+  on OnUpdate once task_2_done {
+    filter expression(equal(term(factor(name("step"))), term(factor(literal(number(2)))))),
+           expression(equal(term(factor(name("task_2_outcome"))), term(factor(literal(number(1))))))
     variable_set(key = "step", expression = term(factor(literal(number(2.5)))))
     hint_emphasis_clear(verb = "AIM")
     hint_emphasis_clear(verb = "FIRE")
     objective_complete(id = "task_2")
+  }
+  on OnDefeated {
+    filter entity(id = "rival")
+    variable_set(key = "task_2_outcome", expression = term(factor(literal(number(1)))))
   }
   on OnUpdate once task_2_starts {
     filter expression(equal(term(factor(name("step"))), term(factor(literal(number(1.5)))))),
@@ -507,6 +512,16 @@ scenario base/practice_duel {
     filter entity(id = "trainer"),
            expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
     outcome(kind = defeat, message = "Sour Grace got you. Shake it off and try again.")
+    next_scenario(scenario_id = "base/practice_duel", linger = true)
+  }
+  on OnDefeated once target_gone_before_lock {
+    filter entity(id = "rival"),
+           expression(less_than(term(factor(name("step"))), term(factor(literal(number(1.5)))))),
+           expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
+    outcome(
+      kind = defeat,
+      message = "Too early! Lock the Sour Grace first, then shoot. Starting again.",
+    )
     next_scenario(scenario_id = "base/practice_duel", linger = true)
   }
   on OnAsteroidMined {

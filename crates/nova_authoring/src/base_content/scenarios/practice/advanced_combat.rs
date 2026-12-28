@@ -134,7 +134,7 @@ fn damage() -> Practice {
                 .hint(HINT_AIM)
                 .hint(HINT_RADAR)
                 .at("deep_target", "ARMORED CORE")
-                .on(EventConfig::OnDefeated, [entity("deep_target")]),
+                .remember_outcome(EventConfig::OnDefeated, "deep_target"),
         ],
         asides: vec![],
         fails: vec![],
@@ -147,7 +147,11 @@ fn damage() -> Practice {
 
 /// "Pick a part": a hijacked picket whose crew is still on board.
 fn parts() -> Practice {
+    const EARLY_NEUTRALIZED: &str = "early_neutralized";
+    const PICKET_DESTROYED: &str = "picket_destroyed";
     let mut stage = vec![
+        set_number(EARLY_NEUTRALIZED, 0.0),
+        set_number(PICKET_DESTROYED, 0.0),
         Pilot::new(INTERCEPTOR_SHIP_ID, GUNNER)
             .key("pdc_port", guns())
             .key("pdc_starboard", guns())
@@ -218,14 +222,39 @@ fn parts() -> Practice {
             Step::new("Destroy the gun, not the ship.")
                 .say("That's the one! Short bursts, and stop as soon as it's gone.")
                 .hint(HINT_FIRE)
-                .on(EventConfig::OnNeutralized, [entity("hijacked")]),
+                .remember_outcome(EventConfig::OnNeutralized, "hijacked"),
         ],
-        asides: vec![],
-        fails: vec![(
-            "broke_the_picket",
-            (EventConfig::OnDestroyed, vec![entity("hijacked")]),
-            "The whole ship is gone, crew and all. Lock the gun first, then short bursts.",
-        )],
+        asides: vec![
+            always(
+                EventConfig::OnNeutralized,
+                vec![entity("hijacked"), number_less_than(VAR_STEP, 2.5)],
+                vec![set_number(EARLY_NEUTRALIZED, 1.0)],
+            ),
+            always(
+                EventConfig::OnDestroyed,
+                vec![entity("hijacked")],
+                vec![set_number(PICKET_DESTROYED, 1.0)],
+            ),
+        ],
+        fails: vec![
+            // Give destruction in the same update priority over early neutralization.
+            (
+                "gun_gone_before_lock",
+                (
+                    EventConfig::OnUpdate,
+                    vec![
+                        number_equals(EARLY_NEUTRALIZED, 1.0),
+                        number_equals(PICKET_DESTROYED, 0.0),
+                    ],
+                ),
+                "Too early! Move the lock onto the gun first, then shoot. Starting again.",
+            ),
+            (
+                "broke_the_picket",
+                (EventConfig::OnDestroyed, vec![entity("hijacked")]),
+                "The whole ship is gone, crew and all. Lock the gun first, then short bursts.",
+            ),
+        ],
         endings: Ending::plain(Some(
             "Like a surgeon! No gun, no fight, and everybody goes home.",
         )),
@@ -443,10 +472,17 @@ fn torpedo(assets: &BaseContentAssets) -> Practice {
                 )
                 .hint(HINT_TORPEDO)
                 .at("condemned", "HOLLOW CROWN")
-                .on(EventConfig::OnDestroyed, [entity("condemned")]),
+                .remember_outcome(EventConfig::OnDestroyed, "condemned"),
         ],
         asides: vec![],
-        fails: vec![],
+        fails: vec![(
+            "target_gone_before_lock",
+            (
+                EventConfig::OnDestroyed,
+                vec![entity("condemned"), number_less_than(VAR_STEP, 2.5)],
+            ),
+            "The wreck is gone already. Lock it first, then launch. Starting again.",
+        )],
         endings: Ending::plain(Some(
             "BOOM! I never get tired of that. Keep half a kilometer and a \
                                      lock, the torpedo does the rest.",
@@ -501,21 +537,6 @@ fn warheads(assets: &BaseContentAssets) -> Practice {
         )
         .side(Allegiance::Enemy)
         .under_way(110.0)
-        .spawn(),
-        Block::new(
-            "defender",
-            "Stone Hand",
-            REINFORCED_HULL_SECTION_ID,
-            IVec3::new(5, 1, 5),
-            at(900.0, -200.0, -4_400.0),
-        )
-        .part("bridge", IVec3::new(2, 0, 2), BASIC_CONTROLLER_SECTION_ID)
-        .gun("gun_a", IVec3::new(2, 0, 4))
-        .side(Allegiance::Enemy)
-        .flown_by(AIControllerConfig {
-            leash: Some(Meters(200.0)),
-            ..Default::default()
-        })
         .spawn(),
         field(
             &assets.asteroid_texture,
@@ -575,6 +596,21 @@ fn warheads(assets: &BaseContentAssets) -> Practice {
                 )
                 .hint(HINT_RADAR)
                 .hint(HINT_TORPEDO)
+                .open([Block::new(
+                    "defender",
+                    "Stone Hand",
+                    REINFORCED_HULL_SECTION_ID,
+                    IVec3::new(5, 1, 5),
+                    at(900.0, -200.0, -4_400.0),
+                )
+                .part("bridge", IVec3::new(2, 0, 2), BASIC_CONTROLLER_SECTION_ID)
+                .gun("gun_a", IVec3::new(2, 0, 4))
+                .side(Allegiance::Enemy)
+                .flown_by(AIControllerConfig {
+                    leash: Some(Meters(200.0)),
+                    ..Default::default()
+                })
+                .spawn()])
                 .at("defender", "STONE HAND")
                 .on(EventConfig::OnDefeated, [entity("defender")]),
         ],
@@ -715,11 +751,6 @@ fn railgun(assets: &BaseContentAssets) -> Practice {
             .carry(items::RAIL_SLUG, 30)
             .spawn(),
         block("plate_ahead", at(260.0, 0.0, -1_500.0)),
-        // The pair stands on one line through the mark, and on no line
-        // through the start. It stands close together, so that a shot from
-        // the rim of the mark still goes through both engines.
-        block("pair_front", at(1_100.0, 0.0, -700.0)),
-        block("pair_back", at(1_100.0, 0.0, -740.0)),
         field(
             &assets.asteroid_texture,
             "rail_rock_",
@@ -776,7 +807,7 @@ fn railgun(assets: &BaseContentAssets) -> Practice {
                 ),
             Step::new("Fly to the mark and STOP.")
                 .say(
-                    "Two more plates, one behind the other. Go to the mark and \
+                    "Two more plates are coming, one behind the other. Go to the mark and \
                       {key:autopilot_stop} there.",
                 )
                 .hint(HINT_DRIVE)
@@ -786,6 +817,13 @@ fn railgun(assets: &BaseContentAssets) -> Practice {
                 .say("Line them up and fire. One slug goes through both.")
                 .hint(HINT_AIM)
                 .hint(HINT_RAILGUN)
+                // The pair stands on one line through the mark, and on no line
+                // through the start. It stands close together, so that a shot from
+                // the rim of the mark still goes through both engines.
+                .open([
+                    block("pair_front", at(1_100.0, 0.0, -700.0)),
+                    block("pair_back", at(1_100.0, 0.0, -740.0)),
+                ])
                 .at("pair_back", "BACK PLATE")
                 .on(EventConfig::OnDefeated, [entity("pair_front")])
                 .on(EventConfig::OnDefeated, [entity("pair_back")])
@@ -875,7 +913,7 @@ fn collapse(assets: &BaseContentAssets) -> Practice {
                 .hint(HINT_RADAR)
                 .hint(HINT_FIRE)
                 .at("old_raider", "LAST WORD")
-                .on(EventConfig::OnDestroyed, [entity("old_raider")]),
+                .remember_outcome(EventConfig::OnDestroyed, "old_raider"),
         ],
         asides: vec![],
         fails: vec![],
