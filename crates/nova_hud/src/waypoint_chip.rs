@@ -23,21 +23,14 @@ use nova_ui::{
     widget::metrics,
 };
 
-use super::{anchored_chip::prelude::*, screen_indicator::prelude::*, NAV_CYAN};
+use super::{
+    anchored_chip::prelude::*, beacon_chips::CHIP_CLEARANCE, screen_indicator::prelude::*, NAV_CYAN,
+};
 
 /// The waypoint chip layer marker and `WaypointChipHudPlugin`.
 pub mod prelude {
     pub use super::{WaypointChipHudMarker, WaypointChipHudPlugin};
 }
-
-/// How the chip stands off its anchor: the beacon chip's clearance, so a
-/// station anchor pushes the chip clear of its hull and a point mark floats
-/// it at the floor.
-const CHIP_CLEARANCE: ScreenIndicatorClearance = ScreenIndicatorClearance {
-    direction: Vec2::NEG_Y,
-    gap_px: 12.0,
-    min_px: 28.0,
-};
 
 /// The chevron: the beacon chip's, in nav cyan.
 const CHEVRON: AnchoredChipChevron = AnchoredChipChevron {

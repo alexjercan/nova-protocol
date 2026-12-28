@@ -34,7 +34,10 @@ use bevy::prelude::*;
 use nova_events::units::prelude::*;
 use nova_gameplay::prelude::*;
 use nova_ship::prelude::*;
-use nova_ui::{theme::combat, widget::UiText};
+use nova_ui::{
+    theme::combat,
+    widget::{metrics, UiText},
+};
 
 use crate::prelude::*;
 
@@ -72,7 +75,9 @@ const TRAVEL_COLOR: Color = Color::srgba(1.0, 1.0, 1.0, 0.9);
 
 /// Radar box size (px, fixed - the hollow cue is a searching aid, not a
 /// range readout).
-const RADAR_BOX_PX: f32 = 48.0;
+pub(crate) const RADAR_BOX_PX: f32 = 48.0;
+/// The distance label's font size, in UI px.
+const RADAR_LABEL_PX: f32 = 11.0;
 
 /// Radar cue colors by engaged slot.
 const RADAR_TRAVEL_COLOR: Color = Color::srgba(1.0, 1.0, 1.0, 0.7);
@@ -244,13 +249,26 @@ pub fn lock_crosshairs_hud(target_sprite: Handle<Image>) -> impl Bundle {
                     Name::new("RadarCandidateLabel"),
                     RadarCandidateLabelMarker,
                     Text::new(""),
-                    TextFont::from_font_size(11.0),
+                    TextFont::from_font_size(RADAR_LABEL_PX),
+                    // Beside the box the label has no width to wrap in.
+                    TextLayout {
+                        linebreak: LineBreak::NoWrap,
+                        ..default()
+                    },
                     UiText,
                     TextColor(RADAR_TRAVEL_COLOR),
+                    // Right of the box: the target's name chip stands above it
+                    // and the verb cue below it. Half the default line height
+                    // up from the middle centres the one line.
                     Node {
                         position_type: PositionType::Absolute,
-                        top: Val::Px(-16.0),
-                        left: Val::Px(0.0),
+                        top: Val::Percent(50.0),
+                        left: Val::Percent(100.0),
+                        margin: UiRect {
+                            left: Val::Px(metrics::GAP_S),
+                            top: Val::Px(-RADAR_LABEL_PX * 0.6),
+                            ..default()
+                        },
                         ..default()
                     },
                 )],
@@ -603,7 +621,12 @@ fn flash_radar_deny(
 mod tests {
     use bevy::ecs::system::RunSystemOnce;
 
-    use super::*;
+    use super::{
+        super::chip_layout_rig::{
+            chip_layout_app, measure, measure_text_leaf, only_descendant_with, settle,
+        },
+        *,
+    };
 
     #[test]
     fn travel_crosshair_follows_the_travel_lock() {
@@ -728,6 +751,44 @@ mod tests {
             .id();
         world.entity_mut(boxed).add_child(label);
         (world, player, target, boxed, label)
+    }
+
+    /// The distance stands right of the box, in one line at its middle, so the
+    /// name chip above the box and the verb cue below it stay readable.
+    #[test]
+    fn the_radar_distance_stands_beside_the_box() {
+        let mut app = chip_layout_app();
+        let layer = app
+            .world_mut()
+            .spawn(lock_crosshairs_hud(Handle::default()))
+            .id();
+        let boxed = only_descendant_with::<RadarCandidateMarker>(&mut app, layer);
+        let label = only_descendant_with::<RadarCandidateLabelMarker>(&mut app, layer);
+        let mut node = app.world_mut().get_mut::<Node>(boxed).unwrap();
+        (node.left, node.top) = (Val::Px(400.0), Val::Px(300.0));
+        (node.width, node.height) = (Val::Px(RADAR_BOX_PX), Val::Px(RADAR_BOX_PX));
+        app.world_mut().get_mut::<Text>(label).unwrap().0 = "8.02 km".into();
+        settle(&mut app);
+
+        let line = measure_text_leaf(&mut app, "8.02 km", RADAR_LABEL_PX);
+        let (boxed, label) = (measure(&app, boxed), measure(&app, label));
+        assert!(
+            label.rect.min.x >= boxed.rect.max.x,
+            "the label {:?} covers the box {:?}",
+            label.rect,
+            boxed.rect
+        );
+        assert!(
+            (label.rect.center().y - boxed.rect.center().y).abs() <= 1.0,
+            "the label {:?} is off the middle of the box {:?}",
+            label.rect,
+            boxed.rect
+        );
+        assert!(
+            (label.size.y - line.y).abs() <= 0.5,
+            "the label {:?} wraps",
+            label.size
+        );
     }
 
     fn box_anchor(world: &World, boxed: Entity) -> Option<ScreenIndicatorAnchorKind> {
