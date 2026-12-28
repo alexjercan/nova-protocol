@@ -634,6 +634,121 @@ fn a_second_dock_approach_to_a_station_waits_until_the_first_ends() {
     );
 }
 
+/// A hull 30 km out never holds the station's turn, even with an armed
+/// approach engaged for an hour: the hull beside the station takes the turn
+/// and docks while the far one closes in with no pair and no deadline. A far
+/// trader that kept the turn stopped every other ship bound for the station
+/// for the whole length of its trip.
+#[test]
+fn a_distant_dock_approach_leaves_the_stations_turn_to_a_hull_near_it() {
+    let mut app = dock_flight_app();
+    let (station, station_port) = slab_station(&mut app, false, Vec3::ZERO);
+    let (far, far_port) = placed_visitor(
+        &mut app,
+        station,
+        Vec3::new(0.0, 3000.0, 0.0),
+        Quat::IDENTITY,
+    );
+    let (near, _) = placed_visitor(&mut app, station, Vec3::new(0.0, 60.0, 0.0), Quat::IDENTITY);
+    engage_dock(
+        &mut app,
+        far,
+        station,
+        AutopilotAction::DockApproach {
+            station,
+            plan: Some(seeded_plan(far_port, station_port)),
+            deadline: Some(5000.0),
+            settled: true,
+            engaged_s: 3600.0,
+            blocked_s: None,
+        },
+    );
+    order_dock(&mut app, near, station);
+    let gap = |app: &App| position_of(app, far).distance(position_of(app, station));
+    let start = gap(&app);
+
+    let mut frames = 0;
+    while app.world().get::<ShipOrderReported>(near).is_none() && frames < APPROACH_FRAMES {
+        app.update();
+        frames += 1;
+        let flying = app
+            .world()
+            .get::<Autopilot>(far)
+            .map(|autopilot| autopilot.action);
+        assert!(
+            matches!(
+                flying,
+                Some(AutopilotAction::DockApproach {
+                    plan: None,
+                    deadline: None,
+                    ..
+                })
+            ),
+            "the far approach holds no pair and no deadline at tick {frames}: {flying:?}"
+        );
+    }
+    assert_eq!(
+        report_outcomes(&app, near),
+        vec![ShipOrderOutcome::Complete],
+        "the near hull docks, after {frames} ticks"
+    );
+    assert!(
+        gap(&app) < start - 20.0,
+        "the far hull flies its transit meanwhile: {start} u, then {} u",
+        gap(&app)
+    );
+}
+
+/// Two hulls that arrive on one line at a station whose only port is held
+/// stop outside every corridor, clear of the station and of each other, at
+/// the station's velocity and with no deadline.
+#[test]
+fn hulls_that_arrive_at_a_full_station_wait_clear_of_it_and_of_each_other() {
+    let mut app = dock_flight_app();
+    let (station, _) = slab_station(&mut app, false, Vec3::ZERO);
+    let (docked, _) = placed_visitor(&mut app, station, Vec3::new(0.0, 20.0, 0.0), Quat::IDENTITY);
+    order_dock(&mut app, docked, station);
+    let arrivals = [220.0, 260.0]
+        .map(|out| placed_visitor(&mut app, station, Vec3::new(0.0, out, 0.0), Quat::IDENTITY).0);
+    // A leg routes round a hull only once its envelope is measured.
+    for ship in arrivals.into_iter().chain([docked]) {
+        app.world_mut()
+            .entity_mut(ship)
+            .insert(HullEnvelopeRadius(CELL_ENVELOPE));
+    }
+    for ship in arrivals {
+        order_dock(&mut app, ship, station);
+    }
+    fly_for(&mut app, 180.0, |app| {
+        for ship in arrivals {
+            assert!(touching(app, ship, station).is_empty());
+            assert!(touching(app, ship, docked).is_empty());
+        }
+        assert!(touching(app, arrivals[0], arrivals[1]).is_empty());
+    });
+    assert!(
+        app.world().get::<DockedShip>(docked).is_some(),
+        "the first hull holds the only port"
+    );
+    let velocity = app.world().get::<LinearVelocity>(station).unwrap().0;
+    for ship in arrivals {
+        let out = position_of(&app, ship).distance(position_of(&app, station));
+        assert!(
+            (60.0..200.0).contains(&out),
+            "an arrival waits near the station and outside its corridors, at {out} u"
+        );
+        let drift = (app.world().get::<LinearVelocity>(ship).unwrap().0 - velocity).length();
+        assert!(drift < 0.1, "it moves with the station: {drift} u/s");
+        let action = app.world().get::<Autopilot>(ship).unwrap().action;
+        assert!(
+            matches!(action, AutopilotAction::DockApproach { deadline: None, .. }),
+            "it waits unarmed: {action:?}"
+        );
+    }
+    let apart = position_of(&app, arrivals[0]).distance(position_of(&app, arrivals[1]));
+    assert!(apart > 15.0, "the arrivals wait apart, at {apart} u");
+}
+
 /// A selected pair whose station port another hull holds is replaced by the
 /// free pair, and only that replacement re-arms the deadline: an approach
 /// armed with one second left still docks on the free port.

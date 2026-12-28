@@ -282,6 +282,38 @@ const SEARCH_NEAREST: f32 = 8.0;
 /// this squared pairs are sorted and tested.
 const SEARCH_PAIRED: usize = 96;
 
+/// The point nearest to `from` that stands just outside `body`'s bubble by
+/// `clearance` and outside every sphere in `obstacles` by it: a goal for
+/// [`search_leg`], which never moves the goal it is given. The point straight
+/// below `from` is taken when it is clear, else the nearest clear one of
+/// [`SEARCH_DIRECTIONS`] about the body. `None` when none is clear.
+pub(super) fn clear_point_beside(
+    from: Vec3,
+    (center, radius): (Vec3, f32),
+    clearance: f32,
+    obstacles: &[(Vec3, f32)],
+) -> Option<Vec3> {
+    let at = |direction: Vec3| center + direction * (radius + clearance + 1.0);
+    let clear = |point: &Vec3| {
+        obstacles.iter().all(|(center, radius)| {
+            let keep = radius + clearance;
+            point.distance_squared(*center) >= keep * keep
+        })
+    };
+    Some(at((from - center).normalize_or(Vec3::Y)))
+        .filter(clear)
+        .or_else(|| {
+            SEARCH_UNIT_DIRECTIONS
+                .iter()
+                .map(|&direction| at(direction))
+                .filter(clear)
+                .min_by(|a, b| {
+                    from.distance_squared(*a)
+                        .total_cmp(&from.distance_squared(*b))
+                })
+        })
+}
+
 /// What [`search_leg`] says to fly this tick, and the length of the path it
 /// planned to the goal: through both corners when it needed two.
 #[derive(Clone, Copy, Debug, PartialEq)]
