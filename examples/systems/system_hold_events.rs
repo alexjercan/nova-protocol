@@ -13,7 +13,9 @@
 //!   clock runs, and `OnRepaired` fires once, naming the pane code and the
 //!   plates spent.
 //! - Undock and Jettison the rations: `OnJettisoned` once, when the intake
-//!   drops the canister, not when the pane queued it.
+//!   drops the canister, not when the pane queued it. With the world stopped
+//!   behind the interface that is after the interface closes; with the world
+//!   running it is while the interface is still open.
 //! - Stand a canister in the intake's trigger: `OnPickedUp` once as the
 //!   intake takes it.
 //! - Clear the travel lock and hold the mine key facing the rock: `OnMined`
@@ -64,7 +66,7 @@ fn main() -> bevy::app::AppExit {
     );
 
     let mut app = editor_app(true, None);
-    // The script reads a world that stands still behind the TAB interface.
+    // The world stands still behind the TAB interface until the second jettison.
     app.insert_resource(InterfaceTimeType::Stops);
 
     #[cfg(feature = "debug")]
@@ -225,6 +227,14 @@ mod walk {
                 && world
                     .get_resource::<InterfacePaneType>()
                     .is_some_and(|shown| *shown == pane)
+        })
+    }
+
+    fn the_interface_is_open() -> Arc<Predicate> {
+        when(|world| {
+            world
+                .get_resource::<State<PauseStates>>()
+                .is_some_and(|pause| *pause.get() == PauseStates::Interface)
         })
     }
 
@@ -596,6 +606,49 @@ mod walk {
             .step("hold_events: one OnPickedUp for the taken stack")
             .on_enter(assert_the_pickup)
             .add()
+            // JETTISON AGAIN, with the world that runs behind the interface.
+            .step("hold_events: let the world run behind the interface")
+            .on_enter(|world: &mut World| world.insert_resource(InterfaceTimeType::Runs))
+            .until(frames(1))
+            .add();
+        let script = tap(
+            script,
+            "the interface key",
+            "interface_toggle",
+            the_interface_is_open(),
+        )
+        .click_named(
+            "hold_events: open the Inventory pane again",
+            "InterfaceTabInventory",
+            ui_node_present("InventoryRowOwnbase/StoneOre"),
+            SESSION_SECS,
+        )
+        .click_named(
+            "hold_events: jettison now: pick the ore",
+            "InventoryRowOwnbase/StoneOre",
+            ui_node_present("InventoryDraftConfirm"),
+            SESSION_SECS,
+        )
+        .click_named(
+            "hold_events: jettison now: all",
+            "InventoryDraftMax",
+            pointer_released(),
+            SESSION_SECS,
+        )
+        .click_named(
+            "hold_events: jettison now: confirm",
+            "InventoryDraftConfirm",
+            when(|world| held(world, PLAYER_ID, "base/StoneOre") == 0),
+            SESSION_SECS,
+        )
+        .step("hold_events: the intake drops the ore behind the open interface")
+        .until(seen("onjettisoned", 2))
+        .deadline(SESSION_SECS)
+        .add()
+        .step("hold_events: the interface never closed for it")
+        .on_enter(assert_the_open_jettison)
+        .add();
+        let script = tap(script, "the interface key", "interface_toggle", unpaused())
             // MINE. Clear the lock and hold the key until a pulse pays: the
             // beam takes the rock in front of it, not a locked target.
             .step("hold_events: clear the lock and hold the mine key")
@@ -807,6 +860,27 @@ mod walk {
             serde_json::json!({ "canister": canister, "count": PICKUP_ORE }),
         );
         info!("hold_events: canister {canister} taken");
+    }
+
+    /// With the world running behind it, the interface is still open when the
+    /// canister of the second jettison is in space.
+    fn assert_the_open_jettison(world: &mut World) {
+        assert_eq!(
+            *world.resource::<State<PauseStates>>().get(),
+            PauseStates::Interface,
+            "the canister left before the interface closed"
+        );
+        let watch = world.resource::<HoldWatch>();
+        let dropped = watch.named("onjettisoned");
+        assert_eq!(dropped.len(), 2, "one more OnJettisoned: {dropped:?}");
+        assert_eq!(dropped[1]["item"], "base/StoneOre");
+        assert_eq!(dropped[1]["count"], PICKUP_ORE);
+        nova_probe::probe_marker(
+            world,
+            "outcome: with the world running, a jettison leaves while the interface is open",
+            serde_json::json!({ "count": PICKUP_ORE }),
+        );
+        info!("hold_events: the ore left behind the open interface");
     }
 
     /// One `OnMined` per paying pulse, each naming the rock, the miner and the

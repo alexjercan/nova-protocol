@@ -127,14 +127,14 @@ fn jettison(assets: &BaseContentAssets) -> Practice {
             Step::new("In Inventory, jettison the stone. Keep the rations.")
                 .say(
                     "Go to Inventory and click the stone ore. Press Max to pick all of it, then \
-                     Jettison. Not the rations, that's lunch!",
+                     Jettison. Not the rations, that's lunch! If nothing leaves, close the screen.",
                 )
                 .hint(HINT_INTERFACE)
                 .on(
                     EventConfig::OnJettisoned,
                     [entity(ID_TRAINER), field_is("item", items::STONE_ORE)],
                 )
-                .then("Now close the screen and look: it leaves through the cargo door."),
+                .then("There it goes, through the cargo door. Close the screen and look."),
         ],
         asides: vec![],
         fails: vec![(

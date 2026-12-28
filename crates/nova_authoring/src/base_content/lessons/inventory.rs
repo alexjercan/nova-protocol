@@ -32,12 +32,11 @@ pub(super) fn lessons() -> Vec<Lesson> {
                 "cargo_jettison",
                 "forty stone ore picked in Inventory, ready to jettison",
             ),
-            "Too much junk? Click it in Inventory, choose how much, and press Jettison. When you \
-             close the screen, it leaves through your cargo door. Changed your mind? You can pick \
-             it up again.",
+            "Too much junk? Click it in Inventory, choose how much, and press Jettison. It \
+             leaves through your cargo door. Changed your mind? You can pick it up again.",
             "wiki/interface#jettison-and-pickup",
             PRACTICE_JETTISON_ID,
-            &["What you jettison leaves when you close the interface."],
+            &["What you jettison leaves through your cargo door."],
         ),
         drill(
             "cargo_loot",
