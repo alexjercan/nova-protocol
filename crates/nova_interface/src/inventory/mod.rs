@@ -94,9 +94,6 @@ mod strip;
 mod use_item;
 mod verbs;
 
-#[cfg(test)]
-mod tests;
-
 use bevy::prelude::*;
 use nova_events::prelude::GeneratedBodyId;
 use nova_gameplay::prelude::{

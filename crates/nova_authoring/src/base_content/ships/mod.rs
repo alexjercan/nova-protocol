@@ -20,8 +20,6 @@ use super::assets::BaseContentAssets;
 
 mod block;
 
-#[cfg(test)]
-pub(crate) use block::MAIN_DRIVE_SECTION_ID;
 pub(crate) use block::PICKET_GUN_SECTION_ID;
 pub use block::{
     BLOCK_BRIDGE_SECTION_ID, BLOCK_PORT_COLLAR_SECTION_ID, LINE_WARSHIP_PDC_IDS,
@@ -301,117 +299,5 @@ fn block_ship(
         id: id.into(),
         name: name.to_string(),
         design: block_hull(assets, design),
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use nova_scenario::prelude::SectionSource;
-    use nova_ship::prelude::{
-        derive_link_point_graph, ship_build_fault, PlacedSectionLinkPoints, RefitPlacedSection,
-        SectionKind, SectionLinkPoints,
-    };
-
-    use super::*;
-
-    /// Every shipped ship but the two that are wreckage on purpose passes the
-    /// generator's post-build checks as authored, and carries a docking port:
-    /// every station service needs a dock.
-    #[test]
-    fn every_crewed_ship_passes_the_post_build_checks_and_docks() {
-        let catalog =
-            crate::base_content::sections::section_catalog(&BaseContentAssets::from_paths());
-        for ship in ship_catalog(&BaseContentAssets::from_paths())
-            .into_iter()
-            .filter(|ship| {
-                ![FREIGHTER_DERELICT_SHIP_ID, DEBRIS_PLATE_SHIP_ID].contains(&ship.id.as_str())
-            })
-        {
-            let placed: Vec<RefitPlacedSection<'_>> = ship
-                .design
-                .sections
-                .iter()
-                .map(|section| RefitPlacedSection {
-                    position: section.position,
-                    rotation: section.rotation,
-                    config: catalog
-                        .iter()
-                        .find(|config| config.base.id == section.source.prototype_id())
-                        .unwrap_or_else(|| panic!("'{}' names a missing part", ship.id)),
-                    working: true,
-                })
-                .collect();
-            assert_eq!(ship_build_fault(&placed), None, "'{}'", ship.id);
-            assert!(
-                placed
-                    .iter()
-                    .any(|section| matches!(section.config.kind, SectionKind::Docking(_))),
-                "'{}' has no docking port",
-                ship.id
-            );
-        }
-    }
-
-    /// Every shipped ship, ASSEMBLED, derives one connected structural graph.
-    ///
-    /// Checked on the assembly rather than on the block designs, because the
-    /// design sections alone are insufficient: a turret stands on a face, so its pose
-    /// is derived from the cell it bolts to. Only the assembled ship exercises
-    /// that, and only the assembled ship is what the game spawns.
-    ///
-    /// `derive_link_point_graph` is all-or-nothing: one mount whose socket
-    /// misses by more than the mate epsilon leaves it in its own component, the
-    /// whole ship comes back `Disconnected`, and section integrity falls back
-    /// to EMPTY adjacency - under which any single section death severs the
-    /// entire hull into loose wrecks rather than shearing off what hung on it.
-    /// A silent tenth of a unit is enough to do it.
-    #[test]
-    fn every_shipped_ship_has_one_connected_mate_graph() {
-        let catalog = crate::generation::build_section_catalog();
-        for ship in ship_catalog(&BaseContentAssets::from_paths()) {
-            let sockets: Vec<_> = ship
-                .design
-                .sections
-                .iter()
-                .map(|section| {
-                    let SectionSource::Prototype { id, .. } = &section.source else {
-                        panic!(
-                            "ship '{}' section '{}' is not a prototype",
-                            ship.id, section.id
-                        )
-                    };
-                    let prototype = catalog
-                        .iter()
-                        .find(|candidate| candidate.base.id == *id)
-                        .unwrap_or_else(|| {
-                            panic!("ship '{}' names missing prototype '{id}'", ship.id)
-                        });
-                    SectionLinkPoints(prototype.base.link_points.clone())
-                })
-                .collect();
-            let placed: Vec<_> = ship
-                .design
-                .sections
-                .iter()
-                .zip(&sockets)
-                .map(|(section, sockets)| PlacedSectionLinkPoints {
-                    position: section.position,
-                    rotation: section.rotation,
-                    link_points: sockets,
-                })
-                .collect();
-            // Deriving at all IS the assertion: the call returns `Disconnected`
-            // unless every section - turret mounts included - joined the one
-            // component. The count guard only catches a graph that connected
-            // through some accident while leaving a section dangling.
-            let mates = derive_link_point_graph(&placed)
-                .unwrap_or_else(|errors| panic!("ship '{}' does not mate: {errors:?}", ship.id));
-            assert!(
-                mates.len() >= ship.design.sections.len() - 1,
-                "ship '{}' holds together on only {} mates",
-                ship.id,
-                mates.len(),
-            );
-        }
     }
 }

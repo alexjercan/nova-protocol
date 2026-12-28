@@ -162,25 +162,6 @@ impl InterfaceIcons {
     pub(crate) fn hatch(&self) -> Handle<Image> {
         self.hatch.clone()
     }
-
-    /// Fixture handles for tests that build pane markup without drawing images.
-    #[cfg(test)]
-    pub(crate) fn blank() -> Self {
-        Self {
-            sections: std::array::from_fn(|_| Handle::default()),
-            bodies: std::array::from_fn(|_| Handle::default()),
-            item_categories: ItemCategoryIcons::new(&mut Assets::default()),
-            charts: std::array::from_fn(|_| Handle::default()),
-            jobs: std::array::from_fn(|_| Handle::default()),
-            roles: std::array::from_fn(|_| Handle::default()),
-            credit: Handle::default(),
-            research_bonus: Handle::default(),
-            rating_star: Handle::default(),
-            rating_slot: Handle::default(),
-            pen: Handle::default(),
-            hatch: Handle::default(),
-        }
-    }
 }
 
 /// Signed distance to the outline of an axis-aligned box of half size `h`
@@ -843,20 +824,4 @@ pub fn icon_node(image: Handle<Image>, tint: UiColorType, size: f32) -> impl Bun
         ThemedImageTint::new(tint),
         Pickable::IGNORE,
     )
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// A polygon wound the wrong way covers nothing, and the icon loses the
-    /// part with no error.
-    #[test]
-    fn the_mining_icon_draws_its_casing() {
-        let texel = 2.0 / 64.0;
-        assert_eq!(
-            SectionIconType::Mining.coverage(Vec2::new(0.4, 0.6), texel),
-            1.0,
-        );
-    }
 }

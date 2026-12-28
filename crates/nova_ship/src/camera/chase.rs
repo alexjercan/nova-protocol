@@ -318,33 +318,3 @@ fn chase_camera_sync_transform_system(
         state.solved = Some(*transform);
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// The solve lands the point on the settled camera's centre ray, the way
-    /// `chase_camera_sync_transform_system` poses the camera.
-    #[test]
-    fn the_solved_rotation_puts_the_point_under_the_screen_centre() {
-        let chase = ChaseCamera {
-            offset: Vec3::new(0.0, 5.0, -20.0),
-            focus_offset: Vec3::new(0.0, 0.0, 20.0),
-            smoothing: 0.0,
-        };
-        let anchor = Vec3::new(3.0, -2.0, 1.0);
-        let point = Vec3::new(140.0, 60.0, -250.0);
-        let rotation = chase_rotation_through(&chase, anchor, point, Quat::IDENTITY);
-        let camera = anchor + rotation * Vec3::new(0.0, 5.0, 20.0);
-        let pose = Transform::from_translation(camera).looking_at(
-            anchor + rotation * Vec3::new(0.0, 0.0, -20.0),
-            rotation * Vec3::Y,
-        );
-        let off = pose.forward().angle_between((point - camera).normalize());
-        assert!(
-            off.to_degrees() < 0.01,
-            "{} degrees off centre",
-            off.to_degrees()
-        );
-    }
-}

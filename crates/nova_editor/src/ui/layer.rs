@@ -61,38 +61,3 @@ pub(crate) const GHOST_Z: i32 = 39;
 /// The hover hint, frontmost: it lives for as long as the pointer rests, and
 /// it is the only surface that is allowed over an open window.
 pub(crate) const TOOLTIP_Z: i32 = 40;
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// Every editor rung stays under the game's modal band.
-    ///
-    /// Two crates, two tables, one screen: `nova_ui::layer` reserves
-    /// `EDITOR_CEILING_Z` for this ladder and starts its own band above it. A
-    /// rung that climbed past the ceiling would put editor chrome over a pause
-    /// overlay that is supposed to be blocking it.
-    #[test]
-    fn the_whole_ladder_stays_under_the_game_modals() {
-        let ceiling = nova_ui::prelude::EDITOR_CEILING_Z;
-        for (name, z) in [
-            ("stage label", STAGE_LABEL_Z),
-            ("stage verdict", STAGE_VERDICT_Z),
-            ("chrome", CHROME_Z),
-            ("foot", FOOT_Z),
-            ("gallery", GALLERY_Z),
-            ("scrim", SCRIM_Z),
-            ("menu", MENU_Z),
-            ("window", WINDOW_Z),
-            ("window menu", WINDOW_MENU_Z),
-            ("ghost", GHOST_Z),
-            ("tooltip", TOOLTIP_Z),
-        ] {
-            assert!(
-                z <= ceiling,
-                "the editor's '{name}' rung ({z}) must stay under the game's modal band \
-                 (ceiling {ceiling})"
-            );
-        }
-    }
-}

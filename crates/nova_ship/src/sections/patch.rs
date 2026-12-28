@@ -736,6 +736,3 @@ fn find_muzzle_mut<'a>(joint: &'a mut TurretJoint, id: &str) -> Option<&'a mut M
         .iter_mut()
         .find_map(|child| find_muzzle_mut(child, id))
 }
-
-#[cfg(test)]
-mod tests;

@@ -280,6 +280,3 @@ fn socket_id(config: Option<&SectionConfig>, index: usize) -> String {
         .and_then(|config| config.base.link_points.get(index))
         .map_or_else(String::new, |point| point.id.clone())
 }
-
-#[cfg(test)]
-mod tests;

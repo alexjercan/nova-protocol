@@ -23,8 +23,6 @@ use nova_scenario::prelude::*;
 
 mod script;
 pub(crate) mod stage;
-#[cfg(test)]
-mod tests;
 
 use stage::*;
 

@@ -62,9 +62,6 @@ mod well_target;
 #[cfg(test)]
 mod tests;
 
-// Only the input layer's turn-rate tests derive the rate independently.
-#[cfg(test)]
-pub(crate) use self::guidance::hull_turn_rate;
 pub use self::{
     authority::prelude::FlightAuthority,
     dock_corridor::DockCorridors,

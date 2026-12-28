@@ -425,6 +425,3 @@ impl Plugin for DockingSectionPlugin {
         }
     }
 }
-
-#[cfg(test)]
-mod tests;

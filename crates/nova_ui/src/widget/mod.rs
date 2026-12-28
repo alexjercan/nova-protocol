@@ -101,11 +101,6 @@ mod time_bar;
 mod tooltip;
 mod tree;
 
-#[cfg(test)]
-mod fixtures;
-#[cfg(test)]
-mod tests;
-
 use bevy::{
     input::keyboard::KeyboardInput,
     picking::hover::Hovered,

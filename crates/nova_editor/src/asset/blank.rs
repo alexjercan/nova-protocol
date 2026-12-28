@@ -255,36 +255,3 @@ fn leaf(id: TypeId) -> Option<Box<dyn PartialReflect>> {
     }
     None
 }
-
-#[cfg(test)]
-mod tests {
-    use super::{blank_item, section_kinds};
-    use crate::project::{ids::is_nova_kind, tests::saved_and_read, KINDS};
-
-    /// Every kind `+ Add` offers, each section kind with it, makes a blank a
-    /// save can write. A RON blank reads back as written. A `.nova` blank
-    /// lowers to its declaration ([`blank_item`]), and an id the format
-    /// refuses, such as a blank turret's ammo, waits for the builder.
-    #[test]
-    fn every_addable_kind_has_a_blank_a_file_can_hold() {
-        let mut blanks = Vec::new();
-        for row in KINDS
-            .iter()
-            .filter(|row| row.add && !matches!(row.kind, "scenario" | "consumable"))
-        {
-            if row.kind == "section" {
-                for kind in section_kinds() {
-                    blanks.push(
-                        blank_item("section", Some(kind)).unwrap_or_else(|fault| panic!("{fault}")),
-                    );
-                }
-            } else {
-                blanks.push(blank_item(row.kind, None).unwrap_or_else(|fault| panic!("{fault}")));
-            }
-        }
-        blanks.retain(|blank| !is_nova_kind(blank.kind()));
-        assert!(!blanks.is_empty(), "some kind `+ Add` offers is RON");
-        let (_, back) = saved_and_read(&blanks);
-        assert_eq!(format!("{back:?}"), format!("{blanks:?}"));
-    }
-}

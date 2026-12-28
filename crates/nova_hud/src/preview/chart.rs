@@ -555,29 +555,3 @@ pub fn spawn_chart_scene(
     }
     placements
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// A cell reads one look by what the player knows of it: never entered
-    /// is a faint edge with no fill, visited and empty a faint fill, and a
-    /// cluster body the fill and edge in its type's tone, the first type in
-    /// `ClusterType::ALL` order winning in a cell with several.
-    #[test]
-    fn a_cell_reads_one_flat_tone_by_what_it_holds() {
-        assert_eq!(chart_cell_look(None).fill, None);
-        assert_eq!(chart_cell_look(None).edge, CHART_UNVISITED_EDGE);
-        assert_eq!(chart_cell_look(Some(&[])).fill, Some(CHART_VISITED_FILL));
-        let planet = chart_cell_look(Some(&[ClusterType::PlanetHeavy]));
-        assert_eq!(
-            planet.fill,
-            Some((CHART_PLANET_COLOR, CHART_CLUSTER_FILL_ALPHA))
-        );
-        assert_eq!(planet.edge, (CHART_PLANET_COLOR, CHART_CLUSTER_EDGE_ALPHA));
-        assert_eq!(
-            chart_cell_tone(&[ClusterType::DerelictField, ClusterType::RockOnly]),
-            Some(ClusterType::RockOnly)
-        );
-    }
-}

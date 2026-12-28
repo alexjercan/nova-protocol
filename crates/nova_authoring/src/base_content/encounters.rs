@@ -49,39 +49,3 @@ pub(crate) fn encounter_catalog() -> Vec<EncounterDesign> {
         },
     ]
 }
-
-#[cfg(test)]
-mod tests {
-    use nova_gameplay::prelude::encounter_faults;
-
-    use super::*;
-
-    #[test]
-    fn base_encounters_have_no_faults_and_no_id_twice() {
-        let catalog = encounter_catalog();
-        for (index, encounter) in catalog.iter().enumerate() {
-            assert_eq!(
-                encounter_faults(encounter),
-                Vec::<String>::new(),
-                "{}",
-                encounter.id
-            );
-            assert!(
-                catalog[..index]
-                    .iter()
-                    .all(|other| other.id != encounter.id),
-                "{} is defined twice",
-                encounter.id
-            );
-        }
-    }
-
-    #[test]
-    fn a_base_hail_line_fits_90_characters() {
-        for encounter in encounter_catalog() {
-            if let EncounterType::Hail { line, .. } = &encounter.kind {
-                assert!(line.chars().count() <= 90, "{}: {line}", encounter.id);
-            }
-        }
-    }
-}

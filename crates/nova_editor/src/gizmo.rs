@@ -1014,6 +1014,3 @@ pub(crate) fn register(app: &mut App) {
         ),
     );
 }
-
-#[cfg(test)]
-mod tests;

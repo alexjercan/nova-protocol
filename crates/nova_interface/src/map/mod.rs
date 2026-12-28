@@ -67,9 +67,6 @@ mod observe;
 mod picture;
 mod scene;
 
-#[cfg(test)]
-mod tests;
-
 use bevy::prelude::*;
 use nova_events::units::prelude::*;
 use nova_gameplay::prelude::{

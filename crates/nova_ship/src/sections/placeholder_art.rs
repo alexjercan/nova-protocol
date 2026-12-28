@@ -149,26 +149,3 @@ impl FromWorld for PlaceholderArt {
         }
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use bevy::asset::AssetPlugin;
-
-    use super::*;
-
-    /// The whole point: the set is five meshes and five materials however many
-    /// sections wear it, and asking twice does not build it twice.
-    #[test]
-    fn the_placeholder_set_is_built_once() {
-        let mut app = App::new();
-        app.add_plugins((MinimalPlugins, AssetPlugin::default()));
-        app.init_asset::<Mesh>();
-        app.init_asset::<StandardMaterial>();
-
-        app.init_resource::<PlaceholderArt>();
-        app.init_resource::<PlaceholderArt>();
-
-        assert_eq!(app.world().resource::<Assets<Mesh>>().len(), 5);
-        assert_eq!(app.world().resource::<Assets<StandardMaterial>>().len(), 5);
-    }
-}

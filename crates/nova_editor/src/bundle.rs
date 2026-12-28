@@ -673,4 +673,48 @@ pub(crate) fn fill_document(world: &mut World, scenario: Entity, document: Lifte
 }
 
 #[cfg(test)]
-pub(crate) mod tests;
+pub(crate) mod tests {
+    use bevy::ecs::system::RunSystemOnce;
+
+    use super::*;
+    use crate::{
+        event::ScriptNodes,
+        node::{EditContext, ObjectNodes, ScenarioNode, SectionNodes},
+        scenario::{lower_fleet, world_objects, world_script, world_settings},
+        station::StationCatalogs,
+    };
+
+    const SAVED_ID: &str = "editor/saved_range";
+
+    pub(crate) fn lower(world: &mut World) -> Vec<AssetDraft> {
+        world
+            .run_system_once(
+                |context: Res<EditContext>,
+                 nodes: SectionNodes,
+                 q_objects: ObjectNodes,
+                 script: ScriptNodes,
+                 q_ships: Query<(Entity, &NodeId, &ShipNode, &Transform)>,
+                 q_settings: Query<&ScenarioNode>,
+                 catalogs: StationCatalogs| {
+                    let fleet = lower_fleet(&q_ships, &nodes);
+                    catalogs.with_stock(|stock| {
+                        document_content(
+                            &world_settings(&context, &q_settings),
+                            SAVED_ID,
+                            FileFacts::default(),
+                            world_objects(
+                                &context,
+                                &q_objects,
+                                Some(&crate::scenario::range_test_catalog()),
+                            ),
+                            &fleet,
+                            world_script(&context, &script, Some(&crate::node::test_rocks())),
+                            &TargetingSettings::default(),
+                            stock,
+                        )
+                    })
+                },
+            )
+            .expect("the lowering runs")
+    }
+}

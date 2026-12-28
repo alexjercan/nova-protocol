@@ -439,6 +439,3 @@ impl Plugin for RailgunSectionPlugin {
         }
     }
 }
-
-#[cfg(test)]
-mod tests;

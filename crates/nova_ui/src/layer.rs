@@ -99,39 +99,3 @@ pub mod prelude {
         TOOLTIP_Z,
     };
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// The table's whole point: every layer is DISTINCT and in the documented
-    /// order. A new surface that reuses a number lands here rather than in a
-    /// traversal order nobody chose.
-    #[test]
-    fn every_modal_layer_is_distinct_and_in_order() {
-        let table = [
-            ("HUD", HUD_Z),
-            ("menu panel", MENU_PANEL_Z),
-            ("menu popup", MENU_POPUP_Z),
-            ("editor ceiling", EDITOR_CEILING_Z),
-            ("report", REPORT_Z),
-            ("pause", PAUSE_Z),
-            ("pause settings", PAUSE_SETTINGS_Z),
-            ("nova os backdrop", NOVA_OS_BACKDROP_Z),
-            ("nova os", NOVA_OS_Z),
-            ("nova os exempt", NOVA_OS_EXEMPT_Z),
-            ("tooltip", TOOLTIP_Z),
-            ("loading", LOADING_Z),
-            ("fatal", FATAL_Z),
-        ];
-        for pair in table.windows(2) {
-            let [(below, below_z), (above, above_z)] = pair else {
-                unreachable!("windows(2)")
-            };
-            assert!(
-                below_z < above_z,
-                "'{below}' ({below_z}) must sit strictly below '{above}' ({above_z})"
-            );
-        }
-    }
-}

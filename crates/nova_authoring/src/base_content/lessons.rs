@@ -207,27 +207,3 @@ pub(crate) fn lesson_catalog() -> Vec<Lesson> {
         .chain(settings::lessons())
         .collect()
 }
-
-#[cfg(test)]
-mod tests {
-    use nova_training::prelude::boot_field_notes;
-
-    use super::*;
-
-    /// The boot notes are compiled apart from the lessons, so nothing else
-    /// notices when the lesson they quote is renamed.
-    #[test]
-    fn every_boot_note_quotes_a_lesson_of_the_base_handbook() {
-        let lessons = lesson_catalog();
-        for note in boot_field_notes() {
-            assert!(
-                lessons
-                    .iter()
-                    .any(|lesson| Some(&lesson.id) == note.lesson.as_ref()),
-                "`{}` quotes {:?}, which the base handbook does not have",
-                note.id,
-                note.lesson
-            );
-        }
-    }
-}

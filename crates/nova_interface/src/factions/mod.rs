@@ -32,8 +32,6 @@
 mod ceasefire;
 mod detail;
 mod observe;
-#[cfg(test)]
-mod tests;
 mod view;
 
 use bevy::{

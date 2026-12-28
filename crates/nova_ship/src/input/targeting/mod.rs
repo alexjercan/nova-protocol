@@ -78,8 +78,6 @@ use radar::update_radar_search;
 use safety::{enforce_safety_trigger_interrupt, update_weapons_safety};
 pub(crate) use sensing::update_sensor_contacts;
 
-#[cfg(test)]
-pub(crate) use self::safety::update_weapons_safety_for_tests;
 pub(crate) use self::{
     component_lock::{
         on_component_cycle_next, on_component_cycle_prev, step_component_lock,

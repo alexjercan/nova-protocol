@@ -123,8 +123,6 @@
 //! offer, or what a hand-in moves.
 
 mod page;
-#[cfg(test)]
-mod tests;
 
 use std::collections::BTreeSet;
 

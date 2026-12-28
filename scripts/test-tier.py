@@ -16,8 +16,10 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import resource
+import shutil
 import subprocess
 import sys
 import time
@@ -32,28 +34,23 @@ SMOKE1_STEPS: list[tuple[str, list[str]]] = [
     ("nova_gameplay (jobs)", ["cargo", "test", "-p", "nova-protocol", "-p", "nova_gameplay", "--lib", "--features", "debug", "--", "jobs::"]),
     ("nova_gameplay (rounds)", ["cargo", "test", "-p", "nova-protocol", "-p", "nova_gameplay", "--lib", "--features", "debug", "--", "rounds::"]),
     ("nova_gameplay (inventory)", ["cargo", "test", "-p", "nova-protocol", "-p", "nova_gameplay", "--lib", "--features", "debug", "--", "inventory::"]),
-    ("nova_ship (docking_section)", ["cargo", "test", "-p", "nova-protocol", "-p", "nova_ship", "--lib", "--features", "debug", "--", "sections::docking_section::"]),
+    ("nova_ship (flight::dock)", ["cargo", "test", "-p", "nova-protocol", "-p", "nova_ship", "--lib", "--features", "debug", "--", "flight::tests::dock::"]),
     ("nova_ship (integrity)", ["cargo", "test", "-p", "nova-protocol", "-p", "nova_ship", "--lib", "--features", "debug", "--", "sections::integrity::"]),
-    ("nova_world_base (station_ledger)", ["cargo", "test", "-p", "nova-protocol", "-p", "nova_world_base", "--lib", "--features", "debug", "--", "station_ledger::"]),
+    ("nova_world_base (save)", ["cargo", "test", "-p", "nova-protocol", "-p", "nova_world_base", "--lib", "--features", "debug", "--", "save::tests::"]),
     ("nova_core (integration smoke)", ["cargo", "test", "-p", "nova-protocol", "-p", "nova_core", "--test", "integration", "--features", "debug", "--", "cubemap_meta_app_config"]),
 ]
 
 SMOKE2_STEPS: list[tuple[str, list[str]]] = [
     ("nova_events (lib)", ["cargo", "test", "-p", "nova-protocol", "-p", "nova_events", "--lib", "--features", "debug"]),
     ("nova_gameplay (lib)", ["cargo", "test", "-p", "nova-protocol", "-p", "nova_gameplay", "--lib", "--features", "debug"]),
-    ("nova_ship (docking_section)", ["cargo", "test", "-p", "nova-protocol", "-p", "nova_ship", "--lib", "--features", "debug", "--", "sections::docking_section::"]),
+    ("nova_ship (flight::dock)", ["cargo", "test", "-p", "nova-protocol", "-p", "nova_ship", "--lib", "--features", "debug", "--", "flight::tests::dock::"]),
     ("nova_ship (integrity)", ["cargo", "test", "-p", "nova-protocol", "-p", "nova_ship", "--lib", "--features", "debug", "--", "sections::integrity::"]),
     ("nova_world (lib)", ["cargo", "test", "-p", "nova-protocol", "-p", "nova_world", "--lib", "--features", "debug"]),
     ("nova_world_base (save)", ["cargo", "test", "-p", "nova-protocol", "-p", "nova_world_base", "--lib", "--features", "debug", "--", "save::tests::"]),
-    ("nova_world_base (station_ledger)", ["cargo", "test", "-p", "nova-protocol", "-p", "nova_world_base", "--lib", "--features", "debug", "--", "station_ledger::"]),
-    ("nova_world_base (jobs)", ["cargo", "test", "-p", "nova-protocol", "-p", "nova_world_base", "--lib", "--features", "debug", "--", "jobs::"]),
     ("nova_scenario (loader::lifecycle)", ["cargo", "test", "-p", "nova-protocol", "-p", "nova_scenario", "--lib", "--features", "debug", "--", "loader::lifecycle::"]),
     ("nova_scenario (actions::spawn)", ["cargo", "test", "-p", "nova-protocol", "-p", "nova_scenario", "--lib", "--features", "debug", "--", "actions::spawn::"]),
-    ("nova_hud (screen_indicator)", ["cargo", "test", "-p", "nova-protocol", "-p", "nova_hud", "--lib", "--features", "debug", "--", "screen_indicator::"]),
-    ("nova_hud (target_inset)", ["cargo", "test", "-p", "nova-protocol", "-p", "nova_hud", "--lib", "--features", "debug", "--", "target_inset::"]),
-    ("nova_interface (map)", ["cargo", "test", "-p", "nova-protocol", "-p", "nova_interface", "--lib", "--features", "debug", "--", "map::tests::"]),
-    ("nova_interface (hull)", ["cargo", "test", "-p", "nova-protocol", "-p", "nova_interface", "--lib", "--features", "debug", "--", "hull::tests::"]),
-    ("nova_interface (jobs)", ["cargo", "test", "-p", "nova-protocol", "-p", "nova_interface", "--lib", "--features", "debug", "--", "jobs::tests::"]),
+    ("nova_hud (lib)", ["cargo", "test", "-p", "nova-protocol", "-p", "nova_hud", "--lib", "--features", "debug"]),
+    ("nova_interface (lib)", ["cargo", "test", "-p", "nova-protocol", "-p", "nova_interface", "--lib", "--features", "debug"]),
     ("nova_ui (lib)", ["cargo", "test", "-p", "nova-protocol", "-p", "nova_ui", "--lib", "--features", "debug"]),
     ("nova_menu (lib)", ["cargo", "test", "-p", "nova-protocol", "-p", "nova_menu", "--lib", "--features", "debug"]),
     ("nova_core (integration)", ["cargo", "test", "-p", "nova-protocol", "-p", "nova_core", "--test", "integration", "--features", "debug"]),
@@ -85,6 +82,23 @@ def main() -> int:
         for label, cmd in steps:
             print(f"# {label}\n{' '.join(cmd)}")
         return 0
+
+    # Lower CPU/IO priority for test runs so background suites yield cleanly
+    # to the interactive desktop and game (set NOVA_BUILD_NICE=0 to opt out).
+    nice_env = os.environ.get("NOVA_BUILD_NICE", "19")
+    if nice_env != "0":
+        if hasattr(os, "nice"):
+            try:
+                os.nice(int(nice_env))
+            except (OSError, ValueError):
+                pass
+        if shutil.which("ionice"):
+            subprocess.run(
+                ["ionice", "-c", "3", "-p", str(os.getpid())],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                check=False,
+            )
 
     t_start = time.monotonic()
     total_passed = 0

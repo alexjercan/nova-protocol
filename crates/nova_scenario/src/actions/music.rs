@@ -104,9 +104,40 @@ impl EventAction<NovaEventWorld> for StopMusicActionConfig {
 #[cfg(test)]
 mod tests {
     use bevy::asset::AssetPlugin;
+    use bevy_rand::prelude::WyRand;
     use nova_events::prelude::EventWorld;
+    use nova_sound::prelude::MusicDeckStatusType;
+    use rand::SeedableRng as _;
 
     use super::*;
+    use crate::{
+        loader::prelude::ScenarioRole,
+        music::{MusicFacts, MusicMoodType, MusicTick},
+    };
+
+    fn seeded() -> WyRand {
+        WyRand::seed_from_u64(7)
+    }
+
+    fn flight_tick(tracks: &GameMusicTracks) -> MusicTick<'_> {
+        MusicTick {
+            facts: MusicFacts {
+                game: GameStates::Playing,
+                mode: GameMode::NewGame,
+                scenario: Some(ScenarioRole::Chapter),
+                scenario_song: None,
+                mood: MusicMoodType::Calm,
+                docked_at_station: false,
+            },
+            signal: false,
+            hit: false,
+            game_dt: 0.1,
+            real_dt: 0.1,
+            deck: MusicDeckStatusType::Playing,
+            paused: false,
+            tracks,
+        }
+    }
 
     fn music_app() -> App {
         let mut app = App::new();
@@ -141,8 +172,8 @@ mod tests {
         let mut music = app.world_mut().resource_mut::<ScenarioMusic>();
         let mut director = MusicDirector::default();
         let tracks = GameMusicTracks::default();
-        let tick = crate::music::tests::flight_tick(&tracks);
-        let cues = director.tick(tick, &mut music, &mut crate::music::tests::seeded());
+        let tick = flight_tick(&tracks);
+        let cues = director.tick(tick, &mut music, &mut seeded());
         let song = music.song().expect("the scenario song plays");
         assert_eq!(song.fade_in, Duration::from_secs(2));
         assert_eq!(song.then, MusicThenType::Loop);

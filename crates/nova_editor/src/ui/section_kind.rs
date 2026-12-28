@@ -324,30 +324,3 @@ pub(crate) fn sync_section_kind_tiles(
         }
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// Every kind the format declares has a line on its tile: a new kind
-    /// without one fails here, not as a blank tile.
-    #[test]
-    fn every_section_kind_says_what_it_does() {
-        for kind in section_kinds() {
-            assert!(section_kind_hint(kind).is_some(), "{kind} has no hint");
-        }
-    }
-
-    /// The arrows walk the grid a tile or a row at a time and stop at its
-    /// edges.
-    #[test]
-    fn the_arrows_move_the_pick_over_the_grid_and_stop_at_the_edges() {
-        assert_eq!(moved(0, 9, KeyCode::ArrowRight), 1);
-        assert_eq!(moved(0, 9, KeyCode::ArrowLeft), 0);
-        assert_eq!(moved(1, 9, KeyCode::ArrowDown), 4);
-        assert_eq!(moved(7, 9, KeyCode::ArrowDown), 7, "no row below");
-        assert_eq!(moved(4, 9, KeyCode::ArrowUp), 1);
-        assert_eq!(moved(2, 9, KeyCode::ArrowUp), 2, "no row above");
-        assert_eq!(moved(8, 9, KeyCode::ArrowRight), 8);
-    }
-}

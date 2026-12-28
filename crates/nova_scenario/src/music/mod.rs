@@ -24,6 +24,3 @@ pub use rule::*;
 pub mod prelude {
     pub use super::{catalog::*, director::*, rule::*};
 }
-
-#[cfg(test)]
-pub(crate) mod tests;

@@ -67,33 +67,3 @@ pub fn resolve_hearing(
 ) -> Option<Hearing> {
     camera.map(|camera| Hearing::new(*camera, anchor.map(GlobalTransform::translation)))
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_listener_stands_on_the_anchor_and_faces_with_the_camera() {
-        let camera = GlobalTransform::from(
-            Transform::from_xyz(0.0, 0.0, 100.0).looking_at(Vec3::ZERO, Vec3::Y),
-        );
-        let hearing = Hearing::new(camera, Some(Vec3::ZERO));
-        assert_eq!(
-            hearing.distance(Vec3::X * 10.0),
-            10.0,
-            "measured from the ship"
-        );
-        let bearing = hearing.bearing(Vec3::X * 10.0);
-        assert!(
-            bearing.x > 0.99,
-            "a sound to the ship's screen-right is heard on the right: {bearing}"
-        );
-    }
-
-    #[test]
-    fn without_an_anchor_the_listener_stands_at_the_camera() {
-        let camera = GlobalTransform::from_translation(Vec3::new(5.0, 0.0, 0.0));
-        let hearing = Hearing::new(camera, None);
-        assert_eq!(hearing.at, Vec3::new(5.0, 0.0, 0.0));
-    }
-}

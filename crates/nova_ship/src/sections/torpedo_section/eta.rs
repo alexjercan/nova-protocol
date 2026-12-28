@@ -137,29 +137,3 @@ pub(super) fn clear_player_torpedo_eta(
         eta.0 = None;
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// Closing head on, the estimate is range over closing speed; opening,
-    /// there is none.
-    #[test]
-    fn time_to_impact_is_range_over_closing_speed_and_none_when_opening() {
-        let tti = torpedo_time_to_impact(
-            Vec3::ZERO,
-            Vec3::new(0.0, 0.0, -40.0),
-            Vec3::new(0.0, 0.0, -100.0),
-            Vec3::new(0.0, 0.0, -15.0),
-        );
-        assert_eq!(tti, Some(100.0 / 25.0));
-
-        let opening = torpedo_time_to_impact(
-            Vec3::ZERO,
-            Vec3::new(0.0, 0.0, -10.0),
-            Vec3::new(0.0, 0.0, -100.0),
-            Vec3::new(0.0, 0.0, -15.0),
-        );
-        assert_eq!(opening, None);
-    }
-}

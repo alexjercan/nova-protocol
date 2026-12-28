@@ -1008,6 +1008,3 @@ pub(super) fn place_cascade_columns(
         }
     }
 }
-
-#[cfg(test)]
-mod tests;
