@@ -400,7 +400,7 @@ What is on disk today, in reading order:
   the range counts grids rather than milliseconds, so it reads the same on
   every box),
   `system_interface` (the Tab interface and the `;` modal over it, driven with
-  keys only: TAB, M and `;` must return through Escape to the same pane with the
+  keys only: TAB, Right and `;` must return through Escape to the same pane with the
   clocks frozen by World in Tab: Stops, and no pane or flight action firing on
   the transition frames),
   `system_interface_time` (World in Tab: with Runs, the ship and the messages go

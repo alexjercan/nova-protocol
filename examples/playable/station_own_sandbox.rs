@@ -20,7 +20,7 @@
 //! 2. the station's label then reads the owned name, the Player side and
 //!    OWNED, and the ring turns the player's colour;
 //! 3. the Inventory tab: a Buy from the bought station moves no credits;
-//! 4. `M` steps to the Map, and `C` there draws the chart: once the chart
+//! 4. The arrow keys step to the Map, and `C` there draws the chart: once the chart
 //!    records the station, its mark selects it and the Map panel tags it
 //!    Station and Owned;
 //! 5. undock (the docking key), fly off and dock again: the station admits
@@ -374,7 +374,7 @@ fn draw_the_station(
     let player_cr = player.map_or(0, |(_, credits)| credits.0);
     panel.line(format!("you: {player_cr} cr"));
     if owned {
-        panel.hint("M", "the Map, then C for the chart");
+        panel.hint("← →", "to the Map, then C for the chart");
     } else {
         panel.hint("TAB", "Stations tab > Buy station");
     }

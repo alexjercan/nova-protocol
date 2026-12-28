@@ -863,7 +863,7 @@
             key_chip: Some((
                 fill: Solid((
                     value: Variable(shadow),
-                    alpha: 0.3,
+                    alpha: 1.0,
                 )),
                 border: (
                     value: Variable(accent),
@@ -2706,7 +2706,7 @@
             key_chip: Some((
                 fill: Solid((
                     value: Variable(shadow),
-                    alpha: 0.3,
+                    alpha: 1.0,
                 )),
                 border: (
                     value: Variable(accent),

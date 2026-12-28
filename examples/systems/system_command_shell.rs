@@ -23,9 +23,9 @@
 //!
 //! One surface refuses `;` on purpose: over the Hull pane, a section rebind
 //! that is waiting for its key owns the next key, so a typed `;` goes to the
-//! capture (which binds it) and the modal stays shut. TAB and M are held
+//! capture (which binds it) and the modal stays shut. TAB and Right are held
 //! back the same way: TAB is refused as the interface toggle and the capture
-//! waits on, and M binds without switching the pane. Once the capture is
+//! waits on, and Right binds without switching the pane. Once the capture is
 //! spent, `;` opens over the pane again.
 //!
 //! Run (no display needed):
@@ -276,15 +276,15 @@ fn main() -> bevy::app::AppExit {
             .step("command shell: release TAB")
             .on_enter(release_key(KeyCode::Tab))
             .add()
-            .step("command shell: M switches to the Hull pane")
-            .on_enter(press_key(KeyCode::KeyM))
+            .step("command shell: Right switches to the Hull pane")
+            .on_enter(press_key(KeyCode::ArrowRight))
             .until(resource_where::<InterfacePaneType>(|pane| {
                 *pane == InterfacePaneType::Hull
             }))
             .deadline(BEAT_DEADLINE_SECS)
             .add()
-            .step("command shell: release M")
-            .on_enter(release_key(KeyCode::KeyM))
+            .step("command shell: release Right")
+            .on_enter(release_key(KeyCode::ArrowRight))
             .add()
             // The pane selects its first section, which may carry no trigger
             // to rebind. B does nothing there, so the walk steps the selection
@@ -308,7 +308,7 @@ fn main() -> bevy::app::AppExit {
             .until(frames(SETTLE_FRAMES))
             .deadline(BEAT_DEADLINE_SECS)
             .add()
-            // TAB and M are interface keys, but the armed capture owns the
+            // TAB and Right are interface keys, but the armed capture owns the
             // next key too: TAB is refused as the interface toggle, so the
             // pane stays open and the capture stays armed.
             .step("command shell: TAB while the rebind is armed")
@@ -346,19 +346,19 @@ fn main() -> bevy::app::AppExit {
             .until(frames(SETTLE_FRAMES))
             .deadline(BEAT_DEADLINE_SECS)
             .add()
-            .step("command shell: M while the rebind is armed")
+            .step("command shell: Right while the rebind is armed")
             .on_enter(record_section_bindings)
-            .on_enter(press_key(KeyCode::KeyM))
+            .on_enter(press_key(KeyCode::ArrowRight))
             .until(frames(SETTLE_FRAMES))
             .deadline(BEAT_DEADLINE_SECS)
             .add()
-            .step("command shell: release M over the armed rebind")
-            .on_enter(release_key(KeyCode::KeyM))
+            .step("command shell: release Right over the armed rebind")
+            .on_enter(release_key(KeyCode::ArrowRight))
             .until(frames(SETTLE_FRAMES))
             .deadline(BEAT_DEADLINE_SECS)
             .add()
-            .step("command shell: the armed rebind took M, not the pane switch")
-            .on_enter(assert_the_armed_rebind_took_m)
+            .step("command shell: the armed rebind took Right, not the pane switch")
+            .on_enter(assert_the_armed_rebind_took_right)
             .add()
             .step("command shell: `;` opens the shell over the Hull pane")
             .on_enter(type_text(";"))
@@ -695,19 +695,19 @@ fn assert_the_armed_rebind_took_the_key(world: &mut World) {
     );
 }
 
-/// M over an armed Hull rebind goes to the capture: the pane stays on Hull and
-/// exactly one section takes the M key.
+/// Right over an armed Hull rebind goes to the capture: the pane stays on Hull and
+/// exactly one section takes the Right key.
 #[cfg(feature = "debug")]
-fn assert_the_armed_rebind_took_m(world: &mut World) {
+fn assert_the_armed_rebind_took_right(world: &mut World) {
     assert_eq!(
         *world.resource::<InterfacePaneType>(),
         InterfacePaneType::Hull,
-        "M over an armed section rebind must not switch the pane"
+        "Right over an armed section rebind must not switch the pane"
     );
-    assert_the_armed_section_took(world, KeyCode::KeyM);
+    assert_the_armed_section_took(world, KeyCode::ArrowRight);
     nova_probe::probe_marker(
         world,
-        "outcome: an armed Hull rebind takes M as its key and keeps the pane",
+        "outcome: an armed Hull rebind takes Right as its key and keeps the pane",
         serde_json::json!({}),
     );
 }

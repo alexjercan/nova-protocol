@@ -200,7 +200,7 @@ pub(super) fn lessons() -> Vec<Lesson> {
                 "build_generate",
                 "a small ship that is replaced by a new random one",
             ),
-            "Press Generate in the Ship tab and you get a whole ship. Don't like it? Reroll Seed \
+            "Press Generate in the Ship tab and you get a whole ship. Don't like it? Reroll \
              and try again. It replaces the ship you're in, and you can change every block after.",
             "wiki/keybinds#generate-a-hull",
             &["Generate builds a whole ship for you."],

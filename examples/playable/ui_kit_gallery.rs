@@ -370,7 +370,7 @@ fn top_row(c: &mut ChildSpawnerCommands) {
         row.spawn(spacer(TOP_GAP));
         row.spawn(value_unit("49,990,000", "cr"));
         row.spawn(spacer(TOP_GAP));
-        row.spawn(key_chip("M"));
+        row.spawn(key_chip("→"));
         row.spawn(dim_line("Next"));
         row.spawn(spacer(TOP_GAP));
         row.spawn(button(ButtonSpec::control("Close").key("Tab")));

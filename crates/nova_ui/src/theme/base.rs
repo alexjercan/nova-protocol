@@ -635,11 +635,12 @@ fn hardware_checkbox() -> CheckboxRole {
     }
 }
 
-/// The keycap chip: an amber legend in a dark well. The one role both shipped
+/// The keycap chip: an amber legend in a dark well. The well is opaque, so the
+/// legend stays readable on the bright face of a primary button. The one role both shipped
 /// looks paint identically - a keycap is a keycap.
 fn key_chip() -> StatePaint {
     state(
-        solid(va(C::Shadow, 0.3)),
+        solid(var(C::Shadow)),
         va(C::Accent, 0.5),
         var(C::Accent),
         None,

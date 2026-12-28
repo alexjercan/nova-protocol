@@ -411,7 +411,7 @@ plugin test pins the count at one.
   restores it. `nova_gameplay` owns the enum and gates
   the spaceship sets; `nova_menu` owns the toggles and the pause overlay UI.
   The two keys are gated differently. Tab needs a player ship and so runs
-  `in_state(Playing)`; Tab and M both refuse while a ship section rebind waits
+  `in_state(Playing)`; Tab and the pane arrow keys refuse while a ship section rebind waits
   for its key, so the capture is not dropped. `;` is a GLOBAL gesture over the
   main menu, the editor and flight alike - gated only on no armed rebind (a
   settings chip or a ship section waiting for its key) and not mid-load, where

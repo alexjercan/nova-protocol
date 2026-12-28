@@ -337,10 +337,10 @@ impl SectionIconType {
                 let casing = polygon(
                     p,
                     &[
-                        Vec2::new(-0.5, 0.8),
-                        Vec2::new(0.5, 0.8),
-                        Vec2::new(0.5, 0.35),
                         Vec2::new(-0.5, 0.35),
+                        Vec2::new(0.5, 0.35),
+                        Vec2::new(0.5, 0.8),
+                        Vec2::new(-0.5, 0.8),
                     ],
                 );
                 let emitter = segment(p, Vec2::new(0.0, 0.28), Vec2::new(0.0, -0.25), 0.2);
@@ -843,4 +843,20 @@ pub fn icon_node(image: Handle<Image>, tint: UiColorType, size: f32) -> impl Bun
         ThemedImageTint::new(tint),
         Pickable::IGNORE,
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A polygon wound the wrong way covers nothing, and the icon loses the
+    /// part with no error.
+    #[test]
+    fn the_mining_icon_draws_its_casing() {
+        let texel = 2.0 / 64.0;
+        assert_eq!(
+            SectionIconType::Mining.coverage(Vec2::new(0.4, 0.6), texel),
+            1.0,
+        );
+    }
 }

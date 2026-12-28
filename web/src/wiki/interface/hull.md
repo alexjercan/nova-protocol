@@ -111,7 +111,7 @@ Use the [Ships](../ships/) pane to manage your other ships. Weapon magazines [re
      half of its own device and keeps the other: `captured_binds`. The command shell
      will not open while a capture is armed: `open_command_shell` in
      crates/nova_menu/src/pause.rs; nor will TAB or M act:
-     `toggle_interface` and `next_interface_pane` in
+     `toggle_interface` and `step_interface_pane` in
      crates/nova_interface/src/pane.rs. -->
 
 Use the Hull pane to rebind individual weapons, thrusters, and mining beams:

@@ -416,7 +416,7 @@ You can change the binding of any weapon or thruster in the Ship editor or the H
         </tr>
         <tr>
             <td>Next visible pane (Map / Hull / Inventory / Jobs / Ships / Stations / Production / Research / Factions / Comms in generated worlds)</td>
-            <td><kbd>M</kbd></td>
+            <td><kbd>→</kbd></td>
             <td>
                 <span
                     class="pf pf-face-north"
@@ -424,6 +424,11 @@ You can change the binding of any weapon or thruster in the Ship editor or the H
                     aria-label="North face button"
                 ></span>
             </td>
+        </tr>
+        <tr>
+            <td>Previous visible pane</td>
+            <td><kbd>←</kbd></td>
+            <td>-</td>
         </tr>
         <tr>
             <td>

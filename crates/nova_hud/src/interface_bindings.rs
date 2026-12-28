@@ -61,8 +61,13 @@ pub fn interface_bindings() -> Vec<ActionBinding> {
             .gamepad([Gamepad(GamepadButton::RightThumb)]),
         ActionBinding::new("interface_next_tab", "INTERFACE", "Next Pane")
             .context(ActionContext::Viewer)
-            .keyboard([Keyboard(KeyCode::KeyM)])
+            .keyboard([Keyboard(KeyCode::ArrowRight)])
             .gamepad([Gamepad(GamepadButton::North)]),
+        // Keyboard only: the pad has no free button, and Y comes round to
+        // every pane.
+        ActionBinding::new("interface_prev_tab", "INTERFACE", "Previous Pane")
+            .context(ActionContext::Viewer)
+            .keyboard([Keyboard(KeyCode::ArrowLeft)]),
         // The shared viewer controls. `map` and `ship` both drive an orbit
         // camera over a schematic, so they answer the same verbs.
         ActionBinding::new("viewer_orbit_left", "INTERFACE", "Turn Left")

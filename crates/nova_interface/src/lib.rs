@@ -128,10 +128,10 @@ use crate::{
     map::MapPaneSystems,
     pane::{
         add_interface_clock_hold, fit_card_head, hide_links_to_hidden_panes, keep_shown_pane,
-        next_interface_pane, play_interface_toggle, rebuild_interface_body, refresh_card_head_keys,
+        play_interface_toggle, rebuild_interface_body, refresh_card_head_keys,
         refresh_pane_input_hints, show_pane_balance, show_pane_clock, show_pane_input_hints,
-        show_pane_mode_tags, spawn_interface_root, sync_nova_os_contexts, toggle_interface,
-        BalanceCountUp, InterfacePaneType,
+        show_pane_mode_tags, spawn_interface_root, step_interface_pane, sync_nova_os_contexts,
+        toggle_interface, BalanceCountUp, InterfacePaneType,
     },
     production::ProductionPaneSystems,
     research::ResearchPaneSystems,
@@ -236,7 +236,7 @@ impl Plugin for InterfacePlugin {
                 // Normal.
                 keep_shown_pane,
                 toggle_interface.run_if(in_state(GameStates::Playing)),
-                next_interface_pane.run_if(in_input_mode(InputMode::Normal)),
+                step_interface_pane.run_if(in_input_mode(InputMode::Normal)),
                 spawn_interface_root,
                 rebuild_interface_body,
                 fit_card_head,

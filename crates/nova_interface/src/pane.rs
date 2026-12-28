@@ -9,9 +9,9 @@
 //! hidden pane has no tab, no key stop and no link.
 //!
 //! TAB opens it from flight (`Unpaused -> Interface`) and closes it again.
-//! Keyboard M and gamepad Y step Map -> Hull -> Inventory -> Jobs ->
+//! The Right arrow and gamepad Y step Map -> Hull -> Inventory -> Jobs ->
 //! Ships -> Stations -> Production -> Research -> Factions -> Comms -> Map
-//! over the shown panes, and the buttons in the card's title row pick a pane. The first open shows Map; after that TAB reopens the
+//! over the shown panes, the Left arrow steps back, and the buttons in the card's title row pick a pane. The first open shows Map; after that TAB reopens the
 //! last pane. While the HUD shows `CALL SOS` ([`CallSosObjective`]), TAB
 //! opens Hull, where the Distress block offers the call. The `;` command modal opens over the pane without tearing it
 //! down, so closing the modal returns to the same pane with its scene, camera
@@ -167,14 +167,16 @@ impl InterfacePaneType {
             .filter(move |(pane, _)| InterfaceFeatures::shown(features, pane.feature()))
     }
 
-    /// The shown pane `interface_next_tab` steps to, in title-row order and
-    /// back to the first: Map -> Hull -> Inventory -> Jobs -> Ships ->
+    /// The shown pane `by` tabs along the title row, round from the last to the
+    /// first and back. `interface_next_tab` steps by 1: Map -> Hull -> Inventory -> Jobs -> Ships ->
     /// Stations -> Production -> Research -> Factions -> Comms -> Map when
-    /// all show.
-    fn next(self, features: Option<&InterfaceFeatures>) -> Self {
+    /// all show. `interface_prev_tab` steps by -1.
+    fn step(self, by: isize, features: Option<&InterfaceFeatures>) -> Self {
         let shown: Vec<Self> = Self::shown(features).map(|(pane, _)| pane).collect();
         let at = shown.iter().position(|pane| *pane == self);
-        at.map_or(self, |at| shown[(at + 1) % shown.len()])
+        at.map_or(self, |at| {
+            shown[(at as isize + by).rem_euclid(shown.len() as isize) as usize]
+        })
     }
 }
 
@@ -288,13 +290,13 @@ pub(crate) fn play_interface_toggle(mut commands: Commands, bank: Option<Res<Sou
     ));
 }
 
-/// `interface_next_tab` steps to the next shown pane while the interface owns
-/// the screen. An armed section rebind takes the key instead: leaving the Hull pane
+/// `interface_next_tab` steps to the next shown pane and `interface_prev_tab`
+/// to the one before, while the interface owns the screen. An armed section rebind takes the key instead: leaving the Hull pane
 /// would drop the capture. The plugin runs it in [`InputMode::Normal`] only, so
 /// a focused text field, such as the Inventory quantity, types the key instead.
 ///
 /// [`InputMode::Normal`]: nova_ui::prelude::InputMode::Normal
-pub(crate) fn next_interface_pane(
+pub(crate) fn step_interface_pane(
     sources: InputSources,
     bindings: Res<InputBindings>,
     current: Res<State<PauseStates>>,
@@ -308,13 +310,17 @@ pub(crate) fn next_interface_pane(
     if ship.is_some_and(|ship| ship.rebind_armed()) {
         return;
     }
-    let Some(action) = bindings.get("interface_next_tab") else {
-        return;
+    let pressed = |name| {
+        bindings
+            .get(name)
+            .is_some_and(|action| sources.just_pressed(action))
     };
-    if !sources.just_pressed(action) {
+    let by =
+        isize::from(pressed("interface_next_tab")) - isize::from(pressed("interface_prev_tab"));
+    if by == 0 {
         return;
     }
-    pane.set_if_neq(pane.next(features.as_deref()));
+    pane.set_if_neq(pane.step(by, features.as_deref()));
 }
 
 /// Put the remembered pane back on Map when the run's features change and

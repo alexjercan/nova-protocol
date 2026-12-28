@@ -4,9 +4,9 @@
 //! news loop of the first three (`news-0150-tab-interface.webm`).
 //!
 //! It boots the range with traffic from `shared/computer.rs`. The loop opens
-//! over live flight, Tab opens the interface on the Map pane, and M steps to
+//! over live flight, Tab opens the interface on the Map pane, and Right steps to
 //! the Hull pane and to Inventory, all through the real keyboard path. Once
-//! the loop is written, M steps to Jobs for its still, through the other panes
+//! the loop is written, Right steps to Jobs for its still, through the other panes
 //! and back to Map, and the walk steps through Map, Hull and Inventory again
 //! for the stills: no still is shot while the loop records. The range is a
 //! void, which has no Jobs pane of its own, so the example shows every pane. It
@@ -78,7 +78,7 @@ fn main() -> bevy::app::AppExit {
     app.run()
 }
 
-/// Press M, wait for `pane`, and let M up, so the next press is a fresh edge.
+/// Press Right, wait for `pane`, and let it up, so the next press is a fresh edge.
 #[cfg(feature = "debug")]
 fn next_pane(
     script: nova_protocol::nova_debug::harness::AutopilotPlugin<GameStates>,
@@ -86,12 +86,12 @@ fn next_pane(
 ) -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameStates> {
     script
         .step(format!("switch to the {pane:?} pane"))
-        .on_enter(press_key(KeyCode::KeyM))
+        .on_enter(press_key(KeyCode::ArrowRight))
         .until(the_pane_shows(pane))
         .deadline(STEP_DEADLINE_SECS)
         .add()
-        .step(format!("let M up on the {pane:?} pane"))
-        .on_enter(release_key(KeyCode::KeyM))
+        .step(format!("let Right up on the {pane:?} pane"))
+        .on_enter(release_key(KeyCode::ArrowRight))
         .until(frames(1))
         .add()
 }
@@ -156,7 +156,7 @@ fn interface_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<Gam
         .deadline(60.0)
         .add();
 
-    // M steps through every pane and round to the Map.
+    // Right steps through every pane and round to the Map.
     let script = shoot_pane(
         next_pane(script, InterfacePaneType::Jobs),
         "interface-jobs.png",

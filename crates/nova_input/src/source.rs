@@ -136,8 +136,8 @@ impl InputSource {
     }
 }
 
-/// The readout label for a key: the printed symbol for the punctuation keys,
-/// the short name for the modifiers, the debug name for everything else.
+/// The readout label for a key: the printed symbol for the punctuation and
+/// arrow keys, the short name for the modifiers, the debug name for everything else.
 ///
 /// Separate from [`keyboard_label`] on purpose. That one keys the keycap
 /// glyphs (`nova_hud`'s `key_glyph_stem`) and a friendlier spelling there
@@ -161,6 +161,10 @@ pub fn key_symbol(key: KeyCode) -> String {
         KeyCode::Minus => "-",
         KeyCode::Equal => "=",
         KeyCode::Backslash => "\\",
+        KeyCode::ArrowLeft => "←",
+        KeyCode::ArrowRight => "→",
+        KeyCode::ArrowUp => "↑",
+        KeyCode::ArrowDown => "↓",
         _ => return keyboard_label(key),
     };
     symbol.to_string()

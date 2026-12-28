@@ -47,9 +47,10 @@ Open World shows all ten tabs. [Scenarios](#in-a-scenario) can show fewer tabs.
 
 <!-- Open + close: crates/nova_interface/src/pane.rs `toggle_interface`
      (needs a player ship; Unpaused -> Interface, Interface -> Unpaused; Tab is
-     left alone under the command modal). Pane switch: `next_interface_pane`.
+     left alone under the command modal). Pane switch: `step_interface_pane`.
      Defaults: crates/nova_hud/src/interface_bindings.rs `interface_bindings`
-     (interface_toggle Tab / Right Thumb, interface_next_tab M / Y).
+     (interface_toggle Tab / Right Thumb, interface_next_tab Right / Y,
+     interface_prev_tab Left).
      Back-out owner (Escape, Start): crates/nova_interface/src/terminal/input.rs
      `close_surface_from_menu_keys`. First open shows Map, later opens the last
      pane: `InterfacePaneType` in pane.rs. -->
@@ -59,7 +60,8 @@ Open World shows all ten tabs. [Scenarios](#in-a-scenario) can show fewer tabs.
 | <kbd>Tab</kbd> (or click the right stick) | Opens the interface on **Map** (first time) or on the last pane you used. Requires a live ship and does not open over the pause menu. |
 | <kbd>Tab</kbd> again, or click **Close** | Closes the interface and returns to flight. **Close** and the **Next** hint beside it show your current keys or gamepad buttons. In windows narrower than 1120 px, the **Next** hint hides. |
 | <kbd>Esc</kbd> or gamepad Start | Goes back one step: puts away a held part, returns from **Catalogue** to **Sections**, closes ship **Info**, or cancels a Jobs or station/slot purchase confirmation. If none of those is open, closes the interface. In a text field, <kbd>Esc</kbd> only leaves the field. |
-| <kbd>M</kbd> (or gamepad <kbd>Y</kbd>) | Switches to the next visible pane in order. While typing in a text field, <kbd>M</kbd> types normally instead. |
+| <kbd>→</kbd> (or gamepad <kbd>Y</kbd>) | Switches to the next visible pane in order. After the last pane, it goes to the first. While you type in a text field, the arrow keys move the text cursor instead. |
+| <kbd>←</kbd> | Switches to the previous visible pane in order. Before the first pane, it goes to the last. |
 | Click a pane tab | Switches directly to that pane. Every available tab is visible whether docked or not, and the active tab is lit. |
 | <kbd>;</kbd> | Opens the [command console](../commands/) over the current pane. Closing it returns to the same pane and selection. |
 
@@ -75,7 +77,7 @@ After loading a save, <kbd>Tab</kbd> opens the saved pane. Saves record selectio
      hull/rebuild.rs `StationSite::partner`; Craft: inventory/items.rs
      `HeadView`. -->
 
-Each scenario enables its own tabs. This applies to fixed-seed generated scenarios and to void scenarios. <kbd>M</kbd> and gamepad <kbd>Y</kbd> skip tabs that the scenario disables. The **Next** hint is hidden when only one tab is available. If the scenario enables no tabs, <kbd>Tab</kbd> does nothing.
+Each scenario enables its own tabs. This applies to fixed-seed generated scenarios and to void scenarios. The arrow keys and gamepad <kbd>Y</kbd> skip tabs that the scenario disables. The **Next** hint is hidden when only one tab is available. If the scenario enables no tabs, <kbd>Tab</kbd> does nothing.
 
 A void scenario can enable **Map**, **Hull**, **Inventory**, and **Comms**. It can also enable **Craft** inside **Inventory**. **Map** has no **Sectors** view in a void scenario. A scenario that enables **Hull** can offer repair and rebinding. A station with rebuild service can restore destroyed sections. **Catalogue**, section placement, and section removal require the scenario to enable refit.
 

@@ -20,7 +20,7 @@
 //! What to do:
 //!
 //! 1. press Tab: the title row holds the tabs of the set;
-//! 2. press M: it steps through those tabs only, and back to Map;
+//! 2. press Right: it steps through those tabs only, and back to Map;
 //! 3. with `none`, press Tab: nothing opens.
 //!
 //! ```text
@@ -29,7 +29,7 @@
 //! ```
 //!
 //! No deadline ends the run unless `NOVA_AUTOPILOT=1` is set. Then a smoke
-//! walk loads each set in turn: `four` (the tabs, M through the four, no
+//! walk loads each set in turn: `four` (the tabs, Right through the four, no
 //! Craft switch, the log of a talk in Comms), `one` (one tab, no Next hint), `none` (TAB refused, no
 //! interface hint) and `every` (ten tabs). `NOVA_CAPTURE=1` shoots each
 //! state in Phosphor and Hardware as `scenario-features-<state>-<theme>.png`.
@@ -49,7 +49,8 @@ use nova_protocol::{nova_debug::diagnostics, prelude::*};
 const PLAYER_NAME: &str = "Tender";
 
 /// The intro line.
-const INTRO: &str = "A scenario's interface list: Tab shows only its tabs, M steps through them.";
+const INTRO: &str =
+    "A scenario's interface list: Tab shows only its tabs, the arrow keys step through them.";
 
 /// One `interface` list the sandbox loads.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -396,13 +397,13 @@ mod smoke {
         let script = shots(script, "four");
         let script = tap(
             script,
-            "M to Hull",
+            "Right to Hull",
             "interface_next_tab",
             pane_is(InterfacePaneType::Hull),
         );
         let script = tap(
             script,
-            "M to Inventory",
+            "Right to Inventory",
             "interface_next_tab",
             pane_is(InterfacePaneType::Inventory),
         )
@@ -423,7 +424,7 @@ mod smoke {
         let script = shots(script, "four-inventory");
         let script = tap(
             script,
-            "M to Comms",
+            "Right to Comms",
             "interface_next_tab",
             pane_is(InterfacePaneType::Comms),
         )
@@ -434,9 +435,9 @@ mod smoke {
             let newest = TALK.last().expect("there is a talk").2;
             assert!(
                 world
-                    .query::<&Text>()
+                    .query::<&MessageText>()
                     .iter(world)
-                    .any(|text| text.0 == newest),
+                    .any(|line| line.text == newest),
                 "scenario_interface_sandbox: the Comms tab draws the newest line"
             );
             info!("scenario_interface_sandbox: PASS Comms draws the {said} lines of the talk");
@@ -446,13 +447,13 @@ mod smoke {
         let script = shots(script, "four-comms");
         let script = tap(
             script,
-            "M to Map",
+            "Right to Map",
             "interface_next_tab",
             pane_is(InterfacePaneType::Map),
         )
-        .step("scenario interface: M stepped through the four")
+        .step("scenario interface: Right stepped through the four")
         .on_enter(|_: &mut World| {
-            info!("scenario_interface_sandbox: PASS M steps Map, Hull, Inventory, Comms, Map");
+            info!("scenario_interface_sandbox: PASS Right steps Map, Hull, Inventory, Comms, Map");
         })
         .until(frames(1))
         .add();

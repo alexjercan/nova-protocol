@@ -202,9 +202,10 @@ fn tab_panes(world: &mut World) -> Vec<InterfacePaneType> {
 }
 
 /// A void world that lists Map, Hull and Inventory gets those three tabs and
-/// no other, and M steps through the three and back to Map.
+/// no other. Right steps through the three and back to Map, and Left the other
+/// way round.
 #[test]
-fn a_set_of_three_spawns_three_tabs_and_m_cycles_the_three() {
+fn a_set_of_three_spawns_three_tabs_and_the_arrows_cycle_the_three() {
     use InterfaceFeatureType::{Hull, Inventory, Map};
 
     let three = InterfaceFeatures::from_list(&[Map, Hull, Inventory]);
@@ -228,18 +229,27 @@ fn a_set_of_three_spawns_three_tabs_and_m_cycles_the_three() {
     app.register_input_actions(nova_hud::prelude::interface_bindings());
     app.init_resource::<InterfacePaneType>();
     app.insert_resource(three);
-    app.add_systems(Update, next_interface_pane);
+    app.add_systems(Update, step_interface_pane);
     app.update();
-    let mut stops = Vec::new();
-    for _ in 0..3 {
-        press_m(&mut app);
-        stops.push(*app.world().resource::<InterfacePaneType>());
-    }
+    let mut stops = |key| {
+        [(); 3].map(|()| {
+            press_arrow(&mut app, key);
+            *app.world().resource::<InterfacePaneType>()
+        })
+    };
     assert_eq!(
-        stops,
+        stops(KeyCode::ArrowRight),
         [
             InterfacePaneType::Hull,
             InterfacePaneType::Inventory,
+            InterfacePaneType::Map
+        ],
+    );
+    assert_eq!(
+        stops(KeyCode::ArrowLeft),
+        [
+            InterfacePaneType::Inventory,
+            InterfacePaneType::Hull,
             InterfacePaneType::Map
         ],
     );
@@ -357,7 +367,7 @@ fn the_close_button_leaves_the_interface() {
 fn the_card_head_names_the_live_close_key() {
     let mut rig = card_rig();
     assert_eq!(chip_text(rig.app.world_mut(), "InterfaceClose"), "Tab");
-    assert_eq!(chip_text(rig.app.world_mut(), "InterfaceNextHint"), "M");
+    assert_eq!(chip_text(rig.app.world_mut(), "InterfaceNextHint"), "→");
     rig.app.world_mut().resource_mut::<InputBindings>().rebind(
         "interface_toggle",
         BindingSpec {
@@ -395,20 +405,26 @@ fn a_larger_ui_scale_narrows_the_layout_width() {
     assert!((ui_width(&window, &UiScale(1.5)) - 853.333).abs() < 0.01);
 }
 
-/// Press and release `M` through the keyboard messages a window writes, one
-/// frame each.
-fn press_m(app: &mut App) {
+/// Press and release an arrow key through the keyboard messages a window
+/// writes, one frame each.
+fn press_arrow(app: &mut App, key_code: KeyCode) {
     use bevy::input::{
         keyboard::{Key, KeyboardInput},
         ButtonState,
     };
 
+    let logical_key = match key_code {
+        KeyCode::ArrowLeft => Key::ArrowLeft,
+        KeyCode::ArrowRight => Key::ArrowRight,
+        other => panic!("{other:?} is no pane key"),
+    };
+
     for state in [ButtonState::Pressed, ButtonState::Released] {
         app.world_mut().write_message(KeyboardInput {
-            key_code: KeyCode::KeyM,
-            logical_key: Key::Character("m".into()),
+            key_code,
+            logical_key: logical_key.clone(),
             state,
-            text: (state == ButtonState::Pressed).then(|| "m".into()),
+            text: None,
             repeat: false,
             window: Entity::PLACEHOLDER,
         });
@@ -417,7 +433,7 @@ fn press_m(app: &mut App) {
 }
 
 #[test]
-fn a_focused_text_field_types_m_instead_of_switching_panes() {
+fn an_arrow_in_a_focused_text_field_does_not_switch_panes() {
     use bevy::{input::InputPlugin, state::app::StatesPlugin};
     use nova_gameplay::PauseStates;
     use nova_input::prelude::RegisterInputActions;
@@ -435,27 +451,27 @@ fn a_focused_text_field_types_m_instead_of_switching_panes() {
     nova_gameplay::test_support::show_every_interface_feature(&mut app);
     app.add_systems(
         Update,
-        next_interface_pane.run_if(in_input_mode(InputMode::Normal)),
+        step_interface_pane.run_if(in_input_mode(InputMode::Normal)),
     );
     let field = app.world_mut().spawn(TextFieldFocused::at_end("1")).id();
     app.update();
 
-    press_m(&mut app);
+    press_arrow(&mut app, KeyCode::ArrowRight);
     assert_eq!(
         *app.world().resource::<InterfacePaneType>(),
         InterfacePaneType::Inventory,
-        "M typed into the focused quantity field must not switch panes"
+        "an arrow in the focused quantity field moves the caret, not the pane"
     );
 
     app.world_mut()
         .entity_mut(field)
         .remove::<TextFieldFocused>();
     app.update();
-    press_m(&mut app);
+    press_arrow(&mut app, KeyCode::ArrowRight);
     assert_eq!(
         *app.world().resource::<InterfacePaneType>(),
-        InterfacePaneType::Inventory.next(Some(&InterfaceFeatures::every())),
-        "with the field let go, M switches panes again"
+        InterfacePaneType::Jobs,
+        "with the field let go, the arrow switches panes again"
     );
 }
 
@@ -674,7 +690,7 @@ fn the_stations_tab_shows_docked_or_not_and_a_click_opens_it() {
 #[test]
 fn the_next_tab_key_steps_through_every_pane_from_jobs_to_comms() {
     let every = Some(&InterfaceFeatures::every());
-    let next = |pane: InterfacePaneType| pane.next(every);
+    let next = |pane: InterfacePaneType| pane.step(1, every);
     assert_eq!(next(InterfacePaneType::Inventory), InterfacePaneType::Jobs);
     assert_eq!(next(InterfacePaneType::Jobs), InterfacePaneType::Ships);
     assert_eq!(next(InterfacePaneType::Ships), InterfacePaneType::Stations);

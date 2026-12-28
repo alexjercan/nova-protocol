@@ -2,7 +2,7 @@
 //! the way a player drives them - keys only, one walk.
 //!
 //! ONE SUBJECT: the round trip pane -> modal -> pane. TAB opens the themed
-//! interface on its Map pane, M switches to Hull, `;` opens NOVA COMMANDS over
+//! interface on its Map pane, the Right arrow switches to Hull, `;` opens NOVA COMMANDS over
 //! the pane, and Escape closes the modal back to the SAME pane, with the world
 //! held still the whole way. The parts are unit-tested
 //! (`crates/nova_interface/src/pane.rs` and `terminal/tests/`); what no test
@@ -33,7 +33,7 @@
 //! ```text
 //! NOVA_AUTOPILOT=1 cargo run --example system_interface --features debug
 //! # named beats, each waiting on the world rather than on a dwell: load the
-//! # range; TAB and wait for the interface and the freeze; M and wait for the
+//! # range; TAB and wait for the interface and the freeze; Right and wait for the
 //! # Hull scene; type `;` and assert the modal covers a KEPT pane; Escape and
 //! # assert the same pane is back with the clocks never having run; Escape
 //! # again and assert flight is released. A beat that never resolves inside its
@@ -167,15 +167,15 @@ fn interface_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<Gam
         .step("interface: the clocks did not run")
         .on_enter(assert_clocks_held)
         .add()
-        .step("interface: press M")
-        .on_enter(press_key(KeyCode::KeyM))
+        .step("interface: press Right")
+        .on_enter(press_key(KeyCode::ArrowRight))
         .until(resource_where::<InterfacePaneType>(|pane| {
             *pane == InterfacePaneType::Hull
         }))
         .deadline(BEAT_DEADLINE_SECS)
         .add()
         .step("interface: wait for the Hull scene")
-        .on_enter(release_key(KeyCode::KeyM))
+        .on_enter(release_key(KeyCode::ArrowRight))
         .until(named_entity_present(SHIP_CAMERA))
         .deadline(BEAT_DEADLINE_SECS)
         .add()
@@ -185,8 +185,8 @@ fn interface_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<Gam
         .step("interface: let the Hull scene settle")
         .until(frames(SETTLE_FRAMES))
         .add()
-        .step("interface: M switches to the Hull pane")
-        .on_enter(assert_m_switched_and_record)
+        .step("interface: Right switches to the Hull pane")
+        .on_enter(assert_right_switched_and_record)
         .add()
         .step("interface: type `;` over the pane")
         .on_enter(type_text(";"))
@@ -345,13 +345,13 @@ fn assert_clocks_held(world: &mut World) {
     assert!(world.resource::<Time<Virtual>>().is_paused());
 }
 
-/// M switched the pane, then the baseline every later beat compares against.
+/// Right switched the pane, then the baseline every later beat compares against.
 #[cfg(feature = "debug")]
-fn assert_m_switched_and_record(world: &mut World) {
+fn assert_right_switched_and_record(world: &mut World) {
     assert_eq!(
         *world.resource::<InterfacePaneType>(),
         InterfacePaneType::Hull,
-        "M must switch the interface to the Hull pane"
+        "the Right arrow must switch the interface to the Hull pane"
     );
     assert_eq!(pause_state(world), PauseStates::Interface);
     let root = the_named(world, INTERFACE_ROOT);

@@ -1625,7 +1625,11 @@ fn pane_inputs(world: &World, pane: InterfacePaneType) -> Vec<InputHandleView> {
         return Vec::new();
     };
     let own = ActionContext::InterfacePane(pane.context_id());
-    let interface = ["interface_toggle", "interface_next_tab"];
+    let interface = [
+        "interface_toggle",
+        "interface_next_tab",
+        "interface_prev_tab",
+    ];
     let selection = match pane {
         InterfacePaneType::Inventory | InterfacePaneType::Hull => {
             &["viewer_next", "viewer_prev"][..]

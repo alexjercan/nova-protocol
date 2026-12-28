@@ -214,8 +214,8 @@ scenario `example/bounds` from the example mod. It has one sector, (0, 0, 0).
 ### Interface
 
 Each world lists the parts of the TAB interface that the player can open. If the list omits a
-part, the game does not show its tab, its links or its hints, and <kbd>M</kbd> does not open
-it. The table shows the RON names. In `.nova`, write them in lower case, for example `map`.
+part, the game does not show its tab, its links or its hints, and the arrow keys and
+gamepad <kbd>Y</kbd> skip it. The table shows the RON names. In `.nova`, write them in lower case, for example `map`.
 
 | id | what it shows |
 |---|---|

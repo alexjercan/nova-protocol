@@ -831,7 +831,7 @@ const SYSTEMS_ROSTER: &[(&str, &[&str])] = &[
             "the shell over the menu leaves the ambience running",
             "an armed Hull rebind takes `;` as its key and opens no shell",
             "an armed Hull rebind keeps the interface open under TAB",
-            "an armed Hull rebind takes M as its key and keeps the pane",
+            "an armed Hull rebind takes Right as its key and keeps the pane",
             "the shell over flight keeps the game frozen",
             "the open computer sits above the modals it covers",
             "the shell gives back the pause menu it covered",

@@ -213,7 +213,7 @@ A gold objective marker in the world shows the target and range. In view, the la
 
 ## The Tab interface
 
-Press <kbd>Tab</kbd> or click the right stick to open the [Interface](../interface/#opening-and-closing). In the interface, click a tab directly or press <kbd>M</kbd> or gamepad <kbd>Y</kbd> to cycle visible tabs. Press <kbd>Tab</kbd> again or click **Close** to return to flight. <kbd>Esc</kbd> or gamepad **Start** first backs out of an open subview or confirmation.
+Press <kbd>Tab</kbd> or click the right stick to open the [Interface](../interface/#opening-and-closing). In the interface, click a tab directly or press <kbd>←</kbd> or <kbd>→</kbd> to go to the previous or next tab. Gamepad <kbd>Y</kbd> goes to the next tab. Press <kbd>Tab</kbd> again or click **Close** to return to flight. <kbd>Esc</kbd> or gamepad **Start** first backs out of an open subview or confirmation.
 
 **Settings > Interface > World in Tab** determines whether game time runs while the interface is open. If your ship is hit or an incoming torpedo is detected, a warning strip can appear over the interface. Press <kbd>;</kbd> to open the [Command Console](../commands/).
 

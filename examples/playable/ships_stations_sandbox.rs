@@ -211,12 +211,12 @@ mod smoke {
     const CLEAR_OF_SHOP_M: f32 = 1_000.0;
     /// The frames the walk shoots.
     /// The v0.19.0 post's tour of the panes, recorded when
-    /// `NOVA_TABS_LOOP` is set: Tab over flight, then M through every pane.
+    /// `NOVA_TABS_LOOP` is set: Tab over flight, then Right through every pane.
     /// The run ends after it.
     const TABS_LOOP: &str = "news-0190-tab-tour";
     /// Frames the tour holds flight before Tab and each pane after it shows.
     const TABS_HOLD_FRAMES: u32 = 45;
-    /// The panes after Map, in the order M steps through them.
+    /// The panes after Map, in the order Right steps through them.
     const TABS_AFTER_MAP: [InterfacePaneType; 9] = [
         InterfacePaneType::Hull,
         InterfacePaneType::Inventory,
@@ -245,7 +245,7 @@ mod smoke {
         })
     }
 
-    /// The tour: flight, Tab onto Map, then M through every pane, each
+    /// The tour: flight, Tab onto Map, then Right through every pane, each
     /// through the real keyboard path.
     fn tab_tour(script: AutopilotPlugin<GameStates>) -> AutopilotPlugin<GameStates> {
         let mut script = script
@@ -286,13 +286,15 @@ mod smoke {
             .add();
         for pane in TABS_AFTER_MAP {
             script = script
-                .step(format!("ships stations sandbox: M to the {pane:?} pane"))
-                .on_enter(press_key(KeyCode::KeyM))
+                .step(format!(
+                    "ships stations sandbox: Right to the {pane:?} pane"
+                ))
+                .on_enter(press_key(KeyCode::ArrowRight))
                 .until(pane_is(pane))
                 .deadline(BEAT_SECS)
                 .add()
-                .step(format!("ships stations sandbox: let M up on {pane:?}"))
-                .on_enter(release_key(KeyCode::KeyM))
+                .step(format!("ships stations sandbox: let Right up on {pane:?}"))
+                .on_enter(release_key(KeyCode::ArrowRight))
                 .until(frames(1))
                 .add()
                 .step(format!("ships stations sandbox: hold the {pane:?} pane"))
