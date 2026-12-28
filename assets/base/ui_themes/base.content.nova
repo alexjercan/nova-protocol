@@ -1026,8 +1026,8 @@ ui_theme {
     },
     badge = { border_alpha = 0.67, fill_alpha = 0.27 },
     scroll_bar = {
-      track = { value = variable(highlight), alpha = 0.22 },
-      thumb = { value = variable(surface_lit), alpha = 1 },
+      track = { value = variable(highlight), alpha = 0.07 },
+      thumb = { value = variable(text_muted), alpha = 1 },
     },
     key_chip = {
       fill = solid(value = variable(shadow), alpha = 1),

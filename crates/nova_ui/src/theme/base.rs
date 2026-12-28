@@ -875,8 +875,8 @@ pub fn hardware_theme() -> UiThemeConfig {
                 fill_alpha: 0.27,
             }),
             scroll_bar: Some(BarRole {
-                track: va(C::Highlight, 0.22),
-                thumb: var(C::SurfaceLit),
+                track: va(C::Highlight, 0.07),
+                thumb: var(C::TextMuted),
             }),
             key_chip: Some(key_chip()),
             separator: Some(va(C::TextMuted, 0.74)),

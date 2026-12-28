@@ -64,7 +64,7 @@ All themes use the same set of semantic color names. Screens, role tables, and t
 | `surface` | Main panel and screen background. |
 | `surface_sunken` | Recessed surfaces such as pressed controls and unchecked boxes. |
 | `surface_raised` | Raised surfaces such as selected rows. |
-| `surface_lit` | Lit top edge of a raised surface, divider lines, and scroll thumbs. |
+| `surface_lit` | Lit top edge of a raised surface, and divider lines. |
 | `surface_hover` | Control surface on hover. |
 | `surface_hover_light` | Light top edge of `surface_hover`. |
 | `surface_hover_dark` | Shaded bottom edge of `surface_hover`. |
