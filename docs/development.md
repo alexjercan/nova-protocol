@@ -39,19 +39,19 @@ Notes that keep the suite honest and fast:
 - Struct-field changes: `cargo check --workspace --all-targets`, or examples and
   tests stay silently broken.
 
-The dev profile uses `opt-level = 1` for our code, `3` for dependencies: slow
-first build, fast iteration. `split-debuginfo = "unpacked"` +
-`debug = "line-tables-only"` keep link-time RAM around 20 GB instead of 40
-(one Bevy-sized binary per test/example target); set `debug = true` temporarily
-if you need a debugger.
+The dev profile uses `opt-level = 0` for our code and `3` for dependencies:
+fast incremental iteration while Bevy/avian stay fully optimized.
+`split-debuginfo = "unpacked"` + `debug = "line-tables-only"` keep link-time
+RAM low, and the Linux devshell links with `mold` (~0.7 GiB peak RSS vs ~4.1
+GiB for `rust-lld`). Set `debug = true` temporarily if you need a debugger.
 
-**Worktree builds (fast via sccache)**: a fresh sprout worktree starts with an
-empty `target/`, but the devshell wires `sccache` as `RUSTC_WRAPPER` (with
-`CARGO_INCREMENTAL=0`, which sccache requires) so it does NOT pay a full cold
-build. sccache caches each rustc invocation's output keyed by a hash of the
-source content plus flags plus compiler version, in a shared cache
-(`~/.cache/sccache`). Unchanged deps (bevy, avian, the whole pinned tree) are
-100% cache hits across worktrees; only changed `nova_*` crates recompile.
+**Worktree builds (fast via hybrid sccache + incremental)**: the devshell sets
+`RUSTC_WRAPPER=nova-rustc-wrapper`, `CARGO_INCREMENTAL=1`,
+`SCCACHE_CACHE_SIZE=100G`, and `CARGO_BUILD_JOBS=4`. Cargo never passes
+`-C incremental` for third-party registry crates, so `nova-rustc-wrapper`
+routes all third-party deps (Bevy, avian, etc.) through `sccache` (100 GiB
+shared cache across worktrees, with zero workspace `.rlib` eviction) while
+running `rustc` directly with incremental compilation for workspace crates.
 
 Measured on 2026-07-21 (game binary, quiet host):
 
@@ -78,13 +78,11 @@ share compilation because its cache key IS the source content - there is no
 path where a worktree links code from different source. That content-keying is
 also why sccache is transparent to CI: an empty cache is just a cold build.
 
-The devshell sets `CARGO_INCREMENTAL=0` shell-wide (sccache is incompatible
-with incremental). This costs the main checkout's iterative edit-rebuild loop
-its incremental speedup; the fresh-worktree-per-task agent workflow only ever
-does cold-shaped builds, so it is pure win there. A sprout-scoped variant
-(export the wrapper only in sprout shells, keep the main checkout on
-incremental) is possible as a nix.dotfiles follow-up if the main-checkout
-iteration cost bites.
+Because `nova-rustc-wrapper` bypasses `sccache` whenever `-C incremental` is
+present, persistent worktrees get both shared third-party `sccache` hits and
+fast local red/green incremental rebuilds on workspace crates. If an older
+`sccache` daemon is still running with the 10 GiB default cap, run
+`sccache --stop-server` once so it restarts with `SCCACHE_CACHE_SIZE=100G`.
 
 ## Features
 
