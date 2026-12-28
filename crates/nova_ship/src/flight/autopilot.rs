@@ -31,7 +31,8 @@ use super::{
     },
     navigation::{goal_outside, plan_leg_iter, search_leg_with_scratch, SearchScratch},
     obstacles::{
-        fill_kept_spheres, leg_target, routes_around_bodies, LegExclusion, LegField, LegObstacles,
+        fill_kept_spheres, fill_passing_hulls, leg_target, routes_around_bodies, LegExclusion,
+        LegField, LegObstacles,
     },
     state::DOCK_BLOCKED_SECS,
     thrusters::{
@@ -1472,7 +1473,19 @@ pub(super) fn autopilot_system(
                 &routing.exclusion,
                 &mut routing.bodies,
             );
-            fill_kept_spheres(&routing.field.hulls, &routing.exclusion, &mut routing.hulls);
+            if matches!(autopilot.action, AutopilotAction::DockApproach { .. }) {
+                // Leg A reads every hull where it stands: a forecast would
+                // wall off the station with the path of a ship about to turn.
+                fill_kept_spheres(&routing.field.hulls, &routing.exclusion, &mut routing.hulls);
+            } else {
+                fill_passing_hulls(
+                    &routing.field.hulls,
+                    &routing.exclusion,
+                    body.center_of_mass,
+                    body.linear_velocity,
+                    &mut routing.hulls,
+                );
+            }
         } else {
             routing.bodies.clear();
             routing.hulls.clear();

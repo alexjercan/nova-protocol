@@ -143,6 +143,66 @@ pub(crate) fn fill_kept_spheres(
     );
 }
 
+/// How far ahead a GOTO leg reads a moving hull's course, seconds.
+///
+/// A hull is flown, so its coast is a guess that ages: past this it may have
+/// turned. It covers the time a fast mover needs to leave its line by a
+/// station's envelope.
+const HULL_PASS_HORIZON_SECS: f32 = 10.0;
+
+/// Where a leg flown from `from` at `velocity` meets the hull `center` that
+/// moves at `hull_velocity`: its centre when the two pass nearest, both held
+/// on their course. `None` when the hull stands still or is already moving
+/// apart from the mover, so where it stands now is all there is to round.
+fn pass_center(from: Vec3, velocity: Vec3, center: Vec3, hull_velocity: Vec3) -> Option<Vec3> {
+    if hull_velocity == Vec3::ZERO {
+        return None;
+    }
+    let closing = velocity - hull_velocity;
+    let secs = (center - from).dot(closing) / closing.length_squared();
+    // Two hulls on one course at one speed never pass, and divide by zero.
+    (secs.is_finite() && secs > 0.0)
+        .then(|| center + hull_velocity * secs.min(HULL_PASS_HORIZON_SECS))
+}
+
+/// Append to `out` what a leg flown from `from` at `velocity` rounds for one
+/// hull: the hull where it stands, and where it will be when the two pass.
+///
+/// Rounding only where it stands flies the leg into a hull that crosses it:
+/// the corner is planned beside a place the hull has left by then, and the
+/// place it moved to comes on the leg too late to turn.
+pub(crate) fn push_hull_spheres(
+    from: Vec3,
+    velocity: Vec3,
+    (center, radius): (Vec3, f32),
+    hull_velocity: Vec3,
+    out: &mut Vec<(Vec3, f32)>,
+) {
+    out.push((center, radius));
+    out.extend(pass_center(from, velocity, center, hull_velocity).map(|pass| (pass, radius)));
+}
+
+/// Fill `out` with what a leg flown from `from` at `velocity` rounds for every
+/// hull in `field` that `exclusion` keeps ([`push_hull_spheres`]).
+pub(crate) fn fill_passing_hulls(
+    field: &[FieldBody],
+    exclusion: &LegExclusion,
+    from: Vec3,
+    velocity: Vec3,
+    out: &mut Vec<(Vec3, f32)>,
+) {
+    out.clear();
+    for hull in field.iter().filter(|hull| exclusion.keeps(hull.entity)) {
+        push_hull_spheres(
+            from,
+            velocity,
+            (hull.center, hull.radius),
+            hull.velocity.unwrap_or(Vec3::ZERO),
+            out,
+        );
+    }
+}
+
 /// The bodies and hulls one mover's leg never routes round. See the module
 /// docs for who they are.
 #[derive(Clone, Debug, Default, PartialEq)]

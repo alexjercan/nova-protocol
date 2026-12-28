@@ -247,16 +247,12 @@ const ROCK_RADIUS: Meters = Meters(40.0);
 
 /// How hard the destructive contact is.
 ///
-/// Well past the point where a section survives, because the cost of a ram is
-/// not monotonic in the closing speed and a figure just over the line is not a
-/// figure at all. Measured on this pair: 200 m/s spends 79 hit points and
-/// 400 m/s spends 58 - faster hulls separate sooner and press shallower, so the
-/// middle of the curve dips. This far up, one step
-/// of overlap alone settles more than a dozen contacts at once and takes the
-/// plates off both hulls. The claim is that destroyed structure leaves a body
-/// behind, not that this exact speed destroys this exact section.
+/// Well past the point where a section survives: this pair spends 61 hit
+/// points at 30 m/s, and at 200 m/s the skiff is lost whole and the carrier
+/// pays 7,000 to 11,000. The claim is that destroyed structure leaves a body behind,
+/// not that this exact speed destroys this exact section.
 #[cfg(feature = "debug")]
-const WRECKING_SPEED: MetersPerSecond = MetersPerSecond(800.0);
+const WRECKING_SPEED: MetersPerSecond = MetersPerSecond(200.0);
 
 /// Index of the carrier pair in [`PAIRS`].
 #[cfg(feature = "debug")]
@@ -559,8 +555,11 @@ fn durability(world: &World, root: Entity) -> Durability {
             parts
                 .iter(world)
                 .filter(|(entity, _)| *entity != root && descends_from(world, *entity, root))
-                .map(|(_, health)| health.current)
-                .sum()
+                // In f64: a carrier's 480,000 hit points round by hundredths in
+                // f32, by whatever order the query hands them out, and a free
+                // contact would read as one that cost something.
+                .map(|(_, health)| f64::from(health.current))
+                .sum::<f64>() as f32
         })
         .unwrap_or_default();
     let carved = world

@@ -44,7 +44,8 @@ use super::{
     capability::{ship_capabilities, LiveFlightComputers, ShipCapabilityQuery},
     manual::rcs_push,
     obstacles::{
-        kept_spheres, leg_target, routes_around_bodies, LegExclusion, LegField, LegObstacles,
+        kept_spheres, leg_target, push_hull_spheres, routes_around_bodies, LegExclusion, LegField,
+        LegObstacles,
     },
 };
 use crate::{
@@ -1180,7 +1181,15 @@ pub(super) fn predict_flight_path(
             }
             let elapsed = run.ticks as f32 * dt;
             hulls.clear();
-            hulls.extend(run.hulls.iter().map(|hull| hull.at(elapsed)));
+            for hull in &run.hulls {
+                push_hull_spheres(
+                    run.body.center_of_mass,
+                    run.body.linear_velocity,
+                    hull.at(elapsed),
+                    hull.velocity,
+                    &mut hulls,
+                );
+            }
             let env = FlightEnvironment {
                 dt,
                 settings: &settings,

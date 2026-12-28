@@ -2033,6 +2033,10 @@ Damage flow:
    the ship (a 1000 hit on a 100 hp section costs the root 100). `apply_damage`
    also takes an `at: Option<Vec3>` and records a mark there, so a hit says
    WHERE as well as how much; the ram path passes the rammer's transform.
+   A crash carries on: `deal_contact_impact_damage` steepens the ram formula
+   with the speed over the safe contact speed (`crash_severity`), and what the
+   struck collider cannot absorb goes from a plate to its section and through
+   `ConnectedTo`, nearest section first. Weapons do neither.
 2. Zero health -> `IntegrityDisabledMarker`. A depleted ship section is destroyed
    at any graph degree. The leaf rule remains for healthy sections disabled by
    final structural collapse.
