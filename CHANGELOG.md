@@ -18,6 +18,9 @@ does NOT get an entry. Another page that states a different rule is wrong.
 ### Gameplay & Flight
 
 - Achievements: 31 to earn in New Game, Load, Lessons and Scenarios play, not the Sandbox editor. Each unlocks once, posts an amber HUD notice and is kept in a local record across restarts.
+- Crashes are much harsher. Damage goes past the plating into the sections behind it and grows steeply with speed, so a fast crash wrecks a ship. A contact under 10 m/s stays free.
+- **Go to** steers around the place where a moving ship will be when the two pass. Before, it could fly into a ship that crossed its path.
+- Ships bound for one station all fly there at once and wait for a turn to dock only when they are near it. Before, one ship far away could hold up all the others.
 
 ### Scenarios & Objectives
 
@@ -130,6 +133,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 ### Internals & Tooling
 
 - Debug builds: F10 sends a ticket through the Clanker Office bridge with inline screenshots, the log, the world state, and a save.
+- `npm run serve` shows Markdown, page, picture and manifest edits in the open tab without a manual restart, and no longer redraws the comics on every save.
 
 ## [0.19.0] - 2026-12-22
 

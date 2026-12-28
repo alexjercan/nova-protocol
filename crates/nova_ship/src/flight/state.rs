@@ -521,10 +521,14 @@ pub enum AutopilotAction {
     /// the whole pull.
     ///
     /// Never self-completes and never docks: the helm order that engaged it
-    /// asks for the capture. While every pair is held, or while another
-    /// hull's approach to the same station has the turn (one flies at a time:
-    /// an armed approach, else one not holding for a clear corridor, else the
-    /// longest engaged), it holds the station's velocity and waits. Only `ShipOrderDirective::Dock` engages it.
+    /// asks for the capture. A hull farther than about 1 km outside the
+    /// station's envelope has no pair, no deadline and no part in the
+    /// station's turn: it flies toward the station on the drive, round every
+    /// body and hull, and joins the queue when it arrives. While every pair
+    /// is held, or while another hull's approach to the same station has the
+    /// turn (one flies at a time: an armed approach, else one not holding for
+    /// a clear corridor, else the longest engaged), it holds the station's
+    /// velocity and waits. Only `ShipOrderDirective::Dock` engages it.
     DockApproach {
         /// The station to dock with.
         station: Entity,
@@ -539,9 +543,10 @@ pub enum AutopilotAction {
         /// Whether the deadline has had its one re-arm, on the first tick the
         /// hull flew near the station's velocity. Cleared with the deadline.
         settled: bool,
-        /// Seconds this approach has been engaged, walked tick by tick: the
-        /// station's turn goes to the longest engaged, so a later hull never
-        /// takes it from one already waiting.
+        /// Seconds this approach has been engaged near the station, walked
+        /// tick by tick and not on the transit there: the station's turn goes
+        /// to the longest engaged, so a later hull never takes it from one
+        /// already waiting.
         engaged_s: f32,
         /// Seconds this approach has held with no clear corridor, in all;
         /// `None` until it first finds none.

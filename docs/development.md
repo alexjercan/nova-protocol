@@ -705,13 +705,28 @@ Everything rebuilds on save: edit a wiki page and the tab reloads, edit a crate
 and Trunk rebuilds the wasm, edit a mod and the portal is regenerated in place.
 `--release` switches the game to an optimized build. Ctrl-C stops all three.
 
+The site part is `web/serve.js`, which `npm run serve` also runs alone. What it
+does depends on what you save:
+
+- **A page, a stylesheet, a script or Markdown:** webpack builds it again and
+  the tab reloads. The comics are drawn again only when a comic source changes.
+- **A file in `web/src/assets/`, also a new one:** it comes straight from disk
+  with `Cache-Control: no-store`, and the tab reloads.
+- **A file behind the webpack config** (`docs-manifest.js`, `NEWS_POSTS`,
+  `markdown.js`) **or the list of story episodes:** the server starts again on
+  the same port, because the config decides which pages exist. If the new
+  config has an error, the error is printed and the old pages stay up.
+
+Hot module replacement is off. A hot client does not reload for a page whose
+HTML changed, so Markdown edits would not show.
+
 Each server takes a **random free port in 7000-7999**, so several worktrees can
 serve at once - the banner prints the URLs. Pin any of them, or point the site
 at servers you started yourself:
 
 | Variable | Read by | Effect |
 | --- | --- | --- |
-| `NOVA_UI_PORT` | `web/webpack.config.js` | Fixes the site's port. |
+| `NOVA_UI_PORT` | `web/serve.js`, `web/webpack.config.js` | Fixes the site's port. |
 | `NOVA_GAME_PORT` | `scripts/serve-web.sh` | Fixes the game's port (exported as `TRUNK_SERVE_PORT`). |
 | `NOVA_MODS_PORT` | `scripts/serve-mods.sh` | Fixes the portal's port. |
 | `GAME_DEV_URL` | `web/webpack.config.js` | Where `/play` is proxied. Default `http://localhost:8080` (Trunk's own default). |

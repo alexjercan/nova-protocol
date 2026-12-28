@@ -83,3 +83,29 @@ Plugin order: Bevy -> input -> assets -> gameplay -> scenario -> UI -> debug.
 - Collapse pre-release revisions. Omit a bug that was introduced and fixed
   since the last release.
 - Reread all `[Unreleased]` entries after several edits.
+
+## Team workflow & approvals
+- **Simple / non-breaking tasks** (bug fixes, small UI polish, tests, refactors,
+  additive changes that do not break the running version or saved formats): once
+  reviewed and READY, approve and merge directly (`work_approve` / merge to
+  `master`) without waiting for owner sign-off. Send a brief FYI mail
+  (`needs_answer: false`) only if helpful, or skip mail for trivial tasks.
+- **Big / breaking changes** (architecture changes, saved-format or protocol
+  changes that could break the running version, new windows/major UI designs, or
+  anything uncertain): ask the owner in mail (`needs_answer: true`) and wait for
+  a reply before approving or merging.
+- **Load-balanced staffing:** Keep all agents productively busy. Specialties are
+  an organizational hint, not a hard wall — any engineer can implement, fix, or
+  review across lanes to clear bottlenecks, and engineers should pick up the
+  next unrelated/parallel to-do while a branch is waiting on review.
+- **Persistent worktrees & two-tier testing:** Each agent keeps a warm worktree
+  under `~/.local/share/nova-worktrees/nova-protocol-<name>`, always builds
+  with `--features debug` (never `--release` in dev worktrees), and merges
+  verified branches to `master`. For single-crate tests, include `-p nova-protocol`
+  (`cargo test -p nova-protocol -p <crate> --lib --features debug -- <filter>`)
+  so feature unification reuses the warm Bevy graph instead of recompiling Bevy.
+  Run fast **smoke tests only** during development (targeted unit tests for what
+  changed; compile/run a single example only when proof/screenshots are needed).
+  Run the **full heavyweight suite** (`save_continuity`, drills/replays, full
+  capture sweeps) **once at the end of a sprint** on `master` to verify
+  everything together. Respect the 31 GiB RAM ceiling.

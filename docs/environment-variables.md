@@ -243,8 +243,8 @@ Owned by `nova_world_base`. Read only by a build with its `debug` feature
   `nova_command` and `nova_sound`. A grep for `NOVA_[A-Z_]*` is dominated
   by them, so count `env::var` call sites instead of identifiers.
 - **Shell-only.** `NOVA_UI_PORT`, `NOVA_GAME_PORT`, `NOVA_MODS_PORT`,
-  `NOVA_MODS_DIR`, `NOVA_PORT_LO`/`_HI` are read by `scripts/` and
-  `web/webpack.config.js`. No Rust reads any of them.
+  `NOVA_MODS_DIR`, `NOVA_PORT_LO`/`_HI` are read by `scripts/`,
+  `web/serve.js` and `web/webpack.config.js`. No Rust reads any of them.
 
   The media packagers own two more. `NOVA_UNFREEZE` takes a comma-separated
   prefix list and re-opens the frozen `news-` names of the post being authored

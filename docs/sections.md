@@ -1363,7 +1363,8 @@ and no other pair refused by its corridor cast or forecast, it waits off the
 station without counting toward the `NoSafeDockPath` bound. Where a pair it
 may take is blocked, it holds as on any blocked corridor and fails at the
 bound, though the kept port is clear. An approach kept off every free pair
-(`keeps_off_every_pair`) takes no dock turn, and one holding for a clear
+(`keeps_off_every_pair`) takes no dock turn, nor does one still on its
+transit, farther out than `dock_queue_reach`, and one holding for a clear
 corridor yields the turn to any approach that is not (`dock_turns`), so
 neither starves the player's approach. The order layer
 (`drive_ship_orders`) gates the one AI station request on the same answer.
@@ -2033,6 +2034,10 @@ Damage flow:
    the ship (a 1000 hit on a 100 hp section costs the root 100). `apply_damage`
    also takes an `at: Option<Vec3>` and records a mark there, so a hit says
    WHERE as well as how much; the ram path passes the rammer's transform.
+   A crash carries on: `deal_contact_impact_damage` steepens the ram formula
+   with the speed over the safe contact speed (`crash_severity`), and what the
+   struck collider cannot absorb goes from a plate to its section and through
+   `ConnectedTo`, nearest section first. Weapons do neither.
 2. Zero health -> `IntegrityDisabledMarker`. A depleted ship section is destroyed
    at any graph degree. The leaf rule remains for healthy sections disabled by
    final structural collapse.

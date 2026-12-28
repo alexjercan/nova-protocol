@@ -12,6 +12,7 @@
 
 use avian3d::prelude::*;
 use bevy::{prelude::*, time::TimeUpdateStrategy};
+use nova_events::units::prelude::*;
 use nova_gameplay::{prelude::*, test_support::settle};
 
 use super::support::*;
@@ -567,4 +568,38 @@ fn two_head_on_movers_pass_each_other_on_their_own_right() {
         min_daylight > 0.0,
         "neither hull touches the other's envelope, closest daylight {min_daylight:.1}u"
     );
+}
+
+/// A ship that crosses the leg is rounded where the two will pass, not where
+/// it stands when the leg is planned. Each start is timed to bring the
+/// crossing ship onto the leg together with the mover: rounded only where it
+/// stood, the first passed 17 m off and the second ran through its envelope.
+#[test]
+fn a_ship_crossing_the_leg_is_given_the_whole_margin() {
+    let arm = ARMS[0];
+    for (speed, secs_to_leg) in [(MetersPerSecond(70.0), 6.5), (MetersPerSecond(120.0), 4.5)] {
+        let mut app = flight_app();
+        let ship = engaged_ship(&mut app, arm);
+        let course = Vec3::X * speed.to_engine();
+        let crossing = parked_hull(
+            &mut app,
+            Vec3::NEG_Z * 150.0 - course * secs_to_leg,
+            4.0,
+            false,
+        );
+        app.world_mut()
+            .entity_mut(crossing)
+            .insert(LinearVelocity(course));
+        // The first step gives the new hull its envelope.
+        app.update();
+        let margin = app.world().resource::<FlightSettings>().avoid_margin;
+
+        let (min_daylight, detoured) = fly_past_hull(&mut app, ship, arm, crossing);
+        assert!(detoured, "the leg planned a corner for the crossing ship");
+        assert!(
+            min_daylight >= margin,
+            "the hull keeps the {margin}u margin off a ship crossing at {speed:?}, got \
+             {min_daylight:.1}u"
+        );
+    }
 }
