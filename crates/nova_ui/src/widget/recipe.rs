@@ -28,6 +28,8 @@
 //! The card owns no amount: a caller that makes N puts an
 //! [`amount_row`](super::amount_row) under it, with its confirm verb.
 
+use std::f32::consts::{PI, TAU};
+
 use bevy::{
     ecs::{relationship::RelatedSpawner, spawn::SpawnableList},
     prelude::*,
@@ -62,9 +64,8 @@ const ARROW_LINE_H: f32 = 2.0;
 /// The line of the text over the arrow, kept when the text is empty so the
 /// arrow stays beside the first tile.
 const ARROW_OVER_H: f32 = 14.0;
-/// The column heights of the arrow's head, left to right: a right-pointing
-/// triangle eight px long and ten high, one px column at a time.
-const ARROW_HEAD: [f32; 8] = [10.0, 9.0, 8.0, 6.0, 5.0, 4.0, 3.0, 1.0];
+/// The length and the height of the arrow's head, a right-pointing triangle.
+const ARROW_HEAD: Vec2 = Vec2::new(8.0, 10.0);
 /// The side of a [`recipe_plan`] line's item icon: a table row's.
 const PLAN_ICON_PX: f32 = super::TABLE_ICON_PX;
 /// The gap between a [`recipe_plan`]'s rows and the dividers between them.
@@ -452,9 +453,9 @@ pub(super) struct RecipeArrowFill {
     of: u8,
 }
 
-/// Marks a column of a recipe arrow's head.
-#[derive(Component)]
-pub(super) struct RecipeArrowHead;
+/// A recipe arrow's head, painted in this colour.
+#[derive(Component, Clone, Copy, PartialEq, Eq)]
+pub(super) struct RecipeArrowHead(UiPaintType);
 
 /// Marks a recipe need tile; the caller names it.
 #[derive(Component)]
@@ -945,16 +946,13 @@ fn inline_arrow(over: String, live: bool, (share, min): (f32, f32)) -> impl Bund
                 Node {
                     flex_grow: 1.0,
                     flex_basis: px(0),
-                    height: px(ARROW_HEAD[0]),
+                    height: px(ARROW_HEAD.y),
                     flex_direction: FlexDirection::Row,
                     align_items: AlignItems::Center,
                     ..default()
                 },
                 Pickable::IGNORE,
-                Children::spawn((
-                    Spawn(arrow_line(lines - 1, lines)),
-                    SpawnIter(ARROW_HEAD.into_iter().map(arrow_head)),
-                )),
+                Children::spawn((Spawn(arrow_line(lines - 1, lines)), Spawn(arrow_head()))),
             ));
         })),
     )
@@ -1318,15 +1316,12 @@ fn arrow(
             Spawn((
                 Node {
                     width: percent(100),
-                    height: px(ARROW_HEAD[0]),
+                    height: px(ARROW_HEAD.y),
                     flex_direction: FlexDirection::Row,
                     align_items: AlignItems::Center,
                     ..default()
                 },
-                Children::spawn((
-                    Spawn(arrow_line(0, 1)),
-                    SpawnIter(ARROW_HEAD.into_iter().map(arrow_head)),
-                )),
+                Children::spawn((Spawn(arrow_line(0, 1)), Spawn(arrow_head()))),
             )),
             Spawn(under_line(under_mark, under)),
         )),
@@ -1361,20 +1356,39 @@ fn arrow_line(at: u8, of: u8) -> impl Bundle {
     )
 }
 
-/// One px column of an arrow's head, `height` px high.
-fn arrow_head(height: f32) -> impl Bundle {
+/// An arrow's head: one node that [`head_gradient`] cuts to a triangle. A
+/// head of many narrow nodes gaps and overlaps at a fractional UI scale,
+/// where layout rounds each node's place and width apart.
+fn arrow_head() -> impl Bundle {
     (
-        RecipeArrowHead,
+        RecipeArrowHead(UiPaintType::RecipeArrowHead),
         Node {
-            width: px(1),
-            height: px(height),
+            width: px(ARROW_HEAD.x),
+            height: px(ARROW_HEAD.y),
             flex_shrink: 0.0,
             ..default()
         },
-        BackgroundColor(Color::NONE),
-        ThemedRoleFill(UiPaintType::RecipeArrowHead),
+        BackgroundGradient::default(),
         Pickable::IGNORE,
     )
+}
+
+/// The head's triangle in `color`: a wedge that opens to the left from the
+/// middle of the right edge, as wide there as the head is high.
+fn head_gradient(color: Color) -> BackgroundGradient {
+    let half = (ARROW_HEAD.y / 2.0).atan2(ARROW_HEAD.x);
+    let clear = color.with_alpha(0.0);
+    ConicGradient::new(
+        UiPosition::RIGHT,
+        vec![
+            AngularColorStop::new(color, 0.0),
+            AngularColorStop::new(color, 2.0 * half),
+            AngularColorStop::new(clear, 2.0 * half),
+            AngularColorStop::new(clear, TAU),
+        ],
+    )
+    .with_start(1.5 * PI - half)
+    .into()
 }
 
 /// The dim line under the arrow. An empty text measures no height, so a
@@ -1427,14 +1441,15 @@ fn fill_width(progress: Option<f32>, fill: &RecipeArrowFill) -> Val {
 }
 
 /// Move each arrow whose run moved: the fill's width, and the head lit
-/// while it runs. Put the theme's glow on run fills on a theme change.
+/// while it runs. Put the theme's glow on run fills and its colour on heads
+/// on a theme change.
 pub(super) fn sync_recipe_arrows(
     theme: Res<crate::theme::ActiveUiTheme>,
     mut commands: Commands,
     q_arrow: Query<(Entity, Ref<RecipeArrow>)>,
     q_children: Query<&Children>,
     mut q_fill: Query<(&mut Node, &RecipeArrowFill)>,
-    mut q_head: Query<&mut ThemedRoleFill, With<RecipeArrowHead>>,
+    mut q_head: Query<(&mut RecipeArrowHead, &mut BackgroundGradient)>,
     q_glow: Query<Entity, With<RecipeArrowFill>>,
     added_glow: Query<(), Added<RecipeArrowFill>>,
 ) {
@@ -1448,7 +1463,7 @@ pub(super) fn sync_recipe_arrows(
         if !arrow.is_changed() {
             continue;
         }
-        let head = ThemedRoleFill(if arrow.progress.is_some() {
+        let head = RecipeArrowHead(if arrow.progress.is_some() {
             UiPaintType::RecipeArrowRun
         } else {
             UiPaintType::RecipeArrowHead
@@ -1457,9 +1472,14 @@ pub(super) fn sync_recipe_arrows(
             if let Ok((mut fill, line)) = q_fill.get_mut(node) {
                 fill.width = fill_width(arrow.progress, line);
             }
-            if let Ok(mut fill) = q_head.get_mut(node) {
-                fill.set_if_neq(head);
+            if let Ok((mut lit, _)) = q_head.get_mut(node) {
+                lit.set_if_neq(head);
             }
+        }
+    }
+    for (head, mut gradient) in &mut q_head {
+        if theme.is_changed() || head.is_changed() {
+            *gradient = head_gradient(head.0.color(&theme));
         }
     }
 }
