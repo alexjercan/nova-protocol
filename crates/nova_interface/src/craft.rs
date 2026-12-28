@@ -2081,16 +2081,26 @@ pub(crate) fn spawn_craft_column(commands: &mut Commands, (heads, bodies): (Enti
         });
 }
 
-/// Spawn the Craft panel's item head, authored recipe and action, with
-/// the scrolling plan below its controls and totals.
+/// Spawn the Craft panel's item head, authored recipe and action, with the
+/// plan below its controls and totals. The whole panel scrolls: the In
+/// progress panel can leave it less height than the controls need.
 pub(crate) fn spawn_craft_card(column: &mut ChildSpawnerCommands) {
-    let mut card = column.spawn((CraftCard, Name::new("CraftCardPanel"), side_panel(true)));
+    let mut card = column.spawn((
+        CraftCard,
+        CraftViewport,
+        Name::new("CraftCardPanel"),
+        side_panel(true),
+        ScrollPosition::default(),
+        Hovered::default(),
+    ));
     card.entry::<Node>()
         .and_modify(|mut node| {
             node.display = Display::None;
             node.flex_basis = px(0);
+            node.overflow = Overflow::scroll_y();
         })
         .and_modify(over_job_panel);
+    card.with_edge_scroll_bar();
     card.with_children(|card| {
         card.spawn((CardHead, box_rows()));
         card.spawn(divider());
@@ -2132,27 +2142,16 @@ pub(crate) fn spawn_craft_card(column: &mut ChildSpawnerCommands) {
             .entry::<Node>()
             .and_modify(|mut node| node.width = percent(100));
         });
-        // Keep the plan scroll independent of its controls and the job queue.
         card.spawn((
             CardSteps,
             Name::new(CRAFT_PLAN),
-            CraftViewport,
             Node {
-                flex_grow: 1.0,
-                flex_basis: px(0),
-                min_height: px(0),
                 flex_direction: FlexDirection::Column,
                 row_gap: px(metrics::GAP_S),
-                // Out to the card's edge, where the bar stands.
-                margin: UiRect::right(px(-metrics::GAP_L)),
-                padding: UiRect::right(px(metrics::GAP_L)),
-                overflow: Overflow::scroll_y(),
+                flex_shrink: 0.0,
                 ..default()
             },
-            ScrollPosition::default(),
-            Hovered::default(),
-        ))
-        .with_edge_scroll_bar();
+        ));
     });
 }
 
@@ -2701,7 +2700,7 @@ pub(crate) fn update_craft_view(
             }
         }
         for entity in &parts.steps {
-            commands.entity(entity).despawn_scrolled();
+            commands.entity(entity).despawn_children();
             if let Some(card) = &card {
                 commands.entity(entity).with_children(|block| {
                     spawn_card_plan(block, card);
@@ -3160,17 +3159,20 @@ pub(crate) fn take_craft_inputs(ships: &mut InventoryShips, site: &CraftSite, pl
     }
 }
 
-/// Wheel-scroll the [`CraftViewport`] under the pointer.
+/// Wheel-scroll the [`CraftViewport`] under the pointer. Over the Quantity
+/// row the wheel turns the amount, so the card keeps still under it.
 pub(crate) fn scroll_craft_recipes(
     mut wheel: MessageReader<MouseWheel>,
     q_scroll: Query<
         (&mut ScrollPosition, Option<&ComputedNode>, Option<&Hovered>),
         With<CraftViewport>,
     >,
+    q_amount: Query<&Hovered, With<CraftBatchAmount>>,
 ) {
-    if !q_scroll
-        .iter()
-        .any(|(_, _, hovered)| hovered.is_some_and(Hovered::get))
+    if q_amount.iter().any(Hovered::get)
+        || !q_scroll
+            .iter()
+            .any(|(_, _, hovered)| hovered.is_some_and(Hovered::get))
     {
         wheel.clear();
         return;

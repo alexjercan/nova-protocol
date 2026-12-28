@@ -435,19 +435,20 @@ mod smoke {
         list: &'static str,
         row: &str,
     ) -> AutopilotPlugin<GameStates> {
-        let (up, wheeled, seen, told) = (
-            row.to_string(),
-            row.to_string(),
-            row.to_string(),
-            row.to_string(),
-        );
-        show_list(script, list)
-            .step(format!("inventory sandbox: {row} is up"))
+        scroll_to(show_list(script, list), row)
+    }
+
+    /// Wheel over the scrolling panel that holds the node named `name` until
+    /// the node is whole inside it.
+    fn scroll_to(script: AutopilotPlugin<GameStates>, name: &str) -> AutopilotPlugin<GameStates> {
+        let [up, wheeled, seen, told] = std::array::from_fn(|_| name.to_string());
+        script
+            .step(format!("inventory sandbox: {name} is up"))
             .until(ui_node_present(up.clone()))
             .diagnose(ui_node_diagnosis(up))
             .deadline(BEAT_SECS)
             .add()
-            .step(format!("inventory sandbox: scroll to {row}"))
+            .step(format!("inventory sandbox: scroll to {name}"))
             .each(move |world: &mut World, _, frame| {
                 let Some((row, list)) = row_in_list(world, &wheeled) else {
                     return;
@@ -455,10 +456,11 @@ mod smoke {
                 if row.min.y >= list.min.y - 0.5 && row.max.y <= list.max.y + 0.5 {
                     return;
                 }
-                // The wheel goes to the list under the pointer, so aim one
-                // frame and turn on the next.
+                // The wheel goes to what is under the pointer, so aim one
+                // frame and turn on the next. The left edge holds no amount
+                // meter, which would take the wheel.
                 if frame % 2 == 0 {
-                    move_cursor(list.center())(world);
+                    move_cursor(Vec2::new(list.min.x + 4.0, list.center().y))(world);
                 } else {
                     scroll_lines(if row.max.y > list.max.y { -1.0 } else { 1.0 })(world);
                 }
@@ -468,7 +470,7 @@ mod smoke {
                     row.min.y >= list.min.y - 0.5 && row.max.y <= list.max.y + 0.5
                 })
             }))
-            .diagnose(move |world| format!("row and list {:?}", row_in_list(world, &told)))
+            .diagnose(move |world| format!("node and panel {:?}", row_in_list(world, &told)))
             .deadline(BEAT_SECS)
             .add()
     }
@@ -756,9 +758,10 @@ mod smoke {
             )
             .step("inventory sandbox: settle one Frame")
             .until(frames(SETTLE_FRAMES))
-            .add()
-            // One Frame queued first, so every Craft shot shows the
-            // queue and its Cancel.
+            .add();
+        // One Frame queued first, so every Craft shot shows the queue and
+        // its Cancel.
+        let script = scroll_to(script, CRAFT_BUTTON)
             .click_named(
                 "inventory sandbox: make one Frame",
                 CRAFT_BUTTON,
@@ -793,7 +796,7 @@ mod smoke {
             })
             .until(frames(1))
             .add();
-        let script = shots(script, "inventory-craft-one")
+        let script = scroll_to(shots(script, "inventory-craft-one"), CRAFT_MAX)
             .click_named(
                 "inventory sandbox: Max batches",
                 CRAFT_MAX,
@@ -834,7 +837,7 @@ mod smoke {
             })
             .until(frames(1))
             .add();
-        let script = shots(script, "inventory-craft-max")
+        let script = scroll_to(shots(script, "inventory-craft-max"), CRAFT_SLIDER)
             // Inputs leave at Craft, and Max may refine the iron ore the HOME
             // beats move: the wheel over the amount row turns it down to 2.
             // The wheel turns the meter under the pointer: aim at it first,
@@ -871,7 +874,8 @@ mod smoke {
                 )
             })
             .deadline(BEAT_SECS)
-            .add()
+            .add();
+        let script = scroll_to(script, CRAFT_BUTTON)
             .click_named(
                 "inventory sandbox: make the batches",
                 CRAFT_BUTTON,
@@ -1185,6 +1189,8 @@ mod smoke {
     /// The queue shows whole: its rows viewport holds every row, and
     /// the rows `steps` with the Cancel of each of `tops` lie inside it, the
     /// panel and the column. Reads the detail's and the queue's heights out.
+    /// In a window too low for that, the queue takes its full half of the
+    /// column and its rows scroll.
     fn assert_the_queue_whole(world: &mut World, steps: &[u32], tops: &[u32]) {
         let detail = node(world, INVENTORY_DETAIL).expect("inventory_sandbox: the detail");
         let queue = node(world, QUEUE_PANEL).expect("inventory_sandbox: the queue");
@@ -1195,7 +1201,7 @@ mod smoke {
         let rows = queue_rows(world, QUEUE_PANEL);
         let content = |world: &World, entity: Entity| {
             let node = world.get::<ComputedNode>(entity).expect("a laid-out node");
-            node.content_size().y * node.inverse_scale_factor()
+            node.content_size().y / node.size().y * box_of(world, entity).height()
         };
         let (detail_content, rows_content) = (content(world, detail), content(world, rows));
         let [column, detail, queue, rows] =
@@ -1206,8 +1212,26 @@ mod smoke {
                 && inner.max.x <= outer.max.x + 0.5
                 && inner.max.y <= outer.max.y + 0.5
         };
+        if rows_content > rows.height() + 0.5 {
+            let gap = queue.min.y - detail.max.y;
+            assert!(
+                inside(rows, queue)
+                    && inside(queue, column)
+                    && queue.height() + gap >= column.height() / 2.0 - 0.5,
+                "inventory_sandbox: a queue that scrolls takes its half: column {column:?}, \
+                 detail {detail:?}, queue {queue:?}, rows {rows:?} holding {rows_content}"
+            );
+            info!(
+                "inventory_sandbox: PASS a long queue takes its half of the column and scrolls: \
+                 column {}, queue {}, rows {}, content {rows_content}",
+                column.height(),
+                queue.height(),
+                rows.height()
+            );
+            return;
+        }
         assert!(
-            rows_content <= rows.height() + 0.5 && inside(rows, queue) && inside(queue, column),
+            inside(rows, queue) && inside(queue, column),
             "inventory_sandbox: the queue shows whole: column {column:?}, queue {queue:?}, rows \
              {rows:?} holding {rows_content}"
         );
@@ -1353,7 +1377,8 @@ mod smoke {
             .until(frames(1))
             .add();
         let script = shots(script, "inventory-items-queue");
-        let script = wheel_alone(wheel_alone(script, true), false)
+        let script = wheel_alone(wheel_alone(script, true), false);
+        let script = scroll_to(script, &craft_cancel_name(3))
             .step("inventory sandbox: aim at the second chain's Cancel")
             .on_enter(|world: &mut World| {
                 assert_the_aim(world, 3);
@@ -1390,7 +1415,8 @@ mod smoke {
             })
             .until(frames(1))
             .add();
-        let script = shots(script, "inventory-items-cancel")
+        let script = shots(script, "inventory-items-cancel");
+        let script = scroll_to(script, &craft_cancel_name(1))
             .step("inventory sandbox: aim at the last Cancel")
             .on_enter(|world: &mut World| assert_the_aim(world, 1))
             .until(frames(1))
