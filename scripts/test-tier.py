@@ -16,8 +16,10 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import resource
+import shutil
 import subprocess
 import sys
 import time
@@ -80,6 +82,23 @@ def main() -> int:
         for label, cmd in steps:
             print(f"# {label}\n{' '.join(cmd)}")
         return 0
+
+    # Lower CPU/IO priority for test runs so background suites yield cleanly
+    # to the interactive desktop and game (set NOVA_BUILD_NICE=0 to opt out).
+    nice_env = os.environ.get("NOVA_BUILD_NICE", "19")
+    if nice_env != "0":
+        if hasattr(os, "nice"):
+            try:
+                os.nice(int(nice_env))
+            except (OSError, ValueError):
+                pass
+        if shutil.which("ionice"):
+            subprocess.run(
+                ["ionice", "-c", "3", "-p", str(os.getpid())],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                check=False,
+            )
 
     t_start = time.monotonic()
     total_passed = 0

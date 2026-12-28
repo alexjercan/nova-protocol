@@ -118,13 +118,25 @@
         # `-C incremental` for) go through sccache for cross-worktree sharing
         # without workspace eviction; workspace crates pass `-C incremental=...`
         # and run rustc directly for fast red/green incremental rebuilds.
+        # Runs rustc/sccache/mold at NI=19 + idle I/O by default so background
+        # builds yield cleanly to the interactive desktop and game while still
+        # using 100% of idle CPU (set NOVA_BUILD_NICE=0 to opt out).
         novaRustcWrapper = pkgs.writeShellScriptBin "nova-rustc-wrapper" ''
+          prio=()
+          if [ "''${NOVA_BUILD_NICE:-19}" != "0" ]; then
+            if command -v nice >/dev/null 2>&1; then
+              prio+=(nice -n "''${NOVA_BUILD_NICE:-19}")
+            fi
+            if command -v ionice >/dev/null 2>&1; then
+              prio+=(ionice -c 3)
+            fi
+          fi
           for arg in "$@"; do
             case "$arg" in
-              incremental=*|-Cincremental=*) exec "$@" ;;
+              incremental=*|-Cincremental=*) exec "''${prio[@]}" "$@" ;;
             esac
           done
-          exec env -u CARGO_INCREMENTAL ${lib.getExe pkgs.sccache} "$@"
+          exec "''${prio[@]}" env -u CARGO_INCREMENTAL ${lib.getExe pkgs.sccache} "$@"
         '';
 
         desktopItem = pkgs.makeDesktopItem {

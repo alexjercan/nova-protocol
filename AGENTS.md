@@ -109,4 +109,9 @@ Plugin order: Bevy -> input -> assets -> gameplay -> scenario -> UI -> debug.
   compile/run a single example only when proof/screenshots are needed).
   At the end of a sprint on `master`, run `python3 scripts/test-tier.py smoke2`
   (~20% cross-subsystem gate) — run `python3 scripts/test-tier.py full` on
-  release or if `smoke2` fails. Respect the 31 GiB RAM ceiling.
+  release or if `smoke2` fails. Respect the 31 GiB RAM ceiling. `nix develop`
+  (`nova-rustc-wrapper`) and `scripts/test-tier.py` automatically run compiles,
+  links, and tests at `nice -n 19` + `ionice -c 3` so interactive desktop/game
+  frames stay stutter-free (opt out via `NOVA_BUILD_NICE=0`). Prefix any other
+  heavyweight agent command with `nice -n 19 ionice -c 3`; keep timed Xvfb
+  perf drills (`scripts/run-drills.py`) at normal priority on a quiet host.
