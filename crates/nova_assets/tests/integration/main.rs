@@ -9,6 +9,7 @@ mod neutralized_ships;
 mod nova_bundle_loading;
 mod nova_namespace_ownership;
 mod nova_section_packs;
+mod portal_install;
 mod scenario_act_machine;
 mod scenario_branch_choice;
 mod scenario_gate_course;
