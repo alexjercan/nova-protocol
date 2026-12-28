@@ -1,8 +1,8 @@
 # Gamepad navigation, and a real playthrough on hardware
 
-- STATUS: OPEN
+- STATUS: CLOSED
 - PRIORITY: 0
-- TAGS: backlog,input,gamepad
+- TAGS: backlog,input,gamepad,wontdo
 
 Rescoped 2026-08-31 for v0.13.0. The mobile virtual pad (old Part B) split
 to `20260831-145917` and stays backlog, so its layout targets interactions

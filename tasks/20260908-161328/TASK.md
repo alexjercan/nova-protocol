@@ -1,8 +1,8 @@
 # Write the shared season-one story
 
-- STATUS: OPEN
+- STATUS: CLOSED
 - PRIORITY: 0
-- TAGS: backlog,story,comic
+- TAGS: backlog,story,comic,moveto
 
 ## Goal
 

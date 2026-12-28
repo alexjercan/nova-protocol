@@ -1,8 +1,8 @@
 # Upload a --features steam build to Steam from CI
 
-- STATUS: OPEN
+- STATUS: CLOSED
 - PRIORITY: 0
-- TAGS: backlog
+- TAGS: backlog,moveto
 
 ## User facts
 - Add a CI job that builds the game with `--features steam` and uploads it to Steam.
