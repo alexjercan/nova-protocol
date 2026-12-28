@@ -769,16 +769,18 @@ const SLAB_QUEUE_EDGE: f32 = 125.0;
 
 /// A body of `radius` that moves with the station and covers it, so every
 /// point nearer than `radius` and the clearance is closed.
-fn shroud(app: &mut App, station: Entity, radius: f32) {
+fn shroud(app: &mut App, station: Entity, radius: f32) -> Entity {
     let at = position_of(app, station);
-    app.world_mut().spawn((
-        Name::new("shroud"),
-        RigidBody::Kinematic,
-        Transform::from_translation(at),
-        Position(at),
-        LinearVelocity(STATION_VELOCITY),
-        BodyRadius(radius),
-    ));
+    app.world_mut()
+        .spawn((
+            Name::new("shroud"),
+            RigidBody::Kinematic,
+            Transform::from_translation(at),
+            Position(at),
+            LinearVelocity(STATION_VELOCITY),
+            BodyRadius(radius),
+        ))
+        .id()
 }
 
 /// A body that closes every point close to the station does not stop a hull
@@ -840,6 +842,37 @@ fn a_dock_order_whose_whole_queue_is_closed_fails_at_the_blocked_bound() {
         matches!(outcomes[..], [ShipOrderOutcome::Failed]),
         "the order fails once: {outcomes:?}"
     );
+}
+
+/// The wait outside a closed dock queue ends when the way there clears: the
+/// hull joins the queue with its whole blocked bound left, and does not rank
+/// behind the others there as one that holds for a clear corridor.
+#[test]
+fn a_dock_order_drops_its_blocked_wait_when_the_way_to_the_queue_clears() {
+    let mut app = dock_flight_app();
+    let (station, _) = slab_station(&mut app, false, Vec3::ZERO);
+    let (ship, _) = placed_visitor(
+        &mut app,
+        station,
+        Vec3::new(0.0, 400.0, 0.0),
+        Quat::IDENTITY,
+    );
+    let body = shroud(&mut app, station, 200.0);
+    order_dock(&mut app, ship, station);
+    let blocked = |app: &App| match app.world().get::<Autopilot>(ship).map(|a| a.action) {
+        Some(AutopilotAction::DockApproach { blocked_s, .. }) => blocked_s,
+        other => panic!("the hull flies its DOCK order: {other:?}"),
+    };
+    fly_for(&mut app, 5.0, |_| {});
+    let held = blocked(&app);
+    assert!(
+        held.is_some_and(|held| held > 3.0),
+        "the wait outside the closed queue counts: {held:?}"
+    );
+
+    app.world_mut().entity_mut(body).despawn();
+    fly_for(&mut app, 5.0, |_| {});
+    assert_eq!(blocked(&app), None, "the clear way ends the wait");
 }
 
 /// Two hulls that arrive on one line at a station whose only port is held
