@@ -256,14 +256,16 @@ pub(crate) fn production_body(body: &mut ChildSpawnerCommands) {
                     Hovered::default(),
                 ));
             });
-        split.spawn((
-            ProductionDetail,
-            ProductionScroll,
-            Name::new(PRODUCTION_DETAIL),
-            detail_panel(Overflow::scroll_y()),
-            ScrollPosition::default(),
-            Hovered::default(),
-        ));
+        split
+            .spawn((
+                ProductionDetail,
+                ProductionScroll,
+                Name::new(PRODUCTION_DETAIL),
+                detail_panel(Overflow::scroll_y()),
+                ScrollPosition::default(),
+                Hovered::default(),
+            ))
+            .with_edge_scroll_bar();
     });
 }
 
@@ -394,7 +396,7 @@ pub(crate) fn update_production_view(
     }
     if runtime.view.detail != detail {
         if let Ok(panel) = q_parts.p2().single() {
-            commands.entity(panel).despawn_children();
+            commands.entity(panel).despawn_scrolled();
             if let (Some((detail, _)), Some(items), Some(recipes)) =
                 (&detail, reads.items.as_deref(), reads.recipes.as_deref())
             {

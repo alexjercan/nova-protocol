@@ -63,6 +63,7 @@ Open World shows all ten tabs. [Scenarios](#in-a-scenario) can show fewer tabs.
 | <kbd>→</kbd> (or gamepad <kbd>Y</kbd>) | Switches to the next visible pane in order. After the last pane, it goes to the first. While you type in a text field, the arrow keys move the text cursor instead. |
 | <kbd>←</kbd> | Switches to the previous visible pane in order. Before the first pane, it goes to the last. |
 | Click a pane tab | Switches directly to that pane. Every available tab is visible whether docked or not, and the active tab is lit. |
+| Mouse wheel over a detail panel, or drag the scrollbar at its edge | Scrolls the panel. The scrollbar shows only when the panel holds more than fits. |
 | <kbd>;</kbd> | Opens the [command console](../commands/) over the current pane. Closing it returns to the same pane and selection. |
 
 After loading a save, <kbd>Tab</kbd> opens the saved pane. Saves record selections, filters, sorts, views, and drafts for panes other than **Map**. **Map** opens in Local view centered on your ship with no selection, and **Sectors** opens on your ship's layer. The Map state is not saved.

@@ -23,9 +23,9 @@
 //!    come from SHOP's hold and credits; a Thruster reads NO DRIVE. The
 //!    Inventory tab's Craft list runs recipes on SHOP;
 //! 5. the Ships tab lists your tender as SHOP's worker: rename it with the
-//!    pen beside its name, move credits to it with In, and Switch on its row gives you the tender back, and
-//!    SHOP holds a fixed post where it stands. The tender's row then reads
-//!    PLAYER, still SHOP's worker.
+//!    pen beside its name, move credits to it with In, and Switch on its
+//!    row gives you the tender back, and SHOP holds a fixed post where it
+//!    stands. The tender's row then reads PLAYER, still SHOP's worker.
 //!
 //! ```text
 //! nix develop --command cargo run --example station_switch_sandbox --features debug

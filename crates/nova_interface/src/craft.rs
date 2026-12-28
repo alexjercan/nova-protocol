@@ -2143,12 +2143,16 @@ pub(crate) fn spawn_craft_card(column: &mut ChildSpawnerCommands) {
                 min_height: px(0),
                 flex_direction: FlexDirection::Column,
                 row_gap: px(metrics::GAP_S),
+                // Out to the card's edge, where the bar stands.
+                margin: UiRect::right(px(-metrics::GAP_L)),
+                padding: UiRect::right(px(metrics::GAP_L)),
                 overflow: Overflow::scroll_y(),
                 ..default()
             },
             ScrollPosition::default(),
             Hovered::default(),
-        ));
+        ))
+        .with_edge_scroll_bar();
     });
 }
 
@@ -2697,7 +2701,7 @@ pub(crate) fn update_craft_view(
             }
         }
         for entity in &parts.steps {
-            commands.entity(entity).despawn_children();
+            commands.entity(entity).despawn_scrolled();
             if let Some(card) = &card {
                 commands.entity(entity).with_children(|block| {
                     spawn_card_plan(block, card);

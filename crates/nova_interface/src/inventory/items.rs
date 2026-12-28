@@ -552,7 +552,9 @@ pub(crate) fn inventory_body(body: &mut ChildSpawnerCommands, icons: &InterfaceI
                             node.flex_basis = px(0);
                             node.overflow = Overflow::scroll_y();
                         })
-                        .and_modify(over_job_panel);
+                        .and_modify(over_job_panel)
+                        .entity()
+                        .with_edge_scroll_bar();
                     spawn_craft_card(column);
                     spawn_job_panel(
                         column,
@@ -1097,7 +1099,7 @@ pub(crate) fn update_inventory_view(
     };
     if runtime.view.detail.as_ref() != Some(&detail) {
         if let Ok(panel) = q_parts.p3().single() {
-            commands.entity(panel).despawn_children();
+            commands.entity(panel).despawn_scrolled();
             match &detail {
                 DetailView::Item(view) => {
                     // The amount row spawns at the draft's amount, so the

@@ -285,14 +285,16 @@ pub(crate) fn ships_body(body: &mut ChildSpawnerCommands) {
                         Hovered::default(),
                     ));
                 });
-            split.spawn((
-                ShipsDetail,
-                ShipsScroll,
-                Name::new(SHIPS_DETAIL),
-                detail_panel(Overflow::scroll_y()),
-                ScrollPosition::default(),
-                Hovered::default(),
-            ));
+            split
+                .spawn((
+                    ShipsDetail,
+                    ShipsScroll,
+                    Name::new(SHIPS_DETAIL),
+                    detail_panel(Overflow::scroll_y()),
+                    ScrollPosition::default(),
+                    Hovered::default(),
+                ))
+                .with_edge_scroll_bar();
         });
 }
 
@@ -422,7 +424,7 @@ pub(crate) fn update_ships_view(
         }
         let amount = runtime.amount;
         if let Ok(panel) = q_parts.p2().single() {
-            commands.entity(panel).despawn_children();
+            commands.entity(panel).despawn_scrolled();
             if let Some(detail) = &detail {
                 commands
                     .entity(panel)

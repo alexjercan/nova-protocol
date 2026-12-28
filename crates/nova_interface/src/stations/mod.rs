@@ -185,14 +185,16 @@ pub(crate) fn stations_body(body: &mut ChildSpawnerCommands) {
                         Hovered::default(),
                     ));
                 });
-            split.spawn((
-                StationsDetail,
-                StationsScroll,
-                Name::new(STATIONS_DETAIL),
-                page_panel(Val::Auto, Overflow::scroll_y()),
-                ScrollPosition::default(),
-                Hovered::default(),
-            ));
+            split
+                .spawn((
+                    StationsDetail,
+                    StationsScroll,
+                    Name::new(STATIONS_DETAIL),
+                    page_panel(Val::Auto, Overflow::scroll_y()),
+                    ScrollPosition::default(),
+                    Hovered::default(),
+                ))
+                .with_edge_scroll_bar();
         });
 }
 
@@ -292,7 +294,7 @@ pub(crate) fn update_stations_view(
             runtime.amount = runtime.amount.min(owned.picker().max());
         }
         if let Ok(panel) = q_parts.p2().single() {
-            commands.entity(panel).despawn_children();
+            commands.entity(panel).despawn_scrolled();
             let amount = runtime.amount;
             commands
                 .entity(panel)

@@ -802,7 +802,9 @@ pub(crate) fn spawn_hull_catalogue(body: &mut ChildSpawnerCommands) {
                 .and_modify(|mut node| {
                     node.flex_basis = px(0);
                     node.overflow = Overflow::scroll_y();
-                });
+                })
+                .entity()
+                .with_edge_scroll_bar();
             spawn_job_panel(
                 column,
                 (HullJobPanel, Name::new(HULL_PROGRESS_PANEL)),
@@ -978,7 +980,7 @@ pub(crate) fn update_hull_catalogue(
         if drawn.0 == detail {
             continue;
         }
-        commands.entity(entity).despawn_children();
+        commands.entity(entity).despawn_scrolled();
         if let Some(detail) = &detail {
             commands
                 .entity(entity)
