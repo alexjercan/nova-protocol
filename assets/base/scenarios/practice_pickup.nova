@@ -5,6 +5,20 @@ scenario base/practice_pickup {
   cubemap = "self://textures/cubemap.png"
   world = void(interface = [map, comms])
   keys = ["LOOK", "DRIVE", "ROLL", "STOP", "RCS"]
+  watches = [
+    {
+      variable = "iron_held",
+      query = entity(filter = { id = "trainer" }, property = items("base/IronOre")),
+    },
+    {
+      variable = "carbon_held",
+      query = entity(filter = { id = "trainer" }, property = items("base/CarbonOre")),
+    },
+    {
+      variable = "stone_held",
+      query = entity(filter = { id = "trainer" }, property = items("base/StoneOre")),
+    },
+  ]
   on OnStart {
     spawn_scenario_object(
       base = { id = "trainer", name = "Your ship", position = (0, 0, 0), rotation = (0, 0, 0, 1) },
@@ -450,21 +464,15 @@ scenario base/practice_pickup {
     outcome(kind = victory, message = "Pickup lesson complete.")
   }
   on OnUpdate once task_2_done {
-    filter expression(equal(term(factor(name("step"))), term(factor(literal(number(2)))))),
+    filter expression(greater_than(term(factor(name("iron_held"))), term(factor(literal(number(0)))))),
            expression(
-      greater_than(term(factor(name("task_2_count"))), term(factor(literal(number(1.5))))),
-    )
+      greater_than(term(factor(name("carbon_held"))), term(factor(literal(number(0))))),
+    ),
+           expression(greater_than(term(factor(name("stone_held"))), term(factor(literal(number(0)))))),
+           expression(equal(term(factor(name("step"))), term(factor(literal(number(2))))))
     variable_set(key = "step", expression = term(factor(literal(number(2.5)))))
     hint_emphasis_clear(verb = "RCS")
     objective_complete(id = "task_2")
-  }
-  on OnPickedUp {
-    filter entity(id = "trainer"),
-           expression(equal(term(factor(name("step"))), term(factor(literal(number(2))))))
-    variable_set(
-      key = "task_2_count",
-      expression = add(factor(name("task_2_count")), term(factor(literal(number(1))))),
-    )
   }
   on OnUpdate once task_2_starts {
     filter expression(equal(term(factor(name("step"))), term(factor(literal(number(1.5)))))),
@@ -475,7 +483,6 @@ scenario base/practice_pickup {
       ),
     )
     variable_set(key = "step", expression = term(factor(literal(number(2)))))
-    variable_set(key = "task_2_count", expression = term(factor(literal(number(0)))))
     objective(id = "task_2", text = "Bring in two more.")
     hint_emphasis_set(verb = "RCS")
     narrative_cue(

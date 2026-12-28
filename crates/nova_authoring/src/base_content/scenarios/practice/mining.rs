@@ -106,7 +106,9 @@ fn cut(assets: &BaseContentAssets) -> Practice {
 /// The three pieces of the barge in "Picking up": id, ore, place, turn.
 ///
 /// Three small wrecks and not one big one: a wreck packs its cargo into as few
-/// canisters as it can, and the hold of the tug must take all of it.
+/// canisters as it can, and the hold of the tug must take all of it. Each
+/// carries an ore of its own, so the ore in the hold tells which canisters are
+/// in. Nothing else in the level gives these ores.
 const BARGE: [(&str, &str, Meters3, f32); 3] = [
     ("penny_bow", items::IRON_ORE, at(10.0, 30.0, -400.0), 0.4),
     ("penny_hold", items::CARBON_ORE, at(75.0, 5.0, -450.0), 1.5),
@@ -117,6 +119,9 @@ const BARGE: [(&str, &str, Meters3, f32); 3] = [
         2.6,
     ),
 ];
+
+/// The variables that hold how much of each [`BARGE`] ore is in the tug.
+const BARGE_ORE_HELD: [&str; 3] = ["iron_held", "carbon_held", "stone_held"];
 
 /// "Picking up": an ore barge in three pieces, and its cargo.
 fn pickup(assets: &BaseContentAssets) -> Practice {
@@ -148,7 +153,11 @@ fn pickup(assets: &BaseContentAssets) -> Practice {
         won: "Pickup lesson complete.",
         world: void(&[]),
         keys: &[HINT_LOOK, HINT_DRIVE, HINT_ROLL, HINT_STOP, HINT_RCS],
-        watches: vec![],
+        watches: BARGE_ORE_HELD
+            .into_iter()
+            .zip(BARGE)
+            .map(|(variable, (_, ore, ..))| watch(variable, EntityProperty::Items(ore.into())))
+            .collect(),
         stage,
         opening: Opening {
             shot: Shot::Orbit {
@@ -179,8 +188,13 @@ fn pickup(assets: &BaseContentAssets) -> Practice {
             Step::new("Bring in two more.")
                 .say("Two more, please. Small moves, or you push them around.")
                 .hint(HINT_RCS)
-                .on(EventConfig::OnPickedUp, [entity(ID_TRAINER)])
-                .times(2),
+                // Not counted from `OnPickedUp`: it fires for each kind of item
+                // in a canister, and a canister pulled in while the last line
+                // is still up would be missed for good.
+                .on(
+                    EventConfig::OnUpdate,
+                    BARGE_ORE_HELD.map(|held| when(&format!("{held} > 0"))),
+                ),
         ],
         asides: vec![],
         fails: vec![],
