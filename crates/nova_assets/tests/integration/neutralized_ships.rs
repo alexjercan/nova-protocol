@@ -21,7 +21,7 @@ use nova_events::prelude::{
 use nova_gameplay::prelude::GameObjectives;
 use nova_scenario::prelude::*;
 
-const TUTORIAL_NOVA: &str = include_str!("../../../assets/base/scenarios/tutorial.nova");
+const TUTORIAL_NOVA: &str = include_str!("../../../../assets/base/scenarios/tutorial.nova");
 
 /// The scenario the range queues when the player loses the helm: itself.
 const TUTORIAL_ID: &str = "base/tutorial";

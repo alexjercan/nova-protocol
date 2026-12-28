@@ -21,7 +21,7 @@
 //! 6. an objective posts LAZILY out of a clock-paced cascade, so a `GameObjectives`
 //!    entry appears only after the briefing hands off.
 //!
-//! Standalone: `cargo test -p nova_assets --test scenario_provocation`.
+//! Standalone: `cargo test -p nova_assets --test integration scenario_provocation`.
 
 use bevy::{ecs::system::RunSystemOnce, prelude::*};
 use nova_events::prelude::{

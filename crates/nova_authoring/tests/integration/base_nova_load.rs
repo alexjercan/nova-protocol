@@ -2,8 +2,6 @@
 //! merge, publishes the builders' gameplay from its generated `.nova` files,
 //! and a dependent `.nova` mod overrides and references a base item.
 
-#![cfg(unix)]
-
 use std::{
     collections::{BTreeMap, BTreeSet},
     path::Path,

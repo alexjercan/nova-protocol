@@ -23,7 +23,7 @@
 //! 6. an act latch closes the scenario: a death after the win declares
 //!    nothing, and a settled outcome is never overwritten.
 //!
-//! Standalone: `cargo test -p nova_assets --test scenario_act_machine`
+//! Standalone: `cargo test -p nova_assets --test integration scenario_act_machine`
 //! (nova_assets unifies the serde feature across the workspace).
 
 use bevy::{ecs::system::RunSystemOnce, prelude::*};

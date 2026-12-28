@@ -6,7 +6,7 @@
 //! Both sweeps print a report (redraw rate, largest section count, turn-rate
 //! medians per role and advancement) for the doctrine ranges to be judged
 //! against. Run them with
-//! `cargo test -p nova_authoring --test generated_doctrines -- --ignored --nocapture`.
+//! `cargo test -p nova_authoring --test integration generated_doctrines -- --ignored --nocapture`.
 
 use std::{collections::BTreeMap, thread};
 
