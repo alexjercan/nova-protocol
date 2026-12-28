@@ -28,86 +28,6 @@ scenario base/practice_rebind {
     )
     spawn_scenario_object(
       base = {
-        id = "scrap_target",
-        name = "Scrap Plate",
-        position = (-60, 130, -650),
-        rotation = (0, 0, 0, 1),
-      },
-      kind = spaceship(
-        design = inline(
-          sections = [
-            {
-              id = "cell_0_0_0",
-              position = (-1, -1, 0),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/light_hull_section"),
-            },
-            {
-              id = "cell_0_1_0",
-              position = (-1, 0, 0),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/light_hull_section"),
-            },
-            {
-              id = "cell_0_2_0",
-              position = (-1, 1, 0),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/light_hull_section"),
-            },
-            {
-              id = "cell_1_0_0",
-              position = (0, -1, 0),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/light_hull_section"),
-            },
-            {
-              id = "cell_1_1_0",
-              position = (0, 0, 0),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/light_hull_section"),
-            },
-            {
-              id = "cell_1_2_0",
-              position = (0, 1, 0),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/light_hull_section"),
-            },
-            {
-              id = "cell_2_0_0",
-              position = (1, -1, 0),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/light_hull_section"),
-            },
-            {
-              id = "cell_2_1_0",
-              position = (1, 0, 0),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/light_hull_section"),
-            },
-            {
-              id = "cell_2_2_0",
-              position = (1, 1, 0),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/light_hull_section"),
-            },
-            {
-              id = "engine",
-              position = (0, 0, 1),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/basic_thruster_section"),
-            },
-          ],
-          voice = { warn_hull_fraction = 0.3 },
-        ),
-        controller = none,
-        initial_velocity = (0, 0, 0),
-        inventory = {},
-        lootable = false,
-        credits = 0,
-      ),
-    )
-    spawn_scenario_object(
-      base = {
         id = "station",
         name = "Training Station",
         position = (620, 80, -700),
@@ -1021,6 +941,86 @@ scenario base/practice_rebind {
       ),
     )
     variable_set(key = "step", expression = term(factor(literal(number(2)))))
+    spawn_scenario_object(
+      base = {
+        id = "scrap_target",
+        name = "Scrap Plate",
+        position = (-60, 130, -650),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = spaceship(
+        design = inline(
+          sections = [
+            {
+              id = "cell_0_0_0",
+              position = (-1, -1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_0_1_0",
+              position = (-1, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_0_2_0",
+              position = (-1, 1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_1_0_0",
+              position = (0, -1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_1_1_0",
+              position = (0, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_1_2_0",
+              position = (0, 1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_2_0_0",
+              position = (1, -1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_2_1_0",
+              position = (1, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_2_2_0",
+              position = (1, 1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "engine",
+              position = (0, 0, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/basic_thruster_section"),
+            },
+          ],
+          voice = { warn_hull_fraction = 0.3 },
+        ),
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
     objective_marker_attach(target_id = "scrap_target", label = "SCRAP PLATE")
     objective(id = "task_2", text = "Destroy the scrap plate with your new key.")
     hint_emphasis_set(verb = "AIM")

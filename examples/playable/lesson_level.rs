@@ -1060,6 +1060,7 @@ fn fly(world: &mut World, moves: &[Move]) {
     let flight = world.resource::<Flight>();
     let staged: &[(&str, usize)] = match flight.level.as_str() {
         "base/practice_reload" => &[("second_plate", 3)],
+        "base/practice_rebind" => &[("scrap_target", 2)],
         "base/practice_turrets" => &[("beside", 2), ("below", 3)],
         "base/practice_railgun" => &[("pair_front", 3), ("pair_back", 3)],
         _ => &[],
