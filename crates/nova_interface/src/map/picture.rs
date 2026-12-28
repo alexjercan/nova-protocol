@@ -3,10 +3,11 @@
 //!
 //! It is posed by the target inset's rule (`nova_hud::preview::pose`): on
 //! the line from the body toward the player, pulled back by the body's
-//! collider sphere, so the well shows the face the player sees. The sim is
-//! paused while the interface shows, so one still is the true state: the
-//! camera films when the filmed body or its pose changes, until a frame is
-//! drawn with every pipeline compiled ([`CompilingPipelines`]), then stops.
+//! collider sphere, so the well shows the face the player sees. The camera
+//! films when the filmed body or its pose changes, until a frame is drawn
+//! with every pipeline compiled ([`CompilingPipelines`]), then stops. While
+//! the world runs behind the interface ([`InterfaceTimeType::Runs`]) a body
+//! that moves is filmed again; while it stops, one still is the true state.
 //!
 //! A pick with no live body to film reads its icon in the well instead
 //! ([`picture_body`]): a body that is not `InsetZoomable` (a beacon), a

@@ -177,7 +177,8 @@ mod smoke {
         nova_interface::{
             craft::prelude::*,
             inventory::{
-                InventoryRuntime, INVENTORY_DETAIL, INVENTORY_FILTER_PREFIX, INVENTORY_TARGET,
+                InventoryRuntime, INVENTORY_DETAIL, INVENTORY_FILTER_PREFIX, INVENTORY_LIST_PREFIX,
+                INVENTORY_TARGET,
             },
             pane::InterfacePaneType,
         },
@@ -382,13 +383,103 @@ mod smoke {
             .map_or_else(Vec::new, |select| select.options.clone())
     }
 
+    /// Bring `list` (`Ship`, `Target` or `Craft`) on screen as a player does:
+    /// a pane too narrow for every list shows one, and its switch picks which.
+    /// In the full fit the switch is hidden and this does nothing.
+    fn show_list(
+        script: AutopilotPlugin<GameStates>,
+        list: &'static str,
+    ) -> AutopilotPlugin<GameStates> {
+        let option = named(INVENTORY_LIST_PREFIX, list);
+        script
+            .step(format!("inventory sandbox: show the {list} list"))
+            .on_enter(move |world: &mut World| {
+                if ui_node_rect(world, &option).is_some() {
+                    click_named(option.clone())(world);
+                }
+            })
+            .each(|world: &mut World, _, frame| {
+                if frame == 1 {
+                    release_mouse(MouseButton::Left)(world);
+                }
+            })
+            .until(and(frames(SETTLE_FRAMES), pointer_released()))
+            .deadline(BEAT_SECS)
+            .add()
+    }
+
+    /// The box of the node named `name` and of the scrolling list it is in.
+    fn row_in_list(world: &World, name: &str) -> Option<(Rect, Rect)> {
+        let row = world
+            .try_query::<(Entity, &Name)>()?
+            .iter(world)
+            .find(|(_, each)| each.as_str() == name)?
+            .0;
+        let mut at = row;
+        while let Some(parent) = world.get::<ChildOf>(at) {
+            at = parent.parent();
+            if world
+                .get::<Node>(at)
+                .is_some_and(|node| node.overflow.y == bevy::ui::OverflowAxis::Scroll)
+            {
+                return Some((box_of(world, row), box_of(world, at)));
+            }
+        }
+        None
+    }
+
+    /// Show `list`, then wheel over it until the row named `row` is whole
+    /// inside it.
+    fn reach(
+        script: AutopilotPlugin<GameStates>,
+        list: &'static str,
+        row: &str,
+    ) -> AutopilotPlugin<GameStates> {
+        let (up, wheeled, seen, told) = (
+            row.to_string(),
+            row.to_string(),
+            row.to_string(),
+            row.to_string(),
+        );
+        show_list(script, list)
+            .step(format!("inventory sandbox: {row} is up"))
+            .until(ui_node_present(up.clone()))
+            .diagnose(ui_node_diagnosis(up))
+            .deadline(BEAT_SECS)
+            .add()
+            .step(format!("inventory sandbox: scroll to {row}"))
+            .each(move |world: &mut World, _, frame| {
+                let Some((row, list)) = row_in_list(world, &wheeled) else {
+                    return;
+                };
+                if row.min.y >= list.min.y - 0.5 && row.max.y <= list.max.y + 0.5 {
+                    return;
+                }
+                // The wheel goes to the list under the pointer, so aim one
+                // frame and turn on the next.
+                if frame % 2 == 0 {
+                    move_cursor(list.center())(world);
+                } else {
+                    scroll_lines(if row.max.y > list.max.y { -1.0 } else { 1.0 })(world);
+                }
+            })
+            .until(when(move |world| {
+                row_in_list(world, &seen).is_some_and(|(row, list)| {
+                    row.min.y >= list.min.y - 0.5 && row.max.y <= list.max.y + 0.5
+                })
+            }))
+            .diagnose(move |world| format!("row and list {:?}", row_in_list(world, &told)))
+            .deadline(BEAT_SECS)
+            .add()
+    }
+
     /// Open the Target select and click its option `label`.
     fn choose_target(
         script: AutopilotPlugin<GameStates>,
         label: &'static str,
     ) -> AutopilotPlugin<GameStates> {
         let option: &'static str = Box::leak(format!("Select Option {label}").into_boxed_str());
-        script
+        show_list(script, "Target")
             .click_named(
                 "inventory sandbox: open the Target select",
                 INVENTORY_TARGET,
@@ -514,7 +605,7 @@ mod smoke {
             ui_node_present(VERB),
             BEAT_SECS,
         );
-        let script = shots(script, "hold-picked")
+        let script = reach(shots(script, "hold-picked"), "Target", PARTNER_ORE)
             .click_named(
                 "inventory sandbox: pick SHOP's Iron ore",
                 PARTNER_ORE,
@@ -534,7 +625,8 @@ mod smoke {
                 info!("inventory_sandbox: PASS Buy on SHOP's row");
             })
             .until(frames(1))
-            .add()
+            .add();
+        let script = reach(script, "Ship", OWN_ORE)
             .click_named(
                 "inventory sandbox: pick the hold's Iron ore",
                 OWN_ORE,
@@ -595,7 +687,7 @@ mod smoke {
             .until(frames(1))
             .add();
         let script = shots(script, "inventory-items");
-        let script = choose_target(script, "SHOP Storage")
+        let script = reach(choose_target(script, "SHOP Storage"), "Ship", OWN_ORE)
             .click_named(
                 "inventory sandbox: pick the hold's Iron ore for Storage",
                 OWN_ORE,
@@ -650,16 +742,12 @@ mod smoke {
                 info!("inventory_sandbox: PASS a station you own away reads only");
             })
             .until(frames(1))
-            .add()
-            .step("inventory sandbox: the Craft list holds Frame")
-            .until(ui_node_present(craft_row_name(&RecipeDesignId::from(
-                PICKED_RECIPE,
-            ))))
-            .deadline(BEAT_SECS)
-            .add()
+            .add();
+        let picked_row = craft_row_name(&RecipeDesignId::from(PICKED_RECIPE));
+        let script = reach(script, "Craft", &picked_row)
             .click_named(
                 "inventory sandbox: pick Frame",
-                &craft_row_name(&RecipeDesignId::from(PICKED_RECIPE)),
+                &picked_row,
                 when(|world| {
                     world.resource::<InventoryRuntime>().picked_recipe()
                         == Some(&RecipeDesignId::from(PICKED_RECIPE))
@@ -867,9 +955,11 @@ mod smoke {
             .on_enter(|world: &mut World| {
                 station_void::open_pane(world, InterfacePaneType::Inventory);
             })
-            .until(ui_node_present(PARTNER_ORE))
+            .until(ui_node_present("InventoryTablePanel"))
             .deadline(BEAT_SECS)
-            .add()
+            .add();
+        let script = reach(script, "Target", PARTNER_ORE);
+        let script = reach(script, "Ship", OWN_ORE)
             .click_named(
                 "inventory sandbox: pick the hold's Iron ore at HOME",
                 OWN_ORE,
@@ -944,7 +1034,8 @@ mod smoke {
                 info!("inventory_sandbox: PASS Give at HOME moves the ore and no credits");
             })
             .until(frames(1))
-            .add()
+            .add();
+        let script = reach(script, "Target", PARTNER_ORE)
             .click_named(
                 "inventory sandbox: pick HOME's Iron ore at HOME",
                 PARTNER_ORE,
@@ -1242,7 +1333,7 @@ mod smoke {
     /// queue, the detail and the queue scroll apart, and with an empty queue
     /// the detail fills the column.
     fn detail_queue(script: AutopilotPlugin<GameStates>) -> AutopilotPlugin<GameStates> {
-        let script = script
+        let script = reach(script, "Ship", OWN_ROUNDS)
             .click_named(
                 "inventory sandbox: pick the hold's rounds over the queue",
                 OWN_ROUNDS,
