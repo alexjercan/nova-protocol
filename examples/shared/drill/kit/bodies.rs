@@ -95,6 +95,14 @@ pub fn trim_the_wrecks(world: &mut World, most: usize) {
     }
 }
 
+/// Clear wreck fragments and detached pieces before starting a fresh range setup.
+pub fn clear_the_lanes(world: &mut World) {
+    let loose = all::<Or<(With<ShipWreckFragmentMarker>, With<DetachedPieceMarker>)>>(world);
+    for piece in loose {
+        world.despawn(piece);
+    }
+}
+
 /// A number no other call of this run gives, from 1 up: for the ids of hulls
 /// that replace each other.
 pub fn next_number(world: &mut World) -> u32 {

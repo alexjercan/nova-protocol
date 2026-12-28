@@ -351,6 +351,7 @@ fn put_up_the_stacks(world: &mut World, all: bool) {
         kit::spawn(world, &fresh);
         world.resource_mut::<Range>().stacks += 1;
     }
+    kit::clear_the_lanes(world);
 }
 
 /// The layer of a plate seen from the side its damage comes from.

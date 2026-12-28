@@ -194,12 +194,8 @@ fn scene(world: &World) -> ScenarioConfig {
 }
 
 fn new_act(world: &mut World) {
-    // Debris from the previous layout can move the fresh targets off the bore.
     // Keep debris between shots in each layout group to exercise penetration.
-    let loose = kit::all::<Or<(With<ShipWreckFragmentMarker>, With<DetachedPieceMarker>)>>(world);
-    for piece in loose {
-        world.despawn(piece);
-    }
+    kit::clear_the_lanes(world);
     let mut log = world.resource_mut::<Log>();
     log.shots.clear();
     log.struck = default();
