@@ -1014,6 +1014,7 @@ const SYSTEMS_ROSTER: &[(&str, &[&str])] = &[
             "a trade fires OnCreditsChanged once per party with the signed delta",
             "a Hull pane repair fires OnRepaired once naming the section code and the plates",
             "a jettison fires OnJettisoned once per stack when the intake drops the canister",
+            "with the world running, a jettison leaves while the interface is open",
             "a canister the intake takes fires OnPickedUp once per stack",
             "a paying mining pulse fires OnMined once naming the rock and the miner",
             "each hold event completes its authored objective and the tour ends in Victory",
@@ -1382,7 +1383,7 @@ const SYSTEMS_ROSTER: &[(&str, &[&str])] = &[
 ];
 
 /// How many invariants the `systems/` ranges assert between them.
-const SYSTEMS_INVARIANTS: usize = 679;
+const SYSTEMS_INVARIANTS: usize = 680;
 
 /// Every `systems/` range names EXACTLY the invariants on its roster.
 ///
