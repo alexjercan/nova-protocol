@@ -7,10 +7,9 @@ use nova_sound::prelude::{SoundBank, UiSfx};
 use nova_ui::{prelude::*, theme::UiColorType};
 use nova_world_base::prelude::{HullRenameTargetType, StationLedgerCommand};
 
-use super::{
-    relation_tag, CreditPicker, DetailView, DockedView, OwnedView, StationsRuntime, StockRow,
-};
+use super::{relation_tag, DetailView, DockedView, OwnedView, StationsRuntime, StockRow};
 use crate::{
+    credits::{spawn_credits, CreditsBlock},
     deals::{
         on_station_buy_button, ShipSwitchCommand, BUY_BOX_PX, BUY_CANCEL_PX, BUY_VERBS_PX,
         STATION_BUY_BUTTON, STATION_BUY_CANCEL_BUTTON,
@@ -45,9 +44,6 @@ pub const STATIONS_SHOW_ON_MAP: &str = "StationsShowOnMap";
 /// The name of the head's Switch to the station's helm.
 pub const STATIONS_SWITCH: &str = "StationsSwitch";
 
-/// The width of a Credits amount field: a balance runs to eight figures.
-const CREDITS_FIELD_W: f32 = 96.0;
-
 /// The width of the Inventory block's fill bar.
 const FILL_BAR_W: f32 = 90.0;
 
@@ -79,22 +75,13 @@ const STOCK_COLUMNS: &[TableColumn] = &[
     TableColumn::new("Weight", ColumnWidthType::Px(84.0)).end(),
 ];
 
-/// The Credits verbs, left to right: name, word, and whether it moves
-/// credits in to the station.
-pub(crate) const CREDIT_VERBS: [(&str, &str, bool); 2] =
-    [(STATIONS_IN, "In", true), (STATIONS_OUT, "Out", false)];
-
-/// Marks the Credits amount row.
-#[derive(Component)]
-pub(crate) struct CreditsRow;
-
-/// Marks the Credits head's station balance, red while it is short.
-#[derive(Component)]
-pub(crate) struct CreditsStationFigure;
-
-/// Marks a Credits verb: In (true) or Out (false).
-#[derive(Component)]
-pub(crate) struct CreditsVerb(bool);
+/// The Credits block of an owned station.
+pub(crate) const STATION_CREDITS: CreditsBlock = CreditsBlock {
+    label: "Station",
+    amount: STATIONS_CREDITS,
+    inward: STATIONS_IN,
+    outward: STATIONS_OUT,
+};
 
 /// Spawn the detail of `view` into the panel, the Credits amount at
 /// `amount`.
@@ -139,7 +126,7 @@ fn spawn_owned(
     icons: &InterfaceIcons,
 ) {
     spawn_owned_head(panel, view);
-    spawn_credits(panel, view, amount);
+    spawn_station_credits(panel, view, amount);
     spawn_production(panel, view, icons);
     spawn_inventory(panel, view, icons);
     spawn_ships(panel, view);
@@ -280,111 +267,23 @@ pub(crate) fn worker_fee(fee: Option<(u64, bool)>) -> String {
     fee.map_or_else(|| "-".to_string(), |(fee, _)| cr_digits(fee))
 }
 
-/// Credits: the station's balance in the head, the amount row, In and Out.
-/// The player's balance is the interface title row's.
-fn spawn_credits(panel: &mut ChildSpawnerCommands, view: &OwnedView, amount: u32) {
-    let picker = CreditPicker {
-        station_cr: view.credits_cr,
-        player_cr: view.player_cr,
-    };
-    panel.spawn(block()).with_children(|block| {
-        spawn_block_header(block, "Credits", "", |slot| {
-            slot.spawn(head_label("Station"));
-            slot.spawn((
-                CreditsStationFigure,
-                value_unit(cr_digits(u64::from(view.credits_cr)), "cr"),
-                Short(picker.station_short(amount)),
-            ));
-        });
-        let station = view.id.clone();
-        block
-            .spawn((
-                CreditsRow,
-                amount_row(
-                    AmountSpec::new(STATIONS_CREDITS)
-                        .without_top()
-                        .field_width(CREDITS_FIELD_W),
-                ),
-            ))
-            .insert(Amount {
-                value: amount,
-                min: 0,
-                max: picker.max(),
-            })
-            .observe(
-                |change: On<AmountChanged>, mut runtime: ResMut<StationsRuntime>| {
-                    runtime.amount = change.value;
-                },
-            )
-            .with_children(|row| {
-                for (name, label, inward) in CREDIT_VERBS {
-                    let station = station.clone();
-                    gated_verb(
-                        row,
-                        name.to_string(),
-                        ButtonSpec::control(label),
-                        picker.gate(inward, amount),
-                    )
-                    .insert(CreditsVerb(inward))
-                    .observe(
-                        move |_activate: On<Activate>,
-                              q_row: Query<&Amount, With<CreditsRow>>,
-                              mut writer: MessageWriter<StationLedgerCommand>,
-                              cue: Click| {
-                            let Ok(amount) = q_row.single() else {
-                                return;
-                            };
-                            let moved = i64::from(amount.value);
-                            writer.write(StationLedgerCommand::Transfer {
-                                station: station.clone(),
-                                credits_cr: if inward { moved } else { -moved },
-                            });
-                            click(cue);
-                        },
-                    );
-                }
-            });
-    });
-}
-
-/// Keep the Credits row in step with the balances and its amount: the top
-/// at the larger balance, the station's balance red while it cannot pay the
-/// amount, each verb disabled while it cannot move it. The amount itself is
-/// the row's: a typed value or Max moves it, never this system, past the
-/// clamp to a new top.
-pub(crate) fn sync_station_credits(
-    runtime: Res<StationsRuntime>,
-    mut q_row: Query<&mut Amount, With<CreditsRow>>,
-    mut q_figure: Query<&mut Short, With<CreditsStationFigure>>,
-    mut q_verbs: Query<(&mut VerbGate, &CreditsVerb)>,
-) {
-    let Some(DetailView::Owned(view)) = runtime.view.detail.as_ref() else {
-        return;
-    };
-    let picker = CreditPicker {
-        station_cr: view.credits_cr,
-        player_cr: view.player_cr,
-    };
-    let Ok(mut row) = q_row.single_mut() else {
-        return;
-    };
-    if row.max != picker.max() {
-        row.max = picker.max();
-        row.value = row.value.min(row.max);
-    }
-    let amount = row.value;
-    for mut short in &mut q_figure {
-        let want = Short(picker.station_short(amount));
-        if *short != want {
-            *short = want;
-        }
-    }
-    for (mut gate, verb) in &mut q_verbs {
-        let want = picker.gate(verb.0, amount);
-        if *gate != want {
-            *gate = want;
-        }
-    }
+/// The Credits block between the player and the station of `view`, at
+/// `amount`.
+fn spawn_station_credits(panel: &mut ChildSpawnerCommands, view: &OwnedView, amount: u32) {
+    let station = view.id.clone();
+    spawn_credits(
+        panel,
+        STATION_CREDITS,
+        view.picker(),
+        amount,
+        |change: On<AmountChanged>, mut runtime: ResMut<StationsRuntime>| {
+            runtime.amount = change.value;
+        },
+        move |credits_cr| StationLedgerCommand::Transfer {
+            station: station.clone(),
+            credits_cr,
+        },
+    );
 }
 
 /// Production: how many slots run, Show in Production, each slot's recipe

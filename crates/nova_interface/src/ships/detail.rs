@@ -31,6 +31,8 @@
 //! - A hired ship in the fleet: Hire with Dismiss
 //!   ([`HireDismissCommand`]). A hire renews each shift while the player can
 //!   pay; a shift the player cannot pay ends it like Dismiss.
+//! - An own ship docked to the player's or at the player's station: Credits
+//!   ([`ShipCreditsCommand`]), its balance and an amount moved In or Out.
 //! - A worker for hire: Hire, beside its fee and the shift. Hire asks once:
 //!   a confirm takes its place, a cancel stands at its left, and the confirm
 //!   raises [`WorkerDealCommand`], whose handler plans the deal again.
@@ -53,7 +55,8 @@ use super::{
     ShipRow, ShipRowKindType, ShipsRuntime, CR_UNIT, NEEDS_STATION, OUT_OF_SECTOR,
 };
 use crate::{
-    deals::{ShipSwitchCommand, WorkerDealCommand},
+    credits::{spawn_credits, CreditPicker, CreditsBlock},
+    deals::{ShipCreditsCommand, ShipSwitchCommand, WorkerDealCommand},
     hull::HullSubjectType,
     icons::InterfaceIcons,
     pane::gated_verb,
@@ -75,6 +78,12 @@ pub const SHIPS_HIRE_CONFIRM: &str = "ShipsHireConfirm";
 pub const SHIPS_HIRE_CANCEL: &str = "ShipsHireCancel";
 /// The name of the Info row's Switch.
 pub const SHIPS_SWITCH: &str = "ShipsSwitch";
+/// The name prefix of the Credits amount row's parts.
+pub const SHIPS_CREDITS: &str = "ShipsCredits";
+/// The name of the Credits In.
+pub const SHIPS_CREDITS_IN: &str = "ShipsCreditsIn";
+/// The name of the Credits Out.
+pub const SHIPS_CREDITS_OUT: &str = "ShipsCreditsOut";
 /// The name of the Info row's Info.
 pub const SHIPS_INFO: &str = "ShipsInfo";
 /// The name prefix of a ship's Job option; its word follows.
@@ -84,6 +93,14 @@ pub const SHIPS_WORKER_JOB_PREFIX: &str = "ShipsWorkerJob-";
 pub const SHIPS_ORE_PREFIX: &str = "ShipsOre-";
 /// The note and hover of an Ore list row with no rock in reach.
 pub(super) const NO_ROCK: &str = "No rock in reach";
+
+/// The Credits block of a ship.
+pub(super) const SHIP_CREDITS: CreditsBlock = CreditsBlock {
+    label: "Ship",
+    amount: SHIPS_CREDITS,
+    inward: SHIPS_CREDITS_IN,
+    outward: SHIPS_CREDITS_OUT,
+};
 
 /// The hull a row's title renames: a ship of the player's own, never a hire
 /// or an offer.
@@ -132,6 +149,9 @@ fn spawn_switch(status: &mut ChildSpawnerCommands, row: &ShipRow) {
 pub(crate) struct DetailView {
     pub(crate) row: ShipRow,
     pub(crate) hire_confirm: bool,
+    /// The ship and the balances its Credits block moves between; `None`
+    /// while the player may move no credits with it.
+    pub(crate) credits: Option<(Entity, CreditPicker)>,
 }
 
 /// The detail's head: the name, then the status at the end. A long name ends
@@ -198,10 +218,12 @@ fn spawn_info_row(panel: &mut ChildSpawnerCommands, row: &ShipRow) {
     });
 }
 
-/// Spawn the detail of `view` into the panel.
+/// Spawn the detail of `view` into the panel, the Credits amount at
+/// `amount`.
 pub(crate) fn spawn_detail(
     panel: &mut ChildSpawnerCommands,
     view: &DetailView,
+    amount: u32,
     icons: &InterfaceIcons,
 ) {
     let row = &view.row;
@@ -284,6 +306,18 @@ pub(crate) fn spawn_detail(
                 view.hire_confirm,
             );
         }
+    }
+    if let Some((ship, picker)) = view.credits {
+        spawn_credits(
+            panel,
+            SHIP_CREDITS,
+            picker,
+            amount,
+            |change: On<AmountChanged>, mut runtime: ResMut<ShipsRuntime>| {
+                runtime.amount = change.value;
+            },
+            move |credits_cr| ShipCreditsCommand { ship, credits_cr },
+        );
     }
 }
 

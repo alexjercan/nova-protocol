@@ -41,6 +41,7 @@
 
 pub mod comms;
 pub mod craft;
+mod credits;
 pub mod deals;
 pub mod factions;
 pub mod hull;

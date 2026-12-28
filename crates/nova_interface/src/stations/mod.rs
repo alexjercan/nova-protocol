@@ -53,10 +53,8 @@
 //! | --- | --- |
 //! | `view` | The list rows and the picked row's detail, read live or frozen. |
 //! | `detail` | The detail panel and its verbs. |
-//! | `credits` | The Credits picker's rules. |
 //! | `observe` | The pane's block of the channel player view, read off what the pane built. |
 
-mod credits;
 mod detail;
 mod observe;
 #[cfg(test)]
@@ -75,8 +73,9 @@ use nova_ui::{prelude::*, screen::drive_wheel_scroll};
 use nova_world_base::prelude::StationLedgerCommand;
 
 pub use self::view::StationPickType;
-pub(crate) use self::{credits::*, detail::*, observe::observe_stations, view::*};
+pub(crate) use self::{detail::*, observe::observe_stations, view::*};
 use crate::{
+    credits::sync_credits,
     deals::DealsRuntime,
     icons::InterfaceIcons,
     pane::{interface_shown, no_button_held, InterfacePaneType},
@@ -292,11 +291,7 @@ pub(crate) fn update_stations_view(
     let typing = same_station && editing(&q_rename, RenamePlaceType::Stations);
     if runtime.view.detail.as_ref() != Some(&detail) && !typing {
         if let DetailView::Owned(owned) = &detail {
-            let picker = CreditPicker {
-                station_cr: owned.credits_cr,
-                player_cr: owned.player_cr,
-            };
-            runtime.amount = runtime.amount.min(picker.max());
+            runtime.amount = runtime.amount.min(owned.picker().max());
         }
         if let Ok(panel) = q_parts.p2().single() {
             commands.entity(panel).despawn_children();
@@ -406,7 +401,7 @@ impl Plugin for StationsPanePlugin {
             (
                 scroll_stations_pane,
                 update_stations_view.run_if(no_button_held),
-                sync_station_credits,
+                sync_credits,
                 close_pane_popups(InterfacePaneType::Stations),
             )
                 .chain()

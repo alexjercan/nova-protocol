@@ -41,6 +41,14 @@ Select a ship in the **Ships** tab. Press **Follow** to have the ship fly with y
 
 Dock the two ships together, or dock both ships at the same station. Select the other ship in **Ships** and press **Switch**.
 
-<p class="guide-tip">Each ship keeps its own cargo, so transfer any items you need before switching ships.</p>
+<p class="guide-tip">Each ship keeps its own cargo and credits, so transfer what you need before switching ships.</p>
+
+## How do I move credits between my ships? {nav="Move credits"}
+
+Dock the two ships together, or dock both ships at the same station. Then:
+
+1. Open **Ships** and select the other ship.
+2. Under **Credits**, type an amount or press **Max**.
+3. Press **In** to move credits to that ship, or **Out** to move them to the ship you control.
 
 **In detail:** [Ships](../../interface/ships/), [Refurbishing a wreck](../../interface/inventory/#refurbishing-a-wreck).

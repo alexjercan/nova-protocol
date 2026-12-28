@@ -64,6 +64,7 @@ use nova_ui::{
     prelude::*,
     screen::{max_scroll_y, wheel_delta},
     theme::UiColorType,
+    widget::TextFieldFocused,
 };
 use nova_world_base::prelude::{
     FleetOrderCommand, HullRenameCommand, HullRenameTargetType, StationLedgerCommand,
@@ -81,6 +82,7 @@ pub use self::{
     view::{ShipJobFilterType, ShipKeyType},
 };
 use crate::{
+    credits::sync_credits,
     icons::InterfaceIcons,
     pane::{interface_shown, no_button_held, InterfacePaneType},
     rename::{editing, RenameEdits, RenamePlaceType},
@@ -91,9 +93,9 @@ use crate::{
 pub mod prelude {
     pub use super::{
         detail::{
-            SHIPS_DISMISS, SHIPS_HIRE, SHIPS_HIRE_CANCEL, SHIPS_HIRE_CONFIRM, SHIPS_INFO,
-            SHIPS_ORDER_PREFIX, SHIPS_ORE_PREFIX, SHIPS_STATION, SHIPS_SWITCH,
-            SHIPS_WORKER_JOB_PREFIX,
+            SHIPS_CREDITS, SHIPS_CREDITS_IN, SHIPS_CREDITS_OUT, SHIPS_DISMISS, SHIPS_HIRE,
+            SHIPS_HIRE_CANCEL, SHIPS_HIRE_CONFIRM, SHIPS_INFO, SHIPS_ORDER_PREFIX,
+            SHIPS_ORE_PREFIX, SHIPS_STATION, SHIPS_SWITCH, SHIPS_WORKER_JOB_PREFIX,
         },
         hull_info::HULL_INFO_CLOSE,
         targets::{
@@ -159,6 +161,8 @@ pub struct ShipsRuntime {
     /// The picked offer's Hire asks: its confirm and cancel stand in its
     /// place.
     pub(crate) hire_confirm: bool,
+    /// The amount of the picked ship's Credits row.
+    pub(crate) amount: u32,
     /// The parts last built.
     pub(crate) view: ShipsView,
 }
@@ -170,6 +174,7 @@ impl Default for ShipsRuntime {
             filter: ShipFilter::default(),
             sort: Some(TableSort::ascending(0)),
             hire_confirm: false,
+            amount: 0,
             view: ShipsView::default(),
         }
     }
@@ -310,7 +315,12 @@ pub(crate) fn update_ships_view(
         Res<InterfacePaneType>,
         Res<InterfaceIcons>,
     ),
-    (q_typing, q_rename, q_popups): (TypingTarget, RenameEdits, Query<(), With<PopupRoot>>),
+    (q_typing, q_amount, q_rename, q_popups): (
+        TypingTarget,
+        Query<(), (With<AmountField>, With<TextFieldFocused>)>,
+        RenameEdits,
+        Query<(), With<PopupRoot>>,
+    ),
     mut settle: MessageWriter<StationLedgerCommand>,
     mut q_parts: ParamSet<(
         Query<Entity, With<ShipsHead>>,
@@ -363,6 +373,7 @@ pub(crate) fn update_ships_view(
     let detail_key = runtime.view.detail.as_ref().map(|detail| &detail.row.key);
     if detail_key.is_some() && picked.as_ref() != detail_key {
         runtime.hire_confirm = false;
+        runtime.amount = 0;
     }
     runtime.picked.clone_from(&picked);
     let shown: Vec<ShipRow> = shown.into_iter().cloned().collect();
@@ -372,6 +383,7 @@ pub(crate) fn update_ships_view(
     let detail = picked_row.map(|row| DetailView {
         row: row.clone(),
         hire_confirm: runtime.hire_confirm,
+        credits: reads.credits(row),
     });
     if runtime.view.head.as_ref() != Some(&head_view) {
         commands.entity(head).despawn_children();
@@ -398,16 +410,25 @@ pub(crate) fn update_ships_view(
     // entity its pick goes to, so a rebuild under it would lose the pick.
     let same_ship = runtime.view.detail.as_ref().map(|shown| &shown.row.key)
         == detail.as_ref().map(|next| &next.row.key);
+    // A changed balance, or a ship no longer at hand, rebuilds the Credits
+    // block even under a typed amount: its verbs read the balances.
+    let same_credits = runtime.view.detail.as_ref().map(|shown| &shown.credits)
+        == detail.as_ref().map(|next| &next.credits);
     let typing = !q_typing.is_empty()
         || !q_popups.is_empty()
+        || (same_ship && same_credits && !q_amount.is_empty())
         || (same_ship && editing(&q_rename, RenamePlaceType::Ships));
     if runtime.view.detail != detail && !typing {
+        if let Some((_, picker)) = detail.as_ref().and_then(|detail| detail.credits) {
+            runtime.amount = runtime.amount.min(picker.max());
+        }
+        let amount = runtime.amount;
         if let Ok(panel) = q_parts.p2().single() {
             commands.entity(panel).despawn_children();
             if let Some(detail) = &detail {
                 commands
                     .entity(panel)
-                    .with_children(|panel| spawn_detail(panel, detail, &icons));
+                    .with_children(|panel| spawn_detail(panel, detail, amount, &icons));
             }
         }
         runtime.view.detail = detail;
@@ -861,6 +882,7 @@ impl Plugin for ShipsPanePlugin {
                 submit_trade_targets,
                 follow_parked_rename,
                 update_ships_view.run_if(no_button_held),
+                sync_credits,
                 close_pane_popups(InterfacePaneType::Ships),
             )
                 .chain()

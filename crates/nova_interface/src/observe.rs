@@ -53,10 +53,9 @@ pub mod prelude {
         ResearchEffectView, ResearchNodeDetailView, ResearchNodeView, ResearchPaneView,
         ResearchPlayerView, ResearchQueueView, ResearchTierView, SectionBadgeView,
         SectionPanelView, SectionWorkView, SelectView, ShipDetailView, ShipRowView, ShipsPaneView,
-        SlotBuyView, StationCreditsView, StationInventoryView, StationListRowView,
-        StationProductionView, StationShipsView, StationSlotView, StationStockView,
-        StationWorkerView, StationsPaneView, TradeTargetRowView, TradeTargetsView, VerbStateType,
-        VerbView,
+        SlotBuyView, StationInventoryView, StationListRowView, StationProductionView,
+        StationShipsView, StationSlotView, StationStockView, StationWorkerView, StationsPaneView,
+        TradeTargetRowView, TradeTargetsView, VerbStateType, VerbView,
     };
 }
 
@@ -904,6 +903,8 @@ pub struct ShipDetailView {
     pub order: Vec<ChoiceView>,
     /// The Ore list of a station miner; empty for another row.
     pub ores: Vec<ChoiceView>,
+    /// The Credits block, for a ship the player can move credits with now.
+    pub credits: Option<CreditsBlockView>,
     /// The Trade targets of a station trader.
     pub targets: Option<TradeTargetsView>,
     /// Dismiss, for a hire.
@@ -1009,7 +1010,7 @@ pub struct OwnedStationView {
     /// Switch, while the station lives together with the controlled hull.
     pub switch: Option<VerbView>,
     /// The Credits block.
-    pub credits: StationCreditsView,
+    pub credits: CreditsBlockView,
     /// The Production block.
     pub production: StationProductionView,
     /// The Inventory block.
@@ -1018,12 +1019,13 @@ pub struct OwnedStationView {
     pub ships: StationShipsView,
 }
 
-/// The Credits block: the station's balance and one amount moved In or Out.
+/// The Credits block of a station or a ship: its balance and one amount
+/// moved In or Out.
 #[derive(Clone, Debug, PartialEq, Serialize)]
-pub struct StationCreditsView {
-    /// The station's balance: `50,000 cr`.
-    pub station: String,
-    /// The balance reads red: the station cannot pay the amount Out.
+pub struct CreditsBlockView {
+    /// The station's or the ship's balance: `50,000 cr`.
+    pub balance: String,
+    /// The balance reads red: that hull cannot pay the amount Out.
     pub short: bool,
     /// The amount the row shows.
     pub amount: u32,
@@ -1031,7 +1033,7 @@ pub struct StationCreditsView {
     pub field: String,
     /// The Max verb's `Name`: the larger balance.
     pub max: String,
-    /// In (player to station), then Out (station to player).
+    /// In (from the player), then Out (to the player).
     pub verbs: Vec<VerbView>,
 }
 

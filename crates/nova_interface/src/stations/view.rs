@@ -15,6 +15,7 @@ use nova_world::prelude::FrozenSectors;
 use nova_world_base::prelude::{civilization_relation, StationLedger, StationLedgers};
 
 use crate::{
+    credits::CreditPicker,
     deals::{station_gate, StationDock, StationSale},
     production::{slot_rows, SlotRow, StationSlots},
     ships::{ShipRow, ShipRowKindType, ShipsReads},
@@ -77,6 +78,16 @@ pub(crate) struct OwnedView {
     pub(crate) add_slot: Option<AddSlotRow>,
     /// The `+` row was pressed once and asks.
     pub(crate) slot_armed: bool,
+}
+
+impl OwnedView {
+    /// The balances its Credits block moves between.
+    pub(crate) fn picker(&self) -> CreditPicker {
+        CreditPicker {
+            hull_cr: self.credits_cr,
+            player_cr: self.player_cr,
+        }
+    }
 }
 
 /// The docked station the player does not own.

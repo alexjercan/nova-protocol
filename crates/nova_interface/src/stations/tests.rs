@@ -259,7 +259,10 @@ fn pane_app() -> (App, PaneFixture) {
     app.insert_resource(ledgers);
     nova_gameplay::test_support::show_every_interface_feature(&mut app);
     app.add_message::<StationLedgerCommand>();
-    app.add_systems(Update, (update_stations_view, sync_station_credits).chain());
+    app.add_systems(
+        Update,
+        (update_stations_view, crate::credits::sync_credits).chain(),
+    );
     app.world_mut()
         .run_system_once(|mut commands: Commands| {
             commands.spawn(Node::default()).with_children(stations_body);
@@ -459,7 +462,7 @@ fn the_stations_export_reads_the_picked_owned_hub_as_drawn() {
 
     let credits = &home.credits;
     assert_eq!(
-        (credits.station.as_str(), credits.short, credits.amount),
+        (credits.balance.as_str(), credits.short, credits.amount),
         ("500 cr", true, 800)
     );
     drawn(&mut app, &credits.field).expect("the amount field is drawn");
