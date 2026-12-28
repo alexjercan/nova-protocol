@@ -114,6 +114,19 @@
           exec "''${real:-${lib.getExe pkgs.neovim}}" --cmd "set runtimepath^=${novaNvimRuntime}" "$@"
         '';
 
+        # Hybrid RUSTC_WRAPPER: third-party deps (which Cargo never passes
+        # `-C incremental` for) go through sccache for cross-worktree sharing
+        # without workspace eviction; workspace crates pass `-C incremental=...`
+        # and run rustc directly for fast red/green incremental rebuilds.
+        novaRustcWrapper = pkgs.writeShellScriptBin "nova-rustc-wrapper" ''
+          for arg in "$@"; do
+            case "$arg" in
+              incremental=*|-Cincremental=*) exec "$@" ;;
+            esac
+          done
+          exec env -u CARGO_INCREMENTAL ${lib.getExe pkgs.sccache} "$@"
+        '';
+
         desktopItem = pkgs.makeDesktopItem {
           name = "nova-protocol";
           desktopName = "Nova Protocol";
@@ -226,7 +239,7 @@
           };
         };
 
-        devShells.default = pkgs.mkShell rec {
+        devShells.default = pkgs.mkShell (rec {
           nativeBuildInputs = with pkgs; [
             openssl
             trunk
@@ -239,6 +252,7 @@
             nodejs_22 # for the web/ landing site (matches the CI setup-node version)
             samply # sampling profiler for the scenario-dispatch benchmarks
             sccache # RUSTC_WRAPPER: content-hash compile cache shared safely across worktrees
+            novaRustcWrapper # routes third-party deps to sccache, incremental workspace crates to rustc
             watchexec # file-watch driver for scripts/serve-mods.sh (the mod portal has no watch mode of its own)
             xvfb-run
             ffmpeg # webm loop encoder (nova_autopilot::loops) + ffprobe for scripts/capture-web-media.sh
@@ -252,26 +266,31 @@
             (python3.withPackages (ps: with ps; [numpy scipy]))
             butler
             novaNvim # `nvim` with .nova highlighting from tools/nvim
-          ];
+          ] ++ lib.optionals pkgs.stdenv.hostPlatform.isLinux [pkgs.mold];
 
           buildInputs = gameLibs;
 
           LD_LIBRARY_PATH = pkgs.lib.makeLibraryPath buildInputs;
           RUST_BACKTRACE = 1;
 
-          # sccache: safe fast worktree builds - content-hash compile cache shared
-          # across worktrees, each keeping its own target/.
-          # sccache requires incremental off.
-          RUSTC_WRAPPER = "sccache";
-          CARGO_INCREMENTAL = "0";
+          # Hybrid sccache + incremental: third-party deps hit sccache (100G
+          # shared across worktrees without workspace eviction), while workspace
+          # crates use rustc's red/green incremental cache.
+          RUSTC_WRAPPER = "nova-rustc-wrapper";
+          CARGO_INCREMENTAL = "1";
+          SCCACHE_CACHE_SIZE = "100G";
 
-          # Overrides `jobs = 4` in .cargo/config.toml, which CI reads. The dev
-          # box shares 31 GB between agent lanes, other Bevy repos and running
-          # games; at 4 per build it went 24 GB into swap (2026-10-15).
-          CARGO_BUILD_JOBS = "2";
+          # With mold cutting link peak RSS by ~83% (4.14 GiB -> 0.69 GiB),
+          # 4 concurrent jobs stay well within the 31 GiB RAM ceiling.
+          CARGO_BUILD_JOBS = "4";
 
           RUST_SRC_PATH = "${rustNightly}/lib/rustlib/src/rust/library";
-        };
+        } // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
+          # Use mold in the Linux devshell only (does not affect CI, WASM,
+          # Steam, macOS, or `nix build` dist).
+          CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS = "-C link-arg=-fuse-ld=mold";
+          CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUSTFLAGS = "-C link-arg=-fuse-ld=mold";
+        });
       };
     };
 }

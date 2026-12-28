@@ -2773,9 +2773,10 @@ rand = { version = "0.10.2" }
 serde_json = { version = "1" }
 bevy_enhanced_input = { version = "0.27.2" }
 
-# Enable a small amount of optimization in debug mode
+# Keep first-party dev compiles unoptimized for fast iteration; dependencies
+# (Bevy, avian3d, etc.) stay at opt-level = 3 below.
 [profile.dev]
-opt-level = 1
+opt-level = 0
 # Keep `cargo test`/`--all-targets` peak RAM down: cargo links one Bevy+avian
 # binary per target (16 lib + 27 integration test + 26 example + 5 bin), and
 # rust-lld (the nightly default linker) peaks 2.94 GB on a 444 MB test binary
