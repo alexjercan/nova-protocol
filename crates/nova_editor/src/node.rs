@@ -448,7 +448,7 @@ impl ObjectChoice {
 #[cfg(test)]
 pub(crate) fn test_rocks() -> RockDesigns {
     let manifest = nova_modding::prelude::parse_manifest(include_bytes!(
-        "../../../assets/base/base.bundle.ron"
+        "../../../assets/base/base.bundle.nova"
     ))
     .unwrap();
     let pairs = [
@@ -1616,7 +1616,7 @@ mod tests {
             design: ShipDesign::default(),
         };
         project.edit().files.push(crate::project::ContentFile {
-            path: "ships.content.ron".to_string(),
+            path: "ships.content.nova".to_string(),
             items: vec![std::sync::Arc::new(AssetDraft::Ship(design))],
             kept: Default::default(),
         });

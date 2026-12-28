@@ -21,5 +21,5 @@ shows a portrait large and the Comms tab shows it small. Keep faces, headsets, a
 that final size; the crew are told apart mostly by coat colour, which is why the
 palettes are shared with the story rather than re-picked.
 
-Every PNG must also be listed in `assets/base/base.bundle.ron`, or the scenario
+Every PNG must also be listed in `assets/base/base.bundle.nova`, or the scenario
 that names it loads without a face.

@@ -26,13 +26,16 @@ fn generates_default_metas_for_every_loader() {
         ("gltf/hull.glb", "not-a-real-glb"),
         ("shaders/ring.wgsl", "// wgsl"),
         ("audio/blip.wav", "not-a-real-wav"),
-        ("scenarios/level.content.ron", "[]"),
+        ("scenarios/level.content.nova", "[]"),
         (
             "mods/demo.nova",
             r#"item demo/ore { name = "Ore", description = "Raw ore", category = material, mass_g = 100, target_price_cr = 10 }"#,
         ),
-        ("mods/base.bundle.ron", r#"(content: ["demo.nova"])"#),
-        ("mods.catalog.ron", "[]"),
+        (
+            "mods/base.bundle.nova",
+            r#"bundle {content = ["demo.nova"]}"#,
+        ),
+        ("mods.catalog.nova", "[]"),
         // The UI/NOVA OS font is a `.ttf` claimed by Bevy's built-in
         // `FontLoader`. It MUST get a sidecar too, or the web build serves the
         // missing `...ttf.meta` as 200-OK HTML and the font never loads,
@@ -80,10 +83,10 @@ fn generates_default_metas_for_every_loader() {
         ("gltf/hull.glb", "GltfLoader"),
         ("shaders/ring.wgsl", "ShaderLoader"),
         ("audio/blip.wav", "AudioLoader"),
-        ("scenarios/level.content.ron", "ContentAssetLoader"),
-        ("mods/base.bundle.ron", "BundleAssetLoader"),
+        ("scenarios/level.content.nova", "ContentAssetLoader"),
+        ("mods/base.bundle.nova", "BundleAssetLoader"),
         ("mods/demo.nova", "NovaAssetLoader"),
-        ("mods.catalog.ron", "CatalogLoader"),
+        ("mods.catalog.nova", "CatalogLoader"),
         ("fonts/term.ttf", "FontLoader"),
     ];
     for (rel, loader) in cases {
@@ -99,7 +102,7 @@ fn generates_default_metas_for_every_loader() {
     }
 
     // Load the bundle using the generated sidecar and wait for its .nova dependency.
-    let handle = server.load::<BundleAsset>("mods/base.bundle.ron");
+    let handle = server.load::<BundleAsset>("mods/base.bundle.nova");
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
     while !server.is_loaded_with_dependencies(handle.id()) {
         app.update();

@@ -2282,10 +2282,10 @@ mod tests {
                 })
                 .collect()
         }
-        let manifest = nova_modding::prelude::parse_manifest(br#"(content: [], rock_designs: Some((
-            default: "granite/only",
-            natural: [(design: "granite/only", weight: 1.0, boost: 0.0, influence: DryMaterial, belt_weight: 1)],
-        )))"#).unwrap();
+        let manifest = nova_modding::prelude::parse_manifest(br#"bundle { content = [], rock_designs = {
+            default = "granite/only",
+            natural = [{ design = "granite/only", weight = 1.0, boost = 0.0, influence = dry_material, belt_weight = 1 }],
+        } }"#).unwrap();
         let rocks = RockDesigns::checked(&manifest.rock_designs.unwrap(), |design| {
             (design.as_str() == "granite/only").then_some(KIND_CARBON)
         })
@@ -2596,7 +2596,7 @@ mod tests {
             entries: vec![CatalogEntry {
                 decl: ModEntry {
                     id: "base".to_string(),
-                    bundle: "base/base.bundle.ron".to_string(),
+                    bundle: "base/base.bundle.nova".to_string(),
                     base: true,
                 },
                 bundle: Some(bundle),

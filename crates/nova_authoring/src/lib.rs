@@ -1,8 +1,8 @@
 //! `nova_authoring` is the OFFLINE half of the content pipeline: the Rust
 //! builders that define every built-in scenario and section, the serializer
-//! that writes them to the committed `assets/base/**/*.content.ron`, and the
+//! that writes them to the committed `assets/base/**/*.content.nova`, and the
 //! lint/balance walk that validates a content tree. None of that runs in the
-//! game: the runtime loads the serialized RON instead.
+//! game: the runtime loads the generated .nova files instead.
 //!
 //! Touch this crate to change what built-in content IS (a builder under
 //! `base_content`, then `content gen`), or to change what the `content lint`
@@ -46,10 +46,9 @@ pub mod content_report;
 pub mod generation;
 pub mod lint_walk;
 #[cfg(not(target_arch = "wasm32"))]
-pub mod migrate;
 
 /// Glob-import surface: `use nova_authoring::prelude::*` brings the content
-/// report model, the lint/balance walk entry points and the RON generation
+/// report model, the lint/balance walk entry points and the .nova generation
 /// surface into scope.
 pub mod prelude {
     pub use super::{

@@ -91,7 +91,7 @@ frame:
 ## Shipping and referencing
 
 These files are declared in the base bundle's `resources`
-(`assets/base/base.bundle.ron`), so base content references one as
+(`assets/base/base.bundle.nova`), so base content references one as
 `self://gltf/greebles/<id>.glb` and a mod references one as
 `dep://base/gltf/greebles/<id>.glb` - the same contract every other base asset
 has. A mod can ship its own greeble `.glb` (generated however it likes) and

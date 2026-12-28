@@ -1,5 +1,5 @@
 //! Parity guard for the built-in content files: the committed
-//! `assets/base/**/*.nova` and `assets/base/**/*.content.ron` must match their
+//! `assets/base/**/*.nova` and `assets/base/**/*.content.nova` must match their
 //! builders byte for byte.
 //!
 //! The builders are the SINGLE definition of each built-in; at runtime
@@ -19,10 +19,9 @@ use std::{
 };
 
 use nova_authoring::generation::content_files;
-use nova_mod_format::BundleManifest;
 
 /// The one regeneration path, named by every failure in this file.
-const REGEN: &str = "run `cargo run content gen` and commit the result";
+const REGEN: &str = "run `cargo run --features debug -- content gen` and commit the result";
 
 /// The workspace `assets` dir (tests run with the crate root as cwd).
 fn assets_dir() -> PathBuf {
@@ -49,7 +48,7 @@ fn committed_content_matches_builders() {
 /// its manifest path. One today - the base game; a shipped mod that grows its
 /// own builders joins the list here.
 fn generated_bundles() -> [(&'static str, String); 1] {
-    [("base", "base/base.bundle.ron".to_string())]
+    [("base", "base/base.bundle.nova".to_string())]
 }
 
 /// Each generated bundle's content list and the generator's file map under
@@ -70,7 +69,7 @@ fn every_generated_bundle_ships_exactly_its_generated_files() {
 
     for (dir, manifest_rel) in generated_bundles() {
         let bundle_path = assets_dir().join(&manifest_rel);
-        let manifest: BundleManifest = ron::de::from_str(
+        let manifest = nova_mod_format::parse_bundle(
             &std::fs::read_to_string(&bundle_path)
                 .unwrap_or_else(|err| panic!("read {}: {err}", bundle_path.display())),
         )

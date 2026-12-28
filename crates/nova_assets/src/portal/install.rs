@@ -673,3 +673,146 @@ pub(super) fn start_commit(
         })
         .detach();
 }
+
+#[cfg(test)]
+mod tests {
+    use nova_mod_format::{ModMeta, PortalFile};
+
+    use super::*;
+
+    fn entry(id: &str, version: &str, bundle: &str, paths: &[&str]) -> PortalEntry {
+        PortalEntry {
+            id: id.to_string(),
+            version: version.to_string(),
+            bundle: bundle.to_string(),
+            meta: ModMeta::default(),
+            files: paths
+                .iter()
+                .map(|p| PortalFile {
+                    path: p.to_string(),
+                    size: 1,
+                    sha256: "00".repeat(32),
+                })
+                .collect(),
+            total_size: paths.len() as u64,
+        }
+    }
+
+    /// The pre-fetch gate over wire data: escaping ids/versions/paths, a
+    /// bundle outside the file list, and duplicate file paths are rejected
+    /// before any URL is built.
+    #[test]
+    fn validate_entry_rejects_hostile_catalog_data() {
+        let ok = entry("pack", "1.0.0", "pack.bundle.ron", &["pack.bundle.ron"]);
+        assert!(validate_entry(&ok).is_ok());
+
+        let bad_id = entry("../pack", "1.0.0", "pack.bundle.ron", &["pack.bundle.ron"]);
+        assert!(validate_entry(&bad_id).is_err(), "escaping id");
+        let bad_version = entry("pack", "../1.0.0", "pack.bundle.ron", &["pack.bundle.ron"]);
+        assert!(validate_entry(&bad_version).is_err(), "escaping version");
+        let bad_file = entry("pack", "1.0.0", "pack.bundle.ron", &["../evil.nova"]);
+        assert!(validate_entry(&bad_file).is_err(), "escaping file path");
+        let no_files = entry("pack", "1.0.0", "pack.bundle.ron", &[]);
+        assert!(validate_entry(&no_files).is_err(), "no files");
+        let stray_bundle = entry("pack", "1.0.0", "other.bundle.ron", &["pack.bundle.ron"]);
+        assert!(
+            validate_entry(&stray_bundle).is_err(),
+            "the bundle must be among the files"
+        );
+        let duplicate = entry(
+            "pack",
+            "1.0.0",
+            "pack.bundle.ron",
+            &["pack.bundle.ron", "pack.bundle.ron"],
+        );
+        assert!(
+            validate_entry(&duplicate).is_err(),
+            "duplicate file paths are rejected"
+        );
+    }
+
+    /// The local `Path`-component gates are NOT URL containment - a
+    /// WHATWG-conformant fetcher percent-decodes segments, so `%2e%2e` is a
+    /// dot-dot on the wire while being a plain `Normal` component locally. The
+    /// charset gate must reject any segment outside the generator's published
+    /// alphabet BEFORE any fetch.
+    #[test]
+    fn validate_entry_rejects_percent_encoded_and_off_charset_segments() {
+        let ok = entry("pack", "1.0.0", "pack.bundle.ron", &["pack.bundle.ron"]);
+        assert!(validate_entry(&ok).is_ok());
+
+        let encoded_version = entry("pack", "%2e%2e", "pack.bundle.ron", &["pack.bundle.ron"]);
+        assert!(
+            validate_entry(&encoded_version).is_err(),
+            "a percent-encoded dot-dot version must be rejected before any fetch"
+        );
+        let encoded_id = entry("%2e%2e", "1.0.0", "pack.bundle.ron", &["pack.bundle.ron"]);
+        assert!(validate_entry(&encoded_id).is_err(), "encoded id");
+        let encoded_path = entry(
+            "pack",
+            "1.0.0",
+            "pack.bundle.ron",
+            &["pack.bundle.ron", "%2e%2e/evil.nova"],
+        );
+        assert!(validate_entry(&encoded_path).is_err(), "encoded file path");
+        let query_path = entry(
+            "pack",
+            "1.0.0",
+            "pack.bundle.ron",
+            &["pack.bundle.ron", "a?b.nova"],
+        );
+        assert!(validate_entry(&query_path).is_err(), "query metacharacter");
+        let uppercase_id = entry("Pack", "1.0.0", "pack.bundle.ron", &["pack.bundle.ron"]);
+        assert!(
+            validate_entry(&uppercase_id).is_err(),
+            "ids/versions hold to the generator's lowercase charset"
+        );
+        // Sanity: mixed-case FILE paths stay allowed (only ids/versions are
+        // lowercase-bound; file names are authored).
+        let mixed_file = entry(
+            "pack",
+            "1.0.0",
+            "pack.bundle.ron",
+            &["pack.bundle.ron", "shots/Screen_1.png"],
+        );
+        assert!(validate_entry(&mixed_file).is_ok());
+    }
+
+    /// The anti-absurdity caps - a catalog cannot make the client stage absurd
+    /// amounts of memory (or requests). One entry per cap: per-file size, file
+    /// count, summed declared size.
+    #[test]
+    fn validate_entry_enforces_the_staging_caps() {
+        let mut oversized_file = entry("pack", "1.0.0", "pack.bundle.ron", &["pack.bundle.ron"]);
+        oversized_file.files[0].size = MAX_FILE_SIZE + 1;
+        assert!(
+            validate_entry(&oversized_file).is_err(),
+            "a single file over the cap is rejected"
+        );
+
+        let many_paths: Vec<String> = (0..=MAX_FILE_COUNT).map(|i| format!("f{i}.nova")).collect();
+        let mut many_refs: Vec<&str> = many_paths.iter().map(String::as_str).collect();
+        many_refs[0] = "pack.bundle.ron";
+        let too_many = entry("pack", "1.0.0", "pack.bundle.ron", &many_refs);
+        assert!(
+            validate_entry(&too_many).is_err(),
+            "more files than the cap is rejected"
+        );
+
+        let mut total_blown = entry(
+            "pack",
+            "1.0.0",
+            "pack.bundle.ron",
+            &["pack.bundle.ron", "a.nova", "b.nova", "c.nova", "d.nova"],
+        );
+        // Each file stays under the per-file cap so ONLY the total trips
+        // (5 x (32 MiB - 1) > 128 MiB).
+        for file in &mut total_blown.files {
+            file.size = MAX_FILE_SIZE - 1;
+        }
+        assert!(
+            validate_entry(&total_blown).is_err(),
+            "a summed declared size over the total cap is rejected"
+        );
+    }
+}

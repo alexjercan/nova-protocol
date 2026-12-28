@@ -86,3 +86,85 @@ impl RadarScan<'_, '_> {
         owner != body && owner != scanner
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use avian3d::prelude::*;
+    use bevy::{ecs::system::RunSystemOnce, prelude::*};
+    use nova_gameplay::{
+        prelude::*,
+        test_support::{settle, unfinished_integrity_physics_app},
+    };
+
+    use super::{RadarOccluder, RadarScan};
+    use crate::prelude::*;
+
+    #[derive(Resource)]
+    struct Sightline {
+        scanner: Entity,
+        origin: Vec3,
+        at: Vec3,
+        body: Entity,
+        blocked: bool,
+    }
+
+    fn answer_the_sightline(scan: RadarScan, mut line: ResMut<Sightline>) {
+        line.blocked = scan.is_occluded(line.scanner, line.origin, line.at, line.body);
+    }
+
+    fn spawn_rock(app: &mut App, at: Vec3, radius: f32) -> Entity {
+        let body = app
+            .world_mut()
+            .spawn((
+                Name::new("rock"),
+                RigidBody::Dynamic,
+                Transform::from_translation(at),
+            ))
+            .id();
+        app.world_mut().spawn((
+            ChildOf(body),
+            Transform::default(),
+            Collider::sphere(radius),
+            ColliderDensity(1.0),
+            RadarOccluder,
+        ));
+        body
+    }
+
+    fn spawn_contact(app: &mut App, at: Vec3) -> Entity {
+        app.world_mut()
+            .spawn((
+                Name::new("contact"),
+                SpaceshipRootMarker,
+                AISpaceshipMarker,
+                RigidBody::Dynamic,
+                Transform::from_translation(at),
+            ))
+            .id()
+    }
+
+    fn blocked(app: &mut App, at: Vec3, body: Entity) -> bool {
+        let scanner = app.world_mut().spawn(Name::new("scanner")).id();
+        app.insert_resource(Sightline {
+            scanner,
+            origin: Vec3::ZERO,
+            at,
+            body,
+            blocked: false,
+        });
+        app.world_mut()
+            .run_system_once(answer_the_sightline)
+            .unwrap();
+        app.world().resource::<Sightline>().blocked
+    }
+
+    #[test]
+    fn a_rock_between_the_ship_and_a_contact_stops_the_radar() {
+        let mut app = unfinished_integrity_physics_app();
+        let contact = spawn_contact(&mut app, Vec3::new(0.0, 0.0, -400.0));
+        spawn_rock(&mut app, Vec3::new(0.0, 0.0, -200.0), 50.0);
+        app.finish();
+        settle(&mut app);
+        assert!(blocked(&mut app, Vec3::new(0.0, 0.0, -400.0), contact));
+    }
+}

@@ -1,0 +1,21 @@
+section_presentation {
+  id = "base/reinforced_hull_section",
+  kind = hull(render_mesh = "dep://base/gltf/hull-01.glb#Scene0"),
+}
+
+section_presentation {
+  id = "example/plated_hull_section",
+  kind = hull(render_mesh = "dep://base/gltf/hull-01.glb#Scene0"),
+}
+
+station_presentation { id = "example/outpost", warn_hull_fraction = 0.3 }
+
+music_track {
+  id = "example/hidden_nebula_cruise",
+  sound = "dep://base/music/hidden_nebula.ogg",
+  contexts = [cruise],
+  title = "Hidden Nebula",
+  artist = "Type 42",
+  licence = cc_by4,
+  credit = "\"Hidden Nebula\" - Music by Type 42 - type42.bandcamp.com. Licensed CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Source: https://opengameart.org/content/distant-sci-fielectronic-music-pack. Changes: transcoded to OGG Vorbis q4.",
+}

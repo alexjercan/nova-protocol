@@ -89,7 +89,7 @@ COLUMNS, ROWS, FRAMES = 4, 5, 20
 
 # Every base lesson: (lesson id, screen title, "still" or "loop"). The output
 # path is `assets/base/training/<id>.webp` for all of them, listed in
-# `assets/base/base.bundle.ron` and referenced as `self://training/<id>.webp`.
+# `assets/base/base.bundle.nova` and referenced as `self://training/<id>.webp`.
 LESSONS = [
     ("start_units", "Units", "still"),
     ("start_hud", "The HUD", "still"),

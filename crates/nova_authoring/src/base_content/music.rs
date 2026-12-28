@@ -2,7 +2,7 @@
 //! licence record each one ships under.
 //!
 //! `content gen` serializes this builder into
-//! `assets/base/music/base.content.ron`. The files are OGG Vorbis at
+//! `assets/base/music/base.content.nova`. The files are OGG Vorbis at
 //! quality 4, transcoded from the authors' WAV or MP3 uploads; the sources
 //! and licences are listed in `assets/base/music/README.md` and
 //! `credits/CREDITS.md`.

@@ -2,7 +2,7 @@
 //!
 //! A theme is content like a section is content, so this file is a builder and
 //! not a table of constants: `content gen` serializes both into
-//! `assets/base/ui_themes/base.content.ron`, the content parity test asserts
+//! `assets/base/ui_themes/base.content.nova`, the content parity test asserts
 //! those bytes, and a mod overlays either by declaring its id.
 //!
 //! Two looks ship:

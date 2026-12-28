@@ -5,7 +5,7 @@
 //! bytes on the platform's bulk store):
 //!
 //! - The INDEX is a RON `Vec<InstalledModRecord>` of DOWNLOADED mods only (the
-//!   shipped `mods.catalog.ron` stays the other half of the installed set).
+//!   shipped `mods.catalog.nova` stays the other half of the installed set).
 //!   Native: `<data_root>/installed.mods.ron`. Web: `window.localStorage` under
 //!   `nova_protocol.installed_mods`. Best-effort like mod_prefs for READERS:
 //!   missing or corrupt reads as `None`, write failures are logged. WRITERS
@@ -106,7 +106,7 @@ pub const PORTAL_CATALOG_KEY: &str = "portal_catalog";
 /// One DOWNLOADED (portal-installed) mod in the local cache index.
 ///
 /// The downloaded half of the installed set - shipped mods stay declared in
-/// `mods.catalog.ron`. `bundle` is the mod's `*.bundle.ron` manifest path
+/// `mods.catalog.nova`. `bundle` is the mod's `*.bundle.nova` manifest path
 /// RELATIVE to the mod's own cache directory (mirroring the portal's
 /// `PortalEntry::bundle`), so the runtime asset path is `mods://<id>/<bundle>`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -118,7 +118,7 @@ pub struct InstalledModRecord {
     /// updater can compare against the portal catalog.
     pub version: String,
     /// The bundle manifest path relative to the mod's cache directory
-    /// (e.g. `my_mod.bundle.ron`).
+    /// (e.g. `my_mod.bundle.nova`).
     pub bundle: String,
     /// The `.nova` id namespace of an editor project, written by the editor
     /// only. `None` for a portal install, whose namespace derives from its id
@@ -556,7 +556,7 @@ pub fn register_mods_source(app: &mut bevy::app::App) {
 ///
 /// Threat and layering (verified in bevy_asset 0.20 source): `AssetPath::
 /// resolve` PRESERVES an underflowing `..` (`normalize_path`, per RFC 1808),
-/// so a bundle manifest listing `../../x.content.ron` yields a source-relative
+/// so a bundle manifest listing `../../x.content.nova` yields a source-relative
 /// path that still starts with `..` - record validation alone cannot stop a
 /// malicious MANIFEST. `BundleAssetLoader` fails such a bundle, and bevy
 /// itself refuses the read: `AssetPlugin::unapproved_path_mode` defaults to
@@ -1387,7 +1387,7 @@ mod tests {
             id: id.to_string(),
             namespace: None,
             version: version.to_string(),
-            bundle: format!("{id}.bundle.ron"),
+            bundle: format!("{id}.bundle.nova"),
         }
     }
 
@@ -1450,12 +1450,15 @@ mod tests {
     fn files_store_read_and_remove() {
         let root = tempfile::tempdir().unwrap();
         let files = vec![
-            ("pack.bundle.ron".to_string(), b"bundle".to_vec()),
-            ("scenarios/run.content.ron".to_string(), b"content".to_vec()),
+            ("pack.bundle.nova".to_string(), b"bundle".to_vec()),
+            (
+                "scenarios/run.content.nova".to_string(),
+                b"content".to_vec(),
+            ),
         ];
         store_mod_files_at(root.path(), "pack", &files).unwrap();
         assert_eq!(
-            read_mod_file_at(root.path(), "pack", "scenarios/run.content.ron"),
+            read_mod_file_at(root.path(), "pack", "scenarios/run.content.nova"),
             Some(b"content".to_vec()),
             "nested files store under mods/<id>/<path>"
         );
@@ -1463,7 +1466,7 @@ mod tests {
         let paths: Vec<String> = files.iter().map(|(p, _)| p.clone()).collect();
         remove_mod_files_at(root.path(), "pack", &paths).unwrap();
         assert_eq!(
-            read_mod_file_at(root.path(), "pack", "pack.bundle.ron"),
+            read_mod_file_at(root.path(), "pack", "pack.bundle.nova"),
             None,
             "removed files no longer read"
         );
@@ -1482,8 +1485,11 @@ mod tests {
     fn remove_mod_sweeps_the_whole_mod_dir() {
         let root = tempfile::tempdir().unwrap();
         let files = vec![
-            ("pack.bundle.ron".to_string(), b"bundle".to_vec()),
-            ("scenarios/run.content.ron".to_string(), b"content".to_vec()),
+            ("pack.bundle.nova".to_string(), b"bundle".to_vec()),
+            (
+                "scenarios/run.content.nova".to_string(),
+                b"content".to_vec(),
+            ),
         ];
         store_mod_files_at(root.path(), "pack", &files).unwrap();
         store_mod_files_at(root.path(), "other", &files).unwrap();
@@ -1494,7 +1500,7 @@ mod tests {
             "the whole mod dir is gone"
         );
         assert_eq!(
-            read_mod_file_at(root.path(), "other", "pack.bundle.ron"),
+            read_mod_file_at(root.path(), "other", "pack.bundle.nova"),
             Some(b"bundle".to_vec()),
             "other mods' files are untouched"
         );
@@ -1508,13 +1514,13 @@ mod tests {
     #[test]
     fn install_local_stores_files_and_upserts_the_record() {
         let root = tempfile::tempdir().unwrap();
-        let files = vec![("pack.bundle.ron".to_string(), b"v1".to_vec())];
+        let files = vec![("pack.bundle.nova".to_string(), b"v1".to_vec())];
         install_local_at(
             root.path(),
             "pack",
             None,
             "1.0.0",
-            "pack.bundle.ron",
+            "pack.bundle.nova",
             &files,
         )
         .unwrap();
@@ -1524,7 +1530,7 @@ mod tests {
                 namespace: None,
                 id: "pack".to_string(),
                 version: "1.0.0".to_string(),
-                bundle: "pack.bundle.ron".to_string(),
+                bundle: "pack.bundle.nova".to_string(),
             }]),
             "the record lands in the index"
         );
@@ -1536,7 +1542,7 @@ mod tests {
             "pack",
             None,
             "2.0.0",
-            "pack.bundle.ron",
+            "pack.bundle.nova",
             &files,
         )
         .unwrap();
@@ -1550,13 +1556,13 @@ mod tests {
     #[test]
     fn a_stored_file_is_replaced_in_one_step() {
         let root = tempfile::tempdir().unwrap();
-        let files = vec![("pack.content.ron".to_string(), b"old".to_vec())];
+        let files = vec![("pack.content.nova".to_string(), b"old".to_vec())];
         store_mod_files_at(root.path(), "pack", &files).unwrap();
-        let file = root.path().join("mods/pack/pack.content.ron");
+        let file = root.path().join("mods/pack/pack.content.nova");
         let twin = root.path().join("twin");
         std::fs::hard_link(&file, &twin).unwrap();
 
-        let files = vec![("pack.content.ron".to_string(), b"new".to_vec())];
+        let files = vec![("pack.content.nova".to_string(), b"new".to_vec())];
         store_mod_files_at(root.path(), "pack", &files).unwrap();
 
         assert_eq!(std::fs::read(&file).unwrap(), b"new");
@@ -1567,10 +1573,18 @@ mod tests {
     #[test]
     fn a_replace_that_cannot_land_leaves_the_mod_and_its_record() {
         let root = tempfile::tempdir().unwrap();
-        let held = vec![("pack.bundle.ron".to_string(), b"v1".to_vec())];
-        install_local_at(root.path(), "pack", None, "1.0.0", "pack.bundle.ron", &held).unwrap();
+        let held = vec![("pack.bundle.nova".to_string(), b"v1".to_vec())];
+        install_local_at(
+            root.path(),
+            "pack",
+            None,
+            "1.0.0",
+            "pack.bundle.nova",
+            &held,
+        )
+        .unwrap();
         let broken = vec![
-            ("pack.bundle.ron".to_string(), b"v2".to_vec()),
+            ("pack.bundle.nova".to_string(), b"v2".to_vec()),
             ("a".to_string(), b"file".to_vec()),
             ("a/b".to_string(), b"under a file".to_vec()),
         ];
@@ -1580,13 +1594,13 @@ mod tests {
             "pack",
             None,
             "2.0.0",
-            "pack.bundle.ron",
+            "pack.bundle.nova",
             &broken,
         )
         .unwrap_err();
 
         assert_eq!(
-            read_mod_file_at(root.path(), "pack", "pack.bundle.ron"),
+            read_mod_file_at(root.path(), "pack", "pack.bundle.nova"),
             Some(b"v1".to_vec())
         );
         assert_eq!(
@@ -1605,13 +1619,21 @@ mod tests {
     fn a_replace_drops_what_the_new_files_do_not_hold() {
         let root = tempfile::tempdir().unwrap();
         let held = vec![
-            ("pack.bundle.ron".to_string(), b"v1".to_vec()),
+            ("pack.bundle.nova".to_string(), b"v1".to_vec()),
             ("gone.glb".to_string(), b"old".to_vec()),
         ];
-        install_local_at(root.path(), "pack", None, "1.0.0", "pack.bundle.ron", &held).unwrap();
-        let new = vec![("pack.bundle.ron".to_string(), b"v2".to_vec())];
+        install_local_at(
+            root.path(),
+            "pack",
+            None,
+            "1.0.0",
+            "pack.bundle.nova",
+            &held,
+        )
+        .unwrap();
+        let new = vec![("pack.bundle.nova".to_string(), b"v2".to_vec())];
 
-        replace_local_at(root.path(), "pack", None, "2.0.0", "pack.bundle.ron", &new).unwrap();
+        replace_local_at(root.path(), "pack", None, "2.0.0", "pack.bundle.nova", &new).unwrap();
 
         assert_eq!(read_mod_file_at(root.path(), "pack", "gone.glb"), None);
         assert_eq!(
@@ -1625,8 +1647,16 @@ mod tests {
     #[test]
     fn a_replace_after_a_kill_mid_swap_brings_the_old_mod_back_first() {
         let root = tempfile::tempdir().unwrap();
-        let held = vec![("pack.bundle.ron".to_string(), b"v1".to_vec())];
-        install_local_at(root.path(), "pack", None, "1.0.0", "pack.bundle.ron", &held).unwrap();
+        let held = vec![("pack.bundle.nova".to_string(), b"v1".to_vec())];
+        install_local_at(
+            root.path(),
+            "pack",
+            None,
+            "1.0.0",
+            "pack.bundle.nova",
+            &held,
+        )
+        .unwrap();
         let mods = root.path().join("mods");
         std::fs::rename(mods.join("pack"), mods.join(".pack.old")).unwrap();
         let broken = vec![
@@ -1639,13 +1669,13 @@ mod tests {
             "pack",
             None,
             "2.0.0",
-            "pack.bundle.ron",
+            "pack.bundle.nova",
             &broken,
         )
         .unwrap_err();
 
         assert_eq!(
-            read_mod_file_at(root.path(), "pack", "pack.bundle.ron"),
+            read_mod_file_at(root.path(), "pack", "pack.bundle.nova"),
             Some(b"v1".to_vec())
         );
     }
@@ -1660,13 +1690,13 @@ mod tests {
     #[test]
     fn a_torn_index_survives_the_next_install() {
         let root = tempfile::tempdir().unwrap();
-        let files = vec![("pack.bundle.ron".to_string(), b"v1".to_vec())];
+        let files = vec![("pack.bundle.nova".to_string(), b"v1".to_vec())];
         install_local_at(
             root.path(),
             "pack",
             None,
             "1.0.0",
-            "pack.bundle.ron",
+            "pack.bundle.nova",
             &files,
         )
         .unwrap();
@@ -1675,7 +1705,7 @@ mod tests {
             "other",
             None,
             "1.0.0",
-            "other.bundle.ron",
+            "other.bundle.nova",
             &files,
         )
         .unwrap();
@@ -1690,7 +1720,7 @@ mod tests {
             "third",
             None,
             "1.0.0",
-            "third.bundle.ron",
+            "third.bundle.nova",
             &files,
         )
         .is_err();
@@ -1775,7 +1805,7 @@ mod tests {
     /// keeps the wasm `<id>/<path>` IndexedDB keys unambiguous.
     #[test]
     fn shared_public_api_gate_rejects_unsafe_ids_and_paths() {
-        let ok: Vec<&str> = vec!["pack.bundle.ron", "scenarios/run.content.ron"];
+        let ok: Vec<&str> = vec!["pack.bundle.nova", "scenarios/run.content.nova"];
         assert!(super::validate_file_op("pack", ok.iter().copied()).is_ok());
         assert!(
             super::validate_file_op("../pack", ok.iter().copied()).is_err(),

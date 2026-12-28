@@ -66,7 +66,7 @@ fn wait_recursive_loaded(app: &mut App, server: &AssetServer, handle: UntypedAss
 /// The shipped catalog's `base` entry, its bundle loaded.
 fn shipped_base(app: &mut App) -> CatalogEntry {
     let server = app.world().resource::<AssetServer>().clone();
-    let catalog: Handle<InstalledCatalog> = server.load("mods.catalog.ron");
+    let catalog: Handle<InstalledCatalog> = server.load("mods.catalog.nova");
     wait_recursive_loaded(app, &server, catalog.id().untyped(), "the mods catalog");
     app.world()
         .resource::<Assets<InstalledCatalog>>()
@@ -116,7 +116,7 @@ fn bundle_entry(
     CatalogEntry {
         decl: ModEntry {
             id: id.to_string(),
-            bundle: format!("mods/{id}/{id}.bundle.ron"),
+            bundle: format!("mods/{id}/{id}.bundle.nova"),
             base,
         },
         bundle: Some(bundle),

@@ -1,4 +1,4 @@
-//! Merge RON assets and compiled `.nova` gameplay from enabled bundles into
+//! Merge presentation assets and compiled `.nova` gameplay from enabled bundles into
 //! the game's registries in dependency order.
 
 /// Glob-import surface: `use nova_assets::merge::prelude::*` re-exports the
@@ -30,7 +30,7 @@ use nova_gameplay::prelude::{
     JobDesign, RecipeDesign, ResearchNodeDesign,
 };
 use nova_modding::prelude::{
-    BundleAsset, ContentAsset, InstalledCatalog, NovaFileAsset, RonAssetType, BASE_MOD_ID,
+    BundleAsset, ContentAsset, ContentDeclarationType, InstalledCatalog, NovaFileAsset, BASE_MOD_ID,
 };
 use nova_scenario::prelude::{
     GameCampaigns, GameMusicTracks, GameScenarios, GameShipDesigns, GameStartRoles,
@@ -184,8 +184,8 @@ pub fn register_bundles(
         ordered.push((active.id, handle));
     }
 
-    // Read the original RON assets for presentation resolution and music lint.
-    let ron_items: HashMap<&str, Vec<&RonAssetType>> = ordered
+    // Read the original presentation assets for presentation resolution and music lint.
+    let content_items: HashMap<&str, Vec<&ContentDeclarationType>> = ordered
         .iter()
         .filter_map(|(mod_id, handle)| {
             let bundle = bundles.get(*handle)?;
@@ -237,7 +237,7 @@ pub fn register_bundles(
                 dependencies: &bundle.meta.dependencies,
                 nova,
                 missing,
-                ron: ron_items.get(mod_id).cloned().unwrap_or_default(),
+                content: content_items.get(mod_id).cloned().unwrap_or_default(),
             })
         })
         .collect();
@@ -282,12 +282,12 @@ pub fn register_bundles(
                         _ => None,
                     })
                     .collect(),
-                music_tracks: ron_items
+                music_tracks: content_items
                     .get(mod_id)
                     .into_iter()
                     .flatten()
                     .filter_map(|asset| match asset {
-                        RonAssetType::MusicTrack(design) => Some(design),
+                        ContentDeclarationType::MusicTrack(design) => Some(design),
                         _ => None,
                     })
                     .collect(),
@@ -478,7 +478,7 @@ pub fn register_bundles(
         .filter_map(|id| by_id.get(id.as_str()).map(|handle| (id.as_str(), *handle)))
         .collect();
 
-    // Flatten each enabled bundle into its ordered RON assets (missing
+    // Flatten each enabled bundle into its ordered presentation assets (missing
     // content is logged and skipped), rewriting the bundle's resource refs -
     // `self:/` against its own folder and `dep:/<id>/` against a declared
     // dependency's folder. Items are OWNED because the rewrite produces new
@@ -495,7 +495,7 @@ pub fn register_bundles(
     let mut bundle_items: Vec<LoadedBundle<'_>> = Vec::new();
     let mut undeclared_ref_issues: Vec<(String, String)> = Vec::new();
     // Each bundle's declared and available dependencies, kept so its projected
-    // `.nova` content resolves refs in the same scope as its RON content.
+    // `.nova` content resolves refs in the same scope as its presentation content.
     let mut ref_deps: HashMap<&str, (HashSet<String>, HashMap<String, mod_refs::DepRef<'_>>)> =
         HashMap::new();
     for (mod_id, bundle_handle) in bundle_handles {
@@ -640,8 +640,8 @@ pub fn register_bundles(
 
     let mut content_issues = nova_scenario::prelude::ContentIssues::default();
     // Collect every enabled bundle in topological dependency order and compile
-    // their `.nova` files into `GameNovaWorld`. A RON-only bundle is a package
-    // too: it carries dependencies and the RON style IDs `.nova` can name.
+    // their gameplay files into `GameNovaWorld`. A bundle without gameplay can
+    // still provide style IDs and dependencies to the compiler.
     let mut nova_packages: Vec<nova_lang::compile::ModPackage> = Vec::new();
     let mut missing_nova_file = false;
     for (mod_id, bundle, items) in &bundle_items {
@@ -681,7 +681,7 @@ pub fn register_bundles(
             files,
             external: items
                 .iter()
-                .filter_map(RonAssetType::external_declaration)
+                .filter_map(ContentDeclarationType::external_declaration)
                 .collect(),
         });
     }
@@ -708,7 +708,7 @@ pub fn register_bundles(
             id,
             namespace: namespace_of(id),
             dependencies: &bundle.meta.dependencies,
-            ron: items.iter().collect(),
+            content: items.iter().collect(),
         })
         .collect();
     // The `.nova` asteroids scenario lint checks each `design` against; none
@@ -806,8 +806,6 @@ pub fn register_bundles(
                         )
                     })
                     .collect();
-                // RON holds no gameplay, so no RON item merged earlier shares
-                // a kind and id with a `.nova` item.
                 for item in content {
                     item.register(&mut outcome);
                 }
@@ -839,7 +837,7 @@ pub fn register_bundles(
             }
         }
     } else {
-        // With no `.nova` file, every RON presentation is an orphan.
+        // With no `.nova` file, every presentation is an orphan.
         if !missing_nova_file {
             if let Err(faults) =
                 overrides::presentations(&packs, &overrides::NovaDressable::default())
@@ -1298,13 +1296,13 @@ pub(crate) fn item_category(category: nova_lang::ast::ItemCategoryType) -> ItemC
 /// The version of the canonical form [`ContentCatalogDigest`] hashes. Change
 /// it with any change to what the digest covers or how it is written, so an
 /// old pin cannot match a new form.
-const CONTENT_CATALOG_DIGEST_VERSION: u32 = 4;
+const CONTENT_CATALOG_DIGEST_VERSION: u32 = 5;
 
 /// One merged bundle: its mod id, its asset and its rewritten content items,
 /// in merge order.
-type LoadedBundle<'a> = (&'a str, &'a BundleAsset, Vec<RonAssetType>);
+type LoadedBundle<'a> = (&'a str, &'a BundleAsset, Vec<ContentDeclarationType>);
 
-/// The identity of the whole effective loaded catalog: every merged RON
+/// The identity of the whole effective loaded catalog: every merged presentation
 /// content item with the mod it came from, every merged mod's metadata, and
 /// the effective linked `.nova` gameplay ([`CompiledGameplay`]).
 ///
@@ -1417,7 +1415,7 @@ fn content_catalog_digest(
     nova: Option<&nova_lang::gameplay::CompiledGameplay>,
     nova_section_credits: &BTreeMap<&str, &str>,
 ) -> Result<ContentCatalogDigest, String> {
-    let mut effective: BTreeMap<(&str, &str), (&str, &RonAssetType)> = BTreeMap::new();
+    let mut effective: BTreeMap<(&str, &str), (&str, &ContentDeclarationType)> = BTreeMap::new();
     for (source, _, items) in bundles {
         let mut seen = HashSet::new();
         for item in items {
@@ -1550,7 +1548,7 @@ pub struct MergeOutcome {
     pub conflicts: Vec<String>,
 }
 
-/// Merge bundles' RON assets into the id-keyed registries in dependency order.
+/// Merge bundles' presentation assets into the id-keyed registries in dependency order.
 /// Each bundle is an ordered list of its assets across its content files.
 ///
 /// Two overlay rules, mirroring Wesnoth's base+addons model:
@@ -1565,13 +1563,17 @@ pub struct MergeOutcome {
 pub fn merge_bundles<'a, B, I>(bundles: B) -> MergeOutcome
 where
     B: IntoIterator<Item = I>,
-    I: IntoIterator<Item = &'a RonAssetType>,
+    I: IntoIterator<Item = &'a ContentDeclarationType>,
 {
-    merge_ordered(bundles, |asset| (asset.kind(), asset.id()), merge_ron_item)
+    merge_ordered(
+        bundles,
+        |asset| (asset.kind(), asset.id()),
+        merge_content_item,
+    )
 }
 
 /// Overlay already composed in-memory content for editor and authoring previews.
-/// Runtime bundles must merge RON assets and link `.nova` packages separately.
+/// Runtime bundles must merge presentation assets and link `.nova` packages separately.
 pub fn merge_draft_bundles<'a, B, I>(bundles: B) -> MergeOutcome
 where
     B: IntoIterator<Item = I>,
@@ -1614,19 +1616,22 @@ fn overlay<T: Clone, K: PartialEq + ?Sized>(
     }
 }
 
-fn merge_ron_item(asset: &RonAssetType, into: &mut MergeOutcome) {
+fn merge_content_item(asset: &ContentDeclarationType, into: &mut MergeOutcome) {
     match asset {
         // The `.nova` projection composes these with their gameplay declarations.
-        RonAssetType::SectionPresentation(_)
-        | RonAssetType::AsteroidPresentation(_)
-        | RonAssetType::ShipPresentation(_) => {}
-        RonAssetType::Campaign(cfg) => {
+        ContentDeclarationType::SectionPresentation(_)
+        | ContentDeclarationType::AsteroidPresentation(_)
+        | ContentDeclarationType::ShipPresentation(_)
+        | ContentDeclarationType::StationPresentation(_) => {}
+        ContentDeclarationType::Campaign(cfg) => {
             into.campaigns.insert(cfg.id.clone(), cfg.clone());
         }
-        RonAssetType::Style(cfg) => overlay(&mut into.styles, cfg, |s| &s.id),
-        RonAssetType::Lesson(lesson) => overlay(&mut into.lessons, lesson, |l| &l.id),
-        RonAssetType::UiTheme(cfg) => overlay(&mut into.ui_themes, cfg, |t| &t.id),
-        RonAssetType::MusicTrack(track) => overlay(&mut into.music_tracks, track, |t| &t.id),
+        ContentDeclarationType::Style(cfg) => overlay(&mut into.styles, cfg, |s| &s.id),
+        ContentDeclarationType::Lesson(lesson) => overlay(&mut into.lessons, lesson, |l| &l.id),
+        ContentDeclarationType::UiTheme(cfg) => overlay(&mut into.ui_themes, cfg, |t| &t.id),
+        ContentDeclarationType::MusicTrack(track) => {
+            overlay(&mut into.music_tracks, track, |t| &t.id)
+        }
     }
 }
 
@@ -1682,7 +1687,8 @@ fn merge_draft_item(item: &AssetDraft, into: &mut MergeOutcome) {
         // Read by the `.nova` projection, which composes it into its section.
         AssetDraft::SectionPresentation(_)
         | AssetDraft::AsteroidPresentation(_)
-        | AssetDraft::ShipPresentation(_) => {}
+        | AssetDraft::ShipPresentation(_)
+        | AssetDraft::StationPresentation(_) => {}
         AssetDraft::Section(cfg) => {
             match into.sections.iter_mut().find(|s| s.base.id == cfg.base.id) {
                 Some(existing) => *existing = cfg.as_ref().clone(),
@@ -1908,7 +1914,7 @@ mod tests {
     #[test]
     fn a_mod_overlays_a_base_lesson_by_id_and_adds_its_own() {
         let lesson = |id: &str, category, order, title: &str| {
-            RonAssetType::Lesson(nova_training::prelude::Lesson {
+            ContentDeclarationType::Lesson(nova_training::prelude::Lesson {
                 id: id.to_string(),
                 category,
                 order,
@@ -1958,7 +1964,7 @@ mod tests {
     #[test]
     fn a_mod_overlays_a_base_style_by_id_and_adds_its_own() {
         let style = |id: &str, name: &str| {
-            RonAssetType::Style(ShipStyleConfig {
+            ContentDeclarationType::Style(ShipStyleConfig {
                 id: id.to_string(),
                 name: name.to_string(),
                 ..Default::default()
@@ -2057,7 +2063,7 @@ mod tests {
         // Catalog order lists the style overlay before its dependency.
         let dependency = styles(&[("industrial", 0.3)]);
         let dependent = styles(&[("industrial", 0.9)]);
-        let bundles: HashMap<&str, &Vec<RonAssetType>> =
+        let bundles: HashMap<&str, &Vec<ContentDeclarationType>> =
             HashMap::from([("dep", &dependency), ("mod", &dependent)]);
         let ids = vec!["mod".to_string(), "dep".to_string()];
         let graph: DepGraph = HashMap::from([("mod".to_string(), vec!["dep".to_string()])]);
@@ -2114,9 +2120,9 @@ mod tests {
         }
     }
 
-    /// A bundle's RON assets: one style per `(id, roughness)`. The digest
-    /// hashes a bundle's RON file form; its `.nova` gameplay is hashed apart.
-    fn styles(styles: &[(&str, f32)]) -> Vec<RonAssetType> {
+    /// A bundle's presentation assets: one style per `(id, roughness)`. The digest
+    /// hashes a bundle's presentation from each file; its `.nova` gameplay is hashed apart.
+    fn styles(styles: &[(&str, f32)]) -> Vec<ContentDeclarationType> {
         styles
             .iter()
             .map(|(id, roughness)| {
@@ -2125,7 +2131,7 @@ mod tests {
                     ..Default::default()
                 };
                 style.palette.top.roughness = *roughness;
-                RonAssetType::Style(style)
+                ContentDeclarationType::Style(style)
             })
             .collect()
     }
