@@ -180,7 +180,7 @@ pub(crate) fn one_of_every_other_kind() -> Vec<AssetDraft> {
             let path = entry.expect("an entry").path();
             if path.is_dir() {
                 walk(&path, found);
-            } else if path.to_string_lossy().ends_with(".content.nova") {
+            } else if nova_mod_format::is_presentation_path(&path.to_string_lossy()) {
                 let bytes = std::fs::read(&path).expect("a content file reads");
                 for item in parse_content(&bytes).expect("a shipped file parses") {
                     let item = AssetDraft::from(item);
@@ -189,10 +189,10 @@ pub(crate) fn one_of_every_other_kind() -> Vec<AssetDraft> {
                         found.entry(item.kind()).or_insert(item);
                     }
                 }
-            } else if path.to_string_lossy().ends_with(".nova") {
+            } else if is_nova_file(&path.to_string_lossy()) {
                 let text = std::fs::read_to_string(&path).expect("a .nova file reads");
                 let parsed = nova_lang::prelude::parse_nova(&text).expect("a shipped file parses");
-                let paired = path.with_extension("content.ron");
+                let paired = path.with_extension("content.nova");
                 let presentations = std::fs::read(&paired)
                     .map(|bytes| parse_content(&bytes).expect("a shipped file parses"))
                     .unwrap_or_default();
@@ -238,10 +238,10 @@ pub(crate) fn one_of_every_other_kind() -> Vec<AssetDraft> {
 }
 
 /// `items` as the files a save writes, a `.nova` file for each `.nova` kind
-/// and its paired RON file for the rest and the presentations, then what a
+/// and its paired presentation file for the rest and the presentations, then what a
 /// load reads back from those bytes. The text is both files, `.nova` first.
 pub(crate) fn saved_and_read(items: &[AssetDraft]) -> (String, Vec<AssetDraft>) {
-    let (nova, ron): (Vec<_>, Vec<_>) = items
+    let (nova, presentation): (Vec<_>, Vec<_>) = items
         .iter()
         .cloned()
         .map(Arc::new)
@@ -260,7 +260,7 @@ pub(crate) fn saved_and_read(items: &[AssetDraft]) -> (String, Vec<AssetDraft>) 
             },
             ContentFile {
                 path: "kept.content.nova".to_string(),
-                items: ron,
+                items: presentation,
                 kept: Arc::default(),
             },
         ],
@@ -405,7 +405,7 @@ fn a_project_round_trip_keeps_every_content_kind() {
     let _disk = disk();
     let mut app = project_app();
     new_mod(&mut app, "editor_kept");
-    let (nova, ron): (Vec<_>, Vec<_>) = one_of_every_other_kind()
+    let (nova, presentation): (Vec<_>, Vec<_>) = one_of_every_other_kind()
         .into_iter()
         .map(Arc::new)
         .partition(|item| is_nova_kind(item.kind()));
@@ -425,16 +425,17 @@ fn a_project_round_trip_keeps_every_content_kind() {
         });
         project.edit().files.push(ContentFile {
             path: "packs/kept.content.nova".to_string(),
-            items: ron,
+            items: presentation,
             kept: Default::default(),
         });
     }
     let before = written(&data(&app));
     write_project(app.world().resource::<ModProject>()).expect("the mod writes");
-    let saved = read_mod_file("editor_kept", "packs/kept.content.nova").expect("the RON file");
+    let saved =
+        read_mod_file("editor_kept", "packs/kept.content.nova").expect("the presentation file");
     let bytes = format!(
         "// written by hand\n{}",
-        String::from_utf8(saved).expect("a RON file is text")
+        String::from_utf8(saved).expect("a presentation file is text")
     );
     mod_cache::install_local(
         "editor_kept",

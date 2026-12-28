@@ -1125,7 +1125,7 @@ fn whole_degrees(degrees: f32) -> f64 {
     }
 }
 
-/// A catalog hull split into its `.nova` blueprint and its its voice presentation voice, keyed
+/// A catalog hull split into its `.nova` blueprint and its voice presentation, keyed
 /// by `id`. The blueprint lowers as `ship` or `station`: the two share one
 /// form. A rotation lifts as the YXZ Euler degrees the projection reads.
 ///

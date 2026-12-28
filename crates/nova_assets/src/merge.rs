@@ -2121,7 +2121,7 @@ mod tests {
     }
 
     /// A bundle's presentation assets: one style per `(id, roughness)`. The digest
-    /// hashes a bundle's presentation file form file form; its `.nova` gameplay is hashed apart.
+    /// hashes a bundle's presentation from each file; its `.nova` gameplay is hashed apart.
     fn styles(styles: &[(&str, f32)]) -> Vec<ContentDeclarationType> {
         styles
             .iter()

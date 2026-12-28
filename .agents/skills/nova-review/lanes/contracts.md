@@ -11,8 +11,8 @@ Read `docs/keeping-docs-in-sync.md` for the documentation map.
   with a consumer left behind. These are strings and the compiler does not check
   them. Grep every rename across `assets/`, `webmods/`, `examples/`, `web/`,
   `docs/`, and `crates/`.
-- A hand-edited generated file. `assets/base/**/*.content.ron` comes from the
-  Rust builders through `content gen`, and `content_ron_parity` goes red.
+- A hand-edited generated file. `assets/base/**/*.content.nova` comes from the
+  Rust builders through `content gen`, and `content_parity` goes red.
 - A shipped format with known consumers that changed shape. It needs
   `**(breaking)**` and a migration note. An unshipped format needs neither:
   delete compatibility code and remove its obsolete documentation.
@@ -37,4 +37,4 @@ nix develop --command cargo run content lint --target <mod>
 ```
 
 Do not run `content gen`: it writes. To claim a generated file is stale, read
-the builder and the RON, or report the claim as unverified.
+the builder and the generated .nova file, or report the claim as unverified.

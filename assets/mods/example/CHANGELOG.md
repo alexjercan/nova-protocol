@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **(breaking)** The bundle and presentation files now use `.nova`.
+
 ## 2.0.0
 
 - **(breaking)** Gameplay moves to `example.nova`; `example.content.ron`

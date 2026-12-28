@@ -59,7 +59,7 @@ Plugin order: Bevy -> input -> assets -> gameplay -> scenario -> UI -> debug.
 - Author `nova_events` quantities in meters. Convert at named engine/grid edges.
   One engine unit is 10 m and one cell. Display meters.
 - Edit Rust builders; regenerate, lint, and run content. Never hand-edit
-  generated base RON. Search every runtime-ID consumer.
+  generated base .nova files. Search every runtime-ID consumer.
 - Put shared IDs in the lowest shared crate. Keep fixture IDs local.
 - Name a closed Rust enum `<Name>Type`, an open registry ID `<Name>KindId`, and
   an authored catalog ID `<Name>DesignId`. Owning lookups take the typed ID.
