@@ -126,8 +126,7 @@ const CARBON_STYLE: RockStyle = RockStyle {
 
 impl RockStyle {
     /// The style a kind is painted and cratered by. The four stock kinds have
-    /// their own; every other kind (`plain`, a mod's) is cratered as rock and
-    /// keeps its own image for colour.
+    /// their own; any other kind is cratered as rock.
     pub fn of(kind: &AsteroidKindId) -> &'static Self {
         Self::stock(kind).unwrap_or(&ROCK_STYLE)
     }

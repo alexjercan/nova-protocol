@@ -137,7 +137,7 @@ const BACKGROUND_INSET: f32 = 0.9;
 /// position at a few hundred kilometres.
 const ROUNDING_SLACK: Meters = Meters(1.0);
 
-/// Every natural asteroid kind. `plain` is the rendering control.
+/// Every asteroid kind.
 const ROCK_KINDS: [&str; 4] = [KIND_ROCK, KIND_METAL, KIND_ICE, KIND_CARBON];
 
 /// The clustered world's sector generator.

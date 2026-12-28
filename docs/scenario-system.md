@@ -926,11 +926,11 @@ Four engine facts the object configs do not show:
   (`objects/light.rs`) and the engine adds none of its own, so a scenario that
   authors no `Light` renders black. This catches every new backdrop.
 - **What a rock is MADE of is required, and it decides how it looks.**
-  `AsteroidConfig::kind` names a KIND - `rock`, `metal`, `ice`, `carbon`,
-  or the `plain` control - and selects shading and ore yield. A rock's impact
+  `AsteroidConfig::kind` names a KIND - `rock`, `metal`, `ice` or
+  `carbon` - and selects shading and ore yield. A rock's impact
   audio is always `ImpactSurface::Rock`. `objects/asteroid_surface.rs` owns
   the material. The resolved key `base/textures/asteroid.png` selects stock
-  paint for the four styled kinds. `plain` and other image keys retain their
+  paint. Other image keys retain their
   triplanar texture shading. There is no default kind: a missing field fails
   to deserialize, and an unknown ID fails lint and cannot render.
   `ScatterObjects` picks a kind for each copy from an authored weighted mix.
@@ -1077,7 +1077,7 @@ is a lighter rock.
 `RockStyle`: seeded tone patches, strata bands, stains and veins, darker
 hollows, the fresh colour where a bowl exposed the interior and a dark scorch
 ring at its rim. The shader's
-`painted` flag then skips the image. `plain` and custom images keep triplanar
+`painted` flag then skips the image. Custom images keep triplanar
 sampling in the body's own frame. A severed piece is painted the same way and
 uses its own origin.
 

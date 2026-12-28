@@ -69,8 +69,8 @@ pub struct AsteroidConfig {
     /// Initial velocity in meters per second on each axis. Required; zero is
     /// an intentional stationary start that remains affected by gravity.
     pub initial_velocity: MetersPerSecond3,
-    /// Surface image key. The shipped key selects stock paint for styled
-    /// kinds. `plain` and custom image keys sample the resolved image.
+    /// Surface image key. The shipped key selects stock paint. A
+    /// custom image key samples the resolved image.
     #[reflect(ignore)]
     pub texture: AssetRef<Image>,
     /// Required surface look preset, snapshotted into [`AsteroidKind`]. Must

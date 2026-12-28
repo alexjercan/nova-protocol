@@ -12,9 +12,9 @@
 //! contrast.
 //!
 //! Production uses faceted paint for styled rocks at the stock image key.
-//! `plain` and custom image keys use body-space triplanar sampling, not these
+//! Custom image keys use body-space triplanar sampling, not these
 //! mesh UVs. This row compares source images, not the production material.
-//! Use `asteroid_kinds` to compare stock paint with the `plain` control.
+//! Use `asteroid_kinds` to judge the stock paint.
 //!
 //! Hand-run (the comparison itself - WASD+mouse free-fly):
 //! ```text

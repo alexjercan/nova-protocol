@@ -87,8 +87,8 @@ an [anchor](#anchor) moves it. If a body must stay for the complete scenario, us
 | `design` | string | required | the id of the `.nova` asteroid design, such as `"base/rock"`. `OnAsteroidMined` rules use this id to select the mined ore, and `filter asteroid(id = ..)` compares it. See [asteroid drops](../cargo/#asteroid-drops). If no `.nova` file declares the design, `content lint` reports an error and the scenario does not start |
 | `radius` | number | required | the nominal radius in meters. It also sets how much damage the asteroid can take. See [Choose the size of an asteroid target](#choose-the-size-of-an-asteroid-target). The real mesh can reach up to 6x this radius, which is important for [`min_separation`](../actions/#scatterobjects) |
 | `initial_velocity` | 3-tuple | required | the start velocity in meters per second, `(x, y, z)`. With `(0.0, 0.0, 0.0)` the asteroid starts without movement. A gravity well in range still pulls it |
-| `texture` | asset ref | required | `dep://base/textures/asteroid.png` selects the standard look. With another texture, the asteroid shows that image. The kind `"plain"` always shows the image. |
-| `kind` | string | required | the surface look: `"rock"`, `"metal"`, `"ice"`, `"carbon"` or `"plain"`. It must be the same as the kind of the `design`. It has no default value and does not change mining |
+| `texture` | asset ref | required | `dep://base/textures/asteroid.png` selects the standard look. With another texture, the asteroid shows the light and dark detail of that image in the colours of its kind. |
+| `kind` | string | required | the surface look: `"rock"`, `"metal"`, `"ice"` or `"carbon"`. It must be the same as the kind of the `design`. It has no default value and does not change mining |
 | `destroy_sound` | `Option` asset ref | `None` | the sound when the asteroid is destroyed (`"dep://base/sounds/destroy_rock.wav"`). If you omit it, there is no sound |
 | `lock_signature` | `Option` number | `None` | the radar signature in meters. It must be finite and above zero, or `content lint` reports an error and the scenario does not load. With `None`, it is 100 m plus half of the real mesh radius, so large asteroids have a longer lock range. The lock range is 30 times the signature. Each asteroid also blocks radar for objects behind it. See [line of sight](#radar-line-of-sight) |
 | `seed` | `Option` number | `None` | the seed of the shape. The same seed always gives the same shape. With `None`, the game makes the seed from the `id` of the object, so the shape is also the same on each load. [`ScatterObjects`](../actions/#scatterobjects) sets this seed from its own seed |
@@ -106,9 +106,8 @@ spawn_scenario_object(
 )
 ```
 
-The base game declares the asteroid designs `base/rock`, `base/metal`, `base/ice`, `base/carbon`
-and `base/plain`. The first four give one ore for each corner that the player cuts off.
-`base/plain` can be cut but gives no ore. The base manifest lists the design ids for generated
+The base game declares the asteroid designs `base/rock`, `base/metal`, `base/ice` and
+`base/carbon`. Each gives one ore for each corner that the player cuts off. The base manifest lists the design ids for generated
 asteroids and the default design of the editor. See [Base content](../base-content/).
 
 <a id="what-a-rock-is-made-of"></a>
@@ -123,12 +122,11 @@ impact sound is the same for all asteroids.
 | `"metal"` | nickel-iron: grey metal with bright lines |
 | `"ice"` | water ice: pale blue and glossy, with cracks |
 | `"carbon"` | carbon: almost black and matte |
-| `"plain"` | the texture image without changes |
 
-With the standard texture, `"rock"`, `"metal"`, `"ice"` and `"carbon"` show colour bands from the
+With the standard texture, all kinds show colour bands from the
 seed and flat lighting. They do not show the texture image. The game compares the full asset
-path to find the standard texture. A mod can use its own image with the colours of a kind, or
-use `"plain"` to show the image without these colours.
+path to find the standard texture. A mod can use its own image. The image then gives the light
+and dark detail, and the kind gives most of the colour.
 
 `kind` is required. An asteroid without a `kind` does not load. If the `kind` does not exist,
 `content lint` reports an error and the scenario does not start.

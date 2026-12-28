@@ -23,9 +23,9 @@ use crate::{
     prelude::{RecipeDesign, RecipeOutput},
 };
 
-/// A `.nova` world of the five base asteroids, each `base/<kind>` at its own
-/// kind. An ore rock rolls one guaranteed ore of [`test_items`] per cut
-/// corner; `base/plain` has no reward rule.
+/// A `.nova` world of the four base asteroids, each `base/<kind>` at its own
+/// kind. A rock rolls one guaranteed ore of [`test_items`] per cut
+/// corner.
 pub fn test_asteroid_rules() -> crate::nova_world::ActiveEngineRules {
     use nova_lang::{
         compile::{compile_world, ModPackage},
@@ -34,25 +34,22 @@ pub fn test_asteroid_rules() -> crate::nova_world::ActiveEngineRules {
     let items = test_items();
     let mut source = String::new();
     for (kind, ore) in [
-        ("rock", Some("StoneOre")),
-        ("metal", Some("IronOre")),
-        ("ice", Some("WaterIce")),
-        ("carbon", Some("CarbonOre")),
-        ("plain", None),
+        ("rock", "StoneOre"),
+        ("metal", "IronOre"),
+        ("ice", "WaterIce"),
+        ("carbon", "CarbonOre"),
     ] {
         source += &format!("asteroid base/{kind} {{ kind = {kind} }}\n");
-        if let Some(ore) = ore {
-            let price = items
-                .design(&format!("base/{ore}").as_str().into())
-                .target_price_cr;
-            source += &format!(
-                "item base/{ore} {{ name = \"{ore}\", description = \"{ore}\", category = raw, \
-                 mass_g = 10000, target_price_cr = {price} }}\n\
-                 cargo base/{kind}_ore {{ items = [{{ item = base/{ore}, qty = 1 }}] }}\n\
-                 world {{ on OnAsteroidMined {{\n  filter asteroid(id = base/{kind})\n  \
-                 spawn_canister(cargo = base/{kind}_ore)\n}} }}\n"
-            );
-        }
+        let price = items
+            .design(&format!("base/{ore}").as_str().into())
+            .target_price_cr;
+        source += &format!(
+            "item base/{ore} {{ name = \"{ore}\", description = \"{ore}\", category = raw, \
+             mass_g = 10000, target_price_cr = {price} }}\n\
+             cargo base/{kind}_ore {{ items = [{{ item = base/{ore}, qty = 1 }}] }}\n\
+             world {{ on OnAsteroidMined {{\n  filter asteroid(id = base/{kind})\n  \
+             spawn_canister(cargo = base/{kind}_ore)\n}} }}\n"
+        );
     }
     let file = parse_nova(&source).expect("the asteroid fixture parses");
     crate::nova_world::GameNovaWorld(
