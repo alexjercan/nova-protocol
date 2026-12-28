@@ -903,3 +903,33 @@ fn the_ring_of_an_edge_row_is_whole(list: &str, viewport: Node) {
         clip(&app)
     );
 }
+
+/// A pane redraws its detail while the player drags the bar: the content
+/// goes, the bar and its drag stay.
+#[test]
+fn a_redrawn_panel_keeps_its_edge_scroll_bar() {
+    let mut world = World::new();
+    let panel = world.spawn(Node::default()).id();
+    world
+        .commands()
+        .entity(panel)
+        .with_edge_scroll_bar()
+        .with_child(Node::default());
+    world.flush();
+    let bar = world
+        .query_filtered::<Entity, With<EdgeScrollBar>>()
+        .single(&world)
+        .unwrap();
+
+    world.commands().entity(panel).despawn_scrolled();
+    world.flush();
+
+    assert_eq!(world.get::<Children>(panel).unwrap().to_vec(), [bar]);
+    assert_eq!(
+        world
+            .get::<bevy::ui_widgets::Scrollbar>(bar)
+            .unwrap()
+            .target,
+        panel
+    );
+}

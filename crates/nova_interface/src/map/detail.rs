@@ -51,6 +51,7 @@ use nova_ui::{
         metrics, spawn_kv, state_chip, table_cell, table_row, tag, text, value_unit, CellInkType,
         ColumnWidthType, ImageWellType, Selected, StateChipType, TableColumn, TextRole,
     },
+    screen::EdgeScrollCommands,
     theme::UiColorType,
     widget::ButtonCueType,
 };
@@ -737,7 +738,7 @@ pub(crate) fn update_map_detail(
     }
     commands
         .entity(body)
-        .despawn_related::<Children>()
+        .despawn_scrolled()
         .with_children(|panel| {
             if let Some(pick) = &view {
                 spawn_pick(panel, pick, &icons, runtime.picture.as_ref());

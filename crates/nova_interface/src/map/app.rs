@@ -13,7 +13,7 @@ use nova_ui::{
         button, detail_panel, detail_verbs, dim_line, metrics, segmented_container,
         segmented_option_fit, text, ButtonCueType, ButtonSpec, TextRole, VerbGate,
     },
-    screen::drive_wheel_scroll,
+    screen::{drive_wheel_scroll, EdgeScrollCommands},
 };
 
 use super::{
@@ -193,19 +193,24 @@ pub(crate) fn spawn_map_panel(parent: &mut ChildSpawnerCommands, _icons: &Interf
             Hovered::default(),
         ))
         .with_children(|frame| {
-            frame.spawn((
-                MapPanelBodyMarker,
-                Name::new("MapPanelBody"),
-                Node {
-                    flex_grow: 1.0,
-                    min_height: px(0),
-                    flex_direction: FlexDirection::Column,
-                    row_gap: px(metrics::GAP_L),
-                    overflow: Overflow::scroll_y(),
-                    ..default()
-                },
-                ScrollPosition::default(),
-            ));
+            frame
+                .spawn((
+                    MapPanelBodyMarker,
+                    Name::new("MapPanelBody"),
+                    Node {
+                        flex_grow: 1.0,
+                        min_height: px(0),
+                        flex_direction: FlexDirection::Column,
+                        row_gap: px(metrics::GAP_L),
+                        // Out to the panel's edge, where the bar stands.
+                        margin: UiRect::right(px(-metrics::GAP_L)),
+                        padding: UiRect::right(px(metrics::GAP_L)),
+                        overflow: Overflow::scroll_y(),
+                        ..default()
+                    },
+                    ScrollPosition::default(),
+                ))
+                .with_edge_scroll_bar();
             frame
                 .spawn(Node {
                     flex_direction: FlexDirection::Column,

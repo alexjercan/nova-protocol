@@ -227,6 +227,68 @@ pub fn scroll_bar_x(target: Entity) -> impl Bundle {
     )
 }
 
+/// Marks the scrollbar that [`EdgeScrollCommands::with_edge_scroll_bar`]
+/// lays over a scrolling panel's right padding.
+#[derive(Component, Debug, Clone, Copy)]
+pub struct EdgeScrollBar;
+
+/// A scrolling panel that carries its own bar in its right padding, so the
+/// bar takes no width from the content.
+pub trait EdgeScrollCommands {
+    /// Give this scrolling panel a bar at its right edge. The panel must hold
+    /// at least [`GAP_L`](crate::widget::metrics::GAP_L) of right padding, or
+    /// the bar covers content. The bar is a child of the panel, so a pointer
+    /// over it still hovers the panel and the wheel still scrolls it.
+    fn with_edge_scroll_bar(&mut self) -> &mut Self;
+
+    /// Despawn the panel's content and keep its [`EdgeScrollBar`], so a
+    /// rebuild does not end a drag of the bar.
+    fn despawn_scrolled(&mut self) -> &mut Self;
+}
+
+impl EdgeScrollCommands for EntityCommands<'_> {
+    fn with_edge_scroll_bar(&mut self) -> &mut Self {
+        let panel = self.id();
+        self.with_child((
+            EdgeScrollBar,
+            ThemedScrollBar,
+            Scrollbar::new(panel, ControlOrientation::Vertical, MIN_THUMB),
+            IgnoreScroll(BVec2::TRUE),
+            Node {
+                position_type: PositionType::Absolute,
+                right: px(0),
+                top: px(0),
+                bottom: px(0),
+                width: px(BAR_W),
+                ..default()
+            },
+            BackgroundColor(Color::NONE),
+            Visibility::Hidden,
+            children![(
+                ThemedScrollThumb,
+                ScrollbarThumb::default(),
+                BackgroundColor(Color::NONE),
+            )],
+        ))
+    }
+
+    fn despawn_scrolled(&mut self) -> &mut Self {
+        self.queue(|mut panel: EntityWorldMut| {
+            let children: Vec<Entity> = panel
+                .get::<Children>()
+                .map(|children| children.to_vec())
+                .unwrap_or_default();
+            panel.world_scope(|world| {
+                for child in children {
+                    if !world.entity(child).contains::<EdgeScrollBar>() {
+                        world.despawn(child);
+                    }
+                }
+            });
+        })
+    }
+}
+
 /// Marks a [`scroll_bar`]'s or a [`scroll_bar_x`]'s track, so the reconciler paints it and repaints it
 /// live on a theme change.
 #[derive(Component)]
@@ -320,8 +382,11 @@ pub fn wire_scroll_bars(
 /// whether a bar is worth painting is not a question a frame of lag can get
 /// wrong twice.
 pub fn hide_idle_scroll_bars(
-    mut bars: Query<(&Scrollbar, &mut Visibility), With<SiblingScrollBar>>,
-    panes: Query<&ComputedNode, With<ScrollViewport>>,
+    mut bars: Query<
+        (&Scrollbar, &mut Visibility),
+        Or<(With<SiblingScrollBar>, With<EdgeScrollBar>)>,
+    >,
+    panes: Query<&ComputedNode>,
 ) {
     for (bar, mut visibility) in &mut bars {
         // Not `max_scroll_y`'s unbounded default. That answers "how far may

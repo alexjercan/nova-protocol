@@ -291,6 +291,7 @@ pub(crate) fn hull_body(body: &mut ChildSpawnerCommands, icons: &InterfaceIcons)
                 .entry::<Node>()
                 .and_modify(over_job_panel)
                 .entity()
+                .with_edge_scroll_bar()
                 .with_children(|detail| {
                     detail
                         .spawn((Name::new("HullSummaryPanel"), side_panel(false)))

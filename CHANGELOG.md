@@ -48,6 +48,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - The Left and Right arrow keys now change the pane of the Tab screen instead of `M`. Gamepad `Y` still goes to the next pane.
 - Key hints on bright buttons, such as `G` on **Go to**, are now easy to read.
 - The icon of the Mining sections now shows its casing.
+- The detail panels of the Tab screen show a scrollbar at their edge when they hold more than fits. You can drag it.
 - The arrow of a recipe keeps a whole head at every UI scale. At 150% it broke into four bars.
 - During a radar search, the distance stands to the right of the box and no longer covers the name of a beacon or waypoint.
 - Messages come in a new dialogue box: a large face and large words, one at a time, held as long as they take to read. Enter goes to the next one.

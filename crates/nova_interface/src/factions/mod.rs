@@ -192,14 +192,16 @@ pub(crate) fn factions_body(body: &mut ChildSpawnerCommands) {
                         Hovered::default(),
                     ));
                 });
-            split.spawn((
-                FactionsDetailPanel,
-                FactionsScroll,
-                Name::new(FACTIONS_DETAIL),
-                detail_panel(Overflow::scroll_y()),
-                ScrollPosition::default(),
-                Hovered::default(),
-            ));
+            split
+                .spawn((
+                    FactionsDetailPanel,
+                    FactionsScroll,
+                    Name::new(FACTIONS_DETAIL),
+                    detail_panel(Overflow::scroll_y()),
+                    ScrollPosition::default(),
+                    Hovered::default(),
+                ))
+                .with_edge_scroll_bar();
         });
 }
 
@@ -296,7 +298,7 @@ pub(crate) fn update_factions_view(
     }
     if runtime.view.detail != detail {
         if let Ok(panel) = q_parts.p2().single() {
-            commands.entity(panel).despawn_children();
+            commands.entity(panel).despawn_scrolled();
             if let Some(detail) = &detail {
                 commands
                     .entity(panel)

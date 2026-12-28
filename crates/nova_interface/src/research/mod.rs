@@ -279,14 +279,16 @@ pub(crate) fn research_body(body: &mut ChildSpawnerCommands) {
                     // Under the area, so the Queue overlay never covers it.
                     panel.spawn((Name::new("ResearchTreeBar"), scroll_bar_x(tree)));
                 });
-            split.spawn((
-                ResearchDetail,
-                ResearchScroll,
-                Name::new(RESEARCH_DETAIL),
-                detail_panel(Overflow::scroll_y()),
-                ScrollPosition::default(),
-                Hovered::default(),
-            ));
+            split
+                .spawn((
+                    ResearchDetail,
+                    ResearchScroll,
+                    Name::new(RESEARCH_DETAIL),
+                    detail_panel(Overflow::scroll_y()),
+                    ScrollPosition::default(),
+                    Hovered::default(),
+                ))
+                .with_edge_scroll_bar();
         });
 }
 
@@ -365,7 +367,7 @@ pub(crate) fn update_research_view(
     let detail = shown.map(|view| research_detail(&reads, view, runtime.picked.as_ref()));
     if runtime.view.detail.as_ref() != Some(&detail) {
         if let Ok(panel) = q_parts.p1().single() {
-            commands.entity(panel).despawn_children();
+            commands.entity(panel).despawn_scrolled();
             if let Some(detail) = &detail {
                 commands
                     .entity(panel)
