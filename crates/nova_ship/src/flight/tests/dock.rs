@@ -635,20 +635,25 @@ fn a_second_dock_approach_to_a_station_waits_until_the_first_ends() {
 }
 
 /// A hull 30 km out never holds the station's turn, even with an armed
-/// approach engaged for an hour: the hull beside the station takes the turn
+/// approach engaged for an hour, nor does one just past the leash: the hull beside the station takes the turn
 /// and docks while the far one closes in with no pair and no deadline. A far
 /// trader that kept the turn stopped every other ship bound for the station
 /// for the whole length of its trip.
 #[test]
 fn a_distant_dock_approach_leaves_the_stations_turn_to_a_hull_near_it() {
+    // The queue starts 113.6 u out for this hull and the leash is 100 u.
+    for out in [3000.0, 220.0] {
+        leaves_the_turn_to_a_near_hull(out);
+    }
+}
+
+/// Fly an armed approach from `out` over the slab beside a hull near it, and
+/// assert the near one docks first.
+fn leaves_the_turn_to_a_near_hull(out: f32) {
     let mut app = dock_flight_app();
     let (station, station_port) = slab_station(&mut app, false, Vec3::ZERO);
-    let (far, far_port) = placed_visitor(
-        &mut app,
-        station,
-        Vec3::new(0.0, 3000.0, 0.0),
-        Quat::IDENTITY,
-    );
+    let (far, far_port) =
+        placed_visitor(&mut app, station, Vec3::new(0.0, out, 0.0), Quat::IDENTITY);
     let (near, _) = placed_visitor(&mut app, station, Vec3::new(0.0, 60.0, 0.0), Quat::IDENTITY);
     engage_dock(
         &mut app,
@@ -696,6 +701,144 @@ fn a_distant_dock_approach_leaves_the_stations_turn_to_a_hull_near_it() {
         gap(&app) < start - 20.0,
         "the far hull flies its transit meanwhile: {start} u, then {} u",
         gap(&app)
+    );
+}
+
+/// An armed approach a little outside the queue keeps its pair, its deadline
+/// and the station's turn, comes back and docks, while a hull that waits
+/// beside the station stays unarmed. A leg that swings out over the queue's
+/// edge must not start its approach again.
+#[test]
+fn an_armed_dock_approach_just_outside_the_queue_keeps_the_turn_and_docks() {
+    let mut app = dock_flight_app();
+    let (station, station_port) = slab_station(&mut app, false, Vec3::ZERO);
+    let (armed, port) = placed_visitor(
+        &mut app,
+        station,
+        Vec3::new(0.0, 160.0, 0.0),
+        Quat::IDENTITY,
+    );
+    let (waiting, _) = placed_visitor(&mut app, station, Vec3::new(60.0, 0.0, 0.0), Quat::IDENTITY);
+    engage_dock(
+        &mut app,
+        armed,
+        station,
+        AutopilotAction::DockApproach {
+            station,
+            plan: Some(seeded_plan(port, station_port)),
+            deadline: Some(5000.0),
+            settled: true,
+            engaged_s: 0.0,
+            blocked_s: None,
+        },
+    );
+    order_dock(&mut app, waiting, station);
+    let armed_now = |app: &App, ship: Entity| {
+        matches!(
+            app.world()
+                .get::<Autopilot>(ship)
+                .map(|autopilot| autopilot.action),
+            Some(AutopilotAction::DockApproach {
+                deadline: Some(_),
+                ..
+            })
+        )
+    };
+    let mut frames = 0;
+    while app.world().get::<ShipOrderReported>(armed).is_none() && frames < APPROACH_FRAMES {
+        assert!(armed_now(&app, armed), "it stays armed at tick {frames}");
+        app.update();
+        frames += 1;
+        if app.world().get::<DockedShip>(armed).is_none() {
+            assert!(
+                !armed_now(&app, waiting),
+                "the hull beside the station waits at tick {frames}"
+            );
+        }
+    }
+    assert_eq!(
+        report_outcomes(&app, armed),
+        vec![ShipOrderOutcome::Complete],
+        "the armed hull docks, after {frames} ticks"
+    );
+}
+
+/// The queue starts at most this far from the slab station's centre for the
+/// rig's visitor, engine units; the tests below start farther out.
+const SLAB_QUEUE_EDGE: f32 = 125.0;
+
+/// A body of `radius` that moves with the station and covers it, so every
+/// point nearer than `radius` and the clearance is closed.
+fn shroud(app: &mut App, station: Entity, radius: f32) {
+    let at = position_of(app, station);
+    app.world_mut().spawn((
+        Name::new("shroud"),
+        RigidBody::Kinematic,
+        Transform::from_translation(at),
+        Position(at),
+        LinearVelocity(STATION_VELOCITY),
+        BodyRadius(radius),
+    ));
+}
+
+/// A body that closes every point close to the station does not stop a hull
+/// outside the dock queue: it flies to a clear point farther out and joins
+/// the queue there. With the goal only on the nearest shell it stood still
+/// outside the queue without end.
+#[test]
+fn a_body_close_round_the_station_does_not_keep_a_hull_out_of_the_dock_queue() {
+    let mut app = dock_flight_app();
+    let (station, _) = slab_station(&mut app, false, Vec3::ZERO);
+    let (ship, _) = placed_visitor(
+        &mut app,
+        station,
+        Vec3::new(0.0, 200.0, 0.0),
+        Quat::IDENTITY,
+    );
+    shroud(&mut app, station, 60.0);
+    order_dock(&mut app, ship, station);
+    let queued = |app: &App| {
+        matches!(
+            app.world()
+                .get::<Autopilot>(ship)
+                .map(|autopilot| autopilot.action),
+            Some(AutopilotAction::DockApproach { engaged_s, .. }) if engaged_s > 0.0
+        )
+    };
+    let mut frames = 0;
+    while !queued(&app) && frames < APPROACH_FRAMES {
+        app.update();
+        frames += 1;
+    }
+    let out = position_of(&app, ship).distance(position_of(&app, station));
+    assert!(
+        queued(&app) && out < SLAB_QUEUE_EDGE,
+        "the hull joins the queue, after {frames} ticks at {out} u"
+    );
+}
+
+/// A hull whose whole dock queue is closed holds outside it and fails its
+/// order at the bound of a blocked corridor, not without end.
+#[test]
+fn a_dock_order_whose_whole_queue_is_closed_fails_at_the_blocked_bound() {
+    let mut app = dock_flight_app();
+    let (station, _) = slab_station(&mut app, false, Vec3::ZERO);
+    let (ship, _) = placed_visitor(
+        &mut app,
+        station,
+        Vec3::new(0.0, 400.0, 0.0),
+        Quat::IDENTITY,
+    );
+    shroud(&mut app, station, 200.0);
+    order_dock(&mut app, ship, station);
+    fly_for(&mut app, DOCK_BLOCKED_SECS - 10.0, |app| {
+        assert!(app.world().get::<ShipOrderReported>(ship).is_none());
+    });
+    fly_for(&mut app, 20.0, |_| {});
+    let outcomes = report_outcomes(&app, ship);
+    assert!(
+        matches!(outcomes[..], [ShipOrderOutcome::Failed]),
+        "the order fails once: {outcomes:?}"
     );
 }
 

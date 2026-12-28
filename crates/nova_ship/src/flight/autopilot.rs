@@ -246,9 +246,11 @@ pub(super) struct DockTarget<'a> {
     /// The selected pair, graded this tick; `None` while it is held and no
     /// other pair is free, so the approach waits, and on the transit.
     pub(super) pair: Option<DockingPair>,
-    /// Whether the hull is still outside the station's dock queue
+    /// While the hull is still outside the station's dock queue, how far from
+    /// the station's centre of mass the queue starts for it
     /// ([`dock_queue_reach`]): it has no pair and flies toward the station.
-    pub(super) transit: bool,
+    /// `None` inside the queue.
+    pub(super) transit: Option<f32>,
     /// The station root's velocity, engine units per second.
     pub(super) station_velocity: Vec3,
     /// The station root's mean angular velocity over the last forecast
@@ -286,10 +288,12 @@ fn dock_queue_reach(mover_radius: f32, avoid_margin: f32, arrival_standoff: f32)
 }
 
 /// How much farther out than [`dock_queue_reach`] a hull that already flies a
-/// pair keeps the station's turn, engine units (10 km): its leg to the entry
-/// can round a planet beside the station, and must not lose the pair there.
-/// Farther out than that, it gives the turn up.
-const DOCK_TURN_LEASH: f32 = 1000.0;
+/// pair keeps the station's turn, engine units (1 km). A leg to the entry that
+/// swings out over the queue's edge then keeps its pair and its running
+/// deadline; without the leash it would drop both and start again each time it
+/// came back. The hull flies this far in about 50 s at [`DOCK_FAR_CAP`], so a
+/// hull that waits for the turn loses little.
+const DOCK_TURN_LEASH: f32 = 100.0;
 
 /// The proportional gain of a DOCK approach's closing velocity, per second.
 const DOCK_CLOSING_GAIN: f32 = 0.3;
@@ -853,8 +857,9 @@ pub(super) fn arrival_target(
 /// One approach per station flies at a time ([`dock_turns`]): without the
 /// `turn`, the approach waits as it does on held ports, before any selection.
 /// An approach the station keeps off every free pair takes no turn.
-/// A ship `far` from the station, outside its dock queue, selects nothing: a
-/// pair and deadline it still holds are dropped and it flies its transit.
+/// A ship outside the station's dock queue, which starts `far` from the
+/// station, selects nothing: a pair and deadline it still holds are dropped
+/// and it flies its transit.
 ///
 /// Every call from inside the queue walks the approach's engaged time by `dt`.
 ///
@@ -874,7 +879,7 @@ fn dock_approach_target<'a>(
         bool,
         Vec3,
     ),
-    (turn, far, dt): (bool, bool, f32),
+    (turn, far, dt): (bool, Option<f32>, f32),
 ) -> Result<Option<DockTarget<'a>>, DisengageType> {
     let AutopilotAction::DockApproach {
         station,
@@ -892,7 +897,7 @@ fn dock_approach_target<'a>(
     if let AutopilotAction::DockApproach { engaged_s, .. } =
         &mut autopilot.bypass_change_detection().action
     {
-        if !far {
+        if far.is_none() {
             *engaged_s += dt;
         }
     }
@@ -943,10 +948,10 @@ fn dock_approach_target<'a>(
             *blocked_s = blocked;
         }
     };
-    if far && (selected.is_some() || armed.is_some()) {
+    if far.is_some() && (selected.is_some() || armed.is_some()) {
         set(autopilot, None, blocked_s);
     }
-    if far || !turn {
+    if far.is_some() || !turn {
         return Ok(Some(target(None)));
     }
     let held_ports =
@@ -1387,7 +1392,7 @@ pub(super) fn autopilot_system(
     }
     // A hull outside its station's dock queue flies its transit and takes no
     // turn. An unmeasured station has no queue: its approach is refused below.
-    let far: EntityHashSet = q_ship
+    let far: EntityHashMap<f32> = q_ship
         .iter()
         .filter(|(.., (docked, _), _)| docked.is_none_or(|docked| docked.drives))
         .filter_map(
@@ -1428,7 +1433,9 @@ pub(super) fn autopilot_system(
                     resolved_arrival_standoff(standoff, &settings),
                 );
                 let leash = deadline.map_or(0.0, |_| DOCK_TURN_LEASH);
-                (body.center_of_mass.distance(center) > radius + reach + leash).then_some(ship)
+                let edge = radius + reach;
+                let out = body.center_of_mass.distance(center);
+                (out > edge + leash).then_some((ship, edge))
             },
         )
         .collect();
@@ -1436,7 +1443,7 @@ pub(super) fn autopilot_system(
         q_ship
             .iter()
             .filter(|(.., (docked, _), _)| docked.is_none_or(|docked| docked.drives))
-            .filter(|(ship, ..)| !waiting.contains_key(ship) && !far.contains(ship))
+            .filter(|(ship, ..)| !waiting.contains_key(ship) && !far.contains_key(ship))
             .map(|(ship, autopilot, ..)| (ship, autopilot.action)),
     );
     forecasts.0.retain(|ship, _| {
@@ -1531,7 +1538,7 @@ pub(super) fn autopilot_system(
             ),
             (
                 dock_turns.values().any(|&turn| turn == ship),
-                far.contains(&ship),
+                far.get(&ship).copied(),
                 dt,
             ),
         ) {
@@ -2436,21 +2443,35 @@ pub(super) fn autopilot_step(
                 //
                 // Outside the station's dock queue the hull flies to a clear
                 // point beside the station instead, on the drive and round
-                // every body and hull, as leg A does. The point lies well
-                // inside the queue, so the hull joins it under way and brakes
-                // only if it has to wait. With no such point it waits here.
+                // every body and hull, as leg A does. The point lies inside
+                // the queue, so the hull joins it under way and brakes only
+                // if it has to wait. With no such point it waits here, and
+                // the wait counts as one for a clear corridor.
                 None => {
-                    let beside = dock
-                        .transit
-                        .then(|| {
-                            clear_point_beside(
-                                com_world,
-                                dock.station_bubble,
-                                policy.clear_clearance(),
-                                obstacles,
-                            )
-                        })
-                        .flatten();
+                    let beside = dock.transit.and_then(|edge| {
+                        clear_point_beside(
+                            com_world,
+                            dock.station_bubble,
+                            edge - DETOUR_HYSTERESIS,
+                            policy.clear_clearance(),
+                            obstacles,
+                        )
+                    });
+                    if dock.transit.is_some() && beside.is_none() {
+                        if let AutopilotAction::DockApproach {
+                            station, blocked_s, ..
+                        } = &mut autopilot.action
+                        {
+                            let blocked = blocked_s.unwrap_or(0.0) + dt;
+                            *blocked_s = Some(blocked);
+                            if blocked >= DOCK_BLOCKED_SECS {
+                                warn!(
+                                    "autopilot_step: no clear way to the dock queue of station                                      {station:?} after holding {blocked:.1} s"
+                                );
+                                return disengaged(DisengageType::NoSafeDockPath);
+                            }
+                        }
+                    }
                     rcs_permitted = beside.is_none();
                     let clear = beside.unwrap_or_else(|| {
                         goal_outside(com_world, policy.clear_clearance(), forecast)
