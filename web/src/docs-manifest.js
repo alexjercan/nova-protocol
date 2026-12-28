@@ -189,12 +189,12 @@ const WIKI_PAGES = [
         tags: [],
         tagline: "Accept jobs, hand them in, collect rewards",
         summary:
-            "Accept station jobs, handle HAIL jobs, hand in jobs for a reward, and follow your starting role goal.",
+            "Accept station jobs, answer distress calls, hand in jobs for a reward, and follow your starting role goal.",
         related: [],
         headings: [
             "Station jobs",
             "Hand in jobs",
-            "HAIL jobs",
+            "Distress calls",
             "Starting role goal",
         ],
     },
@@ -897,12 +897,12 @@ const WIKI_PAGES = [
         tags: ["ui"],
         tagline: "Find jobs and collect rewards",
         summary:
-            "Accept station and HAIL jobs, track assigned jobs and start role goals, and hand in completed work.",
+            "Accept station jobs and distress calls, track assigned jobs and start role goals, and hand in completed work.",
         related: ["interface", "how-to-play/jobs"],
         headings: [
             "Available jobs",
             "Assigned jobs and start role goals",
-            "HAIL jobs",
+            "Distress calls",
         ],
     },
     {
@@ -1325,7 +1325,7 @@ const CREATE_PAGES = [
         toc: true,
         tags: ["modding", "reference"],
         summary:
-            "How to define station job board offers and Open World encounters (hails, ambushes, and derelicts) in .nova files.",
+            "How to define station job board offers and Open World encounters (distress calls, ambushes, and derelicts) in .nova files.",
         related: ["nova-language", "stations", "items-recipes-rules"],
         headings: [
             "Job and encounter examples",

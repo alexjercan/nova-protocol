@@ -64,7 +64,7 @@ A `goal` is an ordered list of steps tracked against the saved world. The first 
 
 Write each step as `<id> = <count> x <job>`: a unique local ID, the required positive count, and the job definition supplying the rule and reward (for example, `steps = [ore = 3 x base/ore_delivery, station = 1 x base/first_station]`). Saves record paid steps by ID rather than position, so inserting or reordering steps preserves progress, while removing a step ID that a save already paid prevents that save from loading.
 
-A board step counts hand-ins of that exact job definition (scripted jobs and hails do not count). `own_station` counts currently owned stations (including in unloaded sectors), and `raid_ships` counts saved player or fleet takedowns of non-player, non-station ships. Milestone jobs use weight `0` so they never appear on station boards.
+A board step counts hand-ins of that exact job definition (scripted jobs and distress calls do not count). `own_station` counts currently owned stations (including in unloaded sectors), and `raid_ships` counts saved player or fleet takedowns of non-player, non-station ships. Milestone jobs use weight `0` so they never appear on station boards.
 
 When a board step completes, its `reward_cr` formula reads the cargo and target facts of the qualifying hand-in (`count` is the required count; milestone formulas can also read `owned_stations` and `hulls_taken`).
 

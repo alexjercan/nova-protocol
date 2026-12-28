@@ -1295,12 +1295,12 @@
         title: "Somebody is calling",
         media: Image(
             image: "self://training/map_hail.webp",
-            alt: "a gold HAIL chip over a ship that needs help",
+            alt: "a gold DISTRESS CALL chip over a ship that needs help",
         ),
-        body: "Sometimes a gold HAIL sign pops up while you fly. That\'s a ship in trouble. You find its job in Jobs, and you can say yes from right where you are. But they only wait five minutes, so make up your mind.",
+        body: "Sometimes a gold DISTRESS CALL sign pops up while you fly. That\'s a ship in trouble. You find its job in Jobs, and you can say yes from right where you are. But they only wait five minutes, so make up your mind.",
         wiki_path: "wiki/interface#a-hail-job",
         field_notes: [
-            "You can accept a hail without docking.",
+            "You can accept a distress call without docking.",
         ],
     )),
     Lesson((

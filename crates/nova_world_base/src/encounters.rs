@@ -19,7 +19,7 @@
 //! ([`plan_hail_pay`]), or on a hand-in while that dock holds
 //! ([`plan_hail_hand_in`]). An ambush puts raiders in wait; a derelict find puts
 //! one wreck there. [`end_encounters`] ends each by its own rule, and
-//! [`mark_encounter_bodies`] keeps the `HAIL` and `SIGNAL` chips on the
+//! [`mark_encounter_bodies`] keeps the `DISTRESS CALL` and `SIGNAL` chips on the
 //! bodies, after a thaw and a Load too.
 //!
 //! The live record names only bodies a cell holds, live or frozen: a body
@@ -100,14 +100,14 @@ const DERELICT_FOUND: Meters = Meters(1_000.0);
 /// body.
 const LEDGER_LOOK_SECONDS: f32 = 1.0;
 /// The chip a hailing hull wears while its offer stands.
-pub const HAIL_CHIP: &str = "HAIL";
+pub const HAIL_CHIP: &str = "DISTRESS CALL";
 /// The chip a derelict find wears until the player comes within
 /// [`DERELICT_FOUND`].
 pub const SIGNAL_CHIP: &str = "SIGNAL";
 
 /// The encounter director's systems, in `Update` after
 /// [`NovaWorldSystems::Retire`]: after the station boards post and before
-/// the held jobs mark their bodies, so the `HAIL` chip is off a caller
+/// the held jobs mark their bodies, so the `DISTRESS CALL` chip is off a caller
 /// before its accepted job's chip goes on.
 #[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct EncounterSystems;

@@ -336,7 +336,7 @@ impl Plugin for NovaWorldBasePlugin {
         // orders it.
         app.configure_sets(Update, StationLedgerSystems.after(NovaWorldSystems::Retire));
         // After the boards and before the held jobs mark their bodies: the
-        // `HAIL` chip is off a caller before its accepted job's chip goes on.
+        // `DISTRESS CALL` chip is off a caller before its accepted job's chip goes on.
         app.configure_sets(
             Update,
             EncounterSystems

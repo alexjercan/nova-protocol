@@ -45,6 +45,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Messages come in a new dialogue box: a large face and large words, one at a time, held as long as they take to read. Enter goes to the next one.
 - New Settings row Next message: Auto goes on by itself, On key waits for Enter.
 - The "Main Drive" is now called "Thruster" everywhere.
+- A ship that calls for help now wears a gold `DISTRESS CALL` marker and posts a `DISTRESS CALL: <NAME>` notice. Before, both said `HAIL`.
 - The Victory screen waits until the last message is read, so it no longer cuts a story off.
 - To skip a scene, hold the key. A short press goes to the next message.
 - **The world goes on while the Tab screen is open**, and messages show there too. A red strip warns when your ship is shot at. To stop time as before, set World in Tab to Stops in Settings.

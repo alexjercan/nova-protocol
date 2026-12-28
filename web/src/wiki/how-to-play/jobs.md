@@ -43,11 +43,11 @@ Fly back to the station that offered the job and dock. Open **Jobs** and press *
 
 <p class="guide-tip">Follow the gold marker in the flight HUD to your next job objective.</p>
 
-## What does HAIL mean in the Jobs tab? {nav="HAIL jobs"}
+## What is a distress call? {nav="Distress calls"}
 
-**HAIL** marks a distress call from another ship offering a job. It appears at the top of the **Jobs** tab. You can accept a HAIL job without docking, but the offer expires after a few minutes. You receive the reward automatically when you complete the job.
+A gold **DISTRESS CALL** marker shows a ship that needs help and offers you a job. The job appears at the top of the **Jobs** tab. You can accept a distress call without docking, but the offer expires after a few minutes. You receive the reward automatically when you complete the job.
 
-<p class="guide-tip">Click the X button to decline a HAIL job with no penalty.</p>
+<p class="guide-tip">Click the X button to decline a distress call with no penalty.</p>
 
 ## What is my starting role goal? {nav="Starting role goal"}
 

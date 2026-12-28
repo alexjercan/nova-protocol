@@ -780,7 +780,7 @@ pub const COMMAND_CATALOG: &[CommandSpec] = &[
     CommandSpec {
         name: "job decline",
         usage: "job decline <offer>",
-        summary: "Decline the standing hail offer, for no fee",
+        summary: "Decline the open distress call, for no fee",
         class: CommandClass::Action,
         form: &[
             CommandWord::Word("job"),

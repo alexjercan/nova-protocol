@@ -29,7 +29,7 @@ Job rewards combine up to four components:
 
 ## Assigned jobs and start role goals
 
-The **Jobs** pane shows three tables: **Available** (hail offers first, then the docked station's board), **Assigned** (all accepted jobs from any station), and **Goal** (your start role's multi-step goal, `GOAL-1`, `GOAL-2`). Each row ends with up to three actions: **Map** (opens Sectors on the job's sector), the main action (**Accept**, the reward icon for **Hand in**, or a station locator icon), and **X** (discard/drop).
+The **Jobs** pane shows three tables: **Available** (distress calls first, then the docked station's board), **Assigned** (all accepted jobs from any station), and **Goal** (your start role's multi-step goal, `GOAL-1`, `GOAL-2`). Each row ends with up to three actions: **Map** (opens Sectors on the job's sector), the main action (**Accept**, the reward icon for **Hand in**, or a station locator icon), and **X** (discard/drop).
 
 - Hover a disabled **Accept** to see hull requirements (`Needs a docking section`, `Needs a weapon section`, `Cargo too small: ...`, or `GONE`). Your starting station posts only jobs your current hull can accept.
 - Hover a short procurement/supply **Progress** bar to see onboard recipes and charted stations that sell the item.
@@ -39,7 +39,7 @@ The **Jobs** pane shows three tables: **Available** (hail offers first, then the
 In flight, accepted job targets wear a gold objective chip (`JOB-1 Answer 4.2 km`) that settles into a gold diamond after 4 s (or pins to the screen edge off-screen). When work is done, a HUD notice reads `JOB-1 done: hand in at STN-1` and the chip moves to the hand-in station. Open World saves preserve accepted, ready, and completed jobs. A job is lost if its hauler is disabled/destroyed, its wreck/caller is destroyed before completion, or its posting station dies.
 
 <a id="a-hail-job"></a>
-## HAIL jobs
+## Distress calls
 
 <!-- Row and gate: crates/nova_interface/src/jobs.rs
      (`update_jobs_pane`, `JOB_HAIL_DECLINE`, `hail_gate`). Offer, accept,
@@ -49,6 +49,6 @@ In flight, accepted job targets wear a gold objective chip (`JOB-1 Answer 4.2 km
      `plan_hail_hand_in`, `plan_hail_pay`). Notices:
      crates/nova_hud/src/hud_notice.rs `post_hail_notice`. -->
 
-A stranded ship that [hails](../../ships/#encounters) you posts a 5-minute distress or supply offer at the top of **Available** (whether docked or in flight). Click **Accept** from anywhere (if your hull meets requirements), dock with the caller to accept automatically, or click **Decline** (X) for free.
+A stranded ship that sends you a [distress call](../../ships/#encounters) posts a 5-minute distress or supply offer at the top of **Available** (whether docked or in flight). Click **Accept** from anywhere (if your hull meets requirements), dock with the caller to accept automatically, or click **Decline** (X) for free.
 
-Once accepted, the job moves to **Assigned** with **Map** and the **Drop** (X) button. Docking with the caller completes and pays the job immediately (`JOB-1 PAID 589 CR`). For a supply hail, if you arrive short on goods, the job stays open and shows the **Hand in** reward icon while docked once you have the goods aboard. Destroying the caller fails the job.
+Once accepted, the job moves to **Assigned** with **Map** and the **Drop** (X) button. Docking with the caller completes and pays the job immediately (`JOB-1 PAID 589 CR`). For a supply job, if you arrive short on goods, the job stays open and shows the **Hand in** reward icon while docked once you have the goods aboard. Destroying the caller fails the job.

@@ -12,7 +12,7 @@
 //!
 //! | key | what it does |
 //! | - | - |
-//! | `1` | distress hail: a comms line, the `HAIL <NAME>` notice and a `HAIL` chip on the caller |
+//! | `1` | distress hail: a comms line, the `DISTRESS CALL: <NAME>` notice and a `DISTRESS CALL` chip on the caller |
 //! | `2` | supply hail: the same, and the job asks for goods in the hold |
 //! | `3` | ambush: raiders ahead (the hull must carry a weapon) |
 //! | `4` | derelict find: a wreck under a `SIGNAL` chip |
@@ -960,7 +960,7 @@ mod smoke {
             KeyCode::Digit1,
             and(
                 and(live_is("base/distress_call"), the_chip_shows(HAIL_CHIP)),
-                when(|world| notice(world).starts_with("HAIL ")),
+                when(|world| notice(world).starts_with("DISTRESS CALL: ")),
             ),
         );
         if hail_loop() {

@@ -544,7 +544,7 @@ kind of encounter.
 
 The world seed and the number of earlier encounters decide the next encounter. The same
 world always has the same encounters in the same order. Sometimes the player's ship cannot
-do the selected encounter. For example, a hail job needs a docking port, and a supply job
+do the selected encounter. For example, a `hail` job needs a docking port, and a supply job
 also needs free cargo. Some places also have no civilization that can supply the ships. In these
 cases, the game skips this encounter. The [Wiki](../../wiki/ships/#encounters) explains
 when an encounter starts, where it appears and how each kind ends. To test a mod, use the

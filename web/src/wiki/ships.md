@@ -122,12 +122,12 @@ During long flights in **New Game**, an **encounter** spawns ahead of your ship 
 
 | Encounter | Description | Ends when |
 |---|---|---|
-| Distress call | Stranded civilian ship hails you with a docking job | You dock after accepting, decline, or 5 minutes pass |
-| Supply call | Stranded civilian ship hails you asking for specific items | You deliver and dock, decline, or 5 minutes pass |
+| Distress call | Stranded civilian ship calls you and asks you to dock with it | You dock after accepting, decline, or 5 minutes pass |
+| Supply call | Stranded civilian ship calls you and asks for specific items | You deliver and dock, decline, or 5 minutes pass |
 | Ambush | Enemy raiders appear ahead (skipped for unarmed ships) | All raiders are destroyed/neutralized, or you move >30 km away |
 | Derelict find | Civilian wreck marked with a gold `SIGNAL` chip | You fly within 1 km |
 
-Hail encounters appear in [Comms](../hud/#comms-and-objectives), as a `HAIL <NAME>` HUD notice, as a gold `HAIL` marker, and under **Available** in [Jobs](../interface/jobs/) (accept or decline in space, paid immediately on docking). Open World saves preserve encounter timers and active encounters.
+Distress calls and supply calls appear in [Comms](../hud/#comms-and-objectives), as a `DISTRESS CALL: <NAME>` HUD notice, as a gold `DISTRESS CALL` marker, and under **Available** in [Jobs](../interface/jobs/) (accept or decline in space, paid immediately on docking). Open World saves preserve encounter timers and active encounters.
 
 ## Ship section reference
 
