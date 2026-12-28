@@ -75,8 +75,8 @@ fn custom_plugin(app: &mut App) {
     app.add_systems(OnEnter(GameAssetsStates::Loaded), setup_ship);
 }
 
-fn setup_ship(mut commands: Commands, game_assets: Res<GameAssets>, sections: Res<GameSections>) {
-    commands.trigger(LoadScenario::strict(section_ship(&game_assets, &sections)));
+fn setup_ship(mut commands: Commands, game_assets: Res<GameAssets>) {
+    commands.trigger(LoadScenario::strict(section_ship(&game_assets)));
 }
 
 /// The three weapons: the gatling and the bay on the flanks, the twin on the

@@ -42,12 +42,15 @@ music director does not tick, and flight input, camera mode and look input
 are frozen, so a key pressed under the cover is not replayed. A refused Load
 stops the session, so it writes nothing over the save.
 
-The scenario save keeps the full story log and a required `comms` checkpoint.
+The scenario save keeps the open and the completed objectives, the full story
+log and a required `comms` checkpoint. A v0.19.0 save has no completed
+objectives and loads with none.
 The checkpoint records the feed cursor, the waiting story indexes in order,
-and the visible indexes and ages. Load validates it before opening the world.
-It restores visible cards without playing their cues again. Waiting cards
-play their cues when they first appear after play resumes. Expired and dropped
-cards stay in the log but do not return to the display. A missing or invalid
+and the index and age of the line on screen. Load validates it before opening
+the world. It restores that line without playing its cue again. Waiting lines
+play their cues when they first appear after play resumes. A v0.19.0 checkpoint
+can hold three lines on screen: the box says the first and the others wait.
+Expired and dropped lines stay in the log but do not return. A missing or invalid
 checkpoint refuses the Load without rewriting the save. This does not save
 an interface sound that is still playing.
 

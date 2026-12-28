@@ -107,19 +107,20 @@ mod tests;
 
 #[cfg(not(target_arch = "wasm32"))]
 pub use crate::save::{
-    check_world, create_world, delete_world, list_worlds, open_world, resume_world, world_slug,
-    write_world, FrozenTransient, FrozenTransientType, InterfaceRecord, LeaveRefusal,
-    LeaveSaveType, RegisteredScenarios, ResumedInterface, ResumedWorld, SaveAssetSources,
-    SaveContent, SaveContentParam, SaveReason, SavedAICombat, SavedAutopilot, SavedAutopilotAction,
-    SavedBodyPickType, SavedChart, SavedChartCell, SavedChartMark, SavedChartMarkType,
-    SavedComponentLock, SavedControlledShip, SavedControlledType, SavedControls, SavedCraftPane,
-    SavedDock, SavedDockForecast, SavedDockHelm, SavedDockPlan, SavedFactionsPane, SavedFleet,
-    SavedFleetAutopilot, SavedFleetLegType, SavedFleetOrder, SavedFleetOrderType, SavedHullPane,
-    SavedHullSectionCodes, SavedInterface, SavedInterfaceState, SavedInventoryActionType,
-    SavedInventoryDraft, SavedInventoryPane, SavedInventoryPickType, SavedInventorySideType,
-    SavedInventoryStoreType, SavedJobsPane, SavedJobsPickType, SavedLock, SavedMiningPhaseType,
-    SavedObjective, SavedObjectiveLine, SavedObjectiveType, SavedOrderStandoff, SavedPaneType,
-    SavedPlayer, SavedProductionPane, SavedReferenceType, SavedResearchPane, SavedShipAutopilot,
+    check_world, copy_open_world, create_world, delete_world, encode_world, list_worlds,
+    open_world, resume_world, world_slug, write_world, FrozenTransient, FrozenTransientType,
+    InterfaceRecord, LeaveRefusal, LeaveSaveType, RegisteredScenarios, ResumedInterface,
+    ResumedWorld, SaveAssetSources, SaveContent, SaveContentParam, SaveReason, SavedAICombat,
+    SavedAutopilot, SavedAutopilotAction, SavedBodyPickType, SavedChart, SavedChartCell,
+    SavedChartMark, SavedChartMarkType, SavedComponentLock, SavedControlledShip,
+    SavedControlledType, SavedControls, SavedCraftPane, SavedDock, SavedDockForecast,
+    SavedDockHelm, SavedDockPlan, SavedFactionsPane, SavedFleet, SavedFleetAutopilot,
+    SavedFleetLegType, SavedFleetOrder, SavedFleetOrderType, SavedHullPane, SavedHullSectionCodes,
+    SavedInterface, SavedInterfaceState, SavedInventoryActionType, SavedInventoryDraft,
+    SavedInventoryPane, SavedInventoryPickType, SavedInventorySideType, SavedInventoryStoreType,
+    SavedJobsPane, SavedJobsPickType, SavedLock, SavedMiningPhaseType, SavedObjective,
+    SavedObjectiveLine, SavedObjectiveType, SavedOrderStandoff, SavedPaneType, SavedPlayer,
+    SavedProductionPane, SavedReferenceType, SavedResearchPane, SavedShipAutopilot,
     SavedShipCombat, SavedShipJobFilterType, SavedShipKeyType, SavedShipLegType, SavedShipOrder,
     SavedShipOrderType, SavedShipsPane, SavedSlotKey, SavedSlotStateType, SavedStationBerth,
     SavedStationBerthType, SavedStationPickType, SavedStationsPane, SavedTableSort, SavedTurretAim,
@@ -228,27 +229,27 @@ pub mod prelude {
     };
     #[cfg(not(target_arch = "wasm32"))]
     pub use super::{
-        check_world, create_world, delete_world, list_worlds, open_world, resume_world, world_slug,
-        write_world, FrozenTransient, FrozenTransientType, InterfaceRecord, LeaveRefusal,
-        LeaveSaveType, RegisteredScenarios, ResumedInterface, ResumedWorld, SaveAssetSources,
-        SaveContent, SaveContentParam, SaveReason, SavedAICombat, SavedAutopilot,
-        SavedAutopilotAction, SavedBodyPickType, SavedChart, SavedChartCell, SavedChartMark,
-        SavedChartMarkType, SavedComponentLock, SavedControlledShip, SavedControlledType,
-        SavedControls, SavedCraftPane, SavedDock, SavedDockForecast, SavedDockHelm, SavedDockPlan,
-        SavedFactionsPane, SavedFleet, SavedFleetAutopilot, SavedFleetLegType, SavedFleetOrder,
-        SavedFleetOrderType, SavedHullPane, SavedHullSectionCodes, SavedInterface,
-        SavedInterfaceState, SavedInventoryActionType, SavedInventoryDraft, SavedInventoryPane,
-        SavedInventoryPickType, SavedInventorySideType, SavedInventoryStoreType, SavedJobsPane,
-        SavedJobsPickType, SavedLock, SavedMiningPhaseType, SavedObjective, SavedObjectiveLine,
-        SavedObjectiveType, SavedOrderStandoff, SavedPaneType, SavedPlayer, SavedProductionPane,
-        SavedReferenceType, SavedResearchPane, SavedShipAutopilot, SavedShipCombat,
-        SavedShipJobFilterType, SavedShipKeyType, SavedShipLegType, SavedShipOrder,
-        SavedShipOrderType, SavedShipsPane, SavedSlotKey, SavedSlotStateType, SavedStationBerth,
-        SavedStationBerthType, SavedStationPickType, SavedStationsPane, SavedTableSort,
-        SavedTurretAim, SavedWaypoint, UnresolvedReference, WorldFolder, WorldListing, WorldLock,
-        WorldRefusal, WorldResumeCoverMarker, WorldResumeProgress, WorldResumeRefused,
-        WorldSaveHeader, WorldSaveSession, WorldSaveState, WorldSaveStatus, WorldSectorFaulted,
-        WORLD_RESUME_SECONDS_MAX, WORLD_SAVE_VERSION,
+        check_world, copy_open_world, create_world, delete_world, encode_world, list_worlds,
+        open_world, resume_world, world_slug, write_world, FrozenTransient, FrozenTransientType,
+        InterfaceRecord, LeaveRefusal, LeaveSaveType, RegisteredScenarios, ResumedInterface,
+        ResumedWorld, SaveAssetSources, SaveContent, SaveContentParam, SaveReason, SavedAICombat,
+        SavedAutopilot, SavedAutopilotAction, SavedBodyPickType, SavedChart, SavedChartCell,
+        SavedChartMark, SavedChartMarkType, SavedComponentLock, SavedControlledShip,
+        SavedControlledType, SavedControls, SavedCraftPane, SavedDock, SavedDockForecast,
+        SavedDockHelm, SavedDockPlan, SavedFactionsPane, SavedFleet, SavedFleetAutopilot,
+        SavedFleetLegType, SavedFleetOrder, SavedFleetOrderType, SavedHullPane,
+        SavedHullSectionCodes, SavedInterface, SavedInterfaceState, SavedInventoryActionType,
+        SavedInventoryDraft, SavedInventoryPane, SavedInventoryPickType, SavedInventorySideType,
+        SavedInventoryStoreType, SavedJobsPane, SavedJobsPickType, SavedLock, SavedMiningPhaseType,
+        SavedObjective, SavedObjectiveLine, SavedObjectiveType, SavedOrderStandoff, SavedPaneType,
+        SavedPlayer, SavedProductionPane, SavedReferenceType, SavedResearchPane,
+        SavedShipAutopilot, SavedShipCombat, SavedShipJobFilterType, SavedShipKeyType,
+        SavedShipLegType, SavedShipOrder, SavedShipOrderType, SavedShipsPane, SavedSlotKey,
+        SavedSlotStateType, SavedStationBerth, SavedStationBerthType, SavedStationPickType,
+        SavedStationsPane, SavedTableSort, SavedTurretAim, SavedWaypoint, UnresolvedReference,
+        WorldFolder, WorldListing, WorldLock, WorldRefusal, WorldResumeCoverMarker,
+        WorldResumeProgress, WorldResumeRefused, WorldSaveHeader, WorldSaveSession, WorldSaveState,
+        WorldSaveStatus, WorldSectorFaulted, WORLD_RESUME_SECONDS_MAX, WORLD_SAVE_VERSION,
     };
     pub use crate::{
         refurbishment::{press_refurbishment, refurbishment_quote, RefurbishmentQuote},
@@ -344,7 +345,7 @@ impl Plugin for NovaWorldBasePlugin {
         );
         // The ship's edge cues latch the restored locks and hulls on the
         // apply frame, under its hold. The dock's verb hints read the restored
-        // dock there too: the comms stack and the skip prompt stand on the
+        // dock there too: the dialogue box and the skip prompt stand on the
         // dock row's last layout, so a row laid out from the world before the
         // Load put them off their saved place on the first tick.
         app.configure_sets(
@@ -544,6 +545,15 @@ impl Plugin for NovaWorldBasePlugin {
         // A Load puts avian's saved contacts back in its first physics step.
         #[cfg(not(target_arch = "wasm32"))]
         save::contacts_plugin(app);
+        // What a Load keeps for that step goes with its world, wherever in the
+        // frame the world ended.
+        #[cfg(not(target_arch = "wasm32"))]
+        app.add_systems(
+            RunFixedMainLoop,
+            save::drop_ended_resume
+                .run_if(save::world_ended)
+                .in_set(RunFixedMainLoopSystems::BeforeFixedMainLoop),
+        );
         // A Load settles its apply frame in `Last`, after every cue of that
         // frame latched the restored state, and drops its hold at the end of
         // the first frame no cover hides. Both run after the snapshot: a

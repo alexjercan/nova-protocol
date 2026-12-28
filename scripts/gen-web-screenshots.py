@@ -166,7 +166,7 @@ FIGURES = [
     # The ship-section verbs: the clamp with both sleeves out, the bow
     # emitter's beam on a locked rock and the crater it leaves, and the
     # dorsal intake under the canister it is about to take.
-    ("wiki-section-docking.png",          "lesson_dock_envelope"),
+    ("wiki-section-docking.png",          "loop_section_docking"),
     ("wiki-section-mining-beam.png",      "screenshot_mining_beam"),
     ("wiki-section-mining-beam-carve.png", "screenshot_mining_beam"),
     ("wiki-section-cargo-intake.png",     "mine_and_sell"),

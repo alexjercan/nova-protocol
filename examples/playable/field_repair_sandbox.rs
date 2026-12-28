@@ -91,6 +91,8 @@ fn main() -> bevy::app::AppExit {
     let mut app = AppBuilder::new()
         .with_game_plugins(field_repair_plugin)
         .build();
+    // The script reads a world that stands still behind the TAB interface.
+    app.insert_resource(InterfaceTimeType::Stops);
     station_void::stand_in_for_the_open_world(&mut app);
     app.add_plugins(diagnostics::DiagnosticsHintPlugin::new(INTRO));
     app.add_systems(

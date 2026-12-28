@@ -378,7 +378,7 @@ mod tests {
         world.insert_resource(InputBindings::from_actions([
             ActionBinding::new("fire", "WEAPONS", "Fire")
                 .keyboard([InputSource::parse("Space").expect("Space is bindable")]),
-            ActionBinding::new("main_drive", "FLIGHT", "Main Drive")
+            ActionBinding::new("main_drive", "FLIGHT", "Thruster")
                 .keyboard([InputSource::parse("W").expect("W is bindable")]),
         ]));
 
@@ -386,7 +386,7 @@ mod tests {
 
         assert_eq!(result.status, CommandStatus::Refused, "{}", result.detail);
         assert!(
-            result.detail.contains("Main Drive"),
+            result.detail.contains("Thruster"),
             "the refusal names what holds the source; it read {:?}",
             result.detail
         );

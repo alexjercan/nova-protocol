@@ -232,6 +232,8 @@ fn main() -> bevy::app::AppExit {
     let civilization = band_civilization(SANDBOX_SEED, cli.band);
 
     let mut app = nova_protocol::prelude::editor_app(true, None);
+    // The script reads a world that stands still behind the TAB interface.
+    app.insert_resource(InterfaceTimeType::Stops);
     app.add_plugins(OpenWorldStartPlugin {
         seed: SANDBOX_SEED,
         role: SANDBOX_ROLE.to_string(),

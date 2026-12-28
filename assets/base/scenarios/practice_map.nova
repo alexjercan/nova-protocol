@@ -1,0 +1,526 @@
+scenario base/practice_map {
+  name = "Flying from the Map"
+  description = "The radar is dead. Find the Daisy on the Map and let the ship fly there."
+  role = lesson
+  cubemap = "self://textures/cubemap.png"
+  world = void(interface = [map, comms])
+  keys = ["INTERFACE", "LOOK", "DRIVE", "STOP"]
+  on OnStart {
+    spawn_scenario_object(
+      base = { id = "trainer", name = "Your ship", position = (0, 0, 0), rotation = (0, 0, 0, 1) },
+      kind = spaceship(
+        design = prototype(id = "base/patrol_picket"),
+        look = { style = "base/patrol" },
+        controller = player(),
+        initial_velocity = (0, 0, 0),
+        allegiance = player,
+        capabilities = {
+          orbit_enabled = false,
+          lock_enabled = false,
+          rcs_enabled = false,
+          point_defense_enabled = false,
+          dock_enabled = false,
+        },
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "daisy",
+        name = "Daisy",
+        position = (2900, 700, -4300),
+        rotation = (0, 0.8134155, 0, 0.5816831),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/light_freighter"),
+        look = { style = "base/civilian" },
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "duke",
+        name = "Duke",
+        position = (-2200, -300, -3400),
+        rotation = (0, 0.19866933, 0, 0.9800666),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/salvage_hauler"),
+        look = { style = "base/salvage" },
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "donkey",
+        name = "Donkey",
+        position = (200, 1000, -5900),
+        rotation = (0, 0.98544973, 0, 0.16996716),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/mining_tug"),
+        look = { style = "base/industrial" },
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "dorothy",
+        name = "Dorothy",
+        position = (-900, -900, 3600),
+        rotation = (0, 0.5984721, 0, -0.8011436),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/light_freighter"),
+        look = { style = "base/civilian" },
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    scatter_objects(
+      id_prefix = "map_rock_",
+      count = 60,
+      seed = 804910559,
+      region = box(min = (-3800, -1900, -7400), max = (3800, 1900, -1400)),
+      template = {
+        base = { id = "map_rock_", name = "Asteroid", position = (0, 0, 0), rotation = (0, 0, 0, 1) },
+        kind = asteroid(
+          design = "base/carbon",
+          radius = 22,
+          initial_velocity = (0, 0, 0),
+          texture = "self://textures/asteroid.png",
+          kind = "carbon",
+          destroy_sound = "self://sounds/destroy_rock.wav",
+        ),
+      },
+      asteroid_radius = (22, 80),
+      asteroid_designs = [("base/carbon", "carbon", 1)],
+      min_separation = 480,
+    )
+    spawn_scenario_object(
+      base = {
+        id = "practice_map_key",
+        name = "Key Light",
+        position = (1737.6838, 1250, -1783.2605),
+        rotation = (-0.23337846, 0.4454797, 0.12148913, 0.8557586),
+      },
+      kind = light(
+        directional(
+          illuminance = 11000,
+          color = srgba(red = 0.74, green = 0.88, blue = 1, alpha = 1),
+          shadows = true,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "practice_map_rim",
+        name = "Rim Light",
+        position = (-2099.8516, 1000.00006, -3391.3096),
+        rotation = (0.13879398, 0.7507954, 0.16704774, -0.623809),
+      },
+      kind = light(
+        directional(
+          illuminance = 16000,
+          color = srgba(red = 0.72, green = 0.86, blue = 1, alpha = 1),
+          shadows = false,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "practice_map_fill",
+        name = "Fill Light",
+        position = (680.9236, -500.00003, -4897.0615),
+        rotation = (0.020794287, 0.97791946, -0.119485185, 0.17018962),
+      },
+      kind = light(
+        directional(
+          illuminance = 2600,
+          color = srgba(red = 0.62, green = 0.72, blue = 0.95, alpha = 1),
+          shadows = false,
+        ),
+      ),
+    )
+    variable_set(key = "step", expression = term(factor(literal(number(0)))))
+    suspend_player_control(())
+    set_camera_anchor(
+      anchor = "trainer",
+      offset = (167.12477, 90, 199.17155),
+      frame = world,
+      look_at = object("trainer"),
+    )
+    cinematic(
+      key = "opening",
+      skippable = true,
+      steps = [
+        {
+          after = 0,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (187.37823, 90, 180.24814),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (205.50209, 90, 159.27615),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (221.29033, 90, 136.49391),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0,
+          actions = [
+            narrative_cue(
+              speaker = "Chief Adler",
+              text = "Welcome Cadet, bad news: your radar is dead. Good news: you still have a Map.",
+              icon = "self://portraits/adler.png",
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (234.56352, 90, 112.1604),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (245.17084, 90, 86.55211),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (252.99167, 90, 59.960094),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (257.93716, 90, 32.686672),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (259.9511, 90, 5.041751),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (259.01062, 90, -22.6605),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (255.12637, 90, -50.10521),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (248.34253, 90, -76.980415),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (238.73619, 90, -102.98075),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (226.41653, 90, -127.81061),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (211.52354, 90, -151.18794),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (194.22656, 90, -172.84686),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (174.72208, 90, -192.54141),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (153.23178, 90, -210.04767),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (130.00002, 90, -225.1666),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        { after = 0.5 },
+      ],
+    )
+  }
+  on OnCinematicFinished once opening_over {
+    filter cinematic(key = "opening")
+    release_camera(())
+    resume_player_control(())
+    variable_set(key = "step", expression = term(factor(literal(number(1)))))
+    objective(id = "task_1", text = "Open the interface.")
+    hint_emphasis_set(verb = "INTERFACE")
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "Four of our ships are parked out here, and I left my lunch on the Daisy. Press {key:interface_toggle}",
+      icon = "self://portraits/adler.png",
+    )
+  }
+  on OnUpdate once ending_1 {
+    filter expression(equal(term(factor(name("step"))), term(factor(literal(number(2.5)))))),
+           expression(
+      equal(
+        term(factor(query(scenario(property = talking)))),
+        term(factor(literal(boolean(false)))),
+      ),
+    )
+    variable_set(key = "step", expression = term(factor(literal(number(90)))))
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "There she is, and I can smell the noodles. No radar, no problem.",
+      icon = "self://portraits/adler.png",
+    )
+    outcome(kind = victory, message = "Map lesson complete.")
+  }
+  on OnGotoComplete once task_2_done {
+    filter entity(id = "daisy", other_id = "trainer"),
+           expression(equal(term(factor(name("step"))), term(factor(literal(number(2))))))
+    variable_set(key = "step", expression = term(factor(literal(number(2.5)))))
+    hint_emphasis_clear(verb = "INTERFACE")
+    objective_complete(id = "task_2")
+  }
+  on OnUpdate once task_2_starts {
+    filter expression(equal(term(factor(name("step"))), term(factor(literal(number(1.5)))))),
+           expression(
+      equal(
+        term(factor(query(scenario(property = talking)))),
+        term(factor(literal(boolean(false)))),
+      ),
+    )
+    variable_set(key = "step", expression = term(factor(literal(number(2)))))
+    objective(id = "task_2", text = "On the Map, pick the Daisy and press Go to.")
+    hint_emphasis_set(verb = "INTERFACE")
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "This is the Map. Click a ship, or press {key:viewer_next} to go through them. When you see the Daisy, press Go to.",
+      icon = "self://portraits/adler.png",
+    )
+  }
+  on OnInterfaceOpened once task_1_done {
+    filter expression(equal(term(factor(name("step"))), term(factor(literal(number(1))))))
+    variable_set(key = "step", expression = term(factor(literal(number(1.5)))))
+    hint_emphasis_clear(verb = "INTERFACE")
+    objective_complete(id = "task_1")
+  }
+  on OnGotoComplete once found_the_duke {
+    filter entity(id = "duke", other_id = "trainer"),
+           expression(equal(term(factor(name("step"))), term(factor(literal(number(2))))))
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "That's the Duke. Nobody left a lunch there. Look for the Daisy on the Map.",
+      icon = "self://portraits/adler.png",
+    )
+  }
+  on OnGotoComplete once found_the_donkey {
+    filter entity(id = "donkey", other_id = "trainer"),
+           expression(equal(term(factor(name("step"))), term(factor(literal(number(2))))))
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "Cadet, that's the Donkey. The Daisy, please. Read the name before you press Go to.",
+      icon = "self://portraits/adler.png",
+    )
+  }
+  on OnGotoComplete once found_the_dorothy {
+    filter entity(id = "dorothy", other_id = "trainer"),
+           expression(equal(term(factor(name("step"))), term(factor(literal(number(2))))))
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "Dorothy, Daisy, I get it. Close, but no lunch. Back to the Map.",
+      icon = "self://portraits/adler.png",
+    )
+  }
+  on OnDestroyed once ship_destroyed {
+    filter entity(id = "trainer"),
+           expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
+    outcome(kind = defeat, message = "Your ship was destroyed. Starting again.")
+    next_scenario(scenario_id = "base/practice_map", linger = true)
+  }
+  on OnNeutralized once ship_neutralized {
+    filter entity(id = "trainer"),
+           expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
+    outcome(kind = defeat, message = "Your ship was destroyed. Starting again.")
+    next_scenario(scenario_id = "base/practice_map", linger = true)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/rock)
+    spawn_canister(cargo = base/rock_ore)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/metal)
+    spawn_canister(cargo = base/metal_ore)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/ice)
+    spawn_canister(cargo = base/ice_ore)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/carbon)
+    spawn_canister(cargo = base/carbon_ore)
+  }
+  on OnDestroyed {
+    filter entity(type = ship)
+    spawn_canister(cargo = entity.cargo)
+  }
+}

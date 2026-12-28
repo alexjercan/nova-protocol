@@ -8,8 +8,10 @@
 //!
 //! `nova_interface` owns that state and writes it to [`InterfaceRecord`]
 //! whenever it changes; the save reads the record and keeps each picked body
-//! by its durable id. A save waits while the interface is on screen: every
-//! way out closes it first, and what a close clears is not saved. A Load
+//! by its durable id. A leave save waits while the interface is on screen:
+//! every way out closes it first, and what a close clears is not saved. The
+//! world can run behind an open interface, so the save of a sector crossing
+//! does not wait: its Load opens in flight, with the panes as they stood. A Load
 //! checks the record against what the save keeps, resolves the bodies
 //! against the live window on the release frame and hands the result to
 //! `nova_interface` as [`ResumedInterface`].
@@ -28,6 +30,7 @@ use serde::{Deserialize, Serialize};
 use super::{
     controls::{resolve_target, saved_target, Faults, LiveRef},
     references::ReadFault,
+    session::SaveReason,
     transients::Resolve,
     SavedReferenceType, UnresolvedReference,
 };
@@ -55,6 +58,8 @@ pub enum SavedPaneType {
     Research,
     /// The met civilizations.
     Factions,
+    /// The lines said to the player.
+    Comms,
 }
 
 /// The column a table is sorted by, and which way.
@@ -364,8 +369,8 @@ pub type SavedInterface = SavedInterfaceState<SavedBodyPickType>;
 /// changes, and the save reads it. Empty outside a game with an interface.
 #[derive(Resource, Clone, Debug, Default, PartialEq)]
 pub struct InterfaceRecord {
-    /// The interface is on screen. A save waits for it to close: the way
-    /// out closes it, and the close clears what the panes do not keep.
+    /// The interface is on screen. A leave save waits for it to close: the
+    /// way out closes it, and the close clears what the panes do not keep.
     pub shown: bool,
     /// The panes' state.
     pub state: SavedInterfaceState<Entity>,
@@ -639,17 +644,18 @@ impl<P> SavedInterfaceState<P> {
 ///
 /// # Errors
 ///
-/// The interface is on screen, a picked body leaves the window, or one has
+/// The interface is on screen under a leave save, a picked body leaves the window, or one has
 /// no durable id: no Load could find it.
 pub(super) fn freeze_interface(
     world: &World,
     player: Entity,
+    wanted: SaveReason,
 ) -> Result<SavedInterface, SectorSnapshotError> {
     let record = world
         .get_resource::<InterfaceRecord>()
         .cloned()
         .unwrap_or_default();
-    if record.shown {
+    if record.shown && wanted == SaveReason::Leave {
         return Err(SectorSnapshotError::Unsettled {
             label: "the interface".to_string(),
             coord: world.resource::<CurrentSector>().0,

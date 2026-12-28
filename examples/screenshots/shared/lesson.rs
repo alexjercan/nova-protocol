@@ -1,38 +1,29 @@
 //! The training handbook's demonstrations: the grid every lesson loop is cut
-//! on, the profile a producer records at, and the two camera devices a lesson
+//! on, the profile a producer records at, and the camera a lesson
 //! sheet is shot with.
 //!
 //! A lesson's art is REAL FOOTAGE of the game at
 //! `assets/base/training/<lesson>.webp`, and the game cuts a loop by the grid
-//! the LESSON authors (`crates/nova_authoring/src/base_content/lessons.rs`),
+//! the LESSON authors (`crates/nova_authoring/src/base_content/lessons/`),
 //! not by anything in the file. [`LESSON_GRID`] is this side of that
 //! agreement; `crates/nova_authoring/tests/lesson_media.rs` holds the other.
 //!
-//! ## Two kinds of loop, and why each one wraps cleanly
+//! ## Why a loop wraps cleanly
 //!
-//! Twenty frames at ten a second is TWO SECONDS, played back forever, so what
-//! happens in those two seconds has to survive the wrap.
-//!
-//! A POSE loop shows a state - a ship holding a heading, a hull under power.
-//! Nothing in the scene may move one way, or it jump-cuts every two seconds,
-//! so the motion is the CAMERA on a path that returns to where it started:
-//! [`LessonSweep`], one period of a sine arc about a bearing, with the subject
-//! pinned by `freeze_bodies`.
-//!
-//! An ACTION loop shows a thing being DONE - a key pressed, a lock charging, a
-//! bracket landing. Here the camera holds still ([`hold_lesson_camera`]) and
-//! the action is the motion: a few cells of the state before, the act itself,
-//! and the rest of the sheet holding the state after. It wraps the way a
-//! tutorial clip wraps - back to the start to do it again - which reads as a
-//! repeat rather than as a glitch precisely because the camera never moved.
+//! Twenty frames at ten a second is TWO SECONDS, played back forever. A loop
+//! shows a thing being DONE - a key pressed, a lock charging, a bracket
+//! landing. The camera holds still and the action is the motion: a few cells of
+//! the state before, the act itself, and the rest of the sheet holding the
+//! state after. It wraps back to the start to do it again, which reads as a
+//! repeat rather than as a glitch because the camera never moved.
 //!
 //! When the act is the SHIP MOVING, a camera fixed in the world loses it in
 //! two seconds, and the player's own chase camera sits close astern where the
-//! hull is a drive bell filling the cell. [`LessonChase`] is the third thing:
-//! a camera that holds a fixed offset IN THE WORLD from the moving hull. The
-//! ship keeps its place in the cell and its attitude on the screen, the rock
-//! field goes past behind it, and a hull the flight computer turns end for end
-//! is SEEN to turn, because the eye it turns under did not turn with it.
+//! hull is a drive bell filling the cell. [`LessonChase`] holds a fixed offset
+//! IN THE WORLD from the moving hull. The ship keeps its place in the cell and
+//! its attitude on the screen, the rock field goes past behind it, and a hull
+//! the flight computer turns end for end is SEEN to turn, because the eye it
+//! turns under did not turn with it.
 
 // Each producer includes the whole module and uses the part its lesson needs;
 // the unused half is not dead code, it is another lesson's tool.
@@ -79,29 +70,6 @@ pub const LESSON_FPS: u32 = 10;
 /// cadence, inverted.
 pub const LESSON_CELL_SECS: f32 = 1.0 / LESSON_FPS as f32;
 
-/// How long a whole lesson sheet lasts, in ship seconds - two, by
-/// [`LESSON_GRID`]'s cells at [`LESSON_CELL_SECS`] each.
-///
-/// What a recording beat waits out when it has a demonstration to hold and no
-/// other reading of "the act landed" to wait on. `sheet_written` is true the
-/// instant it is asked on a run with nothing recording, so a beat held on the
-/// sheet alone ends one frame in and the thing it was recording - a mount
-/// rising, a magazine emptying - never happens at all.
-pub const LESSON_SECS: f32 = LESSON_GRID.frames() as f32 * LESSON_CELL_SECS;
-
-/// Which cell of a sheet a beat is `elapsed` seconds into.
-///
-/// The cell index a producer should drive a recorded demonstration off, rather
-/// than the rendered frame. The two agree while the recorder holds the clock at
-/// [`LESSON_FPS`] - that is what makes one frame one cell - and part company
-/// everywhere else: on a run with nothing recording twenty frames go by in a
-/// few tens of milliseconds of ship time, so a frame-indexed demonstration
-/// plays out faster than the guns, thrusters and hinges it is demonstrating can
-/// respond, and any guard over it reads a game that did nothing.
-pub fn lesson_cell(elapsed: f32) -> u32 {
-    (elapsed / LESSON_CELL_SECS) as u32
-}
-
 /// The pixel size of a still lesson's demonstration: the capture window
 /// itself, kept whole. A still has no grid to pay for, so there is nothing to
 /// gain by shrinking it - `scripts/capture-lesson-media.sh` only changes the
@@ -122,105 +90,6 @@ pub fn lesson_profile() -> LoopProfile {
         fps: LESSON_FPS,
         crf: LOOP_CRF,
         frame_cap: LESSON_GRID.frames() * 4,
-    }
-}
-
-/// A camera path that closes: one period of a sine sweep about `bearing`,
-/// spread over the sheet's own cell count, looking at `subject` throughout.
-///
-/// The sweep is the whole motion in a lesson loop (see the module docs). Its
-/// amplitude is deliberately small - this is a parallax drift that shows the
-/// subject has depth, not an orbit that tours it.
-#[derive(Resource, Debug, Clone, Copy)]
-pub struct LessonSweep {
-    /// What the camera looks at, and the centre of the arc.
-    pub subject: Meters3,
-    /// How far the camera stands off the subject.
-    pub range: Meters,
-    /// How far above the subject the camera rides.
-    pub height: Meters,
-    /// The bearing the sweep is centred on, in radians clockwise from world
-    /// +Z. The subject's own framing: pick the side of it worth showing.
-    pub bearing: f32,
-    /// Half the sweep's width, in radians.
-    pub arc: f32,
-    /// Frames in one period. [`LESSON_GRID`]'s cell count, so the last cell
-    /// hands back to the first.
-    pub period: u32,
-    /// Frames driven so far.
-    frame: u32,
-}
-
-impl LessonSweep {
-    /// A sweep of `arc_degrees` either side of `bearing_degrees`, one period
-    /// per sheet.
-    pub fn new(
-        subject: Meters3,
-        range: Meters,
-        height: Meters,
-        bearing_degrees: f32,
-        arc_degrees: f32,
-    ) -> Self {
-        Self {
-            subject,
-            range,
-            height,
-            bearing: bearing_degrees.to_radians(),
-            arc: arc_degrees.to_radians(),
-            period: LESSON_GRID.frames(),
-            frame: 0,
-        }
-    }
-
-    /// Where the camera stands on frame `frame` of the period.
-    pub fn position(&self) -> Meters3 {
-        let phase = std::f32::consts::TAU * self.frame as f32 / self.period as f32;
-        let angle = self.bearing + self.arc * phase.sin();
-        Meters3::new(
-            self.subject.0.x + self.range.get() * angle.sin(),
-            self.subject.0.y + self.height.get(),
-            self.subject.0.z + self.range.get() * angle.cos(),
-        )
-    }
-}
-
-/// Pose the camera where the sweep will START, without starting it.
-///
-/// A producer that has to AIM before it records - a radar sweep picks the body
-/// under the centre of the view - frames the shot with this first, so the beats that
-/// aim and the frames that record see the same view and the sweep begins with
-/// no jump.
-pub fn hold_lesson_camera(world: &mut World, sweep: LessonSweep) {
-    pose_camera(world, sweep.position(), sweep.subject);
-}
-
-/// Ride the sweep: an `Update` system a lesson producer adds once, inert until
-/// its step inserts a [`LessonSweep`].
-///
-/// One step of the arc per rendered frame, and the armed run's clock is pinned
-/// to [`LESSON_FPS`], so a rendered frame is a cell however slow the capture
-/// host renders. The phase the sheet starts on does not matter - a full period
-/// closes wherever it began - so the sweep needs no handshake with the
-/// recorder.
-pub fn sweep_lesson_camera(world: &mut World) {
-    let Some(sweep) = world.get_resource::<LessonSweep>().copied() else {
-        return;
-    };
-    pose_camera(world, sweep.position(), sweep.subject);
-    world.resource_mut::<LessonSweep>().frame += 1;
-}
-
-/// Hand the view back to the player's chase camera: stop any sweep, then drop
-/// the pinned pose. A walk that takes a lock does it under the chase camera,
-/// because the radar picks the body under the centre of whatever view is up.
-pub fn hand_back_camera(world: &mut World) {
-    world.remove_resource::<LessonSweep>();
-    let camera = {
-        let mut query = world.query_filtered::<Entity, With<ScenarioCameraMarker>>();
-        query.iter(world).next()
-    };
-    if let Some(camera) = camera {
-        world.entity_mut(camera).remove::<ScriptedCameraPose>();
     }
 }
 

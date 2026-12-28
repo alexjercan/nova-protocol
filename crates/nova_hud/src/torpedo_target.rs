@@ -13,7 +13,7 @@ use nova_gameplay::prelude::*;
 use nova_ship::prelude::*;
 use nova_ui::{theme::combat, widget::metrics};
 
-use crate::prelude::*;
+use crate::{lock_crosshairs::lock_bracket, prelude::*};
 
 /// Minimum on-screen size (px) of the target reticle. This is its historical
 /// fixed size: the reticle grows to match larger targets but never shrinks
@@ -104,7 +104,7 @@ pub fn torpedo_target_hud(config: TorpedoTargetHudConfig) -> impl Bundle {
                 offset: Vec2::ZERO,
                 offscreen: ScreenIndicatorOffscreen::Hide,
             }),
-            ImageNode::new(config.target_sprite).with_color(RETICLE_COMBAT_COLOR),
+            lock_bracket(config.target_sprite, RETICLE_COMBAT_COLOR),
             // Pulses while the trigger is down (demo 2's `retpulse`).
             HudEmphasis::pulse(RETICLE_FIRING_PULSE, RETICLE_PULSE_PERIOD_SECS),
             HudEmphasisKey("torpedo_reticle".to_string()),

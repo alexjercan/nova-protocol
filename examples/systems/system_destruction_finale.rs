@@ -365,7 +365,7 @@ fn carve_asteroid_once(world: &mut World) {
         None,
         1200.0,
         DamageType::Kinetic,
-        Some(centre + Vec3::Z * surface),
+        Some((centre + Vec3::Z * surface).into()),
     );
     world.flush();
 }
@@ -413,7 +413,7 @@ fn exhaust_asteroid(world: &mut World) {
         None,
         2_000_000.0,
         DamageType::Kinetic,
-        Some(centre),
+        Some(centre.into()),
     );
     world.flush();
 }

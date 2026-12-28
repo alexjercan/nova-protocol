@@ -127,6 +127,20 @@ pub(crate) fn is_nova_kind(kind: &str) -> bool {
     )
 }
 
+/// What the namespace of a mod that has no id yet starts with.
+pub(crate) const SCRATCH_PREFIX: &str = "scratch-";
+
+/// The namespace `id` was minted under, when that is the one of a mod that had
+/// no id yet: [`SCRATCH_PREFIX`] and a clock reading in hex. The reading is long,
+/// so a mod somebody names `Scratch 2` is not taken for one.
+pub(crate) fn scratch_namespace_of(id: &str) -> Option<&str> {
+    const SHORTEST_READING: usize = 12;
+    let (namespace, _) = id.split_once('/').or_else(|| id.split_once("__"))?;
+    let reading = namespace.strip_prefix(&SCRATCH_PREFIX.replace('-', "_"))?;
+    (reading.len() >= SHORTEST_READING && reading.chars().all(|digit| digit.is_ascii_hexdigit()))
+        .then_some(namespace)
+}
+
 /// What the ids of `kind` in mod `namespace` start with: `<namespace>/` for a
 /// `.nova` kind, `<namespace>__` for a RON kind. The namespace is the publish
 /// id's, `-` spelled `_`, so a local save and its package own one namespace.
@@ -235,6 +249,22 @@ mod tests {
         let id = asset_id("red-run", "item", "Hull Plate", &HashSet::new());
 
         assert_eq!(id, "red_run/hull_plate");
+    }
+
+    #[test]
+    fn only_a_clock_reading_marks_a_scratch_namespace() {
+        let scratch = Some("scratch_18f49aa2cd9af247");
+
+        assert_eq!(
+            scratch_namespace_of("scratch_18f49aa2cd9af247/range__ship_1"),
+            scratch
+        );
+        assert_eq!(
+            scratch_namespace_of("scratch_18f49aa2cd9af247__glow"),
+            scratch
+        );
+        assert_eq!(scratch_namespace_of("scratch_2/range"), None);
+        assert_eq!(scratch_namespace_of("scratch_mod/range"), None);
     }
 
     #[test]

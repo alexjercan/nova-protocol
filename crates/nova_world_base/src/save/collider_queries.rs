@@ -5,9 +5,14 @@ use std::collections::{HashMap, HashSet};
 use avian3d::{
     collider_tree::{ColliderTreeProxyKey, ColliderTrees},
     collision::collider::collider_transform::ColliderTransform,
-    prelude::{Collider, ColliderDisabled, ColliderOf, Position, RigidBody, Rotation},
+    prelude::{
+        Collider, ColliderDisabled, ColliderOf, Position, RigidBody, RigidBodyColliders, Rotation,
+    },
 };
-use bevy::prelude::*;
+use bevy::{
+    prelude::*,
+    tasks::{ComputeTaskPool, TaskPool},
+};
 use nova_events::prelude::{EntityId, SectorCoord};
 use nova_gameplay::prelude::{
     collider_path, walk_collider_path, PriorColliderQueries, PriorColliderQuery,
@@ -29,7 +34,9 @@ pub struct SavedColliderQueries {
     // The frozen ledger mixes live and off-window cells. A newly materialized
     // cell has no prior query poses, so it must not count as a missing row.
     pub(super) live_sectors: Vec<SectorCoord>,
-    /// Prior query data of the enabled child colliders in scope.
+    /// Prior query data of the enabled child colliders in scope, those of one
+    /// body in the order they attached to it. avian wakes and rests a body's
+    /// contacts and sums its mass in that order, so a Load puts it back.
     pub rows: Vec<SavedColliderQuery>,
 }
 
@@ -49,6 +56,10 @@ pub(super) struct ColliderKey {
     pub(super) site: SavedContactSiteType,
 }
 
+/// The rows one task of a freeze reads.
+const ROWS_PER_TASK: usize = 512;
+
+/// Every enabled child collider with its body and its tree leaf.
 fn query_children(world: &mut World) -> Vec<(Entity, Entity, ColliderTreeProxyKey)> {
     world
         .query_filtered::<(Entity, &ColliderOf, &ColliderTreeProxyKey), (
@@ -71,9 +82,17 @@ pub(super) fn freeze_collider_queries(
         .map(|root| root.0)
         .collect();
     live_sectors.sort_unstable();
-    let rows = query_children(world)
-        .into_iter()
-        .map(|(entity, parent, proxy)| {
+    let mut children = query_children(world);
+    let attached: HashMap<Entity, usize> = world
+        .query::<&RigidBodyColliders>()
+        .iter(world)
+        .flat_map(|colliders| colliders.into_iter().enumerate())
+        .map(|(order, collider)| (collider, order))
+        .collect();
+    children.sort_by_key(|(collider, ..)| attached.get(collider).copied());
+    let world: &World = world;
+    let row =
+        |&(entity, parent, proxy): &(Entity, Entity, ColliderTreeProxyKey)| -> Result<SavedColliderQuery, SectorSnapshotError> {
             let invalid = |reason: &str| SectorSnapshotError::InvalidSavedState {
                 reason: format!("prior query collider {entity:?} of {parent:?}: {reason}"),
             };
@@ -136,8 +155,19 @@ pub(super) fn freeze_collider_queries(
                     proxy_max: Vec3::from_array(envelope.max.to_array()),
                 },
             })
-        })
-        .collect::<Result<_, _>>()?;
+        };
+    // A window holds many thousand colliders, and a row only reads the world.
+    // The scope answers in spawn order, so the rows keep the attach order.
+    let batches = ComputeTaskPool::get_or_init(TaskPool::default).scope(|scope| {
+        let row = &row;
+        for batch in children.chunks(ROWS_PER_TASK) {
+            scope.spawn(async move { batch.iter().map(row).collect::<Result<Vec<_>, _>>() });
+        }
+    });
+    let mut rows = Vec::with_capacity(children.len());
+    for batch in batches {
+        rows.extend(batch?);
+    }
     Ok(SavedColliderQueries { live_sectors, rows })
 }
 

@@ -611,16 +611,19 @@ fn a_load_that_cannot_fill_its_window_is_refused_and_releases_the_clocks() {
     let next = format!("state.{}.ron", committed + 1);
     let later = format!("state.{}.ron", committed + 2);
     let folder4 = worlds_root.join(&slug4);
-    app.world_mut()
-        .insert_resource(CurrentSector(SectorCoord::new(1, 0, 0)));
-    app.update();
+    // Streaming is not armed here, so the test moves the live cell with the
+    // observer: a crossing's save waits until the cells behind it are gone.
+    let cross = |app: &mut App, coord: SectorCoord| {
+        app.world_mut().entity_mut(root4).insert(SectorRoot(coord));
+        app.world_mut().insert_resource(CurrentSector(coord));
+        app.update();
+    };
+    cross(&mut app, SectorCoord::new(1, 0, 0));
     assert!(
         session(&app).is_some_and(WorldSaveSession::is_writing),
         "the crossing's writer is in flight"
     );
-    app.world_mut()
-        .insert_resource(CurrentSector(SectorCoord::new(2, 0, 0)));
-    app.update();
+    cross(&mut app, SectorCoord::new(2, 0, 0));
     assert!(
         session(&app).is_some_and(WorldSaveSession::is_writing),
         "the second crossing waits for the writer"

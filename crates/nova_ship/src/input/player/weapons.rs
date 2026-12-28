@@ -30,7 +30,7 @@ pub struct SectionInputBindingChanged {
     /// Stable authored section id.
     pub section_id: String,
     /// Complete replacement binding list. Empty for a thruster sent back to
-    /// the Main Drive: its [`SpaceshipThrusterInputBinding`] is gone.
+    /// the main drive: its [`SpaceshipThrusterInputBinding`] is gone.
     pub bindings: Vec<InputSource>,
 }
 
@@ -42,7 +42,7 @@ pub(super) struct ThrusterInputMarker;
 pub(super) struct ThrusterInput;
 
 /// Give a thruster its own key: the action that fires it on that key. The
-/// flight computer leaves a bound thruster out of the Main Drive allocation
+/// flight computer leaves a bound thruster out of the main drive allocation
 /// (`manual_burn_system`), so the throttle it last spooled is let go here and
 /// the key alone drives it from now on.
 pub(super) fn on_thruster_input_binding(
@@ -87,7 +87,7 @@ pub(super) fn on_thruster_input_binding(
     ));
 }
 
-/// Take a thruster's own key away, back to the Main Drive: its key action
+/// Take a thruster's own key away, back to the main drive: its key action
 /// goes, so the key fires it no more, and the throttle is let go for the
 /// flight computer's allocation to spool. Also runs as the section leaves
 /// the world, where the `try_` commands find nothing left to do.
@@ -145,7 +145,7 @@ pub(super) fn on_thruster_input(
 ) {
     // Observers bypass system-set gating; block presses while an overlay or
     // cinematic owns input. Releases stay live so held intent still clears.
-    if pause.get().is_frozen() || super::control::player_control_is_suspended(control) {
+    if pause.get().blocks_flight() || super::control::player_control_is_suspended(control) {
         return;
     }
 
@@ -247,7 +247,7 @@ pub(super) fn on_turret_input(
     pause: Res<State<nova_gameplay::PauseStates>>,
     control: Option<Res<PlayerControlSuspended>>,
 ) {
-    if pause.get().is_frozen() || super::control::player_control_is_suspended(control) {
+    if pause.get().blocks_flight() || super::control::player_control_is_suspended(control) {
         return;
     }
 
@@ -344,7 +344,7 @@ pub(super) fn on_torpedo_input(
     pause: Res<State<nova_gameplay::PauseStates>>,
     control: Option<Res<PlayerControlSuspended>>,
 ) {
-    if pause.get().is_frozen() || super::control::player_control_is_suspended(control) {
+    if pause.get().blocks_flight() || super::control::player_control_is_suspended(control) {
         return;
     }
 
@@ -444,7 +444,7 @@ pub(super) fn on_railgun_input(
     pause: Res<State<nova_gameplay::PauseStates>>,
     control: Option<Res<PlayerControlSuspended>>,
 ) {
-    if pause.get().is_frozen() || super::control::player_control_is_suspended(control) {
+    if pause.get().blocks_flight() || super::control::player_control_is_suspended(control) {
         return;
     }
 
@@ -549,7 +549,7 @@ pub(super) fn on_mining_input(
     pause: Res<State<nova_gameplay::PauseStates>>,
     control: Option<Res<PlayerControlSuspended>>,
 ) {
-    if pause.get().is_frozen() || super::control::player_control_is_suspended(control) {
+    if pause.get().blocks_flight() || super::control::player_control_is_suspended(control) {
         return;
     }
 

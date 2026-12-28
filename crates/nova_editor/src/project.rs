@@ -869,7 +869,7 @@ fn scratch_namespace() -> String {
     let token = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |elapsed| elapsed.as_nanos());
-    format!("scratch-{token:x}")
+    format!("{}{token:x}", ids::SCRATCH_PREFIX)
 }
 
 /// The web cannot save, so a token buys nothing there.

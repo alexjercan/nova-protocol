@@ -836,7 +836,7 @@ mod tests {
     use super::*;
     use crate::{
         integrity::{
-            carve::prelude::{DamageMark, DamageMarks},
+            carve::prelude::{DamageMark, DamageMarks, MarkBudget},
             chunk::prelude::{CarvedChunkMarker, CHUNK_MIN_VOLUME},
         },
         settings::prelude::GraphicsQuality,
@@ -1181,6 +1181,7 @@ mod tests {
                 radius: 1.0,
             },
             1.0,
+            MarkBudget::HULL,
         );
         assert!(marks.add(
             DamageMark {
@@ -1188,6 +1189,7 @@ mod tests {
                 radius: 0.2,
             },
             1.0,
+            MarkBudget::HULL,
         ));
         assert_eq!(marks.0.len(), 1);
         assert!(marks.0[0].radius > 1.0);

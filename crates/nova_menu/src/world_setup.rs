@@ -1143,9 +1143,9 @@ pub(crate) fn on_start_role_select(
         return;
     }
     for previous in &highlighted {
-        commands.entity(previous).remove::<Selected>();
+        commands.entity(previous).try_remove::<Selected>();
     }
-    commands.entity(activate.entity).insert(Selected);
+    commands.entity(activate.entity).try_insert(Selected);
     selection.0 = Some(button.0.clone());
 }
 

@@ -11,10 +11,7 @@
 //! stage carries a hand-built stub for the first third of the loop, the
 //! Generate button is pressed inside the recording, and a whole hull stands
 //! there for the rest of it. A still of the result would be a picture of a
-//! ship with nothing saying where it came from - which is why this lesson was
-//! flipped from `still(...)` to `looping(...)` in
-//! `crates/nova_authoring/src/base_content/lessons.rs` and its alt text
-//! rewritten to describe the footage.
+//! ship with nothing saying where it came from.
 //!
 //! ## Why the seed is typed
 //!
@@ -390,6 +387,12 @@ fn build_generate_script() -> nova_protocol::nova_debug::harness::AutopilotPlugi
         // that does work on it clicks the row and lets the press bubble to the
         // row's own observer (`screenshot_editor.rs`). The real gate is two
         // beats down: the plating either appears or the run says so.
+        // Generate leaves the plating on. The sheet needs it off first.
+        .click("take the plates off", "Ship Skin Toggle")
+        .step("the hull is bare")
+        .until(nova_protocol::nova_debug::harness::not(the_skin_is_on()))
+        .deadline(STEP_DEADLINE_SECS)
+        .add()
         .step("rest the pointer on the skin toggle")
         .on_enter(hover_named("Ship Skin Toggle"))
         .each(|world: &mut World, _, _| hover_named("Ship Skin Toggle")(world))

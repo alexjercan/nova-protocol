@@ -78,6 +78,8 @@ fn main() -> bevy::app::AppExit {
     );
 
     let mut app = editor_app(true, None);
+    // The script reads a world that stands still behind the TAB interface.
+    app.insert_resource(InterfaceTimeType::Stops);
 
     #[cfg(feature = "debug")]
     {
@@ -130,7 +132,7 @@ mod walk {
     const SEED_FIELD: &str = "World Seed Field";
     const WORLD_NEXT_BUTTON: &str = "World Next Button";
     const CREATE_WORLD_BUTTON: &str = "Create World Button";
-    const START_ROLE_BUTTON: &str = "Start Role Button: bounty_hunter";
+    const START_ROLE_BUTTON: &str = "Start Role Button: base/bounty_hunter";
     const PAUSE_EXIT_BUTTON: &str = "Pause Exit Button";
     const BACK_TO_MENU_BUTTON: &str = "Back To Menu Button";
     const LOAD_BUTTON: &str = "Load Button";
@@ -1267,6 +1269,12 @@ mod walk {
             .add()
             .step("role goals: assert three hand-ins ready step 1")
             .on_enter(assert_step_one_ready)
+            .add()
+            // The start docks the ship a few ticks after it spawns, and a
+            // release asked for before that is refused.
+            .step("role goals: the starting dock holds")
+            .until(player_docked())
+            .deadline(SESSION_SECS)
             .add()
             .step("role goals: undock from the starting station")
             .on_enter(|world: &mut World| {

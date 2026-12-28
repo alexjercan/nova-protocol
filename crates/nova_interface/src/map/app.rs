@@ -346,16 +346,23 @@ pub(crate) fn spawn_map_overlays(
         ))
         .observe(on_map_reframe_button);
     });
+    // One row holds both, so the hints wrap below the legend in a view too
+    // narrow for the two side by side.
     view.spawn((
         map_overlay(|node| {
             node.left = inset;
+            node.right = inset;
             node.bottom = inset;
-            node.right = px(metrics::SIDE_PANEL_W);
+            node.flex_wrap = FlexWrap::Wrap;
+            node.justify_content = JustifyContent::SpaceBetween;
+            node.align_items = AlignItems::FlexEnd;
+            node.column_gap = px(metrics::GAP_L);
+            node.row_gap = px(metrics::GAP);
         }),
         Pickable::IGNORE,
     ))
-    .with_children(|corner| {
-        corner.spawn((
+    .with_children(|foot| {
+        foot.spawn((
             MapLegendMarker,
             Name::new("MapLegend"),
             Node {
@@ -367,15 +374,15 @@ pub(crate) fn spawn_map_overlays(
             },
             Pickable::IGNORE,
         ));
+        foot.spawn((
+            Node {
+                margin: UiRect::left(Val::Auto),
+                ..default()
+            },
+            Pickable::IGNORE,
+        ))
+        .with_children(hints);
     });
-    view.spawn((
-        map_overlay(|node| {
-            node.right = inset;
-            node.bottom = inset;
-        }),
-        Pickable::IGNORE,
-    ))
-    .with_children(hints);
 }
 
 /// Request the Local or the Sectors view when its switch option is
@@ -485,6 +492,8 @@ pub(crate) struct MapRuntime {
     /// The selection the focus last recentered on, so selecting a NEW contact
     /// snaps the map onto it once (without fighting WASD panning after).
     pub(crate) focused_on: Option<Entity>,
+    /// The contact the view moves along with, and where it was last frame.
+    pub(crate) carried_by: Option<(Entity, Vec3)>,
     /// The Go to button was activated. [`map_input`](super::map_input) takes
     /// it on its next run and validates it with the `map_goto` key.
     pub(crate) goto_requested: bool,

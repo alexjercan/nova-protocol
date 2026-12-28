@@ -1033,7 +1033,10 @@ fn sweep_narrow(
             health,
             *damage,
             hit.closing,
-            Some(hit.at),
+            Some(HitPlace {
+                at: hit.at,
+                along: sweep.velocity,
+            }),
         ) {
             Some(remainder) => {
                 *damage = remainder;
@@ -1182,7 +1185,10 @@ fn sweep_raking(
             health,
             *damage,
             contact.closing,
-            Some(contact.at),
+            Some(HitPlace {
+                at: contact.at,
+                along: sweep.velocity,
+            }),
         ) {
             Some(remainder) => {
                 *damage = remainder;

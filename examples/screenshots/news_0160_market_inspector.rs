@@ -7,7 +7,7 @@
 //! window is in, the tug lets go of its starting station, jumps beside the
 //! nearest living station that trades, is not on the Enemy side and prices
 //! by a planet-heavy market, and is put on a berth until the dock takes.
-//! Seed 7 stands one by the spawn, as `market_sandbox` found.
+//! Seed 60 stands one by the spawn, as `market_sandbox` found.
 //!
 //! DISCLOSED FIXTURE STATE: once docked, [`ORE_COUNT`] iron ore goes into the
 //! hold, as far as it has room, as `market_sandbox` does. The tug's kit holds
@@ -16,8 +16,8 @@
 //! The walk opens the Inventory tab and clicks the hold's Iron ore row
 //! through the real pointer path. Before the shot it asserts what the frame
 //! must read: the station's market is planet-heavy, and the bid `price`
-//! computes is over the reference; the item detail reads the Ref. price and
-//! the station's pay from the same quote, and offers Sell.
+//! computes is over the reference; the item detail's Price reads that bid and,
+//! in its note, the reference it comes from, and offers Sell.
 //!
 //! The old inspector's Deal badge, Scarcity, Cluster, Civilization and
 //! Total lines and its MARKET strip are gone from the Items view, so the
@@ -63,7 +63,7 @@ struct Cli;
 
 /// The seed whose spawn window stands a living planet-heavy station that
 /// trades.
-const WORLD_SEED: u32 = 7;
+const WORLD_SEED: u32 = 60;
 
 /// The start role the walk flies.
 const ROLE: &str = "base/industrial";
@@ -81,7 +81,7 @@ const PARK_DISTANCE: Meters = Meters(2_000.0);
 const SHOT_FILE: &str = "news-0160-market-inspector.png";
 
 /// The hold's Iron ore row.
-const ORE_ROW: &str = "InventoryRowOwnIronOre";
+const ORE_ROW: &str = "InventoryRowOwnbase/IronOre";
 
 /// Real seconds the world gets to start, stream and dock on a software
 /// rasterizer.
@@ -298,19 +298,17 @@ fn the_station(world: &mut World) -> (Entity, TraderMarket) {
 struct Expected {
     quote: PriceQuote,
     reference: ItemPrice,
-    station: String,
 }
 
 impl Expected {
     /// The texts the item detail draws for this quote, in the pane's own
-    /// formats: the Ref. price, one credit figure per unit, and what the
-    /// station pays.
+    /// formats: the Price fact, the credits of one unit, and the first words
+    /// of its note, the reference.
     fn texts(&self) -> Vec<String> {
         vec![
-            "Ref. price".to_string(),
-            format!("{} cr", cr_digits(self.reference.bid_cr.into())),
-            format!("{} pays", self.station),
+            "Price".to_string(),
             cr_digits(self.quote.price.bid_cr.into()),
+            format!("({} cr ", cr_digits(self.reference.bid_cr.into())),
         ]
     }
 }
@@ -349,14 +347,7 @@ fn expect_the_quote(world: &mut World) {
          market led by {}",
         market.leading_role().label()
     );
-    let station = world
-        .get::<Name>(station)
-        .map_or_else(|| "Docked".to_string(), |name| name.as_str().to_string());
-    world.insert_resource(Expected {
-        quote,
-        reference,
-        station,
-    });
+    world.insert_resource(Expected { quote, reference });
 }
 
 fn when(check: impl Fn(&World) -> bool + Send + Sync + 'static) -> Arc<Predicate> {

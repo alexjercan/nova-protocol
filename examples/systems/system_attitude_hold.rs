@@ -256,12 +256,8 @@ fn track_rig_epoch(
     }
 }
 
-fn setup_rig(mut commands: Commands, game_assets: Res<GameAssets>, sections: Res<GameSections>) {
-    commands.trigger(LoadScenario::strict(attitude_rig(
-        &game_assets,
-        &sections,
-        Layout::A,
-    )));
+fn setup_rig(mut commands: Commands, game_assets: Res<GameAssets>) {
+    commands.trigger(LoadScenario::strict(attitude_rig(&game_assets, Layout::A)));
 }
 
 /// Re-trigger the scenario load with `layout`, from a script beat.
@@ -269,8 +265,7 @@ fn setup_rig(mut commands: Commands, game_assets: Res<GameAssets>, sections: Res
 fn load_layout(world: &mut World, layout: Layout) {
     let config = {
         let game_assets = world.resource::<GameAssets>();
-        let sections = world.resource::<GameSections>();
-        attitude_rig(game_assets, sections, layout)
+        attitude_rig(game_assets, layout)
     };
     // Set before the load, so the sections the trigger spawns are already
     // covered by `apply_rig_density`.
@@ -285,25 +280,12 @@ fn load_layout(world: &mut World, layout: Layout) {
 
 /// The rig scenario: one sectioned ship with no player and no AI - rotation
 /// authority belongs to this example's command writer alone.
-fn attitude_rig(
-    game_assets: &GameAssets,
-    sections: &GameSections,
-    layout: Layout,
-) -> ScenarioConfig {
-    let section = |id: &str| {
-        sections
-            .get_section(id)
-            .unwrap_or_else(|| panic!("section '{id}' not found"))
-            .clone()
-    };
-    let at = |id: &str, kind: &str, position: Vec3| {
-        let config = section(kind);
-        SpaceshipSectionConfig {
-            id: id.to_string(),
-            position,
-            rotation: Quat::IDENTITY,
-            source: SectionSource::Inline(config),
-        }
+fn attitude_rig(game_assets: &GameAssets, layout: Layout) -> ScenarioConfig {
+    let at = |id: &str, kind: &str, position: Vec3| SpaceshipSectionConfig {
+        id: id.to_string(),
+        position,
+        rotation: Quat::IDENTITY,
+        source: SectionSource::prototype(kind),
     };
 
     let ship_sections = vec![

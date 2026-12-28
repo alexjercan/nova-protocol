@@ -1,5 +1,5 @@
 //! system_scenario_jobs: a scenario follows a job from the accept to the
-//! hand-in, posts a job of its own, and writes the hold and a civilization's
+//! hand-in, posts a job of its own, grants credits and writes a civilization's
 //! relation.
 //!
 //! Boots the shipped app (via [`editor_app`]) and starts New Game on a pinned
@@ -17,20 +17,24 @@
 //! | 3 | `outcome: the scenario walk sees the recover job done` | the shared range's done claim |
 //! | 4 | `outcome: the scenario walk is paid the reward and the scenario grants` | the hand-in pays the reward, the open world's first-delivery bonus and the fixture's `GrantCredits` of 25 cr, to the credit |
 //! | 5 | `outcome: a scenario counts the steps of a job in order` | `OnJobAccepted`, `OnJobDone` and `OnJobHandedIn` each fired once and in that order: the order variable reads 3 |
-//! | 6 | `outcome: a scenario posts a job that is accepted and handed in under its key` | on the dock `PostJob` puts a procurement under the key `walk` on the station's board, `GiveItems` puts the goods aboard, a second `PostJob` of the key is refused as `duplicate_job`; the Jobs tab accepts and hands in the job and `OnJobHandedIn` reads `event.post_key == "walk"` |
-//! | 7 | `outcome: a scenario taking more than the hold carries is refused` | `TakeItems` above the held count records `short_items` and the hold reads as before; the handler-written `entity("player").credits` equals the real balance |
-//! | 8 | `outcome: a scenario sets the relation of a docked station's civilization` | `SetRelation` on the docked station records `event.to == "Enemy"` and `CivilizationRelations` reads Enemy; on the undock a second `SetRelation` puts the first relation back |
+//! | 6 | `outcome: a scenario posts a job that is accepted and handed in under its key` | on the dock `PostJob` puts a procurement under the key `walk` on the station's board, a second `PostJob` of the key is refused as `duplicate_job`; the Jobs tab accepts and hands in the job and `OnJobHandedIn` reads `event.post_key == "walk"` |
+//! | 7 | `outcome: a scenario sets the relation of a docked station's civilization` | `SetRelation` on the docked station records `event.to == "Enemy"` and `CivilizationRelations` reads Enemy; on the undock a second `SetRelation` puts the first relation back |
 //!
-//! ONE SUBJECT: that the job events, `PostJob`, `GiveItems`, `TakeItems`,
-//! `GrantCredits` and `SetRelation` do in the live open world what their
-//! payloads and refusals promise. The board, the Jobs pane and the located
+//! DISCLOSED FIXTURE STATE: the walk puts the goods of the posted job into the
+//! player's hold. The player's hull has a generated id, which `GiveItems`,
+//! `TakeItems` and an entity query cannot name; those are the unit tests of
+//! `nova_scenario::actions::hold`.
+//!
+//! ONE SUBJECT: that the job events, `PostJob`, `GrantCredits` and
+//! `SetRelation` do in the live open world what their payloads and refusals
+//! promise. The board, the Jobs pane and the located
 //! kinds are other ranges'.
 //!
 //! Headless smoke test (needs a display, e.g. `Xvfb :99 & DISPLAY=:99`):
 //! ```text
 //! NOVA_AUTOPILOT=1 NOVA_AUTOPILOT_DEADLINE=900 \
 //!   cargo run --example system_scenario_jobs --features debug
-//! # look for: `scenario jobs: PASS beat 1` to `PASS beat 4`,
+//! # look for: `scenario jobs: PASS beat 1` to `PASS beat 3`,
 //! #           `autopilot: cycle complete, no panic`
 //! ```
 
@@ -46,7 +50,7 @@ pub mod located_jobs;
 #[command(version = "1.0.0")]
 #[command(
     about = "New Game on a fixture of the open world whose handlers count a job's steps, post a \
-             job, write the hold and set a relation; the walk reads each variable beside the real \
+             job, grant credits and set a relation; the walk reads each variable beside the real \
              world state. Autopilot-only correctness range",
     long_about = None
 )]
@@ -141,8 +145,6 @@ mod chain {
 
     /// The fixture New Game plays: the open world plus this range's handlers.
     const FIXTURE_SCENARIO_ID: &str = "scenario_jobs_fixture";
-    /// The player's ship, by the id the open world spawns it under.
-    const PLAYER_ID: &str = "player";
     /// What the fixture's once `OnJobHandedIn` handler grants, in credits.
     pub(super) const HAND_IN_GRANT_CR: u32 = 25;
     /// The key the fixture posts its job under.
@@ -152,13 +154,10 @@ mod chain {
     const GOODS: &str = "base/Rations";
     /// How many of [`GOODS`] the posted job asks for.
     const GOODS_ASKED: u32 = 3;
-    /// How many of [`GOODS`] `GiveItems` puts aboard: the job leaves the rest,
-    /// so the short `TakeItems` reads a hold that carries some.
+    /// How many of [`GOODS`] the walk puts aboard: the job leaves the rest.
     const GOODS_GIVEN: u32 = 5;
     /// What the posted job pays, in credits.
     const POST_REWARD_CR: u32 = 40;
-    /// What the short `TakeItems` asks for: more than any hold carries.
-    const GOODS_TAKEN: u32 = 1_000;
 
     /// The walk raises `beat` to arm one docking handler; the handler moves
     /// it on, so it runs once.
@@ -173,18 +172,14 @@ mod chain {
     const KEYED_HAND_INS: &str = "keyed_hand_ins";
     const POST_REFUSALS: &str = "post_refusals";
     const POST_REFUSAL: &str = "post_refusal";
-    const TAKE_REFUSALS: &str = "take_refusals";
-    const TAKE_REFUSAL: &str = "take_refusal";
     const RELATION_CHANGES: &str = "relation_changes";
     const RELATION_TO: &str = "relation_to";
-    const PLAYER_CR: &str = "player_cr";
+    /// The generated id of the player's hull: the walk writes it as it arms a
+    /// docking handler.
+    const PLAYER_HULL: &str = "player_hull";
 
     /// The value of `beat` that arms the posting dock.
     const BEAT_POST: f64 = 2.0;
-    /// Arms the undock that takes too much.
-    const BEAT_TAKE: f64 = 3.0;
-    /// While `beat` reads this the fixture copies the player's balance.
-    const BEAT_TAKEN: f64 = 30.0;
     /// Arms the dock that turns the civilization Enemy.
     const BEAT_ENEMY: f64 = 4.0;
 
@@ -209,8 +204,6 @@ mod chain {
         /// The player's and the station's balances before the posted job's
         /// accept.
         post_cr_before: Option<(u32, u32)>,
-        /// The player's count of [`GOODS`] before the short take.
-        goods_before_take: Option<u32>,
         /// The station's civilization, its seed relation, its table relation
         /// before the walk moved it, and the relation changes counted by then.
         relation: Option<(CivilizationId, RelationType, RelationType, f64)>,
@@ -285,7 +278,7 @@ mod chain {
     fn player_docking_at(beat: f64) -> Vec<EventFilterConfig> {
         vec![
             only_if(&format!("{BEAT} == {beat}")),
-            only_if(&format!("event.other_id == \"{PLAYER_ID}\"")),
+            only_if(&format!("event.other_id == {PLAYER_HULL}")),
         ]
     }
 
@@ -329,21 +322,11 @@ mod chain {
             HANDED_IN,
             KEYED_HAND_INS,
             POST_REFUSALS,
-            TAKE_REFUSALS,
             RELATION_CHANGES,
         ] {
             start.actions.push(set(key, "0"));
         }
-        let give = EventActionConfig::GiveItems(GiveItemsActionConfig {
-            ship: PLAYER_ID.to_string(),
-            item: ItemDesignId::from(GOODS),
-            count: GOODS_GIVEN,
-        });
-        let take = EventActionConfig::TakeItems(TakeItemsActionConfig {
-            ship: PLAYER_ID.to_string(),
-            item: ItemDesignId::from(GOODS),
-            count: GOODS_TAKEN,
-        });
+        start.actions.push(set(PLAYER_HULL, "\"\""));
         scenario.events.extend([
             handler(
                 "count the accepts",
@@ -393,7 +376,7 @@ mod chain {
                 Some("first_hand_in_grant"),
                 vec![],
                 vec![EventActionConfig::GrantCredits(GrantCreditsActionConfig {
-                    ship: PLAYER_ID.to_string(),
+                    ship: "$other_id".to_string(),
                     amount: i32::try_from(HAND_IN_GRANT_CR).expect("the grant fits an i32"),
                 })],
             ),
@@ -412,13 +395,6 @@ mod chain {
                 vec![count(POST_REFUSALS), set(POST_REFUSAL, "event.reason")],
             ),
             handler(
-                "keep why a take was refused",
-                EventConfig::OnActionRefused,
-                None,
-                vec![only_if("event.action == \"TakeItems\"")],
-                vec![count(TAKE_REFUSALS), set(TAKE_REFUSAL, "event.reason")],
-            ),
-            handler(
                 "keep where a relation went",
                 EventConfig::OnRelationChanged,
                 None,
@@ -426,25 +402,11 @@ mod chain {
                 vec![count(RELATION_CHANGES), set(RELATION_TO, "event.to")],
             ),
             handler(
-                "post the job, give the goods, post again",
+                "post the job, and post it again",
                 EventConfig::OnDocked,
                 None,
                 player_docking_at(BEAT_POST),
-                vec![set(BEAT, "20"), post_the_job(), give, post_the_job()],
-            ),
-            handler(
-                "take more than the hold carries",
-                EventConfig::OnUndocked,
-                None,
-                player_docking_at(BEAT_TAKE),
-                vec![set(BEAT, &BEAT_TAKEN.to_string()), take],
-            ),
-            handler(
-                "copy the player's balance",
-                EventConfig::OnUpdate,
-                None,
-                vec![only_if(&format!("{BEAT} == {BEAT_TAKEN}"))],
-                vec![set(PLAYER_CR, &format!("entity(\"{PLAYER_ID}\").credits"))],
+                vec![set(BEAT, "20"), post_the_job(), post_the_job()],
             ),
             handler(
                 "turn the docked station's civilization Enemy",
@@ -509,11 +471,9 @@ mod chain {
             KEYED_HAND_INS,
             POST_REFUSALS,
             POST_REFUSAL,
-            TAKE_REFUSALS,
-            TAKE_REFUSAL,
             RELATION_CHANGES,
             RELATION_TO,
-            PLAYER_CR,
+            PLAYER_HULL,
         ]
         .iter()
         .map(|key| format!("{key}={:?}", variable(world, key)))
@@ -523,7 +483,12 @@ mod chain {
 
     /// Raise `beat`, as a handler's own `VariableSet` would.
     fn raise_the_beat(world: &mut World, beat: f64) {
+        let hull = world
+            .get::<EntityId>(player(world))
+            .expect("scenario jobs: the player's hull has an id")
+            .to_string();
         let mut events = world.resource_mut::<NovaEventWorld>();
+        set(PLAYER_HULL, &format!("\"{hull}\"")).action(&mut events, &GameEventInfo::default());
         set(BEAT, &beat.to_string()).action(&mut events, &GameEventInfo::default());
         info!("scenario jobs: {BEAT} raised to {beat}");
     }
@@ -574,6 +539,17 @@ mod chain {
             .resource::<CivilizationRelations>()
             .relation(&civilization, seeded);
         (civilization, seeded, relation)
+    }
+
+    /// Put the goods of the posted job aboard.
+    fn put_the_goods_aboard(world: &mut World) {
+        let player = player(world);
+        world.resource_scope(|world, items: Mut<GameItems>| {
+            world
+                .get_mut::<ShipInventory>(player)
+                .expect("scenario jobs: the player has a hold")
+                .add(&items, &ItemDesignId::from(GOODS), GOODS_GIVEN);
+        });
     }
 
     /// Arm the posting dock and note what the hand-in dock will move.
@@ -662,8 +638,8 @@ mod chain {
         )
     }
 
-    /// The first half of claim 6: the dock posted one job, gave the goods and
-    /// had its second post refused.
+    /// The first half of claim 6: the dock posted one job and had its second
+    /// post refused.
     fn assert_the_post(world: &mut World) {
         let id = posted_id(world);
         let job = posted_job(world).expect("scenario jobs: the board carries the posted job");
@@ -703,22 +679,13 @@ mod chain {
             (1.0, Some("duplicate_job")),
             "scenario jobs: the second PostJob of the key was refused once as a duplicate"
         );
-        let before = world.resource::<ChainWatch>().goods_before.expect("noted");
-        assert_eq!(
-            goods_aboard(world),
-            before + GOODS_GIVEN,
-            "scenario jobs: GiveItems put {GOODS_GIVEN} {GOODS} aboard"
-        );
         let balances = (
             credits(world, player(world)),
             credits(world, station(world)),
         );
         world.resource_mut::<ChainWatch>().post_cr_before = Some(balances);
-        info!(
-            "scenario jobs: '{id}' is posted, the second post was refused as duplicate_job, \
-             the hold carries {} {GOODS}",
-            before + GOODS_GIVEN
-        );
+        info!("scenario jobs: '{id}' is posted, the second post was refused as duplicate_job");
+        put_the_goods_aboard(world);
     }
 
     fn the_posted_job_is(check: fn(&Jobs, &JobId) -> bool) -> Arc<Predicate> {
@@ -793,82 +760,6 @@ mod chain {
         );
     }
 
-    fn arm_the_take(world: &mut World) {
-        let goods = goods_aboard(world);
-        assert!(
-            (1..GOODS_TAKEN).contains(&goods),
-            "scenario jobs: the hold carries some {GOODS}, fewer than the take: {goods}"
-        );
-        world.resource_mut::<ChainWatch>().goods_before_take = Some(goods);
-        raise_the_beat(world, BEAT_TAKE);
-    }
-
-    /// The fixture's copy of the player's balance, once it equals the real
-    /// one.
-    fn the_balance_is_copied() -> Arc<Predicate> {
-        when(|world| {
-            variable(world, PLAYER_CR)
-                == Some(VariableLiteral::Number(f64::from(credits(
-                    world,
-                    player(world),
-                ))))
-        })
-    }
-
-    /// Claim 7: the short take was refused and took nothing, and the
-    /// handler-written balance is the real one.
-    fn assert_the_take(world: &mut World) {
-        assert_eq!(
-            (
-                number(world, TAKE_REFUSALS),
-                text(world, TAKE_REFUSAL).as_deref()
-            ),
-            (1.0, Some("short_items")),
-            "scenario jobs: the take was refused once as short"
-        );
-        let goods = world
-            .resource::<ChainWatch>()
-            .goods_before_take
-            .expect("noted");
-        assert_eq!(
-            goods_aboard(world),
-            goods,
-            "scenario jobs: a refused take leaves the hold as it was"
-        );
-        let (_, job) = the_job(world);
-        let before = world.resource::<ChainWatch>().cr_before.expect("noted");
-        let own_cr = credits(world, player(world));
-        assert_eq!(
-            own_cr,
-            before
-                + job.reward.total_cr()
-                + FIRST_DELIVERY_BONUS_CR
-                + HAND_IN_GRANT_CR
-                + POST_REWARD_CR,
-            "scenario jobs: the balance holds both rewards and each grant once"
-        );
-        assert_eq!(
-            number(world, PLAYER_CR),
-            f64::from(own_cr),
-            "scenario jobs: entity(\"{PLAYER_ID}\").credits reads the real balance"
-        );
-        nova_probe::probe_marker(
-            world,
-            "outcome: a scenario taking more than the hold carries is refused",
-            serde_json::json!({
-                "item": GOODS,
-                "held": goods,
-                "asked": GOODS_TAKEN,
-                "reason": "short_items",
-                "player_cr": own_cr,
-            }),
-        );
-        info!(
-            "scenario jobs: PASS beat 3 TakeItems of {GOODS_TAKEN} {GOODS} refused as \
-             short_items, the hold still carries {goods}; entity credits read {own_cr} cr"
-        );
-    }
-
     fn arm_the_enemy_dock(world: &mut World) {
         let (civilization, seeded, relation) = the_relation(world);
         assert_ne!(
@@ -894,7 +785,7 @@ mod chain {
         when(move |world| the_relation(world).2 == relation(world))
     }
 
-    /// The first half of claim 8: the dock turned the civilization Enemy in
+    /// The first half of claim 7: the dock turned the civilization Enemy in
     /// the variable and in the table. Then arm the way back and undock.
     fn assert_the_enemy_and_undock(world: &mut World) {
         let (civilization, seeded, before, changes) = the_noted_relation(world);
@@ -921,7 +812,7 @@ mod chain {
         release_the_dock(world);
     }
 
-    /// Claim 8: the undock put the first relation back.
+    /// Claim 7: the undock put the first relation back.
     fn assert_the_relation_is_back(world: &mut World) {
         let (civilization, seeded, before, changes) = the_noted_relation(world);
         assert_eq!(
@@ -950,7 +841,7 @@ mod chain {
             }),
         );
         info!(
-            "scenario jobs: PASS beat 4 {} went {} -> Enemy -> {}",
+            "scenario jobs: PASS beat 3 {} went {} -> Enemy -> {}",
             civilization.name(),
             before.name(),
             before.name()
@@ -1027,22 +918,13 @@ mod chain {
             .add()
             .step("scenario jobs: assert the keyed hand-in")
             .on_enter(assert_the_keyed_hand_in)
-            .add()
-            .step("scenario jobs: arm the short take")
-            .on_enter(arm_the_take)
             .add();
         tap(script, "the interface key", "interface_toggle", unpaused())
-            .step("scenario jobs: undock into the short take")
+            .step("scenario jobs: undock from the poster")
             .on_enter(release_the_dock)
-            .until(and(
-                and(player_free(), text_is(TAKE_REFUSAL, "short_items")),
-                and(the_balance_is_copied(), frames(SETTLE_FRAMES)),
-            ))
+            .until(and(player_free(), frames(SETTLE_FRAMES)))
             .diagnose(describe_the_variables)
             .deadline(SESSION_SECS)
-            .add()
-            .step("scenario jobs: assert the short take")
-            .on_enter(assert_the_take)
             .add()
             .step("scenario jobs: arm the Enemy dock")
             .on_enter(arm_the_enemy_dock)

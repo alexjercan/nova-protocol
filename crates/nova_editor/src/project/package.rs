@@ -311,12 +311,18 @@ fn lint_judged(
             _ => None,
         });
     found.extend(
-        lint_lessons(lessons, &scenario_ids, &practice, &launchable)
-            .into_iter()
-            .map(|issue| match issue.severity {
-                LessonSeverity::Error => error(issue.message),
-                LessonSeverity::Warn => warning(issue.message),
-            }),
+        lint_lessons(
+            lessons,
+            &scenario_ids,
+            &practice,
+            &launchable,
+            &nova_scenario::lint::is_message_key,
+        )
+        .into_iter()
+        .map(|issue| match issue.severity {
+            LessonSeverity::Error => error(issue.message),
+            LessonSeverity::Warn => warning(issue.message),
+        }),
     );
     found.extend(issues.into_iter().map(|issue| match issue.severity {
         LintSeverity::Error => error(issue.message),
@@ -768,7 +774,7 @@ mod native {
     use super::{
         super::{
             ids::{is_taken, local_id, namespace_of, project_id},
-            store::{self, bundle_file, file_bytes, is_declared, manifest_of},
+            store::{self, bundle_file, file_bytes, is_declared, manifest_of, without_scratch_ids},
             verbs::{lower_open_document, note, refuse},
             ModProject, PendingMods,
         },
@@ -802,7 +808,8 @@ mod native {
         data: &ProjectData,
         other: Vec<PackageFile>,
     ) -> Result<Vec<PackageFile>, String> {
-        let mut published = data.clone();
+        let mut published =
+            without_scratch_ids(data, namespace_of(id))?.unwrap_or_else(|| data.clone());
         published.open = None;
         for dep in &mut published.meta.dependencies {
             if dep.starts_with(EDITOR_ID_PREFIX) {

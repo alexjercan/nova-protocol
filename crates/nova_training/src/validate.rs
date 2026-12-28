@@ -10,6 +10,8 @@
 
 use std::collections::HashSet;
 
+use nova_input::prelude::{message_parts, MessagePart};
+
 use crate::{
     catalog::{body_words, Lesson, LessonId, LessonMedia, LESSON_BODY_MAX_WORDS},
     facts::{wrap_note_lines, FIELD_NOTE_LINES, FIELD_NOTE_LINE_CHARS},
@@ -60,8 +62,9 @@ impl LessonIssue {
 /// `known_scenarios` is every registered scenario id (base plus every enabled
 /// bundle); `practice_ranges` is the subset of those that declare
 /// `role: Lesson`; `launchable` is every scenario a player can actually start,
-/// which is everything that is not a menu backdrop. All three are the
-/// caller's, because none of them is decidable from a lesson alone.
+/// which is everything that is not a menu backdrop. `is_key` says whether the
+/// game has an action of that name. All four are the caller's, because none of
+/// them is decidable from a lesson alone.
 ///
 /// Checks:
 /// - an empty id, title, body, wiki path or media alt text is an Error - a
@@ -69,6 +72,8 @@ impl LessonIssue {
 /// - a body over [`LESSON_BODY_MAX_WORDS`] is an Error: the cap is what the
 ///   text box holds at the supported narrow window, so prose over it is prose
 ///   the floor cannot show;
+/// - an action no part of the game has, in `actions` or in a key token of the
+///   body, is an Error: the page would draw a key that does not exist;
 /// - a loop with an empty grid, no frames, more frames than cells, or a
 ///   non-positive rate is an Error - all four play nothing;
 /// - a `practice` naming a scenario no bundle provides is an Error, the same
@@ -90,6 +95,7 @@ pub fn lint_lesson(
     known_scenarios: &HashSet<String>,
     practice_ranges: &HashSet<String>,
     launchable: &HashSet<String>,
+    is_key: &dyn Fn(&str) -> bool,
 ) -> Vec<LessonIssue> {
     let id = lesson.id.as_str();
     let mut issues = Vec::new();
@@ -118,6 +124,28 @@ pub fn lint_lesson(
                  box; a tip that needs more than that is two tips"
             ),
         ));
+    }
+
+    let mut named: Vec<&str> = lesson.actions.iter().map(String::as_str).collect();
+    match message_parts(&lesson.body) {
+        Ok(parts) => named.extend(parts.into_iter().filter_map(|part| match part {
+            MessagePart::Key(action) => Some(action),
+            MessagePart::Words(_) | MessagePart::Look => None,
+        })),
+        Err(why) => issues.push(LessonIssue::error(
+            id,
+            format!("lesson '{id}' has a body that {why}"),
+        )),
+    }
+    for action in named {
+        if !is_key(action) {
+            issues.push(LessonIssue::error(
+                id,
+                format!(
+                    "lesson '{id}' names the key of {action:?}, which is no action of the game"
+                ),
+            ));
+        }
     }
 
     if let LessonMedia::Loop {
@@ -231,10 +259,13 @@ pub fn lint_lessons<'a>(
     known_scenarios: &HashSet<String>,
     practice_ranges: &HashSet<String>,
     launchable: &HashSet<String>,
+    is_key: &dyn Fn(&str) -> bool,
 ) -> Vec<LessonIssue> {
     lessons
         .into_iter()
-        .flat_map(|lesson| lint_lesson(lesson, known_scenarios, practice_ranges, launchable))
+        .flat_map(|lesson| {
+            lint_lesson(lesson, known_scenarios, practice_ranges, launchable, is_key)
+        })
         .collect()
 }
 
@@ -285,6 +316,34 @@ mod tests {
     use super::*;
     use crate::catalog::{LessonCategory, LessonMedia};
 
+    /// [`super::lint_lesson`] in a game whose one action is STOP.
+    fn lint_lesson(
+        lesson: &Lesson,
+        known: &HashSet<String>,
+        ranges: &HashSet<String>,
+        launchable: &HashSet<String>,
+    ) -> Vec<LessonIssue> {
+        super::lint_lesson(lesson, known, ranges, launchable, &|action| {
+            action == "autopilot_stop"
+        })
+    }
+
+    #[test]
+    fn a_key_the_game_does_not_have_is_an_error() {
+        let mut keyed = lesson(None);
+        keyed.body = "Press {key:autopilot_stop}.".to_string();
+        let clean = lint_lesson(&keyed, &known(&[]), &known(&[]), &known(&[]));
+        assert!(clean.is_empty(), "{clean:?}");
+        keyed.body = "Press {key:warp}.".to_string();
+        keyed.actions = vec!["dive".to_string()];
+        let issues = lint_lesson(&keyed, &known(&[]), &known(&[]), &known(&[]));
+        assert_eq!(errors(&issues).len(), 2, "{issues:?}");
+        keyed.actions.clear();
+        keyed.body = "Press {key:warp.".to_string();
+        let issues = lint_lesson(&keyed, &known(&[]), &known(&[]), &known(&[]));
+        assert_eq!(errors(&issues).len(), 1, "{issues:?}");
+    }
+
     fn known(ids: &[&str]) -> HashSet<String> {
         ids.iter().map(|s| (*s).to_string()).collect()
     }
@@ -292,7 +351,7 @@ mod tests {
     fn lesson(practice: Option<&str>) -> Lesson {
         Lesson {
             id: "flight_stop".to_string(),
-            category: LessonCategory::Flight,
+            category: LessonCategory::BasicFlight,
             order: 30,
             title: "STOP is an order".to_string(),
             media: LessonMedia::Image {

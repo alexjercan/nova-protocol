@@ -3,7 +3,7 @@
 use core::time::Duration;
 use std::collections::BTreeMap;
 
-use bevy::{asset::AssetPlugin, time::TimeUpdateStrategy};
+use bevy::{asset::AssetPlugin, time::TimeUpdateStrategy, ui::UiGlobalTransform};
 use nova_gameplay::test_support::test_items;
 use nova_ship::prelude::*;
 use nova_world_base::prelude::{CivilizationField, CivilizationStatusType};
@@ -11,7 +11,7 @@ use nova_world_base::prelude::{CivilizationField, CivilizationStatusType};
 use super::*;
 use crate::{
     observe::VerbStateType,
-    pointer_rig::{hear_ui_cues, take_cues},
+    pointer_rig::{click_at, hear_ui_cues, pane_pointer_rig, settle, take_cues},
 };
 
 /// The job handler and the cue player on a manual real clock, with the
@@ -22,6 +22,14 @@ fn jobs_app() -> App {
     app.insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_secs_f32(
         0.5,
     )));
+    fit_jobs(&mut app);
+    // The first frame advances the clock by nothing.
+    app.update();
+    app
+}
+
+/// Add the job handler, the cue player and all they read to `app`.
+fn fit_jobs(app: &mut App) {
     app.insert_resource(test_items());
     app.init_resource::<JobsRuntime>();
     app.init_resource::<BalanceCountUp>();
@@ -35,10 +43,7 @@ fn jobs_app() -> App {
     app.add_message::<JobDropCommand>();
     app.add_message::<JobOfferRefreshCommand>();
     app.add_systems(Update, (apply_job_commands, play_jobs_cue).chain());
-    hear_ui_cues(&mut app);
-    // The first frame advances the clock by nothing.
-    app.update();
-    app
+    hear_ui_cues(app);
 }
 
 /// A living civilization whose seeded relation is Neutral: one step up is
@@ -848,18 +853,28 @@ fn a_taken_hail_answer_clicks_a_refused_one_buzzes_and_a_hand_in_counts_up() {
 /// [`jobs_body`] spawns, with no layout.
 fn pane_app() -> App {
     let mut app = jobs_app();
-    app.insert_resource(InterfaceIcons::blank());
-    app.init_resource::<GoalProgress>();
-    app.init_resource::<GoalRecord>();
-    app.init_resource::<Encounters>();
-    app.add_message::<HailAnswerCommand>();
-    app.add_systems(Update, update_jobs_pane.after(apply_job_commands));
+    fit_jobs_pane(&mut app);
     app.world_mut()
         .commands()
         .spawn(Node::default())
         .with_children(jobs_body);
     app.world_mut().flush();
     app
+}
+
+/// Add the pane's view system and all it reads to `app`.
+fn fit_jobs_pane(app: &mut App) {
+    app.insert_resource(InterfaceIcons::blank());
+    app.init_resource::<GoalProgress>();
+    app.init_resource::<GoalRecord>();
+    app.init_resource::<Encounters>();
+    app.add_message::<HailAnswerCommand>();
+    app.add_systems(
+        Update,
+        update_jobs_pane
+            .run_if(no_button_held)
+            .after(apply_job_commands),
+    );
 }
 
 /// Activate the button or row named `name`, as a click or a key does.
@@ -2147,4 +2162,70 @@ fn a_hand_in_by_code_short_of_goods_says_what_is_short_and_moves_nothing() {
         hand_in_state(&mut app, player, &job),
         (2_000, 10_000, 3, false)
     );
+}
+
+/// The world runs behind the interface, so an offer's window counts down
+/// while the player clicks. A click is a press and a release on one button,
+/// so the button under the press must still be there at the release.
+#[test]
+fn a_real_click_accepts_an_offer_while_its_window_counts_down() {
+    let mut rig = pane_pointer_rig();
+    fit_jobs(&mut rig.app);
+    fit_jobs_pane(&mut rig.app);
+    // Forty play seconds a frame: the bar moves on every frame, and the
+    // minutes it reads change between the press and the release.
+    rig.app
+        .add_systems(Update, |mut clock: ResMut<WorldClock>| {
+            clock.play_seconds += 40.0;
+        });
+    let player = pane_player(&mut rig.app);
+    let station = pane_station(&mut rig.app);
+    pane_dock(&mut rig.app, player, station);
+    let content = rig.content_root;
+    rig.app
+        .world_mut()
+        .commands()
+        .entity(content)
+        .with_children(jobs_body);
+    rig.app.world_mut().flush();
+    settle(&mut rig.app);
+
+    let world = rig.app.world_mut();
+    let at = world
+        .query_filtered::<&UiGlobalTransform, With<JobActionButton>>()
+        .iter(world)
+        .map(|place| place.translation)
+        .next()
+        .expect("the docked board draws an Accept");
+    click_at(&mut rig, at);
+    let held = rig.app.world().resource::<Jobs>().holds(&JobId::slot(
+        GeneratedBodyId::new(SectorCoord::ORIGIN, "cluster_0_0_0_station", 0),
+        0,
+        0,
+    ));
+    assert!(held, "the click accepts the job");
+}
+
+/// An offer's bar moves a minute at a time, as the words beside it do, so a
+/// second of countdown rebuilds no row.
+#[test]
+fn an_offer_s_row_stands_while_its_minutes_read_the_same() {
+    let mut app = pane_app();
+    let player = pane_player(&mut app);
+    let station = pane_station(&mut app);
+    pane_dock(&mut app, player, station);
+    app.world_mut().resource_mut::<WorldClock>().play_seconds = 5.0;
+    app.update();
+    let accept = |app: &mut App| {
+        let world = app.world_mut();
+        world
+            .query_filtered::<Entity, With<JobActionButton>>()
+            .iter(world)
+            .next()
+            .expect("the docked board draws an Accept")
+    };
+    let drawn = accept(&mut app);
+    app.world_mut().resource_mut::<WorldClock>().play_seconds = 6.0;
+    app.update();
+    assert_eq!(accept(&mut app), drawn);
 }

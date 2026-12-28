@@ -59,7 +59,7 @@ const SCENARIO_ID: &str = "neutralized_quiet";
 const LOAD_STEP: &str = "spawn the range";
 
 /// Scenario object ids.
-const RAIDER_ID: &str = "base/raider";
+const RAIDER_ID: &str = "raider";
 const BOAT_ID: &str = "boat";
 
 /// The raider's section slot ids. The computer is the one the script kills:

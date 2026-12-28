@@ -98,13 +98,13 @@ mod voice;
 /// them.
 pub mod prelude {
     pub use super::{
-        loop_incumbents, one_shot_voices, restore_loop_incumbents, restore_one_shot, sounds_loaded,
-        ClipLoudness, HarnessMute, InterfaceVolume, LoopVoice, MasterVolume, MusicDeck,
-        MusicDeckStatusType, MusicDeckSystems, MusicVoice, MusicVolume, NovaSoundPlugin,
+        loop_incumbents, one_shot_voices, restore_loop_incumbents, restore_one_shot, sound_root,
+        sounds_loaded, ClipLoudness, HarnessMute, InterfaceVolume, LoopVoice, MasterVolume,
+        MusicDeck, MusicDeckStatusType, MusicDeckSystems, MusicVoice, MusicVolume, NovaSoundPlugin,
         OneShotState, PlaySound, SfxAudioMarker, SfxListenerMarker, SoundAt, SoundBank, SoundBus,
-        SoundCategoryType, SoundFreeze, SoundListenerAnchor, SoundLoop, SoundLoudness,
-        SoundLoudnessPlugin, SoundRepeat, SoundSystems, SoundVoice, UiSfx, VoiceGroup, VoiceMix,
-        VoicePlace, WorldVolume, MUTE_ENV, UI_SFX_FILES,
+        SoundCategoryType, SoundFreeze, SoundGroupBoundary, SoundListenerAnchor, SoundLoop,
+        SoundLoudness, SoundLoudnessPlugin, SoundRepeat, SoundSystems, SoundVoice, UiSfx,
+        VoiceGroup, VoiceMix, VoicePlace, WorldVolume, MUTE_ENV, UI_SFX_FILES,
     };
     #[cfg(feature = "serde")]
     pub use super::{

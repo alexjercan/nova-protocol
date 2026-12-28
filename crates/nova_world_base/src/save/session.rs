@@ -40,8 +40,8 @@ use nova_scenario::prelude::{
 };
 use nova_ship::prelude::{CameraView, GameSections, ResumedCameraView};
 use nova_world::prelude::{
-    snapshot_sectors, CurrentSector, FrozenBodyType, FrozenSectors, SectorSnapshotError,
-    WorldClock, WorldConfig,
+    sectors_are_retiring, snapshot_sectors, CurrentSector, FrozenBodyType, FrozenSectors,
+    SectorSnapshotError, WorldClock, WorldConfig,
 };
 
 use super::{
@@ -584,6 +584,14 @@ pub(crate) fn snapshot_world(world: &mut World) {
         }
         return;
     }
+    // The sectors behind a crossing leave over the next frames, and a snapshot
+    // cannot finish while they do: a body that stays still touches one that
+    // goes. Asking first saves a copy of every live cell per frame of the wait.
+    // Retire bounds that wait itself, so it does not count here. A leave save
+    // does not wait: the world it saves is paused.
+    if wanted == SaveReason::Crossing && sectors_are_retiring::<NovaLayeredWorld>(world) {
+        return;
+    }
     let players: Vec<Entity> = world
         .query_filtered::<Entity, With<PlayerSpaceshipMarker>>()
         .iter(world)
@@ -603,7 +611,94 @@ pub(crate) fn snapshot_world(world: &mut World) {
         }
         return;
     };
-    let player = *player;
+    let (header, state) = match take_snapshot(world, *player, wanted) {
+        Ok(snapshot) => snapshot,
+        Err(unsettled @ SectorSnapshotError::Unsettled { .. }) => {
+            let time = world.resource::<Time<Virtual>>();
+            let advanced = time.delta() > Duration::ZERO;
+            // A Load's hold is bounded by its own refusal, not by this one.
+            let held = time.is_paused() && !ClockFreeze::is_resuming(world.get_resource());
+            let mut session = world.resource_mut::<WorldSaveSession>();
+            let leave = wanted == SaveReason::Leave;
+            session.settling_frames += u32::from(advanced || (leave && held));
+            if session.settling_frames > SAVE_SETTLING_FRAMES_MAX {
+                let reason = format!("{unsettled}; it did not settle");
+                session.wanted = None;
+                session.settling_frames = 0;
+                session.fail_save(wanted, reason);
+            } else {
+                let waiting = WorldSaveStatus::Waiting(unsettled.to_string());
+                // Logged once per reason, not per frame: an unsettled body
+                // can hold a save for hundreds of frames.
+                if session.status != waiting {
+                    info!("nova_world_base: the save waits: {unsettled}");
+                    session.status = waiting;
+                }
+            }
+            return;
+        }
+        Err(
+            refused @ (SectorSnapshotError::UnownedBody { .. }
+            | SectorSnapshotError::UnsavedDock { .. }
+            | SectorSnapshotError::NoDurableId { .. }
+            | SectorSnapshotError::DuplicateId { .. }
+            | SectorSnapshotError::InvalidSavedState { .. }),
+        ) => {
+            let mut session = world.resource_mut::<WorldSaveSession>();
+            session.wanted = None;
+            session.settling_frames = 0;
+            session.fail_save(wanted, refused.to_string());
+            return;
+        }
+    };
+    let mut session = world.resource_mut::<WorldSaveSession>();
+    assert!(
+        wanted != SaveReason::Crossing || session.leave != Some(LeaveSaveType::Saving),
+        "a crossing snapshot cannot be taken during a live leave save"
+    );
+    session.wanted = None;
+    session.settling_frames = 0;
+    session.status = WorldSaveStatus::Writing;
+    if session.writer.is_some() {
+        if session.pending.is_some() {
+            info!("nova_world_base: a newer snapshot replaces the one waiting for the writer");
+        }
+        session.pending = Some(Box::new((wanted, header, state)));
+    } else {
+        session.start_writer(wanted, header, state);
+    }
+}
+
+/// A snapshot of the open world for a folder that is not its own, as
+/// [`write_world`] takes it. The world's own save, its session and its next
+/// checkpoint do not change.
+///
+/// `None` without a save session, a player ship or an armed world: there is
+/// nothing to copy. An error names what cannot freeze on this frame. Call it in
+/// `Last`, after [`NovaWorldBaseSystems::Checkpoint`], as the session does.
+///
+/// [`NovaWorldBaseSystems::Checkpoint`]: crate::NovaWorldBaseSystems::Checkpoint
+pub fn copy_open_world(
+    world: &mut World,
+) -> Option<Result<(WorldSaveHeader, WorldSaveState), String>> {
+    let spent = world.get_resource::<WorldSaveSession>()?.spent;
+    if spent || !world.contains_resource::<WorldConfig<NovaLayeredWorld>>() {
+        return None;
+    }
+    let player = world
+        .query_filtered::<Entity, With<PlayerSpaceshipMarker>>()
+        .single(world)
+        .ok()?;
+    Some(take_snapshot(world, player, SaveReason::Crossing).map_err(|error| error.to_string()))
+}
+
+/// Read the whole open world into a header and a state, and check that a Load
+/// takes them. Only reads the world.
+fn take_snapshot(
+    world: &mut World,
+    player: Entity,
+    wanted: SaveReason,
+) -> Result<(WorldSaveHeader, WorldSaveState), SectorSnapshotError> {
     let unsettled = |world: &World, label: &str, reason| SectorSnapshotError::Unsettled {
         label: label.to_string(),
         coord: world.resource::<CurrentSector>().0,
@@ -620,7 +715,6 @@ pub(crate) fn snapshot_world(world: &mut World) {
                 .ok_or_else(|| unsettled(world, "the player camera", "it is not ready"))
         })
         .and_then(|view| {
-            let sectors = snapshot_sectors::<NovaLayeredWorld>(world)?;
             let (transients, indices) = freeze_transients(world)?;
             let controls = freeze_controls(world, player, &indices)?;
             let combat = freeze_combat(world, &indices)?;
@@ -645,8 +739,10 @@ pub(crate) fn snapshot_world(world: &mut World) {
             let ship_legs = freeze_ship_legs(world, &indices)?;
             let music = save_music(world)
                 .map_err(|reason| SectorSnapshotError::InvalidSavedState { reason })?;
-            let interface = freeze_interface(world, player)?;
+            let interface = freeze_interface(world, player, wanted)?;
             let hull_section_codes = freeze_section_codes(world)?;
+            // Last: it copies every live cell, and a refusal above drops the copy.
+            let sectors = snapshot_sectors::<NovaLayeredWorld>(world)?;
             Ok((
                 sectors,
                 transients,
@@ -675,46 +771,7 @@ pub(crate) fn snapshot_world(world: &mut World) {
         fleet_orders,
         view,
         (music, interface, hull_section_codes),
-    ) = match snapshot {
-        Ok(snapshot) => snapshot,
-        Err(unsettled @ SectorSnapshotError::Unsettled { .. }) => {
-            let time = world.resource::<Time<Virtual>>();
-            let advanced = time.delta() > Duration::ZERO;
-            // A Load's hold is bounded by its own refusal, not by this one.
-            let held = time.is_paused() && !ClockFreeze::is_resuming(world.get_resource());
-            let mut session = world.resource_mut::<WorldSaveSession>();
-            let leave = wanted == SaveReason::Leave;
-            session.settling_frames += u32::from(advanced || (leave && held));
-            if session.settling_frames > SAVE_SETTLING_FRAMES_MAX {
-                let reason = format!("{unsettled}; it did not settle");
-                session.wanted = None;
-                session.settling_frames = 0;
-                session.fail_save(wanted, reason);
-            } else {
-                let waiting = WorldSaveStatus::Waiting(unsettled.to_string());
-                // Logged once per reason, not per frame: an unsettled body
-                // can hold a save for hundreds of frames.
-                if session.status != waiting {
-                    info!("nova_world_base: the save waits: {unsettled}");
-                    session.status = waiting;
-                }
-            }
-            return;
-        }
-        Err(
-            unowned @ (SectorSnapshotError::UnownedBody { .. }
-            | SectorSnapshotError::UnsavedDock { .. }
-            | SectorSnapshotError::NoDurableId { .. }
-            | SectorSnapshotError::DuplicateId { .. }
-            | SectorSnapshotError::InvalidSavedState { .. }),
-        ) => {
-            let mut session = world.resource_mut::<WorldSaveSession>();
-            session.wanted = None;
-            session.settling_frames = 0;
-            session.fail_save(wanted, unowned.to_string());
-            return;
-        }
-    };
+    ) = snapshot?;
 
     let body = world.entity(player);
     let mut transform = *body
@@ -908,7 +965,7 @@ pub(crate) fn snapshot_world(world: &mut World) {
         interface,
         hull_section_codes,
     };
-    let checked = state
+    state
         .player
         .view
         .validate()
@@ -963,29 +1020,8 @@ pub(crate) fn snapshot_world(world: &mut World) {
                     }
                 })
                 .map_err(|reason| SectorSnapshotError::InvalidSavedState { reason })
-        });
-    let mut session = world.resource_mut::<WorldSaveSession>();
-    if let Err(error) = checked {
-        session.wanted = None;
-        session.settling_frames = 0;
-        session.fail_save(wanted, error.to_string());
-        return;
-    }
-    assert!(
-        wanted != SaveReason::Crossing || session.leave != Some(LeaveSaveType::Saving),
-        "a crossing snapshot cannot be taken during a live leave save"
-    );
-    session.wanted = None;
-    session.settling_frames = 0;
-    session.status = WorldSaveStatus::Writing;
-    if session.writer.is_some() {
-        if session.pending.is_some() {
-            info!("nova_world_base: a newer snapshot replaces the one waiting for the writer");
-        }
-        session.pending = Some(Box::new((wanted, header, state)));
-    } else {
-        session.start_writer(wanted, header, state);
-    }
+        })?;
+    Ok((header, state))
 }
 
 impl WorldSaveSession {

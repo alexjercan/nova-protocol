@@ -1,14 +1,10 @@
 //! Everything Basic Training puts on the range: the player's ship, the five
 //! target hulks, the two drones, the belts, the planetoid the autopilot is
-//! flown out to, and the three marks the pattern and the leg home are flown
-//! against.
+//! flown out to, and the mark of the leg home.
 //!
 //! The layout matches the editor's stock range (`nova_editor::scenario`) in
 //! meter units, with a training picket as the player hull.
 //!
-//! The handbook's practice ranges (`super::super::drills`) are built from this
-//! same furniture, on purpose: a lesson sends the player back to the place
-//! they first flew, with everything the lesson is not about taken away. What
 //! Shared configuration also includes speaker labels, the entity pair used by
 //! helm-event filters, and the keybind chips a lesson pulses.
 
@@ -21,6 +17,7 @@ use nova_input::prelude::InputSource;
 use nova_scenario::prelude::*;
 use nova_ship::prelude::*;
 
+use super::{CAPTAIN_SADE, CHIEF_ADLER, INES, MARLOW, WICK};
 use crate::{
     base_content::{
         items::PDC_ROUND,
@@ -39,11 +36,16 @@ pub(crate) const RANGE_CONTROL: &str = "Range Control";
 /// Speaker label for player dialogue cards.
 pub(crate) const PLAYER: &str = "You";
 
-/// Portrait lookup for the two speaker labels.
+/// Portrait lookup for the speakers of the ranges and the stories.
 pub(crate) fn portrait(speaker: &str) -> Option<AssetRef<Image>> {
     let name = match speaker {
         RANGE_CONTROL => "range-control",
         PLAYER => "player",
+        CHIEF_ADLER => "adler",
+        WICK => "wick",
+        INES => "ines",
+        MARLOW => "marlow",
+        CAPTAIN_SADE => "sade",
         _ => return None,
     };
     Some(AssetRef::from(format!("self://portraits/{name}.png")))
@@ -80,16 +82,15 @@ pub(crate) const TRAINER_NAME: &str = "Trainer Seven";
 /// name it.
 pub(crate) const TRAINER_GUN: &str = ships::PICKET_GUN_SECTION_ID;
 
-/// The trainer's gun mount and flight computer, armoured for the card.
+/// Every section of the trainer starts at this health, armoured for the card.
 ///
 /// Losing the gun is the one way the range ends in a loss the player cannot
-/// shoot their way out of, so the mount is built to outlast everything the
-/// drones can put into it: both drones' whole magazines together
+/// shoot their way out of. Both drones' whole magazines together
 /// (`DRONE_MAGAZINE` rounds each at the shared PDC's per-hit damage) fall
-/// short of either figure, so on this range the trainer is disarmed or
-/// destroyed only by flying into something.
-pub(crate) const TRAINER_GUN_HEALTH: f32 = 1_300.0;
-pub(crate) const TRAINER_BRIDGE_HEALTH: f32 = 1_300.0;
+/// short of it, so on this range the trainer is disarmed or destroyed only by
+/// flying into something. The plain hull is armoured with the mount: a gun is
+/// lost too when the blocks that hold it on are shot away.
+pub(crate) const TRAINER_SECTION_HEALTH: f32 = 1_300.0;
 
 /// The trainer on the line at the range origin, facing down the range.
 ///
@@ -130,13 +131,9 @@ pub(crate) fn trainer_with(capabilities: ShipCapabilities) -> ScenarioObjectConf
             look: ships::look(ships::TRAINING_PICKET_SHIP_ID),
             design: ships::patched_design(
                 ships::TRAINING_PICKET_SHIP_ID,
-                [
-                    ships::on_section(
-                        ships::BLOCK_BRIDGE_SECTION_ID,
-                        ships::section_health(TRAINER_BRIDGE_HEALTH),
-                    ),
-                    ships::on_section(TRAINER_GUN, ships::section_health(TRAINER_GUN_HEALTH)),
-                ],
+                ships::picket_section_ids().into_iter().map(|section| {
+                    ships::on_section(&section, ships::section_health(TRAINER_SECTION_HEALTH))
+                }),
             ),
             // The range origin sits outside the planetoid's SOI (see
             // `PLANETOID_MASS`): an intentional stationary start.
@@ -490,28 +487,6 @@ pub(crate) fn lights(key: &str) -> Vec<ScenarioObjectConfig> {
 }
 
 // --- the pattern's marks -----------------------------------------------------
-
-/// The burn lesson's mark: dead ahead of the line, far enough that the player
-/// has to hold the throttle open, close enough that they are not still
-/// braking when the next lesson starts. The wide volume is for a first
-/// flight; the STOP lesson that follows is what makes it a place.
-pub(crate) const MARK_ALPHA: Mark = Mark {
-    id: "mark_alpha",
-    label: "ALPHA",
-    position: Meters3::new(0.0, 0.0, -900.0),
-    area: Meters(300.0),
-};
-
-/// The thruster lesson's mark: a few hundred metres straight across from
-/// ALPHA, so the leg is a real translation on RCS and a nudge rather than a
-/// burn. The tight volume is on purpose - the lesson is placing the
-/// hull, and a wide sphere would pass a player who merely drifted past.
-pub(crate) const MARK_BRAVO: Mark = Mark {
-    id: "mark_bravo",
-    label: "BRAVO",
-    position: Meters3::new(350.0, 0.0, -900.0),
-    area: Meters(100.0),
-};
 
 /// The leg home's mark: on the line, a few hundred metres off Target 1, so
 /// the gun lesson that follows opens inside the PDC's reach. It is a mark

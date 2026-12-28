@@ -74,6 +74,7 @@ pub(crate) fn manage_map_scene(
         runtime.picture = None;
         runtime.selected = None;
         runtime.focused_on = None;
+        runtime.carried_by = None;
         runtime.goto_requested = false;
         runtime.cancel_requested = false;
         // The chart root went with the scene; its labels sit on the viewport.
@@ -96,8 +97,8 @@ pub(crate) fn manage_map_scene(
         return;
     };
 
-    // The map opens framed on the player ship (the sim is frozen, so this stays
-    // put); the pan actions move the focus from here.
+    // The map opens framed on the player ship; the pan actions move the focus
+    // from here, and `map_focus_follow` carries it along with the ship.
     let focus = q_player
         .iter()
         .next()
@@ -317,8 +318,10 @@ pub(crate) fn focus_point(contacts: &MapContacts, selected: Option<Entity>) -> V
 }
 
 /// When a NEW contact is selected, snap the orbit center onto it once (so the
-/// map + rings recenter on it); after that a pan is free to move away. Every frame
-/// keep the ring/hub anchor sitting on the current center.
+/// map + rings recenter on it); after that a pan is free to move away. The world
+/// goes on behind the open map, so the center moves along with the contact, or
+/// with the player ship when none is picked, and a pan keeps its offset. Every
+/// frame keep the ring/hub anchor sitting on the current center.
 pub(crate) fn map_focus_follow(
     mut runtime: ResMut<MapRuntime>,
     contacts: MapContacts,
@@ -344,7 +347,24 @@ pub(crate) fn map_focus_follow(
             }
         }
         runtime.focused_on = runtime.selected;
+        runtime.carried_by = None;
     }
+    let carrier = runtime
+        .selected
+        .and_then(|selected| {
+            contacts
+                .collect()
+                .into_iter()
+                .find(|contact| contact.entity == selected)
+                .map(|contact| (selected, contact.world_pos))
+        })
+        .or_else(|| contacts.player_frame());
+    if let (Some((carrier, now)), Some((before, then))) = (carrier, runtime.carried_by) {
+        if carrier == before && now != then {
+            orbit.center += now - then;
+        }
+    }
+    runtime.carried_by = carrier;
     if let Ok(mut anchor) = q_anchor.single_mut() {
         anchor.translation = orbit.center;
     }
@@ -1523,6 +1543,7 @@ pub(crate) fn reframe_map(orbit: &mut MapOrbit, contacts: &MapContacts, runtime:
     orbit.theta = MAP_THETA_DEFAULT;
     orbit.phi = MAP_PHI_DEFAULT;
     runtime.focused_on = runtime.selected;
+    runtime.carried_by = None;
 }
 
 /// Reset the view, by `viewer_reframe` or the Reframe button. Local drops the

@@ -78,7 +78,7 @@ pub mod prelude {
 /// Tunable at the playtest gate.
 pub const OBJECTIVE_DWELL_SECS: f32 = 12.0;
 
-/// Fade-out once a chip is read, matching the comms card's tail so the two
+/// Fade-out once a chip is read, matching the dialogue box's tail so the two
 /// notification surfaces leave at the same speed.
 const OBJECTIVE_FADE_SECS: f32 = 0.4;
 
@@ -140,6 +140,12 @@ const CALL_SOS_LABEL: &str = "CALL SOS";
 /// Marker for the top-centre stack root; spawned by [`objective_stack_hud`].
 #[derive(Component, Debug, Clone, Reflect)]
 pub struct ObjectiveStackHudMarker;
+
+/// The column under the root that holds the chips and is as wide as they are.
+/// It outlives them, so it carries the [`HudKeepOutPanel`]: a chip of this
+/// frame's rebuild has no size yet when the floating labels are placed.
+#[derive(Component, Debug)]
+struct ObjectiveStackColumn;
 
 /// One rendered objective chip, carrying the id of the objective it shows.
 /// Public so rigs and screenshot examples can assert on the stack's contents.
@@ -357,10 +363,22 @@ pub fn objective_stack_hud() -> impl Bundle {
             width: Val::Percent(100.0),
             flex_direction: FlexDirection::Column,
             align_items: AlignItems::Center,
-            row_gap: Val::Px(metrics::GAP_S),
             ..default()
         },
         Pickable::IGNORE,
+        children![(
+            Name::new("ObjectiveStackColumn"),
+            ObjectiveStackColumn,
+            HudKeepOutPanel,
+            Node {
+                max_width: Val::Percent(80.0),
+                flex_direction: FlexDirection::Column,
+                align_items: AlignItems::Center,
+                row_gap: Val::Px(metrics::GAP_S),
+                ..default()
+            },
+            Pickable::IGNORE,
+        )],
     )
 }
 
@@ -496,20 +514,26 @@ fn post_objective_notifications(
 
 /// Age every notification and the shown `CALL SOS` chip, mark the
 /// notifications past their dwell read, and drop the ones whose fade has
-/// finished.
+/// finished. A chip that lands behind the TAB interface, which hides the
+/// stack, starts its dwell once the interface closes.
 fn age_objective_notifications(
     time: Res<Time>,
+    pause: Res<State<nova_gameplay::PauseStates>>,
     mut notifications: ResMut<ObjectiveNotifications>,
     mut sos: ResMut<CallSosObjective>,
 ) {
     let delta = time.delta_secs();
-    if sos.shown {
+    let hidden = *pause.get() == nova_gameplay::PauseStates::Interface;
+    if sos.shown && !hidden {
         sos.age_secs += delta;
     }
     if notifications.shown.is_empty() {
         return;
     }
     for shown in &mut notifications.shown {
+        if hidden && shown.read_secs.is_none() {
+            continue;
+        }
         shown.age_secs += delta;
         // The dwell runs from the POSTING: the chip is on screen from that
         // frame, so age IS how long the player has had it to read.
@@ -576,8 +600,8 @@ fn keep_held_objective_chips(
 
 /// Rebuild the rendered chips from [`ObjectiveNotifications`], newest on top.
 ///
-/// Rebuild-per-frame like the comms stack, for the same reason: the list is
-/// small and the alternative is reconciling rows by id. The emphasis on each
+/// Rebuild-per-frame: the list is small and the alternative is reconciling rows
+/// by id. The emphasis on each
 /// chip is therefore seeded from its AGE
 /// ([`HudEmphasis::popped_at_age`]) - a fresh component would restart its ease
 /// every frame and never leave rest.
@@ -591,9 +615,9 @@ fn sync_objective_chips(
     device: Option<Res<InputDeviceType>>,
     features: Option<Res<InterfaceFeatures>>,
     mut commands: Commands,
-    q_stack: Query<Entity, With<ObjectiveStackHudMarker>>,
+    q_column: Query<Entity, With<ObjectiveStackColumn>>,
 ) {
-    let Ok(stack) = q_stack.single() else {
+    let Ok(column) = q_column.single() else {
         return;
     };
     // The stack rebuilds every frame, so a rebind or a device flip repaints
@@ -614,7 +638,7 @@ fn sync_objective_chips(
     // interface feature.
     let footer = features.is_some_and(|features| !features.is_empty());
     commands
-        .entity(stack)
+        .entity(column)
         .queue_silenced(rebuild_objective_stack_children(
             shown,
             sos.shown.then_some(sos.age_secs),
@@ -743,7 +767,6 @@ fn objective_chip(
     (
         Name::new("ObjectiveStackChip"),
         ObjectiveStackChip(shown.id.clone()),
-        HudKeepOutPanel,
         pop,
         node,
         // The chip paints itself (below), so the themed corner is named here.
@@ -769,7 +792,7 @@ fn objective_chip(
 /// width.
 fn stack_chip_node(scale: f32) -> Node {
     let mut node = chip_node();
-    node.max_width = Val::Percent(80.0);
+    node.max_width = Val::Percent(100.0);
     node.padding = UiRect::axes(
         Val::Px(grown_px(metrics::PAD_X, scale)),
         Val::Px(grown_px(metrics::GAP_S, scale)),
@@ -786,7 +809,6 @@ fn sos_chip(pop: HudEmphasis, theme: &ActiveUiTheme) -> impl Bundle {
     (
         Name::new("ObjectiveStackSosChip"),
         ObjectiveStackSosChip,
-        HudKeepOutPanel,
         pop,
         node,
         ThemedRadius::control(),
@@ -893,7 +915,6 @@ fn tab_footer(key: &str, cap: Option<KeyCap>, label: &'static str) -> impl Bundl
     (
         Name::new("ObjectiveStackTab"),
         ObjectiveStackTabMarker,
-        HudKeepOutPanel,
         Node {
             flex_direction: FlexDirection::Row,
             align_items: AlignItems::Center,
@@ -1698,6 +1719,73 @@ mod tab_footer_sizing_tests {
             vec!["Period".to_string()],
             "the unmapped key is spelled out instead of vanishing"
         );
+    }
+
+    /// The labels read the keep-outs after the rebuild and before the layout
+    /// of the same frame, so a chip of that rebuild has no size there.
+    #[test]
+    fn the_floating_labels_see_the_stack_on_every_frame() {
+        use crate::hud_keep_out::HudKeepOuts;
+
+        const VIEW: Vec2 = Vec2::new(1280.0, 720.0);
+
+        #[derive(Resource, Default)]
+        struct Seen(Vec<Rect>);
+
+        let mut app = chip_layout_app();
+        app.init_resource::<GameObjectives>();
+        app.init_resource::<ObjectiveNotifications>();
+        app.init_resource::<ObjectiveChipHolds>();
+        app.init_resource::<CallSosObjective>();
+        app.init_resource::<Seen>();
+        app.add_systems(Update, sync_objective_chips);
+        app.add_systems(
+            PostUpdate,
+            (|panels: HudKeepOuts, mut seen: ResMut<Seen>| {
+                seen.0 = panels.shown(VIEW).iter().map(|panel| panel.rect).collect();
+            })
+            .before(bevy::ui::UiSystems::Layout),
+        );
+        app.world_mut().spawn(objective_stack_hud());
+        // The rig has no visibility pass, and a hidden panel holds no room.
+        let column = app
+            .world_mut()
+            .query_filtered::<Entity, With<ObjectiveStackColumn>>()
+            .single(app.world())
+            .unwrap();
+        app.world_mut()
+            .entity_mut(column)
+            .insert(InheritedVisibility::VISIBLE);
+        app.update();
+        app.update();
+        assert!(
+            app.world().resource::<Seen>().0.is_empty(),
+            "an empty stack holds no room"
+        );
+
+        app.world_mut()
+            .resource_mut::<GameObjectives>()
+            .objectives
+            .push(Objective::new("salvage", "Salvage the wreck"));
+        app.world_mut()
+            .run_system_once(post_objective_notifications)
+            .unwrap();
+        settle(&mut app);
+        for _ in 0..3 {
+            app.update();
+            let seen = app.world().resource::<Seen>().0.clone();
+            assert_eq!(seen.len(), 1, "the labels see the stack: {seen:?}");
+            let chip = app
+                .world_mut()
+                .query_filtered::<Entity, With<ObjectiveStackChip>>()
+                .single(app.world())
+                .unwrap();
+            let chip = measure(&app, chip).size;
+            assert!(
+                seen[0].width() >= chip.x && seen[0].width() < VIEW.x / 2.0,
+                "the room is the chip's own, not the whole row: {seen:?}"
+            );
+        }
     }
 
     #[test]

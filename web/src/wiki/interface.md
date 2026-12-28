@@ -673,6 +673,13 @@ Below the amount, **Total time** and **Total cost** show the live plan's time an
      every living station: crates/nova_ship/src/sections/craft_job.rs
      `CraftStations::site`. -->
 
+## Comms
+
+<!-- Pane: crates/nova_interface/src/comms/mod.rs. Saved with the run:
+     crates/nova_scenario/src/resume.rs `story`. -->
+
+The **Comms** pane has two parts. One lists the open and the completed objectives. The other keeps every message of the run, with the speaker's face, the name and the words. It opens at the newest message; scroll up to read back. A saved world keeps its messages.
+
 ## The command shell
 
 Press <kbd>;</kbd> for `NOVA COMMANDS`: a text prompt on the ship's CRT monitor, over the interface, flight, the menus and the editor. It reads the run, changes your settings and prints the flight log. The [Commands](../commands/) page has the whole catalog, and the monitor's own knobs and sounds.

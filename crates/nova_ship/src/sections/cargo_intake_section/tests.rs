@@ -7,6 +7,7 @@
 
 use std::{collections::BTreeMap, f32::consts::FRAC_1_SQRT_2};
 
+use bevy::ecs::system::RunSystemOnce;
 use nova_gameplay::test_support::{settle, test_items, unfinished_integrity_physics_app};
 
 use super::*;
@@ -1269,6 +1270,30 @@ fn a_despawned_intake_loses_its_waiting_canisters() {
             .is_none(),
         "the trigger outlived its intake"
     );
+}
+
+/// The intake goes in the same frame its trigger is due, after the pass has
+/// read it: no trigger may stay behind.
+#[test]
+fn an_intake_that_dies_as_its_trigger_is_due_leaves_no_trigger() {
+    let (mut app, _, intake) = intake_app(1);
+    let trigger = app.world().get::<CargoIntakeTrigger>(intake).map(|t| t.0);
+    if let Some(trigger) = trigger {
+        app.world_mut().despawn(trigger);
+    }
+    let die = move |mut commands: Commands| commands.entity(intake).despawn();
+    app.world_mut()
+        .run_system_once(die.pipe(spawn_cargo_intake_triggers))
+        .expect("the pass runs");
+
+    assert!(app.world().get_entity(intake).is_err());
+    let left = app
+        .world_mut()
+        .query::<&Name>()
+        .iter(app.world())
+        .filter(|name| name.as_str() == "Cargo Intake Trigger")
+        .count();
+    assert_eq!(left, 0, "a trigger stayed behind its gone intake");
 }
 
 /// A moving, turning ship renders its trigger where its rendered intake's

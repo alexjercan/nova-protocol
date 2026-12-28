@@ -24,6 +24,11 @@ struct Cli {
     #[cfg(not(target_arch = "wasm32"))]
     #[arg(long, value_name = "PATH")]
     scenario_file: Option<std::path::PathBuf>,
+    /// Play the save of a report, the `save.tar.gz` of its ticket. It is on the
+    /// Load page. This run has its own worlds and settings.
+    #[cfg(all(feature = "debug", not(target_arch = "wasm32")))]
+    #[arg(long, value_name = "FILE")]
+    report_save: Option<std::path::PathBuf>,
     #[cfg(feature = "debug")]
     #[arg(long)]
     debugdump: bool,
@@ -118,6 +123,18 @@ fn main() -> ExitCode {
         None => {}
     }
 
+    // Before the app: its plugins read the config root as they build.
+    #[cfg(all(feature = "debug", not(target_arch = "wasm32")))]
+    if let Some(archive) = &cli.report_save {
+        match nova_report::unpack_save(archive) {
+            Ok(root) => std::env::set_var(nova_report::CONFIG_ROOT_ENV, root),
+            Err(error) => {
+                eprintln!("Could not open {}: {error}", archive.display());
+                return ExitCode::FAILURE;
+            }
+        }
+    }
+
     #[cfg(feature = "debug")]
     let render = !cli.norender;
     #[cfg(not(feature = "debug"))]
@@ -172,6 +189,13 @@ fn main() -> ExitCode {
         );
         app.add_plugins(nova_protocol::nova_debug::harness::nova_autopilot());
     }
+
+    // F10: a text and a picture of the game become a ticket in the
+    // clanker-office of the folder this binary was built from.
+    #[cfg(all(feature = "debug", not(target_arch = "wasm32")))]
+    app.add_plugins(nova_report::ReportPlugin {
+        project: env!("CARGO_MANIFEST_DIR").into(),
+    });
 
     #[cfg(feature = "debug")]
     if cli.debugdump {

@@ -64,6 +64,8 @@ fn main() -> bevy::app::AppExit {
     );
 
     let mut app = editor_app(true, None);
+    // The script reads a world that stands still behind the TAB interface.
+    app.insert_resource(InterfaceTimeType::Stops);
 
     #[cfg(feature = "debug")]
     {
@@ -72,6 +74,12 @@ fn main() -> bevy::app::AppExit {
                 bevy::ecs::error::panic,
             ));
         }
+        // The Hull pane's Repair stands below the panel's fold in a smaller
+        // window, where a pointer cannot reach it.
+        app.add_systems(
+            bevy::prelude::Startup,
+            nova_protocol::nova_debug::harness::force_capture_resolution,
+        );
         // No frame-time claim: the range holds counts and payloads.
         app.add_plugins(nova_probe::NovaProbePlugin::default().without_frametime());
         app.add_plugins(walk::HoldWatchPlugin);
@@ -103,6 +111,9 @@ mod walk {
     const PLAYER_ID: &str = "player_spaceship";
     const TENDER_ID: &str = "example_tender";
     const ROCK_ID: &str = "example_ore_rock";
+    /// Its asteroid design, whose cargo tables a pulse rolls: the payload
+    /// names it in place of one ore.
+    const ROCK_DESIGN: &str = "base/rock";
     /// The counter the berth's six handlers advance.
     const DONE_VAR: &str = "prospect_done";
     /// The objectives the berth authors, one per event.
@@ -122,8 +133,7 @@ mod walk {
     const TENDER_RATIONS: u32 = 4;
     const RATIONS: &str = "base/Rations";
     /// What every section is knocked down by before the repair: one and a
-    /// half plates, so an All draft spends both plates the berth stocks and
-    /// the smallest section (60 HP) stays well alive.
+    /// half plates, so an All draft spends both plates the berth stocks.
     const HURT_HP: f32 = HULL_PLATE_HEALTH * 1.5;
     /// The ore in the canister the pickup takes.
     const PICKUP_ORE: u32 = 3;
@@ -292,8 +302,9 @@ mod walk {
         dispatch::press_source(world, source, phase);
     }
 
-    /// Knock every player section down by [`HURT_HP`], so whichever section
-    /// the pane opens on (the first code) has a two-plate repair to draft.
+    /// Knock every player section down by [`HURT_HP`], at most three quarters
+    /// of its health, so the section the pane opens on (the first code, the
+    /// intake) has a two-plate repair to draft.
     fn hurt_every_section(world: &mut World) {
         let player = root(world, PLAYER_ID);
         let mut sections =
@@ -301,7 +312,9 @@ mod walk {
         let mut hurt = std::collections::BTreeMap::new();
         for (entity, mut health, parent) in sections.iter_mut(world) {
             if parent.parent() == player {
-                health.current = health.max - HURT_HP;
+                // A weak section holds less than the damage: a quarter of it
+                // left keeps the section damaged and the ship whole.
+                health.current = health.max - HURT_HP.min(health.max * 0.75);
                 hurt.insert(entity, health.current);
             }
         }
@@ -435,13 +448,13 @@ mod walk {
         .click_named(
             "hold_events: open the Inventory pane",
             "InterfaceTabInventory",
-            ui_node_present("InventoryRowPartnerRations"),
+            ui_node_present("InventoryRowPartnerbase/Rations"),
             SESSION_SECS,
         )
         // A row on a live, un-lootable partner drafts a Buy.
         .click_named(
             "hold_events: buy: pick the tender's rations",
-            "InventoryRowPartnerRations",
+            "InventoryRowPartnerbase/Rations",
             ui_node_present("InventoryDraftConfirm"),
             SESSION_SECS,
         )
@@ -534,12 +547,12 @@ mod walk {
         .click_named(
             "hold_events: open the Inventory pane",
             "InterfaceTabInventory",
-            ui_node_present("InventoryRowOwnRations"),
+            ui_node_present("InventoryRowOwnbase/Rations"),
             SESSION_SECS,
         )
         .click_named(
             "hold_events: jettison: pick the rations",
-            "InventoryRowOwnRations",
+            "InventoryRowOwnbase/Rations",
             ui_node_present("InventoryDraftConfirm"),
             SESSION_SECS,
         )
@@ -819,8 +832,8 @@ mod walk {
                     "id": ROCK_ID,
                     "other_id": PLAYER_ID,
                     "other_type_name": SPACESHIP_TYPE_NAME,
-                    "item": "base/StoneOre",
                     "count": corners,
+                    "asteroid": ROCK_DESIGN,
                 })
             );
         }

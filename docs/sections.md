@@ -84,7 +84,7 @@ act by section id.
 into the root's `input_mapping` before it despawns, so a rebind the player made
 survives the loss and a save.
 
-A thruster with no `SpaceshipThrusterInputBinding` fires on the Main Drive:
+A thruster with no `SpaceshipThrusterInputBinding` fires on the Thruster:
 `manual_burn_system` (`nova_ship/src/flight/manual.rs`) balances only thrusters
 without one. The Hull pane's control row shows the `main_drive` keys from
 `InputBindings` as keycaps (`HullSectionView::binding_chips`). Rebind gives the thruster
@@ -93,7 +93,7 @@ reserved flight sources, keys and pad buttons alike, are refused. Backspace
 while rebinding a thruster removes the component (`apply_hull_rebind`), and
 `on_thruster_input_binding_removed` despawns its action and zeroes its
 throttle. The save reads live components (`live_input_mapping`), so a load
-keeps an own key, and keeps the Main Drive for a thruster with none.
+keeps an own key, and keeps the Thruster for a thruster with none.
 The autopilot still flies every thruster.
 
 `apply_hull_rebind` captures a key or mouse button first
@@ -171,8 +171,8 @@ rebuild of a lost one (see above). Each job claims its parts in press order
 (`claim_parts`): held units, then its own labeled craft output, then any
 other step's unowed output. `free_hold` is the cargo less every held claim.
 `advance_ship_repair_jobs` (`RepairJobSystems`, `Update`) runs plate jobs on
-`Time<Virtual>`, so the TAB
-interface and the pause menu, which pause it, hold every job. A plate job
+`Time<Virtual>`, so whatever
+stops it, such as the pause menu, holds every job. A plate job
 (`RepairWorkType::Plates`) is started by the Hull pane's repair against the
 plates no other job has queued, spends nothing at the start, and at the end of
 each `PLATE_REPAIR_SECS` interval fits one plate by `plan_plate_step`: one
@@ -207,7 +207,8 @@ progress ring, with `+n` for the other plate jobs.
 ### SOS rescue
 
 The Hull pane offers an SOS call (`nova_interface/src/hull/rescue.rs`) to an
-undocked open-world player with no `StationBerth` that `rescue_quote` finds
+undocked player of a generated world, New Game's or a scenario's, with no
+`StationBerth` that `rescue_quote` finds
 stranded: no working thruster, flight computer or free docking port
 (`stranded_reasons`, `nova_gameplay/src/rescue.rs`). A ship that lost only
 its guns flies and docks, so neutralized is no reason. A hull whose design
@@ -225,7 +226,7 @@ still cannot fly. Otherwise the click asks `find_rescue_station`
 civilization is not Enemy to the player (with none, Call SOS is tagged
 `NO STATION` until the block leaves the offer), and inserts a `ShipRescueCall`
 (`nova_ship/src/sections/rescue_call.rs`) naming it and the chain.
-`rescue_offer` is the one rule for the offer: the open world, no call, no
+`rescue_offer` is the one rule for the offer: a generated world, no call, no
 berth and a `rescue_quote`. By the same rule, `show_call_sos_objective`
 shows `CallSosObjective` (`nova_hud/src/objective_stack.rs`): a red held
 `CALL SOS` chip leads the objective stack and names the interface key, and
@@ -296,7 +297,7 @@ also after content changes the recipe; a new step takes the current recipe.
 The batch duration is always the recipe's current one.
 `advance_ship_craft_queues` (`CraftJobSystems`, after
 `RepairJobSystems`, `Update`) runs only the front step on `Time<Virtual>`,
-so the TAB interface holds it. `CraftSpeed` reads the player's held research
+so the pause menu holds it. `CraftSpeed` reads the player's held research
 in either mode. It compounds `CraftTime` with `AmmoTime` only for Ammo outputs.
 A batch saves `elapsed_secs` as unmodified recipe seconds of work. Research
 changes the rate of future work, not the work already done. The view converts
@@ -443,7 +444,7 @@ anything) puts the part away, and the footer names `Q/Esc Put away`.
 the full recipe). The new section's binding is `added_section_binds`: the
 first live bound section of its class by id lends its binding; with none, a
 weapon takes an empty binding for Rebind, a thruster none (it fires on the
-Main Drive), and a mining emitter its `section_default_bindings`: the first of
+Thruster), and a mining emitter its `section_default_bindings`: the first of
 `MINING_KEYS` no emitter holds (the ship's first emitter the pad trigger too),
 refused when all are held. Its id is `added_section_id`: the greatest
 id of its class plus `+`, so it sorts last and takes the next code without
@@ -1025,7 +1026,7 @@ runtime counts a civilization's stations.
 | `Railgun`    | Spinal lance. No traverse: the HULL aims it down `muzzle_offset`. Tapping the trigger commits, the bolt walks the bore for `charge_seconds`, and the shot leaves whether or not the nose is still on the target. The slug deals `slug_damage` to every layer it rakes; `slug_power` and not a layer count bounds it, optional `rake_radius` spends that budget on a wider corridor instead of unused depth, `slug_speed` x `slug_lifetime` is the reach, and `recoil_impulse` lands at the muzzle point so an off-axis mount yaws the ship. Usually `ammunition: Limited(1)` with a long `reload` drawing the authored `ammo` item. |
 | `Docking`    | Docking port. A cylindrical, rotationally symmetric collar that holds this hull to another one. `capture_distance`, `capture_angle` and the two relative-speed ceilings are the envelope a `DOCK` is graded against; the sleeve that reaches across once the dock holds is an animation track, not a collider (see [below](#docking-ports-and-what-holds-a-pair-together)). |
 | `CargoIntake` | Cargo intake. Takes the whole items of a `CargoCanister` that fit the cargo's free mass into the ship's `ShipInventory`, in item id order (`CargoCanister::take_fitting`), and leaves the rest in the same canister with the same `CargoCanisterRuntimeId`; and drops the Inventory pane's jettisons from a `CargoIntakeEjectionQueue`, front first, one at a time while the door is open and the birth point is clear. Each live intake owns a detached static Avian `Sensor` trigger, `aperture_width` by `aperture_height` by `capture_gap` deep, in front of the `Cuboid` collider's -Z face: not a child collider, since hulls have no collision layer of their own and a sensor in the ship's compound would join it for mass, bullets, locks and overlap reads. A canister centre in front of the face within `pull_range` of its centre is in reach (`in_pull_reach`); one in reach with at least one item that fits the cargo's free mass, and not jettisoned, opens the door (visual only for a take); a canister whose collider touches the trigger gives up every whole item that fits, at any speed, and is despawned once empty; a canister in two triggers goes to the first intake in entity order, and the next sees only what is left; `eject_speed` sets a drop; the `IntakeDoor` track gates the drop only: `pull_canisters_to_intakes`, chained after `run_cargo_intakes` and before the avian step, steers the `LinearVelocity` of each canister in reach that `fits_any` the cargo, door open or not, (after this tick's takes) toward the intake's point velocity plus `pull_speed` at the trigger centre, slowed to stop there, changing it by at most `CARGO_BEAM_ACCELERATION` (4 m/s2) a second (nearest face wins, then lower intake entity); a canister the ship outruns lags out of reach and is let go. A pulled canister is on `CARGO_BEAM_LAYER`, which only the triggers share, so it passes through hulls and pushes none; every other canister is on the default layer. A jettisoned canister carries `CargoCanisterJettisoned` (saved as `FrozenCanister.jettisoned`) and is not pulled until it is out of every intake's `pull_range`. The door, drop and take trigger events that `ship_audio/machinery.rs` voices (`cargo_intake_section.rs`). |
-| `Mining` | Mining emitter. Each emitter deploys on its own key: a player ship's `input_mapping` entry for the section becomes a `SpaceshipMiningInputBinding` rig that sets that section's `MiningSectionHeld` (`input/player/weapons.rs`), and lint and spawn refuse a player mining section with no entry or an empty one, and two mining sections that share a source. While it is held, `drive_mining_emitters` opens the `StowDoors` track, then extends the `StowLift` tip; on release the tip goes in before the doors shut (`mining_section.rs`). Each change of the doors' target triggers `MiningDoorsMoved`, and `ship_audio` plays the authored `door_open_sound` or `door_close_sound` at the section; the spawn snap and a held key play nothing. Each fully deployed emitter pulses on its own clock every `pulse_interval_seconds`. A pulse casts a ray from its collider's -Z face against asteroid colliders within `reach` without a travel lock, picks the nearest hit, and carves `carve_radius_cells` where it finds solid material. Other bodies do not occlude this asteroid-only ray. Every carve reports `OnMined`. With a matching reward rule the pulse rolls cargo per newly emptied corner, and canisters leave the rock after the remesh. A passed pulse plays the authored `pulse_sound` at the hit and, in a rendered app, flares the additive beam shader (`assets/shaders/mining_beam.wesl`) and throws a fixed spark burst. A refusal is a `MiningPulse` with a `MiningRefusalType`, plays the authored `refusal_sound` once at the emitter face and changes nothing (`nova_scenario/src/mining.rs`). |
+| `Mining` | Mining emitter. Each emitter deploys on its own key: a player ship's `input_mapping` entry for the section becomes a `SpaceshipMiningInputBinding` rig that sets that section's `MiningSectionHeld` (`input/player/weapons.rs`), and lint and spawn refuse a player mining section with no entry or an empty one, and two mining sections that share a source. While it is held, `drive_mining_emitters` opens the `StowDoors` track, then extends the `StowLift` tip; on release the tip goes in before the doors shut (`mining_section.rs`). Each change of the doors' target triggers `MiningDoorsMoved`, and `ship_audio` plays the authored `door_open_sound` or `door_close_sound` at the section; the spawn snap and a held key play nothing. Each fully deployed emitter pulses on its own clock every `pulse_interval_seconds`. A pulse that comes due while the rock is being cut waits for the cut to land. A pulse casts a ray from its collider's -Z face against asteroid colliders within `reach` without a travel lock, picks the nearest hit, and carves `carve_radius_cells` where it finds solid material. Other bodies do not occlude this asteroid-only ray. Every carve reports `OnMined`. With a matching reward rule the pulse rolls cargo per newly emptied corner, and canisters leave the rock after the remesh. A passed pulse plays the authored `pulse_sound` at the hit and, in a rendered app, flares the additive beam shader (`assets/shaders/mining_beam.wesl`) and throws a fixed spark burst. A refusal is a `MiningPulse` with a `MiningRefusalType`, plays the authored `refusal_sound` once at the emitter face and changes nothing (`nova_scenario/src/mining.rs`). |
 
 `run_cargo_intakes` publishes `CargoPickupReadiness` for each live intake/canister pair on the fixed clock, including out-of-reach canisters. A pair names only the ship, intake, canister, `in_reach` and `ready`; it carries no pose. The HUD draws its live pickup sight from rendered `GlobalTransform` poses, with the face from `cargo_intake_face`, the helper the fixed pass also uses: one line for every canister a pair puts `in_reach` of a player intake, to the nearer face, then the lower intake entity, and a cross on each intake with a line (`pickup_sight.rs`). The canister tag shows for the same canisters (`cargo_canister_chips.rs`). No pair in reach draws no sight. `ready` means this pass takes at least one item. A take that empties the canister despawns it in the same pass, so its line clears with it; a canister with items left stays a candidate. `CargoCanisterTaken` names the intake and voices every take. Each stack
 carries its item ID, actual count moved, and hold count read immediately
@@ -1509,7 +1510,8 @@ A `SpaceshipConfig` (`crates/nova_scenario/src/objects/spaceship.rs`) has a
 `lootable` flag and a required `credits` balance. Stock must fit the resolved
 hull's cargo at 100 kg per hull section; lint rejects heavier stock and load
 fails if it escapes lint. `lootable: true` permits Take while docked even when
-the ship was not neutralized; `credits` funds Buy and Sell against real stock.
+the ship was not neutralized, and with controller `None` it spawns the ship as a
+derelict (`DerelictShipMarker`, systems inactive); `credits` funds Buy and Sell against real stock.
 A `design` is a `ShipDesignSource`, either an `Inline` `ShipDesign` or a
 `Prototype` naming a catalog design by id and this spawn's own
 `section_patches` over it. The design holds the cockpit `voice`. Its
@@ -1887,10 +1889,9 @@ shape, because that is before any scenario has spawned a camera.
 
 The ALMOST is one pipeline. A hidden instance is compiled and gets its two
 compute pipelines, but `bevy_hanabi` specializes the RENDER pipeline only for
-entities a camera can see, so the first death of a run still creates one - on
-the render thread, because `nova_core` asks for
-`synchronous_pipeline_compilation` on every backend. Warming that would take a
-VISIBLE instance, which a warm-up is not: these are hidden exactly so that
+entities a camera can see, so the first death of a run still creates one. The
+windowed game compiles it on a worker and draws the effect when it is ready
+(`crates/nova_gameplay/src/pipelines.rs`). Warming that would take a VISIBLE instance, which a warm-up is not: these are hidden exactly so that
 nothing draws them.
 
 What a death still mints is instances, so this half DOES need a budget. A
@@ -2188,7 +2189,8 @@ kept in.
 - `MERGE_MAX` 1.0 WORLD unit (10 m), converted into the body's own frame by
   `DamageMarks::add`: "the round landed IN the hole the last one made". This is
   the cap that actually binds, and it is why the hole follows the aim.
-- `MARK_BUDGET` 24. At the budget the SMALLEST crater is folded into its own
+- `MarkBudget` 24 for a hull and 2,048 for a rock, whose marks are its shape. At
+  the budget the SMALLEST crater is folded into its own
   nearest neighbour to free a slot, so nothing is dropped, paid volume is
   conserved, and the hit that just landed is recorded where it landed.
 

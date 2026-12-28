@@ -460,7 +460,8 @@ fn keep_interactive_screen_owned(
     mut physics_time: ResMut<Time<Physics>>,
     mut cursor: Single<&mut CursorOptions, With<PrimaryWindow>>,
 ) {
-    let frozen = (flow.finishing.is_some() && may_freeze()) || pause.get().is_frozen();
+    let frozen =
+        (flow.finishing.is_some() && may_freeze()) || *pause.get() != PauseStates::Unpaused;
     if !frozen {
         if flow.active {
             virtual_time.unpause();

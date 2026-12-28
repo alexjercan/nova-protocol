@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="480" viewBox="4 5 24 24" shape-rendering="crispEdges">
+  <rect x="6" y="25" width="20" height="4" fill="#7a5518"/>
+  <rect x="8" y="22" width="16" height="6" fill="#b5832e"/>
+  <polygon points="8,22 12,20 20,20 24,22 21,25 11,25" fill="#b5832e"/>
+  <rect x="13" y="19" width="6" height="4" fill="#8f6143"/>
+  <rect x="11" y="8" width="10" height="12" fill="#c08a62"/>
+  <rect x="10" y="10" width="2" height="7" fill="#8f6143"/>
+  <rect x="20" y="10" width="2" height="7" fill="#8f6143"/>
+  <rect x="12" y="11" width="3" height="2" fill="#183426"/>
+  <rect x="17" y="11" width="3" height="2" fill="#183426"/>
+  <rect x="13" y="11" width="1" height="1" fill="#c0ffd4"/>
+  <rect x="18" y="11" width="1" height="1" fill="#c0ffd4"/>
+  <rect x="15" y="13" width="2" height="4" fill="#8f6143"/>
+  <rect x="14" y="17" width="4" height="1" fill="#183426"/>
+  <rect x="15" y="18" width="3" height="1" fill="#c08a62"/>
+  <rect x="11" y="7" width="10" height="2" fill="#5a4a3a"/>
+  <polygon points="8,10 9,5 23,5 24,10 21,11 11,11" fill="#6f7a80"/>
+  <rect x="11" y="6" width="10" height="3" fill="#1c2529"/>
+  <rect x="12" y="7" width="8" height="1" fill="#f0b542"/>
+  <rect x="12" y="12" width="3" height="1" fill="#183426"/>
+  <rect x="17" y="12" width="3" height="1" fill="#183426"/>
+  <rect x="11" y="16" width="10" height="4" fill="#5a4a3a"/>
+  <rect x="14" y="17" width="4" height="1" fill="#183426"/>
+  <rect x="6" y="23" width="4" height="6" fill="#d6a347"/>
+  <rect x="22" y="23" width="4" height="6" fill="#d6a347"/>
+</svg>

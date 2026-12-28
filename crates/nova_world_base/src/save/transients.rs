@@ -46,8 +46,8 @@ use nova_gameplay::prelude::{
     TurretBulletProjectileMarker, UnsettledBody,
 };
 use nova_scenario::prelude::{
-    freeze_rock_chunk, restore_music, thaw_rock_chunk, AsteroidSurfaceMaterial, FrozenRockChunk,
-    SavedMusic,
+    freeze_rock_chunk, restore_music, thaw_rock_chunk, AsteroidSurfaceMaterial, CurrentScenario,
+    FrozenRockChunk, SavedMusic,
 };
 use nova_ship::prelude::{
     freeze_detached_piece, freeze_round, freeze_shed_fixture, freeze_torpedo,
@@ -68,7 +68,7 @@ use super::{
     assets::{ThawedAssets, WatchedAsset, WatchedLoadType},
     collider_queries::{resolve_collider_queries, SavedColliderQueries},
     combat::{apply_combat, resolve_combat, SavedShipCombat},
-    contacts::{apply_contacts, SavedContacts},
+    contacts::{apply_contacts, ResumedContacts, SavedContacts},
     controls::{apply_controls, resolve_controls, SavedControls},
     dock_forecasts::{apply_dock_forecasts, resolve_dock_forecasts, SavedDockForecast},
     fleet_orders::{apply_saved_fleet_orders, resolve_saved_fleet_orders, SavedFleetOrder},
@@ -358,6 +358,7 @@ pub(crate) fn hold_resumed_transients(
     ),
     assets: Vec<(String, String)>,
 ) {
+    drop_ended_resume(world);
     let started = world.resource::<Time<Real>>().elapsed();
     // A rig with no asset server loads nothing, and a save it resumes names
     // no clip or file.
@@ -1534,6 +1535,28 @@ fn refuse(world: &mut World, slug: String, reason: String) {
     // this frame must not write it over the save on disk.
     world.resource_mut::<WorldSaveSession>().stop_saving();
     end_resume(world);
+}
+
+/// Whether the world on hand is another one than on the last run, or none.
+pub(crate) fn world_ended(current: Res<CurrentScenario>) -> bool {
+    current.is_changed() || current.0.is_none()
+}
+
+/// Drop what an applied Load still keeps for its first physics step, once its
+/// world is gone: the player can leave or load again before that step, and the
+/// rows name bodies that went with the world. A Load on its way
+/// ([`ResumedTransients`]) keeps its own hold.
+///
+/// Runs right before the fixed steps, after every place that ends a world, and
+/// at the start of the next Load.
+pub(crate) fn drop_ended_resume(world: &mut World) {
+    let applied = world.remove_resource::<WorldResumeApplied>().is_some();
+    let covered = world.remove_resource::<WorldResumeUncovering>().is_some();
+    world.remove_resource::<PriorColliderQueries>();
+    world.remove_resource::<ResumedContacts>();
+    if (applied || covered) && !world.contains_resource::<ResumedTransients>() {
+        end_resume(world);
+    }
 }
 
 /// Drop what the Load kept and release its hold.

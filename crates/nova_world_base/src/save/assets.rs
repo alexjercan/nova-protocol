@@ -16,7 +16,7 @@
 //!
 //! [`AssetRef`]: nova_gameplay::prelude::AssetRef
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use bevy::{
     asset::{
@@ -28,7 +28,8 @@ use bevy::{
 };
 use nova_gameplay::prelude::serialized_asset_paths;
 use nova_world::prelude::{
-    FrozenSector, SectorCoord, SectorFault, SectorFaults, SectorRoot, SectorThawed, WorldConfig,
+    FrozenBody, FrozenSector, SectorCoord, SectorFault, SectorFaults, SectorRoot, SectorThawed,
+    WorldConfig,
 };
 use serde::Serialize;
 
@@ -91,8 +92,8 @@ pub(super) fn check_saved_asset_files(
     state: &WorldSaveState,
     sources: &SaveAssetSources,
 ) -> Result<(), ReadFault> {
-    let (written, refs) = serialized_asset_paths(|| ron::ser::to_writer(Nowhere, state));
-    written.map_err(|fault| format!("the state does not serialize: {fault}"))?;
+    let refs = serialized_asset_paths(state)
+        .map_err(|fault| format!("the state does not serialize: {fault}"))?;
     let controls = &state.player.controls;
     let named = refs
         .iter()
@@ -168,12 +169,34 @@ fn record_holder(coord: SectorCoord, record: &FrozenSector, path: &str) -> Optio
     record
         .each_body()
         .find(|body| writes(body.body(), path))
-        .map(|body| {
-            body.id().map_or_else(
-                || format!("a body in sector {coord}"),
-                |id| format!("'{id}'"),
-            )
-        })
+        .map(|body| body_holder(coord, body))
+}
+
+/// How a fault names `body` of the cell `coord`.
+fn body_holder(coord: SectorCoord, body: &FrozenBody) -> String {
+    body.id().map_or_else(
+        || format!("a body in sector {coord}"),
+        |id| format!("'{id}'"),
+    )
+}
+
+/// Every asset path `record` names once, with the first body that names it,
+/// or the cell. Each body is walked once: a rock's record is large.
+fn record_paths(coord: SectorCoord, record: &FrozenSector) -> BTreeMap<String, String> {
+    let mut holders = BTreeMap::new();
+    for body in record.each_body() {
+        for path in paths_of(body.body()) {
+            holders
+                .entry(path)
+                .or_insert_with(|| body_holder(coord, body));
+        }
+    }
+    for path in paths_of(record) {
+        holders
+            .entry(path)
+            .or_insert_with(|| format!("sector {coord}"));
+    }
+    holders
 }
 
 /// [`asset_holder`] past the player's ship, the escorts and the cells.
@@ -227,21 +250,16 @@ fn piece_paths(transient: &FrozenTransient) -> impl Iterator<Item = &str> {
 
 /// Whether `record` writes `path` through an asset ref.
 fn writes(record: &impl Serialize, path: &str) -> bool {
-    // The whole state wrote before a holder is looked for, so each part of
-    // it writes too; a fault would only write fewer paths.
-    serialized_asset_paths(|| ron::ser::to_writer(Nowhere, record))
-        .1
-        .iter()
-        .any(|written| written == path)
+    paths_of(record).iter().any(|written| written == path)
 }
 
-/// A text sink: a read wants the paths a record writes, not its text.
-struct Nowhere;
-
-impl std::fmt::Write for Nowhere {
-    fn write_str(&mut self, _: &str) -> std::fmt::Result {
-        Ok(())
-    }
+/// The asset paths a part of a saved world names. A part that does not
+/// serialize names none and is reported: no save can hold it.
+fn paths_of(record: &impl Serialize) -> Vec<String> {
+    serialized_asset_paths(record).unwrap_or_else(|fault| {
+        error!("nova_world_base: a saved record does not serialize: {fault}");
+        Vec::new()
+    })
 }
 
 /// The asset paths a resumed world shows on its first frame outside its
@@ -251,11 +269,7 @@ impl std::fmt::Write for Nowhere {
 /// ([`watch_thawed_assets`]); the music director's clips wait on their own
 /// measure.
 pub(super) fn first_frame_asset_paths(state: &WorldSaveState) -> Vec<(String, String)> {
-    let (_, refs) = serialized_asset_paths(|| {
-        ron::ser::to_writer(Nowhere, &state.player)
-            .and_then(|()| ron::ser::to_writer(Nowhere, &state.transients))
-            .and_then(|()| ron::ser::to_writer(Nowhere, &state.scenario))
-    });
+    let refs = paths_of(&(&state.player, &state.transients, &state.scenario));
     let controls = &state.player.controls;
     let named = refs
         .iter()
@@ -394,14 +408,7 @@ pub(crate) fn watch_thawed_assets(
         return;
     };
     for SectorThawed { coord, record } in thawed.read() {
-        let (_, paths) = serialized_asset_paths(|| ron::ser::to_writer(Nowhere, record.as_ref()));
-        let mut started = BTreeSet::new();
-        for path in paths {
-            if !started.insert(path.clone()) {
-                continue;
-            }
-            let holder =
-                record_holder(*coord, record, &path).unwrap_or_else(|| format!("sector {coord}"));
+        for (path, holder) in record_paths(*coord, record) {
             watched
                 .0
                 .push((*coord, WatchedAsset::load(&server, path, holder)));

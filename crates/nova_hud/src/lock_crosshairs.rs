@@ -58,6 +58,15 @@ const TRAVEL_CROSSHAIR_MIN_PX: f32 = 40.0;
 /// size, not just at the min-px floor. A feel knob.
 const TRAVEL_CROSSHAIR_SCALE: f32 = 1.35;
 
+/// Side (px) of the lock bracket picture, and the arm of each of its corners.
+const BRACKET_PICTURE_PX: f32 = 512.0;
+const BRACKET_ARM_PX: f32 = 192.0;
+
+/// The bracket's size (px) at which its corners stop growing: a lock on a
+/// planet close by spans the window, and corners that kept growing drew bars
+/// across it.
+const BRACKET_CORNER_MAX_PX: f32 = 160.0;
+
 /// Travel-lock white.
 const TRAVEL_COLOR: Color = Color::srgba(1.0, 1.0, 1.0, 0.9);
 
@@ -165,6 +174,18 @@ pub struct RadarDenyFlashMarker {
     pub remaining: f32,
 }
 
+/// The lock bracket in `color`: four corners that grow with the node up to
+/// [`BRACKET_CORNER_MAX_PX`] and then only move apart.
+pub(crate) fn lock_bracket(sprite: Handle<Image>, color: Color) -> ImageNode {
+    ImageNode::new(sprite)
+        .with_color(color)
+        .with_mode(NodeImageMode::Sliced(TextureSlicer {
+            border: BorderRect::all(BRACKET_ARM_PX),
+            max_corner_scale: BRACKET_CORNER_MAX_PX / BRACKET_PICTURE_PX,
+            ..default()
+        }))
+}
+
 /// The crosshairs layer: the radar sight, the travel crosshair + the radar box
 /// (both screen-indicator nodes, hidden while their anchors are `None`) and the
 /// deny flash. Unlatch ghosts are spawned into this layer at runtime.
@@ -186,7 +207,7 @@ pub fn lock_crosshairs_hud(target_sprite: Handle<Image>) -> impl Bundle {
                     ..default()
                 },
                 UiTransform::default(),
-                ImageNode::new(target_sprite.clone()).with_color(SIGHT_COLOR),
+                lock_bracket(target_sprite.clone(), SIGHT_COLOR),
                 Visibility::Hidden,
             ),
             (
@@ -205,7 +226,7 @@ pub fn lock_crosshairs_hud(target_sprite: Handle<Image>) -> impl Bundle {
                     offset: Vec2::ZERO,
                     offscreen: ScreenIndicatorOffscreen::Hide,
                 }),
-                ImageNode::new(target_sprite).with_color(TRAVEL_COLOR),
+                lock_bracket(target_sprite, TRAVEL_COLOR),
             ),
             (
                 Name::new("RadarCandidate"),
@@ -300,12 +321,19 @@ impl Plugin for LockCrosshairsHudPlugin {
 }
 
 /// Point the white crosshair at the travel lock; `None` hides it via the
-/// widget's anchor handling.
+/// widget's anchor handling. It also hides while the player is docked to the
+/// locked body: at that range it is as wide as the screen and covers the
+/// message box and the keybind dock.
 fn drive_travel_crosshair(
-    q_player: Query<&TravelLock, With<PlayerSpaceshipMarker>>,
+    q_player: Query<(&TravelLock, Option<&DockedShip>), With<PlayerSpaceshipMarker>>,
+    q_connections: Query<&DockingConnection>,
     mut q_crosshair: Query<&mut ScreenIndicatorAnchor, With<TravelCrosshairMarker>>,
 ) {
-    let lock = q_player.iter().next().and_then(|lock| lock.0);
+    let lock = q_player.iter().next().and_then(|(lock, docked)| {
+        let connection = docked.and_then(|docked| q_connections.get(docked.connection).ok());
+        lock.0
+            .filter(|target| !connection.is_some_and(|connection| connection.joins(*target)))
+    });
     for mut anchor in &mut q_crosshair {
         **anchor = lock.map(ScreenIndicatorAnchorKind::Entity);
     }
@@ -512,7 +540,7 @@ fn spawn_unlatch_ghosts(
                 offset: Vec2::ZERO,
                 offscreen: ScreenIndicatorOffscreen::Hide,
             }),
-            ImageNode::new(sprite.0.clone()).with_color(color),
+            lock_bracket(sprite.0.clone(), color),
         ));
     }
 }
@@ -618,6 +646,50 @@ mod tests {
                 .unwrap(),
             None,
             "clearing the lock hides the crosshair"
+        );
+    }
+
+    #[test]
+    fn travel_crosshair_hides_only_on_the_body_the_player_is_docked_to() {
+        let mut world = World::new();
+        let partner = world.spawn_empty().id();
+        let elsewhere = world.spawn_empty().id();
+        let port = world.spawn_empty().id();
+        let player = world
+            .spawn((PlayerSpaceshipMarker, TravelLock(Some(partner))))
+            .id();
+        let connection = world
+            .spawn(DockingConnection {
+                first_ship: player,
+                first_section: port,
+                second_ship: partner,
+                second_section: port,
+                helm: DockedHelmType::Neutral,
+                measurement_fault: false,
+            })
+            .id();
+        world.entity_mut(player).insert(DockedShip {
+            connection,
+            helm: Quat::IDENTITY,
+            drives: false,
+        });
+        let crosshair = world
+            .spawn((
+                TravelCrosshairMarker,
+                screen_indicator(ScreenIndicatorConfig::default()),
+            ))
+            .id();
+        let anchor = |world: &World| **world.get::<ScreenIndicatorAnchor>(crosshair).unwrap();
+
+        world.run_system_once(drive_travel_crosshair).unwrap();
+        assert_eq!(anchor(&world), None, "docked to the locked body");
+
+        world.get_mut::<TravelLock>(player).unwrap().0 = Some(elsewhere);
+        world.run_system_once(drive_travel_crosshair).unwrap();
+        assert_eq!(
+            anchor(&world),
+            Some(ScreenIndicatorAnchorKind::Entity(elsewhere)),
+            "a lock on another body keeps its crosshair"
         );
     }
 

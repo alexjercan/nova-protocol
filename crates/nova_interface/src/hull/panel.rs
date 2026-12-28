@@ -622,7 +622,12 @@ pub(crate) fn spawn_hull_section_panel(panel: &mut ChildSpawnerCommands) {
             area.spawn((
                 HullSectionRefund::default(),
                 Name::new("HullSectionRefund"),
-                recovery_rows(),
+                // Drawn only with a refund: an empty row still takes the
+                // block's gap above Remove.
+                Node {
+                    display: Display::None,
+                    ..recovery_rows()
+                },
             ));
             area.spawn((
                 HullPanelButton::Delete,
@@ -1404,7 +1409,7 @@ pub(crate) fn update_hull_section_views(
     (q_ids, q_designs): (Query<&EntityId>, Query<&ShipDesignSections>),
     mut q_head: Query<(Entity, &mut HullSectionHead)>,
     mut q_card: Query<(Entity, &mut HullRepairCard)>,
-    mut q_refund: Query<(Entity, &mut HullSectionRefund)>,
+    mut q_refund: Query<(Entity, &mut HullSectionRefund, &mut Node)>,
 ) {
     if !runtime.active {
         return;
@@ -1496,10 +1501,15 @@ pub(crate) fn update_hull_section_views(
                 price,
             })
         });
-    for (entity, mut shown) in &mut q_refund {
+    for (entity, mut shown, mut node) in &mut q_refund {
         if shown.0 == refund {
             continue;
         }
+        node.display = if refund.is_some() {
+            Display::Flex
+        } else {
+            Display::None
+        };
         commands.entity(entity).despawn_children();
         if let (Some(refund), Some(items)) = (&refund, items.as_deref()) {
             commands.entity(entity).with_children(|area| {

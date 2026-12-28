@@ -151,6 +151,15 @@ fn main() -> bevy::app::AppExit {
     app.init_resource::<RockStaging>();
     app.insert_resource(VoidExtras(rocks()));
     app.add_systems(Update, land_the_rocks.run_if(in_state(GameStates::Playing)));
+    // A void scene has no session, so the loader gives it no rules and no rock
+    // would hold ore. This one takes the rules of the open world.
+    app.add_systems(
+        Update,
+        (|nova: Res<GameNovaWorld>, mut rules: ResMut<ActiveEngineRules>| {
+            *rules = nova.rules_for("", true);
+        })
+        .run_if(resource_exists::<GameNovaWorld>.and_then(resource_added::<ActiveEngineRules>)),
+    );
     if std::env::var_os("NOVA_AUTOPILOT").is_none() {
         app.add_plugins(
             nova_protocol::nova_debug::diagnostics::DiagnosticsHintPlugin::new(

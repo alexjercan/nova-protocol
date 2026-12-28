@@ -39,7 +39,7 @@
 //!
 //! | # | marker | claim |
 //! | - | - | - |
-//! | 1 | `outcome: three neutralized hulls turn their civilization enemy and its station refuses docking` | the station admits the player before the kills; after the third, `CivilizationRelations` reads X Enemy, X's station flies the Enemy side, the HUD's dock hint reads `<NAME> REFUSES DOCKING`, a real berth attempt leaves the player undocked, and the pirate's charter reads `Hulls taken` 3 / 3 |
+//! | 1 | `outcome: three neutralized hulls turn their civilization enemy and its station refuses docking` | the station admits the player before the kills; after the third, `CivilizationRelations` reads X Enemy, X's station flies the Enemy side, the HUD's dock hint reads `<NAME> REFUSES DOCKING`, a real berth attempt leaves the player undocked, and the pirate's charter reads 3 / 3 on its role-work step |
 //! | 2 | `outcome: the rival neighbour warms to ally and its station hires out escorts` | X's rival N reads Ally in the table, every live hull of N flies the Player side, and `plan_worker_deal` admits N's station as an allied partner |
 //! | 3 | `outcome: the relations survive a save and a load and a remote civilization is untouched` | the leave save's `relations` read X Enemy, N Ally and no record for R; after a real Load the table reads the same and the HUD hint still refuses X's station |
 //! | 4 | `outcome: an enemy by events decays to neutral and the station admits again` | once `WorldClock.play_seconds` passes X's `enemy_since` by `ENEMY_DECAY_SECONDS`, `expire_relations` returns X to Neutral and the station admits the player again |
@@ -119,7 +119,9 @@ mod walk {
         prelude::*,
     };
     use nova_ui::widget::TextFieldValue;
-    use nova_world::prelude::{desired_sectors, SectorRoot, WorldClock, WorldConfig};
+    use nova_world::prelude::{
+        desired_sectors, CurrentSector, SectorRoot, WorldClock, WorldConfig,
+    };
 
     use super::*;
 
@@ -137,7 +139,9 @@ mod walk {
     const WORLD_NEXT_BUTTON: &str = "World Next Button";
     /// The start role the walk picks: the pirate, whose charter counts the
     /// hulls it takes.
-    const START_ROLE_BUTTON: &str = "Start Role Button: pirate";
+    const START_ROLE_BUTTON: &str = "Start Role Button: base/pirate";
+    /// The step of that charter that counts them.
+    const RAIDS_STEP: &str = "role_work";
     const PAUSE_EXIT_BUTTON: &str = "Pause Exit Button";
     const BACK_TO_MENU_BUTTON: &str = "Back To Menu Button";
     const LOAD_BUTTON: &str = "Load Button";
@@ -883,16 +887,17 @@ mod walk {
         }
     }
 
-    /// The charter step whose line is labelled `label`.
-    fn charter_line(world: &World, label: &str) -> (u64, u64) {
+    /// Have and need of the charter step the pirate's role authors under the
+    /// id `step`.
+    fn charter_line(world: &World, step: &str) -> (u64, u64) {
         let progress = world.resource::<GoalProgress>();
         let line = &progress
             .steps
             .iter()
-            .find(|step| step.line.label == label)
+            .find(|found| found.id.as_str() == step)
             .unwrap_or_else(|| {
                 panic!(
-                    "civilization relation: the charter '{}' has no step '{label}': {:?}",
+                    "civilization relation: the charter '{}' has no step '{step}': {:?}",
                     progress.title, progress.steps
                 )
             })
@@ -932,7 +937,7 @@ mod walk {
             "civilization relation: the HUD's dock hint reads the refusal line"
         );
         assert_eq!(
-            charter_line(world, "Hulls taken"),
+            charter_line(world, RAIDS_STEP),
             (u64::from(KILLS), 3),
             "civilization relation: the pirate's charter counts each hull the player took"
         );
@@ -958,7 +963,7 @@ mod walk {
             serde_json::json!({
                 "civilization": civ.name(),
                 "line": expected,
-                "charter": charter_line(world, "Hulls taken"),
+                "charter": charter_line(world, RAIDS_STEP),
             }),
         );
         info!(
@@ -1364,12 +1369,26 @@ mod walk {
             }))
             .deadline(SESSION_SECS)
             .add()
+            // Physics takes a loaded body's pose from its transform in its first
+            // step, so a jump written before that step is lost.
+            .step("civilization relation: the loaded world runs")
+            .until(frames(SETTLE_FRAMES))
+            .add()
             .step("civilization relation: jump back beside the station")
             .on_enter(park_beside)
             .until(and(
                 window_is(|world| world.resource::<RelationWatch>().cell),
                 the_dock_target_stands(),
             ))
+            .diagnose(|world: &World| {
+                let at = the_player(world).and_then(|player| world.get::<Position>(player));
+                format!(
+                    "the player at {:?}, {} live cells around {:?}",
+                    at.map(|at| Meters3::from_engine(at.0)),
+                    live_cells(world).len(),
+                    world.resource::<CurrentSector>().0
+                )
+            })
             .deadline(SESSION_SECS)
             .add()
             .step("civilization relation: lock the station again")

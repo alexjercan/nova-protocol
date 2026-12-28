@@ -1,0 +1,814 @@
+scenario base/practice_cover {
+  name = "Hide behind a rock"
+  description = "Cross the fire of a gun platform from rock to rock."
+  role = lesson
+  cubemap = "self://textures/cubemap.png"
+  world = void(interface = [map, comms])
+  keys = ["LOOK", "DRIVE", "STOP"]
+  on OnStart {
+    spawn_scenario_object(
+      base = { id = "trainer", name = "Your ship", position = (0, 0, 0), rotation = (0, 0, 0, 1) },
+      kind = spaceship(
+        design = prototype(id = "base/light_freighter"),
+        look = { style = "base/civilian" },
+        controller = player(),
+        initial_velocity = (0, 0, 0),
+        allegiance = player,
+        capabilities = {
+          goto_enabled = false,
+          orbit_enabled = false,
+          point_defense_enabled = false,
+          dock_enabled = false,
+        },
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "watch_gun",
+        name = "Watch Gun",
+        position = (0, 0, -2900),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = spaceship(
+        design = inline(
+          sections = [
+            {
+              id = "cell_0_0_0",
+              position = (-2, 0, -2),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_0_1",
+              position = (-2, 0, -1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_0_2",
+              position = (-2, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_0_3",
+              position = (-2, 0, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_0_4",
+              position = (-2, 0, 2),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_0_0",
+              position = (-1, 0, -2),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_0_1",
+              position = (-1, 0, -1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_0_2",
+              position = (-1, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_0_3",
+              position = (-1, 0, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_0_4",
+              position = (-1, 0, 2),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_0_0",
+              position = (0, 0, -2),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_0_1",
+              position = (0, 0, -1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "bridge",
+              position = (0, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/basic_controller_section"),
+            },
+            {
+              id = "cell_2_0_3",
+              position = (0, 0, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_0_4",
+              position = (0, 0, 2),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_3_0_0",
+              position = (1, 0, -2),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_3_0_1",
+              position = (1, 0, -1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_3_0_2",
+              position = (1, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_3_0_3",
+              position = (1, 0, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_3_0_4",
+              position = (1, 0, 2),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_4_0_0",
+              position = (2, 0, -2),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_4_0_1",
+              position = (2, 0, -1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_4_0_2",
+              position = (2, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_4_0_3",
+              position = (2, 0, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_4_0_4",
+              position = (2, 0, 2),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "gun",
+              position = (-1, 0.75, -1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(
+                id = "base/pdc_kinetic_turret_section",
+                patch = { kind = turret(bullet_damage = 2) },
+              ),
+            },
+          ],
+          voice = { warn_hull_fraction = 0.3 },
+        ),
+        controller = ai(leash = 200),
+        initial_velocity = (0, 0, 0),
+        allegiance = enemy,
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "cover_1",
+        name = "Asteroid",
+        position = (-398.13504, 0, -1307.4598),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = asteroid(
+        design = "base/metal",
+        radius = 38.333332,
+        initial_velocity = (0, 0, 0),
+        texture = "self://textures/asteroid.png",
+        kind = "metal",
+        destroy_sound = "self://sounds/destroy_rock.wav",
+        seed = 60,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "cover_2",
+        name = "Asteroid",
+        position = (371.05884, 0, -1749.7177),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = asteroid(
+        design = "base/metal",
+        radius = 38.333332,
+        initial_velocity = (0, 0, 0),
+        texture = "self://textures/asteroid.png",
+        kind = "metal",
+        destroy_sound = "self://sounds/destroy_rock.wav",
+        seed = 61,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "cover_3",
+        name = "Asteroid",
+        position = (-344.01593, 0, -2039.9602),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = asteroid(
+        design = "base/metal",
+        radius = 38.333332,
+        initial_velocity = (0, 0, 0),
+        texture = "self://textures/asteroid.png",
+        kind = "metal",
+        destroy_sound = "self://sounds/destroy_rock.wav",
+        seed = 62,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "practice_cover_key",
+        name = "Key Light",
+        position = (1216.7393, 1249.9999, 337.68384),
+        rotation = (-0.25092927, 0.29011095, 0.079117686, 0.9201144),
+      },
+      kind = light(
+        directional(
+          illuminance = 11000,
+          color = srgba(red = 1, green = 0.72, blue = 0.46, alpha = 1),
+          shadows = true,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "practice_cover_rim",
+        name = "Rim Light",
+        position = (-1839.3794, 999.99994, -2485.902),
+        rotation = (0.10767783, 0.8477124, 0.18861121, -0.48395765),
+      },
+      kind = light(
+        directional(
+          illuminance = 16000,
+          color = srgba(red = 0.72, green = 0.86, blue = 1, alpha = 1),
+          shadows = false,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "practice_cover_fill",
+        name = "Fill Light",
+        position = (1288.692, -499.99997, -2949.7654),
+        rotation = (0.041226763, 0.9335095, -0.11405904, 0.33741796),
+      },
+      kind = light(
+        directional(
+          illuminance = 2600,
+          color = srgba(red = 0.62, green = 0.72, blue = 0.95, alpha = 1),
+          shadows = false,
+        ),
+      ),
+    )
+    variable_set(key = "step", expression = term(factor(literal(number(0)))))
+    suspend_player_control(())
+    set_camera_anchor(
+      anchor = "cover_2",
+      offset = (-779.4229, 500, 449.99997),
+      frame = world,
+      look_at = object("cover_2"),
+    )
+    cinematic(
+      key = "opening",
+      skippable = true,
+      steps = [
+        {
+          after = 0,
+          actions = [
+            set_camera_anchor(
+              anchor = "cover_2",
+              offset = (-747.8028, 500, 500.79037),
+              frame = world,
+              look_at = object("cover_2"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "cover_2",
+              offset = (-712.87805, 500, 549.3677),
+              frame = world,
+              look_at = object("cover_2"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "cover_2",
+              offset = (-674.8031, 500, 595.5173),
+              frame = world,
+              look_at = object("cover_2"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0,
+          actions = [
+            narrative_cue(
+              speaker = "Chief Adler",
+              text = "Welcome Cadet, that platform has a gun and you don't. But you have rocks. Bullets don't go through rocks.",
+              icon = "self://portraits/adler.png",
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "cover_2",
+              offset = (-633.74603, 500, 639.03516),
+              frame = world,
+              look_at = object("cover_2"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "cover_2",
+              offset = (-589.8884, 500, 679.7291),
+              frame = world,
+              look_at = object("cover_2"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "cover_2",
+              offset = (-543.42395, 500, 717.4193),
+              frame = world,
+              look_at = object("cover_2"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "cover_2",
+              offset = (-494.55804, 500, 751.9391),
+              frame = world,
+              look_at = object("cover_2"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "cover_2",
+              offset = (-443.50668, 500, 783.13586),
+              frame = world,
+              look_at = object("cover_2"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "cover_2",
+              offset = (-390.4954, 500, 810.87195),
+              frame = world,
+              look_at = object("cover_2"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "cover_2",
+              offset = (-335.7584, 500, 835.0247),
+              frame = world,
+              look_at = object("cover_2"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "cover_2",
+              offset = (-279.5377, 500, 855.4874),
+              frame = world,
+              look_at = object("cover_2"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "cover_2",
+              offset = (-222.08163, 500, 872.16956),
+              frame = world,
+              look_at = object("cover_2"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "cover_2",
+              offset = (-163.64418, 500, 884.9975),
+              frame = world,
+              look_at = object("cover_2"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "cover_2",
+              offset = (-104.48358, 500, 893.91455),
+              frame = world,
+              look_at = object("cover_2"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "cover_2",
+              offset = (-44.861248, 500, 898.8812),
+              frame = world,
+              look_at = object("cover_2"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "cover_2",
+              offset = (14.959278, 500, 899.8757),
+              frame = world,
+              look_at = object("cover_2"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "cover_2",
+              offset = (74.7137, 500, 896.8935),
+              frame = world,
+              look_at = object("cover_2"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "cover_2",
+              offset = (134.13802, 500, 889.94775),
+              frame = world,
+              look_at = object("cover_2"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "cover_2",
+              offset = (192.96954, 500, 879.0693),
+              frame = world,
+              look_at = object("cover_2"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "cover_2",
+              offset = (250.9483, 500, 864.306),
+              frame = world,
+              look_at = object("cover_2"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "cover_2",
+              offset = (307.8181, 500, 845.7233),
+              frame = world,
+              look_at = object("cover_2"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        { after = 0.5 },
+      ],
+    )
+  }
+  on OnCinematicFinished once opening_over {
+    filter cinematic(key = "opening")
+    release_camera(())
+    resume_player_control(())
+    variable_set(key = "step", expression = term(factor(literal(number(1)))))
+    spawn_scenario_object(
+      base = {
+        id = "shadow_1",
+        name = "SHADOW 1",
+        position = (-500, 0, -900),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = beacon(
+        label = "SHADOW 1",
+        radius = 20,
+        color = srgba(red = 0.3, green = 0.9, blue = 1, alpha = 1),
+        area_radius = 110,
+      ),
+    )
+    objective_marker_attach(target_id = "shadow_1", label = "SHADOW 1")
+    variable_set(key = "parked", expression = term(factor(literal(number(0)))))
+    create_scenario_area(
+      id = "shadow_1_gate",
+      name = "SHADOW 1 Gate",
+      position = (-500, 0, -900),
+      rotation = (0, 0, 0, 1),
+      radius = 110,
+    )
+    objective(id = "task_1", text = "STOP behind the first rock.")
+    hint_emphasis_set(verb = "DRIVE")
+    hint_emphasis_set(verb = "STOP")
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "Go to the first mark and {key:autopilot_stop} there, behind the rock.",
+      icon = "self://portraits/adler.png",
+    )
+  }
+  on OnUpdate once ending_1 {
+    filter expression(equal(term(factor(name("step"))), term(factor(literal(number(3.5)))))),
+           expression(
+      equal(
+        term(factor(query(scenario(property = talking)))),
+        term(factor(literal(boolean(false)))),
+      ),
+    )
+    variable_set(key = "step", expression = term(factor(literal(number(90)))))
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "Made it! When a fight goes bad, find a rock.",
+      icon = "self://portraits/adler.png",
+    )
+    outcome(kind = victory, message = "Hide behind a rock lesson complete.")
+  }
+  on OnStopComplete once task_3_done {
+    filter entity(id = "trainer"),
+           expression(equal(term(factor(name("parked"))), term(factor(literal(number(1)))))),
+           expression(equal(term(factor(name("step"))), term(factor(literal(number(3))))))
+    variable_set(key = "step", expression = term(factor(literal(number(3.5)))))
+    hint_emphasis_clear(verb = "DRIVE")
+    hint_emphasis_clear(verb = "STOP")
+    objective_marker_detach(target_id = "shadow_3")
+    despawn_scenario_object(id = "shadow_3")
+    despawn_scenario_object(id = "shadow_3_gate")
+    objective_complete(id = "task_3")
+  }
+  on OnUpdate once task_3_starts {
+    filter expression(equal(term(factor(name("step"))), term(factor(literal(number(2.5)))))),
+           expression(
+      equal(
+        term(factor(query(scenario(property = talking)))),
+        term(factor(literal(boolean(false)))),
+      ),
+    )
+    variable_set(key = "step", expression = term(factor(literal(number(3)))))
+    spawn_scenario_object(
+      base = {
+        id = "shadow_3",
+        name = "SHADOW 3",
+        position = (-500, 0, -1650),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = beacon(
+        label = "SHADOW 3",
+        radius = 20,
+        color = srgba(red = 0.3, green = 0.9, blue = 1, alpha = 1),
+        area_radius = 110,
+      ),
+    )
+    objective_marker_attach(target_id = "shadow_3", label = "SHADOW 3")
+    variable_set(key = "parked", expression = term(factor(literal(number(0)))))
+    create_scenario_area(
+      id = "shadow_3_gate",
+      name = "SHADOW 3 Gate",
+      position = (-500, 0, -1650),
+      rotation = (0, 0, 0, 1),
+      radius = 110,
+    )
+    objective(id = "task_3", text = "Cross, and STOP behind the last rock.")
+    hint_emphasis_set(verb = "DRIVE")
+    hint_emphasis_set(verb = "STOP")
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "One more. Hurry a bit, bullets eat rocks too.",
+      icon = "self://portraits/adler.png",
+    )
+  }
+  on OnStopComplete once task_2_done {
+    filter entity(id = "trainer"),
+           expression(equal(term(factor(name("parked"))), term(factor(literal(number(1)))))),
+           expression(equal(term(factor(name("step"))), term(factor(literal(number(2))))))
+    variable_set(key = "step", expression = term(factor(literal(number(2.5)))))
+    hint_emphasis_clear(verb = "DRIVE")
+    hint_emphasis_clear(verb = "STOP")
+    objective_marker_detach(target_id = "shadow_2")
+    despawn_scenario_object(id = "shadow_2")
+    despawn_scenario_object(id = "shadow_2_gate")
+    objective_complete(id = "task_2")
+  }
+  on OnUpdate once task_2_starts {
+    filter expression(equal(term(factor(name("step"))), term(factor(literal(number(1.5)))))),
+           expression(
+      equal(
+        term(factor(query(scenario(property = talking)))),
+        term(factor(literal(boolean(false)))),
+      ),
+    )
+    variable_set(key = "step", expression = term(factor(literal(number(2)))))
+    spawn_scenario_object(
+      base = {
+        id = "shadow_2",
+        name = "SHADOW 2",
+        position = (500, 0, -1350),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = beacon(
+        label = "SHADOW 2",
+        radius = 20,
+        color = srgba(red = 0.3, green = 0.9, blue = 1, alpha = 1),
+        area_radius = 110,
+      ),
+    )
+    objective_marker_attach(target_id = "shadow_2", label = "SHADOW 2")
+    variable_set(key = "parked", expression = term(factor(literal(number(0)))))
+    create_scenario_area(
+      id = "shadow_2_gate",
+      name = "SHADOW 2 Gate",
+      position = (500, 0, -1350),
+      rotation = (0, 0, 0, 1),
+      radius = 110,
+    )
+    objective(id = "task_2", text = "Cross, and STOP behind the second rock.")
+    hint_emphasis_set(verb = "DRIVE")
+    hint_emphasis_set(verb = "STOP")
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "Now the open part. Get some speed and don't stop in the middle!",
+      icon = "self://portraits/adler.png",
+    )
+  }
+  on OnStopComplete once task_1_done {
+    filter entity(id = "trainer"),
+           expression(equal(term(factor(name("parked"))), term(factor(literal(number(1)))))),
+           expression(equal(term(factor(name("step"))), term(factor(literal(number(1))))))
+    variable_set(key = "step", expression = term(factor(literal(number(1.5)))))
+    hint_emphasis_clear(verb = "DRIVE")
+    hint_emphasis_clear(verb = "STOP")
+    objective_marker_detach(target_id = "shadow_1")
+    despawn_scenario_object(id = "shadow_1")
+    despawn_scenario_object(id = "shadow_1_gate")
+    objective_complete(id = "task_1")
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "It can't see you here, so it can't shoot you. Take a breath.",
+      icon = "self://portraits/adler.png",
+    )
+  }
+  on OnEnter {
+    filter entity(id = "shadow_1_gate", other_id = "trainer")
+    variable_set(key = "parked", expression = term(factor(literal(number(1)))))
+  }
+  on OnExit {
+    filter entity(id = "shadow_1_gate", other_id = "trainer")
+    variable_set(key = "parked", expression = term(factor(literal(number(0)))))
+  }
+  on OnEnter {
+    filter entity(id = "shadow_2_gate", other_id = "trainer")
+    variable_set(key = "parked", expression = term(factor(literal(number(1)))))
+  }
+  on OnExit {
+    filter entity(id = "shadow_2_gate", other_id = "trainer")
+    variable_set(key = "parked", expression = term(factor(literal(number(0)))))
+  }
+  on OnEnter {
+    filter entity(id = "shadow_3_gate", other_id = "trainer")
+    variable_set(key = "parked", expression = term(factor(literal(number(1)))))
+  }
+  on OnExit {
+    filter entity(id = "shadow_3_gate", other_id = "trainer")
+    variable_set(key = "parked", expression = term(factor(literal(number(0)))))
+  }
+  on OnDestroyed once ship_destroyed {
+    filter entity(id = "trainer"),
+           expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
+    outcome(kind = defeat, message = "The gun got you. Stay behind the rocks and try again.")
+    next_scenario(scenario_id = "base/practice_cover", linger = true)
+  }
+  on OnNeutralized once ship_neutralized {
+    filter entity(id = "trainer"),
+           expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
+    outcome(kind = defeat, message = "The gun got you. Stay behind the rocks and try again.")
+    next_scenario(scenario_id = "base/practice_cover", linger = true)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/rock)
+    spawn_canister(cargo = base/rock_ore)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/metal)
+    spawn_canister(cargo = base/metal_ore)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/ice)
+    spawn_canister(cargo = base/ice_ore)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/carbon)
+    spawn_canister(cargo = base/carbon_ore)
+  }
+  on OnDestroyed {
+    filter entity(type = ship)
+    spawn_canister(cargo = entity.cargo)
+  }
+}

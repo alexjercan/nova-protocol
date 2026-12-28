@@ -35,7 +35,7 @@ for responsibilities and the dependency graph.
 | `nova_sound` | The audio engine: voice budgets, source levels and the sound deck. |
 | `nova_ship` | The ship and how it is flown: sections, input (player/ai/radar), flight and its autopilot verbs, the camera rigs, the PD controller, the ship's soundtrack. |
 | `nova_wfc` | Generated hulls: a catalog plus a code-owned `WfcPlan` in, a `ShipDesign` out. Owns the plan types; every caller builds its own plan. No `App`, no systems - the editor's Generate verb and the `wfc_*` examples call it. |
-| `nova_hud` | The flight HUD: one module per widget (crosshairs, target inset, ammo readout, objective markers, comms panel, keybind dock). Reads the ship, never drives it. |
+| `nova_hud` | The flight HUD: one module per widget (crosshairs, target inset, ammo readout, objective markers, dialogue box, keybind dock). Reads the ship, never drives it. |
 | `nova_command` | The command language and the `NOVA COMMANDS` terminal model: catalog, parser, prompt state. No bevy UI. |
 | `nova_interface` | The TAB interface (Map, Hull and Inventory panes) and the `;` CRT command modal: pointer forwarding, casing, the back-out owner. A peer of the HUD, added by `nova_core`. |
 | `nova_console` | The command shell's dispatcher: the executor behind the `cmd>` prompt and the channel's `command` lane. Sits above `nova_menu` because a setting command writes the resources the settings screen owns. |
@@ -59,6 +59,7 @@ for responsibilities and the dependency graph.
 | `nova_autopilot` | Scripted automation drivers + the run-completion protocol. Bevy-only, game-agnostic. |
 | `nova_channel` | Dev tooling: the process channel. Named inputs, pointer moves, text, keys and `command` lines in on stdin; player-view snapshots (the raw world snapshot only under `--channel-diagnostics`) and acknowledgements out on stdout. |
 | `nova_probe` | Dev tool (not in the shipped game): the in-game half of the run-harness - the capability plugins an example wires (frame time, timeline, invariants, world snapshot, scene census, frame cost). |
+| `nova_report` | Dev tool (not in the shipped game): F10 sends a report with a marked picture, the log, the world state and a save to the clanker-office. |
 | `nova_probe_cli` | Dev tool: the host half - spawns runs, grades artifacts, renders reports; the `probe run`/`report` CLI. |
 | `nova_bench` | Dev tool: the agent bench - referees an external agent (a scripted baseline, `pi`, any process) playing a scenario over the process channel, audits and scores the run; the `bench play`/`replay` CLI. |
 | `nova_perf_web` | Dev tool: the wasm app `probe run --platform web` boots and measures. |

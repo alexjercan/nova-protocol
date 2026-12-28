@@ -9,7 +9,7 @@
 use avian3d::prelude::*;
 // Bevy's platform Instant, not std's - `std::time::Instant::now` panics
 // on wasm32-unknown-unknown, which this crate ships to.
-use bevy::{platform::time::Instant, prelude::*};
+use bevy::{camera::visibility::VisibilitySystems, platform::time::Instant, prelude::*};
 use noise::{Fbm, MultiFractal, NoiseFn, Perlin};
 use nova_events::prelude::*;
 use nova_gameplay::prelude::*;
@@ -20,9 +20,8 @@ use nova_ship::prelude::*;
 use super::{
     asteroid_body::prelude::AsteroidBody,
     asteroid_carve::{
-        centre_carved, field_drawn_mesh, pristine_field, AsteroidField, AsteroidFieldSeedRequest,
-        AsteroidFieldSeeding, AsteroidFieldSnapshot, AsteroidRemesh, LandedSurface, PendingRemesh,
-        CARVE_DUE_FRAMES,
+        AsteroidField, AsteroidFieldSeedRequest, AsteroidFieldSeeding, AsteroidFieldSnapshot,
+        AsteroidRemesh, LandedSurface, PendingRemesh, RockIdentity, ThawedCarve, SEED_DUE_STEPS,
     },
     asteroid_kind::prelude::{AsteroidKind, AsteroidKindId, ASTEROID_KINDS},
     asteroid_surface::{
@@ -197,28 +196,17 @@ pub struct PreparedAsteroid {
     /// The kind this geometry answers for: the kind paints the drawn rock.
     kind: AsteroidKindId,
     /// The drawn rock ([`AsteroidBody`]), in unit space - the collider node
-    /// scales it by the nominal radius. A frozen rock's carries the craters
-    /// its marks draw.
+    /// scales it by the nominal radius. A carved frozen rock's is the surface
+    /// its last remesh landed.
     mesh: Mesh,
-    /// The convex hull of the meshed pristine field ([`pristine_field`]).
+    /// The convex hull of the meshed pristine field (`pristine_field`), or the
+    /// trimesh of a carved frozen rock's landed surface.
     collider: Collider,
     /// That mesh's outermost vertex radius, floored at the unit sphere.
     unit_extent: f32,
     /// What a carved frozen rock thaws with. Only [`prepare_frozen_asteroid`]
     /// sets it; a fresh rock spawns pristine.
-    thaw: Option<ThawGeometry>,
-}
-
-/// The off-thread half of a carved rock's thaw.
-#[derive(Debug)]
-struct ThawGeometry {
-    /// The field sampled again from the seed: the thawed `AsteroidField`
-    /// keeps it beside the carved one, and the drawn body is built on it.
-    pristine: SignedField,
-    /// The trimesh the last remesh landed, when one had.
-    landed: Option<Collider>,
-    /// Whether the prepared draw mesh came from the field, not the body.
-    drawn_by_field: bool,
+    thaw: Option<(AsteroidField, Option<PendingRemesh>)>,
 }
 
 /// Mesh, hull and geometric extent for one rock.
@@ -228,14 +216,14 @@ struct ThawGeometry {
 /// makes it safe to run on a worker.
 ///
 /// The hull and the extent come from the meshed pristine carve field
-/// ([`pristine_field`]), so the rock collides, weighs and mines exactly
+/// (`pristine_field`), so the rock collides, weighs and mines exactly
 /// as it did before the faceted body. The drawn mesh is the faceted
 /// [`AsteroidBody`] on that field's surface; `kind` and `texture` only choose
 /// its paint.
 ///
 /// A pristine rock collides as the HULL of that mesh, and carving is what buys
 /// the exact surface back - `carve_surface` rebuilds this collider from the
-/// holed field. avian sleeps only TOUCHING contact pairs, so two belt rocks
+/// surface it cut. avian sleeps only TOUCHING contact pairs, so two belt rocks
 /// whose AABBs overlap and whose surfaces never meet stay in the ACTIVE
 /// contact set forever and are re-manifolded every step, asleep or not.
 /// Trimesh against trimesh is the most expensive manifold parry can be asked
@@ -259,18 +247,8 @@ fn pristine_geometry(
     texture: &AssetRef<Image>,
 ) -> (AsteroidBody, PreparedAsteroid) {
     let started = Instant::now();
-    // Engine boundary: the node is scaled by the radius in world units.
-    let field = pristine_field(seed, radius.to_engine());
-    // Collided and measured as the meshed carve field, as before the faceted
-    // body: the body only draws the same surface.
-    let pristine = field.surface().build();
-    let mut body = AsteroidBody::new(
-        seed,
-        kind,
-        radius.to_engine(),
-        asteroid_painted(kind, texture),
-        field,
-    );
+    let body = rock_identity(seed, radius, kind, texture).body();
+    let pristine = body.pristine().surface().build();
     let mesh = body.mesh();
     let collider = Collider::convex_hull_from_mesh(&pristine).unwrap_or(Collider::sphere(1.0));
     // The true geometric radius, from the meshed surface itself: a rock's shape
@@ -297,42 +275,44 @@ fn pristine_geometry(
     (body, geometry)
 }
 
-/// [`prepare_asteroid_geometry`] for a frozen rock: its body with the crater
-/// of every saved mark and pulled in to its carved field, the field sampled
-/// again from the seed, and the trimesh when a remesh had landed on it.
+/// What the rock's body is built from.
+fn rock_identity(
+    seed: u32,
+    radius: Meters,
+    kind: &AsteroidKindId,
+    texture: &AssetRef<Image>,
+) -> RockIdentity {
+    RockIdentity {
+        seed,
+        // Engine boundary: the node is scaled by the radius in world units.
+        radius: radius.to_engine(),
+        kind: kind.clone(),
+        painted: asteroid_painted(kind, texture),
+    }
+}
+
+/// [`prepare_asteroid_geometry`] for a frozen rock: when it was carved, with
+/// its field and the surface its last remesh landed, drawn and collided.
 ///
 /// PURE, like its pristine half, so a sector worker pays for all of it.
 pub fn prepare_frozen_asteroid(rock: &FrozenAsteroid) -> PreparedAsteroid {
-    let (mut body, mut geometry) =
-        pristine_geometry(rock.seed, rock.radius, &rock.kind, &rock.texture);
+    let (body, mut geometry) = pristine_geometry(rock.seed, rock.radius, &rock.kind, &rock.texture);
     if let Some(carved) = &rock.carved {
-        let pristine = pristine_field(rock.seed, rock.radius.to_engine());
-        let solid = carved.field.solid();
-        let paint =
-            asteroid_painted(&rock.kind, &rock.texture).then(|| (rock.seed, rock.kind.clone()));
-        let field_mesh = carved
-            .landed
-            .as_ref()
-            .and_then(|landed| landed.drawn_mesh(&pristine, paint.as_ref()))
-            .or_else(|| {
-                // A centre cut with no saved render surface can already be
-                // field-drawn in a headless record.
-                centre_carved(solid)
-                    .then(|| field_drawn_mesh(&solid.surface().build(), paint.as_ref(), &pristine))
-            });
-        let drawn_by_field = field_mesh.is_some();
-        geometry.mesh = field_mesh.unwrap_or_else(|| {
-            body.rebuild(&rock.damage_marks, Some(solid));
-            body.mesh()
-        });
-        geometry.thaw = Some(ThawGeometry {
-            pristine,
-            landed: carved.landed.as_ref().map(LandedSurface::collider),
-            drawn_by_field,
-        });
-    } else if !rock.damage_marks.0.is_empty() {
-        body.rebuild(&rock.damage_marks, None);
-        geometry.mesh = body.mesh();
+        let ThawedCarve {
+            field,
+            landed,
+            remesh,
+        } = carved.field.restored(
+            body,
+            &rock.damage_marks,
+            carved.landed.as_ref(),
+            carved.remesh,
+        );
+        if let Some((mesh, collider)) = landed {
+            geometry.mesh = mesh;
+            geometry.collider = collider;
+        }
+        geometry.thaw = Some((field, remesh));
     }
     geometry
 }
@@ -485,8 +465,10 @@ pub fn asteroid_scenario_object_prepared(
             // THIS node because its mesh, collider and field use the same unit
             // space. Collision events are explicit now that no Health component
             // opts the collider into the generic ram-damage observer.
-            DamageMarks::default(),
+            (DamageMarks::default(), MarkBudget::ROCK, SolidThrough),
             CollisionEventsEnabled,
+            // A carved rock touches in a crowd of patches: the hook thins them.
+            ActiveCollisionHooks::MODIFY_CONTACTS,
         ));
     });
 }
@@ -675,18 +657,17 @@ impl std::fmt::Display for AsteroidDesignId {
 }
 
 /// The asteroid's surface texture ref (from [`AsteroidConfig::texture`]),
-/// carried on the root; `insert_asteroid_render` resolves it to a live handle
+/// carried on the root; `draw_waiting_rocks` resolves it to a live handle
 /// for the generated mesh's material.
 #[derive(Component, Clone, Debug, Deref, DerefMut, Reflect)]
 pub struct AsteroidTexture(#[reflect(ignore)] pub AssetRef<Image>);
 
 /// The drawn asteroid mesh, placed on the collider child by
 /// [`asteroid_scenario_object`] and [`thaw_asteroid`];
-/// `insert_asteroid_render` keys on its `Add` to build the rendered `Mesh3d`
-/// and material. Hits rewrite that `Mesh3d` in place (`asteroid_impact`). A
-/// remesh that hands the drawing to the field writes the field's mesh here
-/// too, the mesh a thaw spawns the node with.
+/// `draw_waiting_rocks` builds the rendered `Mesh3d` and material from it. A
+/// remesh writes its new surface here and into that `Mesh3d`.
 #[derive(Component, Clone, Debug, Deref, DerefMut, Reflect)]
+#[require(AwaitsRockRender)]
 pub struct AsteroidRenderMesh(pub Mesh);
 
 /// The asteroid's authored NOMINAL radius (world units), carried on the root
@@ -761,7 +742,7 @@ impl FrozenAsteroid {
     }
 }
 
-/// The carved field a frozen rock's node held, the surface it drew and
+/// The carved field a frozen rock's node held, the surface it was drawn and
 /// collided with, and the remesh it had in flight.
 #[derive(Clone, Debug)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
@@ -855,7 +836,7 @@ pub fn freeze_asteroid(world: &World, asteroid: Entity) -> Result<FrozenAsteroid
         .or_else(|| {
             world
                 .get::<AsteroidFieldSeedRequest>(node)
-                .map(|_| CARVE_DUE_FRAMES)
+                .map(|_| SEED_DUE_STEPS)
         });
     let carved = if pending_seed.is_some() {
         None
@@ -891,8 +872,7 @@ pub fn freeze_asteroid(world: &World, asteroid: Entity) -> Result<FrozenAsteroid
 /// and a seed or remesh it had in flight, due on the frame it was due.
 ///
 /// `geometry` comes from [`prepare_frozen_asteroid`], off-thread: the rock's
-/// cratered body for the frozen seed, radius and kind, its pristine field,
-/// and for a rock a remesh had landed on the trimesh that replaces the hull.
+/// surface for the frozen seed, radius and kind, and its carve field.
 ///
 /// Inserts no velocity: the caller already knows the rock's last
 /// `LinearVelocity`/`AngularVelocity` and inserts them itself.
@@ -903,8 +883,8 @@ pub fn freeze_asteroid(world: &World, asteroid: Entity) -> Result<FrozenAsteroid
 /// kind - the
 /// same guard [`asteroid_scenario_object_prepared`] makes, for the same
 /// reason: a rock drawn as one shape and collided as another is a defect
-/// nothing downstream can detect. Also when `geometry` disagrees with
-/// `frozen` about whether a remesh had landed.
+/// nothing downstream can detect. Also when only one of the two is of a carved
+/// rock.
 pub fn thaw_asteroid(
     entity: &mut EntityCommands,
     frozen: FrozenAsteroid,
@@ -940,28 +920,16 @@ pub fn thaw_asteroid(
     } = frozen;
     let PreparedAsteroid {
         mesh,
-        collider: pristine_collider,
+        collider,
         thaw,
         ..
     } = geometry;
     assert_eq!(
-        carved.as_ref().map(|carved| carved.landed.is_some()),
-        thaw.as_ref().map(|thaw| thaw.landed.is_some()),
+        carved.is_some(),
+        thaw.is_some(),
         "thaw_asteroid: seed {seed} geometry was prepared for another carve state",
     );
-    let (node_collider, pristine, drawn_by_field) = match thaw {
-        Some(ThawGeometry {
-            pristine,
-            landed,
-            drawn_by_field,
-        }) => (
-            landed.unwrap_or(pristine_collider),
-            Some(pristine),
-            drawn_by_field,
-        ),
-        None => (pristine_collider, None, false),
-    };
-    let paint = asteroid_painted(&kind, &texture).then(|| (seed, kind.clone()));
+    let rock = rock_identity(seed, radius, &kind, &texture);
     let radius_engine = radius.to_engine();
 
     entity.insert((
@@ -971,7 +939,7 @@ pub fn thaw_asteroid(
         AsteroidTexture(texture),
         AsteroidRadius(radius_engine),
         DestroySound(destroy_sound),
-        (AsteroidKind(kind.clone()), ImpactSurface::Rock),
+        (AsteroidKind(kind), ImpactSurface::Rock),
         design,
         AsteroidSeed(seed),
         LockSignature(lock_signature),
@@ -988,28 +956,29 @@ pub fn thaw_asteroid(
             .spawn((
                 Transform::from_scale(Vec3::splat(radius_engine)),
                 AsteroidRenderMesh(mesh),
-                node_collider,
+                collider,
                 RadarOccluder,
                 ConnectedTo::default(),
                 ColliderDensity(1.0),
                 Visibility::Inherited,
-                damage_marks,
+                (damage_marks, MarkBudget::ROCK, SolidThrough),
                 CollisionEventsEnabled,
+                // A carved rock touches in a crowd of patches: the hook thins them.
+                ActiveCollisionHooks::MODIFY_CONTACTS,
             ))
             .id();
     });
 
     let mut commands = entity.commands();
     let mut node = commands.entity(node_entity);
-    if let Some(due_in) = pending_seed {
-        node.insert(AsteroidFieldSeeding::resumed(seed, radius_engine, due_in));
-    }
-    if let Some((CarvedState { field, remesh, .. }, pristine)) = carved.zip(pristine) {
-        let field = field.restored(pristine, drawn_by_field);
+    if let Some((field, remesh)) = thaw {
         if let Some(remesh) = remesh {
-            node.insert(AsteroidRemesh::resumed(node_entity, &field, remesh, paint));
+            node.insert(AsteroidRemesh::resumed(node_entity, &field, remesh, &rock));
         }
         node.insert(field);
+    }
+    if let Some(due_in) = pending_seed {
+        node.insert(AsteroidFieldSeeding::start(rock, due_in));
     }
     if let Some(ore) = mined_ore {
         node.insert(ore);
@@ -1023,7 +992,7 @@ pub fn thaw_asteroid(
 /// its collider. Asteroids opt in to gravity as dynamic bodies. Geometry-owned
 /// destruction lives in `asteroid_carve`; `render` gates the visible mesh.
 pub struct AsteroidPlugin {
-    /// Whether to add the render-insert observer that builds the visible mesh (false for headless tools).
+    /// Whether to add the system that builds the visible mesh (false for headless tools).
     pub render: bool,
 }
 
@@ -1035,7 +1004,12 @@ impl Plugin for AsteroidPlugin {
             // The rock material, which is what a rock is drawn with whether or
             // not it has ever been carved.
             app.add_plugins(MaterialPlugin::<AsteroidSurfaceMaterial>::default());
-            app.add_observer(insert_asteroid_render);
+            app.add_systems(
+                PostUpdate,
+                draw_waiting_rocks
+                    .after(TransformSystems::Propagate)
+                    .before(VisibilitySystems::CalculateBounds),
+            );
         }
     }
 }
@@ -1068,50 +1042,81 @@ fn mesh_max_vertex_radius(mesh: &Mesh) -> f32 {
     }
 }
 
-fn insert_asteroid_render(
-    add: On<Add<AsteroidRenderMesh>>,
+/// The most mesh bytes the rocks may hand to the renderer in one frame. One
+/// rock is up to 3 MB, and a sector brings a dozen: all at once they take the
+/// render thread several frames of time.
+const ROCK_UPLOAD_BYTES: usize = 4 * 1024 * 1024;
+
+/// A rock node that waits for [`draw_waiting_rocks`] to give it its drawn mesh
+/// and material. A headless app draws nothing, so its rocks keep it.
+#[derive(Component, Clone, Copy, Debug, Default)]
+pub struct AwaitsRockRender;
+
+/// Give the waiting rock nodes their drawn mesh and material, the nearest to a
+/// camera first, up to [`ROCK_UPLOAD_BYTES`] a frame and at least one.
+///
+/// New sectors arrive at the far edge of the window, so a rock that waits a
+/// few frames is a few pixels of sky.
+fn draw_waiting_rocks(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<AsteroidSurfaceMaterial>>,
     asset_server: Res<AssetServer>,
-    q_render: Query<(&AsteroidRenderMesh, &ChildOf)>,
+    q_waiting: Query<
+        (Entity, &AsteroidRenderMesh, &ChildOf, &GlobalTransform),
+        With<AwaitsRockRender>,
+    >,
     q_asteroid: Query<(&AsteroidTexture, &AsteroidKind, &AsteroidSeed), With<AsteroidMarker>>,
+    q_cameras: Query<(&Camera, &GlobalTransform), With<Camera3d>>,
 ) {
-    let entity = add.entity;
-    trace!("insert_asteroid_render: entity {:?}", entity);
-
-    let Ok((render_mesh, ChildOf(asteroid))) = q_render.get(entity) else {
-        error!(
-            "insert_asteroid_render: entity {:?} not found in q_render",
-            entity
-        );
+    if q_waiting.is_empty() {
         return;
-    };
+    }
+    let eyes: Vec<Vec3> = q_cameras
+        .iter()
+        .filter(|(camera, _)| camera.is_active)
+        .map(|(_, at)| at.translation())
+        .collect();
+    let mut waiting: Vec<_> = q_waiting
+        .iter()
+        .map(|(node, mesh, parent, at)| {
+            let distance = eyes
+                .iter()
+                .map(|eye| eye.distance_squared(at.translation()))
+                .fold(f32::INFINITY, f32::min);
+            (distance, node, mesh, parent.parent())
+        })
+        .collect();
+    waiting.sort_unstable_by(|a, b| a.0.total_cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
 
-    let Ok((texture, kind, seed)) = q_asteroid.get(*asteroid) else {
-        error!(
-            "insert_asteroid_render: entity {:?} not found in q_asteroid",
-            entity
-        );
-        return;
-    };
-
-    // The carve path reuses this handle on remeshes and severed pieces. If a
-    // caller skipped kind validation, leave the collider but report the invalid
-    // ID instead of drawing a default rock.
-    let Some(material) = asteroid_surface_material(texture, kind, **seed, &asset_server) else {
-        error!(
-            "insert_asteroid_render: asteroid {:?} is made of '{}', which is not a kind. \
-             Author one of {:?}.",
-            *asteroid, **kind, ASTEROID_KINDS
-        );
-        return;
-    };
-
-    let mesh_handle = meshes.add((**render_mesh).clone());
-    commands
-        .entity(entity)
-        .insert((Mesh3d(mesh_handle), MeshMaterial3d(materials.add(material))));
+    let mut sent = 0;
+    for (_, node, render_mesh, asteroid) in waiting {
+        let bytes = render_mesh.get_vertex_buffer_size();
+        if sent > 0 && sent + bytes > ROCK_UPLOAD_BYTES {
+            break;
+        }
+        commands.entity(node).remove::<AwaitsRockRender>();
+        let Ok((texture, kind, seed)) = q_asteroid.get(asteroid) else {
+            error!("draw_waiting_rocks: the parent of {node:?} is not an asteroid");
+            continue;
+        };
+        // The carve path reuses this handle on remeshes and severed pieces. If a
+        // caller skipped kind validation, leave the collider but report the
+        // invalid ID instead of drawing a default rock.
+        let Some(material) = asteroid_surface_material(texture, kind, **seed, &asset_server) else {
+            error!(
+                "draw_waiting_rocks: asteroid {:?} is made of '{}', which is not a kind. \
+                 Author one of {:?}.",
+                asteroid, **kind, ASTEROID_KINDS
+            );
+            continue;
+        };
+        sent += bytes;
+        commands.entity(node).insert((
+            Mesh3d(meshes.add((**render_mesh).clone())),
+            MeshMaterial3d(materials.add(material)),
+        ));
+    }
 }
 
 /// Planet seed. Change this to generate a different planet.
@@ -1426,7 +1431,10 @@ impl NoiseFn<f64, 3> for PlanetHeightNoise {
 
 #[cfg(test)]
 mod tests {
-    use super::{super::asteroid_kind::prelude::KIND_ROCK, *};
+    use super::{
+        super::{asteroid_carve::pristine_field, asteroid_kind::prelude::KIND_ROCK},
+        *,
+    };
 
     /// A REUSED sampler answers every point the way a fresh one would.
     ///
@@ -1734,6 +1742,51 @@ mod tests {
         }
         world.flush();
         entity
+    }
+
+    /// A sector brings its rocks on one frame. Their meshes must not all reach
+    /// the renderer on that frame.
+    #[test]
+    fn waiting_rocks_are_drawn_over_several_frames_the_nearest_first() {
+        let mut app = App::new();
+        app.add_plugins((MinimalPlugins, AssetPlugin::default()));
+        app.init_asset::<Mesh>()
+            .init_asset::<Image>()
+            .init_asset::<AsteroidSurfaceMaterial>()
+            .add_systems(Update, draw_waiting_rocks);
+        app.world_mut()
+            .spawn((Camera3d::default(), GlobalTransform::default()));
+        let nodes = [900.0, 100.0, 500.0].map(|x| {
+            let root = spawn_rock(&mut app, rock(Meters(200.0)), 7);
+            let node = app
+                .world_mut()
+                .query_filtered::<(Entity, &ChildOf), With<AsteroidRenderMesh>>()
+                .iter(app.world())
+                .find(|(_, parent)| parent.parent() == root)
+                .expect("a rock has a node")
+                .0;
+            let bytes = ROCK_UPLOAD_BYTES * 2 / 3;
+            let vertices = vec![[0.0f32; 3]; bytes / 12];
+            app.world_mut().entity_mut(node).insert((
+                GlobalTransform::from_xyz(x, 0.0, 0.0),
+                AsteroidRenderMesh(
+                    Mesh::new(
+                        bevy::mesh::PrimitiveTopology::TriangleList,
+                        bevy::asset::RenderAssetUsages::default(),
+                    )
+                    .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, vertices),
+                ),
+            ));
+            node
+        });
+        let drawn = |app: &App| nodes.map(|node| app.world().entity(node).contains::<Mesh3d>());
+
+        app.update();
+        assert_eq!(drawn(&app), [false, true, false], "the nearest rock first");
+        app.update();
+        assert_eq!(drawn(&app), [false, true, true]);
+        app.update();
+        assert_eq!(drawn(&app), [true, true, true]);
     }
 
     #[test]

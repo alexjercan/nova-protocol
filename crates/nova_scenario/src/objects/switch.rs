@@ -47,7 +47,10 @@ use nova_gameplay::{
 use nova_ship::prelude::*;
 
 use crate::{
-    loader::{prelude::ScenarioScopedMarker, LockEcho, OrbitEcho},
+    loader::{
+        prelude::{ControlSwitched, ScenarioScopedMarker},
+        ComponentLockEcho, LockEcho, OrbitEcho,
+    },
     objects::{
         fleet::ESCORT_LEASH,
         parked_hulls::ParkedHullBerth,
@@ -429,7 +432,9 @@ pub fn switch_control(world: &mut World, request: ShipSwitchRequest) {
         }));
     release_player_control(world, left);
     // The scenario's lock and dock events name the player's hull.
-    world.entity_mut(left).remove::<LockEcho>();
+    world
+        .entity_mut(left)
+        .remove::<(LockEcho, ComponentLockEcho)>();
     world.flush();
 
     take_control(world, target, taken);
@@ -439,6 +444,10 @@ pub fn switch_control(world: &mut World, request: ShipSwitchRequest) {
     }
     world.flush();
     *world.resource_mut::<PlayerControlSwitch>() = PlayerControlSwitch(None);
+    world.trigger(ControlSwitched {
+        from: left,
+        to: target,
+    });
 
     // The fleet follows the hull the player controls.
     let followers: Vec<Entity> = world

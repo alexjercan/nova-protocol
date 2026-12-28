@@ -146,12 +146,17 @@ struct ChipOffsets {
 /// The viewport, in the logical pixels a `Node` is placed in.
 #[cfg(feature = "debug")]
 fn viewport(world: &mut World) -> Vec2 {
-    // The active one: an asset's thumbnail camera is a Camera3d too, and it
-    // stands idle at a 112 px viewport between renders.
+    // The widest active one: an asset's thumbnail camera is a Camera3d too, and
+    // it runs at a 112 px viewport while it takes its picture.
     let camera_entity = world
         .query_filtered::<(Entity, &Camera), With<Camera3d>>()
         .iter(world)
-        .find(|(_, camera)| camera.is_active)
+        .filter(|(_, camera)| camera.is_active)
+        .max_by_key(|(_, camera)| {
+            camera
+                .physical_viewport_size()
+                .map_or(0, UVec2::element_product)
+        })
         .map(|(entity, _)| entity)
         .expect("the editor's 3D camera is up");
     world

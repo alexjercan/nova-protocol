@@ -1,0 +1,744 @@
+//! The practice levels of ADVANCED FLIGHT: roll, RCS, matched speed, taking
+//! over from the flight computer, docking and the helm.
+
+use super::*;
+use crate::base_content::{
+    scenarios::{
+        marks::Mark,
+        staging::{level::void, stage::*},
+        tutorial::range::{trainer_at, ID_TRAINER},
+        HINT_DOCK, HINT_GOTO, HINT_RADAR, HINT_RCS, HINT_STOP,
+    },
+    sections::{LIGHT_HULL_SECTION_ID, REINFORCED_HULL_SECTION_ID},
+    ships::*,
+    BaseContentAssets,
+};
+
+/// Roll a wide ship through three slots.
+pub(crate) const PRACTICE_ROLL_ID: &str = "base/practice_roll";
+/// Slide through a cargo rack that is too narrow to turn in.
+pub(crate) const PRACTICE_RCS_ID: &str = "base/practice_rcs";
+/// Match a ship that leaves, then one that comes in.
+pub(crate) const PRACTICE_MATCH_ID: &str = "base/practice_match";
+/// Break off a GOTO halfway.
+pub(crate) const PRACTICE_CANCEL_ID: &str = "base/practice_cancel";
+/// Dock, and let go again.
+pub(crate) const PRACTICE_DOCK_ID: &str = "base/practice_dock";
+/// Take the helm of a docked pair and tow it.
+pub(crate) const PRACTICE_HELM_ID: &str = "base/practice_helm";
+
+pub(super) fn levels(assets: &BaseContentAssets) -> Vec<Practice> {
+    vec![
+        roll(),
+        rcs(),
+        match_speed(assets),
+        cancel(assets),
+        dock(assets),
+        helm(),
+    ]
+}
+
+/// "Roll": a wide interceptor and three slots it only fits on edge. Each slot
+/// leans another way.
+fn roll() -> Practice {
+    /// Half the width of a slot, to the face of its walls. The ship is 70 m
+    /// wide.
+    const HALF_GAP: f32 = 30.0;
+    /// How far behind the middle of its walls a gate stands, so that a ship
+    /// that has left the gate has left the walls.
+    const BEHIND: Meters3 = at(0.0, 0.0, 14.0);
+    const SLOTS: [(Mark, f32); 3] = [
+        (
+            Mark {
+                id: "slot_1",
+                label: "SLOT 1",
+                position: at(0.0, 0.0, -700.0),
+                area: Meters(8.0),
+            },
+            0.0,
+        ),
+        (
+            Mark {
+                id: "slot_2",
+                label: "SLOT 2",
+                position: at(0.0, 0.0, -1_500.0),
+                area: Meters(8.0),
+            },
+            45.0,
+        ),
+        (
+            Mark {
+                id: "slot_3",
+                label: "SLOT 3",
+                position: at(0.0, 0.0, -2_300.0),
+                area: Meters(8.0),
+            },
+            -30.0,
+        ),
+    ];
+    let slot = |(mark, lean): &(Mark, f32)| {
+        let turn = Quat::from_rotation_z(lean.to_radians());
+        [(-1.0, "port"), (1.0, "starboard")].map(|(side, wall)| {
+            Block::new(
+                format!("{}_{wall}", mark.id),
+                "Slipway Wall",
+                REINFORCED_HULL_SECTION_ID,
+                IVec3::new(3, 15, 2),
+                mark.position + BEHIND + Meters3(turn * Vec3::X * side * (HALF_GAP + 15.0)),
+            )
+            .turned(turn)
+            .spawn()
+        })
+    };
+    let mut stage = vec![
+        Pilot::new(INTERCEPTOR_SHIP_ID, NO_VERBS).spawn(),
+        world(
+            "roll_world",
+            "Slate",
+            PlanetType::BarrenRock,
+            40,
+            1_500.0,
+            100.0,
+            at(-1_200.0, 2_300.0, -6_500.0),
+        ),
+    ];
+    stage.extend(SLOTS.iter().flat_map(slot));
+    stage.extend(light("practice_roll", at(0.0, 0.0, -1_000.0), -10.0, NOON));
+
+    Practice {
+        id: PRACTICE_ROLL_ID,
+        name: "Roll",
+        description: "Roll a wide ship to fit through three narrow slots.",
+        lost: "Your ship hit a wall. Starting again.",
+        won: "Roll lesson complete.",
+        world: void(&[]),
+        keys: &[HINT_LOOK, HINT_DRIVE, HINT_ROLL],
+        watches: vec![],
+        stage,
+        opening: Opening {
+            shot: Shot::Orbit {
+                around: ID_TRAINER,
+                radius: 240.0,
+                height: 75.0,
+                from: 38.0,
+                sweep: -56.0,
+            },
+            says: vec![
+                "Welcome Cadet, your ship is wide and these slots are not. In this drill you will \
+                 learn how to roll.",
+            ],
+        },
+        steps: vec![
+            Step::new("Roll upright and fly through Slot 1.")
+                .say(
+                    "Hold {key:roll_left} or {key:roll_right} until your wings stand straight up. \
+                     Then go through, nice and slow.",
+                )
+                .hint(HINT_ROLL)
+                .pass(&SLOTS[0].0),
+            Step::new("Roll to fit through Slot 2.")
+                .say("That's one! Slot 2 leans to one side. Roll until your wings lean the same way.")
+                .hint(HINT_ROLL)
+                .pass(&SLOTS[1].0),
+            Step::new("Roll to fit through Slot 3.")
+                .say("Last one, and it leans the other way.")
+                .hint(HINT_ROLL)
+                .pass(&SLOTS[2].0),
+        ],
+        asides: vec![],
+        fails: vec![],
+        endings: Ending::plain(Some(
+            "Three out of three. Roll never changes where you are going, just how you sit in it.",
+        )),
+    }
+}
+
+/// "RCS": a cargo rack, seen from the front like a maze. The tug is 100 m long,
+/// 40 m wide and 20 m high, and each lane leaves it 15 m on both sides, so it
+/// cannot turn in there: only a slide to the side, up or down gets it out.
+fn rcs() -> Practice {
+    /// The bars on each side of the way through, by their left, right, bottom
+    /// and top edge in cells. The bars of a side are one body.
+    const SIDES: [(&str, [[i32; 4]; 5]); 2] = [
+        (
+            "rack_low",
+            [
+                [6, 28, -3, -2],
+                [27, 28, -2, 10],
+                [28, 33, 9, 10],
+                [33, 34, -9, 10],
+                [34, 50, -9, -8],
+            ],
+        ),
+        (
+            "rack_high",
+            [
+                [6, 20, 3, 4],
+                [19, 20, 4, 15],
+                [19, 42, 15, 16],
+                [41, 42, -3, 15],
+                [42, 50, -3, -2],
+            ],
+        ),
+    ];
+    const DEEP: i32 = 3;
+    const CORNERS: [Mark; 5] = [
+        corner("corner_1", "1", at(240.0, 0.0, 0.0)),
+        corner("corner_2", "2", at(240.0, 120.0, 0.0)),
+        corner("corner_3", "3", at(380.0, 120.0, 0.0)),
+        corner("corner_4", "4", at(380.0, -60.0, 0.0)),
+        corner("corner_5", "EXIT", at(580.0, -60.0, 0.0)),
+    ];
+    const fn corner(id: &'static str, label: &'static str, position: Meters3) -> Mark {
+        Mark {
+            id,
+            label,
+            position,
+            area: Meters(16.0),
+        }
+    }
+
+    let mut stage = vec![
+        Pilot::new(
+            MINING_TUG_SHIP_ID,
+            ShipCapabilities {
+                rcs_enabled: true,
+                ..NO_VERBS
+            },
+        )
+        .spawn(),
+        world(
+            "rcs_world",
+            "Ember",
+            PlanetType::Volcanic,
+            3,
+            1_300.0,
+            100.0,
+            at(1_900.0, -1_200.0, -5_000.0),
+        ),
+    ];
+    stage.extend(SIDES.map(|(id, [first, bars @ ..])| {
+        let low = |[left, _, bottom, _]: [i32; 4]| IVec3::new(left, bottom, 0);
+        let size =
+            |[left, right, bottom, top]: [i32; 4]| IVec3::new(right - left, top - bottom, DEEP);
+        // The place of a block is the centre of its middle cell.
+        let middle = low(first) + (size(first) - IVec3::ONE) / 2;
+        let place = at(
+            middle.x as f32 * 10.0 + 5.0,
+            middle.y as f32 * 10.0 + 5.0,
+            0.0,
+        );
+        bars.into_iter()
+            .fold(
+                Block::new(
+                    id,
+                    "Cargo Rack",
+                    REINFORCED_HULL_SECTION_ID,
+                    size(first),
+                    place,
+                ),
+                |rack, bar| rack.joined(low(bar) - low(first), size(bar)),
+            )
+            .moored(IVec3::new(10, 0, 1))
+            .spawn()
+    }));
+    stage.extend(light("practice_rcs", at(300.0, 0.0, 0.0), 10.0, DUSK));
+
+    let slide =
+        |nth: usize, task: &'static str| Step::new(task).hint(HINT_RCS).reach(&CORNERS[nth]);
+    Practice {
+        id: PRACTICE_RCS_ID,
+        name: "RCS",
+        description: "Slide a long tug through a cargo rack. There is no room to turn.",
+        lost: "Your tug came apart in the rack. Starting again.",
+        won: "RCS lesson complete.",
+        world: void(&[]),
+        keys: &[HINT_RCS],
+        watches: vec![],
+        stage,
+        opening: Opening {
+            shot: Shot::Orbit {
+                around: "rack_low",
+                radius: 640.0,
+                height: 60.0,
+                from: -40.0,
+                sweep: 80.0,
+            },
+            says: vec![
+                "Welcome Cadet, see that rack? You are going through it sideways. There is no room \
+                 to turn, so don't even try.",
+            ],
+        },
+        steps: vec![
+            slide(0, "Slide right to 1.")
+                .say(
+                    "Hold {key:rcs_modifier} and push the {look} to the right, just a little. The \
+                     ship slides and the nose stays put.",
+                )
+                .then(
+                    "Remember, nothing slows you down out here. To stop a slide, push the other \
+                     way.",
+                ),
+            slide(1, "Slide up to 2.")
+                .say("Now up. Keep holding {key:rcs_modifier} and turn the mouse wheel."),
+            slide(2, "Slide right to 3.")
+                .say("You're a natural. To the right again, small pushes."),
+            slide(3, "Slide down to 4.")
+                .say("Down the shaft now. Wheel the other way, and don't rush it."),
+            slide(4, "Slide right to the exit.")
+                .say("I can see your nose lights! One more slide and you're out."),
+        ],
+        asides: vec![],
+        fails: vec![],
+        endings: Ending::plain(Some(
+            "I have seen captains cry in that rack. Well done, Cadet.",
+        )),
+    }
+}
+
+/// "Match speed": two ships on one lane, in opposite directions. The speed
+/// taken from the first is the wrong one twice over for the second.
+fn match_speed(assets: &BaseContentAssets) -> Practice {
+    let mut stage = vec![
+        Pilot::new(
+            INTERCEPTOR_SHIP_ID,
+            ShipCapabilities {
+                lock_enabled: true,
+                stop_enabled: true,
+                rcs_enabled: true,
+                ..NO_VERBS
+            },
+        )
+        .spawn(),
+        Hull::new(
+            "outbound",
+            "Early Tide",
+            LIGHT_FREIGHTER_SHIP_ID,
+            at(260.0, 40.0, -350.0),
+        )
+        .under_way(32.0)
+        .spawn(),
+        Hull::new(
+            "inbound",
+            "Late Tide",
+            SALVAGE_HAULER_SHIP_ID,
+            at(-420.0, 90.0, -6_200.0),
+        )
+        .turned(Quat::from_rotation_y(std::f32::consts::PI))
+        .under_way(32.0)
+        .spawn(),
+        world(
+            "lane_world",
+            "Lantern",
+            PlanetType::Temperate,
+            23,
+            1_500.0,
+            100.0,
+            at(3_800.0, -500.0, -4_800.0),
+        ),
+        field(
+            &assets.asteroid_texture,
+            "lane_rock_",
+            RockType::Stone,
+            30,
+            (14.0, 40.0),
+            at(-2_800.0, -1_400.0, -6_000.0),
+            at(-1_100.0, 1_400.0, 800.0),
+        ),
+    ];
+    stage.extend(light("practice_match", at(0.0, 0.0, -2_000.0), 45.0, NOON));
+
+    let lock = |task: &'static str, id: &'static str, label: &'static str| {
+        Step::new(task)
+            .hint(HINT_RADAR)
+            .at(id, label)
+            .on(EventConfig::OnTravelLockStart, [trainer_at(id)])
+    };
+    let matched = |task: &'static str, id: &'static str, label: &'static str| {
+        Step::new(task)
+            .hint(HINT_RCS)
+            .hint(HINT_STOP)
+            .at(id, label)
+            .on(EventConfig::OnMatchComplete, [trainer_at(id)])
+    };
+    Practice {
+        id: PRACTICE_MATCH_ID,
+        name: "Match speed",
+        description: "Take the speed of a ship that leaves, then of one that comes in.",
+        lost: "Your ship was destroyed. Starting again.",
+        won: "Match speed lesson complete.",
+        world: void(&[]),
+        keys: &[HINT_LOOK, HINT_RADAR, HINT_RCS, HINT_STOP],
+        watches: vec![],
+        stage,
+        opening: Opening {
+            shot: Shot::Orbit {
+                around: "outbound",
+                radius: 260.0,
+                height: 70.0,
+                from: 200.0,
+                sweep: 100.0,
+            },
+            says: vec![
+                "Welcome Cadet, this freighter won't wait for you. In this drill you will learn \
+                 how to fly right next to a moving ship.",
+            ],
+        },
+        steps: vec![
+            lock("Lock the Early Tide.", "outbound", "EARLY TIDE")
+                .say("The Early Tide is leaving. Point at it and hold {key:radar_hold} to lock it."),
+            matched("Match the speed of the Early Tide.", "outbound", "EARLY TIDE")
+                .say("Now hold {key:rcs_modifier} and press {key:autopilot_stop}")
+                .then(
+                    "Looks like it stopped, right? It didn't. You are both flying, at the same \
+                     speed.",
+                ),
+            lock("Lock the Late Tide.", "inbound", "LATE TIDE")
+                .say("Here comes the Late Tide, the other way. Lock it with {key:radar_hold}"),
+            matched("Match the speed of the Late Tide.", "inbound", "LATE TIDE")
+                .say("Same trick: {key:rcs_modifier} and {key:autopilot_stop}. This one takes a bit longer."),
+        ],
+        asides: vec![],
+        fails: vec![],
+        endings: Ending::plain(Some(
+            "Smooth. You want this every time you get close to something that moves.",
+        )),
+    }
+}
+
+/// "Taking over": the place the ship flies to breaks up on the way. A player
+/// who lets the computer finish flies into it.
+fn cancel(assets: &BaseContentAssets) -> Practice {
+    // Far enough that a player who reads the order to its end can still stop
+    // short of the wreckage. To stop takes as long a way as the ship has flown.
+    const RELAY: Meters3 = at(0.0, 0.0, -16_000.0);
+    const LIFEBOAT: Mark = Mark {
+        id: "lifeboat",
+        label: "LIFEBOAT",
+        position: at(2_400.0, 250.0, -8_000.0),
+        area: Meters(320.0),
+    };
+
+    let mut stage = vec![
+        Pilot::new(
+            PATROL_PICKET_SHIP_ID,
+            ShipCapabilities {
+                lock_enabled: true,
+                goto_enabled: true,
+                stop_enabled: true,
+                ..NO_VERBS
+            },
+        )
+        .spawn(),
+        // A beacon and no hull: the radar does not find a ship this far away.
+        // The radar finds a plain beacon at 12 km at most, so this one is louder.
+        spawn_object(ScenarioObjectConfig {
+            base: base("relay", "RELAY 9", RELAY, Quat::IDENTITY),
+            kind: ScenarioObjectKind::Beacon(BeaconConfig {
+                label: "RELAY 9".to_string(),
+                radius: Meters(20.0),
+                color: Color::srgb(1.0, 0.5, 0.2),
+                area_radius: None,
+                lock_signature: Some(Meters(700.0)),
+            }),
+        }),
+        Block::new(
+            "lifeboat_hull",
+            "Lifeboat",
+            LIGHT_HULL_SECTION_ID,
+            IVec3::new(2, 2, 4),
+            at(2_460.0, 250.0, -8_040.0),
+        )
+        .spawn(),
+        area("relay_danger", RELAY, 1_800.0),
+        area("on_the_way", at(0.0, 0.0, -1_100.0), 500.0),
+        field(
+            &assets.asteroid_texture,
+            "relay_rock_",
+            RockType::Carbon,
+            40,
+            (20.0, 60.0),
+            at(-2_000.0, -1_300.0, -17_800.0),
+            at(2_000.0, 1_300.0, -16_500.0),
+        ),
+    ];
+    stage.extend(light(
+        "practice_cancel",
+        at(0.0, 0.0, -8_000.0),
+        100.0,
+        COLD,
+    ));
+
+    Practice {
+        id: PRACTICE_CANCEL_ID,
+        name: "Taking over",
+        description: "Break off a GOTO on the way and fly to a lifeboat by hand.",
+        lost: "Your ship was destroyed. Starting again.",
+        won: "Taking over lesson complete.",
+        world: void(&[]),
+        keys: &[
+            HINT_LOOK,
+            HINT_DRIVE,
+            HINT_STOP,
+            HINT_RADAR,
+            HINT_GOTO,
+            HINT_CANCEL,
+        ],
+        watches: vec![],
+        stage,
+        opening: Opening {
+            shot: Shot::Orbit {
+                around: ID_TRAINER,
+                radius: 200.0,
+                height: 50.0,
+                from: 40.0,
+                sweep: -65.0,
+            },
+            says: vec![
+                "Welcome Cadet, easy one today. Take a GOTO out to Relay 9 and enjoy the view. \
+                 What could go wrong?",
+            ],
+        },
+        steps: vec![
+            Step::new("Lock Relay 9.")
+                .say("Relay 9 is straight ahead, 16 kilometers out. Hold {key:radar_hold} on it.")
+                .hint(HINT_RADAR)
+                .at("relay", "RELAY 9")
+                .on(EventConfig::OnTravelLockStart, [trainer_at("relay")]),
+            Step::new("Press GOTO.")
+                .say("Now {key:autopilot_goto} and lean back.")
+                .hint(HINT_GOTO)
+                .at("relay", "RELAY 9")
+                .on(EventConfig::OnEnter, [trainer_at("on_the_way")]),
+            Step::new("CANCEL, then fly to the lifeboat.")
+                .say(
+                    "Relay 9 is breaking up! Press {key:autopilot_off} to take over and turn right. \
+                     There's a lifeboat out there.",
+                )
+                .hint(HINT_CANCEL)
+                .reach(&LIFEBOAT),
+        ],
+        asides: vec![],
+        fails: vec![(
+            "flew_into_the_relay",
+            (EventConfig::OnEnter, vec![trainer_at("relay_danger")]),
+            "You flew into what is left of Relay 9. CANCEL sooner.",
+        )],
+        endings: Ending::plain(Some(
+            "They're safe, thanks to you. The computer flies, but you are the pilot. Take over any \
+             time.",
+        )),
+    }
+}
+
+/// "Docking": one approach by hand, beside a supply ship that lies still.
+fn dock(assets: &BaseContentAssets) -> Practice {
+    const DEPOT: &str = "supply_ship";
+
+    let mut stage = vec![
+        Pilot::new(
+            LIGHT_FREIGHTER_SHIP_ID,
+            ShipCapabilities {
+                lock_enabled: true,
+                rcs_enabled: true,
+                stop_enabled: true,
+                dock_enabled: true,
+                ..NO_VERBS
+            },
+        )
+        .spawn(),
+        Hull::new(
+            DEPOT,
+            "Aunt Rosa",
+            LIGHT_FREIGHTER_SHIP_ID,
+            at(-230.0, 40.0, -330.0),
+        )
+        .turned(Quat::from_rotation_y(std::f32::consts::PI - 0.3))
+        .crewed()
+        .spawn(),
+        world(
+            "dock_world",
+            "Haven",
+            PlanetType::Temperate,
+            8,
+            1_800.0,
+            100.0,
+            at(2_600.0, -800.0, -6_000.0),
+        ),
+        field(
+            &assets.asteroid_texture,
+            "dock_rock_",
+            RockType::Stone,
+            24,
+            (16.0, 46.0),
+            at(-3_000.0, -1_400.0, -5_000.0),
+            at(-1_000.0, 1_400.0, -2_400.0),
+        ),
+    ];
+    stage.extend(light("practice_dock", at(-100.0, 0.0, -300.0), 20.0, NOON));
+
+    Practice {
+        id: PRACTICE_DOCK_ID,
+        name: "Docking",
+        description: "Dock with a supply ship, then let go again.",
+        lost: "Your ship was destroyed. Starting again.",
+        won: "Docking lesson complete.",
+        world: void(&[]),
+        keys: &[
+            HINT_LOOK, HINT_DRIVE, HINT_ROLL, HINT_STOP, HINT_RCS, HINT_RADAR, HINT_DOCK,
+        ],
+        watches: vec![],
+        stage,
+        opening: Opening {
+            shot: Shot::Orbit {
+                around: DEPOT,
+                radius: 260.0,
+                height: 80.0,
+                from: 20.0,
+                sweep: 120.0,
+            },
+            says: vec![
+                "Welcome Cadet, that's the Aunt Rosa, our supply ship. Today you park right on her \
+                 side. Gently please, she's old.",
+            ],
+        },
+        steps: vec![
+            Step::new("Lock the Aunt Rosa.")
+                .say("Lock her first: point at the Aunt Rosa and hold {key:radar_hold}")
+                .hint(HINT_RADAR)
+                .at(DEPOT, "AUNT ROSA")
+                .on(EventConfig::OnTravelLockStart, [trainer_at(DEPOT)]),
+            Step::new("Bring port to port, then DOCK.")
+                .say(
+                    "Get close and make the two crosses face each other. Slow, on \
+                     {key:rcs_modifier} only. When it all turns green, press {key:dock}",
+                )
+                .hint(HINT_RCS)
+                .hint(HINT_DOCK)
+                .at(DEPOT, "AUNT ROSA")
+                .on(EventConfig::OnDocked, [trainer_at(DEPOT)])
+                .then("Clunk! Best sound in space. The two ships are one now."),
+            Step::new("Let go of the Aunt Rosa.")
+                .say("Say goodbye to her. Press {key:dock} again to let go.")
+                .hint(HINT_DOCK)
+                .on(EventConfig::OnUndocked, [trainer_at(DEPOT)]),
+        ],
+        asides: vec![],
+        fails: vec![(
+            "broke_the_supply_ship",
+            (EventConfig::OnDestroyed, vec![entity(DEPOT)]),
+            "You broke the Aunt Rosa. Come in slower.",
+        )],
+        endings: Ending::plain(Some(
+            "And she didn't even spill her coffee. That's how you dock, Cadet.",
+        )),
+    }
+}
+
+/// "HELM": a freighter with a dead drive, and the station that can fix it.
+fn helm() -> Practice {
+    const PATIENT: &str = "stalled_freighter";
+    const YARD: Meters3 = at(420.0, -60.0, -2_100.0);
+    const BERTH: Mark = Mark {
+        id: "berth",
+        label: "BERTH",
+        position: at(120.0, 0.0, -1_600.0),
+        area: Meters(170.0),
+    };
+
+    let mut stage = vec![
+        Pilot::new(
+            LIGHT_FREIGHTER_SHIP_ID,
+            ShipCapabilities {
+                lock_enabled: true,
+                rcs_enabled: true,
+                stop_enabled: true,
+                dock_enabled: true,
+                ..NO_VERBS
+            },
+        )
+        .spawn(),
+        Hull::new(
+            PATIENT,
+            "Patient Anna",
+            LIGHT_FREIGHTER_SHIP_ID,
+            at(210.0, -20.0, -260.0),
+        )
+        .turned(Quat::from_rotation_y(0.25))
+        .crewed()
+        .spawn(),
+        training_station(STATION, "Repair Yard", YARD),
+        world(
+            "helm_world",
+            "Copper",
+            PlanetType::DustWorld,
+            14,
+            1_500.0,
+            100.0,
+            at(-3_000.0, 900.0, -5_200.0),
+        ),
+    ];
+    stage.extend(light("practice_helm", at(200.0, 0.0, -900.0), -40.0, DUSK));
+
+    Practice {
+        id: PRACTICE_HELM_ID,
+        name: "HELM",
+        description: "Dock with a ship that cannot fly and tow it to the repair yard.",
+        lost: "Your ship was destroyed. Starting again.",
+        won: "HELM lesson complete.",
+        world: void(&[]),
+        keys: &[
+            HINT_LOOK, HINT_DRIVE, HINT_ROLL, HINT_STOP, HINT_RCS, HINT_RADAR, HINT_DOCK,
+            HINT_HELM,
+        ],
+        watches: vec![],
+        stage,
+        opening: Opening {
+            shot: Shot::Orbit {
+                around: PATIENT,
+                radius: 260.0,
+                height: 70.0,
+                from: 160.0,
+                sweep: -110.0,
+            },
+            says: vec![
+                "Welcome Cadet, the Patient Anna has a dead engine and a very bored crew. You are \
+                 going to be her engine.",
+            ],
+        },
+        steps: vec![
+            Step::new("Dock with the Patient Anna.")
+                .say("You know this part: lock her, get close, then {key:dock}")
+                .hint(HINT_RADAR)
+                .hint(HINT_RCS)
+                .hint(HINT_DOCK)
+                .at(PATIENT, "PATIENT ANNA")
+                .on(EventConfig::OnDocked, [trainer_at(PATIENT)]),
+            Step::new("Take the helm.")
+                .say("Two ships, two pilots, and nobody steers. Press {key:dock_helm} to take the helm.")
+                .hint(HINT_HELM)
+                .on(EventConfig::OnHelmTaken, [trainer_at(PATIENT)]),
+            Step::new("Tow her to the berth.")
+                .say(
+                    "She's all yours. Take both of you to the berth at the Repair Yard. You're \
+                     heavy now, so brake early.",
+                )
+                .hint(HINT_DRIVE)
+                .reach(&BERTH),
+        ],
+        asides: vec![nudge(
+            "lost_the_tow",
+            3,
+            (EventConfig::OnUndocked, vec![trainer_at(PATIENT)]),
+            "Oops, you let her go. Dock again and take the helm.",
+        )],
+        fails: vec![(
+            "broke_the_patient",
+            (EventConfig::OnDestroyed, vec![entity(PATIENT)]),
+            "The Patient Anna is lost. Come in slower.",
+        )],
+        endings: Ending::plain(Some(
+            "Delivery! The crew says thanks, and that you owe them one mug.",
+        )),
+    }
+}

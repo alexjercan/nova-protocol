@@ -24,7 +24,7 @@
 
 use bevy::prelude::*;
 use nova_gameplay::prelude::*;
-use nova_ui::{hud::ChipTone, widget::metrics};
+use nova_ui::{hud::ChipTone, theme::BORDER_W, widget::metrics};
 
 use super::{
     allegiance_markers::MARKER_TOP_CLEARANCE, anchored_chip::prelude::*,
@@ -40,16 +40,21 @@ pub mod prelude {
     };
 }
 
-/// How the chip stands off its target so the label never sits on the mesh.
-///
-/// A marked target is whatever the scenario points at - a crate, a carrier, a
-/// planetoid - so the push is measured from the target's own projected
-/// silhouette. The floor is the 36 px the chip has always floated at, which is
-/// the composition on a small or distant mark.
+/// The drawn height of the one-line chip: the label's line box, the pad above
+/// and below it, and the two borders.
+const CHIP_HEIGHT_PX: f32 =
+    metrics::TEXT_CHIP * LABEL_LINE_HEIGHT + 2.0 * (metrics::GAP_S + BORDER_W);
+/// Bevy's default line height, as a multiple of the font size.
+const LABEL_LINE_HEIGHT: f32 = 1.2;
+
+/// How the chip stands off its target so the label never sits on the mesh: a
+/// small gap above the allegiance triangle, measured from the target's own
+/// projected silhouette. A body with no triangle (a station, a beacon) keeps
+/// the same height, like [`MARK_CLEARANCE`].
 const CHIP_CLEARANCE: ScreenIndicatorClearance = ScreenIndicatorClearance {
-    direction: Vec2::NEG_Y,
-    gap_px: 14.0,
-    min_px: 36.0,
+    direction: MARKER_TOP_CLEARANCE.direction,
+    gap_px: MARKER_TOP_CLEARANCE.gap_px + metrics::GAP_S,
+    min_px: MARKER_TOP_CLEARANCE.min_px + metrics::GAP_S + CHIP_HEIGHT_PX / 2.0,
 };
 
 /// The objective chip's chevron: the beacon chip's, in objective gold.
@@ -916,6 +921,29 @@ pub(crate) mod tests {
 
         advance(&mut app, 1.0);
         assert_eq!(drawn(&mut app, body), MARK, "past the dwell");
+    }
+
+    /// On a small target the full chip stands above the allegiance triangle, so
+    /// the triangle never covers the label.
+    #[test]
+    fn the_full_chip_stands_above_the_allegiance_triangle() {
+        let mut app = dwell_app();
+        let body = mark_body(&mut app, "Target 2", AHEAD);
+        advance(&mut app, 0.3);
+        assert_eq!(drawn(&mut app, body), FULL, "delivery guard: the full chip");
+
+        let layer = layer_of(&mut app, body);
+        let chip = only_descendant_with::<AnchoredChipNodeMarker>(&mut app, layer);
+        let computed = app.world().get::<ComputedNode>(chip).unwrap();
+        let scale = computed.inverse_scale_factor();
+        let at = app.world().get::<UiGlobalTransform>(chip).unwrap();
+        let bottom = (at.translation.y + computed.size().y / 2.0) * scale;
+        // `AHEAD` projects to the middle of the 720 px view.
+        let triangle_top = 720.0 / 2.0 - MARKER_TOP_CLEARANCE.min_px;
+        assert!(
+            bottom <= triangle_top,
+            "the chip ends at {bottom}, the triangle starts at {triangle_top}"
+        );
     }
 
     /// A new label reopens a settled chip for a full dwell; the same label

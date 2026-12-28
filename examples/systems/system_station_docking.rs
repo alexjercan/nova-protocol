@@ -318,8 +318,8 @@ fn custom_plugin(app: &mut App) {
     }
 }
 
-fn setup_void(mut commands: Commands, game_assets: Res<GameAssets>, sections: Res<GameSections>) {
-    commands.trigger(LoadScenario::strict(station_void(&game_assets, &sections)));
+fn setup_void(mut commands: Commands, game_assets: Res<GameAssets>) {
+    commands.trigger(LoadScenario::strict(station_void(&game_assets)));
 }
 
 /// One base waystation parked at `position` as `allegiance` and dead or not.
@@ -353,7 +353,7 @@ fn station(
 
 /// The void: three waystations down -Z and the player parked on the living
 /// one's berth, lit by a three-point rig because the engine spawns no light.
-fn station_void(game_assets: &GameAssets, sections: &GameSections) -> ScenarioConfig {
+fn station_void(game_assets: &GameAssets) -> ScenarioConfig {
     let berth = Meters3::from_engine(LIVING_POSITION.to_engine() + BERTH_OFFSET);
     let player = ScenarioObjectConfig {
         base: BaseScenarioObjectConfig {
@@ -362,7 +362,7 @@ fn station_void(game_assets: &GameAssets, sections: &GameSections) -> ScenarioCo
             position: berth,
             rotation: Quat::IDENTITY,
         },
-        kind: ScenarioObjectKind::Spaceship(player_ship(sections)),
+        kind: ScenarioObjectKind::Spaceship(player_ship()),
     };
     ScenarioConfig {
         description: "Three waystations in a void: living, dead and Enemy.".to_string(),
@@ -413,13 +413,7 @@ fn station_void(game_assets: &GameAssets, sections: &GameSections) -> ScenarioCo
 /// The player's hull: a controller, a port on its nose and a drive on its
 /// tail, out of the base catalog, so the fixture is held to the grammar the
 /// game ships and the burn claims are made against a ship that can burn.
-fn player_ship(sections: &GameSections) -> SpaceshipConfig {
-    let section = |id: &str| {
-        sections
-            .get_section(id)
-            .unwrap_or_else(|| panic!("section '{id}' not found"))
-            .clone()
-    };
+fn player_ship() -> SpaceshipConfig {
     SpaceshipConfig {
         allegiance: None,
         controller: SpaceshipController::Player(PlayerControllerConfig::default()),
@@ -429,19 +423,19 @@ fn player_ship(sections: &GameSections) -> SpaceshipConfig {
                     id: "controller".to_string(),
                     position: Vec3::ZERO,
                     rotation: Quat::IDENTITY,
-                    source: SectionSource::Inline(section("base/basic_controller_section")),
+                    source: SectionSource::prototype("base/basic_controller_section"),
                 },
                 SpaceshipSectionConfig {
                     id: "port".to_string(),
                     position: Vec3::new(0.0, 0.0, -1.0),
                     rotation: Quat::IDENTITY,
-                    source: SectionSource::Inline(section("base/docking_port_section")),
+                    source: SectionSource::prototype("base/docking_port_section"),
                 },
                 SpaceshipSectionConfig {
                     id: "drive".to_string(),
                     position: Vec3::new(0.0, 0.0, 1.0),
                     rotation: Quat::IDENTITY,
-                    source: SectionSource::Inline(section("base/basic_thruster_section")),
+                    source: SectionSource::prototype("base/basic_thruster_section"),
                 },
             ],
             ..default()

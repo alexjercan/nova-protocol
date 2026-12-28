@@ -5,8 +5,8 @@
 //! the line from the body toward the player, pulled back by the body's
 //! collider sphere, so the well shows the face the player sees. The sim is
 //! paused while the interface shows, so one still is the true state: the
-//! camera renders one frame when the filmed body or its pose changes, then
-//! stops.
+//! camera films when the filmed body or its pose changes, until a frame is
+//! drawn with every pipeline compiled ([`CompilingPipelines`]), then stops.
 //!
 //! A pick with no live body to film reads its icon in the well instead
 //! ([`picture_body`]): a body that is not `InsetZoomable` (a beacon), a
@@ -48,6 +48,8 @@ pub(crate) struct MapPictureCamera {
     /// The body and pose of the last still; none while the well shows an
     /// icon, so the next pick of a body renders again.
     shot: Option<(Entity, Transform)>,
+    /// How many frames the camera has filmed the shot.
+    frames: u32,
 }
 
 /// The pick camera bundle, inactive until there is a body to film. It
@@ -130,6 +132,7 @@ impl PictureBodies<'_, '_> {
 )]
 pub(crate) fn film_map_pick(
     runtime: Res<MapRuntime>,
+    pipelines: Res<CompilingPipelines>,
     bodies: PictureBodies,
     q_anchor: Query<(&Transform, Option<&ComputedCenterOfMass>), Without<MapPictureCamera>>,
     q_player: Query<
@@ -180,9 +183,12 @@ pub(crate) fn film_map_pick(
         return;
     };
     if film.shot == Some((body, pose)) {
-        // The still is in the image: stop.
         if camera.is_active {
-            camera.is_active = false;
+            film.frames += 1;
+            // The still is in the image: stop.
+            if pipelines.drawn_after(film.frames) {
+                camera.is_active = false;
+            }
         }
         return;
     }
@@ -195,6 +201,7 @@ pub(crate) fn film_map_pick(
     }
     camera.is_active = true;
     film.shot = Some((body, pose));
+    film.frames = 0;
 }
 
 #[cfg(test)]

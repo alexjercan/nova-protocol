@@ -52,7 +52,9 @@ impl Plugin for NovaGameplayPlugin {
         // We need to enable the physics plugins to have access to RigidBody and other components.
         // We will also disable gravity for this example, since we are in space, duh.
         app.add_plugins(PhysicsPlugins::default().with_collision_hooks::<ProjectileHooks>());
+        app.add_plugins(crate::step_poses::StepPosesPlugin);
         app.add_plugins(crate::easing_endpoint::EasingEndpointPlugin);
+        app.add_plugins(crate::contact_drop::ContactDropPlugin);
         app.add_plugins(crate::contact_model::ContactModelPlugin);
         app.add_plugins(crate::position_carry::PositionCarryPlugin);
         app.add_plugins(crate::contact_carry::ContactCarryPlugin);
@@ -74,6 +76,8 @@ impl Plugin for NovaGameplayPlugin {
         // armed for cheats. Both outlive the surfaces that write them, so they
         // are owned here rather than by the pause menu or the terminal.
         app.init_resource::<crate::freeze::ClockFreeze>();
+        app.init_resource::<crate::interface_time::InterfaceTimeType>();
+        app.register_type::<crate::interface_time::InterfaceTimeType>();
         app.register_type::<crate::freeze::ClockFreeze>();
         app.init_resource::<crate::cheats::RunCheats>();
         app.register_type::<crate::cheats::RunCheats>();
@@ -157,19 +161,26 @@ impl Plugin for NovaGameplayPlugin {
 
 /// The audio engine's freeze hook. Audio sinks do not follow `Time<Virtual>`:
 /// without this a loop keeps roaring at its last volume behind a frozen sim.
-/// Every frozen overlay needs it - the pause overlay, the TAB interface, the
-/// command modal and the debug window - and the end of `Playing` retires the
-/// world voices.
+/// Every overlay that stops the world needs it - the pause overlay, the command
+/// modal, the debug window, and the TAB interface when the player has it stop
+/// time - and the end of `Playing` retires the world voices.
 fn add_sound_freeze(app: &mut App) {
     for frozen in [
         crate::PauseStates::Paused,
-        crate::PauseStates::Interface,
         crate::PauseStates::Commands,
         crate::PauseStates::Debug,
     ] {
         app.add_systems(OnEnter(frozen), nova_sound::pause_world_voices);
         app.add_systems(OnExit(frozen), nova_sound::resume_world_voices);
     }
+    app.add_systems(
+        OnEnter(crate::PauseStates::Interface),
+        nova_sound::pause_world_voices.run_if(not(crate::interface_time::world_runs)),
+    );
+    app.add_systems(
+        OnExit(crate::PauseStates::Interface),
+        nova_sound::resume_world_voices,
+    );
     app.add_systems(
         OnExit(crate::GameStates::Playing),
         nova_sound::stop_world_voices,
@@ -267,6 +278,7 @@ mod tests {
         app.add_plugins(nova_sound::NovaSoundPlugin);
         app.init_state::<crate::GameStates>();
         app.init_state::<crate::PauseStates>();
+        app.insert_resource(crate::interface_time::InterfaceTimeType::Stops);
         add_sound_freeze(&mut app);
         let frozen = |app: &App| app.world().resource::<nova_sound::SoundFreeze>().0;
 
@@ -289,5 +301,12 @@ mod tests {
             .set(crate::PauseStates::Unpaused);
         app.update();
         assert!(!frozen(&app), "closing the overlay lets them play");
+
+        app.insert_resource(crate::interface_time::InterfaceTimeType::Runs);
+        app.world_mut()
+            .resource_mut::<NextState<crate::PauseStates>>()
+            .set(crate::PauseStates::Interface);
+        app.update();
+        assert!(!frozen(&app), "an interface the world runs behind is heard");
     }
 }

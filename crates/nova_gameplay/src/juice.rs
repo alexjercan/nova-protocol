@@ -488,6 +488,11 @@ fn emit_juice(
 /// only to the original target keeps one hit = one cue, and the original
 /// target is also the better cue position: the actual hit location. Any future
 /// damage-cue observer needs this same guard (mirrors `audio/`).
+///
+/// A piece still in its [`ChunkGrace`] is silent, here and in
+/// [`on_destroy_juice`]: it is part of the break that threw it, and that break
+/// has had its kick. Each piece is a body of its own, so a round that rakes the
+/// plates on the pieces of one hull would kick the camera once per piece.
 #[expect(
     clippy::too_many_arguments,
     reason = "one observer: the settings, the clock, where the hit was, what it was on, the listener and the throttle"
@@ -501,6 +506,7 @@ fn on_damage_juice(
     q_parents: Query<&ChildOf>,
     q_camera: Query<&GlobalTransform, With<SfxListenerMarker>>,
     q_debris: Query<&CarveDebris>,
+    q_clearing: Query<(), With<ChunkGrace>>,
     mut throttle: ResMut<JuiceThrottle>,
     mut commands: Commands,
     mut q_shake_input: Query<&mut CameraShakeInput, With<SfxListenerMarker>>,
@@ -522,6 +528,9 @@ fn on_damage_juice(
     // Grouped by the hull that was hit, and thrown from the HIT: a hit is an
     // event on a surface, and where on the hull it landed is the whole read.
     let body = cue_body(damage.entity, &q_bodies, &q_parents);
+    if body.is_some_and(|body| q_clearing.contains(body)) {
+        return;
+    }
     emit_juice(
         source.translation(),
         cue_group(body, source.translation()),
@@ -593,6 +602,7 @@ fn on_destroy_juice(
     q_parents: Query<&ChildOf>,
     q_camera: Query<&GlobalTransform, With<SfxListenerMarker>>,
     q_quiet: Query<(), With<QuietDestroyMarker>>,
+    q_clearing: Query<(), With<ChunkGrace>>,
     mut throttle: ResMut<JuiceThrottle>,
     mut commands: Commands,
     mut q_shake_input: Query<&mut CameraShakeInput, With<SfxListenerMarker>>,
@@ -608,6 +618,9 @@ fn on_destroy_juice(
     // one kick for one collapse, where the wreck is, rather than one at
     // whichever section of it happened to be destroyed first.
     let body = cue_body(add.entity, &q_bodies, &q_parents);
+    if body.is_some_and(|body| q_clearing.contains(body)) {
+        return;
+    }
     let at = body
         .and_then(|body| body_middle(body, &q_bodies))
         .unwrap_or_else(|| source.translation());
@@ -916,6 +929,41 @@ mod tests {
             JuiceSettings::default().sparks.destroy_count,
             "a point-blank kill throws the full destruction burst"
         );
+    }
+
+    /// A siege slug breaks a corridor out of a hull and hits the back plates on
+    /// the pieces one step later. Those pieces are the same bang.
+    #[test]
+    fn a_piece_still_leaving_its_hull_kicks_nothing() {
+        let mut app = juice_test_app();
+        let sink = spawn_shake_sink(&mut app);
+        let piece = spawn_at(&mut app, Vec3::ZERO);
+        app.world_mut().entity_mut(piece).insert((
+            RigidBody::Kinematic,
+            ChunkGrace::new(avian3d::prelude::Collider::cuboid(1.0, 1.0, 1.0), 1.0),
+        ));
+        let plates = [Vec3::X, Vec3::NEG_X].map(|at| {
+            let plate = spawn_at(&mut app, at);
+            app.world_mut().entity_mut(plate).insert(ChildOf(piece));
+            plate
+        });
+        let hit = |app: &mut App, plate: Entity| {
+            app.world_mut().trigger(HealthApplyDamage {
+                entity: plate,
+                source: None,
+                amount: 5.0,
+            });
+        };
+
+        hit(&mut app, plates[0]);
+        app.world_mut()
+            .entity_mut(plates[1])
+            .insert(IntegrityDestroyMarker);
+        assert_eq!((trauma_of(&app, sink), burst_count(&mut app)), (0.0, 0));
+
+        app.world_mut().entity_mut(piece).remove::<ChunkGrace>();
+        hit(&mut app, plates[0]);
+        assert_eq!(burst_count(&mut app), 1, "clear of the hull it is a target");
     }
 
     #[test]

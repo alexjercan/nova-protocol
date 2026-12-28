@@ -6,7 +6,7 @@
 //! row; frame two is where pressing `Start Basic Training` actually goes. The
 //! second frame asks whether a two-line fact sits under the sweep track
 //! without moving the panel that was there before it, and whether the fact is
-//! one the DESTINATION teaches rather than any note in the book. `--narrow`
+//! a note of an installed lesson. `--narrow`
 //! repeats both at the supported narrow window.
 //!
 //! The settings store is INERT under the autopilot, so this walk reads and
@@ -41,7 +41,7 @@ use nova_autopilot::predicate;
 use nova_protocol::nova_debug::harness::CAPTURE_RESOLUTION;
 use nova_protocol::prelude::*;
 #[cfg(feature = "debug")]
-use nova_training::prelude::{notes_for_scenario, TrainingCatalog};
+use nova_training::prelude::{catalog_field_notes, notes_for_scenario, TrainingCatalog};
 
 #[cfg(feature = "debug")]
 #[path = "shared/ui_walk.rs"]
@@ -104,28 +104,27 @@ fn force_shot_window(mut windows: Query<&mut Window, With<PrimaryWindow>>, shot:
     }
 }
 
-/// The note on screen must be one the DESTINATION teaches.
-///
-/// The destination is the base manifest's Basic Training start, the id the
-/// button starts, so a renamed tutorial moves this walk with it.
+/// The note on screen must be a note of an installed lesson: one the
+/// destination teaches where a lesson teaches it, any other one where none
+/// does. Basic Training is a story, so no lesson claims it.
 #[cfg(feature = "debug")]
-fn assert_the_note_belongs_to_the_destination(world: &mut World) {
+fn assert_the_note_is_a_lessons(world: &mut World) {
     let destination = world
         .resource::<TrainingStart>()
         .0
         .clone()
         .expect("the base manifest declares training_scenario");
     let destination = destination.as_str();
-    let wanted = notes_for_scenario(world.resource::<TrainingCatalog>(), destination);
-    assert!(
-        !wanted.is_empty(),
-        "no lesson teaches '{destination}', so this walk cannot check destination context"
-    );
+    let catalog = world.resource::<TrainingCatalog>();
+    let mut wanted = notes_for_scenario(catalog, destination);
+    if wanted.is_empty() {
+        wanted = catalog_field_notes(catalog);
+    }
 
     let drawn = drawn_note_lines(world);
     assert!(
         wanted.iter().any(|note| note.lines == drawn),
-        "the note on screen is not one of the lessons '{destination}' teaches: {drawn:?}"
+        "the note on screen on the way to '{destination}' is no lesson's: {drawn:?}"
     );
 }
 
@@ -211,8 +210,8 @@ fn loading_script(narrow: bool) -> nova_protocol::nova_debug::harness::Autopilot
         .until(ui_node_present(NOTE_SLOT))
         .deadline(STEP_DEADLINE_SECS)
         .add()
-        .step("the note is about where the load is going")
-        .on_enter(assert_the_note_belongs_to_the_destination)
+        .step("the note is one of a lesson")
+        .on_enter(assert_the_note_is_a_lessons)
         .add()
         // The shot goes in the same breath as the check: the panel comes down
         // on the scenario's own settle test, and nothing here is allowed to

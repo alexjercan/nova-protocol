@@ -1,0 +1,3911 @@
+scenario base/practice_roll {
+  name = "Roll"
+  description = "Roll a wide ship to fit through three narrow slots."
+  role = lesson
+  cubemap = "self://textures/cubemap.png"
+  world = void(interface = [map, comms])
+  keys = ["LOOK", "DRIVE", "ROLL"]
+  on OnStart {
+    spawn_scenario_object(
+      base = { id = "trainer", name = "Your ship", position = (0, 0, 0), rotation = (0, 0, 0, 1) },
+      kind = spaceship(
+        design = prototype(id = "base/interceptor"),
+        look = { style = "base/armoured" },
+        controller = player(),
+        initial_velocity = (0, 0, 0),
+        allegiance = player,
+        capabilities = {
+          stop_enabled = false,
+          goto_enabled = false,
+          orbit_enabled = false,
+          lock_enabled = false,
+          rcs_enabled = false,
+          point_defense_enabled = false,
+          dock_enabled = false,
+        },
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "roll_world",
+        name = "Slate",
+        position = (-1200, 2300, -6500),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = planet(radius = 1500, planet_type = barren_rock, seed = 40, mass = 100),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "slot_1_port",
+        name = "Slipway Wall",
+        position = (-45, 0, -686),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = spaceship(
+        design = inline(
+          sections = [
+            {
+              id = "cell_0_0_0",
+              position = (-1, -7, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_0_1",
+              position = (-1, -7, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_1_0",
+              position = (-1, -6, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_1_1",
+              position = (-1, -6, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_2_0",
+              position = (-1, -5, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_2_1",
+              position = (-1, -5, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_3_0",
+              position = (-1, -4, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_3_1",
+              position = (-1, -4, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_4_0",
+              position = (-1, -3, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_4_1",
+              position = (-1, -3, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_5_0",
+              position = (-1, -2, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_5_1",
+              position = (-1, -2, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_6_0",
+              position = (-1, -1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_6_1",
+              position = (-1, -1, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_7_0",
+              position = (-1, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_7_1",
+              position = (-1, 0, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_8_0",
+              position = (-1, 1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_8_1",
+              position = (-1, 1, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_9_0",
+              position = (-1, 2, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_9_1",
+              position = (-1, 2, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_10_0",
+              position = (-1, 3, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_10_1",
+              position = (-1, 3, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_11_0",
+              position = (-1, 4, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_11_1",
+              position = (-1, 4, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_12_0",
+              position = (-1, 5, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_12_1",
+              position = (-1, 5, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_13_0",
+              position = (-1, 6, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_13_1",
+              position = (-1, 6, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_14_0",
+              position = (-1, 7, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_14_1",
+              position = (-1, 7, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_0_0",
+              position = (0, -7, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_0_1",
+              position = (0, -7, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_1_0",
+              position = (0, -6, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_1_1",
+              position = (0, -6, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_2_0",
+              position = (0, -5, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_2_1",
+              position = (0, -5, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_3_0",
+              position = (0, -4, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_3_1",
+              position = (0, -4, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_4_0",
+              position = (0, -3, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_4_1",
+              position = (0, -3, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_5_0",
+              position = (0, -2, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_5_1",
+              position = (0, -2, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_6_0",
+              position = (0, -1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_6_1",
+              position = (0, -1, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_7_0",
+              position = (0, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_7_1",
+              position = (0, 0, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_8_0",
+              position = (0, 1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_8_1",
+              position = (0, 1, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_9_0",
+              position = (0, 2, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_9_1",
+              position = (0, 2, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_10_0",
+              position = (0, 3, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_10_1",
+              position = (0, 3, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_11_0",
+              position = (0, 4, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_11_1",
+              position = (0, 4, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_12_0",
+              position = (0, 5, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_12_1",
+              position = (0, 5, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_13_0",
+              position = (0, 6, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_13_1",
+              position = (0, 6, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_14_0",
+              position = (0, 7, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_14_1",
+              position = (0, 7, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_0_0",
+              position = (1, -7, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_0_1",
+              position = (1, -7, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_1_0",
+              position = (1, -6, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_1_1",
+              position = (1, -6, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_2_0",
+              position = (1, -5, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_2_1",
+              position = (1, -5, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_3_0",
+              position = (1, -4, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_3_1",
+              position = (1, -4, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_4_0",
+              position = (1, -3, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_4_1",
+              position = (1, -3, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_5_0",
+              position = (1, -2, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_5_1",
+              position = (1, -2, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_6_0",
+              position = (1, -1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_6_1",
+              position = (1, -1, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_7_0",
+              position = (1, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_7_1",
+              position = (1, 0, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_8_0",
+              position = (1, 1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_8_1",
+              position = (1, 1, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_9_0",
+              position = (1, 2, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_9_1",
+              position = (1, 2, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_10_0",
+              position = (1, 3, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_10_1",
+              position = (1, 3, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_11_0",
+              position = (1, 4, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_11_1",
+              position = (1, 4, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_12_0",
+              position = (1, 5, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_12_1",
+              position = (1, 5, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_13_0",
+              position = (1, 6, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_13_1",
+              position = (1, 6, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_14_0",
+              position = (1, 7, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_14_1",
+              position = (1, 7, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+          ],
+          voice = { warn_hull_fraction = 0.3 },
+        ),
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "slot_1_starboard",
+        name = "Slipway Wall",
+        position = (45, 0, -686),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = spaceship(
+        design = inline(
+          sections = [
+            {
+              id = "cell_0_0_0",
+              position = (-1, -7, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_0_1",
+              position = (-1, -7, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_1_0",
+              position = (-1, -6, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_1_1",
+              position = (-1, -6, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_2_0",
+              position = (-1, -5, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_2_1",
+              position = (-1, -5, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_3_0",
+              position = (-1, -4, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_3_1",
+              position = (-1, -4, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_4_0",
+              position = (-1, -3, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_4_1",
+              position = (-1, -3, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_5_0",
+              position = (-1, -2, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_5_1",
+              position = (-1, -2, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_6_0",
+              position = (-1, -1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_6_1",
+              position = (-1, -1, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_7_0",
+              position = (-1, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_7_1",
+              position = (-1, 0, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_8_0",
+              position = (-1, 1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_8_1",
+              position = (-1, 1, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_9_0",
+              position = (-1, 2, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_9_1",
+              position = (-1, 2, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_10_0",
+              position = (-1, 3, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_10_1",
+              position = (-1, 3, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_11_0",
+              position = (-1, 4, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_11_1",
+              position = (-1, 4, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_12_0",
+              position = (-1, 5, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_12_1",
+              position = (-1, 5, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_13_0",
+              position = (-1, 6, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_13_1",
+              position = (-1, 6, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_14_0",
+              position = (-1, 7, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_14_1",
+              position = (-1, 7, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_0_0",
+              position = (0, -7, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_0_1",
+              position = (0, -7, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_1_0",
+              position = (0, -6, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_1_1",
+              position = (0, -6, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_2_0",
+              position = (0, -5, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_2_1",
+              position = (0, -5, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_3_0",
+              position = (0, -4, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_3_1",
+              position = (0, -4, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_4_0",
+              position = (0, -3, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_4_1",
+              position = (0, -3, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_5_0",
+              position = (0, -2, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_5_1",
+              position = (0, -2, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_6_0",
+              position = (0, -1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_6_1",
+              position = (0, -1, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_7_0",
+              position = (0, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_7_1",
+              position = (0, 0, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_8_0",
+              position = (0, 1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_8_1",
+              position = (0, 1, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_9_0",
+              position = (0, 2, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_9_1",
+              position = (0, 2, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_10_0",
+              position = (0, 3, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_10_1",
+              position = (0, 3, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_11_0",
+              position = (0, 4, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_11_1",
+              position = (0, 4, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_12_0",
+              position = (0, 5, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_12_1",
+              position = (0, 5, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_13_0",
+              position = (0, 6, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_13_1",
+              position = (0, 6, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_14_0",
+              position = (0, 7, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_14_1",
+              position = (0, 7, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_0_0",
+              position = (1, -7, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_0_1",
+              position = (1, -7, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_1_0",
+              position = (1, -6, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_1_1",
+              position = (1, -6, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_2_0",
+              position = (1, -5, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_2_1",
+              position = (1, -5, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_3_0",
+              position = (1, -4, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_3_1",
+              position = (1, -4, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_4_0",
+              position = (1, -3, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_4_1",
+              position = (1, -3, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_5_0",
+              position = (1, -2, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_5_1",
+              position = (1, -2, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_6_0",
+              position = (1, -1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_6_1",
+              position = (1, -1, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_7_0",
+              position = (1, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_7_1",
+              position = (1, 0, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_8_0",
+              position = (1, 1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_8_1",
+              position = (1, 1, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_9_0",
+              position = (1, 2, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_9_1",
+              position = (1, 2, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_10_0",
+              position = (1, 3, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_10_1",
+              position = (1, 3, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_11_0",
+              position = (1, 4, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_11_1",
+              position = (1, 4, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_12_0",
+              position = (1, 5, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_12_1",
+              position = (1, 5, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_13_0",
+              position = (1, 6, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_13_1",
+              position = (1, 6, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_14_0",
+              position = (1, 7, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_14_1",
+              position = (1, 7, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+          ],
+          voice = { warn_hull_fraction = 0.3 },
+        ),
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "slot_2_port",
+        name = "Slipway Wall",
+        position = (-31.819801, -31.819807, -1486),
+        rotation = (0, 0, 0.38268346, 0.9238795),
+      },
+      kind = spaceship(
+        design = inline(
+          sections = [
+            {
+              id = "cell_0_0_0",
+              position = (-1, -7, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_0_1",
+              position = (-1, -7, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_1_0",
+              position = (-1, -6, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_1_1",
+              position = (-1, -6, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_2_0",
+              position = (-1, -5, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_2_1",
+              position = (-1, -5, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_3_0",
+              position = (-1, -4, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_3_1",
+              position = (-1, -4, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_4_0",
+              position = (-1, -3, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_4_1",
+              position = (-1, -3, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_5_0",
+              position = (-1, -2, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_5_1",
+              position = (-1, -2, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_6_0",
+              position = (-1, -1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_6_1",
+              position = (-1, -1, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_7_0",
+              position = (-1, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_7_1",
+              position = (-1, 0, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_8_0",
+              position = (-1, 1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_8_1",
+              position = (-1, 1, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_9_0",
+              position = (-1, 2, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_9_1",
+              position = (-1, 2, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_10_0",
+              position = (-1, 3, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_10_1",
+              position = (-1, 3, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_11_0",
+              position = (-1, 4, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_11_1",
+              position = (-1, 4, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_12_0",
+              position = (-1, 5, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_12_1",
+              position = (-1, 5, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_13_0",
+              position = (-1, 6, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_13_1",
+              position = (-1, 6, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_14_0",
+              position = (-1, 7, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_14_1",
+              position = (-1, 7, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_0_0",
+              position = (0, -7, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_0_1",
+              position = (0, -7, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_1_0",
+              position = (0, -6, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_1_1",
+              position = (0, -6, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_2_0",
+              position = (0, -5, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_2_1",
+              position = (0, -5, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_3_0",
+              position = (0, -4, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_3_1",
+              position = (0, -4, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_4_0",
+              position = (0, -3, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_4_1",
+              position = (0, -3, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_5_0",
+              position = (0, -2, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_5_1",
+              position = (0, -2, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_6_0",
+              position = (0, -1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_6_1",
+              position = (0, -1, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_7_0",
+              position = (0, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_7_1",
+              position = (0, 0, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_8_0",
+              position = (0, 1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_8_1",
+              position = (0, 1, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_9_0",
+              position = (0, 2, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_9_1",
+              position = (0, 2, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_10_0",
+              position = (0, 3, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_10_1",
+              position = (0, 3, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_11_0",
+              position = (0, 4, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_11_1",
+              position = (0, 4, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_12_0",
+              position = (0, 5, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_12_1",
+              position = (0, 5, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_13_0",
+              position = (0, 6, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_13_1",
+              position = (0, 6, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_14_0",
+              position = (0, 7, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_14_1",
+              position = (0, 7, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_0_0",
+              position = (1, -7, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_0_1",
+              position = (1, -7, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_1_0",
+              position = (1, -6, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_1_1",
+              position = (1, -6, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_2_0",
+              position = (1, -5, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_2_1",
+              position = (1, -5, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_3_0",
+              position = (1, -4, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_3_1",
+              position = (1, -4, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_4_0",
+              position = (1, -3, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_4_1",
+              position = (1, -3, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_5_0",
+              position = (1, -2, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_5_1",
+              position = (1, -2, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_6_0",
+              position = (1, -1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_6_1",
+              position = (1, -1, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_7_0",
+              position = (1, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_7_1",
+              position = (1, 0, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_8_0",
+              position = (1, 1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_8_1",
+              position = (1, 1, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_9_0",
+              position = (1, 2, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_9_1",
+              position = (1, 2, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_10_0",
+              position = (1, 3, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_10_1",
+              position = (1, 3, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_11_0",
+              position = (1, 4, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_11_1",
+              position = (1, 4, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_12_0",
+              position = (1, 5, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_12_1",
+              position = (1, 5, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_13_0",
+              position = (1, 6, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_13_1",
+              position = (1, 6, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_14_0",
+              position = (1, 7, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_14_1",
+              position = (1, 7, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+          ],
+          voice = { warn_hull_fraction = 0.3 },
+        ),
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "slot_2_starboard",
+        name = "Slipway Wall",
+        position = (31.819801, 31.819807, -1486),
+        rotation = (0, 0, 0.38268346, 0.9238795),
+      },
+      kind = spaceship(
+        design = inline(
+          sections = [
+            {
+              id = "cell_0_0_0",
+              position = (-1, -7, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_0_1",
+              position = (-1, -7, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_1_0",
+              position = (-1, -6, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_1_1",
+              position = (-1, -6, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_2_0",
+              position = (-1, -5, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_2_1",
+              position = (-1, -5, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_3_0",
+              position = (-1, -4, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_3_1",
+              position = (-1, -4, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_4_0",
+              position = (-1, -3, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_4_1",
+              position = (-1, -3, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_5_0",
+              position = (-1, -2, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_5_1",
+              position = (-1, -2, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_6_0",
+              position = (-1, -1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_6_1",
+              position = (-1, -1, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_7_0",
+              position = (-1, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_7_1",
+              position = (-1, 0, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_8_0",
+              position = (-1, 1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_8_1",
+              position = (-1, 1, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_9_0",
+              position = (-1, 2, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_9_1",
+              position = (-1, 2, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_10_0",
+              position = (-1, 3, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_10_1",
+              position = (-1, 3, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_11_0",
+              position = (-1, 4, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_11_1",
+              position = (-1, 4, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_12_0",
+              position = (-1, 5, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_12_1",
+              position = (-1, 5, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_13_0",
+              position = (-1, 6, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_13_1",
+              position = (-1, 6, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_14_0",
+              position = (-1, 7, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_14_1",
+              position = (-1, 7, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_0_0",
+              position = (0, -7, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_0_1",
+              position = (0, -7, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_1_0",
+              position = (0, -6, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_1_1",
+              position = (0, -6, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_2_0",
+              position = (0, -5, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_2_1",
+              position = (0, -5, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_3_0",
+              position = (0, -4, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_3_1",
+              position = (0, -4, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_4_0",
+              position = (0, -3, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_4_1",
+              position = (0, -3, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_5_0",
+              position = (0, -2, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_5_1",
+              position = (0, -2, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_6_0",
+              position = (0, -1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_6_1",
+              position = (0, -1, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_7_0",
+              position = (0, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_7_1",
+              position = (0, 0, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_8_0",
+              position = (0, 1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_8_1",
+              position = (0, 1, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_9_0",
+              position = (0, 2, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_9_1",
+              position = (0, 2, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_10_0",
+              position = (0, 3, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_10_1",
+              position = (0, 3, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_11_0",
+              position = (0, 4, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_11_1",
+              position = (0, 4, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_12_0",
+              position = (0, 5, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_12_1",
+              position = (0, 5, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_13_0",
+              position = (0, 6, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_13_1",
+              position = (0, 6, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_14_0",
+              position = (0, 7, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_14_1",
+              position = (0, 7, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_0_0",
+              position = (1, -7, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_0_1",
+              position = (1, -7, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_1_0",
+              position = (1, -6, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_1_1",
+              position = (1, -6, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_2_0",
+              position = (1, -5, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_2_1",
+              position = (1, -5, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_3_0",
+              position = (1, -4, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_3_1",
+              position = (1, -4, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_4_0",
+              position = (1, -3, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_4_1",
+              position = (1, -3, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_5_0",
+              position = (1, -2, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_5_1",
+              position = (1, -2, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_6_0",
+              position = (1, -1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_6_1",
+              position = (1, -1, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_7_0",
+              position = (1, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_7_1",
+              position = (1, 0, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_8_0",
+              position = (1, 1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_8_1",
+              position = (1, 1, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_9_0",
+              position = (1, 2, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_9_1",
+              position = (1, 2, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_10_0",
+              position = (1, 3, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_10_1",
+              position = (1, 3, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_11_0",
+              position = (1, 4, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_11_1",
+              position = (1, 4, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_12_0",
+              position = (1, 5, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_12_1",
+              position = (1, 5, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_13_0",
+              position = (1, 6, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_13_1",
+              position = (1, 6, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_14_0",
+              position = (1, 7, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_14_1",
+              position = (1, 7, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+          ],
+          voice = { warn_hull_fraction = 0.3 },
+        ),
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "slot_3_port",
+        name = "Slipway Wall",
+        position = (-38.97114, 22.5, -2286),
+        rotation = (0, 0, -0.25881904, 0.9659258),
+      },
+      kind = spaceship(
+        design = inline(
+          sections = [
+            {
+              id = "cell_0_0_0",
+              position = (-1, -7, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_0_1",
+              position = (-1, -7, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_1_0",
+              position = (-1, -6, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_1_1",
+              position = (-1, -6, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_2_0",
+              position = (-1, -5, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_2_1",
+              position = (-1, -5, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_3_0",
+              position = (-1, -4, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_3_1",
+              position = (-1, -4, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_4_0",
+              position = (-1, -3, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_4_1",
+              position = (-1, -3, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_5_0",
+              position = (-1, -2, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_5_1",
+              position = (-1, -2, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_6_0",
+              position = (-1, -1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_6_1",
+              position = (-1, -1, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_7_0",
+              position = (-1, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_7_1",
+              position = (-1, 0, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_8_0",
+              position = (-1, 1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_8_1",
+              position = (-1, 1, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_9_0",
+              position = (-1, 2, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_9_1",
+              position = (-1, 2, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_10_0",
+              position = (-1, 3, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_10_1",
+              position = (-1, 3, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_11_0",
+              position = (-1, 4, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_11_1",
+              position = (-1, 4, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_12_0",
+              position = (-1, 5, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_12_1",
+              position = (-1, 5, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_13_0",
+              position = (-1, 6, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_13_1",
+              position = (-1, 6, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_14_0",
+              position = (-1, 7, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_14_1",
+              position = (-1, 7, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_0_0",
+              position = (0, -7, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_0_1",
+              position = (0, -7, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_1_0",
+              position = (0, -6, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_1_1",
+              position = (0, -6, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_2_0",
+              position = (0, -5, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_2_1",
+              position = (0, -5, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_3_0",
+              position = (0, -4, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_3_1",
+              position = (0, -4, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_4_0",
+              position = (0, -3, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_4_1",
+              position = (0, -3, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_5_0",
+              position = (0, -2, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_5_1",
+              position = (0, -2, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_6_0",
+              position = (0, -1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_6_1",
+              position = (0, -1, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_7_0",
+              position = (0, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_7_1",
+              position = (0, 0, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_8_0",
+              position = (0, 1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_8_1",
+              position = (0, 1, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_9_0",
+              position = (0, 2, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_9_1",
+              position = (0, 2, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_10_0",
+              position = (0, 3, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_10_1",
+              position = (0, 3, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_11_0",
+              position = (0, 4, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_11_1",
+              position = (0, 4, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_12_0",
+              position = (0, 5, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_12_1",
+              position = (0, 5, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_13_0",
+              position = (0, 6, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_13_1",
+              position = (0, 6, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_14_0",
+              position = (0, 7, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_14_1",
+              position = (0, 7, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_0_0",
+              position = (1, -7, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_0_1",
+              position = (1, -7, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_1_0",
+              position = (1, -6, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_1_1",
+              position = (1, -6, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_2_0",
+              position = (1, -5, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_2_1",
+              position = (1, -5, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_3_0",
+              position = (1, -4, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_3_1",
+              position = (1, -4, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_4_0",
+              position = (1, -3, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_4_1",
+              position = (1, -3, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_5_0",
+              position = (1, -2, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_5_1",
+              position = (1, -2, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_6_0",
+              position = (1, -1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_6_1",
+              position = (1, -1, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_7_0",
+              position = (1, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_7_1",
+              position = (1, 0, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_8_0",
+              position = (1, 1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_8_1",
+              position = (1, 1, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_9_0",
+              position = (1, 2, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_9_1",
+              position = (1, 2, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_10_0",
+              position = (1, 3, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_10_1",
+              position = (1, 3, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_11_0",
+              position = (1, 4, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_11_1",
+              position = (1, 4, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_12_0",
+              position = (1, 5, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_12_1",
+              position = (1, 5, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_13_0",
+              position = (1, 6, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_13_1",
+              position = (1, 6, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_14_0",
+              position = (1, 7, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_14_1",
+              position = (1, 7, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+          ],
+          voice = { warn_hull_fraction = 0.3 },
+        ),
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "slot_3_starboard",
+        name = "Slipway Wall",
+        position = (38.97114, -22.5, -2286),
+        rotation = (0, 0, -0.25881904, 0.9659258),
+      },
+      kind = spaceship(
+        design = inline(
+          sections = [
+            {
+              id = "cell_0_0_0",
+              position = (-1, -7, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_0_1",
+              position = (-1, -7, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_1_0",
+              position = (-1, -6, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_1_1",
+              position = (-1, -6, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_2_0",
+              position = (-1, -5, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_2_1",
+              position = (-1, -5, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_3_0",
+              position = (-1, -4, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_3_1",
+              position = (-1, -4, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_4_0",
+              position = (-1, -3, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_4_1",
+              position = (-1, -3, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_5_0",
+              position = (-1, -2, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_5_1",
+              position = (-1, -2, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_6_0",
+              position = (-1, -1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_6_1",
+              position = (-1, -1, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_7_0",
+              position = (-1, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_7_1",
+              position = (-1, 0, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_8_0",
+              position = (-1, 1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_8_1",
+              position = (-1, 1, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_9_0",
+              position = (-1, 2, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_9_1",
+              position = (-1, 2, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_10_0",
+              position = (-1, 3, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_10_1",
+              position = (-1, 3, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_11_0",
+              position = (-1, 4, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_11_1",
+              position = (-1, 4, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_12_0",
+              position = (-1, 5, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_12_1",
+              position = (-1, 5, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_13_0",
+              position = (-1, 6, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_13_1",
+              position = (-1, 6, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_14_0",
+              position = (-1, 7, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_14_1",
+              position = (-1, 7, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_0_0",
+              position = (0, -7, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_0_1",
+              position = (0, -7, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_1_0",
+              position = (0, -6, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_1_1",
+              position = (0, -6, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_2_0",
+              position = (0, -5, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_2_1",
+              position = (0, -5, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_3_0",
+              position = (0, -4, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_3_1",
+              position = (0, -4, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_4_0",
+              position = (0, -3, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_4_1",
+              position = (0, -3, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_5_0",
+              position = (0, -2, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_5_1",
+              position = (0, -2, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_6_0",
+              position = (0, -1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_6_1",
+              position = (0, -1, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_7_0",
+              position = (0, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_7_1",
+              position = (0, 0, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_8_0",
+              position = (0, 1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_8_1",
+              position = (0, 1, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_9_0",
+              position = (0, 2, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_9_1",
+              position = (0, 2, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_10_0",
+              position = (0, 3, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_10_1",
+              position = (0, 3, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_11_0",
+              position = (0, 4, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_11_1",
+              position = (0, 4, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_12_0",
+              position = (0, 5, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_12_1",
+              position = (0, 5, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_13_0",
+              position = (0, 6, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_13_1",
+              position = (0, 6, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_14_0",
+              position = (0, 7, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_14_1",
+              position = (0, 7, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_0_0",
+              position = (1, -7, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_0_1",
+              position = (1, -7, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_1_0",
+              position = (1, -6, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_1_1",
+              position = (1, -6, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_2_0",
+              position = (1, -5, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_2_1",
+              position = (1, -5, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_3_0",
+              position = (1, -4, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_3_1",
+              position = (1, -4, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_4_0",
+              position = (1, -3, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_4_1",
+              position = (1, -3, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_5_0",
+              position = (1, -2, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_5_1",
+              position = (1, -2, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_6_0",
+              position = (1, -1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_6_1",
+              position = (1, -1, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_7_0",
+              position = (1, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_7_1",
+              position = (1, 0, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_8_0",
+              position = (1, 1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_8_1",
+              position = (1, 1, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_9_0",
+              position = (1, 2, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_9_1",
+              position = (1, 2, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_10_0",
+              position = (1, 3, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_10_1",
+              position = (1, 3, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_11_0",
+              position = (1, 4, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_11_1",
+              position = (1, 4, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_12_0",
+              position = (1, 5, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_12_1",
+              position = (1, 5, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_13_0",
+              position = (1, 6, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_13_1",
+              position = (1, 6, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_14_0",
+              position = (1, 7, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_14_1",
+              position = (1, 7, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+          ],
+          voice = { warn_hull_fraction = 0.3 },
+        ),
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "practice_roll_key",
+        name = "Key Light",
+        position = (-1737.684, 1250.0001, 216.73938),
+        rotation = (-0.23337844, -0.44547972, -0.12148914, 0.8557586),
+      },
+      kind = light(
+        directional(
+          illuminance = 11000,
+          color = srgba(red = 1, green = 0.96, blue = 0.9, alpha = 1),
+          shadows = true,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "practice_roll_rim",
+        name = "Rim Light",
+        position = (1085.9022, 1000.00006, -2839.3794),
+        rotation = (-0.057228535, 0.941633, 0.209508, 0.25721344),
+      },
+      kind = light(
+        directional(
+          illuminance = 16000,
+          color = srgba(red = 0.72, green = 0.86, blue = 1, alpha = 1),
+          shadows = false,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "practice_roll_fill",
+        name = "Fill Light",
+        position = (1549.7654, -500.00003, 288.69214),
+        rotation = (0.10980365, 0.42150044, -0.051500205, 0.89868146),
+      },
+      kind = light(
+        directional(
+          illuminance = 2600,
+          color = srgba(red = 0.62, green = 0.72, blue = 0.95, alpha = 1),
+          shadows = false,
+        ),
+      ),
+    )
+    variable_set(key = "step", expression = term(factor(literal(number(0)))))
+    suspend_player_control(())
+    set_camera_anchor(
+      anchor = "trainer",
+      offset = (147.75876, 75, 189.12259),
+      frame = world,
+      look_at = object("trainer"),
+    )
+    cinematic(
+      key = "opening",
+      skippable = true,
+      steps = [
+        {
+          after = 0,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (139.21364, 75, 195.49823),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (130.39384, 75, 201.48808),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (121.316696, 75, 207.0803),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0,
+          actions = [
+            narrative_cue(
+              speaker = "Chief Adler",
+              text = "Welcome Cadet, your ship is wide and these slots are not. In this drill you will learn how to roll.",
+              icon = "self://portraits/adler.png",
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (112.00016, 75, 212.2639),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (102.46259, 75, 217.02861),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (92.72283, 75, 221.36502),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (82.80009, 75, 225.26462),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (72.71395, 75, 228.71967),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (62.484318, 75, 231.72334),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (52.131374, 75, 234.26976),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (41.675564, 75, 236.35385),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (31.137497, 75, 237.97154),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (20.538006, 75, 239.11961),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (9.897967, 75, 239.7958),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (-0.7616042, 75, 239.9988),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (-11.419656, 75, 239.72816),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (-22.05519, 75, 238.98445),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (-32.647182, 75, 237.76913),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (-43.174767, 75, 236.08461),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (-53.61715, 75, 233.93419),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (-63.953712, 75, 231.32211),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (-74.16408, 75, 228.25357),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        { after = 0.5 },
+      ],
+    )
+  }
+  on OnCinematicFinished once opening_over {
+    filter cinematic(key = "opening")
+    release_camera(())
+    resume_player_control(())
+    variable_set(key = "step", expression = term(factor(literal(number(1)))))
+    spawn_scenario_object(
+      base = { id = "slot_1", name = "SLOT 1", position = (0, 0, -700), rotation = (0, 0, 0, 1) },
+      kind = beacon(
+        label = "SLOT 1",
+        radius = 20,
+        color = srgba(red = 0.3, green = 0.9, blue = 1, alpha = 1),
+        area_radius = 8,
+      ),
+    )
+    objective_marker_attach(target_id = "slot_1", label = "SLOT 1")
+    create_scenario_area(
+      id = "slot_1_gate",
+      name = "SLOT 1 Gate",
+      position = (0, 0, -700),
+      rotation = (0, 0, 0, 1),
+      radius = 8,
+    )
+    objective(id = "task_1", text = "Roll upright and fly through Slot 1.")
+    hint_emphasis_set(verb = "ROLL")
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "Hold {key:roll_left} or {key:roll_right} until your wings stand straight up. Then go through, nice and slow.",
+      icon = "self://portraits/adler.png",
+    )
+  }
+  on OnUpdate once ending_1 {
+    filter expression(equal(term(factor(name("step"))), term(factor(literal(number(3.5)))))),
+           expression(
+      equal(
+        term(factor(query(scenario(property = talking)))),
+        term(factor(literal(boolean(false)))),
+      ),
+    )
+    variable_set(key = "step", expression = term(factor(literal(number(90)))))
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "Three out of three. Roll never changes where you are going, just how you sit in it.",
+      icon = "self://portraits/adler.png",
+    )
+    outcome(kind = victory, message = "Roll lesson complete.")
+  }
+  on OnExit once task_3_done {
+    filter entity(id = "slot_3_gate", other_id = "trainer"),
+           expression(equal(term(factor(name("step"))), term(factor(literal(number(3))))))
+    variable_set(key = "step", expression = term(factor(literal(number(3.5)))))
+    hint_emphasis_clear(verb = "ROLL")
+    objective_marker_detach(target_id = "slot_3")
+    despawn_scenario_object(id = "slot_3")
+    despawn_scenario_object(id = "slot_3_gate")
+    objective_complete(id = "task_3")
+  }
+  on OnUpdate once task_3_starts {
+    filter expression(equal(term(factor(name("step"))), term(factor(literal(number(2.5)))))),
+           expression(
+      equal(
+        term(factor(query(scenario(property = talking)))),
+        term(factor(literal(boolean(false)))),
+      ),
+    )
+    variable_set(key = "step", expression = term(factor(literal(number(3)))))
+    spawn_scenario_object(
+      base = { id = "slot_3", name = "SLOT 3", position = (0, 0, -2300), rotation = (0, 0, 0, 1) },
+      kind = beacon(
+        label = "SLOT 3",
+        radius = 20,
+        color = srgba(red = 0.3, green = 0.9, blue = 1, alpha = 1),
+        area_radius = 8,
+      ),
+    )
+    objective_marker_attach(target_id = "slot_3", label = "SLOT 3")
+    create_scenario_area(
+      id = "slot_3_gate",
+      name = "SLOT 3 Gate",
+      position = (0, 0, -2300),
+      rotation = (0, 0, 0, 1),
+      radius = 8,
+    )
+    objective(id = "task_3", text = "Roll to fit through Slot 3.")
+    hint_emphasis_set(verb = "ROLL")
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "Last one, and it leans the other way.",
+      icon = "self://portraits/adler.png",
+    )
+  }
+  on OnExit once task_2_done {
+    filter entity(id = "slot_2_gate", other_id = "trainer"),
+           expression(equal(term(factor(name("step"))), term(factor(literal(number(2))))))
+    variable_set(key = "step", expression = term(factor(literal(number(2.5)))))
+    hint_emphasis_clear(verb = "ROLL")
+    objective_marker_detach(target_id = "slot_2")
+    despawn_scenario_object(id = "slot_2")
+    despawn_scenario_object(id = "slot_2_gate")
+    objective_complete(id = "task_2")
+  }
+  on OnUpdate once task_2_starts {
+    filter expression(equal(term(factor(name("step"))), term(factor(literal(number(1.5)))))),
+           expression(
+      equal(
+        term(factor(query(scenario(property = talking)))),
+        term(factor(literal(boolean(false)))),
+      ),
+    )
+    variable_set(key = "step", expression = term(factor(literal(number(2)))))
+    spawn_scenario_object(
+      base = { id = "slot_2", name = "SLOT 2", position = (0, 0, -1500), rotation = (0, 0, 0, 1) },
+      kind = beacon(
+        label = "SLOT 2",
+        radius = 20,
+        color = srgba(red = 0.3, green = 0.9, blue = 1, alpha = 1),
+        area_radius = 8,
+      ),
+    )
+    objective_marker_attach(target_id = "slot_2", label = "SLOT 2")
+    create_scenario_area(
+      id = "slot_2_gate",
+      name = "SLOT 2 Gate",
+      position = (0, 0, -1500),
+      rotation = (0, 0, 0, 1),
+      radius = 8,
+    )
+    objective(id = "task_2", text = "Roll to fit through Slot 2.")
+    hint_emphasis_set(verb = "ROLL")
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "That's one! Slot 2 leans to one side. Roll until your wings lean the same way.",
+      icon = "self://portraits/adler.png",
+    )
+  }
+  on OnExit once task_1_done {
+    filter entity(id = "slot_1_gate", other_id = "trainer"),
+           expression(equal(term(factor(name("step"))), term(factor(literal(number(1))))))
+    variable_set(key = "step", expression = term(factor(literal(number(1.5)))))
+    hint_emphasis_clear(verb = "ROLL")
+    objective_marker_detach(target_id = "slot_1")
+    despawn_scenario_object(id = "slot_1")
+    despawn_scenario_object(id = "slot_1_gate")
+    objective_complete(id = "task_1")
+  }
+  on OnDestroyed once ship_destroyed {
+    filter entity(id = "trainer"),
+           expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
+    outcome(kind = defeat, message = "Your ship hit a wall. Starting again.")
+    next_scenario(scenario_id = "base/practice_roll", linger = true)
+  }
+  on OnNeutralized once ship_neutralized {
+    filter entity(id = "trainer"),
+           expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
+    outcome(kind = defeat, message = "Your ship hit a wall. Starting again.")
+    next_scenario(scenario_id = "base/practice_roll", linger = true)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/rock)
+    spawn_canister(cargo = base/rock_ore)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/metal)
+    spawn_canister(cargo = base/metal_ore)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/ice)
+    spawn_canister(cargo = base/ice_ore)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/carbon)
+    spawn_canister(cargo = base/carbon_ore)
+  }
+  on OnDestroyed {
+    filter entity(type = ship)
+    spawn_canister(cargo = entity.cargo)
+  }
+}

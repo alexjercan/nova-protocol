@@ -1793,14 +1793,27 @@ console.log("widgets: the corridor scope reproduces the stand bank");
 {
     const DOCK = "crates/nova_hud/src/keybind_dock.rs";
     const SHIP = "crates/nova_ship/src/input/bindings.rs";
-    const INTERFACE = "crates/nova_interface/src/bindings.rs";
+    const INTERFACE = "crates/nova_hud/src/interface_bindings.rs";
     const verbs = rustSays(
         DOCK,
         /pub const DOCK_VERBS: \[&str; \d+\] = \[([\s\S]*?)\];/
     );
+    // The camera chips are on the row only while a lesson names them, so the
+    // flight row this scope draws has none.
+    const HINTS = "crates/nova_ship/src/input/player/hints.rs";
+    rustSays(
+        HINTS,
+        /look: VerbHint \{\s*key: label\("(camera_rotate)"\),\s*available: rig_exists,\s*\.\.default\(\)/
+    );
+    rustSays(
+        HINTS,
+        /free_look: VerbHint \{\s*key: label\("(free_look)"\),\s*available: rig_exists,\s*\.\.default\(\)/
+    );
     assert.deepEqual(
         KEY_ROW_VERBS.map((entry) => entry.verb),
-        [...verbs.matchAll(/"(\w+)"/g)].map((hit) => hit[1])
+        [...verbs.matchAll(/"([^"]+)"/g)]
+            .map((hit) => hit[1])
+            .filter((verb) => verb !== "LOOK" && verb !== "FREE LOOK")
     );
     // One centred row that wraps upward: the dock node's own layout.
     assert.deepEqual(KEY_ROW_LAYOUT, {

@@ -24,9 +24,7 @@
 
 use bevy::{ecs::system::SystemParam, prelude::*};
 use nova_events::units::prelude::*;
-use nova_gameplay::prelude::{
-    default_comms_accent, Allegiance, AssetRef, HandlerDesignId, ItemDesignId, RelationType,
-};
+use nova_gameplay::prelude::{Allegiance, AssetRef, HandlerDesignId, ItemDesignId, RelationType};
 use nova_scenario::prelude::*;
 use nova_ship::prelude::WellTargetType;
 
@@ -188,8 +186,18 @@ pub(crate) enum QueryReadType {
     Elapsed,
     /// The slug of the sector the player stands in. A generated world only.
     Sector,
+    /// How the player looks out of the ship: `normal`, `free_look`, `combat`.
+    View,
+    /// Whether a message is on screen or still to come.
+    Talking,
     /// How fast an object moves, in metres per second.
     Speed,
+    /// How far a ship leans over, in degrees from level.
+    Bank,
+    /// How fast an object turns, in degrees per second.
+    Spin,
+    /// The structure a ship has left, in percent.
+    Hull,
     /// The credits a ship holds.
     Credits,
     /// How many of one item a ship's hold carries.
@@ -200,8 +208,16 @@ impl QueryReadType {
     /// Whether the read is of one object, and so takes an id.
     pub(crate) fn reads_an_object(self) -> bool {
         match self {
-            QueryReadType::Elapsed | QueryReadType::Sector => false,
-            QueryReadType::Speed | QueryReadType::Credits | QueryReadType::Items => true,
+            QueryReadType::Elapsed
+            | QueryReadType::Sector
+            | QueryReadType::View
+            | QueryReadType::Talking => false,
+            QueryReadType::Speed
+            | QueryReadType::Bank
+            | QueryReadType::Spin
+            | QueryReadType::Hull
+            | QueryReadType::Credits
+            | QueryReadType::Items => true,
         }
     }
 }
@@ -224,12 +240,17 @@ impl QueryOperand {
                 read: match property {
                     ScenarioProperty::Elapsed => QueryReadType::Elapsed,
                     ScenarioProperty::Sector => QueryReadType::Sector,
+                    ScenarioProperty::View => QueryReadType::View,
+                    ScenarioProperty::Talking => QueryReadType::Talking,
                 },
                 ..stock
             },
             QueryConfig::Entity(EntityQuery { filter, property }) => {
                 let (read, item) = match property {
                     EntityProperty::Speed => (QueryReadType::Speed, stock.item),
+                    EntityProperty::Bank => (QueryReadType::Bank, stock.item),
+                    EntityProperty::Spin => (QueryReadType::Spin, stock.item),
+                    EntityProperty::Hull => (QueryReadType::Hull, stock.item),
                     EntityProperty::Credits => (QueryReadType::Credits, stock.item),
                     EntityProperty::Items(item) => (QueryReadType::Items, item),
                 };
@@ -256,7 +277,12 @@ impl QueryOperand {
         match self.read {
             QueryReadType::Elapsed => scenario(ScenarioProperty::Elapsed),
             QueryReadType::Sector => scenario(ScenarioProperty::Sector),
+            QueryReadType::View => scenario(ScenarioProperty::View),
+            QueryReadType::Talking => scenario(ScenarioProperty::Talking),
             QueryReadType::Speed => entity(EntityProperty::Speed),
+            QueryReadType::Bank => entity(EntityProperty::Bank),
+            QueryReadType::Spin => entity(EntityProperty::Spin),
+            QueryReadType::Hull => entity(EntityProperty::Hull),
             QueryReadType::Credits => entity(EntityProperty::Credits),
             QueryReadType::Items => entity(EntityProperty::Items(self.item.clone())),
         }
@@ -721,11 +747,7 @@ impl ActionChoiceExt for ActionChoice {
             }
             ActionChoice::NarrativeCue => {
                 EventActionConfig::NarrativeCue(NarrativeCueActionConfig {
-                    // The speaker and the text are blanks the author fills in;
-                    // the accent is not, because every cue has a sensible one
-                    // and ordinary comms traffic is what a new cue almost
-                    // always turns out to be.
-                    accent: default_comms_accent(),
+                    // Blanks the author fills in.
                     speaker: String::new(),
                     text: String::new(),
                     dwell: None,

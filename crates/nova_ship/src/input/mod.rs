@@ -18,6 +18,7 @@ pub mod bindings;
 pub mod player;
 pub mod point_defense;
 pub mod targeting;
+pub mod taught_keys;
 
 /// The AI, player, targeting and point-defence preludes, the rig binding
 /// defaults, and `SpaceshipInputPlugin` with `SpaceshipInputSystems`.
@@ -32,6 +33,7 @@ pub mod prelude {
         player::prelude::*,
         point_defense::prelude::*,
         targeting::prelude::*,
+        taught_keys::{is_taught_key, taught_keys},
         SpaceshipInputPlugin, SpaceshipInputSystems,
     };
 }

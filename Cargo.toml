@@ -287,6 +287,13 @@ name = "one_sector_world"
 path = "examples/playable/one_sector_world.rs"
 required-features = ["debug"]
 
+# One practice level of the Lessons, by scenario id: by hand, or won by a
+# pilot that does the skill.
+[[example]]
+name = "lesson_level"
+path = "examples/playable/lesson_level.rs"
+required-features = ["debug"]
+
 # The Map's Reframe button by hand: one top-right place in a void scenario,
 # in Local and in Sectors, with the layer stepper directly left of it.
 [[example]]
@@ -1160,6 +1167,10 @@ name = "system_interface"
 path = "examples/systems/system_interface.rs"
 
 [[example]]
+name = "system_interface_time"
+path = "examples/systems/system_interface_time.rs"
+
+[[example]]
 name = "system_command_shell"
 path = "examples/systems/system_command_shell.rs"
 
@@ -1566,6 +1577,574 @@ path = "examples/systems/stress_many_structures.rs"
 name = "stress_hull_collapse"
 path = "examples/systems/stress_hull_collapse.rs"
 
+# drills/ - the SOAK drills: five minutes or more of autopilot each, abusing the
+# shipped app on purpose. Build them with `--profile drill` and run them one at
+# a time (scripts/run-drills.py); no CI suite lists them.
+[[example]]
+name = "drill_carve_swiss_cheese"
+path = "examples/drills/drill_carve_swiss_cheese.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_carve_orbit"
+path = "examples/drills/drill_carve_orbit.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_carve_tumbling_rock"
+path = "examples/drills/drill_carve_tumbling_rock.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_carve_angles"
+path = "examples/drills/drill_carve_angles.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_carve_tunnels"
+path = "examples/drills/drill_carve_tunnels.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_armor_range"
+path = "examples/drills/drill_armor_range.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_autopilot_minefield"
+path = "examples/drills/drill_autopilot_minefield.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_autopilot_tour"
+path = "examples/drills/drill_autopilot_tour.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_canister_harvest"
+path = "examples/drills/drill_canister_harvest.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_core_miner"
+path = "examples/drills/drill_core_miner.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_craft_ammo_war"
+path = "examples/drills/drill_craft_ammo_war.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_craft_chain"
+path = "examples/drills/drill_craft_chain.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_custom_torpedo_swarm"
+path = "examples/drills/drill_custom_torpedo_swarm.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_custom_torpedoes"
+path = "examples/drills/drill_custom_torpedoes.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_field_repairs"
+path = "examples/drills/drill_field_repairs.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_flight_school"
+path = "examples/drills/drill_flight_school.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_gravity_slalom"
+path = "examples/drills/drill_gravity_slalom.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_knife_fight"
+path = "examples/drills/drill_knife_fight.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_knife_fight_capitals"
+path = "examples/drills/drill_knife_fight_capitals.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_lock_ladder"
+path = "examples/drills/drill_lock_ladder.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_lock_shadow"
+path = "examples/drills/drill_lock_shadow.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_long_snake"
+path = "examples/drills/drill_long_snake.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_mining_kinds"
+path = "examples/drills/drill_mining_kinds.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_orbit_keeper"
+path = "examples/drills/drill_orbit_keeper.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_patrol_ring"
+path = "examples/drills/drill_patrol_ring.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_railgun_range"
+path = "examples/drills/drill_railgun_range.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_railgun_rock_core"
+path = "examples/drills/drill_railgun_rock_core.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_repair_yard"
+path = "examples/drills/drill_repair_yard.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_research_by_play"
+path = "examples/drills/drill_research_by_play.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_section_shuffle"
+path = "examples/drills/drill_section_shuffle.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_snake_snaps"
+path = "examples/drills/drill_snake_snaps.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_thousand_rocks"
+path = "examples/drills/drill_thousand_rocks.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_thousand_rocks_flythrough"
+path = "examples/drills/drill_thousand_rocks_flythrough.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_trade_arbitrage"
+path = "examples/drills/drill_trade_arbitrage.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_trade_circuit"
+path = "examples/drills/drill_trade_circuit.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_turret_gallery"
+path = "examples/drills/drill_turret_gallery.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_wing_orders"
+path = "examples/drills/drill_wing_orders.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_wreck_salvage"
+path = "examples/drills/drill_wreck_salvage.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_contraband_run"
+path = "examples/drills/drill_contraband_run.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_distress_calls"
+path = "examples/drills/drill_distress_calls.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_editor_long_ship"
+path = "examples/drills/drill_editor_long_ship.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_editor_station"
+path = "examples/drills/drill_editor_station.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_faction_war"
+path = "examples/drills/drill_faction_war.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_hire_crew"
+path = "examples/drills/drill_hire_crew.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_jobs_combat"
+path = "examples/drills/drill_jobs_combat.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_jobs_delivery"
+path = "examples/drills/drill_jobs_delivery.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_map_waypoints"
+path = "examples/drills/drill_map_waypoints.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_save_carved_belt"
+path = "examples/drills/drill_save_carved_belt.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_save_mid_fight"
+path = "examples/drills/drill_save_mid_fight.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_save_slots"
+path = "examples/drills/drill_save_slots.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_station_builder"
+path = "examples/drills/drill_station_builder.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_station_owner"
+path = "examples/drills/drill_station_owner.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_scenario_author"
+path = "examples/drills/drill_scenario_author.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_hud_everything"
+path = "examples/drills/drill_hud_everything.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_hud_swarm"
+path = "examples/drills/drill_hud_swarm.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_rebind_keys"
+path = "examples/drills/drill_rebind_keys.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_ui_scale_tour"
+path = "examples/drills/drill_ui_scale_tour.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_mod_toggle"
+path = "examples/drills/drill_mod_toggle.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_achievements"
+path = "examples/drills/drill_achievements.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_objective_ladder"
+path = "examples/drills/drill_objective_ladder.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_role_goals"
+path = "examples/drills/drill_role_goals.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_training_full"
+path = "examples/drills/drill_training_full.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_comms_cinematics"
+path = "examples/drills/drill_comms_cinematics.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_long_haul"
+path = "examples/drills/drill_long_haul.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_reinforcement_waves"
+path = "examples/drills/drill_reinforcement_waves.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_ai_panic"
+path = "examples/drills/drill_ai_panic.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_asteroid_grinder"
+path = "examples/drills/drill_asteroid_grinder.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_blast_chain"
+path = "examples/drills/drill_blast_chain.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_bullet_ocean"
+path = "examples/drills/drill_bullet_ocean.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_capital_collapse"
+path = "examples/drills/drill_capital_collapse.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_command_fuzz"
+path = "examples/drills/drill_command_fuzz.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_derelict_graveyard"
+path = "examples/drills/drill_derelict_graveyard.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_docking_frenzy"
+path = "examples/drills/drill_docking_frenzy.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_encounter_carousel"
+path = "examples/drills/drill_encounter_carousel.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_engine_roar"
+path = "examples/drills/drill_engine_roar.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_far_lands"
+path = "examples/drills/drill_far_lands.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_hoarder"
+path = "examples/drills/drill_hoarder.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_interface_tabs"
+path = "examples/drills/drill_interface_tabs.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_job_spam"
+path = "examples/drills/drill_job_spam.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_key_masher"
+path = "examples/drills/drill_key_masher.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_light_show"
+path = "examples/drills/drill_light_show.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_load_churn"
+path = "examples/drills/drill_load_churn.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_lock_roulette"
+path = "examples/drills/drill_lock_roulette.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_map_abuse"
+path = "examples/drills/drill_map_abuse.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_market_crash"
+path = "examples/drills/drill_market_crash.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_menu_mash"
+path = "examples/drills/drill_menu_mash.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_mine_the_belt"
+path = "examples/drills/drill_mine_the_belt.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_new_game_carousel"
+path = "examples/drills/drill_new_game_carousel.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_overlap_spawn"
+path = "examples/drills/drill_overlap_spawn.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_pause_brawl"
+path = "examples/drills/drill_pause_brawl.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_planet_pinball"
+path = "examples/drills/drill_planet_pinball.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_point_defense_wall"
+path = "examples/drills/drill_point_defense_wall.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_railgun_shredder"
+path = "examples/drills/drill_railgun_shredder.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_ram_everything"
+path = "examples/drills/drill_ram_everything.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_refit_frenzy"
+path = "examples/drills/drill_refit_frenzy.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_research_rush"
+path = "examples/drills/drill_research_rush.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_resize_storm"
+path = "examples/drills/drill_resize_storm.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_rock_spawn_storm"
+path = "examples/drills/drill_rock_spawn_storm.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_save_hammer"
+path = "examples/drills/drill_save_hammer.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_section_confetti"
+path = "examples/drills/drill_section_confetti.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_sector_jitter"
+path = "examples/drills/drill_sector_jitter.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_settings_thrash"
+path = "examples/drills/drill_settings_thrash.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_spin_to_win"
+path = "examples/drills/drill_spin_to_win.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_station_siege"
+path = "examples/drills/drill_station_siege.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_teleport_storm"
+path = "examples/drills/drill_teleport_storm.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_time_warp"
+path = "examples/drills/drill_time_warp.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_torpedo_monsoon"
+path = "examples/drills/drill_torpedo_monsoon.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_editor_marathon"
+path = "examples/drills/drill_editor_marathon.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_every_role"
+path = "examples/drills/drill_every_role.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_fleet_admiral"
+path = "examples/drills/drill_fleet_admiral.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_idle_forever"
+path = "examples/drills/drill_idle_forever.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_retry_loop"
+path = "examples/drills/drill_retry_loop.rs"
+required-features = ["debug"]
+
+[[example]]
+name = "drill_scenario_shuffle"
+path = "examples/drills/drill_scenario_shuffle.rs"
+required-features = ["debug"]
+
 # screenshots/ - the capture producers for the website and the wiki. A gallery
 # a human WORKS is playable/; a row a human only looks at is here.
 #
@@ -1827,84 +2406,24 @@ name = "loop_intake_compare"
 path = "examples/screenshots/loop_intake_compare.rs"
 
 [[example]]
-name = "lesson_start_welcome"
-path = "examples/screenshots/lesson_start_welcome.rs"
+name = "lesson_flight_look"
+path = "examples/screenshots/lesson_flight_look.rs"
 
 [[example]]
-name = "lesson_start_scene"
-path = "examples/screenshots/lesson_start_scene.rs"
-
-[[example]]
-name = "lesson_start_dock"
-path = "examples/screenshots/lesson_start_dock.rs"
-
-[[example]]
-name = "lesson_flight_aim"
-path = "examples/screenshots/lesson_flight_aim.rs"
-
-[[example]]
-name = "lesson_flight_basics"
-path = "examples/screenshots/lesson_flight_basics.rs"
-
-[[example]]
-name = "lesson_flight_orders"
-path = "examples/screenshots/lesson_flight_orders.rs"
-
-[[example]]
-name = "lesson_combat_radar"
-path = "examples/screenshots/lesson_combat_radar.rs"
-
-[[example]]
-name = "lesson_combat_moves"
-path = "examples/screenshots/lesson_combat_moves.rs"
-
-[[example]]
-name = "lesson_combat_torpedo_types"
-path = "examples/screenshots/lesson_combat_torpedo_types.rs"
-
-[[example]]
-name = "lesson_combat_torpedoes"
-path = "examples/screenshots/lesson_combat_torpedoes.rs"
-
-[[example]]
-name = "lesson_build_sections"
-path = "examples/screenshots/lesson_build_sections.rs"
-
-[[example]]
-name = "lesson_build_geometry"
-path = "examples/screenshots/lesson_build_geometry.rs"
+name = "lesson_editor"
+path = "examples/screenshots/lesson_editor.rs"
 
 [[example]]
 name = "lesson_build_generate"
 path = "examples/screenshots/lesson_build_generate.rs"
 
 [[example]]
-name = "lesson_dock_envelope"
-path = "examples/screenshots/lesson_dock_envelope.rs"
+name = "loop_cargo"
+path = "examples/screenshots/loop_cargo.rs"
 
 [[example]]
-name = "lesson_mining"
-path = "examples/screenshots/lesson_mining.rs"
-
-[[example]]
-name = "lesson_cargo"
-path = "examples/screenshots/lesson_cargo.rs"
-
-[[example]]
-name = "lesson_build_flight_test"
-path = "examples/screenshots/lesson_build_flight_test.rs"
-
-[[example]]
-name = "lesson_interface"
-path = "examples/screenshots/lesson_interface.rs"
-
-[[example]]
-name = "lesson_interface_ship"
-path = "examples/screenshots/lesson_interface_ship.rs"
-
-[[example]]
-name = "lesson_generated_world"
-path = "examples/screenshots/lesson_generated_world.rs"
+name = "loop_section_docking"
+path = "examples/screenshots/loop_section_docking.rs"
 
 [[example]]
 name = "loop_world_start"
@@ -2110,60 +2629,32 @@ name = "lesson_command"
 path = "examples/screenshots/lesson_command.rs"
 
 [[example]]
-name = "lesson_menu_advanced"
-path = "examples/screenshots/lesson_menu_advanced.rs"
+name = "lesson_settings"
+path = "examples/screenshots/lesson_settings.rs"
+
+[[example]]
+name = "lesson_world"
+path = "examples/screenshots/lesson_world.rs"
 
 [[example]]
 name = "lesson_menu_mouse"
 path = "examples/screenshots/lesson_menu_mouse.rs"
 
 [[example]]
-name = "lesson_advanced_ai_flight"
-path = "examples/screenshots/lesson_advanced_ai_flight.rs"
-
-[[example]]
 name = "lesson_start_pause"
 path = "examples/screenshots/lesson_start_pause.rs"
-
-[[example]]
-name = "lesson_build_rail"
-path = "examples/screenshots/lesson_build_rail.rs"
-
-[[example]]
-name = "lesson_menu_quality"
-path = "examples/screenshots/lesson_menu_quality.rs"
 
 [[example]]
 name = "lesson_readouts"
 path = "examples/screenshots/lesson_readouts.rs"
 
 [[example]]
-name = "lesson_flight_cancel"
-path = "examples/screenshots/lesson_flight_cancel.rs"
-
-[[example]]
 name = "lesson_flight_well"
 path = "examples/screenshots/lesson_flight_well.rs"
 
 [[example]]
-name = "lesson_combat_field"
-path = "examples/screenshots/lesson_combat_field.rs"
-
-[[example]]
-name = "lesson_combat_rounds"
-path = "examples/screenshots/lesson_combat_rounds.rs"
-
-[[example]]
-name = "lesson_combat_battery"
-path = "examples/screenshots/lesson_combat_battery.rs"
-
-[[example]]
 name = "lesson_combat_reach"
 path = "examples/screenshots/lesson_combat_reach.rs"
-
-[[example]]
-name = "lesson_combat_lance"
-path = "examples/screenshots/lesson_combat_lance.rs"
 
 [[example]]
 name = "loop_derived_skin"
@@ -2214,6 +2705,9 @@ nova_probe = { path = "crates/nova_probe", optional = true }
 # snapshots on stdout. Optional for the same reason as the probe - release
 # builds never carry it, which is also what keeps nova_autopilot out of them.
 nova_channel = { path = "crates/nova_channel", optional = true }
+# The report tool (F10, debug-only): a text and a picture become a ticket in the
+# clanker-office of this project. Optional for the same reason.
+nova_report = { path = "crates/nova_report", optional = true }
 
 [dev-dependencies]
 avian3d = { version = "0.8.0" }
@@ -2238,6 +2732,9 @@ nova_ui = { path = "crates/nova_ui" }
 # graph through nova_core; these edges only make them nameable from a test.
 nova_assets = { path = "crates/nova_assets" }
 nova_autopilot = { path = "crates/nova_autopilot" }
+# drill_achievements reads the career the achievements are earned from.
+nova_achievements = { path = "crates/nova_achievements" }
+nova_report = { path = "crates/nova_report" }
 # The agent bench declares the two `NOVA_BENCH_*` names. It is an optional
 # dependency above (the `debug` feature), and the contract test has to see it
 # whatever features a run enables. It links no nova crate, so the edge is free.
@@ -2253,6 +2750,9 @@ nova_scenario = { path = "crates/nova_scenario" }
 # The training journey range reads the lesson catalog and the progress record
 # the handbook draws from; both live in the leaf crate under `nova_menu`.
 nova_training = { path = "crates/nova_training" }
+# The soak drills type at the command shell: its language and its dispatcher.
+nova_command = { path = "crates/nova_command" }
+nova_console = { path = "crates/nova_console" }
 # The wfc examples collapse their hulls through the shared generator; the
 # arena's own large-drive and spinal-lance stamps stay in the example.
 nova_wfc = { path = "crates/nova_wfc" }
@@ -2383,6 +2883,16 @@ opt-level = 3
 # push still builds this profile. `lto = "thin"` is the lever for every
 # release, but it would need frame-time evidence against THIS game rather than
 # the general advice, and no such measurement has been made.
+# What the soak drills (examples/drills/) are measured on: `dist`'s optimizer
+# level without its fat LTO, which costs about 15 minutes and 18 GB for EACH
+# linked example. Symbols stay in so `perf` can name a frame.
+[profile.drill]
+inherits = "release"
+opt-level = 3
+lto = false
+codegen-units = 16
+strip = false
+
 [profile.dist]
 inherits = "release"
 opt-level = 3
@@ -2404,6 +2914,7 @@ debug = [
   "nova_probe_cli?/debug",
   "dep:nova_probe",
   "dep:nova_channel",
+  "dep:nova_report",
   "dep:nova_bench",
 ]
 dev = ["debug"]
@@ -2476,6 +2987,8 @@ members = [
   "crates/nova_perf_web",
   "crates/nova_probe",
   "crates/nova_probe_cli",
+  # The in-game report tool. Native only, like the channel.
+  "crates/nova_report",
   "crates/nova_scenario",
   "crates/nova_ship",
   # The audio engine: buses, mixing and the one playback path. A LEAF over bevy,

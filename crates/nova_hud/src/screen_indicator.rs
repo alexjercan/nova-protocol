@@ -17,8 +17,14 @@
 //! (debug-grade, no image/text styling). Projection uses the camera tagged
 //! [`ScreenIndicatorCamera`].
 
+use std::time::Duration;
+
 use avian3d::prelude::*;
-use bevy::{prelude::*, ui::UiSystems};
+use bevy::{
+    ecs::{entity::EntityHashMap, system::SystemParam},
+    prelude::*,
+    ui::UiSystems,
+};
 use nova_events::prelude::EntityId;
 use nova_gameplay::prelude::subtree_bounding_sphere;
 use nova_ship::prelude::{BodyRadius, CameraAuthoritySystems};
@@ -166,6 +172,14 @@ pub enum ScreenIndicatorOffscreen {
     /// arrow keeps pointing at the anchor.
     ClampToEdge {
         /// Inset (px) from the viewport edges the indicator is clamped to.
+        margin_px: f32,
+    },
+    /// Hide the indicator only while the anchor itself is out of view. A
+    /// clearance that carries the box out of view while its anchor is in view,
+    /// such as the edge of a planet that fills the screen, holds the whole box
+    /// inside the view and over the key row instead.
+    HideWithAnchor {
+        /// Inset (px) of the held box from the viewport edge.
         margin_px: f32,
     },
 }
@@ -358,9 +372,11 @@ enum Placement {
 /// `projected` is the viewport projection of the (offset) anchor point, or
 /// `None` when the anchor does not project (behind the camera); `view_pos` is
 /// the anchor in camera space, used to keep a direction in that case.
+/// `anchor_in_view` is whether the anchor projects in view without its offset.
 fn place(
     viewport: Vec2,
     projected: Option<Vec2>,
+    anchor_in_view: bool,
     view_pos: Vec3,
     policy: ScreenIndicatorOffscreen,
 ) -> Placement {
@@ -372,6 +388,13 @@ fn place(
         },
         Some(pos) => match policy {
             ScreenIndicatorOffscreen::Hide => Placement::Hidden,
+            ScreenIndicatorOffscreen::HideWithAnchor { margin_px } if anchor_in_view => {
+                Placement::Visible {
+                    center: clamp_to_rect(pos, viewport, margin_px),
+                    arrow: None,
+                }
+            }
+            ScreenIndicatorOffscreen::HideWithAnchor { .. } => Placement::Hidden,
             ScreenIndicatorOffscreen::ClampToEdge { margin_px } => {
                 let dir = direction_from_center(pos, center);
                 Placement::Visible {
@@ -381,7 +404,9 @@ fn place(
             }
         },
         None => match policy {
-            ScreenIndicatorOffscreen::Hide => Placement::Hidden,
+            ScreenIndicatorOffscreen::Hide | ScreenIndicatorOffscreen::HideWithAnchor { .. } => {
+                Placement::Hidden
+            }
             ScreenIndicatorOffscreen::ClampToEdge { margin_px } => {
                 let dir = behind_camera_direction(view_pos);
                 // A virtual point far along the direction, clamped back to
@@ -622,25 +647,65 @@ fn projected_radius_px(
     Some(center.distance(edge))
 }
 
+/// The radius of each anchor's solid-collider bounding sphere
+/// ([`subtree_bounding_sphere`]), walked once for each physics step.
+///
+/// avian writes [`ColliderAabb`] only in a fixed step, so every indicator of
+/// every frame up to the next step reads the same boxes. The walk visits the
+/// whole subtree, and a ship is hundreds of entities.
+#[derive(SystemParam)]
+struct AnchorSpheres<'w, 's> {
+    fixed: Res<'w, Time<Fixed>>,
+    q_children: Query<'w, 's, &'static Children>,
+    q_aabb: Query<'w, 's, &'static ColliderAabb, Without<Sensor>>,
+    q_body_radius: Query<'w, 's, &'static BodyRadius>,
+    /// The fixed clock the radii were read at.
+    read_at: Local<'s, Duration>,
+    radii: Local<'s, EntityHashMap<f32>>,
+}
+
+impl AnchorSpheres<'_, '_> {
+    /// Drop the radii of an earlier step. Call it once a frame, before the
+    /// first read.
+    fn refresh(&mut self) {
+        let now = self.fixed.elapsed();
+        if *self.read_at != now {
+            *self.read_at = now;
+            self.radii.clear();
+        }
+    }
+
+    /// The radius of `entity`'s sphere, or `None` when no solid collider
+    /// stands in its subtree.
+    fn radius(&mut self, entity: Entity) -> Option<f32> {
+        // An empty answer is not kept: a body can get its colliders between
+        // two steps.
+        if let Some(radius) = self.radii.get(&entity) {
+            return Some(*radius);
+        }
+        let (_, radius) = subtree_bounding_sphere(entity, &self.q_children, &self.q_aabb)?;
+        self.radii.insert(entity, radius);
+        Some(radius)
+    }
+}
+
 /// The world-space bounding radius of what the player SEES of `entity`: the
 /// radius of its subtree's solid-collider bounding sphere
-/// ([`subtree_bounding_sphere`]), and failing that its authored
-/// [`BodyRadius`].
+/// ([`AnchorSpheres`]), and failing that its authored [`BodyRadius`].
 ///
 /// The fallback is what makes a nav beacon work: its only collider is the
 /// trigger sphere the walk deliberately skips, and its published body radius
 /// is the orb the chip has to clear. `None` when neither is available - an
 /// anchor that has not spawned its colliders yet keeps whatever floor the
 /// consumer authored.
-fn anchor_world_radius(
-    entity: Entity,
-    q_children: &Query<&Children>,
-    q_aabb: &Query<&ColliderAabb, Without<Sensor>>,
-    q_body_radius: &Query<&BodyRadius>,
-) -> Option<f32> {
-    subtree_bounding_sphere(entity, q_children, q_aabb)
-        .map(|(_, radius)| radius)
-        .or_else(|| q_body_radius.get(entity).ok().map(|radius| **radius))
+fn anchor_world_radius(entity: Entity, spheres: &mut AnchorSpheres) -> Option<f32> {
+    spheres.radius(entity).or_else(|| {
+        spheres
+            .q_body_radius
+            .get(entity)
+            .ok()
+            .map(|radius| **radius)
+    })
 }
 
 /// The push (px) that stands a `size` widget clear of its anchor: out to the
@@ -681,10 +746,6 @@ fn clearance_offset(
 /// entities without NON-SENSOR collider AABBs (the frame they spawned, or
 /// a sensor-only body like a locked beacon), and when the anchor itself
 /// did not project.
-#[expect(
-    clippy::too_many_arguments,
-    reason = "one projection reading camera, anchor and node"
-)]
 fn indicator_size(
     computed: &ComputedNode,
     size_mode: ScreenIndicatorSize,
@@ -692,8 +753,7 @@ fn indicator_size(
     anchor_pos: Vec3,
     projected: Option<Vec2>,
     projection: UiProjection,
-    q_children: &Query<&Children>,
-    q_aabb: &Query<&ColliderAabb, Without<Sensor>>,
+    spheres: &mut AnchorSpheres,
 ) -> Vec2 {
     match size_mode {
         ScreenIndicatorSize::Fixed(size) => size,
@@ -704,7 +764,7 @@ fn indicator_size(
             let (Some(entity), Some(center)) = (anchor_entity, projected) else {
                 return fallback;
             };
-            let Some((_, radius)) = subtree_bounding_sphere(entity, q_children, q_aabb) else {
+            let Some(radius) = spheres.radius(entity) else {
                 return fallback;
             };
             projected_radius_px(radius * scale, anchor_pos, center, projection)
@@ -753,8 +813,7 @@ fn update_screen_indicators(
     // per-entity hierarchy walk negligible.
     transform_helper: TransformHelper,
     q_children: Query<&Children>,
-    q_aabb: Query<&ColliderAabb, Without<Sensor>>,
-    q_body_radius: Query<&BodyRadius>,
+    mut spheres: AnchorSpheres,
     q_nested: Query<(), With<ScreenIndicatorMarker>>,
     q_drawn: Query<
         (&ComputedNode, &UiGlobalTransform, &InheritedVisibility),
@@ -802,6 +861,8 @@ fn update_screen_indicators(
     let camera_transform = &camera_transform;
     let projection = UiProjection::new(camera, camera_transform, &ui_scale);
 
+    spheres.refresh();
+
     // A label is written after every label of an earlier type is placed.
     let mut labels: Vec<PlacedLabel> = Vec::new();
     for (
@@ -844,10 +905,9 @@ fn update_screen_indicators(
         // Err here means the anchor does not project (behind the camera); the
         // viewport size was checked above.
         let projected = projection.point(anchor_pos);
+        let anchor_shows = projected.is_some_and(|pos| in_view(pos, viewport));
         if let Some(mut anchor_in_view) = anchor_in_view {
-            anchor_in_view.set_if_neq(ScreenIndicatorAnchorInView(
-                projected.is_some_and(|pos| in_view(pos, viewport)),
-            ));
+            anchor_in_view.set_if_neq(ScreenIndicatorAnchorInView(anchor_shows));
         }
         // Decided before the fit below, so a yielded label takes no room
         // another label then gives way to.
@@ -871,17 +931,14 @@ fn update_screen_indicators(
             anchor_pos,
             projected,
             projection,
-            &q_children,
-            &q_aabb,
+            &mut spheres,
         );
         let offset = **offset
             + clearance.map_or(Vec2::ZERO, |clearance| {
                 clearance_offset(
                     clearance,
                     size,
-                    anchor_entity.and_then(|entity| {
-                        anchor_world_radius(entity, &q_children, &q_aabb, &q_body_radius)
-                    }),
+                    anchor_entity.and_then(|entity| anchor_world_radius(entity, &mut spheres)),
                     anchor_pos,
                     projected,
                     projection,
@@ -891,6 +948,7 @@ fn update_screen_indicators(
         let placement = place(
             viewport,
             projected.map(|pos| pos + offset),
+            anchor_shows,
             view_pos,
             *offscreen,
         );
@@ -916,7 +974,8 @@ fn update_screen_indicators(
         // stand nearer the edge than half the chip's width. A sized box is
         // not, since it must stay on the anchor it frames.
         let margin_px = match *offscreen {
-            ScreenIndicatorOffscreen::ClampToEdge { margin_px } => margin_px,
+            ScreenIndicatorOffscreen::ClampToEdge { margin_px }
+            | ScreenIndicatorOffscreen::HideWithAnchor { margin_px } => margin_px,
             ScreenIndicatorOffscreen::Hide => 0.0,
         };
         let center = match *offscreen {
@@ -944,6 +1003,8 @@ fn update_screen_indicators(
                     drawn: drawn_extent(entity, size, computed, drawn, &q_children, &q_drawn),
                     margin_px,
                     arrow,
+                    over_keys: arrow.is_some()
+                        || matches!(*offscreen, ScreenIndicatorOffscreen::HideWithAnchor { .. }),
                 });
             }
             _ => {
@@ -972,7 +1033,8 @@ fn update_screen_indicators(
             .then(a.anchor_pos.z.total_cmp(&b.anchor_pos.z))
     });
     let mut taken = keep_outs.shown(viewport);
-    // A pinned label stands over the whole bottom-centre key row.
+    // A label pinned to an edge or held with its anchor stands over the whole
+    // bottom-centre key row.
     let column =
         dock_top_px(&q_dock).map(|top| Rect::new(0.0, viewport.y - top, viewport.x, viewport.y));
     for label in labels {
@@ -980,8 +1042,8 @@ fn update_screen_indicators(
             min: label.center + label.drawn.min,
             max: label.center + label.drawn.max,
         };
-        let shift = match (label.arrow, column) {
-            (Some(_), Some(column)) => {
+        let shift = match column {
+            Some(column) if label.over_keys => {
                 let keep: Vec<KeepOut> = taken.iter().copied().chain([column.into()]).collect();
                 fit_box(drawn, viewport, label.margin_px, &keep, LABEL_GAP_PX)
             }
@@ -1049,6 +1111,8 @@ struct PlacedLabel {
     drawn: Rect,
     margin_px: f32,
     arrow: Option<Vec2>,
+    /// Whether the label keeps clear of the whole bottom key row.
+    over_keys: bool,
 }
 
 /// The extent a label draws, relative to its box centre: its own box of `size`
@@ -1392,6 +1456,7 @@ mod tests {
         let placement = place(
             Vec2::new(800.0, 600.0),
             Some(Vec2::new(100.0, 100.0)),
+            true,
             Vec3::new(0.0, 0.0, -10.0),
             ScreenIndicatorOffscreen::Hide,
         );
@@ -1409,6 +1474,7 @@ mod tests {
         let placement = place(
             Vec2::new(800.0, 600.0),
             Some(Vec2::new(900.0, 300.0)),
+            false,
             Vec3::new(5.0, 0.0, -10.0),
             ScreenIndicatorOffscreen::Hide,
         );
@@ -1420,6 +1486,7 @@ mod tests {
         let placement = place(
             Vec2::new(800.0, 600.0),
             Some(Vec2::new(900.0, 300.0)),
+            false,
             Vec3::new(5.0, 0.0, -10.0),
             ScreenIndicatorOffscreen::ClampToEdge { margin_px: 20.0 },
         );
@@ -1439,6 +1506,7 @@ mod tests {
         let placement = place(
             Vec2::new(800.0, 600.0),
             None,
+            false,
             Vec3::new(0.0, 0.0, 5.0),
             ScreenIndicatorOffscreen::ClampToEdge { margin_px: 20.0 },
         );
@@ -1456,6 +1524,7 @@ mod tests {
         let placement = place(
             Vec2::new(800.0, 600.0),
             None,
+            false,
             Vec3::new(0.0, 0.0, 5.0),
             ScreenIndicatorOffscreen::Hide,
         );
@@ -1509,6 +1578,7 @@ mod tests {
     #[test]
     fn an_indicator_stays_on_its_anchor_at_a_larger_interface_scale() {
         let mut world = World::new();
+        world.init_resource::<Time<Fixed>>();
         spawn_camera(&mut world);
         world.resource_mut::<UiScale>().0 = 1.5;
         let indicator = world
@@ -1579,6 +1649,7 @@ mod tests {
     #[test]
     fn a_label_over_a_panel_moves_clear_without_an_edge_arrow() {
         let mut world = World::new();
+        world.init_resource::<Time<Fixed>>();
         spawn_camera(&mut world);
         let panel = spawn_panel(&mut world, Vec2::new(200.0, 450.0), Vec2::new(300.0, 100.0));
         let (label, arrow) = spawn_label(
@@ -1608,6 +1679,7 @@ mod tests {
     #[test]
     fn a_later_label_gives_way_to_an_earlier_one() {
         let mut world = World::new();
+        world.init_resource::<Time<Fixed>>();
         spawn_camera(&mut world);
         let anchor = Vec3::new(0.0, 0.0, -10.0);
         let (beacon, beacon_arrow) = spawn_label(&mut world, ScreenLabelType::Beacon, anchor);
@@ -1653,12 +1725,14 @@ mod tests {
     #[test]
     fn a_yielded_edge_pointer_takes_no_room_in_the_label_fit() {
         let mut alone = World::new();
+        alone.init_resource::<Time<Fixed>>();
         spawn_camera(&mut alone);
         let (canister, _) = spawn_edge_label(&mut alone, ScreenLabelType::Canister);
         alone.run_system_once(update_screen_indicators).unwrap();
         let held = label_rect(&alone, canister);
 
         let mut world = World::new();
+        world.init_resource::<Time<Fixed>>();
         spawn_camera(&mut world);
         let (pointer, pointer_arrow) = spawn_edge_label(&mut world, ScreenLabelType::EdgePointer);
         world
@@ -1689,6 +1763,7 @@ mod tests {
     #[test]
     fn anchor_none_stays_hidden() {
         let mut world = World::new();
+        world.init_resource::<Time<Fixed>>();
         spawn_camera(&mut world);
         let indicator = world
             .spawn(screen_indicator(ScreenIndicatorConfig::default()))
@@ -1711,6 +1786,7 @@ mod tests {
     #[test]
     fn content_sizing_positions_without_writing_the_box() {
         let mut world = World::new();
+        world.init_resource::<Time<Fixed>>();
         spawn_camera(&mut world);
         let indicator = world
             .spawn((
@@ -1751,6 +1827,7 @@ mod tests {
     #[test]
     fn a_content_chip_on_an_anchor_near_the_edge_stays_whole_in_view() {
         let mut world = World::new();
+        world.init_resource::<Time<Fixed>>();
         spawn_camera(&mut world);
         // The anchor projects on screen, about 28 px from the left edge: a
         // 180 px chip centred on it would start at x = -62.
@@ -1796,6 +1873,7 @@ mod tests {
     #[test]
     fn point_anchor_centers_the_node() {
         let mut world = World::new();
+        world.init_resource::<Time<Fixed>>();
         spawn_camera(&mut world);
         // A point on the camera axis 10 units ahead projects to the viewport
         // center (400, 300).
@@ -1823,6 +1901,7 @@ mod tests {
     #[test]
     fn entity_anchor_follows_and_dead_entity_hides() {
         let mut world = World::new();
+        world.init_resource::<Time<Fixed>>();
         spawn_camera(&mut world);
         let target = world
             .spawn(Transform::from_translation(Vec3::new(0.0, 0.0, -10.0)))
@@ -1852,6 +1931,7 @@ mod tests {
     #[test]
     fn offset_shifts_the_node() {
         let mut world = World::new();
+        world.init_resource::<Time<Fixed>>();
         spawn_camera(&mut world);
         let indicator = world
             .spawn(screen_indicator(ScreenIndicatorConfig {
@@ -1872,6 +1952,7 @@ mod tests {
     #[test]
     fn behind_camera_hides_or_clamps_by_policy() {
         let mut world = World::new();
+        world.init_resource::<Time<Fixed>>();
         spawn_camera(&mut world);
         let behind = Vec3::new(0.0, 0.0, 10.0);
         let hider = world
@@ -1934,6 +2015,7 @@ mod tests {
     #[test]
     fn arrow_hides_again_when_anchor_returns_on_screen() {
         let mut world = World::new();
+        world.init_resource::<Time<Fixed>>();
         spawn_camera(&mut world);
         let indicator = world
             .spawn((
@@ -1978,6 +2060,7 @@ mod tests {
     #[test]
     fn apparent_size_point_anchor_falls_back_to_min() {
         let mut world = World::new();
+        world.init_resource::<Time<Fixed>>();
         spawn_camera(&mut world);
         let indicator = world
             .spawn(screen_indicator(ScreenIndicatorConfig {
@@ -2000,6 +2083,7 @@ mod tests {
     #[test]
     fn apparent_size_tracks_entity_extent() {
         let mut world = World::new();
+        world.init_resource::<Time<Fixed>>();
         spawn_camera(&mut world);
         // A 2x2x2 AABB centered 10 ahead: bounding-sphere radius sqrt(12)/2.
         // With a 90 degree vertical FOV the edge point lands at
@@ -2047,6 +2131,7 @@ mod tests {
 
         let push_for = |half_extent: f32| -> f32 {
             let mut world = World::new();
+            world.init_resource::<Time<Fixed>>();
             spawn_camera(&mut world);
             let target = world
                 .spawn((
@@ -2096,6 +2181,64 @@ mod tests {
         assert!(big > CLEARANCE.min_px * 2.0, "the push must actually grow");
     }
 
+    /// The label of a key sits under its planet's outline. Near the planet
+    /// that place is out of view, so the label is held whole at the edge; with
+    /// the planet itself out of view it hides.
+    #[test]
+    fn a_label_held_with_its_anchor_stays_in_view_beside_a_wide_anchor() {
+        const SIZE: Vec2 = Vec2::new(60.0, 20.0);
+        const MARGIN_PX: f32 = 8.0;
+
+        let shown_at = |anchor: Vec3| -> Option<(f32, f32, f32, f32)> {
+            let mut world = World::new();
+            world.init_resource::<Time<Fixed>>();
+            spawn_camera(&mut world);
+            let planet = world
+                .spawn((
+                    Transform::from_translation(anchor),
+                    ColliderAabb::from_min_max(
+                        anchor - Vec3::splat(6.0),
+                        anchor + Vec3::splat(6.0),
+                    ),
+                ))
+                .id();
+            let indicator = world
+                .spawn((
+                    screen_indicator(ScreenIndicatorConfig {
+                        anchor: Some(ScreenIndicatorAnchorKind::Entity(planet)),
+                        size: ScreenIndicatorSize::Fixed(SIZE),
+                        offscreen: ScreenIndicatorOffscreen::HideWithAnchor {
+                            margin_px: MARGIN_PX,
+                        },
+                        ..default()
+                    }),
+                    ScreenLabelType::InputCue,
+                    ScreenIndicatorClearance {
+                        direction: Vec2::Y,
+                        gap_px: 16.0,
+                        min_px: 48.0,
+                    },
+                ))
+                .id();
+            world.run_system_once(update_screen_indicators).unwrap();
+            (*world.get::<Visibility>(indicator).unwrap() == Visibility::Visible)
+                .then(|| node_rect(&world, indicator))
+        };
+
+        let (left, top, width, height) =
+            shown_at(Vec3::new(0.0, 0.0, -10.0)).expect("the planet is in view");
+        assert!(
+            (top + height - (600.0 - MARGIN_PX)).abs() < 0.5,
+            "the label stands on the bottom margin, its foot at {}",
+            top + height
+        );
+        assert!(
+            (left + width / 2.0 - 400.0).abs() < 0.5,
+            "and under the planet's middle, its left at {left}"
+        );
+        assert_eq!(shown_at(Vec3::new(40.0, 0.0, -10.0)), None);
+    }
+
     /// A nav beacon's only collider is its trigger sphere, which the apparent
     /// extent deliberately skips. The clearance falls back to the authored
     /// `BodyRadius`, so the chip clears the ORB - a 50 m marker used to wear
@@ -2109,6 +2252,7 @@ mod tests {
         };
 
         let mut world = World::new();
+        world.init_resource::<Time<Fixed>>();
         spawn_camera(&mut world);
         let beacon = world
             .spawn((
@@ -2147,6 +2291,7 @@ mod tests {
         // Two tagged cameras is a consumer bug, but indicators must keep
         // projecting (through the first) instead of silently freezing.
         let mut world = World::new();
+        world.init_resource::<Time<Fixed>>();
         spawn_camera(&mut world);
         spawn_camera(&mut world);
         let indicator = world
@@ -2168,6 +2313,7 @@ mod tests {
     #[test]
     fn missing_camera_hides_indicators() {
         let mut world = World::new();
+        world.init_resource::<Time<Fixed>>();
         world.init_resource::<UiScale>();
         let indicator = world
             .spawn(screen_indicator(ScreenIndicatorConfig {

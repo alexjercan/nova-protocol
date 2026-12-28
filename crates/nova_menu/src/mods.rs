@@ -258,9 +258,9 @@ pub(crate) fn on_mods_tab(
         commands.trigger(FetchPortalCatalog);
     }
     for (other, _) in &tabs {
-        commands.entity(other).remove::<Selected>();
+        commands.entity(other).try_remove::<Selected>();
     }
-    commands.entity(entity).insert(Selected);
+    commands.entity(entity).try_insert(Selected);
 }
 
 /// Select the clicked row's mod: write [`SelectedModId`] (which re-arms
@@ -281,9 +281,9 @@ pub(crate) fn on_mod_row_select(
         return;
     }
     for previous in &selected_rows {
-        commands.entity(previous).remove::<Selected>();
+        commands.entity(previous).try_remove::<Selected>();
     }
-    commands.entity(entity).insert(Selected);
+    commands.entity(entity).try_insert(Selected);
     selected.0 = Some(row.id.clone());
 }
 

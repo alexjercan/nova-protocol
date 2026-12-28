@@ -11,6 +11,7 @@
 //! scenario variable. The clock is engine-owned and pauses behind menus and
 //! the outcome overlay, so a gap measures play time, not wall time.
 
+use nova_hud::prelude::comms_reading_secs;
 use nova_scenario::prelude::*;
 
 use crate::scenario_helpers::prelude::*;
@@ -33,6 +34,27 @@ pub(crate) fn beat_later(
     sequence(key, vec![step(delay, actions)])
 }
 
+/// Seconds `line` needs on screen, to a tenth: what a beat that follows it
+/// waits for.
+pub(crate) fn read_secs(line: &str) -> f64 {
+    (f64::from(comms_reading_secs(line)) * 10.0).ceil() / 10.0
+}
+
+/// A conversation as sequence steps: the first line `first_at` seconds after
+/// the step before it, and every other line when the one before it has been
+/// read. Each line is `(speaker, words)`.
+pub(crate) fn talk(first_at: f64, lines: &[(&str, &str)]) -> Vec<SequenceStepConfig> {
+    let mut after = first_at;
+    lines
+        .iter()
+        .map(|(speaker, words)| {
+            let said = step(after, vec![comms(*speaker, *words)]);
+            after = read_secs(words);
+            said
+        })
+        .collect()
+}
+
 // --- the outro ---------------------------------------------------------------
 
 /// The sequence key the outro chain runs on. Scenario-local, and a scenario has
@@ -42,9 +64,6 @@ pub(crate) const OUTRO_SEQUENCE: &str = "outro";
 
 /// The winning blow -> the tease line.
 pub(crate) const OUTRO_TEASE_AFTER: f64 = 4.0;
-/// The tease line -> the Victory banner. Together these hold the epilogue
-/// cadence: a line at +4 s, the banner at +9 s.
-pub(crate) const OUTRO_BANNER_AFTER: f64 = 5.0;
 
 /// The two beats between the winning blow and the Victory overlay, as ONE
 /// action the winning handler runs.
@@ -55,7 +74,7 @@ pub(crate) const OUTRO_BANNER_AFTER: f64 = 5.0;
 /// earned - which is why that line stays variant-specific, per handler - and
 /// starts this chain: the tease lands [`OUTRO_TEASE_AFTER`] later while the
 /// wreck is still on screen, then the banner and the queued next scenario
-/// [`OUTRO_BANNER_AFTER`] after that.
+/// when it has been read.
 ///
 /// The chain is owned by the handler that started it, so no beat has to
 /// re-check which win opened it.
@@ -93,7 +112,7 @@ pub(crate) fn outro_sequence(
         OUTRO_SEQUENCE,
         vec![
             step(OUTRO_TEASE_AFTER, vec![comms(tease_speaker, tease)]),
-            step(OUTRO_BANNER_AFTER, banner_actions),
+            step(read_secs(tease), banner_actions),
         ],
     )
 }

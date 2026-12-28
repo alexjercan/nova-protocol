@@ -136,7 +136,7 @@ fn inventory_rig_with(before: impl FnOnce(&mut App)) -> (PanePointerRig, Entity)
             100,
         )));
     rig.app
-        .register_input_actions(crate::bindings::interface_bindings());
+        .register_input_actions(nova_hud::prelude::interface_bindings());
     rig.app.insert_resource(InterfaceIcons::blank());
     rig.app.insert_resource(test_items());
     rig.app.init_resource::<crate::craft::CraftRuntime>();

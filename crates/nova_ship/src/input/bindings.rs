@@ -30,7 +30,7 @@ use nova_input::prelude::*;
 pub fn flight_bindings() -> Vec<ActionBinding> {
     use InputSource::{Gamepad, Keyboard};
     vec![
-        ActionBinding::new("main_drive", "FLIGHT", "Main Drive")
+        ActionBinding::new("main_drive", "FLIGHT", "Thruster")
             .keyboard([Keyboard(KeyCode::KeyW), Keyboard(KeyCode::Space)])
             .gamepad([Gamepad(GamepadButton::RightTrigger)]),
         // Roll about the hull's nose, through the same camera rig the mouse
@@ -250,7 +250,7 @@ pub struct SharedSectionSource {
 /// class and source; any other binding on a reserved source is an error.
 #[must_use]
 pub fn shared_section_sources() -> Vec<SharedSectionSource> {
-    const DRIVE: &str = "a thruster with its own binding leaves the Main Drive allocation, so \
+    const DRIVE: &str = "a thruster with its own binding leaves the common thruster group, so \
                          the press fires each drive once";
     vec![
         SharedSectionSource {
@@ -429,7 +429,7 @@ mod tests {
         assert_eq!(
             rows,
             vec![
-                ("Main Drive", "W / Space", "Right Trigger"),
+                ("Thruster", "W / Space", "Right Trigger"),
                 ("Roll Left", "Q", "Unbound"),
                 ("Roll Right", "E", "Unbound"),
                 ("Autopilot: Stop", "X", "B"),

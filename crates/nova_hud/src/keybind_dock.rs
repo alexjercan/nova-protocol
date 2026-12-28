@@ -62,8 +62,9 @@ pub mod prelude {
     pub use super::{
         keybind_dock_hud,
         ribbon::{
-            ribbon_view, RibbonChipsType, RibbonModeType, RibbonShow, RibbonShowCauseType,
-            RibbonTabLatch, RibbonView, FADE_SECS, TAB_CLOSED_SECS, WORLD_START_SECS,
+            ribbon_view, RibbonChipsType, RibbonKeys, RibbonModeType, RibbonShow,
+            RibbonShowCauseType, RibbonTabLatch, RibbonView, FADE_SECS, TAB_CLOSED_SECS,
+            WORLD_START_SECS,
         },
         verb_cues_hud, DockChip, DockChipState, HintEmphasis, KeybindDockMarker, KeybindDockPlugin,
         VerbCuesHudMarker, DOCK_BOTTOM_PX, DOCK_VERBS,
@@ -133,7 +134,7 @@ pub(crate) fn dock_top_px(q_dock: &LaidOutDock) -> Option<f32> {
 const COLUMN_GAP_PX: f32 = metrics::GAP;
 
 /// The lowest a panel may stand over the key row, in logical px off the
-/// bottom of the screen: [`dock_top_px`] and a gap. The comms stack stands
+/// bottom of the screen: [`dock_top_px`] and a gap. The dialogue box stands
 /// here. `None` with no dock on screen.
 pub(crate) fn column_floor_px(q_dock: &LaidOutDock) -> Option<f32> {
     dock_top_px(q_dock).map(|top| top + COLUMN_GAP_PX)
@@ -154,8 +155,10 @@ const DOCK_CHIP_PAD_PX: f32 = metrics::GAP_S;
 /// The verb names, in dock display order (left to right): the core group,
 /// then the situational group, then the weapon group. A name is the
 /// scenario emphasis token; the chip's word is [`verb_word`]'s.
-pub const DOCK_VERBS: [&str; 16] = [
+pub const DOCK_VERBS: [&str; 18] = [
     "INTERFACE",
+    "LOOK",
+    "FREE LOOK",
     "DRIVE",
     "ROLL",
     "STOP",
@@ -503,7 +506,9 @@ pub fn verb_cues_hud() -> impl Bundle {
                     anchor: None,
                     size: ScreenIndicatorSize::Content,
                     offset: Vec2::ZERO,
-                    offscreen: ScreenIndicatorOffscreen::Hide,
+                    offscreen: ScreenIndicatorOffscreen::HideWithAnchor {
+                        margin_px: metrics::GAP,
+                    },
                 },
                 chip_node(),
             ),
@@ -612,6 +617,8 @@ impl Plugin for KeybindDockPlugin {
 fn verb_hint(hints: &FlightVerbHints, index: usize) -> &VerbHint {
     match dock_verb(index) {
         "INTERFACE" => &hints.interface,
+        "LOOK" => &hints.look,
+        "FREE LOOK" => &hints.free_look,
         "DRIVE" => &hints.drive,
         "ROLL" => &hints.roll,
         "STOP" => &hints.stop,
@@ -654,11 +661,12 @@ fn verb_hint(hints: &FlightVerbHints, index: usize) -> &VerbHint {
 /// RCS, DRIVE and ROLL are hot while their key is held and the hold moves the
 /// ship: the held key is a live state, the same meaning HELM's hot paint has.
 /// AIM is hot while the weapons are hot and FIRE while a trigger is down.
-/// INTERFACE, MINE, TORPEDO and RAILGUN are never hot: a press of each is an
+/// INTERFACE, LOOK, MINE, TORPEDO and RAILGUN are never hot: a press of each is an
 /// instant, not a state the ship stays in.
 fn chip_state(hints: &FlightVerbHints, situations: &HudSituations, index: usize) -> DockChipState {
     let hint = verb_hint(hints, index);
     let hot = match dock_verb(index) {
+        "FREE LOOK" => hints.free_look_held,
         "DRIVE" => hints.drive_held && hint.available,
         "ROLL" => hints.roll_held && hint.available,
         "STOP" => hints.stop_flying,
@@ -916,6 +924,7 @@ fn update_dock(
         let spotlit = ribbon.spotlit(dock_verb(**chip), &hints);
         let shown = !hint.key.is_empty()
             && match view.chips {
+                RibbonChipsType::Listed => ribbon.lists(dock_verb(**chip)),
                 RibbonChipsType::All => hint.shown || spotlit,
                 RibbonChipsType::Spotlit => spotlit,
                 RibbonChipsType::None => false,
@@ -1098,8 +1107,8 @@ fn emphasis_color(available: bool, wave: f32) -> Color {
 }
 
 /// Pulse the spotlit chips (a scenario emphasis, or INTERFACE under the Tab
-/// latch) in objective gold (~1 Hz alpha breath) - the chip's border and its
-/// label both, so the spotlight is visible whether the player's eye lands on
+/// latch) in objective gold (~1 Hz alpha breath) - the chip's border and,
+/// except on a hot chip, its label, so the spotlight is visible whether the player's eye lands on
 /// the keycap or the word. Runs after [`update_dock`] so the availability
 /// paint stays the base; on any ribbon change every chip's base is restored
 /// first, so a cleared emphasis cannot leave a chip stuck mid-pulse.
@@ -1128,7 +1137,12 @@ fn pulse_emphasized_chips(
         // the key emptying is a HINTS change, not an emphasis change.
         let (next_border, next_label) = if !hint.key.is_empty() && ribbon.spotlit(verb, &hints) {
             let gold = faded(emphasis_color(hint.available, wave), alpha);
-            (gold, gold)
+            // A hot chip is filled bright, and gold words on it do not read.
+            let label = match state {
+                DockChipState::Hot => base_colors(*state, &theme, alpha).1,
+                _ => gold,
+            };
+            (gold, label)
         } else if ribbon.is_changed() || hints.is_changed() {
             // Restore the base exactly once per change; steady state leaves
             // unemphasized chips to update_dock (whose own write is
@@ -1273,6 +1287,9 @@ mod tests {
     ) -> FlightVerbHints {
         FlightVerbHints {
             interface: hint("Tab", true, true),
+            look: hint("Mouse", false, true),
+            free_look: hint("AltLeft", false, true),
+            free_look_held: false,
             drive: hint("W", true, true),
             drive_held: false,
             roll: VerbHint {
@@ -1330,6 +1347,8 @@ mod tests {
     ) -> &'a mut VerbHint {
         match verb {
             "INTERFACE" => &mut hints.interface,
+            "LOOK" => &mut hints.look,
+            "FREE LOOK" => &mut hints.free_look,
             "DRIVE" => &mut hints.drive,
             "ROLL" => &mut hints.roll,
             "STOP" => &mut hints.stop,
@@ -1365,6 +1384,7 @@ mod tests {
         app.insert_resource(RibbonModeType::Shown);
         app.init_resource::<RibbonShow>();
         app.insert_resource(RibbonTabLatch(true));
+        app.init_resource::<RibbonKeys>();
     }
 
     /// An app with the asset machinery the keycap handles need. Copied from the
@@ -1844,11 +1864,27 @@ mod tests {
         assert_eq!(chips.len(), DOCK_VERBS.len(), "one chip per verb");
 
         let expected_key = [
-            "Tab", "W", "Q", "X", "SHIFT", "CTRL", "G", "O", "Z", "D", "H", "V", "RMB", "LMB", "F",
-            "R",
+            ("INTERFACE", "Tab"),
+            ("FREE LOOK", "AltLeft"),
+            ("DRIVE", "W"),
+            ("ROLL", "Q"),
+            ("STOP", "X"),
+            ("RCS", "SHIFT"),
+            ("RADAR", "CTRL"),
+            ("GOTO", "G"),
+            ("ORBIT", "O"),
+            ("CANCEL", "Z"),
+            ("DOCK", "D"),
+            ("HELM", "H"),
+            ("MINE", "V"),
+            ("AIM", "RMB"),
+            ("FIRE", "LMB"),
+            ("TORPEDO", "F"),
+            ("RAILGUN", "R"),
         ];
-        for (index, verb) in DOCK_VERBS.iter().enumerate() {
-            let stem = key_glyph_stem(expected_key[index]).unwrap();
+        for (verb, key) in expected_key {
+            let index = DOCK_VERBS.iter().position(|known| *known == verb).unwrap();
+            let stem = key_glyph_stem(key).unwrap();
             assert_eq!(
                 glyph_path(&app, chips[index]).as_deref(),
                 Some(format!("{KEY_GLYPH_DIR}/{stem}.png").as_str()),
@@ -2388,6 +2424,25 @@ mod tests {
             "unemphasized chips keep their availability paint"
         );
 
+        // Once the verb flies, the chip fills bright: the word keeps the dark
+        // paint that reads on it and the border alone stays gold.
+        app.world_mut().resource_mut::<HudSituations>().maneuver = Some(ManeuverChip::Goto);
+        app.update();
+        let chip = chip_of(&chips, "GOTO");
+        assert_eq!(
+            label_color(&app, chip),
+            base_colors(DockChipState::Hot, &ActiveUiTheme::default(), 1.0).1,
+            "the word on a hot chip stays readable"
+        );
+        let border = app.world().get::<BorderColor>(chip).unwrap().top.to_srgba();
+        assert_eq!(
+            (border.red, border.green, border.blue),
+            (gold.red, gold.green, gold.blue),
+            "and its border still marks it"
+        );
+        app.world_mut().resource_mut::<HudSituations>().maneuver = None;
+        app.update();
+
         // Clearing restores the base - a cleared chip must not stay stuck
         // mid-pulse.
         app.world_mut().resource_mut::<HintEmphasis>().clear("GOTO");
@@ -2635,11 +2690,11 @@ pub(crate) mod keycap_sizing_tests {
         ("Tab", "T_Tab_Key_Alt", [8.0, 32.0, 120.0, 106.0]),
         // 128x68+0+32 - the widest cap of all, canvas-wide.
         ("Space", "T_Space_Key_Alt", [0.0, 32.0, 128.0, 100.0]),
-        // 76x128+28+0 - the TALL odd one out: a mouse, not a keycap.
+        // 78x123+26+2 - the TALL odd one out: a mouse, not a keycap.
         (
             "SCROLL",
             "T_Mouse_Scroll_Key_Dark_Key_Alt",
-            [28.0, 0.0, 104.0, 128.0],
+            [26.0, 2.0, 104.0, 125.0],
         ),
     ];
 
@@ -2762,7 +2817,8 @@ pub(crate) mod keycap_sizing_tests {
         let view = 1280.0;
         let mut quiet = hints(true, false, None);
         quiet.roll.shown = true;
-        for verb in &DOCK_VERBS[6..] {
+        let core = ["INTERFACE", "DRIVE", "ROLL", "STOP", "RCS", "RADAR"];
+        for verb in DOCK_VERBS.iter().filter(|verb| !core.contains(verb)) {
             verb_hint_mut(&mut quiet, verb).shown = false;
         }
         app.insert_resource(quiet.clone());
@@ -2770,8 +2826,7 @@ pub(crate) mod keycap_sizing_tests {
         let alone = shown_rects(&app, &chips);
         let verbs: Vec<&str> = alone.iter().map(|(verb, _)| *verb).collect();
         assert_eq!(
-            verbs,
-            ["INTERFACE", "DRIVE", "ROLL", "STOP", "RCS", "RADAR"],
+            verbs, core,
             "delivery guard: the core group alone is on the row"
         );
         let lines = dock_lines(&alone);
@@ -2812,11 +2867,16 @@ pub(crate) mod keycap_sizing_tests {
         );
     }
 
-    /// Every verb shown is the widest row: at 1280 and 1920 px it still fits
-    /// one line, centred, every chip inside both side margins.
+    /// Every verb of free flight shown is the widest row: at 1280 and 1920 px it
+    /// still fits one line, centred, every chip inside both side margins. LOOK
+    /// and FREE LOOK stand only on the row of a level that lists its keys.
     #[test]
     fn every_chip_shown_stands_centred_at_1280_and_1920() {
         let (mut app, chips) = dock_app();
+        let mut flight = all_available_hints();
+        flight.look.shown = false;
+        flight.free_look.shown = false;
+        app.insert_resource(flight);
         for width in [1280_u32, 1920] {
             set_rig_width(&mut app, width);
             settle(&mut app);
@@ -2824,8 +2884,8 @@ pub(crate) mod keycap_sizing_tests {
             let every = shown_rects(&app, &chips);
             assert_eq!(
                 every.len(),
-                DOCK_VERBS.len(),
-                "delivery guard: every chip shown"
+                DOCK_VERBS.len() - 2,
+                "delivery guard: every chip of free flight shown"
             );
             let beat = format!("every chip at {width} px");
             assert_uncut(&every, view, &beat);

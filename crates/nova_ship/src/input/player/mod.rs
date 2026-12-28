@@ -49,7 +49,10 @@ use weapons::{
 };
 use wheel::{on_wheel_step, on_wheel_zoom, WheelDownInput, WheelUpInput};
 
-pub(crate) use self::flight_rig::{FlightInputMarker, RollLeftInput, RollRightInput};
+pub(crate) use self::{
+    control::let_go_of_the_controls,
+    flight_rig::{FlightInputMarker, RollLeftInput, RollRightInput},
+};
 pub use self::{
     control::{
         release_player_control, resume_player_control, suspend_player_control,
@@ -91,11 +94,11 @@ pub struct FlightVerbHintSystems;
 ///
 /// Two halves, because flight goes quiet two ways. The rig entity is spawned
 /// and despawned with `PlayerSpaceshipMarker`, so with no player ship there is
-/// nothing listening at all; and every frozen variant gates the input sets, so
+/// nothing listening at all; and every other surface blocks flight, so
 /// while the interface or the pause overlay holds the screen a flight key is
 /// read by whatever is up instead - `W` pans the viewer rather than burning.
 ///
-/// A Load's hold is frozen too: the player gets the helm on the frame the
+/// A Load's hold blocks it too: the player gets the helm on the frame the
 /// hold drops, and a key pressed under the loading screen is not replayed
 /// into the restored world.
 ///
@@ -108,7 +111,7 @@ fn sync_flight_context(
     control: Option<Res<PlayerControlSuspended>>,
     mut active: ResMut<ActiveContexts>,
 ) {
-    let frozen = pause.is_some_and(|state| state.get().is_frozen())
+    let frozen = pause.is_some_and(|state| state.get().blocks_flight())
         || nova_gameplay::freeze::ClockFreeze::is_resuming(freeze.as_deref())
         || player_control_is_suspended(control);
     ActiveContexts::sync(

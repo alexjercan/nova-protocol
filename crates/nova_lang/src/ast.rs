@@ -1277,6 +1277,9 @@ pub struct ScenarioDecl {
     pub skybox_brightness: Option<f64>,
     /// Menu thumbnail image asset reference; `None` shows no thumbnail.
     pub thumbnail: Option<String>,
+    /// The only chips of the key row, by verb; `None` leaves the row to come
+    /// and go as in free flight.
+    pub keys: Option<Vec<String>>,
     /// Read-only queries sampled into scenario variables, each the record
     /// its runtime watch serializes to.
     pub watches: Vec<CallArgValue>,

@@ -783,6 +783,16 @@ fn the_ships_export_reads_the_drawn_rows_and_the_picked_escorts_verbs() {
 /// station; docked there, the table lists it muted at the end, For hire
 /// joins the Job select, and its Hire reads as drawn, with no hull id.
 #[test]
+fn a_run_without_refit_still_lists_the_workers_for_hire() {
+    use InterfaceFeatureType::{Map, Ships};
+    let (mut app, fixture) = fleet_app();
+    app.insert_resource(InterfaceFeatures::from_list(&[Map, Ships]));
+    dock(app.world_mut(), fixture.player, fixture.depot);
+    app.update();
+    assert!(ships_export(&mut app).rows.iter().any(|row| row.offer));
+}
+
+#[test]
 fn a_hire_offer_appears_only_while_docked_at_its_station() {
     let (mut app, fixture) = fleet_app();
     let away = ships_export(&mut app);

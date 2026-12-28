@@ -397,8 +397,10 @@ fn derelict_fittings() -> Vec<Special> {
 pub(super) fn freighter_derelict() -> BlockShip {
     let mut specials = derelict_fittings();
     specials.extend([
-        solar("solar_port_inner", IVec3::new(-2, 1, -1)),
-        solar("solar_port_outer", IVec3::new(-3, 1, -1)),
+        // Aft of the collar: beside it, the clad tip of the wing meets the
+        // hull of a visitor before the two ports are close enough to dock.
+        solar("solar_port_inner", IVec3::new(-2, 1, 1)),
+        solar("solar_port_outer", IVec3::new(-3, 1, 1)),
         solar("solar_starboard_inner", IVec3::new(2, 1, -1)),
     ]);
     BlockShip {

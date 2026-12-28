@@ -44,11 +44,8 @@ fn custom_plugin(app: &mut App) {
     app.add_systems(OnEnter(GameAssetsStates::Loaded), load_scene);
 }
 
-fn load_scene(mut commands: Commands, game_assets: Res<GameAssets>, sections: Res<GameSections>) {
-    commands.trigger(LoadScenario::strict(showcase::section_ship(
-        &game_assets,
-        &sections,
-    )));
+fn load_scene(mut commands: Commands, game_assets: Res<GameAssets>) {
+    commands.trigger(LoadScenario::strict(showcase::section_ship(&game_assets)));
 }
 
 #[cfg(feature = "debug")]
@@ -114,7 +111,7 @@ fn derive_showcase_skin(world: &mut World) {
         .expect("the showcase ship is loaded");
     world
         .entity_mut(root)
-        .insert((ShipSkin(true), ShipStyle::plain("industrial")));
+        .insert((ShipSkin(true), ShipStyle::plain("base/industrial")));
 
     // Skin derivation reacts when section geometry becomes available. Reinsert
     // the unchanged authored link points to run that production spawn path over

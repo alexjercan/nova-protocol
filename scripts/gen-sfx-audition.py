@@ -345,7 +345,7 @@ FAMILIES = [
         ),
         "strips": [
             {
-                "name": "Main drive",
+                "name": "Thruster",
                 "cue": "thruster loop_sound",
                 "status": "accepted",
                 "wired": "plays now",
@@ -370,7 +370,7 @@ FAMILIES = [
                 ),
                 "takes": [
                     {"label": "held loop", "file": WORLD + "thruster_vector_loop.wav", "loop": True},
-                    {"label": "A/B: main drive", "file": WORLD + "thruster_loop.wav", "loop": True},
+                    {"label": "A/B: thruster", "file": WORLD + "thruster_loop.wav", "loop": True},
                 ],
             },
             {
@@ -386,7 +386,7 @@ FAMILIES = [
                 ),
                 "takes": [
                     {"label": "held loop", "file": WORLD + "thruster_capital_loop.wav", "loop": True},
-                    {"label": "A/B: main drive", "file": WORLD + "thruster_loop.wav", "loop": True},
+                    {"label": "A/B: thruster", "file": WORLD + "thruster_loop.wav", "loop": True},
                 ],
             },
             {

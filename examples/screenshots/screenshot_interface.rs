@@ -6,12 +6,11 @@
 //! It boots the range with traffic from `shared/computer.rs`. The loop opens
 //! over live flight, Tab opens the interface on the Map pane, and M steps to
 //! the Hull pane and to Inventory, all through the real keyboard path. Once
-//! the loop is written, M steps to Jobs for its still, through Ships and
-//! Stations and back to Map, and the walk steps through Map, Hull and
-//! Inventory again for the stills: no still is shot while the loop records.
-//! The next-pane cycle is Map, Hull, Inventory, Jobs, Ships, then Stations;
-//! the range owns no station or ship, so the Ships and Stations panes get no
-//! still.
+//! the loop is written, M steps to Jobs for its still, through the other panes
+//! and back to Map, and the walk steps through Map, Hull and Inventory again
+//! for the stills: no still is shot while the loop records. The range is a
+//! void, which has no Jobs pane of its own, so the example shows every pane. It
+//! owns no station or ship, so the panes after Jobs get no still.
 //!
 //! Two run modes, both under the autopilot (`NOVA_AUTOPILOT`):
 //! - `NOVA_AUTOPILOT=1` alone: the smoke path - open the panes twice, exit
@@ -157,13 +156,21 @@ fn interface_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<Gam
         .deadline(60.0)
         .add();
 
-    // M steps Inventory -> Jobs -> Ships -> Stations -> Map.
+    // M steps through every pane and round to the Map.
     let script = shoot_pane(
         next_pane(script, InterfacePaneType::Jobs),
         "interface-jobs.png",
     );
-    let script = next_pane(script, InterfacePaneType::Ships);
-    let script = next_pane(script, InterfacePaneType::Stations);
+    let script = [
+        InterfacePaneType::Ships,
+        InterfacePaneType::Stations,
+        InterfacePaneType::Production,
+        InterfacePaneType::Research,
+        InterfacePaneType::Factions,
+        InterfacePaneType::Comms,
+    ]
+    .into_iter()
+    .fold(script, next_pane);
     let script = shoot_pane(
         next_pane(script, InterfacePaneType::Map),
         "wiki-interface-map.png",
@@ -197,6 +204,14 @@ fn the_pane_shows(
 
 fn custom_plugin(app: &mut App) {
     app.add_systems(OnEnter(GameAssetsStates::Loaded), setup_range);
+    app.add_systems(PreUpdate, show_every_feature);
+}
+
+/// Swap in every interface feature each time the loader's own list lands.
+fn show_every_feature(features: Option<ResMut<InterfaceFeatures>>) {
+    if let Some(mut features) = features.filter(|features| features.is_changed()) {
+        features.set_if_neq(InterfaceFeatures::every());
+    }
 }
 
 fn setup_range(mut commands: Commands, game_assets: Res<GameAssets>) {

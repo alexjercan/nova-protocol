@@ -1,0 +1,419 @@
+scenario base/cadet_wreck {
+  name = "The Grey Mule"
+  description = "Catch a drifting wreck, tow it in, and decide what becomes of it."
+  role = chapter
+  cubemap = "self://textures/cubemap.png"
+  world = generated(
+    seed = 557,
+    bounds = { position = (1295, 1521, -7174), radius = 8700 },
+    extent = sectors([{ x = 0, y = 0, z = 0 }]),
+    interface = [map, hull, inventory, comms],
+  )
+  thumbnail = "self://thumbnails/cadet_wreck.png"
+  on OnStart once start {
+    spawn_scenario_object(
+      base = {
+        id = "trainer",
+        name = "Your ship",
+        position = (3357.0278, 1520.6, -7445.471),
+        rotation = (0, -0.6594041, 0, 0.75178874),
+      },
+      kind = spaceship(
+        design = prototype(
+          id = "base/training_picket",
+          section_patches = {
+            bridge = { config = { integrity = 1300 } },
+            drive_port = { config = { integrity = 1300 } },
+            drive_starboard = { config = { integrity = 1300 } },
+            pdc = { config = { integrity = 1300 } },
+            plate_0 = { config = { integrity = 1300 } },
+            plate_1 = { config = { integrity = 1300 } },
+            plate_10 = { config = { integrity = 1300 } },
+            plate_11 = { config = { integrity = 1300 } },
+            plate_12 = { config = { integrity = 1300 } },
+            plate_13 = { config = { integrity = 1300 } },
+            plate_14 = { config = { integrity = 1300 } },
+            plate_15 = { config = { integrity = 1300 } },
+            plate_2 = { config = { integrity = 1300 } },
+            plate_3 = { config = { integrity = 1300 } },
+            plate_4 = { config = { integrity = 1300 } },
+            plate_5 = { config = { integrity = 1300 } },
+            plate_6 = { config = { integrity = 1300 } },
+            plate_7 = { config = { integrity = 1300 } },
+            plate_8 = { config = { integrity = 1300 } },
+            plate_9 = { config = { integrity = 1300 } },
+            port_collar = { config = { integrity = 1300 } },
+          },
+        ),
+        look = { style = "base/armoured" },
+        controller = player(input_mapping = { pdc = [mouse(left), gamepad(right_trigger2)] }),
+        initial_velocity = (0, 0, 0),
+        allegiance = player,
+        inventory = {
+          "base/Frame" = 3,
+          "base/HullPlate" = 6,
+          "base/Mechanism" = 3,
+          "base/Nozzle" = 3,
+          "base/Panel" = 3,
+          "base/PdcRound" = 300,
+        },
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "grey_mule",
+        name = "Grey Mule",
+        position = (3653.4536, 1520.6, -7645.862),
+        rotation = (0, -0.6594041, 0, 0.75178874),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/light_freighter"),
+        look = { style = "base/civilian" },
+        controller = none,
+        initial_velocity = (8.923186, 0, -1.173353),
+        allegiance = neutral,
+        inventory = { "base/Circuit" = 4, "base/Water" = 12 },
+        lootable = true,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "cadet_wreck_key",
+        name = "Key Light",
+        position = (926.6366, 2771, -5084.907),
+        rotation = (-0.26210544, -0.08408496, -0.022931255, 0.9610956),
+      },
+      kind = light(
+        directional(
+          illuminance = 11000,
+          color = srgba(red = 1, green = 0.72, blue = 0.46, alpha = 1),
+          shadows = true,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "cadet_wreck_rim",
+        name = "Rim Light",
+        position = (762.2112, 2521, -9242.486),
+        rotation = (0.027302966, 0.9683867, 0.21546055, -0.122713104),
+      },
+      kind = light(
+        directional(
+          illuminance = 16000,
+          color = srgba(red = 0.72, green = 0.86, blue = 1, alpha = 1),
+          shadows = false,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "cadet_wreck_fill",
+        name = "Fill Light",
+        position = (3302.0923, 1021, -7358.6064),
+        rotation = (0.08173707, 0.7333261, -0.089600034, 0.66897213),
+      },
+      kind = light(
+        directional(
+          illuminance = 2600,
+          color = srgba(red = 0.62, green = 0.72, blue = 0.95, alpha = 1),
+          shadows = false,
+        ),
+      ),
+    )
+    variable_set(key = "beat", expression = term(factor(literal(number(0)))))
+    suspend_player_control(())
+    set_camera_anchor(
+      anchor = "trainer",
+      offset = (150, 60, 170),
+      frame = world,
+      look_at = object("trainer"),
+    )
+    cinematic(
+      key = "opening",
+      skippable = true,
+      steps = [
+        {
+          after = 0,
+          actions = [
+            cinematic_title(
+              corner = top_left,
+              location = "OUTER LANE",
+              date = "Year 2 of the reserve school",
+              note = "Something large is loose.",
+              seconds = 7,
+            ),
+          ],
+        },
+        {
+          after = 2,
+          actions = [
+            narrative_cue(
+              speaker = "Range Control",
+              text = "Trainer Seven, an old freighter drifts through our lane. Nobody is aboard. Go and catch it before it hits something.",
+              icon = "self://portraits/range-control.png",
+            ),
+          ],
+        },
+        {
+          after = 9.9,
+          actions = [
+            narrative_cue(
+              speaker = "Chief Adler",
+              text = "The Grey Mule. I served on her. Bring her in, cadet, and be polite.",
+              icon = "self://portraits/adler.png",
+            ),
+          ],
+        },
+      ],
+    )
+  }
+  on OnCinematicFinished once opening_over {
+    filter cinematic(key = "opening")
+    release_camera(())
+    resume_player_control(())
+    variable_set(key = "beat", expression = term(factor(literal(number(1)))))
+    objective_marker_attach(target_id = "grey_mule", label = "GREY MULE")
+    objective(id = "task_1", text = "Lock the wreck Grey Mule.")
+    hint_emphasis_set(verb = "RADAR")
+    narrative_cue(
+      speaker = "Range Control",
+      text = "There she is, moving at 9 meters per second. Hold RADAR on her with your weapons lowered.",
+      icon = "self://portraits/range-control.png",
+    )
+  }
+  on OnStripped {
+    filter entity(id = "trainer"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(6))))))
+    variable_set(
+      key = "task_6_count",
+      expression = add(factor(name("task_6_count")), term(factor(literal(number(1))))),
+    )
+  }
+  on OnRefurbished {
+    filter entity(id = "grey_mule"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(6))))))
+    variable_set(
+      key = "task_6_count",
+      expression = add(factor(name("task_6_count")), term(factor(literal(number(1))))),
+    )
+  }
+  on OnUpdate once task_6_done {
+    filter expression(equal(term(factor(name("beat"))), term(factor(literal(number(6)))))),
+           expression(
+      greater_than(term(factor(name("task_6_count"))), term(factor(literal(number(0.5))))),
+    )
+    hint_emphasis_clear(verb = "INTERFACE")
+    objective_complete(id = "task_6")
+    variable_set(key = "beat", expression = term(factor(literal(number(90)))))
+    narrative_cue(
+      speaker = "Range Control",
+      text = "The lane is clear, and the choice was yours to make. Get some sleep. We have a bigger wreck for you.",
+      icon = "self://portraits/range-control.png",
+    )
+    sequence(
+      key = "drill_outro",
+      steps = [
+        {
+          after = 10.2,
+          actions = [
+            outcome(kind = victory, message = "The Grey Mule is in."),
+            next_scenario(scenario_id = "base/cadet_station", linger = true),
+          ],
+        },
+      ],
+    )
+  }
+  on OnTaken once task_5_done {
+    filter entity(id = "grey_mule"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(5))))))
+    hint_emphasis_clear(verb = "INTERFACE")
+    objective_complete(id = "task_5")
+    variable_set(key = "beat", expression = term(factor(literal(number(6)))))
+    variable_set(key = "task_6_count", expression = term(factor(literal(number(0)))))
+    objective(id = "task_6", text = "Your choice: Strip her for parts, or Refurbish her.")
+    hint_emphasis_set(verb = "INTERFACE")
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "Now decide, cadet. Strip takes her apart, and you keep the parts. Refurbish spends the parts in your cargo, and then she flies again, for you.",
+      icon = "self://portraits/adler.png",
+    )
+    narrative_cue(
+      speaker = "Range Control",
+      text = "Both buttons are in Inventory. Stay docked until the work is done.",
+      icon = "self://portraits/range-control.png",
+    )
+  }
+  on OnEnter once task_4_done {
+    filter entity(id = "breakers_yard_gate", other_id = "trainer"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(4))))))
+    hint_emphasis_clear(verb = "DRIVE")
+    objective_marker_detach(target_id = "breakers_yard")
+    despawn_scenario_object(id = "breakers_yard")
+    despawn_scenario_object(id = "breakers_yard_gate")
+    objective_complete(id = "task_4")
+    variable_set(key = "beat", expression = term(factor(literal(number(5)))))
+    objective(id = "task_5", text = "In Inventory, take something out of her cargo.")
+    hint_emphasis_set(verb = "INTERFACE")
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "Good towing. There should be circuits in her cargo. Open the interface, go to Inventory, pick them on her side, and press Take.",
+      icon = "self://portraits/adler.png",
+    )
+  }
+  on OnDocked once task_3_done {
+    filter entity(id = "grey_mule", other_id = "trainer"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(3))))))
+    hint_emphasis_clear(verb = "RCS")
+    hint_emphasis_clear(verb = "DOCK")
+    objective_marker_detach(target_id = "grey_mule")
+    objective_complete(id = "task_3")
+    variable_set(key = "beat", expression = term(factor(literal(number(4)))))
+    spawn_scenario_object(
+      base = {
+        id = "breakers_yard",
+        name = "YARD",
+        position = (4340.5117, 1520.6, -6868.6157),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = beacon(
+        label = "YARD",
+        radius = 20,
+        color = srgba(red = 0.3, green = 0.9, blue = 1, alpha = 1),
+        area_radius = 260,
+      ),
+    )
+    objective_marker_attach(target_id = "breakers_yard", label = "YARD")
+    create_scenario_area(
+      id = "breakers_yard_gate",
+      name = "YARD Gate",
+      position = (4340.5117, 1520.6, -6868.6157),
+      rotation = (0, 0, 0, 1),
+      radius = 260,
+    )
+    objective(id = "task_4", text = "Tow the Grey Mule to the YARD.")
+    hint_emphasis_set(verb = "DRIVE")
+    narrative_cue(
+      speaker = "Range Control",
+      text = "Docked. A wreck has no pilot, so you have the helm of both ships now. Tow her to the YARD. The pair is heavy: turn early and slow down early.",
+      icon = "self://portraits/range-control.png",
+    )
+  }
+  on OnMatchComplete once task_2_done {
+    filter entity(id = "grey_mule", other_id = "trainer"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(2))))))
+    hint_emphasis_clear(verb = "RCS")
+    hint_emphasis_clear(verb = "STOP")
+    objective_marker_detach(target_id = "grey_mule")
+    objective_complete(id = "task_2")
+    variable_set(key = "beat", expression = term(factor(literal(number(3)))))
+    objective_marker_attach(target_id = "grey_mule", label = "GREY MULE")
+    objective(id = "task_3", text = "Bring port to port with RCS, then DOCK.")
+    hint_emphasis_set(verb = "RCS")
+    hint_emphasis_set(verb = "DOCK")
+    narrative_cue(
+      speaker = "Range Control",
+      text = "Now she stands still beside you, and both of you move. Your docking port is on your left side. Hers is on her left too.",
+      icon = "self://portraits/range-control.png",
+    )
+    narrative_cue(
+      speaker = "Range Control",
+      text = "Close to her you see a cross on each port. Turn until they face each other, slide in with RCS, and press DOCK when they are green.",
+      icon = "self://portraits/range-control.png",
+    )
+  }
+  on OnTravelLockStart once task_1_done {
+    filter entity(id = "grey_mule", other_id = "trainer"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(1))))))
+    hint_emphasis_clear(verb = "RADAR")
+    objective_marker_detach(target_id = "grey_mule")
+    objective_complete(id = "task_1")
+    variable_set(key = "beat", expression = term(factor(literal(number(2)))))
+    objective_marker_attach(target_id = "grey_mule", label = "GREY MULE")
+    objective(id = "task_2", text = "Match her speed: hold RCS and give the STOP order.")
+    hint_emphasis_set(verb = "RCS")
+    hint_emphasis_set(verb = "STOP")
+    narrative_cue(
+      speaker = "Range Control",
+      text = "STOP alone would stop you in space, and she would leave. Hold the RCS key and then give the STOP order. Your ship takes the speed of the locked ship.",
+      icon = "self://portraits/range-control.png",
+    )
+  }
+  on OnUndocked once lost_the_tow {
+    filter entity(id = "grey_mule", other_id = "trainer"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(4))))))
+    narrative_cue(
+      speaker = "Range Control",
+      text = "You let go of her. Lock her, match her speed, and dock again.",
+      icon = "self://portraits/range-control.png",
+    )
+  }
+  on OnStripped once stripped_her {
+    filter entity(id = "trainer"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(6))))))
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "Goodbye, old girl. Those parts will keep other ships alive.",
+      icon = "self://portraits/adler.png",
+    )
+  }
+  on OnRefurbished once refurbished_her {
+    filter entity(id = "grey_mule"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(6))))))
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "Listen to that. She runs. In Ships you can switch to her or give her orders.",
+      icon = "self://portraits/adler.png",
+    )
+  }
+  on OnExit once left_the_area {
+    filter entity(id = "bounds", other_id = "trainer"),
+           expression(less_than(term(factor(name("beat"))), term(factor(literal(number(90))))))
+    outcome(kind = defeat, message = "You left the practice area. Starting again.")
+    next_scenario(scenario_id = "base/cadet_wreck", linger = true)
+  }
+  on OnDestroyed once broke_the_mule {
+    filter entity(id = "grey_mule"),
+           expression(less_than(term(factor(name("beat"))), term(factor(literal(number(90))))))
+    outcome(
+      kind = defeat,
+      message = "The Grey Mule is lost. Come in slower than 5 meters per second.",
+    )
+    next_scenario(scenario_id = "base/cadet_wreck", linger = true)
+  }
+  on OnDestroyed once trainer_destroyed {
+    filter entity(id = "trainer"),
+           expression(less_than(term(factor(name("beat"))), term(factor(literal(number(90))))))
+    outcome(kind = defeat, message = "Trainer Seven is lost. Come in slower.")
+    next_scenario(scenario_id = "base/cadet_wreck", linger = true)
+  }
+  on OnNeutralized once trainer_neutralized {
+    filter entity(id = "trainer"),
+           expression(less_than(term(factor(name("beat"))), term(factor(literal(number(90))))))
+    outcome(kind = defeat, message = "Trainer Seven is lost. Come in slower.")
+    next_scenario(scenario_id = "base/cadet_wreck", linger = true)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/rock)
+    spawn_canister(cargo = base/rock_ore)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/metal)
+    spawn_canister(cargo = base/metal_ore)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/ice)
+    spawn_canister(cargo = base/ice_ore)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/carbon)
+    spawn_canister(cargo = base/carbon_ore)
+  }
+  on OnDestroyed {
+    filter entity(type = ship)
+    spawn_canister(cargo = entity.cargo)
+  }
+}

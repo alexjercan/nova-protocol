@@ -34,9 +34,7 @@ use std::collections::{BTreeMap, HashSet};
 use bevy::prelude::*;
 use nova_assets::{draft::prelude::AssetDraft, mod_refs::prelude::rewrite_refs};
 use nova_events::units::prelude::*;
-use nova_gameplay::prelude::{
-    default_comms_accent, Allegiance, AssetRef, DamageType, SectionClass, ShipInventoryStock,
-};
+use nova_gameplay::prelude::{Allegiance, AssetRef, DamageType, SectionClass, ShipInventoryStock};
 use nova_input::prelude::InputSource;
 use nova_scenario::prelude::*;
 use nova_ship::prelude::{GameSections, SectionConfigPatch, SectionKind, TargetingSettings};
@@ -1420,7 +1418,6 @@ fn wake_picket(picket: &Picket) -> Vec<ScenarioEventConfig> {
             allegiance: Allegiance::Enemy,
         }),
         EventActionConfig::NarrativeCue(NarrativeCueActionConfig {
-            accent: default_comms_accent(),
             speaker: picket.callsign.to_string(),
             text: "Contact acknowledged. Weapons free.".to_string(),
             dwell: None,
@@ -1498,7 +1495,6 @@ fn beacon_swaps_the_sky(beacon: &SkyBeacon) -> ScenarioEventConfig {
         actions: vec![
             EventActionConfig::SetSkybox(SetSkyboxActionConfig::new(beacon.cubemap)),
             EventActionConfig::NarrativeCue(NarrativeCueActionConfig {
-                accent: default_comms_accent(),
                 speaker: beacon.label.to_string(),
                 text: beacon.line.to_string(),
                 dwell: None,
@@ -1663,7 +1659,6 @@ pub(crate) fn default_script(rocks: Option<&RockDesigns>) -> Vec<ScenarioEventCo
                     "Free flight: press F1 to return to the editor",
                 )),
                 EventActionConfig::NarrativeCue(NarrativeCueActionConfig {
-                    accent: default_comms_accent(),
                     speaker: "Range Control".to_string(),
                     text: "Range is yours. Hulks to port, live pickets deeper in - they wake if \
                            you paint them or crowd them. F1 puts you back on the build deck."

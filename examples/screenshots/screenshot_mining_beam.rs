@@ -78,9 +78,11 @@ const EMITTER_FACE: Vec3 = Vec3::new(0.0, 0.0, -6.5);
 
 /// Dead ahead of the emitter. The authored radius is nominal: this seed's
 /// meshed surface stands about 10 engine units out from its centre, so its
-/// near face is about 58 m ahead of the emitter, clear of the bow.
-const ROCK_CENTRE: Vec3 = Vec3::new(0.0, 0.0, -22.5);
-const ROCK_NEAR_FACE: Vec3 = Vec3::new(0.0, 0.0, -12.3);
+/// near face is about 38 m ahead of the emitter, clear of the bow. Each pulse
+/// digs about 10 m deeper, and the beam reaches 100 m: the seven pulses of the
+/// walk must all still meet rock.
+const ROCK_CENTRE: Vec3 = Vec3::new(0.0, 0.0, -20.5);
+const ROCK_NEAR_FACE: Vec3 = Vec3::new(0.0, 0.0, -10.3);
 const ROCK_RADIUS: Meters = Meters(25.0);
 const ROCK_SEED: u32 = 7;
 
@@ -206,6 +208,15 @@ fn custom_plugin(app: &mut App) {
         },
     );
     app.add_systems(OnEnter(GameAssetsStates::Loaded), load_scene);
+    // A void scene has no session, so the loader gives it no rules and a cut
+    // rock would pay no ore. This one takes the rules of the open world.
+    app.add_systems(
+        Update,
+        (|nova: Res<GameNovaWorld>, mut rules: ResMut<ActiveEngineRules>| {
+            *rules = nova.rules_for("", true);
+        })
+        .run_if(resource_exists::<GameNovaWorld>.and_then(resource_added::<ActiveEngineRules>)),
+    );
 }
 
 fn load_scene(mut commands: Commands, game_assets: Res<GameAssets>, ships: Res<GameShipDesigns>) {

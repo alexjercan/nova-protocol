@@ -469,7 +469,6 @@ fn content_panel(body: &mut ChildSpawnerCommands, checks: ZooChecks) {
                 ("SPD 212", ChipTone::Readout),
                 ("DOCK", ChipTone::Amber),
                 ("LOCK", ChipTone::Threat),
-                ("COMMS", ChipTone::Comms),
             ] {
                 r.spawn((
                     text_chip(tone),

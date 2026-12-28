@@ -13,9 +13,9 @@
 //! it picks the nearest generated station that is living, not on the Enemy
 //! side, and stands outside the origin's cell. The walk picks
 //! the scavenger start role. THE LOSS AND THE PARTS ARE DISCLOSED FIXTURE
-//! STATE: the salvage hauler's `mining_beam` is set
+//! STATE: the salvage hauler's `cargo_intake` is set
 //! to zero health with the depletion marker, the state the damage path leaves
-//! a dead section in, and the mining beam recipe's parts are added to the
+//! a dead section in, and the cargo intake recipe's parts are added to the
 //! hold, so the rebuild takes every part from the hold and costs the
 //! recipe's work.
 //! Once docked, three section panels are put straight into the station's
@@ -34,9 +34,9 @@
 //! | - | - | - |
 //! | 1 | `outcome: the lost section is rebuilt from its recipe at a generated station` | the section is live at full health; the hold lost exactly the recipe's parts, no credits moved, the station earned them, and `OnRebuilt` fired once |
 //! | 2 | `outcome: the retired cell's record holds the station as left` | the cell is not live, the station entity is gone, and the record holds the station under its id with the stock and storage it was left with, at the pose its motion carried it to |
-//! | 3 | `outcome: the thawed station is the station as left` | a new entity wears the same id at the record's pose, with the same stock, storage, balance and live section count |
-//! | 4 | `outcome: the leave save holds the station as left` | the leave save holds the station in its cell with the same stock and storage, and the player with the rebuilt section |
-//! | 5 | `outcome: a loaded world gives back the station and the rebuilt section` | after Load the station wears its id at the saved pose with the same stock, storage, balance and live section count, and the player's section is live at full health |
+//! | 3 | `outcome: the thawed station is the station as left` | a new entity wears the same id at the record's pose, with the same storage, balance and live section count, and the same stock moved toward its market target by the restock rule over the play time it stood frozen |
+//! | 4 | `outcome: the leave save holds the station as left` | the leave save holds the station in its cell with the stock and storage it thawed with, and the player with the rebuilt section |
+//! | 5 | `outcome: a loaded world gives back the station and the rebuilt section` | after Load the station wears its id at the saved pose with the stock and storage it was saved with, the same balance and live section count, and the player's section is live at full health |
 //!
 //! ONE SUBJECT: the done-when chain, end to end. Each link has its own range:
 //! the rebuild rule and the code it keeps in `system_station_rebuild`, the
@@ -84,6 +84,8 @@ fn main() -> bevy::app::AppExit {
     );
 
     let mut app = nova_protocol::prelude::editor_app(true, None);
+    // The script reads a world that stands still behind the TAB interface.
+    app.insert_resource(nova_protocol::prelude::InterfaceTimeType::Stops);
 
     #[cfg(feature = "debug")]
     {
@@ -94,6 +96,12 @@ fn main() -> bevy::app::AppExit {
         }
         // No frame-time claim: the range holds counts, credits, ids and poses.
         app.add_plugins(nova_probe::NovaProbePlugin::default().without_frametime());
+        // The Hull pane's Rebuild and its lost list stand beside each other
+        // at this size; a smaller window folds them under the dialogue box.
+        app.add_systems(
+            Startup,
+            nova_protocol::nova_debug::harness::force_capture_resolution,
+        );
         app.add_plugins(walk::RoundTripWatchPlugin);
         app.add_plugins(walk::script());
     }
@@ -115,7 +123,7 @@ mod walk {
     use nova_ui::widget::TextFieldValue;
     use nova_world::prelude::{
         desired_sectors, FrozenBody, FrozenBodyType, FrozenSector, FrozenSectors, SectorRoot,
-        WorldConfig,
+        ThawedAfter, WorldConfig,
     };
 
     use super::*;
@@ -132,24 +140,23 @@ mod walk {
     const CREATE_WORLD_BUTTON: &str = "Create World Button";
     const WORLD_NEXT_BUTTON: &str = "World Next Button";
     /// The start role the walk picks: the scavenger's salvage hauler carries the
-    /// mining beam the walk loses and the hold its recipe parts go in.
-    const START_ROLE_BUTTON: &str = "Start Role Button: scavenger";
+    /// cargo intake the walk loses and the hold its recipe parts go in.
+    const START_ROLE_BUTTON: &str = "Start Role Button: base/scavenger";
     const START_ROLE: &str = "base/scavenger";
     const PAUSE_EXIT_BUTTON: &str = "Pause Exit Button";
     const BACK_TO_MENU_BUTTON: &str = "Back To Menu Button";
     const LOAD_BUTTON: &str = "Load Button";
     const LOAD_WORLD_BUTTON: &str = "Load World Button";
 
-    /// The salvage hauler section the player loses and rebuilds: its one
-    /// mining beam, a leaf whose loss severs nothing else. Its prototype is
-    /// advancement 0 and the Mining family's only part, so
-    /// `ShipPartSnapshot::known` guarantees it known by every civilization at
-    /// every advancement, and every generated station's `StationBuilds`
-    /// lists it, so the rebuild never meets `NotBuilt`.
-    const LOST_SECTION: &str = "mining_beam";
-    /// Its design code, the Rebuild button's name: the hauler's only mining
-    /// beam.
-    const LOST_CODE: &str = "MNG-1";
+    /// The salvage hauler section the player loses and rebuilds: its one cargo
+    /// intake, a leaf whose loss severs nothing else. Its recipe belongs to
+    /// `base/t1_core`, the research every generated station holds, so every
+    /// station's `StationBuilds` lists it and the rebuild never meets
+    /// `NotBuilt`.
+    const LOST_SECTION: &str = "cargo_intake";
+    /// Its design code, the Rebuild button's name: the hauler's only cargo
+    /// intake.
+    const LOST_CODE: &str = "CGO-1";
 
     /// The disclosed fixture stack put in the station's storage while docked.
     const STORED_ITEM: &str = "base/Panel";
@@ -1056,7 +1063,50 @@ mod walk {
         assert_pose_near(label, reference, pose, pose.at_secs - added)
     }
 
-    /// Claim 3: the thawed station is the station as left.
+    /// `left` after the restock its thaw gives: the market's own rule
+    /// ([`restocked_count`]) over the play time the station stood frozen. A
+    /// station trades on while its cell sleeps, so its stock moves toward its
+    /// target.
+    fn restocked(world: &World, left: &StationState) -> StationState {
+        let station = station(world);
+        let elapsed = world
+            .get::<ThawedAfter>(station)
+            .expect("station round trip: a thawed station knows how long it stood frozen")
+            .play_seconds;
+        let market = world
+            .get::<TraderMarket>(station)
+            .expect("station round trip: a generated station has a market");
+        let mut state = left.clone();
+        for (item, target) in &market.target {
+            let held = left.stock.get(item.as_str()).copied().unwrap_or(0);
+            let now = restocked_count(held, *target, elapsed, RESTOCK);
+            if now > 0 {
+                state.stock.insert(item.to_string(), now);
+            } else {
+                state.stock.remove(item.as_str());
+            }
+        }
+        let stock = std::mem::take(&mut state.stock);
+        state.stock = stock
+            .into_iter()
+            .filter_map(|(item, held)| {
+                let kept = market
+                    .target
+                    .iter()
+                    .any(|(id, target)| id.as_str() == item && *target > 0);
+                let left = if kept {
+                    held
+                } else {
+                    unkept_drift_count(held, UNKEPT_TARGET, elapsed, RESTOCK)
+                };
+                (left > 0).then_some((item, left))
+            })
+            .collect();
+        state
+    }
+
+    /// Claim 3: the thawed station is the station as left, restocked for the
+    /// time it stood frozen.
     fn assert_the_thaw(world: &mut World) {
         let id = station_id(world).to_string();
         let watch = world.resource::<RoundTripWatch>();
@@ -1071,8 +1121,9 @@ mod walk {
         let (moved_m, turned) = assert_spawned_at(world, "the thaw", record);
         let state = station_state(world);
         assert_eq!(
-            state, left,
-            "station round trip: the thaw is the station as left"
+            state,
+            restocked(world, &left),
+            "station round trip: the thaw is the station as left, restocked"
         );
         nova_probe::probe_marker(
             world,
@@ -1088,6 +1139,8 @@ mod walk {
         info!(
             "station round trip: '{id}' thawed {moved_m:.2} m from its record as left: {state:?}"
         );
+        // The save and the Load must give back the station as it stands now.
+        world.resource_mut::<RoundTripWatch>().left = Some(state);
     }
 
     /// Claim 4: the leave save holds the station as left and the player with

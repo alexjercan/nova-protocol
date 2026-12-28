@@ -766,7 +766,7 @@ mod smoke {
         let script = AutopilotPlugin::<GameStates>::new()
             .step("load and dock the three hulls")
             .enter(GameStates::Loading)
-            .until(ui_node_present("InventoryRowOwnHullPlate"))
+            .until(ui_node_present("InventoryRowOwnbase/HullPlate"))
             .deadline(LOAD_DEADLINE)
             .add()
             .step("settle the pane")
@@ -793,7 +793,7 @@ mod smoke {
         // verb store the stack.
         let script = choose_target(script, &format!("{DEPOT_NAME} Storage")).click_named(
             "station: pick Hull plate",
-            "InventoryRowOwnHullPlate",
+            "InventoryRowOwnbase/HullPlate",
             pointer_released(),
             STEP_DEADLINE,
         );
@@ -808,7 +808,7 @@ mod smoke {
         // 3. The stored row at its first amount of 1 moves one unit.
         let script = script.click_named(
             "station: pick the stored Hull plate",
-            "InventoryRowStorageHullPlate",
+            "InventoryRowStoragebase/HullPlate",
             pointer_released(),
             STEP_DEADLINE,
         );

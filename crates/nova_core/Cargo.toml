@@ -64,6 +64,8 @@ tempfile = "3"
 nova_lang = { path = "../nova_lang" }
 # Reads the case-two save file directly to count its transients.
 ron = { version = "0.12" }
+# The save continuity test turns achievements off.
+nova_achievements = { path = "../nova_achievements" }
 # The save continuity test reads each ship's physics pose.
 avian3d = { version = "0.8.0" }
 

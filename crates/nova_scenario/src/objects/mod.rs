@@ -13,14 +13,16 @@ pub mod anchor;
 pub mod area;
 /// Asteroid scenario object: mobile noise-generated rocks that feel gravity wells.
 pub mod asteroid;
-/// The drawn rock: faceted body, face paint and the craters its marks draw.
+/// The faceted rock: its facets, and the paint of its skin and its holes.
 pub mod asteroid_body;
 /// The signed field behind a carvable rock, and the remesh that follows a hit.
 pub mod asteroid_carve;
-/// How a marked rock is drawn: its body refresh and its chips.
+/// The chips a carve throws off a rock.
 pub mod asteroid_impact;
 /// What a rock is made of, and the palette and noise knobs that makes it wear.
 pub mod asteroid_kind;
+/// The solid under a rock's facets, and the surface a carve leaves of it.
+mod asteroid_solid;
 /// How a rock is shaded (face paint or triplanar image) and how its
 /// silhouette is shaped (`RockHeight`).
 pub mod asteroid_surface;
@@ -97,9 +99,7 @@ impl Plugin for ScenarioObjectsPlugin {
         app.add_plugins(asteroid::AsteroidPlugin {
             render: self.render,
         });
-        app.add_plugins(asteroid_carve::AsteroidCarvePlugin {
-            render: self.render,
-        });
+        app.add_plugins(asteroid_carve::AsteroidCarvePlugin);
         app.add_plugins(asteroid_impact::AsteroidImpactPlugin {
             render: self.render,
         });

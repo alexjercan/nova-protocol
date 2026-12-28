@@ -17,12 +17,17 @@ pub fn a_section_on_screen(world: &mut World) -> Option<Vec2> {
         .filter(|(_, visible)| visible.get())
         .map(|(pose, _)| pose.translation())
         .next()?;
-    // The active one: an asset's thumbnail camera is a Camera3d too, and it
-    // stands idle at a 112 px viewport between renders.
+    // The widest active one: an asset's thumbnail camera is a Camera3d too, and
+    // it runs at a 112 px viewport while it takes its picture.
     let camera_entity = world
         .query_filtered::<(Entity, &Camera), With<Camera3d>>()
         .iter(world)
-        .find(|(_, camera)| camera.is_active)
+        .filter(|(_, camera)| camera.is_active)
+        .max_by_key(|(_, camera)| {
+            camera
+                .physical_viewport_size()
+                .map_or(0, UVec2::element_product)
+        })
         .map(|(entity, _)| entity)?;
     let camera = world.get::<Camera>(camera_entity)?;
     let camera_pose = world.get::<GlobalTransform>(camera_entity)?;

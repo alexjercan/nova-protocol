@@ -763,6 +763,135 @@ fn naming_a_scratch_mod_clears_the_unsaved_mark() {
     assert!(!is_dirty(&app));
 }
 
+/// A mod founded with no id and named by its first save.
+fn named_scratch_mod(app: &mut App) {
+    open(
+        app,
+        ModProject::new(None, "Scratch Mod", "", ScenarioTemplate::Range),
+    );
+    name_project(app.world_mut(), "Scratch Mod");
+}
+
+/// Open the mod on disk `id` in the editor, as the hub does.
+fn reopen(app: &mut App, id: &str) {
+    let project = read_project(id).expect("the mod reads back");
+    open(app, project);
+}
+
+/// Every id the mod on disk `id` holds.
+fn ids_on_disk(id: &str) -> Vec<String> {
+    let held = read_project(id).expect("the mod reads back");
+    let held = held.on_disk.expect("it was read from disk");
+    held.items().map(|item| item.id().to_string()).collect()
+}
+
+/// The production merge takes `enabled` and refuses nothing, `scenarios`
+/// included.
+fn assert_loads(enabled: &str, scenarios: usize) {
+    let game = merged(&[enabled]);
+    let quarantine = game.world().resource::<ModQuarantine>();
+    assert!(
+        quarantine.disabled.is_empty(),
+        "the merge refused it: {:?}",
+        quarantine.disabled
+    );
+    let held = read_project(enabled).expect("the mod reads back");
+    let ids: Vec<String> = held.data.scenarios().map(|item| item.id.clone()).collect();
+    assert_eq!(ids.len(), scenarios);
+    let game = game.world().resource::<GameScenarios>();
+    for id in ids {
+        assert!(game.contains_key(id.as_str()), "{id} merged");
+    }
+}
+
+/// A mod named after it was founded, closed, opened and saved again still loads,
+/// with what the second session added.
+#[test]
+fn a_mod_named_late_still_loads_after_it_is_reopened_and_saved() {
+    let _disk = disk();
+    let mut app = project_app();
+    named_scratch_mod(&mut app);
+
+    reopen(&mut app, "editor_scratch-mod");
+    add_scenario(app.world_mut());
+    app.update();
+    save_project(app.world_mut());
+
+    assert_loads("editor_scratch-mod", 2);
+}
+
+/// v0.19.0 wrote the wrong namespace to the record on that second save. Such a
+/// mod opens, and a save makes it load again.
+#[test]
+fn a_mod_the_second_save_broke_loads_again_after_a_save() {
+    let _disk = disk();
+    let mut app = project_app();
+    named_scratch_mod(&mut app);
+    let held = data(&app);
+    let files: Vec<_> = held
+        .files
+        .iter()
+        .map(|file| {
+            (
+                file.path.clone(),
+                file_bytes(&held, file).expect("it writes"),
+            )
+        })
+        .collect();
+    let record = mod_cache::read_index()
+        .unwrap_or_default()
+        .into_iter()
+        .find(|record| record.id == "editor_scratch-mod")
+        .expect("the record");
+    mod_cache::prelude::install_editor_project(
+        "editor_scratch-mod",
+        "scratch_mod",
+        "0.1.0",
+        &record.bundle,
+        &files,
+    )
+    .expect("the broken record lands");
+    let refused = merged(&["editor_scratch-mod"]);
+    assert_eq!(
+        refused.world().resource::<ModQuarantine>().disabled.len(),
+        1
+    );
+
+    reopen(&mut app, "editor_scratch-mod");
+    assert!(is_dirty(&app), "the repair waits for a save");
+    save_project(app.world_mut());
+
+    assert_loads("editor_scratch-mod", 1);
+    for id in ids_on_disk("editor_scratch-mod") {
+        assert!(id.starts_with("scratch_mod/"), "{id}");
+    }
+}
+
+/// A copy and a package carry no install record of the old namespace, so neither
+/// may hold an id under it.
+#[test]
+fn a_copy_and_a_package_of_a_mod_named_late_both_load() {
+    let _disk = disk();
+    let mut app = project_app();
+    named_scratch_mod(&mut app);
+    crate::project::verbs::save_copy(app.world_mut(), "Second");
+    assert_loads("editor_second", 1);
+    for id in ids_on_disk("editor_second") {
+        assert!(id.starts_with("second/"), "{id}");
+    }
+
+    let files = package_files("editor_scratch-mod", &data(&app), vec![]).expect("it packages");
+    mod_cache::install_local("scratch-mod", "0.1.0", "scratch-mod.bundle.ron", &files)
+        .expect("the package installs");
+    let game = merged(&["scratch-mod"]);
+    let quarantine = game.world().resource::<ModQuarantine>();
+    assert!(
+        quarantine.disabled.is_empty(),
+        "the merge refused it: {:?}",
+        quarantine.disabled
+    );
+}
+
 /// Deleting a scenario is undoable: Ctrl+Z restores it equal, ships and all, and
 /// redo deletes it again.
 #[test]
@@ -1564,7 +1693,7 @@ fn a_package_and_a_copy_leave_out_files_the_manifest_does_not_name() {
     packed.sort();
     assert_eq!(packed, ["icon.png", "mesh.glb", "mesh.glb.meta"]);
 
-    let copy = renamed_copy(&data(&app), "editor_tidy", "neat", "Neat").expect("it copies");
+    let copy = renamed_copy(&data(&app), "tidy", "neat", "Neat").expect("it copies");
     write_copy("editor_neat", &copy, "editor_tidy").expect("it writes");
     assert_eq!(read_mod_file("editor_neat", "stray.glb"), None);
     assert!(read_mod_file("editor_neat", "mesh.glb").is_some());

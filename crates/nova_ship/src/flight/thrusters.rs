@@ -304,13 +304,21 @@ pub(super) fn hold_for_opposed_wind_down(
     )
 }
 
-/// Move a thruster input toward `target` on an exponential ramp -
+/// How close to its target an input snaps to it. The ramp alone only nears it,
+/// so an engine that was cut would burn on at a throttle nobody sees.
+const SPOOL_SNAP: f32 = 1e-4;
+
+/// Move a thruster input toward `target` on an exponential ramp that ends on it -
 /// framerate-independent, with distinct light-up and cut rates. Pure for unit
 /// testing.
 pub(crate) fn spool(current: f32, target: f32, up_rate: f32, down_rate: f32, dt: f32) -> f32 {
     let rate = if target > current { up_rate } else { down_rate };
     let alpha = 1.0 - (-rate * dt).exp();
-    (current + (target - current) * alpha).clamp(0.0, 1.0)
+    let next = current + (target - current) * alpha;
+    if (target - next).abs() <= SPOOL_SNAP {
+        return target.clamp(0.0, 1.0);
+    }
+    next.clamp(0.0, 1.0)
 }
 
 /// Drive every thruster of `ship` toward its allocated throttle, zero for the
@@ -350,13 +358,16 @@ pub(super) fn spool_allocated_thrusters<F: QueryFilter>(
             .iter()
             .position(|(e, _)| *e == thruster)
             .map_or(0.0, |i| throttles[i]);
-        **input = spool(
+        let next = spool(
             **input,
             target,
             settings.spool_up_rate,
             settings.spool_down_rate,
             dt,
         );
+        if input.0 != next {
+            input.0 = next;
+        }
     }
 }
 
@@ -692,7 +703,11 @@ mod tests {
         for _ in 0..200 {
             v = spool(v, 1.0, 6.0, 10.0, 1.0 / 60.0);
         }
-        assert!((v - 1.0).abs() < 1e-3);
+        assert_eq!(v, 1.0, "a held burn reaches full");
+        for _ in 0..200 {
+            v = spool(v, 0.0, 6.0, 10.0, 1.0 / 60.0);
+        }
+        assert_eq!(v, 0.0, "a cut engine goes out");
         assert_eq!(spool(2.0, 1.5, 6.0, 10.0, 10.0), 1.0);
     }
 }

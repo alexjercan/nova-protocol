@@ -827,6 +827,9 @@ pub(super) fn update_turret_target_joints_system(
 /// per-yaw/per-pitch pair - the joint entity carries both the offset transform
 /// and the controller, so the hinge rotation is written back onto the SAME
 /// transform.
+///
+/// A hinge that did not turn is not written. One changed joint makes Bevy
+/// propagate its whole tree, and every ship of a sector is in one tree.
 pub(super) fn sync_turret_joint_rotation(
     mut q_joint: Query<(
         &TurretJointMarker,
@@ -836,7 +839,10 @@ pub(super) fn sync_turret_joint_rotation(
 ) {
     for (marker, output, mut transform) in &mut q_joint {
         if let Some(axis) = marker.axis {
-            transform.rotation = joint_rotation(axis, **output);
+            let rotation = joint_rotation(axis, **output);
+            if transform.rotation != rotation {
+                transform.rotation = rotation;
+            }
         }
     }
 }

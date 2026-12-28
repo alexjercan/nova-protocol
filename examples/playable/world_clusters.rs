@@ -1247,7 +1247,8 @@ fn heatmap_is_painted() -> std::sync::Arc<dyn Fn(&World) -> bool + Send + Sync> 
     })
 }
 
-/// Advance once the live set is the set the observer's current cell wants.
+/// Advance once the live set is the set the observer's current cell wants,
+/// with every body of it spawned.
 #[cfg(feature = "debug")]
 fn window_is_settled() -> std::sync::Arc<dyn Fn(&World) -> bool + Send + Sync> {
     std::sync::Arc::new(|world: &World| {
@@ -1258,7 +1259,8 @@ fn window_is_settled() -> std::sync::Arc<dyn Fn(&World) -> bool + Send + Sync> {
     })
 }
 
-/// Advance once the live set is exactly the desired set around `centre`.
+/// Advance once the live set is exactly the desired set around `centre`, with
+/// every body of it spawned.
 #[cfg(feature = "debug")]
 fn sector_set_is(centre: SectorCoord) -> std::sync::Arc<dyn Fn(&World) -> bool + Send + Sync> {
     std::sync::Arc::new(move |world: &World| live_set_is(world, centre))
@@ -1271,5 +1273,9 @@ fn live_set_is(world: &World, centre: SectorCoord) -> bool {
     };
     let live: std::collections::BTreeSet<SectorCoord> =
         query.iter(world).map(|root| root.0).collect();
-    live == desired_sectors(centre, EXAMPLE_ACTIVE_RADIUS)
+    // A live cell still spawns its ships one a frame.
+    let waiting = world
+        .try_query::<&PendingSectorShip>()
+        .is_some_and(|mut held| held.iter(world).next().is_some());
+    live == desired_sectors(centre, EXAMPLE_ACTIVE_RADIUS) && !waiting
 }

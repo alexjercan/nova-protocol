@@ -34,6 +34,9 @@ pub fn list_row() -> impl Bundle {
         Node {
             width: percent(100),
             min_height: px(LIST_ROW_H),
+            // A list taller than its pane scrolls. A row that shrinks there
+            // draws its lines over the next row.
+            flex_shrink: 0.0,
             flex_direction: FlexDirection::Row,
             align_items: AlignItems::Center,
             column_gap: px(GAP),

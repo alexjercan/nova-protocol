@@ -43,7 +43,7 @@ does nothing and reports nothing.
    and squaring up again.
 4. Close. Push ahead until `gap_m` runs down, and take the speed off before
    it reaches `capture_m`: a full push for 3 ticks is about 2.5 m/s, and at
-   a 70 m gap that is a 30 second coast. The main drive is too coarse for
+   a 70 m gap that is a 30 second coast. The thruster is too coarse for
    this range; if you use it, tap it for a tick or two, never hold it.
 5. With `eligible` true, tap `flight.dock`. `me.docking.docked` turns true
    and `connection` names the ship and the two ports. The dock starts with

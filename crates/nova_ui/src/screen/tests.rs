@@ -321,6 +321,28 @@ fn a_rebuilt_pane_is_picked_up_again() {
     );
 }
 
+/// A page can open and close within two frames: the despawn is then queued
+/// before the wiring, and the wiring still sees the bar.
+#[test]
+fn a_bar_whose_page_closes_in_the_same_frame_is_let_go() {
+    let mut app = App::new();
+    app.add_plugins(MinimalPlugins);
+    let row = app
+        .world_mut()
+        .spawn(scroll_row())
+        .with_children(|row| {
+            row.spawn((scroll_column(), scroll_viewport()));
+            row.spawn(scroll_bar());
+        })
+        .id();
+    let close = move |mut commands: Commands| commands.entity(row).despawn();
+    app.add_systems(Update, (close, wire_scroll_bars).chain_ignore_deferred());
+
+    app.update();
+
+    assert!(app.world().get_entity(row).is_err(), "the page is gone");
+}
+
 /// A bar over a pane with nothing to scroll is a bright line saying nothing.
 /// It keeps its slot in the row - the pane must not change width when the bar
 /// comes and goes - and stops being painted.

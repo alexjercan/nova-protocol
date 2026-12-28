@@ -1,9 +1,11 @@
 //! Typed query sampling, keyed timers, and the per-frame scenario pulse.
 
-use avian3d::prelude::LinearVelocity;
+use avian3d::prelude::{AngularVelocity, LinearVelocity, Rotation};
 use bevy::{platform::collections::HashMap, prelude::*};
 use nova_events::prelude::*;
 use nova_gameplay::prelude::*;
+use nova_hud::prelude::MessagePassed;
+use nova_ship::prelude::SpaceshipCameraControlMode;
 
 use super::scenario_is_live;
 use crate::prelude::*;
@@ -35,7 +37,8 @@ fn scenario_reads_an_entity_query(world: Res<NovaEventWorld>) -> bool {
 /// would fire for a scenario that authored no duplicate. The optional
 /// components are the DATA requirement, not the gate - an entity with no
 /// velocity is outside the `Speed` query domain, one with no purse outside
-/// `Credits`, one with no hold outside `Items`, and the query is unavailable.
+/// `Credits`, one with no hold outside `Items`, one that is no ship or station
+/// outside `Bank` and `Hull`, and the query is unavailable.
 fn sample_scenario_queries(
     entities: Query<
         (
@@ -43,13 +46,17 @@ fn sample_scenario_queries(
             Option<&LinearVelocity>,
             Option<&ShipCredits>,
             Option<&ShipInventory>,
+            Option<&Rotation>,
+            Option<&AngularVelocity>,
+            Option<&Health>,
+            Has<SpaceshipRootMarker>,
         ),
         ScenarioAddressable,
     >,
     mut world: ResMut<NovaEventWorld>,
 ) {
     let mut samples: HashMap<EntityQuery, Option<VariableLiteral>> = HashMap::new();
-    for (id, velocity, credits, inventory) in &entities {
+    for (id, velocity, credits, inventory, rotation, spin, health, is_ship) in &entities {
         let read = world
             .entity_queries()
             .iter()
@@ -66,6 +73,13 @@ fn sample_scenario_queries(
                 EntityProperty::Items(item) => {
                     inventory.map(|inventory| f64::from(inventory.count(item)))
                 }
+                EntityProperty::Bank => rotation
+                    .filter(|_| is_ship)
+                    .map(|rotation| bank_degrees(rotation.0)),
+                EntityProperty::Spin => spin.map(|spin| f64::from(spin.0.length().to_degrees())),
+                EntityProperty::Hull => health
+                    .filter(|health| is_ship && health.max > 0.0)
+                    .map(|health| f64::from(100.0 * health.current / health.max)),
             };
             let Some(value) = value else {
                 continue;
@@ -94,6 +108,29 @@ fn sample_scenario_queries(
     );
 }
 
+/// Publish the camera mode the player holds as `scenario.view`.
+fn sample_scenario_view(
+    mode: Option<Res<SpaceshipCameraControlMode>>,
+    mut world: ResMut<NovaEventWorld>,
+) {
+    let Some(mode) = mode else {
+        return;
+    };
+    world.sample_view(match *mode {
+        SpaceshipCameraControlMode::Normal => "normal",
+        SpaceshipCameraControlMode::FreeLook => "free_look",
+        SpaceshipCameraControlMode::Turret => "combat",
+    });
+}
+
+/// The angle in degrees between the right axis of a hull turned by `rotation`
+/// and the horizontal plane, from 0 to 90.
+fn bank_degrees(rotation: Quat) -> f64 {
+    // Rounding can leave the axis a hair longer than one, outside `asin`.
+    let rise = (rotation * Vec3::X).y.abs().min(1.0);
+    f64::from(rise.asin().to_degrees())
+}
+
 /// Read the current pause-frozen scenario clock.
 pub(super) fn scenario_elapsed(world: &NovaEventWorld) -> f64 {
     world.scenario_elapsed()
@@ -111,7 +148,8 @@ pub(crate) fn tick_scenario_timers(mut commands: Commands, mut world: ResMut<Nov
 /// The ONE registration of the clock, timers, and pulse, shared by the plugin
 /// and test rigs. Timer-end events queue before the frame's OnUpdate pulse.
 ///
-/// Gated on [`scenario_has_settled`] as well as live-and-unpaused: while a
+/// Gated on [`scenario_has_settled`] as well as a live scenario in a world
+/// that runs: while a
 /// scenario's queued spawns are still landing the world is not yet LIVE, so
 /// its clock must not advance, its timers must not expire and the pulse must
 /// not offer handlers a half-built world to read.
@@ -128,14 +166,17 @@ pub(crate) fn tick_scenario_timers(mut commands: Commands, mut world: ResMut<Nov
 /// The whole chain is [`ScenarioPulseSystems`], the handle a sampler outside
 /// this crate orders itself before.
 pub(super) fn register_clock_and_pulse(app: &mut App) {
+    app.add_message::<MessagePassed>();
     app.add_systems(
         Update,
         (
             tick_scenario_clock,
             sample_scenario_queries.run_if(scenario_reads_an_entity_query),
+            sample_scenario_view,
             // Ahead of the driver, so a skip taken this frame is announced
             // this frame rather than after one more beat has played.
             skip_cinematic_on_request.run_if(a_player_can_answer),
+            hurry_cinematic_past_a_read_line,
             advance_scenario_sequences,
             tick_scenario_timers,
             fire_on_update.run_if(scenario_pulse_is_due),
@@ -144,7 +185,7 @@ pub(super) fn register_clock_and_pulse(app: &mut App) {
             .in_set(ScenarioPulseSystems)
             .run_if(
                 scenario_is_live
-                    .and_then(in_state(PauseStates::Unpaused))
+                    .and_then(world_runs)
                     .and_then(scenario_has_settled),
             ),
     );
@@ -173,6 +214,38 @@ fn fire_on_update(mut commands: Commands, mut world: ResMut<NovaEventWorld>) {
 mod tests {
     use super::*;
     use crate::loader::fixtures::*;
+
+    /// Bank is the lean of the wings alone: where the nose points does not
+    /// count, and a level ship on its back is level.
+    #[test]
+    fn bank_reads_the_lean_of_the_wings_from_zero_to_ninety() {
+        use core::f32::consts::{FRAC_PI_2, FRAC_PI_3, PI};
+
+        let cases = [
+            ("level", Quat::IDENTITY, 0.0),
+            ("level after a turn", Quat::from_rotation_y(1.1), 0.0),
+            ("nose straight up", Quat::from_rotation_x(FRAC_PI_2), 0.0),
+            (
+                "rolled by 60 degrees",
+                Quat::from_rotation_z(FRAC_PI_3),
+                60.0,
+            ),
+            (
+                "rolled the other way",
+                Quat::from_rotation_z(-FRAC_PI_3),
+                60.0,
+            ),
+            ("on its side", Quat::from_rotation_z(FRAC_PI_2), 90.0),
+            ("upside down", Quat::from_rotation_z(PI), 0.0),
+        ];
+        for (name, rotation, expected) in cases {
+            let bank = bank_degrees(rotation);
+            assert!(
+                (bank - expected).abs() < 0.1,
+                "{name}: expected {expected}, got {bank}"
+            );
+        }
+    }
 
     /// A `Sequence` end to end through the LIVE chain: the loader's gate
     /// handler, the driver in the pulse, the real clock.
@@ -472,7 +545,41 @@ mod tests {
             }),
         };
         type Change = fn(&mut World, Entity);
-        let cases: [(&str, Vec<WatchConfig>, &str, Change); 4] = [
+        let view_watch = WatchConfig {
+            variable: "looks".to_string(),
+            query: QueryConfig::Scenario(ScenarioQuery {
+                property: ScenarioProperty::View,
+            }),
+        };
+        let cases: [(&str, Vec<WatchConfig>, &str, Change); 7] = [
+            (
+                "a watched view",
+                vec![view_watch],
+                "looks == \"free_look\"",
+                |world, _| {
+                    world.insert_resource(SpaceshipCameraControlMode::FreeLook);
+                },
+            ),
+            (
+                "a watched spin",
+                vec![ship_watch("spin", EntityProperty::Spin)],
+                "spin > 80",
+                |world, ship| {
+                    world
+                        .entity_mut(ship)
+                        .insert(AngularVelocity(Vec3::Y * core::f32::consts::FRAC_PI_2));
+                },
+            ),
+            (
+                "a watched hull",
+                vec![ship_watch("hull", EntityProperty::Hull)],
+                "hull < 60",
+                |world, ship| {
+                    let mut health = Health::new(200.0);
+                    health.current = 100.0;
+                    world.entity_mut(ship).insert(health);
+                },
+            ),
             (
                 "a watched purse",
                 vec![ship_watch("purse", EntityProperty::Credits)],

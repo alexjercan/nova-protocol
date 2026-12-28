@@ -51,8 +51,8 @@
 //! input of that plan from the stocks and the market, pays the buys to the
 //! docked station and pushes the chain onto the
 //! [`ShipCraftQueue`]. The queue runs in `nova_ship` on
-//! the game clock, which the interface holds, so a step moves only while
-//! the player flies. The ship's own stock is the hold less what running
+//! the game clock, so a step moves behind the open interface unless the
+//! player has it stop time. The ship's own stock is the hold less what running
 //! repair jobs hold back.
 //!
 //! Touch this module when changing what the Craft list and panel show or
@@ -90,7 +90,7 @@ use crate::{
     observe::{
         CraftCardView, CraftListView, CraftRowView, CraftStepView, FactView, PlanStepView, VerbView,
     },
-    pane::{gated_verb, play_outcome_cue, ActionOutcomeType},
+    pane::{gated_verb, no_button_held, play_outcome_cue, ActionOutcomeType},
     price::{unit_price, unit_price_row, ItemPriceType},
 };
 
@@ -3208,7 +3208,7 @@ impl Plugin for CraftViewPlugin {
             (
                 apply_craft_start_commands,
                 scroll_craft_recipes,
-                update_craft_view,
+                update_craft_view.run_if(no_button_held),
                 sync_craft_view,
                 play_craft_cue,
             )

@@ -1277,7 +1277,7 @@ mod tests {
     fn lesson(id: &str, practice: Option<&str>, note: &str) -> Lesson {
         Lesson {
             id: id.to_string(),
-            category: LessonCategory::Advanced,
+            category: LessonCategory::Settings,
             order: 10,
             title: "Docking".to_string(),
             media: LessonMedia::Image {

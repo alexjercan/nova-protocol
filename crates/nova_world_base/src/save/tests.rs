@@ -38,26 +38,26 @@ use nova_scenario::prelude::{
     freeze_asteroid, freeze_fleet, freeze_ore_drop, freeze_ship, freeze_station, restore_music,
     save_music, spaceship_scenario_object, AsteroidDesignId, AsteroidKind, AsteroidKindId,
     AsteroidMarker, AsteroidRadius, AsteroidSeed, AsteroidTexture, CurrentScenario, EventConfig,
-    FlownTermsType, GameMusicTracks, GameScenarios, GameShipDesigns, GameStartRoles,
+    FlownTermsType, FrozenStation, GameMusicTracks, GameScenarios, GameShipDesigns, GameStartRoles,
     MinedCanisterQueue, MinedOre, MinedOreDrop, RoleGoalStep, SavedMusic, ScenarioConfig,
     ScenarioEventConfig, ScenarioWorldType, SpaceshipConfig, StartingStation, StationAdvancement,
     StationKeptPort, StationMarker, StationStorage,
 };
 use nova_ship::prelude::{
     cargo_canister, docking_section, freeze_canister, freeze_wreck_fragment,
-    restore_docking_connection, thaw_round, thaw_torpedo, AIFollow, Autopilot, AutopilotAction,
-    AutopilotPhase, BaseSectionConfig, BodyRadius, BurnPush, CameraView, CargoIntakeEjectionQueue,
-    ChaseZoom, CombatLock, ComponentLock, ComponentLockMode, DamageSparkMarker, DamageSparks,
-    DamageSparksPlugin, DestroySound, DockedHelmType, DockedPort, DockedShip, DockingConnection,
-    DockingSectionConfig, FrozenRound, FrozenTorpedo, HullSectionConfig, LockFocus, LockSignature,
-    NeutralizedBrakeType, OrbitPlan, RcsBudget, RoundSourceType, SavedJointFrame,
-    SavedTorpedoTarget, SectionAnimations, SectionBuildConfig, SectionConfig, SectionKind,
-    SectionReload, SectionReloadConfig, SensorContacts, ShipWreckFragmentMarker,
-    SpaceshipCameraController, SpaceshipCameraFreeLookInputMarker, SpaceshipCameraInputMarker,
-    SpaceshipCameraNormalInputMarker, SpaceshipCameraTurretInputMarker, SpaceshipTargetingPlugin,
-    SpaceshipTargetingSystems, StationPdcReserve, StationPost, SuspendedSectionAmmo, TorpedoArming,
-    TorpedoControllerMarker, TorpedoSectionConfig, TorpedoTargetChosen, TorpedoTargetEntity,
-    TorpedoTargetPosition, TorpedoWeave, TravelLock,
+    restore_docking_connection, thaw_round, thaw_torpedo, torpedo_drive, AIFollow, Autopilot,
+    AutopilotAction, AutopilotPhase, BaseSectionConfig, BodyRadius, BurnPush, CameraView,
+    CargoIntakeEjectionQueue, ChaseZoom, CombatLock, ComponentLock, ComponentLockMode,
+    DamageSparkMarker, DamageSparks, DamageSparksPlugin, DestroySound, DockedHelmType, DockedPort,
+    DockedShip, DockingConnection, DockingSectionConfig, FrozenRound, FrozenTorpedo,
+    HullSectionConfig, LockFocus, LockSignature, NeutralizedBrakeType, OrbitPlan, RcsBudget,
+    RoundSourceType, SavedJointFrame, SavedTorpedoTarget, SectionAnimations, SectionBuildConfig,
+    SectionConfig, SectionKind, SectionReload, SectionReloadConfig, SensorContacts,
+    ShipWreckFragmentMarker, SpaceshipCameraController, SpaceshipCameraFreeLookInputMarker,
+    SpaceshipCameraInputMarker, SpaceshipCameraNormalInputMarker, SpaceshipCameraTurretInputMarker,
+    SpaceshipTargetingPlugin, SpaceshipTargetingSystems, StationPdcReserve, StationPost,
+    SuspendedSectionAmmo, TorpedoArming, TorpedoControllerMarker, TorpedoSectionConfig,
+    TorpedoTargetChosen, TorpedoTargetEntity, TorpedoTargetPosition, TorpedoWeave, TravelLock,
 };
 use nova_world::{
     prelude::{CurrentSector, FrozenBodyType, FrozenSectors, SectorCoord, WorldClock, WorldConfig},
@@ -977,6 +977,8 @@ fn a_saved_spent_handler_id_must_name_a_loaded_once_handler() {
                                 seed: None,
                                 bounds: None,
                                 extent: nova_events::prelude::WorldExtentType::Unbounded,
+                                interface: nova_gameplay::prelude::InterfaceFeatureType::ALL
+                                    .to_vec(),
                             },
                         ),
                     )
@@ -1455,6 +1457,42 @@ fn the_first_frame_and_a_leave_each_write_a_save() {
     let (_, _lock, header, state) = open_world(root.path(), "session", &content(digest)).unwrap();
     assert_eq!((header.generation, header.credits), (2, 410));
     assert_eq!(flown(&state.player).id.0, "player");
+}
+
+/// A copy of the open world is the world of now, not of its last save, and the
+/// world's own save files and session do not change.
+#[test]
+fn a_copy_of_the_open_world_opens_and_leaves_its_save_alone() {
+    let root = tempfile::tempdir().unwrap();
+    let (mut world, player) = armed_session(root.path());
+    frame(&mut world);
+    frame(&mut world);
+    run_until_idle(&mut world);
+    let before = file_bytes(&root.path().join("session"));
+
+    world.entity_mut(player).insert(ShipCredits(77));
+    let (header, state) = crate::copy_open_world(&mut world)
+        .expect("a world is open")
+        .unwrap();
+    let copies = tempfile::tempdir().unwrap();
+    let folder = copies.path().join("session");
+    std::fs::create_dir(&folder).unwrap();
+    for (name, text) in crate::encode_world(&header, &state).unwrap() {
+        std::fs::write(folder.join(name), text).unwrap();
+    }
+    let digest = world.resource::<LoadedSectionPacks>().digest.0;
+    let (_, _lock, header, _) = open_world(copies.path(), "session", &content(digest)).unwrap();
+    assert_eq!(header.credits, 77);
+
+    assert!(world.resource::<WorldSaveSession>().is_idle());
+    assert_eq!(
+        world.resource::<WorldSaveSession>().status(),
+        &WorldSaveStatus::Saved { generation: 1 }
+    );
+    assert_eq!(before, file_bytes(&root.path().join("session")));
+
+    world.resource_mut::<WorldSaveSession>().stop_saving();
+    assert!(crate::copy_open_world(&mut world).is_none());
 }
 
 /// Each file of `dir` by name, with its bytes.
@@ -4552,6 +4590,7 @@ fn torpedo(
         ignited: true,
         controller_health: 10.0,
         thruster_health: 10.0,
+        thruster_hum: None,
     }
 }
 
@@ -5188,6 +5227,35 @@ fn a_resumed_shot_still_belongs_to_its_shooter() {
         assert_eq!(files(&folder), ["state.2.ron", "world.lock", "world.ron"]);
         assert_eq!(std::fs::read(folder.join("state.2.ron")).unwrap(), saved);
     }
+}
+
+/// The drive of a burning torpedo can own a sound loop. It has no id of its
+/// own, so the save names it by its torpedo; any other loose child still has
+/// no name a save can keep.
+#[test]
+fn a_burning_torpedos_drive_sound_is_saved_by_its_torpedo() {
+    let root = tempfile::tempdir().unwrap();
+    let (mut world, player) = armed_session(root.path());
+    let torpedo = spawn_torpedo_fixture(&mut world, player, None);
+    let drive = torpedo_drive(&world, torpedo);
+    let target = |_: &str, body: Entity| {
+        assert_eq!(body, torpedo, "the save names the torpedo, not its part");
+        Ok(SavedTargetRef::Transient(0))
+    };
+    let saved = super::shown::saved_loop_owner(&world, drive, &target).unwrap();
+    assert!(
+        matches!(
+            saved,
+            super::shown::SavedLoopOwner::TorpedoDrive(SavedTargetRef::Transient(0))
+        ),
+        "{saved:?}"
+    );
+
+    let loose = world.spawn(ChildOf(torpedo)).id();
+    assert!(matches!(
+        super::shown::saved_loop_owner(&world, loose, &target),
+        Err(nova_world::prelude::SectorSnapshotError::NoDurableId { .. })
+    ));
 }
 
 /// A torpedo that tracks a moving severed wreck survives a save and Load
@@ -6245,6 +6313,18 @@ fn frozen_item_holders(
         ))
         .id();
     section(&mut world, station, &|_| {});
+    // The post is written bare, as v0.19.0 wrote it, and a station no tick has
+    // posted yet leaves it out.
+    let posted = freeze_station(&world, station).expect("a bare station is settled");
+    let text = ron::to_string(&posted).unwrap();
+    assert!(text.contains("post:Fixed("), "{text}");
+    let read: FrozenStation = ron::from_str(&text).unwrap();
+    assert_eq!(read.post(), posted.post());
+    let post = world.entity_mut(station).take::<StationPost>().unwrap();
+    let text = ron::to_string(&freeze_station(&world, station).unwrap()).unwrap();
+    assert!(!text.contains("post:"), "{text}");
+    assert_eq!(ron::from_str::<FrozenStation>(&text).unwrap().post(), None);
+    world.entity_mut(station).insert(post);
     let storing_station = FrozenBodyType::Station(
         Box::new(freeze_station(&world, station).expect("a bare station is settled")),
         Vec::new(),
@@ -8257,7 +8337,6 @@ fn a_saved_asset_path_the_sources_lack_is_refused_as_a_missing_file() {
             text: "Hold.".to_string(),
             dwell: None,
             icon: Some(icon.into()),
-            accent: nova_gameplay::prelude::default_comms_accent(),
         });
         saved_state
             .player
@@ -10108,11 +10187,32 @@ fn a_load_puts_back_the_interface_the_player_left_with_its_pick_on_the_respawned
     }
 }
 
-/// A save waits while the interface is on screen, as the window's close
+/// The save of a sector crossing is written with the interface on screen: the
+/// world runs behind it, and a long GOTO flown from the Map crosses sectors.
+#[test]
+fn a_crossing_save_does_not_wait_for_the_interface() {
+    let root = tempfile::tempdir().unwrap();
+    let (mut world, _player) = armed_session(root.path());
+    world.insert_resource(InterfaceRecord {
+        shown: true,
+        state: SavedInterfaceState::default(),
+    });
+    run_until_idle(&mut world);
+    assert!(
+        matches!(
+            world.resource::<WorldSaveSession>().status(),
+            WorldSaveStatus::Saved { .. }
+        ),
+        "the save is written: {:?}",
+        world.resource::<WorldSaveSession>().status()
+    );
+}
+
+/// A leave save waits while the interface is on screen, as the window's close
 /// button asks for the leave save over it: the close clears what the panes
 /// do not keep. Once the interface is closed the save writes.
 #[test]
-fn a_save_waits_while_the_interface_is_on_screen() {
+fn a_leave_save_waits_while_the_interface_is_on_screen() {
     let root = tempfile::tempdir().unwrap();
     let (mut world, _player) = armed_session(root.path());
     run_until_idle(&mut world);
@@ -11100,8 +11200,32 @@ fn story_icon(icon: &str) -> nova_scenario::prelude::NarrativeCueActionConfig {
         text: "Hold.".to_string(),
         dwell: None,
         icon: Some(icon.into()),
-        accent: nova_gameplay::prelude::default_comms_accent(),
     }
+}
+
+/// A world can end between its Load and the first physics step. The rows that
+/// step waits for name bodies that went with the world, so they go with it, and
+/// the hold does too.
+#[test]
+fn a_world_that_ends_before_its_first_step_takes_the_rows_of_its_load_along() {
+    let root = tempfile::tempdir().unwrap();
+    let (mut world, _player) = armed_session(root.path());
+    run_until_idle(&mut world);
+    let digest = leave_and_save(&mut world);
+    drop(world);
+
+    let mut world = load_in(image_app(), root.path(), digest, &roles());
+    resume_until_settled(&mut world);
+    assert!(
+        world.contains_resource::<nova_gameplay::prelude::PriorColliderQueries>(),
+        "the Load is back and no step has run"
+    );
+    super::drop_ended_resume(&mut world);
+    assert!(!world.contains_resource::<nova_gameplay::prelude::PriorColliderQueries>());
+    assert!(!world.contains_resource::<super::contacts::ResumedContacts>());
+    assert!(!world
+        .resource::<ClockFreeze>()
+        .is_held_by(FreezeOwner::WorldResume));
 }
 
 /// An asset file the resumed world shows on its first frame outside the

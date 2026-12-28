@@ -67,7 +67,7 @@ pub enum CraftModeType {
     Ship,
     /// At the station: a recipe not in [`ship_recipes`] when the craft
     /// planned it. It runs only while the hull is docked at, or is, a living
-    /// station that [`RecipeDesign::runs_at`]. The fee left at Craft.
+    /// station that [`RecipeDesign::runs_at`].
     Station,
 }
 

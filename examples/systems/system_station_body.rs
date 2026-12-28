@@ -37,7 +37,9 @@ mod waystation;
 use std::{collections::BTreeSet, sync::Arc};
 
 #[cfg(feature = "debug")]
-use avian3d::prelude::{AngularVelocity, LinearVelocity, Physics, Position, Rotation};
+use avian3d::prelude::{
+    AngularVelocity, ComputedCenterOfMass, LinearVelocity, Physics, Position, Rotation,
+};
 use bevy::prelude::*;
 use clap::Parser;
 use nova_protocol::prelude::*;
@@ -434,9 +436,11 @@ fn assert_station_stands(world: &mut World) {
         .get::<StationPost>()
         .copied()
         .expect("station probe: the station is posted by its first fixed tick");
+    let centre = centre_of_mass(world, station).expect("station probe: the station has a mass");
     assert!(
-        matches!(post, StationPost::Fixed { position } if position.distance(expected) < THAW_TOLERANCE),
-        "station probe: a station at rest in a void is posted where it stands, got {post:?}"
+        matches!(post, StationPost::Fixed { position } if position.distance(centre) < THAW_TOLERANCE),
+        "station probe: a station at rest in a void is posted where its centre of mass stands \
+         ({centre}), got {post:?}"
     );
     let elapsed = world.resource::<Time>().elapsed_secs();
     info!(
@@ -542,16 +546,28 @@ fn shove_station(world: &mut World) {
     );
 }
 
-/// The live station's distance from where it was placed and its speed. The
+/// Where the centre of mass of `station` stands, world units: the point its
+/// post holds.
+#[cfg(feature = "debug")]
+fn centre_of_mass(world: &World, station: Entity) -> Option<Vec3> {
+    let position = world.get::<Position>(station)?.0;
+    let rotation = world.get::<Rotation>(station)?.0;
+    let centre = world.get::<ComputedCenterOfMass>(station)?.0;
+    Some(position + rotation * centre)
+}
+
+/// The live station's distance from its post and its speed. The
 /// live root, not the epoch's: after the thaw the station is a fresh root.
 #[cfg(feature = "debug")]
 fn post_error(world: &World) -> Option<(f32, f32)> {
     let mut stations = world.try_query_filtered::<Entity, With<StationMarker>>()?;
     let station = stations.iter(world).next()?;
-    let position = world.get::<Position>(station)?.0;
+    let StationPost::Fixed { position: post } = *world.get::<StationPost>(station)? else {
+        return None;
+    };
     let velocity = world.get::<LinearVelocity>(station)?.0;
     Some((
-        position.distance(STATION_POSITION.to_engine()),
+        centre_of_mass(world, station)?.distance(post),
         velocity.length(),
     ))
 }
@@ -656,7 +672,7 @@ fn freeze_and_thaw_station(world: &mut World) {
         .expect("station probe: the live station is posted");
     assert_eq!(
         record.post(),
-        live_post,
+        Some(live_post),
         "station probe: the frozen record does not carry the live post"
     );
     let (offset, speed) = post_error(world).expect("station probe: the station has a pose");
@@ -836,7 +852,7 @@ fn assert_thawed_station(world: &mut World) {
     };
     assert_eq!(
         root.get::<StationPost>().copied(),
-        Some(record.post()),
+        record.post(),
         "station probe: the thawed station does not hold the post it froze with"
     );
     let elapsed = world.resource::<Time>().elapsed_secs();

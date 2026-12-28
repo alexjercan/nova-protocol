@@ -3,7 +3,7 @@ scenario base/season_one_chapter_one {
   description = "Season 1, chapter one. Kaveri is running home to Baikal with a replacement pump assembly when a stranded ship calls for help. Thread the working lane, come about, and bring three people off Gantry. No weapons."
   role = chapter
   cubemap = "self://textures/cubemap.png"
-  world = void(interface = [map, hull, inventory])
+  world = void(interface = [map, hull, inventory, comms])
   thumbnail = "self://thumbnails/season_one_chapter_one.png"
   on OnStart once start {
     spawn_scenario_object(
@@ -243,73 +243,66 @@ scenario base/season_one_chapter_one {
               speaker = "Rina",
               text = "Load's secured, covers on. Passage is clear.",
               icon = "self://portraits/rina.png",
-              accent = srgba(red = 0.21176471, green = 1, blue = 0.4745098, alpha = 1),
             ),
           ],
         },
         {
-          after = 6.5,
+          after = 4.9,
           actions = [
             narrative_cue(
               speaker = "Tomas",
               text = "Rock is thick on the direct line.",
               icon = "self://portraits/tomas.png",
-              accent = srgba(red = 0.21176471, green = 1, blue = 0.4745098, alpha = 1),
             ),
           ],
         },
         {
-          after = 5,
+          after = 4.9,
           actions = [
             narrative_cue(
               speaker = "Tomas",
               text = "I can take us around it, or thread it and save us the hour.",
               icon = "self://portraits/tomas.png",
-              accent = srgba(red = 0.21176471, green = 1, blue = 0.4745098, alpha = 1),
             ),
           ],
         },
         {
-          after = 6.5,
+          after = 7.6,
           actions = [
             narrative_cue(
               speaker = "Leila",
               text = "Baikal loses production for every hour that assembly is out here. Thread it.",
               icon = "self://portraits/leila.png",
-              accent = srgba(red = 0.21176471, green = 1, blue = 0.4745098, alpha = 1),
             ),
           ],
         },
         {
-          after = 5,
+          after = 7.2,
           actions = [
             narrative_cue(
               speaker = "Jonah",
               text = "Thread it. Slowly - there is only the one assembly.",
               icon = "self://portraits/jonah.png",
-              accent = srgba(red = 0.21176471, green = 1, blue = 0.4745098, alpha = 1),
             ),
           ],
         },
         {
-          after = 6.5,
+          after = 6,
           actions = [
             narrative_cue(
               speaker = "Tomas",
               text = "Marks are up. She is carrying something today.",
               icon = "self://portraits/tomas.png",
-              accent = srgba(red = 0.21176471, green = 1, blue = 0.4745098, alpha = 1),
             ),
           ],
         },
         {
-          after = 5,
+          after = 5.3,
           actions = [
             narrative_cue(
               speaker = "Tomas",
               text = "Slide her across with the thrusters - [SHIFT] and the mouse. Do not swing her.",
               icon = "self://portraits/tomas.png",
-              accent = srgba(red = 0.21176471, green = 1, blue = 0.4745098, alpha = 1),
             ),
           ],
         },
@@ -351,7 +344,6 @@ scenario base/season_one_chapter_one {
       speaker = "Tomas",
       text = "LANE-1. Next one is off to port and a little high.",
       icon = "self://portraits/tomas.png",
-      accent = srgba(red = 0.21176471, green = 1, blue = 0.4745098, alpha = 1),
     )
     sequence(
       key = "beat_3",
@@ -397,7 +389,6 @@ scenario base/season_one_chapter_one {
       speaker = "Leila",
       text = "That is the way. The boom does not care for being turned with two tonnes on it.",
       icon = "self://portraits/leila.png",
-      accent = srgba(red = 0.21176471, green = 1, blue = 0.4745098, alpha = 1),
     )
     sequence(
       key = "beat_4",
@@ -443,7 +434,6 @@ scenario base/season_one_chapter_one {
       speaker = "Rina",
       text = "Tight through there. Nothing touched.",
       icon = "self://portraits/rina.png",
-      accent = srgba(red = 0.21176471, green = 1, blue = 0.4745098, alpha = 1),
     )
     sequence(
       key = "beat_5",
@@ -492,7 +482,6 @@ scenario base/season_one_chapter_one {
       speaker = "Tomas",
       text = "LANE-4, and clear of the worst of it. Baikal in four hours.",
       icon = "self://portraits/tomas.png",
-      accent = srgba(red = 0.21176471, green = 1, blue = 0.4745098, alpha = 1),
     )
     suspend_player_control(())
     zero_ship_motion(id = "kaveri")
@@ -513,12 +502,11 @@ scenario base/season_one_chapter_one {
               speaker = "Samir",
               text = "Traffic. Distress, broad channel, and it is close.",
               icon = "self://portraits/samir.png",
-              accent = srgba(red = 0.21176471, green = 1, blue = 0.4745098, alpha = 1),
             ),
           ],
         },
         {
-          after = 6.5,
+          after = 5.3,
           actions = [
             narrative_cue(
               speaker = "Nadia - Gantry",
@@ -528,29 +516,27 @@ scenario base/season_one_chapter_one {
           ],
         },
         {
-          after = 5,
+          after = 4.5,
           actions = [
             narrative_cue(
               speaker = "Samir",
               text = "That's the captain from Aquila.",
               icon = "self://portraits/samir.png",
-              accent = srgba(red = 0.21176471, green = 1, blue = 0.4745098, alpha = 1),
             ),
           ],
         },
         {
-          after = 5,
+          after = 4.1,
           actions = [
             narrative_cue(
               speaker = "Jonah",
               text = "Gantry, Kaveri. We hear you. How many aboard?",
               icon = "self://portraits/jonah.png",
-              accent = srgba(red = 0.21176471, green = 1, blue = 0.4745098, alpha = 1),
             ),
           ],
         },
         {
-          after = 6.5,
+          after = 5.3,
           actions = [
             narrative_cue(
               speaker = "Nadia - Gantry",
@@ -560,40 +546,37 @@ scenario base/season_one_chapter_one {
           ],
         },
         {
-          after = 6.5,
+          after = 6,
           actions = [
             narrative_cue(
               speaker = "Tomas",
               text = "We can reach them before their reserves run out. The scheduled recovery can't.",
               icon = "self://portraits/tomas.png",
-              accent = srgba(red = 0.21176471, green = 1, blue = 0.4745098, alpha = 1),
             ),
           ],
         },
         {
-          after = 5,
+          after = 7.2,
           actions = [
             narrative_cue(
               speaker = "Tomas",
               text = "It costs us the repair plan. Ebro's load won't be ready.",
               icon = "self://portraits/tomas.png",
-              accent = srgba(red = 0.21176471, green = 1, blue = 0.4745098, alpha = 1),
             ),
           ],
         },
         {
-          after = 6.5,
+          after = 6.4,
           actions = [
             narrative_cue(
               speaker = "Rina",
               text = "Then let's get them off it.",
               icon = "self://portraits/rina.png",
-              accent = srgba(red = 0.21176471, green = 1, blue = 0.4745098, alpha = 1),
             ),
           ],
         },
         {
-          after = 6.5,
+          after = 4.5,
           actions = [
             narrative_cue(
               speaker = "Elena - Baikal",
@@ -603,7 +586,7 @@ scenario base/season_one_chapter_one {
           ],
         },
         {
-          after = 5,
+          after = 5.7,
           actions = [
             narrative_cue(
               speaker = "Elena - Baikal",
@@ -613,7 +596,7 @@ scenario base/season_one_chapter_one {
           ],
         },
         {
-          after = 6.5,
+          after = 7.9,
           actions = [
             narrative_cue(
               speaker = "Elena - Baikal",
@@ -623,13 +606,12 @@ scenario base/season_one_chapter_one {
           ],
         },
         {
-          after = 5,
+          after = 4.9,
           actions = [
             narrative_cue(
               speaker = "Jonah",
               text = "Tomas. Take the intercept.",
               icon = "self://portraits/jonah.png",
-              accent = srgba(red = 0.21176471, green = 1, blue = 0.4745098, alpha = 1),
             ),
           ],
         },
@@ -662,7 +644,6 @@ scenario base/season_one_chapter_one {
       speaker = "Tomas",
       text = "Gantry in sight. Matching their motion.",
       icon = "self://portraits/tomas.png",
-      accent = srgba(red = 0.21176471, green = 1, blue = 0.4745098, alpha = 1),
     )
     create_scenario_area(
       id = "gantry_standoff_gate",
@@ -686,12 +667,11 @@ scenario base/season_one_chapter_one {
               speaker = "Leila",
               text = "Gantry, did the fault reach your docking equipment?",
               icon = "self://portraits/leila.png",
-              accent = srgba(red = 0.21176471, green = 1, blue = 0.4745098, alpha = 1),
             ),
           ],
         },
         {
-          after = 6,
+          after = 5.3,
           actions = [
             narrative_cue(
               speaker = "Nadia - Gantry",
@@ -701,13 +681,12 @@ scenario base/season_one_chapter_one {
           ],
         },
         {
-          after = 6,
+          after = 8.3,
           actions = [
             narrative_cue(
               speaker = "Jonah",
               text = "Understood, we come to you. Tomas - hold her on the radar.",
               icon = "self://portraits/jonah.png",
-              accent = srgba(red = 0.21176471, green = 1, blue = 0.4745098, alpha = 1),
             ),
             timer_start(key = "dock_card", seconds = term(factor(literal(number(5))))),
           ],
@@ -757,7 +736,7 @@ scenario base/season_one_chapter_one {
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(9))))))
     variable_set(key = "beat", expression = term(factor(literal(number(10)))))
     objective(id = "hold", text = "Hold the clamp while Gantry's crew come across.")
-    timer_start(key = "transfer_owen", seconds = term(factor(literal(number(6)))))
+    timer_start(key = "transfer_owen", seconds = term(factor(literal(number(6.5)))))
   }
   on OnTimerEnd {
     filter timer(key = "transfer_owen"),
@@ -766,9 +745,8 @@ scenario base/season_one_chapter_one {
       speaker = "Rina",
       text = "I'm Rina. Tell me what he can manage, and we move together.",
       icon = "self://portraits/rina.png",
-      accent = srgba(red = 0.21176471, green = 1, blue = 0.4745098, alpha = 1),
     )
-    timer_start(key = "transfer_aboard", seconds = term(factor(literal(number(6)))))
+    timer_start(key = "transfer_aboard", seconds = term(factor(literal(number(6.5)))))
   }
   on OnTimerEnd {
     filter timer(key = "transfer_aboard"),
@@ -777,9 +755,8 @@ scenario base/season_one_chapter_one {
       speaker = "Samir",
       text = "Owen is aboard and supported. Ivo behind him.",
       icon = "self://portraits/samir.png",
-      accent = srgba(red = 0.21176471, green = 1, blue = 0.4745098, alpha = 1),
     )
-    timer_start(key = "transfer_all", seconds = term(factor(literal(number(6)))))
+    timer_start(key = "transfer_all", seconds = term(factor(literal(number(6.5)))))
   }
   on OnTimerEnd {
     filter timer(key = "transfer_all"),
@@ -806,7 +783,6 @@ scenario base/season_one_chapter_one {
       speaker = "Rina",
       text = "We have not got them all. Get back on that collar.",
       icon = "self://portraits/rina.png",
-      accent = srgba(red = 0.21176471, green = 1, blue = 0.4745098, alpha = 1),
     )
     variable_set(key = "beat", expression = term(factor(literal(number(8.5)))))
     timer_start(key = "regrip", seconds = term(factor(literal(number(2.5)))))
@@ -819,7 +795,6 @@ scenario base/season_one_chapter_one {
       speaker = "Rina",
       text = "We have not got them all. Get back on that collar.",
       icon = "self://portraits/rina.png",
-      accent = srgba(red = 0.21176471, green = 1, blue = 0.4745098, alpha = 1),
     )
     variable_set(key = "beat", expression = term(factor(literal(number(8.5)))))
     timer_start(key = "regrip", seconds = term(factor(literal(number(2.5)))))
@@ -868,7 +843,7 @@ scenario base/season_one_chapter_one {
           ],
         },
         {
-          after = 5,
+          after = 7.9,
           actions = [
             variable_set(key = "beat", expression = term(factor(literal(number(13))))),
             outcome(

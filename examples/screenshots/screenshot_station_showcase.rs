@@ -220,7 +220,7 @@ fn load_row(
         objects.push(EventActionConfig::SpawnScenarioObject(
             ScenarioObjectConfig {
                 base: BaseScenarioObjectConfig {
-                    id: format!("showcase_{id}"),
+                    id: format!("showcase_{id}").replace('/', "_"),
                     name: name.to_uppercase(),
                     position: Meters3(root),
                     rotation: Quat::IDENTITY,

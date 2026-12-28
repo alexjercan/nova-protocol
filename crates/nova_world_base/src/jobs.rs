@@ -284,10 +284,10 @@ impl PlayerHull<'_, '_> {
 /// reads the wreck's hold off the same seed the accept builds it from
 /// ([`job_wreck`]). The session's starting station carries the
 /// [`StarterBoardMarker`] beside its board, for every posting of the
-/// session; no other station does. Its draw alone reads the player's hull:
-/// every slot that renews there posts a job that hull can do
-/// ([`station_job_offers`]), so the board waits for the player's ship to
-/// stand before it draws, and renews or retires nothing while it waits. In a
+/// session; no other station does. Every slot that renews there posts a job
+/// the player's hull can do ([`station_job_offers`]), so that board alone
+/// waits for the player's ship to stand before it draws, and renews or
+/// retires nothing while it waits. In a
 /// bounded world a slot whose drawn job would put a body outside the
 /// extent on every draw of its leg posts a procurement instead, and logs a
 /// warning ([`leg_fits_extent`]). A

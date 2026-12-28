@@ -156,11 +156,11 @@ impl LocatedKindType {
 
     const fn pinned_seed(self) -> u32 {
         match self {
-            LocatedKindType::Recover => 15,
+            LocatedKindType::Recover => 4,
             LocatedKindType::Escort => 37,
-            LocatedKindType::Distress => 16,
+            LocatedKindType::Distress => 7,
             LocatedKindType::Neutralize => 16,
-            LocatedKindType::Supply => 5,
+            LocatedKindType::Supply => 1,
         }
     }
 

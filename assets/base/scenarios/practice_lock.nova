@@ -1,0 +1,547 @@
+scenario base/practice_lock {
+  name = "Lock and shoot"
+  description = "Take a red lock on a moving barge and let the guns lead it."
+  role = lesson
+  cubemap = "self://textures/cubemap.png"
+  world = void(interface = [map, comms])
+  keys = ["LOOK", "RADAR", "AIM", "FIRE"]
+  on OnStart {
+    spawn_scenario_object(
+      base = { id = "trainer", name = "Your ship", position = (0, 0, 0), rotation = (0, 0, 0, 1) },
+      kind = spaceship(
+        design = prototype(id = "base/interceptor"),
+        look = { style = "base/armoured" },
+        controller = player(
+          input_mapping = {
+            pdc_port = [mouse(left), gamepad(right_trigger2)],
+            pdc_starboard = [mouse(left), gamepad(right_trigger2)],
+          },
+        ),
+        initial_velocity = (0, 0, 0),
+        allegiance = player,
+        capabilities = {
+          goto_enabled = false,
+          orbit_enabled = false,
+          point_defense_enabled = false,
+          dock_enabled = false,
+        },
+        inventory = { "base/PdcRound" = 9000 },
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "barge",
+        name = "Rusty Duck",
+        position = (-420, 70, -820),
+        rotation = (0, -0.70710677, 0, 0.70710677),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/training_picket"),
+        look = { style = "base/armoured" },
+        controller = none,
+        initial_velocity = (13.999999, 0, 0),
+        allegiance = enemy,
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    scatter_objects(
+      id_prefix = "lock_rock_",
+      count = 30,
+      seed = 804910569,
+      region = box(min = (-3000, -1500, -5000), max = (3000, 1500, -2600)),
+      template = {
+        base = { id = "lock_rock_", name = "Asteroid", position = (0, 0, 0), rotation = (0, 0, 0, 1) },
+        kind = asteroid(
+          design = "base/ice",
+          radius = 18,
+          initial_velocity = (0, 0, 0),
+          texture = "self://textures/asteroid.png",
+          kind = "ice",
+          destroy_sound = "self://sounds/destroy_rock.wav",
+        ),
+      },
+      asteroid_radius = (18, 56),
+      asteroid_designs = [("base/ice", "ice", 1)],
+      min_separation = 336,
+    )
+    spawn_scenario_object(
+      base = {
+        id = "practice_lock_key",
+        name = "Key Light",
+        position = (896.50885, 1250, 1122.5693),
+        rotation = (-0.25686997, 0.20881373, 0.056946695, 0.941898),
+      },
+      kind = light(
+        directional(
+          illuminance = 11000,
+          color = srgba(red = 0.74, green = 0.88, blue = 1, alpha = 1),
+          shadows = true,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "practice_lock_rim",
+        name = "Rim Light",
+        position = (-1622.8702, 1000, -2188.8098),
+        rotation = (0.09082955, 0.88666636, 0.19727825, -0.40823308),
+      },
+      kind = light(
+        directional(
+          illuminance = 16000,
+          color = srgba(red = 0.72, green = 0.86, blue = 1, alpha = 1),
+          shadows = false,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "practice_lock_fill",
+        name = "Fill Light",
+        position = (1538.2279, -500, -2102.442),
+        rotation = (0.05101078, 0.9005494, -0.110031866, 0.41749468),
+      },
+      kind = light(
+        directional(
+          illuminance = 2600,
+          color = srgba(red = 0.62, green = 0.72, blue = 0.95, alpha = 1),
+          shadows = false,
+        ),
+      ),
+    )
+    variable_set(key = "step", expression = term(factor(literal(number(0)))))
+    suspend_player_control(())
+    set_camera_anchor(
+      anchor = "barge",
+      offset = (82.08483, 70, 225.52623),
+      frame = world,
+      look_at = object("barge"),
+    )
+    cinematic(
+      key = "opening",
+      skippable = true,
+      steps = [
+        {
+          after = 0,
+          actions = [
+            set_camera_anchor(
+              anchor = "barge",
+              offset = (97.61679, 70, 219.2509),
+              frame = world,
+              look_at = object("barge"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "barge",
+              offset = (112.67318, 70, 211.90741),
+              frame = world,
+              look_at = object("barge"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "barge",
+              offset = (127.180626, 70, 203.53154),
+              frame = world,
+              look_at = object("barge"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0,
+          actions = [
+            narrative_cue(
+              speaker = "Chief Adler",
+              text = "Welcome Cadet, that's the Rusty Duck. Nobody on board, all on autopilot. In this drill you will learn how to hit something that moves.",
+              icon = "self://portraits/adler.png",
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "barge",
+              offset = (141.06845, 70, 194.16408),
+              frame = world,
+              look_at = object("barge"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "barge",
+              offset = (154.26901, 70, 183.85066),
+              frame = world,
+              look_at = object("barge"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "barge",
+              offset = (166.71802, 70, 172.64156),
+              frame = world,
+              look_at = object("barge"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "barge",
+              offset = (178.35477, 70, 160.59134),
+              frame = world,
+              look_at = object("barge"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "barge",
+              offset = (189.12257, 70, 147.75876),
+              frame = world,
+              look_at = object("barge"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "barge",
+              offset = (198.96901, 70, 134.2063),
+              frame = world,
+              look_at = object("barge"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "barge",
+              offset = (207.8461, 70, 119.99999),
+              frame = world,
+              look_at = object("barge"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "barge",
+              offset = (215.71057, 70, 105.209076),
+              frame = world,
+              look_at = object("barge"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "barge",
+              offset = (222.52412, 70, 89.905594),
+              frame = world,
+              look_at = object("barge"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "barge",
+              offset = (228.25357, 70, 74.16407),
+              frame = world,
+              look_at = object("barge"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "barge",
+              offset = (232.87097, 70, 58.061256),
+              frame = world,
+              look_at = object("barge"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "barge",
+              offset = (236.35385, 70, 41.675575),
+              frame = world,
+              look_at = object("barge"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "barge",
+              offset = (238.68526, 70, 25.08682),
+              frame = world,
+              look_at = object("barge"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "barge",
+              offset = (239.8538, 70, 8.375879),
+              frame = world,
+              look_at = object("barge"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "barge",
+              offset = (239.8538, 70, -8.375871),
+              frame = world,
+              look_at = object("barge"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "barge",
+              offset = (238.68526, 70, -25.086842),
+              frame = world,
+              look_at = object("barge"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "barge",
+              offset = (236.35385, 70, -41.675568),
+              frame = world,
+              look_at = object("barge"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "barge",
+              offset = (232.87097, 70, -58.06125),
+              frame = world,
+              look_at = object("barge"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "barge",
+              offset = (228.25357, 70, -74.16406),
+              frame = world,
+              look_at = object("barge"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "barge",
+              offset = (222.52412, 70, -89.90559),
+              frame = world,
+              look_at = object("barge"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "barge",
+              offset = (215.71057, 70, -105.20907),
+              frame = world,
+              look_at = object("barge"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "barge",
+              offset = (207.8461, 70, -120.000015),
+              frame = world,
+              look_at = object("barge"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        { after = 0.5 },
+      ],
+    )
+  }
+  on OnCinematicFinished once opening_over {
+    filter cinematic(key = "opening")
+    release_camera(())
+    resume_player_control(())
+    variable_set(key = "step", expression = term(factor(literal(number(1)))))
+    objective_marker_attach(target_id = "barge", label = "RUSTY DUCK")
+    objective(id = "task_1", text = "Raise your weapons and lock the Rusty Duck.")
+    hint_emphasis_set(verb = "AIM")
+    hint_emphasis_set(verb = "RADAR")
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "Hold {key:combat_stance}, point at the Duck and hold {key:radar_hold} until the red lock closes.",
+      icon = "self://portraits/adler.png",
+    )
+  }
+  on OnUpdate once ending_1 {
+    filter expression(equal(term(factor(name("step"))), term(factor(literal(number(2.5)))))),
+           expression(
+      equal(
+        term(factor(query(scenario(property = talking)))),
+        term(factor(literal(boolean(false)))),
+      ),
+    )
+    variable_set(key = "step", expression = term(factor(literal(number(90)))))
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "Duck season is over. Lock first, then shoot, and you save a lot of ammo.",
+      icon = "self://portraits/adler.png",
+    )
+    outcome(kind = victory, message = "Lock and shoot lesson complete.")
+  }
+  on OnNeutralized once task_2_done {
+    filter entity(id = "barge"),
+           expression(equal(term(factor(name("step"))), term(factor(literal(number(2))))))
+    variable_set(key = "step", expression = term(factor(literal(number(2.5)))))
+    hint_emphasis_clear(verb = "AIM")
+    hint_emphasis_clear(verb = "FIRE")
+    objective_marker_detach(target_id = "barge")
+    objective_complete(id = "task_2")
+  }
+  on OnUpdate once task_2_starts {
+    filter expression(equal(term(factor(name("step"))), term(factor(literal(number(1.5)))))),
+           expression(
+      equal(
+        term(factor(query(scenario(property = talking)))),
+        term(factor(literal(boolean(false)))),
+      ),
+    )
+    variable_set(key = "step", expression = term(factor(literal(number(2)))))
+    objective_marker_attach(target_id = "barge", label = "RUSTY DUCK")
+    objective(id = "task_2", text = "Shoot the Rusty Duck out of the fight.")
+    hint_emphasis_set(verb = "AIM")
+    hint_emphasis_set(verb = "FIRE")
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "Now just hold {key:fire} and enjoy.",
+      icon = "self://portraits/adler.png",
+    )
+  }
+  on OnCombatLockStart once task_1_done {
+    filter entity(id = "barge", other_id = "trainer"),
+           expression(equal(term(factor(name("step"))), term(factor(literal(number(1))))))
+    variable_set(key = "step", expression = term(factor(literal(number(1.5)))))
+    hint_emphasis_clear(verb = "AIM")
+    hint_emphasis_clear(verb = "RADAR")
+    objective_marker_detach(target_id = "barge")
+    objective_complete(id = "task_1")
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "Locked. Now your guns know how fast it goes and they aim ahead of it. You don't have to.",
+      icon = "self://portraits/adler.png",
+    )
+  }
+  on OnDestroyed once ship_destroyed {
+    filter entity(id = "trainer"),
+           expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
+    outcome(kind = defeat, message = "Your ship was destroyed. Starting again.")
+    next_scenario(scenario_id = "base/practice_lock", linger = true)
+  }
+  on OnNeutralized once ship_neutralized {
+    filter entity(id = "trainer"),
+           expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
+    outcome(kind = defeat, message = "Your ship was destroyed. Starting again.")
+    next_scenario(scenario_id = "base/practice_lock", linger = true)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/rock)
+    spawn_canister(cargo = base/rock_ore)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/metal)
+    spawn_canister(cargo = base/metal_ore)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/ice)
+    spawn_canister(cargo = base/ice_ore)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/carbon)
+    spawn_canister(cargo = base/carbon_ore)
+  }
+  on OnDestroyed {
+    filter entity(type = ship)
+    spawn_canister(cargo = entity.cargo)
+  }
+}

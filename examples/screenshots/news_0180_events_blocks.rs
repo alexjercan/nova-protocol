@@ -58,7 +58,10 @@ const CONTENT: &str = r#"scenario editor_events_blocks/events_blocks {
   name = "Events Blocks Demo"
   description = "A bonus on a hand-in, and a job posted by the station docked with."
   cubemap = "dep://base/textures/cubemap.png"
-  world = generated(seed = none, bounds = none, extent = unbounded)
+  world = generated(seed = none, bounds = none, extent = unbounded, interface = [
+    map, sectors, hull, refit, inventory, craft, jobs, ships, stations, production,
+    research, factions, comms,
+  ])
   on OnStart once start {
     spawn_start_role(())
   }

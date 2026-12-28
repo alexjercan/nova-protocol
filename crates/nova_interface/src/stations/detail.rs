@@ -17,7 +17,7 @@ use crate::{
     },
     icons::InterfaceIcons,
     map::{MapChartMarkType, MapRuntime},
-    pane::{gated_verb, InterfacePaneType},
+    pane::{gated_verb, InterfacePaneType, PaneLink},
     production::{missing_input, slot_cells, ProductionRuntime, SlotStateType},
     rename::{rename_title, RenamePlaceType},
     research::{percent_text, stat_word},
@@ -409,6 +409,7 @@ fn spawn_production(panel: &mut ChildSpawnerCommands, view: &OwnedView, icons: &
                 ButtonSpec::row("Show in Production"),
                 VerbGate::Ready,
             )
+            .insert(PaneLink(InterfacePaneType::Production))
             .observe(
                 move |_activate: On<Activate>,
                       mut production: ResMut<ProductionRuntime>,
@@ -492,6 +493,7 @@ fn spawn_inventory(panel: &mut ChildSpawnerCommands, view: &OwnedView, icons: &I
                 ButtonSpec::row("Show in Inventory"),
                 show_inventory_gate(view),
             )
+            .insert(PaneLink(InterfacePaneType::Inventory))
             .observe(open_pane(InterfacePaneType::Inventory));
         });
         block
@@ -554,6 +556,7 @@ fn spawn_ships(panel: &mut ChildSpawnerCommands, view: &OwnedView) {
                 ButtonSpec::row("Show in Ships"),
                 VerbGate::Ready,
             )
+            .insert(PaneLink(InterfacePaneType::Ships))
             .observe(
                 move |_activate: On<Activate>,
                       mut ships: ResMut<ShipsRuntime>,

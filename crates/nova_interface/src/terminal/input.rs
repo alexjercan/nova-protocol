@@ -114,7 +114,8 @@ impl InterfaceLevels<'_> {
             | InterfacePaneType::Inventory
             | InterfacePaneType::Ships
             | InterfacePaneType::Research
-            | InterfacePaneType::Factions => false,
+            | InterfacePaneType::Factions
+            | InterfacePaneType::Comms => false,
         }
     }
 }

@@ -1,0 +1,540 @@
+scenario base/practice_loot {
+  name = "Looting a wreck"
+  description = "Dock with a dead freighter and take what it still carries."
+  role = lesson
+  cubemap = "self://textures/cubemap.png"
+  world = void(interface = [map, inventory, comms])
+  keys = ["INTERFACE", "LOOK", "DRIVE", "ROLL", "STOP", "RCS", "RADAR", "DOCK"]
+  watches = [
+    {
+      variable = "food",
+      query = entity(filter = { id = "trainer" }, property = items("base/Rations")),
+    },
+  ]
+  on OnStart {
+    spawn_scenario_object(
+      base = { id = "trainer", name = "Your ship", position = (0, 0, 0), rotation = (0, 0, 0, 1) },
+      kind = spaceship(
+        design = prototype(id = "base/light_freighter"),
+        look = { style = "base/civilian" },
+        controller = player(),
+        initial_velocity = (0, 0, 0),
+        allegiance = player,
+        capabilities = { goto_enabled = false, orbit_enabled = false, point_defense_enabled = false },
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "forgotten_sock",
+        name = "Forgotten Sock",
+        position = (-90, 0, -40),
+        rotation = (0, 1, 0, -0.00000004371139),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/freighter_derelict"),
+        look = { style = "base/civilian" },
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = { "base/Circuit" = 6, "base/Rations" = 20, "base/Water" = 8 },
+        lootable = true,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "loot_world",
+        name = "Pale",
+        position = (1800, 1400, -5400),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = planet(radius = 1600, planet_type = barren_rock, seed = 19, mass = 100),
+    )
+    scatter_objects(
+      id_prefix = "loot_rock_",
+      count = 24,
+      seed = 804910569,
+      region = box(min = (-2800, -1400, -4000), max = (900, 1400, -1800)),
+      template = {
+        base = { id = "loot_rock_", name = "Asteroid", position = (0, 0, 0), rotation = (0, 0, 0, 1) },
+        kind = asteroid(
+          design = "base/ice",
+          radius = 12,
+          initial_velocity = (0, 0, 0),
+          texture = "self://textures/asteroid.png",
+          kind = "ice",
+          destroy_sound = "self://sounds/destroy_rock.wav",
+        ),
+      },
+      asteroid_radius = (12, 38),
+      asteroid_designs = [("base/ice", "ice", 1)],
+      min_separation = 228,
+    )
+    spawn_scenario_object(
+      base = {
+        id = "practice_loot_key",
+        name = "Key Light",
+        position = (-234.88513, 1250, -2113.248),
+        rotation = (-0.011476539, -0.96384853, -0.26285622, 0.04208249),
+      },
+      kind = light(
+        directional(
+          illuminance = 11000,
+          color = srgba(red = 0.74, green = 0.88, blue = 1, alpha = 1),
+          shadows = true,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "practice_loot_rim",
+        name = "Rim Light",
+        position = (999.99805, 1000, 1860.1088),
+        rotation = (-0.21005352, 0.24806307, 0.055192627, 0.9440848),
+      },
+      kind = light(
+        directional(
+          illuminance = 16000,
+          color = srgba(red = 0.72, green = 0.86, blue = 1, alpha = 1),
+          shadows = false,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "practice_loot_fill",
+        name = "Fill Light",
+        position = (-1940.9229, -500, 697.79004),
+        rotation = (0.0995023, -0.5675308, 0.06934265, 0.8143708),
+      },
+      kind = light(
+        directional(
+          illuminance = 2600,
+          color = srgba(red = 0.62, green = 0.72, blue = 0.95, alpha = 1),
+          shadows = false,
+        ),
+      ),
+    )
+    variable_set(key = "step", expression = term(factor(literal(number(0)))))
+    suspend_player_control(())
+    set_camera_anchor(
+      anchor = "forgotten_sock",
+      offset = (115.000015, 80, -199.18584),
+      frame = world,
+      look_at = object("forgotten_sock"),
+    )
+    cinematic(
+      key = "opening",
+      skippable = true,
+      steps = [
+        {
+          after = 0,
+          actions = [
+            set_camera_anchor(
+              anchor = "forgotten_sock",
+              offset = (97.20222, 80, -208.45079),
+              frame = world,
+              look_at = object("forgotten_sock"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "forgotten_sock",
+              offset = (78.66465, 80, -216.1293),
+              frame = world,
+              look_at = object("forgotten_sock"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "forgotten_sock",
+              offset = (59.5284, 80, -222.16293),
+              frame = world,
+              look_at = object("forgotten_sock"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0,
+          actions = [
+            narrative_cue(
+              speaker = "Chief Adler",
+              text = "Welcome Cadet, this is the Forgotten Sock. Nobody has been home for years, so whatever is in there is ours.",
+              icon = "self://portraits/adler.png",
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "forgotten_sock",
+              offset = (39.93911, 80, -226.50578),
+              frame = world,
+              look_at = object("forgotten_sock"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "forgotten_sock",
+              offset = (20.045853, 80, -229.12477),
+              frame = world,
+              look_at = object("forgotten_sock"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "forgotten_sock",
+              offset = (-0.000020107238, 80, -230),
+              frame = world,
+              look_at = object("forgotten_sock"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "forgotten_sock",
+              offset = (-20.045837, 80, -229.12479),
+              frame = world,
+              look_at = object("forgotten_sock"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "forgotten_sock",
+              offset = (-39.93909, 80, -226.50578),
+              frame = world,
+              look_at = object("forgotten_sock"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "forgotten_sock",
+              offset = (-59.528385, 80, -222.16293),
+              frame = world,
+              look_at = object("forgotten_sock"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "forgotten_sock",
+              offset = (-78.664635, 80, -216.1293),
+              frame = world,
+              look_at = object("forgotten_sock"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "forgotten_sock",
+              offset = (-97.2022, 80, -208.45079),
+              frame = world,
+              look_at = object("forgotten_sock"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "forgotten_sock",
+              offset = (-114.99999, 80, -199.18584),
+              frame = world,
+              look_at = object("forgotten_sock"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "forgotten_sock",
+              offset = (-131.92258, 80, -188.40497),
+              frame = world,
+              look_at = object("forgotten_sock"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "forgotten_sock",
+              offset = (-147.84114, 80, -176.19023),
+              frame = world,
+              look_at = object("forgotten_sock"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "forgotten_sock",
+              offset = (-162.63454, 80, -162.63457),
+              frame = world,
+              look_at = object("forgotten_sock"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "forgotten_sock",
+              offset = (-176.19025, 80, -147.84113),
+              frame = world,
+              look_at = object("forgotten_sock"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "forgotten_sock",
+              offset = (-188.40498, 80, -131.92256),
+              frame = world,
+              look_at = object("forgotten_sock"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "forgotten_sock",
+              offset = (-199.18585, 80, -114.99998),
+              frame = world,
+              look_at = object("forgotten_sock"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "forgotten_sock",
+              offset = (-208.45079, 80, -97.20218),
+              frame = world,
+              look_at = object("forgotten_sock"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "forgotten_sock",
+              offset = (-216.12932, 80, -78.66461),
+              frame = world,
+              look_at = object("forgotten_sock"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "forgotten_sock",
+              offset = (-222.16295, 80, -59.528366),
+              frame = world,
+              look_at = object("forgotten_sock"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "forgotten_sock",
+              offset = (-226.5058, 80, -39.93907),
+              frame = world,
+              look_at = object("forgotten_sock"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        { after = 0.5 },
+      ],
+    )
+  }
+  on OnCinematicFinished once opening_over {
+    filter cinematic(key = "opening")
+    release_camera(())
+    resume_player_control(())
+    variable_set(key = "step", expression = term(factor(literal(number(1)))))
+    objective_marker_attach(target_id = "forgotten_sock", label = "FORGOTTEN SOCK")
+    objective(id = "task_1", text = "DOCK with the Forgotten Sock.")
+    hint_emphasis_set(verb = "RADAR")
+    hint_emphasis_set(verb = "RCS")
+    hint_emphasis_set(verb = "DOCK")
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "She's right on your left. Lock her, slide over and dock.",
+      icon = "self://portraits/adler.png",
+    )
+  }
+  on OnUpdate once ending_1 {
+    filter expression(equal(term(factor(name("step"))), term(factor(literal(number(3.5)))))),
+           expression(
+      equal(
+        term(factor(query(scenario(property = talking)))),
+        term(factor(literal(boolean(false)))),
+      ),
+    )
+    variable_set(key = "step", expression = term(factor(literal(number(90)))))
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "Best before... let's not talk about that. Good haul, Cadet!",
+      icon = "self://portraits/adler.png",
+    )
+    outcome(kind = victory, message = "Loot lesson complete.")
+  }
+  on OnUpdate once task_3_done {
+    filter expression(greater_than(term(factor(name("food"))), term(factor(literal(number(19.5)))))),
+           expression(equal(term(factor(name("step"))), term(factor(literal(number(3))))))
+    variable_set(key = "step", expression = term(factor(literal(number(3.5)))))
+    hint_emphasis_clear(verb = "INTERFACE")
+    objective_complete(id = "task_3")
+  }
+  on OnUpdate once task_3_starts {
+    filter expression(equal(term(factor(name("step"))), term(factor(literal(number(2.5)))))),
+           expression(
+      equal(
+        term(factor(query(scenario(property = talking)))),
+        term(factor(literal(boolean(false)))),
+      ),
+    )
+    variable_set(key = "step", expression = term(factor(literal(number(3)))))
+    objective(id = "task_3", text = "Take the rations too.")
+    hint_emphasis_set(verb = "INTERFACE")
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "Get the rations. Or press Take all if you're lazy, like me.",
+      icon = "self://portraits/adler.png",
+    )
+  }
+  on OnTaken once task_2_done {
+    filter expression(
+      equal(term(factor(event("item"))), term(factor(literal(string("base/Circuit"))))),
+    ),
+           expression(equal(term(factor(name("step"))), term(factor(literal(number(2))))))
+    variable_set(key = "step", expression = term(factor(literal(number(2.5)))))
+    hint_emphasis_clear(verb = "INTERFACE")
+    objective_complete(id = "task_2")
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "Those are worth something. The rest is not, but we don't leave food behind.",
+      icon = "self://portraits/adler.png",
+    )
+  }
+  on OnUpdate once task_2_starts {
+    filter expression(equal(term(factor(name("step"))), term(factor(literal(number(1.5)))))),
+           expression(
+      equal(
+        term(factor(query(scenario(property = talking)))),
+        term(factor(literal(boolean(false)))),
+      ),
+    )
+    variable_set(key = "step", expression = term(factor(literal(number(2)))))
+    objective(id = "task_2", text = "In Inventory, take the circuits.")
+    hint_emphasis_set(verb = "INTERFACE")
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "Now {key:interface_toggle} and Inventory. You see her cargo next to yours. Click the circuits and press Take.",
+      icon = "self://portraits/adler.png",
+    )
+  }
+  on OnDocked once task_1_done {
+    filter entity(id = "forgotten_sock", other_id = "trainer"),
+           expression(equal(term(factor(name("step"))), term(factor(literal(number(1))))))
+    variable_set(key = "step", expression = term(factor(literal(number(1.5)))))
+    hint_emphasis_clear(verb = "RADAR")
+    hint_emphasis_clear(verb = "RCS")
+    hint_emphasis_clear(verb = "DOCK")
+    objective_marker_detach(target_id = "forgotten_sock")
+    objective_complete(id = "task_1")
+  }
+  on OnDestroyed once ship_destroyed {
+    filter entity(id = "trainer"),
+           expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
+    outcome(kind = defeat, message = "Your ship was destroyed. Starting again.")
+    next_scenario(scenario_id = "base/practice_loot", linger = true)
+  }
+  on OnNeutralized once ship_neutralized {
+    filter entity(id = "trainer"),
+           expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
+    outcome(kind = defeat, message = "Your ship was destroyed. Starting again.")
+    next_scenario(scenario_id = "base/practice_loot", linger = true)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/rock)
+    spawn_canister(cargo = base/rock_ore)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/metal)
+    spawn_canister(cargo = base/metal_ore)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/ice)
+    spawn_canister(cargo = base/ice_ore)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/carbon)
+    spawn_canister(cargo = base/carbon_ore)
+  }
+  on OnDestroyed {
+    filter entity(type = ship)
+    spawn_canister(cargo = entity.cargo)
+  }
+}

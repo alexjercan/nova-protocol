@@ -1,15 +1,14 @@
-//! The interface list of a void world.
+//! The interface list of a scenario's world.
 //!
-//! The parse refuses the rest: a scenario with no `world`, a void world with
-//! no `interface`, a generated world with one (`GeneratedWorldConfig` is
-//! `deny_unknown_fields`), and an id that is not an [`InterfaceFeatureType`].
+//! The parse refuses the rest: a scenario with no `world`, a world with no
+//! `interface`, and an id that is not an [`InterfaceFeatureType`].
 
 use super::LintIssue;
 use crate::prelude::*;
 
-/// Refuse a void world's interface list that names a feature only a
-/// generated world shows, names one twice, leaves out Map, lists Craft
-/// without Inventory, or shows anything over a menu backdrop. Errors: the
+/// Refuse an interface list that names a feature twice, leaves out Map, lists
+/// a view without its tab, names on a void world a feature only a generated
+/// world shows, or shows anything over a menu backdrop. Errors: the
 /// start gate refuses the same scenario, so the list a player sees is the
 /// list the author wrote.
 pub(super) fn check_interface_features(
@@ -17,11 +16,10 @@ pub(super) fn check_interface_features(
     id: &str,
     issues: &mut Vec<LintIssue>,
 ) {
-    let ScenarioWorldType::Void(VoidWorldConfig { interface }) = &scenario.world else {
-        return;
-    };
+    let interface = scenario.world.interface();
+    let generated = scenario.world.is_generated();
     for (at, feature) in interface.iter().enumerate() {
-        if feature.needs_generated_world() {
+        if !generated && feature.needs_generated_world() {
             issues.push(LintIssue::error(
                 id,
                 format!(
@@ -108,6 +106,28 @@ mod tests {
     }
 
     #[test]
+    fn a_generated_world_lists_any_feature_by_the_same_rules() {
+        use InterfaceFeatureType::*;
+        let listed = |interface: &[InterfaceFeatureType]| {
+            let mut world = generated(Some(7));
+            if let ScenarioWorldType::Generated(config) = &mut world {
+                config.interface = interface.to_vec();
+            }
+            messages(&with_world("generated", world))
+        };
+        assert!(listed(&InterfaceFeatureType::ALL).is_empty());
+        assert!(listed(&[Map, Jobs]).is_empty());
+        assert_eq!(
+            listed(&[Map, Refit]),
+            ["interface lists Refit without Hull; a view needs its tab"],
+        );
+        assert_eq!(
+            listed(&[Jobs]),
+            ["interface leaves out Map; the interface opens on Map first"],
+        );
+    }
+
+    #[test]
     fn a_feature_listed_twice_is_an_error() {
         use InterfaceFeatureType::*;
         assert_eq!(
@@ -156,7 +176,7 @@ mod tests {
     /// The parse holds the rest of the rules, so a missing or misplaced list
     /// never reaches the lint.
     #[test]
-    fn the_parse_refuses_a_missing_world_a_missing_list_a_generated_list_and_an_unknown_id() {
+    fn the_parse_refuses_a_missing_world_a_missing_list_and_an_unknown_id() {
         let parse = |world: &str| {
             let source =
                 format!(r#"(id: "s", name: "S", description: "", cubemap: "sky.png"{world})"#);
@@ -169,8 +189,8 @@ mod tests {
         refused("", "missing field named `world`");
         refused(", world: Void(())", "missing field named `interface`");
         refused(
-            ", world: Generated((seed: None, bounds: None, extent: Unbounded, interface: [Map]))",
-            "interface",
+            ", world: Generated((seed: None, bounds: None, extent: Unbounded))",
+            "missing field named `interface`",
         );
         refused(", world: Void((interface: [Map, Fleet]))", "Fleet");
         refused(", world: Void", "Expected opening `(`");

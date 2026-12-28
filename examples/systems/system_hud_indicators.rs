@@ -234,11 +234,8 @@ fn custom_plugin(app: &mut App) {
     app.add_systems(OnEnter(GameAssetsStates::Loaded), setup_range);
 }
 
-fn setup_range(mut commands: Commands, game_assets: Res<GameAssets>, sections: Res<GameSections>) {
-    commands.trigger(LoadScenario::strict(hud_indicators_scenario(
-        &game_assets,
-        &sections,
-    )));
+fn setup_range(mut commands: Commands, game_assets: Res<GameAssets>) {
+    commands.trigger(LoadScenario::strict(hud_indicators_scenario(&game_assets)));
 }
 
 /// What the measured layouts read at 1x, so the 2x pass compares against a
@@ -378,18 +375,12 @@ fn assert_measured_layouts(world: &mut World, shape: &str) {
 
 /// Build the range scenario: a player ship at the origin and an uncontrolled
 /// target ship parked dead ahead.
-fn hud_indicators_scenario(game_assets: &GameAssets, sections: &GameSections) -> ScenarioConfig {
-    let section = |id: &str| {
-        sections
-            .get_section(id)
-            .unwrap_or_else(|| panic!("section '{id}' not found"))
-            .clone()
-    };
+fn hud_indicators_scenario(game_assets: &GameAssets) -> ScenarioConfig {
     let at = |id: &str, kind: &str, z: f32| SpaceshipSectionConfig {
         id: id.to_string(),
         position: Vec3::new(0.0, 0.0, z),
         rotation: Quat::IDENTITY,
-        source: SectionSource::Inline(section(kind)),
+        source: SectionSource::prototype(kind),
     };
     let sections_line = |prefix: &str| {
         vec![
@@ -418,7 +409,7 @@ fn hud_indicators_scenario(game_assets: &GameAssets, sections: &GameSections) ->
         // Matches the turret placement in system_turret_gunnery so the base sits
         // upright.
         rotation: Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2),
-        source: SectionSource::Inline(section("base/pdc_kinetic_turret_section")),
+        source: SectionSource::prototype("base/pdc_kinetic_turret_section"),
     });
     let player = SpaceshipConfig {
         allegiance: None,

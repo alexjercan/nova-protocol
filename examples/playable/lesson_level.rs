@@ -1,0 +1,2126 @@
+//! lesson_level: one practice level of the Lessons, or one chapter of a
+//! tutorial story, to fly by hand or to win.
+//!
+//! `--level base/practice_stop` starts that level the way the lesson's Practice
+//! button does. Without the flag it starts the first level of the plan below.
+//!
+//! With `NOVA_AUTOPILOT=1` a pilot does the skill of the level through the
+//! player's own keys and mouse, and the run fails unless the level ends in a
+//! VICTORY. `NOVA_CAPTURE=1` also shoots the screen some seconds into every
+//! task, as `<level>-<task>.png`, and once more on the ending.
+
+#[path = "../shared/drill/mod.rs"]
+pub mod drill;
+
+use std::sync::Arc;
+
+use avian3d::prelude::Rotation;
+use bevy::{ecs::system::SystemState, prelude::*};
+use clap::Parser;
+use drill::{encounter_range::the_player, kit};
+use nova_autopilot::prelude::{
+    move_cursor, press_key, press_mouse, release_key, release_mouse, scroll_pixels,
+};
+use nova_protocol::{
+    nova_debug::{
+        diagnostics,
+        harness::{hide_status_bar, set_look_rotation, shoot, AutopilotPlugin, Predicate},
+    },
+    nova_interface::{
+        hull::{design_section_code, hull_ghost_aim, hull_view_window_px},
+        map::prelude::MapContacts,
+        pane::InterfacePaneType,
+    },
+    prelude::*,
+};
+
+#[derive(Parser)]
+#[command(name = "lesson_level")]
+#[command(version = "1.0.0")]
+#[command(about = "One practice level of the Lessons, by scenario id", long_about = None)]
+struct Cli {
+    /// The scenario id of the level, for example `base/practice_stop`.
+    #[arg(long, default_value = "base/practice_camera")]
+    level: String,
+    /// Strip a wreck where the pilot would refurbish it.
+    #[arg(long)]
+    strip: bool,
+    /// Film two seconds for a lesson: `TASK:SECONDS` starts that long after the
+    /// task went up. Only a capture run films.
+    #[arg(long, value_parser = film_start)]
+    film: Option<Film>,
+    /// The interface theme to play in, for example `base/hardware`.
+    #[arg(long)]
+    theme: Option<String>,
+}
+
+/// The frames of one lesson loop, as `film-00.png` to `film-19.png`. The
+/// capture script tiles them.
+#[derive(Resource, Clone, Copy)]
+struct Film {
+    task: usize,
+    start: f32,
+    /// Frames taken so far.
+    taken: u32,
+    /// Game seconds since the task went up.
+    clock: f32,
+}
+
+/// Frames of a lesson loop, and the game time from one to the next.
+const FILM_FRAMES: u32 = 20;
+const FILM_STEP: f32 = 0.1;
+
+fn film_start(words: &str) -> Result<Film, String> {
+    let (task, start) = words.split_once(':').ok_or("write TASK:SECONDS")?;
+    Ok(Film {
+        task: task.parse().map_err(|error| format!("{task}: {error}"))?,
+        start: start.parse().map_err(|error| format!("{start}: {error}"))?,
+        taken: 0,
+        clock: 0.0,
+    })
+}
+
+/// Take the frames of the film. The words of the instructor stay out of it:
+/// the lesson has words of its own.
+fn film(world: &mut World) {
+    let mut film = *world.resource::<Film>();
+    let done = film.taken == FILM_FRAMES;
+    if !done && world.resource::<Flight>().task != film.task {
+        return;
+    }
+    film.clock += world.resource::<Time<Virtual>>().delta_secs();
+    if !done && film.clock >= film.start + film.taken as f32 * FILM_STEP {
+        shoot(world, &format!("film-{:02}.png", film.taken));
+        film.taken += 1;
+    }
+    *world.resource_mut::<Film>() = film;
+}
+
+/// Keep the dialogue box out of the picture while the film runs. A frame is
+/// written some time after it is asked for, so the box also stays away for a
+/// moment after the last one.
+fn hide_the_talk(film: Res<Film>, mut panels: Query<(&Name, &mut Visibility)>) {
+    let end = film.start + (FILM_FRAMES as f32 * FILM_STEP) + 0.5;
+    if film.clock + 0.5 > film.start && (film.taken < FILM_FRAMES || film.clock < end) {
+        for (_, mut shown) in panels
+            .iter_mut()
+            .filter(|(name, _)| name.as_str() == "CommsPanelHUD")
+        {
+            *shown = Visibility::Hidden;
+        }
+    }
+}
+
+/// Seconds into a task at which its pictures are taken: with the first line on
+/// screen, then while the pilot works.
+const SHOTS_AT: [f32; 4] = [4.0, 9.0, 16.0, 30.0];
+/// The same for the opening scene and for the words after a task.
+const QUIET_SHOTS_AT: [f32; 2] = [2.5, 6.0];
+/// Seconds a player needs to read a message of two lines.
+const READ: f32 = 9.0;
+/// Seconds a pilot gives the first line before it acts.
+const LISTEN: f32 = 5.0;
+/// Real seconds a level may take, loading included.
+const LEVEL_SECS: f32 = 420.0;
+/// Seconds one task of a practice level may take before the play ends as lost.
+const STUCK_SECS: f32 = 150.0;
+/// The same where the task itself waits longer: a research runs for two minutes.
+const SLOW_TASKS: [(&str, f32); 1] = [("base/practice_research", 260.0)];
+/// The same for a chapter of a tutorial story.
+const CHAPTER_SECS: f32 = 880.0;
+/// Mouse counts in one frame that ask for all the RCS there is.
+const SHOVE: f32 = 40.0;
+
+/// How fast the pilot goes through a narrow slot, meters per second.
+const SLOT_SPEED: f32 = 35.0;
+/// Mouse counts in one frame of a calm look around.
+const LOOK_PIXELS: f32 = 30.0;
+
+/// How near the pilot goes to a target before it raises the guns, meters.
+const GUN_REACH: f32 = 1_300.0;
+/// Where it stops before a target that it must hit with care, meters.
+const STAND_OFF: f32 = 1_000.0;
+/// How far off the furthest point of a rock the mining pilot stops. The beam
+/// reaches 100 m.
+const MINING_GAP: f32 = 25.0;
+/// Names the nearest station: each open-world level has another one.
+const HARBOUR: &str = "@station";
+/// The presses that put the part of the refit level in hand.
+const TAKE_THE_PART: [Tab; 4] = [
+    Tab::Pane(InterfacePaneType::Hull),
+    Tab::Button("HullView-Catalogue"),
+    Tab::Button("HullPart-base/docking_port_section"),
+    Tab::Button("HullPlace"),
+];
+/// Frames between two looks for a button that is not there yet, or not in view.
+const LOOK_EVERY: u32 = 20;
+/// Frames the pointer rests on one socket.
+const AIM_FRAMES: u32 = 6;
+/// Sides of a docking port that can hold it: all but its face.
+const PART_SIDES: usize = 5;
+/// Points of the ship between two tries. A prime, so that every point comes.
+const SOCKET_STRIDE: usize = 37;
+/// Seconds between two presses in a pane, so that a frame shows each.
+const PRESS_EVERY: f32 = 1.2;
+/// Seconds a button may stay away before the run ends as lost. Longer than
+/// any craft or refurbishment that brings one.
+const GIVE_UP: f32 = 90.0;
+
+/// The trigger a weapon hangs on.
+#[derive(Clone, Copy, PartialEq)]
+enum Trigger {
+    /// Left mouse, held in bursts.
+    Mouse,
+    /// A key, held in bursts.
+    Burst(KeyCode),
+}
+
+/// One press in a pane.
+#[derive(Clone, Copy, Debug)]
+enum Tab {
+    /// Open this pane.
+    Pane(InterfacePaneType),
+    /// The button with this name.
+    Button(&'static str),
+    /// The first button on show whose name starts with this.
+    First(&'static str),
+    /// The button that reads this.
+    Reads(&'static str),
+    /// Accept on the offer whose title starts with this.
+    Accept(&'static str),
+    /// The Hull badge of the own section with the least integrity.
+    WorstSection,
+    /// The Map blip of the body with this id.
+    Blip(&'static str),
+    /// A key of the keyboard.
+    Key(KeyCode),
+    /// Back to flight.
+    Close,
+}
+
+/// What the pilot does for one task.
+#[derive(Clone, Copy)]
+enum Move {
+    /// Lock this body with the weapons raised.
+    LockRed(&'static str),
+    /// Fly at this body with the radar held on it.
+    Seek(&'static str),
+    /// Turn the wheel, a step at a time, with the weapons raised.
+    Scroll,
+    /// Shoot what is left of these bodies, one after the other. With `true` a
+    /// combat lock comes first.
+    Shoot(&'static [&'static str], Trigger, bool),
+    /// The same with the back of the ship turned to the target first.
+    ShootFromTheBack(&'static [&'static str]),
+    /// Point the bow at the first of these that is left, then fire this key.
+    Snipe(&'static [&'static str], KeyCode),
+    /// Lock this ship, bring port to port on the jets, and press DOCK.
+    Dock(&'static str),
+    /// Stop close to this rock and hold the mining beam on it.
+    Mine(&'static str),
+    /// With a part in hand in the Hull pane, point at the sockets of the ship
+    /// one after the other and click where the part fits.
+    FitPart,
+    /// Bring the cargo door to the nearest canister.
+    Scoop,
+    /// Press these, one after the other.
+    Panes(&'static [Tab]),
+    /// Fly to this place on the main drive, at this speed, and go through it.
+    Reach(Vec3, f32),
+    /// The same to the mark with this id.
+    ReachMark(&'static str, f32),
+    /// Go within gun reach of the first of these that is left, and shoot it
+    /// with a combat lock.
+    Chase(&'static [&'static str]),
+    /// Take a combat lock on this ship and turn the wheel.
+    ScrollOnto(&'static str),
+    /// Let go of the port, lock this body, and order a GOTO.
+    CastOffAndGoto(&'static str),
+    /// Read the message to its end, take the ship back with CANCEL, then fly
+    /// to this place at this speed.
+    CancelAndReach(Vec3, f32),
+    /// Take the speed off with the nose and the main drive.
+    Brake,
+    /// Thrust ahead until the task is done.
+    Burn,
+    /// Touch nothing.
+    Wait,
+    /// Shoot the gun empty, then leave it alone.
+    Empty,
+    /// Move the mouse from side to side, with this action held down.
+    Look(Option<&'static str>),
+    /// Fly into the box of this radius around this place and STOP in it.
+    Park(Vec3, f32),
+    /// Hold radar on the body with this id.
+    Lock(&'static str),
+    /// Press this action once a second.
+    Press(&'static str),
+    /// The same with the camera on the body with this id.
+    PressFacing(&'static str, &'static str),
+    /// Hold this action down.
+    Hold(&'static str),
+    /// Hold RCS and press STOP.
+    Match,
+    /// Slide to this place on the jets, the nose kept where it is.
+    Slide(Vec3),
+    /// Turn the wings this many degrees from level and coast on through the
+    /// next gap.
+    Wings(f32),
+}
+
+/// The moves of each level, in the order of its tasks.
+fn plan(level: &str) -> Vec<Move> {
+    use Move::*;
+    use Tab::*;
+    use Trigger::*;
+    let at = Vec3::new;
+    match level {
+        "base/practice_camera" => vec![
+            Look(None),
+            Look(Some("free_look")),
+            Look(Some("combat_stance")),
+        ],
+        "base/practice_thrusters" => vec![
+            Burn,
+            Brake,
+            Reach(at(760.0, 120.0, -1_000.0), 60.0),
+            Reach(at(-420.0, 330.0, -1_900.0), 60.0),
+            Reach(at(-1_350.0, -120.0, -700.0), 60.0),
+            Reach(at(0.0, -40.0, 420.0), 60.0),
+        ],
+        "base/practice_stop" => vec![
+            Burn,
+            Press("autopilot_stop"),
+            Park(at(300.0, 60.0, -2_300.0), 320.0),
+            Park(at(-900.0, -200.0, -2_900.0), 240.0),
+            Park(at(-1_500.0, 260.0, -1_600.0), 170.0),
+        ],
+        "base/practice_goto" => vec![
+            Lock("beacon_1"),
+            Press("autopilot_goto"),
+            CastOffAndGoto("beacon_2"),
+            CastOffAndGoto("station"),
+        ],
+        "base/practice_orbit" => vec![
+            Reach(at(950.0, -100.0, -1_700.0), 80.0),
+            PressFacing("autopilot_orbit", "moon"),
+            Wait,
+        ],
+        "base/practice_roll" => vec![Wings(90.0), Wings(45.0), Wings(-30.0)],
+        "base/practice_rcs" => vec![
+            Slide(at(240.0, 0.0, 0.0)),
+            Slide(at(240.0, 120.0, 0.0)),
+            Slide(at(380.0, 120.0, 0.0)),
+            Slide(at(380.0, -60.0, 0.0)),
+            Slide(at(580.0, -60.0, 0.0)),
+        ],
+        "base/practice_match" => vec![Lock("outbound"), Match, Lock("inbound"), Match],
+        "base/practice_cancel" => vec![
+            Lock("relay"),
+            Press("autopilot_goto"),
+            CancelAndReach(at(2_400.0, 250.0, -8_000.0), 60.0),
+        ],
+        "base/practice_dock" => vec![Lock("supply_ship"), Dock("supply_ship"), Press("dock")],
+        "base/practice_helm" => vec![
+            Dock("stalled_freighter"),
+            Press("dock_helm"),
+            Reach(at(120.0, 0.0, -1_600.0), 45.0),
+        ],
+        "base/practice_cut" => vec![Mine("vein"), Mine("vein")],
+        "base/practice_pickup" => vec![Scoop, Scoop],
+        "base/practice_ores" => vec![Mine("ice"), Mine("carbon")],
+        "base/practice_heavy" => vec![
+            Burn,
+            Park(at(-300.0, 0.0, -2_600.0), 360.0),
+            Park(at(1_500.0, 150.0, -1_500.0), 360.0),
+        ],
+        "base/practice_long" => vec![
+            Look(None),
+            Reach(at(700.0, 0.0, -1_700.0), 190.0),
+            Reach(at(-700.0, 200.0, -2_700.0), 190.0),
+            Reach(at(600.0, -200.0, -3_800.0), 190.0),
+        ],
+        "base/practice_test_flight" => vec![Burn, Press("autopilot_stop"), Look(None)],
+        "base/practice_map" => vec![
+            Panes(&[Pane(InterfacePaneType::Map)]),
+            Panes(&[
+                Pane(InterfacePaneType::Map),
+                Blip("daisy"),
+                Button("MapGoto"),
+                Close,
+            ]),
+        ],
+        "base/practice_visit" => vec![Lock(HARBOUR), Dock(HARBOUR), Press("dock")],
+        "base/practice_delivery" => vec![
+            Dock(HARBOUR),
+            Panes(&[
+                Pane(InterfacePaneType::Comms),
+                Pane(InterfacePaneType::Jobs),
+                Accept("Bring 5 "),
+                Close,
+            ]),
+            Mine("ice_rock"),
+            Scoop,
+            Dock(HARBOUR),
+            Panes(&[Pane(InterfacePaneType::Jobs), First("JobHandIn-")]),
+        ],
+        "base/practice_fire" => vec![
+            Hold("combat_stance"),
+            Shoot(&["plate_ahead"], Mouse, false),
+            Shoot(&["plate_left"], Mouse, false),
+            Shoot(&["plate_right"], Mouse, false),
+        ],
+        "base/practice_lock" => vec![LockRed("barge"), Shoot(&["barge"], Mouse, true)],
+        "base/practice_radar" => vec![Lock("far_warship"), Seek("spy_buoy")],
+        "base/practice_neutral" => vec![Shoot(&["raider_1", "raider_2"], Mouse, true)],
+        "base/practice_cover" => vec![
+            Park(at(-500.0, 0.0, -900.0), 110.0),
+            Park(at(500.0, 0.0, -1_350.0), 110.0),
+            Park(at(-500.0, 0.0, -1_650.0), 110.0),
+        ],
+        "base/practice_parts" => vec![
+            LockRed("hijacked"),
+            Scroll,
+            Shoot(&["hijacked"], Mouse, false),
+        ],
+        "base/practice_damage" => vec![
+            Shoot(&["thin_target"], Mouse, true),
+            Shoot(&["deep_target"], Burst(KeyCode::KeyR), true),
+        ],
+        "base/practice_turrets" => vec![
+            ShootFromTheBack(&["above"]),
+            ShootFromTheBack(&["beside"]),
+            ShootFromTheBack(&["below"]),
+        ],
+        "base/practice_reload" => vec![
+            Shoot(&["first_plate"], Mouse, true),
+            Empty,
+            Shoot(&["second_plate"], Mouse, true),
+        ],
+        "base/practice_torpedo" => vec![
+            Reach(at(0.0, 0.0, 1_300.0), 90.0),
+            LockRed("condemned"),
+            Shoot(&["condemned"], Burst(KeyCode::KeyF), true),
+        ],
+        "base/practice_warheads" => vec![
+            Shoot(&["runner"], Burst(KeyCode::KeyR), true),
+            Shoot(&["defender"], Burst(KeyCode::KeyF), true),
+        ],
+        "base/practice_hands_off" => vec![Wait],
+        "base/practice_railgun" => vec![
+            Snipe(&["plate_ahead"], KeyCode::KeyR),
+            Park(at(1_100.0, 0.0, 0.0), 80.0),
+            Snipe(&["pair_front", "pair_back"], KeyCode::KeyR),
+        ],
+        "base/practice_collapse" => vec![
+            Shoot(&["old_raider"], Mouse, true),
+            Shoot(&["old_raider"], Mouse, true),
+        ],
+        "base/practice_duel" => vec![LockRed("rival"), Shoot(&["rival"], Mouse, true)],
+        "base/practice_jettison" => vec![
+            Panes(&[Pane(InterfacePaneType::Inventory)]),
+            Panes(&[
+                Pane(InterfacePaneType::Inventory),
+                Button("InventoryRowOwnbase/StoneOre"),
+                Button("InventoryDraftMax"),
+                Button("InventoryDraftConfirm"),
+                Close,
+            ]),
+        ],
+        "base/practice_repair" => vec![
+            Wait,
+            Panes(&[
+                Pane(InterfacePaneType::Hull),
+                WorstSection,
+                Button("HullRepair"),
+            ]),
+        ],
+        "base/practice_loot" => vec![
+            Dock("forgotten_sock"),
+            Panes(&[
+                Pane(InterfacePaneType::Inventory),
+                Button("InventoryRowPartnerbase/Circuit"),
+                Button("InventoryDraftMax"),
+                Button("InventoryDraftConfirm"),
+            ]),
+            Panes(&[
+                Pane(InterfacePaneType::Inventory),
+                Button("InventoryRowPartnerbase/Rations"),
+                Button("InventoryDraftMax"),
+                Button("InventoryDraftConfirm"),
+            ]),
+        ],
+        "base/practice_rebind" => vec![
+            Panes(&[
+                Pane(InterfacePaneType::Hull),
+                Button("HullSection-PDC-1"),
+                Button("HullRebind"),
+                Key(KeyCode::KeyT),
+            ]),
+            Shoot(&["scrap_target"], Burst(KeyCode::KeyT), true),
+        ],
+        "base/practice_strip" => vec![
+            Dock("bare_bones"),
+            Panes(&[
+                Pane(InterfacePaneType::Inventory),
+                Button("InventoryStripButton"),
+            ]),
+        ],
+        "base/practice_craft" => vec![Panes(&[
+            Pane(InterfacePaneType::Inventory),
+            Button("InventoryList-Craft"),
+            Button("CraftRow-base/medkit"),
+            Button("CraftStart"),
+        ])],
+        "base/practice_market" => vec![
+            Dock(HARBOUR),
+            Panes(&[
+                Pane(InterfacePaneType::Inventory),
+                Button("InventoryRowOwnbase/IronPlate"),
+                Button("InventoryDraftMax"),
+                Button("InventoryDraftConfirm"),
+            ]),
+            Panes(&[
+                Pane(InterfacePaneType::Inventory),
+                First("InventoryRowPartner"),
+                Button("InventoryDraftConfirm"),
+            ]),
+        ],
+        "base/practice_hire" => vec![
+            Dock(HARBOUR),
+            Panes(&[
+                Pane(InterfacePaneType::Ships),
+                Reads("FOR HIRE"),
+                Button("ShipsHire"),
+                Button("ShipsHireConfirm"),
+                Close,
+            ]),
+        ],
+        "base/practice_orders" => vec![
+            Dock(HARBOUR),
+            Panes(&[
+                Pane(InterfacePaneType::Ships),
+                Reads("FOR HIRE"),
+                Button("ShipsHire"),
+                Button("ShipsHireConfirm"),
+                Close,
+            ]),
+            Press("dock"),
+            Panes(&[Pane(InterfacePaneType::Ships), Button("ShipsOrder-Hold")]),
+            Panes(&[Button("ShipsOrder-Follow")]),
+        ],
+        "base/practice_owner" => vec![
+            Dock(HARBOUR),
+            Panes(&[
+                Pane(InterfacePaneType::Stations),
+                Button("StationBuy"),
+                Button("StationBuy"),
+            ]),
+        ],
+        "base/practice_production" => vec![
+            Dock(HARBOUR),
+            Panes(&[
+                Pane(InterfacePaneType::Stations),
+                Button("StationBuy"),
+                Button("StationBuy"),
+            ]),
+            Panes(&[
+                Pane(InterfacePaneType::Production),
+                First("ProductionRow-"),
+                First("ProductionRecipeRow-"),
+            ]),
+        ],
+        "base/practice_peace" => vec![
+            Panes(&[
+                Pane(InterfacePaneType::Factions),
+                Reads("Enemy"),
+                Button("FactionsCeasefireButton"),
+                Close,
+            ]),
+            Park(at(-4_000.0, -1_206.0, 3_030.0), 300.0),
+        ],
+        "base/practice_rescue" => vec![
+            Wait,
+            Panes(&[Pane(InterfacePaneType::Hull), Button("HullSosCall"), Close]),
+        ],
+        "base/practice_research" => vec![
+            Panes(&[
+                Pane(InterfacePaneType::Research),
+                Button("ResearchNode-base/pdc_ammo"),
+                Button("ResearchStart"),
+                Close,
+            ]),
+            Park(at(2_147.0, 6_936.8, 2_504.0), 200.0),
+            Wait,
+        ],
+        "base/practice_refurbish" => vec![
+            Dock("tired_heron"),
+            Panes(&[
+                Pane(InterfacePaneType::Inventory),
+                Button("InventoryRefurbishButton"),
+            ]),
+        ],
+        "base/practice_refit" => vec![Dock(HARBOUR), FitPart],
+        "base/tutorial" => vec![
+            Reach(at(-420.0, 120.0, -850.0), 60.0),
+            Press("autopilot_stop"),
+            Hold("roll_left"),
+            Hold("roll_right"),
+            Slide(at(-60.0, 120.0, -850.0)),
+            Lock("range_planetoid"),
+            Press("autopilot_goto"),
+            Press("autopilot_orbit"),
+            CastOffAndGoto("mark_charlie"),
+            LockRed("target_1"),
+            Shoot(&["target_1"], Mouse, true),
+            Chase(&["target_2", "target_3"]),
+            Chase(&["drone_1", "drone_2"]),
+        ],
+        "base/cadet_wreck" => vec![
+            Lock("grey_mule"),
+            Match,
+            Dock("grey_mule"),
+            ReachMark("breakers_yard", 30.0),
+            Panes(&[
+                Pane(InterfacePaneType::Inventory),
+                First("InventoryRowPartner"),
+                Button("InventoryDraftConfirm"),
+            ]),
+            Panes(&[
+                Pane(InterfacePaneType::Inventory),
+                Button("InventoryRefurbishButton"),
+            ]),
+        ],
+        "base/cadet_station" => vec![
+            Dock(HARBOUR),
+            Panes(&[
+                Pane(InterfacePaneType::Inventory),
+                Button("InventoryRefurbishButton"),
+            ]),
+            Panes(&[
+                Pane(InterfacePaneType::Stations),
+                Button("StationsCreditsMax"),
+                Button("StationsIn"),
+            ]),
+            Panes(&[
+                Pane(InterfacePaneType::Production),
+                First("ProductionRow-"),
+                First("ProductionRecipeRow-"),
+                Close,
+            ]),
+            Press("dock"),
+            Chase(&["raider_1", "raider_2"]),
+        ],
+        "base/castaway_adrift" => vec![
+            Panes(&[Pane(InterfacePaneType::Hull)]),
+            Panes(&[
+                Pane(InterfacePaneType::Hull),
+                Button("HullSection-PDC-1"),
+                Button("HullRebind"),
+                Key(KeyCode::KeyT),
+            ]),
+            Shoot(&["raider_sentry"], Burst(KeyCode::KeyT), true),
+            Reach(at(-500.0, -40.0, -760.0), 60.0),
+            Press("autopilot_stop"),
+            Mine("iron_rock"),
+            Scoop,
+            Panes(&[
+                Pane(InterfacePaneType::Inventory),
+                Button("InventoryList-Craft"),
+                Button("CraftRow-base/iron_plate"),
+                Button("CraftStart"),
+            ]),
+            Panes(&[
+                Pane(InterfacePaneType::Hull),
+                WorstSection,
+                Button("HullRepair"),
+            ]),
+            Panes(&[
+                Pane(InterfacePaneType::Map),
+                Blip("relay"),
+                Button("MapGoto"),
+                Close,
+            ]),
+        ],
+        "base/castaway_harbour" => vec![
+            Lock(HARBOUR),
+            Dock(HARBOUR),
+            Panes(&[
+                Pane(InterfacePaneType::Inventory),
+                Button("InventoryRowOwnbase/StoneOre"),
+                Button("InventoryDraftConfirm"),
+            ]),
+            Panes(&[Pane(InterfacePaneType::Jobs), Accept("Bring 4 ")]),
+            Panes(&[
+                Pane(InterfacePaneType::Inventory),
+                Button("InventoryList-Craft"),
+                Button("CraftRow-base/iron_plate"),
+                Button("CraftMax"),
+                Button("CraftStart"),
+            ]),
+            Panes(&[Pane(InterfacePaneType::Jobs), First("JobHandIn-")]),
+            FitPart,
+            Panes(&[
+                Pane(InterfacePaneType::Research),
+                Button("ResearchNode-base/pdc_ammo"),
+                Button("ResearchStart"),
+                Close,
+            ]),
+            Press("dock"),
+        ],
+        "base/castaway_reckoning" => vec![
+            Wait,
+            Snipe(&["gate"], KeyCode::KeyR),
+            Shoot(&["fuel_barge"], Burst(KeyCode::KeyF), true),
+            Chase(&["raider_1", "raider_2"]),
+            ScrollOnto("black_kettle"),
+            Shoot(&["black_kettle"], Mouse, false),
+        ],
+        "base/merchant_cargo" => vec![
+            Dock(HARBOUR),
+            Panes(&[
+                Pane(InterfacePaneType::Inventory),
+                Button("InventoryRowOwnbase/IronPlate"),
+                Button("InventoryDraftMax"),
+                Button("InventoryDraftConfirm"),
+            ]),
+            Panes(&[
+                Pane(InterfacePaneType::Inventory),
+                First("InventoryRowPartner"),
+                Button("InventoryDraftConfirm"),
+            ]),
+            Panes(&[Pane(InterfacePaneType::Jobs), Accept("Bring 20 "), Close]),
+            CastOffAndGoto("marlows_rest"),
+            Press("autopilot_orbit"),
+            Dock("supply_barge"),
+            Panes(&[
+                Pane(InterfacePaneType::Inventory),
+                Button("InventoryRowPartnerbase/Rations"),
+                Button("InventoryDraftMax"),
+                Button("InventoryDraftConfirm"),
+                Close,
+            ]),
+            Dock(HARBOUR),
+            Panes(&[Pane(InterfacePaneType::Jobs), First("JobHandIn-")]),
+        ],
+        "base/merchant_convoy" => vec![
+            Lock("long_table"),
+            Match,
+            Chase(&["raider_1", "raider_2"]),
+            Panes(&[
+                Pane(InterfacePaneType::Inventory),
+                Button("InventoryRowOwnbase/StoneOre"),
+                Button("InventoryDraftConfirm"),
+                Close,
+            ]),
+            Shoot(&["toll_ship"], Burst(KeyCode::KeyF), true),
+            Reach(at(-500.0, 150.0, -6_200.0), 150.0),
+        ],
+        "base/merchant_flag" => vec![
+            Panes(&[
+                Pane(InterfacePaneType::Factions),
+                Reads("Enemy"),
+                Button("FactionsCeasefireButton"),
+                Close,
+            ]),
+            Dock(HARBOUR),
+            Panes(&[
+                Pane(InterfacePaneType::Ships),
+                Reads("FOR HIRE"),
+                Button("ShipsHire"),
+                Button("ShipsHireConfirm"),
+            ]),
+            Panes(&[
+                Pane(InterfacePaneType::Stations),
+                Button("StationBuy"),
+                Button("StationBuy"),
+            ]),
+            Panes(&[
+                Pane(InterfacePaneType::Stations),
+                Button("StationsCreditsMax"),
+                Button("StationsIn"),
+            ]),
+            Panes(&[
+                Pane(InterfacePaneType::Production),
+                First("ProductionRow-"),
+                First("ProductionRecipeRow-"),
+                Close,
+            ]),
+            Press("dock"),
+            Panes(&[Pane(InterfacePaneType::Ships), Button("ShipsOrder-Hold")]),
+        ],
+        other => panic!("lesson_level: no pilot knows '{other}'"),
+    }
+}
+
+/// The level under test and how far the pilot is.
+#[derive(Resource)]
+struct Flight {
+    level: String,
+    started: bool,
+    /// The task on the board, from one, and the seconds spent on it.
+    task: usize,
+    on_it: f32,
+    frame: u32,
+    /// Pictures taken of the task.
+    shots: usize,
+    /// Seconds without a task, and the pictures taken in them.
+    quiet: f32,
+    quiet_shots: usize,
+    /// Presses made in the panes for the task, and seconds since the last.
+    pressed: usize,
+    /// Sides the part in hand was turned through at the point under the pointer.
+    turned: usize,
+    rested: f32,
+    /// The click or key stroke that is on its way.
+    press: Option<Press>,
+    /// The button the game last took a click on.
+    landed: Option<Entity>,
+    /// Whether the picture of an offered Refurbish or Strip is taken.
+    offer_shown: bool,
+    /// The pilot strips a wreck in place of refurbishing it.
+    strip: bool,
+    /// Seconds since the level ended.
+    over: f32,
+    /// Seconds since a task took longer than [`STUCK_SECS`].
+    stuck: f32,
+}
+
+/// A press on its way: a real one takes some frames from down to up.
+#[derive(Clone, Copy)]
+struct Press {
+    what: PressType,
+    frame: u32,
+}
+
+#[derive(Clone, Copy)]
+enum PressType {
+    Click(Entity),
+    Stroke(KeyCode),
+}
+
+fn main() -> bevy::app::AppExit {
+    let cli = Cli::parse();
+
+    // This run's own settings: a player's record of lessons is not touched.
+    let profile = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(format!(
+        "target/example-profiles/{}-{}-{}",
+        env!("CARGO_CRATE_NAME"),
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .expect("the clock is after 1970")
+            .as_nanos(),
+    ));
+    std::env::set_var(nova_assets::storage::CONFIG_ROOT_ENV, profile);
+
+    let mut app = editor_app(true, None);
+    if std::env::var_os(nova_protocol::NORENDER_ENV).is_some() {
+        // No window system: a window of its own for the mouse and the keys,
+        // and a fixed step, so a level plays as fast as the PC allows.
+        app.world_mut().spawn((
+            Window {
+                resolution: (1920, 1080).into(),
+                ..default()
+            },
+            bevy::window::PrimaryWindow,
+        ));
+        app.insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(
+            std::time::Duration::from_secs_f64(1.0 / 60.0),
+        ));
+    }
+    app.insert_resource(Flight {
+        level: cli.level.clone(),
+        started: false,
+        task: 0,
+        on_it: 0.0,
+        frame: 0,
+        shots: 0,
+        quiet: 0.0,
+        quiet_shots: 0,
+        pressed: 0,
+        turned: 0,
+        rested: 0.0,
+        press: None,
+        landed: None,
+        offer_shown: false,
+        strip: cli.strip,
+        over: 0.0,
+        stuck: 0.0,
+    });
+    app.add_plugins(diagnostics::DiagnosticsHintPlugin::new(
+        "One practice level. --level names another.",
+    ));
+    app.add_systems(
+        Update,
+        start_the_level.run_if(in_state(GameStates::MainMenu)),
+    );
+    if std::env::var_os("NOVA_AUTOPILOT").is_some() {
+        app.add_systems(
+            Startup,
+            nova_protocol::nova_debug::harness::force_capture_resolution,
+        );
+        app.add_plugins(pilot(&cli.level));
+        if let Some(theme) = cli.theme {
+            app.insert_resource(nova_ui::theme::SelectedUiTheme(theme));
+        }
+        if let Some(start) = cli.film {
+            app.insert_resource(start);
+            app.add_systems(Update, film.run_if(in_state(GameStates::Playing)));
+            app.add_systems(
+                PostUpdate,
+                hide_the_talk
+                    .before(bevy::camera::visibility::VisibilitySystems::VisibilityPropagate),
+            );
+        }
+        app.add_observer(
+            |click: On<bevy::ui_widgets::Activate>, mut flight: ResMut<Flight>| {
+                flight.landed = Some(click.entity);
+            },
+        );
+    }
+    app.run()
+}
+
+/// Start the level on the first menu frame that knows it.
+fn start_the_level(world: &mut World) {
+    let level = world.resource::<Flight>().level.clone();
+    if world.resource::<Flight>().started || !world.resource::<GameScenarios>().contains_key(&level)
+    {
+        return;
+    }
+    world.resource_mut::<Flight>().started = true;
+    if std::env::var_os("NOVA_CAPTURE").is_some() {
+        hide_status_bar(world);
+    }
+    kit::play_scenario(world, &level);
+}
+
+/// The script: fly the plan until the ending has stood for a moment.
+fn pilot(level: &str) -> AutopilotPlugin<GameStates> {
+    let moves = plan(level);
+    let over: Arc<Predicate> = Arc::new(|world| {
+        let flight = world.resource::<Flight>();
+        flight.over > 3.0 || flight.stuck > 1.5
+    });
+    AutopilotPlugin::<GameStates>::new()
+        .step(format!("win {level}"))
+        .each(move |world: &mut World, _, _| fly(world, &moves))
+        .until(over)
+        .deadline(if level.starts_with("base/practice_") {
+            LEVEL_SECS
+        } else {
+            CHAPTER_SECS
+        })
+        .add()
+        .step("judge the ending")
+        .on_enter(|world: &mut World| {
+            let level = world.resource::<Flight>().level.clone();
+            let outcome = world
+                .resource::<CurrentOutcome>()
+                .0
+                .as_ref()
+                .map(|outcome| outcome.outcome);
+            assert_eq!(
+                outcome,
+                Some(ScenarioOutcomeKind::Victory),
+                "lesson_level: '{level}' was not won"
+            );
+            info!("lesson_level: PASS {level}");
+        })
+        .add()
+}
+
+fn picture(world: &mut World, what: &str) {
+    let stem = world
+        .resource::<Flight>()
+        .level
+        .replace("base/", "")
+        .replace("drill_", "");
+    shoot(world, &format!("{stem}-{what}.png"));
+}
+
+/// One frame of the pilot.
+fn fly(world: &mut World, moves: &[Move]) {
+    if !kit::playing(world) || world.resource::<ScenarioLoadGate>().is_held() {
+        return;
+    }
+    let dt = world.resource::<Time<Real>>().delta_secs();
+    if world.resource::<CurrentOutcome>().0.is_some() {
+        let first = world.resource::<Flight>().over == 0.0;
+        world.resource_mut::<Flight>().over += dt;
+        if first {
+            let_go(world, false);
+        }
+        let mut flight = world.resource_mut::<Flight>();
+        if flight.over > 1.5 && flight.shots != usize::MAX {
+            flight.shots = usize::MAX;
+            picture(world, "won");
+        }
+        return;
+    }
+    let Some(player) = the_player(world) else {
+        return;
+    };
+    // The board names its tasks `task_1`, `task_2`: the last one is live.
+    let Some(task) = world
+        .resource::<GameObjectives>()
+        .objectives
+        .last()
+        .and_then(|objective| match objective.id.as_str() {
+            // The two ranges name their tasks by what they are.
+            "target" | "out" => Some(1),
+            "orbit" => Some(2),
+            "home" => Some(3),
+            id => id.strip_prefix("task_")?.parse::<usize>().ok(),
+        })
+    else {
+        // No task is up: the opening scene, or the words after a task.
+        let_go(world, false);
+        let mut flight = world.resource_mut::<Flight>();
+        flight.quiet += dt;
+        let due = QUIET_SHOTS_AT
+            .get(flight.quiet_shots)
+            .is_some_and(|at| flight.quiet > *at);
+        if due {
+            flight.quiet_shots += 1;
+            let name = format!("{}-after-{}", flight.task, flight.quiet_shots);
+            picture(world, &name);
+        }
+        return;
+    };
+    if world.resource::<Flight>().task != task {
+        // A press can close its task before its key is up again.
+        match world.resource::<Flight>().press.map(|press| press.what) {
+            Some(PressType::Stroke(key)) => release_key(key)(world),
+            Some(PressType::Click(_)) => release_mouse(MouseButton::Left)(world),
+            None => {}
+        }
+    }
+    let (on_it, frame, shot) = {
+        let mut flight = world.resource_mut::<Flight>();
+        if flight.task != task {
+            info!(
+                "lesson_level: task {task} after {:.1} s on task {}",
+                flight.on_it, flight.task
+            );
+            flight.task = task;
+            flight.quiet = 0.0;
+            flight.quiet_shots = 0;
+            flight.on_it = 0.0;
+            flight.frame = 0;
+            flight.shots = 0;
+            flight.pressed = 0;
+            flight.rested = 0.0;
+            flight.press = None;
+            flight.offer_shown = false;
+        }
+        flight.on_it += dt;
+        flight.rested += dt;
+        flight.frame += 1;
+        let shot = SHOTS_AT
+            .get(flight.shots)
+            .is_some_and(|at| flight.on_it > *at);
+        flight.shots += usize::from(shot);
+        (flight.on_it, flight.frame, shot.then_some(flight.shots))
+    };
+    let step = *moves
+        .get(task - 1)
+        .unwrap_or_else(|| panic!("lesson_level: the plan has no move for task {task}"));
+    // A lock that the next task works with goes when the weapons come down.
+    let armed = matches!(
+        step,
+        Move::Scroll | Move::Shoot(..) | Move::LockRed(_) if task > 1
+    ) && kit::the_locks(world).0.is_some();
+    if frame == 1 {
+        let_go(world, armed);
+        if !matches!(step, Move::Panes(_) | Move::FitPart) {
+            kit::show(world, PauseStates::Unpaused);
+        }
+    }
+    if let Some(shot) = shot {
+        picture(world, &format!("{task}-{shot}"));
+    }
+    let level = world.resource::<Flight>().level.clone();
+    let patience = SLOW_TASKS
+        .iter()
+        .find(|(slow, _)| *slow == level)
+        .map_or(STUCK_SECS, |(_, secs)| *secs);
+    if level.starts_with("base/practice_") && on_it > patience {
+        if world.resource::<Flight>().stuck == 0.0 {
+            picture(world, "stuck");
+            log_the_task(world, player, step);
+        }
+        world.resource_mut::<Flight>().stuck += dt;
+        return;
+    }
+    if on_it < LISTEN {
+        return;
+    }
+    make(world, player, step, on_it, frame);
+}
+
+/// Write down what the task waits for and how things stand, for a lost play.
+fn log_the_task(world: &mut World, player: Entity, step: Move) {
+    let words = world
+        .resource::<GameObjectives>()
+        .objectives
+        .last()
+        .map(|objective| objective.message.clone());
+    let speed = kit::velocity_of(world, player).length();
+    let here = kit::player_at(world);
+    let (red, white) = kit::the_locks(world);
+    let named = |lock: Option<Entity>| {
+        lock.and_then(|body| world.get::<EntityId>(body))
+            .map(|id| id.0.clone())
+    };
+    let (red, white) = (named(red), named(white));
+    let room = world
+        .get::<ShipInventory>(player)
+        .map(|inventory| inventory.free_g(world.resource::<GameItems>()) / 1_000);
+    let canisters = kit::all::<With<CargoCanister>>(world).len();
+    let left = match step {
+        Move::Shoot(ids, ..)
+        | Move::ShootFromTheBack(ids)
+        | Move::Snipe(ids, _)
+        | Move::Chase(ids) => ids
+            .iter()
+            .filter_map(|id| {
+                let body = kit::body_wearing_id(world, id)?;
+                let beaten = world.get::<NeutralizedMarker>(body).is_some();
+                let parts = kit::parts_of::<SectionMarker>(world, body).len();
+                Some(format!("{id}: {parts} sections, beaten {beaten}"))
+            })
+            .collect(),
+        _ => Vec::new(),
+    };
+    error!(
+        "lesson_level: STUCK on {words:?}: ship at {here:?}, {speed:.1} m/s, red lock {red:?}, \
+         white lock {white:?}, {room:?} kg free, {canisters} canisters, targets {left:?}"
+    );
+}
+
+/// Let go of every key, and with `armed` keep the weapons raised.
+fn let_go(world: &mut World, armed: bool) {
+    for key in [
+        "main_drive",
+        "roll_left",
+        "roll_right",
+        "rcs_modifier",
+        "autopilot_stop",
+        "autopilot_goto",
+        "autopilot_orbit",
+        "autopilot_off",
+        "dock",
+        "dock_helm",
+        "radar_hold",
+        "free_look",
+        "combat_stance",
+    ] {
+        kit::release(world, key);
+    }
+    pull(world, None);
+    if !armed {
+        kit::rest_the_radar(world);
+    }
+}
+
+/// Hold this trigger and let go of the others.
+fn pull(world: &mut World, trigger: Option<Trigger>) {
+    let mut mouse = world.resource_mut::<ButtonInput<MouseButton>>();
+    if trigger == Some(Trigger::Mouse) {
+        mouse.press(MouseButton::Left);
+    } else {
+        mouse.release(MouseButton::Left);
+    }
+    let down = match trigger {
+        Some(Trigger::Burst(key)) => Some(key),
+        _ => None,
+    };
+    let mut keys = world.resource_mut::<ButtonInput<KeyCode>>();
+    for key in [KeyCode::KeyR, KeyCode::KeyF, KeyCode::KeyT, KeyCode::KeyV] {
+        if down == Some(key) {
+            keys.press(key);
+        } else {
+            keys.release(key);
+        }
+    }
+}
+
+/// The first of `ids` that is not beaten yet, or else the first that still
+/// stands: a task can ask for more than a beaten hull.
+fn first_left(world: &mut World, ids: &[&str]) -> Option<Entity> {
+    let standing: Vec<Entity> = ids
+        .iter()
+        .filter_map(|id| kit::body_wearing_id(world, id))
+        .collect();
+    standing
+        .iter()
+        .find(|body| world.get::<NeutralizedMarker>(**body).is_none())
+        .or(standing.first())
+        .copied()
+}
+
+/// Whether the trigger is down `on_it` seconds into a task.
+fn beat_of(on_it: f32) -> bool {
+    on_it % 1.6 < 1.2
+}
+
+/// The body with this id, or the nearest station for [`HARBOUR`].
+fn body_of(world: &mut World, id: &str) -> Option<Entity> {
+    if id == HARBOUR {
+        kit::nearest_station(world).map(|(station, _)| station)
+    } else {
+        kit::body_wearing_id(world, id)
+    }
+}
+
+/// The middle of the port face of `ship` nearest to `from`, and the way it
+/// looks, in the world, engine units.
+fn port_of(world: &mut World, ship: Entity, from: Vec3) -> Option<(Vec3, Vec3)> {
+    kit::parts_of::<DockingSectionMarker>(world, ship)
+        .into_iter()
+        .filter_map(|port| {
+            let pose = world.get::<GlobalTransform>(port)?;
+            let way = pose.rotation() * Vec3::NEG_Z;
+            Some((pose.translation() + way * 0.5, way))
+        })
+        .min_by(|one, other| {
+            one.0
+                .distance_squared(from)
+                .total_cmp(&other.0.distance_squared(from))
+        })
+}
+
+/// Turn the hull until the side that looks along `now` looks along `way`.
+/// `side` is that side in the ship's own axes. False while it still turns: the
+/// hull keeps its attitude as long as RCS is held, so a turn comes first.
+fn point_side(world: &mut World, side: Vec3, way: Vec3, now: Vec3) -> bool {
+    if now.dot(way) > 0.985 {
+        return true;
+    }
+    kit::drive(world, "rcs_modifier", false);
+    set_look_rotation(world, Quat::from_rotation_arc(side, way));
+    false
+}
+
+/// Move to `place` on the jets, the hull kept as it stands. The place itself
+/// moves at `drift`.
+fn slide(world: &mut World, player: Entity, place: Vec3, drift: Vec3, most: f32, frame: u32) {
+    kit::drive(world, "rcs_modifier", true);
+    let velocity = kit::velocity_of(world, player) - drift;
+    let here = kit::player_at(world).map_or(Vec3::ZERO, |at| at.0);
+    let turn = world
+        .get::<Rotation>(player)
+        .map_or(Quat::IDENTITY, |turn| turn.0);
+    // Slow enough to stop at the place on every axis at once.
+    let wanted = ((place - here) * 0.35).clamp_length_max(most);
+    let ask = turn.inverse() * (wanted - velocity);
+    let push = |along: f32| {
+        if along.abs() > 1.0 {
+            along.signum()
+        } else {
+            0.0
+        }
+    };
+    let mouse = Vec2::new(push(ask.x), push(ask.z)) * SHOVE;
+    if mouse != Vec2::ZERO {
+        kit::push_the_mouse(world, mouse);
+    }
+    if push(ask.y) != 0.0 && frame.is_multiple_of(4) {
+        kit::turn_the_wheel(world, push(ask.y));
+    }
+}
+
+/// Say what the hull docked with is, when it gives no refurbishment quote.
+fn log_the_partner(world: &mut World, player: Entity) {
+    let Some(partner) = world
+        .get::<DockedShip>(player)
+        .and_then(|docked| world.get::<DockingConnection>(docked.connection))
+        .map(|dock| {
+            if dock.first_ship == player {
+                dock.second_ship
+            } else {
+                dock.first_ship
+            }
+        })
+    else {
+        info!("lesson_level: no quote: not docked");
+        return;
+    };
+    let wears: Vec<String> = world
+        .inspect_entity(partner)
+        .map(|parts| {
+            parts
+                .map(|(_, part)| part.name().shortname().to_string())
+                .collect()
+        })
+        .unwrap_or_default();
+    let hurt: Vec<String> = kit::parts_of::<SectionMarker>(world, partner)
+        .into_iter()
+        .filter_map(|part| {
+            let health = world.get::<Health>(part)?;
+            let id = world.get::<EntityId>(part)?;
+            (health.current < health.max)
+                .then(|| format!("{} {}/{}", id.0, health.current, health.max))
+        })
+        .collect();
+    info!("lesson_level: no quote: the partner wears {wears:?}; hurt sections {hurt:?}");
+}
+
+/// Say what keeps each station worker from being on offer.
+fn log_the_workers(world: &mut World) {
+    let mut workers = world.query::<(
+        &GeneratedBodyId,
+        &StationAssignment,
+        Option<&ShipHelmOrder>,
+        Has<DockedShip>,
+        Option<&ShipInventory>,
+        Option<&ShipCredits>,
+        &GlobalTransform,
+        (Has<AISpaceshipMarker>, Has<NeutralizedMarker>),
+    )>();
+    let mut stations =
+        world.query_filtered::<(&GeneratedBodyId, &GlobalTransform), With<StationMarker>>();
+    for (id, assignment, order, docked, hold, credits, at, (flown, dead)) in workers.iter(world) {
+        let off = stations
+            .iter(world)
+            .find(|(station, _)| **station == assignment.station)
+            .map(|(_, station)| {
+                Meters::from_engine(at.translation().distance(station.translation())).0
+            });
+        info!(
+            "lesson_level: worker {id}: {off:?} m off, flown {flown}, dead {dead}, {:?}, order {}, \
+             docked {docked}, empty {}, {} cr",
+            assignment.run,
+            order.is_some(),
+            hold.is_none_or(ShipInventory::is_empty),
+            credits.map_or(0, |credits| credits.0),
+        );
+    }
+}
+
+/// Whether the verb behind the button `name` would do its work now. The kit
+/// presses a button that the page hides too, and these two then do nothing.
+fn is_offered(world: &mut World, player: Entity, name: &str) -> bool {
+    match name {
+        "HullSosCall" => rescue_quote(world, player).is_some_and(|quote| quote.unfixed.is_empty()),
+        "InventoryRefurbishButton" => {
+            let Some(quote) = refurbishment_quote(world, player) else {
+                log_the_partner(world, player);
+                return false;
+            };
+            let short: Vec<_> = quote
+                .fit
+                .parts
+                .iter()
+                .filter(|(item, count)| quote.hold.count(item) < **count)
+                .collect();
+            if !short.is_empty() {
+                info!("lesson_level: the cargo is short for the refurbishment: {short:?}");
+            }
+            info!(
+                "lesson_level: the refurbishment asks for {:?}",
+                quote.fit.parts
+            );
+            short.is_empty() && !quote.fleet_full && !quote.stripping
+        }
+        _ => true,
+    }
+}
+
+/// One press in the panes, by the mouse or by a key. Called each frame, and
+/// true on the frame its effect shows.
+fn press_tab(world: &mut World, player: Entity, tab: Tab, frame: u32) -> bool {
+    if let Some(press) = world.resource::<Flight>().press {
+        return carry_on(world, press) && !matches!(tab, Tab::Pane(_) | Tab::Close);
+    }
+    let screen = *world.resource::<State<PauseStates>>().get();
+    let shown = (screen == PauseStates::Interface).then(|| *world.resource::<InterfacePaneType>());
+    match tab {
+        Tab::Pane(pane) if shown == Some(pane) => return true,
+        Tab::Close if shown.is_none() => return true,
+        // A wide window shows the lists side by side and has no switch.
+        Tab::Button(name)
+            if name.starts_with("InventoryList-")
+                && shown.is_some()
+                && named_button(world, |called| called == name).is_none() =>
+        {
+            return true;
+        }
+        _ => {}
+    }
+    if !frame.is_multiple_of(LOOK_EVERY) {
+        return false;
+    }
+    let what = match tab {
+        Tab::Pane(_) if shown.is_none() => Some(PressType::Stroke(KeyCode::Tab)),
+        Tab::Close => Some(PressType::Stroke(KeyCode::Tab)),
+        Tab::Key(key) => Some(PressType::Stroke(key)),
+        _ => tab_button(world, player, tab).map(PressType::Click),
+    };
+    let Some(what) = what else {
+        if frame.is_multiple_of(LOOK_EVERY * 6) {
+            info!("lesson_level: nothing to press yet for {tab:?}");
+        }
+        assert!(
+            world.resource::<Flight>().rested < GIVE_UP,
+            "lesson_level: {tab:?} never came, so the level cannot be won this way"
+        );
+        return false;
+    };
+    if let PressType::Click(button) = what {
+        if !bring_into_view(world, button) {
+            return false;
+        }
+    }
+    let mut flight = world.resource_mut::<Flight>();
+    flight.landed = None;
+    flight.press = Some(Press { what, frame: 0 });
+    false
+}
+
+/// The next frame of `press`. True when the game took it.
+fn carry_on(world: &mut World, press: Press) -> bool {
+    let frame = press.frame + 1;
+    world.resource_mut::<Flight>().press = Some(Press { frame, ..press });
+    match press.what {
+        PressType::Stroke(key) => {
+            match frame {
+                1 => press_key(key)(world),
+                5 => release_key(key)(world),
+                12 => {
+                    world.resource_mut::<Flight>().press = None;
+                    return true;
+                }
+                _ => {}
+            }
+            false
+        }
+        PressType::Click(button) => {
+            if world.resource::<Flight>().landed == Some(button) {
+                world.resource_mut::<Flight>().press = None;
+                return true;
+            }
+            match frame {
+                1 => {
+                    if let Some(rect) = rect_of(world, button) {
+                        move_cursor(rect.center())(world);
+                    }
+                }
+                5 => {
+                    log_what_covers(world, button);
+                    press_mouse(MouseButton::Left)(world);
+                }
+                9 => release_mouse(MouseButton::Left)(world),
+                16 => {
+                    let gone = world.get_entity(button).is_err();
+                    warn!("lesson_level: MISSED CLICK on {button}, rebuilt under it: {gone}");
+                    world.resource_mut::<Flight>().press = None;
+                }
+                _ => {}
+            }
+            false
+        }
+    }
+}
+
+/// The box of a node in the pixels the pointer moves in.
+fn rect_of(world: &World, node: Entity) -> Option<Rect> {
+    let place = world.get::<bevy::ui::UiGlobalTransform>(node)?;
+    let computed = world.get::<ComputedNode>(node)?;
+    let scale = computed.inverse_scale_factor() * world.resource::<UiScale>().0;
+    let rect = Rect::from_center_size(place.translation * scale, computed.size() * scale);
+    (rect.width() > 0.0 && rect.height() > 0.0).then_some(rect)
+}
+
+/// Whether the middle of `button` can be pointed at. When its scroll box hides
+/// it, turns the wheel over the box and answers false.
+fn bring_into_view(world: &mut World, button: Entity) -> bool {
+    let Some(rect) = rect_of(world, button) else {
+        return false;
+    };
+    let mut at = world.get::<ChildOf>(button).map(ChildOf::parent);
+    while let Some(here) = at {
+        let scrolls = world
+            .get::<Node>(here)
+            .is_some_and(|node| node.overflow.y == OverflowAxis::Scroll);
+        if let Some(view) = rect_of(world, here).filter(|_| scrolls) {
+            if !view.contains(rect.center()) {
+                info!("lesson_level: scrolls {button} into view: {rect:?} in {view:?}");
+                move_cursor(view.center())(world);
+                scroll_pixels(view.center().y - rect.center().y)(world);
+                return false;
+            }
+        }
+        at = world.get::<ChildOf>(here).map(ChildOf::parent);
+    }
+    let seen = Rect::from_corners(Vec2::ZERO, Vec2::new(1920.0, 1080.0));
+    if !seen.contains(rect.center()) {
+        warn!("lesson_level: OUT OF REACH of the mouse: {button} at {rect:?}");
+        return false;
+    }
+    true
+}
+
+/// Say what the pointer is over when it is not `button`.
+fn log_what_covers(world: &World, button: Entity) {
+    let hits: Vec<Entity> = world
+        .resource::<bevy::picking::hover::HoverMap>()
+        .get(&bevy::picking::pointer::PointerId::Mouse)
+        .map(|hits| hits.keys().copied().collect())
+        .unwrap_or_default();
+    let on_it = hits.iter().any(|hit| {
+        std::iter::successors(Some(*hit), |at| {
+            world.get::<ChildOf>(*at).map(ChildOf::parent)
+        })
+        .any(|at| at == button)
+    });
+    if !on_it {
+        let names: Vec<_> = hits.iter().map(|hit| world.get::<Name>(*hit)).collect();
+        warn!("lesson_level: the pointer is not over {button} but over {names:?}");
+    }
+}
+
+/// The button on show with this name.
+fn named_button(world: &mut World, wanted: impl Fn(&str) -> bool) -> Option<Entity> {
+    let found: Vec<Entity> = world
+        .query_filtered::<(Entity, &Name, &InheritedVisibility), (
+            With<bevy::ui_widgets::Button>,
+            Without<bevy::ui::InteractionDisabled>,
+        )>()
+        .iter(world)
+        .filter(|(_, name, seen)| wanted(name.as_str()) && seen.get())
+        .map(|(entity, ..)| entity)
+        .collect();
+    found
+        .into_iter()
+        .find(|button| rect_of(world, *button).is_some())
+}
+
+/// The button on show that reads `text`.
+fn labelled_button(world: &mut World, text: &str) -> Option<Entity> {
+    let labels: Vec<Entity> = world
+        .query::<(Entity, &Text, &InheritedVisibility)>()
+        .iter(world)
+        .filter(|(_, reads, seen)| reads.0 == text && seen.get())
+        .map(|(entity, ..)| entity)
+        .collect();
+    labels.into_iter().find_map(|label| {
+        std::iter::successors(Some(label), |at| {
+            world.get::<ChildOf>(*at).map(ChildOf::parent)
+        })
+        .find(|at| world.get::<bevy::ui_widgets::Button>(*at).is_some())
+        .filter(|button| rect_of(world, *button).is_some())
+    })
+}
+
+/// The button that `tab` names, once it is there to be clicked.
+fn tab_button(world: &mut World, player: Entity, tab: Tab) -> Option<Entity> {
+    match tab {
+        Tab::Pane(pane) => {
+            let name = format!("InterfaceTab{pane:?}");
+            named_button(world, |called| called == name)
+        }
+        Tab::Button(name) => {
+            let name = match name {
+                "InventoryRefurbishButton" if world.resource::<Flight>().strip => {
+                    "InventoryStripButton"
+                }
+                name => name,
+            };
+            if !is_offered(world, player, name) {
+                return None;
+            }
+            let button = named_button(world, |called| called == name)?;
+            if matches!(name, "InventoryRefurbishButton" | "InventoryStripButton")
+                && !std::mem::replace(&mut world.resource_mut::<Flight>().offer_shown, true)
+            {
+                // The button as the player finds it, before the press.
+                picture(world, "offer");
+                return None;
+            }
+            Some(button)
+        }
+        Tab::First(prefix) => named_button(world, |called| called.starts_with(prefix)),
+        Tab::Reads(text) => {
+            let button = labelled_button(world, text);
+            if text == "FOR HIRE" && button.is_none() {
+                log_the_workers(world);
+            }
+            button
+        }
+        Tab::Accept(title) => {
+            let mut at = world
+                .query::<(Entity, &Text)>()
+                .iter(world)
+                .find(|(_, text)| text.0.starts_with(title))
+                .map(|(entity, _)| entity);
+            let mut row = None;
+            while let (Some(here), None) = (at, &row) {
+                row = world
+                    .get::<Name>(here)
+                    .and_then(|name| name.as_str().strip_prefix("JobsAvailableRow-"))
+                    .map(|row| format!("JobAccept-{row}"));
+                at = world.get::<ChildOf>(here).map(ChildOf::parent);
+            }
+            let row = row?;
+            named_button(world, |called| called == row)
+        }
+        Tab::WorstSection => {
+            let worst = kit::section_ids(world)
+                .into_iter()
+                .filter_map(|id| {
+                    let (now, full) = kit::own_health(world, &id)?;
+                    Some((id, now / full))
+                })
+                .min_by(|one, other| one.1.total_cmp(&other.1));
+            let code = worst.and_then(|(id, _)| {
+                design_section_code(world.get::<ShipDesignSections>(player)?, &id)
+            })?;
+            let name = format!("HullSection-{code}");
+            named_button(world, |called| called == name)
+        }
+        Tab::Blip(id) => {
+            let body = kit::body_wearing_id(world, id);
+            let mut contacts = SystemState::<MapContacts>::new(world);
+            let code = contacts
+                .get(world)
+                .expect("the map contacts are queries only")
+                .collect()
+                .into_iter()
+                .find(|contact| Some(contact.entity) == body)
+                .map(|contact| contact.code)?;
+            labelled_button(world, &code)
+        }
+        Tab::Key(_) | Tab::Close => None,
+    }
+}
+
+fn make(world: &mut World, player: Entity, step: Move, on_it: f32, frame: u32) {
+    let velocity = kit::velocity_of(world, player);
+    let here = kit::player_at(world).map_or(Vec3::ZERO, |at| at.0);
+    match step {
+        Move::Wait => {}
+        Move::Burn => kit::drive(world, "main_drive", true),
+        Move::Look(held) => {
+            if let Some(action) = held {
+                kit::drive(world, action, true);
+            }
+            let way = if on_it % 4.0 < 2.0 { 1.0 } else { -1.0 };
+            world.write_message(bevy::input::mouse::MouseMotion {
+                delta: Vec2::new(LOOK_PIXELS * way, 0.0),
+            });
+        }
+        Move::Park(place, radius) => {
+            let gap = place - here;
+            if gap.length() > radius * 0.6 {
+                let speed = (gap.length() / 10.0).clamp(15.0, 90.0);
+                let change = gap.normalize_or_zero() * speed - velocity;
+                burn_along(world, player, change, change.length() > 4.0);
+            } else {
+                kit::drive(world, "main_drive", false);
+                make(world, player, Move::Press("autopilot_stop"), on_it, frame);
+            }
+        }
+        Move::Brake => burn_along(world, player, -velocity, velocity.length() > 3.0),
+        Move::Reach(place, speed) => {
+            let wanted = (place - here).normalize_or_zero() * speed;
+            let change = wanted - velocity;
+            burn_along(world, player, change, change.length() > 4.0);
+        }
+        Move::CancelAndReach(place, speed) => {
+            let flying = world.get::<Autopilot>(player).is_some();
+            kit::drive(
+                world,
+                "autopilot_off",
+                flying && on_it > READ && on_it % 1.0 < 0.15,
+            );
+            if !flying {
+                make(world, player, Move::Reach(place, speed), on_it, frame);
+            }
+        }
+        Move::ReachMark(id, speed) => {
+            let Some(place) =
+                kit::body_wearing_id(world, id).and_then(|mark| kit::centre_of(world, mark))
+            else {
+                return;
+            };
+            make(world, player, Move::Reach(place.0, speed), on_it, frame);
+        }
+        Move::Chase(ids) => {
+            let Some(at) = first_left(world, ids).and_then(|body| kit::centre_of(world, body))
+            else {
+                return;
+            };
+            // Far off with the weapons down: a raised weapon holds the hull.
+            if at.0.distance(here) > GUN_REACH {
+                pull(world, None);
+                kit::rest_the_radar(world);
+                make(world, player, Move::Reach(at.0, 130.0), on_it, frame);
+            } else {
+                kit::drive(world, "main_drive", false);
+                make(
+                    world,
+                    player,
+                    Move::Shoot(ids, Trigger::Mouse, true),
+                    on_it,
+                    frame,
+                );
+            }
+        }
+        Move::ScrollOnto(id) => {
+            let locked = kit::the_locks(world).0;
+            let Some(body) = kit::body_wearing_id(world, id) else {
+                return;
+            };
+            let gap = kit::centre_of(world, body).map(|at| at.0 - here);
+            // A chase before it can leave the ship fast and far away.
+            if let Some(gap) = gap.filter(|gap| {
+                locked != Some(body) && (gap.length() > STAND_OFF || velocity.length() > 8.0)
+            }) {
+                pull(world, None);
+                kit::rest_the_radar(world);
+                let speed = ((gap.length() - STAND_OFF * 0.8) / 8.0).clamp(0.0, 130.0);
+                let change = gap.normalize_or_zero() * speed - velocity;
+                burn_along(world, player, change, change.length() > 4.0);
+            } else if locked != Some(body) {
+                make(world, player, Move::LockRed(id), on_it, frame);
+            } else {
+                make(world, player, Move::Scroll, on_it, frame);
+            }
+        }
+        Move::CastOffAndGoto(id) => {
+            if world.get::<DockedShip>(player).is_some() {
+                kit::drive(world, "dock", on_it % 1.0 < 0.15);
+                return;
+            }
+            kit::drive(world, "dock", false);
+            if kit::the_locks(world).1 != body_of(world, id) {
+                make(world, player, Move::Lock(id), on_it, frame);
+            } else {
+                kit::rest_the_radar(world);
+                make(world, player, Move::Press("autopilot_goto"), on_it, frame);
+            }
+        }
+        Move::Lock(id) => {
+            let body = body_of(world, id);
+            // Looked at first, so the gesture starts with the body in the ring.
+            kit::reach_for(world, body, false, on_it > LISTEN + 1.0);
+        }
+        // The same key again takes a running order back.
+        Move::Press(action) => {
+            // A held orbit never ends by itself: GOTO takes over from it.
+            let flying = world.get::<Autopilot>(player).is_some_and(|order| {
+                action != "autopilot_goto" || !matches!(order.action, AutopilotAction::Orbit { .. })
+            });
+            kit::drive(world, action, on_it % 1.0 < 0.15 && !flying);
+        }
+        Move::PressFacing(action, id) => {
+            let body = body_of(world, id);
+            kit::reach_for(world, body, false, false);
+            // The camera takes a moment to come round.
+            if on_it > 2.0 {
+                make(world, player, Move::Press(action), on_it, frame);
+            }
+        }
+        Move::Hold(action) => kit::drive(world, action, true),
+        Move::Match => {
+            kit::drive(world, "rcs_modifier", true);
+            kit::drive(world, "autopilot_stop", on_it % 1.0 < 0.15);
+        }
+        Move::Slide(place) => slide(world, player, place, Vec3::ZERO, 21.0, frame),
+        Move::LockRed(id) => {
+            let body = kit::body_wearing_id(world, id);
+            let locked = kit::the_locks(world).0;
+            let search = locked.is_none() || locked != body;
+            kit::reach_for(world, body, true, search && on_it > LISTEN + 1.0);
+        }
+        Move::Seek(id) => {
+            let body = kit::body_wearing_id(world, id);
+            kit::reach_for(world, body, false, on_it > LISTEN + 1.0);
+            kit::drive(world, "main_drive", velocity.length() < 160.0);
+        }
+        Move::Scroll => {
+            kit::drive(world, "combat_stance", true);
+            // One notch a time: this frame is the first of a beat.
+            let step = world.resource::<Time>().delta_secs();
+            if on_it % 0.7 < step {
+                kit::turn_the_wheel(world, 1.0);
+            }
+        }
+        Move::Empty => {
+            let shooting = on_it < LISTEN + 5.0;
+            kit::drive(world, "combat_stance", shooting);
+            pull(
+                world,
+                (shooting && on_it > LISTEN + 1.0).then_some(Trigger::Mouse),
+            );
+        }
+        Move::Shoot(ids, trigger, lock) => {
+            let body = first_left(world, ids);
+            let locked = kit::the_locks(world).0;
+            let search = lock && (locked.is_none() || locked != body);
+            kit::reach_for(world, body, true, search && on_it > LISTEN + 0.6);
+            if !lock {
+                point_the_crosshair(world, body, here);
+            }
+            let ready = on_it > LISTEN + 1.5 && !search && beat_of(on_it);
+            pull(world, ready.then_some(trigger));
+        }
+        Move::ShootFromTheBack(ids) => {
+            let Some(body) = first_left(world, ids) else {
+                return;
+            };
+            let target = kit::centre_of(world, body).map_or(Vec3::ZERO, |at| at.0);
+            // Four seconds to roll with the weapons down, then eight to lock and
+            // to shoot.
+            if on_it % 12.0 < 4.0 {
+                pull(world, None);
+                kit::drive(world, "combat_stance", false);
+                let back = (target - here).normalize_or(Vec3::Y);
+                let bow = back.any_orthonormal_vector();
+                set_look_rotation(world, Transform::IDENTITY.looking_to(bow, back).rotation);
+            } else {
+                let search = kit::the_locks(world).0 != Some(body);
+                kit::reach_for(world, Some(body), true, search);
+                let ready = !search && on_it % 12.0 > 5.2 && beat_of(on_it);
+                pull(world, ready.then_some(Trigger::Mouse));
+            }
+        }
+        Move::Snipe(ids, key) => {
+            let Some(body) = first_left(world, ids) else {
+                pull(world, None);
+                return;
+            };
+            // A slug keeps the speed of the ship: at rest first.
+            if velocity.length() > 3.0 {
+                pull(world, None);
+                kit::drive(world, "combat_stance", false);
+                burn_along(world, player, -velocity, true);
+                return;
+            }
+            // Seven seconds to point the bow, then seven for the charge. A
+            // raised weapon takes the mouse off the hull, which holds.
+            let into = (on_it - LISTEN) % 14.0;
+            if into < 7.0 {
+                pull(world, None);
+                kit::drive(world, "combat_stance", false);
+                let muzzle = kit::parts_of::<RailgunSectionMarker>(world, player)
+                    .first()
+                    .and_then(|gun| world.get::<GlobalTransform>(*gun))
+                    .map(GlobalTransform::translation);
+                let target = kit::centre_of(world, body).map(Meters3::to_engine);
+                if let (Some(muzzle), Some(target)) = (muzzle, target) {
+                    let way = target - muzzle;
+                    set_look_rotation(world, Transform::IDENTITY.looking_to(way, Vec3::Y).rotation);
+                }
+            } else {
+                kit::drive(world, "combat_stance", true);
+                let down = (8.0..8.4).contains(&into);
+                if down && into - world.resource::<Time>().delta_secs() < 8.0 {
+                    let left = kit::parts_of::<SectionMarker>(world, body).len();
+                    let computers = kit::parts_of::<ControllerSectionMarker>(world, body).len();
+                    info!("lesson_level: shot at {left} sections, {computers} computers");
+                }
+                pull(world, down.then_some(Trigger::Burst(key)));
+            }
+        }
+        Move::Dock(id) => {
+            let Some(partner) = body_of(world, id) else {
+                return;
+            };
+            // Still on the port of the last task.
+            if world.get::<DockedShip>(player).is_some() {
+                kit::drive(world, "dock", on_it % 1.0 < 0.15);
+                return;
+            }
+            if kit::the_locks(world).1 != Some(partner) {
+                kit::reach_for(world, Some(partner), false, on_it > LISTEN + 1.0);
+                return;
+            }
+            kit::rest_the_radar(world);
+            let drift = kit::velocity_of(world, partner);
+            let from = Meters3(here).to_engine();
+            let (Some((face, looks)), Some((own, own_way))) =
+                (port_of(world, partner, from), port_of(world, player, from))
+            else {
+                return;
+            };
+            // From far off, first to a place in front of the port, and round
+            // the hull when the port looks the other way.
+            let off = own - face;
+            if off.length() > 26.0 {
+                let aside = if off.dot(looks) < 6.0 {
+                    (off - looks * off.dot(looks)).normalize_or(looks.any_orthonormal_vector())
+                        * 30.0
+                } else {
+                    Vec3::ZERO
+                };
+                let way = Meters3::from_engine(face + looks * 16.0 + aside - own).0;
+                let wanted = way.normalize_or_zero() * (way.length() * 0.12).clamp(8.0, 70.0);
+                let change = wanted + drift - velocity;
+                burn_along(world, player, change, change.length() > 4.0);
+                return;
+            }
+            kit::drive(world, "main_drive", false);
+            let Some(turn) = world.get::<Rotation>(player).map(|turn| turn.0) else {
+                return;
+            };
+            let local = turn.inverse() * own_way;
+            if !point_side(world, local, -looks, own_way) {
+                return;
+            }
+            // In line first, seven cells off, then straight in.
+            let ahead = off.dot(looks);
+            let beside = (off - looks * ahead).length();
+            let gap = if beside < 0.6 && own_way.dot(-looks) > 0.98 {
+                0.4
+            } else {
+                7.0
+            };
+            if frame.is_multiple_of(240) {
+                info!(
+                    "lesson_level: port {ahead:.2} ahead, {beside:.2} beside, facing {:.3}",
+                    own_way.dot(-looks)
+                );
+            }
+            let shift = Meters3::from_engine(face + looks * gap - own);
+            slide(world, player, here + shift.0, drift, 14.0, frame);
+            kit::drive(world, "dock", ahead < 0.95 && on_it % 1.0 < 0.15);
+        }
+        Move::Mine(id) => {
+            if world.get::<DockedShip>(player).is_some() {
+                kit::drive(world, "dock", on_it % 1.0 < 0.15);
+                return;
+            }
+            let Some(rock) = kit::body_wearing_id(world, id) else {
+                return;
+            };
+            let to = kit::centre_of(world, rock).map_or(Vec3::ZERO, |at| at.0) - here;
+            let reach = world.get::<BodyRadius>(rock).map_or(0.0, |radius| radius.0);
+            let far = to.length() - Meters::from_engine(reach).get() - MINING_GAP;
+            let wanted = to.normalize_or_zero() * (far * 0.2).clamp(0.0, 40.0);
+            let close = far < 12.0;
+            if close && velocity.length() > 1.0 && !pulling(world) {
+                // STOP brings it to rest: a drifting nose leaves its hole.
+                kit::drive(world, "main_drive", false);
+                kit::drive(world, "autopilot_stop", on_it % 2.0 < 0.15);
+            } else if close || pulling(world) {
+                kit::drive(world, "main_drive", false);
+                kit::drive(world, "autopilot_stop", false);
+                set_look_rotation(world, Transform::IDENTITY.looking_to(to, Vec3::Y).rotation);
+                pull(world, Some(Trigger::Burst(KeyCode::KeyV)));
+            } else {
+                let change = wanted - velocity;
+                burn_along(world, player, change, change.length() > 3.0);
+            }
+        }
+        Move::Scoop => {
+            let from = Meters3(here).to_engine();
+            let nearest = kit::all::<With<CargoCanister>>(world)
+                .into_iter()
+                .filter_map(|canister| Some(world.get::<GlobalTransform>(canister)?.translation()))
+                .min_by(|one, other| {
+                    one.distance_squared(from)
+                        .total_cmp(&other.distance_squared(from))
+                });
+            let (Some(canister), Some((_, looks))) = (nearest, kit::mouth(world, player)) else {
+                return;
+            };
+            let Some(turn) = world.get::<Rotation>(player).map(|turn| turn.0) else {
+                return;
+            };
+            let way = (canister - from).normalize_or(Vec3::NEG_Z);
+            if !point_side(world, looks, way, turn * looks) {
+                return;
+            }
+            // The door pulls the canister in from here on: hold still for it.
+            let place = if canister.distance(from) < 9.0 {
+                here
+            } else {
+                Meters3::from_engine(canister - way * 5.0).0
+            };
+            slide(world, player, place, Vec3::ZERO, 30.0, frame);
+        }
+        Move::FitPart => fit_part(world, player, frame),
+        Move::Panes(tabs) => {
+            let (next, rested) = {
+                let flight = world.resource::<Flight>();
+                (flight.pressed, flight.rested)
+            };
+            if rested < PRESS_EVERY {
+                return;
+            }
+            let Some(tab) = tabs.get(next) else {
+                return;
+            };
+            if press_tab(world, player, *tab, frame) {
+                info!("lesson_level: pressed {next}: {tab:?}");
+                let task = world.resource::<Flight>().task;
+                picture(world, &format!("{task}-press{next}"));
+                let mut flight = world.resource_mut::<Flight>();
+                flight.rested = 0.0;
+                flight.pressed += 1;
+            }
+        }
+        Move::Wings(degrees) => {
+            // Half a turn of the wings is no turn at all for a gap.
+            let off = |up: Vec3| {
+                let off = (degrees - up.x.atan2(up.y).to_degrees()).rem_euclid(180.0);
+                if off > 90.0 {
+                    off - 180.0
+                } else {
+                    off
+                }
+            };
+            // The keys roll the look, and the hull comes after it. So the keys
+            // stop on the look, and the thrust waits for the hull.
+            let look = world
+                .query_filtered::<&PointRotationOutput, With<SpaceshipRotationInputActiveMarker>>()
+                .iter(world)
+                .next()
+                .map_or(Quat::IDENTITY, |look| look.0);
+            let left = off(look * Vec3::Y);
+            let there = left.abs() < 4.0;
+            // The roll keys do nothing while RCS is held.
+            kit::drive(world, "rcs_modifier", false);
+            kit::drive(world, "roll_right", !there && left > 0.0);
+            kit::drive(world, "roll_left", !there && left < 0.0);
+            let hull = world
+                .get::<Rotation>(player)
+                .map_or(Vec3::Y, |turn| turn.0 * Vec3::Y);
+            if !there || off(hull).abs() > 6.0 {
+                kit::drive(world, "main_drive", false);
+                return;
+            }
+            // The gaps stand in one line down -Z. The nose goes back to that
+            // line, with the wings left as they are.
+            let ahead = Vec3::new(-here.x, -here.y, -300.0).normalize();
+            let turn = Quat::from_rotation_arc(look * Vec3::NEG_Z, ahead);
+            set_look_rotation(world, turn * look);
+            let slow = kit::velocity_of(world, player).length() < SLOT_SPEED;
+            kit::drive(world, "main_drive", slow);
+        }
+    }
+}
+
+/// Put the gun crosshair on `body`. With no lock the turrets aim along the
+/// look from the middle of the ship, which is not the centre of the screen. The
+/// aim is the living section nearest to the centre: a body can be hollow there.
+fn point_the_crosshair(world: &mut World, body: Option<Entity>, here: Vec3) {
+    let Some(body) = body else {
+        return;
+    };
+    let Some(centre) = kit::centre_of(world, body).map(Meters3::to_engine) else {
+        return;
+    };
+    let nearest = kit::parts_of::<SectionMarker>(world, body)
+        .into_iter()
+        .filter_map(|part| Some(world.get::<GlobalTransform>(part)?.translation()))
+        .min_by(|one, other| {
+            one.distance_squared(centre)
+                .total_cmp(&other.distance_squared(centre))
+        });
+    let way = Meters3::from_engine(nearest.unwrap_or(centre)).0 - here;
+    set_look_rotation(world, Transform::IDENTITY.looking_to(way, Vec3::Y).rotation);
+}
+
+/// Take the part in hand, then point at one socket after the other and click
+/// at the first where it fits.
+fn fit_part(world: &mut World, player: Entity, frame: u32) {
+    let (next, rested) = {
+        let flight = world.resource::<Flight>();
+        (flight.pressed, flight.rested)
+    };
+    if let Some(tab) = TAKE_THE_PART.get(next) {
+        if rested < PRESS_EVERY {
+            return;
+        }
+        if press_tab(world, player, *tab, frame) {
+            info!("lesson_level: pressed {next}: {tab:?}");
+            let mut flight = world.resource_mut::<Flight>();
+            flight.rested = 0.0;
+            flight.pressed += 1;
+        }
+        return;
+    }
+    if hull_ghost_aim(world).is_some_and(|(.., fits)| fits) {
+        if !world.resource::<Flight>().offer_shown {
+            world.resource_mut::<Flight>().offer_shown = true;
+            picture(world, "fits");
+        }
+        // A click over some frames: down, then up.
+        match frame % 20 {
+            8 => press_mouse(MouseButton::Left)(world),
+            12 => release_mouse(MouseButton::Left)(world),
+            _ => {}
+        }
+        return;
+    }
+    release_mouse(MouseButton::Left)(world);
+    if frame % AIM_FRAMES == 2 {
+        release_key(KeyCode::KeyF)(world);
+    }
+    if !frame.is_multiple_of(AIM_FRAMES) {
+        return;
+    }
+    // A part that is refused at a point may fit there on another side.
+    if hull_ghost_aim(world).is_some() && world.resource::<Flight>().turned < PART_SIDES {
+        press_key(KeyCode::KeyF)(world);
+        world.resource_mut::<Flight>().turned += 1;
+        return;
+    }
+    let Some(design) = world.get::<ShipDesignSections>(player) else {
+        return;
+    };
+    let sockets: Vec<Vec3> = design
+        .0
+        .iter()
+        .flat_map(|section| {
+            section.config.base.link_points.iter().map(|point| {
+                let (socket, _) = link_point_pose(section.position, section.rotation, point);
+                // On the face of the section, beside the socket.
+                socket.lerp(section.position, 0.15)
+            })
+        })
+        .collect();
+    // Neighbours in the list are points of one section, often all refused.
+    let aim = sockets[(next - TAKE_THE_PART.len()) * SOCKET_STRIDE % sockets.len()];
+    let mut flight = world.resource_mut::<Flight>();
+    flight.pressed += 1;
+    flight.turned = 0;
+    let pixel = hull_view_window_px(world, aim);
+    let tried = next - TAKE_THE_PART.len();
+    if tried.is_multiple_of(sockets.len()) {
+        info!(
+            "lesson_level: aims at {} points of the ship, the first at {pixel:?}; the ghost is at {:?}",
+            sockets.len(),
+            hull_ghost_aim(world),
+        );
+    }
+    if let Some(pixel) = pixel {
+        move_cursor(pixel)(world);
+    }
+}
+
+/// Turn the nose along `way`, and thrust while it points there and `more`.
+fn burn_along(world: &mut World, player: Entity, way: Vec3, more: bool) {
+    let Some(way) = way.try_normalize() else {
+        kit::drive(world, "main_drive", false);
+        return;
+    };
+    if more {
+        let up = if way.y.abs() > 0.95 { Vec3::X } else { Vec3::Y };
+        set_look_rotation(world, Transform::IDENTITY.looking_to(way, up).rotation);
+    }
+    let aligned = kit::nose_of(world, player).dot(way) > 0.985;
+    kit::drive(world, "main_drive", more && aligned);
+}
+
+/// Whether the mining key is down.
+fn pulling(world: &World) -> bool {
+    world
+        .resource::<ButtonInput<KeyCode>>()
+        .pressed(KeyCode::KeyV)
+}

@@ -100,10 +100,7 @@ fn planet_editor_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin
         // does not change with it, the preview is a swatch and this walk is
         // the thing that says so.
         .click("open the type chip", "Inspector Choice Planet Type")
-        .click(
-            "make it a temperate world",
-            "Inspector Choice Planet Type Temperate",
-        )
+        .click("make it a temperate world", "Choice Option Temperate")
         .step("let the re-typed world mesh and settle")
         .until(frames(SETTLE_FRAMES))
         .add()

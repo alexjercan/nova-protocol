@@ -1,0 +1,581 @@
+scenario base/practice_torpedo {
+  name = "Torpedoes"
+  description = "Back off from a wreck until a torpedo can arm, then launch."
+  role = lesson
+  cubemap = "self://textures/cubemap.png"
+  world = void(interface = [map, comms])
+  keys = ["LOOK", "DRIVE", "STOP", "RADAR", "AIM", "TORPEDO"]
+  on OnStart {
+    spawn_scenario_object(
+      base = { id = "trainer", name = "Your ship", position = (0, 0, 0), rotation = (0, 0, 0, 1) },
+      kind = spaceship(
+        design = prototype(id = "base/patrol_picket"),
+        look = { style = "base/patrol" },
+        controller = player(input_mapping = { torpedo_keel = [keyboard(key_f), gamepad(left_trigger)] }),
+        initial_velocity = (0, 0, 0),
+        allegiance = player,
+        capabilities = {
+          goto_enabled = false,
+          orbit_enabled = false,
+          point_defense_enabled = false,
+          dock_enabled = false,
+        },
+        inventory = { "base/Torpedo" = 12 },
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "condemned",
+        name = "Hollow Crown",
+        position = (60, 20, -260),
+        rotation = (0, 0.52268726, 0, 0.8525245),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/freighter_derelict"),
+        look = { style = "base/civilian" },
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = enemy,
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "torpedo_world",
+        name = "Tarn",
+        position = (3000, 700, -5200),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = planet(radius = 1700, planet_type = ice_world, seed = 29, mass = 100),
+    )
+    scatter_objects(
+      id_prefix = "torpedo_rock_",
+      count = 24,
+      seed = 682887527,
+      region = box(min = (-2600, -1300, -4200), max = (1200, 1300, -2200)),
+      template = {
+        base = {
+          id = "torpedo_rock_",
+          name = "Asteroid",
+          position = (0, 0, 0),
+          rotation = (0, 0, 0, 1),
+        },
+        kind = asteroid(
+          design = "base/ice",
+          radius = 14,
+          initial_velocity = (0, 0, 0),
+          texture = "self://textures/asteroid.png",
+          kind = "ice",
+          destroy_sound = "self://sounds/destroy_rock.wav",
+        ),
+      },
+      asteroid_radius = (14, 44),
+      asteroid_designs = [("base/ice", "ice", 1)],
+      min_separation = 264,
+    )
+    spawn_scenario_object(
+      base = {
+        id = "practice_torpedo_key",
+        name = "Key Light",
+        position = (-2049.038, 1250, -549.0381),
+        rotation = (-0.16016917, -0.76540095, -0.20873654, 0.5873128),
+      },
+      kind = light(
+        directional(
+          illuminance = 11000,
+          color = srgba(red = 0.74, green = 0.88, blue = 1, alpha = 1),
+          shadows = true,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "practice_torpedo_rim",
+        name = "Rim Light",
+        position = (2107.0508, 1000, -350.48096),
+        rotation = (-0.14040858, 0.74470615, 0.1656929, 0.63106585),
+      },
+      kind = light(
+        directional(
+          illuminance = 16000,
+          color = srgba(red = 0.72, green = 0.86, blue = 1, alpha = 1),
+          shadows = false,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "practice_torpedo_fill",
+        name = "Fill Light",
+        position = (8.974609, -500, 2015.5444),
+        rotation = (0.12128082, 0.0022099018, -0.00027000904, 0.99261576),
+      },
+      kind = light(
+        directional(
+          illuminance = 2600,
+          color = srgba(red = 0.62, green = 0.72, blue = 0.95, alpha = 1),
+          shadows = false,
+        ),
+      ),
+    )
+    variable_set(key = "step", expression = term(factor(literal(number(0)))))
+    suspend_player_control(())
+    set_camera_anchor(
+      anchor = "condemned",
+      offset = (165, 110, 285.7884),
+      frame = world,
+      look_at = object("condemned"),
+    )
+    cinematic(
+      key = "opening",
+      skippable = true,
+      steps = [
+        {
+          after = 0,
+          actions = [
+            set_camera_anchor(
+              anchor = "condemned",
+              offset = (187.3094, 110, 271.6895),
+              frame = world,
+              look_at = object("condemned"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "condemned",
+              offset = (208.42087, 110, 255.85298),
+              frame = world,
+              look_at = object("condemned"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "condemned",
+              offset = (228.19931, 110, 238.38013),
+              frame = world,
+              look_at = object("condemned"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0,
+          actions = [
+            narrative_cue(
+              speaker = "Chief Adler",
+              text = "Welcome Cadet, big boom today. That wreck has to go, and you have torpedoes. Only one problem, we are way too close.",
+              icon = "self://portraits/adler.png",
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "condemned",
+              offset = (246.51828, 110, 219.38261),
+              frame = world,
+              look_at = object("condemned"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "condemned",
+              offset = (263.2606, 110, 198.98207),
+              frame = world,
+              look_at = object("condemned"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "condemned",
+              offset = (278.31918, 110, 177.30885),
+              frame = world,
+              look_at = object("condemned"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "condemned",
+              offset = (291.59772, 110, 154.50168),
+              frame = world,
+              look_at = object("condemned"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "condemned",
+              offset = (303.01132, 110, 130.70631),
+              frame = world,
+              look_at = object("condemned"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "condemned",
+              offset = (312.48694, 110, 106.07503),
+              frame = world,
+              look_at = object("condemned"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "condemned",
+              offset = (319.964, 110, 80.76533),
+              frame = world,
+              look_at = object("condemned"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "condemned",
+              offset = (325.39468, 110, 54.938995),
+              frame = world,
+              look_at = object("condemned"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "condemned",
+              offset = (328.74426, 110, 28.761415),
+              frame = world,
+              look_at = object("condemned"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "condemned",
+              offset = (329.99127, 110, 2.3998046),
+              frame = world,
+              look_at = object("condemned"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "condemned",
+              offset = (329.12778, 110, -23.977114),
+              frame = world,
+              look_at = object("condemned"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "condemned",
+              offset = (326.1593, 110, -50.200726),
+              frame = world,
+              look_at = object("condemned"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "condemned",
+              offset = (321.1048, 110, -76.103264),
+              frame = world,
+              look_at = object("condemned"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "condemned",
+              offset = (313.99664, 110, -101.51899),
+              frame = world,
+              look_at = object("condemned"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "condemned",
+              offset = (304.88025, 110, -126.28552),
+              frame = world,
+              look_at = object("condemned"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "condemned",
+              offset = (293.81393, 110, -150.24437),
+              frame = world,
+              look_at = object("condemned"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "condemned",
+              offset = (280.8685, 110, -173.24226),
+              frame = world,
+              look_at = object("condemned"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "condemned",
+              offset = (266.12674, 110, -195.13217),
+              frame = world,
+              look_at = object("condemned"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "condemned",
+              offset = (249.68286, 110, -215.77412),
+              frame = world,
+              look_at = object("condemned"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "condemned",
+              offset = (231.64218, 110, -235.03595),
+              frame = world,
+              look_at = object("condemned"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "condemned",
+              offset = (212.11992, 110, -252.79466),
+              frame = world,
+              look_at = object("condemned"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        { after = 0.5 },
+      ],
+    )
+  }
+  on OnCinematicFinished once opening_over {
+    filter cinematic(key = "opening")
+    release_camera(())
+    resume_player_control(())
+    variable_set(key = "step", expression = term(factor(literal(number(1)))))
+    spawn_scenario_object(
+      base = { id = "standoff", name = "STANDOFF", position = (0, 0, 1300), rotation = (0, 0, 0, 1) },
+      kind = beacon(
+        label = "STANDOFF",
+        radius = 20,
+        color = srgba(red = 0.3, green = 0.9, blue = 1, alpha = 1),
+        area_radius = 260,
+      ),
+    )
+    objective_marker_attach(target_id = "standoff", label = "STANDOFF")
+    create_scenario_area(
+      id = "standoff_gate",
+      name = "STANDOFF Gate",
+      position = (0, 0, 1300),
+      rotation = (0, 0, 0, 1),
+      radius = 260,
+    )
+    objective(id = "task_1", text = "Back off to the mark behind you.")
+    hint_emphasis_set(verb = "DRIVE")
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "A torpedo needs some room before it is live. Turn around and fly to the mark.",
+      icon = "self://portraits/adler.png",
+    )
+  }
+  on OnUpdate once ending_1 {
+    filter expression(equal(term(factor(name("step"))), term(factor(literal(number(3.5)))))),
+           expression(
+      equal(
+        term(factor(query(scenario(property = talking)))),
+        term(factor(literal(boolean(false)))),
+      ),
+    )
+    variable_set(key = "step", expression = term(factor(literal(number(90)))))
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "BOOM! I never get tired of that. Keep half a kilometer and a lock, the torpedo does the rest.",
+      icon = "self://portraits/adler.png",
+    )
+    outcome(kind = victory, message = "Torpedoes lesson complete.")
+  }
+  on OnDestroyed once task_3_done {
+    filter entity(id = "condemned"),
+           expression(equal(term(factor(name("step"))), term(factor(literal(number(3))))))
+    variable_set(key = "step", expression = term(factor(literal(number(3.5)))))
+    hint_emphasis_clear(verb = "TORPEDO")
+    objective_marker_detach(target_id = "condemned")
+    objective_complete(id = "task_3")
+  }
+  on OnUpdate once task_3_starts {
+    filter expression(equal(term(factor(name("step"))), term(factor(literal(number(2.5)))))),
+           expression(
+      equal(
+        term(factor(query(scenario(property = talking)))),
+        term(factor(literal(boolean(false)))),
+      ),
+    )
+    variable_set(key = "step", expression = term(factor(literal(number(3)))))
+    objective_marker_attach(target_id = "condemned", label = "HOLLOW CROWN")
+    objective(id = "task_3", text = "Launch until the wreck is gone.")
+    hint_emphasis_set(verb = "TORPEDO")
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "Hold {key:torpedo} until it leaves. A quick tap does nothing, the door has to open first.",
+      icon = "self://portraits/adler.png",
+    )
+  }
+  on OnCombatLockStart once task_2_done {
+    filter entity(id = "condemned", other_id = "trainer"),
+           expression(equal(term(factor(name("step"))), term(factor(literal(number(2))))))
+    variable_set(key = "step", expression = term(factor(literal(number(2.5)))))
+    hint_emphasis_clear(verb = "AIM")
+    hint_emphasis_clear(verb = "RADAR")
+    objective_marker_detach(target_id = "condemned")
+    objective_complete(id = "task_2")
+  }
+  on OnUpdate once task_2_starts {
+    filter expression(equal(term(factor(name("step"))), term(factor(literal(number(1.5)))))),
+           expression(
+      equal(
+        term(factor(query(scenario(property = talking)))),
+        term(factor(literal(boolean(false)))),
+      ),
+    )
+    variable_set(key = "step", expression = term(factor(literal(number(2)))))
+    objective_marker_attach(target_id = "condemned", label = "HOLLOW CROWN")
+    objective(id = "task_2", text = "Raise your weapons and lock the wreck.")
+    hint_emphasis_set(verb = "AIM")
+    hint_emphasis_set(verb = "RADAR")
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "That will do. Turn back, {key:combat_stance} and {key:radar_hold} on the wreck. No lock, no torpedo.",
+      icon = "self://portraits/adler.png",
+    )
+  }
+  on OnEnter once task_1_done {
+    filter entity(id = "standoff_gate", other_id = "trainer"),
+           expression(equal(term(factor(name("step"))), term(factor(literal(number(1))))))
+    variable_set(key = "step", expression = term(factor(literal(number(1.5)))))
+    hint_emphasis_clear(verb = "DRIVE")
+    objective_marker_detach(target_id = "standoff")
+    despawn_scenario_object(id = "standoff")
+    despawn_scenario_object(id = "standoff_gate")
+    objective_complete(id = "task_1")
+  }
+  on OnDestroyed once ship_destroyed {
+    filter entity(id = "trainer"),
+           expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
+    outcome(kind = defeat, message = "Your ship was destroyed. Starting again.")
+    next_scenario(scenario_id = "base/practice_torpedo", linger = true)
+  }
+  on OnNeutralized once ship_neutralized {
+    filter entity(id = "trainer"),
+           expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
+    outcome(kind = defeat, message = "Your ship was destroyed. Starting again.")
+    next_scenario(scenario_id = "base/practice_torpedo", linger = true)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/rock)
+    spawn_canister(cargo = base/rock_ore)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/metal)
+    spawn_canister(cargo = base/metal_ore)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/ice)
+    spawn_canister(cargo = base/ice_ore)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/carbon)
+    spawn_canister(cargo = base/carbon_ore)
+  }
+  on OnDestroyed {
+    filter entity(type = ship)
+    spawn_canister(cargo = entity.cargo)
+  }
+}

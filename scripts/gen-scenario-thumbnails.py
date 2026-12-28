@@ -63,6 +63,14 @@ HEIGHT = 180
 SCENARIOS = [
     # --- base (the built-in scenarios; builders in nova_authoring) ---
     ("tutorial", "Basic Training", "assets/base/thumbnails/tutorial.png"),
+    ("cadet_wreck", "The Grey Mule", "assets/base/thumbnails/cadet_wreck.png"),
+    ("cadet_station", "The Old Watch", "assets/base/thumbnails/cadet_station.png"),
+    ("castaway_adrift", "Adrift", "assets/base/thumbnails/castaway_adrift.png"),
+    ("castaway_harbour", "The Harbour", "assets/base/thumbnails/castaway_harbour.png"),
+    ("castaway_reckoning", "The Reckoning", "assets/base/thumbnails/castaway_reckoning.png"),
+    ("merchant_cargo", "First Cargo", "assets/base/thumbnails/merchant_cargo.png"),
+    ("merchant_convoy", "The Salt Road", "assets/base/thumbnails/merchant_convoy.png"),
+    ("merchant_flag", "Your Own Flag", "assets/base/thumbnails/merchant_flag.png"),
     # --- base: Season 1 ---
     ("season_one_chapter_one", "A Useful Job",
      "assets/base/thumbnails/season_one_chapter_one.png"),
@@ -149,6 +157,7 @@ FONT = {
     ".": (".....", ".....", ".....", ".....", ".....", "..#..", "..#.."),
     "'": ("..#..", "..#..", ".....", ".....", ".....", ".....", "....."),
     ",": (".....", ".....", ".....", ".....", "..#..", "..#..", ".#..."),
+    "?": (".###.", "#...#", "....#", "...#.", "..#..", ".....", "..#.."),
 }
 
 # A malformed glyph would silently draw a clipped letter; catch it at import.

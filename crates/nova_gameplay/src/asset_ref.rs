@@ -14,11 +14,14 @@
 
 use bevy::{prelude::*, reflect::impl_reflect_opaque};
 
+#[cfg(feature = "serde")]
+mod walk;
+
 /// The `AssetRef` handle-or-path asset reference.
 pub mod prelude {
-    #[cfg(feature = "serde")]
-    pub use super::serialized_asset_paths;
     pub use super::AssetRef;
+    #[cfg(feature = "serde")]
+    pub use super::{serialized_asset_paths, walk::WalkFault};
 }
 
 /// A reference to an asset of type `A`: either an authorable path or a resolved
@@ -126,29 +129,30 @@ std::thread_local! {
         const { std::cell::RefCell::new(None) };
 }
 
-/// Runs `serialize` and returns what it returned, with every path an
-/// [`AssetRef`] wrote while it ran on this thread, in write order.
+/// Every path the [`AssetRef`]s in `record` serialize, in write order. The
+/// fault is a field that does not serialize, such as a handle-backed ref; the
+/// paths before it are lost.
 ///
-/// A save is read back as text, so its asset paths are the paths these
-/// refs serialize. A nested call keeps its own paths: the outer call does
-/// not see them.
+/// A save is read back as text, so its asset paths are the paths these refs
+/// serialize. Nothing is written as text here: the record is only walked.
 #[cfg(feature = "serde")]
-pub fn serialized_asset_paths<R>(serialize: impl FnOnce() -> R) -> (R, Vec<String>) {
-    // Puts the outer collection back on return and on unwind, so a panic in
-    // `serialize` leaves no collection running on the thread.
-    struct Restore(Option<Vec<String>>);
-    impl Drop for Restore {
+pub fn serialized_asset_paths(
+    record: &(impl serde::Serialize + ?Sized),
+) -> Result<Vec<String>, walk::WalkFault> {
+    // Ends the collection on unwind too, so a panic in a `serialize` leaves
+    // none running on the thread.
+    struct Stop;
+    impl Drop for Stop {
         fn drop(&mut self) {
-            let outer = self.0.take();
-            SERIALIZED_PATHS.with(|paths| *paths.borrow_mut() = outer);
+            SERIALIZED_PATHS.with(|paths| paths.borrow_mut().take());
         }
     }
-    let _restore = Restore(SERIALIZED_PATHS.with(|paths| paths.replace(Some(Vec::new()))));
-    let result = serialize();
-    let paths = SERIALIZED_PATHS
+    let _stop = Stop;
+    SERIALIZED_PATHS.with(|paths| paths.replace(Some(Vec::new())));
+    record.serialize(walk::Walk)?;
+    Ok(SERIALIZED_PATHS
         .with(|paths| paths.borrow_mut().take())
-        .unwrap_or_default();
-    (result, paths)
+        .unwrap_or_default())
 }
 
 #[cfg(feature = "serde")]
@@ -223,30 +227,67 @@ mod tests {
         assert_eq!(back, original);
     }
 
-    /// The collector reports each path an `AssetRef` writes, not a string
-    /// that only looks like one, leaves the written text as it was, and keeps
-    /// a nested call's paths to that call.
+    /// Every shape a record can take, a path in each.
+    #[cfg(feature = "serde")]
+    #[derive(serde::Serialize)]
+    enum Shape {
+        Newtype(AssetRef<Image>),
+        Tuple(u8, AssetRef<Image>),
+        Struct { at: [f32; 3], icon: AssetRef<Image> },
+        Unit,
+    }
+
+    /// The walk reports each path an `AssetRef` writes, in the order a save
+    /// writes them, and not a string that only looks like one.
     #[cfg(feature = "serde")]
     #[test]
     fn serialized_asset_paths_reports_only_asset_refs() {
-        let record: (AssetRef<Image>, String, Vec<AssetRef<AudioSource>>) = (
-            "sky.png".into(),
-            "not_an_asset.png".to_string(),
-            vec!["a.ogg".into(), "b.ogg".into()],
+        let record = (
+            AssetRef::<Image>::from("sky.png"),
+            "not_an_asset.png",
+            [("key", AssetRef::<Image>::from("map.png"))]
+                .into_iter()
+                .collect::<std::collections::BTreeMap<_, _>>(),
+            [
+                Shape::Newtype("newtype.png".into()),
+                Shape::Tuple(3, "tuple.png".into()),
+                Shape::Struct {
+                    at: [0.5; 3],
+                    icon: "struct.png".into(),
+                },
+                Shape::Unit,
+            ],
+            Some(vec![
+                AssetRef::<AudioSource>::from("a.ogg"),
+                AssetRef::<AudioSource>::from("b.ogg"),
+            ]),
+            None::<AssetRef<Image>>,
         );
-        let (text, paths) = serialized_asset_paths(|| ron::to_string(&record).unwrap());
-        assert_eq!(text, ron::to_string(&record).unwrap());
-        assert_eq!(paths, ["sky.png", "a.ogg", "b.ogg"]);
 
-        let ((_, inner), outer) = serialized_asset_paths(|| {
-            let first = ron::to_string(&record.0).unwrap();
-            (
-                first,
-                serialized_asset_paths(|| ron::to_string(&record.2)).1,
-            )
-        });
-        assert_eq!(outer, ["sky.png"]);
-        assert_eq!(inner, ["a.ogg", "b.ogg"]);
+        let paths = serialized_asset_paths(&record).expect("every ref holds a path");
+
+        assert_eq!(
+            paths,
+            [
+                "sky.png",
+                "map.png",
+                "newtype.png",
+                "tuple.png",
+                "struct.png",
+                "a.ogg",
+                "b.ogg"
+            ]
+        );
+    }
+
+    /// A fault says why, and leaves nothing for the next call to pick up.
+    #[cfg(feature = "serde")]
+    #[test]
+    fn serialized_asset_paths_refuses_a_handle() {
+        let record: [AssetRef<Image>; 2] = ["sky.png".into(), Handle::default().into()];
+        let fault = serialized_asset_paths(&record).expect_err("a handle has no path");
+        assert!(fault.to_string().contains("no authorable path"), "{fault}");
+        assert_eq!(serialized_asset_paths(&record[..1]).unwrap(), ["sky.png"]);
     }
 
     #[cfg(feature = "serde")]

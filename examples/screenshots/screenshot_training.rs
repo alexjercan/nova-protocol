@@ -58,7 +58,7 @@ struct Cli {
 /// binding chip and a Practice button, so the shot holds every part of the tip
 /// layout at once.
 #[cfg(feature = "debug")]
-const VISUAL_LESSON_ROW: &str = "Lesson Row: flight_aim";
+const VISUAL_LESSON_ROW: &str = "Lesson Row: flight_camera";
 
 /// The Basic Training row at the head of the lesson list.
 #[cfg(feature = "debug")]

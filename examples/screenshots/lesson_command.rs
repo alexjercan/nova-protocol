@@ -1,54 +1,16 @@
-//! lesson_command: the two NOVA COMMANDS demonstrations - `command_open` (`;`
-//! bringing the monitor up over flight, then Escape returning to the same
-//! flight) and `command_prompt` (half a ship id typed at the `cmd>` prompt, Tab
-//! completing it from the live world, and the answer printing under it).
+//! lesson_command: the pictures of the two lessons about NOVA COMMANDS.
 //!
-//! One producer, two sheets, because they are one session at one keyboard: the
-//! first sheet raises the monitor over the flight and puts it away again, and
-//! the second raises it once more and types at the prompt it opens on.
+//! `settings_console` is a loop: a flight, `;` that brings the monitor up over
+//! it, `help` typed at the prompt, and the answer. The camera holds and the
+//! modal stops the game, so only the screen moves. `settings_cheats` is a still
+//! of a cheat that the console refuses, because cheats are not armed.
 //!
-//! ## Both are ACTION loops, and the camera never moves
+//! `;` goes in as the character a player types, whatever key the layout has it
+//! on, and Enter is an edit the prompt reads off a `KeyboardInput` message.
 //!
-//! What is being demonstrated here is a KEY DOING SOMETHING - `;` dropping a
-//! monitor over the flight, Escape putting it back, Tab turning half an id into
-//! a whole one, Enter turning a line into a printed answer. That is the
-//! definition of an action loop in `shared/lesson.rs`: the eye holds still and
-//! the SCREEN moves. There is no [`LessonSweep`](lesson::LessonSweep) here at
-//! all: the modal freezes the game (`PauseStates::Commands` holds the clocks
-//! through `FreezeOwner::Interface`) and hands the window to a raster that does
-//! not care where the world camera stands. Nothing behind the glass can drift,
-//! so nothing has to be pinned - and `command_open` needs the flight on either
-//! side of the modal to be the SAME flight, which a held camera and frozen
-//! bodies give it for free.
-//!
-//! ## Why the range is the bare one
-//!
-//! `computer::interface_range`, not the rock hollow. The claim the prompt sheet
-//! ends on is an id being completed, and this range has exactly one ship to
-//! complete to - `player_ship` - so `ship pla` has one match and Tab takes it
-//! whole. A range with traffic on it (`plot_raider`, `plot_tender`) would only
-//! complete as far as the shared `pl` and the sheet would show a list rather
-//! than the completion.
-//!
-//! ## What is typed and what is pressed
-//!
-//! `;` is read as the CHARACTER a player types, so it goes through
-//! `type_text` and is the gesture whatever layout puts a semicolon on. Tab is
-//! an EDIT the prompt reads off a `KeyboardInput` message
-//! (`nova_interface/src/terminal/input.rs`), so it goes through
-//! `press_edit_key(Key::Tab)`, which sends the release with the press; a Tab
-//! that only moved the `ButtonInput<KeyCode>` table would complete nothing.
-//! Escape is the button-table key the one back-out owner reads, so it is
-//! `press_key` with its own `release_key` beat - a press left down would hold
-//! Escape for the rest of the walk.
-//!
-//! Two run modes, both under the autopilot (`NOVA_AUTOPILOT`):
-//! - `NOVA_AUTOPILOT=1` alone: the smoke path - drive the whole session, exit
-//!   clean, recording nothing.
-//! - `NOVA_AUTOPILOT=1 NOVA_CAPTURE=1`: also tile the two sheets (staged under
-//!   `NOVA_CAPTURE_DIR`).
-//!
-//! Capture (windowed, real GPU):
+//! `NOVA_AUTOPILOT=1` walks and records nothing. With `NOVA_CAPTURE=1` it also
+//! writes the pictures under `NOVA_CAPTURE_DIR`;
+//! `scripts/capture-lesson-media.sh` runs it that way and encodes them:
 //! ```text
 //! NOVA_CAPTURE_DIR=target/lesson-shots NOVA_AUTOPILOT=1 NOVA_CAPTURE=1 \
 //!   cargo run --example lesson_command --features debug
@@ -64,7 +26,7 @@ use bevy::prelude::*;
 use clap::Parser;
 use computer::interface_range;
 #[cfg(feature = "debug")]
-use computer::{press_escape, the_shell_is_closed, type_word};
+use computer::type_word;
 #[cfg(feature = "debug")]
 use lesson::{lesson_profile, LESSON_GRID};
 use nova_protocol::prelude::*;
@@ -75,43 +37,26 @@ use nova_protocol::prelude::*;
 #[command(about = "Record the handbook's NOVA COMMANDS demonstrations", long_about = None)]
 struct Cli;
 
-/// The sheet for "Opening NOVA COMMANDS".
+/// The sheet for "The secret console".
 #[cfg(feature = "debug")]
-const OPEN_LESSON: &str = "command_open";
-/// The sheet for "The prompt".
+const CONSOLE_LESSON: &str = "settings_console";
+/// The still for "Cheating".
 #[cfg(feature = "debug")]
-const PROMPT_LESSON: &str = "command_prompt";
+const CHEATS_SHOT: &str = "settings_cheats.png";
 
-/// Cells of the open sheet that show the flight before `;` goes down.
-///
-/// The lesson's claim is that the monitor drops over the SAME flight it then
-/// returns to, so the sheet carries the flight before as well as after.
+/// Cells of the loop that show the flight before `;` goes down.
 #[cfg(feature = "debug")]
-const OPEN_LEAD_CELLS: u32 = 3;
+const FLIGHT_CELLS: u32 = 3;
+/// Cells the typed line stands before Enter goes down.
+#[cfg(feature = "debug")]
+const LINE_CELLS: u32 = 3;
 
-/// Cells the open sheet holds the raised monitor before Escape goes down.
+/// The command the lesson names.
 #[cfg(feature = "debug")]
-const OPEN_HOLD_CELLS: u32 = 4;
-
-/// Cells the prompt sheet opens on before the first character is typed - the
-/// introduction and an empty `cmd>` line, so the sheet carries the BEFORE as
-/// well as the after.
+const HELP_LINE: &str = "help";
+/// A cheat, typed before cheats are armed.
 #[cfg(feature = "debug")]
-const PROMPT_LEAD_CELLS: u32 = 2;
-
-/// Cells each typing beat holds before the next key goes down: long enough for
-/// a line of green type to be read rather than glimpsed.
-#[cfg(feature = "debug")]
-const BEAT_CELLS: u32 = 3;
-
-/// The half an id the sheet types, and the whole one Tab completes it to.
-///
-/// `plot_raider` and friends are not in this range, so the stem has ONE match
-/// (see the module docs) and Tab lands on it in a single press.
-#[cfg(feature = "debug")]
-const ID_STEM: &str = "ship pla";
-#[cfg(feature = "debug")]
-const ID_WHOLE: &str = "ship player_ship";
+const CHEAT_LINE: &str = "credits player_ship set 1000000";
 
 /// The scrollback revision the last submitted line started from, so
 /// [`the_shell_answered_since`] can tell this line's output from the last one's.
@@ -139,7 +84,7 @@ fn main() -> bevy::app::AppExit {
         app.add_systems(Startup, (force_capture_resolution, hide_dev_overlays));
         app.add_plugins(command_script());
         // The range is parked and the monitor is the subject, so nothing in it
-        // may drift between the two sheets - but only on a capture run, so a
+        // may drift while the loop records - but only on a capture run, so a
         // plain `cargo run` is the range as it flies.
         app.add_systems(Update, freeze_bodies.run_if(capturing));
     }
@@ -163,8 +108,8 @@ fn the_pause_state_is(
     resource_where::<State<PauseStates>>(move |pause| *pause.get() == state)
 }
 
-/// Advance once the modal's introduction has finished revealing itself, so the
-/// sheet opens on a prompt that is ready to be typed at.
+/// Advance once the modal's introduction has finished revealing itself and the
+/// prompt is ready to be typed at.
 #[cfg(feature = "debug")]
 fn the_introduction_has_landed() -> std::sync::Arc<nova_protocol::nova_debug::harness::Predicate> {
     use nova_protocol::nova_interface::nova_command::prelude::CommandTerminal;
@@ -205,8 +150,7 @@ fn the_shell_answered_since() -> std::sync::Arc<nova_protocol::nova_debug::harne
     })
 }
 
-/// Raise the monitor over the flight, put it away, then raise it again and type
-/// at it.
+/// Raise the monitor over the flight and type at it.
 #[cfg(feature = "debug")]
 fn command_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameStates> {
     nova_protocol::nova_debug::harness::AutopilotPlugin::<GameStates>::new()
@@ -232,78 +176,48 @@ fn command_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameS
         .until(elapsed(0.5))
         .add()
         .step("open the sheet on the flight")
-        .on_enter(|world: &mut World| sheet_start(world, OPEN_LESSON, LESSON_GRID))
-        .until(frames(OPEN_LEAD_CELLS))
+        .on_enter(|world: &mut World| sheet_start(world, CONSOLE_LESSON, LESSON_GRID))
+        .until(frames(FLIGHT_CELLS))
         .add()
-        // Inside the recording, so the bloom is cells of the sheet rather than
-        // something that happened before it.
         .step("type the semicolon")
         .on_enter(type_text(";"))
-        .until(the_pause_state_is(PauseStates::Commands))
-        .deadline(STEP_DEADLINE_SECS)
-        .add()
-        .step("hold the raised monitor")
-        .until(frames(OPEN_HOLD_CELLS))
-        .add()
-        .step("press Escape")
-        .on_enter(press_escape)
-        .until(frames(1))
-        .add()
-        .step("let Escape up and hold the flight it returned to")
-        .on_enter(release_key(KeyCode::Escape))
-        .until(sheet_written(OPEN_LESSON))
-        .deadline(60.0)
-        .add()
-        // A sheet that closed over a monitor still on the way out would show
-        // an Escape that put nothing back, so this fails the run rather than
-        // ships.
-        .step("the flight is back")
         .until(and(
-            the_pause_state_is(PauseStates::Unpaused),
-            the_shell_is_closed(),
+            the_pause_state_is(PauseStates::Commands),
+            the_introduction_has_landed(),
         ))
         .deadline(STEP_DEADLINE_SECS)
         .add()
-        // THE PROMPT: raised outside the recording, so the sheet opens on a
-        // finished introduction and an empty line.
-        .step("raise the monitor again")
-        .on_enter(type_text(";"))
-        .until(the_pause_state_is(PauseStates::Commands))
-        .deadline(STEP_DEADLINE_SECS)
-        .add()
-        .step("let the monitor come up and the introduction land")
-        .until(and(nova_os_raster_open(), the_introduction_has_landed()))
-        .deadline(STEP_DEADLINE_SECS)
-        .add()
-        .step("open the prompt sheet on the empty line")
-        .on_enter(|world: &mut World| sheet_start(world, PROMPT_LESSON, LESSON_GRID))
-        .until(frames(PROMPT_LEAD_CELLS))
-        .add()
-        .step("type half an id and hold it")
-        .on_enter(|world: &mut World| type_word(world, ID_STEM))
-        .until(and(nova_os_command_line_reads(ID_STEM), frames(BEAT_CELLS)))
-        .deadline(STEP_DEADLINE_SECS)
-        .add()
-        // Completion is an EDIT, so Tab goes down the keyboard-message path the
-        // prompt actually reads (see the module docs).
-        .step("Tab completes the id from the live world")
-        .on_enter(press_edit_key(bevy::input::keyboard::Key::Tab))
+        .step("type the command")
+        .on_enter(|world: &mut World| type_word(world, HELP_LINE))
         .until(and(
-            nova_os_command_line_reads(ID_WHOLE),
-            frames(BEAT_CELLS),
+            nova_os_command_line_reads(HELP_LINE),
+            frames(LINE_CELLS),
         ))
         .deadline(STEP_DEADLINE_SECS)
         .add()
+        // A sheet that closed before the answer would show a line that does
+        // nothing, so the last cells must hold the answer.
         .step("run it and hold the answer")
         .on_enter(submit_and_mark)
-        .until(sheet_written(PROMPT_LESSON))
+        .until(and(
+            the_shell_answered_since(),
+            sheet_written(CONSOLE_LESSON),
+        ))
         .deadline(60.0)
         .add()
-        // A sheet that closed over a line nobody submitted would be twenty
-        // cells of an answer it never shows, so the run ends on the shell's own
-        // record that it printed one.
-        .step("the shell answered")
-        .until(the_shell_answered_since())
+        .step("type a cheat")
+        .on_enter(|world: &mut World| type_word(world, CHEAT_LINE))
+        .until(nova_os_command_line_reads(CHEAT_LINE))
         .deadline(STEP_DEADLINE_SECS)
+        .add()
+        .step("run the cheat")
+        .on_enter(submit_and_mark)
+        .until(and(the_shell_answered_since(), frames(SETTLE_FRAMES)))
+        .deadline(STEP_DEADLINE_SECS)
+        .add()
+        .step("shoot the refusal")
+        .on_enter(|world: &mut World| shoot(world, CHEATS_SHOT))
+        .until(shot_written(CHEATS_SHOT))
+        .deadline(SHOT_DEADLINE_SECS)
         .add()
 }

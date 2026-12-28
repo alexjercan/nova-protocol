@@ -221,10 +221,10 @@ pub fn boot_field_notes() -> Vec<FieldNote> {
             "note_momentum",
             [
                 "Nothing slows you down in space.",
-                "Release the drive and your speed stays the same.",
+                "Let go of the thruster and your speed stays the same.",
             ],
         )
-        .from_lesson("flight_momentum"),
+        .from_lesson("flight_thrusters"),
         FieldNote::new(
             "note_stop",
             [
@@ -240,23 +240,23 @@ pub fn boot_field_notes() -> Vec<FieldNote> {
                 "It will not arm until it is well clear of your ship.",
             ],
         )
-        .from_lesson("combat_torpedoes"),
+        .from_lesson("combat_torpedo"),
         FieldNote::new(
             "note_mass",
             [
-                "Every section you add is mass the drive has to move.",
+                "Every section you add is mass the thrusters have to move.",
                 "A heavier ship turns slower for the same thrust.",
             ],
         )
-        .from_lesson("build_mass"),
+        .from_lesson("build_heavy"),
         FieldNote::new(
             "note_interface",
             [
-                "TAB opens the interface and freezes the game.",
+                "TAB opens the interface, and the game goes on behind it.",
                 "Read contacts, set GOTO, and service your ship there.",
             ],
         )
-        .from_lesson("interface_open"),
+        .from_lesson("map_open"),
     ]
 }
 
@@ -377,7 +377,7 @@ mod tests {
 
         Lesson {
             id: id.to_string(),
-            category: LessonCategory::Flight,
+            category: LessonCategory::BasicFlight,
             order: 20,
             title: "Title".to_string(),
             media: LessonMedia::Image {
@@ -472,7 +472,7 @@ mod tests {
 
         let catalog = TrainingCatalog::new([Lesson {
             id: "flight_momentum".to_string(),
-            category: LessonCategory::Flight,
+            category: LessonCategory::BasicFlight,
             order: 20,
             title: "Momentum".to_string(),
             media: LessonMedia::Image {

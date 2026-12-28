@@ -74,6 +74,38 @@ fn nova_os_screen_samples_offscreen_image() {
     );
 }
 
+/// The content root was sized in px, which `UiScale` scales: at 150% the
+/// terminal was laid out half as large again as the image, and its right and
+/// lower parts were cut off.
+#[test]
+fn the_terminal_fills_its_image_at_every_ui_scale() {
+    use bevy::camera::RenderTargetInfo;
+
+    use crate::pointer_rig::{pane_pointer_rig, settle};
+
+    let mut app = pane_pointer_rig().app;
+    spawn_nova_os_shell_with_crt(&mut app);
+    app.add_systems(Update, reconcile_nova_os_target);
+    for scale in [0.75, 1.0, 1.25, 1.5] {
+        app.world_mut().resource_mut::<UiScale>().0 = scale;
+        settle(&mut app);
+        let rtt = app.world().resource::<NovaOsRtt>();
+        let (camera, root) = (rtt.camera, rtt.content_root);
+        let image = app.world().resource::<Assets<Image>>();
+        let size = image.get(&rtt.image).expect("the image is live").size();
+        assert!(size.min_element() > 100, "the screen has a size: {size}");
+        // The renderer's camera system reads the target; this rig has none.
+        let mut camera = app.world_mut().get_mut::<Camera>(camera).unwrap();
+        camera.computed.target_info = Some(RenderTargetInfo {
+            physical_size: size,
+            scale_factor: 1.0,
+        });
+        settle(&mut app);
+        let laid_out = app.world().get::<ComputedNode>(root).unwrap().size();
+        assert_eq!(laid_out, size.as_vec2(), "at UI scale {scale}");
+    }
+}
+
 #[test]
 fn nova_os_crt_material_receives_resolution_time_and_power() {
     // `animate_nova_os_crt` feeds the sampling surface's ComputedNode size into

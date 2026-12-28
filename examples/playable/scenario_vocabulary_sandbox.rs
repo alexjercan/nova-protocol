@@ -12,14 +12,20 @@
 //!
 //! | block | how to trigger it |
 //! | - | - |
-//! | `OnDocked`: `PostJob`, `GiveItems` | the first dock, which the start makes: a job for 3 Rations at 40 cr is on the board and 3 Rations are in the hold |
+//! | `OnDocked`: `PostJob`, `GiveItems` | the first dock, which the start makes: a job for 3 PDC rounds at 40 cr is on the board, and 3 PDC rounds are in the hold of the scenario's own freighter |
 //! | `OnJobAccepted` | TAB > Jobs, Accept a job |
 //! | `OnJobHandedIn`, `GrantCredits` | Hand in: the scenario's own job (`event.post_key`) pays 25 cr more, once |
 //! | `OnJobDropped`, `event.cause` | accept another job, pick it under Assigned, Drop, Confirm: `Abandoned`. A job the world takes reads `Lost` |
-//! | `OnJobDone` | do the work of a located job (recover, escort, distress, neutralize). A procurement has no such step |
-//! | `OnUndocked`: `TakeItems`, then `OnActionRefused` | undock: the scenario asks for 1000 Rations and is refused `short_items` |
+//! | `OnJobDone` | a job turns ready for its hand-in: the goods of a delivery are aboard, or the work of a located job (recover, escort, distress, neutralize) is done |
+//! | `OnUndocked`: `TakeItems`, then `OnActionRefused` | undock: the scenario asks the freighter for 1000 PDC rounds and is refused `short_items` |
 //! | `SetRelation`, then `OnRelationChanged` | the first undock after a hand-in asks for Neutral with the station's civilization, which starts Ally; the next dock asks for Ally again |
 //! | `OnSectorEntered` | fly across a sector face; `--start edge` starts 300 m from one |
+//!
+//! The open world mints the id of the player's ship, so no handler can name
+//! it: `GrantCredits` pays `$other_id`, the hull that handed the job in, and
+//! the item actions move the hold of a freighter the scenario spawns. The
+//! app writes the minted id in the variable `player_ship`, which the dock
+//! handlers compare with `event.other_id`.
 //!
 //! `--start docked` (default) leaves the player docked at the starting
 //! station. `--start edge` undocks, which fires the refusal, and jumps the
@@ -99,13 +105,18 @@ const SANDBOX_SEED: u32 = 16;
 const SANDBOX_ROLE: &str = "base/bounty_hunter";
 /// The scenario New Game plays: the open world plus this sandbox's handlers.
 const FIXTURE_SCENARIO_ID: &str = "scenario_vocabulary_sandbox";
-/// The player's ship, by the id the open world spawns it under.
-const PLAYER_ID: &str = "player";
+/// The variable that holds the id the open world minted for the player's
+/// ship.
+const PLAYER_SHIP_VAR: &str = "player_ship";
+/// The ship the item actions move the hold of, and where it stands.
+const FREIGHTER_ID: &str = "sandbox_freighter";
+const FREIGHTER_HULL: &str = "base/salvage_hauler";
+const FREIGHTER_POSITION: Meters3 = Meters3::new(0.0, 6_000.0, 0.0);
 /// The key the scenario posts its job under.
 const POST_KEY: &str = "sandbox";
 /// The goods the posted job asks for, how many, and how many `GiveItems`
-/// puts aboard.
-const GOODS: &str = "base/Rations";
+/// puts aboard the freighter. The start role's kit carries them.
+const GOODS: &str = "base/PdcRound";
 const GOODS_ASKED: u32 = 3;
 /// What the posted job pays, in credits.
 const POST_REWARD_CR: u32 = 40;
@@ -132,9 +143,13 @@ const BLOCKS: [(&str, &str, &str); 10] = [
         "the first dock, made by the start",
     ),
     ("accepted", "OnJobAccepted", "TAB > Jobs > Accept"),
-    ("done", "OnJobDone", "do the work of a located job"),
+    (
+        "done",
+        "OnJobDone",
+        "carry the goods or do the work of a job",
+    ),
     ("handed_in", "OnJobHandedIn", "TAB > Jobs > Hand in"),
-    ("granted", "GrantCredits", "hand in the Rations job"),
+    ("granted", "GrantCredits", "hand in the PDC round job"),
     ("dropped", "OnJobDropped", "accept a job, select it, Drop"),
     (
         "refused",
@@ -174,6 +189,7 @@ fn main() -> bevy::app::AppExit {
         Update,
         (
             pin_new_game_start,
+            name_the_player.run_if(in_state(GameStates::Playing)),
             drive_the_sandbox.run_if(in_state(GameStates::Playing)),
         ),
     );
@@ -201,6 +217,27 @@ fn main() -> bevy::app::AppExit {
 fn pin_new_game_start(mut start: ResMut<NewGameStart>) {
     if start.0.as_deref() != Some(FIXTURE_SCENARIO_ID) {
         start.0 = Some(FIXTURE_SCENARIO_ID.to_string());
+    }
+}
+
+/// Keep the id of the player's ship in [`PLAYER_SHIP_VAR`]. `OnStart` seeds
+/// it empty, and the start dock comes some frames later.
+fn name_the_player(
+    mut events: ResMut<NovaEventWorld>,
+    q_player: Query<&EntityId, With<PlayerSpaceshipMarker>>,
+) {
+    let Ok(id) = q_player.single() else {
+        return;
+    };
+    let named = matches!(
+        events.get_variable(PLAYER_SHIP_VAR),
+        Some(VariableLiteral::String(held)) if *held == id.0
+    );
+    if !named {
+        events.insert_variable(
+            PLAYER_SHIP_VAR.to_string(),
+            VariableLiteral::String(id.0.clone()),
+        );
     }
 }
 
@@ -232,13 +269,12 @@ fn only_if(text: &str) -> EventFilterConfig {
 /// The player as the ship that docks or undocks: a generated trader docks
 /// too.
 fn by_the_player() -> EventFilterConfig {
-    only_if(&format!("event.other_id == \"{PLAYER_ID}\""))
+    only_if(&format!("event.other_id == {PLAYER_SHIP_VAR}"))
 }
 
 /// A comms line whose speaker is the block that ran.
 fn say(block: &str, text: &str) -> EventActionConfig {
     EventActionConfig::NarrativeCue(NarrativeCueActionConfig {
-        accent: default_comms_accent(),
         speaker: block.to_string(),
         text: text.to_string(),
         dwell: Some(CUE_DWELL_SECS),
@@ -282,15 +318,15 @@ fn the_handlers() -> Vec<ScenarioEventConfig> {
                     reward_cr: POST_REWARD_CR,
                 }),
                 EventActionConfig::GiveItems(GiveItemsActionConfig {
-                    ship: PLAYER_ID.to_string(),
+                    ship: FREIGHTER_ID.to_string(),
                     item: goods.clone(),
                     count: GOODS_ASKED,
                 }),
                 count("posted"),
                 say(
                     "PostJob",
-                    "A job for 3 Rations at 40 cr is on this board. GiveItems put 3 Rations in \
-                     your hold.",
+                    "A job for 3 PDC rounds at 40 cr is on this board. GiveItems put 3 PDC rounds in \
+                     the freighter's hold.",
                 ),
             ],
         ),
@@ -311,7 +347,7 @@ fn the_handlers() -> Vec<ScenarioEventConfig> {
             vec![],
             vec![
                 count("done"),
-                say("OnJobDone", "The work of a located job is done."),
+                say("OnJobDone", "A job is ready to hand in."),
             ],
         ),
         handler(
@@ -331,7 +367,7 @@ fn the_handlers() -> Vec<ScenarioEventConfig> {
             vec![only_if(&format!("event.post_key == \"{POST_KEY}\""))],
             vec![
                 EventActionConfig::GrantCredits(GrantCreditsActionConfig {
-                    ship: PLAYER_ID.to_string(),
+                    ship: "$other_id".to_string(),
                     amount: HAND_IN_GRANT_CR,
                 }),
                 count("granted"),
@@ -342,12 +378,12 @@ fn the_handlers() -> Vec<ScenarioEventConfig> {
             ],
         ),
         handler(
-            "take more than the hold carries on the undock",
+            "take more than the freighter carries on the undock",
             EventConfig::OnUndocked,
             None,
             vec![by_the_player()],
             vec![EventActionConfig::TakeItems(TakeItemsActionConfig {
-                ship: PLAYER_ID.to_string(),
+                ship: FREIGHTER_ID.to_string(),
                 item: goods,
                 count: GOODS_TAKEN,
             })],
@@ -364,7 +400,8 @@ fn the_handlers() -> Vec<ScenarioEventConfig> {
                 count("refused"),
                 say(
                     "OnActionRefused",
-                    "TakeItems was refused as short_items: the undock asked for 1000 Rations.",
+                    "TakeItems was refused as short_items: the undock asked the freighter for \
+                     1000 PDC rounds.",
                 ),
             ],
         ),
@@ -472,6 +509,22 @@ fn register_the_scenario(
     for (key, ..) in BLOCKS {
         start.actions.push(set(key, "0"));
     }
+    start.actions.push(set(PLAYER_SHIP_VAR, "\"\""));
+    start.actions.push(EventActionConfig::SpawnScenarioObject(
+        ScenarioObjectConfig {
+            base: BaseScenarioObjectConfig {
+                id: FREIGHTER_ID.to_string(),
+                name: "Sandbox Freighter".to_string(),
+                position: FREIGHTER_POSITION,
+                rotation: Quat::IDENTITY,
+            },
+            kind: ScenarioObjectKind::Spaceship(SpaceshipConfig {
+                allegiance: Some(Allegiance::Neutral),
+                design: ShipDesignSource::prototype(FREIGHTER_HULL),
+                ..default()
+            }),
+        },
+    ));
     scenario.events.extend(the_handlers());
 
     let issues = lint_scenario(
@@ -723,6 +776,20 @@ mod smoke {
             "scenario_vocabulary_sandbox: '{}' starts at the relation the scenario sets back",
             civ.name()
         );
+        let freighter = world
+            .query_filtered::<(Entity, &EntityId), With<SpaceshipRootMarker>>()
+            .iter(world)
+            .find(|(_, id)| id.0 == FREIGHTER_ID)
+            .map(|(entity, _)| entity)
+            .expect("scenario_vocabulary_sandbox: the freighter stands");
+        let given = world
+            .get::<ShipInventory>(freighter)
+            .expect("scenario_vocabulary_sandbox: the freighter carries a hold")
+            .count(&goods);
+        assert_eq!(
+            given, GOODS_ASKED,
+            "scenario_vocabulary_sandbox: GiveItems filled the freighter's hold"
+        );
         info!(
             "scenario_vocabulary_sandbox: PASS docked with the posted job on the board, {held} \
              {GOODS} aboard, '{}' at {relation:?}",
@@ -771,8 +838,18 @@ mod smoke {
     #[derive(Resource)]
     struct BalanceBefore(u32);
 
-    /// After the accept, the hand-in and the undock: each block ran once,
-    /// the hand-in paid the reward and the grant, and the relation moved.
+    /// The sectors counted once the staging is done. The start stands beside
+    /// a sector face, so the way to the dock can cross it.
+    #[derive(Resource)]
+    struct SectorsBefore(u32);
+
+    fn note_the_sectors(world: &mut World) {
+        let before = block(world, "sectors");
+        world.insert_resource(SectorsBefore(before));
+    }
+
+    /// After the accept, the hand-in and the undock: each block ran once, no
+    /// sector was entered since the staging, the hand-in paid the reward and the grant, and the relation moved.
     fn assert_the_chain(world: &mut World) {
         let counts: Vec<(&str, u32)> = BLOCKS
             .iter()
@@ -781,14 +858,14 @@ mod smoke {
         let wanted = [
             ("posted", 1),
             ("accepted", 1),
-            ("done", 0),
+            ("done", 1),
             ("handed_in", 1),
             ("granted", 1),
             ("dropped", 0),
             ("refused", 1),
             ("relation_asked", 1),
             ("relation_changed", 1),
-            ("sectors", 0),
+            ("sectors", world.resource::<SectorsBefore>().0),
         ];
         assert_eq!(counts, wanted, "scenario_vocabulary_sandbox: the counters");
         let station = the_start_station(world);
@@ -892,11 +969,6 @@ mod smoke {
             EDGE_STANDOFF.0,
             gap.0
         );
-        assert_eq!(
-            block(world, "sectors"),
-            0,
-            "scenario_vocabulary_sandbox: no sector is entered before the flight"
-        );
         info!(
             "scenario_vocabulary_sandbox: PASS free {:.0} m inside a face of sector {cell}, the \
              take refused once",
@@ -934,6 +1006,9 @@ mod smoke {
             .add()
             .step("scenario vocabulary sandbox: settle the staging")
             .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("scenario vocabulary sandbox: note the sectors")
+            .on_enter(note_the_sectors)
             .add();
         let shoot_the_view = |script: AutopilotPlugin<GameStates>| {
             script
@@ -959,7 +1034,9 @@ mod smoke {
                     .add()
                     .step("scenario vocabulary sandbox: jump across the face")
                     .on_enter(jump_across_the_face)
-                    .until(when(|world| block(world, "sectors") == 1))
+                    .until(when(|world| {
+                        block(world, "sectors") == world.resource::<SectorsBefore>().0 + 1
+                    }))
                     .deadline(BEAT_SECS)
                     .add()
                     .step("scenario vocabulary sandbox: log the crossing")

@@ -468,7 +468,7 @@ pub(super) fn on_flight_burn_input(
     // Observers bypass system-set gating; freeze intent changes while the
     // pause overlay or a cinematic owns control. Releases stay ungated so held
     // keys clear cleanly during either transition.
-    if pause.get().is_frozen() || super::control::player_control_is_suspended(control) {
+    if pause.get().blocks_flight() || super::control::player_control_is_suspended(control) {
         return;
     }
 
@@ -492,7 +492,7 @@ pub(super) fn on_flight_burn_input_started(
     pause: Res<State<nova_gameplay::PauseStates>>,
     control: Option<Res<PlayerControlSuspended>>,
 ) {
-    if pause.get().is_frozen() || super::control::player_control_is_suspended(control) {
+    if pause.get().blocks_flight() || super::control::player_control_is_suspended(control) {
         return;
     }
 
@@ -545,7 +545,7 @@ pub(super) fn on_autopilot_stop_input(
     pause: Res<State<nova_gameplay::PauseStates>>,
     control: Option<Res<PlayerControlSuspended>>,
 ) {
-    if pause.get().is_frozen() || super::control::player_control_is_suspended(control) {
+    if pause.get().blocks_flight() || super::control::player_control_is_suspended(control) {
         return;
     }
 
@@ -686,7 +686,7 @@ pub(super) fn on_autopilot_goto_input(
     pause: Res<State<nova_gameplay::PauseStates>>,
     control: Option<Res<PlayerControlSuspended>>,
 ) {
-    if pause.get().is_frozen() || super::control::player_control_is_suspended(control) {
+    if pause.get().blocks_flight() || super::control::player_control_is_suspended(control) {
         return;
     }
     if crate::camera::action_held(&q_modifier) {
@@ -845,7 +845,7 @@ pub(super) fn on_autopilot_orbit_input(
     pause: Res<State<nova_gameplay::PauseStates>>,
     control: Option<Res<PlayerControlSuspended>>,
 ) {
-    if pause.get().is_frozen() || super::control::player_control_is_suspended(control) {
+    if pause.get().blocks_flight() || super::control::player_control_is_suspended(control) {
         return;
     }
     if crate::camera::action_held(&q_modifier) {
@@ -907,7 +907,7 @@ pub(super) fn on_autopilot_off_input(
     pause: Res<State<nova_gameplay::PauseStates>>,
     control: Option<Res<PlayerControlSuspended>>,
 ) {
-    if pause.get().is_frozen() || super::control::player_control_is_suspended(control) {
+    if pause.get().blocks_flight() || super::control::player_control_is_suspended(control) {
         return;
     }
 
@@ -1080,7 +1080,7 @@ pub(super) fn on_dock_input(
     pause: Res<State<nova_gameplay::PauseStates>>,
     control: Option<Res<PlayerControlSuspended>>,
 ) {
-    if pause.get().is_frozen() || super::control::player_control_is_suspended(control) {
+    if pause.get().blocks_flight() || super::control::player_control_is_suspended(control) {
         return;
     }
     dock.press();
@@ -1115,7 +1115,7 @@ pub(super) fn on_dock_helm_input(
     pause: Res<State<nova_gameplay::PauseStates>>,
     control: Option<Res<PlayerControlSuspended>>,
 ) {
-    if pause.get().is_frozen() || super::control::player_control_is_suspended(control) {
+    if pause.get().blocks_flight() || super::control::player_control_is_suspended(control) {
         return;
     }
     helm.press();
@@ -1133,7 +1133,7 @@ pub(super) fn on_rcs_modifier_start(
     pause: Res<State<nova_gameplay::PauseStates>>,
     control: Option<Res<PlayerControlSuspended>>,
 ) {
-    if pause.get().is_frozen() || super::control::player_control_is_suspended(control) {
+    if pause.get().blocks_flight() || super::control::player_control_is_suspended(control) {
         return;
     }
     let (entity, docked) = ship.into_inner();
@@ -1219,7 +1219,7 @@ pub(super) fn on_rcs_aim(
     pause: Res<State<nova_gameplay::PauseStates>>,
     control: Option<Res<PlayerControlSuspended>>,
 ) {
-    if pause.get().is_frozen() || super::control::player_control_is_suspended(control) {
+    if pause.get().blocks_flight() || super::control::player_control_is_suspended(control) {
         return;
     }
     let (entity, mut intent, active, autopilot, breakout) = ship.into_inner();
@@ -1826,8 +1826,8 @@ mod tests {
         );
     }
 
-    /// The TAB interface freezes flight input exactly like the pause menu: the
-    /// burn observer self-guards on `PauseStates::is_frozen`, so a throttle
+    /// The TAB interface blocks flight input exactly like the pause menu: the
+    /// burn observer self-guards on `PauseStates::blocks_flight`, so a throttle
     /// press in `Interface` must NOT move `FlightIntent`. This pins the guard-
     /// widen from `== Paused` to `!= Unpaused`; narrowing it back to `==
     /// Paused` fails this test.

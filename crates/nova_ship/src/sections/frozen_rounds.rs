@@ -528,6 +528,7 @@ mod tests {
             ignited: true,
             controller_health: 10.0,
             thruster_health: 10.0,
+            thruster_hum: None,
         };
         let log = CapturedLog::default();
         let writer = log.clone();

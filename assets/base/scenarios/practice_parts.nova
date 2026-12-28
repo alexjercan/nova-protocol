@@ -1,0 +1,561 @@
+scenario base/practice_parts {
+  name = "Pick a part"
+  description = "Shoot the gun off a hijacked ship and leave the ship whole."
+  role = lesson
+  cubemap = "self://textures/cubemap.png"
+  world = void(interface = [map, comms])
+  keys = ["LOOK", "RADAR", "AIM", "FIRE"]
+  on OnStart {
+    spawn_scenario_object(
+      base = { id = "trainer", name = "Your ship", position = (0, 0, 0), rotation = (0, 0, 0, 1) },
+      kind = spaceship(
+        design = prototype(id = "base/interceptor"),
+        look = { style = "base/armoured" },
+        controller = player(
+          input_mapping = {
+            pdc_port = [mouse(left), gamepad(right_trigger2)],
+            pdc_starboard = [mouse(left), gamepad(right_trigger2)],
+          },
+        ),
+        initial_velocity = (0, 0, 0),
+        allegiance = player,
+        capabilities = {
+          goto_enabled = false,
+          orbit_enabled = false,
+          point_defense_enabled = false,
+          dock_enabled = false,
+        },
+        inventory = { "base/PdcRound" = 4000 },
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "hijacked",
+        name = "Small Mercy",
+        position = (140, 60, -720),
+        rotation = (0, 0.98544973, 0, 0.16996716),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/training_picket"),
+        look = { style = "base/armoured" },
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = enemy,
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "components_world",
+        name = "Ember",
+        position = (-2700, 1000, -5600),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = planet(radius = 1500, planet_type = volcanic, seed = 77, mass = 100),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "practice_parts_key",
+        name = "Key Light",
+        position = (-725.5343, 1250, 1293.389),
+        rotation = (-0.25910947, -0.16753, -0.045687992, 0.9501098),
+      },
+      kind = light(
+        directional(
+          illuminance = 11000,
+          color = srgba(red = 1, green = 0.72, blue = 0.46, alpha = 1),
+          shadows = true,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "practice_parts_rim",
+        name = "Rim Light",
+        position = (-165.50574, 1000, -2829.5793),
+        rotation = (0.008420445, 0.97539693, 0.21702027, -0.03784567),
+      },
+      kind = light(
+        directional(
+          illuminance = 16000,
+          color = srgba(red = 0.72, green = 0.86, blue = 1, alpha = 1),
+          shadows = false,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "practice_parts_fill",
+        name = "Fill Light",
+        position = (2008.657, -500, -533.27423),
+        rotation = (0.08923519, 0.67223084, -0.08213521, 0.7303401),
+      },
+      kind = light(
+        directional(
+          illuminance = 2600,
+          color = srgba(red = 0.62, green = 0.72, blue = 0.95, alpha = 1),
+          shadows = false,
+        ),
+      ),
+    )
+    variable_set(key = "step", expression = term(factor(literal(number(0)))))
+    suspend_player_control(())
+    set_camera_anchor(
+      anchor = "hijacked",
+      offset = (105.000015, 60, -181.86533),
+      frame = world,
+      look_at = object("hijacked"),
+    )
+    cinematic(
+      key = "opening",
+      skippable = true,
+      steps = [
+        {
+          after = 0,
+          actions = [
+            set_camera_anchor(
+              anchor = "hijacked",
+              offset = (89.41363, 60, -190.0137),
+              frame = world,
+              look_at = object("hijacked"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "hijacked",
+              offset = (73.20011, 60, -196.82922),
+              frame = world,
+              look_at = object("hijacked"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "hijacked",
+              offset = (56.4732, 60, -202.26413),
+              frame = world,
+              look_at = object("hijacked"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0,
+          actions = [
+            narrative_cue(
+              speaker = "Chief Adler",
+              text = "Welcome Cadet, raiders took the Small Mercy and the crew is still inside. We want the gun gone and the ship in one piece.",
+              icon = "self://portraits/adler.png",
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "hijacked",
+              offset = (39.35007, 60, -206.28032),
+              frame = world,
+              look_at = object("hijacked"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "hijacked",
+              offset = (21.950983, 60, -208.84961),
+              frame = world,
+              look_at = object("hijacked"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "hijacked",
+              offset = (4.397925, 60, -209.95393),
+              frame = world,
+              look_at = object("hijacked"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "hijacked",
+              offset = (-13.186033, 60, -209.58562),
+              frame = world,
+              look_at = object("hijacked"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "hijacked",
+              offset = (-30.6774, 60, -207.7472),
+              frame = world,
+              look_at = object("hijacked"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "hijacked",
+              offset = (-47.953686, 60, -204.45157),
+              frame = world,
+              look_at = object("hijacked"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "hijacked",
+              offset = (-64.89356, 60, -199.72188),
+              frame = world,
+              look_at = object("hijacked"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "hijacked",
+              offset = (-81.37826, 60, -193.59128),
+              frame = world,
+              look_at = object("hijacked"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "hijacked",
+              offset = (-97.29219, 60, -186.10274),
+              frame = world,
+              look_at = object("hijacked"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "hijacked",
+              offset = (-112.523605, 60, -177.30888),
+              frame = world,
+              look_at = object("hijacked"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "hijacked",
+              offset = (-126.96581, 60, -167.27127),
+              frame = world,
+              look_at = object("hijacked"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "hijacked",
+              offset = (-140.51743, 60, -156.06041),
+              frame = world,
+              look_at = object("hijacked"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "hijacked",
+              offset = (-153.08337, 60, -143.75493),
+              frame = world,
+              look_at = object("hijacked"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "hijacked",
+              offset = (-164.5756, 60, -130.44106),
+              frame = world,
+              look_at = object("hijacked"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "hijacked",
+              offset = (-174.91347, 60, -116.212204),
+              frame = world,
+              look_at = object("hijacked"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "hijacked",
+              offset = (-184.02438, 60, -101.16831),
+              frame = world,
+              look_at = object("hijacked"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "hijacked",
+              offset = (-191.84454, 60, -85.414696),
+              frame = world,
+              look_at = object("hijacked"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "hijacked",
+              offset = (-198.31902, 60, -69.06206),
+              frame = world,
+              look_at = object("hijacked"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "hijacked",
+              offset = (-203.40247, 60, -52.224895),
+              frame = world,
+              look_at = object("hijacked"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "hijacked",
+              offset = (-207.05914, 60, -35.021515),
+              frame = world,
+              look_at = object("hijacked"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "hijacked",
+              offset = (-209.2635, 60, -17.572285),
+              frame = world,
+              look_at = object("hijacked"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "hijacked",
+              offset = (-210, 60, 0.000002504225),
+              frame = world,
+              look_at = object("hijacked"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        { after = 0.5 },
+      ],
+    )
+  }
+  on OnCinematicFinished once opening_over {
+    filter cinematic(key = "opening")
+    release_camera(())
+    resume_player_control(())
+    variable_set(key = "step", expression = term(factor(literal(number(1)))))
+    objective_marker_attach(target_id = "hijacked", label = "SMALL MERCY")
+    objective(id = "task_1", text = "Raise your weapons and lock the Small Mercy.")
+    hint_emphasis_set(verb = "AIM")
+    hint_emphasis_set(verb = "RADAR")
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "Lock it first: {key:combat_stance} and {key:radar_hold}, same as always.",
+      icon = "self://portraits/adler.png",
+    )
+  }
+  on OnUpdate once ending_1 {
+    filter expression(equal(term(factor(name("step"))), term(factor(literal(number(3.5)))))),
+           expression(
+      equal(
+        term(factor(query(scenario(property = talking)))),
+        term(factor(literal(boolean(false)))),
+      ),
+    )
+    variable_set(key = "step", expression = term(factor(literal(number(90)))))
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "Like a surgeon! No gun, no fight, and everybody goes home.",
+      icon = "self://portraits/adler.png",
+    )
+    outcome(kind = victory, message = "Pick a part lesson complete.")
+  }
+  on OnNeutralized once task_3_done {
+    filter entity(id = "hijacked"),
+           expression(equal(term(factor(name("step"))), term(factor(literal(number(3))))))
+    variable_set(key = "step", expression = term(factor(literal(number(3.5)))))
+    hint_emphasis_clear(verb = "FIRE")
+    objective_complete(id = "task_3")
+  }
+  on OnUpdate once task_3_starts {
+    filter expression(equal(term(factor(name("step"))), term(factor(literal(number(2.5)))))),
+           expression(
+      equal(
+        term(factor(query(scenario(property = talking)))),
+        term(factor(literal(boolean(false)))),
+      ),
+    )
+    variable_set(key = "step", expression = term(factor(literal(number(3)))))
+    objective(id = "task_3", text = "Destroy the gun, not the ship.")
+    hint_emphasis_set(verb = "FIRE")
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "That's the one! Short bursts, and stop as soon as it's gone.",
+      icon = "self://portraits/adler.png",
+    )
+  }
+  on OnComponentLock once task_2_done {
+    filter entity(id = "hijacked", other_id = "trainer"),
+           expression(equal(term(factor(event("section"))), term(factor(literal(string("pdc")))))),
+           expression(equal(term(factor(name("step"))), term(factor(literal(number(2))))))
+    variable_set(key = "step", expression = term(factor(literal(number(2.5)))))
+    hint_emphasis_clear(verb = "AIM")
+    objective_complete(id = "task_2")
+  }
+  on OnUpdate once task_2_starts {
+    filter expression(equal(term(factor(name("step"))), term(factor(literal(number(1.5)))))),
+           expression(
+      equal(
+        term(factor(query(scenario(property = talking)))),
+        term(factor(literal(boolean(false)))),
+      ),
+    )
+    variable_set(key = "step", expression = term(factor(literal(number(2)))))
+    objective(id = "task_2", text = "Move the lock onto its gun.")
+    hint_emphasis_set(verb = "AIM")
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "Press {key:component_next} or turn the mouse wheel, and the lock jumps from part to part. Stop at the gun on the nose.",
+      icon = "self://portraits/adler.png",
+    )
+  }
+  on OnCombatLockStart once task_1_done {
+    filter entity(id = "hijacked", other_id = "trainer"),
+           expression(equal(term(factor(name("step"))), term(factor(literal(number(1))))))
+    variable_set(key = "step", expression = term(factor(literal(number(1.5)))))
+    hint_emphasis_clear(verb = "AIM")
+    hint_emphasis_clear(verb = "RADAR")
+    objective_marker_detach(target_id = "hijacked")
+    objective_complete(id = "task_1")
+  }
+  on OnDestroyed once ship_destroyed {
+    filter entity(id = "trainer"),
+           expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
+    outcome(kind = defeat, message = "Your ship was destroyed. Starting again.")
+    next_scenario(scenario_id = "base/practice_parts", linger = true)
+  }
+  on OnNeutralized once ship_neutralized {
+    filter entity(id = "trainer"),
+           expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
+    outcome(kind = defeat, message = "Your ship was destroyed. Starting again.")
+    next_scenario(scenario_id = "base/practice_parts", linger = true)
+  }
+  on OnDestroyed once broke_the_picket {
+    filter entity(id = "hijacked"),
+           expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
+    outcome(
+      kind = defeat,
+      message = "The whole ship is gone, crew and all. Lock the gun first, then short bursts.",
+    )
+    next_scenario(scenario_id = "base/practice_parts", linger = true)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/rock)
+    spawn_canister(cargo = base/rock_ore)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/metal)
+    spawn_canister(cargo = base/metal_ore)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/ice)
+    spawn_canister(cargo = base/ice_ore)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/carbon)
+    spawn_canister(cargo = base/carbon_ore)
+  }
+  on OnDestroyed {
+    filter entity(type = ship)
+    spawn_canister(cargo = entity.cargo)
+  }
+}

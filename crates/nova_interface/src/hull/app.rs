@@ -88,40 +88,40 @@ pub(crate) struct HullCataloguePage;
 #[derive(Component)]
 pub(crate) struct HullViewSwitch;
 
-/// The overlay corners of the 3D view, [`metrics::GAP_L`] in from its edges.
-#[derive(Clone, Copy)]
-enum OverlayCornerType {
-    TopLeft,
-    BottomLeft,
-    BottomRight,
-}
-
-/// An overlay over the 3D view: absolute in `corner`, above the section
-/// badges, and transparent to the pointer outside its own controls.
-fn overlay(corner: OverlayCornerType) -> impl Bundle {
+/// An overlay row over the 3D view, [`metrics::GAP_L`] in from its edges:
+/// along the `top` or the foot, above the section badges, and transparent to
+/// the pointer outside its own controls. A narrow view breaks it in lines.
+fn overlay(top: bool) -> impl Bundle {
     let inset = Val::Px(metrics::GAP_L);
-    let (top, bottom, left, right) = match corner {
-        OverlayCornerType::TopLeft => (inset, Val::Auto, inset, Val::Auto),
-        OverlayCornerType::BottomLeft => (Val::Auto, inset, inset, Val::Auto),
-        OverlayCornerType::BottomRight => (Val::Auto, inset, Val::Auto, inset),
+    let (top, bottom) = if top {
+        (inset, Val::Auto)
+    } else {
+        (Val::Auto, inset)
     };
     (
         Node {
             position_type: PositionType::Absolute,
             top,
             bottom,
-            left,
-            right,
-            flex_direction: FlexDirection::Row,
-            flex_wrap: FlexWrap::Wrap,
-            align_items: AlignItems::Center,
-            column_gap: Val::Px(metrics::GAP_L),
-            row_gap: Val::Px(metrics::GAP_S),
-            ..default()
+            left: inset,
+            right: inset,
+            ..overlay_row()
         },
         Pickable::IGNORE,
         ZIndex(2),
     )
+}
+
+/// The flow of an overlay row's parts.
+fn overlay_row() -> Node {
+    Node {
+        flex_direction: FlexDirection::Row,
+        flex_wrap: FlexWrap::Wrap,
+        align_items: AlignItems::Center,
+        column_gap: Val::Px(metrics::GAP_L),
+        row_gap: Val::Px(metrics::GAP_S),
+        ..default()
+    }
 }
 
 /// The view switch's options, left to right, by label.
@@ -170,8 +170,8 @@ pub(crate) fn spawn_hull_view_switch(parent: &mut ChildSpawnerCommands, view: Hu
 /// time ([`update_hull_view`]).
 ///
 /// Sections is the 3D view beside a side column. Over the view stand the
-/// view switch (top left), the section legend (bottom left), and the key
-/// hints with Fit and Reset (bottom right). The column's detail holds the
+/// view switch (top left), the key hints with Fit and Reset (top right), and
+/// the section legend (bottom left). The column's detail holds the
 /// Hull panel (the hull summary, Distress) over the Section panel (the
 /// picked section: its head, Controls, Repair, Rebuild, Remove; or the
 /// Placing block while a part is in hand); In progress stands at its foot.
@@ -218,41 +218,52 @@ pub(crate) fn hull_body(body: &mut ChildSpawnerCommands, icons: &InterfaceIcons)
                 .observe(on_hull_viewport_move)
                 .observe(on_hull_viewport_leave)
                 .observe(on_hull_viewport_click);
-                area.spawn((
-                    HullViewSwitch,
-                    Name::new("HullViewSwitch"),
-                    overlay(OverlayCornerType::TopLeft),
-                ))
-                .with_children(|corner| spawn_hull_view_switch(corner, HullViewType::Sections));
-                area.spawn((
-                    Name::new("HullLegend"),
-                    overlay(OverlayCornerType::BottomLeft),
-                ))
-                .with_children(|legend| {
-                    for icon in SectionIconType::ALL {
-                        legend.spawn(legend_entry()).with_children(|entry| {
-                            entry.spawn(icon_node(
-                                icons.section(icon),
-                                icon.color(),
-                                LEGEND_ICON_PX,
-                            ));
-                            entry.spawn(text(icon.label(), TextRole::Body));
+                // The keys stand at the top: the message box covers the foot
+                // while a line is up, and a line may name one of them.
+                area.spawn((Name::new("HullViewBar"), overlay(true)))
+                    .with_children(|bar| {
+                        bar.spawn((
+                            HullViewSwitch,
+                            Name::new("HullViewSwitch"),
+                            Node::default(),
+                            Pickable::IGNORE,
+                        ))
+                        .with_children(|slot| spawn_hull_view_switch(slot, HullViewType::Sections));
+                        bar.spawn((
+                            Name::new("HullViewControls"),
+                            Node {
+                                // To the right edge, on a line of its own too.
+                                margin: UiRect::left(Val::Auto),
+                                ..overlay_row()
+                            },
+                            Pickable::IGNORE,
+                        ))
+                        .with_children(|controls| {
+                            spawn_pane_hints(controls, SHIP_KEY_HINTS, &[], SHIP_POINTER_HINTS);
+                            controls
+                                .spawn((button(ButtonSpec::control("Fit")), Name::new("HullFit")))
+                                .observe(on_hull_fit_button);
+                            controls
+                                .spawn((
+                                    button(ButtonSpec::control("Reset")),
+                                    Name::new("HullReset"),
+                                ))
+                                .observe(on_hull_reset_button);
                         });
-                    }
-                });
-                area.spawn((
-                    Name::new("HullViewControls"),
-                    overlay(OverlayCornerType::BottomRight),
-                ))
-                .with_children(|corner| {
-                    spawn_pane_hints(corner, SHIP_KEY_HINTS, &[], SHIP_POINTER_HINTS);
-                    corner
-                        .spawn((button(ButtonSpec::control("Fit")), Name::new("HullFit")))
-                        .observe(on_hull_fit_button);
-                    corner
-                        .spawn((button(ButtonSpec::control("Reset")), Name::new("HullReset")))
-                        .observe(on_hull_reset_button);
-                });
+                    });
+                area.spawn((Name::new("HullLegend"), overlay(false)))
+                    .with_children(|legend| {
+                        for icon in SectionIconType::ALL {
+                            legend.spawn(legend_entry()).with_children(|entry| {
+                                entry.spawn(icon_node(
+                                    icons.section(icon),
+                                    icon.color(),
+                                    LEGEND_ICON_PX,
+                                ));
+                                entry.spawn(text(icon.label(), TextRole::Body));
+                            });
+                        }
+                    });
             });
         // The detail, the Hull and Section panels, scrolls in one viewport
         // over the In progress panel at the column's foot, as the Inventory

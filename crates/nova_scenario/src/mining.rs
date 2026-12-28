@@ -29,9 +29,10 @@
 //! what the pulse cut.
 //!
 //! An untouched rock has no field. The first pulse asks for one with
-//! [`AsteroidFieldSeedRequest`] and takes nothing; later pulses wait while
-//! the field seeds or while a remesh is in flight, so no pulse writes a field
-//! that a finished remesh would replace.
+//! [`AsteroidFieldSeedRequest`] and takes nothing, as does each one until the
+//! field is there. A pulse that comes due while a remesh is in flight waits for
+//! it and fires when it lands, so no pulse writes a field that a finished
+//! remesh would replace, and none is lost to a slow cut.
 //!
 //! An AI ship's beam cuts straight into its own hold: the pulse's rolled
 //! cargo goes into the ship's [`ShipInventory`] item by item, in id order,
@@ -45,9 +46,11 @@
 //! [`AsteroidRemeshed`] says the carve is drawn and collided with. Then it
 //! becomes whole canisters of at most `CARGO_CANISTER_MAX_MASS_G`, queued
 //! first in, first out in a [`MinedCanisterQueue`] on the same node. The queue
-//! drops one canister at a time, one engine unit off the mined surface and
-//! drifting away from it, and only while a canister-sized box there touches no
-//! collider and no other canister. A rock that runs out of material hands its
+//! drops one canister at a time, back along the beam at the first place where a
+//! canister-sized box is clear of the rock, so ore cut deep in a narrow hole
+//! comes out at its mouth. It drifts on the same way, and is born only while
+//! that box touches no other solid collider or canister. A rock that runs out of
+//! material hands its
 //! queue to a drop entity at its last pose, which drains the same way.
 //!
 //! Owed ore and queued canisters freeze with their rock or drop when a
@@ -60,8 +63,12 @@ use std::{
     f32::consts::TAU,
 };
 
-use avian3d::prelude::{
-    AngularVelocity, Collider, LinearVelocity, SimpleCollider, SpatialQuery, SpatialQueryFilter,
+use avian3d::{
+    collision::collider::contact_query::intersection_test,
+    prelude::{
+        AngularVelocity, Collider, ColliderAabb, LinearVelocity, Position, Rotation, Sensor,
+        SimpleCollider, SpatialQuery, SpatialQueryFilter,
+    },
 };
 use bevy::{
     light::NotShadowCaster,
@@ -85,8 +92,8 @@ use crate::{
     objects::{
         asteroid::{AsteroidDesignId, AsteroidMarker},
         asteroid_carve::{
-            AsteroidField, AsteroidFieldSeedRequest, AsteroidFieldSeeding, AsteroidRemesh,
-            AsteroidRemeshed,
+            AsteroidCarveSystems, AsteroidField, AsteroidFieldSeedRequest, AsteroidFieldSeeding,
+            AsteroidRemesh, AsteroidRemeshed,
         },
     },
 };
@@ -106,10 +113,11 @@ pub mod prelude {
 /// resolves; a failed load panics.
 pub const MINED_CANISTER_MESH: &str = "base/gltf/cargo_canister_cuboid.glb#Scene0";
 
-/// How far off the mined surface a canister is born, in engine units.
+/// How far off the mined surface a canister is born, in engine units, and how
+/// much further out each next try is while the rock is in the way.
 const MINED_CANISTER_OFFSET: f32 = 1.0;
 
-/// How fast a new canister drifts off the rock, in engine units per second,
+/// How fast a new canister drifts away, in engine units per second,
 /// on top of the rock's own motion at the birth point.
 const MINED_CANISTER_SPEED: f32 = 0.2;
 
@@ -211,7 +219,8 @@ pub struct MinedOre {
     stock: BTreeMap<ItemDesignId, u32>,
     /// The last pulse's surface point, in the node's local frame.
     at: Vec3,
-    /// The outward direction there, in the node's local rotation.
+    /// The way out from there, back along the beam, in the node's local
+    /// rotation. The beam came in that way, so no rock closes it.
     normal: Vec3,
 }
 
@@ -444,8 +453,6 @@ struct BeamAim {
     design: AsteroidDesignId,
     /// Where the ray meets the rock's collider, in world space.
     at: Vec3,
-    /// The collider's outward normal there.
-    normal: Vec3,
 }
 
 /// Aim every deployed emitter, publish its [`MiningBeamHit`], and pulse the
@@ -528,20 +535,30 @@ fn pulse_mining_beams(
         }
 
         let interval = config.pulse_interval_seconds;
+        // A pulse that comes due while the rock is being cut waits: its clock
+        // stands at zero until the cut lands, and it owes that one pulse.
+        let rock_is_cut = aim.as_ref().is_ok_and(|aim| {
+            q_nodes
+                .get(aim.node)
+                .is_ok_and(|(.., remeshing, _)| remeshing)
+        });
         let due = match clock {
             Some(mut clock) => {
                 clock.0 -= time.delta_secs();
                 let due = clock.0 <= 0.0;
-                if due {
+                if due && rock_is_cut {
+                    clock.0 = 0.0;
+                } else if due {
                     clock.0 += interval;
                 }
                 due
             }
             None => {
-                commands.entity(section).insert(MiningPulseClock(interval));
+                let next = if rock_is_cut { 0.0 } else { interval };
+                commands.entity(section).insert(MiningPulseClock(next));
                 true
             }
-        };
+        } && !rock_is_cut;
         if !due {
             continue;
         }
@@ -599,7 +616,7 @@ fn aim_beam(
         Dir3::new(direction).expect("an emitter face points one way"),
         reach,
     );
-    let (distance, _, rock, node, normal, design) = q_rocks
+    let (distance, _, rock, node, design) = q_rocks
         .iter()
         .filter_map(|(rock, id, design, children)| {
             let node = children.iter().find(|child| q_nodes.contains(*child))?;
@@ -615,7 +632,7 @@ fn aim_beam(
                 min: bound.min.into(),
                 max: bound.max.into(),
             })?;
-            let (distance, normal) = rock_collider.cast_ray(
+            let (distance, _) = rock_collider.cast_ray(
                 rock_position,
                 rock_rotation,
                 origin,
@@ -623,7 +640,7 @@ fn aim_beam(
                 reach,
                 true,
             )?;
-            Some((distance, id, rock, node, normal, design))
+            Some((distance, id, rock, node, design))
         })
         .min_by(|a, b| {
             a.0.total_cmp(&b.0)
@@ -636,15 +653,11 @@ fn aim_beam(
                 .then_with(|| a.2.to_bits().cmp(&b.2.to_bits()))
         })
         .ok_or(MiningRefusalType::OffTarget)?;
-    // A face already inside the rock meets it at distance zero, where the
-    // collider reports no normal: the beam's own back-direction stands in.
-    let normal = normal.try_normalize().unwrap_or(-direction);
     Ok(BeamAim {
         rock,
         node,
         design: design.clone(),
         at: origin + direction * distance,
-        normal,
     })
 }
 
@@ -704,7 +717,7 @@ fn carve(
     nova: Option<&ActiveEngineRules>,
     rng: Option<&mut WyRand>,
 ) -> u32 {
-    let (_, frame, field, mined, remeshing, seeding) = q_nodes
+    let (_, frame, field, mined, _, seeding) = q_nodes
         .get_mut(aim.node)
         .expect("the node was found in this query");
     let Some(mut field) = field else {
@@ -713,14 +726,9 @@ fn carve(
         }
         return 0;
     };
-    if remeshing {
-        return 0;
-    }
-
     let (_, rock_rotation, _) = frame.to_scale_rotation_translation();
     let to_local = frame.affine().inverse();
     let at = to_local.transform_point3(aim.at);
-    let local_normal = (rock_rotation.inverse() * aim.normal).normalize_or_zero();
     let local_direction = (rock_rotation.inverse() * direction).normalize_or_zero();
     let cell = field.solid().cell_size();
     let radius = radius_cells * cell;
@@ -775,7 +783,7 @@ fn carve(
         let pulse = MinedOre {
             stock,
             at,
-            normal: local_normal,
+            normal: -local_direction,
         };
         match owed.get_mut(&aim.node) {
             Some(pending) => pending.absorb(pulse),
@@ -981,11 +989,11 @@ fn draw_mining_beams(
             continue;
         };
         let length = face.distance(target);
-        *transform = Transform {
+        transform.set_if_neq(Transform {
             translation: (face + target) * 0.5,
             rotation: Quat::from_rotation_arc(Vec3::Y, direction),
             scale: Vec3::new(1.0, length, 1.0),
-        };
+        });
         visibility.set_if_neq(Visibility::Inherited);
         laser.flash = (laser.flash - time.delta_secs() / MINING_BEAM_FLASH_SECONDS).max(0.0);
         let axis = frame.rotation() * direction;
@@ -1144,9 +1152,11 @@ fn release_mined_ore(
 }
 
 /// Drop the front canister of every queue whose birth point is clear: no
-/// collider inside a canister-sized box there and no canister centre within a
-/// canister diagonal of it. One canister per queue per frame; a blocked queue
-/// waits.
+/// solid collider inside a canister-sized box there and no canister centre
+/// within a canister diagonal of it. A sensor is not solid: a trigger area
+/// round the rock would else hold its ore for good. One canister per queue per frame; a blocked queue
+/// waits. The rock itself never blocks its queue: the birth point is the first
+/// one on the way out where it leaves the box room.
 #[expect(
     clippy::type_complexity,
     reason = "each queue with its owner's pose and the rock's motion"
@@ -1163,7 +1173,9 @@ fn eject_mined_canisters(
         Option<&MinedDropDrift>,
     )>,
     q_motion: Query<(&GlobalTransform, &LinearVelocity, &AngularVelocity)>,
+    q_rocks: Query<(&Collider, &Position, &Rotation, &ColliderAabb)>,
     q_canisters: Query<&GlobalTransform, With<CargoCanister>>,
+    q_sensors: Query<(), With<Sensor>>,
     mut canister_ids: ResMut<CargoCanisterIdAllocator>,
 ) {
     let size = CARGO_CANISTER_SIZE;
@@ -1176,18 +1188,33 @@ fn eject_mined_canisters(
             .expect("a MinedCanisterQueue is never empty");
         let (_, rotation, _) = frame.to_scale_rotation_translation();
         let normal = rotation * front.normal;
-        let birth = frame.transform_point(front.at) + normal * MINED_CANISTER_OFFSET;
+        let cut = frame.transform_point(front.at);
         let facing = Quat::from_rotation_arc(Vec3::X, normal);
+        let mut birth = cut + normal * MINED_CANISTER_OFFSET;
+        if let Ok((rock, position, rotation, bounds)) = q_rocks.get(owner) {
+            let across = (bounds.max - bounds.min).length();
+            let tries = (across / MINED_CANISTER_OFFSET) as u32 + 2;
+            birth = (1..=tries)
+                .map(|step| cut + normal * (step as f32 * MINED_CANISTER_OFFSET))
+                .find(|at| {
+                    !intersection_test(rock, position.0, *rotation, &shape, *at, facing)
+                        .expect("a rock and a box can be tested against each other")
+                })
+                .expect("a rock ends inside its own bounds");
+        }
         let crowded = q_canisters
             .iter()
             .map(GlobalTransform::translation)
             .chain(born.iter().copied())
             .any(|centre| centre.distance(birth) < size.length());
-        if crowded
-            || !spatial
-                .shape_intersections(&shape, birth, facing, &SpatialQueryFilter::default())
-                .is_empty()
-        {
+        let mut blockers =
+            spatial.shape_intersections(&shape, birth, facing, &SpatialQueryFilter::default());
+        blockers.retain(|&hit| !q_sensors.contains(hit));
+        if crowded || !blockers.is_empty() {
+            trace!(
+                "eject_mined_canisters: {owner:?} waits, cut {cut}, birth {birth}, \
+                 crowded {crowded}, in the way {blockers:?}"
+            );
             continue;
         }
         let rock_velocity = match (drop, child_of) {
@@ -1246,9 +1273,9 @@ fn check_mined_canister_mesh(
 
 /// System set for the beam pulse, the drawn beam and the canister ejector, on
 /// `Update` after [`MiningSectionSystems`], whose deploy state the pulse reads.
-/// It needs no order against the asteroid carve systems: a pulse only changes
-/// a field with no remesh in flight, and the carve system starts that remesh
-/// in the same frame or the next.
+/// It runs between the two [`AsteroidCarveSystems`]: a pulse only changes a
+/// field with no remesh in flight, and a rock under held gunfire is free only
+/// from the landing of one cut to the start of the next.
 #[derive(SystemSet, Debug, Clone, PartialEq, Eq, Hash)]
 pub struct MiningSystems;
 
@@ -1268,7 +1295,13 @@ impl Plugin for MiningPlugin {
         app.add_observer(release_mined_ore);
         // Audio, not render: registered regardless of the render flag.
         app.add_observer(play_mining_pulse_sfx);
-        app.configure_sets(Update, MiningSystems.after(MiningSectionSystems));
+        app.configure_sets(
+            Update,
+            MiningSystems
+                .after(MiningSectionSystems)
+                .after(AsteroidCarveSystems::Land)
+                .before(AsteroidCarveSystems::Start),
+        );
         app.add_systems(
             Update,
             (pulse_mining_beams, eject_mined_canisters)
@@ -1305,7 +1338,7 @@ mod tests {
     use super::*;
     use crate::{
         actions::scoped_entities,
-        objects::{asteroid_carve::CARVE_DUE_FRAMES, asteroid_kind::KIND_ROCK},
+        objects::{asteroid_carve::SEED_DUE_STEPS, asteroid_kind::KIND_ROCK},
         prelude::*,
         test_support::drain_spawns,
     };
@@ -1373,6 +1406,7 @@ mod tests {
                 seed,
                 bounds: None,
                 extent: WorldExtentType::Unbounded,
+                interface: InterfaceFeatureType::ALL.to_vec(),
             })
         };
         let unpaid = cut_custom_asteroid(ScenarioWorldType::void(&[]), false, false);
@@ -1503,7 +1537,7 @@ scenario demo/cut {{
         let mut app = unfinished_integrity_physics_app();
         app.add_plugins((
             AsteroidPlugin { render: false },
-            AsteroidCarvePlugin { render: false },
+            AsteroidCarvePlugin,
             SectionAnimationPlugin,
             MiningSectionPlugin { render: false },
             MiningPlugin { render: false },
@@ -1575,7 +1609,7 @@ scenario demo/cut {{
         let mut app = unfinished_integrity_physics_app();
         app.add_plugins((
             AsteroidPlugin { render: false },
-            AsteroidCarvePlugin { render: false },
+            AsteroidCarvePlugin,
             SpaceshipSectionPlugin { render: false },
             MiningPlugin { render: false },
             // The destroyed-section wreck path needs the one seeded GlobalRng
@@ -1687,11 +1721,21 @@ scenario demo/cut {{
     /// about Y from facing -X, the rock's side. No tracks, so it deploys the
     /// frame its ship holds the key.
     fn spawn_emitter(app: &mut App, ship: Entity, offset: Vec3, aim: f32, interval: f32) -> Entity {
+        spawn_emitter_of(app, ship, offset, aim, emitter_config(interval))
+    }
+
+    fn spawn_emitter_of(
+        app: &mut App,
+        ship: Entity,
+        offset: Vec3,
+        aim: f32,
+        config: MiningSectionConfig,
+    ) -> Entity {
         let facing_rock = Quat::from_rotation_y(std::f32::consts::FRAC_PI_2);
         let emitter = app
             .world_mut()
             .spawn((
-                mining_section(emitter_config(interval)),
+                mining_section(config),
                 SectionAnimations::default(),
                 SectionCollider::Cuboid { size: Vec3::ONE },
                 Transform::from_translation(offset)
@@ -1741,6 +1785,123 @@ scenario demo/cut {{
             .query_filtered::<Entity, With<CargoCanister>>()
             .iter(world)
             .collect()
+    }
+
+    /// A pulse that comes due while the rock is being cut is not lost: it
+    /// fires once, as the cut lands, and takes its material.
+    #[test]
+    fn a_pulse_due_during_a_cut_fires_when_the_cut_lands() {
+        let mut app = mining_app();
+        let (_, node) = spawn_rock(&mut app, KIND_ROCK);
+        // Inside the rock's box: the untouched rock collides as its hull, which
+        // stands well over the surface that the first cut uncovers.
+        let ship = spawn_player(&mut app, node, -1.0);
+        // An interval no run below reaches, so each pulse is one set here.
+        let [upper, lower] =
+            [0.2, -0.2].map(|up| spawn_emitter(&mut app, ship, Vec3::Y * up, 0.0, 1000.0));
+        for emitter in [upper, lower] {
+            app.world_mut()
+                .entity_mut(emitter)
+                .insert(MiningSectionHeld(true));
+        }
+        let run_until = |app: &mut App, what: &str, done: fn(&World, Entity) -> bool| {
+            for _ in 0..FRAME_CAP {
+                if done(app.world(), node) {
+                    return;
+                }
+                app.update();
+                std::thread::sleep(std::time::Duration::from_millis(1));
+            }
+            panic!("never: {what}");
+        };
+        app.update();
+        run_until(&mut app, "the field is there", |world, node| {
+            world.get::<AsteroidField>(node).is_some()
+        });
+        app.world_mut()
+            .entity_mut(upper)
+            .insert(MiningPulseClock(0.0));
+        run_until(&mut app, "the first cut starts", |world, node| {
+            world.get::<AsteroidRemesh>(node).is_some()
+        });
+
+        let before = app.world().resource::<Pulses>().of(lower).len();
+        app.world_mut()
+            .entity_mut(lower)
+            .insert(MiningPulseClock(0.0));
+        app.update();
+        assert!(app.world().get::<AsteroidRemesh>(node).is_some());
+        assert_eq!(
+            app.world().resource::<Pulses>().of(lower).len(),
+            before,
+            "it pulsed into a rock that is being cut"
+        );
+        assert_eq!(app.world().get::<MiningPulseClock>(lower).unwrap().0, 0.0);
+
+        run_until(&mut app, "the first cut lands", |world, node| {
+            world.get::<AsteroidRemesh>(node).is_none()
+        });
+        for _ in 0..3 {
+            app.update();
+        }
+        let pulses = app.world().resource::<Pulses>().of(lower);
+        assert_eq!(pulses.len(), before + 1, "{pulses:?}");
+        assert!(
+            pulses[before].is_ok_and(|corners| corners > 0),
+            "{pulses:?}"
+        );
+    }
+
+    /// Held gunfire keeps a rock in one cut after the other. A due pulse of a
+    /// beam on the same rock gets in before each next cut.
+    #[test]
+    fn a_beam_digs_a_rock_that_is_shot_all_the_time() {
+        const CUTS: u32 = 8;
+        let mut app = mining_app();
+        let (_, node) = spawn_rock(&mut app, KIND_ROCK);
+        let ship = spawn_player(&mut app, node, -1.0);
+        let config = MiningSectionConfig {
+            // A dig here is most of the authored reach deep: this beam has to
+            // meet the floor of its own hole for all of the cuts.
+            reach: Meters(2_000.0),
+            // Shorter than the shortest cut, so a pulse is due at each landing.
+            ..emitter_config(0.01)
+        };
+        let emitter = spawn_emitter_of(&mut app, ship, Vec3::ZERO, 0.0, config);
+        app.world_mut()
+            .entity_mut(emitter)
+            .insert(MiningSectionHeld(true));
+        let dug = |app: &App| mined_pulses(app.world().resource::<Pulses>()).len() as u32;
+        // The cuts and digs from the first dig on, once the beam is out.
+        let mut first = None;
+        for shot in 0..FRAME_CAP {
+            // A new crater each frame, away from the beam.
+            let turn = shot as f32 * 0.1;
+            app.world_mut()
+                .get_mut::<DamageMarks>(node)
+                .expect("the node takes marks")
+                .0
+                .push(DamageMark {
+                    at: Vec3::new(-0.5, turn.sin(), turn.cos()).normalize(),
+                    radius: 0.02,
+                });
+            app.update();
+            std::thread::sleep(std::time::Duration::from_millis(1));
+            let cuts = app.world().resource::<Remeshes>().0;
+            if first.is_none() && dug(&app) > 0 {
+                first = Some((cuts, dug(&app)));
+            }
+            if first.is_some_and(|(before, _)| cuts >= before + CUTS) {
+                break;
+            }
+        }
+        let (_, before) = first.expect("delivery guard: the beam digs");
+        let digs = dug(&app) - before;
+        assert!(
+            digs >= CUTS - 1,
+            "{digs} digs during {CUTS} cuts: {:?}",
+            app.world().resource::<Pulses>().of(emitter)
+        );
     }
 
     /// Two emitters held on an untouched rock each ask for its field and take
@@ -1841,6 +2002,40 @@ scenario demo/cut {{
             );
             assert!(world.get::<ScenarioScopedMarker>(canister).is_some());
         }
+    }
+
+    /// A beam that swings cuts a narrow hole with bent walls, and its last pulse
+    /// lands on one of them. All the ore comes out: none stays on the rock.
+    #[test]
+    fn ore_cut_off_the_wall_of_a_narrow_hole_comes_out() {
+        let stone = ItemDesignId::from("base/StoneOre");
+        let mut app = mining_app();
+        let (_, node) = spawn_rock_at(&mut app, "rock", KIND_ROCK, Meters(25.0), Meters3::ZERO);
+        let ship = spawn_player(&mut app, node, 1.0);
+        let emitter = spawn_emitter(&mut app, ship, Vec3::ZERO, 0.0, 0.1);
+        let mut out = 0;
+        for frame in 0..4_000 {
+            app.world_mut()
+                .entity_mut(emitter)
+                .insert(MiningSectionHeld(frame < 3_000));
+            let phase = frame as f32 / 128.0;
+            app.world_mut()
+                .get_mut::<Transform>(ship)
+                .expect("the ship has a place")
+                .rotation = Quat::from_rotation_y(phase.sin() * 0.2)
+                * Quat::from_rotation_z(phase.cos() * 0.15);
+            app.update();
+            std::thread::sleep(std::time::Duration::from_millis(1));
+            // Each canister is taken as it comes out, so none is in the way.
+            out += drifting(app.world_mut(), &stone);
+            for canister in canisters(app.world_mut()) {
+                app.world_mut().despawn(canister);
+            }
+        }
+        let paid = app.world().resource::<Pulses>().paid();
+        assert!(paid > 50, "the beam cut only {paid}");
+        let left = ore_in_world(app.world_mut(), &stone);
+        assert_eq!((out, left), (paid, 0), "ore out and ore left on the rock");
     }
 
     /// An AI ship's held beam cuts its ore straight into its own hold, and
@@ -2323,7 +2518,8 @@ scenario demo/cut {{
     /// A rock that runs out of material while its canisters' birth point is
     /// blocked hands them to a drop that keeps them all and waits. Once the
     /// point clears, the drop lets them out first in, first out, one at a
-    /// time, and despawns with the last: all 205 ore, none lost.
+    /// time, and despawns with the last: all 205 ore, none lost. A trigger area
+    /// round the whole place never blocks the point.
     #[test]
     fn an_exhausted_rock_keeps_blocked_canisters_until_the_birth_point_clears() {
         let iron = ItemDesignId::from("base/IronOre");
@@ -2358,6 +2554,12 @@ scenario demo/cut {{
                 Transform::from_translation(birth),
             ))
             .id();
+        app.world_mut().spawn((
+            RigidBody::Static,
+            Collider::sphere(50.0),
+            Sensor,
+            Transform::default(),
+        ));
         settle(&mut app);
 
         app.world_mut().trigger(AsteroidRemeshed {
@@ -2440,7 +2642,7 @@ scenario demo/cut {{
 
     /// Frames a carve run covers: a seed and its remesh land, then a second
     /// crater's remesh lands on the surface the first left.
-    const CARVE_RUN_FRAMES: usize = 4 * CARVE_DUE_FRAMES as usize;
+    const CARVE_RUN_FRAMES: usize = 8 * SEED_DUE_STEPS as usize;
 
     /// One carve run: a crater on frame 0 and a second on frame
     /// `CARVE_RUN_FRAMES / 2`, and, when `freeze_at` names a frame, the rock

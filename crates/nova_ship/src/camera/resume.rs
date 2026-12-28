@@ -265,8 +265,9 @@ impl ShownBodyPose {
         })
     }
 
-    /// Show `body` as the saved frame did. Run it on the Load's apply frame
-    /// before the camera solves, and [`Self::settle`] in `Last` of it.
+    /// Show `body` as the saved frame did. Run it on the Load's apply
+    /// frame, after the thaw wrote the saved physics pose and before the
+    /// camera solves, and [`Self::settle`] in `Last` of it.
     pub fn restore(self, world: &mut World, body: Entity) {
         let Ok(mut entity) = world.get_entity_mut(body) else {
             return;
@@ -286,6 +287,7 @@ impl ShownBodyPose {
         ) {
             computed.0 = com;
         }
+        resume_shown_pose(world, body);
     }
 
     /// Date the restored transform of `body` to the last easing, as the

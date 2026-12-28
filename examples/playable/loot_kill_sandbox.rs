@@ -79,6 +79,16 @@ fn main() -> bevy::app::AppExit {
 
 fn sandbox_plugin(app: &mut App) {
     app.add_systems(OnEnter(GameAssetsStates::Loaded), load_the_sandbox);
+    // A void scene has no session, so the loader gives it no rules and a
+    // destroyed ship would drop no cargo. This one takes the rules of the open
+    // world.
+    app.add_systems(
+        Update,
+        (|nova: Res<GameNovaWorld>, mut rules: ResMut<ActiveEngineRules>| {
+            *rules = nova.rules_for("", true);
+        })
+        .run_if(resource_exists::<GameNovaWorld>.and_then(resource_added::<ActiveEngineRules>)),
+    );
     app.add_systems(
         Update,
         (read_the_keys, draw_the_panel)

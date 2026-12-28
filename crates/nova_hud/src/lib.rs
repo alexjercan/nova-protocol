@@ -57,11 +57,14 @@ pub mod holo_instruments;
 pub mod hud_keep_out;
 pub mod hud_notice;
 pub mod hull_shell;
+mod interface_alarm;
+pub mod interface_bindings;
 pub mod key_glyphs;
 pub mod keybind_dock;
 pub mod lock_crosshairs;
 pub mod lock_dwell_ring;
 pub mod maneuver_instruments;
+pub mod message_text;
 pub mod objective_feedback;
 pub mod objective_markers;
 pub mod objective_stack;
@@ -91,15 +94,15 @@ pub mod prelude {
         component_lock::prelude::*, docking_sight::prelude::*, edge_indicators::prelude::*,
         emphasis::prelude::*, flight_status::prelude::*, holo_instruments::prelude::*,
         hud_keep_out::prelude::*, hud_notice::prelude::*, hull_shell::prelude::*,
-        key_glyphs::prelude::*, keybind_dock::prelude::*, lock_crosshairs::prelude::*,
-        lock_dwell_ring::prelude::*, maneuver_instruments::prelude::*,
-        objective_feedback::prelude::*, objective_markers::prelude::*, objective_stack::prelude::*,
-        pickup_sight::prelude::*, pickup_tick::prelude::*, preview::prelude::*,
-        readout::prelude::*, screen_indicator::prelude::*, ship_jobs::prelude::*,
-        situation::prelude::*, target_inset::prelude::*, torpedo_target::prelude::*,
-        velocity::prelude::*, waypoint_chip::prelude::*, HudContextGate, HudInterfaceExempt,
-        HudSelfDrivenVisibility, HudSituationSensingSystems, HudTier, HudVisibility, NovaHudAssets,
-        NovaHudPlugin, NovaHudSystems,
+        interface_bindings::prelude::*, key_glyphs::prelude::*, keybind_dock::prelude::*,
+        lock_crosshairs::prelude::*, lock_dwell_ring::prelude::*, maneuver_instruments::prelude::*,
+        message_text::prelude::*, objective_feedback::prelude::*, objective_markers::prelude::*,
+        objective_stack::prelude::*, pickup_sight::prelude::*, pickup_tick::prelude::*,
+        preview::prelude::*, readout::prelude::*, screen_indicator::prelude::*,
+        ship_jobs::prelude::*, situation::prelude::*, target_inset::prelude::*,
+        torpedo_target::prelude::*, velocity::prelude::*, waypoint_chip::prelude::*,
+        HudContextGate, HudInterfaceExempt, HudSelfDrivenVisibility, HudSituationSensingSystems,
+        HudTier, HudVisibility, NovaHudAssets, NovaHudPlugin, NovaHudSystems,
     };
 }
 
@@ -236,10 +239,11 @@ impl Default for HudContextGate {
 #[reflect(Component)]
 pub struct HudSelfDrivenVisibility;
 
-/// Diagnostic/status chrome that stays visible while the TAB interface or the
-/// command modal is open. Both hide ordinary flight HUD and key hints so they
-/// own the screen; widgets tagged with this marker are exempt from that hide
-/// and z-lift above the modal's backdrop. They are still subject to
+/// Chrome that stays visible while the TAB interface or the command modal is
+/// open: the dialogue box and the danger strip. Both surfaces hide ordinary
+/// flight HUD and key hints so they own the screen; widgets tagged with this
+/// marker are exempt from that hide and lifted over the surface, so the root
+/// needs a `GlobalZIndex`. They are still subject to
 /// the grave/tilde [`HudVisibility`] cycle. Tag the widget's tiered root.
 #[derive(Component, Clone, Copy, Debug, Reflect)]
 #[reflect(Component)]
@@ -351,7 +355,9 @@ impl Plugin for NovaHudPlugin {
         app.add_plugins(holo_instruments::HoloInstrumentsPlugin);
         app.add_plugins(bore_sight::BoreSightPlugin);
         app.add_plugins(docking_sight::DockingSightPlugin);
+        app.add_plugins(message_text::MessageTextPlugin);
         app.add_plugins(comms_panel::CommsPanelPlugin);
+        app.add_plugins(interface_alarm::InterfaceAlarmPlugin);
         app.add_plugins(cinematic_prompt::CinematicPromptPlugin);
         app.add_plugins(cinematic_title::CinematicTitlePlugin);
         app.add_plugins(readout::HudReadoutPlugin);

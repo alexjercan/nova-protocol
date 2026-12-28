@@ -294,7 +294,7 @@ fn carve_the_rock(world: &mut World) {
             None,
             damage,
             DamageType::Kinetic,
-            Some(centre + place * radius),
+            Some((centre + place * radius).into()),
         );
         world.flush();
     }

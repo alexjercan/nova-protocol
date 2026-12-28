@@ -69,6 +69,12 @@ impl EventAction<NovaEventWorld> for OutcomeActionConfig {
         let outcome = self.clone();
         debug!("Outcome: declaring {:?}", outcome.outcome);
 
+        // The last outcome wins, so a loss also takes back a win that waits.
+        world.waiting_win = None;
+        if outcome.outcome == ScenarioOutcomeKind::Victory {
+            world.waiting_win = Some(outcome);
+            return;
+        }
         world.push_command(move |commands| {
             commands.queue(move |world: &mut World| {
                 // get_resource_mut, not resource_mut: headless rigs that
@@ -158,6 +164,7 @@ impl EventAction<NovaEventWorld> for BackdropDoneActionConfig {
 #[cfg(test)]
 mod tests {
     use nova_gameplay::prelude::GameObjectives;
+    use nova_hud::prelude::*;
 
     use super::*;
 
@@ -228,6 +235,59 @@ mod tests {
                 .and_then(|outcome| outcome.message.as_deref()),
             Some("The belt is quiet again."),
         );
+    }
+
+    /// The overlay stops the clock, so a win that came at once would cut the
+    /// last line of a chapter off. A loss does not wait, and it takes back a
+    /// win that does.
+    #[test]
+    fn a_win_waits_for_the_last_line_and_a_loss_does_not() {
+        let mut app = App::new();
+        app.add_plugins(MinimalPlugins);
+        app.init_resource::<NovaEventWorld>();
+        app.init_resource::<CurrentOutcome>();
+        app.init_resource::<GameObjectives>();
+        app.init_resource::<StoryFeed>();
+        app.init_resource::<CommsQueue>();
+        fn declare(app: &mut App, outcome: ScenarioOutcomeKind) -> Option<ScenarioOutcomeKind> {
+            let mut world = app.world_mut().resource_mut::<NovaEventWorld>();
+            EventActionConfig::Outcome(OutcomeActionConfig::new(outcome, "Over."))
+                .action(&mut world, &GameEventInfo::default());
+            shown(app)
+        }
+        fn shown(app: &mut App) -> Option<ScenarioOutcomeKind> {
+            NovaEventWorld::state_to_world_system(app.world_mut());
+            let current = app.world().resource::<CurrentOutcome>();
+            current.0.as_ref().map(|config| config.outcome)
+        }
+
+        let line = NarrativeCueActionConfig {
+            speaker: "Ines".to_string(),
+            text: "Good work.".to_string(),
+            dwell: None,
+            icon: None,
+        };
+        let mut world = app.world_mut().resource_mut::<NovaEventWorld>();
+        EventActionConfig::NarrativeCue(line).action(&mut world, &GameEventInfo::default());
+        let won = declare(&mut app, ScenarioOutcomeKind::Victory);
+        assert_eq!(won, None, "the line posted beside the win is not read yet");
+        assert_eq!(shown(&mut app), None);
+
+        let read = SavedCommsDisplay {
+            seen: 1,
+            ..default()
+        };
+        let feed = app.world().resource::<StoryFeed>().clone();
+        restore_comms_display(app.world_mut(), feed.clone(), &read);
+        assert_eq!(shown(&mut app), Some(ScenarioOutcomeKind::Victory));
+
+        app.world_mut().resource_mut::<CurrentOutcome>().0 = None;
+        restore_comms_display(app.world_mut(), feed.clone(), &SavedCommsDisplay::default());
+        assert_eq!(declare(&mut app, ScenarioOutcomeKind::Victory), None);
+        let lost = declare(&mut app, ScenarioOutcomeKind::Defeat);
+        assert_eq!(lost, Some(ScenarioOutcomeKind::Defeat));
+        restore_comms_display(app.world_mut(), feed, &read);
+        assert_eq!(shown(&mut app), Some(ScenarioOutcomeKind::Defeat));
     }
 
     /// Graceful degradation: a headless rig without the loader's

@@ -49,7 +49,7 @@ use nova_ship::prelude::{
 };
 use nova_sound::prelude::{SoundRepeat, VoiceGroup};
 use nova_world::prelude::{
-    desired_sectors, CurrentSector, SectorRoot, SectorSnapshotError, WorldConfig,
+    window_holds, CurrentSector, SectorRoot, SectorSnapshotError, WorldConfig,
 };
 use serde::{Deserialize, Serialize};
 
@@ -721,7 +721,7 @@ pub(super) fn saved_target(
     let cell = body
         .get::<ChildOf>()
         .and_then(|parent| world.get::<SectorRoot>(parent.parent()));
-    if cell.is_some_and(|cell| !desired_sectors(coord, radius).contains(&cell.0)) {
+    if cell.is_some_and(|cell| !window_holds(coord, radius, cell.0)) {
         return Err(unsettled("its target is leaving the window"));
     }
     if let Some(id) = body.get::<EntityId>() {

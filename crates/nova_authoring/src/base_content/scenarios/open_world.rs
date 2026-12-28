@@ -213,6 +213,7 @@ pub(crate) fn open_world(assets: &BaseContentAssets) -> ScenarioConfig {
                 seed: None,
                 bounds: None,
                 extent: WorldExtentType::Unbounded,
+                interface: InterfaceFeatureType::ALL.to_vec(),
             }),
         )
     }

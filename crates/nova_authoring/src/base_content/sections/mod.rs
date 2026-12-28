@@ -25,7 +25,7 @@ mod mining_beam;
 mod railgun;
 pub(crate) mod recipes;
 mod thruster;
-mod torpedo_bay;
+pub(crate) mod torpedo_bay;
 mod turret;
 
 /// The authoring-owned prototype ids a block hull mounts by name.

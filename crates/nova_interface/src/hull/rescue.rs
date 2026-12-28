@@ -1,8 +1,8 @@
-//! The Hull pane's Distress block: the SOS call a stranded open-world player
-//! can place, and the call while it runs.
+//! The Hull pane's Distress block: the SOS call a stranded player can place
+//! in a generated world, and the call while it runs.
 //!
-//! The block shows while the player ship flies undocked in the open world,
-//! with no station berth under way, and is stranded ([`rescue_quote`]): no
+//! The block shows while the player ship flies undocked in a generated world,
+//! New Game's or a scenario's, with no station berth under way, and is stranded ([`rescue_quote`]): no
 //! working thruster, flight computer or free docking port. A ship that lost
 //! only its guns flies and docks, so it is not stranded, and a hull built
 //! with no thruster, as a station, is not stranded for want of one. The
@@ -17,7 +17,7 @@
 //! rebuilds lost sections only, and would dock a ship that still cannot fly.
 //! While the call runs the block shows its time-left bar and Cancel;
 //! the running part is the only sign of a placed or cancelled call. The call
-//! runs on the game clock, which this pane stops.
+//! runs on the game clock.
 //!
 //! In flight the HUD's `CALL SOS` chip ([`CallSosObjective`]) shows by the
 //! offer's rule ([`rescue_offer`]): stranded, before any call. It hides while
@@ -33,7 +33,7 @@ use bevy::{prelude::*, ui_widgets::Activate};
 use nova_events::prelude::Meters3;
 use nova_gameplay::prelude::*;
 use nova_hud::prelude::CallSosObjective;
-use nova_scenario::prelude::{OpenWorldSession, StationBerth};
+use nova_scenario::prelude::StationBerth;
 use nova_ship::prelude::*;
 use nova_ui::{
     prelude::{
@@ -43,7 +43,8 @@ use nova_ui::{
     theme::{UiColorType, BORDER_W},
     widget::ButtonSpec,
 };
-use nova_world_base::prelude::find_rescue_station;
+use nova_world::prelude::WorldConfig;
+use nova_world_base::prelude::{find_rescue_station, NovaLayeredWorld};
 
 use super::{HullRuntime, HullViewType};
 use crate::observe::{DistressView, VerbView};
@@ -250,12 +251,12 @@ fn player_ship(world: &mut World) -> Option<Entity> {
         .next()
 }
 
-/// The SOS the open world offers `player` before any call: its quote, or
+/// The SOS a generated world offers `player` before any call: its quote, or
 /// `None` while a call runs, a station berth is under way, or
 /// [`rescue_quote`] offers none (docked, or not stranded). The Distress
 /// offer and the HUD's `CALL SOS` chip show by this one rule.
 fn rescue_offer(world: &World, player: Entity) -> Option<RescueQuote> {
-    (world.contains_resource::<OpenWorldSession>()
+    (world.contains_resource::<WorldConfig<NovaLayeredWorld>>()
         && world.get::<ShipRescueCall>(player).is_none()
         && world.get::<StationBerth>(player).is_none())
     .then(|| rescue_quote(world, player))
@@ -269,13 +270,13 @@ pub(crate) fn hull_rescue_active(runtime: Res<HullRuntime>) -> bool {
     (runtime.active && runtime.view() == HullViewType::Sections) || runtime.rescue_refused.is_some()
 }
 
-/// Run condition: the HUD owns [`CallSosObjective`] and either an open-world
-/// session is active or the chip is still shown and must clear on exit.
+/// Run condition: the HUD owns [`CallSosObjective`] and either a generated
+/// world is armed or the chip is still shown and must clear on exit.
 pub(crate) fn sos_objective_active(
-    session: Option<Res<OpenWorldSession>>,
+    world: Option<Res<WorldConfig<NovaLayeredWorld>>>,
     sos: Option<Res<CallSosObjective>>,
 ) -> bool {
-    sos.is_some_and(|sos| session.is_some() || sos.shown())
+    sos.is_some_and(|sos| world.is_some() || sos.shown())
 }
 
 type SosPlayerQuery<'w, 's> = Query<
@@ -307,12 +308,12 @@ type SosSectionQuery<'w, 's> = Query<
 /// ([`rescue_offer`]), and hide it otherwise. Runs without building the
 /// rebuild chain or rescue bill, matching [`rescue_offer`]'s availability rule.
 pub(crate) fn show_call_sos_objective(
-    session: Option<Res<OpenWorldSession>>,
+    world: Option<Res<WorldConfig<NovaLayeredWorld>>>,
     q_player: SosPlayerQuery,
     q_sections: SosSectionQuery,
     mut sos: ResMut<CallSosObjective>,
 ) {
-    let shown = session.is_some()
+    let shown = world.is_some()
         && q_player.iter().next().is_some_and(
             |(design, children, has_call, has_berth, has_docked)| {
                 if has_call || has_berth || has_docked {
@@ -346,7 +347,7 @@ pub(crate) fn show_call_sos_objective(
     }
 }
 
-/// Show the offer while the open-world player ship is stranded, the running
+/// Show the offer while a generated world's player ship is stranded, the running
 /// call while it runs, and nothing otherwise; fill the tags, the Total, Call
 /// SOS's gate and the time-left bar. A `NO STATION` tag lasts while the
 /// offer shows.

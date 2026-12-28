@@ -26,11 +26,11 @@ use nova_modding::prelude::{
 use nova_modding::prelude::{parse_manifest, serialize_manifest};
 
 #[cfg(not(target_arch = "wasm32"))]
-use super::ids::EDITOR_ID_PREFIX;
+use super::ids::{namespace_of, EDITOR_ID_PREFIX};
 use super::{
     ids::{
-        design_id, id_prefix, is_taken, namespace_of, owned_node, project_id, scenario_id, slug,
-        NameProblem,
+        design_id, id_prefix, is_taken, owned_node, project_id, scenario_id, scratch_namespace_of,
+        slug, NameProblem,
     },
     is_nova_file, ContentFile, ModProject, OpenAsset, ProjectData,
 };
@@ -259,11 +259,11 @@ fn compose_sections(files: &mut [ContentFile]) {
     }
 }
 
-/// The ids of every mod id `of`'s content or manifest would rewrite in a copy:
-/// each scenario to one under `namespace`, the designs it owns with it, and each
-/// other item minted under `of`'s namespace, which both mods could not define.
-fn copy_renames(data: &ProjectData, of: &str, namespace: &str) -> HashMap<String, String> {
-    let old_prefix = id_prefix(namespace_of(of), "scenario");
+/// The ids `data`'s content would rewrite in a copy: each scenario to one under
+/// `namespace`, the designs it owns with it, and each other item minted under
+/// the namespace `from`, which both mods could not define.
+fn copy_renames(data: &ProjectData, from: &str, namespace: &str) -> HashMap<String, String> {
+    let old_prefix = id_prefix(from, "scenario");
     let mut taken = std::collections::HashSet::new();
     let mut renames = HashMap::new();
     for scenario in data.scenarios() {
@@ -284,7 +284,7 @@ fn copy_renames(data: &ProjectData, of: &str, namespace: &str) -> HashMap<String
             continue;
         }
         let (old, new) = (
-            id_prefix(namespace_of(of), item.kind()),
+            id_prefix(from, item.kind()),
             id_prefix(namespace, item.kind()),
         );
         if let Some(tail) = item.id().strip_prefix(&old) {
@@ -315,14 +315,15 @@ fn renamed(leaf: &str, renames: &HashMap<String, String>) -> Option<String> {
     Some(design_id(&renames[scenario], node))
 }
 
-/// `data` under new content ids, for a mod with its own namespace.
+/// `data`, minted under the namespace `from`, under new content ids for a mod
+/// that owns `namespace`.
 pub(crate) fn renamed_copy(
     data: &ProjectData,
-    of: &str,
+    from: &str,
     namespace: &str,
     name: &str,
 ) -> Result<ProjectData, String> {
-    let renames = copy_renames(data, of, namespace);
+    let renames = copy_renames(data, from, namespace);
     let mut copy = data.clone();
     copy.meta.name = name.to_string();
     copy.open = copy.open.as_ref().map(|open| OpenAsset {
@@ -335,6 +336,31 @@ pub(crate) fn renamed_copy(
         }
     }
     Ok(copy)
+}
+
+/// `data` with every id a mod minted before it had an id moved to `namespace`,
+/// or `None` when it holds none.
+///
+/// The load refuses an id outside the namespace the mod owns. A mod named after
+/// it was founded owns the namespace of those ids only while its install record
+/// says so. A package has no such record, and v0.19.0 lost it on the second save.
+pub(crate) fn without_scratch_ids(
+    data: &ProjectData,
+    namespace: &str,
+) -> Result<Option<ProjectData>, String> {
+    let own = namespace.replace('-', "_");
+    let scratch: BTreeSet<String> = data
+        .items()
+        .filter_map(|item| scratch_namespace_of(item.id()))
+        .filter(|held| *held != own)
+        .map(str::to_owned)
+        .collect();
+    let mut moved = None;
+    for from in scratch {
+        let held = moved.as_ref().unwrap_or(data);
+        moved = Some(renamed_copy(held, &from, namespace, &data.meta.name)?);
+    }
+    Ok(moved)
 }
 
 /// The id a copy named `name` takes, or the line that says why it cannot.
@@ -405,13 +431,21 @@ mod native {
         let bytes = read_mod_file(id, &record.bundle)
             .ok_or_else(|| format!("{} is missing", record.bundle))?;
         let manifest = parse_manifest(&bytes).map_err(|error| error.to_string())?;
-        let data = project_of(manifest, |path| read_mod_file(id, path))?;
-        let data = Arc::new(data);
+        let on_disk = Arc::new(project_of(manifest, |path| read_mod_file(id, path))?);
+        // The record and not the id: a mod named after it was founded keeps the
+        // namespace its ids were minted under.
+        let namespace = record
+            .namespace
+            .unwrap_or_else(|| namespace_of(id).to_string());
+        let data = match without_scratch_ids(&on_disk, &namespace)? {
+            Some(moved) => Arc::new(moved),
+            None => Arc::clone(&on_disk),
+        };
         Ok(ModProject {
             id: Some(id.to_string()),
-            namespace: namespace_of(id).to_string(),
+            namespace,
             bundle: record.bundle,
-            on_disk: Some(Arc::clone(&data)),
+            on_disk: Some(on_disk),
             data,
             seed: None,
         })
@@ -489,7 +523,7 @@ mod native {
     pub(crate) fn duplicate_mod(from: &str, name: &str) -> Result<String, String> {
         let id = copy_id(name)?;
         let source = read_project(from)?;
-        let copy = renamed_copy(&source.data, from, namespace_of(&id), name)?;
+        let copy = renamed_copy(&source.data, &source.namespace, namespace_of(&id), name)?;
         write_copy(&id, &copy, from)?;
         Ok(id)
     }

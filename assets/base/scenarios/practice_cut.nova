@@ -1,0 +1,485 @@
+scenario base/practice_cut {
+  name = "Cutting ore"
+  description = "Bring a mining tug close to a rock and hold the beam on it."
+  role = lesson
+  cubemap = "self://textures/cubemap.png"
+  world = void(interface = [map, comms])
+  keys = ["LOOK", "DRIVE", "STOP", "RCS", "MINE"]
+  on OnStart {
+    spawn_scenario_object(
+      base = { id = "trainer", name = "Your ship", position = (0, 0, 0), rotation = (0, 0, 0, 1) },
+      kind = spaceship(
+        design = prototype(id = "base/mining_tug"),
+        look = { style = "base/industrial" },
+        controller = player(input_mapping = { mining_beam = [keyboard(key_v)] }),
+        initial_velocity = (0, 0, 0),
+        allegiance = player,
+        capabilities = {
+          goto_enabled = false,
+          orbit_enabled = false,
+          lock_enabled = false,
+          point_defense_enabled = false,
+          dock_enabled = false,
+        },
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = { id = "vein", name = "Asteroid", position = (20, 10, -460), rotation = (0, 0, 0, 1) },
+      kind = asteroid(
+        design = "base/metal",
+        radius = 36.666668,
+        initial_velocity = (0, 0, 0),
+        texture = "self://textures/asteroid.png",
+        kind = "metal",
+        destroy_sound = "self://sounds/destroy_rock.wav",
+        seed = 17,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "cut_world",
+        name = "Slag",
+        position = (-2800, -500, -5600),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = planet(radius = 1500, planet_type = barren_rock, seed = 44, mass = 100),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "practice_cut_key",
+        name = "Key Light",
+        position = (-2049.038, 1250, 149.03809),
+        rotation = (-0.20873652, -0.5873128, -0.16016918, 0.7654009),
+      },
+      kind = light(
+        directional(
+          illuminance = 11000,
+          color = srgba(red = 1, green = 0.72, blue = 0.46, alpha = 1),
+          shadows = true,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "practice_cut_rim",
+        name = "Rim Light",
+        position = (1649.519, 1000, -1757.0508),
+        rotation = (-0.09273979, 0.88266283, 0.19638747, 0.41681862),
+      },
+      kind = light(
+        directional(
+          illuminance = 16000,
+          color = srgba(red = 0.72, green = 0.86, blue = 1, alpha = 1),
+          shadows = false,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "practice_cut_fill",
+        name = "Fill Light",
+        position = (1015.54443, -500, 1341.0254),
+        rotation = (0.11707839, 0.25904247, -0.031650595, 0.95822126),
+      },
+      kind = light(
+        directional(
+          illuminance = 2600,
+          color = srgba(red = 0.62, green = 0.72, blue = 0.95, alpha = 1),
+          shadows = false,
+        ),
+      ),
+    )
+    variable_set(key = "step", expression = term(factor(literal(number(0)))))
+    suspend_player_control(())
+    set_camera_anchor(
+      anchor = "vein",
+      offset = (280, 180, 484.9742),
+      frame = world,
+      look_at = object("vein"),
+    )
+    cinematic(
+      key = "opening",
+      skippable = true,
+      steps = [
+        {
+          after = 0,
+          actions = [
+            set_camera_anchor(
+              anchor = "vein",
+              offset = (319.2938, 180, 460.05597),
+              frame = world,
+              look_at = object("vein"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "vein",
+              offset = (356.38336, 180, 431.9617),
+              frame = world,
+              look_at = object("vein"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "vein",
+              offset = (391.01263, 180, 400.88544),
+              frame = world,
+              look_at = object("vein"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0,
+          actions = [
+            narrative_cue(
+              speaker = "Chief Adler",
+              text = "Welcome Cadet, that rock is full of iron. In this drill you will learn how to get it out.",
+              icon = "self://portraits/adler.png",
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "vein",
+              offset = (422.94257, 180, 367.0417),
+              frame = world,
+              look_at = object("vein"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "vein",
+              offset = (451.95273, 180, 330.66403),
+              frame = world,
+              look_at = object("vein"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "vein",
+              offset = (477.84286, 180, 292.00372),
+              frame = world,
+              look_at = object("vein"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "vein",
+              offset = (500.4343, 180, 251.32755),
+              frame = world,
+              look_at = object("vein"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "vein",
+              offset = (519.5709, 180, 208.91635),
+              frame = world,
+              look_at = object("vein"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "vein",
+              offset = (535.1208, 180, 165.06284),
+              frame = world,
+              look_at = object("vein"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "vein",
+              offset = (546.97644, 180, 120.06995),
+              frame = world,
+              look_at = object("vein"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "vein",
+              offset = (555.056, 180, 74.24816),
+              frame = world,
+              look_at = object("vein"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "vein",
+              offset = (559.3039, 180, 27.913675),
+              frame = world,
+              look_at = object("vein"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "vein",
+              offset = (559.69055, 180, -18.613443),
+              frame = world,
+              look_at = object("vein"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "vein",
+              offset = (556.21344, 180, -65.01206),
+              frame = world,
+              look_at = object("vein"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "vein",
+              offset = (548.89655, 180, -110.961876),
+              frame = world,
+              look_at = object("vein"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "vein",
+              offset = (537.79047, 180, -156.14561),
+              frame = world,
+              look_at = object("vein"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "vein",
+              offset = (522.9716, 180, -200.25153),
+              frame = world,
+              look_at = object("vein"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "vein",
+              offset = (504.54254, 180, -242.97496),
+              frame = world,
+              look_at = object("vein"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "vein",
+              offset = (482.6304, 180, -284.02097),
+              frame = world,
+              look_at = object("vein"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "vein",
+              offset = (457.38638, 180, -323.10632),
+              frame = world,
+              look_at = object("vein"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "vein",
+              offset = (428.9849, 180, -359.9611),
+              frame = world,
+              look_at = object("vein"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        { after = 0.5 },
+      ],
+    )
+  }
+  on OnCinematicFinished once opening_over {
+    filter cinematic(key = "opening")
+    release_camera(())
+    resume_player_control(())
+    variable_set(key = "step", expression = term(factor(literal(number(1)))))
+    objective_marker_attach(target_id = "vein", label = "IRON")
+    objective(id = "task_1", text = "Get close and cut the rock.")
+    hint_emphasis_set(verb = "DRIVE")
+    hint_emphasis_set(verb = "MINE")
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "Fly up to it, slowly. Under 100 meters, point your nose at the rock and hold {key:mine}",
+      icon = "self://portraits/adler.png",
+    )
+  }
+  on OnUpdate once ending_1 {
+    filter expression(equal(term(factor(name("step"))), term(factor(literal(number(2.5)))))),
+           expression(
+      equal(
+        term(factor(query(scenario(property = talking)))),
+        term(factor(literal(boolean(false)))),
+      ),
+    )
+    variable_set(key = "step", expression = term(factor(literal(number(90)))))
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "Look at that hole! You were born for this, Cadet.",
+      icon = "self://portraits/adler.png",
+    )
+    outcome(kind = victory, message = "Cutting lesson complete.")
+  }
+  on OnUpdate once task_2_done {
+    filter expression(equal(term(factor(name("step"))), term(factor(literal(number(2)))))),
+           expression(
+      greater_than(term(factor(name("task_2_count"))), term(factor(literal(number(4.5))))),
+    )
+    variable_set(key = "step", expression = term(factor(literal(number(2.5)))))
+    hint_emphasis_clear(verb = "MINE")
+    objective_complete(id = "task_2")
+  }
+  on OnMined {
+    filter entity(id = "vein", other_id = "trainer"),
+           expression(equal(term(factor(name("step"))), term(factor(literal(number(2))))))
+    variable_set(
+      key = "task_2_count",
+      expression = add(factor(name("task_2_count")), term(factor(literal(number(1))))),
+    )
+  }
+  on OnUpdate once task_2_starts {
+    filter expression(equal(term(factor(name("step"))), term(factor(literal(number(1.5)))))),
+           expression(
+      equal(
+        term(factor(query(scenario(property = talking)))),
+        term(factor(literal(boolean(false)))),
+      ),
+    )
+    variable_set(key = "step", expression = term(factor(literal(number(2)))))
+    variable_set(key = "task_2_count", expression = term(factor(literal(number(0)))))
+    objective(id = "task_2", text = "Cut five pieces of ore.")
+    hint_emphasis_set(verb = "MINE")
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "Keep holding it and move your nose over the rock. Give me five pieces.",
+      icon = "self://portraits/adler.png",
+    )
+  }
+  on OnMined once task_1_done {
+    filter entity(id = "vein", other_id = "trainer"),
+           expression(equal(term(factor(name("step"))), term(factor(literal(number(1))))))
+    variable_set(key = "step", expression = term(factor(literal(number(1.5)))))
+    hint_emphasis_clear(verb = "DRIVE")
+    hint_emphasis_clear(verb = "MINE")
+    objective_marker_detach(target_id = "vein")
+    objective_complete(id = "task_1")
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "There it goes! The beam doesn't aim, you do. Where the nose points, it cuts.",
+      icon = "self://portraits/adler.png",
+    )
+  }
+  on OnDestroyed once ship_destroyed {
+    filter entity(id = "trainer"),
+           expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
+    outcome(kind = defeat, message = "Your tug was destroyed. Starting again.")
+    next_scenario(scenario_id = "base/practice_cut", linger = true)
+  }
+  on OnNeutralized once ship_neutralized {
+    filter entity(id = "trainer"),
+           expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
+    outcome(kind = defeat, message = "Your tug was destroyed. Starting again.")
+    next_scenario(scenario_id = "base/practice_cut", linger = true)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/rock)
+    spawn_canister(cargo = base/rock_ore)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/metal)
+    spawn_canister(cargo = base/metal_ore)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/ice)
+    spawn_canister(cargo = base/ice_ore)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/carbon)
+    spawn_canister(cargo = base/carbon_ore)
+  }
+  on OnDestroyed {
+    filter entity(type = ship)
+    spawn_canister(cargo = entity.cargo)
+  }
+}

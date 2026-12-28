@@ -90,8 +90,10 @@ pub(crate) fn ensure_nova_os_spawned(
                         position_type: PositionType::Absolute,
                         top: Val::Px(0.0),
                         left: Val::Px(0.0),
-                        width: Val::Px(2.0),
-                        height: Val::Px(2.0),
+                        // The image, whatever its size: `UiScale` scales the
+                        // px of an image camera too, so a size in px runs off it.
+                        width: Val::Percent(100.0),
+                        height: Val::Percent(100.0),
                         // Safe-area inset so no content renders in the band the
                         // CRT overscan pushes under the bezel (see the constants).
                         padding: UiRect::axes(

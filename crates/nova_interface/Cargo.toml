@@ -33,6 +33,7 @@ ron = { version = "0.12" }
 nova_authoring = { path = "../nova_authoring" }
 nova_gameplay = { path = "../nova_gameplay", features = ["test-support"] }
 nova_scenario = { path = "../nova_scenario", features = ["serde"] }
+nova_world_base = { path = "../nova_world_base", features = ["test-support"] }
 
 [lints]
 workspace = true

@@ -104,6 +104,8 @@ fn main() -> bevy::app::AppExit {
     let mut app = AppBuilder::new()
         .with_game_plugins(ships_stations_void::full_plugin)
         .build();
+    // The script reads a world that stands still behind the TAB interface.
+    app.insert_resource(InterfaceTimeType::Stops);
     // The walk's frames are the panes alone: the books panel stands over
     // the Ships table's left edge, so it shows in hand play only.
     if std::env::var_os("NOVA_AUTOPILOT").is_none() {
@@ -206,14 +208,14 @@ mod smoke {
     /// hull berthed at its port stands clear of the station.
     const CLEAR_OF_SHOP_M: f32 = 1_000.0;
     /// The frames the walk shoots.
-    /// The v0.19.0 post's tour of the nine panes, recorded when
+    /// The v0.19.0 post's tour of the panes, recorded when
     /// `NOVA_TABS_LOOP` is set: Tab over flight, then M through every pane.
     /// The run ends after it.
     const TABS_LOOP: &str = "news-0190-tab-tour";
     /// Frames the tour holds flight before Tab and each pane after it shows.
     const TABS_HOLD_FRAMES: u32 = 45;
     /// The panes after Map, in the order M steps through them.
-    const TABS_AFTER_MAP: [InterfacePaneType; 8] = [
+    const TABS_AFTER_MAP: [InterfacePaneType; 9] = [
         InterfacePaneType::Hull,
         InterfacePaneType::Inventory,
         InterfacePaneType::Jobs,
@@ -222,6 +224,7 @@ mod smoke {
         InterfacePaneType::Production,
         InterfacePaneType::Research,
         InterfacePaneType::Factions,
+        InterfacePaneType::Comms,
     ];
     /// Seconds a loop encode may take.
     const TABS_LOOP_SECS: f32 = 600.0;

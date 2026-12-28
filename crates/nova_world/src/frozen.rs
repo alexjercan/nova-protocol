@@ -27,7 +27,10 @@ use std::{
 };
 
 use avian3d::prelude::{AngularVelocity, FixedJoint, LinearVelocity, Position, Rotation};
-use bevy::prelude::*;
+use bevy::{
+    prelude::*,
+    tasks::{ComputeTaskPool, TaskPool},
+};
 use nova_events::prelude::{EntityId, GeneratedBodyId, Meters3, ScenarioAddressableMarker};
 use nova_gameplay::prelude::{
     CargoCanister, ClusterType, FrozenPhysicsBody, HullIdentity, PlayerFleetMarker,
@@ -750,9 +753,13 @@ pub struct ThawedAfter {
 /// Every kind of body a cell can freeze, each in its owner crate's record.
 #[derive(Debug, Clone)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[expect(
-    clippy::large_enum_variant,
-    reason = "Asteroid is the common frozen body; boxing it adds an allocation per rock only to shrink rare canister and ore records"
+// With 32-bit pointers the record is small enough and the lint is silent.
+#[cfg_attr(
+    not(target_arch = "wasm32"),
+    expect(
+        clippy::large_enum_variant,
+        reason = "Asteroid is the common frozen body; boxing it adds an allocation per rock only to shrink rare canister and ore records"
+    )
 )]
 pub enum FrozenBodyType {
     /// A rock, with its carved field and the ore it still owes.
@@ -1789,9 +1796,23 @@ pub fn snapshot_sectors<G: SectorGenerator>(
     }
 
     let mut ledger = world.resource::<FrozenSectors>().clone();
-    let roots = live_sectors(world.query::<(Entity, &SectorRoot)>().iter(world));
-    for (coord, root) in roots {
-        let (frozen, unsettled) = freeze_sector_bodies(world, coord, root, DockPolicy::Copy);
+    let roots: Vec<(SectorCoord, Entity)> =
+        live_sectors(world.query::<(Entity, &SectorRoot)>().iter(world))
+            .into_iter()
+            .collect();
+    // A freeze only reads the world, and a save copies every live cell in one
+    // frame, so the cells freeze side by side. The scope answers in cell order.
+    let copied = {
+        let world: &World = world;
+        ComputeTaskPool::get_or_init(TaskPool::default).scope(|scope| {
+            for &(coord, root) in &roots {
+                scope.spawn(
+                    async move { freeze_sector_bodies(world, coord, root, DockPolicy::Copy) },
+                );
+            }
+        })
+    };
+    for ((coord, root), (frozen, unsettled)) in roots.into_iter().zip(copied) {
         if let Some((entity, reason)) = unsettled.into_iter().next() {
             return Err(SectorSnapshotError::Unsettled {
                 label: label(world, entity),

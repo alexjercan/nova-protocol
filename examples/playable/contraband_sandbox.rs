@@ -16,12 +16,12 @@
 //!
 //! 1. press Tab and open the Inventory tab;
 //! 2. click Unmarked cores in your column: the row opens Sell;
-//! 3. at WAYSTATION the form shows no price (`--`, red) and Confirm is
+//! 3. at WAYSTATION the form shows no price (`-`, red) and Confirm is
 //!    disabled. The station still docks you, and its column lists no
 //!    contraband;
 //! 4. press Tab, then D to undock. Fly to FREEPORT, hold Ctrl on it to lock
 //!    it, press D to dock;
-//! 5. at FREEPORT the same form reads the 240 cr price. Confirm sells.
+//! 5. at FREEPORT the same form reads the 259 cr price. Confirm sells.
 //!
 //! The diagnostics layer (F3) is on at start: a label on each station with
 //! its law and its range, a line to the station you are not docked at, and a
@@ -124,7 +124,7 @@ const PLAYER_NAME: &str = "Tender";
 /// one unit sells at where no market prices it.
 const CORES: &str = "base/UnmarkedCores";
 const HOLD_CORES: u32 = 3;
-const CORES_BID: u32 = 240;
+const CORES_BID: u32 = 259;
 /// The fixture balance.
 const PLAYER_CREDITS: u32 = 100;
 
@@ -300,7 +300,7 @@ mod smoke {
     /// Frames the Inventory pane gets to build its rows and its form.
     const SETTLE_FRAMES: u32 = 10;
 
-    const CORES_ROW: &str = "InventoryRowOwnUnmarkedCores";
+    const CORES_ROW: &str = "InventoryRowOwnbase/UnmarkedCores";
 
     /// The frames the capture path writes.
     const DOCKED_SHOT: &str = "contraband-sandbox-docked.png";
@@ -362,8 +362,8 @@ mod smoke {
             let disabled = station_void::node_disabled(world, station_void::DRAFT_CONFIRM)
                 .expect("contraband_sandbox: the form has a Confirm");
             let wanted = match at {
-                StartStationType::Lawful => "--".to_string(),
-                StartStationType::Freeport => format!("{CORES_BID} cr"),
+                StartStationType::Lawful => "-".to_string(),
+                StartStationType::Freeport => CORES_BID.to_string(),
             };
             assert_eq!(price, wanted, "contraband_sandbox: the Sell form");
             assert_eq!(

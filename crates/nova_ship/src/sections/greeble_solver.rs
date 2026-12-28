@@ -699,7 +699,7 @@ pub fn solve_greebles(
     surface: &SkinSurface,
     rules: &CompiledGreebleRules,
     seed: u64,
-    fits: impl Fn(usize, GreeblePlacement) -> bool,
+    mut fits: impl FnMut(usize, GreeblePlacement) -> bool,
 ) -> GreebleSolution {
     // Per cell, the variants that fit it, as one run of variant sets.
     let fitting: Vec<u64> = (0..surface.len())

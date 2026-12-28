@@ -143,8 +143,8 @@ impl Plugin for SpaceshipCameraControllerPlugin {
             // the rig) AND after the input write, because its velocity lead
             // is expressed in this frame's anchor rotation frame.
             (
-                // Only derive the combat/free-look mode while gameplay is live:
-                // frozen behind the interface (or pause menu), RMB must NOT flip
+                // Only derive the combat/free-look mode while the player has the
+                // helm: under the interface (or the pause menu), RMB must NOT flip
                 // the ship into Turret/combat stance - it belongs to whatever
                 // owns the screen (e.g. the map's orbit drag). Freezing the
                 // derivation holds the last mode; it re-reads held inputs on

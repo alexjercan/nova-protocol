@@ -63,13 +63,17 @@ fn play(
 /// `IntegrityDestroyMarker`: a section or an asteroid. A torpedo section is
 /// skipped (see [`QuietDestroyMarker`]).
 ///
-/// Played at the destroyed entity, so a dying hull's sections share its
-/// group: one structure coming apart is one explosion.
+/// Played where the destroyed entity stands, in its ship's group: one
+/// structure coming apart is one explosion. The place is read here because the
+/// finale despawns the entity on this same flush, in no fixed order with this
+/// observer.
 pub(super) fn on_destroyed_play_explosion(
     add: On<Add<IntegrityDestroyMarker>>,
     asset_server: Res<AssetServer>,
     q_sounds: Query<&DestroySound>,
     q_child_of: Query<&ChildOf>,
+    q_pose: Query<&GlobalTransform>,
+    q_boundaries: Query<(), With<SoundGroupBoundary>>,
     q_quiet: Query<(), With<QuietDestroyMarker>>,
     mut commands: Commands,
 ) {
@@ -84,11 +88,21 @@ pub(super) fn on_destroyed_play_explosion(
     let Some(sound) = nearest(add.entity, &q_sounds, &q_child_of).and_then(|s| s.0.as_ref()) else {
         return;
     };
+    let Ok(pose) = q_pose.get(add.entity) else {
+        error!(
+            "on_destroyed_play_explosion: {:?} has no world pose; its explosion is silent",
+            add.entity
+        );
+        return;
+    };
     play(
         &mut commands,
         sound.resolve(&asset_server),
         SoundCategoryType::Explosion,
-        SoundAt::Entity(add.entity),
+        SoundAt::Destroyed {
+            pose: pose.translation(),
+            root: sound_root(add.entity, &q_child_of, &q_boundaries),
+        },
     );
 }
 
@@ -532,6 +546,48 @@ mod tests {
             last(&app),
             Some(bank.pierce.clone()),
             "no authored impact: the bank"
+        );
+    }
+
+    /// The finale despawns the section on the flush that asks for the sound.
+    /// Which of the two comes first is not fixed, so the cue names the place.
+    #[test]
+    fn an_explosion_names_its_place_not_the_section_that_is_going() {
+        #[derive(Resource, Default)]
+        struct Heard(Vec<SoundAt>);
+        let mut app = App::new();
+        app.add_plugins((MinimalPlugins, AssetPlugin::default()));
+        app.init_asset::<AudioSource>();
+        app.init_resource::<Heard>();
+        app.add_observer(
+            |add: On<Add<IntegrityDestroyMarker>>, mut commands: Commands| {
+                commands.entity(add.entity).despawn();
+            },
+        );
+        app.add_observer(on_destroyed_play_explosion);
+        app.add_observer(|ev: On<PlaySound>, mut heard: ResMut<Heard>| heard.0.push(ev.at));
+        let ship = app.world_mut().spawn(GlobalTransform::IDENTITY).id();
+        let section = app
+            .world_mut()
+            .spawn((
+                GlobalTransform::from_translation(Vec3::X * 3.0),
+                ChildOf(ship),
+                DestroySound(Some("sounds/explosion.wav".to_string().into())),
+            ))
+            .id();
+
+        app.world_mut()
+            .entity_mut(section)
+            .insert(IntegrityDestroyMarker);
+        app.world_mut().flush();
+
+        assert!(app.world().get_entity(section).is_err(), "delivery guard");
+        assert_eq!(
+            app.world().resource::<Heard>().0,
+            vec![SoundAt::Destroyed {
+                pose: Vec3::X * 3.0,
+                root: ship
+            }]
         );
     }
 

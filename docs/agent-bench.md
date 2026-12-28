@@ -206,7 +206,7 @@ world seed.
   Tab interface is open (`ui.pause` is `Interface`).
 - `pane` (only while the Tab interface is open): the shown pane, its tabs and
   the inputs that act on it, and for Jobs, Inventory, Hull, Ships, Stations,
-  Production, Research, Factions and Map the rows, verbs, gates, picks and
+  Production, Research, Factions, Comms and Map the rows, verbs, gates, picks and
   figures that pane draws, each control by its `ui.targets` name.
   `ui.computer` (only while the command prompt is open): the prompt and the
   revealed CRT `scrollback` as `{kind, text}`.
@@ -539,7 +539,7 @@ the pi rows are gpt-5.6-luna with low thinking.
 
 The first orbit play approached at 572 m/s, tapped the orbit helm as the
 well appeared and dove into the surface in Burn; pi stopped talking with
-the bridge and the main drive gone. The manual now gives the speed band
+the bridge and the thruster gone. The manual now gives the speed band
 (60 ticks of drive is 80 m/s, 240 is 320, the helm takes a ring from 320
 but not from 550) and the same model held a ring at 2.1 km on the next
 play. The first destroy play locked the derelict in 100 ticks, then burned

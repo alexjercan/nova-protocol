@@ -50,7 +50,11 @@ use avian3d::{
     prelude::*,
     schedule::LastPhysicsTick,
 };
-use bevy::{ecs::change_detection::DetectChangesMut, prelude::*};
+use bevy::{
+    ecs::{change_detection::DetectChangesMut, relationship::RelationshipTarget},
+    platform::collections::HashMap,
+    prelude::*,
+};
 
 /// The position carry plugin.
 pub mod prelude {
@@ -552,6 +556,8 @@ pub enum PriorColliderScale {
 
 /// Validated live targets for one Load's first fixed tick, with a prepared
 /// scaled shape only for colliders whose query scale differs from placement.
+/// The colliders of one body come in the order they attached to it in the saved
+/// world.
 #[derive(Resource, Debug)]
 pub struct PriorColliderQueries(pub Vec<(Entity, PriorColliderQuery, Option<Collider>)>);
 
@@ -561,6 +567,7 @@ fn restore_prior_collider_queries(world: &mut World) {
     let rows = world.remove_resource::<PriorColliderQueries>().unwrap();
     let tolerance = world.resource::<PhysicsLengthUnit>().0
         * world.resource::<NarrowPhaseConfig>().contact_tolerance;
+    restore_attach_order(world, rows.0.iter().map(|(collider, ..)| *collider));
     for (entity, row, scaled) in rows.0 {
         let mut collider = world.entity_mut(entity);
         if let Some(scaled) = scaled {
@@ -586,6 +593,26 @@ fn restore_prior_collider_queries(world: &mut World) {
         let tree = trees.tree_for_type_mut(key.tree_type());
         tree.bvh.init_primitives_to_nodes_if_uninit();
         tree.resize_proxy_aabb(key.id(), envelope.into());
+    }
+}
+
+/// Put the collider list of each body in the order of `colliders`. avian wakes
+/// and rests a body's contacts in list order, and the order of the active
+/// contacts is the order the solver takes them in. A collider that `colliders`
+/// does not name goes first: it is the body's own, which attaches with the body.
+fn restore_attach_order(world: &mut World, colliders: impl Iterator<Item = Entity>) {
+    let mut order: HashMap<Entity, HashMap<Entity, usize>> = HashMap::default();
+    for collider in colliders {
+        if let Some(of) = world.get::<ColliderOf>(collider) {
+            let attached = order.entry(of.body).or_default();
+            attached.insert(collider, attached.len());
+        }
+    }
+    for (body, attached) in order {
+        if let Some(mut list) = world.get_mut::<RigidBodyColliders>(body) {
+            list.collection_mut_risky()
+                .sort_by_key(|collider| attached.get(collider).copied());
+        }
     }
 }
 

@@ -16,7 +16,7 @@ use bevy::{
     camera::{primitives::Aabb, visibility::RenderLayers, ImageRenderTarget, RenderTarget},
     prelude::*,
 };
-use nova_gameplay::prelude::new_render_target_image;
+use nova_gameplay::prelude::{new_render_target_image, CompilingPipelines};
 use nova_scenario::prelude::{SectionSource, ShipDesign};
 use nova_ship::prelude::{insert_preview_section, GameSections, PreviewRole, SectionConfig};
 
@@ -41,7 +41,8 @@ const FIT: f32 = 1.12;
 /// streams in over several frames, and a ship's sections arrive one by one.
 const STILL_FRAMES: u32 = 8;
 
-/// The frames the camera runs before its picture is kept.
+/// The least frames the camera runs before its picture is kept. It runs on
+/// while a pipeline still compiles ([`CompilingPipelines`]).
 const SHOOT_FRAMES: u32 = 3;
 
 /// The frames a copy gets to show anything at all.
@@ -158,6 +159,7 @@ pub(crate) fn drive_thumbnails(
     mut commands: Commands,
     mut thumbnails: ResMut<AssetThumbnails>,
     mut images: ResMut<Assets<Image>>,
+    pipelines: Res<CompilingPipelines>,
     children: Query<&Children>,
     bounds: Query<(&Aabb, &GlobalTransform)>,
     mut cameras: Query<(&mut Camera, &mut Transform, &Projection)>,
@@ -174,9 +176,9 @@ pub(crate) fn drive_thumbnails(
         return;
     };
     shoot.frames += 1;
-    let finished = if let Some(left) = &mut shoot.shooting {
-        *left = left.saturating_sub(1);
-        *left == 0
+    let finished = if let Some(shot) = &mut shoot.shooting {
+        *shot += 1;
+        *shot >= SHOOT_FRAMES && pipelines.drawn_after(*shot)
     } else if shoot.frames > GIVE_UP_FRAMES {
         true
     } else {
@@ -198,7 +200,7 @@ pub(crate) fn drive_thumbnails(
                     .looking_at(centre, Vec3::Y);
                 camera.is_active = true;
             }
-            shoot.shooting = Some(SHOOT_FRAMES);
+            shoot.shooting = Some(0);
         }
         false
     };

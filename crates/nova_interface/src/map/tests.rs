@@ -533,7 +533,7 @@ fn map_scene_lives_while_the_map_pane_is_shown() {
     let mut app = App::new();
     app.add_plugins((MinimalPlugins, StatesPlugin));
     app.insert_state(PauseStates::Interface);
-    app.register_input_actions(crate::bindings::interface_bindings());
+    app.register_input_actions(nova_hud::prelude::interface_bindings());
     app.init_resource::<MapRuntime>();
     app.init_resource::<Chart>();
     app.init_resource::<Jobs>();
@@ -583,7 +583,7 @@ fn map_scene_builds_and_drives_with_render_assets() {
     app.init_asset::<Mesh>();
     app.init_asset::<StandardMaterial>();
     app.insert_state(PauseStates::Interface);
-    app.register_input_actions(crate::bindings::interface_bindings());
+    app.register_input_actions(nova_hud::prelude::interface_bindings());
     app.init_resource::<MapRuntime>();
     app.init_resource::<Chart>();
     app.init_resource::<Jobs>();
@@ -645,7 +645,7 @@ fn map_focus_follow_recenters_on_a_new_selection() {
     app.init_asset::<Mesh>();
     app.init_asset::<StandardMaterial>();
     app.insert_state(PauseStates::Interface);
-    app.register_input_actions(crate::bindings::interface_bindings());
+    app.register_input_actions(nova_hud::prelude::interface_bindings());
     app.init_resource::<MapRuntime>();
     app.init_resource::<Chart>();
     app.init_resource::<Jobs>();
@@ -700,6 +700,27 @@ fn map_focus_follow_recenters_on_a_new_selection() {
         anchor.distance(Vec3::new(90.0, 0.0, -30.0)) < 0.01,
         "the ring anchor follows the focus",
     );
+
+    // The world goes on: the raider flies off, and a pan keeps its offset.
+    let pan = Vec3::new(0.0, 0.0, 12.0);
+    app.world_mut()
+        .query_filtered::<&mut MapOrbit, With<MapCameraMarker>>()
+        .single_mut(app.world_mut())
+        .unwrap()
+        .center += pan;
+    *app.world_mut().get_mut::<GlobalTransform>(raider).unwrap() =
+        Transform::from_xyz(140.0, 0.0, -30.0).into();
+    app.world_mut().run_system_once(map_focus_follow).unwrap();
+    let center = app
+        .world_mut()
+        .query_filtered::<&MapOrbit, With<MapCameraMarker>>()
+        .single(app.world())
+        .unwrap()
+        .center;
+    assert!(
+        center.distance(Vec3::new(140.0, 0.0, -30.0) + pan) < 0.01,
+        "the map moves along with the contact: {center}",
+    );
 }
 
 /// The viewers read ACTIONS, so a moved key moves the control. Before this the
@@ -710,7 +731,7 @@ fn a_rebound_goto_key_is_the_key_the_map_answers() {
     let mut app = App::new();
     app.add_plugins((MinimalPlugins, StatesPlugin, bevy::input::InputPlugin));
     app.insert_state(PauseStates::Interface);
-    app.register_input_actions(crate::bindings::interface_bindings());
+    app.register_input_actions(nova_hud::prelude::interface_bindings());
     app.init_resource::<MapRuntime>();
     app.init_resource::<Chart>();
     app.init_resource::<Jobs>();
@@ -776,7 +797,7 @@ fn map_goto_sets_autopilot_on_the_player_ship() {
     let mut app = App::new();
     app.add_plugins((MinimalPlugins, StatesPlugin, bevy::input::InputPlugin));
     app.insert_state(PauseStates::Interface);
-    app.register_input_actions(crate::bindings::interface_bindings());
+    app.register_input_actions(nova_hud::prelude::interface_bindings());
     app.init_resource::<MapRuntime>();
     app.init_resource::<Chart>();
     app.init_resource::<Jobs>();
@@ -1008,8 +1029,8 @@ fn map_goto_sets_autopilot_on_the_player_ship() {
     flying_to(&app, alt_target);
 }
 
-/// A GOTO set with the key stays set while the interface is open: the open
-/// interface holds the clocks, so no fixed tick reaches the flight computer,
+/// A GOTO set with the key stays set while the interface stops the world: it
+/// holds the clocks, so no fixed tick reaches the flight computer,
 /// and the frames after the press still fly the autopilot to the target with
 /// the panel naming it. The stand-in fixed system ends every maneuver, as the
 /// flight computer does for a hull at rest.
@@ -1033,6 +1054,7 @@ fn a_goto_set_on_the_map_stays_set_over_the_next_frames() {
         100,
     )));
     app.init_resource::<ClockFreeze>();
+    app.insert_resource(nova_gameplay::prelude::InterfaceTimeType::Stops);
     app.insert_state(GameStates::Playing);
     app.init_state::<PauseStates>();
     crate::pane::add_interface_clock_hold(app);
@@ -1044,7 +1066,7 @@ fn a_goto_set_on_the_map_stays_set_over_the_next_frames() {
             }
         },
     );
-    app.register_input_actions(crate::bindings::interface_bindings());
+    app.register_input_actions(nova_hud::prelude::interface_bindings());
     app.insert_resource(InterfaceIcons::blank());
     app.init_resource::<MapRuntime>();
     app.init_resource::<Chart>();
@@ -1140,7 +1162,7 @@ fn a_wheel_over_the_map_panel_scrolls_it_and_leaves_the_chart_zoom() {
     let app = &mut rig.app;
     app.add_plugins(StatesPlugin);
     app.insert_state(PauseStates::Interface);
-    app.register_input_actions(crate::bindings::interface_bindings());
+    app.register_input_actions(nova_hud::prelude::interface_bindings());
     app.insert_resource(InterfaceIcons::blank());
     app.init_resource::<MapRuntime>();
     app.init_resource::<Chart>();
@@ -1246,7 +1268,7 @@ fn the_goto_button_sets_the_goto_the_key_sets() {
     let app = &mut rig.app;
     app.add_plugins((StatesPlugin, nova_ui::NovaUiPlugin));
     app.insert_state(PauseStates::Interface);
-    app.register_input_actions(crate::bindings::interface_bindings());
+    app.register_input_actions(nova_hud::prelude::interface_bindings());
     app.insert_resource(InterfaceIcons::blank());
     app.init_resource::<MapRuntime>();
     app.init_resource::<Chart>();
@@ -2145,7 +2167,7 @@ fn map_input_app() -> App {
     app.init_asset::<Mesh>();
     app.init_asset::<StandardMaterial>();
     app.insert_state(PauseStates::Interface);
-    app.register_input_actions(crate::bindings::interface_bindings());
+    app.register_input_actions(nova_hud::prelude::interface_bindings());
     app.init_resource::<MapRuntime>();
     app.init_resource::<Chart>();
     // The chart tests step and reframe the Sectors view of an open world.
@@ -4323,7 +4345,7 @@ fn observed_map_rig() -> (PanePointerRig, Entity) {
     app.insert_state(PauseStates::Interface);
     app.insert_resource(InterfacePaneType::Map);
     nova_gameplay::test_support::show_every_interface_feature(app);
-    app.register_input_actions(crate::bindings::interface_bindings());
+    app.register_input_actions(nova_hud::prelude::interface_bindings());
     app.insert_resource(CHART_EDGE);
     app.insert_resource(InterfaceIcons::blank());
     app.init_resource::<MapRuntime>();

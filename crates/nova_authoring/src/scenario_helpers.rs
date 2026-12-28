@@ -4,21 +4,19 @@
 //! nodes. Keep content policy, scenario ids, pacing, and object design in the
 //! owning scenario module.
 
-use bevy::prelude::{AudioSource, Color};
-use nova_gameplay::prelude::{default_comms_accent, AssetRef};
+use bevy::prelude::AudioSource;
+use nova_gameplay::prelude::AssetRef;
 use nova_scenario::prelude::*;
 use nova_sound::prelude::SoundCategoryType;
-use nova_ui::theme::semantic;
 
 /// Glob-import surface for generic scenario authoring constructors.
 pub mod prelude {
     pub use super::{
-        attach_objective_marker, cinematic, clear_hint_emphasis, comms, complete_objective, crew,
-        cue, despawn_object, detach_objective_marker, entity, entity_pair, guard,
-        increment_variable, number, number_equals, number_greater_than, number_less_than,
-        play_sound, post_objective, scenario_elapsed_watch, scene, sequence, set_number,
-        set_variable, show_hint_emphasis, spawn_object, start_timer, step, timer, title,
-        until_step, variable,
+        attach_objective_marker, cinematic, clear_hint_emphasis, comms, complete_objective,
+        despawn_object, detach_objective_marker, entity, entity_pair, increment_variable, number,
+        number_equals, number_greater_than, number_less_than, play_sound, post_objective,
+        scenario_elapsed_watch, scene, sequence, set_number, set_variable, show_hint_emphasis,
+        spawn_object, start_timer, step, timer, title, until_step, variable,
     };
 }
 
@@ -166,41 +164,15 @@ pub fn clear_hint_emphasis(verb: impl Into<String>) -> EventActionConfig {
     EventActionConfig::HintEmphasisClear(HintEmphasisClearActionConfig::new(&verb))
 }
 
-/// Build a speaker-attributed narrative cue with default dwell and no icon.
-///
-/// `accent` is the colour the comms panel draws the whole card in. Prefer the
-/// three named helpers below; reach for this only for a line that needs an
-/// accent none of them carries.
-pub fn cue(
-    accent: Color,
-    speaker: impl Into<String>,
-    text: impl Into<String>,
-) -> EventActionConfig {
+/// One line said to the player: who says it, and the words. Everybody speaks
+/// the same way, over the radio or from the next seat.
+pub fn comms(speaker: impl Into<String>, text: impl Into<String>) -> EventActionConfig {
     EventActionConfig::NarrativeCue(NarrativeCueActionConfig {
-        accent,
         speaker: speaker.into(),
         text: text.into(),
         dwell: None,
         icon: None,
     })
-}
-
-/// A line received over the radio, in the comms blue - the accent [`cue`]
-/// already uses when none is named.
-pub fn comms(speaker: impl Into<String>, text: impl Into<String>) -> EventActionConfig {
-    cue(default_comms_accent(), speaker, text)
-}
-
-/// A line spoken inside the player's own ship, drawn in the instrument green
-/// the HUD uses for its own readouts.
-pub fn crew(speaker: impl Into<String>, text: impl Into<String>) -> EventActionConfig {
-    cue(semantic::CREW, speaker, text)
-}
-
-/// A line the player overhears rather than receives, drawn in the amber the
-/// HUD keeps for what demands attention.
-pub fn guard(speaker: impl Into<String>, text: impl Into<String>) -> EventActionConfig {
-    cue(semantic::OVERHEARD, speaker, text)
 }
 
 /// Build a keyed cinematic action: a beat chain the player may walk out of.
@@ -224,7 +196,8 @@ pub fn cinematic(
 /// The shot's title card: where this is, when it is, and one line about it.
 ///
 /// An empty `note` draws no third line. Pick the corner against the shot, not
-/// out of habit: `BottomLeft` is the comms stack's.
+/// out of habit: A bottom corner is close to
+/// the dialogue box.
 pub fn title(
     corner: ScreenCornerConfig,
     location: impl Into<String>,

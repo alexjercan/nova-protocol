@@ -371,6 +371,11 @@ pub fn quote_bulk_buy_cr(
 }
 
 /// Proceeds of selling up to `count` units at successive stock levels.
+///
+/// A bid moves one way with stock and stops at the multiplier's bound, so
+/// from the first unit that earns what the last one does, every unit earns
+/// the same. `count` is what a player typed: up to 4 billion, whatever the
+/// hold carries.
 pub fn quote_bulk_sell_cr(
     pricing: &GamePricingConsts,
     design: &ItemDesign,
@@ -378,9 +383,21 @@ pub fn quote_bulk_sell_cr(
     stock: u32,
     count: u32,
 ) -> u64 {
-    (0..count.min(u32::MAX - stock))
-        .map(|offset| u64::from(price(pricing, design, targets, stock + offset).price.bid_cr))
-        .sum()
+    let bid_cr = |offset| u64::from(price(pricing, design, targets, stock + offset).price.bid_cr);
+    let count = count.min(u32::MAX - stock);
+    let Some(last) = count.checked_sub(1) else {
+        return 0;
+    };
+    let last_cr = bid_cr(last);
+    let mut total_cr = 0;
+    for offset in 0..count {
+        let unit_cr = bid_cr(offset);
+        if unit_cr == last_cr {
+            return total_cr + u64::from(count - offset) * last_cr;
+        }
+        total_cr += unit_cr;
+    }
+    total_cr
 }
 
 /// A live trade request from one hold to another.
@@ -824,6 +841,26 @@ mod tests {
         let buy = quote_bulk_buy_cr(&pricing, &rounds, &market.target, 200, 100);
         let sell = quote_bulk_sell_cr(&pricing, &rounds, &market.target, 100, 100);
         assert!(sell < buy);
+    }
+
+    /// The terminal and the Inventory form price the count as typed, before
+    /// the hold refuses it. Unit by unit, the largest one froze the game for
+    /// minutes.
+    #[test]
+    fn a_sale_of_any_count_earns_the_sum_of_its_unit_bids() {
+        let pricing = GamePricingConsts::default();
+        let rounds = design("rounds", ItemCategoryType::Ammo, 1_000, 7);
+        let market = market(ClusterType::RockOnly, &[("rounds", 200)]);
+        let sell = |count| quote_bulk_sell_cr(&pricing, &rounds, &market.target, 100, count);
+        let bid = |stock| u64::from(price(&pricing, &rounds, &market.target, stock).price.bid_cr);
+        for count in [0, 1, 2, 150, 20_000] {
+            assert_eq!(
+                sell(count),
+                (0..count).map(|sold| bid(100 + sold)).sum::<u64>()
+            );
+        }
+        let rest = u64::from(u32::MAX - 100 - 20_000);
+        assert_eq!(sell(u32::MAX), sell(20_000) + rest * bid(u32::MAX));
     }
 
     /// Restock spends the frozen play time at once: from none, half the

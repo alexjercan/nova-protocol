@@ -312,7 +312,7 @@ fn deal_contact_impact_damage(
                 Some(source),
                 amount,
                 DamageType::Kinetic,
-                Some(at.translation()),
+                Some(at.translation().into()),
             );
         }
     }

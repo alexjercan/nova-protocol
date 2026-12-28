@@ -2349,7 +2349,7 @@ mod tests {
 
     #[test]
     fn the_mission_block_and_the_beacons_say_what_the_player_is_asked_to_do() {
-        use nova_gameplay::prelude::{default_comms_accent, AssetRef, Objective};
+        use nova_gameplay::prelude::{AssetRef, Objective};
         use nova_hud::prelude::StoryLine;
         use nova_scenario::prelude::{
             OutcomeActionConfig, ScenarioConfig, ScenarioOutcomeKind, WorldExtentType,
@@ -2402,6 +2402,7 @@ mod tests {
                 seed: None,
                 bounds: None,
                 extent: WorldExtentType::Unbounded,
+                interface: nova_core::prelude::InterfaceFeatureType::ALL.to_vec(),
             }),
         );
         app.insert_resource(CurrentScenario(Some(open_world)));
@@ -2415,6 +2416,7 @@ mod tests {
                 Objective::new("burn", "Burn to the work mark."),
                 Objective::new("stop", "Come to a full stop."),
             ],
+            ..default()
         });
         app.insert_resource(CurrentOutcome(Some(OutcomeActionConfig::new(
             ScenarioOutcomeKind::Victory,
@@ -2426,14 +2428,12 @@ mod tests {
                 text: "Bring us to a full stop first.".to_string(),
                 dwell: None,
                 icon: None,
-                accent: default_comms_accent(),
             },
             StoryLine {
                 speaker: "Control".to_string(),
                 text: "Copy.".to_string(),
                 dwell: None,
                 icon: None,
-                accent: default_comms_accent(),
             },
         ]));
         app.world_mut().spawn((

@@ -260,7 +260,7 @@ a draw call bins on, so the pair is what separates "the scene is big" from "the
 scene batches badly" (see
 [Why cracks are QUANTISED](sections.md#why-cracks-are-quantised)).
 
-## The fixed loop is single-threaded on purpose
+## The small schedules are single-threaded on purpose
 
 `AppBuilder::assemble` puts `FixedFirst` through `FixedLast` on Bevy's
 single-threaded executor, so a schedule table's fixed-loop rows are self time,
@@ -272,6 +272,15 @@ multithreaded against 6.1 single-threaded, with the capture's 1% low 27 fps
 against 48; `stress_point_defense` at ~2,040 bodies measured 3.17 ms against
 2.84. Current `wfc_arena` fighters carry finite ammo, so their runs are not
 directly comparable with these arena numbers.
+
+`Update` and `PostUpdate` are on it too. They are hundreds of systems of a few
+microseconds, and their long passes split their own work with `par_iter`, which
+still uses every worker. Hidden 1920x1080 `drill` builds, two runs each:
+
+| Scene | Multithreaded | `Update` only | Both |
+|-|-|-|-|
+| `drill_long_haul`, docked, station locked, last 1,000 frames | 6.92, 7.25 ms | 6.20, 6.31 ms | 6.26, 6.17 ms |
+| `drill_reinforcement_waves`, 60-120 s, mean of two 30 s windows | 10.7, 10.7 ms | 10.9, 10.9 ms | 10.6, 10.5 ms |
 
 Avian's `PhysicsSchedule` and `SubstepSchedule` are LEFT multithreaded. The same
 switch applied to them moved no step metric and made the frame tail worse (p99

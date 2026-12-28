@@ -15,6 +15,7 @@
 //! two-phase restore [`SavedTargetRef`] exists for.
 
 use super::*;
+use crate::ship_audio::prelude::{frozen_hum, ResumedHum};
 
 /// A torpedo in flight, as a save keeps it.
 ///
@@ -63,6 +64,13 @@ pub struct FrozenTorpedo {
     /// The `Health.current` of its [`TorpedoThrusterMarker`] child at
     /// freeze time.
     pub thruster_health: f32,
+    /// The drive hum intensity of that thruster; `None` while it never
+    /// burned ([`frozen_hum`]).
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "Option::is_none")
+    )]
+    pub thruster_hum: Option<f32>,
 }
 
 /// A live body a saved torpedo was tracking, by the key the save already has
@@ -297,7 +305,23 @@ pub fn freeze_torpedo(
         ignited,
         controller_health,
         thruster_health,
+        thruster_hum: frozen_hum(world, torpedo_drive(world, entity)),
     })
+}
+
+/// The [`TorpedoThrusterMarker`] child of `torpedo`: its drive.
+///
+/// # Panics
+///
+/// If `torpedo` has none - [`spawn_torpedo`] always gives it one.
+pub fn torpedo_drive(world: &World, torpedo: Entity) -> Entity {
+    world
+        .get::<Children>(torpedo)
+        .into_iter()
+        .flatten()
+        .copied()
+        .find(|&child| world.get::<TorpedoThrusterMarker>(child).is_some())
+        .unwrap_or_else(|| panic!("torpedo_drive: torpedo {torpedo} carries no drive"))
 }
 
 /// Spawns the thawed torpedo and returns it.
@@ -355,6 +379,7 @@ pub fn thaw_torpedo(
 
     let controller_health = record.controller_health;
     let thruster_health = record.thruster_health;
+    let thruster_hum = record.thruster_hum;
     commands.queue(move |world: &mut World| {
         let Some(children) = world
             .get::<Children>(torpedo)
@@ -370,6 +395,9 @@ pub fn thaw_torpedo(
             } else if world.get::<TorpedoThrusterMarker>(child).is_some() {
                 if let Some(mut health) = world.get_mut::<Health>(child) {
                     health.current = thruster_health;
+                }
+                if let Some(hum) = thruster_hum {
+                    world.entity_mut(child).insert(ResumedHum(hum));
                 }
             }
         }
@@ -642,6 +670,25 @@ mod tests {
         app.world_mut()
             .entity_mut(thawed)
             .insert(TorpedoTargetEntity(target));
+
+        assert_eq!(record.thruster_hum, None, "a cold drive never hummed");
+        let humming = {
+            let mut commands = app.world_mut().commands();
+            let burning = FrozenTorpedo {
+                thruster_hum: Some(0.6),
+                ..record.clone()
+            };
+            thaw_torpedo(&mut commands, &burning, ship, Some(section))
+        };
+        app.world_mut().flush();
+        assert_eq!(
+            app.world()
+                .get::<ResumedHum>(torpedo_drive(app.world(), humming))
+                .map(|hum| hum.0),
+            Some(0.6),
+            "a drive that hummed at the save hums on at that intensity"
+        );
+        app.world_mut().entity_mut(humming).despawn();
 
         let thawed_children = app
             .world()

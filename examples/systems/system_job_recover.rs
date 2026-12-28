@@ -16,7 +16,7 @@
 //! | 3 | `outcome: the world marks the recover job done` | after the Take, still docked with the wreck, the job reads ready while still held, with no done mark |
 //! | 4 | `outcome: the hand-in pays the recover job` | docked again, the Hand in click pays the reward with the station's balance unchanged and lists the job completed |
 //!
-//! After claim 4 the range closes the interface and waits for the comms card
+//! After claim 4 the range closes the interface and waits for the dialogue box
 //! in which Station Control logs the world's first delivery and its bonus.
 //!
 //! Headless smoke test (needs a display, e.g. `Xvfb :99 & DISPLAY=:99`):
@@ -117,7 +117,7 @@ mod control {
 
     use super::located_jobs::{tap, unpaused, BEAT_SECS, FIRST_DELIVERY_BONUS_CR, SETTLE_FRAMES};
 
-    /// Who speaks the line, as the comms card prints the speaker.
+    /// Who speaks the line, as the dialogue box prints the speaker.
     const SPEAKER: &str = "STATION CONTROL";
     /// How the line opens.
     const LINE_OPENS: &str = "First delivery logged.";
@@ -136,7 +136,7 @@ mod control {
 
     /// Append the beat to a walk that ends docked at the poster with the job
     /// handed in and the Jobs tab open: close the interface, wait for the
-    /// comms card that names the speaker and the bonus, and shoot it.
+    /// dialogue box that names the speaker and the bonus, and shoot it.
     pub(super) fn after_the_hand_in(
         script: AutopilotPlugin<GameStates>,
     ) -> AutopilotPlugin<GameStates> {

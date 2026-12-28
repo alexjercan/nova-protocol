@@ -15,7 +15,7 @@ use bevy::{
 use nova_events::prelude::EntityId;
 use nova_gameplay::prelude::*;
 use nova_hud::prelude::{
-    spawn_binding_chips, KeyGlyphs, NovaHudAssets, RibbonModeType, CHIP_GLYPH_PX,
+    spawn_binding_chips, KeyGlyphs, MessageNextType, NovaHudAssets, RibbonModeType, CHIP_GLYPH_PX,
 };
 use nova_input::prelude::*;
 use nova_ship::prelude::{
@@ -860,9 +860,9 @@ pub(crate) fn on_settings_tab(
     // captured by a row nothing is showing.
     disarm(&mut rebind);
     for (other, _) in &tabs {
-        commands.entity(other).remove::<Selected>();
+        commands.entity(other).try_remove::<Selected>();
     }
-    commands.entity(entity).insert(Selected);
+    commands.entity(entity).try_insert(Selected);
 }
 
 /// Open the clicked Controls group. The body is rebuilt from the resource, so
@@ -950,6 +950,8 @@ pub(crate) struct InterfaceValues<'w> {
     prompt: Res<'w, TrainingPromptSetting>,
     field_note: Res<'w, FieldNoteSetting>,
     ribbon: Res<'w, RibbonModeType>,
+    message_next: Res<'w, MessageNextType>,
+    interface_time: Res<'w, InterfaceTimeType>,
 }
 
 /// Fill every [`SettingsTabBody`] with the open tab.
@@ -1354,6 +1356,8 @@ fn build_interface_tab(
 ) {
     let ui_scale = *values.ui_scale;
     let ribbon = *values.ribbon;
+    let message_next = *values.message_next;
+    let interface_time = *values.interface_time;
     let prompt = *values.prompt;
     let field_note = *values.field_note;
     list.spawn(group_head("Theme"));
@@ -1405,6 +1409,18 @@ fn build_interface_tab(
         "Keybind Ribbon",
         "Keybind ribbon",
         RibbonModeType::ALL.map(|choice| (choice, choice.label(), choice == ribbon)),
+    );
+    build_choice_row(
+        list,
+        "Next Message",
+        "Next message",
+        MessageNextType::ALL.map(|choice| (choice, choice.label(), choice == message_next)),
+    );
+    build_choice_row(
+        list,
+        "World In Tab",
+        "World in Tab",
+        InterfaceTimeType::ALL.map(|choice| (choice, choice.label(), choice == interface_time)),
     );
 
     list.spawn(divider());
@@ -1806,7 +1822,7 @@ type SectionBindings<'w, 's> = Query<
 /// it and the guard was one-directional: the Hull pane refuses a section
 /// binding a flight verb holds, and nothing refused a flight verb landing on
 /// a section's trigger. Every base scenario arms its turrets on the right
-/// trigger, so Main Drive could be bound to it and one pull would burn AND
+/// trigger, so main drive could be bound to it and one pull would burn AND
 /// fire.
 ///
 /// Only actions that can be live WITH the ship are checked, for the same

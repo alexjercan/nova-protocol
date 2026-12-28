@@ -22,8 +22,8 @@
 //! under its needs, which opens the kinetic PDC.
 //!
 //! THE HOLD AND THE BALANCE ARE DISCLOSED FIXTURE STATE: each hold carries
-//! the kinetic PDC recipe's parts (two panels, an actuator, a turret body and
-//! a barrel) and 1,000 cr, so the price is the recipe's 100 cr of work.
+//! two mechanisms and a panel of the kinetic PDC recipe, and 1,000 cr. The
+//! recipe's frame is bought from the station at ask, which is the price.
 //!
 //! | # | marker | claim |
 //! | - | - | - |
@@ -80,11 +80,12 @@ const ADVANCEMENT_STEPS: u32 = 20;
 /// The key the generated hull's turrets fly on.
 const TURRET_KEY: InputSource = InputSource::Mouse(MouseButton::Left);
 
-/// The player's balance and the kinetic PDC recipe's parts the hold carries.
+/// The player's balance and the kinetic PDC recipe's parts the hold carries:
+/// all but the frame.
 const PLAYER_CREDITS: u32 = 1_000;
-const HOLD: [(&str, u32); 3] = [("base/Frame", 1), ("base/Mechanism", 2), ("base/Panel", 1)];
-/// The kinetic PDC recipe's work; the hold covers its parts.
-const PRICE: u32 = 100;
+const HOLD: [(&str, u32); 2] = [("base/Mechanism", 2), ("base/Panel", 1)];
+/// The station's ask for the frame. The work is free.
+const PRICE: u32 = 58;
 
 /// The PNG the capture path shoots of the catalogue gallery.
 const OFFER_SHOT: &str = "station-add-offer.png";
@@ -329,7 +330,7 @@ mod walk {
     const AIM_INSET: f32 = 0.15;
     /// The kinetic PDC's row in the Catalogue view's parts table.
     fn pdc_row() -> String {
-        "HullPart-pdc_kinetic_turret_section".to_owned()
+        "HullPart-base/pdc_kinetic_turret_section".to_owned()
     }
     /// The PNG of the Map pane the tab click opens after the add.
     const MAP_AFTER_SHOT: &str = "station-add-map-after.png";
@@ -980,7 +981,8 @@ mod walk {
         hull_ghost_aim(world) == Some((target.section, target.point, true))
     }
 
-    /// The callout beside the valid ghost gives the recipe's price alone.
+    /// The callout beside the valid ghost gives the price of the bought part
+    /// alone.
     fn assert_the_ghost(world: &mut World) {
         let mut callouts = world.query::<(&Name, &Children, &InheritedVisibility)>();
         let (children, visible) = callouts

@@ -63,7 +63,10 @@ use nova_ui::{
 use nova_world_base::prelude::ResearchCommand;
 
 pub(crate) use self::{detail::*, observe::observe_research, tree::*, view::*};
-use crate::{pane::InterfacePaneType, ships::close_pane_popups};
+use crate::{
+    pane::{no_button_held, InterfacePaneType},
+    ships::close_pane_popups,
+};
 
 /// Glob-import surface: `use nova_interface::research::prelude::*`.
 pub mod prelude {
@@ -567,7 +570,7 @@ fn spawn_node_chip(
                 };
                 cells
                     .spawn(table_cell(&NODE_COLUMNS[0]))
-                    .with_child(cell_text(row.name.clone(), ink));
+                    .with_child(cell_title(row.name.clone(), ink));
                 cells
                     .spawn(table_cell(&NODE_COLUMNS[1]))
                     .with_child(state_chip(&row.state.word(), row.state.chip()));
@@ -890,7 +893,7 @@ impl Plugin for ResearchPanePlugin {
             Update,
             (
                 scroll_research_pane,
-                update_research_view,
+                update_research_view.run_if(no_button_held),
                 fit_queue_clearance,
                 sync_research_runs,
                 close_pane_popups(InterfacePaneType::Research),

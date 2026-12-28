@@ -30,7 +30,7 @@ use bevy::prelude::*;
 use crate::{
     impact_sound::prelude::{ImpactSounds, ImpactSurface},
     integrity::{
-        carve::prelude::{record_blast_marks, record_damage_mark},
+        carve::prelude::{record_blast_marks, record_damage_mark, HitPlace},
         health::prelude::{Health, HealthApplyDamage, HealthZeroMarker},
     },
     markers::SectionMarker,
@@ -306,14 +306,14 @@ pub struct SurfaceImpact {
 }
 
 /// Spend `amount` hit points on `target`, attributed to `source`, landing at
-/// `at` in WORLD space.
+/// `place`.
 ///
 /// The single point at which a weapon enters the health store, so every
 /// weapon - turret, torpedo blast, ram - lands identically. It is a plain
 /// trigger: damage is still one number, and nothing between the weapon and
 /// [`on_damage`](crate::integrity::health) reinterprets it.
 ///
-/// `at` goes to a different store, and that split is the point: health
+/// `place` goes to a different store, and that split is the point: health
 /// remembers how MUCH was spent, [`DamageMarks`] remembers WHERE, and a body
 /// that changes shape needs both. `None` is for damage that genuinely happened
 /// nowhere - a scripted `destroy`, a test rig - and costs the target nothing
@@ -330,15 +330,15 @@ pub fn apply_damage(
     source: Option<Entity>,
     amount: f32,
     kind: DamageType,
-    at: Option<Vec3>,
+    place: Option<HitPlace>,
 ) {
-    if let Some(at) = at {
-        record_damage_mark(commands, target, at, amount, kind);
+    if let Some(place) = place {
+        record_damage_mark(commands, target, place, amount, kind);
         commands.trigger(SurfaceImpact {
             entity: target,
             source,
             kind,
-            at,
+            at: place.at,
         });
     }
     commands.trigger(HealthApplyDamage {
@@ -490,7 +490,7 @@ pub fn spend_piercing_damage(
     target_health: Option<&Health>,
     damage: ProjectileDamage,
     closing_speed: f32,
-    at: Option<Vec3>,
+    place: Option<HitPlace>,
 ) -> Option<ProjectileDamage> {
     apply_damage(
         commands,
@@ -498,7 +498,7 @@ pub fn spend_piercing_damage(
         source,
         hit_bite(damage, closing_speed),
         damage.kind,
-        at,
+        place,
     );
     pierce_remainder(damage, target_health, closing_speed)
 }

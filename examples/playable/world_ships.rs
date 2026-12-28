@@ -2090,15 +2090,19 @@ fn canister_taken() -> std::sync::Arc<dyn Fn(&World) -> bool + Send + Sync> {
 }
 
 /// Advance once `scene` is up in the asked skin: nothing pending, the game
-/// playing, the scenario of that scene and skin loaded and the scene's first
-/// ship spawned. Every scene's first ship id is its own, so the ship of the
-/// scene before cannot stand in for it.
+/// playing, the scenario of that scene and skin loaded and built and the
+/// scene's first ship spawned. A scenario builds over several frames, so the
+/// first ship alone does not say that the last one stands. Every scene's first
+/// ship id is its own, so the ship of the scene before cannot stand in for it.
 #[cfg(feature = "debug")]
 fn scene_standing(scene: SceneType) -> std::sync::Arc<dyn Fn(&World) -> bool + Send + Sync> {
     std::sync::Arc::new(move |world: &World| {
         if world.contains_resource::<PendingScene>()
             || world.get_resource::<State<GameStates>>().map(State::get)
                 != Some(&GameStates::Playing)
+            || world
+                .get_resource::<ScenarioLoadGate>()
+                .is_none_or(|gate| gate.is_held())
         {
             return false;
         }

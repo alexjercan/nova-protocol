@@ -1,7 +1,7 @@
 //! The flight-HUD chrome language: the phosphor **chip**.
 //!
 //! Every readout the flight HUD projects over the world - speed, autopilot
-//! mode, target distance, objective name, beacon range, comms card, status
+//! mode, target distance, objective name, beacon range, status
 //! bar - is the same shape: a dark translucent slab with a 1px accent border,
 //! the accent's text on it and a dimmer tone for unit suffixes. The look is
 //! carried verbatim from the accepted demo `web/design/hud_rework_poc.html`
@@ -11,9 +11,9 @@
 //! HUD chrome follows the active UI theme like the rest of the chrome does, so
 //! every chip method takes an [`ActiveUiTheme`]. What it does NOT take from the
 //! theme is which tone a readout wears - [`ChipTone`] is a MEANING vocabulary
-//! (status green, amber for objectives, red for locks and threats, blue for
-//! comms, nav cyan for the flight computer), and a theme only decides what
-//! those five families look like, never which one a chip gets. Pick the tone
+//! (status green, amber for objectives, red for locks and threats,
+//! nav cyan for the flight computer), and a theme only decides what
+//! those four families look like, never which one a chip gets. Pick the tone
 //! by MEANING, never by taste.
 //!
 //! The projected reticles, lock crosshairs and faction markers stay off the
@@ -23,8 +23,8 @@
 /// Glob-import surface for the flight-HUD chip language.
 pub mod prelude {
     pub use super::{
-        body_colour, chip_node, chip_paint, quiet_chip, text_chip, ChipInk, ChipText, ChipTone,
-        ThemedChip, ThemedChipTag,
+        chip_node, chip_paint, quiet_chip, text_chip, ChipInk, ChipText, ChipTone, ThemedChip,
+        ThemedChipTag,
     };
 }
 
@@ -51,8 +51,8 @@ pub const CHIP_BORDER_ALPHA: f32 = 0.34;
 /// small labels (`.lab`, `.who`) use [`CHIP_LABEL_FONT`].
 pub const CHIP_FONT: f32 = 12.0;
 
-/// The small-caps label size used inside chips (weapon-group labels, the comms
-/// speaker line, the target-inset header).
+/// The small-caps label size used inside chips (weapon-group labels, the
+/// target-inset header).
 pub const CHIP_LABEL_FONT: f32 = 10.0;
 
 /// A chip's semantic family. The tone decides the text, unit-suffix and border
@@ -69,8 +69,6 @@ pub enum ChipTone {
     Amber,
     /// Locks, threats and the hostile target inset - combat red.
     Threat,
-    /// Comms traffic - the incoming-transmission blue.
-    Comms,
     /// The flight computer at work: the speed chip while the autopilot
     /// flies, in the cyan of the path and the destination marker it flies.
     Nav,
@@ -83,7 +81,6 @@ impl ChipTone {
             ChipTone::Readout => UiColorType::Text,
             ChipTone::Amber => UiColorType::Accent,
             ChipTone::Threat => UiColorType::Danger,
-            ChipTone::Comms => UiColorType::Info,
             ChipTone::Nav => UiColorType::Nav,
         }
     }
@@ -95,7 +92,7 @@ impl ChipTone {
             // slab, while its border stays the saturated family colour. Lifted
             // from the family rather than authored beside it, so a theme that
             // moves danger moves both together.
-            ChipTone::Threat => body_colour(theme.color(UiColorType::Danger)),
+            ChipTone::Threat => paler(theme.color(UiColorType::Danger)),
             other => theme.color(other.family()),
         }
     }
@@ -106,7 +103,7 @@ impl ChipTone {
             ChipTone::Readout => theme.color(UiColorType::TextSecondary),
             ChipTone::Amber => theme.color(UiColorType::AccentDark),
             ChipTone::Threat => theme.color(UiColorType::Danger),
-            ChipTone::Comms | ChipTone::Nav => theme.color_alpha(self.family(), 0.7),
+            ChipTone::Nav => theme.color_alpha(self.family(), 0.7),
         }
     }
 
@@ -114,7 +111,6 @@ impl ChipTone {
     pub fn border(self, theme: &ActiveUiTheme) -> Color {
         let alpha = match self {
             ChipTone::Threat | ChipTone::Amber | ChipTone::Nav => 0.45,
-            ChipTone::Comms => 0.4,
             ChipTone::Readout => CHIP_BORDER_ALPHA,
         };
         theme.color_alpha(self.family(), alpha)
@@ -128,42 +124,23 @@ impl ChipTone {
             _ => CHIP_FILL,
         }
     }
-
-    /// The tone as a colour to READ a sentence in, rather than to label with.
-    ///
-    /// A chip carries two or three words and can afford full saturation; a
-    /// comms line is a paragraph, and the same accent under it is tiring and
-    /// low-contrast against the slab. This is the accent lifted
-    /// [`BODY_LIFT`] of the way to white, which keeps the family recognisable
-    /// while the words stay the brightest thing on the card.
-    ///
-    /// Derived rather than authored so a tone cannot ship a reading colour that
-    /// disagrees with its own accent - and so a cue a MOD accents gets one
-    /// without picking a second hex value out of the air.
-    pub fn body(self, theme: &ActiveUiTheme) -> Color {
-        body_colour(self.text(theme))
-    }
 }
 
-/// Any accent as a colour to READ a sentence in.
-///
-/// [`ChipTone::body`]'s rule, opened up to an accent nothing in this crate
-/// named: an authored narrative cue carries its own colour, and the reading
-/// copy under it has to be derived from that rather than authored beside it -
-/// two hex values that can disagree is a card drawn in two voices.
-pub fn body_colour(accent: Color) -> Color {
-    let accent = accent.to_srgba();
-    Color::srgb(lift(accent.red), lift(accent.green), lift(accent.blue))
+/// `colour` lifted toward white: a red that is still red, and that reads on a
+/// red-tinted slab.
+fn paler(colour: Color) -> Color {
+    let colour = colour.to_srgba();
+    Color::srgb(lift(colour.red), lift(colour.green), lift(colour.blue))
 }
 
-/// How far [`body_colour`] lifts an accent toward white.
-const BODY_LIFT: f32 = 0.75;
+/// How far [`paler`] lifts a colour toward white.
+const PALE_LIFT: f32 = 0.75;
 
-/// One component of [`BODY_LIFT`], in linear-free sRGB space - the same space
+/// One component of [`PALE_LIFT`], in linear-free sRGB space - the same space
 /// the palette constants are written in, so the result reads as a paler version
 /// of the hex it came from.
 fn lift(component: f32) -> f32 {
-    component + (1.0 - component) * BODY_LIFT
+    component + (1.0 - component) * PALE_LIFT
 }
 
 /// The chip's [`Node`] geometry: 1px border, a control's padding
@@ -232,8 +209,6 @@ pub enum ChipInk {
     Value,
     /// A unit suffix or a secondary label - [`ChipTone::unit`].
     Unit,
-    /// A sentence to read rather than a label - [`ChipTone::body`].
-    Body,
     /// A word on an inverted [`ThemedChipTag`]: the theme's inverse ink
     /// ([`UiColorType::TextInverse`]), dark on the tone's fill.
     Tag,
@@ -267,14 +242,6 @@ impl ChipText {
         }
     }
 
-    /// The reading ink of `tone`.
-    pub fn body(tone: ChipTone) -> Self {
-        Self {
-            tone,
-            ink: ChipInk::Body,
-        }
-    }
-
     /// The ink of a word on an inverted tag of `tone`.
     pub fn tag(tone: ChipTone) -> Self {
         Self {
@@ -288,7 +255,6 @@ impl ChipText {
         match self.ink {
             ChipInk::Value => self.tone.text(theme),
             ChipInk::Unit => self.tone.unit(theme),
-            ChipInk::Body => self.tone.body(theme),
             ChipInk::Tag => theme.color(UiColorType::TextInverse),
         }
     }
@@ -429,12 +395,7 @@ mod tests {
     /// single instrument; only the threat inset departs (a red-tinted slab).
     #[test]
     fn the_chip_family_shares_its_slab() {
-        for tone in [
-            ChipTone::Readout,
-            ChipTone::Amber,
-            ChipTone::Comms,
-            ChipTone::Nav,
-        ] {
+        for tone in [ChipTone::Readout, ChipTone::Amber, ChipTone::Nav] {
             assert_eq!(tone.fill(), CHIP_FILL, "{tone:?} rides the shared slab");
         }
         assert_ne!(
@@ -458,7 +419,6 @@ mod tests {
             ChipTone::Readout,
             ChipTone::Amber,
             ChipTone::Threat,
-            ChipTone::Comms,
             ChipTone::Nav,
         ] {
             assert!(

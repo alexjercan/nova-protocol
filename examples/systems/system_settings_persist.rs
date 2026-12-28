@@ -552,7 +552,13 @@ fn relaunch_app(root: &std::path::Path) -> App {
             // Defaults is a one-row reset - and the two settings beside it are
             // what says so.
             .click_named(
-                "settings persist: reset the binding",
+                "settings persist: ask for the reset",
+                "Reset Bindings",
+                ui_node_present("Reset Bindings Cancel"),
+                BEAT_DEADLINE_SECS,
+            )
+            .click_named(
+                "settings persist: confirm the reset",
                 "Reset Bindings",
                 main_drive_is_on_its_default(),
                 BEAT_DEADLINE_SECS,

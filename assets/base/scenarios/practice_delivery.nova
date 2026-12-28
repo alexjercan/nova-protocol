@@ -1,0 +1,639 @@
+scenario base/practice_delivery {
+  name = "Your first job"
+  description = "Take a job from a station, get the goods, and collect your money."
+  role = lesson
+  cubemap = "self://textures/cubemap.png"
+  world = generated(
+    seed = 34,
+    bounds = { position = (2135, 190752, -196082), radius = 7000 },
+    extent = sectors([{ x = 0, y = 6, z = -6 }]),
+    interface = [map, jobs, comms],
+  )
+  keys = ["INTERFACE", "LOOK", "DRIVE", "ROLL", "STOP", "RCS", "RADAR", "GOTO", "DOCK", "MINE"]
+  watches = [
+    {
+      variable = "ice",
+      query = entity(filter = { id = "trainer" }, property = items("base/WaterIce")),
+    },
+  ]
+  on OnStart {
+    spawn_scenario_object(
+      base = {
+        id = "trainer",
+        name = "Your ship",
+        position = (2183.5034, 190751.8, -196352.58),
+        rotation = (0, 0.65573585, 0, 0.7549904),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/mining_tug"),
+        look = { style = "base/industrial" },
+        controller = player(input_mapping = { mining_beam = [keyboard(key_v)] }),
+        initial_velocity = (0, 0, 0),
+        allegiance = player,
+        capabilities = { orbit_enabled = false, point_defense_enabled = false },
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "ice_rock",
+        name = "Asteroid",
+        position = (2781.3933, 190751.8, -197081.03),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = asteroid(
+        design = "base/ice",
+        radius = 33.333332,
+        initial_velocity = (0, 0, 0),
+        texture = "self://textures/asteroid.png",
+        kind = "ice",
+        destroy_sound = "self://sounds/destroy_rock.wav",
+        seed = 31,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "practice_delivery_key",
+        name = "Key Light",
+        position = (21.751953, 192002, -195897.11),
+        rotation = (-0.19398257, -0.651787, -0.17775227, 0.7113007),
+      },
+      kind = light(
+        directional(
+          illuminance = 11000,
+          color = srgba(red = 0.74, green = 0.88, blue = 1, alpha = 1),
+          shadows = true,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "practice_delivery_rim",
+        name = "Rim Light",
+        position = (3995.1084, 191752, -197132),
+        rotation = (-0.10950318, 0.84297585, 0.18755735, 0.49216163),
+      },
+      kind = light(
+        directional(
+          illuminance = 16000,
+          color = srgba(red = 0.72, green = 0.86, blue = 1, alpha = 1),
+          shadows = false,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "practice_delivery_fill",
+        name = "Fill Light",
+        position = (2832.7903, 190252, -194191.08),
+        rotation = (0.119391404, 0.17454225, -0.021326102, 0.97715193),
+      },
+      kind = light(
+        directional(
+          illuminance = 2600,
+          color = srgba(red = 0.62, green = 0.72, blue = 0.95, alpha = 1),
+          shadows = false,
+        ),
+      ),
+    )
+    variable_set(key = "step", expression = term(factor(literal(number(0)))))
+    suspend_player_control(())
+    set_camera_anchor(
+      anchor = "trainer",
+      offset = (61.56362, 60, 169.14467),
+      frame = world,
+      look_at = object("trainer"),
+    )
+    cinematic(
+      key = "opening",
+      skippable = true,
+      steps = [
+        {
+          after = 0,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (74.774704, 60, 163.73375),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (87.51541, 60, 157.2929),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (99.705605, 60, 149.86256),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0,
+          actions = [
+            narrative_cue(
+              speaker = "Chief Adler",
+              text = "Welcome Cadet, today you earn your own money. This station pays well, and it needs somebody with a mining tug.",
+              icon = "self://portraits/adler.png",
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (111.26861, 60, 141.48956),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (122.13169, 60, 132.22652),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (132.22652, 60, 122.13169),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (141.48956, 60, 111.268616),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (149.86256, 60, 99.70562),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (157.2929, 60, 87.5154),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (163.73375, 60, 74.77471),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (169.14467, 60, 61.56363),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (173.4916, 60, 47.96528),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (176.74716, 60, 34.065212),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (178.89093, 60, 19.950857),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (179.90938, 60, 5.711045),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (179.79613, 60, -8.564735),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (178.55186, 60, -22.78664),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (176.18443, 60, -36.865204),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (172.70874, 60, -50.711872),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (168.1466, 60, -64.23954),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (162.52678, 60, -77.36307),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (155.88457, 60, -90.00001),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        { after = 0.5 },
+      ],
+    )
+  }
+  on OnCinematicFinished once opening_over {
+    filter cinematic(key = "opening")
+    release_camera(())
+    resume_player_control(())
+    variable_set(key = "step", expression = term(factor(literal(number(1)))))
+    objective_marker_attach(
+      target_id = "sector_0_6_n6_cluster_0_4_n4_station_0",
+      label = "STATION",
+    )
+    objective(id = "task_1", text = "DOCK with the station.")
+    hint_emphasis_set(verb = "RCS")
+    hint_emphasis_set(verb = "DOCK")
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "There's a free port right next to you. Slide over and dock.",
+      icon = "self://portraits/adler.png",
+    )
+  }
+  on OnUpdate once ending_1 {
+    filter expression(equal(term(factor(name("step"))), term(factor(literal(number(6.5)))))),
+           expression(
+      equal(
+        term(factor(query(scenario(property = talking)))),
+        term(factor(literal(boolean(false)))),
+      ),
+    )
+    variable_set(key = "step", expression = term(factor(literal(number(90)))))
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "Twelve hundred credits! First round is on you, Cadet.",
+      icon = "self://portraits/adler.png",
+    )
+    outcome(kind = victory, message = "Job lesson complete.")
+  }
+  on OnJobHandedIn once task_6_done {
+    filter expression(equal(term(factor(event("post_key"))), term(factor(literal(string("water")))))),
+           expression(equal(term(factor(name("step"))), term(factor(literal(number(6))))))
+    variable_set(key = "step", expression = term(factor(literal(number(6.5)))))
+    hint_emphasis_clear(verb = "INTERFACE")
+    objective_complete(id = "task_6")
+  }
+  on OnUpdate once task_6_starts {
+    filter expression(equal(term(factor(name("step"))), term(factor(literal(number(5.5)))))),
+           expression(
+      equal(
+        term(factor(query(scenario(property = talking)))),
+        term(factor(literal(boolean(false)))),
+      ),
+    )
+    variable_set(key = "step", expression = term(factor(literal(number(6)))))
+    objective(id = "task_6", text = "In Jobs, hand in the ice.")
+    hint_emphasis_set(verb = "INTERFACE")
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "Open Jobs again. Your job says Done, so press the green credit next to it.",
+      icon = "self://portraits/adler.png",
+    )
+  }
+  on OnDocked once task_5_done {
+    filter entity(id = "sector_0_6_n6_cluster_0_4_n4_station_0", other_id = "trainer"),
+           expression(equal(term(factor(name("step"))), term(factor(literal(number(5))))))
+    variable_set(key = "step", expression = term(factor(literal(number(5.5)))))
+    hint_emphasis_clear(verb = "GOTO")
+    hint_emphasis_clear(verb = "DOCK")
+    objective_marker_detach(target_id = "sector_0_6_n6_cluster_0_4_n4_station_0")
+    objective_complete(id = "task_5")
+  }
+  on OnUpdate once task_5_starts {
+    filter expression(equal(term(factor(name("step"))), term(factor(literal(number(4.5)))))),
+           expression(
+      equal(
+        term(factor(query(scenario(property = talking)))),
+        term(factor(literal(boolean(false)))),
+      ),
+    )
+    variable_set(key = "step", expression = term(factor(literal(number(5)))))
+    objective_marker_attach(
+      target_id = "sector_0_6_n6_cluster_0_4_n4_station_0",
+      label = "STATION",
+    )
+    objective(id = "task_5", text = "Go back to the station and DOCK.")
+    hint_emphasis_set(verb = "GOTO")
+    hint_emphasis_set(verb = "DOCK")
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "Now bring it home. You get paid where you took the job, always.",
+      icon = "self://portraits/adler.png",
+    )
+  }
+  on OnUpdate once task_4_done {
+    filter expression(greater_than(term(factor(name("ice"))), term(factor(literal(number(4.5)))))),
+           expression(equal(term(factor(name("step"))), term(factor(literal(number(4))))))
+    variable_set(key = "step", expression = term(factor(literal(number(4.5)))))
+    hint_emphasis_clear(verb = "ROLL")
+    hint_emphasis_clear(verb = "RCS")
+    objective_complete(id = "task_4")
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "Good, that's enough ice for everybody's tea.",
+      icon = "self://portraits/adler.png",
+    )
+  }
+  on OnUpdate once task_4_starts {
+    filter expression(equal(term(factor(name("step"))), term(factor(literal(number(3.5)))))),
+           expression(
+      equal(
+        term(factor(query(scenario(property = talking)))),
+        term(factor(literal(boolean(false)))),
+      ),
+    )
+    variable_set(key = "step", expression = term(factor(literal(number(4)))))
+    objective(id = "task_4", text = "Collect 5 water ice.")
+    hint_emphasis_set(verb = "ROLL")
+    hint_emphasis_set(verb = "RCS")
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "That's plenty! Turn your cargo door to the canisters and get them aboard.",
+      icon = "self://portraits/adler.png",
+    )
+  }
+  on OnUpdate once task_3_done {
+    filter expression(equal(term(factor(name("step"))), term(factor(literal(number(3)))))),
+           expression(
+      greater_than(term(factor(name("task_3_count"))), term(factor(literal(number(3.5))))),
+    )
+    variable_set(key = "step", expression = term(factor(literal(number(3.5)))))
+    hint_emphasis_clear(verb = "DOCK")
+    hint_emphasis_clear(verb = "MINE")
+    objective_marker_detach(target_id = "ice_rock")
+    objective_complete(id = "task_3")
+  }
+  on OnMined {
+    filter entity(id = "ice_rock", other_id = "trainer"),
+           expression(equal(term(factor(name("step"))), term(factor(literal(number(3))))))
+    variable_set(
+      key = "task_3_count",
+      expression = add(factor(name("task_3_count")), term(factor(literal(number(1))))),
+    )
+  }
+  on OnUpdate once task_3_starts {
+    filter expression(equal(term(factor(name("step"))), term(factor(literal(number(2.5)))))),
+           expression(
+      equal(
+        term(factor(query(scenario(property = talking)))),
+        term(factor(literal(boolean(false)))),
+      ),
+    )
+    variable_set(key = "step", expression = term(factor(literal(number(3)))))
+    variable_set(key = "task_3_count", expression = term(factor(literal(number(0)))))
+    objective_marker_attach(target_id = "ice_rock", label = "ICE")
+    objective(id = "task_3", text = "Cut the ice rock.")
+    hint_emphasis_set(verb = "DOCK")
+    hint_emphasis_set(verb = "MINE")
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "There's a rock of ice right outside. Let go with {key:dock}, fly over and hold {key:mine}",
+      icon = "self://portraits/adler.png",
+    )
+  }
+  on OnJobAccepted once task_2_done {
+    filter expression(equal(term(factor(event("post_key"))), term(factor(literal(string("water")))))),
+           expression(equal(term(factor(name("step"))), term(factor(literal(number(2))))))
+    variable_set(key = "step", expression = term(factor(literal(number(2.5)))))
+    hint_emphasis_clear(verb = "INTERFACE")
+    objective_complete(id = "task_2")
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "It's yours now, and it stays in Jobs until you're done. No rush.",
+      icon = "self://portraits/adler.png",
+    )
+  }
+  on OnUpdate once task_2_starts {
+    filter expression(equal(term(factor(name("step"))), term(factor(literal(number(1.5)))))),
+           expression(
+      equal(
+        term(factor(query(scenario(property = talking)))),
+        term(factor(literal(boolean(false)))),
+      ),
+    )
+    variable_set(key = "step", expression = term(factor(literal(number(2)))))
+    objective(id = "task_2", text = "In Jobs, accept the water ice job.")
+    hint_emphasis_set(verb = "INTERFACE")
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "Their water tank is empty. Press {key:interface_toggle}, go to Jobs, find the one that wants 5 water ice, and press the check at the end of it.",
+      icon = "self://portraits/adler.png",
+    )
+  }
+  on OnDocked once task_1_done {
+    filter entity(id = "sector_0_6_n6_cluster_0_4_n4_station_0", other_id = "trainer"),
+           expression(equal(term(factor(name("step"))), term(factor(literal(number(1))))))
+    variable_set(key = "step", expression = term(factor(literal(number(1.5)))))
+    hint_emphasis_clear(verb = "RCS")
+    hint_emphasis_clear(verb = "DOCK")
+    objective_marker_detach(target_id = "sector_0_6_n6_cluster_0_4_n4_station_0")
+    post_job(
+      station = "$id",
+      key = "water",
+      item = "base/WaterIce",
+      count = 5,
+      reward_cr = 1200,
+    )
+    objective_complete(id = "task_1")
+  }
+  on OnDestroyed once ship_destroyed {
+    filter entity(id = "trainer"),
+           expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
+    outcome(kind = defeat, message = "Your tug was destroyed. Starting again.")
+    next_scenario(scenario_id = "base/practice_delivery", linger = true)
+  }
+  on OnNeutralized once ship_neutralized {
+    filter entity(id = "trainer"),
+           expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
+    outcome(kind = defeat, message = "Your tug was destroyed. Starting again.")
+    next_scenario(scenario_id = "base/practice_delivery", linger = true)
+  }
+  on OnExit once left_the_area {
+    filter entity(id = "bounds", other_id = "trainer"),
+           expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
+    outcome(kind = defeat, message = "You left the practice area. Starting again.")
+    next_scenario(scenario_id = "base/practice_delivery", linger = true)
+  }
+  on OnJobDropped once dropped_the_job {
+    filter expression(equal(term(factor(event("post_key"))), term(factor(literal(string("water")))))),
+           expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
+    outcome(kind = defeat, message = "You dropped the job. Starting again.")
+    next_scenario(scenario_id = "base/practice_delivery", linger = true)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/rock)
+    spawn_canister(cargo = base/rock_ore)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/metal)
+    spawn_canister(cargo = base/metal_ore)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/ice)
+    spawn_canister(cargo = base/ice_ore)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/carbon)
+    spawn_canister(cargo = base/carbon_ore)
+  }
+  on OnDestroyed {
+    filter entity(type = ship)
+    spawn_canister(cargo = entity.cargo)
+  }
+}

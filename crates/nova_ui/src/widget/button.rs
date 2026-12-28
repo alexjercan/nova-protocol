@@ -402,9 +402,11 @@ pub fn button_on_setting<
 
     if *setting != value.0 {
         if let Some(previous) = selected {
-            commands.entity(previous.into_inner()).remove::<Selected>();
+            commands
+                .entity(previous.into_inner())
+                .try_remove::<Selected>();
         }
-        commands.entity(entity).insert(Selected);
+        commands.entity(entity).try_insert(Selected);
         *setting = value.0.clone();
     }
 }

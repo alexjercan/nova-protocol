@@ -537,10 +537,10 @@ pub(crate) fn lift_exempt_chrome_over_nova_os(
     pause: Res<State<PauseStates>>,
     mut q_exempt: Query<&mut GlobalZIndex, With<HudInterfaceExempt>>,
 ) {
-    let z = if *pause.get() == PauseStates::Commands {
-        DRAWER_EXEMPT_Z
-    } else {
-        0
+    let z = match pause.get() {
+        PauseStates::Commands => DRAWER_EXEMPT_Z,
+        PauseStates::Interface => nova_ui::prelude::MENU_POPUP_Z,
+        PauseStates::Unpaused | PauseStates::Paused | PauseStates::Debug => nova_ui::prelude::HUD_Z,
     };
     for mut zindex in &mut q_exempt {
         zindex.set_if_neq(GlobalZIndex(z));

@@ -518,7 +518,7 @@ const SYSTEMS_ROSTER: &[(&str, &[&str])] = &[
             "the skin reflows around the held part",
             "the shared mount fits a hull face",
             "an occupied socket refuses",
-            "a blocked drive lane refuses",
+            "a blocked drive lane warns and builds",
             "Add obeys the context",
             "Ctrl+S answers under the parts gallery",
             "an Add row opens the gallery on its kind",
@@ -737,6 +737,17 @@ const SYSTEMS_ROSTER: &[(&str, &[&str])] = &[
             "escape returns to the same pane",
             "nothing fires on the transition frames",
             "escape closes the interface",
+        ],
+    ),
+    (
+        "system_interface_time",
+        &[
+            "the world runs behind the interface",
+            "a message moves no pane",
+            "a hit raises the danger strip",
+            "the Comms pane lists a completed objective",
+            "the next key works over the interface",
+            "the setting holds the world",
         ],
     ),
     (
@@ -1295,7 +1306,6 @@ const SYSTEMS_ROSTER: &[(&str, &[&str])] = &[
             "the scenario walk is paid the reward and the scenario grants",
             "a scenario counts the steps of a job in order",
             "a scenario posts a job that is accepted and handed in under its key",
-            "a scenario taking more than the hold carries is refused",
             "a scenario sets the relation of a docked station's civilization",
         ],
     ),
@@ -1384,7 +1394,7 @@ const SYSTEMS_ROSTER: &[(&str, &[&str])] = &[
 ];
 
 /// How many invariants the `systems/` ranges assert between them.
-const SYSTEMS_INVARIANTS: usize = 681;
+const SYSTEMS_INVARIANTS: usize = 686;
 
 /// Every `systems/` range names EXACTLY the invariants on its roster.
 ///

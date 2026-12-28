@@ -19,14 +19,102 @@ does NOT get an entry. Another page that states a different rule is wrong.
 
 - Achievements: 31 to earn in New Game, Load, Lessons and Scenarios play, not the Sandbox editor. Each unlocks once, posts an amber HUD notice and is kept in a local record across restarts.
 
+### Scenarios & Objectives
+
+- Three tutorial stories, the Cadet, the Castaway and the Trader, each teach the whole game in three chapters. Basic Training is now the Cadet's first chapter, with thirteen tasks.
+- All lessons are new and stand in learning order, from the first look around to the game settings. Each teaches one thing, and an instructor talks you through it.
+- Every lesson with something to fly has a practice level of its own, won by doing what it teaches. Before, all of them shared 4 levels.
+- In a lesson level the key row at the bottom stays on screen and shows only the keys of that lesson.
+
+### Modding & Mod Portal
+
+- Scenarios can react to more of what the player does: a matched speed, a taken helm, a component lock, trade, repair, stripping, crafting, research, hiring and station ownership.
+- Scenario handlers of one event always run in the order they are written. Before, a `once` handler could run out of turn, and a step that relied on the order could be missed.
+- Message and lesson text can hold a key: `{key:free_look}` draws the icon of the live binding, and `{look}` names the mouse or the stick, whichever is in use.
+- **(breaking)** A `role = lesson` scenario must list its key row chips in `keys`. Any other scenario may; its key row then stays on screen.
+- **(breaking)** Lesson categories follow the new chapters: `Flight`, `Interface`, `OpenWorld` and `Advanced` are gone. The Lessons modding page lists the fourteen that are left.
+- Scenarios can read the camera view, whether a message is up, how fast a body turns and how much hull a ship has left.
+- The `bank` property reads how far a ship is rolled from level, so a scenario can ask for a roll.
+- **(breaking)** `NarrativeCue` has no `accent`: all messages look the same. Delete the field from a mod that sets it. Without `dwell`, a line stays for its reading time.
+
 ### Interface & HUD
 
+- Messages come in a new dialogue box: a large face and large words, one at a time, held as long as they take to read. Enter goes to the next one.
+- New Settings row Next message: Auto goes on by itself, On key waits for Enter.
+- The "Main Drive" is now called "Thruster" everywhere.
+- The Victory screen waits until the last message is read, so it no longer cuts a story off.
+- To skip a scene, hold the key. A short press goes to the next message.
+- **The world goes on while the Tab screen is open**, and messages show there too. A red strip warns when your ship is shot at. To stop time as before, set World in Tab to Stops in Settings.
+- New Comms tab on the Tab screen: open and completed objectives, and every message of the run, kept in saves. A scenario can turn it off in its `interface` list.
+- **(breaking)** A `generated` world must list its Tab pages in `interface`, as a void world does. Chapters and lessons now show only the pages they use.
 - Main menu Achievements screen: the unlocked count and share, every achievement with its state or count toward it, and a details pane.
 
 ### Web & Platform
 
 - Steam builds (`steam` feature) mirror achievements to Steam: startup merges both records with no notice, and an unlock reaches Steam once. Other builds need no Steam SDK or client.
 - Landing loops and wiki figures show the current game: faceted asteroids, nebula sky, ice planet, styled hulls, a skinned editor hull, and a hero duel whose torpedo hits the enemy.
+
+### Audio & Visuals
+
+- Fire cuts real holes into faceted asteroids: craters, tunnels, undercuts and clean cuts with fresh, darkening walls. Rock that was not hit keeps its facets. Rounds fly into the hole you see.
+- A mining beam breaks flat-sided holes out of a rock, like gunfire but without the scorch. Before, a mined rock turned into smooth lumps.
+- An asteroid remembers 2,048 separate craters, up from 24, so many holes stay many holes and do not melt into one pit.
+
+### Performance
+
+- Parked and docked ships cost almost nothing per frame: a hull is updated only when it moves far enough to see. Docked, about 15,000 fewer parts are recalculated each frame.
+- Game systems spend less time on scheduling: per-frame logic runs on one thread, and only long passes are split. Open World frames are about 10% shorter.
+- New effects no longer freeze the game while their shaders compile. They appear a moment later instead.
+- Crossing a sector is smoother: ships load and unload one at a time, and an autosave takes about a third of the time and waits for the old sectors to go.
+- A new sector's asteroids go to the graphics card over several frames, the nearest first, not all in one long frame.
+- Asteroids draw together, not one by one, so a scene with many asteroids takes much less time per frame.
+- A physics step poses only what physics reads and leaves drawn detail to the frame: Open World frames are about 6% shorter.
+- Ship plating is worked out about 2.5 times faster when a ship appears, and HUD markers measure each ship once per physics step.
+- Flying back to asteroids you carved or mined no longer freezes the game for about a second, and loading a world with them freezes it for about 0.4 s, not over 2 s.
+- Asteroids packed against each other or a hull touch in at most 8 patches unless they overlap deeply, so a pile takes less physics time per step.
+
+### Fixes
+
+- Leaving or loading a world right after a Load no longer crashes the game.
+- Losing your ship while the sectors around it still load no longer crashes the game.
+- A single hit that destroys a ship nobody hit before no longer crashes the game.
+- A ship that dies as its cargo intake starts up no longer stops every later save of the world.
+- Saving in the middle of a fight no longer fails while a shell that shot off a plate still flies.
+- Saving no longer fails while the engine sound of a torpedo in flight plays.
+- Leaving a world right after you open it saves it, instead of failing on a station that was not in place yet.
+- A wreck that a scenario or a mod places with `lootable = true` and no pilot is now a real derelict: dock to it and you have the helm, and Refurbish is offered.
+- A stranded ship can call SOS in any scenario with a generated world. Before, only New Game showed the sign and the Hull button.
+- A Load puts the saved contacts back from the pause menu and after a fight, so touching ships and rocks carry on as they were saved.
+- Pressing a menu row in the same frame that removes it no longer crashes the game.
+- Closing a page in the frame its scrollbar or item hint appears no longer crashes the game.
+- Selling a huge count in the terminal no longer freezes the game for minutes.
+- Ships that break apart against each other no longer crash the game, and a broken-off part no longer pushes the hull it came from.
+- A key the game points at keeps a readable word while it is lit. Before, it was gold on bright green.
+- Marker labels keep clear of the objectives at the top of the screen. Before, one could cover an objective.
+- The ORBIT and GOTO key labels stay on screen when you are close to a planet. Before, they left the bottom of the screen just when you needed them.
+- Lock brackets keep thin lines on a near planet or station, and the white one hides while you are docked to its target. Before, they drew thick bars across the screen.
+- The ship no longer keeps turning when you hold free look or raise weapons while the mouse is moving.
+- An engine you cut goes fully out. Before, its throttle kept a tiny value for a long time.
+- Ore cut on the wall of a narrow hole now comes out of the rock. Before, its canister could wait inside for good.
+- Ore cut from a rock inside a scenario trigger area now comes out as canisters. Before, it stayed in the rock for good.
+- A New Game no longer throws the docked ship and its station into a wild spin at frame rates above 64 FPS.
+- The command screen fits its display at every UI scale. Above 100%, its right and lower parts were cut off.
+- Rows of a long Scenarios list keep their full height at every UI scale. Above 100%, they were drawn over each other.
+- The Map's key hints no longer cover its legend at a large UI scale: they move to a line below it.
+- Research boxes show the whole name. Names over 15 characters lost their end.
+- A mod you name on its first save still loads after you reopen and save it, copy it or package it. To repair one already broken, open and save it.
+- Basic Training: the drones can no longer shoot the trainer's gun off. Only the mount was armoured, not the hull blocks that hold it on.
+- A scenario's own song ends when you retry it or go on to the next chapter. Before, a looping song played on into the new run.
+- Switching scenarios before one has finished loading no longer runs the next one's opening twice. In an open world that made two player ships and crashed the game.
+- A ship that loses a section on the very frame it appears now breaks only where that section was. Before, the whole ship fell apart into single sections.
+- A camera move between two shots of a scene starts at the first shot. Before, it jumped back to the view behind your ship at each move.
+- An objective label on a small target now stands above the ship marker. The marker triangle no longer covers the text.
+- A railgun shot that breaks a big hull shakes the camera once. Before, it shook it once for each plate on the pieces that broke off.
+- Play in the editor starts scenarios with ready-made ships again: it refused any that spawn a ship with a light hull, basic thruster or mining beam, such as a copy of Basic Training.
+
+### Internals & Tooling
+
+- Debug builds: F10 sends a ticket through the Clanker Office bridge with inline screenshots, the log, the world state, and a save.
 
 ## [0.19.0] - 2026-12-22
 

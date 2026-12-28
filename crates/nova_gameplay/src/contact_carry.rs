@@ -40,11 +40,12 @@ use avian3d::{
             ConstraintGraph, COLOR_OVERFLOW_INDEX, DYNAMIC_COLOR_COUNT, GRAPH_COLOR_COUNT,
         },
         islands::{BodyIslandNode, PhysicsIslands},
+        FlushContactStatusChangeQueue,
     },
     prelude::*,
 };
 use bevy::{
-    ecs::{entity_disabling::Disabled, system::SystemState},
+    ecs::{entity::EntityHashMap, entity_disabling::Disabled, system::SystemState},
     prelude::*,
 };
 
@@ -661,6 +662,9 @@ pub fn restore_contacts(
     if held != 0 {
         return Err(format!("the world already holds {held} contact pairs"));
     }
+    // avian unlinks the constraints of a despawned pair in the next step. A
+    // Load from the pause menu takes no step between the two worlds.
+    FlushContactStatusChangeQueue.apply(world);
     if world
         .resource::<ConstraintGraph>()
         .colors
@@ -742,10 +746,15 @@ fn restore_bounds(world: &mut World, snapshot: &ContactSnapshot<Entity>) -> Resu
                 min: bound.min,
                 max: bound.max,
             };
-            *world
-                .get_mut::<EnlargedAabb>(bound.collider)
-                .ok_or_else(|| format!("collider {} has no loose bound", bound.collider))? =
-                EnlargedAabb::new(aabb);
+            let Some(mut loose) = world.get_mut::<EnlargedAabb>(bound.collider) else {
+                // avian leaves the bound on a body whose collider was removed,
+                // and a shed plate comes back from a Load with neither.
+                if world.get::<ColliderMarker>(bound.collider).is_none() {
+                    continue;
+                }
+                return Err(format!("collider {} has no loose bound", bound.collider));
+            };
+            *loose = EnlargedAabb::new(aabb);
             // A disabled collider keeps its bound and has no proxy.
             if let Ok(key) = proxy(world, &trees, bound.collider) {
                 trees
@@ -908,73 +917,69 @@ fn restore_graph(
 
 /// Each colour's manifolds in their saved order and colour.
 ///
-/// avian gives a manifold the first colour neither of its bodies is in yet
-/// (one of its two bodies for a static pair), and appends it to the
-/// colour's list and to its pair's. Pushed in an order that meets both
-/// lists, with every colour before its saved one filled by a stand-in bit
-/// of the body, each manifold lands where it was.
+/// avian appends a manifold to its colour, and fills the gap of a removed one
+/// with the colour's last. So every place first holds a stand-in, and a
+/// manifold that goes in lands in the place of the stand-in removed after it,
+/// whatever order the manifolds go in.
 fn restore_colours(
     graph: &ContactGraph,
     constraints: &mut ConstraintGraph,
     colours: &[Vec<CarriedManifoldHandle>],
 ) -> Result<(), String> {
-    let mut place: HashMap<(u32, usize), (usize, usize)> = HashMap::new();
+    let mut places = Vec::new();
     for (colour, handles) in colours.iter().enumerate() {
         for (local, handle) in handles.iter().enumerate() {
-            place.insert((handle.contact, handle.manifold), (colour, local));
+            let (_, pair) = graph.get_by_id(ContactId(handle.contact)).ok_or_else(|| {
+                format!(
+                    "colour {colour} holds contact {}, which is gone",
+                    handle.contact
+                )
+            })?;
+            places.push((handle, colour, local, pair));
         }
     }
-    let waiting = |&(colour, local): &(usize, usize)| -> usize {
-        let handle = colours[colour][local];
-        usize::from(local > 0) + usize::from(handle.manifold > 0)
-    };
-    let mut count: HashMap<(usize, usize), usize> =
-        place.values().map(|slot| (*slot, waiting(slot))).collect();
-    let mut ready: BinaryHeap<Reverse<(usize, usize)>> = count
+
+    // A body and contact ids of no pair.
+    let free_body = places
         .iter()
-        .filter(|(_, &left)| left == 0)
-        .map(|(&slot, _)| Reverse(slot))
-        .collect();
-    let mut pushed = 0;
-    while let Some(Reverse((colour, local))) = ready.pop() {
-        let handle = colours[colour][local];
-        let (_, pair) = graph.get_by_id(ContactId(handle.contact)).ok_or_else(|| {
-            format!(
-                "colour {colour} holds contact {}, which is gone",
-                handle.contact
-            )
-        })?;
+        .flat_map(|(_, _, _, pair)| [pair.body1, pair.body2])
+        .flatten()
+        .map(|body| body.index_u32() + 1)
+        .max()
+        .unwrap_or(0);
+    let free_body = Entity::from_raw_u32(free_body).expect("fewer bodies than u32::MAX");
+    let first_id = places
+        .iter()
+        .map(|(handle, ..)| handle.contact + 1)
+        .max()
+        .unwrap_or(0);
+    let mut stand_ins = HashMap::new();
+    for (id, &(_, colour, local, pair)) in (first_id..).zip(&places) {
+        let mut stand_in = ContactPair::new(free_body, free_body, ContactId(id));
+        stand_in.body1 = Some(free_body);
+        stand_in.body2 = Some(free_body);
+        // Its flags say which colours it may go in.
+        stand_in.flags = pair.flags;
+        stand_in.manifolds = vec![ContactManifold::new([], Vec3::Y)];
+        push_in_colour(constraints, &stand_in, colour)?;
+        constraints.colors[colour]
+            .body_set
+            .unset(free_body.index_u32() as usize);
+        stand_ins.insert((colour, local), stand_in.contact_id);
+    }
+
+    places.sort_unstable_by_key(|(handle, ..)| (handle.contact, handle.manifold));
+    for (handle, colour, local, pair) in places {
         push_in_colour(constraints, pair, colour)?;
-        let live = *constraints
-            .contact_handles(pair.contact_id)
-            .last()
-            .expect("a manifold went in");
-        if live.local_index != local
-            || constraints.manifold_count(pair.contact_id) != handle.manifold + 1
-        {
+        constraints.pop_manifold(stand_ins[&(colour, local)], free_body, free_body);
+        let handles = constraints.contact_handles(pair.contact_id);
+        let live = handles.last().expect("a manifold went in");
+        if live.local_index != local || handles.len() != handle.manifold + 1 {
             return Err(format!(
                 "manifold {} of contact {} went in at {}:{}, not {colour}:{local}",
                 handle.manifold, handle.contact, live.color_index, live.local_index
             ));
         }
-        pushed += 1;
-        let next = [
-            (local + 1 < colours[colour].len()).then_some((colour, local + 1)),
-            place.get(&(handle.contact, handle.manifold + 1)).copied(),
-        ];
-        for slot in next.into_iter().flatten() {
-            let left = count.get_mut(&slot).expect("a placed manifold");
-            *left -= 1;
-            if *left == 0 {
-                ready.push(Reverse(slot));
-            }
-        }
-    }
-    if pushed != place.len() {
-        return Err(format!(
-            "{} constraint manifolds have no push order that gives their colours back",
-            place.len() - pushed
-        ));
     }
     Ok(())
 }
@@ -1074,6 +1079,45 @@ fn collider_key(
     key
 }
 
+/// The place of each collider of `edges` among them, by [`ColliderKey`].
+/// Colliders with the same key share a place.
+///
+/// A pile-up makes thousands of pairs in one step out of a few hundred
+/// colliders, so the long keys are built and compared once per collider and
+/// the pairs are ordered by these places.
+fn collider_places(
+    colliders: &Query<(&Position, &Rotation, &ColliderAabb)>,
+    edges: &[NewPair],
+) -> EntityHashMap<u32> {
+    let mut places: EntityHashMap<u32> = edges
+        .iter()
+        .flat_map(|new| [new.edge.collider1, new.edge.collider2])
+        .map(|collider| (collider, 0))
+        .collect();
+    let mut keys: Vec<(ColliderKey, Entity)> = places
+        .keys()
+        .map(|&collider| (collider_key(colliders, collider), collider))
+        .collect();
+    keys.sort_unstable();
+    let mut place = 0;
+    for (index, (key, collider)) in keys.iter().enumerate() {
+        if index > 0 && keys[index - 1].0 != *key {
+            place += 1;
+        }
+        places.insert(*collider, place);
+    }
+    places
+}
+
+/// What [`order_new_pairs`] keeps of a pair it takes out: a new pair has no
+/// manifolds yet.
+struct NewPair {
+    edge: ContactEdge,
+    body1: Option<Entity>,
+    body2: Option<Entity>,
+    flags: ContactPairFlags,
+}
+
 /// Take this step's new pairs out and put them back in the order of their
 /// colliders' keys, the lower key first in each pair. avian hands them the
 /// same ids back, the lowest to the first, so a pair's id and orientation
@@ -1090,32 +1134,53 @@ fn order_new_pairs(
     if count <= mark.0 {
         return;
     }
-    let mut new: Vec<(ColliderKey, ColliderKey, ContactEdge, ContactPair)> = Vec::new();
+    let mut new: Vec<NewPair> = Vec::with_capacity(count - mark.0);
     for index in (mark.0..count).rev() {
         let id = graph.active_pairs()[index].contact_id;
         let (edge, pair) = graph.get_by_id(id).expect("an awake pair has an edge");
-        let (edge, pair) = (edge.clone(), pair.clone());
+        let taken = NewPair {
+            edge: edge.clone(),
+            body1: pair.body1,
+            body2: pair.body2,
+            flags: pair.flags,
+        };
         graph.remove_edge_by_id(
-            &PairKey::new(edge.collider1.index_u32(), edge.collider2.index_u32()),
+            &PairKey::new(
+                taken.edge.collider1.index_u32(),
+                taken.edge.collider2.index_u32(),
+            ),
             id,
         );
-        let keys = (
-            collider_key(&colliders, edge.collider1),
-            collider_key(&colliders, edge.collider2),
-        );
-        new.push((keys.0, keys.1, edge, pair));
+        new.push(taken);
     }
     new.reverse();
-    for (key1, key2, edge, pair) in &mut new {
-        if key2 < key1 {
-            std::mem::swap(key1, key2);
+    let places = collider_places(&colliders, &new);
+    // The index last keeps the tree's order between pairs of equal places.
+    let mut order: Vec<(u32, u32, usize)> = Vec::with_capacity(new.len());
+    for (
+        index,
+        NewPair {
+            edge, body1, body2, ..
+        },
+    ) in new.iter_mut().enumerate()
+    {
+        let (mut place1, mut place2) = (places[&edge.collider1], places[&edge.collider2]);
+        if place2 < place1 {
+            std::mem::swap(&mut place1, &mut place2);
             std::mem::swap(&mut edge.collider1, &mut edge.collider2);
             std::mem::swap(&mut edge.body1, &mut edge.body2);
-            std::mem::swap(&mut pair.body1, &mut pair.body2);
+            std::mem::swap(body1, body2);
         }
+        order.push((place1, place2, index));
     }
-    new.sort_by_key(|a| (a.0, a.1));
-    for (_, _, edge, pair) in new {
+    order.sort_unstable();
+    for (_, _, index) in order {
+        let NewPair {
+            edge,
+            body1,
+            body2,
+            flags,
+        } = &new[index];
         let mut fresh = ContactEdge::new(edge.collider1, edge.collider2);
         fresh.body1 = edge.body1;
         fresh.body2 = edge.body2;
@@ -1124,9 +1189,9 @@ fn order_new_pairs(
             fresh,
             PairKey::new(edge.collider1.index_u32(), edge.collider2.index_u32()),
             |fresh| {
-                fresh.body1 = pair.body1;
-                fresh.body2 = pair.body2;
-                fresh.flags = pair.flags;
+                fresh.body1 = *body1;
+                fresh.body2 = *body2;
+                fresh.flags = *flags;
             },
         );
     }
@@ -1229,10 +1294,21 @@ mod tests {
         contacts: Option<ContactSnapshot<usize>>,
     ) -> (App, Vec<Entity>) {
         let mut app = app();
+        let bodies = load(&mut app, saved, contacts);
+        app.update();
+        (app, bodies)
+    }
+
+    /// The saved bodies spawned into `app`, their contacts for its next step.
+    fn load(
+        app: &mut App,
+        saved: &[(RigidBody, Transform, Vec3, Vec3, Vec3, FrozenPhysicsBody)],
+        contacts: Option<ContactSnapshot<usize>>,
+    ) -> Vec<Entity> {
         let bodies: Vec<Entity> = saved
             .iter()
             .map(|&(body, transform, size, linear, angular, physics)| {
-                let entity = spawn(&mut app, body, transform.translation, size);
+                let entity = spawn(app, body, transform.translation, size);
                 let mut entity = app.world_mut().entity_mut(entity);
                 entity.insert((transform, LinearVelocity(linear), AngularVelocity(angular)));
                 let entity = entity.id();
@@ -1250,8 +1326,88 @@ mod tests {
                 .expect("every saved collider is a body");
             app.insert_resource(CarriedContacts(contacts));
         }
+        bodies
+    }
+
+    /// avian fills the gap of a removed manifold with the colour's last one.
+    /// Two pairs can so stand in each other's way in both their colours: no
+    /// order of pushes alone gives that back.
+    #[test]
+    fn colours_that_no_push_order_writes_come_back() {
+        let mut graph = ContactGraph::default();
+        let mut constraints = ConstraintGraph::default();
+        let mut world = World::new();
+        for _ in 0..2 {
+            let [first, second] = [(); 2].map(|()| world.spawn_empty().id());
+            graph.add_edge_and_key_with(
+                ContactEdge::new(first, second),
+                PairKey::new(first.index_u32(), second.index_u32()),
+                |pair| {
+                    pair.body1 = Some(first);
+                    pair.body2 = Some(second);
+                    pair.manifolds = vec![ContactManifold::new([], Vec3::Y); 2];
+                },
+            );
+        }
+        let at = |contact, manifold| CarriedManifoldHandle { contact, manifold };
+        let mut colours = vec![Vec::new(); GRAPH_COLOR_COUNT];
+        colours[0] = vec![at(0, 1), at(1, 0)];
+        colours[1] = vec![at(1, 1), at(0, 0)];
+
+        assert_eq!(restore_colours(&graph, &mut constraints, &colours), Ok(()));
+
+        for (colour, saved) in constraints.colors.iter().zip(&colours) {
+            let live: Vec<_> = colour
+                .manifold_handles
+                .iter()
+                .map(|handle| at(handle.contact_id.0, handle.manifold_index))
+                .collect();
+            assert_eq!(live, *saved, "each colour holds its manifolds in order");
+        }
+        for (_, pair) in [0, 1].map(|id| graph.get_by_id(ContactId(id)).expect("a pair")) {
+            for (manifold, handle) in constraints
+                .contact_handles(pair.contact_id)
+                .iter()
+                .enumerate()
+            {
+                let colour = &constraints.colors[handle.color_index as usize];
+                assert_eq!(
+                    colour.manifold_handles[handle.local_index].manifold_index, manifold,
+                    "each pair finds its manifold where the colour holds it"
+                );
+                for body in [pair.body1, pair.body2].into_iter().flatten() {
+                    assert!(
+                        colour.body_set.get(body.index_u32() as usize),
+                        "the colour is taken for the pair's bodies"
+                    );
+                }
+            }
+        }
+    }
+
+    /// A shed plate keeps avian's loose bound when its collider goes, and a
+    /// Load brings the plate back with neither. The other contacts still come
+    /// back; a live collider without its bound is a fault.
+    #[test]
+    fn a_bound_of_a_body_back_without_a_collider_does_not_stop_the_restore() {
+        let mut app = app();
+        spawn(&mut app, RigidBody::Static, Vec3::ZERO, Vec3::ONE);
+        let shed = spawn(&mut app, RigidBody::Kinematic, Vec3::Y * 50.0, Vec3::ONE);
         app.update();
-        (app, bodies)
+        app.world_mut().entity_mut(shed).remove::<Collider>();
+        app.update();
+        let snapshot = snapshot_contacts(app.world());
+        assert!(snapshot.bounds.iter().any(|bound| bound.collider == shed));
+
+        app.world_mut().despawn(shed);
+        let back = app.world_mut().spawn(RigidBody::Kinematic).id();
+        let snapshot = snapshot
+            .try_map(|collider| Ok::<_, ()>(if collider == shed { back } else { collider }))
+            .expect("every collider is live");
+        assert_eq!(restore_contacts(app.world_mut(), snapshot.clone()), Ok(()));
+
+        app.world_mut().entity_mut(back).insert(ColliderMarker);
+        assert!(restore_contacts(app.world_mut(), snapshot).is_err());
     }
 
     /// Two boxes stacked on a floor, the top one sliding. A world built
@@ -1308,6 +1464,25 @@ mod tests {
 
         let (mut cold, cold_bodies) = loaded(&saved, None);
         let (mut warm, warm_bodies) = loaded(&saved, Some(read));
+
+        // Load last save from the pause menu: the old world's bodies go and
+        // the saved ones come with no step between.
+        let (mut again, old_bodies) = loaded(&saved, Some(contacts.clone()));
+        again.update();
+        for body in old_bodies {
+            again.world_mut().despawn(body);
+        }
+        let new_bodies = load(&mut again, &saved, None);
+        let snapshot = contacts
+            .clone()
+            .try_map(|index| new_bodies.get(index).copied().ok_or(index))
+            .expect("every saved collider is a body");
+        assert_eq!(restore_contacts(again.world_mut(), snapshot), Ok(()));
+        assert_eq!(
+            named(snapshot_contacts(again.world()), &new_bodies),
+            contacts,
+            "a Load over a running world brings the saved contacts back"
+        );
         assert_eq!(motion(&warm, &warm_bodies), motion(&never, &bodies));
         for step in 1..=30 {
             never.update();

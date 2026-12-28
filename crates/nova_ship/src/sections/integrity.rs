@@ -957,8 +957,8 @@ fn cleanup_empty_wreck_fragments(
 /// Build each ship's authoritative section graph after its section spawn batch is complete.
 ///
 /// An observer on Avian's `Add<ColliderOf>` sees colliders one at a time. A valid ship can be
-/// disconnected halfway through that sequence, which briefly publishes an empty graph and
-/// emits false errors. `Added<SectionLinkPoints>` is evaluated once per update, after all
+/// disconnected halfway through that sequence, which would briefly part it and
+/// log false warnings. `Added<SectionLinkPoints>` is evaluated once per update, after all
 /// section commands from the spawn observer have landed, so each affected root is derived once
 /// from its complete authored batch.
 ///
@@ -1007,32 +1007,37 @@ pub(crate) fn build_ship_integrity_graph(
             .collect();
 
         let mut neighbors = vec![BTreeSet::new(); sections.len()];
-        let graph = if q_root.get(root).expect("affected ship root") {
-            derive_link_point_topology(&placed).map(|(mates, _)| mates)
-        } else {
-            derive_link_point_graph(&placed)
-        };
-        match graph {
-            Ok(mates) => {
-                for mate in mates {
-                    let a = mate.a.section_index;
-                    let b = mate.b.section_index;
-                    neighbors[a].insert(b);
-                    neighbors[b].insert(a);
-                }
-            }
-            Err(errors) => {
-                let section_order: Vec<_> = sections
-                    .iter()
-                    .map(|(entity, _, _, _, id)| {
-                        id.map(|id| id.0.clone())
-                            .unwrap_or_else(|| format!("{entity:?}"))
-                    })
-                    .collect();
-                for graph_error in errors {
+        // A ship can lose a section on the frame it spawns, so a gap keeps the
+        // mates that hold: the sever then parts the hull where the section was.
+        let (mates, faults) =
+            derive_link_point_topology(&placed).unwrap_or_else(|errors| (Vec::new(), errors));
+        for mate in mates {
+            let a = mate.a.section_index;
+            let b = mate.b.section_index;
+            neighbors[a].insert(b);
+            neighbors[b].insert(a);
+        }
+        let sandbox = q_root.get(root).expect("affected ship root");
+        if !sandbox && !faults.is_empty() {
+            let section_order: Vec<_> = sections
+                .iter()
+                .map(|(entity, _, _, _, id)| {
+                    id.map(|id| id.0.clone())
+                        .unwrap_or_else(|| format!("{entity:?}"))
+                })
+                .collect();
+            for fault in faults {
+                if let LinkPointGraphError::Disconnected { components } = fault {
+                    warn!(
+                        "ship {root:?} spawned in {} parts: it lost a section on the same \
+                         frame, or its design has a gap; section order {section_order:?}: \
+                         {components:?}",
+                        components.len()
+                    );
+                } else {
                     error!(
                         "ship {root:?} has an invalid link-point graph; section order \
-                         {section_order:?}: {graph_error:?}"
+                         {section_order:?}: {fault:?}"
                     );
                 }
             }
@@ -2776,6 +2781,23 @@ mod physics_tests {
         assert_eq!(bridge_neighbors.len(), 2);
         assert!(bridge_neighbors.contains(&left));
         assert!(bridge_neighbors.contains(&right));
+    }
+
+    /// Spawned into a blast: the middle section is gone before the graph is
+    /// built. Each side holds together; only the gap parts them.
+    #[test]
+    fn a_ship_that_spawns_without_a_section_keeps_its_other_links() {
+        let mut app = App::new();
+        app.add_systems(Update, build_ship_integrity_graph);
+        let root = app.world_mut().spawn(SpaceshipRootMarker).id();
+        let [a, b, c, d] = [0.0, 1.0, 3.0, 4.0].map(|x| spawn_section(&mut app, root, Vec3::X * x));
+
+        app.update();
+
+        assert_eq!(neighbors(&app, a), vec![b]);
+        assert_eq!(neighbors(&app, b), vec![a]);
+        assert_eq!(neighbors(&app, c), vec![d]);
+        assert_eq!(neighbors(&app, d), vec![c]);
     }
 
     #[test]

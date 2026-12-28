@@ -299,7 +299,8 @@ pub fn wire_scroll_bars(
         let Some(target) = siblings.iter().find(|sibling| viewports.contains(*sibling)) else {
             continue;
         };
-        commands.entity(bar).insert(Scrollbar::new(
+        // `try_`: the page that owns the bar can close in this same frame.
+        commands.entity(bar).try_insert(Scrollbar::new(
             target,
             ControlOrientation::Vertical,
             MIN_THUMB,

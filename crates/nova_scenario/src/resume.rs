@@ -52,6 +52,13 @@ pub struct SavedScenario {
     pub variables: BTreeMap<String, VariableLiteral>,
     /// The objectives on the HUD, in posting order.
     pub objectives: Vec<ObjectiveActionConfig>,
+    /// The completed objectives, in completion order. Absent in a v0.19.0
+    /// save, which reads as none.
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "Vec::is_empty")
+    )]
+    pub completed_objectives: Vec<ObjectiveActionConfig>,
     /// The story log, in delivery order.
     pub story: Vec<NarrativeCueActionConfig>,
     /// Which story entries the comms panel has consumed, queued or shown.
@@ -237,6 +244,7 @@ impl SavedScenario {
                 .map(|(key, value)| (key.clone(), value.clone()))
                 .collect(),
             objectives: world.objectives().to_vec(),
+            completed_objectives: world.completed_objectives().to_vec(),
             story: world.story_messages().to_vec(),
             comms,
             readouts: world.hud_readouts().to_vec(),
@@ -330,12 +338,12 @@ mod tests {
                 ("tag".to_string(), VariableLiteral::String("a".to_string())),
             ]),
             objectives: vec![ObjectiveActionConfig::new("find", "Find the wreck")],
+            completed_objectives: vec![ObjectiveActionConfig::new("undock", "Leave the port")],
             story: vec![NarrativeCueActionConfig {
                 speaker: "Control".to_string(),
                 text: "Go.".to_string(),
                 dwell: Some(4.0),
                 icon: None,
-                accent: Color::WHITE,
             }],
             comms: default(),
             readouts: vec![HudReadoutActionConfig::new("left", "count")],

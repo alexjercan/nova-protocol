@@ -187,17 +187,26 @@ pub fn start_optional_loads(
 /// this runs, and holding the boot on a network-installed mod is the failure
 /// this whole module exists to prevent. They merge when they land, and safe
 /// mode quarantines them there just the same.
+///
+/// True one frame AFTER they settle: the message that a bundle finished
+/// loading is read then, so the merge this gates already covers it and the
+/// live re-merge does not repeat it.
 pub fn optional_loads_settled(
     asset_server: Res<AssetServer>,
     optional: Res<OptionalBundles>,
     time: Res<Time<Real>>,
     mut waiting_since: Local<Option<f32>>,
+    mut settled_before: Local<bool>,
 ) -> bool {
     let started = *waiting_since.get_or_insert_with(|| time.elapsed_secs());
     let settled = optional
         .0
         .iter()
         .all(|loaded| settled_state(&asset_server, &loaded.bundle).is_some());
+    let settled_before = std::mem::replace(&mut *settled_before, settled);
+    if settled && !settled_before {
+        return false;
+    }
     if settled || time.elapsed_secs() - started >= OPTIONAL_SETTLE_SECS {
         *waiting_since = None;
         if !settled {

@@ -7,16 +7,13 @@
 //! handle and sweeps it through the whole of that path's range and back, with
 //! the readout counting under the pointer.
 //!
-//! ## Why this lesson became a loop
+//! ## Why this lesson is a loop
 //!
-//! It was authored as `still(...)`: a picture of the page. A picture cannot say
-//! the thing the lesson is FOR, which is that this group is dragged rather than
-//! rebound - a row of tracks and a row of keycaps are the same silhouette at a
-//! glance. So the lesson was flipped to `looping(...)` in
-//! `crates/nova_authoring/src/base_content/lessons.rs` and its alt text
-//! rewritten to describe the footage.
+//! A picture of the page cannot say the thing the lesson is FOR: this group is
+//! dragged rather than rebound, and a row of tracks and a row of keycaps are the
+//! same silhouette at a glance.
 //!
-//! Nothing is lost by the flip. The Lessons pane draws BOTH forms into the same
+//! Nothing is lost by it. The Lessons pane draws BOTH forms into the same
 //! 16:9 box (`spawn_media_frame`, `crates/nova_menu/src/training.rs`), so a
 //! 1920x1080 still and a 960x540 cell arrive at the reader's eye at the same
 //! size - the still's extra pixels are spent on the downscale either way. The
@@ -107,7 +104,7 @@ struct Cli;
 
 /// The sheet this tiles: "Mouse sensitivity".
 #[cfg(feature = "debug")]
-const MOUSE_LESSON: &str = "advanced_mouse";
+const MOUSE_LESSON: &str = "settings_mouse";
 
 /// The backdrop the panel is shot against. See the module docs: pinned so the
 /// scene around the panel is the same one on every re-capture.

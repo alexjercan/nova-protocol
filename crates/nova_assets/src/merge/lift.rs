@@ -1240,6 +1240,7 @@ pub fn nova_scenario_decl(
             .as_ref()
             .map(|thumbnail| path("thumbnail", thumbnail.path()))
             .transpose()?,
+        keys: config.keys.clone(),
         watches: config
             .watches
             .iter()

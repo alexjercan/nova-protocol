@@ -145,7 +145,7 @@ mod walk {
     /// has the largest start hold and a forked bow one cell inboard of its
     /// port collar face. The first role's mining tug has a bow boom that can
     /// strike a berthed partner.
-    const START_ROLE_BUTTON: &str = "Start Role Button: scavenger";
+    const START_ROLE_BUTTON: &str = "Start Role Button: base/scavenger";
 
     /// The interface tabs, named `InterfaceTab<label>`.
     const INVENTORY_TAB: &str = "InterfaceTabInventory";

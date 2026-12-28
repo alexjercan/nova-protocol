@@ -241,14 +241,17 @@ fn resolve_blip(world: &World) -> Option<Entity> {
 #[cfg(feature = "debug")]
 fn blip_labelled(world: &World, code: &str) -> Option<Entity> {
     let mut texts = world.try_query::<(Entity, &Text)>()?;
-    let label = texts
+    // The detail panel spells the code of the picked contact too, so a text
+    // counts only under a blip button.
+    texts
         .iter(world)
-        .find(|(_, text)| text.0 == code)
-        .map(|(entity, _)| entity)?;
-    let pill = world.get::<ChildOf>(label)?.parent();
-    let blip = world.get::<ChildOf>(pill)?.parent();
-    world.get::<bevy::ui_widgets::Button>(blip)?;
-    Some(blip)
+        .filter(|(_, text)| text.0 == code)
+        .find_map(|(label, _)| {
+            let pill = world.get::<ChildOf>(label)?.parent();
+            let blip = world.get::<ChildOf>(pill)?.parent();
+            world.get::<bevy::ui_widgets::Button>(blip)?;
+            Some(blip)
+        })
 }
 
 /// Every non-SELF contact code the map has plotted, sorted.

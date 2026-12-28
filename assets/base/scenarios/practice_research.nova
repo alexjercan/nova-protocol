@@ -1,0 +1,502 @@
+scenario base/practice_research {
+  name = "Your first research"
+  description = "Start a research and fly a lap while it runs."
+  role = lesson
+  cubemap = "self://textures/cubemap.png"
+  world = generated(
+    seed = 130,
+    bounds = { position = (-107, 6937, 2741), radius = 7000 },
+    extent = sectors([{ x = 0, y = 0, z = 0 }]),
+    interface = [map, research, comms],
+  )
+  keys = ["INTERFACE", "LOOK", "DRIVE", "STOP"]
+  watches = [
+    {
+      variable = "packs",
+      query = entity(filter = { id = "trainer" }, property = items("base/ResearchPack")),
+    },
+  ]
+  on OnStart {
+    spawn_scenario_object(
+      base = {
+        id = "trainer",
+        name = "Your ship",
+        position = (818.25305, 6936.8, 2794.1118),
+        rotation = (0.00007852986, 0.6865464, -0.000074151336, 0.72708607),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/light_freighter"),
+        look = { style = "base/civilian" },
+        controller = player(),
+        initial_velocity = (0, 0, 0),
+        allegiance = player,
+        capabilities = { goto_enabled = false, orbit_enabled = false, point_defense_enabled = false },
+        inventory = { "base/ResearchPack" = 8 },
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "practice_research_key",
+        name = "Key Light",
+        position = (-2029.5691, 8187, 3637.5085),
+        rotation = (-0.22190188, -0.51836884, -0.14136711, 0.81367606),
+      },
+      kind = light(
+        directional(
+          illuminance = 11000,
+          color = srgba(red = 1, green = 0.96, blue = 0.9, alpha = 1),
+          shadows = true,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "practice_research_rim",
+        name = "Rim Light",
+        position = (1281.8097, 7937, 1118.13),
+        rotation = (-0.07527059, 0.9156321, 0.20372295, 0.3383034),
+      },
+      kind = light(
+        directional(
+          illuminance = 16000,
+          color = srgba(red = 0.72, green = 0.86, blue = 1, alpha = 1),
+          shadows = false,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "practice_research_fill",
+        name = "Fill Light",
+        position = (1195.4418, 6437, 4279.2275),
+        rotation = (0.113874346, 0.3415712, -0.041734207, 0.9319979),
+      },
+      kind = light(
+        directional(
+          illuminance = 2600,
+          color = srgba(red = 0.62, green = 0.72, blue = 0.95, alpha = 1),
+          shadows = false,
+        ),
+      ),
+    )
+    variable_set(key = "step", expression = term(factor(literal(number(0)))))
+    suspend_player_control(())
+    set_camera_anchor(
+      anchor = "trainer",
+      offset = (105.000015, 80, -181.86533),
+      frame = world,
+      look_at = object("trainer"),
+    )
+    cinematic(
+      key = "opening",
+      skippable = true,
+      steps = [
+        {
+          after = 0,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (85.04248, 80, -192.00984),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (64.118454, 80, -199.97206),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (42.4657, 80, -205.66153),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0,
+          actions = [
+            narrative_cue(
+              speaker = "Chief Adler",
+              text = "Welcome Cadet, today you'll be a scientist. Don't worry, the computer does the math.",
+              icon = "self://portraits/adler.png",
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (20.330305, 80, -209.01358),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (-2.036198, 80, -209.99013),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (-24.379509, 80, -208.58005),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (-46.44574, 80, -204.7994),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (-67.98409, 80, -198.69113),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (-88.74984, 80, -190.32465),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (-108.50686, 80, -179.79506),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (-127.03069, 80, -167.22202),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (-144.11078, 80, -152.74843),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (-159.55293, 80, -136.53888),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (-173.18173, 80, -118.77747),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (-184.84227, 80, -99.666115),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (-194.40201, 80, -79.42203),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (-201.75233, 80, -58.275177),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (-206.80963, 80, -36.466106),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        { after = 0.5 },
+      ],
+    )
+  }
+  on OnCinematicFinished once opening_over {
+    filter cinematic(key = "opening")
+    release_camera(())
+    resume_player_control(())
+    variable_set(key = "step", expression = term(factor(literal(number(1)))))
+    variable_set(key = "researched", expression = term(factor(literal(number(0)))))
+    objective(id = "task_1", text = "In Research, start Point Defence.")
+    hint_emphasis_set(verb = "INTERFACE")
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "I put eight research packs in your cargo. Open Research, click Point Defence and press Research.",
+      icon = "self://portraits/adler.png",
+    )
+  }
+  on OnUpdate once ending_1 {
+    filter expression(equal(term(factor(name("step"))), term(factor(literal(number(3.5)))))),
+           expression(
+      equal(
+        term(factor(query(scenario(property = talking)))),
+        term(factor(literal(boolean(false)))),
+      ),
+    )
+    variable_set(key = "step", expression = term(factor(literal(number(90)))))
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "Point Defence is yours now, the gun and the bullets. Not bad for one lap!",
+      icon = "self://portraits/adler.png",
+    )
+    outcome(kind = victory, message = "Research lesson complete.")
+  }
+  on OnUpdate once task_3_done {
+    filter expression(
+      greater_than(term(factor(name("researched"))), term(factor(literal(number(0.5))))),
+    ),
+           expression(equal(term(factor(name("step"))), term(factor(literal(number(3))))))
+    variable_set(key = "step", expression = term(factor(literal(number(3.5)))))
+    hint_emphasis_clear(verb = "INTERFACE")
+    objective_complete(id = "task_3")
+  }
+  on OnUpdate once task_3_starts {
+    filter expression(equal(term(factor(name("step"))), term(factor(literal(number(2.5)))))),
+           expression(
+      equal(
+        term(factor(query(scenario(property = talking)))),
+        term(factor(literal(boolean(false)))),
+      ),
+    )
+    variable_set(key = "step", expression = term(factor(literal(number(3)))))
+    objective(id = "task_3", text = "Let the research finish.")
+    hint_emphasis_set(verb = "INTERFACE")
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "Not done yet? Open Research, it shows how far it is.",
+      icon = "self://portraits/adler.png",
+    )
+  }
+  on OnStopComplete once task_2_done {
+    filter entity(id = "trainer"),
+           expression(equal(term(factor(name("parked"))), term(factor(literal(number(1)))))),
+           expression(equal(term(factor(name("step"))), term(factor(literal(number(2))))))
+    variable_set(key = "step", expression = term(factor(literal(number(2.5)))))
+    hint_emphasis_clear(verb = "DRIVE")
+    hint_emphasis_clear(verb = "STOP")
+    objective_marker_detach(target_id = "lap")
+    despawn_scenario_object(id = "lap")
+    despawn_scenario_object(id = "lap_gate")
+    objective_complete(id = "task_2")
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "Nice lap!",
+      icon = "self://portraits/adler.png",
+    )
+  }
+  on OnUpdate once task_2_starts {
+    filter expression(equal(term(factor(name("step"))), term(factor(literal(number(1.5)))))),
+           expression(
+      equal(
+        term(factor(query(scenario(property = talking)))),
+        term(factor(literal(boolean(false)))),
+      ),
+    )
+    variable_set(key = "step", expression = term(factor(literal(number(2)))))
+    spawn_scenario_object(
+      base = {
+        id = "lap",
+        name = "LAP",
+        position = (2147.248, 6936.8, 2504.6772),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = beacon(
+        label = "LAP",
+        radius = 20,
+        color = srgba(red = 0.3, green = 0.9, blue = 1, alpha = 1),
+        area_radius = 300,
+      ),
+    )
+    objective_marker_attach(target_id = "lap", label = "LAP")
+    variable_set(key = "parked", expression = term(factor(literal(number(0)))))
+    create_scenario_area(
+      id = "lap_gate",
+      name = "LAP Gate",
+      position = (2147.248, 6936.8, 2504.6772),
+      rotation = (0, 0, 0, 1),
+      radius = 300,
+    )
+    objective(id = "task_2", text = "Stop at LAP.")
+    hint_emphasis_set(verb = "DRIVE")
+    hint_emphasis_set(verb = "STOP")
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "This takes two more minutes. Don't stare at it, fly a lap! Go to the mark and {key:autopilot_stop} there.",
+      icon = "self://portraits/adler.png",
+    )
+  }
+  on OnUpdate once task_1_done {
+    filter expression(greater_than(term(factor(name("packs"))), term(factor(literal(number(0.5)))))),
+           expression(less_than(term(factor(name("packs"))), term(factor(literal(number(7.5)))))),
+           expression(equal(term(factor(name("step"))), term(factor(literal(number(1))))))
+    variable_set(key = "step", expression = term(factor(literal(number(1.5)))))
+    hint_emphasis_clear(verb = "INTERFACE")
+    objective_complete(id = "task_1")
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "See? One pack is gone already. It keeps eating them until it's done.",
+      icon = "self://portraits/adler.png",
+    )
+  }
+  on OnResearched {
+    variable_set(key = "researched", expression = term(factor(literal(number(1)))))
+  }
+  on OnEnter {
+    filter entity(id = "lap_gate", other_id = "trainer")
+    variable_set(key = "parked", expression = term(factor(literal(number(1)))))
+  }
+  on OnExit {
+    filter entity(id = "lap_gate", other_id = "trainer")
+    variable_set(key = "parked", expression = term(factor(literal(number(0)))))
+  }
+  on OnDestroyed once ship_destroyed {
+    filter entity(id = "trainer"),
+           expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
+    outcome(kind = defeat, message = "Your ship was destroyed. Starting again.")
+    next_scenario(scenario_id = "base/practice_research", linger = true)
+  }
+  on OnNeutralized once ship_neutralized {
+    filter entity(id = "trainer"),
+           expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
+    outcome(kind = defeat, message = "Your ship was destroyed. Starting again.")
+    next_scenario(scenario_id = "base/practice_research", linger = true)
+  }
+  on OnExit once left_the_area {
+    filter entity(id = "bounds", other_id = "trainer"),
+           expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
+    outcome(kind = defeat, message = "You left the practice area. Starting again.")
+    next_scenario(scenario_id = "base/practice_research", linger = true)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/rock)
+    spawn_canister(cargo = base/rock_ore)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/metal)
+    spawn_canister(cargo = base/metal_ore)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/ice)
+    spawn_canister(cargo = base/ice_ore)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/carbon)
+    spawn_canister(cargo = base/carbon_ore)
+  }
+  on OnDestroyed {
+    filter entity(type = ship)
+    spawn_canister(cargo = entity.cargo)
+  }
+}

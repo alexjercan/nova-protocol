@@ -29,24 +29,24 @@
 //! | 4 | `outcome: the computer takes the recoil back out of the heading` | the kick really landed on both hulls, and on both the flight computer returns the hull to the heading it was holding |
 //! | 5 | `outcome: the bore sight and the slug agree where the shot went` | the drawn sight leaves the muzzle the shot leaves, runs down the line the slug runs down, and every section it ringed is a section that dies |
 //!
-//! What the pair reads (2026-09-14, the skiff at 21 sections plus a four-cell
+//! What the pair reads (2026-12-27, the skiff at 21 sections plus a four-cell
 //! pylon, the carrier at 2 081 plus a one-cell one):
 //!
 //! | | light (skiff) | heavy (carrier) |
 //! |---|---|---|
 //! | live sections | 26 | 2 083 |
-//! | mass avian weighed | 33 kg | 2 364 kg |
-//! | largest principal inertia | 1.95e2 | 2.20e5 |
-//! | structural arm | 48.8 m | 194.1 m |
-//! | lever off the bore | 4.16 u | 5.39 u |
-//! | velocity step | 1.3717 u/s | 0.0190 u/s |
-//! | rate step | 0.96022 rad/s | 0.00117 rad/s |
-//! | its own sustained rate | 1.2685 rad/s | 0.6359 rad/s |
-//! | thrown off heading | 0.305 rad | under the f32 floor |
+//! | mass avian weighed | 38 kg | 2 414 kg |
+//! | largest principal inertia | 2.42e2 | 2.25e5 |
+//! | structural arm | 48.3 m | 193.6 m |
+//! | lever off the bore | 4.08 u | 5.40 u |
+//! | velocity step | 1.1760 u/s | 0.0186 u/s |
+//! | rate step | 0.75781 rad/s | 0.00114 rad/s |
+//! | its own sustained rate | 1.2748 rad/s | 0.6367 rad/s |
+//! | thrown off heading | 0.180 rad | under the f32 floor |
 //!
-//! One 45-impulse shell therefore moves the skiff 72.07x further than the
-//! carrier against a 72.07x mass split, and leaves the skiff turning at 76% of
-//! the rate its own structure can hold - so a lance on a needle is one shot from
+//! One 45-impulse shell therefore moves the skiff 63.09x further than the
+//! carrier against a 63.09x mass split, and leaves the skiff turning at 59% of
+//! the rate its own structure can hold - so a lance on a needle is two shots from
 //! the limit, and the same lance is something a capital barely registers. The
 //! heavy hull's heading excursion is below the f32 quaternion floor, which is
 //! why claim 4's non-vacuity guard is stated on the PAIR and not per hull.
@@ -258,7 +258,7 @@ const RECONVERGE_TOLERANCE_RAD: f32 = 0.02;
 /// show is that the reading CAN see a disturbance - and the light hull is where
 /// it is seen.
 #[cfg(feature = "debug")]
-const HEADING_GUARD_RATIO: f32 = 10.0;
+const HEADING_GUARD_RATIO: f32 = 5.0;
 
 /// How much of the modelled rate step must actually show up in the peak, before
 /// the recovery reading means anything.

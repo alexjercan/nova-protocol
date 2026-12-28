@@ -2,21 +2,21 @@
 //! contract. It lives here rather than in `nova_assets` because half its input
 //! is the authoring toolchain's own generators, not a synthetic fixture.
 //!
-//! The base game ships ONE campaign now - season one, the mainline story - and
-//! a mod may declare its own over the same scenarios. Both shapes are checked
-//! here: the shipped list must resolve, and a mod-declared list must merge over
-//! base without a conflict.
+//! The base game ships four campaigns: the three tutorial stories, then season
+//! one, the mainline story. A mod may declare its own over the same scenarios.
+//! Both shapes are checked here: every shipped list must resolve, and a
+//! mod-declared list must merge over base without a conflict.
 
 use nova_assets::{draft::prelude::AssetDraft, merge_draft_bundles};
 use nova_authoring::generation;
 use nova_scenario::prelude::CampaignConfig;
 
-/// The base campaign and the chapter it opens on.
+/// The mainline campaign and the chapter it opens on.
 const CAMPAIGN: &str = "season_one";
 const CHAPTER_ONE: &str = "base/season_one_chapter_one";
 
-/// The scenario a MOD's campaign is declared over: the training range, which
-/// is base content and not a member of the base campaign.
+/// The scenario a MOD's campaign is declared over: base content that the
+/// mainline campaign does not name.
 const MEMBER: &str = "base/tutorial";
 
 /// Base's own content, merged the way the game merges it.
@@ -33,10 +33,10 @@ fn base_content() -> Vec<AssetDraft> {
     base
 }
 
-/// The shipped campaign resolves: it is registered under its own id, its
+/// The shipped campaigns resolve: each is registered under its own id, its
 /// members are real scenarios, and each one is a launchable chapter.
 #[test]
-fn the_shipped_campaign_resolves_its_chapters() {
+fn the_shipped_campaigns_resolve_their_chapters() {
     let base = base_content();
     let outcome = merge_draft_bundles([base.iter()]);
     assert!(
@@ -55,7 +55,12 @@ fn the_shipped_campaign_resolves_its_chapters() {
         "the season lists its chapters in play order"
     );
 
-    for member in &campaign.scenarios {
+    assert_eq!(outcome.campaigns.len(), 4, "three stories and one season");
+    for member in outcome
+        .campaigns
+        .values()
+        .flat_map(|campaign| &campaign.scenarios)
+    {
         let scenario = outcome
             .scenarios
             .get(member)
@@ -111,9 +116,9 @@ fn a_merged_mod_campaign_resolves_members_in_play_order() {
     );
 }
 
-/// The campaign ships as ONE generated file, beside the scenarios it names.
+/// The campaigns ship as ONE generated file, beside the scenarios they name.
 #[test]
-fn the_campaign_ships_as_one_generated_file() {
+fn the_campaigns_ship_as_one_generated_file() {
     let campaigns: Vec<_> = generation::content_files()
         .into_iter()
         .filter(|(rel, _)| rel.contains("/campaigns/"))
@@ -124,6 +129,6 @@ fn the_campaign_ships_as_one_generated_file() {
         generation::build_scenarios()
             .iter()
             .any(|scenario| scenario.id == CHAPTER_ONE),
-        "the campaign's first chapter is base content"
+        "the season's first chapter is base content"
     );
 }

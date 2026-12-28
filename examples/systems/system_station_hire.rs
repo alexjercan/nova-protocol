@@ -57,7 +57,7 @@
 //! | 1 | `outcome: an escort is hired from a station's workers` | the first escort stands with the worker's name and generated id, Player-sided, in the fleet and following the player on the starboard slot, owned by no cell, still assigned to the station, not the player's own ship, under a one-shift `HireContract` for its job fee, and the second on the port slot; both hired workers left the station's workers at home and no other did; the player paid both fees as `EscortHire` and the station's balance did not move; `OnEscortHired` fired once per escort with the escort, the hull and the fee |
 //! | 1b | `outcome: hired escorts spawn where their workers stood, clear of every hull` | each escort spawned within 10 m of where its worker stood, in the station's frame, and at that pose its hull keeps daylight to the other escort and the player, and an undocked worker's to the station, every hull measured by its `HullRadius` about its centre of mass |
 //! | 2 | `outcome: an escort crosses sectors beside the player` | after the jump the station's cell is frozen, no frozen record holds the escort, the frozen cells hold only workers the station kept, neither hired one, and the escort is live, owned by no cell, and back in formation after the player jumps on |
-//! | 2b | `outcome: escorts follow a start from rest on their own drive` | from the player at rest to the fleet back in formation on the coasting player, no physics step changed an escort's velocity by more than its own drive impulse over its mass plus its RCS push and its well's pull, its RCS delivered under 0.5 m/s while the player's drive was on and under a tenth of what its drive delivered in all, no escort moved before its drive fired, and no escort flew faster than the player by more than `AI_FOLLOW_CLOSING_SPEED` plus 5 m/s |
+//! | 2b | `outcome: escorts follow a start from rest on their own drive` | from the player at rest to the fleet back in formation on the coasting player, no physics step changed an escort's velocity by more than its own drive impulse over its mass plus its RCS push and its well's pull, its RCS delivered under 0.5 m/s while the player's drive was on and under a tenth of what its drive delivered in all, no escort gained speed past its RCS trim and its well before its drive fired, and no escort flew faster than the player by more than `AI_FOLLOW_CLOSING_SPEED` plus 5 m/s |
 //! | 3 | `outcome: an escort flies formation through a turn` | while the player burns to 50 m/s and turns its travel a right angle, the escort ends in formation behind and beside the new travel, matching the player's velocity; its drive took it from rest to the cruise; no physics step moved it more than 0.5 m past its own velocity; it never came within 50 m of the player's hull |
 //! | 4 | `outcome: the leave save holds the escort in the player's fleet` | the saved player's fleet is the two escorts, on the starboard and port slots, and no saved sector holds either |
 //! | 5 | `outcome: a loaded escort is beside the player and follows` | after Load the escort stands in the fleet beside the player, following the loaded player, and is back in formation after the player jumps on |
@@ -113,6 +113,8 @@ fn main() -> bevy::app::AppExit {
     );
 
     let mut app = nova_protocol::prelude::editor_app(true, None);
+    // The script reads a world that stands still behind the TAB interface.
+    app.insert_resource(nova_protocol::prelude::InterfaceTimeType::Stops);
 
     #[cfg(feature = "debug")]
     {
@@ -180,7 +182,7 @@ mod walk {
     /// The start role the walk picks: the pirate's short raider hull. The
     /// scavenger's hauler strikes the seed-10 derelict-field station at this
     /// berth and wrecks both hulls.
-    const START_ROLE_BUTTON: &str = "Start Role Button: pirate";
+    const START_ROLE_BUTTON: &str = "Start Role Button: base/pirate";
     const PAUSE_EXIT_BUTTON: &str = "Pause Exit Button";
     const BACK_TO_MENU_BUTTON: &str = "Back To Menu Button";
     const LOAD_BUTTON: &str = "Load Button";
@@ -725,7 +727,7 @@ mod walk {
                 .all(|escort| {
                     escort
                         .and_then(|escort| world.get::<LinearVelocity>(escort))
-                        .is_some_and(|velocity| velocity.length() < 0.05)
+                        .is_some_and(|velocity| velocity.length() < 0.02)
                 })
         })
     }
@@ -1220,10 +1222,14 @@ mod walk {
     fn assert_the_full_list(world: &mut World) {
         let player = player(world);
         let held: Vec<(&str, String)> = world
-            .query_filtered::<(&AIFollow, &Name), With<PlayerFleetMarker>>()
+            .query_filtered::<(&AIFollow, &Name, Option<&HullIdentity>), With<PlayerFleetMarker>>()
             .iter(world)
-            .filter(|(follow, _)| follow.leader == player)
-            .map(|(follow, name)| (fleet_side_label(follow.side), name.to_string()))
+            .filter(|(follow, ..)| follow.leader == player)
+            .map(|(follow, name, identity)| {
+                // A hired escort's row reads its maker and its kind.
+                let name = ContactName::of(Some(name), identity).expect("an escort has a name");
+                (fleet_side_label(follow.side), name.to_string())
+            })
             .collect();
         assert_eq!(
             held.len(),
@@ -1875,7 +1881,9 @@ mod walk {
         /// The largest velocity change of one step past its own drive, RCS
         /// and well, engine units per second.
         worst_excess: f32,
-        /// The first step its velocity changed, and its drive fired.
+        /// The first step its velocity changed by more than its RCS trim and
+        /// its well gave, and the first its drive fired. An escort at its slot
+        /// may trim before the drive of a starting leader turns it out.
         first_move: Option<u32>,
         first_thrust: Option<u32>,
         /// The velocity its drive and its RCS delivered, engine units per
@@ -2006,7 +2014,7 @@ mod walk {
             let change = escort.last.map_or(0.0, |last| (velocity - last).length());
             if escort.last.is_some() {
                 escort.worst_excess = escort.worst_excess.max(change - own);
-                if change > 1e-5 && escort.first_move.is_none() {
+                if change - rcs - well > 1e-5 && escort.first_move.is_none() {
                     escort.first_move = Some(step);
                 }
             }
@@ -2055,7 +2063,7 @@ mod walk {
 
     /// Claim 2b: each escort's velocity changed only by its own drive and
     /// thrusters, its drive did the following and its RCS only trimmed, and
-    /// no escort moved before its drive fired; then the player stops.
+    /// no escort flew off before its drive fired; then the player stops.
     fn mark_the_start(world: &mut World) {
         let trace = std::mem::take(&mut *world.resource_mut::<StartTrace>());
         info!(

@@ -682,6 +682,7 @@ pub(crate) fn scenario(
         config.skybox_brightness = brightness as f32;
     }
     config.thumbnail = decl.thumbnail.clone().map(AssetRef::from);
+    config.keys.clone_from(&decl.keys);
     config.watches = decl
         .watches
         .iter()

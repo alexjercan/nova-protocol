@@ -67,18 +67,11 @@
 //! station docks, and refuses every other one. A Load or a thaw rebuilds a
 //! kept connection with [`restore_docking_connection`].
 
-use avian3d::{
-    collision::{
-        contact_types::ContactId,
-        narrow_phase::{ContactStatusChange, ContactStatusChangeQueue},
-    },
-    data_structures::pair_key::PairKey,
-    prelude::*,
-};
+use avian3d::prelude::*;
 use bevy::{
     ecs::{
-        entity::EntityHashMap, entity_disabling::Disabled, relationship::RelationshipTarget,
-        storage::TableId, system::SystemParam,
+        entity::EntityHashMap, relationship::RelationshipTarget, storage::TableId,
+        system::SystemParam,
     },
     prelude::*,
 };
@@ -813,52 +806,19 @@ pub(super) fn register_drop_pair_contacts(app: &mut App) {
 fn drop_pair_contacts(
     In((body1, body2)): In<(Entity, Entity)>,
     q_colliders: Query<&RigidBodyColliders>,
-    mut contact_graph: ResMut<ContactGraph>,
-    mut status_changes: ResMut<ContactStatusChangeQueue>,
-    mut colliding: Query<&mut CollidingEntities, Allow<Disabled>>,
-    mut collision_ended: MessageWriter<CollisionEnd>,
+    mut contacts: ContactDrop,
 ) {
     let Ok(colliders) = q_colliders.get(body1) else {
         return;
     };
-    let contacts: Vec<ContactId> = colliders
+    let pair: Vec<_> = colliders
         .iter()
-        .flat_map(|collider| contact_graph.contact_edges_with(collider))
+        .flat_map(|collider| contacts.contacts_with(collider))
         .filter(|edge| edge.body1 == Some(body2) || edge.body2 == Some(body2))
         .map(|edge| edge.id)
         .collect();
-
-    for contact_id in contacts {
-        let Some(edge) = contact_graph.get_edge_mut_by_id(contact_id) else {
-            continue;
-        };
-        let (collider1, collider2) = (edge.collider1, edge.collider2);
-        let (edge_body1, edge_body2) = (edge.body1, edge.body2);
-
-        if edge.is_touching() {
-            if edge.events_enabled() {
-                collision_ended.write(CollisionEnd {
-                    collider1,
-                    collider2,
-                    body1: edge_body1,
-                    body2: edge_body2,
-                });
-            }
-            for (entity, other) in [(collider1, collider2), (collider2, collider1)] {
-                if let Ok(mut entities) = colliding.get_mut(entity) {
-                    entities.remove(&other);
-                }
-            }
-            if let (Some(body1), Some(body2)) = (edge_body1, edge_body2) {
-                status_changes.push(ContactStatusChange::StoppedGeneratingConstraints {
-                    contact_id,
-                    body1,
-                    body2,
-                });
-            }
-        }
-        let pair_key = PairKey::new(collider1.index_u32(), collider2.index_u32());
-        contact_graph.remove_edge_by_id(&pair_key, contact_id);
+    for contact_id in pair {
+        contacts.drop_contact(contact_id);
     }
 }
 

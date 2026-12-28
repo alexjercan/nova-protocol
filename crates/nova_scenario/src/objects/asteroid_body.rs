@@ -1,51 +1,26 @@
-//! The drawn asteroid: the faceted body, its flat per-face paint, and the
-//! craters its damage marks draw on it, ported from the
-//! `asteroid_surface_craters` example.
+//! The faceted asteroid: its flat facets, their paint, and the paint of the
+//! holes cut into it.
 //!
 //! # One surface, two samplings
 //!
-//! A rock is drawn as an [`AsteroidBody`] and collided as its carve field
-//! (`asteroid_carve`). The body puts its icosphere vertices on that field's
-//! pristine mesh, the mesh the pristine hull is taken from, and not on the
-//! analytic `RockHeight` the grid samples: on a big rock a grid cell is tens
-//! of metres, and the analytic surface stands that far off the field the
-//! collider, mass and ore come from. Every vertex is on that mesh, so every
-//! facet is a chord of it and lies inside the hull. The body only chooses
-//! how finely the one surface is faceted; it never moves it. The example's own silhouette
-//! (ellipsoid, lobe, cleaves, old craters) is not used: it is a different
-//! rock, and drawing it would show a shape the collider does not have.
+//! [`AsteroidBody`] puts its icosphere vertices on the rock's meshed pristine
+//! field, the mesh the pristine hull is taken from, and not on the analytic
+//! `RockHeight` the grid samples: on a big rock a grid cell is several metres,
+//! and the analytic surface stands that far off the field the hull, extent and
+//! ore come from. Every facet is therefore a chord of that mesh and lies
+//! inside the hull. The body only chooses how finely the one surface is
+//! faceted; it never moves it.
 //!
-//! The field stays the gameplay authority: mining counts its corners, a
-//! remesh of it is the trimesh rounds and ships meet, and a rock whose field
-//! runs out dies. A hit reaches it only as a [`DamageMark`], which
-//! `nova_gameplay` prices, merges and caps. The body is what the player sees,
-//! and it reads the same marks:
-//!
-//! - Each mark draws a bowl with a raised rim, anchored on the REST surface
-//!   where the mark's sphere breaks it: as wide as the sphere's cut there and
-//!   as deep as the sphere reaches below it ([`AsteroidBody::rebuild`]). The
-//!   bowl lies inside the sphere, so it never shows rock the field kept.
-//!   Where bowls overlap, the deepest one is drawn: the field carves the
-//!   union of the spheres, and a sum of bowls would dig past it.
-//! - Wherever the field is emptier than the drawn surface - inside a mark's
-//!   sphere, a mining pit, a severed island - the vertices are pulled in to
-//!   the field's surface. The drawn rock never shows material the collider
-//!   has lost.
-//!
-//! A held burst digs one crater because the marks merge it into one.
-//!
-//! The crater shape is therefore the field's, not the example's. The example
-//! stamps a wide, shallow bowl of the hit's volume and carves that; here the
-//! carve is the mark's sphere, unchanged, and the bowl follows it. Only the
-//! rim stands proud of the collider, by under a quarter of the bowl's depth.
+//! What damage does to the shape is `asteroid_solid`'s: it cuts holes out of
+//! the volume under these facets. This module paints the result. Skin keeps
+//! the colour of the facet it is part of, darkened round a crater, and a
+//! hole's wall wears the kind's fresh interior colour, darker with depth.
 //!
 //! # Units
 //!
 //! Everything here is in the rock node's UNIT space: the node carries
 //! `Transform::from_scale(radius)`, like the field. The facet size is a world
 //! length, so the constructor takes the node's scale.
-
-use std::collections::HashMap;
 
 use avian3d::prelude::Collider;
 use bevy::{
@@ -54,35 +29,27 @@ use bevy::{
     prelude::*,
 };
 use noise::{NoiseFn, Perlin};
-use nova_gameplay::prelude::{unit_sphere_point, DamageMark, DamageMarks, SeedStream, SignedField};
+use nova_gameplay::prelude::{unit_sphere_point, DamageMark, SeedStream, SignedField};
 
 use super::{
     asteroid_kind::prelude::{AsteroidKindId, KIND_CARBON, KIND_ICE, KIND_METAL, KIND_ROCK},
+    asteroid_solid::{bands, face_towards, topology, Band, CutSurface, FACET_LEVEL_MAX},
     asteroid_surface::ROCK_BASE,
 };
 
 /// The rock body and the kind styles.
 pub mod prelude {
-    pub use super::{paint_chunk_mesh, AsteroidBody, RockContact, RockStyle};
+    pub use super::{paint_chunk_mesh, AsteroidBody, RockStyle};
 }
 
 /// Target facet edge, WORLD units (8.5 m), near the hull's own triangle size.
 /// Sets the icosphere subdivision.
 const FACET: f32 = 0.85;
 
-/// How far past its bowl radius a stamp moves vertices (the rim and the
-/// scorch ring).
-const SUPPORT: f32 = 1.75;
-
-/// Rim height as a fraction of bowl depth, and where and how wide it sits in
-/// bowl radii.
-const RIM_HEIGHT: f32 = 0.24;
-const RIM_AT: f32 = 1.02;
-const RIM_WIDTH: f32 = 0.26;
-
-/// No vertex moves inside this fraction of its rest radius, however many
-/// stamps overlap. Keeps the shell from inverting through the centre.
-const FLOOR: f32 = 0.35;
+/// How far into the rock a hole's wall keeps the full fresh colour, and where
+/// it has lost all the light it loses, WORLD units.
+const FRESH_TO: f32 = 0.5;
+const DARK_FROM: f32 = 4.0;
 
 /// Everything that makes one kind look and break like itself.
 #[derive(Debug)]
@@ -205,63 +172,30 @@ impl RockStyle {
     }
 }
 
-/// One crater as drawn, in the body's unit space: a mark's sphere where it
-/// breaks the rest surface.
-#[derive(Clone, Copy, Debug, PartialEq)]
-struct RockStamp {
-    /// Where the bowl is centred, ON THE REST SURFACE.
-    anchor: Vec3,
-    /// Unit direction the bowl pushes vertices (inward).
-    axis: Vec3,
-    /// Bowl radius: the sphere's cut through the rest surface.
-    radius: f32,
-    /// Bowl depth: how far the sphere reaches below the rest surface.
-    depth: f32,
-}
-
-/// Where a cast met the live surface, unit space.
-#[derive(Clone, Copy, Debug)]
-pub struct RockContact {
-    /// The point on the drawn surface.
-    pub point: Vec3,
-    /// Outward surface normal around it.
-    pub normal: Vec3,
-}
-
-/// One rock as it is drawn: rest surface, live surface and its paint.
+/// One rock's facets, their paint, and the frame its solid is cut in.
 ///
-/// A cache, rebuilt from the rock's seed, kind, scale, [`DamageMarks`] and
-/// carve field whenever one of those changes. Kept on a drawn node once the
-/// rock is marked or mined; nothing about it is saved.
-#[derive(Component)]
+/// PURE: the seed, kind, scale and pristine field decide all of it. A cache
+/// beside the carve field, rebuilt at a thaw and never saved.
+#[derive(Debug)]
 pub struct AsteroidBody {
-    rest: Vec<Vec3>,
-    faces: Vec<[u32; 3]>,
-    vertex_faces: Vec<Vec<u32>>,
-    grid: Grid,
-    /// Static colour per face before damage, linear RGB. `None` for a kind
-    /// that keeps its image.
-    base_color: Option<Vec<Vec3>>,
-    /// Per-face brightness jitter, also applied to the exposed colour.
-    jitter: Vec<f32>,
-    fresh: Vec3,
-    edge: f32,
-    /// The rock's pristine carve field. The live field is read against it
-    /// to tell a carve from the grid's own interpolation error.
+    /// The icosphere level of the facets.
+    pub(super) level: usize,
+    /// World units per unit.
+    pub(super) scale: f32,
+    /// Mean edge of the lattice's surface cells: half a facet's.
+    pub(super) cell: f32,
+    /// How far the outermost facet corner is from the centre.
+    pub(super) reach: f32,
+    /// The surface points of the level past `level`: the facets' corners, then
+    /// the middles of their edges, which lie ON those edges.
+    pub(super) surface: Vec<Vec3>,
+    /// The layers of the solid under the facets.
+    pub(super) bands: Vec<Band>,
+    /// The rock's pristine carve field, whose mesh the facets sit on.
     pristine: SignedField,
-    /// That field meshed, as the pristine hull is: the rest vertices sit on
-    /// it and a mark's crater is anchored on it.
-    surface: Collider,
-
-    live: Vec<Vec3>,
-    exposure: Vec<f32>,
-    scorch: Vec<f32>,
-    displacement: Vec<Vec3>,
-    /// The deepest bowl that reaches each vertex. Marks carve a union of
-    /// spheres, so overlapping bowls draw the deepest one, never their sum:
-    /// a sum digs past both spheres into rock the field kept.
-    bowl: Vec<f32>,
-    stale: bool,
+    /// Colour per facet, linear RGB. `None` for a kind that keeps its image.
+    base_color: Option<Vec<Vec3>>,
+    fresh: Vec3,
 }
 
 impl AsteroidBody {
@@ -282,373 +216,173 @@ impl AsteroidBody {
         );
         let style = RockStyle::of(kind);
         let base_world = ROCK_BASE * scale;
-        let subdivisions = ((1.05 * base_world / FACET).log2().round() as u32).clamp(2, 5);
-        let (directions, faces) = icosphere(subdivisions);
+        let level = ((1.05 * base_world / FACET).log2().round() as usize).clamp(2, FACET_LEVEL_MAX);
+        let facets = topology(level);
 
-        let surface = Collider::trimesh_from_mesh(&pristine.surface().build())
+        let meshed = Collider::trimesh_from_mesh(&pristine.surface().build())
             .expect("a pristine rock field meshes to a closed surface");
-        let rest: Vec<Vec3> = directions
+        let mut surface: Vec<Vec3> = facets
+            .points
             .iter()
-            .map(|&direction| direction * outer_surface(&surface, &pristine, direction))
+            .map(|&direction| direction * outer_surface(&meshed, &pristine, direction))
+            .collect();
+        let middles: Vec<Vec3> = topology(level + 1)
+            .parents
+            .iter()
+            .map(|&[a, b]| surface[a as usize].midpoint(surface[b as usize]))
             .collect();
 
-        let vertex_count = rest.len();
-        let mut vertex_faces = vec![Vec::new(); vertex_count];
-        let mut neighbours = vec![Vec::new(); vertex_count];
-        for (face, &[a, b, c]) in faces.iter().enumerate() {
-            for (v, others) in [(a, [b, c]), (b, [c, a]), (c, [a, b])] {
-                vertex_faces[v as usize].push(face as u32);
-                for other in others {
-                    if !neighbours[v as usize].contains(&other) {
-                        neighbours[v as usize].push(other);
-                    }
-                }
-            }
-        }
-
-        let edge = faces
+        let edge = facets
+            .faces
             .iter()
-            .map(|&[a, b, _]| rest[a as usize].distance(rest[b as usize]))
+            .map(|&[a, b, _]| surface[a as usize].distance(surface[b as usize]))
             .sum::<f32>()
-            / faces.len() as f32;
+            / facets.faces.len() as f32;
+        let base_color = painted.then(|| base_colors(seed, style, &surface, edge, level));
+        let reach = surface.iter().map(|at| at.length()).fold(0.0, f32::max);
+        surface.extend(middles);
+        Self {
+            level,
+            scale,
+            cell: 0.5 * edge,
+            reach,
+            surface,
+            bands: bands(level),
+            pristine,
+            base_color,
+            fresh: linear(style.fresh),
+        }
+    }
 
-        let jitter: Vec<f32> = (0..faces.len())
-            .map(|face| 1.0 + 0.025 * hash_signed(seed, face as u32))
-            .collect();
-        let base_color = painted.then(|| {
-            // Positive in hollows, negative on crests, in facet edges. Baked
-            // from the rest shape; a damage bowl gets its shading from the
-            // light.
-            let cavity: Vec<f32> = (0..vertex_count)
-                .map(|v| {
-                    let mean = neighbours[v]
-                        .iter()
-                        .map(|&n| rest[n as usize].length())
-                        .sum::<f32>()
-                        / neighbours[v].len() as f32;
-                    ((mean - rest[v].length()) / edge).clamp(-1.0, 1.0)
-                })
-                .collect();
-            let paint = Paint::new(seed, style);
+    /// How many triangles the rock is drawn with before any carve.
+    pub(super) fn facets(&self) -> usize {
+        topology(self.level).faces.len()
+    }
+
+    /// The rock's carve field before any carve, in unit space.
+    pub fn pristine(&self) -> &SignedField {
+        &self.pristine
+    }
+
+    /// The mesh of the rock before any carve: one flat triangle per facet.
+    pub fn mesh(&self) -> Mesh {
+        let faces = &topology(self.level).faces;
+        flat_mesh(
             faces
                 .iter()
+                .map(|face| face.map(|v| self.surface[v as usize])),
+            self.base_color
+                .as_ref()
+                .map(|colors| colors.iter().copied()),
+        )
+    }
+
+    /// The mesh of `rock`, which `marks` were cut out of.
+    ///
+    /// The paint is a pure function of the two, so a thaw paints the surface
+    /// it saved as it was.
+    pub(super) fn carved_mesh(&self, rock: &CutSurface, marks: &[DamageMark]) -> Mesh {
+        let corners = |triangle: &[u32; 3]| triangle.map(|v| rock.vertices[v as usize]);
+        let colors = self.base_color.as_ref().map(|base| {
+            let scorch = self.rims(marks).scorch;
+            rock.triangles
+                .iter()
                 .enumerate()
-                .map(|(face, &[a, b, c])| {
-                    let [a, b, c] = [a, b, c].map(|v| v as usize);
-                    let centre = (rest[a] + rest[b] + rest[c]) / 3.0;
-                    let hollow = (cavity[a] + cavity[b] + cavity[c]) / 3.0;
-                    paint.face(centre / ROCK_BASE, hollow) * jitter[face]
-                })
-                .collect()
-        });
-
-        let grid = Grid::new(&rest, (edge * 2.5).max(ROCK_BASE / 10.0));
-        Self {
-            live: rest.clone(),
-            exposure: vec![0.0; vertex_count],
-            scorch: vec![0.0; vertex_count],
-            displacement: vec![Vec3::ZERO; vertex_count],
-            bowl: vec![0.0; vertex_count],
-            rest,
-            faces,
-            vertex_faces,
-            grid,
-            base_color,
-            jitter,
-            fresh: linear(style.fresh),
-            edge,
-            pristine,
-            surface,
-            stale: false,
-        }
-    }
-
-    /// How far along `course` from `origin` the live surface is, unit space;
-    /// `None` when the ray misses it.
-    pub fn surface_distance(&self, origin: Vec3, course: Vec3) -> Option<f32> {
-        let course = course.try_normalize()?;
-        self.raycast(origin, course).map(|(_, t, ..)| t)
-    }
-
-    /// Mean facet edge, unit space.
-    pub fn edge(&self) -> f32 {
-        self.edge
-    }
-
-    /// Whether the live surface changed since the last mesh was taken.
-    pub fn is_stale(&self) -> bool {
-        self.stale
-    }
-
-    /// Cast `course` from `origin` (unit space) at the live surface. `None`
-    /// when the ray misses it.
-    pub fn contact(&self, origin: Vec3, course: Vec3) -> Option<RockContact> {
-        let course = course.try_normalize()?;
-        let (face, t, ..) = self.raycast(origin, course)?;
-        Some(RockContact {
-            point: origin + course * t,
-            normal: self.patch_normal(face),
-        })
-    }
-
-    /// The crater `mark` draws: its sphere where it breaks the rest surface
-    /// along the line from the centre. `None` when the sphere does not break
-    /// the rest surface there; the field still pulls in whatever it took.
-    fn stamp(&self, mark: &DamageMark) -> Option<RockStamp> {
-        let direction = mark.at.try_normalize()?;
-        let surface = outer_surface(&self.surface, &self.pristine, direction);
-        // How far the sphere's centre sits under the rest surface; negative
-        // when it stands off it, as a blast's does.
-        let below = surface - mark.at.length();
-        if below.abs() >= mark.radius {
-            return None;
-        }
-        Some(RockStamp {
-            anchor: direction * surface,
-            axis: -direction,
-            radius: (mark.radius * mark.radius - below * below).sqrt(),
-            depth: mark.radius + below,
-        })
-    }
-
-    /// Recompute the live surface: rest, plus the crater of every mark,
-    /// pulled in wherever the carve `field` (unit space) has lost material
-    /// the craters do not show. `None` before the carve has run, as for a
-    /// frozen rock marked before its field was seeded.
-    ///
-    /// A crater's bowl is shallower than its mark's sphere everywhere, so
-    /// with the field present the bowl only shades and rims the crater and
-    /// the field sets its floor.
-    pub fn rebuild(&mut self, marks: &DamageMarks, field: Option<&SignedField>) {
-        self.live.copy_from_slice(&self.rest);
-        self.exposure.fill(0.0);
-        self.scorch.fill(0.0);
-        self.displacement.fill(Vec3::ZERO);
-        self.bowl.fill(0.0);
-
-        let mut reached = Vec::new();
-        let mut touched = Vec::new();
-        let stamps: Vec<RockStamp> = marks.0.iter().filter_map(|mark| self.stamp(mark)).collect();
-        for stamp in &stamps {
-            reached.clear();
-            self.grid
-                .query(stamp.anchor, stamp.radius * SUPPORT, &mut reached);
-            for &v in &reached {
-                let i = v as usize;
-                let x = self.rest[i].distance(stamp.anchor) / stamp.radius;
-                if x >= SUPPORT {
-                    continue;
-                }
-                let bowl = if x < 1.0 {
-                    stamp.depth * (1.0 - x * x)
-                } else {
-                    0.0
-                };
-                let rim = RIM_HEIGHT * stamp.depth * (-((x - RIM_AT) / RIM_WIDTH).powi(2)).exp();
-                // A bowl replaces whatever reached this vertex before it
-                // unless a deeper bowl already did; a rim lifts only a vertex
-                // no bowl reaches.
-                if bowl > 0.0 {
-                    if bowl > self.bowl[i] {
-                        self.bowl[i] = bowl;
-                        self.displacement[i] = stamp.axis * (bowl - rim);
+                .map(|(index, triangle)| {
+                    let [a, b, c] = corners(triangle);
+                    let centre = (a + b + c) / 3.0;
+                    let direction = centre.normalize_or(Vec3::Y);
+                    if index < rock.skin {
+                        let fine = face_towards(self.level + 1, direction);
+                        let burnt = topology(self.level + 1).faces[fine]
+                            .iter()
+                            .map(|&v| scorch[v as usize])
+                            .sum::<f32>()
+                            / 3.0;
+                        return base[fine / 4] * (1.0 - 0.55 * burnt);
                     }
-                } else if self.bowl[i] == 0.0 {
-                    self.displacement[i] -= stamp.axis * rim;
-                }
-                self.exposure[i] = self.exposure[i].max(smoothstep(1.0, 0.55, x));
-                self.scorch[i] = self.scorch[i].max((-((x - 1.15) / 0.22).powi(2)).exp());
-                touched.push(i);
-            }
-        }
-        for &v in &touched {
-            let limit = (1.0 - FLOOR) * self.rest[v].length();
-            let push = self.displacement[v];
-            let push = if push.length() > limit {
-                push * (limit / push.length())
-            } else {
-                push
-            };
-            self.live[v] = self.rest[v] + push;
-        }
-
-        if let Some(field) = field {
-            self.clamp_to(field);
-        }
-        self.stale = true;
+                    let (_, skin) = self.surface_towards(direction);
+                    let depth = (skin - centre.length()) * self.scale;
+                    self.fresh * (1.0 - 0.5 * smoothstep(FRESH_TO, DARK_FROM, depth))
+                })
+                .collect::<Vec<_>>()
+        });
+        flat_mesh(
+            rock.triangles.iter().map(corners),
+            colors.map(Vec::into_iter),
+        )
     }
+}
 
-    /// Pull every vertex the field has carved out from under in to the
-    /// field's surface, along its own direction from the centre.
-    ///
-    /// Carved means the field reads emptier there than it did pristine, which
-    /// leaves a rim the bowls raise past the pristine surface alone.
-    fn clamp_to(&mut self, field: &SignedField) {
-        let cell = field.cell_size();
-        let step = 0.5 * cell;
-        for v in 0..self.live.len() {
-            let point = self.live[v];
-            let carved = field.value_at(point) - self.pristine.value_at(point);
-            if carved <= 0.25 * cell {
-                continue;
-            }
-            let Some(direction) = point.try_normalize() else {
-                continue;
-            };
-            let floor = FLOOR * self.rest[v].length();
-            let mut outside = point.length();
-            let mut inside = None;
-            let mut radius = outside - step;
-            while radius > floor {
-                if field.value_at(direction * radius) <= 0.0 {
-                    inside = Some(radius);
-                    break;
-                }
-                outside = radius;
-                radius -= step;
-            }
-            let mut inside = inside.unwrap_or(floor);
-            for _ in 0..5 {
-                let middle = 0.5 * (inside + outside);
-                if field.value_at(direction * middle) <= 0.0 {
-                    inside = middle;
-                } else {
-                    outside = middle;
+/// The paint of every facet before damage.
+fn base_colors(
+    seed: u32,
+    style: &RockStyle,
+    corners: &[Vec3],
+    edge: f32,
+    level: usize,
+) -> Vec<Vec3> {
+    let faces = &topology(level).faces;
+    let mut neighbours = vec![Vec::new(); corners.len()];
+    for &[a, b, c] in faces {
+        for (v, others) in [(a, [b, c]), (b, [c, a]), (c, [a, b])] {
+            for other in others {
+                if !neighbours[v as usize].contains(&other) {
+                    neighbours[v as usize].push(other);
                 }
             }
-            let depth = point.length() - inside;
-            self.live[v] = direction * inside;
-            self.exposure[v] = self.exposure[v].max(smoothstep(0.2, 0.6, depth / self.edge));
         }
     }
-
-    /// The complete flat-shaded mesh of the live surface.
-    pub fn mesh(&mut self) -> Mesh {
-        let count = self.faces.len() * 3;
-        let mut mesh = Mesh::new(
-            PrimitiveTopology::TriangleList,
-            RenderAssetUsages::default(),
-        );
-        mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, vec![[0.0f32; 3]; count]);
-        mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, vec![[0.0f32; 3]; count]);
-        if self.base_color.is_some() {
-            mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, vec![[0.0f32; 4]; count]);
-        }
-        self.write_mesh(&mut mesh);
-        mesh
-    }
-
-    /// Write the live surface into `mesh`, which must be one [`Self::mesh`]
-    /// built.
-    ///
-    /// # Panics
-    ///
-    /// When `mesh` lost the attributes [`Self::mesh`] gave it.
-    pub fn write_mesh(&mut self, mesh: &mut Mesh) {
-        self.stale = false;
-        let Some(VertexAttributeValues::Float32x3(positions)) =
-            mesh.attribute_mut(Mesh::ATTRIBUTE_POSITION)
-        else {
-            panic!("rock mesh lost its Float32x3 positions");
-        };
-        for (face, corners) in self.faces.iter().enumerate() {
-            for (k, v) in corners.iter().enumerate() {
-                positions[face * 3 + k] = self.live[*v as usize].to_array();
-            }
-        }
-        let Some(VertexAttributeValues::Float32x3(normals)) =
-            mesh.attribute_mut(Mesh::ATTRIBUTE_NORMAL)
-        else {
-            panic!("rock mesh lost its Float32x3 normals");
-        };
-        for face in 0..self.faces.len() {
-            let normal = self.face_normal(face).to_array();
-            normals[face * 3..face * 3 + 3].fill(normal);
-        }
-        if self.base_color.is_none() {
-            return;
-        }
-        let colors: Vec<[f32; 4]> = (0..self.faces.len())
-            .map(|face| self.face_color(face).extend(1.0).to_array())
-            .collect();
-        let Some(VertexAttributeValues::Float32x4(attribute)) =
-            mesh.attribute_mut(Mesh::ATTRIBUTE_COLOR)
-        else {
-            panic!("rock mesh lost its Float32x4 colours");
-        };
-        for (face, color) in colors.into_iter().enumerate() {
-            attribute[face * 3..face * 3 + 3].fill(color);
-        }
-    }
-
-    /// First front-facing live triangle along the ray: face, distance and
-    /// the two barycentric weights of its second and third corners.
-    fn raycast(&self, origin: Vec3, course: Vec3) -> Option<(usize, f32, f32, f32)> {
-        let mut best: Option<(usize, f32, f32, f32)> = None;
-        for (face, &[a, b, c]) in self.faces.iter().enumerate() {
-            let p0 = self.live[a as usize];
-            let e1 = self.live[b as usize] - p0;
-            let e2 = self.live[c as usize] - p0;
-            let p = course.cross(e2);
-            let det = e1.dot(p);
-            // Counter-clockwise faces seen from outside give a positive
-            // determinant; this also skips back faces.
-            if det <= 1e-12 {
-                continue;
-            }
-            let inv = 1.0 / det;
-            let s = origin - p0;
-            let u = s.dot(p) * inv;
-            if !(0.0..=1.0).contains(&u) {
-                continue;
-            }
-            let q = s.cross(e1);
-            let v = course.dot(q) * inv;
-            if v < 0.0 || u + v > 1.0 {
-                continue;
-            }
-            let t = e2.dot(q) * inv;
-            if t > 0.0 && best.is_none_or(|(_, nearest, ..)| t < nearest) {
-                best = Some((face, t, u, v));
-            }
-        }
-        best
-    }
-
-    /// Area-weighted outward normal of the faces around one face's corners.
-    /// Smoother than one facet, so a hit on a facet edge digs straight.
-    fn patch_normal(&self, face: usize) -> Vec3 {
-        let mut sum = Vec3::ZERO;
-        for &v in &self.faces[face] {
-            for &around in &self.vertex_faces[v as usize] {
-                let [a, b, c] = self.faces[around as usize].map(|i| self.live[i as usize]);
-                sum += (b - a).cross(c - a);
-            }
-        }
-        sum.normalize_or(self.face_normal(face))
-    }
-
-    fn face_normal(&self, face: usize) -> Vec3 {
-        let [a, b, c] = self.faces[face].map(|i| self.live[i as usize]);
-        // A face squeezed to nothing by the floor clamp keeps its rest normal.
-        (b - a).cross(c - a).normalize_or({
-            let [a, b, c] = self.faces[face].map(|i| self.rest[i as usize]);
-            (b - a).cross(c - a).normalize_or(Vec3::Y)
+    // Positive in hollows, negative on crests, in facet edges. Baked from the
+    // rest shape; a hole gets its shading from the light.
+    let cavity: Vec<f32> = (0..corners.len())
+        .map(|v| {
+            let mean = neighbours[v]
+                .iter()
+                .map(|&n| corners[n as usize].length())
+                .sum::<f32>()
+                / neighbours[v].len() as f32;
+            ((mean - corners[v].length()) / edge).clamp(-1.0, 1.0)
         })
-    }
+        .collect();
+    let paint = Paint::new(seed, style);
+    faces
+        .iter()
+        .enumerate()
+        .map(|(face, &[a, b, c])| {
+            let [a, b, c] = [a, b, c].map(|v| v as usize);
+            let centre = (corners[a] + corners[b] + corners[c]) / 3.0;
+            let hollow = (cavity[a] + cavity[b] + cavity[c]) / 3.0;
+            paint.face(centre / ROCK_BASE, hollow) * (1.0 + 0.025 * hash_signed(seed, face as u32))
+        })
+        .collect()
+}
 
-    fn face_color(&self, face: usize) -> Vec3 {
-        let base = self
-            .base_color
-            .as_ref()
-            .map_or(Vec3::ONE, |colors| colors[face]);
-        let [a, b, c] = self.faces[face].map(|i| i as usize);
-        let exposed = (self.exposure[a] + self.exposure[b] + self.exposure[c]) / 3.0;
-        let scorch = (self.scorch[a] + self.scorch[b] + self.scorch[c]) / 3.0;
-        let fresh = smoothstep(0.3, 0.7, exposed);
-        let color = base.lerp(self.fresh * self.jitter[face], fresh);
-        color * (1.0 - 0.55 * scorch * (1.0 - fresh))
+/// A flat-shaded mesh, one colour per triangle when there are any.
+fn flat_mesh(
+    triangles: impl ExactSizeIterator<Item = [Vec3; 3]>,
+    colors: Option<impl Iterator<Item = Vec3>>,
+) -> Mesh {
+    let mut positions = Vec::with_capacity(triangles.len() * 3);
+    let mut normals = Vec::with_capacity(triangles.len() * 3);
+    for [a, b, c] in triangles {
+        let normal = (b - a).cross(c - a).normalize_or(Vec3::Y).to_array();
+        positions.extend([a, b, c].map(|point| point.to_array()));
+        normals.extend([normal; 3]);
     }
+    let mut mesh = Mesh::new(
+        PrimitiveTopology::TriangleList,
+        RenderAssetUsages::default(),
+    );
+    mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, positions);
+    mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, normals);
+    if let Some(colors) = colors {
+        let colors: Vec<[f32; 4]> = colors
+            .flat_map(|color| [color.extend(1.0).to_array(); 3])
+            .collect();
+        mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, colors);
+    }
+    mesh
 }
 
 /// Give a severed piece's mesh the flat paint of the rock it came off:
@@ -657,26 +391,6 @@ impl AsteroidBody {
 /// The piece is in its own space, so its paint is read at its own positions:
 /// the same palette and grain as the rock, not the same patch of it.
 pub fn paint_chunk_mesh(mesh: &Mesh, seed: u32, kind: &AsteroidKindId) -> Mesh {
-    paint_rock_mesh(mesh, seed, kind, None)
-}
-
-/// Paint the landed mesh in place of the radial body. Read exposure from the
-/// pristine field so the same triangles have the same paint after loading.
-pub(super) fn paint_carved_mesh(
-    mesh: &Mesh,
-    seed: u32,
-    kind: &AsteroidKindId,
-    pristine: &SignedField,
-) -> Mesh {
-    paint_rock_mesh(mesh, seed, kind, Some(pristine))
-}
-
-fn paint_rock_mesh(
-    mesh: &Mesh,
-    seed: u32,
-    kind: &AsteroidKindId,
-    pristine: Option<&SignedField>,
-) -> Mesh {
     let style = RockStyle::of(kind);
     let paint = Paint::new(seed, style);
     let Some(VertexAttributeValues::Float32x3(positions)) =
@@ -700,15 +414,7 @@ fn paint_rock_mesh(
         let [a, b, c] = [0, 1, 2].map(|k| Vec3::from_array(positions[triangle[k]]));
         let normal = (b - a).cross(c - a).normalize_or(Vec3::Y);
         let centre = (a + b + c) / 3.0;
-        let base = paint.face(centre / ROCK_BASE, 0.0);
-        let color = pristine.map_or(base, |field| {
-            let depth = -field.value_at(centre) / field.cell_size();
-            // Surface nets sit slightly inside the grid even before a cut.
-            let fresh = smoothstep(0.75, 1.5, depth);
-            let scorch = smoothstep(0.4, 0.8, depth) * (1.0 - fresh);
-            base.lerp(linear(style.fresh), fresh) * (1.0 - 0.45 * scorch)
-        });
-        let color = color.extend(1.0).to_array();
+        let color = paint.face(centre / ROCK_BASE, 0.0).extend(1.0).to_array();
         for (k, point) in [a, b, c].into_iter().enumerate() {
             points.push(point.to_array());
             normals.push(normal.to_array());
@@ -783,8 +489,9 @@ impl Paint {
     }
 }
 
-/// Spatial buckets over the rest positions, which never move.
-struct Grid {
+/// Spatial buckets over points that never move.
+#[derive(Debug)]
+pub(super) struct Grid {
     min: Vec3,
     cell: f32,
     dims: UVec3,
@@ -793,7 +500,7 @@ struct Grid {
 }
 
 impl Grid {
-    fn new(points: &[Vec3], cell: f32) -> Self {
+    pub(super) fn new(points: &[Vec3], cell: f32) -> Self {
         let min = points.iter().copied().fold(Vec3::MAX, Vec3::min);
         let max = points.iter().copied().fold(Vec3::MIN, Vec3::max);
         let dims = (((max - min) / cell).floor().as_uvec3() + UVec3::ONE).max(UVec3::ONE);
@@ -825,7 +532,7 @@ impl Grid {
     }
 
     /// Every point in the cells a sphere overlaps. The caller tests distance.
-    fn query(&self, centre: Vec3, radius: f32, out: &mut Vec<u32>) {
+    pub(super) fn query(&self, centre: Vec3, radius: f32, out: &mut Vec<u32>) {
         let low = ((centre - radius - self.min) / self.cell).floor();
         let high = ((centre + radius - self.min) / self.cell).floor();
         let top = (self.dims - UVec3::ONE).as_vec3();
@@ -890,70 +597,6 @@ fn field_crossing(field: &SignedField, direction: Vec3) -> f32 {
     0.5 * (inside + outside)
 }
 
-/// Unit directions and counter-clockwise faces of a subdivided icosahedron.
-fn icosphere(subdivisions: u32) -> (Vec<Vec3>, Vec<[u32; 3]>) {
-    let t = (1.0 + 5f32.sqrt()) / 2.0;
-    let mut points: Vec<Vec3> = [
-        (-1.0, t, 0.0),
-        (1.0, t, 0.0),
-        (-1.0, -t, 0.0),
-        (1.0, -t, 0.0),
-        (0.0, -1.0, t),
-        (0.0, 1.0, t),
-        (0.0, -1.0, -t),
-        (0.0, 1.0, -t),
-        (t, 0.0, -1.0),
-        (t, 0.0, 1.0),
-        (-t, 0.0, -1.0),
-        (-t, 0.0, 1.0),
-    ]
-    .into_iter()
-    .map(|(x, y, z)| Vec3::new(x, y, z).normalize())
-    .collect();
-    let mut faces: Vec<[u32; 3]> = vec![
-        [0, 11, 5],
-        [0, 5, 1],
-        [0, 1, 7],
-        [0, 7, 10],
-        [0, 10, 11],
-        [1, 5, 9],
-        [5, 11, 4],
-        [11, 10, 2],
-        [10, 7, 6],
-        [7, 1, 8],
-        [3, 9, 4],
-        [3, 4, 2],
-        [3, 2, 6],
-        [3, 6, 8],
-        [3, 8, 9],
-        [4, 9, 5],
-        [2, 4, 11],
-        [6, 2, 10],
-        [8, 6, 7],
-        [9, 8, 1],
-    ];
-    for _ in 0..subdivisions {
-        // Lookups only, never iterated, so the index order is fixed by the
-        // face order alone.
-        let mut midpoints: HashMap<(u32, u32), u32> = HashMap::new();
-        let mut split = |a: u32, b: u32, points: &mut Vec<Vec3>| -> u32 {
-            *midpoints.entry((a.min(b), a.max(b))).or_insert_with(|| {
-                points.push((points[a as usize] + points[b as usize]).normalize());
-                points.len() as u32 - 1
-            })
-        };
-        let mut next = Vec::with_capacity(faces.len() * 4);
-        for [a, b, c] in faces {
-            let ab = split(a, b, &mut points);
-            let bc = split(b, c, &mut points);
-            let ca = split(c, a, &mut points);
-            next.extend([[a, ab, ca], [b, bc, ab], [c, ca, bc], [ab, bc, ca]]);
-        }
-        faces = next;
-    }
-    (points, faces)
-}
-
 fn fbm(noise: &Perlin, p: Vec3, octaves: u32) -> f32 {
     let (mut sum, mut amplitude, mut frequency) = (0.0, 0.5, 1.0);
     for _ in 0..octaves {
@@ -985,7 +628,7 @@ fn smoothstep(edge0: f32, edge1: f32, x: f32) -> f32 {
     t * t * (3.0 - 2.0 * t)
 }
 
-fn hash_signed(seed: u32, index: u32) -> f32 {
+pub(super) fn hash_signed(seed: u32, index: u32) -> f32 {
     let mut stream = SeedStream::new(seed ^ index.wrapping_mul(0x9e37_79b9));
     stream.signed()
 }
@@ -993,78 +636,4 @@ fn hash_signed(seed: u32, index: u32) -> f32 {
 fn linear(hex: u32) -> Vec3 {
     let srgb = Color::srgb_u8((hex >> 16) as u8, (hex >> 8) as u8, hex as u8);
     srgb.to_linear().to_vec3()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// The parity rule: a drawn crater never shows rock the carve kept.
-    /// Before the field is seeded every bowl stays inside the marks'
-    /// spheres; once it is, the bowls stay out of the solid. Two marks that
-    /// overlap, as two bursts a few metres apart leave them, carve one union
-    /// of spheres and must draw inside it too.
-    #[test]
-    fn marks_draw_their_craters_inside_the_hole_they_carve() {
-        let kind = AsteroidKindId::from(KIND_ROCK);
-        let (seed, scale) = (20_261_215, 2.0);
-        let pristine = super::super::asteroid_carve::pristine_field(seed, scale);
-        let mark = |direction: Vec3, radius: f32| {
-            let direction = direction.normalize();
-            DamageMark {
-                at: direction * (field_crossing(&pristine, direction) - 0.1),
-                radius,
-            }
-        };
-        let one = vec![mark(Vec3::Z, 0.8)];
-        let two = vec![mark(Vec3::Z, 0.8), mark(Vec3::new(0.15, 0.0, 1.0), 0.65)];
-        for marks in [one, two] {
-            let count = marks.len();
-            let marks = DamageMarks(marks);
-            let mut body = AsteroidBody::new(seed, &kind, scale, true, pristine.clone());
-            let mut solid = pristine.clone();
-            for mark in &marks.0 {
-                solid.subtract_sphere(mark.at, mark.radius);
-            }
-            let cell = solid.cell_size();
-
-            body.rebuild(&marks, None);
-            let sunk: Vec<Vec3> = (0..body.rest.len())
-                .filter(|&v| body.live[v].length() < body.rest[v].length() - 1e-4)
-                .map(|v| body.live[v])
-                .collect();
-            assert!(!sunk.is_empty(), "{count} mark(s) draw a crater");
-            for point in &sunk {
-                assert!(
-                    marks
-                        .0
-                        .iter()
-                        .any(|mark| point.distance(mark.at) <= mark.radius + 1e-3),
-                    "{count} mark(s): {point} sinks outside every mark's sphere"
-                );
-            }
-
-            body.rebuild(&marks, Some(&solid));
-            let floor = body
-                .live
-                .iter()
-                .map(|point| point.length())
-                .zip(body.rest.iter().map(|point| point.length()))
-                .map(|(live, rest)| rest - live)
-                .fold(0.0, f32::max);
-            assert!(
-                floor > 0.5 * marks.0[0].radius,
-                "{count} mark(s): the crater is {floor} deep for a {} sphere",
-                marks.0[0].radius
-            );
-            for (v, point) in body.live.iter().enumerate() {
-                if point.length() < body.rest[v].length() - 1e-4 {
-                    assert!(
-                        solid.value_at(*point) > -cell,
-                        "{count} mark(s): {point} is drawn inside rock the field kept"
-                    );
-                }
-            }
-        }
-    }
 }

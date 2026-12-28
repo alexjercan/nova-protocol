@@ -5,9 +5,9 @@
 //!
 //! Two readability constraints apply while the player is flying:
 //!
-//! - A LINE is one thought. The comms card holds for eight seconds and three
-//!   of them can be on screen at once, so a line that needs longer than that
-//!   is two lines, not one card held open. Nothing below runs past about
+//! - A LINE is one thought. The dialogue box shows one line at a time for as
+//!   long as its words take to read, so a line that says two things is two
+//!   lines. Nothing below runs past about
 //!   ninety characters, and the long ones are split at the full stop the
 //!   thought already has.
 //! - An OBJECTIVE is the goal and nothing else. How to do it belongs to

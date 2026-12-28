@@ -32,7 +32,7 @@
 //!    right button to the docked station (dim outlines, on the ship's -X
 //!    side) and aim a Cargo Intake end-on (F) at a plate facing it to see it
 //!    refused, rebind a gun or a thruster with B (Backspace sends a
-//!    thruster back to the Main Drive), and remove a selected section with
+//!    thruster back to the main drive), and remove a selected section with
 //!    Delete (the Remove card lists what goes back in the hold; a disabled
 //!    Remove says it is refused and its tooltip names why);
 //! 2. the Ships tab, For hire: hire an escort; the Stations tab: buy the
@@ -88,7 +88,7 @@
 //! off, checks its card gives back one panel, damages it to half (disclosed
 //! walk state) and checks that no card shows and only Remove stands, restores
 //! it, fills the hold with Rations (disclosed walk state) and checks the card
-//! over a disabled Remove with the tooltip `Hold: <free> free / <need>` and
+//! over a disabled Remove with the tooltip `Cargo: <free> free / <need>` and
 //! that a click changes nothing, empties the hold, clicks Remove and checks
 //! the section came off, the hold gained exactly one panel and the balances
 //! did not move. Last it
@@ -96,7 +96,7 @@
 //! Drive keys, rebinds it to `J` and checks the binding, closes the
 //! interface, lets go of the dock with `dock`, holds `J` and checks the
 //! thruster's throttle reaches 1, then reopens the Hull tab, rebinds and
-//! presses Backspace and checks the Main Drive keys are back. Before the
+//! presses Backspace and checks the main drive keys are back. Before the
 //! Hull tab walk it closes the interface, waits for both sleeves of every
 //! berth to reach out, checks the player stands one cell off its station port
 //! with no two envelopes overlapping, and frames a close-up of the player's
@@ -187,6 +187,8 @@ fn main() -> bevy::app::AppExit {
     );
 
     let mut app = nova_protocol::prelude::editor_app(true, None);
+    // The script reads a world that stands still behind the TAB interface.
+    app.insert_resource(InterfaceTimeType::Stops);
     app.init_resource::<Sandbox>();
     app.add_plugins((
         diagnostics::DiagnosticsHintPlugin::new(INTRO),
@@ -974,11 +976,11 @@ mod smoke {
     const WALK_CLOCK_SECS: f32 = 1.0;
     /// The PNG of the docked Hull tab.
     const SHIP_SHOT: &str = "sandbox-ship.png";
-    /// The PNG of a thruster on the Main Drive, its default.
+    /// The PNG of a thruster on the main drive, its default.
     const THRUSTER_DEFAULT_SHOT: &str = "sandbox-thruster-default.png";
     /// The PNG of the thruster on its own key.
     const THRUSTER_OWN_SHOT: &str = "sandbox-thruster-own-key.png";
-    /// The PNG of the thruster back on the Main Drive after Backspace.
+    /// The PNG of the thruster back on the main drive after Backspace.
     const THRUSTER_CLEARED_SHOT: &str = "sandbox-thruster-cleared.png";
     /// The thruster's own key: free on every rig.
     const THRUSTER_KEY: KeyCode = KeyCode::KeyJ;
@@ -1070,17 +1072,17 @@ mod smoke {
     const BERTH_SIGHT_PROBE: f32 = 0.2;
     /// Seconds a click or a key gets to land.
     const BEAT_SECS: f32 = 60.0;
-    /// How far inside the Hull view's top-right corner the walk points at
-    /// empty space, in pixels: clear of the ship, which the view frames in
-    /// its middle, and of the overlays the view's siblings own (the
-    /// Sections/Catalogue switch top left, the legend bottom left, Fit and
-    /// Reset bottom right), which take the pointer from the view.
+    /// How far inside the middle of the Hull view's right edge the walk
+    /// points at empty space, in pixels: clear of the ship, which the view
+    /// frames in its middle, and of the overlays the view's siblings own (the
+    /// Sections/Catalogue switch top left, the keys, Fit and Reset top right,
+    /// the legend bottom left), which take the pointer from the view.
     const EMPTY_INSET_PX: f32 = 24.0;
 
-    /// The point [`EMPTY_INSET_PX`] inside the Hull view `view`'s top-right
-    /// corner.
+    /// The point [`EMPTY_INSET_PX`] inside the middle of the Hull view
+    /// `view`'s right edge.
     fn empty_view_point(view: Rect) -> Vec2 {
-        Vec2::new(view.max.x - EMPTY_INSET_PX, view.min.y + EMPTY_INSET_PX)
+        Vec2::new(view.max.x - EMPTY_INSET_PX, view.center().y)
     }
     /// The Hull pane's 3D view.
     const SHIP_VIEWPORT: &str = "HullViewport";
@@ -1708,7 +1710,7 @@ mod smoke {
             .is_some_and(|mut docked| docked.iter(world).next().is_some())
     }
 
-    /// The Control row shows the Main Drive keys, read off the live table.
+    /// The Control row shows the main drive keys, read off the live table.
     fn on_the_main_drive(world: &World) -> bool {
         thruster_own_binding(world).is_none()
             && control_text(world).is_some_and(|keys| keys.iter().any(|key| key == "Space"))
@@ -2243,7 +2245,7 @@ mod smoke {
             .and_then(|player| world.get::<ShipInventory>(player))
             .expect("a hold");
         format!(
-            "Hold: {} free / {}",
+            "Cargo: {} free / {}",
             kg_text(u64::from(hold.free_g(items))),
             kg_text(need)
         )
@@ -2615,7 +2617,7 @@ mod smoke {
             .on_enter(fill_the_hold)
             .until(Arc::new(|world: &World| {
                 delete_gate(world) == Some(VerbGate::Disabled)
-                    && remove_hint(world).starts_with("Hold: ")
+                    && remove_hint(world).starts_with("Cargo: ")
             }))
             .diagnose(|world| format!("hint {:?}", remove_hint(world)))
             .deadline(BEAT_SECS)
@@ -4030,7 +4032,7 @@ mod smoke {
     }
 
     /// Rebind the first thruster to its own key, fire it on that key off
-    /// the dock, and send it back to the Main Drive with Backspace.
+    /// the dock, and send it back to the main drive with Backspace.
     fn thruster_rebind_walk(script: AutopilotPlugin<GameStates>) -> AutopilotPlugin<GameStates> {
         let script = script
             .click_named(
@@ -4056,7 +4058,7 @@ mod smoke {
             .deadline(BEAT_SECS)
             .add();
         let script = select_the_thruster(remove_cases(script))
-            .step("station sandbox: the thruster shows its Main Drive default")
+            .step("station sandbox: the thruster shows its default keys")
             .until(Arc::new(on_the_main_drive))
             .diagnose(|world| {
                 format!(
@@ -4067,7 +4069,7 @@ mod smoke {
             })
             .deadline(BEAT_SECS)
             .add()
-            .step("station sandbox: shoot the thruster on the Main Drive")
+            .step("station sandbox: shoot the thruster on its default keys")
             .on_enter(|world: &mut World| {
                 info!(
                     "station sandbox: thruster default, control {:?}",
@@ -4180,7 +4182,7 @@ mod smoke {
                 BEAT_SECS,
             );
         arm_the_thruster_rebind(select_the_thruster(script))
-            .step("station sandbox: Backspace puts the thruster back on the Main Drive")
+            .step("station sandbox: Backspace puts the thruster back on its default keys")
             .on_enter(press_key(KeyCode::Backspace))
             .until(Arc::new(on_the_main_drive))
             .diagnose(|world| {
@@ -4196,7 +4198,7 @@ mod smoke {
             .on_enter(release_key(KeyCode::Backspace))
             .until(frames(SETTLE_FRAMES))
             .add()
-            .step("station sandbox: shoot the thruster back on the Main Drive")
+            .step("station sandbox: shoot the thruster back on its default keys")
             .on_enter(|world: &mut World| {
                 info!(
                     "station sandbox: thruster cleared, own {:?}, control {:?}",

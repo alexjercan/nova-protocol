@@ -216,7 +216,7 @@ fn settings_panel_builds_one_tab_at_a_time() {
     // tab.
     open_tab(&mut app, SettingsTabKind::Controls);
     assert!(
-        all_texts(&mut app).iter().any(|t| t == "Main Drive"),
+        all_texts(&mut app).iter().any(|t| t == "Thruster"),
         "the tab opens on the first group"
     );
     open_group(&mut app, "SYSTEM");
@@ -228,7 +228,7 @@ fn settings_panel_builds_one_tab_at_a_time() {
         );
     }
     assert!(
-        !texts.iter().any(|t| t == "Main Drive"),
+        !texts.iter().any(|t| t == "Thruster"),
         "and a group shows only its own rows"
     );
     open_group(&mut app, "TARGETING");
@@ -302,7 +302,7 @@ fn pressing_a_tab_swaps_the_body() {
 
     assert!(app.world().entity(controls).contains::<Selected>());
     assert!(
-        all_texts(&mut app).iter().any(|t| t == "Main Drive"),
+        all_texts(&mut app).iter().any(|t| t == "Thruster"),
         "the controls page is up"
     );
 }
@@ -482,12 +482,12 @@ fn the_controls_readout_follows_a_rebind() {
     for key in ["W", "Space"] {
         assert!(
             shipped.iter().any(|t| t == key),
-            "the shipped Main Drive row shows its {key} binding"
+            "the shipped Thruster row shows its {key} binding"
         );
     }
 
     app.world_mut().resource_mut::<InputBindings>().register(
-        ActionBinding::new("main_drive", "FLIGHT", "Main Drive")
+        ActionBinding::new("main_drive", "FLIGHT", "Thruster")
             .keyboard([InputSource::Keyboard(KeyCode::KeyJ)])
             .gamepad([InputSource::Gamepad(GamepadButton::RightTrigger)]),
     );
@@ -498,7 +498,7 @@ fn the_controls_readout_follows_a_rebind() {
     let texts = all_texts(&mut app);
     assert!(
         texts.iter().any(|t| t == "J"),
-        "the Main Drive row still shows the old key; the readout is a mirror"
+        "the Thruster row still shows the old key; the readout is a mirror"
     );
     assert!(
         !texts.iter().any(|t| t == "Space"),
@@ -524,7 +524,7 @@ fn pressing_a_controls_group_swaps_the_rows() {
         "the SYSTEM rows are up"
     );
     assert!(
-        !texts.iter().any(|t| t == "Main Drive"),
+        !texts.iter().any(|t| t == "Thruster"),
         "and the group it came from is gone"
     );
     // The bar itself stays whole: a group tab must never hide the way back.
@@ -589,7 +589,7 @@ fn a_bound_key_draws_its_keycap_and_an_unmapped_one_falls_back() {
 
     // F13 has no art in the pack. The row must still say what it is bound to.
     app.world_mut().resource_mut::<InputBindings>().register(
-        ActionBinding::new("main_drive", "FLIGHT", "Main Drive")
+        ActionBinding::new("main_drive", "FLIGHT", "Thruster")
             .keyboard([InputSource::Keyboard(KeyCode::F13)]),
     );
     app.update();
@@ -1304,7 +1304,7 @@ fn every_owners_actions() -> impl Iterator<Item = ActionBinding> {
         .into_iter()
         .chain(nova_ship::input::bindings::camera_bindings())
         .chain(nova_hud::hud_bindings())
-        .chain(nova_interface::bindings::interface_bindings())
+        .chain(nova_hud::prelude::interface_bindings())
         .chain(nova_scenario::prelude::scenario_bindings())
 }
 
@@ -1456,7 +1456,7 @@ fn only_one_of_the_three_actions_bound_to_g_is_ever_live() {
     use nova_input::prelude::{ActionContext, ActiveContexts};
 
     let mut table = InputBindings::from_actions(nova_ship::input::bindings::flight_bindings());
-    for action in nova_interface::bindings::interface_bindings() {
+    for action in nova_hud::prelude::interface_bindings() {
         table.register(action);
     }
     let on_g = |active: &ActiveContexts| -> Vec<&'static str> {

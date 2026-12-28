@@ -48,7 +48,7 @@
 //!
 //! | # | marker | claim |
 //! | - | - | - |
-//! | 1 | `outcome: a thawed station restocks by the play time it stood frozen` | the thawed stock of the most-targeted item equals `restocked_count` of the play time `ThawedAfter` reports, above what it froze with and below its target; an untargeted item is unchanged; a second, zero-elapsed thaw of the same station, emptied again first, leaves it empty |
+//! | 1 | `outcome: a thawed station restocks by the play time it stood frozen` | the thawed stock of the most-targeted item equals `restocked_count` of the play time `ThawedAfter` reports, above what it froze with and below its target; an untargeted item drifts out by `unkept_drift_count` of the same play time, with some of it left; a second, zero-elapsed thaw of the same station, emptied again first, leaves it empty |
 //! | 2 | `outcome: a loaded world restocks the station from the saved clock` | after a Load, the thawed stock of the targeted item equals `restocked_count` of the play time between the saved `frozen_at` and the saved clock, not the earlier in-session gap |
 //!
 //! Headless smoke test (needs a display, e.g. `Xvfb :99 & DISPLAY=:99`):
@@ -123,9 +123,9 @@ mod walk {
     };
     use nova_ui::widget::TextFieldValue;
     use nova_world::prelude::{
-        desired_sectors, freeze_body, thaw_record, DockPolicy, FrozenBody, FrozenBodyType,
-        FrozenSector, FrozenSectors, PreparedFrozenBody, SectorRoot, ThawedAfter, WorldClock,
-        WorldConfig,
+        desired_sectors, freeze_body, thaw_record, CurrentSector, DockPolicy, FrozenBody,
+        FrozenBodyType, FrozenSector, FrozenSectors, PreparedFrozenBody, SectorRoot, ThawedAfter,
+        WorldClock, WorldConfig,
     };
 
     use super::*;
@@ -152,9 +152,9 @@ mod walk {
     /// The disclosed fixture stock a round sets `item_x` to before a retire.
     const BEFORE_STOCK: u32 = 0;
     /// The disclosed fixture stock of `item_y`, the item the market does not
-    /// target: untouched by the restock system's own loop over its target
-    /// map, whatever this is.
-    const UNTARGETED_ITEM_COUNT: u32 = 2;
+    /// target: more than half a recovery drifts out, so some of it is left to
+    /// read.
+    const UNTARGETED_ITEM_COUNT: u32 = 40;
     /// The least target `item_x` may carry: a half recovery of 2 or more
     /// lands strictly between empty and full.
     const LEAST_TARGET: u32 = 2;
@@ -328,12 +328,28 @@ mod walk {
     /// faces without flying them.
     fn park_player(world: &mut World, position: Meters3) {
         let player = player(world);
+        // The transform too: before the first physics step after a Load avian
+        // takes the body as new and reads its position from the transform.
+        let at = position.to_engine();
+        world
+            .get_mut::<Transform>(player)
+            .expect("restock: the player ship has a transform")
+            .translation = at;
         world.entity_mut(player).insert((
-            Position(position.to_engine()),
+            Position(at),
             LinearVelocity::ZERO,
             AngularVelocity::ZERO,
         ));
         info!("station restock probe: the player jumps to {position:?}");
+    }
+
+    /// Where the player is, for a jump that stalls.
+    fn where_the_player_is(world: &World) -> String {
+        let at = the_player(world).and_then(|player| world.get::<Position>(player));
+        format!(
+            "player at {at:?}, sector {:?}",
+            world.get_resource::<CurrentSector>()
+        )
     }
 
     /// Where the player parks: [`PARK_DISTANCE`] from the station toward the
@@ -597,7 +613,7 @@ mod walk {
 
     /// Claim 1, first half: the thawed stock matches `restocked_count` of the
     /// play time [`ThawedAfter`] reports, above what it froze with and below
-    /// its target; the untargeted item is unchanged.
+    /// its target; the untargeted item drifts out.
     fn assert_the_main_restock(world: &mut World) {
         let (id, item_x, item_y, target_x, rule) = {
             let watch = world.resource::<RestockWatch>();
@@ -637,12 +653,18 @@ mod walk {
             "restock: a half recovery must land below the target {target_x}, not at {count_x}"
         );
         assert_eq!(
-            count_y, UNTARGETED_ITEM_COUNT,
-            "restock: an item outside the target map must stay untouched"
+            count_y,
+            unkept_drift_count(UNTARGETED_ITEM_COUNT, UNKEPT_TARGET, elapsed, rule),
+            "restock: an item outside the target map drifts out by the play time it stood frozen"
+        );
+        assert!(
+            (1..UNTARGETED_ITEM_COUNT).contains(&count_y),
+            "restock: half a recovery takes some of the {UNTARGETED_ITEM_COUNT} {item_y} and \
+             leaves some, not {count_y}"
         );
         info!(
             "station restock probe: thawed after {elapsed:.1} s of play, {item_x} {BEFORE_STOCK} \
-             -> {count_x} of {target_x}, {item_y} stayed at {count_y}"
+             -> {count_x} of {target_x}, {item_y} {UNTARGETED_ITEM_COUNT} -> {count_y}"
         );
     }
 
@@ -1008,6 +1030,7 @@ mod walk {
                 window_is(|world| world.resource::<RestockWatch>().cell),
                 the_station_stands(),
             ))
+            .diagnose(where_the_player_is)
             .deadline(SESSION_SECS)
             .add()
             .step("restock: assert the loaded restock")

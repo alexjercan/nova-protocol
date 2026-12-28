@@ -31,6 +31,7 @@ use nova_probe::{
     OUT_PARAM, PROBE_ENV, PROBE_MODE_ENV, QUALITY_PARAM, SCENARIO_PARAM, SNAPSHOT_PARAM,
     STEPDIAG_BODIES_PARAM, STEPDIAG_PARAM, TIMELINE_PARAM, WARMUP_PARAM,
 };
+use nova_report::REPORT_PROJECT_ENV;
 use nova_scenario::prelude::CAPTURE_DIR_ENV;
 use nova_sound::prelude::MUTE_ENV;
 
@@ -102,6 +103,12 @@ fn the_modding_variables_carry_their_own_prefix_and_the_config_root_does_not() {
 fn the_agent_bench_variables_are_the_documented_ones() {
     assert_eq!(SOCKET_ENV, "NOVA_BENCH_SOCKET");
     assert_eq!(PI_ENV, "NOVA_BENCH_PI");
+}
+
+/// The report tool: which floor of the Office gets the report.
+#[test]
+fn the_report_project_is_the_documented_one() {
+    assert_eq!(REPORT_PROJECT_ENV, "NOVA_REPORT_PROJECT");
 }
 
 /// The menu's capture pin, which belongs to the menu rather than to the
@@ -185,6 +192,8 @@ const ROSTER: &[&str] = &[
     // The agent bench - nova_bench.
     "NOVA_BENCH_SOCKET",
     "NOVA_BENCH_PI",
+    // The report tool - nova_report.
+    "NOVA_REPORT_PROJECT",
     // EXPERIMENT (#947) - nova_world_base, debug builds only.
     "NOVA_EXPERIMENT_SUPPLY_RESERVE_G",
 ];

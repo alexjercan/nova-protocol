@@ -2,11 +2,11 @@
 //! player drives it.
 //!
 //! Boots the shipped app (via [`editor_app`]), clicks New Game, reads the seed
-//! the world setup modal drew, clicks Next, picks the pirate start role, clicks
-//! Create, and walks the session: the pirate's raider, the world armed around
-//! it, the sectors streaming in, each bound weapon fired, a Retry, and the way
-//! back to the menu. No start hull carries a torpedo bay beside a lance, so
-//! the F binding is the start-role unit test's claim, not this range's.
+//! the world setup modal drew, clicks Next, picks the military start role,
+//! clicks Create, and walks the session: the patrol picket, the world armed
+//! around it, the sectors streaming in, each bound weapon fired, a Retry, and
+//! the way back to the menu. No start hull carries a railgun, so the R binding
+//! is the start-role unit test's claim, not this range's.
 //!
 //! ONE SUBJECT: the open world's session lifecycle. What a sector CONTAINS is
 //! `system_world_sectors`' range; this one holds the edges the base world adds
@@ -101,12 +101,13 @@ const SEED_FIELD: &str = "World Seed Field";
 const CREATE_WORLD_BUTTON: &str = "Create World Button";
 #[cfg(feature = "debug")]
 const WORLD_NEXT_BUTTON: &str = "World Next Button";
-/// The start role the walk picks: the pirate's raider carries both point-defense
-/// mounts and the lance, the most bound weapons of any start hull.
+/// The start role the walk picks: the military patrol picket carries two
+/// point-defense mounts and a torpedo bay, the most bound weapons of any start
+/// hull.
 #[cfg(feature = "debug")]
-const START_ROLE_BUTTON: &str = "Start Role Button: pirate";
+const START_ROLE_BUTTON: &str = "Start Role Button: base/military";
 #[cfg(feature = "debug")]
-const START_ROLE: &str = "base/pirate";
+const START_ROLE: &str = "base/military";
 /// The pause overlay's two ways on.
 #[cfg(feature = "debug")]
 const RETRY_BUTTON: &str = "Pause Retry Button";
@@ -135,9 +136,9 @@ struct WorldWatch {
     armed_frames: u32,
     /// Frames that ended on a scenario of another role, or on none.
     off_world_frames: u32,
-    /// Rounds and lance shots the player ship put out.
+    /// Rounds and torpedoes the player ship put out.
     rounds: u32,
-    lance_shots: u32,
+    torpedoes: u32,
     /// The player ship the first session spawned, so Retry can be told apart.
     first_player: Option<Entity>,
     /// The inputs the script holds this frame, and the ones it held last.
@@ -151,7 +152,7 @@ struct WorldWatch {
 struct Held {
     combat: bool,
     trigger: bool,
-    lance: bool,
+    bay: bool,
 }
 
 /// The watch, wired to the stages and events it reads.
@@ -171,8 +172,8 @@ impl Plugin for WorldWatchPlugin {
                 watch.rounds += 1;
             },
         );
-        app.add_observer(|_: On<RailgunFired>, mut watch: ResMut<WorldWatch>| {
-            watch.lance_shots += 1;
+        app.add_observer(|_: On<TorpedoLaunched>, mut watch: ResMut<WorldWatch>| {
+            watch.torpedoes += 1;
         });
     }
 }
@@ -249,10 +250,10 @@ fn hold_inputs(world: &mut World, _elapsed: f32, _frame: u32) {
         mouse.release(MouseButton::Left);
     }
     let mut keys = world.resource_mut::<ButtonInput<KeyCode>>();
-    if held.lance {
-        keys.press(KeyCode::KeyR);
-    } else if was.lance {
-        keys.release(KeyCode::KeyR);
+    if held.bay {
+        keys.press(KeyCode::KeyF);
+    } else if was.bay {
+        keys.release(KeyCode::KeyF);
     }
 }
 
@@ -388,8 +389,8 @@ fn open_world_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<Ga
         .step("open_world: Create started the modal's seed")
         .on_enter(assert_the_session)
         .add()
-        .step("open_world: the raider carries its bound weapons")
-        .on_enter(assert_the_raider)
+        .step("open_world: the picket carries its bound weapons")
+        .on_enter(assert_the_picket)
         .add()
         .step("open_world: the sectors stream in")
         .until(the_window_streamed())
@@ -428,13 +429,13 @@ fn open_world_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<Ga
         .until(watched(|watch| watch.rounds))
         .deadline(BEAT_DEADLINE_SECS)
         .add()
-        .step("open_world: R fires the lance")
+        .step("open_world: F launches a torpedo")
         .on_enter(hold(Held {
             combat: true,
-            lance: true,
+            bay: true,
             ..default()
         }))
-        .until(watched(|watch| watch.lance_shots))
+        .until(watched(|watch| watch.torpedoes))
         .deadline(BEAT_DEADLINE_SECS)
         .add()
         .step("open_world: report the weapons")
@@ -443,7 +444,7 @@ fn open_world_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<Ga
             let watch = world.resource::<WorldWatch>();
             let fired = serde_json::json!({
                 "rounds": watch.rounds,
-                "lance_shots": watch.lance_shots,
+                "torpedoes": watch.torpedoes,
             });
             nova_probe::probe_marker(
                 world,
@@ -562,10 +563,10 @@ fn assert_the_session(world: &mut World) {
     );
 }
 
-/// One raider, with its two mounts on the trigger, the lance on R, and no bay
-/// and no miner.
+/// One patrol picket, with its two mounts on the trigger, the bay on F, and no
+/// lance and no miner.
 #[cfg(feature = "debug")]
-fn assert_the_raider(world: &mut World) {
+fn assert_the_picket(world: &mut World) {
     let player = the_player(world).expect("open_world: exactly one player ship");
     let trigger = [
         InputSource::Mouse(MouseButton::Left),
@@ -600,9 +601,15 @@ fn assert_the_raider(world: &mut World) {
 
     assert_eq!(turrets.len(), 2, "two bound point-defense mounts");
     assert!(turrets.iter().all(|binding| binding == &trigger));
-    assert_eq!(lances, [vec![InputSource::Keyboard(KeyCode::KeyR)]]);
-    assert!(bays.is_empty(), "the raider has no torpedo bay");
-    assert!(miners.is_empty(), "the raider has no mining emitter");
+    assert_eq!(
+        bays,
+        [vec![
+            InputSource::Keyboard(KeyCode::KeyF),
+            InputSource::Gamepad(GamepadButton::LeftTrigger),
+        ]]
+    );
+    assert!(lances.is_empty(), "the picket has no lance");
+    assert!(miners.is_empty(), "the picket has no mining emitter");
     nova_probe::probe_marker(
         world,
         "outcome: the open world spawns the picked start role's ship with its weapons bound",

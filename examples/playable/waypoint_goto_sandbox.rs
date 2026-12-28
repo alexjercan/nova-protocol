@@ -21,8 +21,8 @@
 //!    the predicted path once the forecast lands, and nothing before;
 //! 3. fly (or wait). When the station's cell streams in, the leg becomes a
 //!    GOTO of the live station with the travel lock on it;
-//! 4. in the chart, click a visited cell's coordinate, then GOTO: the leg
-//!    flies to the cell's centre. A wreck or a job mark has no GOTO.
+//! 4. in the chart, click a cell, then GOTO: the leg flies to the cell's
+//!    centre. A wreck or a job mark has no GOTO.
 //!
 //! The diagnostics layer (F3) is on at start: in flight, the waypoint's code,
 //! the range to its mark and the order the autopilot flies. It writes
@@ -33,14 +33,13 @@
 //! ```
 //!
 //! No deadline ends the run unless `NOVA_AUTOPILOT=1` is set. Then a smoke
-//! walk waits for the staging, checks that the GOTO and Cancel row stands
-//! inside the panel and the window under the station's stock list, clicks
-//! GOTO with the harness pointer, checks the waypoint, the tag and the chip
-//! on and off screen, jumps the
-//! ship 20 km short of the mark (disclosed) and checks the hand-off, then
-//! clicks a chart GOTO on the cell the ship jumped to and checks its mark.
-//! `NOVA_CAPTURE=1` shoots the chart with the tag and the chip on and off
-//! screen.
+//! walk waits for the staging, checks that GOTO stands inside the panel and
+//! the window under the station's stock list, clicks it with the harness
+//! pointer, checks that Cancel stands beside it, then the waypoint, the tag
+//! and the chip on and off screen, jumps the ship 20 km short of the mark
+//! (disclosed) and checks the hand-off, then clicks a chart GOTO on the cell
+//! the ship jumped to and checks its mark. `NOVA_CAPTURE=1` shoots the chart
+//! with the tag and the chip on and off screen.
 
 #[path = "shared/open_world_stage.rs"]
 mod open_world_stage;
@@ -283,7 +282,7 @@ mod smoke {
 
     use nova_protocol::{
         nova_debug::harness::{AutopilotPlugin, Predicate, SHOT_DEADLINE_SECS},
-        nova_interface::pane::InterfacePaneType,
+        nova_interface::{map::prelude::map_sectors_cell_point, pane::InterfacePaneType},
     };
 
     use super::*;
@@ -563,7 +562,6 @@ mod smoke {
     fn open_the_chart(
         script: AutopilotPlugin<GameStates>,
         label: &'static str,
-        mark: fn(&World) -> String,
     ) -> AutopilotPlugin<GameStates> {
         script
             .step(format!("waypoint goto sandbox: open the Map for {label}"))
@@ -579,23 +577,18 @@ mod smoke {
             .add()
             .step(format!("waypoint goto sandbox: let C up for {label}"))
             .on_enter(release_action("map_chart"))
-            .until(when(move |world| {
-                named_present(world, format!("MapChartMark{}", mark(world)))
-            }))
+            .until(and(
+                when(|world| named_present(world, format!("MapChartMark{}", expected(world).code))),
+                frames(SETTLE_FRAMES),
+            ))
             .deadline(BEAT_SECS)
-            .add()
-            .step(format!("waypoint goto sandbox: select {label}"))
-            .on_enter(move |world: &mut World| {
-                let name = format!("MapChartMark{}", mark(world));
-                activate_named(world, &name);
-            })
-            .until(frames(SETTLE_FRAMES))
             .add()
     }
 
-    /// The GOTO and Cancel row stands inside the panel and the window while
-    /// the panel's body runs past its height.
-    fn assert_the_verbs_in_view(world: &mut World, label: &str) {
+    /// The buttons `verbs` stand inside the panel and the window while the
+    /// panel's body runs past its height. The Map shows Cancel only while a
+    /// GOTO flies.
+    fn assert_the_verbs_in_view(world: &mut World, label: &str, verbs: &[&str]) {
         let window = world
             .query_filtered::<&Window, With<bevy::window::PrimaryWindow>>()
             .single(world)
@@ -608,7 +601,7 @@ mod smoke {
             .find(|(name, _)| name.as_str() == "MapPanelBody")
             .map(|(_, body)| (body.content_size().y - body.size().y) * body.inverse_scale_factor())
             .expect("waypoint_goto_sandbox: the panel body");
-        for verb in ["MapGoto", "MapCancel"] {
+        for &verb in verbs {
             let rect = ui_node_rect(world, verb)
                 .unwrap_or_else(|| panic!("waypoint_goto_sandbox: {verb} is not shown"));
             let inside = |outer: Rect| outer.contains(rect.min) && outer.contains(rect.max);
@@ -619,7 +612,7 @@ mod smoke {
             );
         }
         info!(
-            "waypoint_goto_sandbox: PASS GOTO and Cancel stand inside the panel and the {}x{} \
+            "waypoint_goto_sandbox: PASS {verbs:?} stand inside the panel and the {}x{} \
              window on {label}, the body {overflow:.0} px past its height",
             window.width(),
             window.height()
@@ -635,7 +628,9 @@ mod smoke {
             .step(format!(
                 "waypoint goto sandbox: check the GOTO row on {label}"
             ))
-            .on_enter(move |world: &mut World| assert_the_verbs_in_view(world, label))
+            .on_enter(move |world: &mut World| {
+                assert_the_verbs_in_view(world, label, &["MapGoto"]);
+            })
             .until(frames(1))
             .add()
             .click_named(
@@ -644,6 +639,14 @@ mod smoke {
                 and(landed, frames(SETTLE_FRAMES)),
                 BEAT_SECS,
             )
+            .step(format!(
+                "waypoint goto sandbox: check GOTO and Cancel on {label}"
+            ))
+            .on_enter(move |world: &mut World| {
+                assert_the_verbs_in_view(world, label, &["MapGoto", "MapCancel"]);
+            })
+            .until(frames(1))
+            .add()
     }
 
     fn close_the_interface(world: &mut World) {
@@ -667,7 +670,14 @@ mod smoke {
             .on_enter(assert_the_staging)
             .until(frames(SETTLE_FRAMES))
             .add();
-        let script = open_the_chart(script, "the station", |world| expected(world).code.clone());
+        let script = open_the_chart(script, "the station")
+            .step("waypoint goto sandbox: select the station")
+            .on_enter(|world: &mut World| {
+                let name = format!("MapChartMark{}", expected(world).code);
+                activate_named(world, &name);
+            })
+            .until(frames(SETTLE_FRAMES))
+            .add();
         let script = click_goto(
             script,
             "the station",
@@ -748,7 +758,25 @@ mod smoke {
             .on_enter(assert_the_hand_off)
             .until(frames(1))
             .add();
-        let script = open_the_chart(script, "the cell", |world| expected(world).cell.to_string());
+        let script = open_the_chart(script, "the cell")
+            .step("waypoint goto sandbox: aim at the cell")
+            .on_enter(|world: &mut World| {
+                let cell = expected(world).cell;
+                let at = map_sectors_cell_point(world, cell)
+                    .expect("waypoint_goto_sandbox: the cell is in the Sectors view");
+                move_cursor(at)(world);
+            })
+            .until(frames(2))
+            .add()
+            .step("waypoint goto sandbox: press on the cell")
+            .on_enter(press_mouse(MouseButton::Left))
+            .until(pointer_pressed())
+            .deadline(BEAT_SECS)
+            .add()
+            .step("waypoint goto sandbox: release on the cell")
+            .on_enter(release_mouse(MouseButton::Left))
+            .until(frames(SETTLE_FRAMES))
+            .add();
         click_goto(script, "the cell", when(sector_goto_set))
             .step("waypoint goto sandbox: check the sector GOTO")
             .on_enter(assert_the_sector_goto)

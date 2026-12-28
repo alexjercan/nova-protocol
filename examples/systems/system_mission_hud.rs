@@ -17,7 +17,7 @@
 //!   carrying the live range to it;
 //! - the far mark, deliberately staged off the side of the frame -> its chip
 //!   pinned to the viewport edge with its chevron turned toward the rock;
-//! - one `NarrativeCue` -> a comms card in the speaker's own voice;
+//! - one `NarrativeCue` -> the dialogue box in the speaker's own voice;
 //! - one `HudReadout` bound to a scenario variable -> a strip row rendering
 //!   that variable through the authored format, and following it when the
 //!   mission moves it;
@@ -48,7 +48,7 @@
 
 use std::collections::BTreeMap;
 
-use avian3d::prelude::{AngularVelocity, LinearVelocity};
+use avian3d::prelude::{AngularVelocity, ColliderAabb, LinearVelocity, Sensor};
 use bevy::prelude::*;
 use clap::Parser;
 use nova_authoring::scenario_helpers::prelude::*;
@@ -144,6 +144,12 @@ const CENTER_TOLERANCE_PX: f32 = 10.0;
 /// may ever float above the thing it points at.
 #[cfg(feature = "debug")]
 const STANDOFF_FLOOR_PX: f32 = 36.0;
+
+/// The gap (px) between a mark's projected edge and its chip, mirrored from
+/// `hud/objective_markers.rs`'s private `CHIP_CLEARANCE.gap_px`: the allegiance
+/// triangle stands in it.
+#[cfg(feature = "debug")]
+const CHIP_GAP_PX: f32 = 25.0;
 
 /// What "the camera has stopped" means: a rig moving slower than this in
 /// translation and in turn, held for this long. A rig that is still easing
@@ -281,7 +287,6 @@ fn mission(game_assets: &GameAssets, sections: &GameSections) -> ScenarioConfig 
         attach_objective_marker(NEAR_ID, NEAR_LABEL),
         attach_objective_marker(FAR_ID, FAR_LABEL),
         EventActionConfig::NarrativeCue(NarrativeCueActionConfig {
-            accent: default_comms_accent(),
             speaker: SPEAKER.to_string(),
             text: LINE.to_string(),
             dwell: Some(DWELL_SECS),
@@ -321,7 +326,7 @@ fn mission(game_assets: &GameAssets, sections: &GameSections) -> ScenarioConfig 
 
 // -- the script --
 
-/// The run: load the mission, then walk every surface it wrote. The comms card
+/// The run: load the mission, then walk every surface it wrote. The dialogue box
 /// is read first of the rendered claims because it is the only one on a dwell
 /// clock; everything else stands until the scenario is torn down.
 #[cfg(feature = "debug")]
@@ -389,7 +394,7 @@ fn mission_script() -> Script {
 }
 
 /// Every mission surface has reached the screen: both marker chips are up, the
-/// comms card is showing its line and the readout strip has grown its row.
+/// dialogue box is showing its line and the readout strip has grown its row.
 ///
 /// Deliberately NOT the comparison any assertion below makes - it waits for the
 /// widgets to EXIST, and the assertions decide whether they are right.
@@ -462,7 +467,7 @@ fn one_mark_is_left() -> std::sync::Arc<nova_protocol::nova_debug::harness::Pred
 
 // -- the assertions --
 
-/// The comms card: the authored line, in the authored speaker's voice.
+/// The dialogue box: the authored line, in the authored speaker's voice.
 ///
 /// The card's own marker components are private, so the panel is read the way
 /// a screenshot reads it - every `Text` hanging under the entity the HUD names
@@ -701,14 +706,9 @@ fn assert_the_near_chip_rides_its_target(world: &mut World) {
 /// The angular tolerance is MEASURED, not chosen. The chevron is aimed from the
 /// pushed-up chip rather than from the bare projection, so the two directions
 /// can only disagree by the angle that push subtends at the projection's
-/// distance from the frame's centre. The matched reference for the push is this
-/// same run's NEAR chip, read in this same beat: the stand-off is
-/// `(silhouette + gap + half the chip).max(floor)`, the two marks are the same
-/// 60 m rock wearing chips of the same height, and the near one is the closer
-/// of the two - so it carries the larger silhouette and the larger push, and no
-/// chip in this frame is pushed further than it is. Once the near chip settles
-/// to its diamond, the diamond stands higher still (above the triangle stack),
-/// so the bound holds.
+/// distance from the frame's centre. [`chip_push_px`] reads that push off this
+/// mark itself. The near chip is no reference for it: the objective stack moves
+/// that one.
 #[cfg(feature = "debug")]
 fn assert_the_far_chip_pins_to_the_edge(world: &mut World) {
     let target = scoped_entity(world, FAR_ID);
@@ -748,13 +748,13 @@ fn assert_the_far_chip_pins_to_the_edge(world: &mut World) {
     );
     let from_center = projected - viewport / 2.0;
     let wanted = from_center.x.atan2(-from_center.y);
-    let reference = near_chip_standoff(world);
-    let tolerance = (reference / from_center.length()).atan();
+    let push = chip_push_px(world, target, size);
+    let tolerance = (push / from_center.length()).atan();
     let off = angle_between(rotation, wanted);
     info!(
         "mission hud: the far mark projects {:.0} px off centre, chevron {off:.4} rad off the \
-         bearing ({:.0} px of aim-point offset) against the {tolerance:.4} rad the near chip's \
-         {reference:.1} px stand-off accounts for",
+         bearing ({:.0} px of aim-point offset) against the {tolerance:.4} rad its \
+         {push:.1} px stand-off accounts for",
         from_center.length(),
         from_center.length() * off.tan()
     );
@@ -775,31 +775,39 @@ fn assert_the_far_chip_pins_to_the_edge(world: &mut World) {
             "margin_px": CHIP_EDGE_MARGIN_PX,
             "chevron_error_rad": off,
             "chevron_tolerance_rad": tolerance,
-            "reference_standoff_px": reference,
+            "standoff_px": push,
         }),
     );
 }
 
-/// How far the NEAR mark's chip is pushed off its target's projection, right
-/// now, in this frame.
-///
-/// The matched reference the far chip's chevron is graded against. Both chips
-/// are the same widget over the same 60 m rock, so the push differs only by the
-/// silhouette term, which shrinks with range - the nearer mark is pushed the
-/// furthest of the two. Read off the node drawn now: the chip, or its settled
-/// diamond, which stands further off.
+/// How far (px) the HUD stands `target`'s chip off it, at least: the rock's
+/// projected silhouette, half the chip and the authored gap, or the floor. The
+/// chevron is aimed from the pushed-up chip, so this push is all that may turn
+/// it away from the bearing to the mark.
 #[cfg(feature = "debug")]
-fn near_chip_standoff(world: &mut World) -> f32 {
-    let target = scoped_entity(world, NEAR_ID);
+fn chip_push_px(world: &mut World, target: Entity, chip: Vec2) -> f32 {
+    use bevy::ecs::system::RunSystemOnce;
+    let (_, radius) = world
+        .run_system_once(
+            move |q_children: Query<&Children>, q_aabb: Query<&ColliderAabb, Without<Sensor>>| {
+                subtree_bounding_sphere(target, &q_children, &q_aabb)
+            },
+        )
+        .expect("mission hud: the silhouette read runs")
+        .expect("mission hud: the mark has no solid collider");
     let anchor = world
         .get::<GlobalTransform>(target)
-        .expect("mission hud: the near mark has no GlobalTransform")
+        .expect("mission hud: the mark has no GlobalTransform")
         .translation();
-    let projected = project_through_indicator_camera(world, anchor);
-    let layer = chip_layer_for(world, target);
-    let drawn = drawn_node(world, layer);
-    let (center, _) = chip_box(world, drawn);
-    projected.y - center.y
+    let right = world
+        .query_filtered::<&GlobalTransform, With<ScreenIndicatorCamera>>()
+        .iter(world)
+        .next()
+        .expect("mission hud: no ScreenIndicatorCamera")
+        .right();
+    let at = project_through_indicator_camera(world, anchor);
+    let edge = project_through_indicator_camera(world, anchor + right * radius);
+    (at.distance(edge) + chip.y / 2.0 + CHIP_GAP_PX).max(STANDOFF_FLOOR_PX)
 }
 
 /// Take the near mark out of the world, the way anything that dies leaves it.

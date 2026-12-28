@@ -25,7 +25,7 @@ use std::sync::Arc;
 
 use bevy::prelude::*;
 use nova_events::prelude::*;
-use nova_hud::prelude::ScreenCorner;
+use nova_hud::prelude::{MessagePassed, ScreenCorner, CINEMATIC_SKIP_HOLD_SECS};
 use nova_input::prelude::*;
 
 use crate::prelude::*;
@@ -112,7 +112,7 @@ pub enum ScreenCornerConfig {
     TopLeft,
     /// Opposite the status bar's version stamp.
     TopRight,
-    /// Where the comms stack lives - free only in a scene with no dialogue.
+    /// Beside the dialogue box - free only in a scene with no dialogue.
     BottomLeft,
     /// Free unless a scene has put something there.
     BottomRight,
@@ -144,7 +144,8 @@ impl From<ScreenCornerConfig> for ScreenCorner {
 /// note: "412 aboard.", seconds: 8.0))`.
 ///
 /// The corner is authored because only the shot knows which corner is free:
-/// `BottomLeft` is the comms stack's, and the top strip carries the status bar.
+/// The dialogue box covers the bottom corners, and the top strip carries the
+/// status bar.
 /// An empty `note` draws no third line.
 #[derive(Clone, Debug, PartialEq, Reflect)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
@@ -194,7 +195,16 @@ pub fn a_player_can_answer(
     keys.is_some() && mouse.is_some() && bindings.is_some()
 }
 
-/// Let the player leave the live skippable scene.
+/// How long the player has held the skip key on a scene that takes it.
+#[derive(Default)]
+pub struct SkipHold {
+    secs: f32,
+    /// This hold has ended a scene. The next scene needs a new one.
+    spent: bool,
+}
+
+/// Let the player leave the live skippable scene: hold the key for
+/// [`CINEMATIC_SKIP_HOLD_SECS`].
 ///
 /// Polls the registry rather than riding a `bevy_enhanced_input` rig: the rig
 /// spawns with the player ship, and a scene that has taken the ship's controls
@@ -202,13 +212,34 @@ pub fn a_player_can_answer(
 pub fn skip_cinematic_on_request(
     sources: InputSources,
     bindings: Res<InputBindings>,
+    time: Res<Time>,
+    mut hold: Local<SkipHold>,
     mut world: ResMut<NovaEventWorld>,
 ) {
     let Some(action) = bindings.get(CINEMATIC_SKIP_ACTION) else {
         return;
     };
-    if sources.just_pressed(action) {
-        world.skip_cinematic();
+    if !sources.pressed(action) {
+        *hold = SkipHold::default();
+        return;
+    }
+    if hold.spent || world.skippable_cinematic().is_none() {
+        return;
+    }
+    hold.secs += time.delta_secs();
+    if hold.secs >= CINEMATIC_SKIP_HOLD_SECS {
+        hold.spent = world.skip_cinematic();
+    }
+}
+
+/// Go to the scene's next beat when the player has pressed on past its last
+/// line, so reading faster than the scene speaks leaves no silence.
+pub fn hurry_cinematic_past_a_read_line(
+    mut passed: MessageReader<MessagePassed>,
+    mut world: ResMut<NovaEventWorld>,
+) {
+    if passed.read().count() > 0 {
+        world.hurry_cinematic();
     }
 }
 
@@ -531,11 +562,14 @@ mod tests {
     /// scene holds the ship's controls - which is why it polls rather than
     /// riding the player's input rig.
     #[test]
-    fn pressing_the_bound_key_leaves_the_scene() {
+    fn holding_the_bound_key_leaves_the_scene_and_a_tap_does_not() {
+        use core::time::Duration;
+
         use bevy::input::ButtonInput;
         use nova_input::prelude::{ActionBinding, InputSource};
 
         let mut app = App::new();
+        app.init_resource::<Time>();
         app.init_resource::<ButtonInput<KeyCode>>();
         app.init_resource::<ButtonInput<MouseButton>>();
         app.init_resource::<NovaEventWorld>();
@@ -564,6 +598,17 @@ mod tests {
         app.world_mut()
             .resource_mut::<ButtonInput<KeyCode>>()
             .press(KeyCode::Enter);
+        app.world_mut()
+            .resource_mut::<Time>()
+            .advance_by(Duration::from_secs_f32(CINEMATIC_SKIP_HOLD_SECS / 2.0));
+        app.update();
+        assert!(
+            app.world_mut()
+                .resource_mut::<NovaEventWorld>()
+                .drain_cinematic_endings()
+                .is_empty(),
+            "a tap is the next message, not the way out"
+        );
         app.update();
 
         let endings = app
@@ -572,6 +617,36 @@ mod tests {
             .drain_cinematic_endings();
         assert_eq!(endings.len(), 1);
         assert!(endings[0].skipped);
+    }
+
+    /// The player reads faster than the scene speaks: the next line comes at
+    /// once, and a beat that waits for an event still waits for it.
+    #[test]
+    fn a_hurried_scene_goes_to_its_next_beat_and_never_past_a_gate() {
+        let mut world = NovaEventWorld::default();
+        let gated = SequenceStepConfig {
+            until: Some(SequenceGateConfig {
+                name: EventConfig::OnEnter,
+                filters: vec![],
+            }),
+            deadline: Some(90.0),
+            actions: vec![beat(3.0)],
+            ..default()
+        };
+        start(
+            &mut world,
+            "strike",
+            true,
+            vec![timed(0.0, 1.0), timed(30.0, 2.0), gated],
+        );
+        pump(&mut world, 0.5);
+        assert_eq!(at(&world), Some(1.0));
+        world.hurry_cinematic();
+        pump(&mut world, 0.5);
+        assert_eq!(at(&world), Some(2.0));
+        world.hurry_cinematic();
+        pump(&mut world, 1.0);
+        assert_eq!(at(&world), Some(2.0), "the gate is still shut");
     }
 
     /// A scenario also runs where there is no player: the capture scripts and

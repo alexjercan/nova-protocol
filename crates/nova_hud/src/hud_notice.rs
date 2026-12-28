@@ -9,8 +9,8 @@
 //! work is done ([`JobDone`]) posts `JOB-n done: hand in at STN-m`, naming
 //! no credits: the hand-in pays. A paid hand-in ([`JobHandedIn`]) posts
 //! `JOB-n PAID 1,460 CR` without the cue ([`HudNotice::silent`]): the Jobs
-//! pane plays the payout sound, and the pane hides the HUD and holds its
-//! clock, so the line shows for its whole dwell once the pane shuts. A hail
+//! pane plays the payout sound. The column holds its lines while the pane
+//! hides the HUD, so the line shows for its whole dwell once the pane shuts. A hail
 //! job has no station hand-in: its done posts nothing, and the dock with
 //! its caller that pays it, or the pane's hand-in while that dock holds,
 //! posts the same `PAID` line with the payout sound
@@ -49,8 +49,8 @@
 //! at the bottom and stays quiet. Pickups repeat by item ID and show the latest
 //! amount moved and the resulting hold total. A new line plays its cue unless it
 //! was posted silent, and a frame plays each cue once however many lines it posts. The dwell
-//! runs on virtual time, so a paused game and an open interface hold the
-//! lines.
+//! runs on virtual time and not behind the TAB interface, so a paused game and
+//! an open interface hold the lines.
 //!
 //! What a line is about ([`HudNoticeType`]) sets its look: jobs and goals in
 //! the objective amber, a completed objective in amber and struck through,
@@ -746,8 +746,11 @@ fn ammo_reserve_line(crossed: &AmmoReserveCrossed, items: &GameItems) -> String 
 /// The column empties while no column node exists: the node is
 /// player-scoped, and a line left over from a ship that despawned must not
 /// show on the next one's HUD.
+///
+/// The lines do not age behind the TAB interface, which hides the column.
 fn show_hud_notices(
     time: Res<Time<Virtual>>,
+    pause: Option<Res<State<PauseStates>>>,
     mut notices: MessageReader<HudNotice>,
     mut column: ResMut<HudNoticeColumn>,
     bank: Option<Res<SoundBank<UiSfx>>>,
@@ -763,7 +766,8 @@ fn show_hud_notices(
     }
     // Checked through `Deref` first: an empty column must not mark the
     // resource changed, or the painter would repaint every frame.
-    if !column.0.is_empty() {
+    let hidden = pause.is_some_and(|pause| *pause.get() == PauseStates::Interface);
+    if !column.0.is_empty() && !hidden {
         let delta = time.delta_secs();
         for line in &mut column.0 {
             line.age_secs += delta;
@@ -1142,6 +1146,29 @@ mod tests {
         for _ in 0..(secs / FRAME_SECS).ceil() as usize {
             app.update();
         }
+    }
+
+    #[test]
+    fn a_line_posted_behind_the_interface_waits_for_the_close() {
+        let mut app = notice_app();
+        app.init_state::<PauseStates>();
+        let set = |app: &mut App, state| {
+            app.world_mut()
+                .resource_mut::<NextState<PauseStates>>()
+                .set(state);
+            app.update();
+        };
+        set(&mut app, PauseStates::Interface);
+        post(&mut app, HudNotice::new("RESEARCHED STEEL"));
+        advance(&mut app, NOTICE_DWELL_SECS * 3.0);
+        assert_eq!(
+            hud_notice_texts(app.world()),
+            ["RESEARCHED STEEL"],
+            "nobody could read it yet"
+        );
+        set(&mut app, PauseStates::Unpaused);
+        advance(&mut app, NOTICE_DWELL_SECS * 3.0);
+        assert!(hud_notice_texts(app.world()).is_empty());
     }
 
     /// Every drawn line, top first: its whole text and its text alpha.

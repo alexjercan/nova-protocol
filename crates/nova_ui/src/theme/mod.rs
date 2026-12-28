@@ -122,21 +122,6 @@ pub mod semantic {
     pub const NEUTRAL: Color = Color::srgba(0.85, 0.88, 0.9, 0.9);
     /// The recurring dark readout backdrop (health bar, focus meter).
     pub const BACKDROP: Color = Color::srgba(0.15, 0.15, 0.15, 0.8);
-    /// The comms channel: what a narrative cue that names no accent is drawn in.
-    ///
-    /// Semantic, not chrome, and a `const` rather than a theme role for a second
-    /// reason: it is the serde DEFAULT of a cue's `accent` field, so it is
-    /// baked into authored content at parse time and cannot depend on which
-    /// theme happens to be live.
-    pub const COMMS: Color = Color::srgb_u8(0x36, 0xa3, 0xff);
-    /// The crew channel: a line spoken inside the player's own ship, in the
-    /// instrument green the HUD reads its own numbers in. Authored into a cue
-    /// the same way [`COMMS`] is, so it is a `const` for the same reason.
-    pub const CREW: Color = Color::srgb_u8(0x36, 0xff, 0x79);
-    /// The overheard channel: a line the player is not the addressee of, in
-    /// the amber the HUD keeps for what demands attention.
-    pub const OVERHEARD: Color = Color::srgb_u8(0xff, 0xb8, 0x4a);
-
     #[cfg(test)]
     mod tests {
         use super::*;
@@ -153,10 +138,6 @@ pub mod semantic {
             assert_eq!(ALLY, Color::srgba(0.35, 0.9, 0.55, 1.0));
             assert_eq!(NEUTRAL, Color::srgba(0.85, 0.88, 0.9, 0.9));
             assert_eq!(BACKDROP, Color::srgba(0.15, 0.15, 0.15, 0.8));
-            // Carried verbatim from the retired `theme::BLUE` (PoC `--blue`).
-            assert_eq!(COMMS, Color::srgb_u8(0x36, 0xa3, 0xff));
-            assert_eq!(CREW, Color::srgb_u8(0x36, 0xff, 0x79));
-            assert_eq!(OVERHEARD, Color::srgb_u8(0xff, 0xb8, 0x4a));
         }
     }
 }

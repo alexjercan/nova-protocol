@@ -106,13 +106,14 @@ pub(crate) fn root_generation(
     (clusters.0.clone(), planetoids.0.clone())
 }
 
-/// A generated ship held back because the observer's body overlapped its
-/// clearance sphere when its cell materialized.
+/// A generated ship that waits to spawn: every ship of a streamed cell waits
+/// its turn, and one whose clearance sphere the observer's body overlaps waits
+/// until it is clear.
 ///
 /// A child of the cell's [`SectorRoot`], so retiring the cell takes it with
 /// the root, and it carries the manifest entry:
 /// [`materialize_pending_bodies`] spawns exactly that ship where the manifest
-/// put it once the observer is clear. It has no body of its own. Only a
+/// put it. It has no body of its own. Only a
 /// release from its station ([`Self::release`]) changes the entry.
 #[derive(Component, Debug)]
 pub struct PendingSectorShip(pub(crate) SectorShip);
@@ -138,10 +139,8 @@ impl PendingSectorShip {
     }
 }
 
-/// A generated station held back the way a [`PendingSectorShip`] is: the
-/// observer's body overlapped its clearance sphere when its cell
-/// materialized, and [`materialize_pending_bodies`] spawns its entry
-/// unchanged once the observer is clear.
+/// A generated station that waits to spawn the way a [`PendingSectorShip`]
+/// does: [`materialize_pending_bodies`] spawns its entry unchanged.
 #[derive(Component, Debug)]
 pub struct PendingSectorStation(pub(crate) SectorStation);
 
@@ -311,7 +310,7 @@ pub fn materialize_sector(
     if let Err(fault) = prepared.check_designs(sections) {
         panic!("nova_world: {fault}");
     }
-    spawn_sector(commands, prepared, observer, clock)
+    spawn_sector(commands, prepared, Some(observer), clock)
 }
 
 /// [`materialize_sector`] for a cell whose designs
@@ -319,7 +318,7 @@ pub fn materialize_sector(
 fn spawn_sector(
     commands: &mut Commands,
     prepared: PreparedSector,
-    observer: ObserverBody,
+    observer: Option<ObserverBody>,
     clock: &WorldClock,
 ) -> Entity {
     let PreparedSector {
@@ -382,13 +381,7 @@ fn spawn_sector(
     }
 
     for ship in ships {
-        if observer.overlaps(ship.position, ship.clearance) {
-            debug!(
-                "nova_world: holding ship '{}' in {coord}: the observer overlaps its {:.0} m \
-                 clearance",
-                ship.id,
-                ship.clearance.get()
-            );
+        if observer.is_none_or(|observer| observer.overlaps(ship.position, ship.clearance)) {
             commands.spawn((PendingSectorShip(ship), ChildOf(root)));
         } else {
             spawn_sector_ship(commands, root, ship);
@@ -396,13 +389,7 @@ fn spawn_sector(
     }
 
     for station in stations {
-        if observer.overlaps(station.position, station.clearance) {
-            debug!(
-                "nova_world: holding station '{}' in {coord}: the observer overlaps its {:.0} m \
-                 clearance",
-                station.id,
-                station.clearance.get()
-            );
+        if observer.is_none_or(|observer| observer.overlaps(station.position, station.clearance)) {
             commands.spawn((PendingSectorStation(station), ChildOf(root)));
         } else {
             spawn_sector_station(commands, root, station);
@@ -1098,10 +1085,11 @@ pub fn collect_sector_jobs<G: SectorGenerator>(
 
 /// Spawn AT MOST ONE prepared sector, NEAREST desired cell first.
 ///
-/// One a frame is the whole frame policy: the expensive half already happened
-/// on a worker, and what is left is a command batch per body that the main
-/// thread has to own. Nearest first - the same order [`request_sectors`] asks
-/// in - rather than first-prepared-first, so the world fills out from where
+/// The expensive half already happened on a worker, and what is left is a
+/// command batch per body that the main thread has to own. A ship or a station
+/// is the dearest of those, so none spawns here: each is held and
+/// [`materialize_pending_bodies`] spawns them one by one. Nearest first - the
+/// same order [`request_sectors`] asks in - rather than first-prepared-first, so the world fills out from where
 /// the observer stands instead of from the low corner of the window.
 ///
 /// The cell's [`FrozenSectors`] record, if any, is consumed here and posted
@@ -1115,9 +1103,8 @@ pub fn collect_sector_jobs<G: SectorGenerator>(
 ///
 /// # Panics
 ///
-/// Through [`live_sectors`] on a duplicate root, on an unresolved design with
-/// no [`SectorFaultOwner`], and on [`SectorFault::AbsentObserver`] unless
-/// there is exactly one [`WorldObserver`].
+/// Through [`live_sectors`] on a duplicate root, and on an unresolved design
+/// with no [`SectorFaultOwner`].
 ///
 /// When a caller wrote [`WorldConfig`] after
 /// [`crate::NovaWorldSystems::Cleanup`] had already gone, so the world the old
@@ -1140,7 +1127,6 @@ pub fn materialize_ready_sector<G: SectorGenerator>(
     owner: Option<Res<SectorFaultOwner>>,
     sections: Res<GameSections>,
     clock: Res<WorldClock>,
-    observer: Query<(&GlobalTransform, Option<&IntegrityEnvelope>), With<WorldObserver>>,
     mut thawed: MessageWriter<SectorThawed>,
 ) {
     assert_world_was_cleared(config.last_changed(), &cleared);
@@ -1162,10 +1148,6 @@ pub fn materialize_ready_sector<G: SectorGenerator>(
     };
 
     let coord = prepared.coord();
-    let Ok((transform, envelope)) = observer.single() else {
-        panic!("nova_world: {}", SectorFault::AbsentObserver);
-    };
-    let observer = ObserverBody::read(transform, envelope);
     // The ledger may have retired a body or released a worker while the
     // sector job was preparing its snapshot.
     if let Some(record) = frozen.get(coord) {
@@ -1186,7 +1168,7 @@ pub fn materialize_ready_sector<G: SectorGenerator>(
     if let Some(record) = frozen.consume(coord) {
         thawed.write(SectorThawed { coord, record });
     }
-    spawn_sector(&mut commands, prepared, observer, &clock);
+    spawn_sector(&mut commands, prepared, None, &clock);
     stats.materialized += 1;
 
     if desired
@@ -1206,18 +1188,18 @@ pub fn materialize_ready_sector<G: SectorGenerator>(
     }
 }
 
-/// Spawn every held ship and station whose clearance sphere the observer
-/// has left, each on its own, where its manifest entry puts it, under the
+/// Spawn AT MOST ONE held ship or station whose clearance sphere the observer
+/// is out of, the NEAREST first, where its manifest entry puts it, under the
 /// root that holds it.
 ///
-/// A held body the observer still overlaps waits another frame. Nothing
+/// One a frame, because a spawn builds a whole hull on the main thread and a
+/// cell can hold several. A held body the observer overlaps waits. Nothing
 /// moves or drops it: the manifest decided the body, and the observer only
 /// decides when it appears.
 ///
-/// # Panics
-///
-/// On [`SectorFault::AbsentObserver`] unless there is exactly one
-/// [`WorldObserver`].
+/// Every held body waits while there is no observer: the player's ship can
+/// break up after [`track_current_sector`] read it this frame. That system
+/// refuses a world with no observer on the next one.
 pub fn materialize_pending_bodies(
     mut commands: Commands,
     ships: Query<(Entity, &PendingSectorShip, &ChildOf)>,
@@ -1228,30 +1210,36 @@ pub fn materialize_pending_bodies(
         return;
     }
     let Ok((transform, envelope)) = observer.single() else {
-        panic!("nova_world: {}", SectorFault::AbsentObserver);
+        return;
     };
     let observer = ObserverBody::read(transform, envelope);
-    for (entity, held, child_of) in &ships {
-        if observer.overlaps(held.0.position, held.0.clearance) {
-            continue;
-        }
-        debug!(
-            "nova_world: the observer cleared held ship '{}'; spawning it",
-            held.0.id
-        );
-        commands.entity(entity).despawn();
-        spawn_sector_ship(&mut commands, child_of.parent(), held.0.clone());
-    }
-    for (entity, held, child_of) in &stations {
-        if observer.overlaps(held.0.position, held.0.clearance) {
-            continue;
-        }
-        debug!(
-            "nova_world: the observer cleared held station '{}'; spawning it",
-            held.0.id
-        );
+    let distance = |position: Meters3| (position.0 - observer.position.0).length_squared();
+    let ship = ships
+        .iter()
+        .filter(|(_, held, _)| !observer.overlaps(held.0.position, held.0.clearance))
+        .min_by(|(_, a, _), (_, b, _)| {
+            (distance(a.0.position).total_cmp(&distance(b.0.position)))
+                .then_with(|| a.0.id.cmp(&b.0.id))
+        });
+    let station = stations
+        .iter()
+        .filter(|(_, held, _)| !observer.overlaps(held.0.position, held.0.clearance))
+        .min_by(|(_, a, _), (_, b, _)| {
+            (distance(a.0.position).total_cmp(&distance(b.0.position)))
+                .then_with(|| a.0.id.cmp(&b.0.id))
+        });
+    // A station goes before a ship as near: the ship can be its worker.
+    let station = station.filter(|(_, station, _)| {
+        ship.is_none_or(|(_, ship, _)| distance(station.0.position) <= distance(ship.0.position))
+    });
+    if let Some((entity, held, child_of)) = station {
+        trace!("nova_world: spawning held station '{}'", held.0.id);
         commands.entity(entity).despawn();
         spawn_sector_station(&mut commands, child_of.parent(), held.0.clone());
+    } else if let Some((entity, held, child_of)) = ship {
+        trace!("nova_world: spawning held ship '{}'", held.0.id);
+        commands.entity(entity).despawn();
+        spawn_sector_ship(&mut commands, child_of.parent(), held.0.clone());
     }
 }
 
@@ -1261,7 +1249,10 @@ pub fn materialize_pending_bodies(
 /// A retiring root's persistent bodies freeze into a
 /// [`FrozenSector::Visited`] record and despawn, so the cell comes back as it
 /// was left. Its record keeps its cluster types and planetoids as the root
-/// holds them, and its transients despawn with it. A body whose owner
+/// holds them, and its transients despawn with it. AT MOST ONE root that holds
+/// bodies or planetoids starts to retire a frame: the despawn is main-thread
+/// work and a jump leaves the whole window behind. The others stay live and
+/// whole until their turn. A body whose owner
 /// reports it unsettled stays live under the root, and the root stays live
 /// until the last one freezes; each later frame freezes the ones that settled
 /// into the same record. A live root whose cell holds a record keeps retiring
@@ -1289,11 +1280,20 @@ pub fn retire_sectors<G: SectorGenerator>(world: &mut World) {
     let live = live_sectors(world.query::<(Entity, &SectorRoot)>().iter(world));
     let mut retired = 0_usize;
     let mut held = 0_usize;
+    let mut waiting = 0_usize;
+    // Whether this frame already froze and despawned a cell's bodies.
+    let mut spent = false;
     for (coord, root) in live {
         // A live cell's record was consumed when it materialized, so a live
         // root whose cell holds one is part-way through retiring.
         let retiring = world.resource::<FrozenSectors>().get(coord).is_some();
         if desired.contains(&coord) && !retiring {
+            continue;
+        }
+        // A cell part-way through only waits on its unsettled bodies, so it is
+        // looked at every frame.
+        if spent && !retiring {
+            waiting += 1;
             continue;
         }
         let (frozen, unsettled) = freeze_sector_bodies(world, coord, root, DockPolicy::Refuse);
@@ -1307,6 +1307,7 @@ pub fn retire_sectors<G: SectorGenerator>(world: &mut World) {
             bodies.push(body);
         }
         let (cluster_types, planets) = root_generation(world, root);
+        spent |= !bodies.is_empty() || !planets.is_empty();
         world
             .resource_mut::<FrozenSectors>()
             .visit(coord, (&cluster_types, &planets), bodies);
@@ -1349,10 +1350,35 @@ pub fn retire_sectors<G: SectorGenerator>(world: &mut World) {
     if retired + held + cancelled + dropped > 0 {
         debug!(
             "nova_world: around {centre}, retired {retired} sector(s), held {held} with \
-             unsettled bodies, cancelled {cancelled} job(s) and dropped {dropped} prepared \
+             unsettled bodies, left {waiting} for a later frame, cancelled {cancelled} job(s) and dropped {dropped} prepared \
              sector(s)"
         );
     }
+}
+
+/// Whether [`desired_sectors`] around `centre` holds `coord`, without building
+/// the set: a save asks once per collider.
+pub fn window_holds(centre: SectorCoord, radius: i32, coord: SectorCoord) -> bool {
+    [
+        (centre.x, coord.x),
+        (centre.y, coord.y),
+        (centre.z, coord.z),
+    ]
+    .into_iter()
+    .all(|(a, b)| i64::from(a.abs_diff(b)) <= i64::from(radius))
+}
+
+/// Whether a live sector is outside the window and waits for
+/// [`retire_sectors`] to take it out. No armed world has none.
+pub fn sectors_are_retiring<G: SectorGenerator>(world: &mut World) -> bool {
+    let Some(config) = world.get_resource::<WorldConfig<G>>() else {
+        return false;
+    };
+    let (centre, radius) = (world.resource::<CurrentSector>().0, config.active_radius);
+    world
+        .query::<&SectorRoot>()
+        .iter(world)
+        .any(|root| !window_holds(centre, radius, root.0))
 }
 
 /// Freeze every settled persistent body a root holds, in child order.

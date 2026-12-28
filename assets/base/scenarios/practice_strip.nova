@@ -1,0 +1,531 @@
+scenario base/practice_strip {
+  name = "Taking a wreck apart"
+  description = "A wreck with nothing in it. Take the wreck."
+  role = lesson
+  cubemap = "self://textures/cubemap.png"
+  world = void(interface = [map, inventory, comms])
+  keys = ["INTERFACE", "LOOK", "DRIVE", "ROLL", "STOP", "RCS", "RADAR", "DOCK"]
+  on OnStart {
+    spawn_scenario_object(
+      base = { id = "trainer", name = "Your ship", position = (0, 0, 0), rotation = (0, 0, 0, 1) },
+      kind = spaceship(
+        design = prototype(id = "base/light_freighter"),
+        look = { style = "base/civilian" },
+        controller = player(),
+        initial_velocity = (0, 0, 0),
+        allegiance = player,
+        capabilities = { goto_enabled = false, orbit_enabled = false, point_defense_enabled = false },
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "bare_bones",
+        name = "Bare Bones",
+        position = (-90, 0, -40),
+        rotation = (0, 1, 0, -0.00000004371139),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/freighter_derelict"),
+        look = { style = "base/civilian" },
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = {},
+        lootable = true,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "strip_rock",
+        name = "Asteroid",
+        position = (330, -120, -520),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = asteroid(
+        design = "base/metal",
+        radius = 63.333332,
+        initial_velocity = (0, 0, 0),
+        texture = "self://textures/asteroid.png",
+        kind = "metal",
+        destroy_sound = "self://sounds/destroy_rock.wav",
+        seed = 88,
+      ),
+    )
+    scatter_objects(
+      id_prefix = "strip_belt_",
+      count = 40,
+      seed = 783951525,
+      region = box(min = (-2600, -900, -4600), max = (2600, 900, -1500)),
+      template = {
+        base = { id = "strip_belt_", name = "Asteroid", position = (0, 0, 0), rotation = (0, 0, 0, 1) },
+        kind = asteroid(
+          design = "base/metal",
+          radius = 14,
+          initial_velocity = (0, 0, 0),
+          texture = "self://textures/asteroid.png",
+          kind = "metal",
+          destroy_sound = "self://sounds/destroy_rock.wav",
+        ),
+      },
+      asteroid_radius = (14, 50),
+      asteroid_designs = [("base/metal", "metal", 1)],
+      min_separation = 300,
+    )
+    spawn_scenario_object(
+      base = {
+        id = "practice_strip_key",
+        name = "Key Light",
+        position = (-418.3634, 1249.9999, 2089.0928),
+        rotation = (-0.26210544, -0.08408496, -0.022931255, 0.9610956),
+      },
+      kind = light(
+        directional(
+          illuminance = 11000,
+          color = srgba(red = 1, green = 0.72, blue = 0.46, alpha = 1),
+          shadows = true,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "practice_strip_rim",
+        name = "Rim Light",
+        position = (-582.7888, 999.99994, -2068.4863),
+        rotation = (0.027302966, 0.9683867, 0.21546055, -0.122713104),
+      },
+      kind = light(
+        directional(
+          illuminance = 16000,
+          color = srgba(red = 0.72, green = 0.86, blue = 1, alpha = 1),
+          shadows = false,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "practice_strip_fill",
+        name = "Fill Light",
+        position = (1957.0924, -499.99997, -184.60669),
+        rotation = (0.08173706, 0.7333261, -0.08960001, 0.66897213),
+      },
+      kind = light(
+        directional(
+          illuminance = 2600,
+          color = srgba(red = 0.62, green = 0.72, blue = 0.95, alpha = 1),
+          shadows = false,
+        ),
+      ),
+    )
+    variable_set(key = "step", expression = term(factor(literal(number(0)))))
+    suspend_player_control(())
+    set_camera_anchor(
+      anchor = "bare_bones",
+      offset = (-234.92317, 60, -85.50501),
+      frame = world,
+      look_at = object("bare_bones"),
+    )
+    cinematic(
+      key = "opening",
+      skippable = true,
+      steps = [
+        {
+          after = 0,
+          actions = [
+            set_camera_anchor(
+              anchor = "bare_bones",
+              offset = (-240.96053, 60, -66.61851),
+              frame = world,
+              look_at = object("bare_bones"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "bare_bones",
+              offset = (-245.48218, 60, -47.312828),
+              frame = world,
+              look_at = object("bare_bones"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "bare_bones",
+              offset = (-248.45961, 60, -27.70965),
+              frame = world,
+              look_at = object("bare_bones"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0,
+          actions = [
+            narrative_cue(
+              speaker = "Chief Adler",
+              text = "Welcome Cadet, somebody was faster than us. The Bare Bones is empty. But the ship itself is made of parts...",
+              icon = "self://portraits/adler.png",
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "bare_bones",
+              offset = (-249.87415, 60, -7.9319243),
+              frame = world,
+              look_at = object("bare_bones"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "bare_bones",
+              offset = (-249.71683, 60, 11.895458),
+              frame = world,
+              look_at = object("bare_bones"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "bare_bones",
+              offset = (-247.98871, 60, 31.648132),
+              frame = world,
+              look_at = object("bare_bones"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "bare_bones",
+              offset = (-244.70062, 60, 51.201607),
+              frame = world,
+              look_at = object("bare_bones"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "bare_bones",
+              offset = (-239.87321, 60, 70.43323),
+              frame = world,
+              look_at = object("bare_bones"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "bare_bones",
+              offset = (-233.53696, 60, 89.22157),
+              frame = world,
+              look_at = object("bare_bones"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "bare_bones",
+              offset = (-225.73161, 60, 107.44878),
+              frame = world,
+              look_at = object("bare_bones"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "bare_bones",
+              offset = (-216.50636, 60, 124.99998),
+              frame = world,
+              look_at = object("bare_bones"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "bare_bones",
+              offset = (-205.91913, 60, 141.76498),
+              frame = world,
+              look_at = object("bare_bones"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "bare_bones",
+              offset = (-194.03659, 60, 157.63821),
+              frame = world,
+              look_at = object("bare_bones"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "bare_bones",
+              offset = (-180.93352, 60, 172.51973),
+              frame = world,
+              look_at = object("bare_bones"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "bare_bones",
+              offset = (-166.69225, 60, 186.31612),
+              frame = world,
+              look_at = object("bare_bones"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "bare_bones",
+              offset = (-151.40247, 60, 198.94043),
+              frame = world,
+              look_at = object("bare_bones"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "bare_bones",
+              offset = (-135.16022, 60, 210.31337),
+              frame = world,
+              look_at = object("bare_bones"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "bare_bones",
+              offset = (-118.06776, 60, 220.36334),
+              frame = world,
+              look_at = object("bare_bones"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "bare_bones",
+              offset = (-100.23259, 60, 229.02713),
+              frame = world,
+              look_at = object("bare_bones"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "bare_bones",
+              offset = (-81.76701, 60, 236.2502),
+              frame = world,
+              look_at = object("bare_bones"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "bare_bones",
+              offset = (-62.7871, 60, 241.98715),
+              frame = world,
+              look_at = object("bare_bones"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "bare_bones",
+              offset = (-43.412113, 60, 246.20193),
+              frame = world,
+              look_at = object("bare_bones"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        { after = 0.5 },
+      ],
+    )
+  }
+  on OnCinematicFinished once opening_over {
+    filter cinematic(key = "opening")
+    release_camera(())
+    resume_player_control(())
+    variable_set(key = "step", expression = term(factor(literal(number(1)))))
+    objective_marker_attach(target_id = "bare_bones", label = "BARE BONES")
+    objective(id = "task_1", text = "DOCK with the Bare Bones.")
+    hint_emphasis_set(verb = "RADAR")
+    hint_emphasis_set(verb = "RCS")
+    hint_emphasis_set(verb = "DOCK")
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "You know how this goes by now. Lock, slide, dock.",
+      icon = "self://portraits/adler.png",
+    )
+  }
+  on OnUpdate once ending_1 {
+    filter expression(equal(term(factor(name("step"))), term(factor(literal(number(2.5)))))),
+           expression(
+      equal(
+        term(factor(query(scenario(property = talking)))),
+        term(factor(literal(boolean(false)))),
+      ),
+    )
+    variable_set(key = "step", expression = term(factor(literal(number(90)))))
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "Panels, circuits, all of it good. Leave them long enough and there's no ship left at all.",
+      icon = "self://portraits/adler.png",
+    )
+    outcome(kind = victory, message = "Strip lesson complete.")
+  }
+  on OnUpdate once task_2_done {
+    filter expression(equal(term(factor(name("step"))), term(factor(literal(number(2)))))),
+           expression(
+      greater_than(term(factor(name("task_2_count"))), term(factor(literal(number(4.5))))),
+    )
+    variable_set(key = "step", expression = term(factor(literal(number(2.5)))))
+    hint_emphasis_clear(verb = "INTERFACE")
+    objective_complete(id = "task_2")
+  }
+  on OnStripped {
+    filter entity(id = "trainer"),
+           expression(equal(term(factor(name("step"))), term(factor(literal(number(2))))))
+    variable_set(
+      key = "task_2_count",
+      expression = add(factor(name("task_2_count")), term(factor(literal(number(1))))),
+    )
+  }
+  on OnUpdate once task_2_starts {
+    filter expression(equal(term(factor(name("step"))), term(factor(literal(number(1.5)))))),
+           expression(
+      equal(
+        term(factor(query(scenario(property = talking)))),
+        term(factor(literal(boolean(false)))),
+      ),
+    )
+    variable_set(key = "step", expression = term(factor(literal(number(2)))))
+    variable_set(key = "task_2_count", expression = term(factor(literal(number(0)))))
+    objective(id = "task_2", text = "In Inventory, press Strip and get five sections.")
+    hint_emphasis_set(verb = "INTERFACE")
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "Open Inventory and press Strip. The crew takes her apart piece by piece. Five pieces are enough for today, and stay docked while they work.",
+      icon = "self://portraits/adler.png",
+    )
+  }
+  on OnDocked once task_1_done {
+    filter entity(id = "bare_bones", other_id = "trainer"),
+           expression(equal(term(factor(name("step"))), term(factor(literal(number(1))))))
+    variable_set(key = "step", expression = term(factor(literal(number(1.5)))))
+    hint_emphasis_clear(verb = "RADAR")
+    hint_emphasis_clear(verb = "RCS")
+    hint_emphasis_clear(verb = "DOCK")
+    objective_marker_detach(target_id = "bare_bones")
+    objective_complete(id = "task_1")
+  }
+  on OnUndocked once left_the_strip {
+    filter entity(id = "bare_bones", other_id = "trainer"),
+           expression(equal(term(factor(name("step"))), term(factor(literal(number(2))))))
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "You let go, so they stopped. Dock again and press Strip once more.",
+      icon = "self://portraits/adler.png",
+    )
+  }
+  on OnDestroyed once ship_destroyed {
+    filter entity(id = "trainer"),
+           expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
+    outcome(kind = defeat, message = "Your ship was destroyed. Starting again.")
+    next_scenario(scenario_id = "base/practice_strip", linger = true)
+  }
+  on OnNeutralized once ship_neutralized {
+    filter entity(id = "trainer"),
+           expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
+    outcome(kind = defeat, message = "Your ship was destroyed. Starting again.")
+    next_scenario(scenario_id = "base/practice_strip", linger = true)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/rock)
+    spawn_canister(cargo = base/rock_ore)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/metal)
+    spawn_canister(cargo = base/metal_ore)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/ice)
+    spawn_canister(cargo = base/ice_ore)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/carbon)
+    spawn_canister(cargo = base/carbon_ore)
+  }
+  on OnDestroyed {
+    filter entity(type = ship)
+    spawn_canister(cargo = entity.cargo)
+  }
+}

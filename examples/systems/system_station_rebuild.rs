@@ -74,11 +74,10 @@ const PLAYER_CREDITS: u32 = 1_000;
 const HOLD_PANELS: u32 = 1;
 const HOLD_MECHANISMS: u32 = 1;
 
-/// The PDC recipe's work and the station's ask for the two bought parts.
-const RECIPE_CREDITS: u32 = 100;
-const FRAME_ASK: u32 = 100;
-const MECHANISM_ASK: u32 = 124;
-const PRICE: u32 = RECIPE_CREDITS + FRAME_ASK + MECHANISM_ASK;
+/// The station's ask for the two bought parts. The rebuild work is free.
+const FRAME_ASK: u32 = 58;
+const MECHANISM_ASK: u32 = 73;
+const PRICE: u32 = FRAME_ASK + MECHANISM_ASK;
 
 /// Item ids the recipe names.
 const PANEL: &str = "base/Panel";
@@ -108,13 +107,13 @@ fn custom_plugin(app: &mut App) {
     app.add_systems(OnEnter(GameAssetsStates::Loaded), setup_void);
 }
 
-fn setup_void(mut commands: Commands, game_assets: Res<GameAssets>, sections: Res<GameSections>) {
-    commands.trigger(LoadScenario::strict(station_void(&game_assets, &sections)));
+fn setup_void(mut commands: Commands, game_assets: Res<GameAssets>) {
+    commands.trigger(LoadScenario::strict(station_void(&game_assets)));
 }
 
 /// The void: the living waystation and the player on its berth, lit by a
 /// three-point rig because the engine spawns no light.
-fn station_void(game_assets: &GameAssets, sections: &GameSections) -> ScenarioConfig {
+fn station_void(game_assets: &GameAssets) -> ScenarioConfig {
     let station = ScenarioObjectConfig {
         base: BaseScenarioObjectConfig {
             id: STATION_ID.to_string(),
@@ -141,7 +140,7 @@ fn station_void(game_assets: &GameAssets, sections: &GameSections) -> ScenarioCo
             position: Meters3::from_engine(STATION_POSITION.to_engine() + BERTH_OFFSET),
             rotation: Quat::IDENTITY,
         },
-        kind: ScenarioObjectKind::Spaceship(player_ship(sections)),
+        kind: ScenarioObjectKind::Spaceship(player_ship()),
     };
     ScenarioConfig {
         description: "A waystation that rebuilds, and a player who lost a gun.".to_string(),
@@ -173,18 +172,13 @@ fn station_void(game_assets: &GameAssets, sections: &GameSections) -> ScenarioCo
 /// (the hold), a port on its nose, a drive on its tail, and a PDC on the
 /// controller's top and one on its starboard face. A PDC is half a cell, so
 /// its base plate meets the controller's face three quarters of a cell out.
-fn player_ship(sections: &GameSections) -> SpaceshipConfig {
+fn player_ship() -> SpaceshipConfig {
     let section =
         |id: &str, prototype: &str, position: Vec3, rotation: Quat| SpaceshipSectionConfig {
             id: id.to_string(),
             position,
             rotation,
-            source: SectionSource::Inline(
-                sections
-                    .get_section(prototype)
-                    .unwrap_or_else(|| panic!("section '{prototype}' not found"))
-                    .clone(),
-            ),
+            source: SectionSource::prototype(prototype),
         };
     SpaceshipConfig {
         allegiance: None,

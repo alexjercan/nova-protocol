@@ -520,7 +520,7 @@ top to bottom, and acks `<name>.png` itself. Calling `loop_end` on a sheet is
 an error that names the predicate to hold on instead.
 
 ```rust
-sheet_start(world, "flight_aim", SheetGrid {
+sheet_start(world, "flight_velocity", SheetGrid {
     columns: 4, rows: 5, cell: (960, 540),  // the grid the LESSON authors
 });
 ```
@@ -537,9 +537,10 @@ seconds, so `LessonChase` holds a fixed offset IN WORLD AXES from the moving
 hull: the ship keeps its place in the cell and its attitude on the screen, and
 a hull the flight computer turns end for end is SEEN to turn. What does not
 work is a one-way clip of gameplay under a camera bolted to the hull's own
-frame: that shows a still ship with the background spinning round it. `scripts/capture-lesson-media.sh` runs the `lesson_*` producers and
-packages what they write into `assets/base/training/`, encoding the staged PNG
-as the WebP the handbook ships - a sheet sized to fill the Lessons pane is
+frame: that shows a still ship with the background spinning round it.
+`scripts/capture-lesson-media.sh` runs the `lesson_*` producers, plays the
+practice levels through `lesson_level --film`, and packages what they write into
+`assets/base/training/`, encoding the staged PNG as the WebP the handbook ships - a sheet sized to fill the Lessons pane is
 megabytes lossless and about 150 KB encoded.
 
 Do not add a second capture idiom beside it. A driver that walks its own list
@@ -560,7 +561,7 @@ ordering is documented, not enforced: the run-level value comes from the harness
 that launches the process, which the crate cannot see.
 
 Real seconds, not the app's: Nova pauses `Time<Virtual>` behind the pause
-overlay and the TAB interface, so a deadline measured on the game clock stops
+overlay, and behind the TAB interface when World in Tab is Stops, so a deadline measured on the game clock stops
 counting the moment a walk opens either - and a beat that stalls there holds the
 run open with nothing naming the step. Both clocks that time a run read
 `Time<Real>` for that reason: the step deadline, and the run-level watcher's own

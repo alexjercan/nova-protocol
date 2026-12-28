@@ -66,6 +66,7 @@ fn session_world() -> ScenarioWorldType {
         seed: None,
         bounds: None,
         extent: WorldExtentType::Unbounded,
+        interface: InterfaceFeatureType::ALL.to_vec(),
     })
 }
 
@@ -77,6 +78,7 @@ fn fixed_world() -> ScenarioWorldType {
         seed: Some(FIXED_SEED),
         bounds: None,
         extent: WorldExtentType::Unbounded,
+        interface: InterfaceFeatureType::ALL.to_vec(),
     })
 }
 
@@ -615,6 +617,7 @@ fn a_changed_extent_re_arms_the_world() {
             seed: Some(FIXED_SEED),
             bounds: None,
             extent: one.clone(),
+            interface: InterfaceFeatureType::ALL.to_vec(),
         },
     )));
     sync(&mut world);

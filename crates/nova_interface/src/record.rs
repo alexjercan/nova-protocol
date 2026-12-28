@@ -46,6 +46,7 @@ impl From<InterfacePaneType> for SavedPaneType {
             InterfacePaneType::Production => Self::Production,
             InterfacePaneType::Research => Self::Research,
             InterfacePaneType::Factions => Self::Factions,
+            InterfacePaneType::Comms => Self::Comms,
         }
     }
 }
@@ -62,6 +63,7 @@ impl From<SavedPaneType> for InterfacePaneType {
             SavedPaneType::Production => Self::Production,
             SavedPaneType::Research => Self::Research,
             SavedPaneType::Factions => Self::Factions,
+            SavedPaneType::Comms => Self::Comms,
         }
     }
 }

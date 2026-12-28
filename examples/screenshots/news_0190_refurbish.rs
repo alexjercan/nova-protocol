@@ -98,6 +98,8 @@ fn main() -> bevy::app::AppExit {
     Cli::parse();
     open_world_stage::isolate_the_profile(env!("CARGO_CRATE_NAME"));
     let mut app = editor_app(true, None);
+    // The script reads a world that stands still behind the TAB interface.
+    app.insert_resource(InterfaceTimeType::Stops);
     app.insert_resource(bevy::ecs::error::FallbackErrorHandler(
         bevy::ecs::error::panic,
     ));

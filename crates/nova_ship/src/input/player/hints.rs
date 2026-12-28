@@ -22,6 +22,7 @@ use crate::{
     flight::{
         ship_capabilities, ship_has_attitude_authority, LiveFlightComputers, ShipCapabilityQuery,
     },
+    input::taught_keys::{section_key, taught_keys},
     prelude::*,
 };
 
@@ -78,11 +79,21 @@ pub struct FlightVerbHints {
     /// The INTERFACE verb hint (open the interface), labelled off
     /// `interface_toggle`; shown and available while the flight rig exists.
     pub interface: VerbHint,
-    /// The DRIVE verb hint (the main-drive burn), drawn as THRUST, labelled
+    /// The LOOK verb hint (turn the ship, or the view), labelled off
+    /// `camera_rotate`. Never shown by itself: only a level that lists its
+    /// keys draws it.
+    pub look: VerbHint,
+    /// The FREE LOOK verb hint (look around without turning the ship),
+    /// labelled off `free_look`. Never shown by itself, like
+    /// [`look`](Self::look).
+    pub free_look: VerbHint,
+    /// Whether free look is held, so its chip paints hot.
+    pub free_look_held: bool,
+    /// The DRIVE verb hint (the thruster burn), drawn as THRUST, labelled
     /// off `main_drive`, on the desk Space first when it holds Space;
     /// available while a live thruster answers it and the hull flies.
     pub drive: VerbHint,
-    /// Whether the main-drive burn is held, so the DRIVE chip paints hot.
+    /// Whether the thruster burn is held, so the DRIVE chip paints hot.
     pub drive_held: bool,
     /// The ROLL verb hint: `roll_left` is the key and `roll_right` the
     /// [`pair`](VerbHint::pair). Available while the player steers the hull
@@ -227,20 +238,6 @@ pub(super) struct SectionHintQuery<'w, 's> {
     roll_right: Query<'w, 's, &'static TriggerState, With<Action<RollRightInput>>>,
 }
 
-/// The keycap a section binding draws: the first source on the device the
-/// player pressed last, else the first source at all, so a mining key with no
-/// pad button keeps its key the way a rig verb does.
-fn section_key(sources: &[InputSource], device: InputDeviceType) -> Option<String> {
-    let on_device = |source: &&InputSource| {
-        matches!(source, InputSource::Gamepad(_)) == (device == InputDeviceType::Pad)
-    };
-    sources
-        .iter()
-        .find(on_device)
-        .or(sources.first())
-        .map(|source| source.glyph_label())
-}
-
 /// Whether `ship` carries a section of the kind, and the keycap of the first
 /// one that holds a binding.
 fn section_hint<'a, B: Deref<Target = Vec<InputSource>> + 'a>(
@@ -310,75 +307,38 @@ pub(super) fn update_flight_verb_hints(
     admission: DockAdmission,
     sections: SectionHintQuery,
     (bindings, features): (Option<Res<InputBindings>>, Option<Res<InterfaceFeatures>>),
-    device: Res<InputDeviceType>,
+    // One pair: a system takes sixteen parameters at most.
+    (device, camera_mode): (
+        Res<InputDeviceType>,
+        Option<Res<SpaceshipCameraControlMode>>,
+    ),
 ) {
     // The rig is the gate, not the source: a row is drawn only while the rig
     // that answers it exists, so every chip vanishes together on a ship with
     // no flight computer.
     let rig_exists = !q_rig.is_empty();
-    // The keycap an action draws, off the LIVE table: the source on the device
-    // the player pressed last, else the other device's. Reading the rig's own
+    // The keycaps an action draws, off the LIVE table. Reading the rig's own
     // `Bindings` matched KEYBOARD entries only, so a verb moved onto a mouse
     // button still fired and lost its chip with no way back except rebinding
     // to a key.
-    let label = |action: &str| -> String {
-        if !rig_exists {
-            return String::new();
-        }
+    let keys = |action: &str| -> Vec<String> {
         bindings
             .as_deref()
-            .and_then(|table| table.get(action))
-            .and_then(|action| action.hint_source(*device))
-            .map(|source| source.glyph_label())
+            .filter(|_| rig_exists)
+            .map(|table| taught_keys(table, action, *device))
             .unwrap_or_default()
     };
-    // On the desk, THRUST's keycap is Space whenever the label would show a
-    // key and `main_drive` holds Space, whatever its order: Space is the key
-    // the chip teaches, W stays a second key that also burns. On a pad the
-    // label is `hint_source`'s, its keyboard fallback included.
-    let drive_key = || -> String {
-        if !rig_exists {
-            return String::new();
-        }
-        let space = InputSource::Keyboard(KeyCode::Space);
-        bindings
-            .as_deref()
-            .and_then(|table| table.get("main_drive"))
-            .and_then(|action| {
-                let source = action.hint_source(*device)?;
-                let desk_key =
-                    *device == InputDeviceType::Desk && matches!(source, InputSource::Keyboard(_));
-                Some(if desk_key && action.keyboard.contains(&space) {
-                    space
-                } else {
-                    source
-                })
-            })
-            .map(|source| source.glyph_label())
-            .unwrap_or_default()
-    };
-
+    let label = |action: &str| -> String { keys(action).pop().unwrap_or_default() };
     // DOCK and HELM hold no pad button of their own: on a pad each is the RCS
     // modifier plus the button of the verb it rides (`on_autopilot_goto_input`,
-    // `on_autopilot_orbit_input`). A verb that ships a pad button, or a table
-    // that lacks either half of the chord, draws the one-button label.
-    let chord = |action: &str, rides: &str| -> (String, Option<String>) {
-        let pad = |name: &str| {
-            bindings
-                .as_deref()
-                .and_then(|table| table.get(name))
-                .and_then(|action| action.gamepad.first())
-                .map(|source| source.glyph_label())
-        };
-        if rig_exists && *device == InputDeviceType::Pad && pad(action).is_none() {
-            if let (Some(modifier), Some(button)) = (pad("rcs_modifier"), pad(rides)) {
-                return (button, Some(modifier));
-            }
-        }
-        (label(action), None)
+    // `on_autopilot_orbit_input`).
+    let chord = |action: &str| -> (String, Option<String>) {
+        let mut keys = keys(action);
+        let key = keys.pop().unwrap_or_default();
+        (key, keys.pop())
     };
-    let (dock_key, dock_modifier) = chord("dock", "autopilot_goto");
-    let (helm_key, helm_modifier) = chord("dock_helm", "autopilot_orbit");
+    let (dock_key, dock_modifier) = chord("dock");
+    let (helm_key, helm_modifier) = chord("dock_helm");
 
     // Exactly one player ship, same rule as the Single-based observers.
     let (ship, autopilot, dominant, travel, docked, hub) = match q_ship.single() {
@@ -521,8 +481,22 @@ pub(super) fn update_flight_verb_hints(
             available: interface,
             ..default()
         },
+        look: VerbHint {
+            key: label("camera_rotate"),
+            available: rig_exists,
+            ..default()
+        },
+        free_look: VerbHint {
+            key: label("free_look"),
+            available: rig_exists,
+            ..default()
+        },
+        free_look_held: matches!(
+            camera_mode.as_deref(),
+            Some(SpaceshipCameraControlMode::FreeLook)
+        ),
         drive: VerbHint {
-            key: drive_key(),
+            key: label("main_drive"),
             shown: rig_exists,
             ..helm_gate(thrusters)
         },
@@ -649,7 +623,9 @@ pub(super) fn update_flight_verb_hints(
         aim: VerbHint {
             key: label("combat_stance"),
             shown: turret || torpedo_bay || railgun,
-            available: turret || torpedo_bay || railgun,
+            // The stance is also a view, so a hull with no weapon can take it.
+            // Only a lesson's own key row shows the chip on such a hull.
+            available: true,
             ..default()
         },
         fire: weapon(section_label(turret_key)),

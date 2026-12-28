@@ -28,6 +28,20 @@
 //! scenario object carries both (`base_scenario_object` and
 //! `spaceship_scenario_object`), so only a code-built fixture lacks them.
 //!
+//! The transfer events: the Inventory pane raises [`ItemsTransferred`], which
+//! fires `OnTaken` or `OnGiven`. The reload event: a [`SectionReloadLanded`]
+//! on the player's ship fires `OnReloaded`; other ships reload in silence,
+//! because no objective reads their magazines.
+//!
+//! The craft and key events read messages as the item-use event does:
+//! [`CraftJobEnded`] fires `OnCrafted` when every batch finished, and
+//! [`SectionInputBindingChanged`] fires `OnSectionBound`.
+//!
+//! The ownership events: the open world raises [`HullRefurbished`],
+//! [`ResearchCompleted`], [`StationOrdered`] and [`FleetOrdered`], and
+//! `switch_control` raises [`ControlSwitched`]. Their gameplay events live
+//! here, since every owner is this crate or stands above it.
+//!
 //! The interface event: the interface toggle moves [`PauseStates`] from
 //! flight into the interface, and that transition fires `OnInterfaceOpened`.
 //! A state change, not a gameplay event, so it is a transition system rather
@@ -36,7 +50,53 @@
 use bevy::prelude::*;
 use nova_events::prelude::*;
 use nova_gameplay::prelude::*;
-use nova_ship::prelude::{ConsumableOutcomeType, ConsumableSystems, ConsumableUsed};
+use nova_ship::prelude::{
+    ConsumableOutcomeType, ConsumableSystems, ConsumableUsed, CraftJobEndType, CraftJobEnded,
+    CraftJobSystems, SectionInputBindingChanged, SectionReloadLanded,
+};
+
+/// The player's refurbishment of `hull` finished; `payer` paid the parts.
+#[derive(Event, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct HullRefurbished {
+    /// The hull that is now the player's.
+    pub hull: Entity,
+    /// The ship that paid.
+    pub payer: Entity,
+}
+
+/// A node of the player's research, or one level of a repeat node, completed.
+#[derive(Event, Clone, Debug, PartialEq, Eq)]
+pub struct ResearchCompleted {
+    /// The node.
+    pub node: ResearchNodeDesignId,
+}
+
+/// The player's change to an owned station's books was accepted.
+#[derive(Event, Clone, Debug, PartialEq, Eq)]
+pub struct StationOrdered {
+    /// The station.
+    pub station: GeneratedBodyId,
+    /// The name of the change.
+    pub order: &'static str,
+}
+
+/// The player's order to a fleet ship was accepted.
+#[derive(Event, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FleetOrdered {
+    /// The fleet ship's root.
+    pub ship: Entity,
+    /// The name of the order.
+    pub order: &'static str,
+}
+
+/// The player's control moved between two hulls.
+#[derive(Event, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ControlSwitched {
+    /// The hull left.
+    pub from: Entity,
+    /// The hull taken.
+    pub to: Entity,
+}
 
 /// Register every bridge.
 pub(crate) fn register_bridged_events(app: &mut App) {
@@ -50,7 +110,166 @@ pub(crate) fn register_bridged_events(app: &mut App) {
     // `SpaceshipSectionPlugin` registers it too; a rig without that plugin
     // still runs the bridge.
     app.add_message::<ConsumableUsed>();
-    app.add_systems(Update, fire_item_used.after(ConsumableSystems));
+    app.add_message::<CraftJobEnded>();
+    app.add_message::<SectionInputBindingChanged>();
+    app.add_systems(
+        Update,
+        (
+            fire_item_used.after(ConsumableSystems),
+            fire_crafted.after(CraftJobSystems),
+            fire_section_bound,
+        ),
+    );
+    app.add_observer(fire_transferred);
+    app.add_observer(fire_reloaded);
+    app.add_observer(fire_refurbished);
+    app.add_observer(fire_researched);
+    app.add_observer(fire_station_order);
+    app.add_observer(fire_fleet_order);
+    app.add_observer(fire_control_switched);
+}
+
+fn fire_transferred(
+    moved: On<ItemsTransferred>,
+    q_player: Query<(&EntityId, &EntityTypeName), With<PlayerSpaceshipMarker>>,
+    q_ids: Query<&EntityId>,
+    mut commands: Commands,
+) {
+    let (Ok((ship, ship_type_name)), Ok(partner)) = (q_player.single(), q_ids.get(moved.partner))
+    else {
+        return;
+    };
+    let info = StorageEventInfo {
+        id: partner.0.clone(),
+        other_id: ship.0.clone(),
+        other_type_name: ship_type_name.0.clone(),
+        item: moved.item.to_string(),
+        count: moved.count,
+    };
+    match moved.transfer {
+        ItemTransferType::Take => commands.fire::<OnTakenEvent>(info),
+        ItemTransferType::Give => commands.fire::<OnGivenEvent>(info),
+    }
+}
+
+fn fire_reloaded(
+    landed: On<SectionReloadLanded>,
+    q_sections: Query<(&EntityId, &ChildOf)>,
+    q_player: Query<(&EntityId, &EntityTypeName), With<PlayerSpaceshipMarker>>,
+    mut commands: Commands,
+) {
+    let Ok((section, ChildOf(root))) = q_sections.get(landed.entity) else {
+        return;
+    };
+    let Ok((ship, type_name)) = q_player.get(*root) else {
+        return;
+    };
+    commands.fire::<OnReloadedEvent>(ReloadedEventInfo {
+        id: ship.0.clone(),
+        type_name: type_name.0.clone(),
+        section: section.0.clone(),
+        count: landed.rounds,
+    });
+}
+
+/// Fire `OnCrafted` for every asked craft that finished all its batches.
+fn fire_crafted(
+    mut ended: MessageReader<CraftJobEnded>,
+    q_ids: Query<(&EntityId, &EntityTypeName)>,
+    mut commands: Commands,
+) {
+    for ended in ended.read() {
+        let CraftJobEndType::Crafted { batches } = ended.end else {
+            continue;
+        };
+        let Ok((id, type_name)) = q_ids.get(ended.ship) else {
+            continue;
+        };
+        commands.fire::<OnCraftedEvent>(CraftedEventInfo {
+            id: id.0.clone(),
+            type_name: type_name.0.clone(),
+            recipe: ended.recipe.to_string(),
+            count: batches,
+        });
+    }
+}
+
+/// Fire `OnSectionBound` for every section whose keys changed.
+fn fire_section_bound(
+    mut changed: MessageReader<SectionInputBindingChanged>,
+    q_ids: Query<(&EntityId, &EntityTypeName)>,
+    mut commands: Commands,
+) {
+    for change in changed.read() {
+        let Ok((id, type_name)) = q_ids.get(change.spaceship) else {
+            continue;
+        };
+        commands.fire::<OnSectionBoundEvent>(SectionBoundEventInfo {
+            id: id.0.clone(),
+            type_name: type_name.0.clone(),
+            section: change.section_id.clone(),
+            count: u32::try_from(change.bindings.len()).expect("a section has few keys"),
+        });
+    }
+}
+
+/// The payload of an event about `hull` and the ship `other`, or `None` when
+/// either is no scenario object.
+fn hull_pair_info(
+    q_ids: &Query<(&EntityId, &EntityTypeName)>,
+    hull: Entity,
+    other: Entity,
+) -> Option<DockingEventInfo> {
+    let (id, type_name) = q_ids.get(hull).ok()?;
+    let (other_id, other_type_name) = q_ids.get(other).ok()?;
+    Some(DockingEventInfo {
+        id: id.0.clone(),
+        type_name: type_name.0.clone(),
+        other_id: other_id.0.clone(),
+        other_type_name: other_type_name.0.clone(),
+    })
+}
+
+fn fire_refurbished(
+    done: On<HullRefurbished>,
+    q_ids: Query<(&EntityId, &EntityTypeName)>,
+    mut commands: Commands,
+) {
+    if let Some(info) = hull_pair_info(&q_ids, done.hull, done.payer) {
+        commands.fire::<OnRefurbishedEvent>(info);
+    }
+}
+
+fn fire_control_switched(
+    moved: On<ControlSwitched>,
+    q_ids: Query<(&EntityId, &EntityTypeName)>,
+    mut commands: Commands,
+) {
+    if let Some(info) = hull_pair_info(&q_ids, moved.to, moved.from) {
+        commands.fire::<OnControlSwitchedEvent>(info);
+    }
+}
+
+fn fire_researched(done: On<ResearchCompleted>, mut commands: Commands) {
+    commands.fire::<OnResearchedEvent>(ResearchedEventInfo {
+        node: done.node.to_string(),
+    });
+}
+
+fn fire_station_order(ordered: On<StationOrdered>, mut commands: Commands) {
+    commands.fire::<OnStationOrderEvent>(OrderEventInfo {
+        id: ordered.station.to_string(),
+        order: ordered.order.to_string(),
+    });
+}
+
+fn fire_fleet_order(ordered: On<FleetOrdered>, q_ids: Query<&EntityId>, mut commands: Commands) {
+    if let Ok(id) = q_ids.get(ordered.ship) {
+        commands.fire::<OnFleetOrderEvent>(OrderEventInfo {
+            id: id.0.clone(),
+            order: ordered.order.to_string(),
+        });
+    }
 }
 
 /// Fire `OnItemUsed` for every use this frame that started its effect. See
@@ -366,6 +585,125 @@ mod tests {
                 ),
             ]
         );
+    }
+
+    /// Every ownership event names the hulls as `id` and `other_id`, and a
+    /// transfer names the docked hull as `id` whichever way the items went.
+    #[test]
+    fn the_ownership_and_transfer_events_name_the_hulls_they_are_about() {
+        let mut app = bridge_app();
+        let hull = |app: &mut App, id: &str| {
+            app.world_mut()
+                .spawn((EntityId::new(id), EntityTypeName::new(SPACESHIP_TYPE_NAME)))
+                .id()
+        };
+        let cadet = hull(&mut app, "cadet");
+        let wreck = hull(&mut app, "wreck");
+        app.world_mut()
+            .entity_mut(cadet)
+            .insert(PlayerSpaceshipMarker);
+        let world = app.world_mut();
+        world.trigger(HullRefurbished {
+            hull: wreck,
+            payer: cadet,
+        });
+        world.trigger(ControlSwitched {
+            from: cadet,
+            to: wreck,
+        });
+        for transfer in [ItemTransferType::Take, ItemTransferType::Give] {
+            world.trigger(ItemsTransferred {
+                partner: wreck,
+                transfer,
+                item: ItemDesignId::from("base/IronOre"),
+                count: 2,
+            });
+        }
+        world.trigger(FleetOrdered {
+            ship: wreck,
+            order: "Hold",
+        });
+        world.flush();
+
+        let fired = &app.world().resource::<Fired>().0;
+        let names: Vec<&str> = fired.iter().map(|(name, _)| *name).collect();
+        assert_eq!(
+            names,
+            [
+                OnRefurbishedEvent::name(),
+                OnControlSwitchedEvent::name(),
+                OnTakenEvent::name(),
+                OnGivenEvent::name(),
+                OnFleetOrderEvent::name(),
+            ]
+        );
+        for (name, fields) in fired {
+            assert!(
+                fields.contains(&(ENTITY_ID_COMPONENT_NAME.to_string(), "wreck".to_string())),
+                "{name} {fields:?}"
+            );
+        }
+    }
+
+    /// A finished craft reports its recipe; a cancelled one does not. A
+    /// reload reports on the player's ship and stays quiet on another.
+    #[test]
+    fn crafts_keys_and_reloads_report_only_what_the_player_finished() {
+        let mut app = bridge_app();
+        let ship = |app: &mut App, id: &str| {
+            let ship = app
+                .world_mut()
+                .spawn((EntityId::new(id), EntityTypeName::new(SPACESHIP_TYPE_NAME)))
+                .id();
+            let bay = app
+                .world_mut()
+                .spawn((EntityId::new("bay"), ChildOf(ship)))
+                .id();
+            (ship, bay)
+        };
+        let (cadet, bay) = ship(&mut app, "cadet");
+        let (_, other_bay) = ship(&mut app, "other");
+        app.world_mut()
+            .entity_mut(cadet)
+            .insert(PlayerSpaceshipMarker);
+        for end in [
+            CraftJobEndType::Cancelled { batches: 1 },
+            CraftJobEndType::Crafted { batches: 2 },
+        ] {
+            app.world_mut().write_message(CraftJobEnded {
+                ship: cadet,
+                recipe: RecipeDesignId::from("base/HullPlate"),
+                end,
+            });
+        }
+        app.update();
+        app.world_mut().write_message(SectionInputBindingChanged {
+            spaceship: cadet,
+            section: bay,
+            section_id: "bay".to_string(),
+            bindings: Vec::new(),
+        });
+        app.update();
+        for entity in [bay, other_bay] {
+            app.world_mut()
+                .trigger(SectionReloadLanded { entity, rounds: 3 });
+        }
+        app.world_mut().flush();
+
+        let fired = &app.world().resource::<Fired>().0;
+        let names: Vec<&str> = fired.iter().map(|(name, _)| *name).collect();
+        assert_eq!(
+            names,
+            [
+                OnCraftedEvent::name(),
+                OnSectionBoundEvent::name(),
+                OnReloadedEvent::name(),
+            ]
+        );
+        assert!(fired[0].1.contains(&("count".to_string(), "2".to_string())));
+        assert!(fired[2]
+            .1
+            .contains(&(ENTITY_ID_COMPONENT_NAME.to_string(), "cadet".to_string())));
     }
 
     #[test]

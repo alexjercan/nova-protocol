@@ -177,7 +177,7 @@ fn load_grid(
             );
             EventActionConfig::SpawnScenarioObject(ScenarioObjectConfig {
                 base: BaseScenarioObjectConfig {
-                    id: format!("start_hull_{id}"),
+                    id: format!("start_hull_{id}").replace('/', "_"),
                     name: id.clone(),
                     position: Meters3(slot - *centre),
                     rotation,

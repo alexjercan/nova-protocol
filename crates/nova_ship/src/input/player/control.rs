@@ -70,6 +70,12 @@ pub fn resume_player_control(world: &mut World) {
     world.insert_resource(PlayerControlSuspended(false));
 }
 
+/// Let go of every held ship control, as the player's hands leave the helm for
+/// the TAB interface. An engaged autopilot, the locks and point defence go on.
+pub(crate) fn let_go_of_the_controls(world: &mut World) {
+    clear_player_control_intent(world);
+}
+
 fn clear_player_control_intent(world: &mut World) {
     let players: Vec<(Entity, Quat)> = world
         .query_filtered::<(Entity, &Transform), With<PlayerSpaceshipMarker>>()

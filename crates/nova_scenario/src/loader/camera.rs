@@ -18,7 +18,7 @@
 //! frames; a cinematic that needed the player parked has to earn that with an
 //! objective, not take the controls away.
 
-use bevy::prelude::*;
+use bevy::{ecs::entity::EntityHashMap, prelude::*};
 use nova_events::prelude::*;
 use nova_ship::prelude::{CameraAuthoritySystems, WASDCameraController};
 
@@ -227,9 +227,15 @@ pub(super) fn track_scripted_camera_anchor(
 /// Pin every camera carrying a scripted pose to that pose. Runs in
 /// [`CameraAuthoritySystems::Override`] so it wins the frame's last write to the
 /// camera Transform, shake offset included.
+///
+/// A camera's own rig has already written this frame's Transform when this
+/// runs. So a move out of an earlier scripted pose starts from the pose this
+/// system showed last, kept in `shown`: started from the Transform, it would
+/// jump back to the rig first.
 pub(super) fn enforce_scripted_camera_pose(
     time: Res<Time>,
     mut commands: Commands,
+    mut shown: Local<EntityHashMap<Transform>>,
     mut cameras: Query<(
         Entity,
         &mut Transform,
@@ -237,16 +243,21 @@ pub(super) fn enforce_scripted_camera_pose(
         Option<&mut ScriptedCameraBlend>,
     )>,
 ) {
+    // A camera that is back with its rig drops out here.
+    let last = std::mem::take(&mut *shown);
     for (camera, mut transform, derived, blend) in &mut cameras {
         let Some(mut blend) = blend else {
             *transform = **derived;
+            shown.insert(camera, *transform);
             continue;
         };
         // The start pose is read on the first enforced frame, not at insert:
         // that is the last moment the camera is still where it was, and it is
         // the same answer whether the move began from a free rig, a fixed pose
         // or the middle of an earlier blend.
-        let from = *blend.from.get_or_insert(*transform);
+        let from = *blend
+            .from
+            .get_or_insert_with(|| last.get(&camera).copied().unwrap_or(*transform));
         blend.elapsed += time.delta_secs();
         let progress = if blend.seconds > 0.0 {
             (blend.elapsed / blend.seconds).clamp(0.0, 1.0)
@@ -257,6 +268,7 @@ pub(super) fn enforce_scripted_camera_pose(
         transform.translation = from.translation.lerp(derived.translation, eased);
         transform.rotation = from.rotation.slerp(derived.rotation, eased);
         transform.scale = derived.scale;
+        shown.insert(camera, *transform);
         if progress >= 1.0 {
             commands.entity(camera).try_remove::<ScriptedCameraBlend>();
         }
@@ -943,6 +955,44 @@ mod tests {
             app.world().get::<ScriptedCameraBlend>(camera).is_none(),
             "a finished move is taken off the camera, so the steady state is \
              the plain override"
+        );
+    }
+
+    /// The rig of a camera writes its Transform on every frame, before the
+    /// script does. A move from one shot to the next starts at the first shot
+    /// all the same, and never shows the pose of the rig.
+    #[test]
+    fn a_blend_between_two_shots_does_not_jump_back_to_the_rig() {
+        let mut app = camera_app();
+        app.add_systems(
+            PostUpdate,
+            (|mut cameras: Query<&mut Transform, With<ScriptedCameraTransform>>| {
+                for mut camera in &mut cameras {
+                    camera.translation = Vec3::new(-500.0, 0.0, 0.0);
+                }
+            })
+            .before(enforce_scripted_camera_pose),
+        );
+        let shot = |east: f32| ScriptedCameraPose {
+            position: Meters3::new(east, 100.0, 0.0),
+            look_at: Meters3::ZERO,
+        };
+        let camera = app
+            .world_mut()
+            .spawn((Transform::default(), shot(0.0)))
+            .id();
+        tick(&mut app, 0.1);
+
+        app.world_mut().entity_mut(camera).insert((
+            shot(100.0),
+            ScriptedCameraBlend::new(1.0, CameraEasing::Linear),
+        ));
+        tick(&mut app, 0.5);
+        let midway = camera_at(&app, camera);
+        let wanted = Meters3::new(50.0, 100.0, 0.0).to_engine();
+        assert!(
+            (midway - wanted).length() < 1e-3,
+            "half way between the two shots is {wanted:?}, the camera is at {midway:?}"
         );
     }
 

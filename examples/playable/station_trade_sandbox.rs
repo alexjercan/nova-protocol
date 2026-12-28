@@ -16,7 +16,8 @@
 //! fixture lands, once:
 //!
 //! - the station's stock of that item is raised to [`SURPLUS_UNITS`] over
-//!   what it keeps, so it has a surplus the market takes;
+//!   what it keeps, so it has a surplus the market takes, and is raised
+//!   again when another trader of the station loads it first;
 //! - the trader's hold and balance are emptied, and it jumps
 //!   [`STANDOFF`] off its station, so the first leg is a short dock;
 //! - the player jumps to a vantage point [`VANTAGE_STANDOFF`] off the
@@ -49,9 +50,11 @@
 //! That far out a position is near 190,000 engine units, where one f32
 //! step is about 0.016 units, and a DOCK's last close at 0.2 u/s moves
 //! 0.003 units a tick: `PositionCarryPlugin` keeps the part each physics
-//! step rounds away, or the close never moves the hull. A station visitor
-//! that armed its DOCK first holds the station's turn, and the trader waits
-//! behind it.
+//! step rounds away, or the close never moves the hull. One ship at a time
+//! holds a station's turn to dock, from wherever it armed its DOCK. A visitor
+//! near the station goes first and the trader waits behind it; a ship farther
+//! than [`RIVAL_REACH`] loses its order, or it keeps the turn for the hour its
+//! trip takes.
 //!
 //! Under `NOVA_AUTOPILOT=1` a smoke walk waits for the fixture, the load
 //! (it shoots `station-trade-sandbox-loaded.png`), the sale and the
@@ -59,6 +62,14 @@
 //! on the station it names, in the frame it happened, and shoots
 //! `station-trade-sandbox.png`, all with `NOVA_CAPTURE=1`. Unset, no walk
 //! and no deadline run.
+//!
+//! ```text
+//! NOVA_AUTOPILOT=1 NOVA_AUTOPILOT_DEADLINE=1800 \
+//!   nix develop --command cargo run --example station_trade_sandbox --features debug
+//! ```
+//!
+//! The deadline is long because the two-station place carries some 25,000
+//! colliders, and the walk waits for a trader's real trip there.
 
 #[path = "shared/open_world_stage.rs"]
 mod open_world_stage;
@@ -90,6 +101,8 @@ const SANDBOX_ROLE: &str = "base/scavenger";
 const SURPLUS_UNITS: u32 = 20;
 /// How far off a station's hull the trader jumps onto each leg.
 const STANDOFF: Meters = Meters(800.0);
+/// A ship this far off the trader's station loses its order to dock there.
+const RIVAL_REACH: Meters = Meters(10_000.0);
 /// How far off the station's hull the player watches from.
 const VANTAGE_STANDOFF: Meters = Meters(1_200.0);
 
@@ -533,20 +546,7 @@ fn pick_the_trader(world: &mut World, player: Entity) -> Option<Watched> {
 /// Raise the station's stock of the item over its target, empty the
 /// trader, jump it off its station, and jump the player to the vantage.
 fn land_the_fixture(world: &mut World, player: Entity, watched: &Watched) {
-    let items = world.resource::<GameItems>().clone();
-    let keeps = world
-        .get::<TraderMarket>(watched.home)
-        .and_then(|market| market.target.get(&watched.item).copied())
-        .unwrap_or(0);
-    let mut hold = world
-        .get_mut::<ShipInventory>(watched.home)
-        .expect("station trade sandbox: the station is settled");
-    let wanted = keeps + SURPLUS_UNITS;
-    let held = hold.count(&watched.item);
-    if held < wanted {
-        hold.add(&items, &watched.item, wanted - held);
-    }
-    let stocked = hold.count(&watched.item);
+    let (stocked, keeps) = keep_the_surplus(world, watched);
 
     let mut cargo = world
         .get_mut::<ShipInventory>(watched.trader)
@@ -587,10 +587,51 @@ fn land_the_fixture(world: &mut World, player: Entity, watched: &Watched) {
     );
 }
 
+/// Raise the station's stock of the item to [`SURPLUS_UNITS`] over what it
+/// keeps, if it holds less. The stock it holds then, and what it keeps.
+fn keep_the_surplus(world: &mut World, watched: &Watched) -> (u32, u32) {
+    let items = world.resource::<GameItems>().clone();
+    let keeps = world
+        .get::<TraderMarket>(watched.home)
+        .and_then(|market| market.target.get(&watched.item).copied())
+        .unwrap_or(0);
+    let mut hold = world
+        .get_mut::<ShipInventory>(watched.home)
+        .expect("station trade sandbox: the station is settled");
+    let wanted = keeps + SURPLUS_UNITS;
+    let held = hold.count(&watched.item);
+    if held < wanted {
+        hold.add(&items, &watched.item, wanted - held);
+    }
+    (hold.count(&watched.item), keeps)
+}
+
 /// How far from `station`'s root a body stands `standoff` off its hull,
 /// engine units.
 fn reach_off(world: &World, station: Entity, standoff: Meters) -> f32 {
     world.get::<HullRadius>(station).map_or(0.0, |arm| **arm) + standoff.to_engine()
+}
+
+/// Take the order of every ship but `trader` that flies to dock at `station`
+/// from beyond [`RIVAL_REACH`].
+fn clear_the_far_rivals(world: &mut World, trader: Entity, station: Entity) {
+    let Some(to) = world.get::<Position>(station).map(|at| at.0) else {
+        return;
+    };
+    let rivals: Vec<Entity> = world
+        .query::<(Entity, &ShipHelmOrder, &Position)>()
+        .iter(world)
+        .filter(|(ship, order, at)| {
+            *ship != trader
+                && matches!(order.directive, ShipOrderDirective::Dock { station: to } if to == station)
+                && at.0.distance(to) > RIVAL_REACH.to_engine()
+        })
+        .map(|(ship, ..)| ship)
+        .collect();
+    for ship in rivals {
+        debug!("station trade sandbox: {ship:?} is far from {station:?} and gives up its turn");
+        cancel_ship_order(world, ship);
+    }
 }
 
 /// Once the undocked trader holds a Dock order onto a long leg, jump it
@@ -601,6 +642,10 @@ fn jump_onto_the_legs(world: &mut World) {
         return;
     };
     let (loaded, sold, jumped) = (sandbox.loaded(), sandbox.sold(), sandbox.jumped);
+    // Another trader of the station can dock first and take the surplus.
+    if !loaded {
+        keep_the_surplus(world, &watched);
+    }
     if world.get::<DockedShip>(watched.trader).is_some() {
         return;
     }
@@ -610,6 +655,7 @@ fn jump_onto_the_legs(world: &mut World) {
     else {
         return;
     };
+    clear_the_far_rivals(world, watched.trader, station);
     let leg = match (loaded, sold) {
         (true, false) if station != watched.home && !jumped[0] => 0,
         (true, true) if station == watched.home && !jumped[1] => 1,

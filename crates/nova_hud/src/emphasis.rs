@@ -140,7 +140,7 @@ impl HudEmphasis {
     /// A one-shot pop of `secs` that is already `age` seconds in.
     ///
     /// For widgets whose nodes are REBUILT every frame from their age rather
-    /// than retained (the comms cards): a freshly spawned component would
+    /// than retained (the objective chips): a freshly spawned component would
     /// restart the ease every frame and never leave rest, so the state is
     /// seeded from the age instead, exactly like those widgets' alpha. A
     /// retained node should use [`pop`](Self::pop).

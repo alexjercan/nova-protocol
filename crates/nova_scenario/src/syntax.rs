@@ -72,11 +72,16 @@ impl fmt::Display for QueryConfig {
             QueryConfig::Scenario(query) => match query.property {
                 ScenarioProperty::Elapsed => f.write_str("scenario.elapsed"),
                 ScenarioProperty::Sector => f.write_str("scenario.sector"),
+                ScenarioProperty::View => f.write_str("scenario.view"),
+                ScenarioProperty::Talking => f.write_str("scenario.talking"),
             },
             QueryConfig::Entity(query) => {
                 write!(f, "entity(\"{}\").", query.filter.id)?;
                 match &query.property {
                     EntityProperty::Speed => f.write_str("speed"),
+                    EntityProperty::Bank => f.write_str("bank"),
+                    EntityProperty::Spin => f.write_str("spin"),
+                    EntityProperty::Hull => f.write_str("hull"),
                     EntityProperty::Credits => f.write_str("credits"),
                     // The item rides in a call, like the entity id: an item
                     // id is content text, not a word of the grammar.
@@ -383,6 +388,8 @@ impl Parser {
                 let property = match self.property_name("scenario")?.as_str() {
                     "elapsed" => ScenarioProperty::Elapsed,
                     "sector" => ScenarioProperty::Sector,
+                    "view" => ScenarioProperty::View,
+                    "talking" => ScenarioProperty::Talking,
                     other => {
                         return Err(SyntaxError(format!("'{other}' is not a scenario property")))
                     }
@@ -396,6 +403,9 @@ impl Parser {
                 self.property("entity")?;
                 let property = match self.property_name("entity")?.as_str() {
                     "speed" => EntityProperty::Speed,
+                    "bank" => EntityProperty::Bank,
+                    "spin" => EntityProperty::Spin,
+                    "hull" => EntityProperty::Hull,
                     "credits" => EntityProperty::Credits,
                     "items" => EntityProperty::Items(ItemDesignId::from(
                         self.quoted_id("items", "item id")?.as_str(),

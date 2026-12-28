@@ -273,6 +273,7 @@ fn editor_plugin(app: &mut App) {
     app.init_resource::<AssetRenaming>();
     app.init_resource::<asset::files::ModFolder>();
     app.init_resource::<AssetThumbnails>();
+    app.init_resource::<CompilingPipelines>();
     app.add_systems(
         OnExit(ExampleStates::Editor),
         |mut thumbnails: ResMut<AssetThumbnails>| thumbnails.stop(),

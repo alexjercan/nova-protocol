@@ -49,6 +49,16 @@ pub enum SoundAt {
     /// sound groups with the entity's `ChildOf` root, so one ship's bay doors
     /// share one voice. Only a [`SoundBus::Effect`] category may use it.
     Entity(Entity),
+    /// On a body that is destroyed on this flush, which may be gone when the
+    /// sound starts. The caller reads both values while the body stands: its
+    /// world position, and its [`sound_root`] for the group. Only a
+    /// [`SoundBus::Effect`] category may use it.
+    Destroyed {
+        /// The world position of the body.
+        pose: Vec3,
+        /// The body's [`sound_root`].
+        root: Entity,
+    },
     /// At a world point, for a sound with no body over it. It groups with the
     /// other sounds in its world cell. Only a [`SoundBus::Effect`] category
     /// may use it.
@@ -475,7 +485,10 @@ pub fn place_one_shot(
         (SoundBus::Effect, SoundAt::Entity(_)) => pose
             .map(|pose| (VoicePlace::At(pose), VoiceGroup::Root(root)))
             .ok_or(SoundRefusal::NoPose),
-        (SoundBus::Ui, SoundAt::Entity(_) | SoundAt::Point(_))
+        (SoundBus::Effect, SoundAt::Destroyed { pose, root }) => {
+            Ok((VoicePlace::At(pose), VoiceGroup::Root(root)))
+        }
+        (SoundBus::Ui, SoundAt::Entity(_) | SoundAt::Destroyed { .. } | SoundAt::Point(_))
         | (SoundBus::Effect, SoundAt::Ui) => Err(SoundRefusal::BusMismatch),
     }
 }
@@ -503,7 +516,7 @@ pub(crate) fn on_play_sound(
             q_pose.get(entity).ok().map(GlobalTransform::translation),
             sound_root(entity, &q_parents, &q_boundaries),
         ),
-        SoundAt::Ui | SoundAt::Point(_) => (None, Entity::PLACEHOLDER),
+        SoundAt::Ui | SoundAt::Destroyed { .. } | SoundAt::Point(_) => (None, Entity::PLACEHOLDER),
     };
     let (place, group) = match place_one_shot(category, at, pose, root) {
         Ok(placed) => placed,

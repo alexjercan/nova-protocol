@@ -351,6 +351,32 @@ impl Plugin for WorldSaveTestPlugin {
     }
 }
 
+/// The armed config of a generated world over the fixture catalog, as a loaded
+/// scenario with a generated world leaves it.
+pub fn fixture_world_config() -> WorldConfig<NovaLayeredWorld> {
+    WorldConfig {
+        seed: 42,
+        sector_edge: OPEN_WORLD_SECTOR_EDGE,
+        active_radius: OPEN_WORLD_ACTIVE_RADIUS,
+        generator: fixture_cargo_slots().install(
+            NovaLayeredWorld::from_loaded(
+                &fixture_loaded(),
+                &fixture_styles(),
+                &nova_gameplay::test_support::test_items(),
+                &fixture_recipes(),
+                &fixture_research(),
+                &fixture_cargo(),
+                &fixture_rocks(),
+                WorldExtentType::Unbounded,
+            )
+            .expect(
+                "the fixture packs build a snapshot and every role and station archetype has a \
+                 style",
+            ),
+        ),
+    }
+}
+
 /// Arm `world` as an open world with one player ship and no live sector:
 /// the fixture catalog and start roles, an armed config, the ledger, the
 /// canister counter and the player camera. Returns the player ship, which has 300 credits.
@@ -359,33 +385,17 @@ impl Plugin for WorldSaveTestPlugin {
 /// observer that its chase plugin adds, and without it no save can complete.
 pub fn arm_save_fixture(world: &mut World) -> Entity {
     bevy::tasks::IoTaskPool::get_or_init(bevy::tasks::TaskPool::default);
-    let loaded = fixture_loaded();
-    let items = nova_gameplay::test_support::test_items();
-    let generator = fixture_cargo_slots().install(
-        NovaLayeredWorld::from_loaded(
-            &loaded,
-            &fixture_styles(),
-            &items,
-            &fixture_recipes(),
-            &fixture_research(),
-            &fixture_cargo(),
-            &fixture_rocks(),
-            WorldExtentType::Unbounded,
-        )
-        .expect(
-            "the fixture packs build a snapshot and every role and station archetype has a style",
-        ),
-    );
+    let config = fixture_world_config();
     // The session New Game would have inserted: the save snapshots its
     // starting station.
     world.insert_resource(OpenWorldSession {
         seed: 42,
         role: FIXTURE_ROLE_ID.into(),
-        start: crate::start::starting_station(42, &generator)
+        start: crate::start::starting_station(config.seed, &config.generator)
             .expect("seed 42 has a living ally station near the origin"),
     });
-    world.insert_resource(loaded);
-    world.insert_resource(items);
+    world.insert_resource(fixture_loaded());
+    world.insert_resource(nova_gameplay::test_support::test_items());
     // Retry reads the compiler's item-use rules even in a fixture with no items to use.
     if !world.contains_resource::<nova_gameplay::prelude::GameNovaWorld>() {
         world.insert_resource(nova_gameplay::prelude::GameNovaWorld(
@@ -397,12 +407,7 @@ pub fn arm_save_fixture(world: &mut World) -> Entity {
     world.insert_resource(fixture_research());
     world.insert_resource(fixture_roles());
     world.insert_resource(fixture_job_designs());
-    world.insert_resource(WorldConfig {
-        seed: 42,
-        sector_edge: OPEN_WORLD_SECTOR_EDGE,
-        active_radius: OPEN_WORLD_ACTIVE_RADIUS,
-        generator,
-    });
+    world.insert_resource(config);
     world.init_resource::<FrozenSectors>();
     world.init_resource::<WorldClock>();
     world.init_resource::<nova_gameplay::prelude::PresentationClock>();

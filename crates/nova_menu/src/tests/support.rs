@@ -231,7 +231,7 @@ pub(crate) fn app_storing_settings_at(root: impl Into<std::path::PathBuf>) -> Ap
     app.register_input_actions(flight_bindings());
     app.register_input_actions(camera_bindings());
     app.register_input_actions(nova_hud::hud_bindings());
-    app.register_input_actions(nova_interface::bindings::interface_bindings());
+    app.register_input_actions(nova_hud::prelude::interface_bindings());
     app.register_input_actions(nova_scenario::prelude::scenario_bindings());
     // Before `NovaMenuPlugin`, which inserts the player's own worlds folder
     // when the app has none. A test that saves or lists worlds inserts a
@@ -429,6 +429,7 @@ pub(crate) fn dummy_start(id: &str) -> (String, ScenarioConfig) {
         seed: None,
         bounds: None,
         extent: WorldExtentType::Unbounded,
+        interface: InterfaceFeatureType::ALL.to_vec(),
     });
     (key, config)
 }
@@ -518,7 +519,7 @@ pub(crate) fn dummy_lessons() -> TrainingCatalog {
         ),
         lesson(
             "flight_momentum",
-            Flight,
+            BasicFlight,
             10,
             "Momentum",
             looping("momentum"),
@@ -545,7 +546,7 @@ pub(crate) fn dummy_lessons() -> TrainingCatalog {
         ),
         lesson(
             "interface_open",
-            Interface,
+            Hull,
             10,
             "The interface",
             looping("interface"),
@@ -554,7 +555,7 @@ pub(crate) fn dummy_lessons() -> TrainingCatalog {
         ),
         lesson(
             "advanced_mods",
-            Advanced,
+            Settings,
             10,
             "Mods",
             still("mods"),
@@ -733,8 +734,13 @@ pub(crate) fn entity_by_name(app: &mut App, name: &str) -> Option<Entity> {
 }
 
 pub(crate) fn all_texts(app: &mut App) -> Vec<String> {
-    let mut q = app.world_mut().query::<&Text>();
-    q.iter(app.world()).map(|t| t.0.clone()).collect()
+    // A message is laid out in runs under its text, by a system of the HUD.
+    let mut q = app
+        .world_mut()
+        .query::<(&Text, Option<&nova_hud::prelude::MessageText>)>();
+    q.iter(app.world())
+        .map(|(text, message)| message.map_or(&text.0, |message| &message.text).clone())
+        .collect()
 }
 
 pub(crate) fn mod_row(app: &mut App, id: &str) -> Option<Entity> {

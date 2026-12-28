@@ -30,7 +30,7 @@ const TUTORIAL_ID: &str = "base/tutorial";
 /// script. Spelled out here rather than imported, because the point of the
 /// test is that the scenario file carries the gate - importing the constant would let a
 /// script that dropped the guard still pass.
-const TUTORIAL_OUTRO: f64 = 12.0;
+const TUTORIAL_OUTRO: f64 = 90.0;
 
 /// A beat while the lesson is still running.
 const TUTORIAL_LIVE: f64 = 2.0;

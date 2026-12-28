@@ -35,7 +35,7 @@
 //!     delete it again - the scenario node edits the range it stands on, not just the ships
 //!     parked on it, and a placed object is authorable rather than stuck with what the palette
 //!     handed it;
-//! 11. turn the SKIN on and watch it follow the build - the bare ship, the same ship clad from
+//! 11. turn the SKIN off and on again and watch it follow the build - the bare ship, the same ship clad from
 //!     its own structure, and the cladding reflowing around a hull that is still in the
 //!     builder's hand. Play then proves the toggle rode the hand-off: the flown ship wears it.
 //!
@@ -392,9 +392,10 @@ fn editor_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameSt
         .add()
         .step("editor: wheel the other sky into view")
         .on_enter(|world: &mut World| {
-            let (Some(list), Some(row)) =
-                (ui_node_rect(world, SKY_LIST), ui_node_rect(world, OTHER_SKY))
-            else {
+            let (Some(list), Some(row)) = (
+                ui_node_rect(world, SKY_LIST),
+                ui_node_rect(world, OTHER_SKY),
+            ) else {
                 return;
             };
             // `scroll_viewports` subtracts the delta from the offset, so a
@@ -454,9 +455,12 @@ fn editor_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameSt
                 .first()
                 .expect("the founding click placed a section")
                 .clone();
+            // `/` is kept for the ids of broken-off parts, so the id takes the
+            // prototype's local name.
+            let local = CONTROLLER_PROTOTYPE.trim_start_matches("base/");
             assert_eq!(
                 section.id,
-                format!("{CONTROLLER_PROTOTYPE}_1"),
+                format!("{local}_1"),
                 "the founding section's id is minted from its prototype"
             );
             assert_eq!(
@@ -882,6 +886,14 @@ fn editor_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameSt
         // the ship is what puts the ghost away for the first two figures, and
         // the editor SAYS when it has: with nothing under the pointer there is
         // no placement to solve, so no ghost and no status line.
+        // A new ship is clad from the start, so the toggle takes the cladding
+        // off first.
+        .click_a_widget("editor: open the Ship tab", "Browser Tab Ship")
+        .click_a_widget("editor: click Ship Skin off", "Ship Skin Toggle")
+        .step("editor: the build stands bare")
+        .until(the_skin_is_off())
+        .deadline(BEAT_DEADLINE_SECS)
+        .add()
         .step("editor: look away from the ship")
         .on_enter(move_cursor(EMPTY_SPACE))
         .until(editor_placement_clear())
@@ -892,14 +904,13 @@ fn editor_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameSt
             assert_eq!(
                 count_plates(world),
                 0,
-                "nothing is clad until the toggle asks for it"
+                "nothing is clad while the toggle is off"
             );
             shoot(world, "editor-skin-off.png");
         })
         .until(shot_written("editor-skin-off.png"))
         .deadline(SHOT_DEADLINE_SECS)
         .add()
-        .click_a_widget("editor: open the Ship tab", "Browser Tab Ship")
         .click_a_widget("editor: click Ship Skin", "Ship Skin Toggle")
         .step("editor: the skin closed over the build")
         .until(the_skin_is_on())
@@ -1071,8 +1082,8 @@ fn editor_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameSt
         .until(shot_written("editor-placement-refused.png"))
         .deadline(SHOT_DEADLINE_SECS)
         .add()
-        // The OTHER refusal a builder can meet, and the one the GENERATOR is
-        // held to as well: a part that fires may not be built where it cannot.
+        // The WARNING a builder can meet: a part that fires, aimed where it
+        // cannot. The editor says so and still builds it.
         //
         // The seeded hull has nowhere like that yet, so the run builds one: a
         // two-cell tower beside the upper arm. Anything mounted on the arm's
@@ -1088,10 +1099,7 @@ fn editor_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameSt
             Vec3::new(0.0, 2.5, 1.0),
         )
         // A DRIVE rather than a hull slab: this is the case where the ghost is
-        // the thing that fires, and a slab has no lane of its own. The REFUSAL
-        // is the wait, so an editor that solved this pose fails here, naming
-        // the beat, instead of downstream on a count that came out right for
-        // the wrong reason.
+        // the thing that fires, and a slab has no lane of its own.
         .arm_from_the_gallery("editor: arm a drive", "base/basic_thruster_section")
         .step("editor: aim the drive up the tower's lane")
         .on_enter(|world: &mut World| {
@@ -1100,44 +1108,47 @@ fn editor_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameSt
             move_cursor(at)(world);
             stamp_sections(world);
         })
-        .until(editor_placement_refused())
+        .until(the_callout_warns("blocked exit"))
         .deadline(BEAT_DEADLINE_SECS)
         .add()
         .step("editor: a drive that cannot fire says so")
         .on_enter(|world: &mut World| {
             let refusal = placement_refusal(world);
             let callout = subtree_text(world, "Placement Callout");
-            info!("editor: the editor refuses with {refusal:?}, the callout reads {callout:?}");
-            assert!(
-                refusal.is_some_and(|reason| reason.contains("block")),
-                "a drive whose plume would fire into the ship's own plating must \
-                 be refused; the editor decided {refusal:?}"
-            );
-            assert!(
-                callout.iter().any(|line| line.contains("block")),
-                "and the builder must be told so in words; it read {callout:?}"
+            info!("editor: refusal {refusal:?}, the callout reads {callout:?}");
+            assert_eq!(
+                refusal, None,
+                "a drive whose plume fires into the ship's own plating is \
+                 warned about, not refused"
             );
             shoot(world, "editor-placement-blocked-exit.png");
         })
         .until(shot_written("editor-placement-blocked-exit.png"))
         .deadline(SHOT_DEADLINE_SECS)
         .add()
-        .press_and_release("editor: press on the blocked lane", sections_grew_by(0))
-        .step("editor: the blocked exit built nothing either")
+        .press_and_release("editor: press on the blocked lane", sections_grew_by(1))
+        .step("editor: the blocked drive was built, take it back")
         .on_enter(|world: &mut World| {
-            let before = world.resource::<EditorWalk>().sections;
-            let now = count_sections(world);
-            assert_eq!(
-                now, before,
-                "a drive with nowhere to fire must not be built; the editor and \
-                 the generator hold one rule between them"
-            );
             nova_probe::probe_marker(
                 world,
-                "outcome: a blocked drive lane refuses",
+                "outcome: a blocked drive lane warns and builds",
                 serde_json::json!({}),
             );
-            info!("editor: the blocked exit refused the click ({now} sections)");
+            info!(
+                "editor: the warned click built ({} sections)",
+                count_sections(world)
+            );
+            press_key(KeyCode::ControlLeft)(world);
+            press_key(KeyCode::KeyZ)(world);
+        })
+        .until(sections_grew_by(0))
+        .deadline(BEAT_DEADLINE_SECS)
+        .add()
+        .step("editor: let the undo chord go")
+        .on_enter(|world: &mut World| {
+            release_key(KeyCode::KeyZ)(world);
+            release_key(KeyCode::ControlLeft)(world);
+            let now = count_sections(world);
 
             // The tower moved the graph on, so the figure the flown ship is
             // compared against is re-taken here.
@@ -1187,7 +1198,10 @@ fn editor_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameSt
         // group rather than reopening the menu - a second press on the bar
         // button would close it.
         .click_a_widget("editor: open Add > Parts", ADD_PARTS)
-        .click_a_widget("editor: browse Add > Parts > Structure", "Add Structure Item")
+        .click_a_widget(
+            "editor: browse Add > Parts > Structure",
+            "Add Structure Item",
+        )
         .step("editor: the gallery opened narrowed to one kind")
         .on_enter(|world: &mut World| {
             // The grid shows one PAGE, so a count says nothing about the
@@ -1631,7 +1645,8 @@ fn editor_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameSt
                 let option = format!("Inspector Choice Kind {kind}");
                 assert!(
                     named_widget_exists(world, &option),
-                    "the picker is the vocabulary, so every shipped kind is in                      it - `{kind}` is not"
+                    "the picker is the vocabulary, so every shipped kind is in \
+                     it - `{kind}` is not"
                 );
             }
             nova_probe::probe_marker(
@@ -1648,11 +1663,15 @@ fn editor_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameSt
         .add()
         .step("editor: and the rock on the stage is ice")
         .on_enter(|world: &mut World| {
-            let look = asteroid_kind_look(&KIND_ICE.into()).expect("ice is a kind the game ships");
-            let wanted = LinearRgba::WHITE.mix(&look.shade.mix(&look.tint, 0.5), look.kind_mix);
+            let stock = AssetRef::from("base/textures/asteroid.png");
+            let wanted = asteroid_stock_swatch(&KIND_ICE.into(), &stock)
+                .expect("ice has a stock paint")
+                .base_color
+                .to_linear();
             assert!(
                 object_view_wears(world, wanted),
-                "picking a kind rebuilds the body from it: no object on the                  stage is wearing the ice palette"
+                "picking a kind rebuilds the body from it: no object on the \
+                 stage wears the ice swatch"
             );
             nova_probe::probe_marker(
                 world,
@@ -1753,7 +1772,10 @@ fn editor_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameSt
         // And it EDITS. A click in the middle of the square picks half the
         // saturation at half the value, which the row behind the window reads
         // back as new hex - the window and the row are one edit made two ways.
-        .click_a_widget("editor: pick in the middle of the square", "Colour Window Square")
+        .click_a_widget(
+            "editor: pick in the middle of the square",
+            "Colour Window Square",
+        )
         .step("editor: the beacon's colour changed under the picker")
         .until(the_colour_row_changed())
         .deadline(BEAT_DEADLINE_SECS)
@@ -1872,6 +1894,15 @@ fn editor_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameSt
         .until(pointer_pressed())
         .deadline(BEAT_DEADLINE_SECS)
         .add()
+        .step("editor: start the drag")
+        .on_enter(|world: &mut World| {
+            // The editor measures a drag from where the pointer is when the
+            // drag starts, so the first move only starts it.
+            let at = aim_at_the_first_ship(world).expect("the grabbed ship is on screen");
+            move_cursor(at + Vec2::new(1.0, 0.0))(world);
+        })
+        .until(frames(2))
+        .add()
         .step("editor: drag it across the plane")
         .on_enter(|world: &mut World| {
             let at = aim_at_the_first_ship(world).expect("the grabbed ship is on screen");
@@ -1949,6 +1980,14 @@ fn editor_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameSt
         .on_enter(press_mouse(MouseButton::Left))
         .until(pointer_pressed())
         .deadline(BEAT_DEADLINE_SECS)
+        .add()
+        .step("editor: start to pull the handle")
+        .on_enter(|world: &mut World| {
+            let at =
+                aim_at_the_named(world, "Gizmo Tip Y").expect("the grabbed handle is on screen");
+            move_cursor(at - Vec2::new(0.0, 1.0))(world);
+        })
+        .until(frames(2))
         .add()
         .step("editor: pull the handle up the screen")
         .on_enter(|world: &mut World| {
@@ -2263,7 +2302,10 @@ fn editor_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameSt
                 "and the row a builder would tune is on screen"
             );
             world.resource_mut::<EditorWalk>().fire_rate = reading.clone();
-            info!("editor: the turret inherits {FIRE_RATE_ROW} {reading} from {}", marked.prototype);
+            info!(
+                "editor: the turret inherits {FIRE_RATE_ROW} {reading} from {}",
+                marked.prototype
+            );
         })
         .add()
         .click_a_widget(
@@ -2320,7 +2362,10 @@ fn editor_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameSt
         // And back. Reset is not "type the part's number in again": it DROPS
         // the field, so the part goes on owning it and a later change to the
         // part reaches this ship.
-        .click_a_widget("editor: put the fire rate back", "Inspector Reset Fire Rate")
+        .click_a_widget(
+            "editor: put the fire rate back",
+            "Inspector Reset Fire Rate",
+        )
         .step("editor: the mark is gone")
         .until(the_row_inherits(FIRE_RATE_ROW))
         .deadline(BEAT_DEADLINE_SECS)
@@ -2558,7 +2603,11 @@ fn editor_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameSt
         // the saved one, which has no second ship in it, so that ship after the
         // Open can only have come out of the project. It is a step like any
         // other, so it asks nothing and the saved scenario stays in the mod.
-        .click_a_menu_item("editor: add a blank scenario", MENU_FILE, "New Scenario Item")
+        .click_a_menu_item(
+            "editor: add a blank scenario",
+            MENU_FILE,
+            "New Scenario Item",
+        )
         .step("editor: the built scenario is closed")
         .until(the_second_ship_is_closed())
         .deadline(BEAT_DEADLINE_SECS)
@@ -2754,11 +2803,14 @@ fn editor_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameSt
         // editor code, not content - so the only authored input left is this
         // list, and what the beat proves is that it is REACHABLE and carries
         // the merged catalog. A mod's section is a row in exactly this list.
-        .click_a_widget("editor: open the Ship tab for the draw list", "Browser Tab Ship")
+        .click_a_widget(
+            "editor: open the Ship tab for the draw list",
+            "Browser Tab Ship",
+        )
         .step("editor: the draw list is up with the merged catalog on it")
         .until(and(
             ui_node_present("Part List"),
-            ui_node_present("Part: railgun_lance_section"),
+            ui_node_present("Part: base/railgun_lance_section"),
         ))
         .deadline(BEAT_DEADLINE_SECS)
         .add()
@@ -2769,7 +2821,7 @@ fn editor_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameSt
         // draw list is as long as the catalog and this row is below the fold.
         .step("editor: tick the lance and read the hull plan")
         .on_enter(|world: &mut World| {
-            let row = named_entity(world, "Part: railgun_lance_section")
+            let row = named_entity(world, "Part: base/railgun_lance_section")
                 .expect("the lance has a row: every catalog section does");
             world.trigger(bevy::ui_widgets::Activate { entity: row });
         })
@@ -2823,7 +2875,10 @@ fn editor_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameSt
                 "outcome: a generated hull comes out bound",
                 serde_json::json!({}),
             );
-            info!("editor: the generated hull raised {} keybind chip(s)", chips.len());
+            info!(
+                "editor: the generated hull raised {} keybind chip(s)",
+                chips.len()
+            );
         })
         .add()
         .click_a_menu_item("editor: save a copy", MENU_FILE, "Save As Copy Item")
@@ -4136,6 +4191,12 @@ fn the_skin_is_on() -> Wait {
     std::sync::Arc::new(|world: &World| count_plates(world) > 0)
 }
 
+/// Advance once no cladding is left on screen.
+#[cfg(feature = "debug")]
+fn the_skin_is_off() -> Wait {
+    std::sync::Arc::new(|world: &World| count_plates(world) == 0)
+}
+
 /// Advance once the cladding has re-derived to a different number of plates
 /// than the last stamp - what holding a part against the ship does to it.
 #[cfg(feature = "debug")]
@@ -4215,6 +4276,16 @@ fn placement_refusal(world: &World) -> Option<&'static str> {
         EditorPlacement::Refused { reason, .. } => Some(reason),
         _ => None,
     }
+}
+
+/// Advance once the callout beside the ghost shows a line that reads `warning`.
+#[cfg(feature = "debug")]
+fn the_callout_warns(warning: &'static str) -> Wait {
+    std::sync::Arc::new(move |world: &World| {
+        world
+            .try_query::<&Text>()
+            .is_some_and(|mut texts| texts.iter(world).any(|text| text.0 == warning))
+    })
 }
 
 /// Record the live section count, so the beat after the next gesture can say

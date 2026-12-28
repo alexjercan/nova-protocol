@@ -45,7 +45,7 @@ pub(super) fn on_radar_start(
     // Observers bypass system-set gating; freeze intent changes while the
     // pause overlay is up. Releases stay ungated so held keys clear cleanly
     // during a pause.
-    if pause.get().is_frozen()
+    if pause.get().blocks_flight()
         || crate::input::player::control::player_control_is_suspended(control)
     {
         return;
@@ -142,7 +142,7 @@ pub(super) fn on_lock_clear_tap(
         (With<SpaceshipRootMarker>, With<PlayerSpaceshipMarker>),
     >,
 ) {
-    if pause.get().is_frozen()
+    if pause.get().blocks_flight()
         || crate::input::player::control::player_control_is_suspended(control)
     {
         return;

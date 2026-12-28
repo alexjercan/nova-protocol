@@ -128,8 +128,8 @@ impl Plugin for NovaShipPlugin {
     }
 }
 
-/// While the pause overlay is up nothing may fly or fire: gate the spaceship
-/// sets on Unpaused. Run conditions from separate configure_sets calls compose
+/// While the world is stopped nothing may fly or fire: gate the spaceship
+/// sets on [`world_runs`]. Run conditions from separate configure_sets calls compose
 /// (AND), so this stacks with nova_scenario's scenario_is_live gate. The clocks
 /// are also paused (nova_menu), but input actions do not consume time - without
 /// this gate a held trigger would still spawn projectiles into the frozen
@@ -141,7 +141,13 @@ pub(crate) fn configure_pause_gating(app: &mut App) {
             input::SpaceshipInputSystems,
             sections::SpaceshipSectionSystems,
         )
-            .run_if(in_state(PauseStates::Unpaused)),
+            .run_if(world_runs),
+    );
+    // The TAB interface leaves the world running and takes the helm: what the
+    // player held lets go as it opens, or the ship burns on with no hand on it.
+    app.add_systems(
+        OnEnter(PauseStates::Interface),
+        input::player::let_go_of_the_controls.run_if(world_runs),
     );
     // The frame the pause lifts belongs to the pause. `Time<Virtual>` updates
     // in `First`, before the transition that releases the clocks, so that
@@ -162,12 +168,11 @@ pub(crate) fn configure_pause_gating(app: &mut App) {
             input::SpaceshipInputSystems,
             sections::SpaceshipSectionSystems,
         )
-            .run_if(in_state(PauseStates::Unpaused)),
+            .run_if(world_runs),
     );
 }
 
-/// Whether the game was unpaused as this frame began, before its state
-/// transition.
+/// Whether the world ran as this frame began, before its state transition.
 #[derive(Resource)]
 struct UnpausedIntoFrame(bool);
 
@@ -179,9 +184,10 @@ impl Default for UnpausedIntoFrame {
 
 fn note_unpaused_into_frame(
     state: Option<Res<State<PauseStates>>>,
+    interface: Option<Res<InterfaceTimeType>>,
     mut into: ResMut<UnpausedIntoFrame>,
 ) {
-    into.0 = state.is_none_or(|state| *state.get() == PauseStates::Unpaused);
+    into.0 = world_runs(state, interface);
 }
 
 #[cfg(test)]

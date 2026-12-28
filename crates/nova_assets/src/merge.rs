@@ -1200,6 +1200,7 @@ pub fn register_bundles(
         &merged_scenarios,
         &merged_practice_ranges,
         &merged_launchable,
+        &nova_scenario::lint::is_message_key,
     )
     .into_iter()
     .chain(nova_training::prelude::unused_practice_ranges(
@@ -1924,11 +1925,11 @@ mod tests {
                 field_notes: vec![],
             })
         };
-        use nova_training::prelude::LessonCategory::{Advanced, Flight};
-        let base = [lesson("flight_stop", Flight, 30, "STOP is an order")];
+        use nova_training::prelude::LessonCategory::{BasicFlight, Settings};
+        let base = [lesson("flight_stop", BasicFlight, 30, "STOP is an order")];
         let modded = [
-            lesson("flight_stop", Flight, 30, "STOP, in this mod"),
-            lesson("mod_ritual", Advanced, 10, "The ritual"),
+            lesson("flight_stop", BasicFlight, 30, "STOP, in this mod"),
+            lesson("mod_ritual", Settings, 10, "The ritual"),
         ];
 
         let outcome = merge_bundles([base.iter(), modded.iter()]);

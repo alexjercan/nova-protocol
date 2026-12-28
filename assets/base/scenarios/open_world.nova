@@ -3,7 +3,26 @@ scenario base/open_world {
   description = "An open world generated from your seed: sparse asteroid clusters, planetoids and generated ships, streamed in around your ship as you fly."
   role = chapter
   cubemap = "self://textures/cubemap.png"
-  world = generated(seed = none, bounds = none, extent = unbounded)
+  world = generated(
+    seed = none,
+    bounds = none,
+    extent = unbounded,
+    interface = [
+      map,
+      sectors,
+      hull,
+      refit,
+      inventory,
+      craft,
+      jobs,
+      ships,
+      stations,
+      production,
+      research,
+      factions,
+      comms,
+    ],
+  )
   on OnStart once start {
     spawn_start_role(())
     spawn_scenario_object(

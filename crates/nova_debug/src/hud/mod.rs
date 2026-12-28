@@ -3,7 +3,7 @@
 //! F11 opens one egui window, "Nova Debug", over whatever is on screen. In
 //! flight (`Playing` and [`PauseStates::Unpaused`]) it also enters
 //! [`PauseStates::Debug`]: the clocks stop under [`FreezeOwner::DebugHud`],
-//! every `is_frozen` guard takes flight input off, and the cursor is free.
+//! every `blocks_flight` guard takes flight input off, and the cursor is free.
 //! Over the pause menu, the TAB interface, the command modal or the main menu
 //! it opens without changing the state. F11 or Escape closes it; Escape is
 //! consumed here, so the surface under the window does not also back out.
@@ -41,6 +41,8 @@ use crate::DEBUG_TOGGLE_KEYCODE;
 #[derive(Resource, Debug, Default)]
 pub struct DebugHud {
     pub(crate) open: bool,
+    /// Another debug box is open and needs the same stop of the flight.
+    held: bool,
     entities_tab: entities::EntitiesTab,
     /// The Cheats section's `<item> <n>` field.
     item_give: String,
@@ -50,6 +52,17 @@ impl DebugHud {
     /// Whether the window is open.
     pub fn is_open(&self) -> bool {
         self.open
+    }
+
+    /// Stop the flight for a debug box that is not this window, or let it go
+    /// on. The pause state follows on the next toggle pass, as for the window.
+    pub fn hold(&mut self, held: bool) {
+        self.held = held;
+    }
+
+    /// Whether another debug box stops the flight.
+    pub fn is_held(&self) -> bool {
+        self.held
     }
 }
 
@@ -113,8 +126,8 @@ impl Plugin for DebugHudPlugin {
 /// follows the window.
 ///
 /// The state rule is one invariant rather than a pair of transitions: an open
-/// window over flight holds [`PauseStates::Debug`], and a closed one never
-/// does. That also covers the ways out the window does not see - the command
+/// window (or a [`DebugHud::hold`]) over flight holds [`PauseStates::Debug`],
+/// and a closed one never does. That also covers the ways out the window does not see - the command
 /// modal opened over it and closed back to `Debug` after Escape shut the
 /// window, or a Resume clicked on a pause menu the window was opened over.
 fn toggle_debug_hud(
@@ -136,7 +149,7 @@ fn toggle_debug_hud(
         return;
     };
     let playing = game.is_some_and(|game| *game.get() == GameStates::Playing);
-    match (hud.open, pause.get()) {
+    match (hud.open || hud.held, pause.get()) {
         (true, PauseStates::Unpaused) if playing => next.set(PauseStates::Debug),
         (false, PauseStates::Debug) => next.set(PauseStates::Unpaused),
         _ => {}
@@ -321,7 +334,10 @@ mod tests {
         tap(&mut app, DEBUG_TOGGLE_KEYCODE);
         assert!(open(&app));
         assert_eq!(pause(&app), PauseStates::Debug);
-        assert!(pause(&app).is_frozen(), "flight input reads is_frozen");
+        assert!(
+            pause(&app).blocks_flight(),
+            "flight input reads blocks_flight"
+        );
         assert!(clocks_paused(&app));
         assert!(app
             .world()

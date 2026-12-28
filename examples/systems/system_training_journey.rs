@@ -14,10 +14,10 @@
 //!
 //!   1. FRESH. An empty profile. The corner offers Basic Training; `Open
 //!      lessons` puts the player on the first lesson; a row click reads
-//!      `combat_radar`; its Practice button launches `drill_gunnery`; Target 1
-//!      dies through the production damage path and the range is WON. The four
-//!      lessons that name `drill_gunnery` go to Completed and the file is
-//!      written.
+//!      `combat_neutral`; its Practice button launches `practice_neutral`;
+//!      both raiders die through the production damage path and the range is
+//!      WON. The lessons that name `practice_neutral` go to Completed and the
+//!      file is written.
 //!   2. RELAUNCH. A second app on the same root. The record loads, the rows
 //!      draw their badges, and the offer is still standing because nobody
 //!      answered it. `Not now` answers it, and the SETTINGS file takes that -
@@ -29,8 +29,8 @@
 //!      not, the menu card's `Lessons` row still opens the handbook, and the
 //!      range a player has already been proven on still launches from it.
 //!
-//! Which lessons `drill_gunnery` proves is AUTHORED (`proven_by` in
-//! `lessons.rs`), so the run reads them out of the live catalog rather than
+//! Which lessons `practice_neutral` proves is AUTHORED (`proven_by` in
+//! `base_content/lessons/`), so the run reads them out of the live catalog rather than
 //! listing them here: the claim is "exactly the lessons that name the range",
 //! and a hand-copied list would stop being that the first time an author
 //! changes one.
@@ -85,17 +85,22 @@ fn main() {
 /// practice range and a `proven_by` that names it, so one row covers the read
 /// path and the proven path.
 #[cfg(feature = "debug")]
-const LESSON: &str = "combat_radar";
+const LESSON: &str = "combat_neutral";
 
 /// The range that lesson's Practice button launches.
 #[cfg(feature = "debug")]
-const RANGE: &str = "base/drill_gunnery";
+const RANGE: &str = "base/practice_neutral";
 
-/// The scenario object whose death wins that range. Authored in
-/// `base_content/scenarios/tutorial/range.rs` as `target_id(1)`, which is
-/// `pub(crate)` there; the drill's win handler filters on this exact id.
+/// The scenario objects whose deaths win that range. Authored in
+/// `base_content/scenarios/practice/combat.rs`; the range's win handlers
+/// filter on these exact ids.
 #[cfg(feature = "debug")]
-const TARGET: &str = "target_1";
+const TARGETS: [&str; 2] = ["raider_1", "raider_2"];
+
+/// The task that counts those deaths. A target that dies before the task is up,
+/// while the opening scene still plays, does not count.
+#[cfg(feature = "debug")]
+const TASK: &str = "task_1";
 
 /// Widgets this range drives, by `Name`. Every one is resolved fresh on the
 /// frame it is clicked - the handbook is rebuilt whenever the record changes.
@@ -267,17 +272,16 @@ fn fresh_app(root: &std::path::Path) -> App {
             .step("training journey: record the launch")
             .on_enter(assert_the_practice_range_launched)
             .add()
-            // The range's objects are spawned by its own `OnStart` handler,
-            // a few frames past the state change the launch waited on.
-            .step("training journey: the firing line is on the range")
-            .until(the_object_is_up(TARGET))
+            // The opening scene plays first. The task goes up when it ends.
+            .step("training journey: the range asks for the raiders")
+            .until(the_task_is_up())
             .diagnose(|world: &World| format!("the range holds {:?}", scenario_objects(world)))
             .deadline(STEP_DEADLINE_SECS)
             .add()
             // The range is won the way a player wins it - the authored
-            // `OnDestroyed` handler on Target 1 - not by writing an outcome.
-            .step("training journey: destroy Target 1")
-            .on_enter(kill_object(TARGET))
+            // `OnDestroyed` handlers on the raiders - not by writing an outcome.
+            .step("training journey: destroy both raiders")
+            .on_enter(kill_the_targets)
             .until(the_range_is_won())
             .diagnose(|world: &World| format!("the outcome is {:?}", live_outcome(world)))
             .deadline(STEP_DEADLINE_SECS)
@@ -938,12 +942,14 @@ fn scenario_objects(world: &World) -> Vec<String> {
     query.iter(world).map(|live| live.0.clone()).collect()
 }
 
-/// Advance once the scenario object `id` has spawned.
+/// Advance once the range has posted the task that counts its targets.
 #[cfg(feature = "debug")]
-fn the_object_is_up(
-    id: &'static str,
-) -> std::sync::Arc<nova_protocol::nova_debug::harness::Predicate> {
-    std::sync::Arc::new(move |world: &World| scenario_objects(world).iter().any(|live| live == id))
+fn the_task_is_up() -> std::sync::Arc<nova_protocol::nova_debug::harness::Predicate> {
+    std::sync::Arc::new(|world: &World| {
+        world
+            .get_resource::<GameObjectives>()
+            .is_some_and(|board| board.objectives.iter().any(|task| task.id == TASK))
+    })
 }
 
 /// Advance once the range has posted a Victory.
@@ -996,33 +1002,34 @@ fn the_settings_file_hides_the_prompt(
     })
 }
 
+/// Kill every one of [`TARGETS`].
+#[cfg(feature = "debug")]
+fn kill_the_targets(world: &mut World) {
+    for id in TARGETS {
+        kill_object(world, id);
+    }
+}
+
 /// Kill the scenario object `id` with an overkill through the production damage
 /// entry point, aimed at the node that actually carries the `Health`.
 ///
 /// The drill's targets are bare hulls whose health sits below the root, so the
 /// helper walks to the nearest bearer rather than assuming the root carries it.
 #[cfg(feature = "debug")]
-fn kill_object(id: &'static str) -> impl Fn(&mut World) + Send + Sync + 'static {
-    move |world: &mut World| {
-        let root = {
-            let mut query =
-                world.query_filtered::<(Entity, &EntityId), With<ScenarioScopedMarker>>();
-            query
-                .iter(world)
-                .find(|(_, live)| live.0 == id)
-                .map(|(entity, _)| entity)
-        };
-        let root =
-            root.unwrap_or_else(|| panic!("training journey: no scenario object '{id}' to kill"));
-        let target = health_bearer(world, root).unwrap_or_else(|| {
-            panic!("training journey: scenario object '{id}' carries no Health")
-        });
-        world.trigger(HealthApplyDamage {
-            entity: target,
-            source: None,
-            amount: 1e6,
-        });
-    }
+fn kill_object(world: &mut World, id: &str) {
+    let root = world
+        .query_filtered::<(Entity, &EntityId), With<ScenarioScopedMarker>>()
+        .iter(world)
+        .find(|(_, live)| live.0 == id)
+        .map(|(entity, _)| entity)
+        .unwrap_or_else(|| panic!("training journey: no scenario object '{id}' to kill"));
+    let target = health_bearer(world, root)
+        .unwrap_or_else(|| panic!("training journey: scenario object '{id}' carries no Health"));
+    world.trigger(HealthApplyDamage {
+        entity: target,
+        source: None,
+        amount: 1e6,
+    });
 }
 
 /// The nearest `Health`-carrying node at or beneath `entity`, depth first.

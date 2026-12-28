@@ -15,8 +15,8 @@
 //! names an entity.
 //!
 //! Mirrored panes: Jobs, Inventory (with its Craft list and plan), Hull,
-//! Ships, Stations, Production, Research, Factions and Map (its view,
-//! overlay controls, pick detail and foot). Every other pane reports only
+//! Ships, Stations, Production, Research, Factions, Comms and Map (its
+//! view, overlay controls, pick detail and foot). Every other pane reports only
 //! that it is shown, with its tabs and inputs.
 
 use bevy::prelude::*;
@@ -38,9 +38,9 @@ use crate::pane::{tab_name, InterfacePaneType};
 /// Glob-import surface: `use nova_interface::observe::prelude::*`.
 pub mod prelude {
     pub use super::{
-        observe_pane, ChoiceView, CraftCardView, CraftListView, CraftRowView, CraftStepView,
-        DistressView, DockedStationView, DraftFigureView, DraftView, FactView,
-        FactionCeasefireView, FactionDetailView, FactionNeighbourView, FactionRowView,
+        observe_pane, ChoiceView, CommsLineView, CommsPaneView, CraftCardView, CraftListView,
+        CraftRowView, CraftStepView, DistressView, DockedStationView, DraftFigureView, DraftView,
+        FactView, FactionCeasefireView, FactionDetailView, FactionNeighbourView, FactionRowView,
         FactionsPaneView, GoalSectionView, GoalStepPhaseType, GoalStepView, HeldJobView,
         HireOfferView, HoldCategoryView, HoldSummaryView, HullCataloguePageView, HullPaneView,
         HullSectionsPageView, HullSummaryView, InputHandleView, InventoryDetailView,
@@ -85,6 +85,8 @@ pub struct PaneView {
     pub research: Option<ResearchPaneView>,
     /// The Factions pane, while it is shown and built.
     pub factions: Option<FactionsPaneView>,
+    /// The Comms pane, while it is shown and built.
+    pub comms: Option<CommsPaneView>,
     /// The Map pane's view, overlay controls, detail panel and foot, while
     /// it is shown and built.
     pub map: Option<MapPaneView>,
@@ -1355,6 +1357,27 @@ pub struct ResearchEffectView {
     pub kind: &'static str,
 }
 
+/// The Comms pane: the run's objectives, and every line said to the player in
+/// it, oldest first.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct CommsPaneView {
+    /// The open objectives.
+    pub objectives: Vec<String>,
+    /// The completed objectives, in completion order.
+    pub completed: Vec<String>,
+    /// The lines, as the scenario said them.
+    pub lines: Vec<CommsLineView>,
+}
+
+/// One line of the Comms pane.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct CommsLineView {
+    /// Who said it.
+    pub speaker: String,
+    /// The words.
+    pub text: String,
+}
+
 /// The Factions pane: the Relation filter, the table, then the picked
 /// row's detail. Only a civilization the player has met has a row.
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -1572,6 +1595,9 @@ pub fn observe_pane(world: &mut World) -> Option<PaneView> {
     let factions = (pane == InterfacePaneType::Factions)
         .then(|| crate::factions::observe_factions(world))
         .flatten();
+    let comms = (pane == InterfacePaneType::Comms)
+        .then(|| crate::comms::observe_comms(world))
+        .flatten();
     let map = (pane == InterfacePaneType::Map)
         .then(|| crate::map::observe_map(world))
         .flatten();
@@ -1587,6 +1613,7 @@ pub fn observe_pane(world: &mut World) -> Option<PaneView> {
         production,
         research,
         factions,
+        comms,
         map,
     })
 }

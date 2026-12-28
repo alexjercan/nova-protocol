@@ -10,8 +10,8 @@
 //!
 //! Real player input only: the Shift `rcs_modifier` held through
 //! `press_action`/`release_action`, and a `MouseMotion` fed every frame the
-//! modifier is down, the same idiom `lesson_flight_basics` uses for its RCS
-//! sheet. The chip, its meter and the magazine itself
+//! modifier is down, the idiom an RCS
+//! walk uses. The chip, its meter and the magazine itself
 //! (`RcsBudget::capacity`) are the shipped flight HUD and
 //! flight model, not a pose.
 //!
@@ -49,8 +49,8 @@ struct Cli;
 #[cfg(feature = "debug")]
 const LOOP_NAME: &str = "news-0150-rcs-magazine";
 
-/// Where the eye rides: the overhead chase from `lesson_flight_basics`'s RCS
-/// sheet, so the side-to-side push crosses the frame instead of the lens axis.
+/// Where the eye rides: an overhead chase, so the side-to-side push crosses the
+/// frame instead of the lens axis.
 #[cfg(feature = "debug")]
 const RCS_EYE: Meters3 = Meters3::new(25.0, 140.0, 85.0);
 
@@ -96,7 +96,11 @@ struct RcsPush {
 /// the start of the drain.
 #[cfg(feature = "debug")]
 #[derive(Resource, Default)]
-struct HullContacts(u32);
+struct HullContacts {
+    frames: u32,
+    /// The body of the first contact, and its deepest point in engine units.
+    first: Option<(String, f32)>,
+}
 
 /// Which leg of the magazine walk is current, so [`trace_meter`] can label
 /// the fills it samples.
@@ -180,24 +184,41 @@ fn push_rcs(mut push: ResMut<RcsPush>, mut motion: MessageWriter<bevy::input::mo
 }
 
 /// Count a frame on which the player hull is in solid contact with anything.
-/// `Collisions::iter` also yields touching sensors, which carry no contact
-/// points, so only pairs with a manifold point count.
+/// `Collisions::iter` also yields touching sensors, such as the ship's own
+/// cargo intake trigger, so only pairs that push on each other count.
 #[cfg(feature = "debug")]
 fn trace_hull_contacts(
     mut contacts: ResMut<HullContacts>,
     collisions: avian3d::prelude::Collisions,
     ship: Single<Entity, (With<SpaceshipRootMarker>, With<PlayerSpaceshipMarker>)>,
+    names: Query<&Name>,
 ) {
     let ship = *ship;
-    let touching = collisions.iter().any(|pair| {
-        (pair.body1 == Some(ship) || pair.body2 == Some(ship))
-            && pair
+    let touching = collisions
+        .iter()
+        .filter(|pair| pair.generates_constraints())
+        .find_map(|pair| {
+            let other = match (pair.body1, pair.body2) {
+                (Some(body), other) if body == ship => other,
+                (other, Some(body)) if body == ship => other,
+                _ => return None,
+            };
+            let depth = pair
                 .manifolds
                 .iter()
-                .any(|manifold| !manifold.points.is_empty())
-    });
-    if touching {
-        contacts.0 += 1;
+                .flat_map(|manifold| &manifold.points)
+                .map(|point| point.penetration)
+                .reduce(f32::max)?;
+            Some((other, depth))
+        });
+    if let Some((other, depth)) = touching {
+        contacts.frames += 1;
+        if contacts.first.is_none() {
+            let name = other
+                .and_then(|body| names.get(body).ok())
+                .map_or_else(|| format!("{other:?}"), ToString::to_string);
+            contacts.first = Some((name, depth));
+        }
     }
 }
 
@@ -297,10 +318,11 @@ fn assert_hold(world: &mut World) {
 /// would mean a wall, not the empty magazine, held the speed through Hold.
 #[cfg(feature = "debug")]
 fn assert_no_contact(world: &World) {
-    let frames = world.resource::<HullContacts>().0;
+    let contacts = world.resource::<HullContacts>();
     assert_eq!(
-        frames, 0,
-        "rcs magazine: the hull touched another body on {frames} frame(s) of the walk"
+        contacts.frames, 0,
+        "rcs magazine: the hull touched another body on {} frame(s) of the walk, first {:?}",
+        contacts.frames, contacts.first
     );
 }
 

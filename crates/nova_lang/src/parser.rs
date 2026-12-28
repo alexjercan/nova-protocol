@@ -1734,6 +1734,7 @@ impl Parser {
         let mut world = None;
         let mut skybox_brightness = None;
         let mut thumbnail = None;
+        let mut keys = None;
         let mut watches = Vec::new();
         let mut handlers = Vec::new();
 
@@ -1753,6 +1754,22 @@ impl Parser {
                 "world" => world = Some(self.parse_call_expr()?),
                 "skybox_brightness" => skybox_brightness = Some(self.expect_f64()?),
                 "thumbnail" => thumbnail = Some(self.expect_str()?),
+                "keys" => {
+                    let not_verbs = || ParseError {
+                        span: fsp,
+                        message:
+                            "`keys` takes a list of key row verbs, such as `[\"DRIVE\", \"STOP\"]`"
+                                .to_string(),
+                    };
+                    let CallArgValue::List(items) = self.parse_call_arg_value()? else {
+                        return Err(not_verbs());
+                    };
+                    let verbs = items.into_iter().map(|item| match item {
+                        CallArgValue::Str(verb) => Ok(verb),
+                        _ => Err(not_verbs()),
+                    });
+                    keys = Some(verbs.collect::<Result<_, _>>()?);
+                }
                 "watches" => {
                     let CallArgValue::List(items) = self.parse_call_arg_value()? else {
                         return Err(ParseError {
@@ -1794,6 +1811,7 @@ impl Parser {
             })?,
             skybox_brightness,
             thumbnail,
+            keys,
             watches,
             handlers,
             span,

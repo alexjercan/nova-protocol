@@ -64,13 +64,13 @@ it, because a save would otherwise drop the half-built block without a word.
 `ScenarioConfig::world` is a `ScenarioWorldType`, one field independent of
 `role`:
 
-- `Void((interface: [..]))`: the authored objects are the whole scene. Every
-  shipped chapter, backdrop and lesson. The field is required; the list
-  names the TAB interface parts the run shows, from Map, Hull, Inventory and
-  Craft (`InterfaceFeatureType::VOID_WORLD`). A generated world shows all 11
-  (`InterfaceFeatures::every`) and writes no list.
+- `Void((interface: [..]))`: the authored objects are the whole scene, as in
+  every backdrop. The field is required; the list
+  names the TAB interface parts the run shows, from Map, Hull, Inventory,
+  Craft and Comms (`InterfaceFeatureType::VOID_WORLD`).
 - `Generated((seed: Option<u32>, bounds: Option<(position, radius)>, extent:
-  WorldExtentType))`: the
+  WorldExtentType, interface: [..]))`: the list is required too and may name
+  any of the 13 parts. The
   base generator streams sectors around the ONE player ship the scenario spawns
   in `OnStart` (lint refuses zero or two). `seed: None` takes the seed the
   player typed on New Game, carried by `nova_scenario::OpenWorldSession`
@@ -440,6 +440,8 @@ difference is engine behaviour rather than authored syntax:
 - **`Outcome`** is not just an overlay. Setting one puts the app into
   `PauseStates::Paused` for as long as it is set, so physics, AI, weapons and
   timers stop behind the banner while the overlay's own buttons stay live.
+  A `Victory` is held in `NovaEventWorld::waiting_win` until `CommsQueue` has
+  nothing more to say; the scenario clock runs on. A `Defeat` is set at once.
   Scenario teardown clears it, which also releases the pause.
 - **`SetCamera`** has to WIN every frame. It drops `WASDCameraController` and
   pins a `ScriptedCameraPose` that is re-enforced in
@@ -638,20 +640,30 @@ position and has the same answer.
 
 ### Story pacing is a QUEUE, not a slot
 
-`NarrativeCue` writes into a bottom-left comms stack rather than a
-latest-wins line: arrival order, a bounded number of cards visible, and a
-bounded pending queue behind them. The whole log stays in the feed either way.
-That is why a burst of lines is survivable - but one line per beat is still the
-style, and the queue is the safety net. The backlog holds 24 waiting lines,
-which is what three cards can reach inside the 30 s a line stays worth reading;
-past that the OLDEST waiting line is dropped and the overrun is logged once.
+`NarrativeCue` writes into the story log, and the dialogue box says the log one
+line at a time: arrival order, each line held for as long as its words take to
+read (`comms_reading_secs`), with a bounded queue behind it. That is why a burst
+of lines is survivable - but a burst also takes a while to say, so a beat says
+one or two short lines. 24 lines wait at most; past that the OLDEST waiting
+line is dropped and the overrun is logged once. The log keeps every line, and
+the Comms tab shows it.
+
+`Enter` (`message_next`) goes on early: the first press finishes the typing, the
+next one goes to the next line. The `Next message` setting picks whether a line
+also goes on by itself. In a skippable scene the same key, HELD for
+`CINEMATIC_SKIP_HOLD_SECS`, ends the scene, and a short press past the last line
+sends `MessagePassed`, which takes the time wait off the scene's next step. In a
+scene lines always go on by themselves, because the scene has its own clock.
+
+Base scenarios write a talk with `pacing::talk`, which gives each line the
+reading time of the one before it.
 
 Two consequences for anything that fires story lines:
 
-- **The stack is a HUD surface `nova_scenario` reaches up into.** The dwell
-  limits and the card budget live with the HUD, not with the action, which is
-  one of the two edges [Architecture](architecture.md) calls out as running the
-  "wrong" way on purpose.
+- **The box is a HUD surface `nova_scenario` reaches up into.** The reading time
+  and its limits live with the HUD, not with the action, which is one of the two
+  edges [Architecture](architecture.md) calls out as running the "wrong" way on
+  purpose.
 - **It is scenario-scoped**, so teardown clears the log and nothing bleeds into
   the next scenario or the menu - the same rule as objectives, HUD readouts and
   hint emphasis.
@@ -690,6 +702,13 @@ shapes built on them. Three mechanism facts sit under it:
   The sampler skips every id no listed query names and does not run when the
   list is empty. Anything that adds a new place an expression can be authored
   has to be added to `ScenarioConfig::inline_queries` with it.
+- **`Bank` is the lean of the wings, not a roll counter.** It is the angle in
+  degrees between the ship's own right axis (`+X`) and the world's horizontal
+  plane, from 0 to 90. A level ship reads 0 and so does a level ship that is
+  upside down; a ship on its side reads 90. A turn with pitch and yaw can lean
+  the wings too, so content that teaches a roll asks for a clear bank first
+  (over 60) and for level wings after it (under 15). Lint accepts it on a ship
+  or a station only.
 - **The sector query is published by the world's owner.** `nova_world` knows
   the cell the player stands in, so its `sample_current_sector`
   (`streaming.rs`) writes `Scenario(Sector)` through
@@ -953,53 +972,45 @@ plate is one cell thick and the hull it is bolted to is a glTF model nothing can
 cut. A rock is solid all the way down, so a carve here goes as deep as the hit
 deserves.
 
-**The field IS the rock.** `pristine_field(seed, radius)` samples the seeded
-`RockHeight` into the signed field, and it is the only description of an
-asteroid's gameplay shape: the spawn collider is the convex hull of that field
-meshed, `BodyRadius` is that mesh's outermost vertex, and the field is the
-collider once the rock is holed, the ore that mining counts and the volume that
-ends the rock. The reseed on the first hit calls the same function with the
-same seed and gets the same grid back. The drawn `AsteroidBody`
-(`asteroid_body.rs`) puts its icosphere vertices on that same pristine mesh, by
-a ray from outside to each vertex direction, so every drawn facet is a chord
-of the collided surface and lies inside the hull. It does not sample
-`RockHeight` itself: on a 200 m rock a grid cell is 54 m, and the analytic
-surface stands up to 50 m off the field. The body is drawn until a carve takes
-the rock's centre (below).
+**One surface, and the marks cut it.** `apply_damage` and `apply_blast_damage`
+record `DamageMarks` on the rock node (priced by what the hit absorbed, merged,
+budgeted, a blast capped at its own reach). `AsteroidBody::cut`
+(`asteroid_solid.rs`) fills the volume under the rock's own facets with
+tetrahedra and cuts a hollow out of it for every mark: an icosahedron of the
+mark's volume, turned its own way, so a hole is as flat-sided as the rock. What
+is left is the ONE surface the rock is drawn with, collided with and weighed by. A hole may be a
+dent, a tunnel, an undercut or a cut through the middle, and a facet no crater
+touches keeps its exact corners. Where a crater breaks the surface its rim is
+raised a little and burnt. Skin keeps its kind paint; a hole's wall wears the
+kind's fresh colour, darker with depth.
 
-**A hit lands as a damage mark, and the mark draws the crater.** The carve
-inputs are `nova_gameplay`'s and unchanged: `apply_damage` and
-`apply_blast_damage` record `DamageMarks` on the rock node (priced by what the
-hit absorbed, merged, budgeted, a blast capped at its own reach), and
-`carve_asteroid_fields` subtracts every mark from the field. The drawn body
-reads the same marks (`AsteroidBody::rebuild`): each mark draws a bowl where its
-sphere breaks the rest surface, as wide as the sphere's cut there and as deep as
-it reaches below. The bowl lies inside the sphere; where bowls overlap, the
-deepest one is drawn, because the field carves the union of the spheres. The
-body is pulled in to the field wherever the field lost more, so the drawn
-crater shows the hole the collider has. Only the rim stands proud of it, by
-under a quarter of the bowl's depth. A marked rock gets its body when its field
-is seeded, the frame the carve can run, so the crater and the collider change
-together. The crater shape is therefore the field's sphere, not the
-example's wide, shallow bowl: that bowl would need a different carve. A mining
-pit draws through the same pull-in. The mesh is rewritten at most every 6
-frames (`asteroid_impact.rs`, render only). Every `CarveSpew` on a rock also
-throws 2 chips (a warhead's 20) in the kind's fresh colour, beside
+**Many holes stay many holes.** A rock carries `MarkBudget::ROCK`, 2,048 marks,
+where a hull carries 24. At the budget two settled craters that already open
+into each other become one (`DamageMarks::dig`), so a tunnel gets wider and the
+walls between separate holes stand. A small budget would turn holes into one
+pit.
+
+**The field is the ledger.** `pristine_field(seed, radius)` samples the seeded
+`RockHeight` into a signed grid. The pristine hull, `BodyRadius` and the facets
+come off its mesh: the facets take their corners by a ray from outside, so each
+is a chord of that mesh and lies inside the hull. They do not sample
+`RockHeight` itself: on a 200 m rock a grid cell is 54 m, and the analytic
+surface stands up to 50 m off the field. Mining counts the grid's corners as
+ore, and every mark is subtracted from it too, so ore that was shot away cannot
+be mined. A mining pulse is cut as the same flat-sided hollow a crater is, from
+the sphere the field keeps for it, without a rim or a scorch. What the grid lost
+to nothing on record - a piece that came off, or what a v0.19.0 save had mined -
+is cut from the solid by the grid's own shape.
+
+**Chips.** Every `CarveSpew` on a rock throws 2 chips (a warhead's 20) in the
+kind's fresh colour (`asteroid_impact.rs`, render only), beside
 `nova_gameplay`'s dust; sparks burst at the round's contact.
 
-**Deep undercuts and centre cuts draw the landed field.** The radial body
-cannot follow a wall that faces back toward the centre: adjacent rays can stop
-at the rim and the floor and stretch a facet across the wall. A successful
-remesh switches the rock once if it removes the centre or finds a clearly
-inward-facing triangle at least two cells inside the pristine surface. The
-swap uses the triangles already built for collision, with kind paint and fresh
-colour on the exposed faces. Other rocks retain the radial body. Chips cast
-against the surface that draws the rock. A freeze keeps a field-drawn mesh in
-`LandedSurface::drawn`, and thaw repaints it from the pristine field.
-
-**Saves keep the marks and the field, not the body.** The `FrozenAsteroid`
-layout is the one before the faceted port. The body is rebuilt from the seed,
-kind, marks and field, so a loaded rock draws what the live one drew.
+**Saves keep the marks, the mining spheres, the field and the landed surface.**
+The facets are rebuilt from the seed and kind. The surface is saved as it stands
+with the marks it was cut by, because later marks can be in the field already. A v0.19.0 save
+holds a surface this version does not draw; its rock is cut again when it
+thaws.
 
 **The grid is kept only while it is needed.** 140 KB on an arena rock and 275 KB
 on the biggest the cap allows, and a scenario scatters a hundred rocks most of
@@ -1007,46 +1018,47 @@ which are never touched - so the spawn path meshes the field and DROPS it. The
 first hit pays to build it again (tens to hundreds of thousands of noise
 samples); from then on nothing resamples.
 
-**The cost model.** The field is what the rock is meshed and collided from, so
-it is engine geometry: every figure in this paragraph is in world units, and the
+**The cost model.** The field is engine geometry: every figure in this paragraph is in world units, and the
 authored `Meters` radius crosses once on the way in (`pristine_field`).
 `FIELD_CELL_WORLD` is 0.5 WORLD units - a 5 m cell - and the cell COUNT is
 derived from it, the opposite way round from how this started. A crater is a
 world-sized thing (a 4-damage PDC round carves 0.62 u, a 6.2 m sphere, whatever
 it lands on), so a grid whose cells grew with the rock could not draw that
 round's hole on anything big: 32 cells across a 30 m rock is a 1.02 u cell, four
-times the round being fired at it. Cell size sets the resolution of the holed
-collider, the ore count and the draw mesh where the field takes over. `FIELD_RESOLUTION_MIN` is 16 and
+times the round being fired at it. Cell size sets the ore count and how finely
+mining cuts. `FIELD_RESOLUTION_MIN` is 16 and
 `FIELD_RESOLUTION_MAX` is 40; the cap BINDS above an authored radius of about
-18 m, and what it costs there is the cell (a 30 m rock is gridded at 0.82 u, so
-a PDC round on one is under a cell and only sustained fire - whose mark GROWS
-where it is held - opens a hole). `41^3` corners is 275 KB per carved rock, paid only by
+18 m, and what it costs there is the cell (a 30 m rock is gridded at 0.82 u).
+A crater's drawn shape does not depend on it. `41^3` corners is 275 KB per carved rock, paid only by
 rocks that are hit. `FIELD_MARGIN` is 1.08, only just over 1 because carving
 never ADDS material.
 
 **Nothing happens in the frame that asked for it.** The seed and the whole carve
-- split, surface nets, collider, and the geometry of every piece the cut freed -
-run on the async compute pool, at most one job in flight per rock, and the rock
-keeps the collider it already had until one lands. What the main thread
-pays is the sphere subtraction the mark itself reaches, and then PLACEMENT: one
-transform and one spawn per piece. A remesh also waits until the grid actually
-loses a cell (a quantized `meshed_volume` compare), so sub-cell hits accumulate
-in the field without paying for connectivity, surface generation or a collider
-rebuild.
+- the cut, the collider, and the geometry of every piece it freed - run on the
+async compute pool, at most one job in flight per rock, and the rock keeps the
+collider it already had until one lands. What the main thread pays is the sphere
+subtraction the mark itself reaches, and then PLACEMENT: one transform and one
+spawn per piece. A remesh lands 3 simulated steps after it starts, one more for
+every 5,000 triangles of the rock's surface, and one more for every 200 craters
+(`remesh_steps`). A rock under held fire takes one new surface in that time
+however many rounds land. Those rounds meet the old surface, but dig where the
+solid is: a hit flies on along its path through the craters that are not cut yet
+(`SolidThrough`, `DamageMarks`). A hit that flies out of the far side digs
+nothing. So the wait changes when a hole shows and not its shape. Steps and not
+frames: the game waits for a job that is late, and at 200 frames a second a few
+frames are too short for it.
 
 `CarveApplyReport` is what holds that line, and it counts GRIDS rather than
 milliseconds because a count reads the same on every box. One grid per rock is
 its own new solid; one per PIECE means the main thread is holding a
 quarter-megabyte field to ask it questions each of which is a scan of all of it.
-It used to. Three rocks landing in one frame with five pieces between them
-measured 17.5 ms in that frame against a 0.02 ms median; the same frame with the
-pieces built on the worker measures 0.03 ms. `bug_carve_apply` is the range that
-holds it there.
+`bug_carve_apply` cuts a rock in two and holds the count; its swap takes 0.23
+ms.
 
-**Severing and death.** `SignedField::split_off_islands`
-(`crates/nova_gameplay/src/mesh/field.rs`) hands back whatever the cut freed. A piece past `CHUNK_MIN_VOLUME`
-becomes a rigid body of its own, meshed by the SAME surface nets the rock is,
-carrying `v + omega x r`; anything smaller is announced as a carve and goes out
+**Severing and death.** The cut finds what no longer hangs together, keeps the
+biggest part as the rock and takes the rest out of the field. A piece past
+`CHUNK_MIN_VOLUME` becomes a rigid body of its own, with exactly the surface it
+had on the rock, carrying `v + omega x r`; anything smaller is announced as a carve and goes out
 as dust. Both decisions are the worker's: the threshold is a WORLD volume and the
 grid is in the rock's own unit space, so the job is told the scale it cannot see.
 When the remaining solid falls under `CHUNK_MIN_VOLUME`, or the surface
@@ -1108,6 +1120,12 @@ hull is destroyed still reports through the survivor, and the two echoes are
 deduplicated into one release. Only a pair that dies whole falls silent, the
 way orbit end and area exit do for a despawned body.
 
+The docking tracker also reads who flies the pair: `OnHelmTaken` and
+`OnHelmReleased` come from the player's helm on that connection, and a derelict
+gives it at capture. `OnMatchComplete` and `OnComponentLock` have trackers of
+their own in `loader/trackers.rs`, over the engaged MATCH and the component
+lock's section.
+
 The hold events cross the crate line the same way ship orders do: a queue
 component. `ShipInventoryReports` (`nova_gameplay`) is required by every
 spaceship root, and the owning system pushes one report per occurrence - the
@@ -1118,14 +1136,21 @@ post-spawn writer and reports nothing for a no-op. `track_ship_inventory_reports
 drains the queue in `FixedUpdate` after `SpaceshipSectionSystems` and fires
 `OnPickedUp`, `OnJettisoned`, `OnTraded`, `OnCreditsChanged`, `OnRepaired`,
 `OnRebuilt`, `OnAdded`, `OnEscortHired`, `OnStationBought`, `OnStripped`, `OnStored` and `OnWithdrawn`;
-pane reports pushed under the interface pause arrive on the first fixed tick
-after it closes. `OnMined` has no queue: `pulse_mining_beams` (`mining.rs`)
+a pane report arrives on the next fixed tick, and on the first tick after the
+pane closes when the "World in Tab" setting (`InterfaceTimeType::Stops`) holds
+the world behind the interface. `OnMined` has no queue: `pulse_mining_beams` (`mining.rs`)
 fires it per pulse that flips at least one corner, with the rock as `id` and
 the miner as `other_id`, because the pulse is already a scenario-crate system.
 The report names the rock's design ID as `asteroid` and omits `item`. Manual
 mining always edits the field before it looks up the reward. A missing engine
 `.nova` `OnAsteroidMined` handler skips cargo rolls but does not suppress the
 cut or its report. Dispatched handlers observe the cut; they do not pay it.
+
+`OnTaken`, `OnGiven`, `OnReloaded`, `OnCrafted`, `OnSectionBound`,
+`OnControlSwitched`, `OnRefurbished`, `OnResearched`, `OnStationOrder` and
+`OnFleetOrder` cross by OBSERVER: the system that did the work triggers a
+gameplay event, and `loader/bridges.rs` fires the scenario event from it. None
+of them is a poll, so a Load that restores the state fires none.
 
 The job events cross by OBSERVER, not by queue, because their owners already
 raise a gameplay event at each step: the Jobs pane (`nova_interface`) raises

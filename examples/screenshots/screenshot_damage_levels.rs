@@ -224,12 +224,8 @@ fn pin_the_row(world: &mut World) {
     info!("damage levels: pinned {pinned} ships");
 }
 
-fn setup_gallery(
-    mut commands: Commands,
-    game_assets: Res<GameAssets>,
-    sections: Res<GameSections>,
-) {
-    commands.trigger(LoadScenario::strict(gallery(&game_assets, &sections)));
+fn setup_gallery(mut commands: Commands, game_assets: Res<GameAssets>) {
+    commands.trigger(LoadScenario::strict(gallery(&game_assets)));
 }
 
 /// Put every body in a column at that column's level, by SETTING health.
@@ -324,7 +320,7 @@ fn hit_columns(world: &mut World) {
             None,
             *amount,
             DamageType::Kinetic,
-            Some(at),
+            Some(at.into()),
         );
         world.flush();
         info!("damage levels: column {index} took {amount} at {at}");
@@ -544,18 +540,12 @@ fn frame_column(world: &mut World, index: usize) {
 /// Deliberately small. The question is what ONE cell of hull and ONE turret
 /// look like at each level, and a big hull would hide both behind its own
 /// silhouette.
-fn column_ship(sections: &GameSections, level_index: usize) -> ScenarioObjectConfig {
-    let section = |id: &str| {
-        sections
-            .get_section(id)
-            .unwrap_or_else(|| panic!("section '{id}' not found"))
-            .clone()
-    };
+fn column_ship(level_index: usize) -> ScenarioObjectConfig {
     let at = |id: &str, kind: &str, position: Vec3| SpaceshipSectionConfig {
         id: id.to_string(),
         position,
         rotation: Quat::IDENTITY,
-        source: SectionSource::Inline(section(kind)),
+        source: SectionSource::prototype(kind),
     };
 
     let ship = SpaceshipConfig {
@@ -592,7 +582,7 @@ fn column_ship(sections: &GameSections, level_index: usize) -> ScenarioObjectCon
                     // sockets and has to place the turret to meet them.
                     position: Vec3::new(0.75, 0.0, 0.0),
                     rotation: Quat::from_rotation_z(-std::f32::consts::FRAC_PI_2),
-                    source: SectionSource::Inline(section("base/pdc_kinetic_turret_section")),
+                    source: SectionSource::prototype("base/pdc_kinetic_turret_section"),
                 },
                 at(
                     "thruster",
@@ -616,9 +606,9 @@ fn column_ship(sections: &GameSections, level_index: usize) -> ScenarioObjectCon
     }
 }
 
-fn gallery(game_assets: &GameAssets, sections: &GameSections) -> ScenarioConfig {
+fn gallery(game_assets: &GameAssets) -> ScenarioConfig {
     let ships: Vec<EventActionConfig> = (0..LEVELS.len())
-        .map(|index| EventActionConfig::SpawnScenarioObject(column_ship(sections, index)))
+        .map(|index| EventActionConfig::SpawnScenarioObject(column_ship(index)))
         .collect();
 
     ScenarioConfig {

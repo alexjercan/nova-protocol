@@ -32,10 +32,14 @@ use nova_ui::{
 use super::keybind_dock::{dock_top_px, LaidOutDock};
 use crate::prelude::HudKeepOutPanel;
 
-/// The `CinematicPrompt` resource.
+/// The `CinematicPrompt` resource, and how long its key is held.
 pub mod prelude {
-    pub use super::CinematicPrompt;
+    pub use super::{CinematicPrompt, CINEMATIC_SKIP_HOLD_SECS};
 }
+
+/// How long the skip key is held before the scene ends. A shorter press is the
+/// next message, on the same key.
+pub const CINEMATIC_SKIP_HOLD_SECS: f32 = 0.7;
 
 /// Whether a scene the player may leave is playing right now, and the action
 /// whose key leaves it.
@@ -52,13 +56,13 @@ pub struct CinematicPrompt {
 
 /// Marker for the prompt row.
 #[derive(Component, Debug)]
-struct CinematicPromptMarker;
+pub(crate) struct CinematicPromptMarker;
 
 /// Marker for the text inside it.
 #[derive(Component, Debug)]
 struct CinematicPromptText;
 
-/// Bottom-centre, above the comms stack, when the bottom of the screen is
+/// Bottom-centre, when the bottom of the screen is
 /// otherwise empty: the HUD's screen edge inset, the dock's own.
 const PROMPT_BOTTOM_PX: f32 = metrics::GAP_XL;
 
@@ -148,7 +152,7 @@ fn sync_cinematic_prompt(
         return;
     };
     for mut text in &mut q_text {
-        let wanted = format!("{}  SKIP SCENE", label.to_uppercase());
+        let wanted = format!("HOLD {}  SKIP SCENE", label.to_uppercase());
         if text.0 != wanted {
             text.0 = wanted;
         }

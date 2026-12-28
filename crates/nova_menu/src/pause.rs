@@ -334,7 +334,8 @@ pub(crate) fn keep_frozen_cursor_released(
     pause: Res<State<PauseStates>>,
     mut cursor: Single<&mut CursorOptions, With<PrimaryWindow>>,
 ) {
-    if pause.get().is_frozen() && (cursor.grab_mode != CursorGrabMode::None || !cursor.visible) {
+    if pause.get().blocks_flight() && (cursor.grab_mode != CursorGrabMode::None || !cursor.visible)
+    {
         cursor.grab_mode = CursorGrabMode::None;
         cursor.visible = true;
     }

@@ -134,6 +134,44 @@ fades its intro and the toggle keys a few seconds into play, and draws in
 feature is spelled `debug`, with `dev` as an alias for it (root `Cargo.toml`);
 `--features dev` and `--features debug` are interchangeable.
 
+### Reports from the game
+
+**F10** (`REPORT_KEYCODE`, `nova_report`, debug builds only) takes a picture of
+the screen, stops the clocks and opens a box. Write what is wrong, draw on the
+picture (box, arrow, line, pen, text, Undo), and press Enter. **Speak** records
+through the Office, with its Dictation settings, and adds your words to the
+text. The report becomes a ticket in the Clanker Office floor for this project.
+The game reads the local connection address from `clanker-office-v2/bridge.json`.
+Escape or F10 closes the box without a report.
+
+The first line of the report supplies the ticket title. The ticket body includes
+the report text and displays the attached screenshots inline. The ticket also
+records the game version and scene. These files go with it:
+
+| File | What it is |
+| --- | --- |
+| `marked.png` | the picture with the marks, if there are any |
+| `screenshot.png` | the picture without them |
+| `log.txt` | the last 2000 lines of the log (`nova_debug::log_tail`) |
+| `world.json.gz` | the world snapshot of `nova_probe` (`capture_snapshot`) |
+| `save.tar.gz` | open world only: a save of this moment, as a world folder |
+| `last-save.tar.gz` | in place of `save.tar.gz` when the world cannot freeze on that frame |
+
+The tool only reads your world: the save in the report is a copy, and the save
+of the world does not change.
+
+To play the save of a ticket, start the game with its file and open the Load
+page. That run has its own worlds and settings, in a new temporary folder:
+
+```bash
+cargo run --features dev -- --report-save save.tar.gz
+```
+
+The report goes to the open floor whose folder is the folder this game was built
+from. `NOVA_REPORT_PROJECT` names another one. While that floor is not open, the
+report waits in `reports/` below the config root, and goes out when the game
+runs and the floor is open.
+
 `DebugPlugin` also binds **F12** (`SCREENSHOT_KEYCODE`,
 `crates/nova_debug/src/screenshot.rs`) to a screenshot: it captures the primary
 window and saves it to your Downloads directory as `<unix-millis>.png`. The
@@ -171,8 +209,8 @@ command line of its own:
 
   **Headless is a speed option, not a substitute for a rendered run.** With no
   device there is nothing to break: a duplicate-component panic, a material or
-  pipeline failure, and the async-compile SIGSEGV `synchronous_pipeline_compilation`
-  exists to prevent are all invisible headless, and `cargo check` does not see
+  pipeline failure, and the exit-time SIGSEGV of a pipeline compile that outlives
+  the device (`PipelineCompilePlugin` prevents it) are all invisible headless, and `cargo check` does not see
   them either. Only a rendered run does. Run ranges headless for speed if you
   like; keep a rendered set as the canary.
 - `--mute` - zero the audio output. The other half of the outputs-off pair:
@@ -248,20 +286,21 @@ the category by its audience, not by what it happens to spawn.
 | `playable/` | A HUMAN: somebody loads it and does the thing it demonstrates, through an affordance wired outside the `NOVA_AUTOPILOT` gate | runtime contract decides; native trace is automatic | its only affordance is the free-fly camera every cameraless scene already gets |
 | `systems/` | The PROBE: a behavior staged and asserted, every claim named on the invariant roster | runtime contract decides; native trace is automatic | its product is a frame for human eyes rather than a verdict |
 | `screenshots/` | The WEBSITE and the wiki: frames, webm loops, posed lineups, the frame-time baseline | runtime contract decides; native trace is automatic | its verdict is an assert, or a human is meant to drive it |
+| `drills/` | The SOAK: five minutes or more of autopilot that abuses the shipped app and logs every frame | nothing by default: `--all` leaves it out, `scripts/run-drills.py` plays it | it is shorter than five minutes, or it stages one named behavior |
 
 The test between `playable/` and the other two: would a human loading this
 expect to DO something? If the name promises a verb, it owes the verb. The test
 between `systems/` and `screenshots/` is what a run PRODUCES - an assertion, or
 a picture.
 
-There are THREE categories and there is no fourth: an example that does not fit
+There are FOUR categories and there is no fifth: an example that does not fit
 one of them is miscategorised, not a new kind. Autopilot in a `playable/`
 example is a SECOND driver, for captures and for the run gate - never the only
 one.
 
 Run policy is DECLARED by the example at runtime, through the probe plugins it
 wires (`nova_probe::contract`); probe reads it back from `probe-contract.json`.
-Every cataloged example is spawned (`--all` subtracts nothing), and one that
+`--all` spawns every cataloged example except the soak drills, and one that
 declares no capability grades UNPROBEABLE - the sanctioned opt-out, gated on
 its smoke checks alone. The grading detail lives under
 [Run verification (probe)](#run-verification-probe); what each category proves
@@ -362,7 +401,11 @@ What is on disk today, in reading order:
   every box),
   `system_interface` (the Tab interface and the `;` modal over it, driven with
   keys only: TAB, M and `;` must return through Escape to the same pane with the
-  clocks frozen and no pane or flight action firing on the transition frames),
+  clocks frozen by World in Tab: Stops, and no pane or flight action firing on
+  the transition frames),
+  `system_interface_time` (World in Tab: with Runs, the ship and the messages go
+  on behind the interface and a hit raises the red strip; with Stops, the world
+  holds still),
   `system_command_shell` (the modal over flight, the pause menu, the main menu
   and the interface, including the rebind gate that keeps `;` shut while a ship
   section waits for its key) and `system_headless_map_goto` (a click on a Map
@@ -710,8 +753,11 @@ It stages into `target/shots`, runs each producer under Xvfb, and then packages
 with `scripts/gen-web-screenshots.py`. It is the stills half of a pair:
 `scripts/capture-web-media.sh` does the same for the webm loops, and
 `scripts/capture-lesson-media.sh` the same again for the training handbook's
-demonstrations - the `lesson_*` producers, each writing one lesson's still or
-4x5 sprite sheet into `assets/base/training/<lesson>.webp`. That one ships
+demonstrations. A lesson with a practice level is filmed IN that level:
+`lesson_level --level <id>` wins it with real input, and `--film TASK:SECONDS`
+keeps twenty frames of it. The other lessons have a `lesson_*` producer. Each
+row of the script writes stills or 4x5 sprite sheets into
+`assets/base/training/<lesson>.webp`. That one ships
 WEBP, not PNG: the Lessons pane draws a demonstration about 900 logical pixels
 wide, so a sheet carries 960x540 cells (3840x2700 in all), and at that size a
 lossless sheet is about 1.6 MB against about 150 KB encoded. Every lesson the

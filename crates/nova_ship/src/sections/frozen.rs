@@ -20,8 +20,8 @@ use bevy::prelude::*;
 use nova_gameplay::prelude::{
     collider_path, AssetRef, CargoCanister, Cooldown, DerelictDormantMarker, FrozenPhysicsBody,
     Health, HealthZeroMarker, HealthZeroedBy, IntegrityDestroyMarker, IntegrityDisabledMarker,
-    ItemDesignId, SavedBodyKey, SavedColliderRef, SectionInactiveMarker, TransientFreezeFault,
-    UnsettledBody,
+    ItemDesignId, SavedBodyKey, SavedColliderRef, SavedTargetRef, SectionInactiveMarker,
+    TransientFreezeFault, UnsettledBody,
 };
 
 use super::{
@@ -550,12 +550,14 @@ pub enum FrozenZeroedByType {
 
 /// `entity` by its body and the path from that body down to it: the body is
 /// the nearest of `entity` and its ancestors with a [`RigidBody`], keyed by
-/// `key`. `Ok(None)` when `entity` is gone.
+/// `key`. A round has none, and is its own body when the save keeps it as a
+/// transient. `Ok(None)` when `entity` is gone.
 ///
 /// # Errors
 ///
-/// [`TransientFreezeFault::NoDurableId`] when `entity` is live under no
-/// rigid body, or `key` has no durable key for its body.
+/// [`TransientFreezeFault::NoDurableId`] when `entity` is live under neither
+/// a rigid body nor a saved transient, or `key` has no durable key for its
+/// body.
 fn saved_entity_ref(
     world: &World,
     entity: Entity,
@@ -567,6 +569,9 @@ fn saved_entity_ref(
     let mut body = entity;
     while world.get::<RigidBody>(body).is_none() {
         let Some(&ChildOf(parent)) = world.get::<ChildOf>(body) else {
+            if let Ok(Some(SavedTargetRef::Transient(_))) = key(body) {
+                break;
+            }
             return Err(TransientFreezeFault::NoDurableId {
                 label: format!("entity {entity}, which hangs off no rigid body"),
             });
@@ -1001,10 +1006,13 @@ mod tests {
         app.insert_resource(TimeUpdateStrategy::ManualDuration(timestep));
         app.update();
 
-        for entity in [plate_entity, decor_entity] {
+        // A round has no rigid body, and one that goes through a fixture flies
+        // on. The save keeps it as a transient of its own.
+        let round = app.world_mut().spawn_empty().id();
+        for (entity, source) in [(plate_entity, None), (decor_entity, Some(round))] {
             app.world_mut().trigger(HealthApplyDamage {
                 entity,
-                source: None,
+                source,
                 amount: 1000.0,
             });
         }
@@ -1030,8 +1038,12 @@ mod tests {
         let decor_lifetime_before = SavedLifetime::of(app.world(), decor_entity)
             .expect("a shed fixture is a TempEntity the moment it sheds");
 
-        // The save's key for a body: this rig's one ship, by its id.
+        // The save's key for a body: this rig's one round, and its one ship by
+        // its id.
         let key = |body: Entity| {
+            if body == round {
+                return Ok(Some(SavedTargetRef::Transient(7)));
+            }
             Ok(Some(SavedTargetRef::Body(SavedBodyRef(
                 app.world()
                     .get::<EntityId>(body)
@@ -1152,8 +1164,8 @@ mod tests {
             &decor_pose_before
         );
 
-        // The record names the section by its ship and id, and the fixture was
-        // zeroed by no source. The thaw leaves the marker naming no entity
+        // The record names the section by its ship and id, and the round by its
+        // place among the saved transients. The thaw leaves the marker naming no entity
         // for the save collector to resolve.
         for frozen in [&frozen_plate, &frozen_decor] {
             let shed_from = frozen.shed_from.as_ref().expect("the section is live");
@@ -1162,8 +1174,22 @@ mod tests {
                     && matches!(&shed_from.path[..], [SavedPathStep::Id(id)] if id.0 == "hull"),
                 "the shed record names its section by the ship and section ids: {shed_from:?}"
             );
-            assert!(matches!(frozen.zeroed_by, FrozenZeroedByType::NoSource));
         }
+        assert!(matches!(
+            frozen_plate.zeroed_by,
+            FrozenZeroedByType::NoSource
+        ));
+        assert!(
+            matches!(
+                &frozen_decor.zeroed_by,
+                FrozenZeroedByType::Collider(SavedColliderRef {
+                    body: SavedTargetRef::Transient(7),
+                    path,
+                }) if path.is_empty()
+            ),
+            "the shed record names the round: {:?}",
+            frozen_decor.zeroed_by
+        );
         assert_eq!(
             app.world()
                 .get::<ShedFixtureMarker>(thawed_plate)
@@ -1188,12 +1214,15 @@ mod tests {
         // A resumed shed fixture, its marker resolved as the collector
         // resolves it, is saved again by the next save: it freezes back to
         // exactly the record it thawed from.
-        for thawed in [thawed_plate, thawed_decor] {
+        for (thawed, source) in [(thawed_plate, None), (thawed_decor, Some(round))] {
             app.world_mut()
                 .entity_mut(thawed)
-                .insert(ShedFixtureMarker(section));
+                .insert((ShedFixtureMarker(section), HealthZeroedBy(source)));
         }
         let key = |body: Entity| {
+            if body == round {
+                return Ok(Some(SavedTargetRef::Transient(7)));
+            }
             Ok(Some(SavedTargetRef::Body(SavedBodyRef(
                 app.world()
                     .get::<EntityId>(body)

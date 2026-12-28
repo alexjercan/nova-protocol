@@ -2,8 +2,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use bevy::prelude::Alpha;
-use nova_events::prelude::{GeneratedBodyId, LOCK_ALIAS, PLAYER_ALIAS};
+use nova_events::prelude::{GeneratedBodyId, WorldExtentType, LOCK_ALIAS, PLAYER_ALIAS};
 use nova_gameplay::prelude::{
     is_job_post_key, GameItems, GravitySettings, GravityWell, ItemDesignId, SectionClass,
 };
@@ -221,6 +220,7 @@ pub fn lint_scenario_for_launch(
     check_station_posts(scenario, id, &mut issues);
     check_generated_world_only(scenario, id, &mut issues);
     super::interface::check_interface_features(scenario, id, &mut issues);
+    super::keys::check_scenario_keys(scenario, id, &mut issues);
 
     // The menu owns the backdrop rotation: a backdrop reports that its act is
     // finished with BackdropDone and never names its successor. All three are
@@ -601,8 +601,14 @@ pub fn lint_scenario_for_launch(
         }
     }
 
+    // A generated id is judged by its cell alone: a spawn that spells one is an
+    // error of its own and does not make the id one an author may name.
     let satisfiable = |target: &str| {
-        object_reference_resolves(target, &declared.spawn_ids, &declared.scatter_prefixes)
+        if target.parse::<GeneratedBodyId>().is_ok() {
+            stands_in_a_fixed_cell(target, &scenario.world)
+        } else {
+            object_reference_resolves(target, &declared.spawn_ids, &declared.scatter_prefixes)
+        }
     };
 
     for watch in &scenario.watches {
@@ -682,16 +688,21 @@ pub fn lint_scenario_for_launch(
     }
 
     // The beat-sheet convention, mechanized: (a) one story line per beat - a
-    // multi-line handler reads as one burst even through the paced queue; (b) a
-    // NarrativeCue beside an Outcome is a DEAD line - the overlay pauses the
-    // comms queue and the chained teardown drops it unread. Fold it into the
-    // overlay message or move it to an earlier beat.
+    // multi-line handler reads as one burst even through the paced queue. The
+    // handler that posts a task may say all of its lines: the message box drops
+    // the ones still waiting when the task is done, and a sequence would go on
+    // saying them; (b) a NarrativeCue beside a Defeat is a DEAD line - the overlay comes at once,
+    // pauses the comms queue, and the chained teardown drops it unread. Fold it into the
+    // overlay message or move it to an earlier beat. A Victory waits for the talk.
     for group in scenario.events.iter().flat_map(|e| e.action_groups()) {
         let story_lines = group
             .iter()
             .filter(|a| matches!(a, EventActionConfig::NarrativeCue(_)))
             .count();
-        if story_lines > 1 {
+        let posts_a_task = group
+            .iter()
+            .any(|a| matches!(a, EventActionConfig::Objective(_)));
+        if story_lines > 1 && !posts_a_task {
             issues.push(LintIssue::warn(
                 id,
                 format!(
@@ -702,13 +713,14 @@ pub fn lint_scenario_for_launch(
             ));
         }
         if story_lines > 0
-            && group
-                .iter()
-                .any(|a| matches!(a, EventActionConfig::Outcome(_)))
+            && group.iter().any(|a| {
+                matches!(a, EventActionConfig::Outcome(outcome)
+                    if outcome.outcome == ScenarioOutcomeKind::Defeat)
+            })
         {
             issues.push(LintIssue::warn(
                 id,
-                "a NarrativeCue beside an Outcome is never read (frozen behind the \
+                "a NarrativeCue beside a Defeat is never read (frozen behind the \
                  overlay, dropped by the chained teardown) - fold it into the \
                  overlay's message or move it to an earlier beat"
                     .to_string(),
@@ -1455,18 +1467,12 @@ fn check_action(
             }
         }
         EventActionConfig::NarrativeCue(config) => {
-            // An accent the card cannot be seen against is a line the player
-            // never reads. Transparent is the one value that guarantees it,
-            // and it is the easy slip: a colour authored with `alpha: 0.0`.
-            if config.accent.alpha() <= 0.0 {
-                issues.push(LintIssue::error(
-                    scenario,
-                    format!(
-                        "NarrativeCue '{}' is accented fully transparent, so its card                          draws nothing",
-                        config.text
-                    ),
-                ));
-            }
+            super::keys::check_message_text(
+                scenario,
+                &format!("the message {:?}", config.text),
+                &config.text,
+                issues,
+            );
             // The panel clamps silently; an authored dwell outside the
             // documented range is an authoring slip worth a nudge.
             if let Some(dwell) = config.dwell {
@@ -1819,7 +1825,9 @@ fn check_target(
 ///
 /// A GENERATED id is refused in a reference too, and ahead of the resolve: a
 /// body like `sector_0_0_0_background_rock_3` exists only at runtime, on a
-/// seed, so no scenario spawns it and no author may name it. A handler reaches
+/// seed, so no scenario spawns it and no author may name it. The exception is
+/// [`stands_in_a_fixed_cell`], and only on an action that also reaches a
+/// generated body by its id. Everywhere else a handler reaches
 /// one through the firing event instead - `$id` or `$other_id` on the actions
 /// [`reads_payload_binding`] lists, the only fields that read a payload
 /// binding. A `$` spelling anywhere else is refused by name, so it cannot lint
@@ -1859,7 +1867,10 @@ fn check_object_names(
                 ),
             ));
         }
-        Names::Object if named.text.parse::<GeneratedBodyId>().is_ok() => {
+        Names::Object
+            if named.text.parse::<GeneratedBodyId>().is_ok()
+                && !(reads_payload && satisfiable(named.text)) =>
+        {
             issues.push(LintIssue::error(
                 scenario,
                 format!(
@@ -1909,6 +1920,23 @@ fn check_object_names(
         }
         _ => {}
     });
+}
+
+/// Whether `reference` is the id of a generated body in a world that is the
+/// same on every run: a fixed seed, and an extent that lists the body's cell.
+/// Such an id can be written down. That the body still stands there after a
+/// change to the generator is the author's to check; this reads the id only.
+fn stands_in_a_fixed_cell(reference: &str, world: &ScenarioWorldType) -> bool {
+    let ScenarioWorldType::Generated(world) = world else {
+        return false;
+    };
+    let WorldExtentType::Sectors(cells) = &world.extent else {
+        return false;
+    };
+    world.seed.is_some()
+        && reference
+            .parse::<GeneratedBodyId>()
+            .is_ok_and(|body| cells.contains(&body.origin))
 }
 
 /// Whether `action` reads a `$id` / `$other_id` object reference from the
@@ -2068,6 +2096,17 @@ fn check_purse_holder(
     declared: &Declared,
     issues: &mut Vec<LintIssue>,
 ) {
+    if ship.parse::<GeneratedBodyId>().is_ok() {
+        // The purse actions look up authored ships only.
+        issues.push(LintIssue::error(
+            scenario,
+            format!(
+                "{what} targets '{ship}', a generated body, which it cannot reach by id; name a \
+                 ship or a station this scenario spawns"
+            ),
+        ));
+        return;
+    }
     if names_no_purse_holder(ship, declared) {
         issues.push(LintIssue::error(
             scenario,
@@ -2425,7 +2464,7 @@ fn check_filter(
     match filter {
         EventFilterConfig::Entity(config) => {
             for reference in [&config.id, &config.other_id].into_iter().flatten() {
-                if reference.parse::<GeneratedBodyId>().is_ok() {
+                if reference.parse::<GeneratedBodyId>().is_ok() && !satisfiable(reference) {
                     issues.push(LintIssue::error(
                         scenario,
                         format!(
@@ -2570,6 +2609,10 @@ const NO_CURRENT_SECTOR: &str =
 const NO_JOB_BOARD_TO_POST_ON: &str =
     "only a generated world's stations post job boards, so the action is refused on every run";
 
+/// Why no ownership event fires in a `Void` world.
+const NO_OWNERSHIP: &str =
+    "only a generated world runs refurbishment, research, station books and a fleet, so the event never fires";
+
 /// Why `SetRelation` is refused on every run on a `Void` world.
 const NO_CIVILIZATION_TO_SET: &str =
     "only a generated world has civilizations, so the action is refused on every run";
@@ -2611,6 +2654,22 @@ const GENERATED_WORLD_ONLY: &[(GeneratedWorldOnlyType, &str)] = &[
     (
         GeneratedWorldOnlyType::Event(EventConfig::OnSectorEntered),
         NO_SECTOR,
+    ),
+    (
+        GeneratedWorldOnlyType::Event(EventConfig::OnRefurbished),
+        NO_OWNERSHIP,
+    ),
+    (
+        GeneratedWorldOnlyType::Event(EventConfig::OnResearched),
+        NO_OWNERSHIP,
+    ),
+    (
+        GeneratedWorldOnlyType::Event(EventConfig::OnStationOrder),
+        NO_OWNERSHIP,
+    ),
+    (
+        GeneratedWorldOnlyType::Event(EventConfig::OnFleetOrder),
+        NO_OWNERSHIP,
     ),
     (
         GeneratedWorldOnlyType::Query(ScenarioProperty::Sector),
@@ -2938,15 +2997,18 @@ fn check_query(
         return;
     }
     let reads_a_ship = match entity.property {
-        EntityProperty::Speed => false,
-        EntityProperty::Credits | EntityProperty::Items(_) => true,
+        EntityProperty::Speed | EntityProperty::Spin => false,
+        EntityProperty::Credits
+        | EntityProperty::Items(_)
+        | EntityProperty::Bank
+        | EntityProperty::Hull => true,
     };
     if reads_a_ship && names_no_purse_holder(id, declared) {
         issues.push(LintIssue::error(
             scenario,
             format!(
                 "`{query}` reads '{id}', which this scenario spawns as neither a ship nor a \
-                 station; only those hold credits and items"
+                 station; only those hold credits and items or have a bank and a hull"
             ),
         ));
     }
@@ -3061,7 +3123,6 @@ fn player_spawns(scenario: &ScenarioConfig, trigger: EventConfig) -> usize {
 mod tests {
     use bevy::prelude::*;
     use nova_events::prelude::*;
-    use nova_gameplay::prelude::default_comms_accent;
     use nova_sound::prelude::SoundCategoryType;
 
     use super::*;
@@ -3130,6 +3191,57 @@ mod tests {
                 .any(|message| message.contains("which nothing in this scenario")),
             "a generated id or a binding is refused by name, not as a typo: {messages:#?}"
         );
+    }
+
+    /// On a fixed seed the generator places the same bodies on every run, so a
+    /// scenario may name one of a cell it lists. A random seed, a cell outside
+    /// the extent, and an action that finds only authored bodies still refuse.
+    #[test]
+    fn a_generated_body_of_a_fixed_cell_may_be_named() {
+        let station = "sector_0_0_0_cluster_0_0_0_station_0";
+        let refused = |seed: Option<u32>, cell: SectorCoord, actions: Vec<EventActionConfig>| {
+            let mut s = scenario(
+                actions,
+                vec![EventFilterConfig::Entity(EntityFilterConfig {
+                    id: Some(station.to_string()),
+                    type_name: None,
+                    other_id: None,
+                    other_type_name: None,
+                })],
+            );
+            s.world = ScenarioWorldType::Generated(GeneratedWorldConfig {
+                seed,
+                bounds: None,
+                extent: WorldExtentType::Sectors(vec![cell]),
+                interface: InterfaceFeatureType::ALL.to_vec(),
+            });
+            lint_scenario(
+                &s,
+                &sections(&[]),
+                &ships(&[]),
+                &stations(&[]),
+                &known(&[]),
+                &nova_gameplay::test_support::test_items(),
+                &GameStyles::default(),
+                &asteroids(),
+            )
+            .iter()
+            .filter(|issue| issue.message.contains("names the generated body"))
+            .count()
+        };
+        let marker = || {
+            vec![EventActionConfig::ObjectiveMarkerAttach(
+                ObjectiveMarkerAttachActionConfig::new(station, "STATION"),
+            )]
+        };
+        let home = SectorCoord::new(0, 0, 0);
+        assert_eq!(refused(Some(7), home, marker()), 0);
+        assert_eq!(refused(None, home, marker()), 2);
+        assert_eq!(refused(Some(7), SectorCoord::new(1, 0, 0), marker()), 2);
+        let despawn = vec![EventActionConfig::DespawnScenarioObject(
+            DespawnScenarioObjectActionConfig::new(station),
+        )];
+        assert_eq!(refused(Some(7), home, despawn), 1);
     }
 
     /// The two marker actions may bind their target from the event payload:
@@ -3485,49 +3597,6 @@ mod tests {
         assert!(issues.is_empty(), "clean scenario flagged: {issues:?}");
     }
 
-    /// An accent is the whole of a cue's presentation now, so the one way to
-    /// author a line the player cannot read is to make it invisible. A default
-    /// cue and an ordinary custom accent both have to pass, or the lint would
-    /// be refusing the feature it exists to protect.
-    #[test]
-    fn a_cue_accented_fully_transparent_is_an_error() {
-        let cue = |accent: Color| {
-            EventActionConfig::NarrativeCue(NarrativeCueActionConfig {
-                accent,
-                speaker: "Alpha".to_string(),
-                text: "Say again.".to_string(),
-                dwell: None,
-                icon: None,
-            })
-        };
-        let s = scenario(
-            vec![
-                cue(Color::srgba(1.0, 0.55, 0.2, 0.0)),
-                cue(Color::srgb(1.0, 0.55, 0.2)),
-                cue(default_comms_accent()),
-            ],
-            vec![],
-        );
-
-        let issues = lint_scenario(
-            &s,
-            &sections(&[]),
-            &ships(&[]),
-            &stations(&[]),
-            &known(&["test_scenario"]),
-            &nova_gameplay::test_support::test_items(),
-            &GameStyles::default(),
-            &asteroids(),
-        );
-
-        let errs = errors(&issues);
-        assert_eq!(errs.len(), 1, "{issues:?}");
-        assert!(
-            errs[0].message.contains("accented fully transparent"),
-            "{issues:?}"
-        );
-    }
-
     #[test]
     fn dangling_next_scenario_is_an_error() {
         let s = scenario(
@@ -3673,6 +3742,7 @@ mod tests {
                 radius: Meters(1_000.0),
             }),
             extent: WorldExtentType::Unbounded,
+            interface: InterfaceFeatureType::ALL.to_vec(),
         });
         let player = || {
             spawn_armed_ship(
@@ -3781,6 +3851,7 @@ mod tests {
                 radius: Meters(1_000.0),
             }),
             extent,
+            interface: InterfaceFeatureType::ALL.to_vec(),
         });
         if bounded {
             config.events.push(ScenarioEventConfig {
@@ -5893,22 +5964,21 @@ mod tests {
         );
     }
 
-    /// The beat-sheet arms: double lines warn, story-beside-outcome warns, one
-    /// line per handler is clean.
+    /// The beat-sheet arms: double lines warn, story-beside-defeat warns, one
+    /// line per handler and story-beside-victory are clean.
     #[test]
     fn beat_sheet_arms_warn() {
         let line = |text: &str| {
             EventActionConfig::NarrativeCue(NarrativeCueActionConfig {
-                accent: default_comms_accent(),
                 speaker: "Alpha".to_string(),
                 text: text.to_string(),
                 dwell: None,
                 icon: None,
             })
         };
-        let outcome = || {
+        let outcome = |outcome: ScenarioOutcomeKind| {
             EventActionConfig::Outcome(OutcomeActionConfig {
-                outcome: ScenarioOutcomeKind::Victory,
+                outcome,
                 message: Some("done".to_string()),
                 auto_advance_secs: None,
             })
@@ -5928,7 +5998,10 @@ mod tests {
         assert_eq!(issues.len(), 1, "{issues:?}");
         assert!(issues[0].message.contains("one line per beat"));
 
-        let s = scenario(vec![line("dead"), outcome()], vec![]);
+        let s = scenario(
+            vec![line("dead"), outcome(ScenarioOutcomeKind::Defeat)],
+            vec![],
+        );
         let issues = lint_scenario(
             &s,
             &sections(&[]),
@@ -5942,18 +6015,21 @@ mod tests {
         assert_eq!(issues.len(), 1, "{issues:?}");
         assert!(issues[0].message.contains("never read"));
 
-        let s = scenario(vec![line("solo")], vec![]);
-        assert!(lint_scenario(
-            &s,
-            &sections(&[]),
-            &ships(&[]),
-            &stations(&[]),
-            &known(&["test_scenario"]),
-            &nova_gameplay::test_support::test_items(),
-            &GameStyles::default(),
-            &asteroids(),
-        )
-        .is_empty());
+        // A victory waits for the talk, so the line beside it is read.
+        let closing = vec![line("home"), outcome(ScenarioOutcomeKind::Victory)];
+        for clean in [vec![line("solo")], closing] {
+            let issues = lint_scenario(
+                &scenario(clean, vec![]),
+                &sections(&[]),
+                &ships(&[]),
+                &stations(&[]),
+                &known(&["test_scenario"]),
+                &nova_gameplay::test_support::test_items(),
+                &GameStyles::default(),
+                &asteroids(),
+            );
+            assert!(issues.is_empty(), "{issues:?}");
+        }
     }
 
     /// Pacing-field ranges: absurd/non-finite delays warn, a delay on a
@@ -6071,7 +6147,6 @@ mod tests {
     fn story_dwell_out_of_range_warns() {
         let line = |dwell| {
             EventActionConfig::NarrativeCue(NarrativeCueActionConfig {
-                accent: default_comms_accent(),
                 speaker: "Alpha".to_string(),
                 text: "test".to_string(),
                 dwell,
@@ -6642,6 +6717,26 @@ mod tests {
             .collect()
     }
 
+    /// The purse actions look up authored ships, so a generated id would be
+    /// refused on every run.
+    #[test]
+    fn a_purse_action_never_names_a_generated_body() {
+        let station = "sector_0_0_0_cluster_0_0_0_station_0";
+        for action in [
+            grant(station, 50),
+            give(station, "base/IronOre", 1),
+            take(station, "base/IronOre", 1),
+        ] {
+            let found = purse_action_errors(vec![action]);
+            assert!(
+                found
+                    .iter()
+                    .any(|error| error.contains("cannot reach by id")),
+                "{found:?}"
+            );
+        }
+    }
+
     /// `GrantCredits` moves a real amount on a ship or a station.
     #[test]
     fn a_credit_grant_names_a_purse_holder_and_a_real_amount() {
@@ -6868,7 +6963,6 @@ mod tests {
 
     fn story(text: &str) -> EventActionConfig {
         EventActionConfig::NarrativeCue(NarrativeCueActionConfig {
-            accent: default_comms_accent(),
             speaker: "Control".to_string(),
             text: text.to_string(),
             dwell: None,

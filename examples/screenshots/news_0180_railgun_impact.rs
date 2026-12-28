@@ -118,33 +118,18 @@ fn custom_plugin(app: &mut App) {
     app.add_systems(OnEnter(GameAssetsStates::Loaded), setup_range);
 }
 
-fn setup_range(
-    mut commands: Commands,
-    game_assets: Res<GameAssets>,
-    sections: Res<GameSections>,
-    ships: Res<GameShipDesigns>,
-) {
-    commands.trigger(LoadScenario::strict(lance_range(
-        &game_assets,
-        &sections,
-        &ships,
-    )));
+fn setup_range(mut commands: Commands, game_assets: Res<GameAssets>, ships: Res<GameShipDesigns>) {
+    commands.trigger(LoadScenario::strict(lance_range(&game_assets, &ships)));
 }
 
 /// The gunboat of `screenshot_railgun`: a lance on the spine of a thirteen
 /// section hull.
-fn boat_hull(sections: &GameSections) -> Vec<SpaceshipSectionConfig> {
-    let section = |id: &str| {
-        sections
-            .get_section(id)
-            .unwrap_or_else(|| panic!("section '{id}' not found"))
-            .clone()
-    };
+fn boat_hull() -> Vec<SpaceshipSectionConfig> {
     let at = |id: &str, kind: &str, position: Vec3| SpaceshipSectionConfig {
         id: id.to_string(),
         position,
         rotation: Quat::IDENTITY,
-        source: SectionSource::Inline(section(kind)),
+        source: SectionSource::prototype(kind),
     };
     let hull = |id: &str, position: Vec3| at(id, "base/reinforced_hull_section", position);
 
@@ -181,11 +166,7 @@ fn boat_hull(sections: &GameSections) -> Vec<SpaceshipSectionConfig> {
     ]
 }
 
-fn lance_range(
-    game_assets: &GameAssets,
-    sections: &GameSections,
-    ships: &GameShipDesigns,
-) -> ScenarioConfig {
+fn lance_range(game_assets: &GameAssets, ships: &GameShipDesigns) -> ScenarioConfig {
     let boat = ScenarioObjectConfig {
         base: BaseScenarioObjectConfig {
             id: BOAT_ID.to_string(),
@@ -199,7 +180,7 @@ fn lance_range(
                 input_mapping: std::collections::BTreeMap::new(),
             }),
             design: ShipDesignSource::Inline(ShipDesign {
-                sections: boat_hull(sections),
+                sections: boat_hull(),
                 ..default()
             }),
             ..default()

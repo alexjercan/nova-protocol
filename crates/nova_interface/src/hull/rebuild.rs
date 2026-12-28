@@ -134,9 +134,12 @@ pub(crate) enum StationSiteType {
     /// the hull itself, so an undocked station rebuilds nothing.
     Docked,
     /// The docked root, else the controlled hull itself while it is an
-    /// owned, living station: Refit and Hire. Only in a run that shows
-    /// Refit; it also builds the [`SectionFitting`].
+    /// owned, living station. Only in a run that shows Refit; it also builds
+    /// the [`SectionFitting`].
     Refit,
+    /// The same site as [`Self::Refit`], for the workers it offers for hire.
+    /// Only in a run that shows Ships, the page that lists them.
+    Hire,
 }
 
 /// The read-only facts a station service (a rebuild or a refit) is planned
@@ -144,7 +147,8 @@ pub(crate) enum StationSiteType {
 /// docked with.
 ///
 /// A run that hides Refit has no station that offers it: the layout stays
-/// as the scenario spawned it, so no catalogue, add or delete runs.
+/// as the scenario spawned it, so no catalogue, add or delete runs. A run
+/// that hides Ships has none that hires out a worker.
 #[derive(SystemParam)]
 pub(crate) struct StationSite<'w, 's> {
     features: Option<Res<'w, InterfaceFeatures>>,
@@ -216,7 +220,7 @@ pub(crate) const PARTNER_REACH_MARGIN: f32 = 4.0;
 
 /// What [`StationSite::resolve`] found: the controlled hull, its design,
 /// its live sections, and its site: the root it is docked with, or for a
-/// refit the hull itself while it is an owned, living station, with whether
+/// refit or a hire the hull itself while it is an owned, living station, with whether
 /// that site is a living station that offers the service asked about, the
 /// section prototypes it builds and, at a Refit site that offers it, what
 /// the player may fit there.
@@ -298,7 +302,14 @@ impl StationSite<'_, '_> {
         match self.stations.get(site) {
             Ok((builds, _, derelict, _)) => {
                 let (living, builds) = site_offers(site, builds, derelict);
-                let shown = kind != StationSiteType::Refit || self.refit_shown();
+                let shown = match kind {
+                    StationSiteType::Docked => true,
+                    StationSiteType::Refit => self.refit_shown(),
+                    StationSiteType::Hire => InterfaceFeatures::shown(
+                        self.features.as_deref(),
+                        InterfaceFeatureType::Ships,
+                    ),
+                };
                 (shown && living, builds)
             }
             Err(_) => (false, &[][..]),
@@ -306,8 +317,8 @@ impl StationSite<'_, '_> {
     }
 
     /// The `kind` site of the controlled hull `player`: the root it is
-    /// docked with through `docked`, else, for a refit, the hull itself
-    /// while it is an owned, living station.
+    /// docked with through `docked`, else, for a refit or a hire, the hull
+    /// itself while it is an owned, living station.
     fn site(
         &self,
         player: Entity,
@@ -317,7 +328,7 @@ impl StationSite<'_, '_> {
         let site = match docked {
             Some(docked) => docked_site(&self.connections, player, docked),
             None => {
-                let own = kind == StationSiteType::Refit
+                let own = kind != StationSiteType::Docked
                     && self
                         .stations
                         .get(player)

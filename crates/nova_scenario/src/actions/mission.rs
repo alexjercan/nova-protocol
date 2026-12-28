@@ -40,14 +40,13 @@ impl EventAction<NovaEventWorld> for ObjectiveActionConfig {
     }
 }
 
-/// One speaker-attributed narrative cue for the HUD comms panel. Appends to
+/// One speaker-attributed narrative cue for the HUD dialogue box. Appends to
 /// the event world's story log; the log is scenario-scoped (cleared at teardown
 /// with the rest of the event world), so a line can never leak into the next
 /// scenario or the menu. RON: `NarrativeCue((speaker: "Alpha", text: "Strip it
 /// clean."))`. Optionally add `dwell: Some(12.0)` for a longer hold,
-/// `icon: Some("self://icons/alpha.png")` for a speaker image, and `accent` for
-/// a card drawn in something other than the comms blue. Strict RON uses `Some`;
-/// omit the icon field for the HUD fallback tile.
+/// and `icon: Some("self://icons/alpha.png")` for a speaker image. Strict RON
+/// uses `Some`; omit the icon field for the speaker's first letter.
 #[derive(Clone, Debug, PartialEq, Reflect)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct NarrativeCueActionConfig {
@@ -56,7 +55,8 @@ pub struct NarrativeCueActionConfig {
     /// The line itself.
     pub text: String,
     /// Optional on-screen hold override in seconds. Strict RON: `dwell:
-    /// Some(12.0)`, never a bare number; omit the field for the default (8s).
+    /// Some(12.0)`, never a bare number; omit the field to hold the line for
+    /// the time its words take to read.
     /// The panel clamps to [3, 30] at use; content_lint warns on an authored
     /// value outside that range.
     #[cfg_attr(
@@ -64,39 +64,14 @@ pub struct NarrativeCueActionConfig {
         serde(default, skip_serializing_if = "Option::is_none")
     )]
     pub dwell: Option<f32>,
-    /// Optional speaker icon image for the comms stack. Strict RON:
+    /// Optional speaker icon image for the dialogue box. Strict RON:
     /// `icon: Some("self://icons/voice.png")`, never a bare string. Omit or
-    /// write `None` for the HUD fallback tile.
+    /// write `None` for the speaker's first letter.
     #[cfg_attr(
         feature = "serde",
         serde(default, skip_serializing_if = "Option::is_none")
     )]
     pub icon: Option<AssetRef<Image>>,
-    /// The colour the card is drawn in: its border, its speaker line, its
-    /// fallback icon, and (lifted toward white) the words the player reads.
-    ///
-    /// Defaulted rather than required, because almost every line in the game is
-    /// ordinary comms traffic and authoring the same blue on all of them would
-    /// bury the few that differ. A cue that wants a distress band, a corporate
-    /// net or a private channel names its own colour and is drawn in it -
-    /// nothing looks an id up, so nothing can fail to resolve one.
-    #[cfg_attr(
-        feature = "serde",
-        serde(
-            default = "default_comms_accent",
-            skip_serializing_if = "is_comms_accent"
-        )
-    )]
-    pub accent: Color,
-}
-
-/// Whether a cue is drawn in the default blue, and so need not write its
-/// accent out at all. Generated scenario RON is read by authors, and six lines
-/// of the same colour on every one of a chapter's lines would bury the cue that
-/// actually chose one.
-#[cfg(feature = "serde")]
-fn is_comms_accent(accent: &Color) -> bool {
-    *accent == default_comms_accent()
 }
 
 impl EventAction<NovaEventWorld> for NarrativeCueActionConfig {
@@ -481,6 +456,20 @@ impl EventAction<NovaEventWorld> for HintEmphasisClearActionConfig {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A v0.19.0 save wrote a colour beside a line that was not plain blue. The
+    /// line is read and the colour is dropped.
+    #[cfg(feature = "serde")]
+    #[test]
+    fn a_line_saved_with_a_colour_still_reads() {
+        let saved = r#"NarrativeCue((speaker: "Unknown Signal", text: "- registry -",
+            accent: LinearRgba((red: 1.0, green: 0.55, blue: 0.2, alpha: 1.0))))"#;
+        let read: EventActionConfig = ron::from_str(saved).expect("the saved line reads");
+        let EventActionConfig::NarrativeCue(line) = read else {
+            panic!("a cue");
+        };
+        assert_eq!(line.text, "- registry -");
+    }
 
     /// The authored RON shape parses and round-trips - the exact syntax the
     /// authoring guide documents: `NarrativeCue((speaker:..., text:...))`, with
@@ -876,45 +865,5 @@ mod tests {
         clear.action(&mut event_world, &GameEventInfo::default());
         NovaEventWorld::state_to_world_system(&mut world);
         assert!(!world.resource::<HintEmphasis>().contains("GOTO"));
-    }
-
-    /// The channel is authored on every cue. Guessing it would put a cabin
-    /// aside on the work channel or a guard-channel fragment in the voice of
-    /// traffic addressed to this ship - and the fragment IS the beat.
-    #[cfg(feature = "serde")]
-    /// The accent is the one presentation field a cue carries, and almost
-    /// every line in the game wants the same one - so omitting it must give the
-    /// comms blue rather than refuse the cue, and naming one must carry that
-    /// colour through verbatim.
-    #[cfg(feature = "serde")]
-    #[test]
-    fn an_omitted_accent_is_the_comms_blue_and_an_authored_one_is_carried() {
-        let plain = r#"NarrativeCue((speaker: "Alpha", text: "Strip it clean."))"#;
-        let parsed: EventActionConfig = ron::from_str(plain).expect("a cue needs no accent");
-        let EventActionConfig::NarrativeCue(config) = &parsed else {
-            panic!("NarrativeCue variant");
-        };
-        assert_eq!(
-            config.accent,
-            default_comms_accent(),
-            "an unaccented cue is ordinary comms traffic"
-        );
-
-        // The documented custom-accent syntax, from the authoring guide.
-        let accented = r#"NarrativeCue((
-            speaker: "Meridian Control",
-            text: "Unknown vessel, alter course.",
-            accent: LinearRgba((red: 1.0, green: 0.55, blue: 0.2, alpha: 1.0)),
-        ))"#;
-        let parsed: EventActionConfig =
-            ron::from_str(accented).expect("the documented accent syntax parses");
-        let EventActionConfig::NarrativeCue(config) = &parsed else {
-            panic!("NarrativeCue variant");
-        };
-        assert_eq!(
-            config.accent.to_linear(),
-            LinearRgba::new(1.0, 0.55, 0.2, 1.0),
-            "the authored colour reached the cue unchanged"
-        );
     }
 }

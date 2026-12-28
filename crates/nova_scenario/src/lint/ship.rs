@@ -195,15 +195,19 @@ pub(super) fn check_object_prototypes(
                 .collect(),
             ..Default::default()
         };
-        check_design_sections(
+        check_design_structure(
             DesignOwnerType::Ship(admission),
             config.base.id.as_str(),
             &design,
             scenario,
             sections,
-            items,
             issues,
         );
+        // The catalog walk held each catalog section to its recipe. Unpacked
+        // here, such a section would read as an inline one without a recipe.
+        if let Some(authored) = ship.design.prototype_id().and_then(|id| designs.get(id)) {
+            check_inline_recipes(authored, scenario, items, issues);
+        }
     }
     for error in errors {
         if admission == HullAdmissionType::Strict
@@ -302,9 +306,8 @@ pub(super) fn check_stock(
     }
 }
 
-/// Static checks over one design's section list: every prototype resolves,
-/// every patch applies, the sections do not interpenetrate, the link-point graph is sound, and every inline section
-/// config is well-formed.
+/// Static checks over one authored design: [`check_design_structure`] and
+/// [`check_inline_recipes`].
 ///
 /// Run on an inline design where the scenario spawns it, and on a catalog
 /// design where the design catalog is walked - so a design is checked exactly
@@ -317,6 +320,42 @@ pub(super) fn check_design_sections(
     source: &str,
     sections: &KnownSections,
     items: &GameItems,
+    issues: &mut Vec<LintIssue>,
+) {
+    check_design_structure(owner, ship_id, design, source, sections, issues);
+    check_inline_recipes(design, source, items, issues);
+}
+
+/// Hold every section `design` writes inline to the recipe rules. Such a
+/// section has no build recipe of its own.
+fn check_inline_recipes(
+    design: &ShipDesign,
+    source: &str,
+    items: &GameItems,
+    issues: &mut Vec<LintIssue>,
+) {
+    for section in &design.sections {
+        if let SectionSource::Inline(inline) = &section.source {
+            issues.extend(lint_section_recipe(
+                inline,
+                None,
+                items,
+                GameSalvageConsts::default().0.default_strip_yield as f32,
+                source,
+            ));
+        }
+    }
+}
+
+/// Whether one design's section list holds together: every prototype resolves,
+/// every patch applies, the sections do not interpenetrate, the link-point
+/// graph is sound, and every inline section config is well-formed.
+fn check_design_structure(
+    owner: DesignOwnerType,
+    ship_id: &str,
+    design: &ShipDesign,
+    source: &str,
+    sections: &KnownSections,
     issues: &mut Vec<LintIssue>,
 ) {
     // The design's OWN layer: each section reference resolved and patched, by
@@ -340,13 +379,6 @@ pub(super) fn check_design_sections(
     for section in &design.sections {
         if let SectionSource::Inline(inline) = &section.source {
             issues.extend(lint_section_config(inline, source));
-            issues.extend(lint_section_recipe(
-                inline,
-                None,
-                items,
-                GameSalvageConsts::default().0.default_strip_yield as f32,
-                source,
-            ));
         }
     }
 }
@@ -2510,6 +2542,76 @@ mod tests {
             "pod_station",
         );
         assert_eq!(overlaps(&issues), vec![(LintSeverity::Error, false)]);
+    }
+
+    /// Play checks a ready-made design by its resolved sections. A catalog
+    /// section that keeps a part still has its recipe in the catalog, so only a
+    /// section the design itself writes inline is held to the recipe rule.
+    #[test]
+    fn play_takes_a_design_whose_catalog_section_keeps_a_part() {
+        use nova_ship::prelude::{unit_cube_link_points, BaseSectionConfig, HullSectionConfig};
+
+        let mut plate = SectionConfig {
+            base: BaseSectionConfig {
+                id: "plate".to_string(),
+                health: 1.0,
+                link_points: unit_cube_link_points(),
+                ..default()
+            },
+            kind: SectionKind::Hull(HullSectionConfig::default()),
+        };
+        plate.base.strip_keep = Some("base/Panel".into());
+        let catalog = KnownSections::from_configs(std::slice::from_ref(&plate));
+        let refusals = |source: SectionSource| -> Vec<String> {
+            let design = ShipDesignPrototype {
+                id: "hauler".into(),
+                name: "Hauler".to_string(),
+                design: ShipDesign {
+                    sections: vec![SpaceshipSectionConfig {
+                        id: "core".to_string(),
+                        position: Vec3::ZERO,
+                        rotation: Quat::IDENTITY,
+                        source,
+                    }],
+                    ..default()
+                },
+            };
+            let range = scenario(
+                vec![EventActionConfig::SpawnScenarioObject(
+                    ScenarioObjectConfig {
+                        base: BaseScenarioObjectConfig {
+                            id: "hauler_1".to_string(),
+                            name: "Hauler".to_string(),
+                            position: Meters3::ZERO,
+                            rotation: Quat::IDENTITY,
+                        },
+                        kind: ScenarioObjectKind::Spaceship(SpaceshipConfig {
+                            design: ShipDesignSource::prototype("hauler"),
+                            ..default()
+                        }),
+                    },
+                )],
+                vec![],
+            );
+            lint_scenario_for_launch(
+                &range,
+                HullAdmissionType::EditorPlay,
+                &catalog,
+                &KnownShipDesigns::from_configs([&design]),
+                &stations(&[]),
+                &known(&[]),
+                &nova_gameplay::test_support::test_items(),
+                &GameStyles::default(),
+                &asteroids(),
+            )
+            .into_iter()
+            .filter(|issue| issue.message.contains("strip_keep"))
+            .map(|issue| issue.message)
+            .collect()
+        };
+
+        assert_eq!(refusals(SectionSource::prototype("plate")), [""; 0]);
+        assert_eq!(refusals(SectionSource::Inline(plate.clone())).len(), 1);
     }
 
     /// A hull whose link-point graph does not derive still has AUTHORED mates,

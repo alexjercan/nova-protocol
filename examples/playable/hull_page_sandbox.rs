@@ -6,10 +6,9 @@
 //! Refit, so the Sections | Catalogue switch shows over the view. The
 //! player's hull is the tender from `shared/docking_pair.rs`. THE PLAYER'S
 //! RESEARCH IS DISCLOSED FIXTURE STATE: the root, and `base/pdc_ammo`,
-//! `base/mining_beam` and `base/twin_pdc` held as grants, so the Catalogue
-//! lists the parts they open. They are grants, without their needs, so that
-//! the parts chain stays a station craft with a fee: the needs of
-//! `base/mining_beam` would run it aboard for free. THE DAMAGE,
+//! `base/electronics`, `base/mining_beam` and `base/twin_pdc` held as
+//! grants, so the Catalogue lists the parts they open and the ship makes a
+//! Capacitor aboard. THE DAMAGE,
 //! THE HOLD AND THE BALANCE ARE DISCLOSED FIXTURE STATE:
 //!
 //! | What | Fixture |
@@ -56,9 +55,9 @@
 //! selected, Buy on the Basic Thruster Section,
 //! then Unavailable on the Mining Beam Section. It also checks the tagged
 //! verbs, each by walk state it takes back: `CARGO` on Place with the hold filled with Rations
-//! and the Capacitor's inputs in the station's Storage, `PRICE` on Place
-//! with the chain's ores in the hold and the station's balance at the `u32`
-//! limit, and at that balance `PRICE` on the Light Hull Section's Place. It
+//! and the Capacitor's inputs in the station's Storage, and `PRICE` on the
+//! Basic Thruster Section's Place with the station's balance at the `u32`
+//! limit. It checks Craft with the chain's ores in the hold. It
 //! then puts the Graphite and Ceramic of one Capacitor in the hold
 //! (disclosed walk state), checks Craft, presses Craft and checks that one
 //! Capacitor and no section is queued and the card reads Queued, picks the
@@ -67,9 +66,8 @@
 //! closes the interface to finish the craft, and places the Mining Beam.
 //! It checks Buy on the kinetic PDC, presses Place, adds the part at a free
 //! socket and checks the charge against the shown price. It checks that
-//! Remove on that only gun is disabled and untagged below the gun's refund
-//! conversion, that a click leaves it on, and that its tooltip reads `Last weapon`,
-//! places a second kinetic PDC
+//! Remove on that only gun is ready and untagged below the gun's refund
+//! conversion, places a second kinetic PDC
 //! from a recipe put in the hold (disclosed walk state), selects it, presses
 //! Remove and checks the section count and the refund in the hold, puts the
 //! rest of one recipe in the hold (disclosed walk state), picks the PDC in
@@ -127,12 +125,14 @@ const INTAKE_ID: &str = "intake";
 const CRAFTED_PART: &str = "base/mining_beam_section";
 /// What the walk puts in the hold for one Capacitor.
 const CAPACITOR_INPUTS: [(&str, u32); 2] = [("base/Graphite", 2), ("base/Ceramic", 1)];
-/// The ores of the whole chain of one Capacitor, whose steps charge fees.
+/// The ores of the whole chain of one Capacitor.
 const CAPACITOR_ORES: [(&str, u32); 3] = [
     ("base/CarbonOre", 4),
     ("base/WaterIce", 1),
     ("base/StoneOre", 2),
 ];
+/// A part the hold misses and the station sells.
+const SOLD_PART: &str = "base/basic_thruster_section";
 /// What fills the hold: no recipe of the Capacitor chain takes it.
 const FILLER: &str = "base/Rations";
 /// A part whose Unavailable card is taller than the detail's share.
@@ -140,7 +140,7 @@ const TALL_PART: &str = "base/pdc_twin_kinetic_turret_section";
 /// The fixture balance.
 const CREDITS: u32 = 20_000;
 /// The hull plates the walk puts in the hold after the `0 / 0` check.
-const PLATES: u32 = 4;
+const PLATES: u32 = 2;
 /// The intro line.
 const INTRO: &str =
     "Docked and hurt: Tab, Hull, click a hurt plate, Repair; Catalogue in the switch.";
@@ -149,6 +149,8 @@ fn main() -> bevy::app::AppExit {
     let mut app = AppBuilder::new()
         .with_game_plugins(ship_page_plugin)
         .build();
+    // The script reads a world that stands still behind the TAB interface.
+    app.insert_resource(InterfaceTimeType::Stops);
     app.add_plugins(diagnostics::DiagnosticsHintPlugin::new(INTRO));
     app.add_systems(
         PostUpdate,
@@ -197,6 +199,8 @@ fn load_the_void(
         &tree,
         &[
             "base/pdc_ammo".into(),
+            // Opens the Capacitor recipe that the mining beam needs.
+            "base/electronics".into(),
             "base/mining_beam".into(),
             "base/twin_pdc".into(),
         ],
@@ -505,8 +509,8 @@ mod smoke {
     }
 
     /// The bow's head names it at 40 %, and with no plates its Repair reads
-    /// `0 / 0`, disabled. The 6 plates it lacks read Missing, not Craft: their
-    /// chain starts at 12 iron ore, which neither the hold nor the waystation
+    /// `0 / 0`, disabled. The 3 plates it lacks read Missing, not Craft: their
+    /// chain starts at iron ore, which neither the hold nor the waystation
     /// has, so no craft of them can be queued.
     fn assert_the_zero_repair(world: &mut World) {
         let code = bow_code(world);
@@ -518,7 +522,11 @@ mod smoke {
         let card = texts_under(world, HULL_REPAIR_CARD);
         let root = named(world, HULL_REPAIR_CARD).expect("hull_page_sandbox: the Repair card");
         let nodes = nodes_under(world, root);
-        assert!(words(world, &nodes).contains(&"0/6".to_string()));
+        let shown = words(world, &nodes);
+        assert!(
+            shown.contains(&"0/3".to_string()),
+            "hull_page_sandbox: the bow lacks 3 plates: {shown:?}"
+        );
         let plate = world
             .resource::<GameItems>()
             .design(&ItemDesignId::from("base/HullPlate"));
@@ -901,11 +909,10 @@ mod smoke {
             .add()
     }
 
-    /// The three refusals that tag a verb, from the Unavailable Mining Beam,
-    /// each by disclosed walk state that is taken back after its frame:
-    /// `CARGO` on the disabled Place with a full hold, `PRICE` when the craft
-    /// fees would not fit the station's balance, and `PRICE` when the price
-    /// of a covered part would not.
+    /// The two refusals that tag a verb, each by disclosed walk state that is
+    /// taken back after its frame: `CARGO` on the disabled Place of the
+    /// Unavailable Mining Beam with a full hold, and `PRICE` on the Place of a
+    /// sold part when its price would not fit the station's balance.
     fn refused_crafts(script: AutopilotPlugin<GameStates>) -> AutopilotPlugin<GameStates> {
         let script = wait_for_gate(
             script,
@@ -949,7 +956,7 @@ mod smoke {
             "hull-catalogue-prerequisites",
         );
         let script = wait_for_gate(
-            script,
+            pick(script, "All", SOLD_PART),
             "fill the station's balance",
             |world| {
                 let before = set_station_balance(world, u32::MAX);
@@ -961,17 +968,7 @@ mod smoke {
         let script = check_card(
             script,
             Card {
-                part: CRAFTED_PART,
-                chip: "Unavailable",
-                craft: false,
-                gate: VerbGate::Tagged("PRICE"),
-            },
-            "hull-catalogue-price-craft",
-        );
-        let script = check_card(
-            pick(script, "All", HELD_PART),
-            Card {
-                part: HELD_PART,
+                part: SOLD_PART,
                 chip: "Unavailable",
                 craft: false,
                 gate: VerbGate::Tagged("PRICE"),
@@ -1658,8 +1655,6 @@ mod smoke {
     /// The Remove then Place flow's notes.
     #[derive(Resource, Default)]
     struct Vacated {
-        /// The live kinetic PDCs before the refused Remove was clicked.
-        guns: usize,
         /// The live kinetic PDCs before the second one.
         first: Vec<Entity>,
         /// The second PDC, its design id and its design pose.
@@ -1780,37 +1775,17 @@ mod smoke {
     }
 
     const REMOVE_BUTTON: &str = "HullDelete";
-    const LAST_WEAPON: &str = "Last weapon";
 
-    /// The text of the hover panel under Remove while it shows.
-    fn remove_hint_shown(world: &World) -> Option<String> {
-        let button = named(world, REMOVE_BUTTON)?;
-        let panel = world.get::<Children>(button)?.iter().find(|&child| {
-            world.get::<TooltipPanel>(child).is_some()
-                && world
-                    .get::<Node>(child)
-                    .is_some_and(|node| node.display == Display::Flex)
-        })?;
-        world
-            .get::<Children>(panel)?
-            .iter()
-            .find_map(|child| world.get::<Text>(child))
-            .map(|text| text.0.clone())
-    }
-
-    /// Remove on the only gun: disabled and untagged, below its refund.
-    fn assert_the_last_gun_refused(world: &mut World) {
+    /// Remove on the only gun: ready and untagged, below its refund. A refit
+    /// may take the last weapon off.
+    fn assert_the_only_gun_may_go(world: &mut World) {
         assert_eq!(
             gate(world, REMOVE_BUTTON),
-            Some(VerbGate::Disabled),
-            "hull_page_sandbox: Remove keeps the last gun"
+            Some(VerbGate::Ready),
+            "hull_page_sandbox: Remove takes the only gun"
         );
         let button = named(world, REMOVE_BUTTON).expect("hull_page_sandbox: Remove");
-        assert!(world.get::<InteractionDisabled>(button).is_some());
-        assert_eq!(
-            world.get::<Tooltip>(button).map(|hint| hint.0.as_str()),
-            Some(LAST_WEAPON)
-        );
+        assert!(world.get::<InteractionDisabled>(button).is_none());
         let block = named(world, "HullSalvage").expect("hull_page_sandbox: the Remove block");
         let nodes = nodes_under(world, block);
         assert!(
@@ -1826,10 +1801,10 @@ mod smoke {
             "only the Remove button, no title"
         );
         let refund_node = named(world, "HullSectionRefund").expect("the refund conversion");
-        let facts = named(world, HULL_SECTION_HEAD).expect("the section facts");
         assert_eq!(
             world.get::<ChildOf>(refund_node).map(ChildOf::parent),
-            Some(facts)
+            Some(block),
+            "hull_page_sandbox: Disassembly stands in the Remove block"
         );
         assert!(rect(world, refund_node).max.y < rect(world, button).min.y);
         let shown: Vec<_> = nodes_under(world, refund_node)
@@ -1847,8 +1822,8 @@ mod smoke {
             .into_iter()
             .map(|(item, count)| format!("{count} × {}", items.design(&item).name))
             .collect();
-        assert_eq!(shown, refund, "the refused Remove still previews its parts");
-        info!("hull_page_sandbox: PASS Remove refuses the only gun with {LAST_WEAPON:?}: {said:?}");
+        assert_eq!(shown, refund, "Remove previews its parts");
+        info!("hull_page_sandbox: PASS Remove may take the only gun: {said:?}");
     }
 
     /// What a whole kinetic PDC strips to.
@@ -1872,7 +1847,7 @@ mod smoke {
         parts
     }
 
-    /// The only gun stays: place a second, Remove it, then Place another from
+    /// The only gun may go but stays: place a second, Remove it, then Place another from
     /// the Catalogue on the socket it left.
     fn remove_then_place(script: AutopilotPlugin<GameStates>) -> AutopilotPlugin<GameStates> {
         let part = "base/pdc_kinetic_turret_section";
@@ -1885,42 +1860,9 @@ mod smoke {
             })
             .add();
         let script = select(script, "the only gun", first_pdc)
-            .step("hull page sandbox: the only gun is refused")
+            .step("hull page sandbox: read Remove on the only gun")
             .on_enter(|world: &mut World| {
-                assert_the_last_gun_refused(world);
-                let sections = kinetic_pdcs(world).len();
-                world.resource_mut::<Vacated>().guns = sections;
-            })
-            .until(frames(1))
-            .add()
-            .click_named(
-                "hull page sandbox: click the disabled Remove of the only gun",
-                REMOVE_BUTTON,
-                pointer_released(),
-                BEAT_SECS,
-            )
-            .step("hull page sandbox: settle the refused click")
-            .until(frames(SETTLE_FRAMES))
-            .add()
-            .step("hull page sandbox: hover the disabled Remove")
-            .on_enter(hover_named(REMOVE_BUTTON))
-            .each(|world, _, _| keep_hovering_named(REMOVE_BUTTON)(world))
-            .until(when(|world| {
-                remove_hint_shown(world).as_deref() == Some(LAST_WEAPON)
-            }))
-            .diagnose(|world| format!("hint {:?}", remove_hint_shown(world)))
-            .deadline(BEAT_SECS)
-            .add();
-        let script = shots(script, "hull-remove-last-weapon")
-            .step("hull page sandbox: the click left the only gun on")
-            .on_enter(|world: &mut World| {
-                assert_the_last_gun_refused(world);
-                assert_eq!(
-                    kinetic_pdcs(world).len(),
-                    world.resource::<Vacated>().guns,
-                    "hull_page_sandbox: a refused Remove takes nothing off"
-                );
-                info!("hull_page_sandbox: PASS a click on the disabled Remove changed no gun");
+                assert_the_only_gun_may_go(world);
                 let recipe = pdc_recipe(world);
                 put_in_the_hold(world, &recipe);
             })
@@ -2258,7 +2200,7 @@ mod smoke {
             held.iter().any(|text| text == "Ready"),
             "hull_page_sandbox: the held recipe reads Ready: {held:?}"
         );
-        let pdc = format!("{HULL_PART_PREFIX}pdc_kinetic_turret_section");
+        let pdc = format!("{HULL_PART_PREFIX}base/pdc_kinetic_turret_section");
         let bought = texts_under(world, &pdc);
         assert!(
             bought.iter().any(|text| text == "Buy"),
@@ -2759,9 +2701,9 @@ mod smoke {
             "hull-catalogue",
         );
         let script = check_card(
-            pick(script, "All", "base/basic_thruster_section"),
+            pick(script, "All", SOLD_PART),
             Card {
-                part: "base/basic_thruster_section",
+                part: SOLD_PART,
                 chip: "Buy",
                 craft: false,
                 gate: VerbGate::Ready,

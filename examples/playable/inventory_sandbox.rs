@@ -23,7 +23,7 @@
 //!    list's area under its rows clears the pick;
 //! 3. a Craft row: the recipes SHOP crafts at T2, In progress and the Craft
 //!    panel: the authored recipe, Craft and the amount row, then the totals
-//!    and plan (Hull plate from the hold's ore is two steps). Max stops at
+//!    and plan (Frame from the hold's ore is two steps). Max stops at
 //!    what the hold has room for;
 //! 4. press `D` to undock, fly to HOME and dock: every verb there is Give or
 //!    Take, never Sell or Buy, and no credits move.
@@ -77,14 +77,14 @@ use ships_stations_void::{staged, Staging, HOME_ID};
 struct Cli;
 
 /// The fixture hold, put aboard once docked, each stack as far as it fits:
-/// 217 kg of the tender's 300 kg, in every category but Food and
+/// 257 kg of the tender's 300 kg, in every category but Food and
 /// Contraband, so the hold summary's category table shows both counts and
 /// dim zero rows.
-/// No Iron plate is aboard, so a Hull plate refines the Iron ore first: a
-/// two-step chain. Twelve Iron ore cover the walk's three Hull plate
+/// No Iron plate is aboard, so a Frame refines the Iron ore first: a
+/// two-step chain. Sixteen Iron ore cover the walk's three Frame
 /// batches and the Give.
 const HOLD: [(&str, u32); 7] = [
-    ("base/IronOre", 12),
+    ("base/IronOre", 16),
     ("base/WaterIce", 3),
     ("base/HullPlate", 2),
     ("base/Medkit", 3),
@@ -106,6 +106,8 @@ fn main() -> bevy::app::AppExit {
     let mut app = AppBuilder::new()
         .with_game_plugins(ships_stations_void::plugin)
         .build();
+    // The script reads a world that stands still behind the TAB interface.
+    app.insert_resource(InterfaceTimeType::Stops);
     app.insert_resource(HoldStaging {
         stocked: false,
         held: std::env::var_os("NOVA_AUTOPILOT").is_some(),
@@ -199,14 +201,14 @@ mod smoke {
     /// The craft queue's one mount, at the foot of the detail column.
     const QUEUE_PANEL: &str = "InventoryProgressPanel";
     /// A row of the hold that no Craft takes.
-    const OWN_ROUNDS: &str = "InventoryRowOwnPdcRound";
+    const OWN_ROUNDS: &str = "InventoryRowOwnbase/PdcRound";
     /// The draft's verb button.
     const VERB: &str = "InventoryDraftConfirm";
     /// The rows the walk picks.
-    const OWN_ORE: &str = "InventoryRowOwnIronOre";
-    const PARTNER_ORE: &str = "InventoryRowPartnerIronOre";
+    const OWN_ORE: &str = "InventoryRowOwnbase/IronOre";
+    const PARTNER_ORE: &str = "InventoryRowPartnerbase/IronOre";
     /// The recipe the walk picks on the Craft list.
-    const PICKED_RECIPE: &str = "base/hull_plate";
+    const PICKED_RECIPE: &str = "base/frame";
     /// A T2 Station recipe SHOP, a T2 station, crafts.
     const RESEARCHED_RECIPE: &str = "base/steel";
     /// A T3 Station recipe SHOP's research does not open: the railgun node.
@@ -649,14 +651,14 @@ mod smoke {
             })
             .until(frames(1))
             .add()
-            .step("inventory sandbox: the Craft list holds Hull plate")
+            .step("inventory sandbox: the Craft list holds Frame")
             .until(ui_node_present(craft_row_name(&RecipeDesignId::from(
                 PICKED_RECIPE,
             ))))
             .deadline(BEAT_SECS)
             .add()
             .click_named(
-                "inventory sandbox: pick Hull plate",
+                "inventory sandbox: pick Frame",
                 &craft_row_name(&RecipeDesignId::from(PICKED_RECIPE)),
                 when(|world| {
                     world.resource::<InventoryRuntime>().picked_recipe()
@@ -664,28 +666,24 @@ mod smoke {
                 }),
                 BEAT_SECS,
             )
-            .step("inventory sandbox: settle one Hull plate")
+            .step("inventory sandbox: settle one Frame")
             .until(frames(SETTLE_FRAMES))
             .add()
-            // One Hull plate queued first, so every Craft shot shows the
+            // One Frame queued first, so every Craft shot shows the
             // queue and its Cancel.
             .click_named(
-                "inventory sandbox: make one Hull plate",
+                "inventory sandbox: make one Frame",
                 CRAFT_BUTTON,
                 ui_node_present(craft_step_name(1)),
                 BEAT_SECS,
             )
-            .step("inventory sandbox: settle the queued Hull plate")
+            .step("inventory sandbox: settle the queued Frame")
             .until(frames(SETTLE_FRAMES))
             .add()
-            .step("inventory sandbox: one Hull plate is a two-step chain")
+            .step("inventory sandbox: one Frame is a two-step chain")
             .on_enter(|world: &mut World| {
                 assert_eq!(world.resource::<CraftRuntime>().batches(), 1);
-                assert_chain(
-                    world,
-                    &["Iron plate", "Hull plate"],
-                    &["Iron ore", "Iron plate"],
-                );
+                assert_chain(world, &["Iron plate", "Frame"], &["Iron ore", "Iron plate"]);
                 assert_chain_output(world, 1);
                 let card = texts_under(world, "CraftCardPanel");
                 for gone in ["Weight after", "You have", "Needs", "Can make", "TAKES"] {
@@ -703,7 +701,7 @@ mod smoke {
                     );
                 }
                 assert_cancel_whole(world, QUEUE_PANEL, 1);
-                info!("inventory_sandbox: PASS one Hull plate reads its two-step plan");
+                info!("inventory_sandbox: PASS one Frame reads its two-step plan");
             })
             .until(frames(1))
             .add();
@@ -726,25 +724,25 @@ mod smoke {
                 let ore_g = items
                     .design(&ItemDesignId::from("base/IronOre"))
                     .stack_mass_g(hold.count(&ItemDesignId::from("base/IronOre")));
-                let plate_g = items
-                    .design(&ItemDesignId::from("base/HullPlate"))
+                let frame_g = items
+                    .design(&ItemDesignId::from("base/Frame"))
                     .stack_mass_g(1);
-                // The hold's own ore leaves for the chain; each Hull plate
+                // The hold's own ore leaves for the chain; each Frame
                 // lands in the hold.
                 assert!(
-                    u64::from(batches) * plate_g <= free_g + ore_g,
-                    "inventory_sandbox: Max {batches} Hull plate fits {free_g} g free and \
+                    u64::from(batches) * frame_g <= free_g + ore_g,
+                    "inventory_sandbox: Max {batches} Frame fits {free_g} g free and \
                      {ore_g} g of ore"
                 );
                 // At Max the hold's ore runs short: the plan's last line
                 // buys the rest of the ore.
                 assert_chain(
                     world,
-                    &["Iron plate", "Hull plate"],
+                    &["Iron plate", "Frame"],
                     &["Iron ore", "Iron plate", "Iron ore"],
                 );
                 assert_chain_output(world, batches);
-                info!("inventory_sandbox: PASS Max stops at {batches} Hull plate, inside the hold");
+                info!("inventory_sandbox: PASS Max stops at {batches} Frame, inside the hold");
             })
             .until(frames(1))
             .add();
@@ -794,13 +792,13 @@ mod smoke {
             )
             .step("inventory sandbox: check the Craft list")
             .on_enter(|world: &mut World| {
-                // Each Craft queues an Iron plate step that feeds its Hull
-                // plate step.
+                // Each Craft queues an Iron plate step that feeds its Frame
+                // step.
                 for (index, name) in [
                     (0, "Iron plate"),
-                    (1, "Hull plate"),
+                    (1, "Frame"),
                     (2, "Iron plate"),
-                    (3, "Hull plate"),
+                    (3, "Frame"),
                 ] {
                     let row = node_in(world, QUEUE_PANEL, &craft_step_name(index))
                         .unwrap_or_else(|| panic!("inventory_sandbox: step {index} is drawn"));
@@ -1239,7 +1237,7 @@ mod smoke {
             .add()
     }
 
-    /// With an item picked and the two Hull plate chains queued: the queue
+    /// With an item picked and the two Frame chains queued: the queue
     /// under the detail holds every step, its Cancel cancels in the one
     /// queue, the detail and the queue scroll apart, and with an empty queue
     /// the detail fills the column.
@@ -1367,12 +1365,8 @@ mod smoke {
     fn assert_chain_output(world: &mut World, batches: u32) {
         let recipe = drawn_texts_under(world, CRAFT_RECIPE);
         assert!(
-            recipe.ends_with(&[
-                batches.to_string(),
-                " × ".to_string(),
-                "Hull plate".to_string()
-            ]),
-            "inventory_sandbox: the recipe makes {batches} Hull plate: {recipe:?}"
+            recipe.ends_with(&[batches.to_string(), " × ".to_string(), "Frame".to_string()]),
+            "inventory_sandbox: the recipe makes {batches} Frame: {recipe:?}"
         );
     }
 
@@ -1440,6 +1434,7 @@ mod smoke {
             "Raw",
             "Material",
             "Repair",
+            "Medical",
             "Parts",
             "Ammo",
             "Food",

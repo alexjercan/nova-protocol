@@ -43,15 +43,16 @@ use bevy::{
     window::PrimaryWindow,
 };
 use bevy_rand::prelude::{GlobalRng, WyRand};
+use nova_achievements::prelude::AchievementStoreAccess;
 use nova_assets::prelude::LoadedSectionPacks;
 use nova_core::AppBuilder;
 use nova_editor::EditorLogFeed;
 use nova_events::prelude::{EntityId, GeneratedBodyId, Meters3, SectorCoord, WorldExtentType};
 use nova_gameplay::prelude::{
-    Chart, CivilizationRelations, EncounterFireCommand, Encounters, GameCargoTables,
+    Chart, CivilizationRelations, ClockFreeze, EncounterFireCommand, Encounters, GameCargoTables,
     GameEncounters, GameItems, GameMode, GameRecipes, GameResearchTree, GameStates, GoalRecord,
-    HireContract, ItemDesignId, JobBoard, JobPostings, Jobs, OwnedStationMarker, PauseStates,
-    PlayerFleetMarker, PlayerResearch, PlayerSpaceshipMarker, ResearchMoveType,
+    HireContract, ImpactSparkMarker, ItemDesignId, JobBoard, JobPostings, Jobs, OwnedStationMarker,
+    PauseStates, PlayerFleetMarker, PlayerResearch, PlayerSpaceshipMarker, ResearchMoveType,
     ResearchNodeDesignId, RunCheats, ShipCredits, ShipInventory, SpaceshipRootMarker,
     StationAssignment, StationMarker, StationVisits,
 };
@@ -67,8 +68,8 @@ use nova_interface::{
 };
 use nova_menu::prelude::NewGameScenario;
 use nova_scenario::prelude::{
-    AsteroidBody, GameScenarios, GameShipDesigns, GameStartRoles, OpenWorldSession, RockDesigns,
-    RockRefresh, StationBerth, StationBerthType,
+    GameScenarios, GameShipDesigns, GameStartRoles, OpenWorldSession, RockDesigns, StationBerth,
+    StationBerthType,
 };
 use nova_ship::prelude::{
     live_structure_anchor, owned_station, CargoCanisterTaken, CargoIntakeSectionMarker,
@@ -76,21 +77,21 @@ use nova_ship::prelude::{
     FlightPrediction, GameStyles, HullEnvelopeRadius, HullPose, MiningSectionHeld,
     NovaFlightSystems, RadarSlot, RadarState, ShipHelmOrder, ShipMining, ShipMiningPhaseType,
     ShipOrderDirective, ShipOrderHelmAuthority, ShipOrderReports, SpaceshipSectionSystems,
-    TakenStack, AI_FOLLOW_GAP, FLEET_SIDES,
+    StationPost, TakenStack, AI_FOLLOW_GAP, FLEET_SIDES,
 };
-use nova_sound::prelude::{LoopVoice, MusicVoice, SoundLoop, SoundVoice};
+use nova_sound::prelude::{LoopVoice, MusicVoice, SoundLoop, SoundLoudness, SoundVoice};
 use nova_world::prelude::{
     CurrentSector, NovaWorldSystems, SectorJob, ThawedAfter, WorldClock, WorldConfig,
 };
 use nova_world_base::prelude::{
     create_world, open_world, resume_world, starting_station, HullRenameCommand,
-    HullRenameTargetType, InterfaceRecord, NovaLayeredWorld, ResearchCommand, ResumedInterface,
-    SaveContent, SavedCraftPane, SavedFactionsPane, SavedHullPane, SavedInterfaceState,
-    SavedInventoryActionType, SavedInventoryDraft, SavedInventoryPane, SavedInventoryPickType,
-    SavedInventorySideType, SavedJobsPane, SavedJobsPickType, SavedPaneType, SavedProductionPane,
-    SavedResearchPane, SavedShipJobFilterType, SavedShipKeyType, SavedShipsPane,
-    SavedSlotStateType, SavedStationPickType, SavedStationsPane, SavedTableSort, StationLedgers,
-    WorldSaveSession, WorldSaveStatus,
+    HullRenameTargetType, InterfaceRecord, LeaveSaveType, NovaLayeredWorld, ResearchCommand,
+    ResumedInterface, SaveContent, SavedCraftPane, SavedFactionsPane, SavedHullPane,
+    SavedInterfaceState, SavedInventoryActionType, SavedInventoryDraft, SavedInventoryPane,
+    SavedInventoryPickType, SavedInventorySideType, SavedJobsPane, SavedJobsPickType,
+    SavedPaneType, SavedProductionPane, SavedResearchPane, SavedShipJobFilterType,
+    SavedShipKeyType, SavedShipsPane, SavedSlotStateType, SavedStationPickType, SavedStationsPane,
+    SavedTableSort, StationLedgers, WorldSaveSession, WorldSaveStatus,
 };
 
 /// One update: one fixed tick of the default 64 Hz loop, exact in binary.
@@ -107,6 +108,10 @@ const PLAY_AFTER: u32 = 240;
 fn shipped_app() -> App {
     let mut app = AppBuilder::headless().build();
     app.insert_resource(TimeUpdateStrategy::ManualDuration(STEP));
+    // The tests of this process share one config root variable, so a booted
+    // app can read another test's achievements. An unlock posts a notice, and
+    // a Load that unlocks again what its save had plays one sound more.
+    app.insert_resource(AchievementStoreAccess::Inert);
     app.world_mut().spawn((
         Window {
             resolution: (1280, 720).into(),
@@ -211,7 +216,35 @@ fn boot() -> App {
     update_until(&mut app, "the main menu", |app| {
         game_state(app) == GameStates::MainMenu
     });
+    hold_sounds(&mut app);
     app
+}
+
+/// Every base sound, held so that none unloads while the test plays.
+#[derive(Resource)]
+struct HeldSounds(Vec<Handle<AudioSource>>);
+
+/// Load and measure every base sound, and hold it.
+///
+/// A one-shot waits for its clip's loudness, and one too far away to hear goes
+/// the frame it has it. A clip loads in wall-clock time, so without this a
+/// busy PC leaves such a sound in one branch and not in the other.
+fn hold_sounds(app: &mut App) {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/base/sounds");
+    let assets = app.world().resource::<AssetServer>().clone();
+    let held: Vec<Handle<AudioSource>> = std::fs::read_dir(folder)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+        .filter(|name| name.ends_with(".wav"))
+        .map(|name| assets.load(format!("base/sounds/{name}")))
+        .collect();
+    assert!(!held.is_empty(), "the base game has sounds");
+    app.insert_resource(HeldSounds(held));
+    update_until(app, "the loudness of every base sound", |app| {
+        let loudness = app.world().resource::<SoundLoudness>();
+        let held = &app.world().resource::<HeldSounds>().0;
+        held.iter().all(|sound| loudness.get(sound).is_some())
+    });
 }
 
 fn play_seconds(app: &App) -> f64 {
@@ -752,6 +785,11 @@ fn entity_labels(world: &mut World) -> HashMap<Entity, String> {
         {
             continue;
         }
+        // A spark is drawn and never read, and a save leaves it out: the
+        // loaded world has none while the one that played on shows it out.
+        if world.get::<ImpactSparkMarker>(root).is_some() {
+            continue;
+        }
         groups
             .entry(root_label(&registry, world, root))
             .or_default()
@@ -966,13 +1004,12 @@ fn collider_leftover(type_path: &str) -> bool {
 }
 
 /// Values that hold a set as a list in entity order, which a Load numbers
-/// differently: every reader treats them as sets (a section's neighbours, a
-/// body's colliders, the meshes a camera draws, the juice throttle's stamps
-/// by body), so the digest sorts them once each entity reads as its label.
+/// differently: every reader treats them as sets (a section's neighbours, the
+/// meshes a camera draws, the juice throttle's stamps by body), so the digest
+/// sorts them once each entity reads as its label.
 fn set_like(type_path: &str) -> bool {
     [
         "nova_gameplay::integrity::components::ConnectedTo",
-        "avian3d::collision::collider::collider_hierarchy::RigidBodyColliders",
         "bevy_camera::visibility::VisibleEntities",
         "nova_gameplay::juice::JuiceThrottle",
     ]
@@ -1033,10 +1070,6 @@ fn sorted_list(text: &str) -> String {
 ///   camera first draws it; no sim system reads it.
 /// - `PreviousState<PauseStates>`: the pause state the app left last. Branch
 ///   A paused for its save and B never did; no system reads it.
-/// - [`AsteroidBody`] and [`RockRefresh`]: a drawn marked rock's surface
-///   cache and its refresh debt, rebuilt from the saved marks and field. A
-///   live rock gets them when it is marked; a thawed one draws its first
-///   frame from the prepared mesh and gets them at the next change.
 /// - [`EditorLogFeed`]: the editor's tail of WARN and ERROR log lines. The
 ///   log layer that fills it installs once per process, so only the first
 ///   app this test boots has it.
@@ -1050,8 +1083,6 @@ fn unread(type_id: TypeId) -> bool {
         TypeId::of::<ThawedAfter>(),
         TypeId::of::<bevy::pbr::PreviousGlobalTransform>(),
         TypeId::of::<bevy::state::state::PreviousState<PauseStates>>(),
-        TypeId::of::<AsteroidBody>(),
-        TypeId::of::<RockRefresh>(),
         TypeId::of::<EditorLogFeed>(),
     ]
     .contains(&type_id)
@@ -1752,6 +1783,11 @@ fn leave_save(app: &mut App) -> f64 {
         .request_leave()
         .expect("no leave save is live");
     update_until(app, "the leave save", |app| {
+        if let Some(LeaveSaveType::Failed(reason)) =
+            app.world().resource::<WorldSaveSession>().leave_save()
+        {
+            panic!("the leave save failed: {reason}");
+        }
         session_saved(app).is_some_and(|generation| generation > saved_before)
     });
     app.insert_resource(TimeUpdateStrategy::ManualDuration(STEP));
@@ -2234,6 +2270,40 @@ fn a_load_missing_a_live_collider_query_refuses_before_advancing_play() {
     let refusal = b.world().resource::<WorldResumeRefused>();
     assert!(refusal.reason.contains("has no saved row"), "{refusal:?}");
     assert_eq!(play_seconds(&b), saved_at);
+}
+
+/// A player who opens a world and leaves it at once pauses it before its first
+/// tick. The world's stations stand unticked then, and the leave still saves.
+#[test]
+fn a_load_left_before_its_first_tick_still_saves_and_opens_again() {
+    let root = tempfile::tempdir().unwrap();
+    set_env(root.path());
+    let mut a = boot();
+    new_game(&mut a, root.path());
+    update_until(&mut a, "the first save", |app| session_saved(app).is_some());
+    drop(a);
+
+    let mut b = boot();
+    load_game(&mut b, root.path(), "continuity");
+    pause(&mut b, true);
+    update_until(&mut b, "the resumed world", |app| {
+        armed(app)
+            && player(app).is_some()
+            && !ClockFreeze::is_resuming(app.world().get_resource::<ClockFreeze>())
+    });
+    let opened_at = play_seconds(&b);
+    let left_at = leave_save(&mut b);
+    assert_eq!(left_at, opened_at, "the leave saves the world unticked");
+    drop(b);
+
+    let mut c = boot();
+    load_game(&mut c, root.path(), "continuity");
+    play_to(&mut c, left_at + 2.0);
+    let start = start_station(&mut c);
+    assert!(
+        c.world().get::<StationPost>(start).is_some(),
+        "the start station holds its post once the world runs"
+    );
 }
 
 #[test]
@@ -3232,5 +3302,38 @@ fn typed_teleports_and_docks_obey_their_guards_and_a_load_keeps_the_dock() {
     assert!(
         b.world().get::<DockedShip>(me).is_none(),
         "the released ship stays free"
+    );
+}
+
+/// Frames shorter than a fixed tick dock the ship before its first physics
+/// step, which is when avian still takes a body's pose from its `Transform`.
+#[test]
+fn a_new_game_docks_at_rest_when_frames_are_shorter_than_a_tick() {
+    let dir = tempfile::tempdir().unwrap();
+    set_env(dir.path());
+    let mut a = boot();
+    a.insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_micros(
+        3_100,
+    )));
+    new_game_as(&mut a, dir.path(), 17, "base/transport");
+    let mut fastest = 0.0_f32;
+    let mut docked_frames = 0;
+    for _ in 0..20_000 {
+        a.update();
+        std::thread::sleep(Duration::from_micros(200));
+        let Some(me) = player(&mut a) else { continue };
+        if a.world().get::<DockedShip>(me).is_none() {
+            continue;
+        }
+        docked_frames += 1;
+        fastest = fastest.max(a.world().get::<LinearVelocity>(me).unwrap().length());
+        if docked_frames == 200 {
+            break;
+        }
+    }
+    assert_eq!(docked_frames, 200, "the new game docks the player's ship");
+    assert!(
+        fastest < 0.1,
+        "a docked ship stands still, it reached {fastest} u/s"
     );
 }

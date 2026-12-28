@@ -671,7 +671,7 @@ fn destroy_a_round_of_rocks(world: &mut World) {
             None,
             2_000_000.0,
             DamageType::Kinetic,
-            Some(at),
+            Some(at.into()),
         );
         world.flush();
     }

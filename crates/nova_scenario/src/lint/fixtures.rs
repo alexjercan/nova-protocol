@@ -61,6 +61,7 @@ pub(crate) fn generated(seed: Option<u32>) -> ScenarioWorldType {
         seed,
         bounds: None,
         extent: WorldExtentType::Unbounded,
+        interface: InterfaceFeatureType::ALL.to_vec(),
     })
 }
 

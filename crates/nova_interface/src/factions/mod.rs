@@ -46,7 +46,10 @@ use nova_ui::{prelude::*, screen::drive_wheel_scroll, theme::UiColorType};
 
 pub use self::ceasefire::CeasefireCommand;
 pub(crate) use self::{ceasefire::*, detail::*, observe::observe_factions, view::*};
-use crate::{pane::ActionCue, stations::relation_tag};
+use crate::{
+    pane::{no_button_held, ActionCue},
+    stations::relation_tag,
+};
 
 /// Glob-import surface: `use nova_interface::factions::prelude::*`.
 pub mod prelude {
@@ -487,7 +490,7 @@ impl Plugin for FactionsPanePlugin {
             (
                 scroll_factions_pane,
                 apply_ceasefire_commands,
-                update_factions_view,
+                update_factions_view.run_if(no_button_held),
                 play_factions_cue,
             )
                 .chain()

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Capture the training handbook's demonstrations: build the lesson_* producers,
-# run them armed under Xvfb, and package the result into the base bundle at
+# Capture the training handbook's demonstrations: build their producers, run
+# them armed under Xvfb, and package the result into the base bundle at
 # assets/base/training/<lesson>.webp.
 #
 # A lesson's demonstration is REAL FOOTAGE of the game. The producers are
@@ -13,14 +13,13 @@
 #
 # The staged capture is PNG because a capture should lose nothing; the file
 # that SHIPS is WebP. A sheet whose cells are big enough to fill the Lessons
-# pane is about 1.6 MB as PNG and about 150 KB as WebP, and the handbook
-# carries one per lesson.
+# pane is many times smaller as WebP, and the handbook carries one file per
+# lesson.
 #
 #     nix develop -c scripts/capture-lesson-media.sh [lesson ...]
 #
-# With no arguments it captures every lesson that has a producer, which is
-# currently every lesson the handbook authors. Name lessons to capture only
-# those. A lesson authored WITHOUT a producer keeps the placeholder art
+# With no arguments it captures every lesson that has a producer. Name lessons
+# to capture only those. A lesson authored WITHOUT a producer keeps the placeholder art
 # scripts/gen-lesson-media.py draws, which this never touches.
 #
 # Requires: cargo, ffmpeg, ffprobe, xvfb-run (all in the flake devshell). The
@@ -66,48 +65,94 @@ done
 # is the cheapest place to photograph the next one, so a row lists every lesson
 # its example writes:
 #   example|lesson:kind[,lesson:kind...]
-# The example catalog in `Cargo.toml` caps a producer at three frames, so a row
-# never grows past three.
+#
+# A lesson with a practice level is photographed IN that level: such a row gives
+# `lesson_level` the level to win and, after `@`, the frame of the run to keep:
+#   lesson_level --level base/practice_goto@practice_goto-2-2|start_hud:still
+# A loop comes from the same place. `--film TASK:SECONDS` takes the twenty
+# frames that start that long after the task went up, and this script tiles them:
+#   lesson_level --level base/practice_roll --film 1:12|flight_roll:loop
 PRODUCERS=(
-    "lesson_start_welcome|start_welcome:still"
-    "lesson_start_scene|start_hud:still,start_camera:loop"
+    "lesson_readouts|start_units:still"
+    "lesson_level --level base/practice_goto@practice_goto-2-2|start_hud:still"
+    "lesson_level --level base/practice_stop@practice_stop-3-2|start_keys:still"
+    "lesson_level --level base/practice_camera@practice_camera-1-1|start_messages:still"
     "lesson_start_pause|start_pause:still"
-    "lesson_start_dock|start_cinematic:loop,start_verbs:loop"
-    "lesson_flight_aim|flight_aim:loop"
-    "lesson_flight_basics|flight_momentum:loop,flight_stop:loop,flight_rcs:loop"
-    "lesson_flight_orders|flight_goto:loop,flight_orbit:loop"
-    "lesson_flight_cancel|flight_cancel:loop"
-    "lesson_flight_well|flight_gravity:loop,flight_arrival:loop"
-    "lesson_combat_radar|combat_radar:loop"
-    "lesson_readouts|start_units:still,combat_lock_ranges:still"
-    "lesson_combat_moves|combat_stance:loop,combat_components:loop,combat_turrets:still"
-    "lesson_combat_field|combat_allegiance:still,start_markers:still,combat_cover:loop"
-    "lesson_combat_rounds|combat_damage_types:loop"
-    "lesson_combat_battery|combat_magazines:loop,combat_point_defense:still"
-    "lesson_combat_reach|combat_reaches:still,combat_barrel_discipline:loop"
-    "lesson_combat_lance|combat_bore_sight:loop,combat_railgun:loop,combat_collapse:loop"
-    "lesson_combat_torpedoes|combat_torpedoes:loop"
-    "lesson_combat_torpedo_types|combat_torpedo_types:loop"
-    "lesson_build_rail|build_readout:still,build_stacking:still"
-    "lesson_build_sections|build_sections:still,build_mass:still,build_balance:still"
-    "lesson_build_geometry|build_turning:still,build_weapon_mounts:still,build_docking_port:still"
-    "lesson_build_generate|build_generate:loop,build_skin:loop"
-    "lesson_dock_envelope|build_dock_envelope:loop,flight_dock:loop"
-    "lesson_mining|flight_mine:loop"
-    "lesson_cargo|interface_cargo_transfer:loop,interface_jettison:loop,flight_cargo_pickup:loop"
-    "lesson_build_flight_test|build_flight_test:loop"
-    "lesson_interface|interface_open:loop,interface_map:loop"
-    "lesson_interface_ship|interface_ship_service:loop,interface_rebind_section:loop"
-    "lesson_generated_world|start_generated_ships:still,interface_wreck_take:loop"
-    "lesson_command|command_open:loop,command_prompt:loop"
-    "lesson_menu_advanced|advanced_scenarios:still,advanced_mods:still,advanced_bindings:still"
-    "lesson_menu_mouse|advanced_mouse:loop"
-    "lesson_advanced_ai_flight|advanced_ai_flight:loop"
-    "lesson_menu_quality|advanced_audio:still,advanced_graphics:still"
+    "lesson_level --level base/practice_camera --film 1:6|flight_camera:loop"
+    "lesson_flight_look|flight_velocity:loop"
+    "lesson_level --level base/practice_thrusters --film 1:5.5|flight_thrusters:loop"
+    "lesson_level --level base/practice_stop --film 2:5|flight_stop:loop"
+    "lesson_level --level base/practice_goto --film 2:6|flight_goto:loop"
+    "lesson_flight_well|flight_gravity:loop"
+    "lesson_level --level base/practice_orbit --film 2:9|flight_orbit:loop"
+    "lesson_level --level base/practice_roll --film 1:8|flight_roll:loop"
+    "lesson_level --level base/practice_rcs --film 1:6|flight_rcs:loop"
+    "lesson_level --level base/practice_match --film 2:8|flight_match:loop"
+    "lesson_level --level base/practice_cancel --film 3:8|flight_cancel:loop"
+    "lesson_level --level base/practice_delivery@practice_delivery-1-2|flight_ports:still"
+    "lesson_level --level base/practice_dock --film 2:15|flight_dock:loop"
+    "lesson_level --level base/practice_helm --film 3:8|flight_helm:loop"
+    "lesson_level --level base/practice_ores@practice_ores-2-after-1|mining_why:still"
+    "lesson_level --level base/practice_cut --film 2:16.5|mining_cut:loop"
+    "lesson_level --level base/practice_pickup --film 2:21.5|mining_pickup:loop"
+    "lesson_level --level base/practice_ores@practice_ores-1-2|mining_ores:still"
+    "lesson_level --level base/practice_neutral@practice_neutral-0-after-2|combat_markers:still"
+    "lesson_level --level base/practice_neutral@practice_neutral-1-3|combat_weapons:still"
+    "lesson_level --level base/practice_lock@practice_lock-1-after-2|combat_locks:still"
+    "lesson_level --level base/practice_fire --film 2:6|combat_fire:loop"
+    "lesson_level --level base/practice_lock --film 2:6.5|combat_lock:loop"
+    "lesson_level --level base/practice_radar --film 1:6|combat_radar:loop"
+    "lesson_level --level base/practice_neutral@practice_neutral-1-1|combat_neutral:still"
+    "lesson_level --level base/practice_turrets --film 3:7.5|combat_turrets:loop"
+    "lesson_level --level base/practice_reload --film 2:6.5|combat_reload:loop"
+    "lesson_level --level base/practice_duel --film 2:9|combat_duel:loop"
+    "lesson_combat_reach|combat_reaches:still"
+    "lesson_level --level base/practice_duel --film 2:13|combat_enemies:loop"
+    "lesson_level --level base/practice_damage --film 1:6.5|combat_damage:loop"
+    "lesson_level --level base/practice_parts --film 3:6.5|combat_parts:loop"
+    "lesson_level --level base/practice_cover --film 2:17|combat_cover:loop"
+    "lesson_level --level base/practice_torpedo --film 3:7|combat_torpedo:loop"
+    "lesson_level --level base/practice_warheads --film 2:8|combat_warheads:loop"
+    "lesson_level --level base/practice_hands_off --film 1:29|combat_hands_off:loop"
+    "lesson_level --level base/practice_railgun --film 1:13.4|combat_railgun:loop"
+    "lesson_level --level base/practice_collapse --film 2:6.8|combat_collapse:loop"
+    "lesson_editor|build_blocks:still,build_editor:still,build_place:loop,build_needs:still,build_doors:still,build_keys:still,build_numbers:still,build_crooked:still,build_spare:still"
+    "lesson_editor --armed|build_guns:still"
+    "lesson_level --level base/practice_heavy --film 2:8|build_heavy:loop"
+    "lesson_level --level base/practice_long --film 2:8|build_long:loop"
+    "lesson_build_generate|build_skin:loop,build_generate:loop"
+    "lesson_level --level base/practice_test_flight --film 2:6|build_test_flight:loop"
+    "lesson_level --level base/practice_map@practice_map-2-press0|map_open:still"
+    "lesson_level --level base/practice_delivery@practice_delivery-2-press0|map_messages:still"
+    "lesson_world|map_read:still,map_sectors:still,map_people:still,map_jobs:still,map_hail:still,map_goal:still,cargo_prices:still,cargo_storage:still,cargo_plan:still,cargo_ammo:still,cargo_contraband:still,hull_kit:still,hull_remove:still,hull_rebuild:still,research_tree:still,research_packs:still,research_queue:still,research_repeat:still,fleet_switch:still,station_money:still,station_jobs:still,station_control:still,faction_sides:still,faction_enemies:still,faction_friends:still,faction_rivals:still"
+    "lesson_level --level base/practice_map@practice_map-2-press1|map_goto:still"
+    "lesson_level --level base/practice_visit@practice_visit-2-3|map_visit:still"
+    "lesson_level --level base/practice_delivery@practice_delivery-6-press0|map_delivery:still"
+    "lesson_level --level base/practice_jettison@practice_jettison-2-press0|cargo_look:still"
+    "lesson_level --level base/practice_jettison@practice_jettison-2-press2|cargo_jettison:still"
+    "lesson_level --level base/practice_loot@practice_loot-2-press0|cargo_loot:still"
+    "lesson_level --level base/practice_strip@practice_strip-2-1|cargo_strip:still"
+    "lesson_level --level base/practice_market@practice_market-2-press1|cargo_market:still"
+    "lesson_level --level base/practice_craft@practice_craft-1-press2|cargo_craft:still"
+    "lesson_level --level base/practice_repair@practice_repair-2-press0|hull_read:still"
+    "lesson_level --level base/practice_repair@practice_repair-2-press2|hull_repair:still"
+    "lesson_level --level base/practice_rebind@practice_rebind-1-press2|hull_rebind:still"
+    "lesson_level --level base/practice_refit@practice_refit-2-3|hull_add:still"
+    "lesson_level --level base/practice_rescue@practice_rescue-2-1|hull_rescue:still"
+    "lesson_level --level base/practice_research@practice_research-1-press3|research_run:still"
+    "lesson_level --level base/practice_refurbish@practice_refurbish-0-after-2|fleet_refurbish:still"
+    "lesson_level --level base/practice_hire@practice_hire-2-press1|fleet_hire:still"
+    "lesson_level --level base/practice_orders@practice_orders-5-1|fleet_orders:still"
+    "lesson_level --level base/practice_owner@practice_owner-2-press1|station_buy:still"
+    "lesson_level --level base/practice_production@practice_production-3-press1|station_production:still"
+    "lesson_level --level base/practice_peace@practice_peace-1-press1|faction_peace:still"
+    "lesson_settings|settings_keys:still,settings_graphics:still,settings_audio:still,settings_interface:still,settings_messages:still,settings_world:still,settings_scenarios:still,settings_mods:still"
+    "lesson_menu_mouse|settings_mouse:loop"
+    "lesson_command|settings_console:loop,settings_cheats:still"
 )
 
 # What the authored lessons cut a sheet on
-# (crates/nova_authoring/src/base_content/lessons.rs): 4x5 cells of 960x540.
+# (crates/nova_authoring/src/base_content/lessons/): 4x5 cells of 960x540.
 # The game cuts by the AUTHORED grid, so a sheet of another size ships as
 # frames cut in the wrong places rather than as a visible error.
 SHEET_W=3840
@@ -148,7 +193,7 @@ row_selected() {
 examples=()
 for row in "${PRODUCERS[@]}"; do
     IFS='|' read -r example _ <<<"$row"
-    row_selected "$row" && examples+=(--example "$example")
+    row_selected "$row" && examples+=(--example "${example%% *}")
 done
 [[ "${#examples[@]}" -gt 0 ]] || {
     echo "!! no producer for: $*" >&2
@@ -179,13 +224,27 @@ for row in "${PRODUCERS[@]}"; do
     for pair in $pairs; do
         rm -f "$STAGE/${pair%%:*}.png"
     done
+    # `example --flag value@frame`: the arguments of the run, and the frame of
+    # it that is the lesson's still.
+    frame=""
+    [[ "$example" == *@* ]] && frame="${example##*@}"
+    read -ra run <<<"${example%@*}"
     echo ">> ${example}: capturing under Xvfb..."
     # A fresh server per run (-a picks a free display). `cargo run` rather than
     # the built binary so the asset root resolves at the repo, the way every
     # capture flow runs.
     NOVA_AUTOPILOT=1 NOVA_CAPTURE=1 NOVA_CAPTURE_DIR="$STAGE" \
         xvfb-run -a -s "-screen 0 1920x1080x24" \
-        cargo run --features debug --example "$example"
+        cargo run --features debug --example "${run[0]}" -- "${run[@]:1}"
+    if [[ "$example" == *--film* ]]; then
+        # One film is one loop: twenty frames, tiled on the lesson grid.
+        ffmpeg -v error -y -framerate 10 -i "$STAGE/film-%02d.png" \
+            -vf "scale=960:540:flags=lanczos,tile=4x5" -frames:v 1 \
+            "$STAGE/${pairs%%:*}.png"
+    fi
+    if [[ -n "$frame" ]]; then
+        mv "$STAGE/${frame}.png" "$STAGE/${pairs%%:*}.png"
+    fi
 
     # Every lesson on the row, even one nobody asked for: a producer writes all
     # of its frames in one walk, so re-encoding the others costs a millisecond

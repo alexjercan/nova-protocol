@@ -36,6 +36,7 @@ use std::collections::BTreeMap;
 
 use avian3d::prelude::{Collider, ColliderDensity};
 use bevy::{
+    log::{tracing::enabled, Level},
     platform::collections::{HashMap, HashSet},
     prelude::*,
 };
@@ -1196,7 +1197,6 @@ fn lay_skin(
     // The root already remembers where the ship was hit - `DamageMarks` is
     // a requirement of `SpaceshipRootMarker`. Not inserted here: hull
     // sections carve too, so an unclad ship has a shape to carve after all.
-    let readings = read_plates(&structure, &plates);
     let mut taken: Vec<usize> = vec![0; style.map_or(0, |style| style.fixtures.len())];
     if let Some(style) = style {
         for placement in &decor {
@@ -1215,6 +1215,10 @@ fn lay_skin(
     // unbounded. The RELIEF histogram and the per-fixture tally are the
     // interesting half of the look - a style author tuning greeble weights
     // needs to know what a real hull actually took.
+    if !enabled!(Level::DEBUG) {
+        return;
+    }
+    let readings = read_plates(&structure, &plates);
     debug!(
         "spawn_ship_skin: ship {root} {} {} plate(s) over {} shape(s); \
          relief {}; decoration {}; {}",

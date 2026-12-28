@@ -42,7 +42,7 @@ use crate::{
     event::{reveal, ScriptNodes},
     history::{
         commit_project_now, document_is_lowered, forget_history_now, mark_document_lowered,
-        mark_document_switched, saved_now,
+        mark_document_switched, saved_now, unsaved_now,
     },
     node::{
         found_document, found_empty_document, rebuild_node_views, EditContext, NodeId, ObjectNodes,
@@ -448,6 +448,16 @@ pub(crate) fn open_project_document(world: &mut World) {
             let open = world.resource::<ModProject>().data.open.clone();
             rebuild_document(world, open.as_ref());
             forget_history_now(world);
+            // The read moved ids the load would refuse: only a save keeps that.
+            let project = world.resource::<ModProject>();
+            let repaired = project
+                .on_disk
+                .as_ref()
+                .is_some_and(|disk| !Arc::ptr_eq(disk, &project.data));
+            if repaired {
+                unsaved_now(world);
+                note(world, "repaired the ids of this mod - save it to keep that");
+            }
         }
     }
 }
@@ -800,7 +810,7 @@ pub(crate) fn save_copy(world: &mut World, name: &str) {
     };
     let project = world.resource::<ModProject>();
     let from = project.id.clone().unwrap_or_default();
-    let written = renamed_copy(&project.data, &from, namespace_of(&id), name)
+    let written = renamed_copy(&project.data, &project.namespace, namespace_of(&id), name)
         .and_then(|copy| store::write_copy(&id, &copy, &from));
     match written {
         Ok(()) => {

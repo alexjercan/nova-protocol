@@ -823,6 +823,7 @@ mod tests {
             role: ScenarioRole::Chapter,
             world: ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
             skybox_brightness: nova_ship::prelude::DEFAULT_SKYBOX_BRIGHTNESS,
+            keys: None,
             watches: vec![],
             events,
         }

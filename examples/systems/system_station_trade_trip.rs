@@ -36,7 +36,7 @@
 //!
 //! Headless smoke test (needs a display, e.g. `Xvfb :99 & DISPLAY=:99`):
 //! ```text
-//! NOVA_AUTOPILOT=1 cargo run --example system_station_trade_trip --features debug
+//! NOVA_AUTOPILOT=1 NOVA_AUTOPILOT_DEADLINE=600 cargo run --example system_station_trade_trip --features debug
 //! # look for: `station trade trip: PASS the trader handed`,
 //! #           `autopilot: cycle complete, no panic`
 //! ```

@@ -162,24 +162,18 @@ fn range_plugin(app: &mut App) {
     app.add_systems(OnEnter(GameAssetsStates::Loaded), setup_range);
 }
 
-fn setup_range(mut commands: Commands, game_assets: Res<GameAssets>, sections: Res<GameSections>) {
-    commands.trigger(LoadScenario::strict(scales_range(&game_assets, &sections)));
+fn setup_range(mut commands: Commands, game_assets: Res<GameAssets>) {
+    commands.trigger(LoadScenario::strict(scales_range(&game_assets)));
 }
 
 /// The scene: a gunship at the origin, the minimum hull off one bow and the
 /// largest shipped hull off the other.
-fn scales_range(game_assets: &GameAssets, sections: &GameSections) -> ScenarioConfig {
-    let section = |id: &str| {
-        sections
-            .get_section(id)
-            .unwrap_or_else(|| panic!("section '{id}' not found"))
-            .clone()
-    };
+fn scales_range(game_assets: &GameAssets) -> ScenarioConfig {
     let at = |id: &str, kind: &str, position: Vec3| SpaceshipSectionConfig {
         id: id.to_string(),
         position,
         rotation: Quat::IDENTITY,
-        source: SectionSource::Inline(section(kind)),
+        source: SectionSource::prototype(kind),
     };
 
     let player = SpaceshipConfig {
@@ -208,7 +202,7 @@ fn scales_range(game_assets: &GameAssets, sections: &GameSections) -> ScenarioCo
                     // system_turret_gunnery; a gun that does not link leaves
                     // the hull's graph disconnected and the scenario refuses.
                     rotation: Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2),
-                    source: SectionSource::Inline(section("base/pdc_kinetic_turret_section")),
+                    source: SectionSource::prototype("base/pdc_kinetic_turret_section"),
                 },
             ],
             ..default()

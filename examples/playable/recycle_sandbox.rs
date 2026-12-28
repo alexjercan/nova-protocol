@@ -40,7 +40,7 @@
 //!
 //! Strip first takes the wreck's whole hold and credits, as Take all does.
 //! When your hold has no room for all of it, Strip is disabled, moves
-//! nothing, and the Cargo meter turns red.
+//! nothing, and the Cargo meter shows a red Over by figure.
 //!
 //! Under `NOVA_AUTOPILOT=1` a smoke walk waits for the dock and opens the
 //! Inventory pane. It fills the player's hold so the wreck's loot cannot
@@ -630,16 +630,16 @@ mod smoke {
             .map(|(_, disabled, gate)| (disabled, gate.clone()))
     }
 
-    /// Whether the strip block's Cargo meter text, used over capacity with
-    /// the mass to come, is in the danger tone.
+    /// Whether the strip block's Cargo legend shows its red `Over by` entry:
+    /// the hold, the wreck's cargo and the salvage together pass the capacity.
     fn cargo_meter_red(world: &World) -> bool {
         world
-            .try_query::<(&Text, &nova_ui::widget::ThemedText)>()
+            .try_query::<(&Text, &nova_ui::widget::ThemedText, &ComputedNode)>()
             .is_some_and(|mut texts| {
-                texts.iter(world).any(|(text, themed)| {
-                    text.0.contains(" / ")
-                        && text.0.contains("  +")
+                texts.iter(world).any(|(text, themed, node)| {
+                    text.0 == "Over by"
                         && themed.color == nova_ui::theme::UiColorType::Danger
+                        && node.size().x > 0.0
                 })
             })
     }

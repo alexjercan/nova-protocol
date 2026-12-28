@@ -1,0 +1,658 @@
+scenario base/practice_neutral {
+  name = "Watch your fire"
+  description = "Destroy two raider drones and leave the freighter between them alone."
+  role = lesson
+  cubemap = "self://textures/cubemap.png"
+  world = void(interface = [map, comms])
+  keys = ["LOOK", "RADAR", "AIM", "FIRE"]
+  on OnStart {
+    spawn_scenario_object(
+      base = { id = "trainer", name = "Your ship", position = (0, 0, 0), rotation = (0, 0, 0, 1) },
+      kind = spaceship(
+        design = prototype(id = "base/interceptor"),
+        look = { style = "base/armoured" },
+        controller = player(
+          input_mapping = {
+            pdc_port = [mouse(left), gamepad(right_trigger2)],
+            pdc_starboard = [mouse(left), gamepad(right_trigger2)],
+          },
+        ),
+        initial_velocity = (0, 0, 0),
+        allegiance = player,
+        capabilities = {
+          goto_enabled = false,
+          orbit_enabled = false,
+          point_defense_enabled = false,
+          dock_enabled = false,
+        },
+        inventory = { "base/PdcRound" = 4000 },
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "bystander",
+        name = "Slow Tide",
+        position = (0, 0, -900),
+        rotation = (0, 0.7068252, 0, 0.7073882),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/light_freighter"),
+        look = { style = "base/civilian" },
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = { id = "raider_1", name = "Raider", position = (-190, 60, -960), rotation = (0, 0, 0, 1) },
+      kind = spaceship(
+        design = inline(
+          sections = [
+            {
+              id = "cell_0_0_0",
+              position = (-1, -1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_0_1_0",
+              position = (-1, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_0_2_0",
+              position = (-1, 1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_1_0_0",
+              position = (0, -1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_1_1_0",
+              position = (0, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_1_2_0",
+              position = (0, 1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_2_0_0",
+              position = (1, -1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_2_1_0",
+              position = (1, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_2_2_0",
+              position = (1, 1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+          ],
+          voice = { warn_hull_fraction = 0.3 },
+        ),
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = enemy,
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = { id = "raider_2", name = "Raider", position = (210, -50, -880), rotation = (0, 0, 0, 1) },
+      kind = spaceship(
+        design = inline(
+          sections = [
+            {
+              id = "cell_0_0_0",
+              position = (-1, -1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_0_1_0",
+              position = (-1, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_0_2_0",
+              position = (-1, 1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_1_0_0",
+              position = (0, -1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_1_1_0",
+              position = (0, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_1_2_0",
+              position = (0, 1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_2_0_0",
+              position = (1, -1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_2_1_0",
+              position = (1, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_2_2_0",
+              position = (1, 1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+          ],
+          voice = { warn_hull_fraction = 0.3 },
+        ),
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = enemy,
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "allegiance_world",
+        name = "Harbour",
+        position = (2600, 900, -6400),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = planet(radius = 1700, planet_type = greenhouse, seed = 51, mass = 100),
+    )
+    scatter_objects(
+      id_prefix = "allegiance_rock_",
+      count = 24,
+      seed = 1235554223,
+      region = box(min = (-2200, -1100, -3400), max = (2200, 1100, -1900)),
+      template = {
+        base = {
+          id = "allegiance_rock_",
+          name = "Asteroid",
+          position = (0, 0, 0),
+          rotation = (0, 0, 0, 1),
+        },
+        kind = asteroid(
+          design = "base/rock",
+          radius = 14,
+          initial_velocity = (0, 0, 0),
+          texture = "self://textures/asteroid.png",
+          kind = "rock",
+          destroy_sound = "self://sounds/destroy_rock.wav",
+        ),
+      },
+      asteroid_radius = (14, 40),
+      asteroid_designs = [("base/rock", "rock", 1)],
+      min_separation = 240,
+    )
+    spawn_scenario_object(
+      base = {
+        id = "practice_neutral_key",
+        name = "Key Light",
+        position = (-2121.3203, 1249.9999, -900.00024),
+        rotation = (-0.18604448, -0.68219316, -0.1860445, 0.6821931),
+      },
+      kind = light(
+        directional(
+          illuminance = 11000,
+          color = srgba(red = 1, green = 0.96, blue = 0.9, alpha = 1),
+          shadows = true,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "practice_neutral_rim",
+        name = "Rim Light",
+        position = (1944.5435, 999.99994, -1783.8833),
+        rotation = (-0.1175801, 0.8207057, 0.18260238, 0.52846336),
+      },
+      kind = light(
+        directional(
+          illuminance = 16000,
+          color = srgba(red = 0.72, green = 0.86, blue = 1, alpha = 1),
+          shadows = false,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "practice_neutral_fill",
+        name = "Fill Light",
+        position = (530.33, -499.99997, 1044.5436),
+        rotation = (0.120208, 0.13175333, -0.016098019, 0.98383534),
+      },
+      kind = light(
+        directional(
+          illuminance = 2600,
+          color = srgba(red = 0.62, green = 0.72, blue = 0.95, alpha = 1),
+          shadows = false,
+        ),
+      ),
+    )
+    variable_set(key = "step", expression = term(factor(literal(number(0)))))
+    suspend_player_control(())
+    set_camera_anchor(
+      anchor = "bystander",
+      offset = (-210, 120, 363.73065),
+      frame = world,
+      look_at = object("bystander"),
+    )
+    cinematic(
+      key = "opening",
+      skippable = true,
+      steps = [
+        {
+          after = 0,
+          actions = [
+            set_camera_anchor(
+              anchor = "bystander",
+              offset = (-189.48752, 120, 374.82593),
+              frame = world,
+              look_at = object("bystander"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "bystander",
+              offset = (-168.39082, 120, 384.76556),
+              frame = world,
+              look_at = object("bystander"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "bystander",
+              offset = (-146.77495, 120, 393.5189),
+              frame = world,
+              look_at = object("bystander"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0,
+          actions = [
+            narrative_cue(
+              speaker = "Chief Adler",
+              text = "Welcome Cadet, two raider drones hide next to a freighter that did nothing wrong. You know where this is going.",
+              icon = "self://portraits/adler.png",
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "bystander",
+              offset = (-124.70655, 120, 401.05893),
+              frame = world,
+              look_at = object("bystander"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "bystander",
+              offset = (-102.25367, 120, 407.3625),
+              frame = world,
+              look_at = object("bystander"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "bystander",
+              offset = (-79.48552, 120, 412.41006),
+              frame = world,
+              look_at = object("bystander"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "bystander",
+              offset = (-56.472317, 120, 416.1861),
+              frame = world,
+              look_at = object("bystander"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "bystander",
+              offset = (-33.284977, 120, 418.67902),
+              frame = world,
+              look_at = object("bystander"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "bystander",
+              offset = (-9.99503, 120, 419.88107),
+              frame = world,
+              look_at = object("bystander"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "bystander",
+              offset = (13.325733, 120, 419.78854),
+              frame = world,
+              look_at = object("bystander"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "bystander",
+              offset = (36.605408, 120, 418.4018),
+              frame = world,
+              look_at = object("bystander"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "bystander",
+              offset = (59.772243, 120, 415.725),
+              frame = world,
+              look_at = object("bystander"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "bystander",
+              offset = (82.75476, 120, 411.7665),
+              frame = world,
+              look_at = object("bystander"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "bystander",
+              offset = (105.48213, 120, 406.53848),
+              frame = world,
+              look_at = object("bystander"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "bystander",
+              offset = (127.88431, 120, 400.057),
+              frame = world,
+              look_at = object("bystander"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "bystander",
+              offset = (149.89223, 120, 392.3421),
+              frame = world,
+              look_at = object("bystander"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "bystander",
+              offset = (171.43796, 120, 383.41757),
+              frame = world,
+              look_at = object("bystander"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "bystander",
+              offset = (192.45514, 120, 373.31088),
+              frame = world,
+              look_at = object("bystander"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "bystander",
+              offset = (212.87895, 120, 362.05325),
+              frame = world,
+              look_at = object("bystander"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "bystander",
+              offset = (232.64641, 120, 349.67932),
+              frame = world,
+              look_at = object("bystander"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "bystander",
+              offset = (251.69662, 120, 336.22733),
+              frame = world,
+              look_at = object("bystander"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "bystander",
+              offset = (269.9708, 120, 321.73868),
+              frame = world,
+              look_at = object("bystander"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        { after = 0.5 },
+      ],
+    )
+  }
+  on OnCinematicFinished once opening_over {
+    filter cinematic(key = "opening")
+    release_camera(())
+    resume_player_control(())
+    variable_set(key = "step", expression = term(factor(literal(number(1)))))
+    variable_set(key = "task_1_count", expression = term(factor(literal(number(0)))))
+    objective(id = "task_1", text = "Destroy both red drones. Do not hit the freighter.")
+    hint_emphasis_set(verb = "AIM")
+    hint_emphasis_set(verb = "FIRE")
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "Red triangle, shoot. Grey triangle, don't. Take your time, your bullets hit whatever is in the way.",
+      icon = "self://portraits/adler.png",
+    )
+  }
+  on OnUpdate once ending_1 {
+    filter expression(equal(term(factor(name("step"))), term(factor(literal(number(1.5)))))),
+           expression(
+      equal(
+        term(factor(query(scenario(property = talking)))),
+        term(factor(literal(boolean(false)))),
+      ),
+    )
+    variable_set(key = "step", expression = term(factor(literal(number(90)))))
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "Both drones gone, and the freighter didn't even notice. Perfect.",
+      icon = "self://portraits/adler.png",
+    )
+    outcome(kind = victory, message = "Watch your fire lesson complete.")
+  }
+  on OnUpdate once task_1_done {
+    filter expression(equal(term(factor(name("step"))), term(factor(literal(number(1)))))),
+           expression(
+      greater_than(term(factor(name("task_1_count"))), term(factor(literal(number(1.5))))),
+    )
+    variable_set(key = "step", expression = term(factor(literal(number(1.5)))))
+    hint_emphasis_clear(verb = "AIM")
+    hint_emphasis_clear(verb = "FIRE")
+    objective_complete(id = "task_1")
+  }
+  on OnDestroyed {
+    filter entity(id = "raider_1"),
+           expression(equal(term(factor(name("step"))), term(factor(literal(number(1))))))
+    variable_set(
+      key = "task_1_count",
+      expression = add(factor(name("task_1_count")), term(factor(literal(number(1))))),
+    )
+  }
+  on OnDestroyed {
+    filter entity(id = "raider_2"),
+           expression(equal(term(factor(name("step"))), term(factor(literal(number(1))))))
+    variable_set(
+      key = "task_1_count",
+      expression = add(factor(name("task_1_count")), term(factor(literal(number(1))))),
+    )
+  }
+  on OnDestroyed once ship_destroyed {
+    filter entity(id = "trainer"),
+           expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
+    outcome(kind = defeat, message = "Your ship was destroyed. Starting again.")
+    next_scenario(scenario_id = "base/practice_neutral", linger = true)
+  }
+  on OnNeutralized once ship_neutralized {
+    filter entity(id = "trainer"),
+           expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
+    outcome(kind = defeat, message = "Your ship was destroyed. Starting again.")
+    next_scenario(scenario_id = "base/practice_neutral", linger = true)
+  }
+  on OnDamage once hit_the_bystander {
+    filter entity(id = "bystander"),
+           expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
+    outcome(
+      kind = defeat,
+      message = "You hit the freighter! They only wanted to go home. Look at the triangle first.",
+    )
+    next_scenario(scenario_id = "base/practice_neutral", linger = true)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/rock)
+    spawn_canister(cargo = base/rock_ore)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/metal)
+    spawn_canister(cargo = base/metal_ore)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/ice)
+    spawn_canister(cargo = base/ice_ore)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/carbon)
+    spawn_canister(cargo = base/carbon_ore)
+  }
+  on OnDestroyed {
+    filter entity(type = ship)
+    spawn_canister(cargo = entity.cargo)
+  }
+}

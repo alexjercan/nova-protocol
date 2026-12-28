@@ -37,7 +37,7 @@
 //! | 4 | `outcome: a bought station stays the player's across a retire and a thaw` | after the jump the station's cell is frozen and its record is owned; after the jump back the thawed station is owned, on the Player side and named `Owned station`, and admits an Enemy-flagged ship its side would refuse |
 //! | 5 | `outcome: the leave save holds the station owned` | the saved sector's station record is owned, and the saved chart holds it owned |
 //! | 6 | `outcome: a loaded station is still the player's` | after Load the station is owned, on the Player side and named `Owned station`; Enemy-flagged, the admission names no refusal; the chart holds it owned; the player docks |
-//! | 7 | `outcome: the Map's chart view shows the station as the player's` | Show on map in the station's Stations detail opens the chart view with the station selected: the chart view labels the station `STN-n`; the station's label is the only one drawn selected, and the Map panel heads `STN-n` and `Owned station` with the station icon in the nav tone and no tag, and reads `Distance` and no `Relation`, as for any owned station |
+//! | 7 | `outcome: the Map's chart view shows the station as the player's` | Show on map in the station's Stations detail opens the chart view with the station selected: the chart view labels the station `STN-n`; the station's label is the only one drawn selected, and the Map panel heads `Owned station` and `STN-n` with the station icon in the nav tone and no tag, and reads `Distance` and no `Relation`, as for any owned station |
 //!
 //! Headless smoke test (needs a display, e.g. `Xvfb :99 & DISPLAY=:99`):
 //! ```text
@@ -86,6 +86,8 @@ fn main() -> bevy::app::AppExit {
     );
 
     let mut app = nova_protocol::prelude::editor_app(true, None);
+    // The script reads a world that stands still behind the TAB interface.
+    app.insert_resource(nova_protocol::prelude::InterfaceTimeType::Stops);
 
     #[cfg(feature = "debug")]
     {
@@ -150,7 +152,7 @@ mod walk {
     /// The start role the walk picks: the scavenger's salvage hauler, whose
     /// forked bow stays one cell inboard of its port collar face. The first
     /// role's mining tug has a bow boom that can strike a berthed partner.
-    const START_ROLE_BUTTON: &str = "Start Role Button: scavenger";
+    const START_ROLE_BUTTON: &str = "Start Role Button: base/scavenger";
     const PAUSE_EXIT_BUTTON: &str = "Pause Exit Button";
     const BACK_TO_MENU_BUTTON: &str = "Back To Menu Button";
     const LOAD_BUTTON: &str = "Load Button";
@@ -1252,15 +1254,15 @@ mod walk {
             .unwrap_or_default()
     }
 
-    /// The Map panel shows the station's mark as picked: it heads the
-    /// station's code.
+    /// The Map panel shows the station's mark as picked: its head's sub line
+    /// reads the station's code.
     fn the_panel_shows_the_station() -> Arc<Predicate> {
-        when(|world| map_panel_head(world).0 == Some(station_code(world)))
+        when(|world| map_panel_head(world).1 == Some(station_code(world)))
     }
 
     /// Claim 7: the chart view labels the station by code; selected, its
-    /// label alone is drawn selected, and the Map panel heads its code and
-    /// owned name with the station icon in the nav tone and no tag, and
+    /// label alone is drawn selected, and the Map panel heads its owned
+    /// name and code with the station icon in the nav tone and no tag, and
     /// reads its Distance and no Relation.
     fn assert_the_chart_view(world: &mut World) {
         let code = station_code(world);
@@ -1279,13 +1281,13 @@ mod walk {
         info!("station own: the Map panel heads {name:?} {sub:?} with tags {tags:?}; selected {selected:?}");
         assert_eq!(
             name.as_deref(),
-            Some(code.as_str()),
-            "station own: the Map panel heads the station's code"
+            Some(OWNED_STATION_NAME),
+            "station own: the Map panel names the station as the player's"
         );
         assert_eq!(
             sub.as_deref(),
-            Some(OWNED_STATION_NAME),
-            "station own: the Map panel names the station as the player's"
+            Some(code.as_str()),
+            "station own: the Map panel's head reads the station's code"
         );
         assert!(
             tags.is_empty(),

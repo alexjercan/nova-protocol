@@ -132,6 +132,15 @@ fn mine_and_sell_plugin(app: &mut App) {
         log.0.push(pulse.outcome);
     });
     app.add_systems(OnEnter(GameAssetsStates::Loaded), load_scene);
+    // A void scene has no session, so the loader gives it no rules and a cut
+    // rock would pay no ore. This one takes the rules of the open world.
+    app.add_systems(
+        Update,
+        (|nova: Res<GameNovaWorld>, mut rules: ResMut<ActiveEngineRules>| {
+            *rules = nova.rules_for("", true);
+        })
+        .run_if(resource_exists::<GameNovaWorld>.and_then(resource_added::<ActiveEngineRules>)),
+    );
 }
 
 fn ship_object(
@@ -1016,12 +1025,12 @@ mod walk {
             .click_named(
                 "open the Inventory pane",
                 "InterfaceTabInventory",
-                ui_node_present("InventoryRowOwnStoneOre"),
+                ui_node_present("InventoryRowOwnbase/StoneOre"),
                 STEP_DEADLINE,
             )
             .click_named(
                 "sell: pick Stone ore",
-                "InventoryRowOwnStoneOre",
+                "InventoryRowOwnbase/StoneOre",
                 ui_node_present("InventoryDraftConfirm"),
                 STEP_DEADLINE,
             )

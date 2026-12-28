@@ -579,7 +579,7 @@ fn demo_charge(commands: &mut Commands, target: Entity, at: Vec3) {
         None,
         CHARGE_DAMAGE,
         DamageType::Explosive,
-        Some(at),
+        Some(at.into()),
     );
 }
 

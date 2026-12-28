@@ -1,7 +1,7 @@
 //! loop_docked_helm: a mining tug docked to a light freighter takes the HELM
 //! and flies the joined pair as one body.
 //!
-//! The berth is the lesson_cargo stage (port collars square, 5 m apart), not
+//! The berth is the loop_cargo stage (port collars square, 5 m apart), not
 //! a derelict: the tender is intact, Neutral and uncrewed. The walk docks with the real `dock` key, takes the HELM with the
 //! real `dock_helm` key, and engages a real GOTO on a beacon set abeam the
 //! player - off to the side, so the pair has to yaw before it can burn
@@ -52,7 +52,7 @@ const TENDER_ID: &str = "tender";
 const BEACON_ID: &str = "helm_beacon";
 
 /// The tug at the berth, where its port collar face stands 5 m from the
-/// tender's (the lesson_cargo stage).
+/// tender's (the loop_cargo stage).
 const PLAYER_POSITION: Meters3 = Meters3::new(0.0, 0.0, -140.0);
 /// The tender, off the tug's port collar.
 const TENDER_POSITION: Meters3 = Meters3::new(-55.0, 0.0, -170.0);

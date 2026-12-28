@@ -38,9 +38,10 @@ use nova_scenario::prelude::{OpenWorldSession, RockDesigns, StartRoleDesignId, S
 use nova_ship::prelude::GameStyles;
 #[cfg(not(target_arch = "wasm32"))]
 use nova_ship::prelude::{
-    design_envelope, design_reach, outward_berth, point_rigs, shift_chase_cameras, DesignSection,
-    DockedPort, DockedShip, DockingConnectionRequest, DockingSectionMarker, ParkedHulls,
-    PlacedSectionCollider, RescueCallEnded, RescueEndType, ShipDesignSections, ShipSkin, BERTH_GAP,
+    design_envelope, design_reach, outward_berth, place_hull, point_rigs, shift_chase_cameras,
+    DesignSection, DockedPort, DockedShip, DockingConnectionRequest, DockingSectionMarker,
+    HullPose, ParkedHulls, PlacedSectionCollider, RescueCallEnded, RescueEndType,
+    ShipDesignSections, ShipSkin, BERTH_GAP,
 };
 use nova_world::prelude::{
     sector_id, SectorFault, SectorGenerationInput, SectorGenerator, SectorManifest, WorldGeometry,
@@ -409,12 +410,17 @@ pub(crate) fn berth_at_station(world: &mut World) {
             let from = world.get::<Position>(ship).map_or(at, |p| p.0);
             shift_chase_cameras(world, at - from);
         }
-        world.entity_mut(ship).insert((
-            Position(at),
-            Rotation(turn),
-            LinearVelocity(velocity),
-            AngularVelocity(spin),
-        ));
+        place_hull(
+            world,
+            ship,
+            HullPose {
+                position: at,
+                rotation: turn,
+                velocity,
+                spin,
+                centre_of_mass: Vec3::ZERO,
+            },
+        );
         // Left on the spawn heading, the rig turns the hull back through the
         // station the moment it undocks.
         point_rigs(world, turn);

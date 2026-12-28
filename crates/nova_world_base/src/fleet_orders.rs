@@ -27,6 +27,7 @@ use bevy::{
     prelude::*,
 };
 use nova_gameplay::prelude::PlayerFleetMarker;
+use nova_scenario::prelude::FleetOrdered;
 use nova_ship::prelude::{
     cancel_ship_order, AIFollow, AIOrderInterrupted, DockedShip, DockingReleaseRequest,
     ShipHelmOrder, ShipOrderDirective, ShipOrderHelmAuthority, ShipOrderReported, ShipOrderReports,
@@ -169,6 +170,13 @@ impl FleetOrderOps<'_, '_> {
                 ShipOrderHelmAuthority,
             ));
         }
+        self.commands.trigger(FleetOrdered {
+            ship,
+            order: match command.order {
+                FleetOrderType::Follow => "Follow",
+                FleetOrderType::Hold => "Hold",
+            },
+        });
         Ok(())
     }
 }

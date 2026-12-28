@@ -327,18 +327,12 @@ fn setup_range(
 ///
 /// Small on purpose. The subject is the gun, and a hull big enough to bury it
 /// would answer a question nobody asked of this producer.
-fn boat_hull(sections: &GameSections) -> Vec<SpaceshipSectionConfig> {
-    let section = |id: &str| {
-        sections
-            .get_section(id)
-            .unwrap_or_else(|| panic!("section '{id}' not found"))
-            .clone()
-    };
+fn boat_hull() -> Vec<SpaceshipSectionConfig> {
     let at = |id: &str, kind: &str, position: Vec3| SpaceshipSectionConfig {
         id: id.to_string(),
         position,
         rotation: Quat::IDENTITY,
-        source: SectionSource::Inline(section(kind)),
+        source: SectionSource::prototype(kind),
     };
     let hull = |id: &str, position: Vec3| at(id, "base/reinforced_hull_section", position);
 
@@ -459,7 +453,7 @@ fn lance_range(
             // siege card - and a finished hull would hide exactly the thing
             // being shown. Same call, same reason, as `shared/showcase.rs`.
             design: ShipDesignSource::Inline(ShipDesign {
-                sections: boat_hull(sections),
+                sections: boat_hull(),
                 ..default()
             }),
             ..default()

@@ -144,6 +144,10 @@ fn main() -> bevy::app::AppExit {
             nova_protocol::nova_debug::harness::force_capture_resolution,
         );
     }
+    app.add_systems(
+        Last,
+        smoke::read_buys.run_if(resource_exists::<smoke::RapidBuy>),
+    );
     app.add_plugins(smoke::script());
     app.run()
 }
@@ -433,15 +437,16 @@ mod smoke {
     /// The rapid double press on HOME's `+` row: slot 6's price when it
     /// began, the balance then, and every buy of a HOME slot written since.
     #[derive(Resource)]
-    struct RapidBuy {
+    pub(super) struct RapidBuy {
         quote_cr: u32,
         credits_cr: u32,
         cursor: MessageCursor<StationLedgerCommand>,
         buys: Vec<u32>,
     }
 
-    /// Add the prices of the HOME slot buys written since the last read.
-    fn read_buys(world: &mut World) {
+    /// Add the prices of the HOME slot buys written since the last read. Runs
+    /// each frame: a message lives two frames, and a step's end can skip them.
+    pub(super) fn read_buys(world: &mut World) {
         world.resource_scope(|world, mut rapid: Mut<RapidBuy>| {
             let messages = world.resource::<Messages<StationLedgerCommand>>();
             let RapidBuy { cursor, buys, .. } = &mut *rapid;
@@ -481,7 +486,6 @@ mod smoke {
     /// After the double press: one buy at the quote, one slot more, the
     /// balance down by the quote, and nothing left armed.
     fn assert_one_buy_at_the_quote(world: &mut World) {
-        read_buys(world);
         let rapid = world.resource::<RapidBuy>();
         let (quote_cr, credits_cr) = (rapid.quote_cr, rapid.credits_cr);
         assert_eq!(
@@ -1524,38 +1528,33 @@ mod smoke {
             // `double_click_named` does, with the first press checked between.
             .step("production sandbox: double press HOME's + row")
             .on_enter(click_named(add_row()))
-            .each(|world: &mut World, _, frame| {
-                read_buys(world);
-                match frame {
-                    1 => release_mouse(MouseButton::Left)(world),
-                    2 => {
-                        info!(
-                            "production_sandbox: the second press lands with the check {}",
-                            if rows_named(world, SLOT_BUY_CONFIRM).is_empty() {
-                                "not up"
-                            } else {
-                                "up"
-                            }
-                        );
-                        click_named(add_row())(world);
-                    }
-                    3 => {
-                        assert_the_first_press_spent_nothing(world);
-                        release_mouse(MouseButton::Left)(world);
-                    }
-                    _ => {}
+            .each(|world: &mut World, _, frame| match frame {
+                1 => release_mouse(MouseButton::Left)(world),
+                2 => {
+                    info!(
+                        "production_sandbox: the second press lands with the check {}",
+                        if rows_named(world, SLOT_BUY_CONFIRM).is_empty() {
+                            "not up"
+                        } else {
+                            "up"
+                        }
+                    );
+                    click_named(add_row())(world);
                 }
+                3 => {
+                    assert_the_first_press_spent_nothing(world);
+                    release_mouse(MouseButton::Left)(world);
+                }
+                _ => {}
             })
             .until(and(frames(4), pointer_released()))
             .deadline(BEAT_SECS)
             .add()
             .step("production sandbox: the double press buys slot 6")
-            .each(|world: &mut World, _, _| read_buys(world))
             .until(ui_node_present(format!("{PRODUCTION_ROW_PREFIX}HOME-6")))
             .deadline(BEAT_SECS)
             .add()
             .step("production sandbox: settle the double press")
-            .each(|world: &mut World, _, _| read_buys(world))
             .until(frames(SETTLE_FRAMES))
             .add()
             .step("production sandbox: check the double press")

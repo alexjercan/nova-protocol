@@ -582,6 +582,7 @@ fn playing_a_fixed_seed_chapter_from_the_picker_keeps_no_save_session() {
         seed: Some(42),
         bounds: None,
         extent: WorldExtentType::Unbounded,
+        interface: InterfaceFeatureType::ALL.to_vec(),
     });
     let mut app = app();
     app.insert_resource(GameScenarios(bevy::platform::collections::HashMap::from([

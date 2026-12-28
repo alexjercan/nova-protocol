@@ -78,9 +78,17 @@ pub(super) fn sync_spaceship_control_mode(
     spaceship_input_rotation: Single<Entity, With<SpaceshipCameraNormalInputMarker>>,
     spaceship_input_free_look: Single<Entity, With<SpaceshipCameraFreeLookInputMarker>>,
     spaceship_input_turret: Single<Entity, With<SpaceshipCameraTurretInputMarker>>,
+    mut q_rate: Query<&mut PointRotationInput, With<SpaceshipCameraInputMarker>>,
 ) {
     if !mode.is_changed() {
         return;
+    }
+
+    // Every rig integrates its rate each frame, live or not, and the mouse
+    // only writes the live one. A rate left on the Normal rig turned the hull
+    // for as long as the mouse kept moving in the other mode.
+    for mut rate in &mut q_rate {
+        **rate = Vec2::ZERO;
     }
 
     let seed = active_output
@@ -165,7 +173,8 @@ pub(super) fn on_rotation_input(
     // zeroes it below: the integrator applies the rate every frame, so a rate
     // left from a mouse moving as a surface opened kept turning the view while
     // the mouse moved over the pane or the Nova Debug window.
-    if pause.get().is_frozen() || nova_gameplay::freeze::ClockFreeze::is_resuming(freeze.as_deref())
+    if pause.get().blocks_flight()
+        || nova_gameplay::freeze::ClockFreeze::is_resuming(freeze.as_deref())
     {
         for mut input in &mut q_input {
             if **input != Vec2::ZERO {
@@ -235,7 +244,7 @@ pub(super) fn apply_roll_input(
         With<SpaceshipCameraNormalInputMarker>,
     >,
 ) {
-    let free = !pause.get().is_frozen()
+    let free = !pause.get().blocks_flight()
         && !crate::input::player::control::player_control_is_suspended(control)
         && q_held_helm.is_empty();
     let direction = match (action_held(&q_left), action_held(&q_right)) {
@@ -523,6 +532,25 @@ mod tests {
             .get::<PointRotation>(rig)
             .expect("rig has a PointRotation")
             .initial_rotation
+    }
+
+    /// A mouse that moves while a mode key goes down left its last rate on the
+    /// rig being left. The hull follows the Normal rig, so the ship kept
+    /// turning for as long as the mouse moved in the other mode.
+    #[test]
+    fn leaving_a_rig_with_the_mouse_moving_stops_its_turn() {
+        for hold in [press_alt as fn(&mut App), press_rmb] {
+            let (mut app, normal, ..) = mode_app();
+            let turning = PointRotationInput(Vec2::new(0.01, 0.0));
+            app.world_mut().entity_mut(normal).insert(turning);
+            app.update();
+            let rate = |app: &App| **app.world().get::<PointRotationInput>(normal).unwrap();
+            assert_ne!(rate(&app), Vec2::ZERO, "the live rig keeps its rate");
+
+            hold(&mut app);
+            app.update();
+            assert_eq!(rate(&app), Vec2::ZERO, "the rig left behind stands still");
+        }
     }
 
     fn press_rmb(app: &mut App) {

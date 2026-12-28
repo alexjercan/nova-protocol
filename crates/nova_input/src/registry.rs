@@ -894,10 +894,13 @@ impl InputBindings {
     }
 }
 
-/// Whether one of these two actions shadows the other. Not a method on
-/// [`ActionBinding`] because it is symmetric and neither side owns it.
+/// Whether these two actions share their sources on purpose: one follows the
+/// other, or both follow the same action. Not a method on [`ActionBinding`]
+/// because it is symmetric and neither side owns it.
 fn shadows(one: &ActionBinding, other: &ActionBinding) -> bool {
-    one.follows == Some(other.name) || other.follows == Some(one.name)
+    one.follows == Some(other.name)
+        || other.follows == Some(one.name)
+        || (one.follows.is_some() && one.follows == other.follows)
 }
 
 #[cfg(test)]
@@ -905,7 +908,7 @@ mod tests {
     use super::*;
 
     fn burn() -> ActionBinding {
-        ActionBinding::new("main_drive", "FLIGHT", "Main Drive")
+        ActionBinding::new("main_drive", "FLIGHT", "Thruster")
             .keyboard([
                 InputSource::Keyboard(KeyCode::KeyW),
                 InputSource::Keyboard(KeyCode::Space),
@@ -1236,13 +1239,13 @@ mod tests {
     fn no_rebind_surface_takes_a_held_source_silently_or_drops_the_other_column() {
         let space = InputSource::Keyboard(KeyCode::Space);
         for surface in RebindSurface::ALL {
-            let said = match rebind_verdict(surface, space, Some("Main Drive".to_string())) {
+            let said = match rebind_verdict(surface, space, Some("Thruster".to_string())) {
                 RebindVerdict::Refuse(refusal) => refusal.to_string(),
                 RebindVerdict::Bind(note) => note.unwrap_or_default(),
             };
             assert!(
-                said.contains("Main Drive"),
-                "{surface:?} took a source Main Drive already answers on without saying so"
+                said.contains("Thruster"),
+                "{surface:?} took a source Thruster already answers on without saying so"
             );
             assert!(
                 matches!(
@@ -1377,7 +1380,7 @@ mod tests {
     #[test]
     fn an_action_is_reachable_by_name() {
         let table = InputBindings::from_actions([burn()]);
-        assert_eq!(table.get("main_drive").map(|a| a.label), Some("Main Drive"));
+        assert_eq!(table.get("main_drive").map(|a| a.label), Some("Thruster"));
         assert!(table.get("no_such_action").is_none());
     }
 

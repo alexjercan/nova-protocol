@@ -11,7 +11,7 @@
 //!
 //! So this test resolves every authored path against `web/src/`: the page has
 //! to be a file, and an anchor has to be a heading on that page, slugged the
-//! way the site slugs its headings.
+//! way the site slugs its headings, or a named `<a id="..">` above one.
 
 use std::path::PathBuf;
 
@@ -41,8 +41,9 @@ fn slug(heading: &str) -> String {
         .to_lowercase()
 }
 
-/// The `#`-prefixed headings of one Markdown page, already slugged. Fenced
-/// code is skipped so a `# comment` inside a block is not read as a heading.
+/// The `#`-prefixed headings of one Markdown page, already slugged, and its
+/// lines that are one `<a id=".."></a>`. Fenced code is skipped so a
+/// `# comment` inside a block is not read as a heading.
 fn anchors(markdown: &str) -> Vec<String> {
     let mut fenced = false;
     let mut anchors = Vec::new();
@@ -59,6 +60,11 @@ fn anchors(markdown: &str) -> Vec<String> {
             if !text.is_empty() {
                 anchors.push(slug(text));
             }
+        } else if let Some(id) = line
+            .strip_prefix("<a id=\"")
+            .and_then(|rest| rest.strip_suffix("\"></a>"))
+        {
+            anchors.push(id.to_string());
         }
     }
     anchors

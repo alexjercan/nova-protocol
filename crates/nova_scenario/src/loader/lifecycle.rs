@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 
 use bevy::prelude::*;
 use bevy_enhanced_input::prelude::*;
-use nova_events::prelude::*;
+use nova_events::{engine::GameEventQueue, prelude::*};
 use nova_gameplay::prelude::*;
 use nova_hud::prelude::*;
 use nova_input::prelude::*;
@@ -77,6 +77,7 @@ fn teardown_scenario_entities(
     // The features are the scenario's: with none running, the interface
     // does not open. A load inserts the next scenario's set after this.
     commands.remove_resource::<InterfaceFeatures>();
+    commands.insert_resource(RibbonKeys::default());
     commands.queue(resume_player_control);
     // A sever spans two schedules - `Update` queues the cut, `FixedPostUpdate`
     // applies the motion - so a scenario that ends between them leaves a batch
@@ -116,6 +117,11 @@ fn teardown_scenario_entities(
         }
         if let Some(mut holds) = world.get_resource_mut::<ObjectiveChipHolds>() {
             holds.clear_all();
+        }
+        // Retry and the next chapter load over the live scenario, so its song
+        // ends here and not on an unload alone.
+        if let Some(mut music) = world.get_resource_mut::<ScenarioMusic>() {
+            *music = ScenarioMusic::default();
         }
         // The world sounds' repeat gaps are the old world's: a gap's group
         // names one of its bodies or cells. A Load restores its own after
@@ -180,6 +186,15 @@ fn teardown_scenario_entities(
         commands.entity(entity).try_despawn();
     }
     commands.remove_resource::<ActiveEngineRules>();
+    // Last, so it takes what the despawns above fired too. The queue holds
+    // events while a scenario builds, so one that is replaced before it is
+    // live leaves its `OnStart` behind, and that would start the next one a
+    // second time.
+    commands.queue(|world: &mut World| {
+        if let Some(mut queue) = world.get_resource_mut::<GameEventQueue<NovaEventWorld>>() {
+            queue.events.clear();
+        }
+    });
 }
 
 pub(super) fn unload_scenario(
@@ -494,6 +509,7 @@ pub(super) fn on_load_scenario(
     // Derived from content, not saved: a Load reads the same list again from
     // the scenario its save names.
     commands.insert_resource(scenario.world.interface_features());
+    commands.insert_resource(RibbonKeys(scenario.keys.clone()));
     **current_scenario = Some(scenario.clone());
     debug!("on_load_scenario: scenario {:?}", scenario.name);
 
@@ -880,6 +896,13 @@ pub fn scenario_bindings() -> Vec<ActionBinding> {
             .context(ActionContext::Flight)
             .keyboard([InputSource::Keyboard(KeyCode::Enter)])
             .gamepad([InputSource::Gamepad(GamepadButton::DPadDown)]),
+        // The same key again, on the message the player is reading. In a scene
+        // a short press goes to the next message and a held one skips.
+        ActionBinding::new(MESSAGE_NEXT_ACTION, "SCENARIO", "Next Message")
+            .follows("scenario_advance")
+            .context(ActionContext::Flight)
+            .keyboard([InputSource::Keyboard(KeyCode::Enter)])
+            .gamepad([InputSource::Gamepad(GamepadButton::DPadDown)]),
     ]
 }
 
@@ -950,14 +973,26 @@ pub(super) fn on_next_input(
     pause: Res<State<PauseStates>>,
     outcome: Option<Res<CurrentOutcome>>,
     unsaved: Option<ResMut<UnsavedWork>>,
+    talk: Option<Res<CommsQueue>>,
     mut game_state: Option<ResMut<NextState<GameStates>>>,
 ) {
     // Observers bypass system-set gating; freeze intent changes while the pause
     // overlay is up. Releases stay ungated so held keys clear cleanly during a
     // pause.
-    let paused = pause.get().is_frozen();
+    let paused = pause.get().blocks_flight();
     let has_queued = world.next_scenario.is_some();
     let has_outcome = outcome.map(|o| o.0.is_some()).unwrap_or(false);
+
+    // The key takes the next message first: a player who reads on must not be
+    // thrown into the next scenario by the same press.
+    if !paused && talk.is_some_and(|talk| talk.line_is_up()) {
+        return;
+    }
+    // Between two lines of a won scenario the key is nobody's: Continue comes
+    // with the overlay.
+    if world.waiting_win.is_some() {
+        return;
+    }
 
     match decide_advance(paused, has_queued, has_outcome) {
         AdvanceDecision::ReleaseQueued => {
@@ -1982,6 +2017,107 @@ mod tests {
         assert_eq!(decide_advance(false, false, false), AdvanceDecision::Ignore);
     }
 
+    /// Retry and the next chapter load over the live scenario with no unload
+    /// between: the song of the one they replace ends there too.
+    #[test]
+    fn a_load_over_a_live_scenario_ends_its_song() {
+        let mut app = App::new();
+        app.add_plugins((MinimalPlugins, bevy::asset::AssetPlugin::default()));
+        app.init_asset::<Image>();
+        app.add_plugins(GameEventsPlugin::<NovaEventWorld>::default());
+        app.init_resource::<NovaEventWorld>();
+        app.init_resource::<CurrentScenario>();
+        app.init_resource::<GameObjectives>();
+        app.init_resource::<ScenarioMusic>();
+        app.register_input_actions(scenario_bindings());
+        app.add_observer(on_load_scenario);
+        let chapter = ScenarioConfig {
+            description: "a chapter".to_string(),
+            events: vec![],
+            ..ScenarioConfig::new(
+                "chapter".to_string(),
+                "Chapter".to_string(),
+                AssetRef::from("textures/x.png".to_string()),
+                ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
+            )
+        };
+        app.world_mut()
+            .trigger(LoadScenario::strict(chapter.clone()));
+        app.update();
+        app.world_mut()
+            .resource_mut::<ScenarioMusic>()
+            .play(ScenarioSong {
+                sound: Handle::default(),
+                fade_in: std::time::Duration::ZERO,
+                then: MusicThenType::Loop,
+                in_combat: MusicInCombatType::Keep,
+            });
+
+        app.world_mut().trigger(LoadScenario::strict(chapter));
+        app.update();
+
+        assert!(
+            app.world().resource::<CurrentScenario>().is_some(),
+            "delivery guard: the second load is up"
+        );
+        assert_eq!(
+            *app.world().resource::<ScenarioMusic>(),
+            ScenarioMusic::default(),
+            "the old run's song does not reach the new one"
+        );
+    }
+
+    /// A switch can come before the replaced scenario's `OnStart` has run: the
+    /// queue holds events while a scenario builds. Its event must not start
+    /// the next scenario a second time, which would spawn a second player.
+    #[test]
+    fn a_load_over_an_unstarted_scenario_starts_once() {
+        let mut app = App::new();
+        app.add_plugins((MinimalPlugins, bevy::asset::AssetPlugin::default()));
+        app.init_asset::<Image>();
+        app.add_plugins(GameEventsPlugin::<NovaEventWorld>::default());
+        app.init_resource::<CurrentScenario>();
+        app.init_resource::<GameObjectives>();
+        app.register_input_actions(scenario_bindings());
+        app.add_observer(unload_scenario);
+        app.add_observer(on_load_scenario);
+        let chapter = |id: &str| ScenarioConfig {
+            description: "a chapter".to_string(),
+            events: vec![],
+            ..ScenarioConfig::new(
+                id.to_string(),
+                id.to_string(),
+                AssetRef::from("textures/x.png".to_string()),
+                ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
+            )
+        };
+
+        app.world_mut()
+            .trigger(LoadScenario::strict(chapter("dropped")));
+        app.world_mut()
+            .trigger(LoadScenario::strict(chapter("kept")));
+        app.world_mut().flush();
+
+        let queued: Vec<_> = app
+            .world()
+            .resource::<GameEventQueue<NovaEventWorld>>()
+            .events
+            .iter()
+            .map(GameEvent::name)
+            .collect();
+        assert_eq!(queued, [OnStartEvent::name()]);
+
+        app.world_mut().trigger(UnloadScenario);
+        app.world_mut().flush();
+        assert!(
+            app.world()
+                .resource::<GameEventQueue<NovaEventWorld>>()
+                .events
+                .is_empty(),
+            "an unload leaves no event for the next load"
+        );
+    }
+
     /// A declared outcome dies with its scenario: the unload teardown resets
     /// `CurrentOutcome` alongside the scoped-entity sweep.
     #[test]
@@ -2559,7 +2695,6 @@ mod tests {
         app.world_mut()
             .resource_mut::<NovaEventWorld>()
             .push_narrative_cue(NarrativeCueActionConfig {
-                accent: default_comms_accent(),
                 speaker: "Alpha".to_string(),
                 text: "alpha".to_string(),
                 dwell: None,
@@ -2569,7 +2704,6 @@ mod tests {
             .resource_mut::<StoryFeed>()
             .0
             .push(StoryLine {
-                accent: default_comms_accent(),
                 speaker: "Alpha".to_string(),
                 text: "alpha".to_string(),
                 dwell: None,
@@ -2595,7 +2729,6 @@ mod tests {
         app.world_mut()
             .resource_mut::<NovaEventWorld>()
             .push_narrative_cue(NarrativeCueActionConfig {
-                accent: default_comms_accent(),
                 speaker: "Speaker One".to_string(),
                 text: "beta".to_string(),
                 dwell: None,
@@ -3134,6 +3267,7 @@ mod tests {
                 seed,
                 bounds: None,
                 extent: WorldExtentType::Unbounded,
+                interface: InterfaceFeatureType::ALL.to_vec(),
             })
         };
         let mut scenario = scenario_with(

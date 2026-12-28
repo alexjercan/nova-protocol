@@ -360,6 +360,7 @@ fn scenario(decl: &ScenarioDecl) -> ScenarioDecl {
         world,
         skybox_brightness: _,
         thumbnail: _,
+        keys: _,
         watches,
         handlers,
         span,

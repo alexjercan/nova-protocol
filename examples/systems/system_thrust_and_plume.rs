@@ -155,20 +155,13 @@ fn custom_plugin(app: &mut App) {
     app.add_systems(Update, hold_throttle);
 }
 
-fn setup_rig(mut commands: Commands, game_assets: Res<GameAssets>, sections: Res<GameSections>) {
-    commands.trigger(LoadScenario::strict(burn_rig(&game_assets, &sections)));
+fn setup_rig(mut commands: Commands, game_assets: Res<GameAssets>) {
+    commands.trigger(LoadScenario::strict(burn_rig(&game_assets)));
 }
 
 /// The rig scenario: one sectioned ship, no player and no AI - throttle
 /// authority belongs to this example's burn writer alone.
-fn burn_rig(game_assets: &GameAssets, sections: &GameSections) -> ScenarioConfig {
-    let section = |id: &str| {
-        sections
-            .get_section(id)
-            .unwrap_or_else(|| panic!("section '{id}' not found"))
-            .clone()
-    };
-
+fn burn_rig(game_assets: &GameAssets) -> ScenarioConfig {
     let ship = SpaceshipConfig {
         allegiance: None,
         controller: SpaceshipController::None,
@@ -178,19 +171,19 @@ fn burn_rig(game_assets: &GameAssets, sections: &GameSections) -> ScenarioConfig
                     id: "controller".to_string(),
                     position: Vec3::ZERO,
                     rotation: Quat::IDENTITY,
-                    source: SectionSource::Inline(section("base/basic_controller_section")),
+                    source: SectionSource::prototype("base/basic_controller_section"),
                 },
                 SpaceshipSectionConfig {
                     id: "hull".to_string(),
                     position: Vec3::new(0.0, 0.0, 1.0),
                     rotation: Quat::IDENTITY,
-                    source: SectionSource::Inline(section("base/reinforced_hull_section")),
+                    source: SectionSource::prototype("base/reinforced_hull_section"),
                 },
                 SpaceshipSectionConfig {
                     id: "main_drive".to_string(),
                     position: Vec3::new(0.0, 0.0, 2.0),
                     rotation: Quat::IDENTITY,
-                    source: SectionSource::Inline(section("base/basic_thruster_section")),
+                    source: SectionSource::prototype("base/basic_thruster_section"),
                 },
             ],
             ..default()

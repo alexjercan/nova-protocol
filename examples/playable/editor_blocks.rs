@@ -1001,9 +1001,14 @@ mod smoke {
             .click_named(
                 "editor blocks: play",
                 "Play Button",
-                scenario_variable_is(FIRED, FIRED_VALUE),
-                BOOT_SECS,
+                pointer_released(),
+                BEAT_SECS,
             )
+            .step("editor blocks: the authored event fires in the world")
+            .until(scenario_variable_is(FIRED, FIRED_VALUE))
+            .diagnose(readout)
+            .deadline(BEAT_SECS)
+            .add()
             .step("editor blocks: the authored event fired in the world")
             .on_enter(|_world: &mut World| {
                 info!("editor blocks: {FIRED} reads {FIRED_VALUE} in the flown scenario");

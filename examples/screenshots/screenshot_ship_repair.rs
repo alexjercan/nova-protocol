@@ -11,13 +11,13 @@
 //! ## Why the damage is written in
 //!
 //! Nothing on the range shoots, so the hull is hurt by writing `Health`
-//! directly, as `lesson_interface_ship` hurts its turret. That is staging: the
+//! directly. That is staging: the
 //! still claims what the repair form shows, not how the damage arrived. The
 //! range ship carries no stock, so the same step fills its hold with plates.
 //!
 //! ## What the walk checks before the shot
 //!
-//! The panel title names `HULL-1`, the preview reads full integrity, the
+//! The selection is on the hull, the Integrity fact reads full integrity, the
 //! amount row's "/ max" names the Max count and the one visible slider holds
 //! it. Max must sit strictly between one plate and the whole stock, so the
 //! frame shows a computed count rather than either bound. The hull and the
@@ -44,7 +44,7 @@ use bevy::ui_widgets::{SliderRange, SliderValue};
 use clap::Parser;
 use computer::interface_range;
 #[cfg(feature = "debug")]
-use nova_protocol::nova_interface::pane::InterfacePaneType;
+use nova_protocol::nova_interface::{hull::prelude::HullRuntime, pane::InterfacePaneType};
 use nova_protocol::prelude::*;
 
 #[derive(Parser)]
@@ -67,14 +67,8 @@ const HURT_INTEGRITY: f32 = 0.35;
 #[cfg(feature = "debug")]
 const STOCKED_PLATES: u32 = 10;
 
-/// The panel title's prefix once the selection is on the hull.
-#[cfg(feature = "debug")]
-const HULL_TITLE: &str = "HULL-1  ";
-
 #[cfg(feature = "debug")]
 const HULL_PLATE_HEALTH: f32 = 45.0;
-#[cfg(feature = "debug")]
-const PLATE_REPAIR_SECS: f32 = 4.0;
 
 fn main() -> bevy::app::AppExit {
     let _ = Cli::parse();
@@ -167,20 +161,22 @@ fn visible_texts(world: &World, test: impl Fn(&str) -> bool) -> usize {
         })
 }
 
-/// Advance once the panel title names the hull.
+/// Advance once the pane's selection is on the hull.
 #[cfg(feature = "debug")]
 fn the_hull_is_selected() -> std::sync::Arc<nova_protocol::nova_debug::harness::Predicate> {
     std::sync::Arc::new(|world: &World| {
-        visible_texts(world, |text| text.starts_with(HULL_TITLE)) == 1
+        world
+            .get_resource::<HullRuntime>()
+            .and_then(HullRuntime::selected)
+            .is_some_and(|section| world.get::<HullSectionMarker>(section).is_some())
     })
 }
 
-/// The preview line a draft of Max that fills the hurt hull reads: the
-/// integrity it restores to and the seconds its plates take.
+/// The Integrity fact while a draft fills the hurt hull: the share it holds
+/// now and the share the repair restores it to.
 #[cfg(feature = "debug")]
 fn full_preview(current: f32, max: f32) -> String {
-    let secs = PLATE_REPAIR_SECS * all_plates(current, max) as f32;
-    format!("{max:.0}/{max:.0} HP, {secs:.0} s")
+    format!("{:.0}% \u{2192} 100%", current / max * 100.0)
 }
 
 /// Advance once the form previews a repair to full integrity.

@@ -274,9 +274,13 @@ impl Plugin for HullPanePlugin {
                 (
                     update_hull_summary,
                     update_hull_section_views,
-                    update_hull_rebuild_card.run_if(hull_view_editable),
-                    update_hull_section_job,
-                    update_hull_queue.run_if(resource_exists::<GameItems>),
+                    update_hull_rebuild_card
+                        .run_if(crate::pane::no_button_held)
+                        .run_if(hull_view_editable),
+                    update_hull_section_job.run_if(crate::pane::no_button_held),
+                    update_hull_queue
+                        .run_if(crate::pane::no_button_held)
+                        .run_if(resource_exists::<GameItems>),
                     #[cfg(not(target_arch = "wasm32"))]
                     update_hull_rescue
                         .run_if(hull_view_editable)

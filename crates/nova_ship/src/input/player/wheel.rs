@@ -84,7 +84,7 @@ pub(super) fn on_wheel_step<A: InputAction<Output = f32>>(
     pause: Res<State<nova_gameplay::PauseStates>>,
     control: Option<Res<PlayerControlSuspended>>,
 ) {
-    if pause.get().is_frozen() || player_control_is_suspended(control) {
+    if pause.get().blocks_flight() || player_control_is_suspended(control) {
         return;
     }
     let direction: isize = if start.value > 0.0 { 1 } else { -1 };
@@ -120,7 +120,7 @@ pub(super) fn on_wheel_zoom<A: InputAction<Output = f32>>(
     pause: Res<State<nova_gameplay::PauseStates>>,
     control: Option<Res<PlayerControlSuspended>>,
 ) {
-    if pause.get().is_frozen() || player_control_is_suspended(control) {
+    if pause.get().blocks_flight() || player_control_is_suspended(control) {
         return;
     }
     let Ok(rcs_active) = q_ship.single() else {

@@ -705,16 +705,20 @@ impl Beat {
 fn census_the_beat(
     mut beat: ResMut<Beat>,
     q_picket: Query<(
-        &avian3d::prelude::Position,
+        &Transform,
+        Option<&avian3d::prelude::ComputedCenterOfMass>,
         &AIBehaviorState,
         Option<&Autopilot>,
         Option<&AIPatrolRoute>,
     )>,
 ) {
-    let Ok((position, state, autopilot, route)) = q_picket.get(beat.picket) else {
+    let Ok((pose, com, state, autopilot, route)) = q_picket.get(beat.picket) else {
         return;
     };
-    let at = position.0;
+    // The point the tether itself is measured from. The build origin stands a
+    // few metres off it and can still be inside the radius when the tether lets
+    // go.
+    let at = live_structure_anchor(pose, com);
     let from_centre = Meters::from_engine((at - beat.centre).length());
     beat.steps += 1;
 

@@ -1084,7 +1084,9 @@ mod walk {
             )
             .step(label("name the world and enter the seed"))
             .on_enter(move |world: &mut World| {
-                set_field(world, WORLD_NAME_FIELD, &format!("Role {id}"));
+                // A world name takes no `/`.
+                let name = format!("Role {}", id.replace('/', " "));
+                set_field(world, WORLD_NAME_FIELD, &name);
                 set_field(world, SEED_FIELD, &STATION_SEED.to_string());
             })
             .until(frames(2))

@@ -123,10 +123,6 @@ impl Plugin for GameAssetsPlugin {
                 poll_mod_cache_hydration.run_if(resource_exists::<ModCacheHydration>),
             );
         }
-        // A downloaded bundle finishing its async load must re-trigger the
-        // DownloadedMods-gated re-runs below.
-        app.add_systems(Update, mark_installed_bundles_loaded);
-
         // Setup the asset loader. Two chained loading states: Boot loads the
         // tiny BootAssets (UI font) so the loading screen can render themed text
         // from its first frame, then Loading loads the full GameAssets behind
@@ -224,6 +220,13 @@ impl Plugin for GameAssetsPlugin {
 /// Split out of [`GameAssetsPlugin::build`] so a headless test drives these
 /// exact schedules; the full plugin needs loaders a test app does not have.
 fn add_merge_systems(app: &mut App) {
+    // A bundle finishing its async load must re-trigger the re-merge below.
+    // Before both merges, so the bundles `Processing` waited for are not
+    // merged a second time a frame later.
+    app.add_systems(
+        Update,
+        mark_installed_bundles_loaded.before(quarantine_failed_mods),
+    );
     // Safe mode's verdict, every frame for the life of the app: a
     // downloaded bundle lands long after boot, and an install done from the
     // Mods screen fails at the moment it is tried. Not in `Failed`, which
@@ -246,20 +249,20 @@ fn add_merge_systems(app: &mut App) {
             finish_processing.run_if(not(resource_exists::<FatalAssetFailure>)),
         )
             .chain()
-            .after(quarantine_failed_mods)
+            .after(fail_refused_content)
             .run_if(in_state(GameAssetsStates::Processing))
             .run_if(optional_loads_settled),
     );
 
     // Re-merge live when the installed set changes in either half, once the
-    // catalog is loaded. The condition also fires on the initial inserts,
-    // which is harmless (idempotent re-merge); it is skipped while still
-    // loading because the catalog is not yet present (register_bundles logs
-    // + no-ops). A restart's base content can land here after `Processing`,
-    // so a refusal on this path ends the run too, as does an invalid or
-    // failed mod during a scenario. After safe mode, so a refusal it raised
-    // this frame is seen: the merge must not publish content without that
-    // mod before the run ends. `Failed` merges nothing.
+    // content is `Loaded`. A merge compiles every `.nova` file, so the changes
+    // before that are left to the one merge `Processing` ends with. The change
+    // condition still runs each frame of `Processing`, before that merge, and
+    // so spends them; a change after that merge is seen here a frame later.
+    // A restart's base content can land here after `Processing`, so a refusal
+    // on this path ends the run too, as does an invalid or failed mod during a
+    // scenario. After safe mode, so a refusal it raised this frame is seen:
+    // the merge must not publish content without that mod before the run ends.
     app.add_systems(
         Update,
         (
@@ -267,28 +270,26 @@ fn add_merge_systems(app: &mut App) {
                 .run_if(resource_exists::<GameAssets>)
                 .run_if(installed_set_changed)
                 .run_if(not(resource_exists::<FatalAssetFailure>))
-                .run_if(not(in_state(GameAssetsStates::Loading)))
-                .run_if(not(in_state(GameAssetsStates::Failed))),
+                .run_if(in_state(GameAssetsStates::Loaded)),
             fail_refused_content
                 .run_if(resource_exists::<FatalAssetFailure>)
+                .run_if(not(in_state(GameAssetsStates::Failed))),
+            // The content restart. Not from `Failed`, nor on the way into it:
+            // that run is over until the game is launched again, and leaving a
+            // scenario still sends a `ReloadContent`. After the live re-merge,
+            // because it marks the installed set changed: seen in this frame,
+            // that would merge the old files again just before they are re-read.
+            restart_for_content
+                .run_if(resource_exists::<GameAssets>)
+                .run_if(not(resource_exists::<FatalAssetFailure>))
+                .run_if(not(in_state(GameAssetsStates::Loading)))
                 .run_if(not(in_state(GameAssetsStates::Failed))),
         )
             .chain()
             .after(quarantine_failed_mods),
     );
-    app.add_systems(OnEnter(GameAssetsStates::Failed), report_failed_assets);
-
-    // The content restart. Not from `Failed`: that run is over until the game
-    // is launched again, and leaving a scenario on the way into it still sends
-    // a `ReloadContent`.
     app.add_message::<ReloadContent>();
-    app.add_systems(
-        Update,
-        restart_for_content
-            .run_if(resource_exists::<GameAssets>)
-            .run_if(not(in_state(GameAssetsStates::Loading)))
-            .run_if(not(in_state(GameAssetsStates::Failed))),
-    );
+    app.add_systems(OnEnter(GameAssetsStates::Failed), report_failed_assets);
 }
 
 /// End the run when the merge refused the base content, from `Processing` or
@@ -353,6 +354,8 @@ fn finish_processing(mut state: ResMut<NextState<GameAssetsStates>>) {
 
 #[cfg(test)]
 mod tests {
+    use std::task::Poll;
+
     use bevy::{asset::AssetPlugin, state::app::StatesPlugin};
     use nova_events::units::prelude::Meters;
     use nova_gameplay::{
@@ -365,10 +368,11 @@ mod tests {
         BundleAsset, CatalogEntry, ContentAsset, InstalledCatalog, ModEntry, ModMeta,
         NovaFileAsset, NovaModdingPlugin,
     };
+    use nova_scenario::prelude::NewGameStart;
     use nova_ship::prelude::*;
 
     use super::*;
-    use crate::{draft::prelude::AssetDraft, split_bundle_content};
+    use crate::{draft::prelude::AssetDraft, safe_mode::OptionalBundle, split_bundle_content};
 
     fn hull(id: &str) -> AssetDraft {
         AssetDraft::Section(Box::new(SectionConfig {
@@ -639,6 +643,118 @@ mod tests {
         assert_eq!(state(&app), GameAssetsStates::Loaded);
         assert!(app.world().get_resource::<FatalAssetFailure>().is_none());
         assert_eq!(section_ids(&app), vec!["base/hull", "extra/extra_hull"]);
+    }
+
+    /// Leaving a scenario re-reads the content. The merge of the re-read files
+    /// is the only one: the frame of the restart must not merge the old ones.
+    #[test]
+    fn a_restart_merges_the_content_once() {
+        #[derive(Resource, Default)]
+        struct Merges(u32);
+
+        let (mut app, _, _) = merge_app(vec![hull("base/hull")], vec![]);
+        app.init_resource::<Merges>();
+        app.add_systems(
+            Last,
+            (|mut merges: ResMut<Merges>| merges.0 += 1)
+                .run_if(resource_exists_and_changed::<NewGameStart>),
+        );
+        run_frames(&mut app);
+        assert_eq!(state(&app), GameAssetsStates::Loaded);
+        app.world_mut().resource_mut::<Merges>().0 = 0;
+
+        app.world_mut().write_message(ReloadContent);
+        run_frames(&mut app);
+        assert_eq!(state(&app), GameAssetsStates::Loading);
+        assert_eq!(app.world().resource::<Merges>().0, 0, "the old files");
+
+        // Stands in for `bevy_asset_loader`, once the files are read again.
+        app.world_mut()
+            .resource_mut::<NextState<GameAssetsStates>>()
+            .set(GameAssetsStates::Processing);
+        run_frames(&mut app);
+        assert_eq!(state(&app), GameAssetsStates::Loaded);
+        assert_eq!(app.world().resource::<Merges>().0, 1);
+    }
+
+    /// A merge compiles every `.nova` file, so a start must not repeat it: not
+    /// before the optional bundles are in, and not for their load messages.
+    #[test]
+    fn a_start_merges_the_content_once_with_its_optional_mods() {
+        #[derive(Resource, Default)]
+        struct Merges(u32);
+
+        let (mut app, _, extra) =
+            merge_app(vec![hull("base/hull")], vec![hull("extra/extra_hull")]);
+        app.init_resource::<Merges>();
+        app.add_systems(
+            Last,
+            (|mut merges: ResMut<Merges>| merges.0 += 1)
+                .run_if(resource_exists_and_changed::<NewGameStart>),
+        );
+        // `extra` as the game loads it: through the asset server, not the
+        // catalog.
+        let ron = app
+            .world_mut()
+            .resource_mut::<Assets<ContentAsset>>()
+            .remove(&extra.ron)
+            .expect("the rig made it");
+        let nova = app
+            .world_mut()
+            .resource_mut::<Assets<NovaFileAsset>>()
+            .remove(&extra.nova)
+            .expect("the rig made it");
+        let server = app.world().resource::<AssetServer>().clone();
+        let extra_bundle = BundleAsset {
+            content: vec![server.add(ron)],
+            nova_files: vec![server.add(nova)],
+            meta: ModMeta::default(),
+            new_game_scenario: None,
+            training_scenario: None,
+            rock_designs: None,
+            resources: vec![],
+            resource_base: "mods/extra".to_string(),
+        };
+        // Still in flight when `Processing` starts, as a read from disk is.
+        let (send, landed) = std::sync::mpsc::channel();
+        let bundle = server.add_async(std::future::poll_fn(move |cx| {
+            landed.try_recv().map_or_else(
+                |_| {
+                    cx.waker().wake_by_ref();
+                    Poll::Pending
+                },
+                |bundle| Poll::Ready(Ok::<BundleAsset, std::io::Error>(bundle)),
+            )
+        }));
+        app.world_mut().resource_mut::<OptionalBundles>().0 = vec![OptionalBundle {
+            id: "extra".to_string(),
+            bundle,
+        }];
+        let catalog = app.world().resource::<GameAssets>().catalog.clone();
+        app.world_mut()
+            .resource_mut::<Assets<InstalledCatalog>>()
+            .get_mut(&catalog)
+            .expect("the rig made it")
+            .entries[1]
+            .bundle = None;
+        run_frames(&mut app);
+        assert_eq!(state(&app), GameAssetsStates::Processing);
+        send.send(extra_bundle).expect("the load waits for it");
+        while state(&app) != GameAssetsStates::Loaded {
+            app.update();
+        }
+        run_frames(&mut app);
+
+        assert_eq!(section_ids(&app), vec!["base/hull", "extra/extra_hull"]);
+        assert_eq!(app.world().resource::<Merges>().0, 1);
+
+        app.world_mut()
+            .resource_mut::<EnabledMods>()
+            .0
+            .remove("extra");
+        run_frames(&mut app);
+        assert_eq!(section_ids(&app), vec!["base/hull"]);
+        assert_eq!(app.world().resource::<Merges>().0, 2);
     }
 
     /// The fatal screen reads the merge's own detail, not the missing-file

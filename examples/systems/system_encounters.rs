@@ -122,7 +122,7 @@ mod walk {
     const SEED: u32 = 17;
     /// The design those draws name.
     const DISTRESS: &str = "base/distress_call";
-    const START_ROLE_BUTTON: &str = "Start Role Button: bounty_hunter";
+    const START_ROLE_BUTTON: &str = "Start Role Button: base/bounty_hunter";
     const NEW_GAME_BUTTON: &str = "New Game Button";
     const WORLD_NAME_FIELD: &str = "World Name Field";
     const WORLD_NAME: &str = "Encounter World";
@@ -630,9 +630,16 @@ mod walk {
             .left
             .clone()
             .expect("encounters: the record was read before the leave");
+        // The director's countdown to its next look for a frozen caller is no
+        // part of the offer: the look that waits for the caller to thaw
+        // restarts it.
+        let loaded = record(world).clone();
+        let expected = Encounters {
+            look_seconds: loaded.look_seconds,
+            ..left.clone()
+        };
         assert_eq!(
-            *record(world),
-            left,
+            loaded, expected,
             "encounters: the loaded record is the one left"
         );
         let id = caller_id(world);

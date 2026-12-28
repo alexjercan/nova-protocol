@@ -10,7 +10,7 @@
 
 use nova_scenario::prelude::CampaignConfig;
 
-use super::scenarios::season_one;
+use super::scenarios::{season_one, tutorial};
 
 /// The campaign id referenced by its chapter scenarios.
 pub(crate) const SEASON_ONE_CAMPAIGN_ID: &str = "season_one";
@@ -20,9 +20,31 @@ const SEASON_ONE_NAME: &str = "Season 1";
 
 /// Every built-in campaign, in stable generated-content order.
 pub(crate) fn campaign_catalog() -> Vec<CampaignConfig> {
-    vec![CampaignConfig {
-        id: SEASON_ONE_CAMPAIGN_ID.to_string(),
-        name: SEASON_ONE_NAME.to_string(),
-        scenarios: vec![season_one::CHAPTER_ONE_SCENARIO_ID.to_string()],
-    }]
+    let campaign = |id: &str, name: &str, chapters: &[&str]| CampaignConfig {
+        id: id.to_string(),
+        name: name.to_string(),
+        scenarios: chapters.iter().map(ToString::to_string).collect(),
+    };
+    vec![
+        campaign(
+            "tutorial_cadet",
+            "Tutorial: The Cadet",
+            &tutorial::CADET_CHAPTERS,
+        ),
+        campaign(
+            "tutorial_castaway",
+            "Tutorial: The Castaway",
+            &tutorial::CASTAWAY_CHAPTERS,
+        ),
+        campaign(
+            "tutorial_merchant",
+            "Tutorial: The Trader",
+            &tutorial::MERCHANT_CHAPTERS,
+        ),
+        campaign(
+            SEASON_ONE_CAMPAIGN_ID,
+            SEASON_ONE_NAME,
+            &[season_one::CHAPTER_ONE_SCENARIO_ID],
+        ),
+    ]
 }

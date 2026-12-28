@@ -372,7 +372,7 @@ mod tests {
 
     fn bindings() -> InputBindings {
         InputBindings::from_actions([
-            ActionBinding::new("main_drive", "FLIGHT", "Main Drive")
+            ActionBinding::new("main_drive", "FLIGHT", "Thruster")
                 .keyboard([
                     InputSource::Keyboard(KeyCode::KeyW),
                     InputSource::Keyboard(KeyCode::Space),

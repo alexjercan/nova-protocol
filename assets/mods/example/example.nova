@@ -98,7 +98,7 @@ scenario example/arena {
   description = "The example mod's playable scenario: destroy two drifting rocks under a mod-shipped skybox."
   role = chapter
   cubemap = "self://textures/nebula.png"
-  world = void(interface = [map, hull, inventory])
+  world = void(interface = [map, hull, inventory, comms])
   watches = [{ variable = "scenario_elapsed", query = scenario(property = elapsed) }]
   on OnStart {
     spawn_scenario_object(
@@ -299,7 +299,6 @@ scenario example/arena {
     narrative_cue(
       speaker = "Range Control",
       text = "Late contact drifting onto the range - bonus target if you want it.",
-      accent = linear_rgba(red = 1, green = 0.55, blue = 0.2, alpha = 1),
     )
     spawn_scenario_object(
       base = {
@@ -468,6 +467,7 @@ scenario example/bounds {
     seed = 1701,
     bounds = { position = (0, 0, 0), radius = 2000 },
     extent = sectors([{ x = 0, y = 0, z = 0 }]),
+    interface = [map, hull, inventory, comms],
   )
   on OnStart {
     spawn_scenario_object(
@@ -582,7 +582,7 @@ scenario example/prospect {
   description = "Trade, repair, jettison, pick up and mine from a berth: one objective per hold event."
   role = chapter
   cubemap = "self://textures/nebula.png"
-  world = void(interface = [map, hull, inventory])
+  world = void(interface = [map, hull, inventory, comms])
   on OnStart {
     spawn_scenario_object(
       base = {
@@ -734,7 +734,12 @@ scenario example/survey {
   description = "A fixed-seed slice of the generated world: the first body to drift into the survey sphere wears a marker chip that outlives its sector."
   role = chapter
   cubemap = "self://textures/nebula.png"
-  world = generated(seed = 1701, bounds = none, extent = unbounded)
+  world = generated(
+    seed = 1701,
+    bounds = none,
+    extent = unbounded,
+    interface = [map, sectors, hull, inventory, comms],
+  )
   on OnStart {
     spawn_scenario_object(
       base = {

@@ -5,7 +5,9 @@
 //! hold), a port on its nose and a drive on its tail. THE HOLD AND THE HULL
 //! DAMAGE ARE DISCLOSED FIXTURE STATE: two repair kits, and the hold section
 //! set 60 HP below its maximum. The walk writes the same
-//! [`ConsumableUseRequest`] the Inventory Use button writes.
+//! [`ConsumableUseRequest`] the Inventory Use button writes. The base rule that
+//! a repair kit heals belongs to generated worlds, so the walk puts those rules
+//! in force in its void.
 //!
 //! | # | marker | claim |
 //! | - | - | - |
@@ -260,6 +262,14 @@ mod walk {
         nova_probe::probe_marker(world, name, payload);
     }
 
+    /// Put the rules of a generated world in force: a void has none of its own.
+    fn take_the_world_rules(world: &mut World) {
+        let rules = world
+            .resource::<GameNovaWorld>()
+            .rules_for(SCENARIO_ID, true);
+        world.insert_resource(rules);
+    }
+
     fn assert_the_fixture(world: &mut World) {
         assert_eq!(kits(world), HOLD_KITS);
         assert!(
@@ -358,7 +368,10 @@ mod walk {
             .deadline(SESSION_SECS)
             .add()
             .step("ship consumables: check the fixture")
-            .on_enter(assert_the_fixture)
+            .on_enter(|world: &mut World| {
+                take_the_world_rules(world);
+                assert_the_fixture(world);
+            })
             .until(frames(1))
             .add()
             .step("ship consumables: damage the hold section")

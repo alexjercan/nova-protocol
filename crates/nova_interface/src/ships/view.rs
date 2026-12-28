@@ -1422,11 +1422,11 @@ impl ShipsReads<'_, '_> {
 }
 
 impl OfferReads<'_, '_> {
-    /// The player ship docked at a living station that refits, resolved.
+    /// The player ship docked at a living station that hires out, resolved.
     fn resolved(&self) -> Option<crate::hull::ResolvedSite<'_>> {
-        if !self.site.gate(StationSiteType::Refit) {
+        if !self.site.gate(StationSiteType::Hire) {
             return None;
         }
-        self.site.resolve(StationSiteType::Refit)
+        self.site.resolve(StationSiteType::Hire)
     }
 }

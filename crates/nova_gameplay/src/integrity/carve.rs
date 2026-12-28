@@ -47,6 +47,7 @@
 //! see [`record_blast_marks`], which sums a blast's contributions per body and
 //! cuts them as one.
 
+use avian3d::prelude::Collider;
 use bevy::prelude::*;
 
 use super::health::prelude::{Health, HealthZeroMarker};
@@ -57,7 +58,7 @@ use crate::damage::prelude::DamageType;
 pub mod prelude {
     pub use super::{
         mark_radius, record_blast_marks, record_damage_mark, CarveSpew, DamageMark, DamageMarks,
-        DAMAGE_PER_UNIT_VOLUME,
+        HitPlace, MarkBudget, SolidThrough, DAMAGE_PER_UNIT_VOLUME,
     };
 }
 
@@ -129,13 +130,76 @@ const MERGE_MAX: f32 = 1.0;
 
 /// How many marks one body remembers.
 ///
-/// A cap and not a hint: a capital in a long fight takes thousands of hits, and
-/// every mark is re-subtracted from every plate whenever the list moves. Past
-/// the budget the SMALLEST crater is folded into its own nearest neighbour to
-/// free a slot rather than anything being dropped or rotated out - see
-/// [`DamageMarks::add`] - so damage still only ever grows and an old crater
-/// cannot heal because something was shot somewhere else.
-const MARK_BUDGET: usize = 24;
+/// A cap and not a hint. Past the budget the SMALLEST crater is folded into its
+/// own nearest neighbour to free a slot rather than anything being dropped or
+/// rotated out - see [`DamageMarks::add`] - so damage still only ever grows and
+/// an old crater cannot heal because something was shot somewhere else.
+#[derive(Component, Clone, Copy, Debug, PartialEq, Eq, Reflect)]
+#[reflect(Component)]
+pub struct MarkBudget(pub usize);
+
+impl MarkBudget {
+    /// A hull's: a capital in a long fight takes thousands of hits, and every
+    /// mark is re-subtracted from every plate whenever the list moves.
+    pub const HULL: Self = Self(24);
+
+    /// A rock's. Its shape IS its marks, so the budget is how many separate
+    /// holes it can have: at a hull's, the 25th hole melts into the others and
+    /// a held gun digs one pit out of everything it was aimed at. A rock pays
+    /// for its marks once per cut, on a worker.
+    ///
+    /// Past it craters are joined, and a joined one is bigger than the two it
+    /// replaces: at 512, 10,000 rounds took five times the rock they hit.
+    pub const ROCK: Self = Self(2048);
+}
+
+impl Default for MarkBudget {
+    fn default() -> Self {
+        Self::HULL
+    }
+}
+
+/// A body that is solid under its surface, so that a crater in it has a floor
+/// to dig at.
+///
+/// Such a body gets the surface its marks leave some steps after the hit. A
+/// round that lands in between meets the old surface, over a hole that is
+/// there already; [`DamageMarks::floor`] flies it on to where the solid is, or
+/// out of the far side. A hull has no such floor: what is behind its plate is
+/// the next section, which takes its own hits.
+#[derive(Component, Clone, Copy, Debug, Default, Reflect)]
+#[reflect(Component)]
+pub struct SolidThrough;
+
+/// Where a hit lands, in WORLD space.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct HitPlace {
+    /// The contact point.
+    pub at: Vec3,
+    /// The way the round was flying, any length; zero for a hit that flew no
+    /// path (a ram, a charge, a scripted hit).
+    pub along: Vec3,
+}
+
+impl From<Vec3> for HitPlace {
+    fn from(at: Vec3) -> Self {
+        Self {
+            at,
+            along: Vec3::ZERO,
+        }
+    }
+}
+
+/// The part of a crater's radius that is sure to be open.
+///
+/// A crater is cut in flat sides, which stand between this and its full radius
+/// from its middle. So a hit on a side that is already cut is outside, and
+/// [`DamageMarks::floor`] leaves it where it is.
+const CRATER_OPEN: f32 = 0.9;
+
+/// How far past a crossing of a surface the search for the next one starts, in
+/// world units, so that it does not find the same one again.
+const SURFACE_STEP: f32 = 0.05;
 
 /// One sphere of material a hit took out of a body.
 #[derive(Clone, Copy, Debug, PartialEq, Reflect)]
@@ -187,12 +251,109 @@ impl DamageMark {
 /// skin reads one list. Nothing walks down from here; consumers walk up.
 #[derive(Component, Clone, Debug, Default, Reflect)]
 #[reflect(Component)]
+#[require(MarkBudget)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 pub struct DamageMarks(pub Vec<DamageMark>);
 
 impl DamageMarks {
-    /// Record `mark`, compacting if the budget is full.
+    /// Where a hit at `at`, flying `along`, meets solid: `at` itself, unless
+    /// that is in the open part of a crater. Both in the body's own frame.
+    ///
+    /// The far side of each crater on the path in turn, so a hit digs as deep
+    /// as it would with every crater already cut, however late the cut lands.
+    fn floor(&self, at: Vec3, along: Vec3) -> Vec3 {
+        let along = along.normalize_or_zero();
+        let mut flown = 0.0;
+        // Each pass leaves one crater for good, so there are no more passes
+        // than craters.
+        for _ in 0..self.0.len() {
+            let here = at + along * flown;
+            let furthest = self
+                .0
+                .iter()
+                .filter_map(|mark| {
+                    let open = CRATER_OPEN * mark.radius;
+                    let from = here - mark.at;
+                    let inside = open * open - from.length_squared();
+                    let middle = from.dot(along);
+                    (inside > 0.0).then(|| (middle * middle + inside).sqrt() - middle)
+                })
+                .fold(0.0, f32::max);
+            // The last crater's edge again, off by a rounding.
+            if furthest <= 1e-4 {
+                break;
+            }
+            flown += furthest;
+        }
+        at + along * flown
+    }
+
+    /// Record `mark` on a [`SolidThrough`] body.
+    ///
+    /// Held fire on such a body cuts tunnels, which are rows of craters. When
+    /// the `budget` is full, two neighbours of a row become one, so a long
+    /// barrage leaves tunnels a little wider. [`Self::add`] alone would fold the
+    /// crater a gun is digging right now into the end of the nearest tunnel,
+    /// hit after hit, and swell that end into a ball.
+    fn dig(&mut self, mark: DamageMark, scale: f32, budget: MarkBudget) -> bool {
+        let cap = MERGE_MAX / scale.max(f32::EPSILON);
+        if self.0.len() >= budget.0 && !self.0.iter().any(|old| old.accepts(&mark, cap)) {
+            self.join_neighbours(cap);
+        }
+        self.add(mark, scale, budget)
+    }
+
+    /// Replace the two craters that one sphere stands in for best with that
+    /// sphere, which holds both. Does nothing when no two are near enough.
+    ///
+    /// Only craters that take no more hits count: a smaller one is still being
+    /// dug. And only two that open into each other, so separate holes stay
+    /// separate. A crater inside another one goes first.
+    fn join_neighbours(&mut self, cap: f32) {
+        // Along one axis, so each crater meets its neighbours only: a full list
+        // comes here on every fresh crater, and has 130,000 pairs.
+        let mut order: Vec<usize> = (0..self.0.len()).collect();
+        order.sort_unstable_by(|a, b| self.0[*a].at.x.total_cmp(&self.0[*b].at.x));
+        let widest = self.0.iter().map(|mark| mark.radius).fold(0.0, f32::max);
+        let mut best: Option<(f32, usize, usize, DamageMark)> = None;
+        for (n, &i) in order.iter().enumerate() {
+            let a = &self.0[i];
+            for &j in &order[n + 1..] {
+                let b = &self.0[j];
+                if b.at.x - a.at.x >= CRATER_OPEN * (a.radius + widest) {
+                    break;
+                }
+                let (big, small) = if a.radius >= b.radius { (a, b) } else { (b, a) };
+                let apart = big.at.distance(small.at);
+                let inside = apart + small.radius <= big.radius;
+                let open = apart < CRATER_OPEN * (big.radius + small.radius);
+                if !inside && (!open || CRATER_OPEN * small.radius < cap) {
+                    continue;
+                }
+                let joined = if inside {
+                    *big
+                } else {
+                    let radius = (apart + big.radius + small.radius) * 0.5;
+                    let toward = (small.at - big.at) / apart;
+                    DamageMark {
+                        at: big.at + toward * (radius - big.radius),
+                        radius,
+                    }
+                };
+                let more = joined.radius.powi(3) - big.radius.powi(3) - small.radius.powi(3);
+                if best.as_ref().is_none_or(|(least, ..)| more < *least) {
+                    best = Some((more, i, j, joined));
+                }
+            }
+        }
+        if let Some((_, i, j, joined)) = best {
+            self.0[i] = joined;
+            self.0.swap_remove(j);
+        }
+    }
+
+    /// Record `mark`, compacting if the `budget` is full.
     ///
     /// `scale` is how many world units one of this body's own units is, which is
     /// what turns [`MERGE_MAX`] into the frame the marks are kept in.
@@ -215,7 +376,7 @@ impl DamageMarks {
     ///
     /// Returns whether the body's shape changed. Every positive-radius hit
     /// changes it, which is what tells [`CarveSpew`] material came off.
-    pub fn add(&mut self, mark: DamageMark, scale: f32) -> bool {
+    pub fn add(&mut self, mark: DamageMark, scale: f32, budget: MarkBudget) -> bool {
         let cap = MERGE_MAX / scale.max(f32::EPSILON);
         if let Some(existing) = self
             .0
@@ -229,7 +390,7 @@ impl DamageMarks {
             existing.absorb_volume(&mark);
             return true;
         }
-        if self.0.len() < MARK_BUDGET {
+        if self.0.len() < budget.0 {
             self.0.push(mark);
             return true;
         }
@@ -310,12 +471,74 @@ fn absorbed_by(world: &World, target: Entity, amount: f32) -> f32 {
     }
 }
 
+/// Where a round that met the `surface` of a [`SolidThrough`] body at `place`
+/// digs, in WORLD space; `None` when it flies through and out.
+///
+/// The `surface` may be older than the `marks`. In each stretch of the path
+/// that is inside it, the round digs at the first solid that no crater has
+/// taken. Without the way out a round through a hole would leave a crater in
+/// the empty space behind the body, and the next round one further on.
+fn solid_on_path(
+    marks: &DamageMarks,
+    surface: Option<&Collider>,
+    frame: &GlobalTransform,
+    HitPlace { at, along }: HitPlace,
+) -> Option<Vec3> {
+    let along = along.normalize_or_zero();
+    let Some(surface) = surface.filter(|_| along != Vec3::ZERO) else {
+        return Some(at);
+    };
+    let (_, rotation, position) = frame.to_scale_rotation_translation();
+    let to_local = frame.affine().inverse();
+    let mut crossings: Vec<f32> = Vec::new();
+    loop {
+        let from = crossings.last().copied().unwrap_or(0.0) + SURFACE_STEP;
+        let origin = at + along * from;
+        let Some((distance, _)) =
+            surface.cast_ray(position, rotation, origin, along, f32::MAX, false)
+        else {
+            break;
+        };
+        crossings.push(from + distance);
+    }
+    // The path ends outside, so the count says where it starts. The contact
+    // point is off the surface by more than the step when the body moves, and
+    // a path that starts in front of it must not take the way in for the way
+    // out.
+    if crossings.len() % 2 == 1 || crossings.is_empty() {
+        crossings.insert(0, 0.0);
+    }
+    // A hit on an edge crosses nothing more, and digs where it landed.
+    if crossings.len() == 1 {
+        crossings.push(0.0);
+    }
+    crossings
+        .as_chunks()
+        .0
+        .iter()
+        .find_map(|&[way_in, way_out]| {
+            let from = at + along * way_in;
+            let floor = frame.transform_point(marks.floor(
+                to_local.transform_point3(from),
+                to_local.transform_vector3(along),
+            ));
+            (way_in + from.distance(floor) <= way_out + SURFACE_STEP).then_some(floor)
+        })
+}
+
 /// Cut one crater of `world_radius` into `owner` at `at` (WORLD space) and
 /// announce what came off, as `kind` took it off.
 ///
 /// The one place a mark is written, so the frame conversion and the spew that
 /// follows it cannot drift between the single-hit and the blast paths.
-fn carve_body(world: &mut World, owner: Entity, at: Vec3, world_radius: f32, kind: DamageType) {
+fn carve_body(
+    world: &mut World,
+    owner: Entity,
+    place: HitPlace,
+    world_radius: f32,
+    kind: DamageType,
+) {
+    let at = place.at;
     let Some(frame) = world.get::<GlobalTransform>(owner).copied() else {
         return;
     };
@@ -326,17 +549,38 @@ fn carve_body(world: &mut World, owner: Entity, at: Vec3, world_radius: f32, kin
     // its own size. A non-uniform scale would need the mark to become an
     // ellipsoid rather than just move, and nothing authors one.
     let scale = frame.scale().max_element().max(f32::EPSILON);
-    let local = frame.affine().inverse().transform_point3(at);
+    let to_local = frame.affine().inverse();
+    let solid_through = world.get::<SolidThrough>(owner).is_some();
+    let surface = world.get::<Collider>(owner).cloned();
+    let Some(budget) = world.get::<MarkBudget>(owner).copied() else {
+        return;
+    };
     let Some(mut marks) = world.get_mut::<DamageMarks>(owner) else {
         return;
     };
-    if !marks.add(
-        DamageMark {
-            at: local,
-            radius: world_radius / scale,
-        },
-        scale,
-    ) {
+    let dug = if solid_through {
+        let Some(place) = solid_on_path(&marks, surface.as_ref(), &frame, place) else {
+            return;
+        };
+        marks.dig(
+            DamageMark {
+                at: to_local.transform_point3(place),
+                radius: world_radius / scale,
+            },
+            scale,
+            budget,
+        )
+    } else {
+        marks.add(
+            DamageMark {
+                at: to_local.transform_point3(at),
+                radius: world_radius / scale,
+            },
+            scale,
+            budget,
+        )
+    };
+    if !dug {
         return;
     }
     // Material was removed, so material has to go somewhere. Announced in WORLD
@@ -350,8 +594,7 @@ fn carve_body(world: &mut World, owner: Entity, at: Vec3, world_radius: f32, kin
     });
 }
 
-/// Remember that `target` was hit at `at` (WORLD space) for `amount` by a
-/// `kind` round.
+/// Remember that `target` was hit at `place` for `amount` by a `kind` round.
 ///
 /// Queued rather than done here because the work is a walk up the hierarchy and
 /// a transform read, neither of which a `Commands`-only caller has. Called from
@@ -370,7 +613,7 @@ fn carve_body(world: &mut World, owner: Entity, at: Vec3, world_radius: f32, kin
 pub fn record_damage_mark(
     commands: &mut Commands,
     target: Entity,
-    at: Vec3,
+    place: HitPlace,
     amount: f32,
     kind: DamageType,
 ) {
@@ -389,7 +632,7 @@ pub fn record_damage_mark(
         let Some(owner) = mark_owner(world, target) else {
             return;
         };
-        carve_body(world, owner, at, world_radius, kind);
+        carve_body(world, owner, place, world_radius, kind);
     });
 }
 
@@ -445,7 +688,7 @@ pub fn record_blast_marks(
             if world_radius < MARK_MIN_RADIUS {
                 continue;
             }
-            carve_body(world, owner, at, world_radius, kind);
+            carve_body(world, owner, at.into(), world_radius, kind);
         }
     });
 }
@@ -495,7 +738,7 @@ impl Plugin for DamageMarksPlugin {
     fn build(&self, app: &mut App) {
         trace!("DamageMarksPlugin: build");
 
-        app.register_type::<DamageMarks>();
+        app.register_type::<(DamageMarks, MarkBudget, SolidThrough)>();
     }
 }
 
@@ -527,13 +770,157 @@ mod tests {
         );
     }
 
+    /// Held fire on a surface that is late: every round meets the same old
+    /// face, and the hole still goes down along the line of fire instead of
+    /// swelling at its mouth.
+    #[test]
+    fn rounds_on_a_late_surface_dig_the_hole_deeper() {
+        let mut marks = DamageMarks::default();
+        for _ in 0..60 {
+            let at = marks.floor(Vec3::ZERO, Vec3::NEG_Y * 1800.0);
+            marks.add(mark(at, 0.62), 1.0, MarkBudget::ROCK);
+        }
+        let deepest = marks.0.iter().map(|mark| mark.at.y).fold(0.0, f32::min);
+        let widest = marks.0.iter().map(|mark| mark.radius).fold(0.0, f32::max);
+        assert!(deepest < -6.0, "the hole stopped {deepest} down");
+        assert!(widest < 1.5, "the hole swelled to {widest}");
+        assert!(marks.0.iter().all(|mark| mark.at.xz().length() < 1e-3));
+    }
+
+    /// A round that goes right through leaves no crater in the empty space
+    /// behind the rock, and one that meets a second wall digs there.
+    #[test]
+    fn a_round_through_a_hole_digs_only_where_there_is_rock() {
+        let wall = Collider::cuboid(4.0, 1.0, 4.0);
+        let two = Collider::compound(vec![
+            (Vec3::ZERO, Quat::IDENTITY, wall.clone()),
+            (Vec3::NEG_Y * 5.0, Quat::IDENTITY, wall.clone()),
+        ]);
+        let frame = GlobalTransform::IDENTITY;
+        let hit = HitPlace {
+            at: Vec3::Y * 0.5,
+            along: Vec3::NEG_Y * 1800.0,
+        };
+        let whole = DamageMarks::default();
+        assert_eq!(
+            solid_on_path(&whole, Some(&wall), &frame, hit),
+            Some(hit.at)
+        );
+        let holed = DamageMarks(vec![mark(Vec3::ZERO, 1.0)]);
+        assert_eq!(solid_on_path(&holed, Some(&wall), &frame, hit), None);
+        let behind = solid_on_path(&holed, Some(&two), &frame, hit).expect("the second wall");
+        assert!((behind.y + 4.5).abs() < 0.01, "{behind}");
+    }
+
+    /// A contact point a little in front of the face is still a hit on the near
+    /// side: held fire digs down from there, never into the far side, and never
+    /// stops digging while there is rock.
+    #[test]
+    fn a_contact_in_front_of_the_face_digs_the_near_side() {
+        let wall = Collider::cuboid(8.0, 40.0, 8.0);
+        let frame = GlobalTransform::IDENTITY;
+        for gap in [-0.04, 0.0, 0.04, 0.06, 0.2] {
+            let mut marks = DamageMarks::default();
+            let hit = HitPlace {
+                at: Vec3::Y * (20.0 + gap),
+                along: Vec3::NEG_Y * 1800.0,
+            };
+            let mut deepest = 20.0f32;
+            for round in 0..60 {
+                let at = solid_on_path(&marks, Some(&wall), &frame, hit)
+                    .unwrap_or_else(|| panic!("round {round} at {gap} dug nothing"));
+                assert!(
+                    at.y > deepest - 2.0,
+                    "round {round} at {gap} jumped from {deepest} to {at}"
+                );
+                deepest = deepest.min(at.y);
+                marks.dig(mark(at, 0.62), 1.0, MarkBudget::ROCK);
+            }
+            assert!(deepest < 14.0, "the hole at {gap} stopped at {deepest}");
+        }
+    }
+
+    /// Many guns on one rock for minutes take no more of it than they shot:
+    /// joining craters to stay in the budget must not hollow it out.
+    #[test]
+    fn a_long_barrage_takes_no_more_rock_than_it_shot() {
+        const HOLES: usize = 96;
+        const RADIUS: i32 = 27;
+        const ROUNDS: usize = 10_000;
+        let mut marks = DamageMarks::default();
+        for round in 0..ROUNDS {
+            let hole = round % HOLES;
+            let height = 1.0 - 2.0 * (hole as f32 + 0.5) / HOLES as f32;
+            let turn = Quat::from_rotation_y(hole as f32 * 2.399_963);
+            let out = turn * Vec3::new((1.0 - height * height).sqrt(), height, 0.0);
+            // Four guns that stand a little apart.
+            let gun = (round / HOLES % 4) as f32 - 1.5;
+            let from = out * RADIUS as f32 + out.any_orthonormal_vector() * gun * 0.7;
+            let at = marks.floor(from, -out);
+            marks.dig(mark(at, 0.62), 1.0, MarkBudget::ROCK);
+        }
+        let steps = || -RADIUS..=RADIUS;
+        let gone = steps()
+            .flat_map(|x| steps().flat_map(move |y| steps().map(move |z| IVec3::new(x, y, z))))
+            .map(IVec3::as_vec3)
+            .filter(|at| at.length() <= RADIUS as f32)
+            .filter(|at| {
+                marks
+                    .0
+                    .iter()
+                    .any(|mark| mark.at.distance(*at) < mark.radius)
+            })
+            .count();
+        let shot = ROUNDS as f32 * 4.0 / 3.0 * std::f32::consts::PI * 0.62f32.powi(3);
+        assert!((gone as f32) < shot, "{gone} units gone, {shot} shot away");
+    }
+
+    /// A gun held on one place of a body with a full list goes on digging a
+    /// tunnel: no crater swells into a ball, and nothing solid comes back.
+    #[test]
+    fn a_full_list_joins_the_craters_of_a_tunnel() {
+        let budget = MarkBudget(24);
+        let mut marks = DamageMarks::default();
+        for _ in 0..1200 {
+            let at = marks.floor(Vec3::ZERO, Vec3::NEG_Y);
+            marks.dig(mark(at, 0.4), 1.0, budget);
+        }
+        assert_eq!(marks.0.len(), budget.0, "delivery guard: it filled up");
+        let deepest = marks.0.iter().map(|mark| mark.at.y).fold(0.0, f32::min);
+        let widest = marks.0.iter().map(|mark| mark.radius).fold(0.0, f32::max);
+        assert!(deepest < -35.0, "the tunnel stopped {deepest} down");
+        assert!(widest < 2.7, "a crater swelled to {widest}");
+        for step in 0..350 {
+            let at = Vec3::NEG_Y * 0.1 * step as f32;
+            assert!(
+                marks
+                    .0
+                    .iter()
+                    .any(|mark| mark.at.distance(at) < mark.radius),
+                "the tunnel is blocked at {at}"
+            );
+        }
+    }
+
+    /// A hit on solid, on a side a crater was cut to, or with no line of
+    /// flight digs where it lands.
+    #[test]
+    fn a_hit_on_solid_digs_where_it_lands() {
+        let marks = DamageMarks(vec![mark(Vec3::ZERO, 1.0)]);
+        for at in [Vec3::X * 3.0, Vec3::NEG_Y * 0.94, Vec3::NEG_Y] {
+            assert_eq!(marks.floor(at, Vec3::NEG_Y), at);
+        }
+        assert_eq!(marks.floor(Vec3::ZERO, Vec3::ZERO), Vec3::ZERO);
+        assert!(marks.floor(Vec3::ZERO, Vec3::NEG_Y).y < -0.89);
+    }
+
     /// A burst into one spot becomes one larger crater without spending the
     /// mark budget, and the radius preserves the volume every round paid for.
     #[test]
     fn repeated_hits_add_their_volume_to_one_crater() {
         let mut marks = DamageMarks::default();
-        marks.add(mark(Vec3::ZERO, 1.0), 1.0);
-        marks.add(mark(Vec3::X * 0.2, 0.5), 1.0);
+        marks.add(mark(Vec3::ZERO, 1.0), 1.0, MarkBudget::HULL);
+        marks.add(mark(Vec3::X * 0.2, 0.5), 1.0, MarkBudget::HULL);
 
         assert_eq!(marks.0.len(), 1, "the burst uses one crater");
         let expected = (1.0f32.powi(3) + 0.5f32.powi(3)).cbrt();
@@ -543,8 +930,8 @@ mod tests {
     #[test]
     fn a_separate_hit_opens_a_separate_crater_while_there_is_room() {
         let mut marks = DamageMarks::default();
-        marks.add(mark(Vec3::ZERO, 0.5), 1.0);
-        marks.add(mark(Vec3::X * 2.0, 0.5), 1.0);
+        marks.add(mark(Vec3::ZERO, 0.5), 1.0, MarkBudget::HULL);
+        marks.add(mark(Vec3::X * 2.0, 0.5), 1.0, MarkBudget::HULL);
 
         assert_eq!(marks.0.len(), 2);
     }
@@ -556,15 +943,23 @@ mod tests {
         let volume =
             |marks: &DamageMarks| -> f32 { marks.0.iter().map(|m| m.radius.powi(3)).sum() };
         let mut marks = DamageMarks::default();
-        for step in 0..MARK_BUDGET {
-            marks.add(mark(Vec3::X * step as f32 * 10.0, 0.5), 1.0);
+        for step in 0..MarkBudget::HULL.0 {
+            marks.add(
+                mark(Vec3::X * step as f32 * 10.0, 0.5),
+                1.0,
+                MarkBudget::HULL,
+            );
         }
-        assert_eq!(marks.0.len(), MARK_BUDGET, "delivery guard: it filled up");
+        assert_eq!(
+            marks.0.len(),
+            MarkBudget::HULL.0,
+            "delivery guard: it filled up"
+        );
         let before = volume(&marks);
 
-        marks.add(mark(Vec3::Y * 300.0, 0.4), 1.0);
+        marks.add(mark(Vec3::Y * 300.0, 0.4), 1.0, MarkBudget::HULL);
 
-        assert_eq!(marks.0.len(), MARK_BUDGET, "the list is capped");
+        assert_eq!(marks.0.len(), MarkBudget::HULL.0, "the list is capped");
         let expected = before + 0.4f32.powi(3);
         assert!(
             (volume(&marks) - expected).abs() < 1e-5,
@@ -580,12 +975,16 @@ mod tests {
     #[test]
     fn a_hit_past_the_budget_is_still_recorded_where_it_landed() {
         let mut marks = DamageMarks::default();
-        for step in 0..MARK_BUDGET {
-            marks.add(mark(Vec3::X * step as f32 * 10.0, 0.5), 1.0);
+        for step in 0..MarkBudget::HULL.0 {
+            marks.add(
+                mark(Vec3::X * step as f32 * 10.0, 0.5),
+                1.0,
+                MarkBudget::HULL,
+            );
         }
 
         let elsewhere = Vec3::Y * 300.0;
-        marks.add(mark(elsewhere, 0.4), 1.0);
+        marks.add(mark(elsewhere, 0.4), 1.0, MarkBudget::HULL);
 
         let nearest = marks
             .0
@@ -611,7 +1010,7 @@ mod tests {
         let round = mark_radius(4.0);
         let mut marks = DamageMarks::default();
         for _ in 0..1000 {
-            marks.add(mark(Vec3::ZERO, round), 1.0);
+            marks.add(mark(Vec3::ZERO, round), 1.0, MarkBudget::HULL);
         }
         assert_eq!(marks.0.len(), 1, "delivery guard: the burst is one hole");
         let grown = marks.0[0].radius;
@@ -627,7 +1026,7 @@ mod tests {
             elsewhere < grown,
             "delivery guard: the second place is inside the hole, {elsewhere} vs {grown}"
         );
-        marks.add(mark(Vec3::X * elsewhere, round), 1.0);
+        marks.add(mark(Vec3::X * elsewhere, round), 1.0, MarkBudget::HULL);
 
         assert_eq!(marks.0.len(), 2, "the second place got its own hole");
         assert!(
@@ -653,6 +1052,7 @@ mod tests {
             marks.add(
                 mark(Vec3::new(turn.cos(), turn.sin(), 0.0) * drift, round),
                 1.0,
+                MarkBudget::HULL,
             );
         }
 
@@ -673,13 +1073,13 @@ mod tests {
         let round = mark_radius(4.0);
         let mut marks = DamageMarks::default();
         for _ in 0..500 {
-            marks.add(mark(Vec3::ZERO, round), 1.0);
+            marks.add(mark(Vec3::ZERO, round), 1.0, MarkBudget::HULL);
         }
         assert_eq!(marks.0.len(), 1, "delivery guard: the burst is one hole");
 
         // Half the radius of the SMALLEST rock a scenario scatters, which is
         // 3.8 units across: the player has visibly moved the aim.
-        marks.add(mark(Vec3::X * 1.9, round), 1.0);
+        marks.add(mark(Vec3::X * 1.9, round), 1.0, MarkBudget::HULL);
 
         assert_eq!(marks.0.len(), 2, "the second aim point got its own hole");
         assert!(
@@ -696,7 +1096,13 @@ mod tests {
         let mut app = App::new();
         let body = app.world_mut().spawn(DamageMarks::default()).id();
         let mut commands = app.world_mut().commands();
-        record_damage_mark(&mut commands, body, Vec3::ZERO, 0.01, DamageType::Kinetic);
+        record_damage_mark(
+            &mut commands,
+            body,
+            Vec3::ZERO.into(),
+            0.01,
+            DamageType::Kinetic,
+        );
         app.world_mut().flush();
 
         assert!(app.world().get::<DamageMarks>(body).unwrap().0.is_empty());
@@ -722,7 +1128,7 @@ mod tests {
         record_damage_mark(
             &mut commands,
             plate,
-            Vec3::new(11.0, 0.0, 0.0),
+            Vec3::new(11.0, 0.0, 0.0).into(),
             200.0,
             DamageType::Kinetic,
         );
@@ -754,7 +1160,13 @@ mod tests {
         let node = app.world_mut().spawn(ChildOf(root)).id();
 
         let mut commands = app.world_mut().commands();
-        record_damage_mark(&mut commands, node, Vec3::ZERO, 600.0, DamageType::Kinetic);
+        record_damage_mark(
+            &mut commands,
+            node,
+            Vec3::ZERO.into(),
+            600.0,
+            DamageType::Kinetic,
+        );
         app.world_mut().flush();
 
         let marks = &app.world().get::<DamageMarks>(root).unwrap().0;
@@ -784,7 +1196,13 @@ mod tests {
             .id();
 
         let mut commands = app.world_mut().commands();
-        record_damage_mark(&mut commands, plate, Vec3::ZERO, 100.0, DamageType::Kinetic);
+        record_damage_mark(
+            &mut commands,
+            plate,
+            Vec3::ZERO.into(),
+            100.0,
+            DamageType::Kinetic,
+        );
         app.world_mut().flush();
 
         let marks = &app.world().get::<DamageMarks>(root).unwrap().0;
@@ -823,7 +1241,13 @@ mod tests {
             let plate = plate.id();
 
             let mut commands = app.world_mut().commands();
-            record_damage_mark(&mut commands, plate, Vec3::ZERO, 500.0, DamageType::Kinetic);
+            record_damage_mark(
+                &mut commands,
+                plate,
+                Vec3::ZERO.into(),
+                500.0,
+                DamageType::Kinetic,
+            );
             app.world_mut().flush();
 
             assert!(
@@ -860,7 +1284,7 @@ mod tests {
                 None,
                 60.0,
                 DamageType::Kinetic,
-                Some(Vec3::ZERO),
+                Some(Vec3::ZERO.into()),
             );
         }
         app.world_mut().flush();
@@ -883,7 +1307,13 @@ mod tests {
         let mut app = App::new();
         let prop = app.world_mut().spawn(GlobalTransform::IDENTITY).id();
         let mut commands = app.world_mut().commands();
-        record_damage_mark(&mut commands, prop, Vec3::ZERO, 200.0, DamageType::Kinetic);
+        record_damage_mark(
+            &mut commands,
+            prop,
+            Vec3::ZERO.into(),
+            200.0,
+            DamageType::Kinetic,
+        );
         app.world_mut().flush();
 
         assert!(app.world().get::<DamageMarks>(prop).is_none());

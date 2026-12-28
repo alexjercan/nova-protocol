@@ -125,10 +125,10 @@ pub const ROCK_TEXTURE_SHARPNESS: f32 = 4.0;
 /// image sampling.
 pub type AsteroidSurfaceMaterial = ExtendedMaterial<StandardMaterial, AsteroidSurfaceMaterialExt>;
 
-/// Everything the rock shader reads about ONE body, in one uniform.
+/// Everything the rock shader reads about ONE body, in one struct.
 ///
-/// Packed as a single [`ShaderType`] rather than as a list of `#[uniform(100)]`
-/// scalars, and led by a `LinearRgba`, which is what settles the layout: a
+/// Packed as a single [`ShaderType`] rather than as a list of uniform scalars,
+/// and led by a `LinearRgba`, which is what settles the layout: a
 /// colour aligns to 16 bytes, so the struct aligns to 16 and encase rounds its
 /// size to a multiple of 16 as well. That is exactly the constraint the
 /// hand-written `_webgl2_padding` fields used to satisfy on wasm32, so those are
@@ -234,16 +234,22 @@ pub fn spends_macro_field(look: &AsteroidKindLook) -> bool {
 }
 
 /// The triplanar extension's own bindings.
+///
+/// Bindless, because every body has a material of its own: with a bind group
+/// each, a field of rocks is one draw per rock in the main pass and again in
+/// every shadow cascade. Bindless rocks share theirs and draw together. Where
+/// the device has no binding arrays, `look` is a uniform at binding 50.
 #[derive(Asset, TypePath, AsBindGroup, Debug, Clone)]
+#[data(50, AsteroidSurfaceUniform, binding_array(101))]
+#[bindless(index_table(range(50..53), binding(100)))]
 pub struct AsteroidSurfaceMaterialExt {
     /// The kind shading and the per-body jitter.
-    #[uniform(100)]
     pub look: AsteroidSurfaceUniform,
     /// The rock texture, bound HERE rather than as the standard material's
     /// `base_color_texture`: the standard sampler would read it through the
     /// mesh UVs, which is the thing this exists to stop doing.
-    #[texture(101)]
-    #[sampler(102)]
+    #[texture(51)]
+    #[sampler(52)]
     pub texture: Option<Handle<Image>>,
 }
 
@@ -255,6 +261,12 @@ impl AsteroidSurfaceMaterialExt {
             look: AsteroidSurfaceUniform::new(look, seed),
             texture: Some(texture),
         }
+    }
+}
+
+impl From<&AsteroidSurfaceMaterialExt> for AsteroidSurfaceUniform {
+    fn from(extension: &AsteroidSurfaceMaterialExt) -> Self {
+        extension.look.clone()
     }
 }
 

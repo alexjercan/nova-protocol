@@ -1,5 +1,32 @@
 [
     Campaign((
+        id: "tutorial_cadet",
+        name: "Tutorial: The Cadet",
+        scenarios: [
+            "base/tutorial",
+            "base/cadet_wreck",
+            "base/cadet_station",
+        ],
+    )),
+    Campaign((
+        id: "tutorial_castaway",
+        name: "Tutorial: The Castaway",
+        scenarios: [
+            "base/castaway_adrift",
+            "base/castaway_harbour",
+            "base/castaway_reckoning",
+        ],
+    )),
+    Campaign((
+        id: "tutorial_merchant",
+        name: "Tutorial: The Trader",
+        scenarios: [
+            "base/merchant_cargo",
+            "base/merchant_convoy",
+            "base/merchant_flag",
+        ],
+    )),
+    Campaign((
         id: "season_one",
         name: "Season 1",
         scenarios: [

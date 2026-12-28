@@ -148,10 +148,10 @@ fn pause_overlay_spawns_and_despawns() {
     assert!(app.world().get_entity(back).is_err());
 }
 
-/// Opening the TAB interface freezes both clocks and frees the cursor without
+/// Opening the TAB interface frees the cursor and lets the world go on, without
 /// spawning the pause menu.
 #[test]
-fn entering_interface_freezes_clocks_frees_cursor_and_shows_no_pause_menu() {
+fn entering_interface_runs_the_world_frees_cursor_and_shows_no_pause_menu() {
     let mut app = app();
     app.insert_resource(dummy_scenarios());
     // A window whose cursor starts grabbed (flight state), so freeing it is
@@ -179,8 +179,8 @@ fn entering_interface_freezes_clocks_frees_cursor_and_shows_no_pause_menu() {
 
     assert_eq!(
         clocks_paused(&app),
-        (true, true),
-        "opening the interface freezes both clocks"
+        (false, false),
+        "the world goes on behind the interface"
     );
     let cursor = app.world().get::<CursorOptions>(window).unwrap();
     assert_eq!(
@@ -216,6 +216,7 @@ fn entering_interface_freezes_clocks_frees_cursor_and_shows_no_pause_menu() {
 #[test]
 fn escape_does_not_menu_toggle_the_interface() {
     let mut app = app();
+    app.insert_resource(InterfaceTimeType::Stops);
     app.insert_resource(dummy_scenarios());
     enter_playing(&mut app);
     app.world_mut()

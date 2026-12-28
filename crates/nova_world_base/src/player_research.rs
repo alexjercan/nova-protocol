@@ -23,6 +23,7 @@ use nova_gameplay::prelude::{
     WorldClock,
 };
 use nova_hud::prelude::HudNotice;
+use nova_scenario::prelude::ResearchCompleted;
 
 /// A change to the player's research ([`PlayerResearch`]). The queue has
 /// already settled to this frame ([`settle_player_research`]) when one
@@ -74,6 +75,7 @@ pub(crate) fn settle_player_research(
     mut research: ResMut<PlayerResearch>,
     mut controlled: Query<&mut ShipInventory, With<PlayerSpaceshipMarker>>,
     mut notices: MessageWriter<HudNotice>,
+    mut commands: Commands,
 ) {
     let no_tree = GameResearchTree::default();
     let tree = tree.as_deref().unwrap_or(&no_tree);
@@ -95,6 +97,7 @@ pub(crate) fn settle_player_research(
             .name
             .as_str();
         info!("player research: '{node}' completes");
+        commands.trigger(ResearchCompleted { node: node.clone() });
         notices.write(HudNotice::new(format!(
             "RESEARCHED {}",
             name.to_uppercase()

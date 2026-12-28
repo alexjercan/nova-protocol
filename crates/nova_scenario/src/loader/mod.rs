@@ -58,10 +58,11 @@ pub use trackers::{
     ORBIT_LAP_GRACE_SECS,
 };
 use trackers::{
-    track_docking_transitions, track_orbit_transitions, track_player_autopilot_completions,
-    track_player_locks, track_ship_inventory_reports, track_ship_order_reports,
+    track_component_lock, track_dock_helm, track_docking_transitions, track_orbit_transitions,
+    track_player_autopilot_completions, track_player_locks, track_ship_inventory_reports,
+    track_ship_order_reports, HelmEcho,
 };
-pub(crate) use trackers::{DockEcho, LockEcho, OrbitEcho};
+pub(crate) use trackers::{ComponentLockEcho, DockEcho, LockEcho, OrbitEcho};
 pub(crate) use wake::{configure_scenario_shape, WakeProfile};
 
 /// Glob-import surface: `use nova_scenario::loader::prelude::*` brings the
@@ -80,14 +81,19 @@ pub mod prelude {
     pub use nova_gameplay::prelude::InterfaceFeatureType;
 
     pub use super::{
-        echo_restored_dock, echo_restored_locks, freeze_orbit_echo, gate::prelude::*,
-        lifecycle::scenario_bindings, preload::prelude::*, scenario_is_live, thaw_orbit_echo,
-        CameraEasing, CameraOffsetFrame, CampaignConfig, CampaignId, ContentIssues,
-        CurrentScenario, FrozenOrbitEcho, GameCampaigns, GameScenarios, GeneratedWorldConfig,
-        GlobalEventHandler, GlobalEventHandlers, LaunchAdmission, LoadScenario, NewGameStart,
-        RuntimeScenarioSystems, SavedCameraAnchor, SavedCameraBlend, SavedCameraLookAt,
-        SavedCameraShot, ScenarioBoundsConfig, ScenarioCameraMarker, ScenarioConfig,
-        ScenarioEventConfig, ScenarioId, ScenarioLoaded, ScenarioLoaderPlugin,
+        bridges::{
+            ControlSwitched, FleetOrdered, HullRefurbished, ResearchCompleted, StationOrdered,
+        },
+        echo_restored_dock, echo_restored_locks, freeze_orbit_echo,
+        gate::prelude::*,
+        lifecycle::scenario_bindings,
+        preload::prelude::*,
+        scenario_is_live, thaw_orbit_echo, CameraEasing, CameraOffsetFrame, CampaignConfig,
+        CampaignId, ContentIssues, CurrentScenario, FrozenOrbitEcho, GameCampaigns, GameScenarios,
+        GeneratedWorldConfig, GlobalEventHandler, GlobalEventHandlers, LaunchAdmission,
+        LoadScenario, NewGameStart, RuntimeScenarioSystems, SavedCameraAnchor, SavedCameraBlend,
+        SavedCameraLookAt, SavedCameraShot, ScenarioBoundsConfig, ScenarioCameraMarker,
+        ScenarioConfig, ScenarioEventConfig, ScenarioId, ScenarioLoaded, ScenarioLoaderPlugin,
         ScenarioPulseSystems, ScenarioRole, ScenarioScopedMarker, ScenarioStartFailure,
         ScenarioStartFailureReport, ScenarioWorldType, ScriptedCameraAnchor, ScriptedCameraBlend,
         ScriptedCameraLookAt, ScriptedCameraPose, ScriptedCameraTransform, TrainingStart,
@@ -301,7 +307,7 @@ pub enum ScenarioWorldType {
     /// Every shipped chapter, backdrop and lesson today.
     Void(VoidWorldConfig),
     /// The base generator streams sectors around the one player ship the
-    /// scenario spawns in `OnStart`. Shows every interface feature.
+    /// scenario spawns in `OnStart`.
     Generated(GeneratedWorldConfig),
 }
 
@@ -337,13 +343,17 @@ impl ScenarioWorldType {
         }
     }
 
-    /// The interface features the run shows: a void world's list, or every
-    /// feature on a generated world.
-    pub fn interface_features(&self) -> InterfaceFeatures {
+    /// The interface features the scenario lists.
+    pub fn interface(&self) -> &[InterfaceFeatureType] {
         match self {
-            ScenarioWorldType::Void(config) => InterfaceFeatures::from_list(&config.interface),
-            ScenarioWorldType::Generated(_) => InterfaceFeatures::every(),
+            ScenarioWorldType::Void(config) => &config.interface,
+            ScenarioWorldType::Generated(config) => &config.interface,
         }
+    }
+
+    /// The interface features the run shows.
+    pub fn interface_features(&self) -> InterfaceFeatures {
+        InterfaceFeatures::from_list(self.interface())
     }
 }
 
@@ -377,6 +387,10 @@ pub struct GeneratedWorldConfig {
     /// ([`WorldExtentType::faults`]) and a `Sectors` list on a world with no
     /// fixed seed: only the open world saves, and it is `Unbounded`.
     pub extent: WorldExtentType,
+    /// The interface features the run shows, by the rules of
+    /// [`VoidWorldConfig::interface`] but from every
+    /// [`InterfaceFeatureType`]. The open world lists them all.
+    pub interface: Vec<InterfaceFeatureType>,
 }
 
 /// The scenario `EntityId` of the area a generated world's `bounds` block
@@ -466,6 +480,18 @@ pub struct ScenarioConfig {
     /// `world: Void((interface: [Map, Hull, Inventory]))` or
     /// `world: Generated((seed: None, bounds: None))`.
     pub world: ScenarioWorldType,
+    /// The keys this scenario teaches: the keybind row at the bottom of the
+    /// screen draws these and no others, and stays up for the whole run. Each
+    /// is one of [`DOCK_VERBS`](nova_hud::prelude::DOCK_VERBS).
+    ///
+    /// `None` leaves the row to the game: every key that applies right now,
+    /// shown and hidden by the player's own setting. A lesson level must
+    /// list its keys; see [`ScenarioRole::Lesson`].
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "Option::is_none")
+    )]
+    pub keys: Option<Vec<String>>,
     /// Read-only queries sampled into auto-updating scenario variables.
     #[cfg_attr(
         feature = "serde",
@@ -521,6 +547,7 @@ impl ScenarioConfig {
             thumbnail: None,
             role: ScenarioRole::Chapter,
             world,
+            keys: None,
             watches: Vec::new(),
             events: Vec::new(),
         }
@@ -970,18 +997,21 @@ impl Plugin for ScenarioLoaderPlugin {
         // echo is compared against it and the pair reports one release rather
         // than a release a tick late.
         app.register_type::<DockEcho>();
+        app.register_type::<HelmEcho>();
         app.add_systems(
             FixedUpdate,
-            track_docking_transitions
+            (track_docking_transitions, track_dock_helm)
+                .chain()
                 .after(DockingSystems::Release)
                 .run_if(scenario_is_live),
         );
 
         // Player lock lifecycle edges. AI locks remain gameplay-internal.
         app.register_type::<LockEcho>();
+        app.register_type::<ComponentLockEcho>();
         app.add_systems(
             Update,
-            track_player_locks
+            (track_player_locks, track_component_lock)
                 .after(SpaceshipTargetingSystems)
                 .run_if(scenario_is_live),
         );
@@ -1275,8 +1305,10 @@ mod tests {
                 seed: Some(7),
                 bounds: None,
                 extent: WorldExtentType::Sectors(vec![SectorCoord::ORIGIN]),
+                interface: vec![InterfaceFeatureType::Map],
             }),
             skybox_brightness: 250.0,
+            keys: None,
             watches: vec![],
             events: vec![],
         };
@@ -1286,7 +1318,7 @@ mod tests {
         assert!(ron.contains("role:Backdrop"), "ron: {ron}");
         assert!(
             ron.contains(
-                "world:Generated((seed:Some(7),bounds:None,extent:Sectors([(x:0,y:0,z:0)])))"
+                "world:Generated((seed:Some(7),bounds:None,extent:Sectors([(x:0,y:0,z:0)]),interface:[Map]))"
             ),
             "ron: {ron}"
         );
@@ -1354,7 +1386,7 @@ mod tests {
             .expect_err("an unknown extent must not parse");
         assert!(unknown.contains("Everywhere"), "{unknown}");
         let one = parse(
-            "Generated((seed: Some(1), bounds: None, extent: Sectors([(x: 0, y: 0, z: 0)])))",
+            "Generated((seed: Some(1), bounds: None, extent: Sectors([(x: 0, y: 0, z: 0)]), interface: [Map]))",
         )
         .expect("one listed cell parses");
         assert_eq!(
@@ -1363,6 +1395,7 @@ mod tests {
                 seed: Some(1),
                 bounds: None,
                 extent: WorldExtentType::Sectors(vec![SectorCoord::ORIGIN]),
+                interface: vec![InterfaceFeatureType::Map],
             })
         );
     }

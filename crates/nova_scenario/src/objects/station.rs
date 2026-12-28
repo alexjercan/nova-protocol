@@ -726,7 +726,9 @@ pub(crate) fn station_capabilities(living: bool) -> ShipCapabilities {
 /// is frozen into it and thawed out of it, so a bought station stays the
 /// player's across a retire, a thaw and a Load with no list beside it.
 /// `post` is the one record of the post: a station frozen mid-return thaws
-/// with its live pose and motion and finishes the return.
+/// with its live pose and motion and finishes the return. It is `None` for a
+/// station frozen before its first fixed tick: nothing has moved it, so
+/// [`assign_station_post`] derives the same post after the thaw.
 #[derive(Clone, Debug)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
@@ -743,13 +745,44 @@ pub struct FrozenStation {
         serde(default, skip_serializing_if = "Option::is_none")
     )]
     poster: Option<CivilizationId>,
-    post: StationPost,
+    #[cfg_attr(
+        feature = "serde",
+        serde(
+            default,
+            skip_serializing_if = "Option::is_none",
+            serialize_with = "serialize_derived_post",
+            deserialize_with = "deserialize_derived_post"
+        )
+    )]
+    post: Option<StationPost>,
     pdc_reserve: StationPdcReserve,
 }
 
+/// A derived post is written bare, as the shipped saves hold it: a station
+/// with none leaves the field out.
+#[cfg(feature = "serde")]
+fn serialize_derived_post<S: serde::Serializer>(
+    post: &Option<StationPost>,
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
+    serde::Serialize::serialize(
+        &post.expect("a station with no post leaves the field out"),
+        serializer,
+    )
+}
+
+/// The reader of [`serialize_derived_post`].
+#[cfg(feature = "serde")]
+fn deserialize_derived_post<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<StationPost>, D::Error> {
+    <StationPost as serde::Deserialize>::deserialize(deserializer).map(Some)
+}
+
 impl FrozenStation {
-    /// The post the station holds.
-    pub fn post(&self) -> StationPost {
+    /// The post the station holds, or `None` while no fixed tick has derived
+    /// one from its pose and motion yet.
+    pub fn post(&self) -> Option<StationPost> {
         self.post
     }
 
@@ -834,10 +867,7 @@ impl FrozenStation {
 /// # Errors
 ///
 /// [`UnsettledBody`] while the hull is collapsing, being destroyed or
-/// mid-sever, see [`freeze_ship`], while a parked hull cannot freeze, or
-/// while the station has no [`StationPost`] yet: a station spawned and
-/// retired in one frame has not run the fixed tick that derives it, and the
-/// cell holds it live until it has.
+/// mid-sever, see [`freeze_ship`], or while a parked hull cannot freeze.
 ///
 /// # Panics
 ///
@@ -849,11 +879,6 @@ pub fn freeze_station(world: &World, station: Entity) -> Result<FrozenStation, U
     if !root.contains::<StationMarker>() {
         panic!("freeze_station: {station} is not a station root");
     }
-    let Some(post) = root.get::<StationPost>() else {
-        return Err(UnsettledBody {
-            reason: "the station post is not derived yet",
-        });
-    };
     let Some(research) = root.get::<StationResearch>() else {
         panic!("freeze_station: station {station} has no research");
     };
@@ -880,7 +905,7 @@ pub fn freeze_station(world: &World, station: Entity) -> Result<FrozenStation, U
         poster: root
             .get::<StationPosterCivilization>()
             .map(|poster| poster.0),
-        post: *post,
+        post: root.get::<StationPost>().copied(),
         pdc_reserve: *pdc_reserve,
     })
 }
@@ -916,9 +941,11 @@ pub fn thaw_station(entity: &mut EntityCommands, frozen: FrozenStation) {
         StationAdvancement(advancement),
         StationKeptPort(kept_port),
         storage,
-        post,
         pdc_reserve,
     ));
+    if let Some(post) = post {
+        entity.insert(post);
+    }
     entity.insert(station_type_name(living));
     if !parked.is_empty() {
         entity.insert(PendingParkedHulls(parked));

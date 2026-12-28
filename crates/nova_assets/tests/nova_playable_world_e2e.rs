@@ -156,7 +156,7 @@ scenario frontier/belt_convoy {
   description = "Protect the foundry and mine the belt."
   role = chapter
   cubemap = "skyboxes/belt.ktx2"
-  world = generated(seed = none, bounds = none, extent = unbounded)
+  world = generated(seed = none, bounds = none, extent = unbounded, interface = [map, sectors, hull, inventory, comms])
   on OnStart once start {
     spawn_ship(id = "player", ship = frontier/mining_courier, style = base/industrial, cargo = base/convoy_kit, controller = player, pos = (0, 0, 0))
     spawn_ship(id = "raider", ship = base/courier, style = base/industrial, cargo = base/raider_hold, controller = ai(engage_delay = 6s), pos = (600, 150, -3200))
@@ -280,7 +280,7 @@ research base/lab_speed {
     ));
     app.add_plugins((
         AsteroidPlugin { render: false },
-        AsteroidCarvePlugin { render: false },
+        AsteroidCarvePlugin,
         MiningPlugin { render: false },
         WreckCargoPlugin,
         GameEventsPlugin::<NovaEventWorld>::default(),

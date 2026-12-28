@@ -35,6 +35,9 @@
 //! ```
 
 #[cfg(feature = "debug")]
+use std::sync::Arc;
+
+#[cfg(feature = "debug")]
 use bevy::prelude::*;
 use clap::Parser;
 use nova_protocol::prelude::*;
@@ -215,7 +218,6 @@ fn refused_probe_live(game_assets: &GameAssets, sections: &GameSections) -> Scen
             }),
             EventActionConfig::Objective(ObjectiveActionConfig::new(OBJECTIVE_ID, "Hold the line")),
             EventActionConfig::NarrativeCue(NarrativeCueActionConfig {
-                accent: default_comms_accent(),
                 speaker: "Fleet".to_string(),
                 text: "Stand by for the next leg.".to_string(),
                 dwell: None,
@@ -324,6 +326,13 @@ fn refused_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameS
         .add()
         // The gesture: the advance key releases the queued chain, exactly as a
         // campaign's next leg is taken.
+        // While a message is up the key belongs to it.
+        .step("refused: the message is read")
+        .until(Arc::new(|world: &World| {
+            !world.resource::<CommsQueue>().line_is_up()
+        }))
+        .deadline(BOOT_SECS)
+        .add()
         .step("refused: press Advance")
         .on_enter(press_action("scenario_advance"))
         .add()

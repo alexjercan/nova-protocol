@@ -721,10 +721,10 @@ fn drawable<'w>(
 /// drops it a stage earlier, where `prepare_batch_inputs` skips an invisible
 /// effect whose asset is `SimulationCondition::WhenVisible` (the default, and
 /// what these assets take). So the first death of a run still creates one
-/// render pipeline, and `nova_core` asks for `synchronous_pipeline_compilation`
-/// on every backend, so that creation is paid on the render thread rather than
-/// on a task. Warming it would take a VISIBLE instance, which a warm-up is
-/// not: these are hidden exactly so that nothing draws them.
+/// render pipeline. The windowed game compiles it on a worker
+/// ([`crate::pipelines`]) and the effect is not drawn until it is ready.
+/// Warming it would take a VISIBLE instance, which a warm-up is not: these are
+/// hidden exactly so that nothing draws them.
 fn warm_the_pyres(
     mut commands: Commands,
     effects: Option<ResMut<Assets<EffectAsset>>>,

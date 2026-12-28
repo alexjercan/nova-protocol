@@ -41,7 +41,7 @@
 //! | 8 | forced undock | docking with the trader again, then hitting it, ends the dock at once |
 //! | 9 | ally engages | the escort and the marauder target each other, engage, and each lands a real projectile hit on the other |
 //! | 10 | ally stays allied | the player hits the escort as the pair engages; the escort answers nobody, keeps the marauder as its target through the exchange of fire, and the pair reads `Own` |
-//! | 11 | unarmed Enemy | the hulk sees the player as hostile inside its engage range and still targets nothing; set port to port, its dock request is refused |
+//! | 11 | unarmed Enemy | the player is hostile to the hulk and inside its engage range, yet the hulk scans nothing and targets nothing; set port to port, its dock request is refused |
 //! | 12 | last thruster | the hulk with one working thruster left is not neutralized; losing it neutralizes the hulk, which ends the picket's retaliation |
 //! | 13 | boarding | the neutralized Enemy hulk admits the player's dock |
 //! | 14 | loot | through the Inventory pane's widgets, All and Confirm Take each whole seeded stack and Take credits takes the whole balance; each move is exact, never partial |
@@ -138,6 +138,8 @@ const WARDEN_POSITION: Vec3 = Vec3::new(-1_600.0, 0.0, -800.0);
 
 /// Where the trader stands.
 const TRADER_POSITION: Vec3 = Vec3::new(0.0, 0.0, -100.0);
+#[cfg(feature = "debug")]
+const TRADER_ASIDE: Vec3 = Vec3::new(2_000.0, 0.0, -100.0);
 
 /// The hulk starts inside the picket's leash (1.17 km from its centre) and
 /// 1.84 km from the player, inside the 4 km engage range an armed Enemy would
@@ -147,8 +149,9 @@ const HULK_POSITION: Vec3 = Vec3::new(-1_400.0, 0.0, 1_200.0);
 
 /// What the hulk carries and holds at spawn, stated here rather than drawn by
 /// `ship_stock` so beat 14 asserts exact counts. The player spawns with an
-/// empty hold and no credits, so after the Takes it holds exactly this.
-const HULK_STOCK: &[(&str, u32)] = &[("base/Rations", 5), ("base/Frame", 2)];
+/// empty hold and no credits, so after the Takes it holds exactly this. In item
+/// order, as a hold lists its stacks.
+const HULK_STOCK: &[(&str, u32)] = &[("base/Frame", 2), ("base/Rations", 5)];
 const HULK_CREDITS: u32 = 340;
 #[cfg(feature = "debug")]
 const HULK_OUTSIDE_LEASH: Vec3 = Vec3::new(-800.0, 0.0, 2_500.0);
@@ -174,10 +177,10 @@ const STAGED_HIT: f32 = NEUTRAL_RETALIATION_THRESHOLD;
 /// Every `.deadline()` in the script shares this ceiling: a real-seconds
 /// backstop generous enough for a software-rendered frame to cost seconds and
 /// an in-sim wait (the 8 s grace, the two 6 s patrol holds) to stretch well
-/// past its own length on lavapipe. Never read as a measurement of how long a
-/// beat SHOULD take.
+/// past its own length on lavapipe. Shorter than the run limit, so a stall names
+/// its step. Never read as a measurement of how long a beat SHOULD take.
 #[cfg(feature = "debug")]
-const STEP_DEADLINE_SECS: f32 = 600.0;
+const STEP_DEADLINE_SECS: f32 = 120.0;
 
 /// The script type, named once so the step list and its helpers agree.
 #[cfg(feature = "debug")]
@@ -669,6 +672,13 @@ fn encounters_script() -> Script {
         .click_named(
             "beat 14: open the Inventory pane",
             "InterfaceTabInventory",
+            ui_node_present(TARGET_LIST),
+            STEP_DEADLINE_SECS,
+        )
+        // The 1024 px window shows one list at a time, the player's first.
+        .click_named(
+            "beat 14: show the hulk's list",
+            TARGET_LIST,
             ui_node_present(partner_row(HULK_STOCK[0].0)),
             STEP_DEADLINE_SECS,
         );
@@ -1658,11 +1668,11 @@ fn record_ally_stays_allied_beat(world: &mut World) {
 fn record_unarmed_enemy_beat(world: &mut World) {
     let player = hull(world, PLAYER_ID);
     let hulk = hull(world, HULK_ID);
-    let sees_player = world.get::<SensorContacts>(hulk).is_some_and(|contacts| {
-        contacts.iter().any(|contact| {
-            contact.entity == player && contact.sight == SightType::Clear && contact.is_hostile()
-        })
-    });
+    // A non-combatant AI scans nothing: it acts on damage alone.
+    let scanned = world
+        .get::<SensorContacts>(hulk)
+        .map_or(0, |contacts| contacts.iter().count());
+    let hostility = hostility_between(world, hulk, player);
     let distance_m =
         Meters3::from_engine(live_center(world, hulk).0 - live_center(world, player).0)
             .length()
@@ -1677,9 +1687,14 @@ fn record_unarmed_enemy_beat(world: &mut World) {
         Some(&Allegiance::Enemy),
         "world_encounters: beat 11: the hulk is not on the Enemy side"
     );
-    assert!(
-        sees_player,
-        "world_encounters: beat 11: the hulk has no hostile in-sight contact on the player"
+    assert_eq!(
+        hostility,
+        HostilityType::Hostile,
+        "world_encounters: beat 11: the player reads {hostility:?} to the hulk {distance_m:.0} m off"
+    );
+    assert_eq!(
+        scanned, 0,
+        "world_encounters: beat 11: the unarmed hulk keeps sensor contacts"
     );
     assert_eq!(
         ai_target(world, hulk),
@@ -1694,10 +1709,10 @@ fn record_unarmed_enemy_beat(world: &mut World) {
         !dock_admits(world, player, hulk),
         "world_encounters: beat 11: DockAdmission admits the player to an active Enemy"
     );
-    info!("encounters: PASS unarmed Enemy: the hulk sees the player as hostile at {distance_m:.0} m, targets nothing, stays {state:?}, and refuses a dock");
+    info!("encounters: PASS unarmed Enemy: the player is hostile to the hulk at {distance_m:.0} m; it scans nothing, targets nothing, stays {state:?}, and refuses a dock");
     probe_marker(
         world,
-        "outcome: an unarmed Enemy sees the player and does not chase",
+        "outcome: an unarmed Enemy near the player scans nothing and does not chase",
         serde_json::json!({ "distance_m": distance_m, "state": format!("{state:?}") }),
     );
     capture(world, &unarmed_enemy_shot(), hulk);
@@ -1792,6 +1807,10 @@ fn request_player_hulk_dock(world: &mut World) {
         dock_admits(world, player, hulk),
         "world_encounters: beat 13: DockAdmission refuses a neutralized Enemy"
     );
+    // Beat 8 left the trader beside the player, where the hulk goes now. The
+    // world runs behind TAB, so two hulls in one place would tear the dock.
+    let trader = hull(world, TRADER_ID);
+    place(world, trader, TRADER_ASIDE);
     align_for_docking(world, player, hulk);
     world.trigger(DockingConnectionRequest {
         entity: player,
@@ -1814,6 +1833,10 @@ fn record_boarding_beat(world: &mut World) {
 }
 
 // --- beat 14: loot --------------------------------------------------------
+
+/// The switch of a narrow Inventory pane to the docked partner's list.
+#[cfg(feature = "debug")]
+const TARGET_LIST: &str = "InventoryList-Target";
 
 /// The Inventory pane's row for `item` on the docked partner's side.
 #[cfg(feature = "debug")]

@@ -1802,7 +1802,6 @@ fn a_file_row_offers_the_bundles_files_and_marks_one_they_do_not_ship() {
             EditorNode,
             ActionNode {
                 kind: ActionKind::Leaf(EventActionConfig::NarrativeCue(NarrativeCueActionConfig {
-                    accent: nova_gameplay::prelude::default_comms_accent(),
                     speaker: "Alpha".to_string(),
                     text: "Strip it clean.".to_string(),
                     dwell: None,

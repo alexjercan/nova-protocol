@@ -1041,7 +1041,7 @@ fn a_copy_of_a_mod_moves_its_sections_to_the_new_namespace() {
     let mut app = project_app();
     let id = section_mod(&mut app, "editor_original");
 
-    let copy = renamed_copy(&data(&app), "editor_original", "copied", "Copied").expect("it copies");
+    let copy = renamed_copy(&data(&app), "original", "copied", "Copied").expect("it copies");
 
     let held = copy.ids_of("section");
     assert_eq!(held.len(), 1);
@@ -1154,7 +1154,7 @@ fn a_copy_of_a_mod_moves_assembly_inputs_with_its_items() {
         );
     }
 
-    let copy = renamed_copy(&data(&app), "editor_original", "copied", "Copied").expect("it copies");
+    let copy = renamed_copy(&data(&app), "original", "copied", "Copied").expect("it copies");
 
     let recipe = copy
         .items()

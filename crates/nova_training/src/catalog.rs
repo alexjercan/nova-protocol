@@ -29,45 +29,72 @@ pub type LessonId = String;
 /// a group, so the handbook a player learns to read stays the same shape.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum LessonCategory {
-    /// The first thing a new pilot reads.
+    /// What a new pilot looks at first: the units, the screen, the keys.
     StartHere,
-    /// Flying the hull: thrust, momentum, the autopilot orders.
-    Flight,
-    /// Weapons, locks, and what a fight asks of the flight computer.
+    /// Turn, burn, stop, and let the flight computer fly.
+    BasicFlight,
+    /// Roll, fine thrust, matched speeds and docking.
+    AdvancedFlight,
+    /// Cut a rock and bring the ore home.
+    Mining,
+    /// Who is who, and the first guns.
     Combat,
+    /// Components, torpedoes, point defence, the railgun and cover.
+    AdvancedCombat,
     /// The editor: sections, mass, and what a hull is made of.
     Shipbuilding,
-    /// The TAB interface panes and the `;` command modal.
-    Interface,
-    /// The open world's verbs: jobs, stations, the fleet, relations, rescue,
-    /// craft and strip.
-    OpenWorld,
-    /// Everything that needs the rest first.
-    Advanced,
+    /// The Map and Jobs tabs.
+    MapAndJobs,
+    /// The Inventory tab, and what goes in and out of it.
+    Inventory,
+    /// The Hull tab.
+    Hull,
+    /// The Research tab.
+    Research,
+    /// The Ships and Stations tabs.
+    Stations,
+    /// The Factions tab.
+    Factions,
+    /// Controls, picture, sound and mods.
+    Settings,
 }
 
 impl LessonCategory {
     /// Every category, in draw order.
-    pub const ORDER: [LessonCategory; 7] = [
+    pub const ORDER: [LessonCategory; 14] = [
         LessonCategory::StartHere,
-        LessonCategory::Flight,
+        LessonCategory::BasicFlight,
+        LessonCategory::AdvancedFlight,
+        LessonCategory::Mining,
         LessonCategory::Combat,
+        LessonCategory::AdvancedCombat,
         LessonCategory::Shipbuilding,
-        LessonCategory::Interface,
-        LessonCategory::OpenWorld,
-        LessonCategory::Advanced,
+        LessonCategory::MapAndJobs,
+        LessonCategory::Inventory,
+        LessonCategory::Hull,
+        LessonCategory::Research,
+        LessonCategory::Stations,
+        LessonCategory::Factions,
+        LessonCategory::Settings,
     ];
 
     /// The header a category draws above its rows.
     pub fn title(self) -> &'static str {
         match self {
             LessonCategory::StartHere => "Start Here",
-            LessonCategory::Flight => "Flight",
+            LessonCategory::BasicFlight => "Basic Flight",
+            LessonCategory::AdvancedFlight => "Advanced Flight",
+            LessonCategory::Mining => "Mining",
             LessonCategory::Combat => "Combat",
+            LessonCategory::AdvancedCombat => "Advanced Combat",
             LessonCategory::Shipbuilding => "Shipbuilding",
-            LessonCategory::Interface => "INTERFACE",
-            LessonCategory::OpenWorld => "Open World",
-            LessonCategory::Advanced => "Advanced",
+            LessonCategory::MapAndJobs => "Map and Jobs",
+            LessonCategory::Inventory => "Inventory, Crafting and Trading",
+            LessonCategory::Hull => "Hull and Ship",
+            LessonCategory::Research => "Research",
+            LessonCategory::Stations => "Stations and Fleet",
+            LessonCategory::Factions => "Factions",
+            LessonCategory::Settings => "Settings",
         }
     }
 
@@ -320,10 +347,10 @@ mod tests {
     #[test]
     fn the_catalog_orders_by_category_then_order_then_id() {
         let catalog = TrainingCatalog::new([
-            lesson("advanced_one", LessonCategory::Advanced, 10),
-            lesson("flight_late", LessonCategory::Flight, 20),
+            lesson("advanced_one", LessonCategory::Settings, 10),
+            lesson("flight_late", LessonCategory::BasicFlight, 20),
             lesson("start", LessonCategory::StartHere, 10),
-            lesson("flight_early", LessonCategory::Flight, 10),
+            lesson("flight_early", LessonCategory::BasicFlight, 10),
         ]);
         let ids: Vec<&str> = catalog.lessons().iter().map(|l| l.id.as_str()).collect();
         assert_eq!(
@@ -338,12 +365,12 @@ mod tests {
     #[test]
     fn a_tie_on_order_breaks_on_the_id_not_on_arrival() {
         let forwards = TrainingCatalog::new([
-            lesson("flight_b", LessonCategory::Flight, 10),
-            lesson("flight_a", LessonCategory::Flight, 10),
+            lesson("flight_b", LessonCategory::BasicFlight, 10),
+            lesson("flight_a", LessonCategory::BasicFlight, 10),
         ]);
         let backwards = TrainingCatalog::new([
-            lesson("flight_a", LessonCategory::Flight, 10),
-            lesson("flight_b", LessonCategory::Flight, 10),
+            lesson("flight_a", LessonCategory::BasicFlight, 10),
+            lesson("flight_b", LessonCategory::BasicFlight, 10),
         ]);
         assert_eq!(forwards, backwards);
         assert_eq!(forwards.first_id().map(String::as_str), Some("flight_a"));
@@ -392,7 +419,7 @@ mod tests {
     fn a_lesson_parses_from_authored_ron() {
         let authored = r#"(
             id: "flight_momentum",
-            category: Flight,
+            category: BasicFlight,
             order: 20,
             title: "Momentum",
             media: Loop(
@@ -409,7 +436,7 @@ mod tests {
             practice: Some("drill_momentum"),
         )"#;
         let lesson: Lesson = ron::from_str(authored).expect("authored lesson parses");
-        assert_eq!(lesson.category, LessonCategory::Flight);
+        assert_eq!(lesson.category, LessonCategory::BasicFlight);
         assert_eq!(lesson.practice.as_deref(), Some("drill_momentum"));
         assert!(
             lesson.field_notes.is_empty(),
@@ -436,7 +463,7 @@ mod tests {
     fn a_lesson_with_an_unknown_key_refuses_to_parse() {
         let authored = r#"(
             id: "x",
-            category: Flight,
+            category: BasicFlight,
             order: 10,
             title: "X",
             media: Image(image: "self://a.png", alt: "a"),

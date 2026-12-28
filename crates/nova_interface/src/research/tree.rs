@@ -21,8 +21,9 @@ use bevy::math::{Rect, Vec2};
 use nova_gameplay::prelude::*;
 use nova_ui::{prelude::metrics, theme::BORDER_W};
 
-/// The width of a node chip.
-pub(crate) const CHIP_W: f32 = 180.0;
+/// The width of a node chip: the longest shipped name, 21 characters, beside
+/// its state.
+pub(crate) const CHIP_W: f32 = 220.0;
 
 /// The height of a node chip: its name row, the gap and the units bar, in
 /// its border.

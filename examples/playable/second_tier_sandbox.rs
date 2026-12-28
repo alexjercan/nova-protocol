@@ -149,18 +149,19 @@ const YARD_ID: &str = "yard";
 const YARD_NAME: &str = "YARD";
 /// The yard's park, meters.
 const YARD_POSITION: Meters3 = Meters3::new(0.0, 0.0, 0.0);
-/// Where the player spawns, meters: clear of the largest yard, which keeps
-/// 300 m. The staging puts the hull on the berth.
-const PLAYER_POSITION: Meters3 = Meters3::new(0.0, 0.0, 600.0);
+/// Where the player spawns, meters: between two port arms, which run out along
+/// the level axes past 600 m. The staging puts the hull on the berth.
+const PLAYER_POSITION: Meters3 = Meters3::new(-500.0, 0.0, 500.0);
 /// The player's ship name.
 const PLAYER_NAME: &str = "Refit";
 /// The fixture balance: every upgrade of the warship costs under 6,000 cr.
 const PLAYER_CREDITS: u32 = 20_000;
 
-/// The target rock: its id, its park and its nominal radius. The meshed
-/// surface stands well past the radius.
+/// The target rock: its id, its park between two port arms, clear of the
+/// berths at their tips, and its nominal radius. The meshed surface stands
+/// well past the radius.
 const ROCK_ID: &str = "target_rock";
-const ROCK_POSITION: Meters3 = Meters3::new(0.0, 0.0, 700.0);
+const ROCK_POSITION: Meters3 = Meters3::new(500.0, 0.0, 500.0);
 const ROCK_RADIUS: Meters = Meters(15.0);
 const ROCK_SEED: u32 = 7;
 

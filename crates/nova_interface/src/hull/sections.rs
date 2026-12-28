@@ -297,7 +297,7 @@ pub struct HullSectionView {
     pub(crate) link_points: Vec<LinkPoint>,
     pub(crate) health: Option<Health>,
     pub(crate) bindings: Option<Vec<InputSource>>,
-    /// A thruster with no key of its own: the Main Drive fires it, through
+    /// A thruster with no key of its own: the main drive fires it, through
     /// the flight computer's allocation. Its `bindings` are empty.
     pub(crate) main_drive: bool,
     pub(crate) inactive: bool,
@@ -308,14 +308,14 @@ pub struct HullSectionView {
 
 impl HullSectionView {
     /// The section's player binding as the panel's Control row draws it, a
-    /// keycap per chip: its sources, the live Main Drive keys in `bindings`
+    /// keycap per chip: its sources, the live main drive keys in `bindings`
     /// for a thruster with no key of its own, no chip for a weapon or tool
     /// with none (the row reads Unbound), or `None` for a section that takes
     /// no player input.
     ///
     /// # Panics
     ///
-    /// Panics if `bindings` has no Main Drive action.
+    /// Panics if `bindings` has no main drive action.
     pub fn binding_chips(&self, bindings: &InputBindings) -> Option<Vec<BindingChip>> {
         if self.main_drive {
             return Some(match bindings.get(MAIN_DRIVE_ACTION) {
@@ -540,7 +540,7 @@ impl HullSections<'_, '_> {
                             .or_else(|| mining_bindings.map(|bindings| bindings.0.clone()))
                             // A weapon or tool fires only on a binding, so one
                             // with none reads Unbound and Rebind gives it one;
-                            // a thruster with none fires on the Main Drive.
+                            // a thruster with none fires on the main drive.
                             .or_else(|| takes_a_player_binding(kind).then(Vec::new)),
                         inactive,
                         zero_health,
@@ -565,7 +565,7 @@ impl HullSections<'_, '_> {
 
 /// Whether a section of `kind` takes a player binding, so Rebind offers it
 /// one: a weapon or a mining emitter, which do nothing without one, and a
-/// thruster, which fires on the Main Drive until it has a key of its own.
+/// thruster, which fires on the main drive until it has a key of its own.
 pub(crate) fn takes_a_player_binding(kind: SectionClass) -> bool {
     kind.is_weapon() || matches!(kind, SectionClass::Mining | SectionClass::Thruster)
 }

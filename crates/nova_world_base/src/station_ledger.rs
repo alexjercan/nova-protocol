@@ -113,7 +113,8 @@ use nova_gameplay::prelude::{
 };
 use nova_hud::prelude::HudNotice;
 use nova_scenario::prelude::{
-    AsteroidDesignId, AsteroidMarker, GameStartRoles, OpenWorldSession, SwitchWorkerLeft,
+    AsteroidDesignId, AsteroidMarker, GameStartRoles, OpenWorldSession, StationOrdered,
+    SwitchWorkerLeft,
 };
 use nova_ship::prelude::{
     cancel_ship_order, AIFollow, AISpaceshipMarker, CraftJobSystems, DockedShip,
@@ -1309,6 +1310,24 @@ impl StationLedgerCommand {
             | Self::Release { station, .. } => station,
         }
     }
+
+    /// The change's name, as `OnStationOrder` reports it. `None` for
+    /// [`Self::Settle`], which changes nothing the player asked for.
+    fn order_name(&self) -> Option<&'static str> {
+        match self {
+            Self::Transfer { .. } => Some("Transfer"),
+            Self::Keep { .. } => Some("Keep"),
+            Self::Ignore { .. } => Some("Ignore"),
+            Self::Make { .. } => Some("Make"),
+            Self::BuySlot { .. } => Some("BuySlot"),
+            Self::Assign { .. } => Some("Assign"),
+            Self::Job { .. } => Some("Job"),
+            Self::Ore { .. } => Some("Ore"),
+            Self::Move { .. } => Some("Move"),
+            Self::Release { .. } => Some("Release"),
+            Self::Settle { .. } => None,
+        }
+    }
 }
 
 /// The ledger systems: open, settle and command. `StationFleetPlugin` adds
@@ -1734,7 +1753,23 @@ pub(crate) struct StationLedgerOps<'w, 's> {
 }
 
 impl StationLedgerOps<'_, '_> {
+    /// Apply `command` and raise [`StationOrdered`] when it changed the books.
     fn apply(
+        &mut self,
+        command: &StationLedgerCommand,
+        taken_sides: &mut Vec<Vec3>,
+    ) -> Result<(), String> {
+        self.change(command, taken_sides)?;
+        if let Some(order) = command.order_name() {
+            self.commands.trigger(StationOrdered {
+                station: command.station().clone(),
+                order,
+            });
+        }
+        Ok(())
+    }
+
+    fn change(
         &mut self,
         command: &StationLedgerCommand,
         taken_sides: &mut Vec<Vec3>,

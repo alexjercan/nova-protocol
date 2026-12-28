@@ -105,10 +105,10 @@ LOOPS=(
     "loop_damage_sequence|landing-damage-sequence||"
     "screenshot_railgun|loop-section-railgun||NOVA_RAILGUN_AFTERMATH=0.5"
     "screenshot_railgun|loop-section-railgun-live||NOVA_RAILGUN_LIVE=1 NOVA_RAILGUN_AFTERMATH=2.0"
-    "lesson_dock_envelope|loop-section-docking||NOVA_DOCK_WEB_LOOP=1"
+    "loop_section_docking|loop-section-docking||"
     "screenshot_mining_beam|loop-section-mining-beam||"
     "mine_and_sell|loop-section-cargo-intake||"
-    "lesson_cargo|loop-section-cargo-jettison||NOVA_CARGO_WEB_LOOP=1"
+    "loop_cargo|loop-section-cargo-jettison||"
     "railgun_wake_bench|news-0130-railgun-wake||NOVA_WAKE_LOOP=1"
     "stress_hull_collapse|news-0130-hull-collapse||NOVA_COLLAPSE_LOOP=1"
     "system_lock_line_of_sight|news-0130-lock-occlusion||NOVA_SIGHT_LOOP=1"
@@ -144,7 +144,7 @@ LOOPS=(
     "system_station_docking|news-0180-dock-clamp||"
     # The pickup tick is the cargo lesson's own flown pickup, recorded from
     # the intake reaching the canister until the tick line leaves the HUD.
-    "lesson_cargo|news-0180-pickup-tick||NOVA_CARGO_PICKUP_LOOP=1"
+    "loop_cargo|news-0180-pickup-tick||"
     # A slug landing on a raider at a tenth of game speed, on a range yawed
     # off world -Z.
     "news_0180_railgun_impact|news-0180-railgun-impact||"

@@ -6,15 +6,15 @@
 //! because one ship is already flown) gets a controller and a thruster, and
 //! its Station box is ticked from the inspector. The Station Check row then
 //! names the missing port, and Play refuses on the status line, naming the
-//! port and the thruster. The thruster comes off, the port goes on, the check
-//! reads ready, the hull is turned to face the flown ship, and Play spawns it
+//! port and the thruster. The thruster comes off, the port and a Hull section
+//! for the storage go on, the check reads ready, the hull is turned to face the flown ship, and Play spawns it
 //! from the station design the editor registered.
 //!
 //! | # | marker | claim |
 //! | - | - | - |
 //! | 1 | `outcome: a marked hull with no port reads as no station` | the Station box takes the mark and the Station Check row names the missing Docking section |
 //! | 2 | `outcome: Play refuses a hull the station lint refuses` | Play leaves the editor up and the status line says the hull cannot be a station, naming the missing port and the thruster |
-//! | 3 | `outcome: a marked hull with a port and a controller reads ready` | the Station Check row reads `ready` once the thruster is off and the port is on |
+//! | 3 | `outcome: a marked hull with a port and a controller reads ready` | the Station Check row reads `ready` once the thruster is off and the port and a Hull section are on |
 //! | 4 | `outcome: the marked hull spawns as a station` | the root carries the station marker, a port, a controller and no thruster, on the pose it was authored with |
 //! | 5 | `outcome: the sandbox station holds still with no thrust` | no throttle under the root, and it stands at rest where it spawned |
 //! | 6 | `outcome: the sandbox station levels` | nudged off its attitude, its own computer turns it back within the station tolerance |
@@ -93,6 +93,10 @@ const LOAD_DEADLINE_SECS: f32 = 120.0;
 /// above and behind (+Y, +Z), so this face is the one it sees.
 #[cfg(feature = "debug")]
 const STERN_FACE: Vec3 = Vec3::new(0.0, 0.0, 0.49);
+
+/// The centre of the same section's +Y face, which the stage camera sees too.
+#[cfg(feature = "debug")]
+const TOP_FACE: Vec3 = Vec3::new(0.0, 0.49, 0.0);
 
 /// The editor's key that walks which socket of the armed part does the
 /// mating.
@@ -368,10 +372,28 @@ fn station_script() -> Script {
             2,
         )
         .put_down("sandbox station: put the hull's port tool down")
+        // A living station offers storage, which its Hull sections hold.
+        .arm(
+            "sandbox station: arm the station's storage",
+            "base/reinforced_hull_section",
+        )
+        .place_on_the_face(
+            "sandbox station: put the storage on the hull",
+            TOP_FACE,
+            0,
+            3,
+        )
+        .put_down("sandbox station: put the storage tool down")
         .leave("sandbox station: leave the finished hull")
         .select_the_hull("sandbox station: select the finished hull")
         .step("sandbox station: the check reads ready")
         .until(editor_inspector_reads("Station Check", STATION_READY))
+        .diagnose(|world: &World| {
+            format!(
+                "the inspector reads {:?}",
+                world.resource::<EditorProbe>().inspector
+            )
+        })
         .deadline(BEAT_DEADLINE_SECS)
         .add()
         // Turned half a turn, so its stern port faces the flown ship's.
@@ -654,12 +676,17 @@ impl SandboxGestures for Script {
 /// The viewport aim for a world point, logical pixels.
 #[cfg(feature = "debug")]
 fn aim_at_world(world: &mut World, point: Vec3) -> Option<Vec2> {
-    // The active one: an asset's thumbnail camera is a Camera3d too, and it
-    // stands idle at a 112 px viewport between renders.
+    // The widest active one: an asset's thumbnail camera is a Camera3d too, and
+    // it runs at a 112 px viewport while it takes its picture.
     let camera_entity = world
         .query_filtered::<(Entity, &Camera), With<Camera3d>>()
         .iter(world)
-        .find(|(_, camera)| camera.is_active)
+        .filter(|(_, camera)| camera.is_active)
+        .max_by_key(|(_, camera)| {
+            camera
+                .physical_viewport_size()
+                .map_or(0, UVec2::element_product)
+        })
         .map(|(entity, _)| entity)?;
     let camera = world.get::<Camera>(camera_entity)?.clone();
     let camera_transform = *world.get::<GlobalTransform>(camera_entity)?;

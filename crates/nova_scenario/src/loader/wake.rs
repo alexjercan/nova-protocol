@@ -147,10 +147,17 @@ fn sampled_watches(scenario: &ScenarioConfig) -> HashSet<&str> {
         .filter(|watch| match &watch.query {
             QueryConfig::Scenario(query) => match query.property {
                 ScenarioProperty::Elapsed => false,
-                ScenarioProperty::Sector => true,
+                ScenarioProperty::Sector | ScenarioProperty::View | ScenarioProperty::Talking => {
+                    true
+                }
             },
             QueryConfig::Entity(query) => match query.property {
-                EntityProperty::Speed | EntityProperty::Credits | EntityProperty::Items(_) => true,
+                EntityProperty::Speed
+                | EntityProperty::Credits
+                | EntityProperty::Items(_)
+                | EntityProperty::Bank
+                | EntityProperty::Spin
+                | EntityProperty::Hull => true,
             },
         })
         .map(|watch| watch.variable.as_str())
@@ -392,6 +399,7 @@ mod tests {
                 radius: Meters(2_500.0),
             }),
             extent: WorldExtentType::Unbounded,
+            interface: InterfaceFeatureType::ALL.to_vec(),
         }));
         assert_eq!(
             bounded,
@@ -408,6 +416,7 @@ mod tests {
             seed: Some(7),
             bounds: None,
             extent: WorldExtentType::Unbounded,
+            interface: InterfaceFeatureType::ALL.to_vec(),
         }));
         assert!(unbounded.is_empty(), "no bounds, no area: {unbounded:?}");
         let void = areas(ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD));

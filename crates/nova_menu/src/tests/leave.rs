@@ -276,6 +276,7 @@ fn spawn_torpedo_on_a_dead_target(world: &mut World, owner: Entity, last: Vec3) 
         ignited: true,
         controller_health: 10.0,
         thruster_health: 10.0,
+        thruster_hum: None,
     };
     let dead = world.spawn_empty().id();
     world.despawn(dead);

@@ -317,8 +317,8 @@ fn lock_transition(
     (ended, started)
 }
 
-/// Turn physical player-autopilot completions into authored GOTO and STOP
-/// events. The flight layer reports only successful terminal conditions, so a
+/// Turn physical player-autopilot completions into authored GOTO, STOP and
+/// MATCH events. The flight layer reports only successful terminal conditions, so a
 /// canceled maneuver, lost target, or disabled ship cannot satisfy a scenario
 /// continuation.
 pub(super) fn track_player_autopilot_completions(
@@ -351,14 +351,21 @@ pub(super) fn track_player_autopilot_completions(
                     });
                 }
             }
+            AutopilotAction::MatchTarget { target } => {
+                if let Ok(target_id) = q_ids.get(target) {
+                    commands.fire::<OnMatchCompleteEvent>(OnGotoCompleteEventInfo {
+                        id: target_id.0.clone(),
+                        other_id: ship_id.0.clone(),
+                        other_type_name: ship_type_name.0.clone(),
+                    });
+                }
+            }
             // None reports a scenario completion: a waypoint leg is the AI
             // patrol's own business, an orbit and a dock approach never
-            // complete, a held velocity is a state rather than an errand, and
-            // no scenario event names a velocity match.
+            // complete, and a held velocity is a state rather than an errand.
             AutopilotAction::GotoPos { .. }
             | AutopilotAction::Orbit { .. }
             | AutopilotAction::MatchVelocity { .. }
-            | AutopilotAction::MatchTarget { .. }
             | AutopilotAction::DockApproach { .. } => {}
         }
         commands.entity(ship).remove::<PlayerAutopilotCompleted>();
@@ -528,11 +535,17 @@ pub fn echo_restored_locks(world: &mut World, ship: Entity) {
         travel: target(world.get::<TravelLock>(ship).and_then(|lock| lock.0)),
         combat: target(world.get::<CombatLock>(ship).and_then(|lock| lock.0)),
     };
-    world.entity_mut(ship).insert(echo);
+    let component = ComponentLockEcho(
+        world
+            .get::<ComponentLock>(ship)
+            .and_then(|lock| lock.section),
+    );
+    world.entity_mut(ship).insert((echo, component));
 }
 
 /// Mark the dock a Load restored as already reported, so it fires no
-/// `OnDocked`: the capture was reported before the save. Its release still
+/// `OnDocked` and, for a helm the player held, no `OnHelmTaken`: both were
+/// reported before the save. Its release still
 /// fires `OnUndocked`, as any dock's does.
 ///
 /// # Panics
@@ -542,6 +555,9 @@ pub fn echo_restored_dock(world: &mut World, connection: Entity) {
     let record = *world
         .get::<DockingConnection>(connection)
         .unwrap_or_else(|| panic!("echo_restored_dock: {connection} is no docking connection"));
+    world
+        .entity_mut(connection)
+        .insert(HelmEcho(held_helm(&record)));
     let Some(info) = docking_info(&record, |ship| {
         let hull = world.get_entity(ship).ok()?;
         hull.get::<EntityId>().zip(hull.get::<EntityTypeName>())
@@ -552,6 +568,114 @@ pub fn echo_restored_dock(world: &mut World, connection: Entity) {
         world.entity_mut(hull).insert(DockEcho {
             connection,
             info: info.clone(),
+        });
+    }
+}
+
+/// The ship whose helm the tracker last reported on this docking connection.
+///
+/// Sparse: a station's docking joints must stay in one table, or their solve
+/// order depends on how the world made its tables. The tracker marks a joint
+/// a moment after its dock, so a table component would part it from the
+/// others.
+#[derive(Component, Clone, Copy, Debug, PartialEq, Eq, Reflect)]
+#[component(storage = "SparseSet")]
+#[reflect(Component)]
+pub(crate) struct HelmEcho(pub(crate) Option<Entity>);
+
+/// The ship that holds `connection`'s helm. A living station's own helm is
+/// nobody's: the player never took it.
+fn held_helm(connection: &DockingConnection) -> Option<Entity> {
+    match connection.helm {
+        DockedHelmType::Held(ship) => Some(ship),
+        DockedHelmType::Neutral | DockedHelmType::Station(_) => None,
+    }
+}
+
+/// Emit `OnHelmTaken` and `OnHelmReleased` from the live connections. An
+/// undock despawns the connection, so a helm that ends with its dock reports
+/// `OnUndocked` alone.
+pub(super) fn track_dock_helm(
+    mut commands: Commands,
+    q_connections: Query<(Entity, &DockingConnection, Option<&HelmEcho>)>,
+    q_ships: Query<(&EntityId, &EntityTypeName)>,
+) {
+    for (entity, connection, echo) in &q_connections {
+        let held = held_helm(connection);
+        let reported = echo.and_then(|echo| echo.0);
+        if echo.is_some() && held == reported {
+            continue;
+        }
+        commands.entity(entity).try_insert(HelmEcho(held));
+        let Some(pilot) = held.or(reported) else {
+            continue;
+        };
+        let partner = if connection.first_ship == pilot {
+            connection.second_ship
+        } else {
+            connection.first_ship
+        };
+        let (Ok((id, type_name)), Ok((other_id, other_type_name))) =
+            (q_ships.get(partner), q_ships.get(pilot))
+        else {
+            continue;
+        };
+        let info = DockingEventInfo {
+            id: id.0.clone(),
+            type_name: type_name.0.clone(),
+            other_id: other_id.0.clone(),
+            other_type_name: other_type_name.0.clone(),
+        };
+        if held.is_some() {
+            commands.fire::<OnHelmTakenEvent>(info);
+        } else {
+            commands.fire::<OnHelmReleasedEvent>(info);
+        }
+    }
+}
+
+/// The section the tracker last reported for the player's component lock.
+#[derive(Component, Clone, Copy, Debug, Default, PartialEq, Eq, Reflect)]
+#[reflect(Component)]
+pub(crate) struct ComponentLockEcho(Option<Entity>);
+
+/// Emit `OnComponentLock` when the player's component lock moves to another
+/// section of the combat target.
+pub(super) fn track_component_lock(
+    mut commands: Commands,
+    mut q_ships: Query<
+        (
+            Entity,
+            &CombatLock,
+            &ComponentLock,
+            Option<&mut ComponentLockEcho>,
+            &EntityId,
+            &EntityTypeName,
+        ),
+        (With<SpaceshipRootMarker>, With<PlayerSpaceshipMarker>),
+    >,
+    q_ids: Query<&EntityId>,
+) {
+    for (ship, combat, component, echo, ship_id, ship_type_name) in &mut q_ships {
+        let Some(mut echo) = echo else {
+            commands.entity(ship).insert(ComponentLockEcho::default());
+            continue;
+        };
+        if echo.0 == component.section {
+            continue;
+        }
+        echo.0 = component.section;
+        let (Some(target), Some(section)) = (combat.0, component.section) else {
+            continue;
+        };
+        let (Ok(target_id), Ok(section_id)) = (q_ids.get(target), q_ids.get(section)) else {
+            continue;
+        };
+        commands.fire::<OnComponentLockEvent>(ComponentLockEventInfo {
+            id: target_id.0.clone(),
+            other_id: ship_id.0.clone(),
+            other_type_name: ship_type_name.0.clone(),
+            section: section_id.0.clone(),
         });
     }
 }
@@ -1796,6 +1920,123 @@ mod tests {
         }
     }
 
+    /// The names of the scenario events a rig fired, with their subject.
+    #[derive(Resource, Default)]
+    struct Heard(Vec<(&'static str, String)>);
+
+    fn hear_events(app: &mut App) {
+        app.init_resource::<Heard>();
+        app.add_observer(|event: On<GameEvent>, mut heard: ResMut<Heard>| {
+            let id = match event.info().field(ENTITY_ID_COMPONENT_NAME) {
+                Some(GameEventField::Text(id)) => id.to_string(),
+                _ => String::new(),
+            };
+            heard.0.push((event.name(), id));
+        });
+    }
+
+    fn heard(app: &mut App) -> Vec<(&'static str, String)> {
+        std::mem::take(&mut app.world_mut().resource_mut::<Heard>().0)
+    }
+
+    /// Taking the helm and handing it back report once each; a neutral dock,
+    /// a station's own helm and a helm a Load restored report nothing.
+    #[test]
+    fn a_docked_pair_reports_the_helm_only_when_the_player_takes_or_returns_it() {
+        use nova_ship::prelude::{DockedHelmType, DockingConnection};
+
+        let mut app = App::new();
+        app.add_plugins(MinimalPlugins);
+        app.add_systems(Update, track_dock_helm);
+        hear_events(&mut app);
+        let hull = |app: &mut App, id: &str| {
+            app.world_mut()
+                .spawn((EntityId::new(id), EntityTypeName::new(SPACESHIP_TYPE_NAME)))
+                .id()
+        };
+        let cadet = hull(&mut app, "cadet");
+        let wreck = hull(&mut app, "wreck");
+        let pair = |helm| DockingConnection {
+            first_ship: cadet,
+            first_section: Entity::PLACEHOLDER,
+            second_ship: wreck,
+            second_section: Entity::PLACEHOLDER,
+            helm,
+            measurement_fault: false,
+        };
+
+        let dock = app.world_mut().spawn(pair(DockedHelmType::Neutral)).id();
+        app.update();
+        assert!(heard(&mut app).is_empty(), "a neutral dock is no helm");
+        app.world_mut()
+            .entity_mut(dock)
+            .insert(pair(DockedHelmType::Held(cadet)));
+        app.update();
+        app.update();
+        assert_eq!(
+            heard(&mut app),
+            [(OnHelmTakenEvent::name(), "wreck".to_string())]
+        );
+        app.world_mut()
+            .entity_mut(dock)
+            .insert(pair(DockedHelmType::Neutral));
+        app.update();
+        assert_eq!(
+            heard(&mut app),
+            [(OnHelmReleasedEvent::name(), "wreck".to_string())]
+        );
+
+        app.world_mut().spawn(pair(DockedHelmType::Station(wreck)));
+        app.update();
+        assert!(heard(&mut app).is_empty(), "a station flies its own pair");
+
+        let restored = app
+            .world_mut()
+            .spawn(pair(DockedHelmType::Held(cadet)))
+            .id();
+        echo_restored_dock(app.world_mut(), restored);
+        app.update();
+        assert!(heard(&mut app).is_empty(), "the save reported this helm");
+    }
+
+    /// The component lock reports each section it moves to, once, and a
+    /// cleared one nothing.
+    #[test]
+    fn the_component_lock_reports_each_section_it_moves_to() {
+        let mut app = App::new();
+        app.add_plugins(MinimalPlugins);
+        app.add_systems(Update, track_component_lock);
+        hear_events(&mut app);
+        let target = app.world_mut().spawn(EntityId::new("raider")).id();
+        let drive = app.world_mut().spawn(EntityId::new("drive")).id();
+        let gun = app.world_mut().spawn(EntityId::new("gun")).id();
+        let ship = app
+            .world_mut()
+            .spawn((
+                SpaceshipRootMarker,
+                PlayerSpaceshipMarker,
+                EntityId::new("cadet"),
+                EntityTypeName::new(SPACESHIP_TYPE_NAME),
+                CombatLock(Some(target)),
+                ComponentLock::default(),
+            ))
+            .id();
+        let step = |app: &mut App, section| {
+            app.world_mut()
+                .get_mut::<ComponentLock>(ship)
+                .unwrap()
+                .section = section;
+            app.update();
+            app.update();
+            heard(app).len()
+        };
+        let moves = [None, Some(drive), Some(gun), None, Some(gun)];
+        assert_eq!(
+            moves.map(|section| step(&mut app, section)),
+            [0, 1, 1, 0, 1]
+        );
+    }
+
     /// The lifecycle reads off the connection entity alone: one capture, one
     /// release, a held dock that stays quiet, and silence for hulls no
     /// scenario named.
@@ -2056,6 +2297,18 @@ mod tests {
         }
     }
 
+    /// A second ship docks at a station while the first one's joint is already
+    /// marked: `order_docking_joints` panics when the two sit in two tables.
+    #[test]
+    fn a_reported_helm_keeps_the_docking_joint_in_its_table() {
+        let mut world = World::new();
+        let joint = world.spawn(EntityId::new("joint")).id();
+        let table = |world: &World| world.entity(joint).location().table_id;
+        let before = table(&world);
+        world.entity_mut(joint).insert(HelmEcho(None));
+        assert_eq!(table(&world), before);
+    }
+
     /// A Load puts the player's locks back on a fresh ship root. Both locks
     /// were reported before the save, so the Load fires no lock start, and
     /// a release after it fires the one end.
@@ -2070,12 +2323,13 @@ mod tests {
         app.add_plugins(GameEventsPlugin::<NovaEventWorld>::default());
         app.init_resource::<NovaEventWorld>();
         app.init_resource::<GameObjectives>();
-        app.add_systems(Update, track_player_locks);
+        app.add_systems(Update, (track_player_locks, track_component_lock));
         for (event, key) in [
             (EventConfig::OnTravelLockStart, "travel_start"),
             (EventConfig::OnTravelLockEnd, "travel_end"),
             (EventConfig::OnCombatLockStart, "combat_start"),
             (EventConfig::OnCombatLockEnd, "combat_end"),
+            (EventConfig::OnComponentLock, "component"),
         ] {
             edge_counter(&mut app, event, key);
         }
@@ -2083,6 +2337,7 @@ mod tests {
         // The Load's controls restore: the locks land on the thawed ship
         // with the target the save named.
         let target = app.world_mut().spawn(EntityId::new("target")).id();
+        let section = app.world_mut().spawn(EntityId::new("section")).id();
         let player = app
             .world_mut()
             .spawn((
@@ -2092,6 +2347,10 @@ mod tests {
                 EntityTypeName::new(SPACESHIP_TYPE_NAME),
                 TravelLock(Some(target)),
                 CombatLock(Some(target)),
+                ComponentLock {
+                    section: Some(section),
+                    ..default()
+                },
             ))
             .id();
         echo_restored_locks(app.world_mut(), player);
@@ -2107,6 +2366,11 @@ mod tests {
             edge_count(&app, "combat_start"),
             0.0,
             "a restored combat lock fires no start"
+        );
+        assert_eq!(
+            edge_count(&app, "component"),
+            0.0,
+            "a restored component lock reports nothing"
         );
 
         app.world_mut().get_mut::<TravelLock>(player).unwrap().0 = None;

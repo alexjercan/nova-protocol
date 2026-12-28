@@ -12,7 +12,7 @@
 //!
 //! | # | marker | claim |
 //! | - | - | - |
-//! | 0 | `outcome: a ship recipe crafts in flight` | the Make queued a one-batch step holding one iron plate and one graphite, taken from the hold; when the batch ended the hold had gained 150 PDC rounds, the balance did not move and the step ended `Crafted { batches: 1 }` |
+//! | 0 | `outcome: a ship recipe crafts in flight` | the Make queued a one-batch step holding one iron plate and one graphite, taken from the hold; when the batch ended the hold had gained 40 PDC rounds, the balance did not move and the step ended `Crafted { batches: 1 }` |
 //! | 1 | `outcome: a station recipe refuses undocked` | the Make was refused and queued nothing; a Station step pushed onto the queue with two iron plate and a graphite held waited over more than one batch of game time with no progress (a ship with no Craft dock waits, the Load gap), and a cancel refunded them and ended it `Cancelled { batches: 0 }` |
 //!
 //! Headless smoke test (needs a display, e.g. `Xvfb :99 & DISPLAY=:99`):
@@ -47,10 +47,12 @@ const STATION_RECIPE: &str = "base/steel";
 const POINT_DEFENCE: &str = "base/pdc_ammo";
 
 /// Item ids of the base PDC round recipe: one iron plate and one graphite
-/// make 150 rounds. The base steel takes two iron plate and a graphite.
+/// make 40 rounds. The base steel takes two iron plate and a graphite.
 const IRON: &str = "base/IronPlate";
 const STONE: &str = "base/Graphite";
 const ROUNDS: &str = "base/PdcRound";
+/// What one batch of the round recipe makes.
+const ROUNDS_MADE: u32 = 40;
 
 /// The disclosed fixture hold and balance.
 const HOLD_IRON: u32 = 2;
@@ -320,8 +322,8 @@ mod walk {
     fn assert_the_craft(world: &mut World) {
         assert_eq!(
             hold(world),
-            (HOLD_IRON - 1, HOLD_STONE - 1, 150),
-            "ship craft probe: one batch spent one iron plate and one graphite for 150 rounds"
+            (HOLD_IRON - 1, HOLD_STONE - 1, ROUNDS_MADE),
+            "ship craft probe: one batch spent one iron plate and one graphite for {ROUNDS_MADE} rounds"
         );
         assert_eq!(credits(world), PLAYER_CREDITS, "ship craft probe: no fee");
         assert!(steps(world).is_empty(), "ship craft probe: the step ended");
@@ -342,7 +344,7 @@ mod walk {
         nova_probe::probe_marker(
             world,
             "outcome: a ship recipe crafts in flight",
-            serde_json::json!({ "t": elapsed, "rounds": 150 }),
+            serde_json::json!({ "t": elapsed, "rounds": ROUNDS_MADE }),
         );
     }
 
@@ -408,7 +410,7 @@ mod walk {
             1,
             "ship craft probe: the waiting step did not end"
         );
-        assert_eq!(hold(world), (HOLD_IRON - 1, HOLD_STONE - 1, 150));
+        assert_eq!(hold(world), (HOLD_IRON - 1, HOLD_STONE - 1, ROUNDS_MADE));
         assert_eq!(credits(world), PLAYER_CREDITS);
     }
 
@@ -440,7 +442,7 @@ mod walk {
         );
         assert_eq!(
             hold(world),
-            (HOLD_IRON + 1, HOLD_STONE, 150),
+            (HOLD_IRON + 1, HOLD_STONE, ROUNDS_MADE),
             "ship craft probe: the cancel refunds the held iron plate and graphite"
         );
         assert_eq!(credits(world), PLAYER_CREDITS);

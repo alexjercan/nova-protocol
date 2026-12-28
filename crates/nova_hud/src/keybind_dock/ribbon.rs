@@ -147,9 +147,21 @@ impl RibbonTabLatch {
     }
 }
 
+/// The dock verbs this scenario teaches, off its `keys` field. A listed row
+/// is always up and draws these chips and no other: the player's setting, the
+/// show window and what applies right now do not count. `None` for a scenario
+/// with no list, which leaves the ribbon to the rules above.
+///
+/// Not saved: a Load reads the list again from the scenario its save names.
+#[derive(Resource, Clone, Debug, Default, PartialEq, Eq, Reflect)]
+#[reflect(Resource)]
+pub struct RibbonKeys(pub Option<Vec<String>>);
+
 /// Which dock chips the ribbon draws.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RibbonChipsType {
+    /// The chips of [`RibbonKeys`].
+    Listed,
     /// Every chip whose verb applies, and every spotlit chip.
     All,
     /// Only the spotlit chips.
@@ -187,23 +199,43 @@ pub(super) struct Ribbon<'w> {
     show: Res<'w, RibbonShow>,
     latch: Res<'w, RibbonTabLatch>,
     emphasis: Res<'w, HintEmphasis>,
+    keys: Res<'w, RibbonKeys>,
 }
 
 impl Ribbon<'_> {
     /// Whether `verb` is spotlit: a scenario emphasizes it, or it is the
     /// INTERFACE chip while the Tab latch is clear.
     pub(super) fn spotlit(&self, verb: &str, hints: &FlightVerbHints) -> bool {
-        self.emphasis.contains(verb)
-            || (verb == LATCH_VERB && self.latch.pending(hints.interface.shown))
+        self.emphasis.contains(verb) || (verb == LATCH_VERB && self.latch_pulses(hints))
+    }
+
+    /// Whether the Tab latch pulses the INTERFACE chip. Never on a listed
+    /// row: the lesson says itself when it is time for Tab.
+    fn latch_pulses(&self, hints: &FlightVerbHints) -> bool {
+        self.keys.0.is_none() && self.latch.pending(hints.interface.shown)
+    }
+
+    /// Whether the scenario lists `verb`.
+    pub(super) fn lists(&self, verb: &str) -> bool {
+        self.keys
+            .0
+            .as_ref()
+            .is_some_and(|keys| keys.iter().any(|key| key == verb))
     }
 
     /// Whether any chip is spotlit.
     pub(super) fn any_spotlit(&self, hints: &FlightVerbHints) -> bool {
-        !self.emphasis.is_empty() || self.latch.pending(hints.interface.shown)
+        !self.emphasis.is_empty() || self.latch_pulses(hints)
     }
 
     /// What the ribbon draws this frame.
     pub(super) fn view(&self, hints: &FlightVerbHints) -> RibbonView {
+        if self.keys.0.is_some() {
+            return RibbonView {
+                chips: RibbonChipsType::Listed,
+                alpha: 1.0,
+            };
+        }
         ribbon_view(*self.mode, &self.show, self.any_spotlit(hints))
     }
 
@@ -213,6 +245,7 @@ impl Ribbon<'_> {
             || self.show.is_changed()
             || self.latch.is_changed()
             || self.emphasis.is_changed()
+            || self.keys.is_changed()
     }
 }
 
@@ -249,6 +282,8 @@ pub(super) fn add_ribbon(app: &mut App) {
     app.init_resource::<RibbonModeType>();
     app.init_resource::<RibbonShow>();
     app.init_resource::<RibbonTabLatch>();
+    app.init_resource::<RibbonKeys>();
+    app.register_type::<RibbonKeys>();
     app.register_type::<RibbonModeType>();
     app.register_type::<RibbonShow>();
     app.register_type::<RibbonTabLatch>();

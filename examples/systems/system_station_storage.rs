@@ -20,8 +20,9 @@
 //!
 //! Every move after the dock goes through the Inventory pane by clicks: buy a
 //! hull plate, sell a ration, store five panels and the plate. The expected
-//! credits are the station's live quotes, read through `price` at the
-//! choice, as the pane shows them. (The walk once bought a turret barrel at
+//! credits are what one unit costs and earns at the station's stock at the
+//! choice, read through the market's bulk quotes the trade itself pays by. A
+//! Buy pays the ask at the stock it leaves. (The walk once bought a turret barrel at
 //! the catalog's 60 cr: the waystation stocks no turret parts and a trader
 //! prices by its market, so the bought item is now the hull plate every
 //! station's goods stock holds.) The player
@@ -91,6 +92,8 @@ fn main() -> bevy::app::AppExit {
     );
 
     let mut app = nova_protocol::prelude::editor_app(true, None);
+    // The script reads a world that stands still behind the TAB interface.
+    app.insert_resource(nova_protocol::prelude::InterfaceTimeType::Stops);
 
     #[cfg(feature = "debug")]
     {
@@ -101,6 +104,12 @@ fn main() -> bevy::app::AppExit {
         }
         // No frame-time claim: the range holds counts, credits and records.
         app.add_plugins(nova_probe::NovaProbePlugin::default().without_frametime());
+        // The Inventory pane draws one list at a time in a narrower
+        // window, and the walk clicks both the hold's and the station's.
+        app.add_systems(
+            Startup,
+            nova_protocol::nova_debug::harness::force_capture_resolution,
+        );
         app.add_plugins(walk::StorageWatchPlugin);
         app.add_plugins(walk::script());
     }
@@ -145,7 +154,7 @@ mod walk {
     /// The start role the walk picks: the scavenger's salvage hauler, whose
     /// forked bow stays one cell inboard of its port collar face. The first
     /// role's mining tug has a bow boom that can strike a berthed partner.
-    const START_ROLE_BUTTON: &str = "Start Role Button: scavenger";
+    const START_ROLE_BUTTON: &str = "Start Role Button: base/scavenger";
     const PAUSE_EXIT_BUTTON: &str = "Pause Exit Button";
     const BACK_TO_MENU_BUTTON: &str = "Back To Menu Button";
     const LOAD_BUTTON: &str = "Load Button";
@@ -336,7 +345,24 @@ mod walk {
             .resource::<GameItems>()
             .design(&PANEL.into())
             .stack_mass_g(over_cap_panels(world));
-        format!("{}  {} free", kg_text(total_g), kg_text(u64::from(cap_g)))
+        format!(
+            "{}, room {}",
+            mass_words(total_g),
+            mass_words(u64::from(cap_g))
+        )
+    }
+
+    /// `grams` as the form writes a mass: whole kilograms under a tonne,
+    /// tonnes to the tenth from there.
+    fn mass_words(grams: u64) -> String {
+        if grams < 1_000_000 {
+            return format!("{} kg", grams / 1_000);
+        }
+        let tenths = (grams + 50_000) / 100_000;
+        match tenths % 10 {
+            0 => format!("{} t", tenths / 10),
+            tenth => format!("{}.{tenth} t", tenths / 10),
+        }
     }
 
     /// The tone of the UI text named `name`.
@@ -587,13 +613,21 @@ mod walk {
         value.0 = text.to_string();
     }
 
+    /// The text of the node named `name`, with the spans after it: a figure
+    /// carries its unit as a span.
     fn node_text(world: &mut World, name: &str) -> String {
-        let mut texts = world.query::<(&Name, &Text)>();
-        texts
+        let mut texts = world.query::<(&Name, &Text, Option<&Children>)>();
+        let mut spans = world.query::<&TextSpan>();
+        let (_, text, children) = texts
             .iter(world)
-            .find(|(found, _)| found.as_str() == name)
-            .map(|(_, text)| text.0.clone())
-            .unwrap_or_else(|| panic!("station storage: no text named '{name}'"))
+            .find(|(found, ..)| found.as_str() == name)
+            .unwrap_or_else(|| panic!("station storage: no text named '{name}'"));
+        let units = children
+            .into_iter()
+            .flat_map(|children| children.iter())
+            .filter_map(|child| spans.get(world, child).ok())
+            .map(|span| span.0.as_str());
+        std::iter::once(text.0.as_str()).chain(units).collect()
     }
 
     fn confirm_disabled(world: &mut World) -> bool {
@@ -685,7 +719,7 @@ mod walk {
              {station_cr} cr"
         );
 
-        // The live quotes the pane will show, by the station's market and
+        // What a trade of one unit moves, by the station's market and
         // its stock of each item at the choice: the Buy of a plate leaves the
         // ration stock where it is.
         let items = world.resource::<GameItems>().clone();
@@ -694,22 +728,21 @@ mod walk {
             .get::<TraderMarket>(entity)
             .expect("station storage: a living station carries a TraderMarket")
             .clone();
-        let plate_ask = price(
+        let one_cr = |total: u64| u32::try_from(total).expect("one unit's price fits the balance");
+        let plate_ask = one_cr(quote_bulk_buy_cr(
             &table,
             items.design(&PLATE.into()),
             &market.target,
             stock_of(&stock, PLATE),
-        )
-        .price
-        .ask_cr;
-        let ration_bid = price(
+            1,
+        ));
+        let ration_bid = one_cr(quote_bulk_sell_cr(
             &table,
             items.design(&RATIONS.into()),
             &market.target,
             stock_of(&stock, RATIONS),
-        )
-        .price
-        .bid_cr;
+            1,
+        ));
         assert!(
             stock_of(&stock, PLATE) > 0,
             "station storage: '{id}' stocks no {PLATE} to buy"
@@ -911,6 +944,10 @@ mod walk {
             storage, expected,
             "station storage: the storage holds the stored stacks"
         );
+        let player_id = world
+            .get::<EntityId>(player)
+            .expect("station storage: the player's hull has an id")
+            .to_string();
         let watch = world.resource::<StorageWatch>();
         let traded = watch.named("ontraded");
         assert_eq!(traded.len(), 2, "one OnTraded per trade: {traded:?}");
@@ -924,7 +961,7 @@ mod walk {
         for (item, count) in [(PANEL, STORED_PANELS), (PLATE, 1)] {
             assert!(
                 stored_events.iter().any(|data| data["id"] == id.as_str()
-                    && data["other_id"] == "player"
+                    && data["other_id"] == player_id.as_str()
                     && data["item"] == item
                     && data["count"] == count),
                 "station storage: OnStored names the station, the player, {count} {item}: \

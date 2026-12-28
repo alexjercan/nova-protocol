@@ -69,7 +69,7 @@ pub(crate) enum HullPanelField {
 }
 
 /// The key chip on the rebind banner that only a thruster's capture takes:
-/// Backspace puts a thruster back on the Main Drive.
+/// Backspace puts a thruster back on the main drive.
 #[derive(Component)]
 pub(crate) struct HullRebindDriveKey;
 
@@ -1952,7 +1952,7 @@ pub(crate) fn update_hull_rebind_prompt(
             text.0.clone_from(&label);
         }
     }
-    // Backspace is the thruster's way back to the Main Drive
+    // Backspace is the thruster's way back to the main drive
     // (`apply_hull_rebind`).
     for mut node in &mut q_key {
         show(&mut node, view.kind == SectionClass::Thruster);

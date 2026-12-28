@@ -45,15 +45,14 @@ use nova_events::prelude::{
     MetersPerSecond, SectorCoord,
 };
 use nova_gameplay::prelude::{
-    default_comms_accent, escort_raider_counts, escort_raider_size, plan_encounter_draw,
-    plan_hail_accept, plan_hail_hand_in, plan_hail_offer, plan_hail_pay, unit_sphere_point,
-    EncounterDesign, EncounterFireCommand, EncounterLive, EncounterOffer, EncounterType,
-    Encounters, Fnv32, GameEncounters, GameItems, HailAcceptRefusalType, HailAnswerCommand,
-    HailAnswerType, HailAnswered, HailRaised, Job, JobAccepted, JobDone, JobDropped,
-    JobHandInRefusalType, JobHandedIn, JobType, Jobs, NeutralizedMarker, ObjectiveMarkerTarget,
-    PlayerSpaceshipMarker, SeedStream, ShipCredits, ShipInventory, ShipInventoryReports,
-    ShipInventoryStock, ShipRoleType, ShipSizeType, SpaceshipRootMarker, StationMarker,
-    HAIL_OFFER_SECONDS,
+    escort_raider_counts, escort_raider_size, plan_encounter_draw, plan_hail_accept,
+    plan_hail_hand_in, plan_hail_offer, plan_hail_pay, unit_sphere_point, EncounterDesign,
+    EncounterFireCommand, EncounterLive, EncounterOffer, EncounterType, Encounters, Fnv32,
+    GameEncounters, GameItems, HailAcceptRefusalType, HailAnswerCommand, HailAnswerType,
+    HailAnswered, HailRaised, Job, JobAccepted, JobDone, JobDropped, JobHandInRefusalType,
+    JobHandedIn, JobType, Jobs, NeutralizedMarker, ObjectiveMarkerTarget, PlayerSpaceshipMarker,
+    SeedStream, ShipCredits, ShipInventory, ShipInventoryReports, ShipInventoryStock, ShipRoleType,
+    ShipSizeType, SpaceshipRootMarker, StationMarker, HAIL_OFFER_SECONDS,
 };
 use nova_scenario::prelude::{GameShipDesigns, NarrativeCueActionConfig, NovaEventWorld, ShipLook};
 use nova_ship::prelude::{AIBehaviorState, DockedShip, ShipRescueCall, ThreatContacts, WeaponsHot};
@@ -523,7 +522,6 @@ pub(crate) fn drive_encounters(
                         text: line.clone(),
                         dwell: None,
                         icon: None,
-                        accent: default_comms_accent(),
                     });
                 }
                 commands.trigger(HailRaised {

@@ -21,11 +21,13 @@ use crate::prelude::*;
 #[cfg(test)]
 mod fixtures;
 mod interface;
+mod keys;
 mod scenario;
 mod ship;
 mod start_role;
 mod station;
 
+pub use keys::is_message_key;
 pub use scenario::{lint_campaign, lint_scenario, lint_scenario_for_launch};
 pub use ship::{
     lint_section_config, lint_section_recipe, lint_section_requirements, lint_ship_design_config,

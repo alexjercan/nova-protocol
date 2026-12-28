@@ -18,9 +18,9 @@ use nova_gameplay::prelude::PlayerSpaceshipMarker;
 
 use crate::camera::prelude::{point_rigs, shift_chase_cameras};
 
-/// `HullPose`, `body_in_the_way` and `move_hull`.
+/// `HullPose`, `body_in_the_way`, `place_hull` and `move_hull`.
 pub mod prelude {
-    pub use super::{body_in_the_way, move_hull, HullPose};
+    pub use super::{body_in_the_way, move_hull, place_hull, HullPose};
 }
 
 /// Where a hull's root stands and how it moves, as avian holds it. Engine
@@ -158,18 +158,35 @@ fn body_around(others: &[(Entity, Collider, Vec3, Quat)], point: Vec3) -> Option
         .map(|(body, _)| body)
 }
 
+/// Write `pose` to `hull`, and nothing else: no camera and no rig follows
+/// ([`move_hull`] brings those along). [`HullPose::centre_of_mass`] is read,
+/// never written.
+///
+/// The `Transform` is written too. avian takes the pose of a body that has yet
+/// to go through a physics step from there, whatever its [`Position`] says: a
+/// ship docked in the frames before its first step was put back where it
+/// spawned, and the joint threw it and its station at 67 km/s.
+pub fn place_hull(world: &mut World, hull: Entity, pose: HullPose) {
+    let mut hull = world.entity_mut(hull);
+    hull.insert((
+        Position(pose.position),
+        Rotation(pose.rotation),
+        LinearVelocity(pose.velocity),
+        AngularVelocity(pose.spin),
+    ));
+    if let Some(mut transform) = hull.get_mut::<Transform>() {
+        transform.translation = pose.position;
+        transform.rotation = pose.rotation;
+    }
+}
+
 /// Put `hull` at `pose` and moving as it says, in one step. The chase cameras
 /// and the mouse rigs follow the hull the player controls: a camera left
 /// behind eases across the gap, and a rig left on the old heading turns the
 /// hull back to it. [`HullPose::centre_of_mass`] is read, never written.
 pub fn move_hull(world: &mut World, hull: Entity, pose: HullPose) {
     let from = HullPose::of(world, hull);
-    world.entity_mut(hull).insert((
-        Position(pose.position),
-        Rotation(pose.rotation),
-        LinearVelocity(pose.velocity),
-        AngularVelocity(pose.spin),
-    ));
+    place_hull(world, hull, pose);
     let Some(from) = from.filter(|_| world.get::<PlayerSpaceshipMarker>(hull).is_some()) else {
         return;
     };

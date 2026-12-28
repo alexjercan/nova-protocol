@@ -35,6 +35,8 @@ const HOLD_MAP_FRAMES: u32 = nova_protocol::nova_debug::harness::LOOP_FPS * 3 / 
 fn main() -> bevy::app::AppExit {
     let _ = Cli::parse();
     let mut app = AppBuilder::new().with_game_plugins(custom_plugin).build();
+    // The script reads a world that stands still behind the TAB interface.
+    app.insert_resource(InterfaceTimeType::Stops);
 
     #[cfg(feature = "debug")]
     {

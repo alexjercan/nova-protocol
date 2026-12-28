@@ -4,12 +4,13 @@ use nova_scenario::prelude::ScenarioConfig;
 
 use super::assets::BaseContentAssets;
 
-pub(crate) mod drills;
 pub(crate) mod main_menu;
 pub(crate) mod marks;
 pub(crate) mod open_world;
 pub(crate) mod pacing;
+pub(crate) mod practice;
 pub(crate) mod season_one;
+pub(crate) mod staging;
 pub(crate) mod tutorial;
 
 /// The keybind-dock chips a scenario pulses, by the verb each one draws.
@@ -35,10 +36,10 @@ pub(crate) fn catalog(assets: &BaseContentAssets) -> Vec<ScenarioConfig> {
         main_menu::gauntlet(cubemap(), texture()),
         main_menu::weave(cubemap(), texture()),
         main_menu::duel(assets),
-        tutorial::tutorial(cubemap(), texture()),
         season_one::chapter_one(cubemap(), texture()),
         open_world::open_world(assets),
     ];
-    catalog.extend(drills::catalog(assets));
+    catalog.extend(tutorial::catalog(assets));
+    catalog.extend(practice::catalog(assets));
     catalog
 }

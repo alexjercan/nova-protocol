@@ -1,13 +1,11 @@
-//! screenshot_comms: the comms stack with one card per channel.
+//! screenshot_comms: a message in the dialogue box, with more behind it.
 //!
 //! Ships `news-0130-comms-channels.png`: the HUD over the ship's shoulder in
-//! the Rock hollow with three cards up at once - a Range Control line in the
-//! comms blue (with its portrait), an engineering line in the crew green, and
-//! what the guard receiver overheard in amber. The accent is the only
-//! presentation fact a cue carries, so the colour is what tells the three
-//! apart. The lines go into the live scenario's story log the way a
-//! `NarrativeCue` action would put them there, so the panel draws them through
-//! its own queue and nothing here paints a card.
+//! the Rock hollow while Range Control talks, with its portrait, and two more
+//! lines wait. The lines go into the live scenario's story log the way a
+//! `NarrativeCue` action would put them there, so the box draws them through
+//! its own queue and nothing here paints one. `hud-dialogue-hardware.png` is the
+//! same box in the other shipped theme.
 //!
 //! Two run modes, both under the autopilot (`NOVA_AUTOPILOT`):
 //! - `NOVA_AUTOPILOT=1` alone: the smoke path - reach Playing, drive the whole
@@ -37,7 +35,7 @@ use nova_protocol::prelude::*;
 #[derive(Parser)]
 #[command(name = "screenshot_comms")]
 #[command(version = "1.0.0")]
-#[command(about = "Capture the comms stack with one card per channel over the ship's shoulder. Autopilot-only: the framing is a scripted camera pose", long_about = None)]
+#[command(about = "Capture a message in the dialogue box over the ship's shoulder. Autopilot-only: the framing is a scripted camera pose", long_about = None)]
 struct Cli;
 
 fn main() -> bevy::app::AppExit {
@@ -85,10 +83,9 @@ fn load_scene(
 /// The still the capture run writes.
 #[cfg(feature = "debug")]
 const COMMS_SHOT: &str = "news-0130-comms-channels.png";
-
-/// The panel's root, by the name the HUD gives it; its children are the cards.
+/// The same box in the Hardware theme.
 #[cfg(feature = "debug")]
-const COMMS_PANEL_NAME: &str = "CommsPanelHUD";
+const HARDWARE_SHOT: &str = "hud-dialogue-hardware.png";
 
 /// Range Control's face, as the base bundle ships it: the merged path its
 /// `self://portraits/range-control.png` rewrites to, because a cue pushed from
@@ -96,40 +93,33 @@ const COMMS_PANEL_NAME: &str = "CommsPanelHUD";
 #[cfg(feature = "debug")]
 const RANGE_CONTROL_PORTRAIT: &str = "base/portraits/range-control.png";
 
-/// One line in each of the three shipped accents, in the order the stack shows
-/// them: the range's traffic first, the crew answering it, and what the guard
-/// receiver picked up off the ridge underneath.
+/// What the range says, and what comes after it.
 #[cfg(feature = "debug")]
-const HAIL: [(Color, &str, &str, Option<&str>); 3] = [
+const HAIL: [(&str, &str, Option<&str>); 3] = [
     (
-        nova_ui::theme::semantic::COMMS,
         "Range Control",
         "Cutter, Range Control. You are cleared into the hollow. Keep the guns cold until I call the lane.",
         Some(RANGE_CONTROL_PORTRAIT),
     ),
     (
-        nova_ui::theme::semantic::CREW,
         "Engineering",
         "Reactor is warm and the drive is yours. Say the word and we burn.",
         None,
     ),
     (
-        nova_ui::theme::semantic::OVERHEARD,
-        "Ridge Two",
-        "...two hulls on the shelf, hold until they commit to the lane...",
-        None,
+        "Range Control",
+        "Two hulls on the shelf. Hold until they commit to the lane.",
+        Some(RANGE_CONTROL_PORTRAIT),
     ),
 ];
 
-/// Put the three lines in the scenario's story log with the longest hold the
-/// panel allows, so a slow software frame cannot age a card out before the
-/// shot lands.
+/// Put the lines in the scenario's story log with the longest hold there is,
+/// so a slow software frame cannot age the first one out before the shot lands.
 #[cfg(feature = "debug")]
-fn hail_on_three_channels(world: &mut World) {
+fn hail(world: &mut World) {
     let mut events = world.resource_mut::<NovaEventWorld>();
-    for (accent, speaker, text, icon) in HAIL {
+    for (speaker, text, icon) in HAIL {
         events.push_narrative_cue(NarrativeCueActionConfig {
-            accent,
             speaker: speaker.to_string(),
             text: text.to_string(),
             dwell: Some(COMMS_DWELL_MAX_SECS),
@@ -138,22 +128,23 @@ fn hail_on_three_channels(world: &mut World) {
     }
 }
 
-/// True once the panel has at least `count` cards spawned under it.
+/// True once the box has the first line up and all its words are out.
 #[cfg(feature = "debug")]
-fn cards_up(count: usize) -> std::sync::Arc<nova_protocol::nova_debug::harness::Predicate> {
-    std::sync::Arc::new(move |world: &World| {
-        world
-            .try_query::<(&Name, &Children)>()
-            .is_some_and(|mut query| {
-                query.iter(world).any(|(name, children)| {
-                    name.as_str() == COMMS_PANEL_NAME && children.len() >= count
-                })
+fn the_line_is_out() -> std::sync::Arc<nova_protocol::nova_debug::harness::Predicate> {
+    std::sync::Arc::new(|world: &World| {
+        world.try_query::<&MessageText>().is_some_and(|mut query| {
+            query.iter(world).any(|message| {
+                message.text == HAIL[0].1
+                    && message
+                        .typed
+                        .is_none_or(|typed| typed >= message_letters(&message.text))
             })
+        })
     })
 }
 
-/// Load the hollow, hold the ship on its station, hail on every channel, and
-/// shoot the stack once the three cards have faded in.
+/// Load the hollow, hold the ship on its station, say the lines, and shoot
+/// the box once the first one is typed out.
 #[cfg(feature = "debug")]
 fn comms_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameStates> {
     nova_protocol::nova_debug::harness::AutopilotPlugin::<GameStates>::new()
@@ -180,16 +171,26 @@ fn comms_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameSta
         })
         .until(elapsed(0.4))
         .add()
-        // The three cards promote together (the stack holds three) and fade
-        // in over a quarter second; the hold past that is the fade.
-        .step("hail on three channels")
-        .on_enter(hail_on_three_channels)
-        .until(and(cards_up(HAIL.len()), elapsed(0.6)))
+        .step("say the lines")
+        .on_enter(hail)
+        .until(the_line_is_out())
         .deadline(STEP_DEADLINE_SECS)
         .add()
-        .step("capture the comms stack")
+        .step("capture the dialogue box")
         .on_enter(|world| shoot(world, COMMS_SHOT))
         .until(shot_written(COMMS_SHOT))
+        .deadline(SHOT_DEADLINE_SECS)
+        .add()
+        .step("change to the Hardware theme")
+        .on_enter(|world| {
+            world.resource_mut::<nova_ui::theme::SelectedUiTheme>().0 =
+                nova_ui::theme::HARDWARE_THEME_ID.to_string();
+        })
+        .until(elapsed(1.0))
+        .add()
+        .step("capture it in Hardware")
+        .on_enter(|world| shoot(world, HARDWARE_SHOT))
+        .until(shot_written(HARDWARE_SHOT))
         .deadline(SHOT_DEADLINE_SECS)
         .add()
 }

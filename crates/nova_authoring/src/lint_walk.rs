@@ -1018,6 +1018,7 @@ fn lint_bundle<'a>(
         &known_scenarios,
         &practice_ranges,
         &launchable,
+        &nova_scenario::lint::is_message_key,
     );
     for (kind, findings) in [
         ("lesson", findings),
@@ -3271,6 +3272,7 @@ recipe works/plate { inputs { ore/raw = 2 }, outputs { item works/plate = 1 }, d
                     radius: Meters(radius),
                 }),
                 extent: WorldExtentType::Unbounded,
+                interface: InterfaceFeatureType::ALL.to_vec(),
             })
         };
         let all = vec![
@@ -3312,6 +3314,7 @@ recipe works/plate { inputs { ore/raw = 2 }, outputs { item works/plate = 1 }, d
                 seed: Some(1),
                 bounds: Some((position: (0.0, 0.0, 0.0), radius: {radius:.1})),
                 extent: Sectors([(x: 0, y: 0, z: 0)]),
+                interface: [],
             )),
             events: [
                 (
@@ -3410,16 +3413,19 @@ recipe works/plate { inputs { ore/raw = 2 }, outputs { item works/plate = 1 }, d
             seed: None,
             bounds: None,
             extent: WorldExtentType::Unbounded,
+            interface: InterfaceFeatureType::ALL.to_vec(),
         });
         let fixed = ScenarioWorldType::Generated(GeneratedWorldConfig {
             seed: Some(3),
             bounds: None,
             extent: WorldExtentType::Unbounded,
+            interface: InterfaceFeatureType::ALL.to_vec(),
         });
         let one_sector = ScenarioWorldType::Generated(GeneratedWorldConfig {
             seed: None,
             bounds: None,
             extent: WorldExtentType::Sectors(vec![SectorCoord::ORIGIN]),
+            interface: InterfaceFeatureType::ALL.to_vec(),
         });
         for (start, world, clean) in [
             ("open_world", session, true),
@@ -3456,6 +3462,7 @@ recipe works/plate { inputs { ore/raw = 2 }, outputs { item works/plate = 1 }, d
             seed: None,
             bounds: None,
             extent: WorldExtentType::Unbounded,
+            interface: InterfaceFeatureType::ALL.to_vec(),
         });
         let void = ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD);
         for (start, scenarios, clean) in [

@@ -360,6 +360,51 @@ scenario_events! {
     /// the station, other = the ship that withdrew; `item`, `count`). Once
     /// per confirmed Withdraw.
     OnWithdrawn => OnWithdrawnEvent { label: "On Withdrawn", category: Trade },
+    /// The player's MATCH reached its target's velocity (`id` = the target,
+    /// other = the player's ship). A cancelled match and a lost target fire
+    /// none.
+    OnMatchComplete => OnMatchCompleteEvent { label: "On Match Complete", category: Ships },
+    /// The player took the helm of a docked pair (`id` = the partner, other =
+    /// the player's ship). A dock with a derelict takes it at capture. A Load
+    /// fires none.
+    OnHelmTaken => OnHelmTakenEvent { label: "On Helm Taken", category: Ships },
+    /// The player handed the helm back while still docked (`id` = the
+    /// partner, other = the player's ship).
+    OnHelmReleased => OnHelmReleasedEvent { label: "On Helm Released", category: Ships },
+    /// The player's component lock moved to a section of the combat target
+    /// (`id` = the target, other = the player's ship, `section` = the
+    /// section's authored id). Once per section it moves to.
+    OnComponentLock => OnComponentLockEvent { label: "On Component Lock", category: Combat },
+    /// A reload put rounds in a magazine of the player's ship (`id` = the
+    /// ship, `section`, `count`). Once per batch.
+    OnReloaded => OnReloadedEvent { label: "On Reloaded", category: Combat },
+    /// The Inventory pane took a stack from the docked hull (`id` = that
+    /// hull, other = the player's ship; `item`, `count`).
+    OnTaken => OnTakenEvent { label: "On Taken", category: Trade },
+    /// The Inventory pane gave a stack to the docked hull (`id` = that hull,
+    /// other = the player's ship; `item`, `count`).
+    OnGiven => OnGivenEvent { label: "On Given", category: Trade },
+    /// A craft the player asked for finished all its batches (`id` = the
+    /// ship, `recipe`, `count`). The steps that feed it fire none.
+    OnCrafted => OnCraftedEvent { label: "On Crafted", category: Trade },
+    /// The Hull pane changed the keys of a section (`id` = the ship,
+    /// `section`, `count` = inputs that fire it now).
+    OnSectionBound => OnSectionBoundEvent { label: "On Section Bound", category: Mission },
+    /// The player's control moved to another hull (`id` = the hull taken,
+    /// other = the hull left).
+    OnControlSwitched => OnControlSwitchedEvent { label: "On Control Switched", category: World },
+    /// The player's refurbishment of a docked wreck finished (`id` = the
+    /// hull, other = the ship that paid the parts). Generated worlds only.
+    OnRefurbished => OnRefurbishedEvent { label: "On Refurbished", category: World },
+    /// A research node, or a level of a repeat node, completed (`node`).
+    /// Generated worlds only.
+    OnResearched => OnResearchedEvent { label: "On Researched", category: World },
+    /// The player changed the books of an owned station (`id` = the station,
+    /// `order`). Once per accepted change. Generated worlds only.
+    OnStationOrder => OnStationOrderEvent { label: "On Station Order", category: World },
+    /// The player gave a fleet ship an order (`id` = the ship, `order` =
+    /// `Follow` or `Hold`). Once per accepted order. Generated worlds only.
+    OnFleetOrder => OnFleetOrderEvent { label: "On Fleet Order", category: World },
 }
 
 #[cfg(all(test, feature = "serde"))]

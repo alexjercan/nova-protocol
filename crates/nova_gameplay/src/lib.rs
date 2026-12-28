@@ -46,6 +46,7 @@ pub mod civilization;
 pub mod clock;
 pub mod consumable;
 pub mod contact_carry;
+pub mod contact_drop;
 pub mod contact_model;
 pub mod cooldown;
 pub mod crafting;
@@ -61,6 +62,7 @@ pub mod impact_sound;
 pub mod impact_spark;
 pub mod integrity;
 pub mod interface_features;
+pub mod interface_time;
 pub mod inventory;
 mod item_category_icons;
 pub mod job_design;
@@ -71,10 +73,10 @@ pub mod markers;
 pub mod market;
 pub mod math;
 pub mod mesh;
-pub mod narrative_accent;
 pub mod nova_world;
 pub mod objectives;
 pub mod open_objectives;
+pub mod pipelines;
 pub mod plugin;
 pub mod position_carry;
 pub mod projectile_hooks;
@@ -90,6 +92,7 @@ pub mod shake;
 pub mod soft_dot;
 pub mod station_fleet;
 pub mod station_visits;
+pub mod step_poses;
 #[cfg(any(test, feature = "test-support"))]
 pub mod test_support;
 pub mod transform;
@@ -146,21 +149,22 @@ pub mod prelude {
         asset_ref::prelude::*, beacon::prelude::*, bounds::prelude::*, button_cue::prelude::*,
         cargo::prelude::*, chart::prelude::*, cheats::prelude::*, civilization::prelude::*,
         clock::prelude::*, consumable::prelude::*, contact_carry::prelude::*,
-        contact_model::prelude::*, cooldown::prelude::*, crafting::prelude::*, damage::prelude::*,
-        easing_endpoint::prelude::*, encounter::prelude::*, freeze::prelude::*, goal::prelude::*,
-        gravity::prelude::*, hash::prelude::*, hostility::prelude::*, impact_sound::prelude::*,
+        contact_drop::prelude::*, contact_model::prelude::*, cooldown::prelude::*,
+        crafting::prelude::*, damage::prelude::*, easing_endpoint::prelude::*,
+        encounter::prelude::*, freeze::prelude::*, goal::prelude::*, gravity::prelude::*,
+        hash::prelude::*, hostility::prelude::*, impact_sound::prelude::*,
         impact_spark::prelude::*, integrity::prelude::*, interface_features::prelude::*,
-        inventory::prelude::*, item_category_icons::ItemCategoryIcons, job_design::prelude::*,
-        jobs::prelude::*, juice::prelude::*, lifetime::prelude::*, markers::prelude::*,
-        market::prelude::*, math::prelude::*, mesh::prelude::*, narrative_accent::prelude::*,
+        interface_time::prelude::*, inventory::prelude::*, item_category_icons::ItemCategoryIcons,
+        job_design::prelude::*, jobs::prelude::*, juice::prelude::*, lifetime::prelude::*,
+        markers::prelude::*, market::prelude::*, math::prelude::*, mesh::prelude::*,
         nova_world::prelude::*, objectives::prelude::*, open_objectives::prelude::*,
-        plugin::prelude::*, position_carry::prelude::*, projectile_hooks::prelude::*,
-        refurbishment::prelude::*, render_target::prelude::*, rescue::prelude::*,
-        research::prelude::*, role_icon::prelude::*, rounds::prelude::*, saved_refs::prelude::*,
-        settings::prelude::*, shake::prelude::*, soft_dot::prelude::*, station_fleet::prelude::*,
-        station_visits::prelude::*, transform::prelude::*, transient_light::prelude::*,
-        waypoint::prelude::*, EscapeOwner, GameMode, GameStates, GuardedLeave, PauseStates,
-        UnsavedWork,
+        pipelines::prelude::*, plugin::prelude::*, position_carry::prelude::*,
+        projectile_hooks::prelude::*, refurbishment::prelude::*, render_target::prelude::*,
+        rescue::prelude::*, research::prelude::*, role_icon::prelude::*, rounds::prelude::*,
+        saved_refs::prelude::*, settings::prelude::*, shake::prelude::*, soft_dot::prelude::*,
+        station_fleet::prelude::*, station_visits::prelude::*, step_poses::prelude::*,
+        transform::prelude::*, transient_light::prelude::*, waypoint::prelude::*, EscapeOwner,
+        GameMode, GameStates, GuardedLeave, PauseStates, UnsavedWork,
     };
 }
 
@@ -204,9 +208,9 @@ pub enum PauseStates {
     Unpaused,
     /// Gameplay is frozen behind the pause overlay; the clocks are stopped.
     Paused,
-    /// Gameplay is frozen behind the TAB interface; the clocks are stopped and
-    /// the cursor is freed, exactly like [`PauseStates::Paused`] but without
-    /// the pause menu.
+    /// The TAB interface is open: the cursor is free and the flight and weapon
+    /// keys are off. The world goes on or stops as
+    /// [`InterfaceTimeType`](interface_time::InterfaceTimeType) says.
     Interface,
     /// Gameplay is frozen behind the `NOVA COMMANDS` CRT modal. Closing it
     /// returns to the state it was opened over.
@@ -281,12 +285,13 @@ impl UnsavedWork {
 }
 
 impl PauseStates {
-    /// True when gameplay is frozen (any
-    /// non-[`Unpaused`](PauseStates::Unpaused) variant): the clocks are stopped
-    /// and input observers must suppress. This is the predicate the ~18
-    /// observer self-guards use instead of comparing against a single variant,
-    /// so a new frozen overlay is covered without re-auditing every guard.
-    pub fn is_frozen(&self) -> bool {
+    /// True when a surface has the player's hands (any
+    /// non-[`Unpaused`](PauseStates::Unpaused) variant): input observers must
+    /// ignore flight and weapon keys. The world may still move, see
+    /// [`world_runs`](PauseStates::world_runs). Every observer guard uses this
+    /// instead of comparing against a single variant, so a new surface is
+    /// covered without re-auditing every guard.
+    pub fn blocks_flight(&self) -> bool {
         *self != PauseStates::Unpaused
     }
 }

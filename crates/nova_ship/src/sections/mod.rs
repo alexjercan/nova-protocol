@@ -342,8 +342,8 @@ impl Plugin for SpaceshipSectionPlugin {
         app.register_type::<parked_hull::ParkedHulls>();
         app.register_type::<nova_gameplay::prelude::OwnedShipMarker>();
         app.add_observer(section_strip::strip_section);
-        // Repair jobs run on the game clock in Update, so the TAB interface
-        // and the pause menu hold them; a ship flies on while they run.
+        // Repair jobs run on the game clock in Update, so the pause menu
+        // holds them; a ship flies on while they run.
         app.register_type::<repair_jobs::ShipRepairJobs>();
         app.add_message::<repair_jobs::RepairJobEnded>();
         app.add_observer(repair_jobs::cancel_repair_job);

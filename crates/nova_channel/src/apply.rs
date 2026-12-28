@@ -633,7 +633,7 @@ mod tests {
         world.insert_resource(InputBindings::from_actions([ActionBinding::new(
             "main_drive",
             "FLIGHT",
-            "Main Drive",
+            "Thruster",
         )
         .context(ActionContext::Flight)
         .keyboard([InputSource::Keyboard(KeyCode::KeyW)])]));

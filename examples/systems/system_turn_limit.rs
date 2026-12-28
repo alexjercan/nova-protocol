@@ -142,13 +142,13 @@ const SETTLE_SECS: f32 = 6.0;
 #[cfg(feature = "debug")]
 const REACT_SECS: f32 = 3.0;
 
-fn setup_range(mut commands: Commands, game_assets: Res<GameAssets>, sections: Res<GameSections>) {
-    commands.trigger(LoadScenario::strict(turn_range(&game_assets, &sections)));
+fn setup_range(mut commands: Commands, game_assets: Res<GameAssets>) {
+    commands.trigger(LoadScenario::strict(turn_range(&game_assets)));
 }
 
 /// The range: two hulls, no player, no AI, offset along Y so their turning
 /// circles never meet.
-fn turn_range(game_assets: &GameAssets, sections: &GameSections) -> ScenarioConfig {
+fn turn_range(game_assets: &GameAssets) -> ScenarioConfig {
     ScenarioConfig {
         description: "Two identical hulls hold one turn demand; the lower one loses its nose."
             .to_string(),
@@ -160,8 +160,8 @@ fn turn_range(game_assets: &GameAssets, sections: &GameSections) -> ScenarioConf
             filters: vec![],
             actions: [
                 vec![
-                    hull_action(sections, INTACT_ID, "Intact Hull", Meters(60.0)),
-                    hull_action(sections, SHORTENED_ID, "Nose Lost", Meters(-60.0)),
+                    hull_action(INTACT_ID, "Intact Hull", Meters(60.0)),
+                    hull_action(SHORTENED_ID, "Nose Lost", Meters(-60.0)),
                 ],
                 ThreePointRig::around("turn limit", Meters3::ZERO, 12.0).actions(),
             ]
@@ -183,13 +183,7 @@ fn turn_range(game_assets: &GameAssets, sections: &GameSections) -> ScenarioConf
 /// cells in a row put the furthest face far enough out that the structural
 /// limit is well below the rate the controller gains alone would run to, and
 /// removing two of them moves it by a fifth.
-fn hull_action(sections: &GameSections, id: &str, name: &str, y: Meters) -> EventActionConfig {
-    let section = |kind: &str| {
-        sections
-            .get_section(kind)
-            .unwrap_or_else(|| panic!("section '{kind}' is in the base catalog"))
-            .clone()
-    };
+fn hull_action(id: &str, name: &str, y: Meters) -> EventActionConfig {
     let cells = [
         ("hull_-4", -4, "base/reinforced_hull_section"),
         ("hull_-3", -3, "base/reinforced_hull_section"),
@@ -209,7 +203,7 @@ fn hull_action(sections: &GameSections, id: &str, name: &str, y: Meters) -> Even
             // distance.
             position: Vec3::new(0.0, 0.0, cell as f32),
             rotation: Quat::IDENTITY,
-            source: SectionSource::Inline(section(kind)),
+            source: SectionSource::prototype(kind),
         })
         .collect();
 

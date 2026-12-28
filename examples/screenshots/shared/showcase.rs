@@ -33,18 +33,12 @@ use nova_protocol::prelude::*;
 /// A single ship carrying every section type, laid out along its axis so each
 /// sits at a known spot the script's camera can frame:
 /// torpedo(-2) turret(-1) controller(0) hull(+1) thruster(+2).
-pub fn section_ship(game_assets: &GameAssets, sections: &GameSections) -> ScenarioConfig {
-    let section = |id: &str| {
-        sections
-            .get_section(id)
-            .unwrap_or_else(|| panic!("section '{id}' not found"))
-            .clone()
-    };
+pub fn section_ship(game_assets: &GameAssets) -> ScenarioConfig {
     let at = |id: &str, kind: &str, position: Vec3, rotation: Quat| SpaceshipSectionConfig {
         id: id.to_string(),
         position,
         rotation,
-        source: SectionSource::Inline(section(kind)),
+        source: SectionSource::prototype(kind),
     };
     let upright = Quat::IDENTITY;
     // The turret stands on the right flank: one quarter turn about Z puts the

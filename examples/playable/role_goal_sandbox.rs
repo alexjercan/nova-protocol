@@ -84,6 +84,8 @@ fn main() -> bevy::app::AppExit {
 
     let autopilot = std::env::var_os("NOVA_AUTOPILOT").is_some();
     let mut app = nova_protocol::prelude::editor_app(true, None);
+    // The script reads a world that stands still behind the TAB interface.
+    app.insert_resource(InterfaceTimeType::Stops);
     app.insert_resource(Sandbox {
         fixture: autopilot || std::env::var_os("NOVA_SANDBOX_HUNT").is_none(),
         ..default()

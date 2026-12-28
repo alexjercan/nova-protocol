@@ -14,8 +14,7 @@
 //! state, so an early release pauses progress and re-docking resumes it.
 //!
 //! Portraits are attached in one pass over finished events because the speaker
-//! key selects the image through `script::portrait`. Accent selection remains
-//! independent: `crew` uses instrument green and `comms` uses radio blue.
+//! key selects the image through `script::portrait`.
 
 use bevy::prelude::Image;
 use nova_events::prelude::Meters3;
@@ -87,13 +86,8 @@ const BEAT_WON: f64 = 13.0;
 //
 // Authored timings, not physics: nudge them after playtest.
 //
-// The gaps below are all at least six seconds, and they are gaps between
-// ARRIVALS rather than holds. The comms
-// panel keeps a card for eight seconds and shows three at once, so it was
-// never the panel rushing the reader: a four-second gap simply put a new card
-// on the stack while the two before it were still worth reading, and the
-// newest one shunted them upward as it landed. At six or seven the card being
-// read is usually the only one moving.
+// A conversation times itself: the next line comes when the one before it has
+// been read (`pacing::talk`). The gaps below are the ones around it.
 
 /// The opening scene, and how long its card stays up.
 const SCENE_OPEN: &str = "open";
@@ -103,18 +97,12 @@ const OPEN_CARD_SECONDS: f32 = 9.0;
 const OPEN_OFFSET: Meters3 = Meters3::new(120.0, 45.0, 150.0);
 /// First line of the scene, after the card has been on screen a beat.
 const OPEN_FIRST_AT: f64 = 2.5;
-/// Between two lines with the same visual accent.
-const OPEN_GAP: f64 = 6.5;
-/// Around an answer or a second card from the same speaker. This gap is shorter
-/// because the card sequence continues.
-const OPEN_REPLY_GAP: f64 = 5.0;
 
 /// A mark's arrival line -> the next mark. Short: the ship is still moving,
 /// and the lane is one continuous run rather than seven separate lessons.
 const LANE_GAP: f64 = 3.0;
 
-/// The call scene and its line gaps. It is longer than the lane sequence to
-/// keep successive cards readable.
+/// The call scene.
 ///
 /// A SCENE takes control, stops the player ship, and holds one camera framing.
 /// The target hull's damage must remain legible from this shot.
@@ -131,10 +119,6 @@ const SCENE_CALL: &str = "call";
 const CALL_OFFSET: Meters3 = Meters3::new(150.0, 45.0, -120.0);
 /// LANE-4 -> the traffic. Long enough that the lane feels finished first.
 const CALL_OPEN_AT: f64 = 6.0;
-/// Between two lines of the call.
-const CALL_GAP: f64 = 6.5;
-/// Around a short answer or the second half of a split line.
-const CALL_REPLY_GAP: f64 = 5.0;
 /// The order line -> the course change on the HUD. Long enough that the line
 /// is still on screen, and read, when the objective chip pops under it.
 const CALL_ORDER_GAP: f64 = 4.5;
@@ -143,7 +127,6 @@ const CALL_ORDER_GAP: f64 = 4.5;
 /// INNER ring (`STANDOFF`), not from the arrival gate - see that mark.
 const SEQ_APPROACH: &str = "approach";
 const NEAR_FIRST_AT: f64 = 2.0;
-const NEAR_GAP: f64 = 6.0;
 /// "We come to you" -> the docking card. The line commits, the card names the
 /// goal, and the DOCK chip under it carries the key.
 const NEAR_DOCK_GAP: f64 = 5.0;
@@ -172,7 +155,7 @@ const TRANSFER_CARD_AFTER: f64 = 4.0;
 /// Between two beats of people crossing. The helm is dead while the clamp is
 /// on, so this is the one stretch where reading costs nothing - but it is read
 /// against a static picture, which is its own kind of slow.
-const TRANSFER_GAP: f64 = 6.0;
+const TRANSFER_GAP: f64 = 6.5;
 /// The last head count -> the release card.
 const TRANSFER_DONE_AFTER: f64 = 4.0;
 
@@ -252,14 +235,6 @@ fn clamp() -> EventFilterConfig {
     entity_pair(ID_GANTRY, ID_KAVERI)
 }
 
-fn crew_line(after: f64, speaker: &str, line: &str) -> SequenceStepConfig {
-    step(after, vec![crew(speaker, line)])
-}
-
-fn radio_line(after: f64, speaker: &str, line: &str) -> SequenceStepConfig {
-    step(after, vec![comms(speaker, line)])
-}
-
 /// One timed-transfer beat: its line and the next timer key.
 ///
 /// Gated on `beat` as well as on its own timer, which is the whole point of
@@ -293,7 +268,7 @@ fn transfer_beat(
 fn early_release(beat: f64, posted: Vec<EventActionConfig>) -> ScenarioEventConfig {
     let mut actions = posted;
     actions.extend([
-        crew(script::RINA, script::HOLD_EARLY_RELEASE),
+        comms(script::RINA, script::HOLD_EARLY_RELEASE),
         advance(BEAT_REGRIP),
         start_timer(TIMER_REGRIP, REGRIP_GAP),
     ]);
@@ -361,25 +336,30 @@ pub(crate) fn chapter_one(
         cinematic(
             SCENE_OPEN,
             true,
-            vec![
-                step(
-                    0.0,
-                    vec![title(
-                        ScreenCornerConfig::TopLeft,
-                        script::OPEN_CARD_PLACE,
-                        script::OPEN_CARD_WHEN,
-                        script::OPEN_CARD_NOTE,
-                        OPEN_CARD_SECONDS,
-                    )],
-                ),
-                crew_line(OPEN_FIRST_AT, script::RINA, script::OPEN_LOAD),
-                crew_line(OPEN_GAP, script::TOMAS, script::OPEN_LANE),
-                crew_line(OPEN_REPLY_GAP, script::TOMAS, script::OPEN_CHOICE),
-                crew_line(OPEN_GAP, script::LEILA, script::OPEN_COST),
-                crew_line(OPEN_REPLY_GAP, script::JONAH, script::OPEN_ORDER),
-                crew_line(OPEN_GAP, script::TOMAS, script::OPEN_MARKS),
-                crew_line(OPEN_REPLY_GAP, script::TOMAS, script::OPEN_HANDOVER),
-            ],
+            [step(
+                0.0,
+                vec![title(
+                    ScreenCornerConfig::TopLeft,
+                    script::OPEN_CARD_PLACE,
+                    script::OPEN_CARD_WHEN,
+                    script::OPEN_CARD_NOTE,
+                    OPEN_CARD_SECONDS,
+                )],
+            )]
+            .into_iter()
+            .chain(pacing::talk(
+                OPEN_FIRST_AT,
+                &[
+                    (script::RINA, script::OPEN_LOAD),
+                    (script::TOMAS, script::OPEN_LANE),
+                    (script::TOMAS, script::OPEN_CHOICE),
+                    (script::LEILA, script::OPEN_COST),
+                    (script::JONAH, script::OPEN_ORDER),
+                    (script::TOMAS, script::OPEN_MARKS),
+                    (script::TOMAS, script::OPEN_HANDOVER),
+                ],
+            ))
+            .collect(),
         ),
     ]);
 
@@ -433,7 +413,7 @@ pub(crate) fn chapter_one(
                 .clear()
                 .into_iter()
                 .chain([
-                    crew(lane_voices[index], lane_lines[index]),
+                    comms(lane_voices[index], lane_lines[index]),
                     pacing::beat_later(
                         &format!("beat_{}", LANE_BEATS[next]),
                         LANE_GAP,
@@ -464,7 +444,7 @@ pub(crate) fn chapter_one(
                     clear_hint_emphasis(HINT_RCS),
                     complete_objective(OBJ_LANE),
                     advance(BEAT_CALL),
-                    crew(script::TOMAS, script::LANE_FOUR),
+                    comms(script::TOMAS, script::LANE_FOUR),
                     // The helm, the ship's speed and the camera, in that
                     // order and all in the same frame. The cut is what makes
                     // the stop free: the player never watches a loaded
@@ -484,25 +464,32 @@ pub(crate) fn chapter_one(
                     cinematic(
                         SCENE_CALL,
                         true,
-                        vec![
-                            crew_line(CALL_OPEN_AT, script::SAMIR, script::CALL_TRAFFIC),
-                            radio_line(CALL_GAP, script::NADIA, script::CALL_MAYDAY),
-                            crew_line(CALL_REPLY_GAP, script::SAMIR, script::CALL_KNOWN),
-                            crew_line(CALL_REPLY_GAP, script::JONAH, script::CALL_ANSWER),
-                            radio_line(CALL_GAP, script::NADIA, script::CALL_THREE),
-                            crew_line(CALL_GAP, script::TOMAS, script::CALL_COST),
-                            crew_line(CALL_REPLY_GAP, script::TOMAS, script::CALL_PRICE),
-                            crew_line(CALL_GAP, script::RINA, script::CALL_RINA),
-                            radio_line(CALL_GAP, script::ELENA, script::CALL_REFUSAL),
-                            radio_line(CALL_REPLY_GAP, script::ELENA, script::CALL_REED),
-                            radio_line(CALL_GAP, script::ELENA, script::CALL_BACKING),
-                            crew_line(CALL_REPLY_GAP, script::JONAH, script::CALL_DECISION),
+                        pacing::talk(
+                            CALL_OPEN_AT,
+                            &[
+                                (script::SAMIR, script::CALL_TRAFFIC),
+                                (script::NADIA, script::CALL_MAYDAY),
+                                (script::SAMIR, script::CALL_KNOWN),
+                                (script::JONAH, script::CALL_ANSWER),
+                                (script::NADIA, script::CALL_THREE),
+                                (script::TOMAS, script::CALL_COST),
+                                (script::TOMAS, script::CALL_PRICE),
+                                (script::RINA, script::CALL_RINA),
+                                (script::ELENA, script::CALL_REFUSAL),
+                                (script::ELENA, script::CALL_REED),
+                                (script::ELENA, script::CALL_BACKING),
+                                (script::JONAH, script::CALL_DECISION),
+                            ],
+                        )
+                        .into_iter()
+                        .chain([
                             // The hold: the order line lands and the shot
                             // stays on Gantry. Nothing to run - the beat IS
                             // the action, and it keeps the course change off
                             // the same frame as the line that caused it.
                             step(CALL_ORDER_GAP, vec![]),
-                        ],
+                        ])
+                        .collect(),
                     ),
                 ])
                 .collect(),
@@ -536,7 +523,7 @@ pub(crate) fn chapter_one(
             vec![
                 complete_objective(OBJ_REACH),
                 despawn_object(APPROACH.gate_id()),
-                crew(script::TOMAS, script::NEAR_SIGHT),
+                comms(script::TOMAS, script::NEAR_SIGHT),
                 STANDOFF.raise_gate(),
             ],
         ),
@@ -551,17 +538,22 @@ pub(crate) fn chapter_one(
                 despawn_object(STANDOFF.gate_id()),
                 sequence(
                     SEQ_APPROACH,
-                    vec![
-                        crew_line(NEAR_FIRST_AT, script::LEILA, script::NEAR_PORT_CHECK),
-                        radio_line(NEAR_GAP, script::NADIA, script::NEAR_PORT_SOUND),
-                        step(
-                            NEAR_GAP,
-                            vec![
-                                crew(script::JONAH, script::NEAR_COMMIT),
-                                start_timer(TIMER_DOCK, NEAR_DOCK_GAP),
-                            ],
-                        ),
-                    ],
+                    pacing::talk(
+                        NEAR_FIRST_AT,
+                        &[
+                            (script::LEILA, script::NEAR_PORT_CHECK),
+                            (script::NADIA, script::NEAR_PORT_SOUND),
+                        ],
+                    )
+                    .into_iter()
+                    .chain([step(
+                        pacing::read_secs(script::NEAR_PORT_SOUND),
+                        vec![
+                            comms(script::JONAH, script::NEAR_COMMIT),
+                            start_timer(TIMER_DOCK, NEAR_DOCK_GAP),
+                        ],
+                    )])
+                    .collect(),
                 ),
             ],
         ),
@@ -631,13 +623,13 @@ pub(crate) fn chapter_one(
         transfer_beat(
             TRANSFER_KEYS[1],
             BEAT_TRANSFER,
-            vec![crew(script::RINA, script::HOLD_OWEN)],
+            vec![comms(script::RINA, script::HOLD_OWEN)],
             Some((TRANSFER_KEYS[2], TRANSFER_GAP)),
         ),
         transfer_beat(
             TRANSFER_KEYS[2],
             BEAT_TRANSFER,
-            vec![crew(script::SAMIR, script::HOLD_ABOARD)],
+            vec![comms(script::SAMIR, script::HOLD_ABOARD)],
             Some((TRANSFER_KEYS[3], TRANSFER_GAP)),
         ),
         transfer_beat(
@@ -730,6 +722,7 @@ pub(crate) fn chapter_one(
                 InterfaceFeatureType::Map,
                 InterfaceFeatureType::Hull,
                 InterfaceFeatureType::Inventory,
+                InterfaceFeatureType::Comms,
             ]),
         )
     }

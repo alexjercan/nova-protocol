@@ -5,8 +5,8 @@
 //! `use_consumables`. The verb sits in the detail's action box, only while the
 //! picked row is the player's own row of a consumable item, and is disabled
 //! while that rule would refuse, read off the same facts
-//! ([`ConsumableFactsQuery`]), so a press never does nothing. The row's count drops by one on a use. The interface holds the game clock, so
-//! a repair started here runs once the interface closes.
+//! ([`ConsumableFactsQuery`]), so a press never does nothing. The row's count drops by one on a use. A repair started
+//! here runs on the game clock.
 
 use bevy::{prelude::*, ui_widgets::Activate};
 use nova_gameplay::prelude::{

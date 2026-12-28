@@ -93,7 +93,7 @@ mod walk {
     const SEED_FIELD: &str = "World Seed Field";
     const CREATE_WORLD_BUTTON: &str = "Create World Button";
     const WORLD_NEXT_BUTTON: &str = "World Next Button";
-    const START_ROLE_BUTTON: &str = "Start Role Button: scavenger";
+    const START_ROLE_BUTTON: &str = "Start Role Button: base/scavenger";
 
     /// The top row's `Name`.
     const HEAD: &str = "InterfacePaneHead";

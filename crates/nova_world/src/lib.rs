@@ -44,10 +44,10 @@
 //! [`SectorFaults`] and the cell's record stays whole; with no owner it is a
 //! panic - loud, but at materialization and not at arming.
 //!
-//! A ship or station whose clearance sphere the observer's body overlaps when
-//! its cell materializes is held as a [`PendingSectorShip`] or
-//! [`PendingSectorStation`] under the cell's root and spawned by
-//! [`materialize_pending_bodies`] once the observer is clear. Only a release
+//! A streamed cell holds each of its ships and stations as a
+//! [`PendingSectorShip`] or [`PendingSectorStation`] under the cell's root, and
+//! [`materialize_pending_bodies`] spawns them one by one, each once the
+//! observer's body is clear of its clearance sphere. Only a release
 //! from its station changes the held entry. Retiring the cell freezes it as
 //! its whole descriptor, and the cell's next thaw holds that descriptor again
 //! rather than draw it from the generator.
@@ -220,9 +220,9 @@ pub use crate::{
     streaming::{
         clear_sector_work, collect_sector_jobs, desired_sectors, fire_sector_entered, live_sectors,
         loaded_sectors, materialize_pending_bodies, materialize_ready_sector, materialize_sector,
-        request_sectors, retire_sectors, sample_current_sector, sector_spot, track_current_sector,
-        CurrentSector, ObserverBody, PendingSectorShip, PendingSectorStation, ReadySectors,
-        SectorClusterTypes, SectorCrossed, SectorFaultOwner, SectorFaults, SectorJob,
+        request_sectors, retire_sectors, sample_current_sector, sector_spot, sectors_are_retiring,
+        track_current_sector, CurrentSector, ObserverBody, PendingSectorShip, PendingSectorStation,
+        ReadySectors, SectorClusterTypes, SectorCrossed, SectorFaultOwner, SectorFaults, SectorJob,
         SectorJobStats, SectorPlanetoids, SectorRoot, SectorSpotFaultType, SectorThawed,
         WorldObserver,
     },
@@ -247,10 +247,11 @@ pub mod prelude {
             FrozenStationDock, PreparedFrozenBody, SectorSnapshotError, ThawedAfter, VisitedSector,
         },
         streaming::{
-            desired_sectors, live_sectors, loaded_sectors, sector_spot, CurrentSector,
-            PendingSectorShip, PendingSectorStation, ReadySectors, SectorClusterTypes,
-            SectorCrossed, SectorFaultOwner, SectorFaults, SectorJob, SectorJobStats,
-            SectorPlanetoids, SectorRoot, SectorSpotFaultType, SectorThawed, WorldObserver,
+            desired_sectors, live_sectors, loaded_sectors, sector_spot, sectors_are_retiring,
+            window_holds, CurrentSector, PendingSectorShip, PendingSectorStation, ReadySectors,
+            SectorClusterTypes, SectorCrossed, SectorFaultOwner, SectorFaults, SectorJob,
+            SectorJobStats, SectorPlanetoids, SectorRoot, SectorSpotFaultType, SectorThawed,
+            WorldObserver,
         },
     };
 }

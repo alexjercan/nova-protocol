@@ -216,7 +216,22 @@ fn main() -> bevy::app::AppExit {
                     category: voice.category,
                     place: voice.place,
                     group: voice.group,
+                    placed: None,
                 });
+            },
+        );
+        app.add_observer(
+            |add: On<Add<GlobalTransform>>,
+             q_voice: Query<&GlobalTransform, With<SoundVoice>>,
+             mut log: ResMut<VoiceLog>| {
+                let Ok(pose) = q_voice.get(add.entity) else {
+                    return;
+                };
+                for request in &mut log.0 {
+                    if request.voice == add.entity {
+                        request.placed = Some(pose.translation());
+                    }
+                }
             },
         );
         app.add_plugins(nova_probe::NovaProbePlugin::default().without_frametime());
@@ -351,8 +366,7 @@ fn audio_range(game_assets: &GameAssets, sections: &GameSections) -> ScenarioCon
 #[cfg(feature = "debug")]
 #[derive(Clone, Debug)]
 struct VoiceRequest {
-    /// The voice entity, for the placement reading, which is only meaningful
-    /// while the voice is alive.
+    /// The voice entity, which `placed` is matched on.
     voice: Entity,
     /// The resolved asset path, or the empty string for a handle with none.
     sound: String,
@@ -362,6 +376,10 @@ struct VoiceRequest {
     place: VoicePlace,
     /// What it is counted with for the repeat interval and the voice cap.
     group: VoiceGroup,
+    /// Where the engine put its emitter as the voice started. Noted then, not
+    /// read off the voice later: a null output device plays a clip at once and
+    /// the voice is retired in the next frames.
+    placed: Option<Vec3>,
 }
 
 /// Every voice asked for since the log was last cleared.
@@ -656,8 +674,7 @@ fn command_the_burn(world: &mut World, burn: f32) {
 /// exterior one parked where the pan law puts it.
 ///
 /// Three claims off one staged frame, because they are three readings of the
-/// same two voices and the voices do not outlive the frame by much. Seven
-/// contacts went in.
+/// same two voices. Seven contacts went in.
 #[cfg(feature = "debug")]
 fn assert_the_burst_reads_as_two_reports(world: &mut World) {
     assert!(
@@ -726,12 +743,9 @@ fn assert_the_burst_reads_as_two_reports(world: &mut World) {
             );
         };
         let expected = nova_protocol::nova_sound::emitter_point(hearing.bearing(contact));
-        let placed = world
-            .get::<GlobalTransform>(report.voice)
-            .unwrap_or_else(|| {
-                panic!("ship audio: the {who} report retired before it could be read")
-            })
-            .translation();
+        let placed = report
+            .placed
+            .unwrap_or_else(|| panic!("ship audio: the {who} report was never placed"));
         let drift = placed.distance(expected);
         assert!(
             drift <= EMITTER_TOLERANCE_UNITS,

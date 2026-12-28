@@ -178,7 +178,7 @@ impl Plugin for InventoryPanePlugin {
                 // Runs with the pane shut too: a strip goes on in flight.
                 advance_hull_strip,
                 read_owned_stocks,
-                update_inventory_view,
+                update_inventory_view.run_if(crate::pane::no_button_held),
                 fit_inventory_pane,
                 sync_inventory_draft,
                 read_use_gate.pipe(update_inventory_use_button),

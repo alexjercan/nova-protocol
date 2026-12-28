@@ -73,10 +73,6 @@ fn payload<T: DeserializeOwned>(event: &GameEvent) -> Option<T> {
 }
 
 /// Read the scenario events that name the player's hull by its scenario id.
-#[expect(
-    clippy::too_many_arguments,
-    reason = "one observer over the event vocabulary: the player, its dock, the catalog and the run"
-)]
 pub(crate) fn on_game_event(
     event: On<GameEvent>,
     q_player: Query<&EntityId, With<PlayerSpaceshipMarker>>,

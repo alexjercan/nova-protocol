@@ -72,7 +72,8 @@ assets" below:
   [Fab](https://fab.com/s/c8a60c1330f4)), released under [CC0 1.0
   Universal](licenses/FREE-Input-Prompts_CC0-1.0.md) (public domain). Obtained
   2026-07-25, imported 2026-07-28; the XGamepad set added 2026-08-27. No
-  attribution is required; credited as a courtesy. Only the `Alt` style ships,
+  attribution is required; credited as a courtesy. The mouse glyphs have a
+  light outline added for dark panels. Only the `Alt` style ships,
   from Keyboard_Mouse (`assets/input-prompts/keyboard/Alt/`) and XGamepad
   (`assets/input-prompts/gamepad/Alt/`, the pad glyphs the settings Controls
   rows draw beside the keycaps); the pack's other styles and its PlayStation

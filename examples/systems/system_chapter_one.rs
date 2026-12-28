@@ -385,7 +385,11 @@ fn script() -> AutopilotPlugin<GameStates> {
 
     script = script
         .step("chapter one: the epilogue runs")
-        .until(scenario_variable_is(VAR_BEAT, BEAT_WON))
+        // The win waits for the last line to be read.
+        .until(and(
+            scenario_variable_is(VAR_BEAT, BEAT_WON),
+            Arc::new(|world: &World| world.resource::<CurrentOutcome>().0.is_some()),
+        ))
         .deadline(STEP_DEADLINE_SECS)
         .add();
     report(script, "the chapter", report_the_chapter)

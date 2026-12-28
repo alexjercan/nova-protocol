@@ -49,42 +49,47 @@ pub mod prelude {
         scale::LOAD_LIMIT,
         units::prelude::*,
         ActionRefusedEventInfo, AddedEventInfo, CargoEventInfo, CinematicEventInfo,
-        CreditChangeCauseType, CreditsChangedEventInfo, DockingEventInfo, EntityId, EntityTypeName,
-        EscortHiredEventInfo, GoalStepEventInfo, ItemTradeType, ItemUsedEventInfo,
-        JobDropCauseType, JobDroppedEventInfo, JobEventInfo, JobHandedInEventInfo, LockEventInfo,
-        MinedEventInfo, OnActionRefusedEvent, OnAddedEvent, OnCinematicFinishedEvent,
-        OnCinematicSkippedEvent, OnCombatLockEndEvent, OnCombatLockStartEvent,
+        ComponentLockEventInfo, CraftedEventInfo, CreditChangeCauseType, CreditsChangedEventInfo,
+        DockingEventInfo, EntityId, EntityTypeName, EscortHiredEventInfo, GoalStepEventInfo,
+        ItemTradeType, ItemUsedEventInfo, JobDropCauseType, JobDroppedEventInfo, JobEventInfo,
+        JobHandedInEventInfo, LockEventInfo, MinedEventInfo, OnActionRefusedEvent, OnAddedEvent,
+        OnCinematicFinishedEvent, OnCinematicSkippedEvent, OnCombatLockEndEvent,
+        OnCombatLockStartEvent, OnComponentLockEvent, OnControlSwitchedEvent, OnCraftedEvent,
         OnCreditsChangedEvent, OnDefeatedEvent, OnDefeatedEventInfo, OnDestroyedEvent,
         OnDestroyedEventInfo, OnDockedEvent, OnEnterEvent, OnEnterEventInfo, OnEscortHiredEvent,
-        OnExitEvent, OnExitEventInfo, OnGoalStepDoneEvent, OnGoalStepHandedInEvent,
-        OnGotoCompleteEvent, OnGotoCompleteEventInfo, OnInterfaceOpenedEvent,
-        OnInterfaceOpenedEventInfo, OnItemUsedEvent, OnJettisonedEvent, OnJobAcceptedEvent,
-        OnJobDoneEvent, OnJobDroppedEvent, OnJobHandedInEvent, OnMinedEvent, OnNeutralizedEvent,
+        OnExitEvent, OnExitEventInfo, OnFleetOrderEvent, OnGivenEvent, OnGoalStepDoneEvent,
+        OnGoalStepHandedInEvent, OnGotoCompleteEvent, OnGotoCompleteEventInfo, OnHelmReleasedEvent,
+        OnHelmTakenEvent, OnInterfaceOpenedEvent, OnInterfaceOpenedEventInfo, OnItemUsedEvent,
+        OnJettisonedEvent, OnJobAcceptedEvent, OnJobDoneEvent, OnJobDroppedEvent,
+        OnJobHandedInEvent, OnMatchCompleteEvent, OnMinedEvent, OnNeutralizedEvent,
         OnNeutralizedEventInfo, OnOrbitEndEvent, OnOrbitLapEvent, OnOrbitStableEvent,
         OnOrbitStartEvent, OnOrbitUnstableEvent, OnPickedUpEvent, OnRebuiltEvent,
-        OnRelationChangedEvent, OnRepairedEvent, OnResumeEvent, OnResumeEventInfo,
+        OnRefurbishedEvent, OnRelationChangedEvent, OnReloadedEvent, OnRepairedEvent,
+        OnResearchedEvent, OnResumeEvent, OnResumeEventInfo, OnSectionBoundEvent,
         OnSectorEnteredEvent, OnShipOrderCanceledEvent, OnShipOrderCanceledEventInfo,
         OnShipOrderCompleteEvent, OnShipOrderCompleteEventInfo, OnShipOrderFailedEvent,
         OnShipOrderFailedEventInfo, OnShipOrderInterruptedEvent, OnShipOrderInterruptedEventInfo,
         OnShipOrderResumedEvent, OnShipOrderResumedEventInfo, OnStartEvent, OnStartEventInfo,
-        OnStationBoughtEvent, OnStopCompleteEvent, OnStopCompleteEventInfo, OnStoredEvent,
-        OnStrippedEvent, OnTimerEndEvent, OnTimerEndEventInfo, OnTradedEvent, OnTravelLockEndEvent,
-        OnTravelLockStartEvent, OnUndockedEvent, OnUpdateEvent, OnUpdateEventInfo,
-        OnWithdrawnEvent, OrbitEventInfo, RebuiltEventInfo, RelationChangedEventInfo,
-        RepairedEventInfo, ScenarioAddressableMarker, SectorEnteredEventInfo, ShipOrderKind,
-        StationBoughtEventInfo, StorageEventInfo, StrippedEventInfo, TradedEventInfo,
-        ANCHOR_TYPE_NAME, ASTEROID_TYPE_NAME, BEACON_TYPE_NAME, CANISTER_FIELD_NAME,
-        CINEMATIC_KEY_FIELD_NAME, CREDIT_CAUSE_FIELD_NAME, CURRENT_CREDITS_FIELD_NAME,
-        DELTA_CREDITS_FIELD_NAME, DERELICT_STATION_TYPE_NAME, ENTITY_ID_COMPONENT_NAME,
-        ENTITY_OTHER_ID_COMPONENT_NAME, ENTITY_OTHER_TYPE_NAME_COMPONENT_NAME,
-        ENTITY_TYPE_NAME_COMPONENT_NAME, ITEM_COUNT_FIELD_NAME, ITEM_FIELD_NAME,
-        JOB_DROP_CAUSE_FIELD_NAME, JOB_KIND_FIELD_NAME, JOB_POST_KEY_FIELD_NAME,
-        JOB_REWARD_FIELD_NAME, JOB_STATION_FIELD_NAME, LIGHT_TYPE_NAME, LIVING_STATION_TYPE_NAME,
-        LOCK_ALIAS, PLANET_TYPE_NAME, PLAYER_ALIAS, PREVIOUS_CREDITS_FIELD_NAME, PRICE_FIELD_NAME,
-        REFUSAL_REASON_FIELD_NAME, REFUSED_ACTION_FIELD_NAME, RELATION_CIVILIZATION_FIELD_NAME,
-        RELATION_FROM_FIELD_NAME, RELATION_TO_FIELD_NAME, SECTION_FIELD_NAME, SECTOR_FIELD_NAME,
-        SECTOR_FROM_FIELD_NAME, SHIP_ORDER_FIELD_NAME, SHIP_ORDER_KIND_FIELD_NAME,
-        SPACESHIP_TYPE_NAME, TIMER_KEY_FIELD_NAME, TRADE_FIELD_NAME,
+        OnStationBoughtEvent, OnStationOrderEvent, OnStopCompleteEvent, OnStopCompleteEventInfo,
+        OnStoredEvent, OnStrippedEvent, OnTakenEvent, OnTimerEndEvent, OnTimerEndEventInfo,
+        OnTradedEvent, OnTravelLockEndEvent, OnTravelLockStartEvent, OnUndockedEvent,
+        OnUpdateEvent, OnUpdateEventInfo, OnWithdrawnEvent, OrbitEventInfo, OrderEventInfo,
+        RebuiltEventInfo, RelationChangedEventInfo, ReloadedEventInfo, RepairedEventInfo,
+        ResearchedEventInfo, ScenarioAddressableMarker, SectionBoundEventInfo,
+        SectorEnteredEventInfo, ShipOrderKind, StationBoughtEventInfo, StorageEventInfo,
+        StrippedEventInfo, TradedEventInfo, ANCHOR_TYPE_NAME, ASTEROID_TYPE_NAME, BEACON_TYPE_NAME,
+        CANISTER_FIELD_NAME, CINEMATIC_KEY_FIELD_NAME, CREDIT_CAUSE_FIELD_NAME,
+        CURRENT_CREDITS_FIELD_NAME, DELTA_CREDITS_FIELD_NAME, DERELICT_STATION_TYPE_NAME,
+        ENTITY_ID_COMPONENT_NAME, ENTITY_OTHER_ID_COMPONENT_NAME,
+        ENTITY_OTHER_TYPE_NAME_COMPONENT_NAME, ENTITY_TYPE_NAME_COMPONENT_NAME,
+        ITEM_COUNT_FIELD_NAME, ITEM_FIELD_NAME, JOB_DROP_CAUSE_FIELD_NAME, JOB_KIND_FIELD_NAME,
+        JOB_POST_KEY_FIELD_NAME, JOB_REWARD_FIELD_NAME, JOB_STATION_FIELD_NAME, LIGHT_TYPE_NAME,
+        LIVING_STATION_TYPE_NAME, LOCK_ALIAS, PLANET_TYPE_NAME, PLAYER_ALIAS,
+        PREVIOUS_CREDITS_FIELD_NAME, PRICE_FIELD_NAME, REFUSAL_REASON_FIELD_NAME,
+        REFUSED_ACTION_FIELD_NAME, RELATION_CIVILIZATION_FIELD_NAME, RELATION_FROM_FIELD_NAME,
+        RELATION_TO_FIELD_NAME, SECTION_FIELD_NAME, SECTOR_FIELD_NAME, SECTOR_FROM_FIELD_NAME,
+        SHIP_ORDER_FIELD_NAME, SHIP_ORDER_KIND_FIELD_NAME, SPACESHIP_TYPE_NAME,
+        TIMER_KEY_FIELD_NAME, TRADE_FIELD_NAME,
     };
 }
 
@@ -1468,12 +1473,12 @@ pub struct EscortHiredEventInfo {
 #[event_info(JobEventInfo)]
 pub struct OnJobAcceptedEvent;
 
-/// A held job's work in the world is finished and the job waits for its
-/// hand-in (`onjobdone`).
+/// A held job is ready and waits for its hand-in (`onjobdone`).
 ///
-/// One event per job, the moment the open world marks it done. A
-/// procurement is done by the goods in the hold at the hand-in and fires
-/// none, and neither does a done job restored by a Load.
+/// A located job fires it the moment the open world marks its work done. A
+/// procurement or a recovery fires it each time the player's hold comes to
+/// carry its goods, so again after they left. A job that a Load restores
+/// ready fires none.
 #[derive(Debug, Clone, EventKind, Reflect)]
 #[event_name("onjobdone")]
 #[event_info(JobEventInfo)]
@@ -1890,6 +1895,218 @@ pub struct StorageEventInfo {
     /// Units that moved.
     #[serde(rename = "count")]
     pub count: u32,
+}
+
+/// The player's MATCH reached the velocity of its target (`onmatchcomplete`).
+///
+/// Only a match that completes reports: a cancelled one, a lost target and an
+/// empty RCS magazine fire nothing.
+#[derive(Debug, Clone, EventKind, Reflect)]
+#[event_name("onmatchcomplete")]
+#[event_info(OnGotoCompleteEventInfo)]
+pub struct OnMatchCompleteEvent;
+
+/// The player took the helm of a docked pair (`onhelmtaken`).
+///
+/// A dock with a derelict gives the player the helm at capture, so it reports
+/// then too. `id` is the hull the player now moves, `other_id` the player's
+/// own ship. A Load fires none for a helm it restores.
+#[derive(Debug, Clone, EventKind, Reflect)]
+#[event_name("onhelmtaken")]
+#[event_info(DockingEventInfo)]
+pub struct OnHelmTakenEvent;
+
+/// The player handed the helm of a docked pair back (`onhelmreleased`).
+///
+/// An undock that ends a held helm fires [`OnUndockedEvent`] alone.
+#[derive(Debug, Clone, EventKind, Reflect)]
+#[event_name("onhelmreleased")]
+#[event_info(DockingEventInfo)]
+pub struct OnHelmReleasedEvent;
+
+/// The player's component lock moved to a section of the combat target
+/// (`oncomponentlock`).
+///
+/// Once per section it moves to, whether the aim snapped or the player
+/// stepped it. A cleared component lock fires nothing.
+#[derive(Debug, Clone, EventKind, Reflect)]
+#[event_name("oncomponentlock")]
+#[event_info(ComponentLockEventInfo)]
+pub struct OnComponentLockEvent;
+
+/// Payload for [`OnComponentLockEvent`]: the locked ship, the player's ship
+/// and the section.
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, Default, Reflect)]
+pub struct ComponentLockEventInfo {
+    /// Scenario id of the locked ship.
+    #[serde(rename = "id")]
+    pub id: String,
+    /// Scenario id of the player's ship.
+    #[serde(rename = "other_id")]
+    pub other_id: String,
+    /// Type name of the player's ship.
+    #[serde(rename = "other_type_name")]
+    pub other_type_name: String,
+    /// Authored id of the section on the locked ship.
+    #[serde(rename = "section")]
+    pub section: String,
+}
+
+/// A reload put rounds in a magazine of the player's ship (`onreloaded`).
+///
+/// Once per batch. Reloads of other ships fire nothing.
+#[derive(Debug, Clone, EventKind, Reflect)]
+#[event_name("onreloaded")]
+#[event_info(ReloadedEventInfo)]
+pub struct OnReloadedEvent;
+
+/// Payload for [`OnReloadedEvent`]: the player's ship, the section and the
+/// rounds of the batch.
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, Default, Reflect)]
+pub struct ReloadedEventInfo {
+    /// Scenario id of the ship.
+    #[serde(rename = "id")]
+    pub id: String,
+    /// Type name of that ship.
+    #[serde(rename = "type_name")]
+    pub type_name: String,
+    /// Authored id of the section that took the batch.
+    #[serde(rename = "section")]
+    pub section: String,
+    /// Rounds the batch put in the magazine.
+    #[serde(rename = "count")]
+    pub count: u32,
+}
+
+/// The Inventory pane took items from the docked hull (`ontaken`).
+///
+/// Once per stack, a Take all's stacks included. A station's storage reports
+/// [`OnWithdrawnEvent`] instead.
+#[derive(Debug, Clone, EventKind, Reflect)]
+#[event_name("ontaken")]
+#[event_info(StorageEventInfo)]
+pub struct OnTakenEvent;
+
+/// The Inventory pane gave items to the docked hull (`ongiven`).
+///
+/// Once per stack. A station's storage reports [`OnStoredEvent`] instead.
+#[derive(Debug, Clone, EventKind, Reflect)]
+#[event_name("ongiven")]
+#[event_info(StorageEventInfo)]
+pub struct OnGivenEvent;
+
+/// A craft the player asked for finished every batch (`oncrafted`).
+///
+/// Once per asked recipe: the steps that feed it and a cancelled craft fire
+/// nothing.
+#[derive(Debug, Clone, EventKind, Reflect)]
+#[event_name("oncrafted")]
+#[event_info(CraftedEventInfo)]
+pub struct OnCraftedEvent;
+
+/// Payload for [`OnCraftedEvent`]: the ship that crafted, the recipe and the
+/// batches.
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, Default, Reflect)]
+pub struct CraftedEventInfo {
+    /// Scenario id of the ship.
+    #[serde(rename = "id")]
+    pub id: String,
+    /// Type name of that ship.
+    #[serde(rename = "type_name")]
+    pub type_name: String,
+    /// Recipe design id.
+    #[serde(rename = "recipe")]
+    pub recipe: String,
+    /// Batches finished.
+    #[serde(rename = "count")]
+    pub count: u32,
+}
+
+/// The Hull pane changed the keys of one section (`onsectionbound`).
+///
+/// Once per section whose keys changed: a swap reports both sections.
+#[derive(Debug, Clone, EventKind, Reflect)]
+#[event_name("onsectionbound")]
+#[event_info(SectionBoundEventInfo)]
+pub struct OnSectionBoundEvent;
+
+/// Payload for [`OnSectionBoundEvent`]: the ship, the section and how many
+/// inputs fire it now.
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, Default, Reflect)]
+pub struct SectionBoundEventInfo {
+    /// Scenario id of the ship.
+    #[serde(rename = "id")]
+    pub id: String,
+    /// Type name of that ship.
+    #[serde(rename = "type_name")]
+    pub type_name: String,
+    /// Authored id of the section.
+    #[serde(rename = "section")]
+    pub section: String,
+    /// Inputs that fire it; zero for a thruster back on the main drive.
+    #[serde(rename = "count")]
+    pub count: u32,
+}
+
+/// The player's control moved to another hull (`oncontrolswitched`).
+#[derive(Debug, Clone, EventKind, Reflect)]
+#[event_name("oncontrolswitched")]
+#[event_info(DockingEventInfo)]
+pub struct OnControlSwitchedEvent;
+
+/// The player's refurbishment of a docked wreck finished and the hull is the
+/// player's (`onrefurbished`).
+///
+/// `id` is the hull, `other_id` the ship that paid the parts. A cancelled
+/// refurbishment fires nothing.
+#[derive(Debug, Clone, EventKind, Reflect)]
+#[event_name("onrefurbished")]
+#[event_info(DockingEventInfo)]
+pub struct OnRefurbishedEvent;
+
+/// A research node or one level of a repeat node completed
+/// (`onresearched`).
+#[derive(Debug, Clone, EventKind, Reflect)]
+#[event_name("onresearched")]
+#[event_info(ResearchedEventInfo)]
+pub struct OnResearchedEvent;
+
+/// Payload for [`OnResearchedEvent`]: the node.
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, Default, Reflect)]
+pub struct ResearchedEventInfo {
+    /// Research node design id.
+    #[serde(rename = "node")]
+    pub node: String,
+}
+
+/// The player changed the books of an owned station (`onstationorder`).
+///
+/// Once per change that was accepted; a refused one fires nothing.
+#[derive(Debug, Clone, EventKind, Reflect)]
+#[event_name("onstationorder")]
+#[event_info(OrderEventInfo)]
+pub struct OnStationOrderEvent;
+
+/// The player gave a fleet ship an order (`onfleetorder`).
+///
+/// Once per order that was accepted; a refused one fires nothing.
+#[derive(Debug, Clone, EventKind, Reflect)]
+#[event_name("onfleetorder")]
+#[event_info(OrderEventInfo)]
+pub struct OnFleetOrderEvent;
+
+/// Payload for [`OnStationOrderEvent`] and [`OnFleetOrderEvent`]: the station
+/// or the ship, and the order's name.
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, Default, Reflect)]
+pub struct OrderEventInfo {
+    /// Scenario id of the station or the ship.
+    #[serde(rename = "id")]
+    pub id: String,
+    /// The order: `Transfer`, `Keep`, `Ignore`, `Make`, `BuySlot`, `Assign`,
+    /// `Job`, `Ore`, `Move` or `Release` for a station, `Follow` or `Hold`
+    /// for a fleet ship.
+    #[serde(rename = "order")]
+    pub order: String,
 }
 
 #[cfg(test)]

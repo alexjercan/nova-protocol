@@ -132,6 +132,8 @@ pub(crate) fn gate(packages: &[GatePackage<'_>]) -> GateOutcome {
         .map(|package| (package.id, package))
         .collect();
     let mut outcome = GateOutcome::default();
+    // The closures that compiled, so the joint pass does not repeat one.
+    let mut compiled: Vec<Vec<String>> = Vec::new();
     for package in packages {
         let mut closure: BTreeSet<String> = transitive_deps(&graph, package.id)
             .unwrap_or_default()
@@ -159,6 +161,7 @@ pub(crate) fn gate(packages: &[GatePackage<'_>]) -> GateOutcome {
                 if !own.is_empty() {
                     outcome.projected.insert(package.id.to_owned(), own);
                 }
+                compiled.push(ids);
             }
             Err(faults) => {
                 let own: Vec<String> = faults
@@ -181,13 +184,15 @@ pub(crate) fn gate(packages: &[GatePackage<'_>]) -> GateOutcome {
     };
     // Each pass refuses at least one more package, so this ends.
     loop {
-        let kept = order(
-            packages
-                .iter()
-                .map(|package| package.id.to_owned())
-                .filter(|id| !outcome.faults.contains_key(id))
-                .collect(),
-        );
+        let ids: Vec<String> = packages
+            .iter()
+            .map(|package| package.id.to_owned())
+            .filter(|id| !outcome.faults.contains_key(id))
+            .collect();
+        if compiled.contains(&ids) {
+            break;
+        }
+        let kept = order(ids);
         let Err(faults) = build(&kept) else {
             break;
         };

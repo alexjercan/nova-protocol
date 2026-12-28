@@ -7,8 +7,8 @@
 //! Craft into the step that takes it ([`CraftQueueStep::held`]), and the
 //! fees and buys are paid then; the queue holds what it takes, so nothing
 //! can short a running step. [`advance_ship_craft_queues`] runs the front
-//! step on the game clock, so the TAB interface and the pause menu, which
-//! stop `Time<Virtual>`, hold it. A ship flies and fights while it crafts.
+//! step on the game clock, so whatever stops `Time<Virtual>`, such as the
+//! pause menu, holds it. A ship flies and fights while it crafts.
 //!
 //! Each step keeps the per-batch inputs and output it accepted at Craft
 //! ([`CraftQueueStep::terms`]). Content that later retunes the recipe does

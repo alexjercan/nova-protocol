@@ -9,14 +9,15 @@
 //! Five copies of the SAME 30 m fixed-seed rock, left to right:
 //!
 //! - pristine control;
-//! - 300 rounds from a real `pdc_kinetic_turret_section`, held on one point;
+//! - a real `pdc_kinetic_turret_section`, held on one point until it has bored
+//!   right through;
 //! - one shipped torpedo warhead, as a real blast at its contact-fuze standoff;
 //! - a cut walked across one plane until a piece severs;
 //! - two PDC bursts held on two separate places of the same face.
 //!
 //! The PDC column is the load-bearing one. The gallery spawns a player ship,
-//! raises the real weapons safety, holds its real trigger and waits until 300
-//! rounds have actually reached the rock. The torpedo column spawns the shipped
+//! raises the real weapons safety, holds its real trigger and waits until the
+//! rounds have bored through the rock. The torpedo column spawns the shipped
 //! `nova_blast` and lets the pressure pass resolve it, because a point hit at
 //! the warhead's number is not a torpedo and photographing one is how the fuze
 //! defect went unseen. The cut and the two bursts enter through `apply_damage`.
@@ -79,7 +80,7 @@ impl Shot {
     fn name(self) -> &'static str {
         match self {
             Self::Control => "pristine",
-            Self::Pdc => "300 real PDC rounds",
+            Self::Pdc => "real PDC fire, bored through",
             Self::Torpedo => "one shipped torpedo",
             Self::Cut => "cut in two",
             Self::TwoSpots => "two bursts, two places",
@@ -107,13 +108,9 @@ const ROW: [Shot; 5] = [
     Shot::TwoSpots,
 ];
 
-/// The exact shipped kinetic PDC hit and the sustained-fire acceptance point.
+/// The exact shipped kinetic PDC hit.
 #[cfg(feature = "debug")]
 const PDC_DAMAGE: f32 = 4.0;
-#[cfg(feature = "debug")]
-const PDC_ROUNDS: usize = 300;
-#[cfg(feature = "debug")]
-const PDC_PAID_DAMAGE: f32 = PDC_DAMAGE * PDC_ROUNDS as f32;
 
 /// The shipped standard torpedo warhead, as `standard_section_prototypes`
 /// authors it.
@@ -338,7 +335,7 @@ fn apply_blast_cases(world: &mut World) {
                     None,
                     PDC_DAMAGE,
                     DamageType::Kinetic,
-                    Some(at),
+                    Some(at.into()),
                 );
                 world.flush();
             }
@@ -356,7 +353,7 @@ fn apply_blast_cases(world: &mut World) {
                 damage,
                 DamageType::Kinetic,
                 // The pattern is unit space; the rock's node carries the scale.
-                Some(column_position(3) + local * ROCK_RADIUS),
+                Some((column_position(3) + local * ROCK_RADIUS).into()),
             );
             world.flush();
         }
@@ -450,13 +447,33 @@ fn weapons_are_hot() -> std::sync::Arc<nova_protocol::nova_debug::harness::Predi
     })
 }
 
+/// How many of 41 points on the gun's line through the PDC rock are solid, or
+/// `None` before the rock has a field.
 #[cfg(feature = "debug")]
-fn pdc_rounds_landed() -> std::sync::Arc<nova_protocol::nova_debug::harness::Predicate> {
-    std::sync::Arc::new(|world: &World| {
-        world
-            .get_resource::<PdcLanded>()
-            .is_some_and(|landed| landed.damage >= PDC_PAID_DAMAGE)
-    })
+fn solid_on_the_line(world: &World) -> Option<usize> {
+    let field = world.get::<AsteroidField>(rock_node(world, Shot::Pdc)?)?;
+    Some(
+        (-20..=20)
+            .filter(|&step| field.solid().value_at(Vec3::Z * step as f32 / 20.0) < 0.0)
+            .count(),
+    )
+}
+
+#[cfg(feature = "debug")]
+fn the_pdc_bored_through() -> std::sync::Arc<nova_protocol::nova_debug::harness::Predicate> {
+    std::sync::Arc::new(|world: &World| solid_on_the_line(world) == Some(0))
+}
+
+/// What a stalled burst did: the rounds that hit, and how much of the rock is
+/// still solid on the gun's line through it.
+#[cfg(feature = "debug")]
+fn where_the_rounds_went(world: &World) -> String {
+    let landed = world.resource::<PdcLanded>();
+    let solid = solid_on_the_line(world);
+    format!(
+        "{} rounds landed for {:.0} damage; {solid:?} of 41 points on the line of fire are solid",
+        landed.rounds, landed.damage
+    )
 }
 
 #[cfg(feature = "debug")]
@@ -514,11 +531,15 @@ fn report_pdc_result(world: &mut World) {
         Meters::from_engine(largest).get(),
         Meters::from_engine(spread).get(),
     );
+    let field = world.get::<AsteroidField>(node).expect("the carve landed");
+    let left = field.solid().solid_volume() / field.pristine().solid_volume();
+    info!(
+        "carve asteroids: the PDC rock keeps {:.0}% of its solid",
+        left * 100.0
+    );
     assert!(
-        landed.damage >= PDC_PAID_DAMAGE && landed.rounds >= PDC_ROUNDS,
-        "the real PDC landed {} round(s) for {:.0} damage",
-        landed.rounds,
-        landed.damage
+        (0.5..1.0).contains(&left),
+        "a bored rock keeps most of itself, not {left}"
     );
 }
 
@@ -530,8 +551,8 @@ fn report_pdc_result(world: &mut World) {
 /// removed - and the column never spawned a blast at all, so the fuze that
 /// would have put that crater fifteen engine units inside the rock went unseen
 /// too. The field's solid volume against its own pristine copy is the reading
-/// that cannot be faked: the drawn body keeps one topology, so its triangle
-/// count says nothing.
+/// that cannot be faked: a dent and a hole can draw the same number of
+/// triangles.
 #[cfg(feature = "debug")]
 fn report_torpedo_result(world: &mut World) {
     let node = rock_node(world, Shot::Torpedo).expect("the torpedo rock still exists");
@@ -614,8 +635,8 @@ fn report_two_spot_result(world: &mut World) {
     }
 }
 
-/// The two deep craters cannot draw their walls with a radial projection.
-/// Keep the torpedo's landed draw path and paint through a record round trip.
+/// A deep crater leaves the rock its middle, and the torpedo's landed surface
+/// and paint survive a record round trip.
 #[cfg(feature = "debug")]
 fn check_deep_crater_drawing(world: &mut World) {
     use bevy::mesh::VertexAttributeValues;
@@ -626,19 +647,16 @@ fn check_deep_crater_drawing(world: &mut World) {
         let field = world.get::<AsteroidField>(node).expect("the carve landed");
         assert!(
             field.solid().value_at(Vec3::ZERO) < 0.0,
-            "the centre remains"
-        );
-        assert!(
-            field.drawn_by_field(),
-            "{} needs the full wall",
+            "{} keeps its centre",
             shot.name()
         );
     }
 
     fn paint(world: &World, node: Entity) -> Vec<[f32; 4]> {
-        let handle = world.get::<Mesh3d>(node).expect("the node draws a mesh");
-        let meshes = world.resource::<Assets<Mesh>>();
-        let mesh = meshes.get(&handle.0).expect("the draw mesh is live");
+        // Not `Mesh3d`: a rock that has just loaded waits its turn for one.
+        let mesh = world
+            .get::<AsteroidRenderMesh>(node)
+            .expect("the node has a mesh to draw");
         let Some(VertexAttributeValues::Float32x4(colors)) = mesh.attribute(Mesh::ATTRIBUTE_COLOR)
         else {
             panic!("the landed rock mesh has no paint");
@@ -665,10 +683,6 @@ fn check_deep_crater_drawing(world: &mut World) {
         .iter()
         .find(|&node| world.get::<AsteroidField>(node).is_some())
         .unwrap();
-    assert!(world
-        .get::<AsteroidField>(loaded_node)
-        .unwrap()
-        .drawn_by_field());
     assert_eq!(
         paint(world, loaded_node),
         before,
@@ -748,7 +762,7 @@ fn sustained_pdc_driver(world: &mut World, _frame: u32) {
         None,
         PDC_DAMAGE,
         DamageType::Kinetic,
-        Some(at),
+        Some(at.into()),
     );
     world.flush();
 }
@@ -791,7 +805,8 @@ fn gallery_script() -> Script {
         .add()
         .step("hold actual PDC fire on one point")
         .on_enter(open_fire)
-        .until(pdc_rounds_landed())
+        .until(the_pdc_bored_through())
+        .diagnose(where_the_rounds_went)
         .deadline(15.0)
         .add()
         .step("cease fire and let the last rounds land")

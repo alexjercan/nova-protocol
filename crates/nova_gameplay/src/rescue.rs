@@ -20,8 +20,8 @@ pub mod prelude {
     };
 }
 
-/// Game seconds a rescue call takes from the click to the answer. The TAB
-/// interface and the pause menu stop the game clock, so they hold the call.
+/// Game seconds a rescue call takes from the click to the answer. What
+/// stops the game clock, such as the pause menu, holds the call.
 pub const RESCUE_SECS: f32 = 20.0;
 
 /// The fee every answered call takes before the sections it rebuilds. Its

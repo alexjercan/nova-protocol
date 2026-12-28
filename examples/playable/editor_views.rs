@@ -134,7 +134,7 @@ mod smoke {
     const SHIP_MENU: &str = "Ship Menu Button";
     const SCENARIO_TILE: &str = "Asset Tile Saved Range";
     const SHIP: &str = "picket_warden";
-    const SECTION: &str = "view_works__new_hull";
+    const SECTION: &str = "view_works/new_hull";
     const SECTION_TILE: &str = "Asset Tile new_hull";
     const THEME_TILE: &str = "Asset Tile new_ui_theme";
     /// A colour the blank theme takes from the theme it inherits.

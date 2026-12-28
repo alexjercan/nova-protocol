@@ -474,8 +474,8 @@ fn count_fixed_steps(mut probe: ResMut<CollapseProbe>) {
     probe.steps_this_frame += 1;
 }
 
-fn load_range(mut commands: Commands, game_assets: Res<GameAssets>, sections: Res<GameSections>) {
-    commands.trigger(LoadScenario::strict(collapse_rig(&game_assets, &sections)));
+fn load_range(mut commands: Commands, game_assets: Res<GameAssets>) {
+    commands.trigger(LoadScenario::strict(collapse_rig(&game_assets)));
 }
 
 /// Every cell of the block, in a stable order.
@@ -531,18 +531,12 @@ fn corridor_cells_per_layer(radius: f32) -> usize {
 /// origin, so at -1 it fills -2, -1 and 0 and the computer behind it starts at
 /// +1. Cell -3 is empty, which the exit-clearance rule requires - a lance
 /// cannot traverse off its bore.
-fn collapse_rig(game_assets: &GameAssets, sections: &GameSections) -> ScenarioConfig {
-    let section = |id: &str| {
-        sections
-            .get_section(id)
-            .unwrap_or_else(|| panic!("section '{id}' not found"))
-            .clone()
-    };
+fn collapse_rig(game_assets: &GameAssets) -> ScenarioConfig {
     let at = |id: String, kind: &str, position: Vec3| SpaceshipSectionConfig {
         id,
         position,
         rotation: Quat::IDENTITY,
-        source: SectionSource::Inline(section(kind)),
+        source: SectionSource::prototype(kind),
     };
 
     let shooter = SpaceshipConfig {

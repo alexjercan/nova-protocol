@@ -21,8 +21,8 @@
 //! | # | marker | claim |
 //! | - | - | - |
 //! | 0 | `outcome: a lawful station docks a hull that carries contraband` | at the lock the hints carry no refusal, the HUD notice is empty and admission answers none; the request docks the hull at the station marked lawful with the core still in its hold |
-//! | 1 | `outcome: a lawful station's market refuses a contraband sale` | the Sell form shows no price (`--`, danger tone) with Confirm disabled; a click on Confirm moves nothing: the hold and both balances are unchanged |
-//! | 2 | `outcome: a station that is not lawful buys contraband at its bid` | at FREEPORT the same form reads the 240 cr price; Confirm moves the core to the station and 240 cr to the player |
+//! | 1 | `outcome: a lawful station's market refuses a contraband sale` | the Sell form shows no price (`- cr`, danger tone) with Confirm disabled; a click on Confirm moves nothing: the hold and both balances are unchanged |
+//! | 2 | `outcome: a station that is not lawful buys contraband at its bid` | at FREEPORT the same form reads the item's reference bid; Confirm moves the core to the station and the bid to the player |
 //!
 //! Headless smoke test (needs a display, e.g. `Xvfb :99 & DISPLAY=:99`):
 //! ```text
@@ -71,10 +71,8 @@ const STATION_TURN: f32 = std::f32::consts::FRAC_PI_2;
 /// the player's port face 1.5 ahead of its hull origin, [`BERTH_GAP`] apart.
 const BERTH_OFFSET: Vec3 = Vec3::new(0.0, 0.0, 4.0 + BERTH_GAP);
 
-/// The base contraband item, and the bid one unit sells at where no market
-/// prices it: an authored station deals at reference.
+/// The base contraband item.
 const CORES: &str = "base/UnmarkedCores";
-const CORES_BID: u32 = 240;
 
 /// The disclosed fixture balance.
 const PLAYER_CREDITS: u32 = 100;
@@ -253,7 +251,7 @@ mod walk {
     /// Frames the hints, the Inventory pane and its form get to settle.
     const SETTLE_FRAMES: u32 = 10;
 
-    const CORES_ROW: &str = "InventoryRowOwnUnmarkedCores";
+    const CORES_ROW: &str = "InventoryRowOwnbase/UnmarkedCores";
     const DRAFT_PRICE: &str = "InventoryDraftPrice";
     const CONFIRM: &str = "InventoryDraftConfirm";
 
@@ -296,6 +294,16 @@ mod walk {
             .get::<ShipInventory>(root)
             .expect("contraband trade probe: every ship carries a hold")
             .count(&CORES.into())
+    }
+
+    /// The bid one core sells at where no market prices it: an authored
+    /// station deals at reference.
+    fn cores_bid(world: &World) -> u32 {
+        world
+            .resource::<GameItems>()
+            .design(&CORES.into())
+            .reference_price()
+            .bid_cr
     }
 
     fn credits(world: &World, root: Entity) -> u32 {
@@ -421,11 +429,14 @@ mod walk {
             "contraband trade probe: the fixture hold carries one unmarked core"
         );
         assert_eq!(credits(world, player), PLAYER_CREDITS);
-        let cores = world.resource::<GameItems>().design(&CORES.into()).clone();
         assert_eq!(
-            (cores.category, cores.reference_price().bid_cr),
-            (ItemCategoryType::Contraband, CORES_BID),
-            "contraband trade probe: the base unmarked cores are contraband at a {CORES_BID} cr bid"
+            world.resource::<GameItems>().design(&CORES.into()).category,
+            ItemCategoryType::Contraband,
+            "contraband trade probe: the base unmarked cores are contraband"
+        );
+        assert!(
+            cores_bid(world) > 0,
+            "contraband trade probe: a sale at the bid must show in the balances"
         );
         let (lawful, free) = (station(world, LAWFUL_ID), station(world, FREE_ID));
         for station in [lawful, free] {
@@ -499,13 +510,21 @@ mod walk {
         );
     }
 
+    /// The text of the node named `name`, with the spans after it: a figure
+    /// carries its unit as a span.
     fn node_text(world: &mut World, name: &str) -> String {
-        let mut texts = world.query::<(&Name, &Text)>();
-        texts
+        let mut texts = world.query::<(&Name, &Text, Option<&Children>)>();
+        let mut spans = world.query::<&TextSpan>();
+        let (_, text, children) = texts
             .iter(world)
-            .find(|(found, _)| found.as_str() == name)
-            .map(|(_, text)| text.0.clone())
-            .unwrap_or_else(|| panic!("contraband trade probe: no text named '{name}'"))
+            .find(|(found, ..)| found.as_str() == name)
+            .unwrap_or_else(|| panic!("contraband trade probe: no text named '{name}'"));
+        let units = children
+            .into_iter()
+            .flat_map(|children| children.iter())
+            .filter_map(|child| spans.get(world, child).ok())
+            .map(|span| span.0.as_str());
+        std::iter::once(text.0.as_str()).chain(units).collect()
     }
 
     fn confirm_disabled(world: &mut World) -> bool {
@@ -522,7 +541,7 @@ mod walk {
     fn assert_the_refused_form(world: &mut World) {
         assert_eq!(
             node_text(world, DRAFT_PRICE),
-            "--",
+            "- cr",
             "contraband trade probe: the market that refuses names no price"
         );
         assert!(
@@ -560,9 +579,10 @@ mod walk {
     /// The Sell form at the station that is not lawful states the price,
     /// with Confirm enabled.
     fn assert_the_open_form(world: &mut World) {
+        let bid = cores_bid(world);
         assert_eq!(
             node_text(world, DRAFT_PRICE),
-            format!("{CORES_BID} cr"),
+            format!("{bid} cr"),
             "contraband trade probe: the form states the sale"
         );
         assert!(
@@ -575,6 +595,7 @@ mod walk {
     fn assert_the_sale(world: &mut World) {
         let (player, free) = (player(world), station(world, FREE_ID));
         let balances = *world.resource::<StationBalances>();
+        let bid = cores_bid(world);
         assert!(
             world.get::<LawfulStationMarker>(free).is_none(),
             "contraband trade probe: the buying station is not lawful"
@@ -586,18 +607,18 @@ mod walk {
         );
         assert_eq!(
             (credits(world, player), credits(world, free)),
-            (PLAYER_CREDITS + CORES_BID, balances.free - CORES_BID),
+            (PLAYER_CREDITS + bid, balances.free - bid),
             "contraband trade probe: the bid moved to the player"
         );
         info!(
-            "contraband trade probe: PASS the station that is not lawful buys the core: +{CORES_BID} cr, player {} cr",
+            "contraband trade probe: PASS the station that is not lawful buys the core: +{bid} cr, player {} cr",
             credits(world, player)
         );
         let elapsed = world.resource::<Time>().elapsed_secs();
         nova_probe::probe_marker(
             world,
             "outcome: a station that is not lawful buys contraband at its bid",
-            serde_json::json!({ "t": elapsed, "bid_cr": CORES_BID }),
+            serde_json::json!({ "t": elapsed, "bid_cr": bid }),
         );
     }
 

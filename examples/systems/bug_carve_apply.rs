@@ -214,7 +214,7 @@ fn cut_the_rock(world: &mut World) {
             damage,
             DamageType::Kinetic,
             // The pattern is unit space; the rock's node carries the scale.
-            Some(centre + local * ROCK_RADIUS),
+            Some((centre + local * ROCK_RADIUS).into()),
         );
         world.flush();
     }

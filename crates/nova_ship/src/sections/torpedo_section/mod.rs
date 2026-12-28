@@ -61,7 +61,7 @@ pub use bay::{TorpedoBayDoorsMoved, TorpedoLaunched};
 use death::*;
 use eta::*;
 pub use eta::{torpedo_time_to_impact, PlayerTorpedoEta, TorpedoEta};
-pub use frozen::{freeze_torpedo, thaw_torpedo, FrozenTorpedo, SavedTorpedoTarget};
+pub use frozen::{freeze_torpedo, thaw_torpedo, torpedo_drive, FrozenTorpedo, SavedTorpedoTarget};
 // The warhead's voice is answered in `ship_audio`, which drives the real fuze
 // to prove the blast carries it.
 #[cfg(test)]
@@ -76,14 +76,15 @@ use trail::*;
 pub mod prelude {
     pub use super::{
         freeze_torpedo, preview_torpedo_section, scripted::ScriptedTorpedoOrder, thaw_torpedo,
-        torpedo_section, torpedo_time_to_impact, BlastMomentum, FrozenTorpedo, PlayerTorpedoEta,
-        SavedTorpedoTarget, TorpedoArming, TorpedoBayDoorsMoved, TorpedoBlast, TorpedoColdLaunch,
-        TorpedoControllerMarker, TorpedoDeathType, TorpedoEngineFigures, TorpedoEta,
-        TorpedoGuidance, TorpedoIgnited, TorpedoKilled, TorpedoLaunched, TorpedoSectionConfig,
-        TorpedoSectionConfigHelper, TorpedoSectionInput, TorpedoSectionPartOf,
-        TorpedoSectionPlugin, TorpedoSectionSpawnerFireState, TorpedoSectionSpawnerMarker,
-        TorpedoShotDownMarker, TorpedoSteering, TorpedoTargetChosen, TorpedoTargetEntity,
-        TorpedoTargetPosition, TorpedoType, TorpedoTypeConfig, TorpedoWeave,
+        torpedo_drive, torpedo_section, torpedo_time_to_impact, BlastMomentum, FrozenTorpedo,
+        PlayerTorpedoEta, SavedTorpedoTarget, TorpedoArming, TorpedoBayDoorsMoved, TorpedoBlast,
+        TorpedoColdLaunch, TorpedoControllerMarker, TorpedoDeathType, TorpedoEngineFigures,
+        TorpedoEta, TorpedoGuidance, TorpedoIgnited, TorpedoKilled, TorpedoLaunched,
+        TorpedoSectionConfig, TorpedoSectionConfigHelper, TorpedoSectionInput,
+        TorpedoSectionPartOf, TorpedoSectionPlugin, TorpedoSectionSpawnerFireState,
+        TorpedoSectionSpawnerMarker, TorpedoShotDownMarker, TorpedoSteering, TorpedoTargetChosen,
+        TorpedoTargetEntity, TorpedoTargetPosition, TorpedoThrusterMarker, TorpedoType,
+        TorpedoTypeConfig, TorpedoWeave,
     };
 }
 

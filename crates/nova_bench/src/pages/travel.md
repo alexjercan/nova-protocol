@@ -6,7 +6,7 @@ whatever velocity you had when you let go.
 ## By hand
 
 1. Turn until the destination is near bearing `[0, 0]`.
-2. Hold the main drive for as long as the leg needs (60 ticks from rest is
+2. Hold the thruster for as long as the leg needs (60 ticks from rest is
    about 80 m/s, 240 ticks about 320 m/s), then release.
 3. Coast. Read `distance_m` and `speed_mps` and work out the arrival.
 4. Tap `flight.autopilot_stop` when you want to be where you are.

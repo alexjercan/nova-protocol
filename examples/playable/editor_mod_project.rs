@@ -573,7 +573,7 @@ mod smoke {
         .click_named(
             "mod project: open the Scenarios list",
             "Scenarios Button",
-            ui_node_present("Scenario Row: red_run__saved_range"),
+            ui_node_present("Scenario Row: red_run/saved_range"),
             PLAY_SECS,
         )
         .step("mod project: the saved mod is in the list")

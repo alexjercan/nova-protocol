@@ -23,7 +23,8 @@
 //! - the player holds [`PLAYER_CREDITS`], enough for the station; before
 //!   claim 3 the walk sets the balance one credit under a shift's fee, so the
 //!   next renewal is unpaid, and sets it back before the second hire;
-//! - the range advances the `WorldClock` itself (`advance_world_clock`);
+//! - the range advances the `WorldClock` itself (`advance_world_clock`), and
+//!   the walk moves it to just before each shift's end;
 //! - the void shows every interface feature, as a generated world does
 //!   (`stand_in_for_the_open_world`): the hire needs Refit shown.
 //!
@@ -41,7 +42,7 @@
 //!
 //! Headless smoke test (needs a display, e.g. `Xvfb :99 & DISPLAY=:99`):
 //! ```text
-//! NOVA_AUTOPILOT=1 cargo run --example system_station_workers --features debug
+//! NOVA_AUTOPILOT=1 NOVA_AUTOPILOT_DEADLINE=900 cargo run --example system_station_workers --features debug
 //! # look for: `station workers: PASS the bought station handed its workers over`,
 //! #           `autopilot: cycle complete, no panic`
 //! ```
@@ -378,10 +379,19 @@ fn leave_the_leader_short(world: &mut World) {
         .expect("station workers: the player holds credits")
         .0 = fee - 1;
     record_before(world);
+    skip_to_the_shift_end(world);
     info!(
         "station workers: the player holds {} cr, one under a shift's fee",
         fee - 1
     );
+}
+
+/// Move the play clock to one second before the hire's end: a shift is an hour
+/// of play.
+#[cfg(feature = "debug")]
+fn skip_to_the_shift_end(world: &mut World) {
+    let ends_at = world.resource::<Before>().ends_at;
+    world.resource_mut::<WorldClock>().play_seconds = ends_at - 1.0;
 }
 
 /// Give the player [`PLAYER_CREDITS`] back, enough for a hire and the
@@ -621,7 +631,10 @@ fn workers_script() -> Script {
         .on_enter(assert_the_hire)
         .add()
         .step("wait for the shift's end paid")
-        .on_enter(record_before)
+        .on_enter(|world: &mut World| {
+            record_before(world);
+            skip_to_the_shift_end(world);
+        })
         .until(Arc::new(|world: &World| {
             let before = world.resource::<Before>().ends_at;
             contract(world, HIRED_ID).is_some_and(|contract| contract.ends_at > before)

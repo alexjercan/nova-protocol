@@ -221,7 +221,15 @@ fn slices_plugin(app: &mut App) {
     app.add_systems(OnEnter(GameAssetsStates::Loaded), boot_slices);
     app.add_systems(
         Update,
-        (read_keys, request_paint, collect_paint, update_readout).chain(),
+        (
+            read_keys,
+            // `boot_slices` inserts the panel once the assets are loaded, and
+            // the paint reads the loaded section packs.
+            request_paint.run_if(resource_exists::<SlicePainting>),
+            collect_paint,
+            update_readout,
+        )
+            .chain(),
     );
 }
 
@@ -347,15 +355,12 @@ fn read_keys(keys: Res<ButtonInput<KeyCode>>, mut view: ResMut<SliceView>) {
 fn request_paint(
     mut commands: Commands,
     view: Res<SliceView>,
-    painting: Option<Res<SlicePainting>>,
+    painting: Res<SlicePainting>,
     job: Option<Res<SliceJob>>,
     loaded: Res<LoadedSectionPacks>,
     styles: Res<GameStyles>,
     items: Res<GameItems>,
 ) {
-    let Some(painting) = painting else {
-        return;
-    };
     if painting.painted == Some(*view) || job.is_some_and(|job| job.view == *view) {
         return;
     }

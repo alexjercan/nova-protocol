@@ -103,8 +103,8 @@ fn custom_plugin(app: &mut App) {
     app.add_systems(OnEnter(GameAssetsStates::Loaded), setup_bench);
 }
 
-fn setup_bench(mut commands: Commands, game_assets: Res<GameAssets>, sections: Res<GameSections>) {
-    commands.trigger(LoadScenario::strict(drive_bench(&game_assets, &sections)));
+fn setup_bench(mut commands: Commands, game_assets: Res<GameAssets>) {
+    commands.trigger(LoadScenario::strict(drive_bench(&game_assets)));
 }
 
 /// One drive on the hull cell it mounts to, as a whole ship standing at `x`.
@@ -114,24 +114,12 @@ fn setup_bench(mut commands: Commands, game_assets: Res<GameAssets>, sections: R
 /// hull carries its own at `+0.5`, so the hull's centre is the drive's bow
 /// face minus half a BUILD-GRID cell (`cells_z` and the mount offset are
 /// cells, not meters).
-fn drive_rig(
-    sections: &GameSections,
-    id: &str,
-    drive_id: &str,
-    cells_z: f32,
-    x: Meters,
-) -> ScenarioObjectConfig {
-    let section = |kind: &str| {
-        sections
-            .get_section(kind)
-            .unwrap_or_else(|| panic!("section '{kind}' not found"))
-            .clone()
-    };
+fn drive_rig(id: &str, drive_id: &str, cells_z: f32, x: Meters) -> ScenarioObjectConfig {
     let at = |name: &str, kind: &str, position: Vec3| SpaceshipSectionConfig {
         id: name.to_string(),
         position,
         rotation: Quat::IDENTITY,
-        source: SectionSource::Inline(section(kind)),
+        source: SectionSource::prototype(kind),
     };
     let bow_face = -cells_z * 0.5;
 
@@ -162,24 +150,16 @@ fn drive_rig(
 }
 
 /// The bench: the three shipped drives, each on its own mount, in one scene.
-fn drive_bench(game_assets: &GameAssets, sections: &GameSections) -> ScenarioConfig {
+fn drive_bench(game_assets: &GameAssets) -> ScenarioConfig {
     let rigs = vec![
+        drive_rig("basic_drive", "base/basic_thruster_section", 1.0, BASIC_X),
         drive_rig(
-            sections,
-            "basic_drive",
-            "base/basic_thruster_section",
-            1.0,
-            BASIC_X,
-        ),
-        drive_rig(
-            sections,
             "vector_drive",
             "base/vector_thruster_section",
             2.0,
             VECTOR_X,
         ),
         drive_rig(
-            sections,
             "capital_drive",
             "base/capital_thruster_section",
             3.0,

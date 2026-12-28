@@ -373,6 +373,31 @@ pub(super) fn sync_tooltips(
     }
 }
 
+/// Replace what `panel` holds with `parts`, which let the pointer through.
+///
+/// Does nothing for a panel that is gone: the page that owns it can close in
+/// this same frame.
+fn refill(
+    commands: &mut Commands,
+    panel: Entity,
+    parts: impl FnOnce(&mut ChildSpawnerCommands) + Send + 'static,
+) {
+    commands
+        .entity(panel)
+        .queue_silenced(move |mut panel: EntityWorldMut| {
+            let id = panel.id();
+            panel.world_scope(|world| {
+                world
+                    .commands()
+                    .entity(id)
+                    .despawn_children()
+                    .with_children(parts)
+                    .insert_recursive::<Children>(Pickable::IGNORE);
+                world.flush();
+            });
+        });
+}
+
 /// Show each card while its node is hovered: spawn its parts when it shows
 /// and when the card changes, and drop them when the pointer leaves.
 pub(super) fn sync_tooltip_cards(
@@ -395,14 +420,11 @@ pub(super) fn sync_tooltip_cards(
             node.display = Display::Flex;
             let recipe = !card.recipes.is_empty();
             node.width = Val::Px(if recipe { TOOLTIP_RECIPE_W } else { TOOLTIP_W });
-            commands
-                .entity(panel)
-                .despawn_children()
-                .with_children(|parts| spawn_card(parts, &card))
-                .insert_recursive::<Children>(Pickable::IGNORE);
+            let card = TooltipCard::clone(&card);
+            refill(&mut commands, panel, move |parts| spawn_card(parts, &card));
         } else if shown {
             node.display = Display::None;
-            commands.entity(panel).despawn_children();
+            refill(&mut commands, panel, |_| {});
         }
     }
 }
@@ -429,14 +451,13 @@ pub(super) fn sync_tooltip_sheets(
             }
             node.display = Display::Flex;
             node.width = Val::Px(sheet_width(&sheet));
-            commands
-                .entity(panel)
-                .despawn_children()
-                .with_children(|parts| spawn_sheet(parts, &sheet))
-                .insert_recursive::<Children>(Pickable::IGNORE);
+            let sheet = TooltipSheet::clone(&sheet);
+            refill(&mut commands, panel, move |parts| {
+                spawn_sheet(parts, &sheet)
+            });
         } else if shown {
             node.display = Display::None;
-            commands.entity(panel).despawn_children();
+            refill(&mut commands, panel, |_| {});
         }
     }
 }
@@ -760,5 +781,63 @@ mod tests {
             tooltip_corner(owner(300.0, 300.0), panel, 4.0, left, Vec2::ZERO),
             Vec2::new(240.0, 321.0)
         );
+    }
+
+    /// A page can close in the frame the pointer reaches one of its nodes: the
+    /// despawn is then queued before the hint fills its panel.
+    #[test]
+    fn a_hint_whose_page_closes_in_the_same_frame_is_let_go() {
+        let mut app = App::new();
+        app.add_plugins(MinimalPlugins);
+        app.add_observer(spawn_sheet_panel);
+        let owner = app
+            .world_mut()
+            .spawn((
+                TooltipSheet {
+                    title: "Price".to_string(),
+                    ..default()
+                },
+                Hovered(true),
+            ))
+            .id();
+        app.world_mut().flush();
+        let close = move |mut commands: Commands| commands.entity(owner).despawn();
+        app.add_systems(Update, (close, sync_tooltip_sheets).chain_ignore_deferred());
+
+        app.update();
+
+        assert!(app.world().get_entity(owner).is_err(), "the page is gone");
+    }
+
+    #[test]
+    fn a_hovered_sheet_fills_its_panel_and_empties_it_when_the_pointer_leaves() {
+        let mut app = App::new();
+        app.add_plugins(MinimalPlugins);
+        app.add_observer(spawn_sheet_panel);
+        app.add_systems(Update, sync_tooltip_sheets);
+        let owner = app
+            .world_mut()
+            .spawn((
+                TooltipSheet {
+                    title: "Price".to_string(),
+                    ..default()
+                },
+                Hovered(true),
+            ))
+            .id();
+        app.update();
+        let panel = app.world().get::<Children>(owner).unwrap()[0];
+        let parts = |app: &App| app.world().get::<Children>(panel).map_or(0, |c| c.len());
+        assert_eq!(parts(&app), 1, "one sheet, not one more for each frame");
+        let sheet = app.world().get::<Children>(panel).unwrap()[0];
+        assert_eq!(
+            app.world().get::<Pickable>(sheet),
+            Some(&Pickable::IGNORE),
+            "the hint does not take the pointer from its node"
+        );
+
+        app.world_mut().entity_mut(owner).insert(Hovered(false));
+        app.update();
+        assert_eq!(parts(&app), 0);
     }
 }

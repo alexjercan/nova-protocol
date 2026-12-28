@@ -1,7 +1,7 @@
 //! news_0180_dart_torpedo: the v0.18.0 news torpedo loop - a Dart leaving its
 //! bay and running out to cruise, with the camera abeam of the round.
 //!
-//! The set is the two-type hollow of `lesson_combat_torpedo_types` with one
+//! The set is a two-type hollow with one
 //! boat in it: the cleanup leader fixture with its Serpent bay swapped for the
 //! shipped `dart_torpedo_section`, nose down a [`RUN_LENGTH`] run laid across
 //! the rock shell, and a raider at the far end for the round to be committed

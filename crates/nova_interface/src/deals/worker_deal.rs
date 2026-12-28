@@ -151,7 +151,7 @@ pub(crate) fn apply_station_worker_deal_commands(
         return;
     }
     let (Some(resolved), Some(items), Some(recipes)) =
-        (site.resolve(StationSiteType::Refit), items, recipes)
+        (site.resolve(StationSiteType::Hire), items, recipes)
     else {
         messages.clear();
         return;

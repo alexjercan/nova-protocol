@@ -47,7 +47,14 @@
 //! Under `NOVA_AUTOPILOT=1` a smoke walk hires both escorts through the
 //! Ships tab, the second once the station's miner is home, waits for both in
 //! the fleet in open space, checks them, lets the formation settle, and
-//! shoots `escort-sandbox.png` with `NOVA_CAPTURE=1`.
+//! shoots `escort-sandbox.png` with `NOVA_CAPTURE=1`. The miner's trip home
+//! takes minutes, past the harness's default deadline:
+//!
+//! ```text
+//! NOVA_AUTOPILOT=1 NOVA_AUTOPILOT_DEADLINE=1800 \
+//!   cargo run --example escort_sandbox --features debug
+//! ```
+//!
 //! Unset, no walk and no deadline run.
 
 #[path = "shared/open_world_stage.rs"]
@@ -109,6 +116,8 @@ fn main() -> bevy::app::AppExit {
     open_world_stage::isolate_the_profile(env!("CARGO_CRATE_NAME"));
 
     let mut app = nova_protocol::prelude::editor_app(true, None);
+    // The script reads a world that stands still behind the TAB interface.
+    app.insert_resource(InterfaceTimeType::Stops);
     app.add_plugins(OpenWorldStartPlugin {
         seed: SANDBOX_SEED,
         role: SANDBOX_ROLE.into(),

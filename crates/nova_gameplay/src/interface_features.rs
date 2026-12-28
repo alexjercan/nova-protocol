@@ -44,11 +44,13 @@ pub enum InterfaceFeatureType {
     Research,
     /// The Factions tab.
     Factions,
+    /// The Comms tab: every line said to the player in the run.
+    Comms,
 }
 
 impl InterfaceFeatureType {
     /// Every feature, in the order the interface lays them out.
-    pub const ALL: [Self; 12] = [
+    pub const ALL: [Self; 13] = [
         Self::Map,
         Self::Sectors,
         Self::Hull,
@@ -61,11 +63,18 @@ impl InterfaceFeatureType {
         Self::Production,
         Self::Research,
         Self::Factions,
+        Self::Comms,
     ];
 
     /// Every feature a void world may list. The others read sectors,
     /// stations, jobs or civilizations, which only a generated world has.
-    pub const VOID_WORLD: [Self; 4] = [Self::Map, Self::Hull, Self::Inventory, Self::Craft];
+    pub const VOID_WORLD: [Self; 5] = [
+        Self::Map,
+        Self::Hull,
+        Self::Inventory,
+        Self::Craft,
+        Self::Comms,
+    ];
 
     /// The id as content writes it: `Map`, `Sectors`.
     pub fn name(self) -> &'static str {
@@ -82,6 +91,7 @@ impl InterfaceFeatureType {
             Self::Production => "Production",
             Self::Research => "Research",
             Self::Factions => "Factions",
+            Self::Comms => "Comms",
         }
     }
 
@@ -100,7 +110,8 @@ impl InterfaceFeatureType {
             | Self::Stations
             | Self::Production
             | Self::Research
-            | Self::Factions => None,
+            | Self::Factions
+            | Self::Comms => None,
         }
     }
 
@@ -116,12 +127,12 @@ impl InterfaceFeatureType {
 
 /// The features the running scenario shows. Present from the scenario load
 /// to its unload. Absent means no scenario runs: the interface does not open.
-/// An empty set is a void world that lists none.
+/// An empty set is a scenario that lists none.
 #[derive(Resource, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct InterfaceFeatures(u16);
 
 impl InterfaceFeatures {
-    /// Every feature: a generated world.
+    /// Every feature, as the open world lists them.
     pub fn every() -> Self {
         Self::from_list(&InterfaceFeatureType::ALL)
     }

@@ -1,77 +1,28 @@
-//! lesson_flight_well: the two FLIGHT demonstrations about the WELL -
-//! `flight_gravity` (a coasting hull falling toward a planetoid with the
-//! yellow pull shell standing off the blue velocity one) and `flight_arrival`
-//! (a GOTO leg flipped retrograde on its braking ramp).
+//! lesson_flight_well: the "Gravity wells" demonstration, `flight_gravity` - a
+//! coasting hull that falls to a planet, with the yellow pull shell off to one
+//! side of the velocity shell.
 //!
-//! One producer, two sheets, one flight, on the set the flight figures already
-//! own: "the ring" (`shared/ring.rs`) - a 900 m ice world whose authored mass
-//! puts a real 4.9 km sphere of influence around it, a survey beacon 7.6 km
-//! over its pole, and the player parked on the 3.2 km ring. Both lessons need
-//! that one body for opposite reasons. `flight_gravity` needs a pull strong
-//! enough to fall down in the two seconds a sheet lasts, and `flight_arrival`
-//! needs somewhere far enough away that the computer flies a full
-//! align-burn-coast-FLIP-brake profile to reach it. Standing a second well
-//! beside the one this fleet already keeps in step would be two bodies to tune
-//! instead of one.
+//! The set is the one the flight figures own: "the ring" (`shared/ring.rs`), a
+//! 900 m ice world whose authored mass puts a 4.9 km sphere of influence
+//! around it, with the player parked on the 3.2 km ring.
 //!
-//! ## Two ACTION loops, and why neither is a still
+//! It is an ACTION loop. Gravity is an ACCELERATION, so the drive is CUT before
+//! the sheet opens and stays out for every cell: the speed that climbs over a
+//! dead drive is the lesson, and a plume would name the wrong cause.
 //!
-//! Gravity is an ACCELERATION - that is the whole lesson - and an
-//! acceleration cannot be photographed standing still. The cells have to be
-//! the ship going faster with nobody's hand on the throttle, so the drive is
-//! CUT before the sheet opens and stays out for every cell of it: the speed
-//! chip climbing over a dead drive is the claim, and a plume in the corner
-//! would hand the reader the wrong cause. The arrival is the same argument
-//! with the hull instead of the number: "flip and brake" is two verbs, and a
-//! frame of a flipped hull is only the second half of one of them.
+//! The fall starts from a short burn along the ring's track, not from rest. A
+//! ship dropped from rest falls straight down the radius, where both shells
+//! POINT THE SAME WAY and the yellow one hides inside the other. Sixty meters a
+//! second across the track is well under this ring's 137 m/s circular speed,
+//! so the ship still falls, on a curve, and the two shells show two directions.
 //!
-//! ## Falling sideways, on purpose
-//!
-//! The fall is entered from a short burn along the ring's track rather than
-//! from rest. A ship dropped from rest falls straight down the radius, and
-//! down the radius the two shells POINT THE SAME WAY - the yellow pull shell
-//! hides inside the blue velocity one and the lesson's one picture is gone.
-//! Sixty meters a second across the track is well under this ring's 137 m/s
-//! circular speed, so the ship still falls; it just falls on a curve, with the
-//! velocity shell lying along the track and the pull shell aimed at the body.
-//! Two shells, two colours, two directions, in one cell.
-//!
-//! ## Where the two eyes stand
-//!
-//! Both are `shared/ring.rs`'s [`ring::LegCamera`], which is a rig on the
-//! ship's TRACK rather than on a world bearing, because both subjects are a
-//! hull whose attitude is about to stop matching its heading.
-//!
-//! - The fall is shot from BEHIND and above, aimed down the track: down the
-//!   track is where the planetoid is, so the body grows into the cell over the
-//!   two seconds and the reader can see what the ship is falling toward. From
-//!   abeam the same fall is a hull on black with a glowing sphere around it.
-//! - The brake is shot from AHEAD, the whole stand-off down the track, for the
-//!   reason `loop_goto_arrival` writes out at length: at the top of this leg
-//!   the body is a small disc directly BELOW the ship and everything else is
-//!   empty sky, so an abeam bearing records a grey hull on black. Standing up
-//!   the track aims the lens back past the hull at the world it climbed away
-//!   from - and a braking ship fires its drive UP the track, so that is also
-//!   the one bearing that is looking into the plume.
-//!
-//! ## What the brake sheet turned out to hold
-//!
-//! The sheet opens on `ring::player_retro_burning` - the flip over and the
-//! drive lit against the track - because that is the one state the envelope is
-//! always in at some point, while the swing before it is as long as the
-//! computer decides it is. What it actually caught is better than that floor:
-//! the computer trims its heading again a few cells in, so the chip drops from
-//! `AP GOTO - BURN` to `AP GOTO - ALIGN` with a `FLIP` counter on the hull and
-//! comes back to `BURN` before the sheet closes. The whole envelope the lesson
-//! names is in the twenty cells, and none of it was scripted.
-//!
-//! Both wrap as a tutorial clip wraps, back to the start to do it again: a
-//! fall is faster in its last cell than in its first, and a brake is slower.
+//! The eye (`ring::LegCamera`) stands BEHIND and above, aimed down the track:
+//! that is where the planet is, so the body grows into the cell.
 //!
 //! Two run modes, both under the autopilot (`NOVA_AUTOPILOT`):
 //! - `NOVA_AUTOPILOT=1` alone: the smoke path - fly the whole script, exit
 //!   clean, recording nothing.
-//! - `NOVA_AUTOPILOT=1 NOVA_CAPTURE=1`: also tile the two sheets (staged under
+//! - `NOVA_AUTOPILOT=1 NOVA_CAPTURE=1`: also tile the sheet (staged under
 //!   `NOVA_CAPTURE_DIR`).
 //!
 //! Capture (windowed, real GPU):
@@ -95,15 +46,12 @@ use nova_protocol::prelude::*;
 #[derive(Parser)]
 #[command(name = "lesson_flight_well")]
 #[command(version = "1.0.0")]
-#[command(about = "Record the handbook's gravity-well and arrival demonstrations", long_about = None)]
+#[command(about = "Record the handbook's gravity-well demonstration", long_about = None)]
 struct Cli;
 
 /// The sheet for "Gravity wells".
 #[cfg(feature = "debug")]
 const GRAVITY_LESSON: &str = "flight_gravity";
-/// The sheet for "The arrival envelope".
-#[cfg(feature = "debug")]
-const ARRIVAL_LESSON: &str = "flight_arrival";
 
 /// How much speed across the ring the drive builds before it is cut.
 ///
@@ -155,22 +103,7 @@ const FALL_RISE: Meters = Meters(45.0);
 /// How far down the track the fall's eye aims past the hull.
 #[cfg(feature = "debug")]
 const FALL_LOOK_AHEAD: Meters = Meters(130.0);
-
-/// The brake's eye: ahead of the ship, on the key light's side, slightly up.
-///
-/// The stand-off is nearly all `ahead`, with the side offset kept under a
-/// third of it, for the reason the module docs give: up the track is the only
-/// bearing on this leg with a world in the frame, and it is also the bearing
-/// looking into a retro plume.
-#[cfg(feature = "debug")]
-const BRAKE_SIDE: Meters = Meters(46.0);
-/// How far ahead down the track the brake's eye rides.
-#[cfg(feature = "debug")]
-const BRAKE_AHEAD: Meters = Meters(150.0);
 /// How far above the track the brake's eye rides.
-#[cfg(feature = "debug")]
-const BRAKE_RISE: Meters = Meters(18.0);
-
 fn main() -> bevy::app::AppExit {
     let _ = Cli::parse();
     let mut app = AppBuilder::new().with_game_plugins(custom_plugin).build();
@@ -286,40 +219,6 @@ fn flight_well_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<G
                 "the gravity sheet closed outside every sphere of influence: the pull shell hides \
                  itself in flat space, so the demonstration would be a ship with one plain \
                  velocity sphere around it. Check the planetoid still carries its authored mass."
-            );
-        })
-        .until(frames(1))
-        .add()
-        // THE ARRIVAL ENVELOPE. The same hull, now handed to the computer, with
-        // a destination far enough out to be worth a stopping plan.
-        .step("give the travel computer the beacon")
-        .on_enter(ring::engage_goto)
-        .until(ring::player_burning())
-        .deadline(60.0)
-        .add()
-        .step("ride the outbound burn and the coast")
-        .until(ring::player_braking())
-        .deadline(200.0)
-        .add()
-        .step("take the lead on the track")
-        .on_enter(|world: &mut World| ring::lead(world, BRAKE_SIDE, BRAKE_AHEAD, BRAKE_RISE))
-        .until(ring::player_retro_burning())
-        .deadline(40.0)
-        .add()
-        .step("record the braking ramp")
-        .on_enter(|world: &mut World| sheet_start(world, ARRIVAL_LESSON, LESSON_GRID))
-        .until(sheet_written(ARRIVAL_LESSON))
-        .deadline(60.0)
-        .add()
-        // A sheet that closed with the leg already over is a sheet of a parked
-        // ship with a chip that no longer says BURN.
-        .step("the ramp was still running")
-        .on_enter(|world: &mut World| {
-            assert!(
-                ring::player_retro_burning()(world),
-                "the arrival sheet closed with the brake already finished: the demonstration \
-                 would show a hull coasting under a chip that has changed. Open it later on the \
-                 leg, or stand the beacon further out."
             );
         })
         .until(frames(1))

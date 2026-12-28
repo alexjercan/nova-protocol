@@ -11,8 +11,6 @@ use std::collections::BTreeSet;
 
 use nova_events::prelude::Meters;
 use nova_gameplay::prelude::{Allegiance, GravitySettings, GravityWell};
-#[cfg(doc)]
-use nova_hud::prelude::COMMS_DWELL_SECS;
 
 use super::*;
 use crate::base_content::{
@@ -506,12 +504,9 @@ fn the_approach_talks_from_the_inner_ring() {
 
 /// Nothing the chapter puts on screen asks for more than one thought.
 ///
-/// Cards land on top of each other while the ship is being flown, so a comms
-/// line that needs two cards' worth of reading, or an objective carrying three
-/// instructions, pushes a readable card off the stack. The comms panel holds a
-/// card for [`COMMS_DWELL_SECS`] and shows three at once, which is the budget
-/// these two ceilings are drawn from: an objective is read at a glance, a line
-/// is read once.
+/// Lines come while the ship is being flown, one at a time: a line that says
+/// two things holds up the one behind it, and an objective that carries three
+/// instructions is not read at a glance.
 #[test]
 fn no_card_asks_for_more_than_one_thought() {
     const LINE_CEILING: usize = 90;

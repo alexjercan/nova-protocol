@@ -12,7 +12,7 @@ off a planetoid's surface.
 3. Tap `flight.autopilot_orbit` AT ONCE.
 
 The helm can take a ring from 320 m/s. It cannot from 550: it dives at the
-surface in the Burn phase and you lose the bridge and the main drive.
+surface in the Burn phase and you lose the bridge and the thruster.
 
 Do NOT stop first. Inside a well the Stop helm kills your speed while gravity
 keeps pulling you onto the surface: from 240 m/s it shed 77 m/s over 3400

@@ -14,8 +14,8 @@
 //! running. Untagged means not HUD-managed, so the card outlives the level.
 //!
 //! The CORNER is authored, not chosen here. Every corner of a Nova screen is
-//! spoken for by something at some point (the comms stack owns bottom-left, the
-//! status bar the top strip), and only the author of a shot knows which one is
+//! spoken for by something at some point (the dialogue box stands across the
+//! bottom, the status bar across the top), and only the author of a shot knows which one is
 //! free while it plays.
 
 use bevy::prelude::*;
@@ -42,7 +42,7 @@ pub enum ScreenCorner {
     TopLeft,
     /// Opposite the status bar's version stamp.
     TopRight,
-    /// Where the comms stack lives - free only in a scene with no dialogue.
+    /// Beside the dialogue box - free only in a scene with no dialogue.
     BottomLeft,
     /// Free unless a scene has put something there.
     BottomRight,
@@ -108,7 +108,7 @@ struct TitleDate;
 struct TitleNote;
 
 /// How far the card sits off the screen edges it hangs from: the HUD's screen
-/// edge inset, which the comms stack and the target inset keep too.
+/// edge inset, which the target inset keeps too.
 const CARD_INSET_X_PX: f32 = metrics::GAP_XL;
 const CARD_INSET_TOP_PX: f32 = metrics::GAP_XL;
 /// A bottom card stands over the bottom edge's own furniture: the keybind dock

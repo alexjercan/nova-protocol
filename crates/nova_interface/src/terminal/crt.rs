@@ -171,9 +171,9 @@ pub(crate) fn nova_os_image_target(image: &Handle<Image>) -> NormalizedRenderTar
     })
 }
 
-/// Keep the offscreen image sized to the screen node's physical pixels and the
-/// content root sized to match, so window resizes / relayouts never show a
-/// stretched frame (mirrors `render_scale.rs`). Deactivate the offscreen pass and
+/// Keep the offscreen image sized to the screen node's physical pixels, so window
+/// resizes / relayouts never show a stretched frame (mirrors `render_scale.rs`).
+/// The content root fills the image by itself. Deactivate the offscreen pass and
 /// hide the content while the NOVA OS is fully closed so it costs nothing.
 pub(crate) fn reconcile_nova_os_target(
     rtt: Option<Res<NovaOsRtt>>,
@@ -181,7 +181,7 @@ pub(crate) fn reconcile_nova_os_target(
     q_screen: Query<&ComputedNode, With<NovaOsScreenMarker>>,
     q_openness: Query<&NovaOsOpenness, With<NovaOsRootMarker>>,
     mut q_camera: Query<(&mut Camera, &mut Projection), With<NovaOsImageCameraMarker>>,
-    mut q_root: Query<(&mut Node, &mut Visibility), With<NovaOsImageContentRootMarker>>,
+    mut q_root: Query<&mut Visibility, With<NovaOsImageContentRootMarker>>,
 ) {
     let Some(rtt) = rtt else {
         return;
@@ -191,8 +191,7 @@ pub(crate) fn reconcile_nova_os_target(
         return;
     };
     // ComputedNode.size is physical pixels; the image target renders 1:1 at that
-    // size (scale_factor 1.0), so content laid out at the image logical size lines
-    // up with the sampled surface.
+    // size (scale_factor 1.0), so its content lines up with the sampled surface.
     let desired = computed.size().round().as_uvec2().max(UVec2::ONE);
     let open = q_openness.iter().next().map(|o| o.0).unwrap_or(0.0);
 
@@ -210,16 +209,7 @@ pub(crate) fn reconcile_nova_os_target(
         // No point rendering the offscreen pass when the NOVA OS is fully closed.
         cam.is_active = open > f32::EPSILON;
     }
-    if let Ok((mut node, mut vis)) = q_root.single_mut() {
-        // This system's only gate is `resource_exists::<NovaOsRtt>`, which holds
-        // from ship spawn to despawn - so it runs every frame the player is flying,
-        // over a subtree of hundreds of `Text` children. An unguarded `Node` write
-        // re-lays out all of them for a size that almost never changes.
-        let (width, height) = (Val::Px(desired.x as f32), Val::Px(desired.y as f32));
-        if node.width != width || node.height != height {
-            node.width = width;
-            node.height = height;
-        }
+    if let Ok(mut vis) = q_root.single_mut() {
         vis.set_if_neq(if open > f32::EPSILON {
             Visibility::Inherited
         } else {

@@ -9,7 +9,9 @@
 //! docked start: stations are a civilization apart, so the station it wants
 //! never streams in round the start. Once the window stands round the origin
 //! it picks the nearest living, non-Enemy station outside the origin's
-//! cell, jumps beside it, and is put on a berth at its collar
+//! cell, jumps beside it, loses its one weapon mount once the board is up
+//! (DISCLOSED FIXTURE STATE: a station posts no job that needs a weapon for a
+//! hull that carries none), and is put on a berth at its collar
 //! each frame until the dock takes; the walk never flies the approach
 //! (`system_station_docking` does). On the Jobs tab it picks each board row
 //! in turn to read its Accept, checks that every row is one line, reads the
@@ -87,6 +89,8 @@ fn main() -> bevy::app::AppExit {
     );
 
     let mut app = nova_protocol::prelude::editor_app(true, None);
+    // The script reads a world that stands still behind the TAB interface.
+    app.insert_resource(nova_protocol::prelude::InterfaceTimeType::Stops);
 
     #[cfg(feature = "debug")]
     {
@@ -140,11 +144,10 @@ mod walk {
 
     use super::*;
 
-    /// The seed the range plays. The nearest living station to its origin
-    /// stands in cell (0, -1, 0), 48 km out, and its board under the Trade
-    /// mix posts a procurement, the job the walk holds, beside an escort,
-    /// the job the weaponless transport cannot do.
-    const STATION_SEED: u32 = 19;
+    /// The seed the range plays. A living station near its origin posts a
+    /// procurement, the job the walk holds, beside an escort or a bounty,
+    /// the jobs a weaponless hull cannot do.
+    const STATION_SEED: u32 = 10;
 
     const NEW_GAME_BUTTON: &str = "New Game Button";
     const WORLD_NAME_FIELD: &str = "World Name Field";
@@ -152,9 +155,11 @@ mod walk {
     const SEED_FIELD: &str = "World Seed Field";
     const CREATE_WORLD_BUTTON: &str = "Create World Button";
     const WORLD_NEXT_BUTTON: &str = "World Next Button";
-    /// The start role the walk picks: the transport's light freighter, a trade
-    /// start whose boards lean to procurements, with a hold for the goods.
-    const START_ROLE_BUTTON: &str = "Start Role Button: transport";
+    /// The start role the walk picks: the scavenger's salvage hauler, with a
+    /// hold for the goods and one weapon mount to lose. A board draws no job
+    /// that needs a weapon for a hull that carries none, so the hauler is
+    /// armed when the station posts ([`lose_the_weapon`]).
+    const START_ROLE_BUTTON: &str = "Start Role Button: base/scavenger";
     const PAUSE_EXIT_BUTTON: &str = "Pause Exit Button";
     const BACK_TO_MENU_BUTTON: &str = "Back To Menu Button";
     const LOAD_BUTTON: &str = "Load Button";
@@ -756,7 +761,9 @@ mod walk {
     }
 
     /// Pick the nearest living, non-Enemy station outside the origin's cell,
-    /// where the walk stands after its jump.
+    /// where the walk stands after its jump. Its board is not up yet: a
+    /// station posts once the cells around its own are live, which the jump
+    /// to its side brings.
     fn choose_the_station(world: &mut World) {
         let (edge, radius) = world_shape(world);
         let mut stations: Vec<(f32, GeneratedBodyId, Meters3)> = world
@@ -807,6 +814,49 @@ mod walk {
         watch.cell = Some(cell);
         watch.away = Some(away);
         watch.position = Some(position);
+    }
+
+    /// The player's live weapon mounts, as the job rules count them.
+    fn live_weapons(world: &World) -> Vec<Entity> {
+        let Some(player) = the_player(world) else {
+            return Vec::new();
+        };
+        world
+            .try_query_filtered::<(Entity, &ChildOf), (
+                With<SectionMarker>,
+                Without<SectionInactiveMarker>,
+                Or<(
+                    With<TurretSectionMarker>,
+                    With<TorpedoSectionMarker>,
+                    With<RailgunSectionMarker>,
+                )>,
+            )>()
+            .map(|mut query| {
+                query
+                    .iter(world)
+                    .filter(|(_, child_of)| child_of.parent() == player)
+                    .map(|(section, _)| section)
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
+    /// DISCLOSED FIXTURE STATE: the hauler's weapon mounts are set to zero
+    /// health with the depletion marker, the state the damage path leaves a
+    /// dead section in.
+    fn lose_the_weapon(world: &mut World) {
+        let weapons = live_weapons(world);
+        assert!(
+            !weapons.is_empty(),
+            "station jobs: the hull was armed when the station posted its board"
+        );
+        for weapon in weapons {
+            world
+                .get_mut::<Health>(weapon)
+                .expect("station jobs: a weapon mount has health")
+                .current = 0.0;
+            world.entity_mut(weapon).insert(HealthZeroMarker);
+        }
     }
 
     /// Press and release a key action, one frame each.
@@ -882,7 +932,7 @@ mod walk {
         }
         assert!(
             board.iter().any(|job| job.kind.is_procurement()),
-            "station jobs: the trade start's board on seed {seed} posts a procurement: {board:?}"
+            "station jobs: the board on seed {seed} posts a procurement: {board:?}"
         );
         let shown = texts(world);
         for job in &board {
@@ -892,7 +942,7 @@ mod walk {
                 "station jobs: the Jobs tab lists '{title}': {shown:?}"
             );
         }
-        // The transport carries no weapon: this core board lists each escort
+        // The hauler lost its weapon: this core board lists each escort
         // and neutralization with its Accept greyed, the hover its refusal.
         let read = world.resource::<JobWatch>().read.clone();
         let mut refused = Vec::new();
@@ -923,7 +973,7 @@ mod walk {
         }
         assert!(
             !refused.is_empty(),
-            "station jobs: the board on seed {seed} posts a job the weaponless transport cannot do: \
+            "station jobs: the board on seed {seed} posts a job a weaponless hull cannot do: \
              {board:?}"
         );
         // The lightest procurement, so the hold takes its goods at the end.
@@ -1774,6 +1824,11 @@ mod walk {
                 the_station_posts_a_board(),
             ))
             .deadline(SESSION_SECS)
+            .add()
+            .step("station jobs: lose the hull's weapon")
+            .on_enter(lose_the_weapon)
+            .until(when(|world| live_weapons(world).is_empty()))
+            .deadline(BEAT_SECS)
             .add()
             .step("station jobs: berth and dock")
             .each(|world, _, _| berth_and_dock(world))

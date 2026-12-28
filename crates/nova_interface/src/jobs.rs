@@ -151,7 +151,7 @@ use crate::{
         GoalSectionView, GoalStepPhaseType, GoalStepView, HeldJobView, JobOfferView, JobsPaneView,
         VerbView,
     },
-    pane::{ActionCue, ActionOutcomeType, BalanceCountUp, InterfacePaneType},
+    pane::{no_button_held, ActionCue, ActionOutcomeType, BalanceCountUp, InterfacePaneType},
 };
 
 /// Glob-import surface: `use nova_interface::jobs::prelude::*`.
@@ -867,17 +867,23 @@ impl JobsRead<'_, '_> {
         let partner = jobs_partner(site, q_ids);
         let now = clock.play_seconds;
         let rule = JOB_OFFERS;
-        // The bar's share of the window `SlotPosting::remaining` counts down.
+        // The whole minutes left and the bar's share of the window, which
+        // `SlotPosting::remaining` counts down. The bar moves with the
+        // minutes: the rows are rebuilt when either changes.
+        let minutes_left = |remaining: f64, window: f64| {
+            let minutes = (remaining.max(0.0) / 60.0).ceil();
+            (
+                (minutes * 60.0 / window).min(1.0) as f32,
+                format!("{minutes} min"),
+            )
+        };
         let time_left = |job: &Job, remaining: f64| {
             let window = if matches!(job.kind, JobType::Escort { .. }) {
                 rule.escort_offer_seconds
             } else {
                 rule.offer_seconds
             };
-            (
-                (remaining / f64::from(window)) as f32,
-                format!("{} min", (remaining.max(0.0) / 60.0).ceil()),
-            )
+            minutes_left(remaining, f64::from(window))
         };
 
         let player = partner
@@ -943,13 +949,8 @@ impl JobsRead<'_, '_> {
         };
 
         // The share and the minutes left of a hail offer's window.
-        let hail_time_left = |offer: &EncounterOffer| {
-            let remaining = offer.expires_at - now;
-            (
-                (remaining / HAIL_OFFER_SECONDS) as f32,
-                format!("{} min", (remaining.max(0.0) / 60.0).ceil()),
-            )
-        };
+        let hail_time_left =
+            |offer: &EncounterOffer| minutes_left(offer.expires_at - now, HAIL_OFFER_SECONDS);
         // First: its window is the shortest of the list.
         let hail = encounters.offer.as_ref();
         let mut offers: Vec<(&Job, (VerbGate, String), (f32, String))> = hail
@@ -2354,7 +2355,7 @@ impl Plugin for JobsPanePlugin {
                 apply_goal_hand_ins,
                 cue_hail_answers,
                 scroll_jobs_pane,
-                update_jobs_pane,
+                update_jobs_pane.run_if(no_button_held),
                 play_jobs_cue,
             )
                 .chain()

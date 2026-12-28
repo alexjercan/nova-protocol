@@ -161,7 +161,7 @@ pub const KEY_GLYPH_FILES: &[(&str, &str)] = &[
     ("LMB", "T_Mouse_Left_Key_Alt"),
     ("RMB", "T_Mouse_Right_Key_Alt"),
     ("MMB", "T_Mouse_Middle_Key_Alt"),
-    ("Mouse", "T_Mouse_Simple_Key_Alt"),
+    ("Mouse", "T_Mouse_XY_Key_Alt"),
     ("SCROLL", "T_Mouse_Scroll_Key_Dark_Key_Alt"),
     ("Scroll Up", "T_Mouse_Scroll_Up_Key_Dark_Key_Alt"),
     ("Scroll Down", "T_Mouse_Scroll_Down_Key_Dark_Key_Alt"),

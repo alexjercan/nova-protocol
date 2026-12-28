@@ -831,7 +831,7 @@ fn unfinished_ship_app() -> App {
         SpaceshipPlugin,
         NovaFlightPlugin,
         AsteroidPlugin { render: false },
-        AsteroidCarvePlugin { render: false },
+        AsteroidCarvePlugin,
     ));
     app.insert_resource(test_sections());
     app.insert_resource(test_research());

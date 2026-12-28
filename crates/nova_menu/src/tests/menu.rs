@@ -152,6 +152,7 @@ fn the_new_game_start_is_refused_unless_it_takes_the_session_seed() {
             seed: Some(3),
             bounds: None,
             extent: WorldExtentType::Unbounded,
+            interface: InterfaceFeatureType::ALL.to_vec(),
         });
         (key, config)
     };

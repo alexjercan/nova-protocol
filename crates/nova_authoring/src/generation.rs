@@ -16,8 +16,8 @@ use nova_gameplay::prelude::{
 };
 use nova_modding::prelude::RonAssetType;
 use nova_scenario::prelude::{
-    CampaignConfig, MusicTrackDesign, ScenarioConfig, ShipDesignPrototype, ShipDesignSource,
-    ShipPresentation, SpaceshipConfig, SpaceshipSectionConfig, StartRole,
+    CampaignConfig, MusicTrackDesign, ScenarioConfig, ScenarioRole, ShipDesignPrototype,
+    ShipDesignSource, ShipPresentation, SpaceshipConfig, SpaceshipSectionConfig, StartRole,
 };
 use nova_ship::prelude::{
     FactionPaletteConfig, SectionConfig, SectionPresentation, ShipStyleConfig,
@@ -536,8 +536,21 @@ pub fn build_scenario_nova() -> Vec<(String, String)> {
     build_scenarios()
         .iter()
         .map(|scenario| {
-            let decl =
+            let mut decl =
                 nova_assets::nova_scenario_decl(scenario).unwrap_or_else(|error| panic!("{error}"));
+            // A void or fixed-seed run gets none of the `world` rules. A
+            // practice level or a tutorial story must pay ore and drop cargo the
+            // way the game it teaches does, so each one carries those rules
+            // itself. Basic Training has no ore and no cargo, and without the
+            // rules the scenario editor can open it.
+            if scenario.role == ScenarioRole::Lesson
+                || base_content::scenarios::tutorial::mines_and_loots(&scenario.id)
+            {
+                decl.handlers
+                    .extend(base_content::asteroids::mined_handlers());
+                decl.handlers
+                    .extend(base_content::events::global_handlers());
+            }
             (
                 scenario.id.clone(),
                 nova_file(std::iter::once(nova_lang::ast::Decl::Scenario(decl))),

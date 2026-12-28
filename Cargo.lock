@@ -1066,6 +1066,7 @@ dependencies = [
  "bevy_log",
  "bevy_math",
  "bevy_mesh",
+ "bevy_picking",
  "bevy_platform",
  "bevy_reflect",
  "bevy_render",
@@ -1073,6 +1074,7 @@ dependencies = [
  "bevy_shape",
  "bevy_time",
  "bevy_transform",
+ "bevy_ui_render",
  "bevy_utils",
  "bevy_window",
  "bevy_winit",
@@ -3451,6 +3453,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b97b65636e5b9ef369943878ac74335ba1c55c1cb6adbf1e2c293c624248d693"
 
 [[package]]
+name = "filetime"
+version = "0.2.30"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e1255e7a9f1902190d4c10a75f2f7f495d3d3ce13e9ba26e6c48683a0f4dbed7"
+dependencies = [
+ "cfg-if",
+ "libc",
+]
+
+[[package]]
 name = "find-msvc-tools"
 version = "0.1.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4821,11 +4833,14 @@ dependencies = [
  "clap",
  "embed-resource",
  "noise",
+ "nova_achievements",
  "nova_assets",
  "nova_authoring",
  "nova_autopilot",
  "nova_bench",
  "nova_channel",
+ "nova_command",
+ "nova_console",
  "nova_core",
  "nova_debug",
  "nova_gameplay",
@@ -4833,6 +4848,7 @@ dependencies = [
  "nova_menu",
  "nova_probe",
  "nova_probe_cli",
+ "nova_report",
  "nova_scenario",
  "nova_sound",
  "nova_training",
@@ -4999,6 +5015,7 @@ dependencies = [
  "bevy",
  "bevy_enhanced_input",
  "bevy_rand",
+ "nova_achievements",
  "nova_assets",
  "nova_console",
  "nova_debug",
@@ -5029,6 +5046,7 @@ dependencies = [
  "avian3d",
  "bevy",
  "bevy-inspector-egui",
+ "bevy_egui",
  "bevy_mod_debugdump",
  "dirs",
  "itertools 0.15.0",
@@ -5278,6 +5296,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "nova_report"
+version = "0.19.0"
+dependencies = [
+ "base64 0.22.1",
+ "bevy",
+ "dirs",
+ "flate2",
+ "image",
+ "nova_assets",
+ "nova_debug",
+ "nova_gameplay",
+ "nova_info",
+ "nova_probe",
+ "nova_scenario",
+ "nova_ui",
+ "nova_world_base",
+ "serde_json",
+ "tar",
+ "tempfile",
+]
+
+[[package]]
 name = "nova_scenario"
 version = "0.19.0"
 dependencies = [
@@ -5342,6 +5382,7 @@ version = "0.19.0"
 dependencies = [
  "bevy",
  "nova_gameplay",
+ "nova_input",
  "ron",
  "serde",
 ]
@@ -7249,6 +7290,16 @@ name = "tap"
 version = "1.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "55937e1799185b12863d447f42597ed69d9928686b8d88a1df17376a097d8369"
+
+[[package]]
+name = "tar"
+version = "0.4.47"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "371538b942cd836601a670383ddda29bd103594ebfeec5b0aa66e3de8365287c"
+dependencies = [
+ "filetime",
+ "libc",
+]
 
 [[package]]
 name = "tempfile"

@@ -274,7 +274,7 @@ fn scene_blocks_use_local_space_when_ship_off_origin() {
     app.init_asset::<Mesh>();
     app.init_asset::<StandardMaterial>();
     app.insert_state(PauseStates::Interface);
-    app.register_input_actions(crate::bindings::interface_bindings());
+    app.register_input_actions(nova_hud::prelude::interface_bindings());
     app.init_resource::<HullRuntime>();
     app.insert_resource(nova_gameplay::test_support::test_hull_repairs());
     app.init_resource::<HullViewSubject>();
@@ -339,7 +339,7 @@ fn ship_scene_follows_the_ship_pane() {
     let mut app = App::new();
     app.add_plugins((MinimalPlugins, StatesPlugin));
     app.insert_state(PauseStates::Interface);
-    app.register_input_actions(crate::bindings::interface_bindings());
+    app.register_input_actions(nova_hud::prelude::interface_bindings());
     app.init_resource::<HullRuntime>();
     app.insert_resource(nova_gameplay::test_support::test_hull_repairs());
     app.init_resource::<HullViewSubject>();
@@ -370,7 +370,7 @@ fn ship_pane_renders_blocks_and_selects_section() {
     app.init_asset::<Mesh>();
     app.init_asset::<StandardMaterial>();
     app.insert_state(PauseStates::Interface);
-    app.register_input_actions(crate::bindings::interface_bindings());
+    app.register_input_actions(nova_hud::prelude::interface_bindings());
     app.init_resource::<HullRuntime>();
     app.insert_resource(nova_gameplay::test_support::test_hull_repairs());
     app.init_resource::<HullViewSubject>();
@@ -496,7 +496,7 @@ fn ship_orbit_drag_is_rmb_only() {
     app.init_asset::<Mesh>();
     app.init_asset::<StandardMaterial>();
     app.insert_state(PauseStates::Interface);
-    app.register_input_actions(crate::bindings::interface_bindings());
+    app.register_input_actions(nova_hud::prelude::interface_bindings());
     app.init_resource::<HullRuntime>();
     app.insert_resource(nova_gameplay::test_support::test_hull_repairs());
     app.init_resource::<HullViewSubject>();
@@ -571,7 +571,7 @@ fn the_desk_turn_keys_do_not_turn_the_ship_view() {
     app.init_asset::<Mesh>();
     app.init_asset::<StandardMaterial>();
     app.insert_state(PauseStates::Interface);
-    app.register_input_actions(crate::bindings::interface_bindings());
+    app.register_input_actions(nova_hud::prelude::interface_bindings());
     app.init_resource::<HullRuntime>();
     app.insert_resource(nova_gameplay::test_support::test_hull_repairs());
     app.init_resource::<HullViewSubject>();
@@ -622,7 +622,7 @@ fn the_wheel_zooms_the_ship_view_only_on_its_tab_off_the_side_column() {
     app.init_asset::<Mesh>();
     app.init_asset::<StandardMaterial>();
     app.insert_state(PauseStates::Interface);
-    app.register_input_actions(crate::bindings::interface_bindings());
+    app.register_input_actions(nova_hud::prelude::interface_bindings());
     app.init_resource::<HullRuntime>();
     app.insert_resource(nova_gameplay::test_support::test_hull_repairs());
     app.init_resource::<HullViewSubject>();
@@ -714,7 +714,7 @@ fn a_captured_rebind_key_does_nothing_else() {
     app.init_asset::<Mesh>();
     app.init_asset::<StandardMaterial>();
     app.insert_state(PauseStates::Interface);
-    app.register_input_actions(crate::bindings::interface_bindings());
+    app.register_input_actions(nova_hud::prelude::interface_bindings());
     app.init_resource::<HullRuntime>();
     app.insert_resource(nova_gameplay::test_support::test_hull_repairs());
     app.init_resource::<HullViewSubject>();
@@ -861,7 +861,7 @@ fn offset_ship_app() -> (App, Entity, Entity, Entity) {
     app.init_asset::<Mesh>();
     app.init_asset::<StandardMaterial>();
     app.insert_state(PauseStates::Interface);
-    app.register_input_actions(crate::bindings::interface_bindings());
+    app.register_input_actions(nova_hud::prelude::interface_bindings());
     app.init_resource::<HullRuntime>();
     app.insert_resource(nova_gameplay::test_support::test_hull_repairs());
     app.init_resource::<HullViewSubject>();
@@ -1296,7 +1296,7 @@ fn block_fill_follows_health_tone() {
     app.init_asset::<Mesh>();
     app.init_asset::<StandardMaterial>();
     app.insert_state(PauseStates::Interface);
-    app.register_input_actions(crate::bindings::interface_bindings());
+    app.register_input_actions(nova_hud::prelude::interface_bindings());
     app.init_resource::<HullRuntime>();
     app.insert_resource(nova_gameplay::test_support::test_hull_repairs());
     app.init_resource::<HullViewSubject>();
@@ -1955,7 +1955,7 @@ fn a_refused_delete_gates_the_button_and_raises_nothing() {
     app.init_asset::<Mesh>();
     app.init_asset::<StandardMaterial>();
     app.insert_state(PauseStates::Interface);
-    app.register_input_actions(crate::bindings::interface_bindings());
+    app.register_input_actions(nova_hud::prelude::interface_bindings());
     app.init_resource::<HullRuntime>();
     app.insert_resource(nova_gameplay::test_support::test_hull_repairs());
     app.init_resource::<HullViewSubject>();
@@ -2127,7 +2127,19 @@ fn refused_removal_previews_its_refund_and_empty_refunds_hide_the_conversion() {
         }));
         app.update();
     };
-    let has_refund = |app: &mut App| !texts_under::<panel::HullSectionRefund>(app).is_empty();
+    // An empty refund row leaves the layout, or its gap pushes Remove down.
+    let has_refund = |app: &mut App| {
+        let filled = !texts_under::<panel::HullSectionRefund>(app).is_empty();
+        let drawn = app
+            .world_mut()
+            .query_filtered::<&Node, With<panel::HullSectionRefund>>()
+            .single(app.world())
+            .unwrap()
+            .display
+            != Display::None;
+        assert_eq!(drawn, filled, "the refund row shows only with a refund");
+        filled
+    };
     let disabled_remove = |app: &App| {
         assert_eq!(
             app.world().get::<VerbGate>(remove),
@@ -3294,7 +3306,7 @@ fn thruster_trio_app() -> (App, Entity) {
     app.init_asset::<Mesh>();
     app.init_asset::<StandardMaterial>();
     app.insert_state(PauseStates::Interface);
-    app.register_input_actions(crate::bindings::interface_bindings());
+    app.register_input_actions(nova_hud::prelude::interface_bindings());
     app.init_resource::<HullRuntime>();
     app.insert_resource(nova_gameplay::test_support::test_hull_repairs());
     app.init_resource::<HullViewSubject>();
@@ -3881,8 +3893,8 @@ fn cancel(app: &mut App, name: &str) -> String {
 /// its lost block showed, and each Cancel names and cancels its own job.
 #[test]
 fn a_removed_lost_section_leaves_every_other_section_its_own_code() {
-    use nova_events::prelude::{GeneratedBodyId, Meters3, SectorCoord};
-    use nova_scenario::prelude::{OpenWorldSession, StartRoleDesignId, StartingStation};
+    use nova_world::prelude::WorldConfig;
+    use nova_world_base::{prelude::NovaLayeredWorld, test_support::fixture_world_config};
 
     let (mut app, ship) = thruster_trio_app();
     record_cancels(&mut app);
@@ -3916,15 +3928,7 @@ fn a_removed_lost_section_leaves_every_other_section_its_own_code() {
     // With `b` out of action the ship has no drive, so a rescue rebuilds `c`.
     let b = live_of(&mut app, ship, "thr_b");
     app.world_mut().entity_mut(b).insert(SectionInactiveMarker);
-    app.insert_resource(OpenWorldSession {
-        seed: 7,
-        role: StartRoleDesignId::from("industrial"),
-        start: StartingStation {
-            id: GeneratedBodyId::new(SectorCoord::new(2, 0, -1), "cluster_station", 0),
-            position: Meters3::ZERO,
-            spawn: Meters3::ZERO,
-        },
-    });
+    app.insert_resource(fixture_world_config());
     let bill = app
         .world_mut()
         .spawn((HullRescueBill, Tooltip::default()))
@@ -3935,7 +3939,8 @@ fn a_removed_lost_section_leaves_every_other_section_its_own_code() {
     app.world_mut()
         .entity_mut(b)
         .remove::<SectionInactiveMarker>();
-    app.world_mut().remove_resource::<OpenWorldSession>();
+    app.world_mut()
+        .remove_resource::<WorldConfig<NovaLayeredWorld>>();
 
     repair(&mut app, ship, &["thr_b"]);
     app.world_mut().resource_mut::<HullRuntime>().selected = Some(b);
@@ -4288,17 +4293,18 @@ fn the_hull_catalogue_export_lists_the_drawn_blueprints_and_place_gate() {
     assert_no_entity(&app, ship, &hull);
 }
 
-/// The HUD `CALL SOS` chip tracks open-world stranding on the same frame
+/// In a generated world with no New Game session, as a lesson's, the HUD
+/// `CALL SOS` chip tracks stranding on the same frame
 /// without building rescue bills, matches `rescue_quote` across driveless,
 /// docked, berthing and active-call states, and clears immediately on player
-/// loss and session exit before going idle.
+/// loss and world exit before going idle.
 #[test]
-fn sos_objective_tracks_stranding_and_clears_on_player_loss_and_session_exit() {
+fn sos_objective_tracks_stranding_and_clears_on_player_loss_and_world_exit() {
     use nova_events::prelude::{GeneratedBodyId, Meters3, SectorCoord};
     use nova_hud::prelude::CallSosObjective;
-    use nova_scenario::prelude::{
-        OpenWorldSession, StartRoleDesignId, StartingStation, StationBerth, StationBerthType,
-    };
+    use nova_scenario::prelude::{StationBerth, StationBerthType};
+    use nova_world::prelude::WorldConfig;
+    use nova_world_base::{prelude::NovaLayeredWorld, test_support::fixture_world_config};
 
     #[derive(Resource, Default)]
     struct SosRuns(u32);
@@ -4322,27 +4328,19 @@ fn sos_objective_tracks_stranding_and_clears_on_player_loss_and_session_exit() {
             .run_if(rescue::sos_objective_active),
     );
 
-    // Outside an open-world session with the chip hidden, the system is idle.
+    // Outside a generated world with the chip hidden, the system is idle.
     let before_runs = app.world().resource::<SosRuns>().0;
     app.update();
     app.update();
     assert_eq!(
         app.world().resource::<SosRuns>().0,
         before_runs,
-        "idle outside open world when CALL SOS is hidden"
+        "idle outside a generated world when CALL SOS is hidden"
     );
     assert!(!app.world().resource::<CallSosObjective>().shown());
 
-    let session = OpenWorldSession {
-        seed: 7,
-        role: StartRoleDesignId::from("industrial"),
-        start: StartingStation {
-            id: GeneratedBodyId::new(SectorCoord::ORIGIN, "start_station", 0),
-            position: Meters3::ZERO,
-            spawn: Meters3::ZERO,
-        },
-    };
-    app.insert_resource(session.clone());
+    let config = fixture_world_config();
+    app.insert_resource(config.clone());
     // Healthy ship (has thrusters, controller, free docking port): hidden.
     app.update();
     assert!(!app.world().resource::<CallSosObjective>().shown());
@@ -4413,12 +4411,13 @@ fn sos_objective_tracks_stranding_and_clears_on_player_loss_and_session_exit() {
     app.update();
     assert!(app.world().resource::<CallSosObjective>().shown());
 
-    // Session exit clears the shown chip in one pass, then goes idle.
-    app.world_mut().remove_resource::<OpenWorldSession>();
+    // World exit clears the shown chip in one pass, then goes idle.
+    app.world_mut()
+        .remove_resource::<WorldConfig<NovaLayeredWorld>>();
     app.update();
     assert!(
         !app.world().resource::<CallSosObjective>().shown(),
-        "session exit clears CALL SOS"
+        "world exit clears CALL SOS"
     );
     let runs_after_exit = app.world().resource::<SosRuns>().0;
     app.update();
@@ -4426,11 +4425,11 @@ fn sos_objective_tracks_stranding_and_clears_on_player_loss_and_session_exit() {
     assert_eq!(
         app.world().resource::<SosRuns>().0,
         runs_after_exit,
-        "after clearing on session exit, no further runs occur outside open world"
+        "after clearing on world exit, no further runs occur outside a generated world"
     );
 
-    // Re-enter session while stranded, then lose the player ship -> clears same frame.
-    app.insert_resource(session);
+    // Re-enter the world while stranded, then lose the player ship -> clears same frame.
+    app.insert_resource(config);
     app.update();
     assert!(app.world().resource::<CallSosObjective>().shown());
     app.world_mut().entity_mut(ship).despawn();

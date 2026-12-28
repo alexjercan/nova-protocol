@@ -461,7 +461,7 @@ mod tests {
 
         let lesson = |id: &str, proven_by: &[&str]| Lesson {
             id: id.to_string(),
-            category: LessonCategory::Flight,
+            category: LessonCategory::BasicFlight,
             order: 10,
             title: id.to_string(),
             media: LessonMedia::Image {

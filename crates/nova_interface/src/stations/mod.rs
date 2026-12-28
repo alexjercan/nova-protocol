@@ -79,7 +79,7 @@ pub(crate) use self::{credits::*, detail::*, observe::observe_stations, view::*}
 use crate::{
     deals::DealsRuntime,
     icons::InterfaceIcons,
-    pane::{interface_shown, InterfacePaneType},
+    pane::{interface_shown, no_button_held, InterfacePaneType},
     rename::{editing, RenameEdits, RenamePlaceType},
     ships::close_pane_popups,
     slot_buy::SlotBuyRuntime,
@@ -405,7 +405,7 @@ impl Plugin for StationsPanePlugin {
             Update,
             (
                 scroll_stations_pane,
-                update_stations_view,
+                update_stations_view.run_if(no_button_held),
                 sync_station_credits,
                 close_pane_popups(InterfacePaneType::Stations),
             )

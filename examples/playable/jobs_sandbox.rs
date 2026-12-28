@@ -1000,14 +1000,14 @@ mod smoke {
             station_void::open_pane(world, InterfacePaneType::Inventory);
         })
         .until(and(
-            ui_node_present("InventoryRowPartnerHullPlate"),
+            ui_node_present("InventoryRowPartnerbase/HullPlate"),
             frames(SETTLE_FRAMES),
         ))
         .deadline(BEAT_SECS)
         .add()
         .click_named(
             "jobs sandbox: pick the derelict's Hull plate",
-            "InventoryRowPartnerHullPlate",
+            "InventoryRowPartnerbase/HullPlate",
             and(
                 ui_node_present("InventoryDraftConfirm"),
                 frames(SETTLE_FRAMES),

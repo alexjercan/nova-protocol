@@ -1,6 +1,6 @@
 //! The fixed HUD panels a floating label keeps clear of.
 //!
-//! A fixed panel (the keybind dock, the comms stack, the objective stack, the
+//! A fixed panel (the keybind dock, the dialogue box, the objective stack, the
 //! status bar, the notice lines, ...) carries [`HudKeepOutPanel`], and
 //! [`HudKeepOuts`] reads its live rect from its last layout. The target inset
 //! owns its rect instead: it is placed in px from its own `Node`. The label

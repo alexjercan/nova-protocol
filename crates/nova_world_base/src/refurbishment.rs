@@ -301,6 +301,10 @@ pub(crate) fn advance_refurbishment(world: &mut World) {
             jobs.claim_body(id);
         }
     }
+    world.trigger(HullRefurbished {
+        hull: target,
+        payer,
+    });
     info!(
         "refurbishment: claimed '{}' for {:?}",
         job.dock.target, job.fit.parts

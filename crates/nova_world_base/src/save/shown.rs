@@ -27,7 +27,9 @@ use nova_hud::prelude::{
     ObjectiveChipType, ObjectiveMarkerChipHudMarker, RadarSightMarker, ResumedObjectiveChip,
     RibbonShow, VelocityHudSource, VelocityHudTargetEntity,
 };
-use nova_ship::prelude::{fixed_overstep, restore_fixed_overstep, ShownBodyPose};
+use nova_ship::prelude::{
+    fixed_overstep, restore_fixed_overstep, torpedo_drive, ShownBodyPose, TorpedoThrusterMarker,
+};
 use nova_sound::{
     prelude::{
         loop_incumbents, one_shot_voices, restore_loop_incumbents, restore_one_shot, OneShotState,
@@ -36,7 +38,7 @@ use nova_sound::{
     CueGroup,
 };
 use nova_world::prelude::{
-    desired_sectors, CurrentSector, SectorRoot, SectorSnapshotError, WorldConfig,
+    window_holds, CurrentSector, SectorRoot, SectorSnapshotError, WorldConfig,
 };
 use serde::{Deserialize, Serialize};
 
@@ -138,7 +140,8 @@ pub enum SavedNoticeType {
     ObjectiveDone,
 }
 
-/// The owner of a sound loop: a body, or a section on a ship.
+/// The owner of a sound loop: a body, a section on a ship, or the drive of a
+/// torpedo.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub enum SavedLoopOwner {
     /// A body (a ship root, a torpedo).
@@ -150,6 +153,8 @@ pub enum SavedLoopOwner {
         /// The section.
         section: EntityId,
     },
+    /// The drive of this torpedo. A torpedo's parts carry no id of their own.
+    TorpedoDrive(SavedTargetRef),
 }
 
 /// One objective chip's dwell and look.
@@ -327,7 +332,47 @@ pub(super) fn leaving_window(world: &World, entity: Entity) -> bool {
     world
         .get::<ChildOf>(entity)
         .and_then(|parent| world.get::<SectorRoot>(parent.parent()))
-        .is_some_and(|cell| !desired_sectors(coord, radius).contains(&cell.0))
+        .is_some_and(|cell| !window_holds(coord, radius, cell.0))
+}
+
+/// The saved key of `owner`, whose sound loop holds a slot under the loop cap.
+///
+/// # Errors
+///
+/// [`SectorSnapshotError::NoDurableId`] for an owner that is no body, no
+/// section on a ship and no torpedo drive, and whatever `target` returns.
+pub(super) fn saved_loop_owner(
+    world: &World,
+    owner: Entity,
+    target: &impl Fn(&str, Entity) -> Result<SavedTargetRef, SectorSnapshotError>,
+) -> Result<SavedLoopOwner, SectorSnapshotError> {
+    if world.get::<RigidBody>(owner).is_some() {
+        return Ok(SavedLoopOwner::Body(target("a sound loop's owner", owner)?));
+    }
+    let parent = world.get::<ChildOf>(owner).map(ChildOf::parent);
+    if let Some(torpedo) = parent.filter(|_| world.get::<TorpedoThrusterMarker>(owner).is_some()) {
+        return Ok(SavedLoopOwner::TorpedoDrive(target(
+            "a drive sound's torpedo",
+            torpedo,
+        )?));
+    }
+    let ship = parent
+        .filter(|&ship| world.get::<SpaceshipRootMarker>(ship).is_some())
+        .ok_or_else(|| SectorSnapshotError::NoDurableId {
+            label: format!("the sound loop owner {owner}"),
+        })?;
+    let ids = world
+        .get::<EntityId>(ship)
+        .zip(world.get::<EntityId>(owner));
+    let Some((ship, section)) = ids else {
+        return Err(SectorSnapshotError::NoDurableId {
+            label: format!("the sound loop on section {owner}"),
+        });
+    };
+    Ok(SavedLoopOwner::Section {
+        ship: ship.clone(),
+        section: section.clone(),
+    })
 }
 
 /// What the frame shows and sounds now, frozen. `target` keys a body.
@@ -529,31 +574,7 @@ pub(super) fn freeze_shown(
         if leaving_window(world, owner) || ship.is_some_and(|ship| leaving_window(world, ship)) {
             continue;
         }
-        let section = ship.filter(|&ship| world.get::<SpaceshipRootMarker>(ship).is_some());
-        incumbents.push(match section {
-            _ if world.get::<RigidBody>(owner).is_some() => {
-                SavedLoopOwner::Body(target("a sound loop's owner", owner)?)
-            }
-            Some(ship) => {
-                let ids = world
-                    .get::<EntityId>(ship)
-                    .zip(world.get::<EntityId>(owner));
-                let Some((ship, section)) = ids else {
-                    return Err(SectorSnapshotError::NoDurableId {
-                        label: format!("the sound loop on section {owner}"),
-                    });
-                };
-                SavedLoopOwner::Section {
-                    ship: ship.clone(),
-                    section: section.clone(),
-                }
-            }
-            None => {
-                return Err(SectorSnapshotError::NoDurableId {
-                    label: format!("the sound loop owner {owner}"),
-                });
-            }
-        });
+        incumbents.push(saved_loop_owner(world, owner, target)?);
     }
     incumbents.sort_by_cached_key(|owner| format!("{owner:?}"));
 
@@ -632,6 +653,7 @@ pub(super) struct ResolvedShown {
 enum ResolvedLoopOwner {
     Body(Option<LiveRef>),
     Section(Option<Entity>),
+    TorpedoDrive(Option<LiveRef>),
 }
 
 /// Resolve every body the saved show names. A body not in the window yet
@@ -712,6 +734,9 @@ pub(super) fn resolve_shown(
                         .ok()
                 }))
             }
+            SavedLoopOwner::TorpedoDrive(torpedo) => ResolvedLoopOwner::TorpedoDrive(
+                resolve_target(world, faults, "a drive sound's torpedo", torpedo),
+            ),
         })
         .collect();
     // The notice column spawns with the player ship's HUD, and it empties
@@ -1014,6 +1039,9 @@ pub(super) fn apply_shown(world: &mut World, resolved: ResolvedShown, spawned: &
         .map(|owner| match owner {
             ResolvedLoopOwner::Body(body) => body.expect(RESOLVED).entity(spawned),
             ResolvedLoopOwner::Section(section) => section.expect(RESOLVED),
+            ResolvedLoopOwner::TorpedoDrive(torpedo) => {
+                torpedo_drive(world, torpedo.expect(RESOLVED).entity(spawned))
+            }
         })
         .collect();
     restore_loop_incumbents(world, &owners);

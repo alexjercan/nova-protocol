@@ -13,6 +13,8 @@ bevy = { version = "0.20.1" }
 # puts the derives on it, and on the config types this crate's own lesson format
 # is read beside.
 nova_gameplay = { path = "../nova_gameplay", features = ["serde"] }
+# The key tokens a lesson body names its actions with.
+nova_input = { path = "../nova_input" }
 # Lessons are authored content: the whole catalog is serde, always, so the
 # format needs no feature to exist.
 serde = { version = "1", features = ["derive"] }

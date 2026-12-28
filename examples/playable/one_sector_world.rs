@@ -7,6 +7,10 @@
 //! other cell empty. The window still streams its 5x5x5 roots round the
 //! player; only the one cell holds bodies.
 //!
+//! DISCLOSED FIXTURE STATE: the chapter's `interface` leaves the Sectors view
+//! out, as one cell is no chart to a player. This example shows every feature,
+//! so that the view can be seen with one cell.
+//!
 //! Try: TAB, Map: the Local view plots what the cell holds. `C` for
 //! Sectors: one cell, framed at the centre, and no layer stepper. A click
 //! past its face picks nothing. Fly out past the `bounds` sphere for the
@@ -71,6 +75,7 @@ fn main() -> bevy::app::AppExit {
         Update,
         start_the_chapter.run_if(in_state(GameStates::MainMenu)),
     );
+    app.add_systems(PreUpdate, show_every_feature);
     if std::env::var_os("NOVA_AUTOPILOT").is_some() {
         app.insert_resource(bevy::ecs::error::FallbackErrorHandler(
             bevy::ecs::error::panic,
@@ -82,6 +87,13 @@ fn main() -> bevy::app::AppExit {
     }
     app.add_plugins(smoke::script());
     app.run()
+}
+
+/// Swap in every interface feature each time the loader's own list lands.
+fn show_every_feature(features: Option<ResMut<InterfaceFeatures>>) {
+    if let Some(mut features) = features.filter(|features| features.is_changed()) {
+        features.set_if_neq(InterfaceFeatures::every());
+    }
 }
 
 /// Enable the example mod on the first menu frame, then start

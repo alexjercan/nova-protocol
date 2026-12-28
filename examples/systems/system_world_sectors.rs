@@ -51,7 +51,7 @@
 //!
 //! Headless smoke test (needs a display, e.g. `Xvfb :99 & DISPLAY=:99`):
 //! ```text
-//! NOVA_AUTOPILOT=1 cargo run --example system_world_sectors --features debug
+//! NOVA_AUTOPILOT=1 NOVA_AUTOPILOT_DEADLINE=600 cargo run --example system_world_sectors --features debug
 //! # look for: `world sectors: the return set is the original 125`,
 //! #           `autopilot: cycle complete, no panic`
 //! ```

@@ -612,9 +612,9 @@ pub(crate) fn on_scenario_row_select(
         return;
     }
     for previous in &selected_rows {
-        commands.entity(previous).remove::<Selected>();
+        commands.entity(previous).try_remove::<Selected>();
     }
-    commands.entity(entity).insert(Selected);
+    commands.entity(entity).try_insert(Selected);
     selected.0 = Some(row.id.clone());
 }
 

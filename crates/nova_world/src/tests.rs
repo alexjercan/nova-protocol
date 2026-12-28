@@ -1506,8 +1506,8 @@ fn ships_under(world: &mut World, root: Entity) -> (Vec<String>, Vec<String>) {
 }
 
 /// A ship whose clearance the observer's body overlaps is held under its
-/// cell's root, stays held while the overlap lasts, and spawns as its
-/// manifest entry once the observer is clear.
+/// cell's root, stays held while the overlap lasts or no observer stands, and
+/// spawns as its manifest entry once the observer is clear.
 #[test]
 fn a_ship_the_observer_overlaps_is_held_until_the_observer_is_clear() {
     let mut world = World::new();
@@ -1518,6 +1518,17 @@ fn a_ship_the_observer_overlaps_is_held_until_the_observer_is_clear() {
         ships_under(&mut world, root),
         (Vec::new(), vec![id.to_string()]),
         "an overlapped ship must be held, not spawned"
+    );
+
+    // The player's ship broke up earlier in the same frame.
+    world
+        .run_system_once(materialize_pending_bodies)
+        .expect("materialize_pending_bodies runs");
+    world.flush();
+    assert_eq!(
+        ships_under(&mut world, root),
+        (Vec::new(), vec![id.to_string()]),
+        "a held ship must wait while there is no observer"
     );
 
     let input = answering(one_ship).input(SectorCoord::ORIGIN);

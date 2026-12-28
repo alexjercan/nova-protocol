@@ -37,11 +37,15 @@ impl Objective {
     }
 }
 
-/// The current objectives. Replace the `objectives` vec to change what the panel shows.
+/// The run's objectives: the open ones, which the HUD shows, and the completed
+/// ones, which the Comms pane lists with them.
 #[derive(Resource, Clone, Debug, Default)]
 pub struct GameObjectives {
-    /// The objectives, rendered top to bottom.
+    /// The open objectives, rendered top to bottom.
     pub objectives: Vec<Objective>,
+    /// The completed objectives, in the order they were completed. An id that
+    /// is open again is not in it.
+    pub completed: Vec<Objective>,
 }
 
 /// Marks an entity as the current objective: attaching this grows a gold

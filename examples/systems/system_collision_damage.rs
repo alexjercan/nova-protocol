@@ -252,8 +252,8 @@ const ROCK_RADIUS: Meters = Meters(40.0);
 /// figure at all. Measured on this pair: 200 m/s spends 79 hit points and
 /// 400 m/s spends 58 - faster hulls separate sooner and press shallower, so the
 /// middle of the curve dips. This far up, one step
-/// of overlap alone settles more than a dozen contacts at once and takes whole
-/// sections with it. The claim is that destroyed structure leaves a body
+/// of overlap alone settles more than a dozen contacts at once and takes the
+/// plates off both hulls. The claim is that destroyed structure leaves a body
 /// behind, not that this exact speed destroys this exact section.
 #[cfg(feature = "debug")]
 const WRECKING_SPEED: MetersPerSecond = MetersPerSecond(800.0);
@@ -356,6 +356,10 @@ fn range_plugin(app: &mut App) {
             .after(avian3d::prelude::PhysicsSystems::Last)
             .run_if(resource_exists::<ContactCensus>),
     );
+    #[cfg(feature = "debug")]
+    app.init_resource::<TornOff>()
+        .add_observer(record_torn_off::<DetachedPieceMarker>)
+        .add_observer(record_torn_off::<ShedFixtureMarker>);
 }
 
 fn setup_range(mut commands: Commands, game_assets: Res<GameAssets>) {
@@ -736,7 +740,7 @@ struct RamCost {
     steps: usize,
     /// The most contacts they held in one step.
     peak: usize,
-    /// Detached wreck bodies drifting in this pair's own lane.
+    /// Pieces that came off a hull in this pair's own lane.
     wrecks: usize,
 }
 
@@ -803,23 +807,37 @@ fn intact_durability(world: &World, id: &str) -> Durability {
 #[cfg(feature = "debug")]
 const LANE_HALF_WIDTH: Meters = Meters(3_000.0);
 
-/// Detached wreck bodies drifting in one lane.
+/// Where each piece of structure came off, along the lane axis, in engine
+/// units.
 ///
-/// `DetachedPieceMarker` is what a DESTROYED section becomes: the piece stops
-/// being part of its hull, keeps the art and the collider it already had, and
-/// takes a kick. Counting it is how the range asks whether destroyed structure
-/// was left behind rather than deleted.
+/// Written as a piece leaves its hull and not read off the world at the end: a
+/// plate that came off drifts for less time than the pairs press.
+#[cfg(feature = "debug")]
+#[derive(Resource, Default)]
+struct TornOff(Vec<f32>);
+
+/// A DESTROYED section leaves as a [`DetachedPieceMarker`] body and a destroyed
+/// skin plate as a [`ShedFixtureMarker`] one. Recording both is how the range
+/// asks whether destroyed structure was left behind rather than deleted.
+#[cfg(feature = "debug")]
+fn record_torn_off<M: Component>(
+    add: On<Add<M>>,
+    q_piece: Query<&Transform>,
+    mut torn: ResMut<TornOff>,
+) {
+    if let Ok(piece) = q_piece.get(add.entity) {
+        torn.0.push(piece.translation.z);
+    }
+}
+
+/// How many pieces of structure came off in one lane.
 #[cfg(feature = "debug")]
 fn wrecks_in_lane(world: &World, lane: Meters) -> usize {
-    let Some(mut pieces) = world.try_query_filtered::<&Transform, With<DetachedPieceMarker>>()
-    else {
-        return 0;
-    };
-    pieces
-        .iter(world)
-        .filter(|piece| {
-            Meters::from_engine((piece.translation.z - lane.to_engine()).abs()) < LANE_HALF_WIDTH
-        })
+    world
+        .resource::<TornOff>()
+        .0
+        .iter()
+        .filter(|z| Meters::from_engine((**z - lane.to_engine()).abs()) < LANE_HALF_WIDTH)
         .count()
 }
 
@@ -987,8 +1005,8 @@ fn measure_every_pair(world: &mut World) {
     let wrecking = costs[WRECKING_RAM];
     assert!(
         wrecking.wrecks > 0,
-        "collision damage: a ram at {:.1} m/s left no wreckage in its own lane; a section \
-         destroyed by a contact detaches as a body of its own, so a destructive ram that \
+        "collision damage: a ram at {:.1} m/s left no wreckage in its own lane; a section or a \
+         plate destroyed by a contact comes off as a body of its own, so a destructive ram that \
          leaves nothing has deleted structure instead of breaking it off (the contact spent \
          {:.2} / {:.2} hit points over {} fixed steps of contact)",
         PAIRS[WRECKING_RAM].closing.get(),

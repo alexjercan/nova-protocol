@@ -1,0 +1,891 @@
+scenario base/castaway_reckoning {
+  name = "The reckoning"
+  description = "Take a borrowed warship to the raiders. Use every weapon it has."
+  role = chapter
+  cubemap = "self://textures/cubemap.png"
+  world = void(interface = [map, hull, inventory, comms])
+  thumbnail = "self://thumbnails/castaway_reckoning.png"
+  on OnStart once start {
+    spawn_scenario_object(
+      base = { id = "trainer", name = "Your ship", position = (0, 0, 0), rotation = (0, 0, 0, 1) },
+      kind = spaceship(
+        design = prototype(id = "base/line_warship"),
+        look = { style = "base/armoured" },
+        controller = player(
+          input_mapping = {
+            pdc_aft_port = [mouse(left), gamepad(right_trigger2)],
+            pdc_aft_starboard = [mouse(left), gamepad(right_trigger2)],
+            pdc_forward_port = [mouse(left), gamepad(right_trigger2)],
+            pdc_forward_starboard = [mouse(left), gamepad(right_trigger2)],
+            pdc_ventral_port = [mouse(left), gamepad(right_trigger2)],
+            pdc_ventral_starboard = [mouse(left), gamepad(right_trigger2)],
+            railgun_spinal = [keyboard(key_r), gamepad(select)],
+            torpedo_port = [keyboard(key_f), gamepad(left_trigger)],
+            torpedo_starboard = [keyboard(key_f), gamepad(left_trigger)],
+          },
+        ),
+        initial_velocity = (0, 0, 0),
+        allegiance = player,
+        capabilities = { orbit_enabled = false },
+        inventory = { "base/PdcRound" = 9000, "base/RailSlug" = 20, "base/Torpedo" = 16 },
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "reckoning_world",
+        name = "Verdict",
+        position = (3300, -1900, -7800),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = planet(radius = 2100, planet_type = dust_world, seed = 12, mass = 100),
+    )
+    scatter_objects(
+      id_prefix = "reckoning_rock_",
+      count = 40,
+      seed = 29658664,
+      region = box(min = (-4000, -2200, -8000), max = (4000, -700, -1000)),
+      template = {
+        base = {
+          id = "reckoning_rock_",
+          name = "Asteroid",
+          position = (0, 0, 0),
+          rotation = (0, 0, 0, 1),
+        },
+        kind = asteroid(
+          design = "base/metal",
+          radius = 24,
+          initial_velocity = (0, 0, 0),
+          texture = "self://textures/asteroid.png",
+          kind = "metal",
+          destroy_sound = "self://sounds/destroy_rock.wav",
+        ),
+      },
+      asteroid_radius = (24, 80),
+      asteroid_designs = [("base/metal", "metal", 1)],
+      min_separation = 480,
+    )
+    spawn_scenario_object(
+      base = {
+        id = "tube_1",
+        name = "Raider Tube",
+        position = (-2900, 500, -4300),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = spaceship(
+        design = inline(
+          sections = [
+            {
+              id = "cell_0_0_0",
+              position = (0, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/lance_torpedo_section"),
+            },
+          ],
+          voice = { warn_hull_fraction = 0.3 },
+        ),
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = enemy,
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "tube_2",
+        name = "Raider Tube",
+        position = (2600, 900, -4700),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = spaceship(
+        design = inline(
+          sections = [
+            {
+              id = "cell_0_0_0",
+              position = (0, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/lance_torpedo_section"),
+            },
+          ],
+          voice = { warn_hull_fraction = 0.3 },
+        ),
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = enemy,
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "castaway_reckoning_key",
+        name = "Key Light",
+        position = (-896.5087, 1250.0001, -3722.569),
+        rotation = (-0.056946695, -0.941898, -0.25686997, 0.20881373),
+      },
+      kind = light(
+        directional(
+          illuminance = 11000,
+          color = srgba(red = 0.74, green = 0.88, blue = 1, alpha = 1),
+          shadows = true,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "castaway_reckoning_rim",
+        name = "Rim Light",
+        position = (1622.8701, 1000, -411.1903),
+        rotation = (-0.19727825, 0.40823308, 0.09082955, 0.88666636),
+      },
+      kind = light(
+        directional(
+          illuminance = 16000,
+          color = srgba(red = 0.72, green = 0.86, blue = 1, alpha = 1),
+          shadows = false,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "castaway_reckoning_fill",
+        name = "Fill Light",
+        position = (-1538.2278, -500, -497.55798),
+        rotation = (0.110031866, -0.41749468, 0.05101078, 0.9005494),
+      },
+      kind = light(
+        directional(
+          illuminance = 2600,
+          color = srgba(red = 0.62, green = 0.72, blue = 0.95, alpha = 1),
+          shadows = false,
+        ),
+      ),
+    )
+    variable_set(key = "beat", expression = term(factor(literal(number(0)))))
+    suspend_player_control(())
+    set_camera_anchor(
+      anchor = "trainer",
+      offset = (260, 90, 320),
+      frame = world,
+      look_at = object("trainer"),
+    )
+    cinematic(
+      key = "opening",
+      skippable = true,
+      steps = [
+        {
+          after = 0,
+          actions = [
+            cinematic_title(
+              corner = top_left,
+              location = "THE KETTLE'S NEST",
+              date = "Day 60 after the raid",
+              note = "A borrowed ship, an old account.",
+              seconds = 7,
+            ),
+          ],
+        },
+        {
+          after = 2,
+          actions = [
+            narrative_cue(
+              speaker = "Ines",
+              text = "That is their nest, behind the gate. Four of them, and one is the Black Kettle.",
+              icon = "self://portraits/ines.png",
+            ),
+          ],
+        },
+        {
+          after = 8.3,
+          actions = [
+            narrative_cue(
+              speaker = "Wick",
+              text = "The Black Kettle shot at us first, 60 days ago. I kept the date.",
+              icon = "self://portraits/wick.png",
+            ),
+          ],
+        },
+        {
+          after = 7.6,
+          actions = [
+            narrative_cue(
+              speaker = "You",
+              text = "Then we knock.",
+              icon = "self://portraits/player.png",
+            ),
+          ],
+        },
+      ],
+    )
+  }
+  on OnCinematicFinished once opening_over {
+    filter cinematic(key = "opening")
+    release_camera(())
+    resume_player_control(())
+    variable_set(key = "beat", expression = term(factor(literal(number(1)))))
+    sequence(
+      key = "salvo",
+      steps = [
+        {
+          after = 10,
+          actions = [force_torpedo_fire(ship = "tube_1", section = "cell_0_0_0", target = "trainer")],
+        },
+        {
+          after = 3,
+          actions = [force_torpedo_fire(ship = "tube_2", section = "cell_0_0_0", target = "trainer")],
+        },
+        {
+          after = 3,
+          actions = [force_torpedo_fire(ship = "tube_1", section = "cell_0_0_0", target = "trainer")],
+        },
+        {
+          after = 3,
+          actions = [force_torpedo_fire(ship = "tube_2", section = "cell_0_0_0", target = "trainer")],
+        },
+        {
+          after = 1,
+          actions = [timer_start(key = "salvo_over", seconds = term(factor(literal(number(24)))))],
+        },
+      ],
+    )
+    objective(id = "task_1", text = "Keep your weapons lowered until the salvo is over.")
+    narrative_cue(
+      speaker = "Ines",
+      text = "Torpedoes, four of them. Do nothing. Leave your weapons lowered and take no red lock: then the turrets shoot them down by themselves.",
+      icon = "self://portraits/ines.png",
+    )
+  }
+  on OnNeutralized once task_6_done {
+    filter entity(id = "black_kettle"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(6))))))
+    hint_emphasis_clear(verb = "FIRE")
+    objective_marker_detach(target_id = "black_kettle")
+    objective_complete(id = "task_6")
+    variable_set(key = "beat", expression = term(factor(literal(number(90)))))
+    narrative_cue(
+      speaker = "Ines",
+      text = "I hear voices on their radio. Eleven of ours, all alive. Bring everybody home. And you may keep the ship.",
+      icon = "self://portraits/ines.png",
+    )
+    sequence(
+      key = "drill_outro",
+      steps = [{ after = 9.9, actions = [outcome(kind = victory, message = "The convoy comes home.")] }],
+    )
+  }
+  on OnComponentLock once task_5_done {
+    filter entity(id = "black_kettle", other_id = "trainer"),
+           expression(equal(term(factor(event("section"))), term(factor(literal(string("pdc")))))),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(5))))))
+    hint_emphasis_clear(verb = "AIM")
+    hint_emphasis_clear(verb = "RADAR")
+    objective_marker_detach(target_id = "black_kettle")
+    objective_complete(id = "task_5")
+    variable_set(key = "beat", expression = term(factor(literal(number(6)))))
+    objective_marker_attach(target_id = "black_kettle", label = "BLACK KETTLE")
+    objective(id = "task_6", text = "Destroy the gun and leave the ship whole.")
+    hint_emphasis_set(verb = "FIRE")
+    narrative_cue(
+      speaker = "Ines",
+      text = "Good. Short bursts with the turrets, and stop when the gun is gone.",
+      icon = "self://portraits/ines.png",
+    )
+  }
+  on OnDefeated {
+    filter entity(id = "raider_1"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(4))))))
+    variable_set(
+      key = "task_4_count",
+      expression = add(factor(name("task_4_count")), term(factor(literal(number(1))))),
+    )
+  }
+  on OnDefeated {
+    filter entity(id = "raider_2"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(4))))))
+    variable_set(
+      key = "task_4_count",
+      expression = add(factor(name("task_4_count")), term(factor(literal(number(1))))),
+    )
+  }
+  on OnUpdate once task_4_done {
+    filter expression(equal(term(factor(name("beat"))), term(factor(literal(number(4)))))),
+           expression(
+      greater_than(term(factor(name("task_4_count"))), term(factor(literal(number(1.5))))),
+    )
+    hint_emphasis_clear(verb = "AIM")
+    hint_emphasis_clear(verb = "FIRE")
+    objective_marker_detach(target_id = "raider_1")
+    objective_marker_detach(target_id = "raider_2")
+    objective_complete(id = "task_4")
+    variable_set(key = "beat", expression = term(factor(literal(number(5)))))
+    spawn_scenario_object(
+      base = {
+        id = "black_kettle",
+        name = "Black Kettle",
+        position = (300, 60, -2100),
+        rotation = (0, 0.91276395, 0, 0.40848747),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/training_picket"),
+        look = { style = "base/armoured" },
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = enemy,
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    objective_marker_attach(target_id = "black_kettle", label = "BLACK KETTLE")
+    objective(id = "task_5", text = "Lock the Black Kettle, then scroll the lock onto its gun.")
+    hint_emphasis_set(verb = "AIM")
+    hint_emphasis_set(verb = "RADAR")
+    narrative_cue(
+      speaker = "Wick",
+      text = "There is the Black Kettle. Its drive is cold and it cannot run. Our friends from the convoy may be aboard, so please do not break it.",
+      icon = "self://portraits/wick.png",
+    )
+    narrative_cue(
+      speaker = "Ines",
+      text = "Come within a kilometer and stop. Take a red lock, then turn the mouse wheel until the lock sits on the gun.",
+      icon = "self://portraits/ines.png",
+    )
+  }
+  on OnDestroyed once task_3_done {
+    filter entity(id = "fuel_barge"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(3))))))
+    hint_emphasis_clear(verb = "RADAR")
+    hint_emphasis_clear(verb = "TORPEDO")
+    objective_marker_detach(target_id = "fuel_barge")
+    objective_complete(id = "task_3")
+    variable_set(key = "beat", expression = term(factor(literal(number(4)))))
+    variable_set(key = "task_4_count", expression = term(factor(literal(number(0)))))
+    spawn_scenario_object(
+      base = {
+        id = "raider_1",
+        name = "Tin Cup",
+        position = (1500, 300, -3400),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = spaceship(
+        design = prototype(
+          id = "base/training_picket",
+          section_patches = {
+            bridge = { config = { integrity = 24 } },
+            drive_port = { config = { integrity = 24 } },
+            drive_starboard = { config = { integrity = 24 } },
+            pdc = { config = { integrity = 24, kind = turret(ammunition = limited(150)) } },
+            plate_0 = { config = { integrity = 24 } },
+            plate_1 = { config = { integrity = 24 } },
+            plate_10 = { config = { integrity = 24 } },
+            plate_11 = { config = { integrity = 24 } },
+            plate_12 = { config = { integrity = 24 } },
+            plate_13 = { config = { integrity = 24 } },
+            plate_14 = { config = { integrity = 24 } },
+            plate_15 = { config = { integrity = 24 } },
+            plate_2 = { config = { integrity = 24 } },
+            plate_3 = { config = { integrity = 24 } },
+            plate_4 = { config = { integrity = 24 } },
+            plate_5 = { config = { integrity = 24 } },
+            plate_6 = { config = { integrity = 24 } },
+            plate_7 = { config = { integrity = 24 } },
+            plate_8 = { config = { integrity = 24 } },
+            plate_9 = { config = { integrity = 24 } },
+            port_collar = { config = { integrity = 24 } },
+          },
+        ),
+        look = { style = "base/armoured" },
+        controller = ai(leash = 3500),
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = {},
+        lootable = false,
+        credits = 2000,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "raider_2",
+        name = "Bent Spoon",
+        position = (-1700, -200, -3600),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = spaceship(
+        design = prototype(
+          id = "base/training_picket",
+          section_patches = {
+            bridge = { config = { integrity = 24 } },
+            drive_port = { config = { integrity = 24 } },
+            drive_starboard = { config = { integrity = 24 } },
+            pdc = { config = { integrity = 24, kind = turret(ammunition = limited(150)) } },
+            plate_0 = { config = { integrity = 24 } },
+            plate_1 = { config = { integrity = 24 } },
+            plate_10 = { config = { integrity = 24 } },
+            plate_11 = { config = { integrity = 24 } },
+            plate_12 = { config = { integrity = 24 } },
+            plate_13 = { config = { integrity = 24 } },
+            plate_14 = { config = { integrity = 24 } },
+            plate_15 = { config = { integrity = 24 } },
+            plate_2 = { config = { integrity = 24 } },
+            plate_3 = { config = { integrity = 24 } },
+            plate_4 = { config = { integrity = 24 } },
+            plate_5 = { config = { integrity = 24 } },
+            plate_6 = { config = { integrity = 24 } },
+            plate_7 = { config = { integrity = 24 } },
+            plate_8 = { config = { integrity = 24 } },
+            plate_9 = { config = { integrity = 24 } },
+            port_collar = { config = { integrity = 24 } },
+          },
+        ),
+        look = { style = "base/armoured" },
+        controller = ai(leash = 3500),
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = {},
+        lootable = false,
+        credits = 2000,
+      ),
+    )
+    sequence(
+      key = "raiders_wake",
+      steps = [
+        {
+          after = 7,
+          actions = [
+            set_allegiance(id = "raider_1", allegiance = enemy),
+            set_allegiance(id = "raider_2", allegiance = enemy),
+          ],
+        },
+      ],
+    )
+    objective_marker_attach(target_id = "raider_1", label = "TIN CUP")
+    objective_marker_attach(target_id = "raider_2", label = "BENT SPOON")
+    objective(id = "task_4", text = "Defeat the two raiders that come out.")
+    hint_emphasis_set(verb = "AIM")
+    hint_emphasis_set(verb = "FIRE")
+    narrative_cue(
+      speaker = "Ines",
+      text = "They are awake. Two of them come for you. Lock one, and let your guns work.",
+      icon = "self://portraits/ines.png",
+    )
+  }
+  on OnDefeated once task_2_done {
+    filter entity(id = "gate"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(2))))))
+    hint_emphasis_clear(verb = "AIM")
+    hint_emphasis_clear(verb = "RAILGUN")
+    objective_marker_detach(target_id = "gate")
+    objective_complete(id = "task_2")
+    variable_set(key = "beat", expression = term(factor(literal(number(3)))))
+    spawn_scenario_object(
+      base = {
+        id = "fuel_barge",
+        name = "Fuel Barge",
+        position = (-700, 120, -2300),
+        rotation = (0, 0.3428978, 0, 0.9393727),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/freighter_derelict"),
+        look = { style = "base/civilian" },
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = enemy,
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    objective_marker_attach(target_id = "fuel_barge", label = "FUEL BARGE")
+    objective(id = "task_3", text = "Lock the fuel barge and launch torpedoes.")
+    hint_emphasis_set(verb = "RADAR")
+    hint_emphasis_set(verb = "TORPEDO")
+    narrative_cue(
+      speaker = "Ines",
+      text = "The door is open. Behind it lies their fuel barge. Take a red lock on it and hold the launch key. A torpedo needs half a kilometer to arm, so do not go close.",
+      icon = "self://portraits/ines.png",
+    )
+  }
+  on OnTimerEnd once task_1_done {
+    filter timer(key = "salvo_over"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(1))))))
+    objective_complete(id = "task_1")
+    variable_set(key = "beat", expression = term(factor(literal(number(2)))))
+    spawn_scenario_object(
+      base = { id = "gate", name = "Nest Gate", position = (200, 40, -1700), rotation = (0, 0, 0, 1) },
+      kind = spaceship(
+        design = inline(
+          sections = [
+            {
+              id = "cell_0_0_0",
+              position = (-2, -2, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_0_1",
+              position = (-2, -2, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_1_0",
+              position = (-2, -1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_1_1",
+              position = (-2, -1, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_2_0",
+              position = (-2, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_2_1",
+              position = (-2, 0, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_3_0",
+              position = (-2, 1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_3_1",
+              position = (-2, 1, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_4_0",
+              position = (-2, 2, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_4_1",
+              position = (-2, 2, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_0_0",
+              position = (-1, -2, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_0_1",
+              position = (-1, -2, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_1_0",
+              position = (-1, -1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_1_1",
+              position = (-1, -1, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_2_0",
+              position = (-1, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_2_1",
+              position = (-1, 0, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_3_0",
+              position = (-1, 1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_3_1",
+              position = (-1, 1, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_4_0",
+              position = (-1, 2, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_4_1",
+              position = (-1, 2, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_0_0",
+              position = (0, -2, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_0_1",
+              position = (0, -2, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_1_0",
+              position = (0, -1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_1_1",
+              position = (0, -1, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_2_0",
+              position = (0, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "engine",
+              position = (0, 0, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/basic_thruster_section"),
+            },
+            {
+              id = "cell_2_3_0",
+              position = (0, 1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_3_1",
+              position = (0, 1, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_4_0",
+              position = (0, 2, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_4_1",
+              position = (0, 2, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_3_0_0",
+              position = (1, -2, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_3_0_1",
+              position = (1, -2, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_3_1_0",
+              position = (1, -1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_3_1_1",
+              position = (1, -1, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_3_2_0",
+              position = (1, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_3_2_1",
+              position = (1, 0, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_3_3_0",
+              position = (1, 1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_3_3_1",
+              position = (1, 1, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_3_4_0",
+              position = (1, 2, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_3_4_1",
+              position = (1, 2, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_4_0_0",
+              position = (2, -2, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_4_0_1",
+              position = (2, -2, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_4_1_0",
+              position = (2, -1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_4_1_1",
+              position = (2, -1, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_4_2_0",
+              position = (2, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_4_2_1",
+              position = (2, 0, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_4_3_0",
+              position = (2, 1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_4_3_1",
+              position = (2, 1, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_4_4_0",
+              position = (2, 2, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_4_4_1",
+              position = (2, 2, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+          ],
+          voice = { warn_hull_fraction = 0.3 },
+        ),
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = enemy,
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    objective_marker_attach(target_id = "gate", label = "GATE")
+    objective(id = "task_2", text = "Turn the bow to the GATE and fire the railgun.")
+    hint_emphasis_set(verb = "AIM")
+    hint_emphasis_set(verb = "RAILGUN")
+    narrative_cue(
+      speaker = "Ines",
+      text = "None got through. Now the gate. The railgun fires where the bow points. Raise your weapons, put the sight line on the gate, press the railgun key once, and hold still.",
+      icon = "self://portraits/ines.png",
+    )
+  }
+  on OnCombatLockStart once took_the_guns {
+    filter expression(equal(term(factor(name("beat"))), term(factor(literal(number(1))))))
+    narrative_cue(
+      speaker = "Ines",
+      text = "You took a red lock, so the turrets follow you and not the torpedoes. Clear it and lower your weapons.",
+      icon = "self://portraits/ines.png",
+    )
+  }
+  on OnDestroyed once broke_the_kettle {
+    filter entity(id = "black_kettle"),
+           expression(less_than(term(factor(name("beat"))), term(factor(literal(number(90))))))
+    outcome(
+      kind = defeat,
+      message = "The Black Kettle is gone, with everybody aboard. Lock the gun first.",
+    )
+    next_scenario(scenario_id = "base/castaway_reckoning", linger = true)
+  }
+  on OnDestroyed once trainer_destroyed {
+    filter entity(id = "trainer"),
+           expression(less_than(term(factor(name("beat"))), term(factor(literal(number(90))))))
+    outcome(kind = defeat, message = "The warship is lost. Ines pretends she did not see it.")
+    next_scenario(scenario_id = "base/castaway_reckoning", linger = true)
+  }
+  on OnNeutralized once trainer_neutralized {
+    filter entity(id = "trainer"),
+           expression(less_than(term(factor(name("beat"))), term(factor(literal(number(90))))))
+    outcome(kind = defeat, message = "The warship is lost. Ines pretends she did not see it.")
+    next_scenario(scenario_id = "base/castaway_reckoning", linger = true)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/rock)
+    spawn_canister(cargo = base/rock_ore)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/metal)
+    spawn_canister(cargo = base/metal_ore)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/ice)
+    spawn_canister(cargo = base/ice_ore)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/carbon)
+    spawn_canister(cargo = base/carbon_ore)
+  }
+  on OnDestroyed {
+    filter entity(type = ship)
+    spawn_canister(cargo = entity.cargo)
+  }
+}

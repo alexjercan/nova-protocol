@@ -975,6 +975,10 @@ fn write_decl(out: &mut String, decl: &Decl) {
             if let Some(thumbnail) = &sc.thumbnail {
                 let _ = writeln!(out, "  thumbnail = {}", quote_str(thumbnail));
             }
+            if let Some(keys) = &sc.keys {
+                let keys: Vec<_> = keys.iter().map(|key| quote_str(key)).collect();
+                let _ = writeln!(out, "  keys = [{}]", keys.join(", "));
+            }
             if !sc.watches.is_empty() {
                 out.push_str("  watches = ");
                 write_call_arg_value_block(out, &CallArgValue::List(sc.watches.clone()), 2);

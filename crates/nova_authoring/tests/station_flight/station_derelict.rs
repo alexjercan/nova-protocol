@@ -216,7 +216,11 @@ fn a_station_that_loses_its_last_turret_turns_into_a_dead_station() {
         "a dead station's reserve does not recharge"
     );
     let frozen = freeze_station(app.world(), station).expect("a settled station freezes");
-    assert_eq!(frozen.post(), post, "the record carries the live post");
+    assert_eq!(
+        frozen.post(),
+        Some(post),
+        "the record carries the live post"
+    );
     assert_eq!(
         frozen.pdc_reserve(),
         &depleted,
@@ -282,10 +286,11 @@ fn a_station_spawned_dead_gets_its_post_on_the_first_tick_and_freezes_with_it() 
         app.world().get::<StationPost>(station).is_none(),
         "no fixed tick has run, so no post is derived"
     );
-    let early = freeze_station(app.world(), station);
-    assert!(
-        matches!(early, Err(UnsettledBody { .. })),
-        "a station without its post is unsettled, not frozen: {early:?}"
+    let early = freeze_station(app.world(), station).expect("an unticked station freezes");
+    assert_eq!(
+        early.post(),
+        None,
+        "the record leaves the post to the first tick after the thaw"
     );
 
     settle(&mut app);
@@ -302,7 +307,7 @@ fn a_station_spawned_dead_gets_its_post_on_the_first_tick_and_freezes_with_it() 
         "at rest out of every well the post is where its centre of mass stands"
     );
     let frozen = freeze_station(app.world(), station).expect("a posted station freezes");
-    assert_eq!(Some(frozen.post()), post, "the record carries the post");
+    assert_eq!(frozen.post(), post, "the record carries the post");
 
     app.world_mut().entity_mut(station).despawn();
     let thawed = {

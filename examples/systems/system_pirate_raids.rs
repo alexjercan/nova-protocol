@@ -15,7 +15,7 @@
 //!
 //! | # | marker | claim |
 //! | - | - | - |
-//! | 1 | `outcome: the pirate's goal opens at no raid` | the cast stands as staged (a Neutral trader with a market, an Enemy raider with none, a Player-side ship with one) and the pirate's step 1 reads `Hulls taken 0 / 3` |
+//! | 1 | `outcome: the pirate's goal opens at no raid` | the cast stands as staged (a Neutral trader with a market, an Enemy raider with none, a Player-side ship with one) and the pirate's step 1 reads `Ships raided 0 / 3` |
 //! | 2 | `outcome: a neutral trader the player neutralizes counts one raid` | the Neutral trader is neutralized by the player's hit and the line reads `1 / 3` |
 //! | 3 | `outcome: an enemy raider with no market counts one raid` | the Enemy raider, which carries no market, is neutralized by the player's hit and the line reads `2 / 3` |
 //! | 4 | `outcome: a friendly ship counts one raid and meets the step` | the Player-side ship is neutralized by the player's hit and the line reads `3 / 3`, met |
@@ -121,7 +121,7 @@ fn assert_the_cast(world: &mut World) {
     }
     assert_eq!(
         line(world),
-        ("Hulls taken".to_string(), 0, 3),
+        ("Ships raided".to_string(), 0, 3),
         "pirate raids: the pirate's step 1 opens at 0 of 3"
     );
     nova_probe::probe_marker(
@@ -201,7 +201,7 @@ fn assert_the_raid(world: &mut World, index: usize, marker: &str, pass: &str) {
     );
     assert_eq!(
         line(world),
-        ("Hulls taken".to_string(), have, need),
+        ("Ships raided".to_string(), have, need),
         "pirate raids: the line reads {have} of {need}"
     );
     nova_probe::probe_marker(

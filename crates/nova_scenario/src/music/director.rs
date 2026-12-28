@@ -19,7 +19,7 @@ use super::{
     MusicInCombatType, MusicMood, MusicMoodType, MusicThenType, MusicTrackDesignId,
     AFTER_FIGHT_GAP_SECS,
 };
-use crate::loader::prelude::{CurrentScenario, ScenarioRole, UnloadScenario};
+use crate::loader::prelude::{CurrentScenario, ScenarioRole};
 
 /// How far the music ducks while the pause menu, the command monitor or the
 /// debug window is open, in dB. The song stays audible under the menu, so
@@ -53,7 +53,6 @@ impl Plugin for MusicDirectorPlugin {
             .init_resource::<MusicDirector>()
             .init_resource::<MusicHits>()
             .add_observer(hear_music_hits)
-            .add_observer(end_scenario_music)
             .add_systems(Update, direct_music.in_set(MusicSystems));
     }
 }
@@ -111,9 +110,10 @@ enum ScenarioMusicRequest {
 }
 
 /// The scenario's music: the song its `PlayMusic` beat started, if it still
-/// plays, and the beat the director has not read yet. Cleared when the
-/// scenario unloads, so a scenario's song never outlives it.
-#[derive(Resource, Clone, Debug, Default)]
+/// plays, and the beat the director has not read yet. The scenario teardown
+/// clears it, on an unload and on a load over a live scenario, so a
+/// scenario's song never outlives it.
+#[derive(Resource, Clone, Debug, Default, PartialEq)]
 pub struct ScenarioMusic {
     song: Option<ScenarioSong>,
     request: Option<ScenarioMusicRequest>,
@@ -830,11 +830,6 @@ pub fn hear_music_hits(
     if ship_hostility(them, us) == HostilityType::Hostile {
         hits.0 = true;
     }
-}
-
-/// A scenario's song ends with it.
-fn end_scenario_music(_: On<UnloadScenario>, mut scenario_music: ResMut<ScenarioMusic>) {
-    *scenario_music = ScenarioMusic::default();
 }
 
 /// The music as a save keeps it: the director whole, with its playlists and

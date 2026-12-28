@@ -215,13 +215,11 @@ impl RailgunWakeArt {
 /// load already has a loading screen over it, and a tier with particles off
 /// builds nothing here either, which is what the lazy build was really
 /// protecting - but the shader generation and the pipeline compiles are NOT
-/// what this moves. Those are still paid on the first slug, on the render
-/// thread of EVERY backend: `nova_core` asks for
-/// `synchronous_pipeline_compilation` on purpose (an async compile task still
-/// in flight at exit tears the Vulkan device down under itself), so native
-/// Linux blocks there exactly as web and macOS do - late enough to lose the
-/// head of a 1.2 s wake. `pyre`'s warm-up spawns a hidden instance per graph,
-/// which is what mints a shader; this one does not.
+/// what this moves. Those are still paid on the first slug: the windowed game
+/// compiles on a worker ([`nova_gameplay::pipelines`]), so the frame does not
+/// stop, but the wake is not drawn until the pipelines are ready and the first
+/// one can lose the head of its 1.2 s. `pyre`'s warm-up spawns a hidden
+/// instance per graph, which is what mints a shader; this one does not.
 ///
 /// It runs on entering `Playing`, which a tier RAISED mid-run never enters
 /// again: a player who starts spawn-less and picks a higher preset from the

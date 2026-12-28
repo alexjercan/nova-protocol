@@ -6,14 +6,14 @@
 //!
 //! | Set | `world` | What TAB shows |
 //! | - | - | - |
-//! | `three` (default) | `Void((interface: [Map, Hull, Inventory]))` | three tabs, as the tutorial and the chapters; no Craft switch in Inventory |
-//! | `craft` | `Void((interface: [Map, Hull, Inventory, Craft]))` | three tabs and the Items / Craft switch |
+//! | `four` (default) | `Void((interface: [Map, Hull, Inventory, Comms]))` | four tabs, as the tutorial and the chapters; no Craft switch in Inventory |
+//! | `craft` | `Void((interface: [Map, Hull, Inventory, Craft]))` | three tabs and the Items / Craft switch; no Comms tab |
 //! | `one` | `Void((interface: [Map]))` | the Map tab alone, with no Next hint |
 //! | `none` | `Void((interface: []))` | nothing: TAB does nothing, and the flight hints do not name it |
-//! | `every` | the `craft` void, then every feature | the eight tabs of a generated world |
+//! | `every` | the `craft` void, then every feature | the ten tabs of a generated world |
 //!
 //! THE `every` SET IS DISCLOSED FIXTURE STATE: a void may list only Map,
-//! Hull, Inventory and Craft, so the staging swaps in every feature after
+//! Hull, Inventory, Craft and Comms, so the staging swaps in every feature after
 //! the load, as a generated world shows. A generated world streams for
 //! minutes on a software GPU; this void loads in seconds.
 //!
@@ -29,9 +29,9 @@
 //! ```
 //!
 //! No deadline ends the run unless `NOVA_AUTOPILOT=1` is set. Then a smoke
-//! walk loads each set in turn: `three` (the tabs, M through the three, no
-//! Craft switch), `one` (one tab, no Next hint), `none` (TAB refused, no
-//! interface hint) and `every` (eight tabs). `NOVA_CAPTURE=1` shoots each
+//! walk loads each set in turn: `four` (the tabs, M through the four, no
+//! Craft switch, the log of a talk in Comms), `one` (one tab, no Next hint), `none` (TAB refused, no
+//! interface hint) and `every` (ten tabs). `NOVA_CAPTURE=1` shoots each
 //! state in Phosphor and Hardware as `scenario-features-<state>-<theme>.png`.
 
 #[expect(dead_code, reason = "this example flies the tender and moors no spar")]
@@ -54,7 +54,7 @@ const INTRO: &str = "A scenario's interface list: Tab shows only its tabs, M ste
 /// One `interface` list the sandbox loads.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum InterfaceSetType {
-    Three,
+    Four,
     Craft,
     One,
     Empty,
@@ -64,13 +64,13 @@ enum InterfaceSetType {
 impl InterfaceSetType {
     fn from_env() -> Self {
         match std::env::var("NOVA_INTERFACE_SET").as_deref() {
-            Err(_) | Ok("three") => Self::Three,
+            Err(_) | Ok("four") => Self::Four,
             Ok("craft") => Self::Craft,
             Ok("one") => Self::One,
             Ok("none") => Self::Empty,
             Ok("every") => Self::Every,
             Ok(other) => panic!(
-                "scenario_interface_sandbox: NOVA_INTERFACE_SET={other} is not three, craft, \
+                "scenario_interface_sandbox: NOVA_INTERFACE_SET={other} is not four, craft, \
                  one, none or every"
             ),
         }
@@ -78,9 +78,9 @@ impl InterfaceSetType {
 
     /// The list the scenario writes.
     fn list(self) -> &'static [InterfaceFeatureType] {
-        use InterfaceFeatureType::{Craft, Hull, Inventory, Map};
+        use InterfaceFeatureType::{Comms, Craft, Hull, Inventory, Map};
         match self {
-            Self::Three => &[Map, Hull, Inventory],
+            Self::Four => &[Map, Hull, Inventory, Comms],
             Self::Craft | Self::Every => &[Map, Hull, Inventory, Craft],
             Self::One => &[Map],
             Self::Empty => &[],
@@ -116,9 +116,9 @@ fn main() -> bevy::app::AppExit {
 }
 
 fn sandbox_plugin(app: &mut App) {
-    // The walk starts from `three`, whatever the variable says.
+    // The walk starts from `four`, whatever the variable says.
     let set = if std::env::var_os("NOVA_AUTOPILOT").is_some() {
-        InterfaceSetType::Three
+        InterfaceSetType::Four
     } else {
         InterfaceSetType::from_env()
     };
@@ -150,11 +150,51 @@ fn load(world: &mut World) {
         world.resource::<GameAssets>(),
     );
     scenario.world = ScenarioWorldType::void(set.list());
+    scenario.events.push(talk());
     info!(
         "scenario_interface_sandbox: loading {set:?}: {:?}",
         set.list()
     );
     world.trigger(LoadScenario::strict(scenario));
+}
+
+/// The talk the scenario says as it starts, for the Comms tab: who, the face
+/// and the words.
+const TALK: [(&str, &str, &str); 12] = [
+    ("Range Control", "range-control", "Cadet, this is Range Control. You are cleared for the range."),
+    ("Range Control", "range-control", "Hold your speed under forty on the way in. The hulks do not move, but you do."),
+    ("You", "player", "Copy, Control. Coming in slow."),
+    ("Elena", "elena", "New pilot? I am two hulls ahead of you. Do not follow my wake too close."),
+    ("Jonah", "jonah", "She says that to everybody."),
+    ("Elena", "elena", "Because everybody does it."),
+    ("Range Control", "range-control", "Keep the channel clear, please. Cadet, turn to the first beacon and burn."),
+    ("You", "player", "Turning now."),
+    ("Rina", "rina", "Dock three is open when you are done. Bring the trainer back in one piece this time, and tell the last pilot that I still have the invoice for the port side."),
+    ("You", "player", "I will tell them."),
+    ("Range Control", "range-control", "Good burn. Now stop the ship, and wait for my word."),
+    ("Samir", "samir", "Welcome to the fleet, cadet."),
+];
+
+/// Say [`TALK`] at the start.
+fn talk() -> ScenarioEventConfig {
+    ScenarioEventConfig {
+        label: None,
+        position: None,
+        name: EventConfig::OnStart,
+        once: None,
+        filters: vec![],
+        actions: TALK
+            .iter()
+            .map(|(speaker, face, words)| {
+                EventActionConfig::NarrativeCue(NarrativeCueActionConfig {
+                    speaker: speaker.to_string(),
+                    text: words.to_string(),
+                    dwell: None,
+                    icon: Some(AssetRef::from(format!("base/portraits/{face}.png"))),
+                })
+            })
+            .collect(),
+    }
 }
 
 /// The `every` set's stand-in for a generated world: every feature, each
@@ -215,7 +255,7 @@ mod smoke {
     }
 
     /// Every tab label, in title-row order.
-    const TAB_LABELS: [&str; 9] = [
+    const TAB_LABELS: [&str; 10] = [
         "Map",
         "Hull",
         "Inventory",
@@ -225,6 +265,7 @@ mod smoke {
         "Production",
         "Research",
         "Factions",
+        "Comms",
     ];
 
     /// The panes whose tab stands in the title row, in row order.
@@ -334,23 +375,25 @@ mod smoke {
         let flight = || state_is(PauseStates::Unpaused);
 
         let script = AutopilotPlugin::<GameStates>::new()
-            .step("scenario interface: load the three-tab void")
+            .step("scenario interface: load the four-tab void")
             .enter(GameStates::Loading)
-            .until(loaded(Three))
+            .until(loaded(Four))
             .deadline(LOAD_SECS)
             .add()
             .step("scenario interface: settle the void")
             .until(frames(SETTLE_FRAMES))
             .add();
-        let script = tap(script, "three", "interface_toggle", interface_up())
-            .step("scenario interface: settle the three tabs")
+        let script = tap(script, "four", "interface_toggle", interface_up())
+            .step("scenario interface: settle the four tabs")
             .until(frames(SETTLE_FRAMES))
             .add()
-            .step("scenario interface: three tabs")
-            .on_enter(|world: &mut World| assert_tabs(world, Three, &["Map", "Hull", "Inventory"]))
+            .step("scenario interface: four tabs")
+            .on_enter(|world: &mut World| {
+                assert_tabs(world, Four, &["Map", "Hull", "Inventory", "Comms"]);
+            })
             .until(frames(1))
             .add();
-        let script = shots(script, "three");
+        let script = shots(script, "four");
         let script = tap(
             script,
             "M to Hull",
@@ -377,20 +420,43 @@ mod smoke {
         })
         .until(frames(1))
         .add();
-        let script = shots(script, "three-inventory");
+        let script = shots(script, "four-inventory");
+        let script = tap(
+            script,
+            "M to Comms",
+            "interface_next_tab",
+            pane_is(InterfacePaneType::Comms),
+        )
+        .step("scenario interface: the log of the talk")
+        .on_enter(|world: &mut World| {
+            let said = world.resource::<StoryFeed>().0.len();
+            assert_eq!(said, TALK.len(), "the scenario said every line");
+            let newest = TALK.last().expect("there is a talk").2;
+            assert!(
+                world
+                    .query::<&Text>()
+                    .iter(world)
+                    .any(|text| text.0 == newest),
+                "scenario_interface_sandbox: the Comms tab draws the newest line"
+            );
+            info!("scenario_interface_sandbox: PASS Comms draws the {said} lines of the talk");
+        })
+        .until(frames(SETTLE_FRAMES))
+        .add();
+        let script = shots(script, "four-comms");
         let script = tap(
             script,
             "M to Map",
             "interface_next_tab",
             pane_is(InterfacePaneType::Map),
         )
-        .step("scenario interface: M stepped through the three")
+        .step("scenario interface: M stepped through the four")
         .on_enter(|_: &mut World| {
-            info!("scenario_interface_sandbox: PASS M steps Map, Hull, Inventory, Map");
+            info!("scenario_interface_sandbox: PASS M steps Map, Hull, Inventory, Comms, Map");
         })
         .until(frames(1))
         .add();
-        let script = tap(script, "close three", "interface_toggle", flight())
+        let script = tap(script, "close four", "interface_toggle", flight())
             .step("scenario interface: load the one-tab void")
             .on_enter(load_set(One))
             .until(loaded(One))
@@ -459,10 +525,10 @@ mod smoke {
             .until(frames(SETTLE_FRAMES))
             .add();
         let script = tap(script, "every", "interface_toggle", interface_up())
-            .step("scenario interface: settle the eight tabs")
+            .step("scenario interface: settle the ten tabs")
             .until(frames(SETTLE_FRAMES))
             .add()
-            .step("scenario interface: eight tabs")
+            .step("scenario interface: ten tabs")
             .on_enter(|world: &mut World| {
                 assert_tabs(world, Every, &TAB_LABELS);
             })

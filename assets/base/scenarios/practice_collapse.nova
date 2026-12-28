@@ -1,0 +1,528 @@
+scenario base/practice_collapse {
+  name = "When a ship comes apart"
+  description = "Take an empty raider out of the fight, then shoot it to pieces."
+  role = lesson
+  cubemap = "self://textures/cubemap.png"
+  world = void(interface = [map, comms])
+  keys = ["LOOK", "RADAR", "AIM", "FIRE"]
+  on OnStart {
+    spawn_scenario_object(
+      base = { id = "trainer", name = "Your ship", position = (0, 0, 0), rotation = (0, 0, 0, 1) },
+      kind = spaceship(
+        design = prototype(id = "base/interceptor"),
+        look = { style = "base/armoured" },
+        controller = player(
+          input_mapping = {
+            pdc_port = [mouse(left), gamepad(right_trigger2)],
+            pdc_starboard = [mouse(left), gamepad(right_trigger2)],
+          },
+        ),
+        initial_velocity = (0, 0, 0),
+        allegiance = player,
+        capabilities = {
+          goto_enabled = false,
+          orbit_enabled = false,
+          point_defense_enabled = false,
+          dock_enabled = false,
+        },
+        inventory = { "base/PdcRound" = 9000 },
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "old_raider",
+        name = "Last Word",
+        position = (-60, 30, -430),
+        rotation = (0, 0.43496552, 0, 0.90044713),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/training_picket"),
+        look = { style = "base/armoured" },
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = enemy,
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    scatter_objects(
+      id_prefix = "collapse_rock_",
+      count = 30,
+      seed = 822374127,
+      region = box(min = (-2300, -1700, -3600), max = (2300, -700, -900)),
+      template = {
+        base = {
+          id = "collapse_rock_",
+          name = "Asteroid",
+          position = (0, 0, 0),
+          rotation = (0, 0, 0, 1),
+        },
+        kind = asteroid(
+          design = "base/metal",
+          radius = 16,
+          initial_velocity = (0, 0, 0),
+          texture = "self://textures/asteroid.png",
+          kind = "metal",
+          destroy_sound = "self://sounds/destroy_rock.wav",
+        ),
+      },
+      asteroid_radius = (16, 54),
+      asteroid_designs = [("base/metal", "metal", 1)],
+      min_separation = 324,
+    )
+    spawn_scenario_object(
+      base = {
+        id = "practice_collapse_key",
+        name = "Key Light",
+        position = (2113.248, 1250, -215.11487),
+        rotation = (-0.19398257, 0.651787, 0.17775227, 0.7113007),
+      },
+      kind = light(
+        directional(
+          illuminance = 11000,
+          color = srgba(red = 1, green = 0.72, blue = 0.46, alpha = 1),
+          shadows = true,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "practice_collapse_rim",
+        name = "Rim Light",
+        position = (-2014.1797, 1000, 311.0421),
+        rotation = (0.17729981, 0.56375897, 0.12543318, -0.7968734),
+      },
+      kind = light(
+        directional(
+          illuminance = 16000,
+          color = srgba(red = 0.72, green = 0.86, blue = 1, alpha = 1),
+          shadows = false,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "practice_collapse_fill",
+        name = "Fill Light",
+        position = (-358.83398, -500, -2383.3655),
+        rotation = (-0.010839306, 0.988646, -0.12079578, -0.088713706),
+      },
+      kind = light(
+        directional(
+          illuminance = 2600,
+          color = srgba(red = 0.62, green = 0.72, blue = 0.95, alpha = 1),
+          shadows = false,
+        ),
+      ),
+    )
+    variable_set(key = "step", expression = term(factor(literal(number(0)))))
+    suspend_player_control(())
+    set_camera_anchor(
+      anchor = "old_raider",
+      offset = (34.729637, 60, 196.96155),
+      frame = world,
+      look_at = object("old_raider"),
+    )
+    cinematic(
+      key = "opening",
+      skippable = true,
+      steps = [
+        {
+          after = 0,
+          actions = [
+            set_camera_anchor(
+              anchor = "old_raider",
+              offset = (51.030457, 60, 193.38017),
+              frame = world,
+              look_at = object("old_raider"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "old_raider",
+              offset = (66.97593, 60, 188.45218),
+              frame = world,
+              look_at = object("old_raider"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "old_raider",
+              offset = (82.454994, 60, 182.21188),
+              frame = world,
+              look_at = object("old_raider"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0,
+          actions = [
+            narrative_cue(
+              speaker = "Chief Adler",
+              text = "Welcome Cadet, there are two ways to beat a ship. The Last Word is empty, so we try both on it.",
+              icon = "self://portraits/adler.png",
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "old_raider",
+              offset = (97.359886, 60, 174.70276),
+              frame = world,
+              look_at = object("old_raider"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "old_raider",
+              offset = (111.5868, 60, 165.97707),
+              frame = world,
+              look_at = object("old_raider"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "old_raider",
+              offset = (125.03668, 60, 156.09558),
+              frame = world,
+              look_at = object("old_raider"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "old_raider",
+              offset = (137.61586, 60, 145.1271),
+              frame = world,
+              look_at = object("old_raider"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "old_raider",
+              offset = (149.23674, 60, 133.14803),
+              frame = world,
+              look_at = object("old_raider"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "old_raider",
+              offset = (159.81839, 60, 120.241776),
+              frame = world,
+              look_at = object("old_raider"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "old_raider",
+              offset = (169.28714, 60, 106.49821),
+              frame = world,
+              look_at = object("old_raider"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "old_raider",
+              offset = (177.57704, 60, 92.013),
+              frame = world,
+              look_at = object("old_raider"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "old_raider",
+              offset = (184.63039, 60, 76.887085),
+              frame = world,
+              look_at = object("old_raider"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "old_raider",
+              offset = (190.39803, 60, 61.22576),
+              frame = world,
+              look_at = object("old_raider"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "old_raider",
+              offset = (194.83981, 60, 45.13808),
+              frame = world,
+              look_at = object("old_raider"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "old_raider",
+              offset = (197.92484, 60, 28.736057),
+              frame = world,
+              look_at = object("old_raider"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "old_raider",
+              offset = (199.63158, 60, 12.133954),
+              frame = world,
+              look_at = object("old_raider"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "old_raider",
+              offset = (199.94818, 60, -4.5526476),
+              frame = world,
+              look_at = object("old_raider"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "old_raider",
+              offset = (198.87242, 60, -21.207521),
+              frame = world,
+              look_at = object("old_raider"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "old_raider",
+              offset = (196.41182, 60, -37.71474),
+              frame = world,
+              look_at = object("old_raider"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "old_raider",
+              offset = (192.58347, 60, -53.959328),
+              frame = world,
+              look_at = object("old_raider"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "old_raider",
+              offset = (187.41403, 60, -69.828186),
+              frame = world,
+              look_at = object("old_raider"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "old_raider",
+              offset = (180.93954, 60, -85.2108),
+              frame = world,
+              look_at = object("old_raider"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "old_raider",
+              offset = (173.20508, 60, -100.000015),
+              frame = world,
+              look_at = object("old_raider"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        { after = 0.5 },
+      ],
+    )
+  }
+  on OnCinematicFinished once opening_over {
+    filter cinematic(key = "opening")
+    release_camera(())
+    resume_player_control(())
+    variable_set(key = "step", expression = term(factor(literal(number(1)))))
+    objective_marker_attach(target_id = "old_raider", label = "LAST WORD")
+    objective(id = "task_1", text = "Neutralize the Last Word.")
+    hint_emphasis_set(verb = "AIM")
+    hint_emphasis_set(verb = "FIRE")
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "First the clean way. Shoot off its gun or its flight computer.",
+      icon = "self://portraits/adler.png",
+    )
+  }
+  on OnUpdate once ending_1 {
+    filter expression(equal(term(factor(name("step"))), term(factor(literal(number(2.5)))))),
+           expression(
+      equal(
+        term(factor(query(scenario(property = talking)))),
+        term(factor(literal(boolean(false)))),
+      ),
+    )
+    variable_set(key = "step", expression = term(factor(literal(number(90)))))
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "That's a lot of small pieces. Fun, but you can't dock with a cloud. Want the loot? Stop at neutralized.",
+      icon = "self://portraits/adler.png",
+    )
+    outcome(kind = victory, message = "When a ship comes apart lesson complete.")
+  }
+  on OnDestroyed once task_2_done {
+    filter entity(id = "old_raider"),
+           expression(equal(term(factor(name("step"))), term(factor(literal(number(2))))))
+    variable_set(key = "step", expression = term(factor(literal(number(2.5)))))
+    hint_emphasis_clear(verb = "RADAR")
+    hint_emphasis_clear(verb = "FIRE")
+    objective_marker_detach(target_id = "old_raider")
+    objective_complete(id = "task_2")
+  }
+  on OnUpdate once task_2_starts {
+    filter expression(equal(term(factor(name("step"))), term(factor(literal(number(1.5)))))),
+           expression(
+      equal(
+        term(factor(query(scenario(property = talking)))),
+        term(factor(literal(boolean(false)))),
+      ),
+    )
+    variable_set(key = "step", expression = term(factor(literal(number(2)))))
+    objective_marker_attach(target_id = "old_raider", label = "LAST WORD")
+    objective(id = "task_2", text = "Shoot until it comes apart.")
+    hint_emphasis_set(verb = "RADAR")
+    hint_emphasis_set(verb = "FIRE")
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "And now the messy way. Lock it again if you lost it, and shoot until nothing holds it together.",
+      icon = "self://portraits/adler.png",
+    )
+  }
+  on OnNeutralized once task_1_done {
+    filter entity(id = "old_raider"),
+           expression(equal(term(factor(name("step"))), term(factor(literal(number(1))))))
+    variable_set(key = "step", expression = term(factor(literal(number(1.5)))))
+    hint_emphasis_clear(verb = "AIM")
+    hint_emphasis_clear(verb = "FIRE")
+    objective_marker_detach(target_id = "old_raider")
+    objective_complete(id = "task_1")
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "Neutralized! It can't fight anymore, but the wreck is still there and full of good stuff.",
+      icon = "self://portraits/adler.png",
+    )
+  }
+  on OnDestroyed once ship_destroyed {
+    filter entity(id = "trainer"),
+           expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
+    outcome(kind = defeat, message = "Your ship was destroyed. Starting again.")
+    next_scenario(scenario_id = "base/practice_collapse", linger = true)
+  }
+  on OnNeutralized once ship_neutralized {
+    filter entity(id = "trainer"),
+           expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
+    outcome(kind = defeat, message = "Your ship was destroyed. Starting again.")
+    next_scenario(scenario_id = "base/practice_collapse", linger = true)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/rock)
+    spawn_canister(cargo = base/rock_ore)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/metal)
+    spawn_canister(cargo = base/metal_ore)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/ice)
+    spawn_canister(cargo = base/ice_ore)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/carbon)
+    spawn_canister(cargo = base/carbon_ore)
+  }
+  on OnDestroyed {
+    filter entity(type = ship)
+    spawn_canister(cargo = entity.cargo)
+  }
+}

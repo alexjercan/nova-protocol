@@ -387,6 +387,7 @@ where
         app.init_resource::<GameEventQueue<W>>();
         app.init_resource::<EventHandlerIndex<W>>();
         app.add_observer(on_game_event::<W>);
+        app.add_observer(note_handler_arrival::<W>);
 
         app.init_resource::<W>();
         // Ungated and every frame, unlike the dispatch chain below, so a
@@ -473,6 +474,9 @@ where
 pub struct EventHandlerIndex<W: EventWorld> {
     by_name: HashMap<&'static str, Vec<(Entity, EventHandler<W>)>>,
     names: HashMap<Entity, &'static str>,
+    /// Handlers spawned since the last refresh, in spawn order. A query would
+    /// give them grouped by the components they wear.
+    arrivals: Vec<Entity>,
     _marker: PhantomData<W>,
 }
 
@@ -483,6 +487,7 @@ impl<W: EventWorld> Default for EventHandlerIndex<W> {
         Self {
             by_name: HashMap::new(),
             names: HashMap::new(),
+            arrivals: Vec::new(),
             _marker: PhantomData,
         }
     }
@@ -496,17 +501,26 @@ impl<W: EventWorld> EventHandlerIndex<W> {
     }
 }
 
+/// Notes a spawned handler for the next [`maintain_handler_index`].
+fn note_handler_arrival<W: EventWorld>(
+    add: On<Add<EventHandler<W>>>,
+    mut index: ResMut<EventHandlerIndex<W>>,
+) {
+    index.arrivals.push(add.entity);
+}
+
 /// Keeps [`EventHandlerIndex`] in sync with the spawned handler entities.
 ///
 /// Runs every frame *unconditionally* - unlike the gated dispatch chain - so an
 /// added or despawned handler is reflected before the next event is processed,
 /// and `RemovedComponents` is drained each frame rather than overflowing its
 /// double-buffer. A handler entity is spawned once and never changes its event
-/// name, so the `Added` filter is sufficient; the reverse map guards against a
-/// (theoretical) double insert.
+/// name, so one note per handler is sufficient; the reverse map guards against
+/// a (theoretical) double insert. A handler despawned before this pass is
+/// skipped.
 fn maintain_handler_index<W: EventWorld>(
     mut index: ResMut<EventHandlerIndex<W>>,
-    added: Query<(Entity, &EventHandler<W>), Added<EventHandler<W>>>,
+    handlers: Query<&EventHandler<W>>,
     mut removed: RemovedComponents<EventHandler<W>>,
 ) {
     for entity in removed.read() {
@@ -516,7 +530,10 @@ fn maintain_handler_index<W: EventWorld>(
             }
         }
     }
-    for (entity, handler) in &added {
+    for entity in std::mem::take(&mut index.arrivals) {
+        let Ok(handler) = handlers.get(entity) else {
+            continue;
+        };
         if index.names.insert(entity, handler.name).is_none() {
             index
                 .by_name
@@ -850,6 +867,40 @@ mod tests {
                 .all(|(entity, _)| *entity != retiring),
             "and the index bucket no longer holds it"
         );
+    }
+
+    /// Content may read a variable that an earlier handler of the same event
+    /// wrote, so the order must not depend on the components a handler wears,
+    /// nor on what the session spawned before it.
+    #[test]
+    fn handlers_run_in_spawn_order_whatever_components_they_wear() {
+        #[derive(Component)]
+        struct Tag;
+
+        let mut app = app();
+        // An earlier run leaves the tagged layout behind as the older one.
+        let earlier = spawn_handler(&mut app, "alpha", "earlier");
+        app.world_mut().entity_mut(earlier).insert(Tag);
+        app.update();
+        app.world_mut().entity_mut(earlier).despawn();
+        app.update();
+
+        let plain = spawn_handler(&mut app, "alpha", "plain");
+        let tagged = app
+            .world_mut()
+            .spawn((EventHandler::<Counts>::from_event_name("alpha"), Tag))
+            .id();
+        let last = spawn_handler(&mut app, "alpha", "last");
+        app.update();
+
+        let order: Vec<Entity> = app
+            .world()
+            .resource::<EventHandlerIndex<Counts>>()
+            .handlers("alpha")
+            .iter()
+            .map(|(entity, _)| *entity)
+            .collect();
+        assert_eq!(order, vec![plain, tagged, last]);
     }
 
     /// The window a despawn cannot close. One dispatch pass drains the WHOLE

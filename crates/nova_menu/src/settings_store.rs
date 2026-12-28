@@ -13,8 +13,10 @@ use std::collections::BTreeMap;
 
 use bevy::prelude::*;
 use nova_assets::persist;
-use nova_gameplay::prelude::{harness_env_active, GraphicsBudget, GraphicsQuality};
-use nova_hud::prelude::RibbonModeType;
+use nova_gameplay::prelude::{
+    harness_env_active, GraphicsBudget, GraphicsQuality, InterfaceTimeType,
+};
+use nova_hud::prelude::{MessageNextType, RibbonModeType};
 use nova_input::prelude::{BindingSpec, InputBindings, MouseInvertY, MousePath, MouseSensitivity};
 use nova_interface::prelude::NovaOsMonitorSettings;
 use nova_sound::prelude::{InterfaceVolume, MasterVolume, MusicVolume, WorldVolume};
@@ -122,6 +124,14 @@ pub struct PersistedSettings {
     /// field takes the default, which hides the ribbon by itself.
     #[serde(default)]
     pub keybind_ribbon: RibbonModeType,
+    /// Whether the next message comes by itself. An older store with no field
+    /// takes the default, which goes on by itself.
+    #[serde(default)]
+    pub message_next: MessageNextType,
+    /// Whether the world goes on while the TAB interface is open. An older
+    /// store with no field takes the default, which goes on.
+    #[serde(default)]
+    pub interface_time: InterfaceTimeType,
     /// Keybinds the player moved, by action name. Only the CHANGED rows are
     /// here, so a default the game later moves reaches a player who never
     /// touched that row.
@@ -247,6 +257,8 @@ impl Default for PersistedSettings {
             training_prompt: TrainingPromptSetting::default(),
             field_note: FieldNoteSetting::default(),
             keybind_ribbon: RibbonModeType::default(),
+            message_next: MessageNextType::default(),
+            interface_time: InterfaceTimeType::default(),
             keybinds: BTreeMap::new(),
         }
     }
@@ -494,6 +506,8 @@ impl Plugin for SettingsStorePlugin {
         app.init_resource::<TrainingPromptSetting>();
         app.init_resource::<FieldNoteSetting>();
         app.init_resource::<RibbonModeType>();
+        app.init_resource::<MessageNextType>();
+        app.init_resource::<InterfaceTimeType>();
         // The keybind overrides land on the same table every rig is built
         // from, so the load needs it present even in an app that has not added
         // `NovaInputPlugin` yet.
@@ -572,6 +586,8 @@ pub(crate) fn load_persisted_settings(mut live: LiveSettingsMut, root: Res<Setti
     *live.interface.training_prompt = saved.training_prompt;
     *live.interface.field_note = saved.field_note;
     *live.interface.keybind_ribbon = saved.keybind_ribbon;
+    *live.interface.message_next = saved.message_next;
+    *live.interface.interface_time = saved.interface_time;
     // Before the first rig is built: the flight rig spawns with the player
     // ship, which is a scenario away, so a saved keybind is on the table by
     // the time anything reads it.
@@ -613,6 +629,8 @@ pub(crate) struct InterfaceSettingsMut<'w> {
     training_prompt: ResMut<'w, TrainingPromptSetting>,
     field_note: ResMut<'w, FieldNoteSetting>,
     keybind_ribbon: ResMut<'w, RibbonModeType>,
+    message_next: ResMut<'w, MessageNextType>,
+    interface_time: ResMut<'w, InterfaceTimeType>,
 }
 
 /// Put the chosen window mode on the primary window. Native only - see
@@ -742,6 +760,8 @@ pub(crate) struct InterfaceSettings<'w> {
     training_prompt: Res<'w, TrainingPromptSetting>,
     field_note: Res<'w, FieldNoteSetting>,
     keybind_ribbon: Res<'w, RibbonModeType>,
+    message_next: Res<'w, MessageNextType>,
+    interface_time: Res<'w, InterfaceTimeType>,
 }
 
 impl LiveSettings<'_> {
@@ -796,6 +816,8 @@ impl LiveSettings<'_> {
             training_prompt: *self.interface.training_prompt,
             field_note: *self.interface.field_note,
             keybind_ribbon: *self.interface.keybind_ribbon,
+            message_next: *self.interface.message_next,
+            interface_time: *self.interface.interface_time,
             keybinds: self.bindings.overrides(),
         }
     }
@@ -815,6 +837,11 @@ impl InterfaceSettings<'_> {
             || moved(
                 self.keybind_ribbon.is_changed(),
                 self.keybind_ribbon.is_added(),
+            )
+            || moved(self.message_next.is_changed(), self.message_next.is_added())
+            || moved(
+                self.interface_time.is_changed(),
+                self.interface_time.is_added(),
             )
     }
 }
@@ -859,8 +886,8 @@ mod tests {
         persist::{load_from, save_to},
         storage::NativeStorage,
     };
-    use nova_gameplay::prelude::{GraphicsBudget, GraphicsQuality};
-    use nova_hud::prelude::RibbonModeType;
+    use nova_gameplay::prelude::{GraphicsBudget, GraphicsQuality, InterfaceTimeType};
+    use nova_hud::prelude::{MessageNextType, RibbonModeType};
     use nova_input::prelude::{MousePath, MouseSensitivity};
     use nova_interface::prelude::NovaOsMonitorSettings;
     use nova_sound::prelude::{InterfaceVolume, MusicVolume, WorldVolume};
@@ -919,6 +946,8 @@ mod tests {
             training_prompt: TrainingPromptSetting::Hidden,
             field_note: FieldNoteSetting::Hidden,
             keybind_ribbon: RibbonModeType::Off,
+            message_next: MessageNextType::Key,
+            interface_time: InterfaceTimeType::Stops,
             keybinds: BTreeMap::new(),
         };
         save_to(&store, KEY, &settings);
@@ -1005,6 +1034,8 @@ mod tests {
                 training_prompt: TrainingPromptSetting::default(),
                 field_note: FieldNoteSetting::default(),
                 keybind_ribbon: RibbonModeType::default(),
+                message_next: MessageNextType::default(),
+                interface_time: InterfaceTimeType::default(),
                 keybinds: BTreeMap::new(),
             }),
             "a missing field falls back to its serde default"
@@ -1089,6 +1120,19 @@ mod tests {
         assert_eq!(
             load_from::<PersistedSettings>(&store, KEY).map(|saved| saved.keybind_ribbon),
             Some(RibbonModeType::Auto)
+        );
+        clear(&store);
+    }
+
+    /// A store written before the messages row existed goes on by itself.
+    #[test]
+    fn a_store_with_no_message_next_field_takes_auto() {
+        let store = temp_store("message_next_absent");
+        clear(&store);
+        write_raw(&store, b"(master_volume: 0.5)");
+        assert_eq!(
+            load_from::<PersistedSettings>(&store, KEY).map(|saved| saved.message_next),
+            Some(MessageNextType::Auto)
         );
         clear(&store);
     }
@@ -1346,7 +1390,7 @@ mod tests {
 
         let mut app = App::new();
         app.insert_resource(InputBindings::from_actions(
-            nova_interface::bindings::interface_bindings(),
+            nova_hud::prelude::interface_bindings(),
         ));
         app.add_plugins(super::SettingsStorePlugin {
             access: super::SettingsStoreAccess::Read,

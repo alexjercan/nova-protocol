@@ -586,6 +586,15 @@ mod smoke {
         settled
     }
 
+    /// Keep the tender on the berth until the dock takes. The berth stands
+    /// at the capture distance, and the port face the wreck's spin swings
+    /// leaves it within half a second.
+    fn hold_the_berth(world: &mut World) {
+        if !docked(world) {
+            berth_at_matched_velocity(world);
+        }
+    }
+
     /// How close to its berth, in engine units and in radians, the tender
     /// stands for the berth to count as settled.
     const BERTH_TOLERANCE: f32 = 0.05;
@@ -740,15 +749,18 @@ mod smoke {
             .add()
             .step("spin dock sandbox: report the berth")
             .on_enter(report_the_berth)
+            .each(|world, _, _| hold_the_berth(world))
             .until(frames(2))
             .add()
             .step("spin dock sandbox: shoot the settled berth")
             .on_enter(|world: &mut World| shoot(world, SETTLED_SHOT))
+            .each(|world, _, _| hold_the_berth(world))
             .until(shot_written(SETTLED_SHOT))
             .deadline(SHOT_DEADLINE_SECS)
             .add()
             .step("spin dock sandbox: press DOCK")
             .on_enter(press_action("dock"))
+            .each(|world, _, _| hold_the_berth(world))
             .until(elapsed(0.3))
             .add()
             .step("spin dock sandbox: release DOCK")

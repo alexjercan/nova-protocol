@@ -2,8 +2,9 @@
 //!
 //! TAB opens a themed full-screen interface with a Map pane, a Hull pane, an
 //! Inventory pane with its Craft list, a Jobs pane, a Ships pane, a
-//! Stations pane, a Production pane, a Research pane and a Factions pane,
-//! over the frozen world. `;` opens `NOVA COMMANDS`, a
+//! Stations pane, a Production pane, a Research pane, a Factions pane
+//! and a Comms pane. The world goes on behind it unless the player has it stop
+//! (`InterfaceTimeType`). `;` opens `NOVA COMMANDS`, a
 //! command-only modal on the retained CRT monitor, over any surface -
 //! including the interface, which it returns to on close. The flight HUD
 //! (`nova_hud`) hides while either is open; the two share only the
@@ -17,7 +18,6 @@
 //!
 //! | Module | Concern |
 //! | --- | --- |
-//! | `bindings` | The named actions the interface and its panes answer to. |
 //! | `icons` | The section, map-body, item-category, chart and job-kind icon masks the panes draw. |
 //! | `pane` | The TAB interface: open, close, pane switch and layout. |
 //! | `terminal` | The command modal: casing, CRT, prompt, input, sound. |
@@ -32,13 +32,14 @@
 //! | `slot_buy` | The two-press buy of a station's next production slot. |
 //! | `research` | The Research pane: one owned station's research tree and queue. |
 //! | `factions` | The Factions pane: every met civilization and the Ceasefire. |
+//! | `comms` | The Comms pane: every line said to the player in the run. |
 //! | `deals` | The docked station's deals the Ships and Stations panes raise, and their handlers. |
 //! | `viewer` | The orbit camera and selection cycle both panes run on. |
 //! | `observe` | What the shown pane says, as public structs for the player view. |
 
 #![warn(missing_docs)]
 
-pub mod bindings;
+pub mod comms;
 pub mod craft;
 pub mod deals;
 pub mod factions;
@@ -83,7 +84,7 @@ mod pointer_rig;
 /// Glob-import surface: `use nova_interface::prelude::*`.
 pub mod prelude {
     pub use super::{
-        bindings::interface_bindings,
+        comms::prelude::*,
         craft::prelude::*,
         deals::prelude::*,
         factions::prelude::*,
@@ -106,7 +107,7 @@ pub mod prelude {
     };
 }
 
-use bevy::prelude::*;
+use bevy::{prelude::*, ui::UiSystems};
 use nova_gameplay::{GameStates, PauseStates};
 use nova_hud::NovaHudSystems;
 use nova_input::prelude::RegisterInputActions;
@@ -117,6 +118,7 @@ use nova_ui::{
 };
 
 use crate::{
+    comms::CommsPaneSystems,
     craft::CraftViewSystems,
     deals::StationDealSystems,
     factions::FactionsPaneSystems,
@@ -125,8 +127,8 @@ use crate::{
     jobs::JobsPaneSystems,
     map::MapPaneSystems,
     pane::{
-        add_interface_clock_hold, fit_card_head, keep_shown_pane, next_interface_pane,
-        play_interface_toggle, rebuild_interface_body, refresh_card_head_keys,
+        add_interface_clock_hold, fit_card_head, hide_links_to_hidden_panes, keep_shown_pane,
+        next_interface_pane, play_interface_toggle, rebuild_interface_body, refresh_card_head_keys,
         refresh_pane_input_hints, show_pane_balance, show_pane_clock, show_pane_input_hints,
         show_pane_mode_tags, spawn_interface_root, sync_nova_os_contexts, toggle_interface,
         BalanceCountUp, InterfacePaneType,
@@ -151,7 +153,7 @@ impl Plugin for InterfacePlugin {
         app.init_resource::<InterfacePaneType>();
         app.init_resource::<BalanceCountUp>();
         app.add_systems(Startup, icons::init_interface_icons);
-        app.register_input_actions(bindings::interface_bindings());
+        app.register_input_actions(nova_hud::prelude::interface_bindings());
         app.add_observer(button_on_setting::<InterfacePaneType>);
         app.add_systems(PreUpdate, sync_nova_os_contexts);
         add_interface_clock_hold(app);
@@ -190,7 +192,8 @@ impl Plugin for InterfacePlugin {
                 .before(StationsPaneSystems)
                 .before(ProductionPaneSystems)
                 .before(ResearchPaneSystems)
-                .before(FactionsPaneSystems),
+                .before(FactionsPaneSystems)
+                .before(CommsPaneSystems),
         );
         // A hull buy clears the Hull pane's selection before the Hull pane
         // reads it, and every deal lands before the Ships, Stations and
@@ -222,6 +225,7 @@ impl Plugin for InterfacePlugin {
                 ProductionPaneSystems,
                 ResearchPaneSystems,
                 FactionsPaneSystems,
+                CommsPaneSystems,
             )
                 .before(UiThemeSystems),
         );
@@ -245,6 +249,11 @@ impl Plugin for InterfacePlugin {
             )
                 .chain()
                 .in_set(InterfaceSystems),
+        );
+        // Before the layout, so a link that goes never has a frame on screen.
+        app.add_systems(
+            PostUpdate,
+            hide_links_to_hidden_panes.before(UiSystems::Layout),
         );
         app.add_systems(
             OnTransition {
@@ -274,10 +283,11 @@ impl Plugin for InterfacePlugin {
         app.add_plugins(production::ProductionPanePlugin);
         app.add_plugins(research::ResearchPanePlugin);
         app.add_plugins(factions::FactionsPanePlugin);
+        app.add_plugins(comms::CommsPanePlugin);
         rename::build(app);
 
         // The world save reads the record at the end of the frame, as this
-        // frame wrote it. A record of an interface on screen holds the save until
+        // frame wrote it. A record of an interface on screen holds a leave save until
         // the record after the close, so no pane changes in between and the
         // close's clears are in it: the window's close button asks for the
         // leave save while the interface is open. A Load's record goes back

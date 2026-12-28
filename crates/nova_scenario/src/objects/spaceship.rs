@@ -533,8 +533,11 @@ pub struct SpaceshipConfig {
     /// lint refuses heavier stock and the spawn panics on it.
     pub inventory: ShipInventoryStock,
     /// Whether a docked ship may Take from this ship's inventory although it
-    /// was never neutralized: a derelict. Required in RON, so every authored
-    /// ship states it; `true` inserts [`LootableShipMarker`] at spawn.
+    /// was never neutralized. Required in RON, so every authored ship states
+    /// it; `true` inserts [`LootableShipMarker`] at spawn. With
+    /// [`SpaceshipController::None`] the ship is a derelict: it also spawns
+    /// with [`DerelictShipMarker`] and every section but its hull and docking
+    /// ports inactive, so it can be towed, stripped and refurbished.
     pub lootable: bool,
     /// The credits the ship holds at spawn, as [`ShipCredits`]. Required in
     /// RON, so every authored ship states its balance; a derelict states 0.
@@ -2033,6 +2036,17 @@ fn insert_spaceship_sections(
     if thawing.is_some() {
         commands.entity(entity).remove::<ThawingShip>();
     }
+    // A lootable hull that nobody flies is a derelict: the refurbishment, the
+    // helm of a dock and the target readouts all read that marker. A thawing
+    // ship keeps what its record says, so a wreck that was made to fly again
+    // does not come back dead.
+    let authored_derelict = thawing.is_none()
+        && policy.lootable
+        && matches!(controller_config, SpaceshipController::None);
+    if authored_derelict && !derelict {
+        commands.entity(entity).insert(DerelictShipMarker);
+    }
+    let derelict = derelict || authored_derelict;
 
     // ONE resolve, shared with the content lint and the editor preview. Errors
     // are logged and the rest still flies: a design naming no catalog entry
@@ -3695,7 +3709,7 @@ mod tests {
 
     /// A thruster the player gave its own key in the Hull pane keeps that
     /// key through a save and load; a thruster with no own key loads with no
-    /// binding, so it fires on the Main Drive.
+    /// binding, so it fires on the main drive.
     #[test]
     fn a_thruster_keeps_its_own_key_through_a_save_and_the_rest_stay_on_the_main_drive() {
         let mut world = World::new();
@@ -3783,15 +3797,13 @@ mod tests {
             !world
                 .entity(starboard)
                 .contains::<SpaceshipThrusterInputBinding>(),
-            "a thruster with no own key must load on the Main Drive"
+            "a thruster with no own key must load on the Thruster"
         );
     }
 
-    /// A derelict keeps its hull and docking ports live and spawns every
-    /// other section inactive; the same design spawned intact keeps every
-    /// section live.
-    #[test]
-    fn a_derelict_spawns_every_section_but_hull_and_docking_inactive() {
+    /// A world that spawns authored ships, and one design with a section of
+    /// each kind a derelict treats differently.
+    fn world_and_mixed_design() -> (World, ShipDesign) {
         let mut world = World::new();
         world.init_resource::<GameSections>();
         world.init_resource::<GameShipDesigns>();
@@ -3836,6 +3848,27 @@ mod tests {
                 .collect(),
             ..default()
         };
+        (world, design)
+    }
+
+    /// The ids of `root`'s inactive sections, sorted.
+    fn inactive_sections(world: &mut World, root: Entity) -> Vec<String> {
+        let mut ids: Vec<String> = world
+            .query::<(&EntityId, &ChildOf, Has<SectionInactiveMarker>)>()
+            .iter(world)
+            .filter(|(_, child_of, inactive)| child_of.parent() == root && *inactive)
+            .map(|(id, ..)| id.0.clone())
+            .collect();
+        ids.sort();
+        ids
+    }
+
+    /// A derelict keeps its hull and docking ports live and spawns every
+    /// other section inactive; the same design spawned intact keeps every
+    /// section live.
+    #[test]
+    fn a_derelict_spawns_every_section_but_hull_and_docking_inactive() {
+        let (mut world, design) = world_and_mixed_design();
         let ship = || {
             (
                 Transform::default(),
@@ -3849,25 +3882,57 @@ mod tests {
         let intact = world.spawn(ship()).id();
         world.flush();
 
-        let mut inactive = |root: Entity| {
-            let mut ids: Vec<String> = world
-                .query::<(&EntityId, &ChildOf, Has<SectionInactiveMarker>)>()
-                .iter(&world)
-                .filter(|(_, child_of, inactive)| child_of.parent() == root && *inactive)
-                .map(|(id, ..)| id.0.clone())
-                .collect();
-            ids.sort();
-            ids
-        };
         assert_eq!(
-            inactive(derelict),
+            inactive_sections(&mut world, derelict),
             ["controller", "thruster", "turret"],
             "a derelict must spawn every section but hull and docking inactive"
         );
         assert!(
-            inactive(intact).is_empty(),
+            inactive_sections(&mut world, intact).is_empty(),
             "an intact ship must spawn every section live"
         );
+    }
+
+    /// A scenario wreck is a derelict, so a docked player gets its helm and a
+    /// refurbishment quote for it. A lootable ship with a pilot is none, and
+    /// neither is a wreck whose record says it was made to fly again.
+    #[test]
+    fn a_lootable_ship_that_nobody_flies_spawns_derelict() {
+        let (mut world, design) = world_and_mixed_design();
+        let ship = |controller| {
+            (
+                Transform::default(),
+                spaceship_scenario_object(SpaceshipConfig {
+                    design: ShipDesignSource::Inline(design.clone()),
+                    controller,
+                    lootable: true,
+                    ..default()
+                }),
+            )
+        };
+        let wreck = world.spawn(ship(SpaceshipController::None)).id();
+        let crewed = world
+            .spawn(ship(SpaceshipController::AI(AIControllerConfig::default())))
+            .id();
+        world.flush();
+
+        assert!(world.get::<DerelictShipMarker>(wreck).is_some());
+        assert_eq!(
+            inactive_sections(&mut world, wreck),
+            ["controller", "thruster", "turret"]
+        );
+        assert!(world.get::<DerelictShipMarker>(crewed).is_none());
+        assert!(inactive_sections(&mut world, crewed).is_empty());
+
+        world.entity_mut(wreck).remove::<DerelictShipMarker>();
+        let record = freeze_ship(&world, wreck).expect("a live ship freezes");
+        world.despawn(wreck);
+        let mut commands = world.commands();
+        let mut entity = commands.spawn(Transform::default());
+        thaw_ship(&mut entity, record);
+        let thawed = entity.id();
+        world.flush();
+        assert!(world.get::<DerelictShipMarker>(thawed).is_none());
     }
 
     /// The arrival grace wires from config to component only for positive

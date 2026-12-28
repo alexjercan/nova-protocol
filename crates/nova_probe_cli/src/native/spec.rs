@@ -1,6 +1,10 @@
 //! Spec resolution: an example name or a category dir resolved against the
 //! Cargo.toml example catalog.
 
+/// The soak drills. Each plays for five minutes or more and must have the
+/// machine to itself, so `--all` leaves them to `scripts/run-drills.py`.
+const SOAK_CATEGORY: &str = "drills";
+
 /// A spec resolved against the example catalog.
 #[derive(Debug, PartialEq)]
 pub(crate) struct Resolved {
@@ -18,7 +22,8 @@ pub(crate) struct Resolved {
 /// lists the catalog. Pure - the catalog is injected (the probe-env
 /// pattern), so every branch is unit-testable.
 ///
-/// There is no exclusion axis: every cataloged example is a probe target.
+/// The one exclusion is [`SOAK_CATEGORY`] under `--all`. Every cataloged
+/// example is a probe target when a spec names it or its category.
 /// What an example can be JUDGED on is its own runtime declaration
 /// (`nova_probe::contract`) - an example that declares nothing is graded
 /// UNPROBEABLE, which is an answer, not a reason to skip the spawn. That
@@ -31,7 +36,11 @@ pub(crate) fn resolve_spec(
 ) -> Result<Resolved, String> {
     if all {
         return Ok(Resolved {
-            examples: catalog.iter().map(|e| e.name.clone()).collect(),
+            examples: catalog
+                .iter()
+                .filter(|example| example.category != SOAK_CATEGORY)
+                .map(|example| example.name.clone())
+                .collect(),
             multi: true,
             spec_display: "--all".into(),
         });
@@ -130,7 +139,7 @@ mod tests {
     }
 
     #[test]
-    fn resolve_all_runs_the_whole_catalog() {
+    fn resolve_all_runs_every_probe_example() {
         let resolved = resolve_spec(&[], true, &catalog()).unwrap();
         assert_eq!(
             resolved.examples,
@@ -144,9 +153,25 @@ mod tests {
                 "many_bodies",
                 "outcomes"
             ]),
-            "--all is the catalog, nothing subtracted"
+            "--all is the catalog without the soak drills"
         );
         assert_eq!(resolved.spec_display, "--all");
+    }
+
+    #[test]
+    fn a_soak_drill_runs_only_when_it_is_named() {
+        let mut catalog = catalog();
+        catalog.push(crate::CatalogExample {
+            name: "drill_alpha".into(),
+            path: "examples/drills/drill_alpha.rs".into(),
+            category: SOAK_CATEGORY.into(),
+        });
+        let all = resolve_spec(&[], true, &catalog).unwrap();
+        assert!(!all.examples.contains(&"drill_alpha".to_string()));
+        for spec in ["drill_alpha", SOAK_CATEGORY] {
+            let named = resolve_spec(&s(&[spec]), false, &catalog).unwrap();
+            assert_eq!(named.examples, s(&["drill_alpha"]));
+        }
     }
 
     #[test]

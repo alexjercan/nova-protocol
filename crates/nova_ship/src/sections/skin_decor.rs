@@ -109,8 +109,64 @@ pub struct DecorPlacement {
 pub struct DecorKeepOut {
     /// The lattice phase the plates stand on.
     phase: Vec3,
-    /// Each docking port's corridor and the bare hull's room about it.
-    ports: Vec<(CorridorSweep, PortPose, PortExtent)>,
+    /// What each docking port keeps.
+    ports: Vec<PortKeepOut>,
+}
+
+/// How near the corridor's surface, engine units, a box is left to the shape
+/// cast: more than the cast's own rounding.
+const CAST_SLACK: f32 = 0.01;
+
+/// One docking port's half of a [`DecorKeepOut`].
+struct PortKeepOut {
+    corridor: CorridorSweep,
+    /// [`CorridorSweep::bound`]: the corridor's axis segment and the distance
+    /// from it past which nothing meets the corridor.
+    bound: (Vec3, Vec3, f32),
+    pose: PortPose,
+    /// The bare hull's room about the port.
+    room: PortExtent,
+}
+
+impl PortKeepOut {
+    /// Whether `boxed` (root frame) stays inside the bare hull's room and
+    /// clear of the corridor.
+    fn admits(&self, boxed: PlacedSectionCollider) -> bool {
+        let corners = box_corners(boxed);
+        PortExtent::measure(self.pose, corners).is_some_and(|piece| self.room.holds(&piece))
+            && self.clears_corridor(boxed, &corners)
+    }
+
+    /// Whether `boxed`, whose corners are `corners`, stands clear of the
+    /// corridor. The shape cast is the slow half, so it runs only for a box
+    /// that no plain measure settles: the corridor is a cylinder with flat
+    /// ends, and nearly every piece stands wholly behind the near one.
+    fn clears_corridor(&self, boxed: PlacedSectionCollider, corners: &[Vec3; 8]) -> bool {
+        let (from, to, radius) = self.bound;
+        let run = to - from;
+        let length = run.length();
+        let axis = run / length;
+        let skin = self.corridor.config.target_distance + CAST_SLACK;
+        let along = |point: Vec3| (point - from).dot(axis);
+        if corners.iter().all(|corner| along(*corner) < -skin)
+            || corners.iter().all(|corner| along(*corner) > length + skin)
+        {
+            return true;
+        }
+        let depth = along(boxed.position);
+        let off_axis = boxed.position.distance(from + axis * depth);
+        if off_axis > radius + boxed.collider.aabb_half_extents().length() + CAST_SLACK {
+            return true;
+        }
+        if (0.0..=length).contains(&depth) && off_axis < radius - skin {
+            return false;
+        }
+        !self.corridor.meets(
+            &boxed.collider.to_collider(),
+            boxed.position,
+            boxed.rotation,
+        )
+    }
 }
 
 impl DecorKeepOut {
@@ -170,7 +226,12 @@ impl DecorKeepOut {
                     .expect("DecorKeepOut::of: a docking port has an axis");
                 let extent = PortExtent::measure(port.pose, corners.iter().copied())
                     .expect("a hull with a docking port has a box");
-                (corridor, port.pose, extent)
+                PortKeepOut {
+                    bound: corridor.bound(),
+                    corridor,
+                    pose: port.pose,
+                    room: extent,
+                }
             })
             .collect();
         Self { phase, ports }
@@ -179,12 +240,7 @@ impl DecorKeepOut {
     /// Whether `boxed` (root frame) stands clear of every port's corridor
     /// and inside the bare hull's room about every port.
     fn admits(&self, boxed: PlacedSectionCollider) -> bool {
-        let collider = boxed.collider.to_collider();
-        self.ports.iter().all(|(corridor, pose, extent)| {
-            !corridor.meets(&collider, boxed.position, boxed.rotation)
-                && PortExtent::measure(*pose, box_corners(boxed))
-                    .is_some_and(|piece| extent.holds(&piece))
-        })
+        self.ports.iter().all(|port| port.admits(boxed))
     }
 
     /// Whether `fixture`, turned `turns` quarter turns on `plate` reshaped
@@ -212,7 +268,7 @@ impl DecorKeepOut {
             rotation: plate.rotation * pose.rotation,
             collider: SectionCollider::Cuboid { size },
         };
-        self.admits(plate_box(&seated, self.phase)) && self.admits(piece)
+        self.admits(piece) && self.admits(plate_box(&seated, self.phase))
     }
 }
 
@@ -268,20 +324,30 @@ pub fn solve_seated_greebles(
     greebles: &StyleGreebles,
     keep_out: &DecorKeepOut,
 ) -> GreebleSolution {
+    // Many variants put the same piece on the same plate, and a box turned
+    // half round is the same box: one answer per plate, fixture and odd or
+    // even turn.
+    let mut asked: Vec<Option<bool>> = vec![None; plates.len() * style.fixtures.len() * 2];
+    let slot_turns: Vec<[u8; 4]> = plates
+        .iter()
+        .map(|plate| std::array::from_fn(|slot| plate_turns(plate, slot)))
+        .collect();
     solve_greebles(
         surface,
         &greebles.rules,
         greeble_seed(&style.id),
         |cell, placed| {
             greebles.fixture(placed.greeble).is_none_or(|fixture| {
-                let plate = &plates[cell];
-                let turns = plate_turns(plate, usize::from(placed.turns));
-                let config = &style.fixtures[fixture];
-                let half = decor_footprint(config, turns);
-                plate
-                    .shape
-                    .seated(half)
-                    .is_some_and(|seated| keep_out.admits_piece(plate, seated, config, turns))
+                let turns = slot_turns[cell][usize::from(placed.turns)];
+                let question = (cell * style.fixtures.len() + fixture) * 2 + usize::from(turns % 2);
+                *asked[question].get_or_insert_with(|| {
+                    let plate = &plates[cell];
+                    let config = &style.fixtures[fixture];
+                    plate
+                        .shape
+                        .seated(decor_footprint(config, turns))
+                        .is_some_and(|seated| keep_out.admits_piece(plate, seated, config, turns))
+                })
             })
         },
     )
@@ -589,6 +655,55 @@ mod tests {
             }
         }
         structure
+    }
+
+    /// The plain measures that spare a piece the shape cast answer as the cast
+    /// does, for boxes all round a corridor and across its surfaces.
+    #[test]
+    fn a_piece_is_kept_out_of_a_corridor_exactly_where_the_cast_meets_it() {
+        let pose = PortPose {
+            face: Vec3::new(0.5, -1.0, 2.0),
+            axis: Vec3::new(1.0, 2.0, -0.5).normalize(),
+        };
+        let hull = PortExtent {
+            radius: 3.0,
+            front: 0.0,
+            back: BERTH_GAP,
+            reach: 0.0,
+        };
+        let corridor = CorridorSweep::new(pose, &hull, BERTH_GAP, 9.0).expect("the port's axis");
+        let keep = PortKeepOut {
+            bound: corridor.bound(),
+            corridor,
+            pose,
+            room: hull,
+        };
+        let side = pose.axis.any_orthonormal_vector();
+        let (mut clear, mut met) = (0, 0);
+        for along in -40..=140 {
+            for out in 0..60 {
+                let (along, out) = (along as f32 * 0.093, out as f32 * 0.097);
+                let boxed = PlacedSectionCollider {
+                    position: pose.face + pose.axis * along + side * out,
+                    rotation: Quat::from_rotation_y(along * 1.7) * Quat::from_rotation_x(out * 2.3),
+                    collider: SectionCollider::Cuboid {
+                        size: Vec3::new(1.0, 0.3, 0.6),
+                    },
+                };
+                let cast = !keep.corridor.meets(
+                    &boxed.collider.to_collider(),
+                    boxed.position,
+                    boxed.rotation,
+                );
+                assert_eq!(
+                    keep.clears_corridor(boxed, &box_corners(boxed)),
+                    cast,
+                    "a box {along} along and {out} off the axis"
+                );
+                *(if cast { &mut clear } else { &mut met }) += 1;
+            }
+        }
+        assert!(clear > 1000 && met > 1000, "{clear} clear, {met} met");
     }
 
     /// A keyed slot under a decoration that carries a tint takes that tint

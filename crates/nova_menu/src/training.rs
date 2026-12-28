@@ -37,7 +37,7 @@ use bevy::{
     ui_widgets::{observe, Activate, Button},
 };
 use nova_gameplay::prelude::*;
-use nova_hud::prelude::{spawn_binding_chips, KeyGlyphs, NovaHudAssets};
+use nova_hud::prelude::{spawn_binding_chips, KeyGlyphs, MessageText, NovaHudAssets};
 use nova_input::prelude::InputBindings;
 use nova_scenario::prelude::{GameScenarios, TrainingStart};
 use nova_training::prelude::*;
@@ -1160,14 +1160,7 @@ fn spawn_text_box(
                     .with_children(|column| {
                         column.spawn((
                             Name::new("Lesson Body Text"),
-                            UiText,
-                            Text::new(body.to_string()),
-                            TextFont {
-                                font_size: FontSize::Px(14.0),
-                                ..default()
-                            },
-                            TextColor(Color::NONE),
-                            ThemedText::new(UiColorType::TextBody),
+                            MessageText::new(body, 14.0, UiColorType::TextBody),
                         ));
                         body_extra(column);
                     });

@@ -1,0 +1,532 @@
+scenario base/practice_duel {
+  name = "Your first fight"
+  description = "Fight one light raider that shoots back."
+  role = lesson
+  cubemap = "self://textures/cubemap.png"
+  world = void(interface = [map, comms])
+  keys = ["LOOK", "DRIVE", "ROLL", "STOP", "RADAR", "AIM", "FIRE"]
+  on OnStart {
+    spawn_scenario_object(
+      base = { id = "trainer", name = "Your ship", position = (0, 0, 0), rotation = (0, 0, 0, 1) },
+      kind = spaceship(
+        design = prototype(id = "base/interceptor"),
+        look = { style = "base/armoured" },
+        controller = player(
+          input_mapping = {
+            pdc_port = [mouse(left), gamepad(right_trigger2)],
+            pdc_starboard = [mouse(left), gamepad(right_trigger2)],
+          },
+        ),
+        initial_velocity = (0, 0, 0),
+        allegiance = player,
+        capabilities = {
+          goto_enabled = false,
+          orbit_enabled = false,
+          point_defense_enabled = false,
+          dock_enabled = false,
+        },
+        inventory = { "base/PdcRound" = 6000 },
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "rival",
+        name = "Sour Grace",
+        position = (500, 150, -1700),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = spaceship(
+        design = prototype(
+          id = "base/raider",
+          section_patches = {
+            pdc_port = { config = { kind = turret(bullet_damage = 1) } },
+            pdc_starboard = { config = { kind = turret(bullet_damage = 1) } },
+          },
+        ),
+        look = { style = "base/scrap" },
+        controller = ai(),
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = { "base/PdcRound" = 1500 },
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    scatter_objects(
+      id_prefix = "duel_rock_",
+      count = 26,
+      seed = 804910573,
+      region = box(min = (-3500, -1800, -5500), max = (3500, -600, 1500)),
+      template = {
+        base = { id = "duel_rock_", name = "Asteroid", position = (0, 0, 0), rotation = (0, 0, 0, 1) },
+        kind = asteroid(
+          design = "base/carbon",
+          radius = 30,
+          initial_velocity = (0, 0, 0),
+          texture = "self://textures/asteroid.png",
+          kind = "carbon",
+          destroy_sound = "self://sounds/destroy_rock.wav",
+        ),
+      },
+      asteroid_radius = (30, 80),
+      asteroid_designs = [("base/carbon", "carbon", 1)],
+      min_separation = 480,
+    )
+    spawn_scenario_object(
+      base = {
+        id = "duel_world",
+        name = "Red Sister",
+        position = (-3800, 1200, -5400),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = planet(radius = 1900, planet_type = dust_world, seed = 91, mass = 100),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "practice_duel_key",
+        name = "Key Light",
+        position = (1922.5691, 1250, -2396.5085),
+        rotation = (-0.14136711, 0.813676, 0.22190188, 0.51836884),
+      },
+      kind = light(
+        directional(
+          illuminance = 11000,
+          color = srgba(red = 1, green = 0.72, blue = 0.46, alpha = 1),
+          shadows = true,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "practice_duel_rim",
+        name = "Rim Light",
+        position = (-1388.8098, 999.99994, 122.869995),
+        rotation = (0.20372295, 0.33830345, 0.07527059, -0.91563207),
+      },
+      kind = light(
+        directional(
+          illuminance = 16000,
+          color = srgba(red = 0.72, green = 0.86, blue = 1, alpha = 1),
+          shadows = false,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "practice_duel_fill",
+        name = "Fill Light",
+        position = (-1302.4417, -499.99997, -3038.228),
+        rotation = (-0.041734204, 0.9319979, -0.113874346, -0.3415712),
+      },
+      kind = light(
+        directional(
+          illuminance = 2600,
+          color = srgba(red = 0.62, green = 0.72, blue = 0.95, alpha = 1),
+          shadows = false,
+        ),
+      ),
+    )
+    variable_set(key = "step", expression = term(factor(literal(number(0)))))
+    suspend_player_control(())
+    set_camera_anchor(
+      anchor = "rival",
+      offset = (-88.92524, 70, -244.32008),
+      frame = world,
+      look_at = object("rival"),
+    )
+    cinematic(
+      key = "opening",
+      skippable = true,
+      steps = [
+        {
+          after = 0,
+          actions = [
+            set_camera_anchor(
+              anchor = "rival",
+              offset = (-108.98589, 70, -236.05524),
+              frame = world,
+              look_at = object("rival"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "rival",
+              offset = (-128.28763, 70, -226.14659),
+              frame = world,
+              look_at = object("rival"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "rival",
+              offset = (-146.696, 70, -214.66318),
+              frame = world,
+              look_at = object("rival"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0,
+          actions = [
+            narrative_cue(
+              speaker = "Chief Adler",
+              text = "Welcome Cadet, no more doors and ducks. The pilot of the Sour Grace shoots back. Breathe, you know everything you need.",
+              icon = "self://portraits/adler.png",
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "rival",
+              offset = (-164.08286, 70, -201.68494),
+              frame = world,
+              look_at = object("rival"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "rival",
+              offset = (-180.3271, 70, -187.30226),
+              frame = world,
+              look_at = object("rival"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "rival",
+              offset = (-195.31563, 70, -171.61526),
+              frame = world,
+              look_at = object("rival"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "rival",
+              offset = (-208.94403, 70, -154.73328),
+              frame = world,
+              look_at = object("rival"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "rival",
+              offset = (-221.11748, 70, -136.77376),
+              frame = world,
+              look_at = object("rival"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "rival",
+              offset = (-231.75116, 70, -117.861786),
+              frame = world,
+              look_at = object("rival"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "rival",
+              offset = (-240.77101, 70, -98.12909),
+              frame = world,
+              look_at = object("rival"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "rival",
+              offset = (-248.11429, 70, -77.71294),
+              frame = world,
+              look_at = object("rival"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "rival",
+              offset = (-253.72975, 70, -56.755737),
+              frame = world,
+              look_at = object("rival"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "rival",
+              offset = (-257.57834, 70, -35.40332),
+              frame = world,
+              look_at = object("rival"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "rival",
+              offset = (-259.63327, 70, -13.804366),
+              frame = world,
+              look_at = object("rival"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "rival",
+              offset = (-259.88025, 70, 7.890713),
+              frame = world,
+              look_at = object("rival"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "rival",
+              offset = (-258.3175, 70, 29.530846),
+              frame = world,
+              look_at = object("rival"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "rival",
+              offset = (-254.95595, 70, 50.965336),
+              frame = world,
+              look_at = object("rival"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "rival",
+              offset = (-249.81898, 70, 72.04493),
+              frame = world,
+              look_at = object("rival"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "rival",
+              offset = (-242.94241, 70, 92.622826),
+              frame = world,
+              look_at = object("rival"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "rival",
+              offset = (-234.37407, 70, 112.55575),
+              frame = world,
+              look_at = object("rival"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "rival",
+              offset = (-224.17365, 70, 131.70486),
+              frame = world,
+              look_at = object("rival"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "rival",
+              offset = (-212.41212, 70, 149.93695),
+              frame = world,
+              look_at = object("rival"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "rival",
+              offset = (-199.17157, 70, 167.12476),
+              frame = world,
+              look_at = object("rival"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        { after = 0.5 },
+      ],
+    )
+  }
+  on OnCinematicFinished once opening_over {
+    filter cinematic(key = "opening")
+    release_camera(())
+    resume_player_control(())
+    variable_set(key = "step", expression = term(factor(literal(number(1)))))
+    objective_marker_attach(target_id = "rival", label = "SOUR GRACE")
+    objective(id = "task_1", text = "Lock the Sour Grace.")
+    hint_emphasis_set(verb = "AIM")
+    hint_emphasis_set(verb = "RADAR")
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "It still sits there. Raise your weapons and get a lock, right now.",
+      icon = "self://portraits/adler.png",
+    )
+  }
+  on OnUpdate once ending_1 {
+    filter expression(equal(term(factor(name("step"))), term(factor(literal(number(2.5)))))),
+           expression(
+      equal(
+        term(factor(query(scenario(property = talking)))),
+        term(factor(literal(boolean(false)))),
+      ),
+    )
+    variable_set(key = "step", expression = term(factor(literal(number(90)))))
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "You did it! Your hands are shaking, aren't they? That's normal. Good fight, Cadet.",
+      icon = "self://portraits/adler.png",
+    )
+    outcome(kind = victory, message = "Your first fight lesson complete.")
+  }
+  on OnDefeated once task_2_done {
+    filter entity(id = "rival"),
+           expression(equal(term(factor(name("step"))), term(factor(literal(number(2))))))
+    variable_set(key = "step", expression = term(factor(literal(number(2.5)))))
+    hint_emphasis_clear(verb = "AIM")
+    hint_emphasis_clear(verb = "FIRE")
+    objective_complete(id = "task_2")
+  }
+  on OnUpdate once task_2_starts {
+    filter expression(equal(term(factor(name("step"))), term(factor(literal(number(1.5)))))),
+           expression(
+      equal(
+        term(factor(query(scenario(property = talking)))),
+        term(factor(literal(boolean(false)))),
+      ),
+    )
+    variable_set(key = "step", expression = term(factor(literal(number(2)))))
+    set_allegiance(id = "rival", allegiance = enemy)
+    objective(id = "task_2", text = "Win the fight.")
+    hint_emphasis_set(verb = "AIM")
+    hint_emphasis_set(verb = "FIRE")
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "Here it comes! Stay locked, keep moving and don't let go of {key:fire}",
+      icon = "self://portraits/adler.png",
+    )
+  }
+  on OnCombatLockStart once task_1_done {
+    filter entity(id = "rival", other_id = "trainer"),
+           expression(equal(term(factor(name("step"))), term(factor(literal(number(1))))))
+    variable_set(key = "step", expression = term(factor(literal(number(1.5)))))
+    hint_emphasis_clear(verb = "AIM")
+    hint_emphasis_clear(verb = "RADAR")
+    objective_marker_detach(target_id = "rival")
+    objective_complete(id = "task_1")
+  }
+  on OnDestroyed once ship_destroyed {
+    filter entity(id = "trainer"),
+           expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
+    outcome(kind = defeat, message = "Sour Grace got you. Shake it off and try again.")
+    next_scenario(scenario_id = "base/practice_duel", linger = true)
+  }
+  on OnNeutralized once ship_neutralized {
+    filter entity(id = "trainer"),
+           expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
+    outcome(kind = defeat, message = "Sour Grace got you. Shake it off and try again.")
+    next_scenario(scenario_id = "base/practice_duel", linger = true)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/rock)
+    spawn_canister(cargo = base/rock_ore)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/metal)
+    spawn_canister(cargo = base/metal_ore)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/ice)
+    spawn_canister(cargo = base/ice_ore)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/carbon)
+    spawn_canister(cargo = base/carbon_ore)
+  }
+  on OnDestroyed {
+    filter entity(type = ship)
+    spawn_canister(cargo = entity.cargo)
+  }
+}

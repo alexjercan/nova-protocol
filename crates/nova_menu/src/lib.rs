@@ -24,7 +24,7 @@ use bevy::{
 use nova_assets::prelude::{GameAssets, ModQuarantine, ReloadContent};
 use nova_command::prelude::CommandTerminal;
 use nova_gameplay::prelude::*;
-use nova_hud::prelude::{HudVisibility, RibbonModeType};
+use nova_hud::prelude::{HudVisibility, MessageNextType, RibbonModeType};
 use nova_input::prelude::MouseInvertY;
 use nova_interface::prelude::NovaOsCloseTransition;
 use nova_scenario::prelude::{CurrentOutcome, ScenarioStartFailure, UnloadScenario};
@@ -308,6 +308,8 @@ impl Plugin for NovaMenuPlugin {
         app.add_observer(button_on_setting::<TrainingPromptSetting>);
         app.add_observer(button_on_setting::<FieldNoteSetting>);
         app.add_observer(button_on_setting::<RibbonModeType>);
+        app.add_observer(button_on_setting::<MessageNextType>);
+        app.add_observer(button_on_setting::<InterfaceTimeType>);
         app.add_observer(button_on_setting::<FocusPauseSetting>);
         app.add_observer(button_on_setting::<UiScaleSetting>);
         app.add_observer(button_on_setting::<MouseInvertY>);
@@ -566,8 +568,8 @@ impl Plugin for NovaMenuPlugin {
             OnExit(PauseStates::Paused),
             (release_clocks_for_pause_menu, restore_cursor),
         );
-        // The interface and the command modal freeze the same clocks, through
-        // `InterfacePlugin`. `;` opens the modal over the pause menu too, so
+        // The command modal, and an interface that stops time, freeze the same
+        // clocks, through `InterfacePlugin`. `;` opens the modal over the pause menu too, so
         // `Paused <-> Commands` is a live transition: the `Paused` hooks run
         // on the way in and again on the way back, rebuilding the overlay the
         // CRT covered.

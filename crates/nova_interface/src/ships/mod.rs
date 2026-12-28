@@ -82,7 +82,7 @@ pub use self::{
 };
 use crate::{
     icons::InterfaceIcons,
-    pane::{interface_shown, InterfacePaneType},
+    pane::{interface_shown, no_button_held, InterfacePaneType},
     rename::{editing, RenameEdits, RenamePlaceType},
     terminal::NovaOsCloseTransition,
 };
@@ -860,7 +860,7 @@ impl Plugin for ShipsPanePlugin {
                 scroll_ships_pane,
                 submit_trade_targets,
                 follow_parked_rename,
-                update_ships_view,
+                update_ships_view.run_if(no_button_held),
                 close_pane_popups(InterfacePaneType::Ships),
             )
                 .chain()

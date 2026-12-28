@@ -26,6 +26,7 @@
 pub mod context;
 pub mod device;
 pub mod dispatch;
+pub mod message;
 pub mod poll;
 pub mod registry;
 pub mod sensitivity;
@@ -107,6 +108,7 @@ pub mod prelude {
         device::InputDeviceType,
         dispatch,
         dispatch::{DispatchError, DrivenPresses, InputPhase, SynthesizedGamepad},
+        message::{message_parts, message_parts_or_words, MessagePart},
         poll::InputSources,
         registry::{
             captured_binds, rebind_verdict, wire_name, ActionAxes, ActionBinding, BindingChip,

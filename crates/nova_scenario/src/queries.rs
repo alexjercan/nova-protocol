@@ -38,6 +38,12 @@ pub enum ScenarioProperty {
     /// (`sector_0_0_0`, `n` for a minus sign). Unavailable on a `Void` world,
     /// which has no sectors; the lint refuses the read there.
     Sector,
+    /// How the player looks out of the ship, as text: `normal`, `free_look`
+    /// while Free Look is held, `combat` while the combat stance is held.
+    View,
+    /// Whether a message is on screen or still to come. A step that waits for
+    /// false starts when the player has read what was said, or passed it.
+    Talking,
 }
 
 /// A strict single-entity query.
@@ -69,6 +75,16 @@ pub enum EntityProperty {
     /// How many units of one item the hold of a ship or a station carries;
     /// zero for an item the hold lacks.
     Items(ItemDesignId),
+    /// How far a ship leans over: the angle in degrees between its own right
+    /// axis (local +X) and the world's horizontal plane (XZ), from 0 to 90.
+    /// Zero is wings level, the right way up or upside down; 90 is a ship on
+    /// its side. A turn in pitch and yaw can change it too.
+    Bank,
+    /// How fast the entity turns, in degrees per second about any axis.
+    Spin,
+    /// The structure a ship or a station has left, in percent of the
+    /// structure it had at its best. A section lost for good stays lost here.
+    Hull,
 }
 
 /// A query sampled each live update and published under a variable name.

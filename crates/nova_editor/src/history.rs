@@ -643,6 +643,13 @@ pub(crate) fn saved_now(world: &mut World) {
     with_history(world, EditHistory::saved_now);
 }
 
+/// Say that the document as it stands is not what is on disk.
+pub(crate) fn unsaved_now(world: &mut World) {
+    if let Some(mut history) = world.get_resource_mut::<EditHistory>() {
+        history.saved = None;
+    }
+}
+
 /// Start history over from the document as it will stand once `commands` has
 /// run. For every path that founds, loads or ends a document: a step from one
 /// document can never be restored onto another.

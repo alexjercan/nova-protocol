@@ -67,17 +67,16 @@ fn add_egui(app: &mut App) {
 /// A per-frame reconcile instead of an `Add` observer, so the placement is
 /// order-independent AND survives retargeting: an `Image`-target camera
 /// never owns the context (the inspector would render into the offscreen
-/// texture), and when no window camera holds it - first spawn, or the
-/// holder just became a render-to-texture camera - the first window camera
-/// takes it. Removal and insertion flush together, so there is no frame
-/// with zero primary contexts.
+/// texture), and the active window camera that draws last holds it, so the
+/// panels of the game never cover a debug window. The main menu draws its
+/// panels on a camera of their own, over the scene. Removal and insertion
+/// flush together, so there is no frame with zero primary contexts.
 ///
 /// Scope: this plugin owns primary-context placement (auto-creation is
 /// disabled); a consumer-placed `PrimaryEguiContext` on a non-camera entity
 /// is outside the contract and would duplicate the egui schedule.
-/// "Window" here means any non-`Image` target (`TextureView` included), and
-/// "first" is query order, not spawn order - sufficient for the
-/// single-window debug tooling this serves.
+/// "Window" here means any non-`Image` target (`TextureView` included). Between
+/// cameras of the same order the holder keeps it.
 ///
 /// Replaces an earlier "first camera added wins" observer, which handed the
 /// inspector to whichever camera spawned first - including render-to-texture
@@ -85,33 +84,35 @@ fn add_egui(app: &mut App) {
 /// camera in a downstream game).
 fn keep_inspector_on_window_camera(
     mut commands: Commands,
-    q_cameras: Query<(Entity, Option<&RenderTarget>, Has<PrimaryEguiContext>), With<Camera>>,
+    q_cameras: Query<(
+        Entity,
+        &Camera,
+        Option<&RenderTarget>,
+        Has<PrimaryEguiContext>,
+    )>,
 ) {
-    let renders_to_image =
-        |target: Option<&RenderTarget>| matches!(target, Some(RenderTarget::Image(_)));
+    let top = q_cameras
+        .iter()
+        .filter(|(_, camera, target, _)| {
+            camera.is_active && !matches!(target, Some(RenderTarget::Image(_)))
+        })
+        // The first of equal keys, so the choice does not jump between cameras.
+        .min_by_key(|(_, camera, _, has_context)| std::cmp::Reverse((camera.order, *has_context)))
+        .map(|(entity, ..)| entity);
 
-    let mut window_has_context = false;
-    let mut first_window_camera = None;
-    for (entity, target, has_context) in &q_cameras {
-        if renders_to_image(target) {
-            if has_context {
-                // Shed the WHOLE egui cluster, not just the marker.
-                // `PrimaryEguiContext` requires `EguiContext` and
-                // `EguiSchedule` (no cascade on removal); leaving either
-                // behind means two entities run the same egui schedule and
-                // bevy_egui panics.
-                commands
-                    .entity(entity)
-                    .remove::<(PrimaryEguiContext, EguiContext, EguiSchedule)>();
-            }
-        } else {
-            first_window_camera.get_or_insert(entity);
-            window_has_context |= has_context;
+    for (entity, _, target, has_context) in &q_cameras {
+        let renders_to_image = matches!(target, Some(RenderTarget::Image(_)));
+        if has_context && Some(entity) != top && (renders_to_image || top.is_some()) {
+            // Shed the WHOLE egui cluster, not just the marker.
+            // `PrimaryEguiContext` requires `EguiContext` and
+            // `EguiSchedule` (no cascade on removal); leaving either
+            // behind means two entities run the same egui schedule and
+            // bevy_egui panics.
+            commands
+                .entity(entity)
+                .remove::<(PrimaryEguiContext, EguiContext, EguiSchedule)>();
         }
-    }
-
-    if !window_has_context {
-        if let Some(entity) = first_window_camera {
+        if !has_context && Some(entity) == top {
             commands.entity(entity).insert(PrimaryEguiContext);
         }
     }
@@ -203,6 +204,38 @@ mod tests {
             app.world().get::<PrimaryEguiContext>(second).is_some(),
             "the remaining window camera must take the context"
         );
+    }
+
+    /// The main menu draws its panels on a camera over the scene. They covered
+    /// the report box while the scene camera held the context.
+    #[test]
+    fn the_camera_that_draws_last_holds_the_context() {
+        let mut app = rig();
+        let scene = app.world_mut().spawn(Camera::default()).id();
+        app.update();
+        app.update();
+        assert!(app.world().get::<PrimaryEguiContext>(scene).is_some());
+
+        let overlay = |is_active| Camera {
+            order: 100,
+            is_active,
+            ..default()
+        };
+        app.world_mut().spawn(overlay(false));
+        let panels = app.world_mut().spawn(overlay(true)).id();
+        app.update();
+        app.update();
+        let holders: Vec<Entity> = app
+            .world_mut()
+            .query_filtered::<Entity, With<PrimaryEguiContext>>()
+            .iter(app.world())
+            .collect();
+        assert_eq!(holders, [panels]);
+
+        app.world_mut().despawn(panels);
+        app.update();
+        app.update();
+        assert!(app.world().get::<PrimaryEguiContext>(scene).is_some());
     }
 
     #[test]

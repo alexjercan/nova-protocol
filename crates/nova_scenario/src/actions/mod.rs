@@ -136,8 +136,8 @@ pub fn scoped_ship(world: &mut World, id: &str) -> Option<Entity> {
 /// but deliberately not [`ScenarioAddressableMarker`]: `nova_world` reads that
 /// marker's absence as "mine to adopt and freeze", so granting it would stop
 /// the body freezing and refuse the save. The typed id is the capability
-/// instead - an author cannot write one (lint refuses a literal that parses as
-/// one), so a handler only holds one it was handed by an event payload.
+/// instead: lint refuses a literal that parses as one unless a fixed seed and a
+/// listed cell make the body the same on every run.
 ///
 /// Singular: one cell never mints one id twice, and a body keeps its id when
 /// another cell adopts it.
@@ -222,8 +222,8 @@ registry::scenario_actions! {
         effect: Bookkeeping,
         inspect: Reflect,
     },
-    /// Speaker-attributed story text in its own accent, rendered by the HUD
-    /// comms panel.
+    /// One line somebody says, shown in the HUD dialogue box and kept in the
+    /// message log.
     NarrativeCue(NarrativeCueActionConfig) {
         label: "Narrative Cue",
         category: Mission,
@@ -869,7 +869,7 @@ impl EventActionConfig {
 #[cfg(test)]
 mod effect_tests {
 
-    use nova_gameplay::prelude::{default_comms_accent, Allegiance};
+    use nova_gameplay::prelude::Allegiance;
 
     use super::*;
 
@@ -919,7 +919,6 @@ mod effect_tests {
             key: "quiet".to_string(),
             steps: vec![step(vec![EventActionConfig::NarrativeCue(
                 NarrativeCueActionConfig {
-                    accent: default_comms_accent(),
                     speaker: "OKONO".to_string(),
                     text: "Strip it clean.".to_string(),
                     dwell: None,

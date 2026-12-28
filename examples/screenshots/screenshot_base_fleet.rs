@@ -313,7 +313,7 @@ fn load_scene(
                     .enumerate()
                     .map(move |(view, (name, viewer, up))| {
                         (
-                            format!("looks_{id}_{name}"),
+                            format!("looks_{}_{name}", local_name(id)),
                             *id,
                             looks_slot(hull, view),
                             looks_rotation(*viewer, *up),
@@ -325,7 +325,14 @@ fn load_scene(
         FLEET
             .iter()
             .enumerate()
-            .map(|(index, (id, _))| (format!("fleet_{id}"), *id, index, Quat::IDENTITY))
+            .map(|(index, (id, _))| {
+                (
+                    format!("fleet_{}", local_name(id)),
+                    *id,
+                    index,
+                    Quat::IDENTITY,
+                )
+            })
             .collect()
     };
     let hulls = stands.into_iter().map(|(object, id, index, rotation)| {
@@ -365,8 +372,8 @@ fn load_scene(
     }));
 }
 
-/// The id without its namespace, so a shot keeps one flat file name.
-#[cfg(feature = "debug")]
+/// The id without its namespace: a scenario object id and a flat file name
+/// hold no `/`.
 fn local_name(id: &str) -> &str {
     id.rsplit('/').next().unwrap_or(id)
 }

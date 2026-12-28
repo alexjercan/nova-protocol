@@ -143,7 +143,7 @@ fn every_lesson_ships_a_declared_demonstration_that_exists() {
 /// is caught here rather than at runtime.
 ///
 /// Decoding is the second half. A demonstration is WebP (see `media_path` in
-/// `base_content/lessons.rs`), and `image` is the crate `bevy_image` decodes
+/// `base_content/lessons/`), and `image` is the crate `bevy_image` decodes
 /// with - a pure-Rust decoder with no platform half - so a file this test
 /// reads is a file the game reads, native or wasm.
 #[test]

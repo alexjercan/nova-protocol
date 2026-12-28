@@ -25,7 +25,7 @@ export default page({
                 say(
                     "nadia-2",
                     "Nadia / comms",
-                    "We can hold attitude. Main drive is out."
+                    "We can hold attitude. Thruster is out."
                 ),
                 say("jonah-3", "Jonah", "Understood. We come to you."),
             ],

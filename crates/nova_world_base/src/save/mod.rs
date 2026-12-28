@@ -147,19 +147,20 @@ pub use interface::{
 use references::ReadFault;
 pub use references::{SaveContent, SaveContentParam, SavedReferenceType, UnresolvedReference};
 pub use section_codes::SavedHullSectionCodes;
-pub(crate) use session::{restore_resumed_world, save_systems, save_wanted, snapshot_world};
 pub use session::{
-    resume_world, LeaveRefusal, LeaveSaveType, ResumedWorld, SaveReason, WorldSaveSession,
-    WorldSaveStatus,
+    copy_open_world, resume_world, LeaveRefusal, LeaveSaveType, ResumedWorld, SaveReason,
+    WorldSaveSession, WorldSaveStatus,
 };
+pub(crate) use session::{restore_resumed_world, save_systems, save_wanted, snapshot_world};
 pub use ship_legs::SavedShipLeg;
 pub use ship_orders::{
     SavedDockPlan, SavedMiningPhaseType, SavedOrderStandoff, SavedShipAutopilot, SavedShipLegType,
     SavedShipOrder, SavedShipOrderType,
 };
 pub(crate) use transients::{
-    release_uncovered_resume, restore_resumed_transients, settle_applied_resume,
-    stop_on_sector_fault, ResumedTransients, WorldResumeApplied, WorldResumeUncovering,
+    drop_ended_resume, release_uncovered_resume, restore_resumed_transients, settle_applied_resume,
+    stop_on_sector_fault, world_ended, ResumedTransients, WorldResumeApplied,
+    WorldResumeUncovering,
 };
 pub use transients::{
     FrozenTransient, FrozenTransientType, WorldResumeCoverMarker, WorldResumeProgress,
@@ -861,11 +862,10 @@ fn check_state(
     section_codes::check_section_codes(state, designs, &sections)?;
     check_saved_clock(state)?;
     check_saved_start(state)?;
-    let story = &state.scenario.story;
     state
         .scenario
         .comms
-        .validate(story.len(), |index| story[index].dwell)
+        .validate(state.scenario.story.len())
         .map_err(|fault| format!("comms display: {fault}"))?;
     state.chart.validate()?;
     state.jobs.validate()?;
@@ -2762,21 +2762,37 @@ pub fn write_world(
     header: &WorldSaveHeader,
     state: &WorldSaveState,
 ) -> Result<(), String> {
+    let files = encode_world(header, state)?;
+    for (name, text) in &files {
+        write_atomic(&folder.path.join(name), text.as_bytes())
+            .map_err(|e| format!("cannot write {name}: {e}"))?;
+    }
+    sweep_orphans(&folder.path, &files[0].0);
+    Ok(())
+}
+
+/// The files of a world folder with their names: the state, then the header
+/// that names it.
+///
+/// # Panics
+///
+/// When `header` and `state` name different generations.
+pub fn encode_world(
+    header: &WorldSaveHeader,
+    state: &WorldSaveState,
+) -> Result<[(String, String); 2], String> {
     assert_eq!(
         header.generation, state.generation,
-        "write_world: header generation {} and state generation {} differ",
+        "encode_world: header generation {} and state generation {} differ",
         header.generation, state.generation
     );
     let state_ron = ron::to_string(state).map_err(|e| format!("cannot encode the world: {e}"))?;
     let header_ron = ron::ser::to_string_pretty(header, ron::ser::PrettyConfig::default())
         .map_err(|e| format!("cannot encode the header: {e}"))?;
-    let state_name = state_file(state.generation);
-    write_atomic(&folder.path.join(&state_name), state_ron.as_bytes())
-        .map_err(|e| format!("cannot write {state_name}: {e}"))?;
-    write_atomic(&folder.path.join(HEADER_FILE), header_ron.as_bytes())
-        .map_err(|e| format!("cannot write {HEADER_FILE}: {e}"))?;
-    sweep_orphans(&folder.path, &state_name);
-    Ok(())
+    Ok([
+        (state_file(state.generation), state_ron),
+        (HEADER_FILE.to_string(), header_ron),
+    ])
 }
 
 /// Lock the world `slug` under `root`, remove its save files, and then its

@@ -13,7 +13,7 @@ use bevy::{
     app::Plugins,
     // Neither executor type is in bevy's prelude.
     ecs::schedule::{ScheduleLabel, SingleThreadedExecutor},
-    log::{Level, LogPlugin},
+    log::{BoxedLayer, Level, LogPlugin},
     prelude::*,
     // RenderPlugin is not in bevy's prelude.
     render::RenderPlugin,
@@ -246,7 +246,7 @@ impl AppBuilder {
 
     fn assemble(assembly: Assembly) -> Self {
         let mut app = App::new();
-        single_thread_the_fixed_loop(&mut app);
+        single_thread_the_small_schedules(&mut app);
         // The `mods://` source must be registered BEFORE AssetPlugin lands
         // with DefaultPlugins below - bevy builds the registered sources at
         // AssetPlugin insertion, not lazily. It cannot live inside
@@ -309,6 +309,8 @@ impl AppBuilder {
             app.add_plugins(SilentAudioPlugin);
             app.add_plugins(bevy::app::ScheduleRunnerPlugin::default());
         }
+
+        app.add_plugins(PipelineCompilePlugin);
 
         app.configure_sets(
             PostUpdate,
@@ -888,14 +890,13 @@ fn render_plugin(assembly: Assembly) -> RenderPlugin {
     }
     RenderPlugin {
         render_creation: wgpu.into(),
-        // Do not flip this back to bevy's async default. An async
-        // pipeline-compile task still in flight at exit drops the last
-        // `Arc<Device>` from an `AsyncComputeTaskPool` thread while the main
-        // thread tears the same Vulkan device down, which SIGSEGVs inside the
-        // driver - one run in five for the self-ending `menu_scenarios`
-        // example. Compiling synchronously means no compile task ever owns a
-        // device reference, so the race cannot occur.
-        synchronous_pipeline_compilation: true,
+        // A synchronous compile stops the frame for as long as the driver takes,
+        // at the first draw of every new material and effect. The windowed game
+        // compiles on workers instead, and `PipelineCompilePlugin` finishes
+        // them before exit: a compile that outlives the device SIGSEGVs in the
+        // driver. An offscreen run stays synchronous, because its driver wants
+        // each `app.update()` to have drawn the whole frame.
+        synchronous_pipeline_compilation: assembly != Assembly::Windowed,
         ..default()
     }
 }
@@ -904,9 +905,22 @@ fn log_plugin(assembly: Assembly) -> LogPlugin {
     LogPlugin {
         level: Level::INFO,
         filter: log_filter_str(assembly),
-        custom_layer: nova_editor::editor_log_layer,
+        custom_layer: log_layers,
         ..default()
     }
+}
+
+/// The readers of the log beside the terminal: the editor's Log tab, and in a
+/// debug build the tail that a report carries.
+fn log_layers(app: &mut App) -> Option<BoxedLayer> {
+    #[cfg_attr(
+        not(feature = "debug"),
+        expect(unused_mut, reason = "only a debug build adds a second reader")
+    )]
+    let mut layers: Vec<BoxedLayer> = nova_editor::editor_log_layer(app).into_iter().collect();
+    #[cfg(feature = "debug")]
+    layers.push(nova_debug::log_tail::log_tail_layer(app));
+    Some(Box::new(layers))
 }
 
 /// Third-party targets clamped on every run, rendering or not. Each is a
@@ -1072,7 +1086,8 @@ pub fn task_pool_plugin() -> TaskPoolPlugin {
     TaskPoolPlugin { task_pool_options }
 }
 
-/// Run the whole fixed loop on the single-threaded executor.
+/// Run the fixed loop, `Update` and `PostUpdate` on the single-threaded
+/// executor.
 ///
 /// `FixedFirst` through `FixedLast` are SMALL schedules that run 64 times a
 /// second, and the multithreaded executor charges a task fan-out per schedule
@@ -1088,10 +1103,17 @@ pub fn task_pool_plugin() -> TaskPoolPlugin {
 /// frame tail WORSE (p99 36.9 -> 40.6 ms), because the solver's `par_for_each`
 /// passes are the one part of the fixed loop that does saturate threads.
 ///
+/// `Update` and `PostUpdate` are hundreds of systems of a few microseconds
+/// each, so they too pay more for the task fan-out than they get back. The few
+/// long passes (transform propagation, visibility, culling) split their own
+/// work with `par_iter`, which still uses every worker. Docked in the open
+/// world the frame goes from about 6.8 ms to 6.1, and in a wave fight it is 4%
+/// shorter with a better p99.
+///
 /// Execution policy for the whole app, not for one subsystem, so it lives in
 /// the composition root: every app the builder makes gets it and no plugin has
 /// to know.
-fn single_thread_the_fixed_loop(app: &mut App) {
+fn single_thread_the_small_schedules(app: &mut App) {
     fn single(app: &mut App, label: impl ScheduleLabel) {
         app.edit_schedule(label, |schedule| {
             schedule.set_executor(SingleThreadedExecutor::new());
@@ -1103,6 +1125,8 @@ fn single_thread_the_fixed_loop(app: &mut App) {
     single(app, FixedUpdate);
     single(app, FixedPostUpdate);
     single(app, FixedLast);
+    single(app, Update);
+    single(app, PostUpdate);
 }
 
 /// Spawn the flight status bar: one root and one item per metric.

@@ -55,7 +55,7 @@ fn toggle_app() -> App {
     app.init_state::<PauseStates>();
     app.init_resource::<ButtonInput<KeyCode>>();
     app.init_resource::<ButtonInput<MouseButton>>();
-    app.register_input_actions(crate::bindings::interface_bindings());
+    app.register_input_actions(nova_hud::prelude::interface_bindings());
     app.init_resource::<NovaOsCloseTransition>();
     app.init_resource::<crate::pane::InterfacePaneType>();
     // The interface belongs to a ship: with none on the field the toggle is
@@ -331,7 +331,6 @@ fn push_story_line(app: &mut App, speaker: &str, text: &str) {
         .resource_mut::<StoryFeed>()
         .0
         .push(StoryLine {
-            accent: default_comms_accent(),
             speaker: speaker.to_string(),
             text: text.to_string(),
             dwell: None,

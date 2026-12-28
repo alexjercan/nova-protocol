@@ -587,7 +587,7 @@ fn sync_cargo_intake_triggers(
                 }
             }
             (Some((translation, rotation)), None) => {
-                commands.spawn(cargo_intake_trigger(intake, config, translation, rotation));
+                spawn_cargo_intake_trigger(&mut commands, intake, config, translation, rotation);
             }
             (None, Some(&CargoIntakeTrigger(trigger))) => {
                 commands.entity(trigger).despawn();
@@ -595,6 +595,29 @@ fn sync_cargo_intake_triggers(
             (None, None) => {}
         }
     }
+}
+
+/// Queue the trigger of `intake`, unless the intake is gone when the queue
+/// applies.
+///
+/// A ship can die in the frame its intake is due a trigger. A trigger
+/// spawned for a gone intake would stay in the world with no intake to
+/// despawn it, and no save could name it.
+fn spawn_cargo_intake_trigger(
+    commands: &mut Commands,
+    intake: Entity,
+    config: &CargoIntakeSectionConfigHelper,
+    translation: Vec3,
+    rotation: Quat,
+) {
+    let trigger = cargo_intake_trigger(intake, config, translation, rotation);
+    commands
+        .entity(intake)
+        .queue_silenced(move |mut intake: EntityWorldMut| {
+            intake.world_scope(|world| {
+                world.spawn(trigger);
+            });
+        });
 }
 
 /// The sensor body of `intake`'s trigger, at `translation` and `rotation`.
@@ -660,7 +683,7 @@ fn spawn_cargo_intake_triggers(
             *collider,
             config,
         );
-        commands.spawn(cargo_intake_trigger(intake, config, translation, rotation));
+        spawn_cargo_intake_trigger(&mut commands, intake, config, translation, rotation);
     }
 }
 

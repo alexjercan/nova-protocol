@@ -44,16 +44,20 @@ pub enum FreezeOwner {
     WorldResume,
     /// The Nova Debug window (`PauseStates::Debug`).
     DebugHud,
+    /// The report box (`nova_report`, F10). Not the debug window's hold: the
+    /// box also opens over surfaces that leave the world running.
+    Report,
 }
 
 impl FreezeOwner {
     /// Every owner, for the fixed-size hold table.
-    const ALL: [FreezeOwner; 5] = [
+    const ALL: [FreezeOwner; 6] = [
         FreezeOwner::PauseMenu,
         FreezeOwner::Interface,
         FreezeOwner::ScenarioLoad,
         FreezeOwner::WorldResume,
         FreezeOwner::DebugHud,
+        FreezeOwner::Report,
     ];
 
     fn index(self) -> usize {
@@ -63,6 +67,7 @@ impl FreezeOwner {
             FreezeOwner::ScenarioLoad => 2,
             FreezeOwner::WorldResume => 3,
             FreezeOwner::DebugHud => 4,
+            FreezeOwner::Report => 5,
         }
     }
 }

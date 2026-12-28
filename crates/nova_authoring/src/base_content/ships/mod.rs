@@ -241,6 +241,21 @@ pub(crate) fn turret_magazine(rounds: u32) -> SpaceshipSectionConfigPatch {
     }
 }
 
+/// A spawn patch that gives one TURRET section its own damage per hit and
+/// changes nothing else about it.
+pub(crate) fn turret_damage(damage: f32) -> SpaceshipSectionConfigPatch {
+    SpaceshipSectionConfigPatch {
+        config: SectionConfigPatch {
+            kind: Some(SectionKindPatch::Turret(TurretSectionConfigPatch {
+                bullet_damage: Some(damage),
+                ..Default::default()
+            })),
+            ..Default::default()
+        },
+        ..Default::default()
+    }
+}
+
 /// The voice every shipped design carries. These sounds belong to the game
 /// rather than to one hull, so they are authored once here.
 pub(crate) fn default_voice(assets: &BaseContentAssets) -> ShipVoice {

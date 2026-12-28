@@ -197,7 +197,7 @@ fn load_scenario(
 ) {
     let hull = EventActionConfig::SpawnScenarioObject(ScenarioObjectConfig {
         base: BaseScenarioObjectConfig {
-            id: format!("hull_{id}"),
+            id: format!("hull_{id}").replace('/', "_"),
             name: id.to_string(),
             position: Meters3::ZERO,
             rotation: Quat::IDENTITY,
@@ -206,6 +206,7 @@ fn load_scenario(
             controller: SpaceshipController::None,
             allegiance: Some(Allegiance::Neutral),
             design: ShipDesignSource::Inline(kit::catalog_ship(ships, id)),
+            look: nova_authoring::prelude::look(id),
             ..default()
         }),
     });

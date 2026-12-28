@@ -1,0 +1,556 @@
+scenario base/practice_ores {
+  name = "What's in a rock"
+  description = "Find the ice and the carbon among four rocks."
+  role = lesson
+  cubemap = "self://textures/cubemap.png"
+  world = void(interface = [map, comms])
+  keys = ["LOOK", "DRIVE", "STOP", "RCS", "MINE"]
+  on OnStart {
+    spawn_scenario_object(
+      base = { id = "trainer", name = "Your ship", position = (0, 0, 0), rotation = (0, 0, 0, 1) },
+      kind = spaceship(
+        design = prototype(id = "base/mining_tug"),
+        look = { style = "base/industrial" },
+        controller = player(input_mapping = { mining_beam = [keyboard(key_v)] }),
+        initial_velocity = (0, 0, 0),
+        allegiance = player,
+        capabilities = {
+          goto_enabled = false,
+          orbit_enabled = false,
+          lock_enabled = false,
+          point_defense_enabled = false,
+          dock_enabled = false,
+        },
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = { id = "iron", name = "Asteroid", position = (-420, 40, -420), rotation = (0, 0, 0, 1) },
+      kind = asteroid(
+        design = "base/metal",
+        radius = 28.333334,
+        initial_velocity = (0, 0, 0),
+        texture = "self://textures/asteroid.png",
+        kind = "metal",
+        destroy_sound = "self://sounds/destroy_rock.wav",
+        seed = 5,
+      ),
+    )
+    spawn_scenario_object(
+      base = { id = "ice", name = "Asteroid", position = (-130, -60, -760), rotation = (0, 0, 0, 1) },
+      kind = asteroid(
+        design = "base/ice",
+        radius = 30,
+        initial_velocity = (0, 0, 0),
+        texture = "self://textures/asteroid.png",
+        kind = "ice",
+        destroy_sound = "self://sounds/destroy_rock.wav",
+        seed = 31,
+      ),
+    )
+    spawn_scenario_object(
+      base = { id = "stone", name = "Asteroid", position = (250, 60, -760), rotation = (0, 0, 0, 1) },
+      kind = asteroid(
+        design = "base/rock",
+        radius = 28.333334,
+        initial_velocity = (0, 0, 0),
+        texture = "self://textures/asteroid.png",
+        kind = "rock",
+        destroy_sound = "self://sounds/destroy_rock.wav",
+        seed = 12,
+      ),
+    )
+    spawn_scenario_object(
+      base = { id = "carbon", name = "Asteroid", position = (520, -30, -400), rotation = (0, 0, 0, 1) },
+      kind = asteroid(
+        design = "base/carbon",
+        radius = 30,
+        initial_velocity = (0, 0, 0),
+        texture = "self://textures/asteroid.png",
+        kind = "carbon",
+        destroy_sound = "self://sounds/destroy_rock.wav",
+        seed = 23,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "ores_world",
+        name = "Mosaic",
+        position = (1800, 1900, -6000),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = planet(radius = 1700, planet_type = greenhouse, seed = 63, mass = 100),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "practice_ores_key",
+        name = "Key Light",
+        position = (-1216.7394, 1250.0001, 1237.684),
+        rotation = (-0.25092927, -0.29011098, -0.0791177, 0.92011446),
+      },
+      kind = light(
+        directional(
+          illuminance = 11000,
+          color = srgba(red = 1, green = 0.96, blue = 0.9, alpha = 1),
+          shadows = true,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "practice_ores_rim",
+        name = "Rim Light",
+        position = (391.30948, 1000.00006, -2599.8518),
+        rotation = (-0.019978426, 0.97199214, 0.21626273, 0.08979296),
+      },
+      kind = light(
+        directional(
+          illuminance = 16000,
+          color = srgba(red = 0.72, green = 0.86, blue = 1, alpha = 1),
+          shadows = false,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "practice_ores_fill",
+        name = "Fill Light",
+        position = (1897.0618, -500.00003, 180.92346),
+        rotation = (0.09919256, 0.57115126, -0.069785, 0.8118357),
+      },
+      kind = light(
+        directional(
+          illuminance = 2600,
+          color = srgba(red = 0.62, green = 0.72, blue = 0.95, alpha = 1),
+          shadows = false,
+        ),
+      ),
+    )
+    variable_set(key = "step", expression = term(factor(literal(number(0)))))
+    suspend_player_control(())
+    set_camera_anchor(
+      anchor = "ice",
+      offset = (-650, 420, 1125.833),
+      frame = world,
+      look_at = object("ice"),
+    )
+    cinematic(
+      key = "opening",
+      skippable = true,
+      steps = [
+        {
+          after = 0,
+          actions = [
+            set_camera_anchor(
+              anchor = "ice",
+              offset = (-590.1876, 420, 1158.3085),
+              frame = world,
+              look_at = object("ice"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "ice",
+              offset = (-528.7576, 420, 1187.609),
+              frame = world,
+              look_at = object("ice"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "ice",
+              offset = (-465.87833, 420, 1213.6545),
+              frame = world,
+              look_at = object("ice"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0,
+          actions = [
+            narrative_cue(
+              speaker = "Chief Adler",
+              text = "Welcome Cadet, four rocks, four kinds of ore. The cook needs water and the workshop needs carbon.",
+              icon = "self://portraits/adler.png",
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "ice",
+              offset = (-401.7221, 420, 1236.3735),
+              frame = world,
+              look_at = object("ice"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "ice",
+              offset = (-336.46475, 420, 1255.7036),
+              frame = world,
+              look_at = object("ice"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "ice",
+              offset = (-270.28522, 420, 1271.5919),
+              frame = world,
+              look_at = object("ice"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "ice",
+              offset = (-203.36482, 420, 1283.9949),
+              frame = world,
+              look_at = object("ice"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "ice",
+              offset = (-135.88701, 420, 1292.8785),
+              frame = world,
+              look_at = object("ice"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "ice",
+              offset = (-68.03674, 420, 1298.2184),
+              frame = world,
+              look_at = object("ice"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "ice",
+              offset = (0, 420, 1300),
+              frame = world,
+              look_at = object("ice"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "ice",
+              offset = (68.03674, 420, 1298.2184),
+              frame = world,
+              look_at = object("ice"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "ice",
+              offset = (135.88701, 420, 1292.8785),
+              frame = world,
+              look_at = object("ice"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "ice",
+              offset = (203.36482, 420, 1283.9949),
+              frame = world,
+              look_at = object("ice"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "ice",
+              offset = (270.28522, 420, 1271.5919),
+              frame = world,
+              look_at = object("ice"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "ice",
+              offset = (336.46475, 420, 1255.7036),
+              frame = world,
+              look_at = object("ice"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "ice",
+              offset = (401.7221, 420, 1236.3735),
+              frame = world,
+              look_at = object("ice"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "ice",
+              offset = (465.87833, 420, 1213.6545),
+              frame = world,
+              look_at = object("ice"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "ice",
+              offset = (528.7576, 420, 1187.609),
+              frame = world,
+              look_at = object("ice"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "ice",
+              offset = (590.1876, 420, 1158.3085),
+              frame = world,
+              look_at = object("ice"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "ice",
+              offset = (650, 420, 1125.833),
+              frame = world,
+              look_at = object("ice"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        { after = 0.5 },
+      ],
+    )
+  }
+  on OnCinematicFinished once opening_over {
+    filter cinematic(key = "opening")
+    release_camera(())
+    resume_player_control(())
+    variable_set(key = "step", expression = term(factor(literal(number(1)))))
+    variable_set(key = "task_1_count", expression = term(factor(literal(number(0)))))
+    objective(id = "task_1", text = "Cut two pieces of ice.")
+    hint_emphasis_set(verb = "MINE")
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "Water first. Ice is the pale blue rock. Cut two pieces out of it.",
+      icon = "self://portraits/adler.png",
+    )
+  }
+  on OnUpdate once ending_1 {
+    filter expression(equal(term(factor(name("step"))), term(factor(literal(number(2.5)))))),
+           expression(
+      equal(
+        term(factor(query(scenario(property = talking)))),
+        term(factor(literal(boolean(false)))),
+      ),
+    )
+    variable_set(key = "step", expression = term(factor(literal(number(90)))))
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "Tea for everyone! Know your rocks, and you never fly home with the wrong ore.",
+      icon = "self://portraits/adler.png",
+    )
+    outcome(kind = victory, message = "Ore lesson complete.")
+  }
+  on OnUpdate once task_2_done {
+    filter expression(equal(term(factor(name("step"))), term(factor(literal(number(2)))))),
+           expression(
+      greater_than(term(factor(name("task_2_count"))), term(factor(literal(number(1.5))))),
+    )
+    variable_set(key = "step", expression = term(factor(literal(number(2.5)))))
+    hint_emphasis_clear(verb = "MINE")
+    objective_complete(id = "task_2")
+  }
+  on OnMined {
+    filter entity(id = "carbon", other_id = "trainer"),
+           expression(equal(term(factor(name("step"))), term(factor(literal(number(2))))))
+    variable_set(
+      key = "task_2_count",
+      expression = add(factor(name("task_2_count")), term(factor(literal(number(1))))),
+    )
+  }
+  on OnUpdate once task_2_starts {
+    filter expression(equal(term(factor(name("step"))), term(factor(literal(number(1.5)))))),
+           expression(
+      equal(
+        term(factor(query(scenario(property = talking)))),
+        term(factor(literal(boolean(false)))),
+      ),
+    )
+    variable_set(key = "step", expression = term(factor(literal(number(2)))))
+    variable_set(key = "task_2_count", expression = term(factor(literal(number(0)))))
+    objective(id = "task_2", text = "Cut two pieces of carbon.")
+    hint_emphasis_set(verb = "MINE")
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "Now carbon. That's the black one, hard to miss and hard to see.",
+      icon = "self://portraits/adler.png",
+    )
+  }
+  on OnUpdate once task_1_done {
+    filter expression(equal(term(factor(name("step"))), term(factor(literal(number(1)))))),
+           expression(
+      greater_than(term(factor(name("task_1_count"))), term(factor(literal(number(1.5))))),
+    )
+    variable_set(key = "step", expression = term(factor(literal(number(1.5)))))
+    hint_emphasis_clear(verb = "MINE")
+    objective_complete(id = "task_1")
+  }
+  on OnMined {
+    filter entity(id = "ice", other_id = "trainer"),
+           expression(equal(term(factor(name("step"))), term(factor(literal(number(1))))))
+    variable_set(
+      key = "task_1_count",
+      expression = add(factor(name("task_1_count")), term(factor(literal(number(1))))),
+    )
+  }
+  on OnMined once not_ice_iron {
+    filter entity(id = "iron", other_id = "trainer"),
+           expression(equal(term(factor(name("step"))), term(factor(literal(number(1))))))
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "That's iron. The cook can't make tea with iron.",
+      icon = "self://portraits/adler.png",
+    )
+  }
+  on OnMined once not_ice_stone {
+    filter entity(id = "stone", other_id = "trainer"),
+           expression(equal(term(factor(name("step"))), term(factor(literal(number(1))))))
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "That's just stone. Look for the pale blue one.",
+      icon = "self://portraits/adler.png",
+    )
+  }
+  on OnMined once not_ice_carbon {
+    filter entity(id = "carbon", other_id = "trainer"),
+           expression(equal(term(factor(name("step"))), term(factor(literal(number(1))))))
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "That's the carbon already. Water first, please.",
+      icon = "self://portraits/adler.png",
+    )
+  }
+  on OnMined once not_carbon_iron {
+    filter entity(id = "iron", other_id = "trainer"),
+           expression(equal(term(factor(name("step"))), term(factor(literal(number(2))))))
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "That's iron. Carbon is the black one.",
+      icon = "self://portraits/adler.png",
+    )
+  }
+  on OnMined once not_carbon_stone {
+    filter entity(id = "stone", other_id = "trainer"),
+           expression(equal(term(factor(name("step"))), term(factor(literal(number(2))))))
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "That's just stone. Carbon is the black one.",
+      icon = "self://portraits/adler.png",
+    )
+  }
+  on OnDestroyed once ship_destroyed {
+    filter entity(id = "trainer"),
+           expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
+    outcome(kind = defeat, message = "Your tug was destroyed. Starting again.")
+    next_scenario(scenario_id = "base/practice_ores", linger = true)
+  }
+  on OnNeutralized once ship_neutralized {
+    filter entity(id = "trainer"),
+           expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
+    outcome(kind = defeat, message = "Your tug was destroyed. Starting again.")
+    next_scenario(scenario_id = "base/practice_ores", linger = true)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/rock)
+    spawn_canister(cargo = base/rock_ore)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/metal)
+    spawn_canister(cargo = base/metal_ore)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/ice)
+    spawn_canister(cargo = base/ice_ore)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/carbon)
+    spawn_canister(cargo = base/carbon_ore)
+  }
+  on OnDestroyed {
+    filter entity(type = ship)
+    spawn_canister(cargo = entity.cargo)
+  }
+}

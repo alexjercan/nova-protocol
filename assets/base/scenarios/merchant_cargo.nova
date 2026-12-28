@@ -1,0 +1,415 @@
+scenario base/merchant_cargo {
+  name = "First cargo"
+  description = "Sell, buy, deliver, and fly your first orbit with an old freighter."
+  role = chapter
+  cubemap = "self://textures/cubemap.png"
+  world = generated(
+    seed = 560,
+    bounds = { position = (-3724, -2004, 3402), radius = 10000 },
+    extent = sectors([{ x = 0, y = 0, z = 0 }]),
+    interface = [map, hull, inventory, jobs, comms],
+  )
+  thumbnail = "self://thumbnails/merchant_cargo.png"
+  watches = [
+    {
+      variable = "rations",
+      query = entity(filter = { id = "trainer" }, property = items("base/Rations")),
+    },
+  ]
+  on OnStart once start {
+    spawn_scenario_object(
+      base = {
+        id = "trainer",
+        name = "Your ship",
+        position = (-3994.1667, -2004.2, 3456.4678),
+        rotation = (0, -0.9906187, 0, 0.13665478),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/light_freighter"),
+        look = { style = "base/civilian" },
+        controller = player(),
+        initial_velocity = (0, 0, 0),
+        allegiance = player,
+        inventory = { "base/IronPlate" = 24 },
+        lootable = false,
+        credits = 400,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "supply_barge",
+        name = "Supply Barge",
+        position = (-5178.829, -2004.2, 4433.709),
+        rotation = (0, 0.24740396, 0, 0.9689124),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/light_freighter"),
+        look = { style = "base/civilian" },
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = { "base/Rations" = 30 },
+        lootable = true,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "marlows_rest",
+        name = "Marlow's Rest",
+        position = (-9309.203, -2004.2, 3413.9006),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = planet(radius = 600, planet_type = barren_rock, seed = 64, mass = 10000),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "merchant_cargo_key",
+        name = "Key Light",
+        position = (-2998.4656, -754, 5395.3887),
+        rotation = (-0.25910944, 0.16752997, 0.045687966, 0.9501097),
+      },
+      kind = light(
+        directional(
+          illuminance = 11000,
+          color = srgba(red = 1, green = 0.96, blue = 0.9, alpha = 1),
+          shadows = true,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "merchant_cargo_rim",
+        name = "Rim Light",
+        position = (-5219.652, -1004, 1877.0327),
+        rotation = (0.08213793, 0.9036292, 0.20105232, -0.3691687),
+      },
+      kind = light(
+        directional(
+          illuminance = 16000,
+          color = srgba(red = 0.72, green = 0.86, blue = 1, alpha = 1),
+          shadows = false,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "merchant_cargo_fill",
+        name = "Fill Light",
+        position = (-2078.1104, -2504, 2238.5796),
+        rotation = (0.055761743, 0.8814814, -0.107702084, 0.4563787),
+      },
+      kind = light(
+        directional(
+          illuminance = 2600,
+          color = srgba(red = 0.62, green = 0.72, blue = 0.95, alpha = 1),
+          shadows = false,
+        ),
+      ),
+    )
+    variable_set(key = "beat", expression = term(factor(literal(number(0)))))
+    suspend_player_control(())
+    set_camera_anchor(
+      anchor = "trainer",
+      offset = (-160, 60, 170),
+      frame = world,
+      look_at = object("trainer"),
+    )
+    cinematic(
+      key = "opening",
+      skippable = true,
+      steps = [
+        {
+          after = 0,
+          actions = [
+            cinematic_title(
+              corner = top_left,
+              location = "THE EXCHANGE",
+              date = "Trading season, week 1",
+              note = "One freighter, 400 credits.",
+              seconds = 7,
+            ),
+          ],
+        },
+        {
+          after = 2,
+          actions = [
+            narrative_cue(
+              speaker = "Marlow",
+              text = "So you bought my old freighter. Marlow, retired. I throw in some advice for free, because the ship was not worth what you paid.",
+              icon = "self://portraits/marlow.png",
+            ),
+          ],
+        },
+        {
+          after = 11.4,
+          actions = [
+            narrative_cue(
+              speaker = "You",
+              text = "You said it was a good ship.",
+              icon = "self://portraits/player.png",
+            ),
+          ],
+        },
+        {
+          after = 4.9,
+          actions = [
+            narrative_cue(
+              speaker = "Marlow",
+              text = "I said it was a ship. Come on, there is money to make.",
+              icon = "self://portraits/marlow.png",
+            ),
+          ],
+        },
+      ],
+    )
+  }
+  on OnCinematicFinished once opening_over {
+    filter cinematic(key = "opening")
+    release_camera(())
+    resume_player_control(())
+    variable_set(key = "beat", expression = term(factor(literal(number(1)))))
+    objective_marker_attach(
+      target_id = "sector_0_0_0_cluster_0_0_0_station_0",
+      label = "STATION",
+    )
+    objective(id = "task_1", text = "Dock with the station.")
+    hint_emphasis_set(verb = "RADAR")
+    hint_emphasis_set(verb = "RCS")
+    hint_emphasis_set(verb = "DOCK")
+    narrative_cue(
+      speaker = "Marlow",
+      text = "A port is right beside you. Lock the station, slide over with RCS, and press DOCK when the crosses are green.",
+      icon = "self://portraits/marlow.png",
+    )
+  }
+  on OnJobHandedIn once task_10_done {
+    filter expression(equal(term(factor(event("post_key"))), term(factor(literal(string("supper")))))),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(10))))))
+    hint_emphasis_clear(verb = "INTERFACE")
+    objective_complete(id = "task_10")
+    variable_set(key = "beat", expression = term(factor(literal(number(90)))))
+    narrative_cue(
+      speaker = "Marlow",
+      text = "Paid. You are a trader now. A captain called Sade looks for somebody with a gun and a good heart. I told her you have one of the two.",
+      icon = "self://portraits/marlow.png",
+    )
+    sequence(
+      key = "drill_outro",
+      steps = [
+        {
+          after = 13.3,
+          actions = [
+            outcome(kind = victory, message = "First cargo delivered."),
+            next_scenario(scenario_id = "base/merchant_convoy", linger = true),
+          ],
+        },
+      ],
+    )
+  }
+  on OnDocked once task_9_done {
+    filter entity(id = "sector_0_0_0_cluster_0_0_0_station_0", other_id = "trainer"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(9))))))
+    hint_emphasis_clear(verb = "RADAR")
+    hint_emphasis_clear(verb = "GOTO")
+    hint_emphasis_clear(verb = "DOCK")
+    objective_marker_detach(target_id = "sector_0_0_0_cluster_0_0_0_station_0")
+    objective_complete(id = "task_9")
+    variable_set(key = "beat", expression = term(factor(literal(number(10)))))
+    objective(id = "task_10", text = "In Jobs, hand the rations in.")
+    hint_emphasis_set(verb = "INTERFACE")
+    narrative_cue(
+      speaker = "Marlow",
+      text = "Open Jobs and press Hand in, at the end of the row.",
+      icon = "self://portraits/marlow.png",
+    )
+  }
+  on OnUpdate once task_8_done {
+    filter expression(greater_than(term(factor(name("rations"))), term(factor(literal(number(19.5)))))),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(8))))))
+    hint_emphasis_clear(verb = "INTERFACE")
+    objective_complete(id = "task_8")
+    variable_set(key = "beat", expression = term(factor(literal(number(9)))))
+    objective_marker_attach(
+      target_id = "sector_0_0_0_cluster_0_0_0_station_0",
+      label = "STATION",
+    )
+    objective(id = "task_9", text = "Go back and dock with the station.")
+    hint_emphasis_set(verb = "RADAR")
+    hint_emphasis_set(verb = "GOTO")
+    hint_emphasis_set(verb = "DOCK")
+    narrative_cue(
+      speaker = "Marlow",
+      text = "Supper is waiting. Lock the station, use GOTO, and dock.",
+      icon = "self://portraits/marlow.png",
+    )
+  }
+  on OnDocked once task_7_done {
+    filter entity(id = "supply_barge", other_id = "trainer"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(7))))))
+    hint_emphasis_clear(verb = "RADAR")
+    hint_emphasis_clear(verb = "GOTO")
+    hint_emphasis_clear(verb = "DOCK")
+    objective_marker_detach(target_id = "supply_barge")
+    objective_complete(id = "task_7")
+    variable_set(key = "beat", expression = term(factor(literal(number(8)))))
+    objective(id = "task_8", text = "In Inventory, take 20 rations.")
+    hint_emphasis_set(verb = "INTERFACE")
+    narrative_cue(
+      speaker = "Marlow",
+      text = "It is mine, and nobody is aboard, so nobody asks for money. Open Inventory, pick the rations, set the amount to 20, and press Take.",
+      icon = "self://portraits/marlow.png",
+    )
+  }
+  on OnOrbitStable once task_6_done {
+    filter entity(id = "marlows_rest", other_id = "trainer"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(6))))))
+    hint_emphasis_clear(verb = "ORBIT")
+    objective_marker_detach(target_id = "marlows_rest")
+    objective_complete(id = "task_6")
+    variable_set(key = "beat", expression = term(factor(literal(number(7)))))
+    objective_marker_attach(target_id = "supply_barge", label = "SUPPLY BARGE")
+    objective(id = "task_7", text = "Dock with the Supply Barge.")
+    hint_emphasis_set(verb = "RADAR")
+    hint_emphasis_set(verb = "GOTO")
+    hint_emphasis_set(verb = "DOCK")
+    narrative_cue(
+      speaker = "Marlow",
+      text = "Named after me. I paid for it. An orbit is free, and nobody finds you there. Now to work: lock the Supply Barge, GOTO, and dock with it.",
+      icon = "self://portraits/marlow.png",
+    )
+  }
+  on OnGotoComplete once task_5_done {
+    filter entity(id = "marlows_rest", other_id = "trainer"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(5))))))
+    hint_emphasis_clear(verb = "DOCK")
+    hint_emphasis_clear(verb = "RADAR")
+    hint_emphasis_clear(verb = "GOTO")
+    objective_marker_detach(target_id = "marlows_rest")
+    objective_complete(id = "task_5")
+    variable_set(key = "beat", expression = term(factor(literal(number(6)))))
+    objective_marker_attach(target_id = "marlows_rest", label = "MARLOW'S REST")
+    objective(id = "task_6", text = "Press ORBIT now.")
+    hint_emphasis_set(verb = "ORBIT")
+    narrative_cue(
+      speaker = "Marlow",
+      text = "It pulls you down. Press ORBIT, quickly, and look out of the window.",
+      icon = "self://portraits/marlow.png",
+    )
+  }
+  on OnJobAccepted once task_4_done {
+    filter expression(equal(term(factor(event("post_key"))), term(factor(literal(string("supper")))))),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(4))))))
+    hint_emphasis_clear(verb = "INTERFACE")
+    objective_complete(id = "task_4")
+    variable_set(key = "beat", expression = term(factor(literal(number(5)))))
+    objective_marker_attach(target_id = "marlows_rest", label = "MARLOW'S REST")
+    objective(id = "task_5", text = "Let go, lock MARLOW'S REST and use GOTO.")
+    hint_emphasis_set(verb = "DOCK")
+    hint_emphasis_set(verb = "RADAR")
+    hint_emphasis_set(verb = "GOTO")
+    narrative_cue(
+      speaker = "Marlow",
+      text = "I know where rations are, but first I show you something. Let go of the station, lock the small moon out there, and press GOTO.",
+      icon = "self://portraits/marlow.png",
+    )
+  }
+  on OnTraded once task_3_done {
+    filter entity(id = "sector_0_0_0_cluster_0_0_0_station_0"),
+           expression(equal(term(factor(event("trade"))), term(factor(literal(string("Buy")))))),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(3))))))
+    hint_emphasis_clear(verb = "INTERFACE")
+    objective_complete(id = "task_3")
+    variable_set(key = "beat", expression = term(factor(literal(number(4)))))
+    objective(id = "task_4", text = "In Jobs, accept the job for rations.")
+    hint_emphasis_set(verb = "INTERFACE")
+    narrative_cue(
+      speaker = "Marlow",
+      text = "They also need 20 rations for supper. Open Jobs and press the check at the end of the row.",
+      icon = "self://portraits/marlow.png",
+    )
+  }
+  on OnTraded once task_2_done {
+    filter entity(id = "sector_0_0_0_cluster_0_0_0_station_0"),
+           expression(equal(term(factor(event("trade"))), term(factor(literal(string("Sell")))))),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(2))))))
+    hint_emphasis_clear(verb = "INTERFACE")
+    objective_complete(id = "task_2")
+    variable_set(key = "beat", expression = term(factor(literal(number(3)))))
+    objective(id = "task_3", text = "Buy anything on the station's side.")
+    hint_emphasis_set(verb = "INTERFACE")
+    narrative_cue(
+      speaker = "Marlow",
+      text = "Never fly empty. Pick something on their side and press Buy. Prices differ from station to station, and the difference is your bread.",
+      icon = "self://portraits/marlow.png",
+    )
+  }
+  on OnDocked once task_1_done {
+    filter entity(id = "sector_0_0_0_cluster_0_0_0_station_0", other_id = "trainer"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(1))))))
+    hint_emphasis_clear(verb = "RADAR")
+    hint_emphasis_clear(verb = "RCS")
+    hint_emphasis_clear(verb = "DOCK")
+    objective_marker_detach(target_id = "sector_0_0_0_cluster_0_0_0_station_0")
+    post_job(
+      station = "$id",
+      key = "supper",
+      item = "base/Rations",
+      count = 20,
+      reward_cr = 2500,
+    )
+    objective_complete(id = "task_1")
+    variable_set(key = "beat", expression = term(factor(literal(number(2)))))
+    objective(id = "task_2", text = "In Inventory, sell your iron plates.")
+    hint_emphasis_set(verb = "INTERFACE")
+    narrative_cue(
+      speaker = "Marlow",
+      text = "I left iron plates aboard. Open Inventory, pick them, look at the total, and press Sell.",
+      icon = "self://portraits/marlow.png",
+    )
+  }
+  on OnExit once left_the_area {
+    filter entity(id = "bounds", other_id = "trainer"),
+           expression(less_than(term(factor(name("beat"))), term(factor(literal(number(90))))))
+    outcome(kind = defeat, message = "You left the practice area. Starting again.")
+    next_scenario(scenario_id = "base/merchant_cargo", linger = true)
+  }
+  on OnJobDropped once dropped_the_job {
+    filter expression(equal(term(factor(event("post_key"))), term(factor(literal(string("supper")))))),
+           expression(less_than(term(factor(name("beat"))), term(factor(literal(number(90))))))
+    outcome(kind = defeat, message = "You dropped the job. Starting the chapter again.")
+    next_scenario(scenario_id = "base/merchant_cargo", linger = true)
+  }
+  on OnDestroyed once trainer_destroyed {
+    filter entity(id = "trainer"),
+           expression(less_than(term(factor(name("beat"))), term(factor(literal(number(90))))))
+    outcome(kind = defeat, message = "The freighter is lost. Marlow knows another one.")
+    next_scenario(scenario_id = "base/merchant_cargo", linger = true)
+  }
+  on OnNeutralized once trainer_neutralized {
+    filter entity(id = "trainer"),
+           expression(less_than(term(factor(name("beat"))), term(factor(literal(number(90))))))
+    outcome(kind = defeat, message = "The freighter is lost. Marlow knows another one.")
+    next_scenario(scenario_id = "base/merchant_cargo", linger = true)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/rock)
+    spawn_canister(cargo = base/rock_ore)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/metal)
+    spawn_canister(cargo = base/metal_ore)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/ice)
+    spawn_canister(cargo = base/ice_ore)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/carbon)
+    spawn_canister(cargo = base/carbon_ore)
+  }
+  on OnDestroyed {
+    filter entity(type = ship)
+    spawn_canister(cargo = entity.cargo)
+  }
+}

@@ -1,8 +1,8 @@
-//! The TAB interface: one themed full-screen surface over the frozen world,
+//! The TAB interface: one themed full-screen surface over the world,
 //! with a Map pane, a Hull pane, an Inventory pane, a Jobs pane, a Ships
-//! pane, a Stations pane, a Production pane, a Research pane and a Factions
-//! pane. The
-//! Inventory pane holds the Craft list and panel (`crate::craft`).
+//! pane, a Stations pane, a Production pane, a Research pane, a Factions
+//! pane and a Comms pane. The Inventory pane holds the Craft list and panel
+//! (`crate::craft`).
 //!
 //! The running scenario's [`InterfaceFeatures`] set which panes exist: a
 //! generated world shows every pane, a void world the ones it lists. A
@@ -10,9 +10,8 @@
 //!
 //! TAB opens it from flight (`Unpaused -> Interface`) and closes it again.
 //! Keyboard M and gamepad Y step Map -> Hull -> Inventory -> Jobs ->
-//! Ships -> Stations -> Production -> Research -> Factions -> Map over the
-//! shown panes,
-//! and the buttons in the card's title row pick a pane. The first open shows Map; after that TAB reopens the
+//! Ships -> Stations -> Production -> Research -> Factions -> Comms -> Map
+//! over the shown panes, and the buttons in the card's title row pick a pane. The first open shows Map; after that TAB reopens the
 //! last pane. While the HUD shows `CALL SOS` ([`CallSosObjective`]), TAB
 //! opens Hull, where the Distress block offers the call. The `;` command modal opens over the pane without tearing it
 //! down, so closing the modal returns to the same pane with its scene, camera
@@ -25,13 +24,19 @@
 //! Touch this module when changing how the interface opens, which pane shows,
 //! or the layout around the panes.
 
-use bevy::{prelude::*, ui_widgets::Activate, window::PrimaryWindow};
+use bevy::{
+    picking::pointer::PointerPressState,
+    prelude::*,
+    ui::Pressed,
+    ui_widgets::{Activate, Button},
+    window::PrimaryWindow,
+};
 use nova_gameplay::{
     prelude::{
         cr_digits, play_menu_select, play_time_text, Chart, ChartSectorEdge, Clocks,
         DerelictShipMarker, FreezeOwner, GameItems, InterfaceFeatureType, InterfaceFeatures,
-        ItemDesignId, PlayerSpaceshipMarker, ShipCredits, SpaceshipRootMarker, StationMarker,
-        WorldClock,
+        InterfaceTimeType, ItemDesignId, PlayerSpaceshipMarker, ShipCredits, SpaceshipRootMarker,
+        StationMarker, WorldClock,
     },
     GameStates, PauseStates,
 };
@@ -47,6 +52,7 @@ use nova_ui::{
 };
 
 use crate::{
+    comms::comms_body,
     factions::factions_body,
     hull::{hull_body, spawn_hull_rebind_click_guard, HullRuntime},
     icons::{icon_node, InterfaceIcons},
@@ -92,11 +98,13 @@ pub enum InterfacePaneType {
     /// Every civilization the player has met, and the Ceasefire with an
     /// Enemy.
     Factions,
+    /// Every line said to the player in the running scenario.
+    Comms,
 }
 
 impl InterfacePaneType {
     /// Every pane, in title-row order, with its button label.
-    const ALL: [(Self, &'static str); 9] = [
+    const ALL: [(Self, &'static str); 10] = [
         (Self::Map, "Map"),
         (Self::Hull, "Hull"),
         (Self::Inventory, "Inventory"),
@@ -106,6 +114,7 @@ impl InterfacePaneType {
         (Self::Production, "Production"),
         (Self::Research, "Research"),
         (Self::Factions, "Factions"),
+        (Self::Comms, "Comms"),
     ];
 
     /// The pane's tab label: `Jobs`.
@@ -129,6 +138,7 @@ impl InterfacePaneType {
             Self::Production => "production",
             Self::Research => "research",
             Self::Factions => "factions",
+            Self::Comms => "comms",
         }
     }
 
@@ -144,6 +154,7 @@ impl InterfacePaneType {
             Self::Production => InterfaceFeatureType::Production,
             Self::Research => InterfaceFeatureType::Research,
             Self::Factions => InterfaceFeatureType::Factions,
+            Self::Comms => InterfaceFeatureType::Comms,
         }
     }
 
@@ -158,7 +169,8 @@ impl InterfacePaneType {
 
     /// The shown pane `interface_next_tab` steps to, in title-row order and
     /// back to the first: Map -> Hull -> Inventory -> Jobs -> Ships ->
-    /// Stations -> Production -> Research -> Factions -> Map when all show.
+    /// Stations -> Production -> Research -> Factions -> Comms -> Map when
+    /// all show.
     fn next(self, features: Option<&InterfaceFeatures>) -> Self {
         let shown: Vec<Self> = Self::shown(features).map(|(pane, _)| pane).collect();
         let at = shown.iter().position(|pane| *pane == self);
@@ -320,6 +332,35 @@ pub(crate) fn keep_shown_pane(
     }
 }
 
+/// Whether no press holds a button down. A pane that rebuilds its nodes waits
+/// for this: a click is a press and a release on one entity, and the world
+/// runs behind the interface, so a rebuild between the two would lose the
+/// click. It reads the pointer as well as the button, because a release over
+/// a node that is gone leaves [`Pressed`] on.
+pub(crate) fn no_button_held(
+    q_buttons: Query<(), (With<Button>, With<Pressed>)>,
+    q_pointers: Query<&PointerPressState>,
+) -> bool {
+    q_buttons.is_empty() || !q_pointers.iter().any(PointerPressState::is_primary_pressed)
+}
+
+/// A button that opens another pane.
+#[derive(Component, Clone, Copy, Debug)]
+pub(crate) struct PaneLink(pub(crate) InterfacePaneType);
+
+/// Take a new link out of its row when the run's features hide the pane it
+/// opens.
+pub(crate) fn hide_links_to_hidden_panes(
+    features: Option<Res<InterfaceFeatures>>,
+    mut q_link: Query<(&PaneLink, &mut Node), Added<PaneLink>>,
+) {
+    for (link, mut node) in &mut q_link {
+        if !InterfaceFeatures::shown(features.as_deref(), link.0.feature()) {
+            node.display = Display::None;
+        }
+    }
+}
+
 /// Whether the interface is on screen: open, or covered by the command modal
 /// that will return to it.
 pub(crate) fn interface_shown(pause: &State<PauseStates>, close: &NovaOsCloseTransition) -> bool {
@@ -375,7 +416,7 @@ pub(crate) fn spawn_interface_root(
                     // Above the flight HUD, below the command modal. The theme's
                     // screen background fills the whole window, as the design
                     // page's screen does: a fill on the top row alone showed as a
-                    // dark band over the lit frozen world.
+                    // dark band over the lit world.
                     GlobalZIndex(MENU_PANEL_Z),
                     BackgroundColor(Color::NONE),
                     ThemedFill::new(UiColorType::Background),
@@ -432,12 +473,25 @@ pub(crate) struct InterfaceNextKey;
 #[derive(Component)]
 pub(crate) struct InterfacePaneClockSlot;
 
-/// The narrowest UI, in logical px, that shows the next-pane hint and the
-/// full tab padding. Under it the nine tabs, the docked tags of a long
-/// station name, the balance and Close fill the row: the hint gives way and
-/// the tabs tighten, or a 1024 px window leaves the gain no room over the
-/// tags and an 853 px one pushes Close out of the row.
+/// The narrowest UI, in logical px, that shows the next-pane hint. Under it
+/// the ten tabs, the docked tags of a long station name, the balance and
+/// Close fill the row: the hint gives way, or a 1024 px window leaves the
+/// gain no room over the tags and an 853 px one pushes Close out of the row.
 const NEXT_HINT_MIN_PX: f32 = 1120.0;
+
+/// The narrowest UI, in logical px, that gives the tabs their full padding.
+/// Under it they tighten, or a 1280 px window wraps the docked station's
+/// name out of the row.
+const FULL_TABS_MIN_PX: f32 = 1360.0;
+
+/// The narrowest UI, in logical px, that holds the top row in one line. Under
+/// it the tabs take a line of their own above the rest, or a 1024 px window at
+/// 125% pushes Close out of the row.
+const ONE_LINE_HEAD_MIN_PX: f32 = 900.0;
+
+/// The row of pane tabs at the left end of the top row.
+#[derive(Component)]
+pub(crate) struct InterfaceTabStrip;
 
 /// The space between the top row's groups: the mode tags, the balance, the
 /// clock, the next-pane hint and Close.
@@ -587,9 +641,11 @@ pub(crate) fn refresh_card_head_keys(
     }
 }
 
-/// Hide the next-pane hint and tighten the tabs when the UI is narrower
-/// than [`NEXT_HINT_MIN_PX`] logical px, so the tabs, the tags and the Close
-/// button keep their room.
+/// Hide the next-pane hint when the UI is narrower than
+/// [`NEXT_HINT_MIN_PX`] logical px, and tighten the tabs when it is narrower
+/// than [`FULL_TABS_MIN_PX`]. Under [`ONE_LINE_HEAD_MIN_PX`] the tabs stand on
+/// a line of their own. So the tabs, the tags and the Close button keep their
+/// room.
 pub(crate) fn fit_card_head(
     q_window: Query<&Window, With<PrimaryWindow>>,
     scale: Res<UiScale>,
@@ -599,6 +655,23 @@ pub(crate) fn fit_card_head(
         (
             With<ButtonValue<InterfacePaneType>>,
             Without<InterfaceNextHint>,
+        ),
+    >,
+    mut q_strip: Query<
+        &mut Node,
+        (
+            With<InterfaceTabStrip>,
+            Without<InterfaceNextHint>,
+            Without<ButtonValue<InterfacePaneType>>,
+        ),
+    >,
+    mut q_head: Query<
+        &mut Node,
+        (
+            With<InterfacePaneHead>,
+            Without<InterfaceTabStrip>,
+            Without<InterfaceNextHint>,
+            Without<ButtonValue<InterfacePaneType>>,
         ),
     >,
 ) {
@@ -616,9 +689,30 @@ pub(crate) fn fit_card_head(
             node.display = display;
         }
     }
-    let padding = tab_padding(width < NEXT_HINT_MIN_PX);
+    let padding = tab_padding(width < FULL_TABS_MIN_PX);
     for mut node in &mut q_tab {
         if node.padding != padding {
+            node.padding = padding;
+        }
+    }
+    // The tabs leave the flow and the head's top padding keeps their line
+    // free, so the mode tags still shrink and never wrap to a third line.
+    let (position, above) = if width < ONE_LINE_HEAD_MIN_PX {
+        (PositionType::Absolute, metrics::CONTROL_H + metrics::GAP_S)
+    } else {
+        (PositionType::Relative, 0.0)
+    };
+    for mut node in &mut q_strip {
+        if node.position_type != position {
+            node.position_type = position;
+            node.top = px(0);
+            node.left = px(0);
+        }
+    }
+    let (height, padding) = (px(metrics::CONTROL_H + above), UiRect::top(px(above)));
+    for mut node in &mut q_head {
+        if node.height != height {
+            node.height = height;
             node.padding = padding;
         }
     }
@@ -996,20 +1090,21 @@ fn spawn_head_row(
     pane: InterfacePaneType,
     features: Option<&InterfaceFeatures>,
 ) {
-    head.spawn(tab_strip()).with_children(|strip| {
-        for (value, label) in InterfacePaneType::shown(features) {
-            let mut option = strip.spawn((
-                tab(label, false),
-                ButtonValue(value),
-                ButtonCueType::Owned,
-                Name::new(tab_name(label)),
-            ));
-            option.observe(on_interface_tab_click);
-            if value == pane {
-                option.insert(Selected);
+    head.spawn((InterfaceTabStrip, tab_strip()))
+        .with_children(|strip| {
+            for (value, label) in InterfacePaneType::shown(features) {
+                let mut option = strip.spawn((
+                    tab(label, false),
+                    ButtonValue(value),
+                    ButtonCueType::Owned,
+                    Name::new(tab_name(label)),
+                ));
+                option.observe(on_interface_tab_click);
+                if value == pane {
+                    option.insert(Selected);
+                }
             }
-        }
-    });
+        });
     head.spawn(head_rule());
     // The one part that gives way after the rule: it shrinks to zero, and a
     // tag that does not fit wraps to a second line its one-tag height clips.
@@ -1155,6 +1250,7 @@ fn pane_body(body: &mut ChildSpawnerCommands, pane: InterfacePaneType, icons: &I
         InterfacePaneType::Production => production_body(body),
         InterfacePaneType::Research => research_body(body),
         InterfacePaneType::Factions => factions_body(body),
+        InterfacePaneType::Comms => comms_body(body),
     }
 }
 
@@ -1448,7 +1544,7 @@ pub(crate) const SHIP_POINTER_HINTS: &[(&str, HintWhenType)] = &[
 /// # Panics
 ///
 /// When a hint names an action [`InputBindings`] does not register: the hint
-/// tables and [`interface_bindings`](crate::bindings::interface_bindings) are
+/// tables and [`interface_bindings`](nova_hud::prelude::interface_bindings) are
 /// one vocabulary, and a hint for a missing action would name no key.
 pub(crate) fn refresh_pane_input_hints(
     bindings: Res<InputBindings>,
@@ -1735,23 +1831,23 @@ pub(crate) fn sync_nova_os_contexts(
     }
 }
 
-/// Hold the clocks while the TAB interface or the command modal is open.
+/// Hold the clocks while the command modal is open, and while the TAB interface
+/// is open and the player has it stop time ([`InterfaceTimeType`]).
 /// `InterfacePlugin` adds it; a harness without that plugin adds it itself.
 ///
 /// Here, not in the menu: an app without `NovaMenuPlugin` (every example
-/// built with game plugins) kept its world running under the interface, and a
-/// Map GOTO set on a frozen hull ended on the next fixed tick.
+/// built with game plugins) must hold its clocks the same way.
 pub fn add_interface_clock_hold(app: &mut App) {
     for surface in [PauseStates::Interface, PauseStates::Commands] {
-        app.add_systems(OnEnter(surface), hold_clocks_for_interface);
+        app.add_systems(OnEnter(surface), settle_interface_clock_hold);
         app.add_systems(OnExit(surface), release_clocks_for_interface);
     }
 }
 
-/// Freeze the simulation for the TAB interface or the command modal: virtual
-/// time, and the FixedUpdate flight and physics that follow it. Both states
-/// share [`FreezeOwner::Interface`], so a hop between them re-takes a hold
-/// that was never dropped.
+/// Take or drop [`FreezeOwner::Interface`] for the surface just opened. Both
+/// share the owner, so a hop between two that stop the world re-takes a hold
+/// that was never dropped, and a close of the command modal back onto an
+/// interface the world runs behind drops it.
 ///
 /// GAMEPLAY only. `;` opens the command modal over the main menu as well, and
 /// what runs behind it there is the menu's own ambience backdrop - a cinematic
@@ -1759,16 +1855,24 @@ pub fn add_interface_clock_hold(app: &mut App) {
 /// Stopping it would leave the front door on a still frame for as long as the
 /// modal is up. `Playing` is the whole of what the modal freezes, the editor's
 /// build mode included.
-fn hold_clocks_for_interface(game: Option<Res<State<GameStates>>>, mut clocks: Clocks) {
-    if game.is_some_and(|game| *game.get() != GameStates::Playing) {
-        return;
+fn settle_interface_clock_hold(
+    game: Option<Res<State<GameStates>>>,
+    pause: Res<State<PauseStates>>,
+    interface: Option<Res<InterfaceTimeType>>,
+    mut clocks: Clocks,
+) {
+    let interface = interface.map_or_else(InterfaceTimeType::default, |interface| *interface);
+    let playing = game.is_none_or(|game| *game.get() == GameStates::Playing);
+    if playing && !pause.get().world_runs(interface) {
+        clocks.hold(FreezeOwner::Interface);
+    } else {
+        clocks.release(FreezeOwner::Interface);
     }
-    clocks.hold(FreezeOwner::Interface);
 }
 
 /// Drop the interface hold, unless the transition moves straight into the
-/// other interface state: `Interface -> Commands` and back keep the world
-/// frozen with no frame in between.
+/// other interface state, which settles the hold itself: no frame runs in
+/// between.
 fn release_clocks_for_interface(
     mut transitions: MessageReader<StateTransitionEvent<PauseStates>>,
     mut clocks: Clocks,

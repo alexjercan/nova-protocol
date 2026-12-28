@@ -22,6 +22,7 @@ pub mod gravity;
 pub mod harness;
 pub mod hud;
 pub mod inspector;
+pub mod log_tail;
 // Host-only: the hotkey stamps the file with the wall clock and writes it
 // through `std::fs`, and wasm32-unknown-unknown has neither - `SystemTime::now`
 // is a panicking stub there, and there is no Downloads directory to write to.

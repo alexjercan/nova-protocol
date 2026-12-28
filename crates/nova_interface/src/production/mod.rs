@@ -60,7 +60,7 @@ use crate::{
     craft::authored_recipe,
     icons::InterfaceIcons,
     inventory::item_card,
-    pane::{interface_shown, InterfacePaneType},
+    pane::{interface_shown, no_button_held, InterfacePaneType},
     price::ItemPriceType,
     ships::close_pane_popups,
     slot_buy::{spawn_add_slot_row, AddSlotRow, SlotBuyRuntime},
@@ -743,7 +743,7 @@ impl Plugin for ProductionPanePlugin {
             Update,
             (
                 scroll_production_pane,
-                update_production_view,
+                update_production_view.run_if(no_button_held),
                 sync_slot_runs,
                 close_pane_popups(InterfacePaneType::Production),
             )

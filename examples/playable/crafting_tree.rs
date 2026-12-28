@@ -10,8 +10,8 @@
 //! hull is the tender from `shared/docking_pair.rs`, docked at DEPOT. THE
 //! HOLD AND THE BALANCE ARE DISCLOSED FIXTURE STATE: 12 iron ore, 4 stone
 //! ore, 2 water ice, 4 carbon ore and 400 cr, no refined goods. THE PLAYER'S
-//! RESEARCH IS DISCLOSED FIXTURE STATE: the root alone, whose light hull the
-//! refit adds. THE PANES
+//! RESEARCH IS DISCLOSED FIXTURE STATE: the root, whose light hull the refit
+//! adds, and Structural parts, which opens the Panel and the Frame. THE PANES
 //! ARE DISCLOSED FIXTURE STATE: the void shows every interface feature, as
 //! a generated world does, so the Hull pane offers Refit.
 //!
@@ -26,7 +26,7 @@
 //! 4. press D to undock, then G: the staging berths the tender at
 //!    WAYSTATION (T2) and docks. There Steel is listed;
 //! 5. open the Hull tab and add a light hull section at a free socket: it
-//!    takes the Frame and the Panel from the hold and 80 cr.
+//!    takes the Frame and the Panel from the hold and no credits.
 //!
 //! ```text
 //! nix develop --command cargo run --example crafting_tree --features debug
@@ -80,6 +80,8 @@ const INTRO: &str = "Docked at a T1 station with ore: Tab, Inventory, Craft, mak
 
 fn main() -> bevy::app::AppExit {
     let mut app = AppBuilder::new().with_game_plugins(tree_plugin).build();
+    // The script reads a world that stands still behind the TAB interface.
+    app.insert_resource(InterfaceTimeType::Stops);
     app.add_plugins(diagnostics::DiagnosticsHintPlugin::new(INTRO));
     app.add_systems(
         PostUpdate,
@@ -135,8 +137,11 @@ fn load_the_void(
     stations: Res<GameStationDesigns>,
     tree: Res<GameResearchTree>,
 ) {
-    // The root research gives the blueprint of the light hull the walk adds.
-    commands.insert_resource(PlayerResearch::new(&tree, &[]));
+    // The root research gives the blueprint of the light hull the walk adds,
+    // and Structural parts opens the Panel and the Frame on board.
+    let mut research = PlayerResearch::new(&tree, &[]);
+    research.done.insert("base/structural_parts".into());
+    commands.insert_resource(research);
     let player = station_void::player(
         PLAYER_NAME,
         station_void::tender_berth(T1_POSITION),
@@ -628,7 +633,8 @@ mod smoke {
         });
     }
 
-    /// The light hull took the crafted Frame and Panel and the price.
+    /// The light hull took the crafted Frame and Panel, and no credits: a
+    /// refit charges only for the parts it has to buy.
     fn assert_the_refit(world: &mut World) {
         let (len, before_cr) = world
             .resource::<RefitTry>()
@@ -644,9 +650,12 @@ mod smoke {
             (0, 0),
             "crafting_tree: the add took the crafted parts from the hold"
         );
-        let paid = before_cr - credits(world);
-        assert!(paid > 0, "crafting_tree: the add was paid for");
-        info!("crafting_tree: PASS a light hull refit took the Frame, the Panel and {paid} cr");
+        assert_eq!(
+            credits(world),
+            before_cr,
+            "crafting_tree: the crafted parts paid for the add"
+        );
+        info!("crafting_tree: PASS a light hull refit took the Frame, the Panel and no credits");
     }
 
     /// Settle, shoot `{stem}.png` in Phosphor, then `{stem}-hardware.png` in

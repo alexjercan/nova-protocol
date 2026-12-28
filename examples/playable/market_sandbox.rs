@@ -14,7 +14,7 @@
 //! Max and Sell, and the Sell pays that bid.
 //!
 //! [`MARKETS`] pins one world per cluster type: seed 1 stands an
-//! asteroid-rich station by the spawn and seed 7 a planet-heavy one. No
+//! asteroid-rich station by the spawn and seed 60 a planet-heavy one. No
 //! seed found stands both in one window. `NOVA_SANDBOX_MARKET=planet-heavy`
 //! starts on the planet-heavy world; unset, the asteroid-rich one.
 //!
@@ -23,7 +23,7 @@
 //! asserts each Sell paid the bid `price` computes and the asteroid-rich bid
 //! is the lower, then picks the station's iron ore to open a Buy draft.
 //! `NOVA_CAPTURE=1` shoots `sandbox-market-asteroid-rich.png`,
-//! `sandbox-market-planet-heavy.png` and `sandbox-market-buy-all.png`. Unset,
+//! `sandbox-market-planet-heavy.png` and `sandbox-market-buy.png`. Unset,
 //! no walk and no deadline run.
 
 use avian3d::prelude::Position;
@@ -54,7 +54,7 @@ struct Cli;
 /// trades, in a cluster of that type.
 const MARKETS: [(u32, ClusterType); 2] = [
     (1, ClusterType::AsteroidRich),
-    (7, ClusterType::PlanetHeavy),
+    (60, ClusterType::PlanetHeavy),
 ];
 /// The start role the player spawns as: the industrial mining tug.
 const SANDBOX_ROLE: &str = "base/industrial";
@@ -331,6 +331,24 @@ fn ore_quote(world: &mut World) -> Option<PriceQuote> {
     Some(price(table, items.design(&ore), &market.target, stock))
 }
 
+/// What the docked station pays for `count` iron ore in one Sell: its bid
+/// falls as the lot fills its stock.
+#[cfg(feature = "debug")]
+fn ore_lot_cr(world: &mut World, count: u32) -> Option<u64> {
+    let (station, market) = the_station(world)?;
+    let ore = ItemDesignId::from("base/IronOre");
+    let stock = world.get::<ShipInventory>(station)?.count(&ore);
+    let items = world.get_resource::<GameItems>()?;
+    let table = world.get_resource::<GamePricingConsts>()?;
+    Some(quote_bulk_sell_cr(
+        table,
+        items.design(&ore),
+        &market.target,
+        stock,
+        count,
+    ))
+}
+
 /// What the sandbox is for, for the diagnostics intro.
 const INTRO: &str = "Docked with iron ore: click it on your side to read the station's prices.";
 
@@ -358,7 +376,7 @@ fn read_the_market(world: &mut World) {
     }
     for sale in sales {
         panel.detail(format!(
-            "sold {} at {}: {} cr each",
+            "sold {} at {}: the first for {} cr",
             sale.sold,
             sale.cluster.label(),
             sale.quote.price.bid_cr
@@ -382,11 +400,11 @@ mod smoke {
     /// Frames a pane gets to draw.
     const SETTLE_FRAMES: u32 = 10;
     /// The own-side row of the hold's iron ore.
-    const ORE_ROW: &str = "InventoryRowOwnIronOre";
+    const ORE_ROW: &str = "InventoryRowOwnbase/IronOre";
     /// The station's row of the iron ore it bought.
-    const STATION_ORE_ROW: &str = "InventoryRowPartnerIronOre";
-    /// The frame of the Buy draft with Buy all beside Confirm.
-    const BUY_SHOT: &str = "sandbox-market-buy-all.png";
+    const STATION_ORE_ROW: &str = "InventoryRowPartnerbase/IronOre";
+    /// The frame of the Buy draft.
+    const BUY_SHOT: &str = "sandbox-market-buy.png";
 
     fn when(check: impl Fn(&World) -> bool + Send + Sync + 'static) -> Arc<Predicate> {
         Arc::new(check)
@@ -421,27 +439,12 @@ mod smoke {
             .map_or(0, |credits| credits.0)
     }
 
-    /// Advance once every text in `wanted` is drawn by some laid-out UI text.
-    fn texts_read(wanted: Vec<String>) -> Arc<Predicate> {
-        when(move |world| {
-            world
-                .try_query::<(&Text, &ComputedNode, &InheritedVisibility)>()
-                .is_some_and(|mut texts| {
-                    let shown: Vec<&str> = texts
-                        .iter(world)
-                        .filter(|(_, node, visible)| visible.get() && node.size().x > 0.0)
-                        .map(|(text, ..)| text.0.as_str())
-                        .collect();
-                    wanted.iter().all(|text| shown.contains(&text.as_str()))
-                })
-        })
-    }
-
-    /// The walk's state for the Sell in progress: the quote and the
-    /// balance and hold before it.
+    /// The walk's state for the Sell in progress: the quote, what the whole
+    /// lot earns, and the balance and hold before it.
     #[derive(Resource, Clone, Copy, Debug)]
     struct PendingSale {
         quote: PriceQuote,
+        earns_cr: u64,
         reference: ItemPrice,
         credits: u32,
         held: u32,
@@ -521,11 +524,14 @@ mod smoke {
                     .map(|(_, market)| market)
                     .expect("market sandbox: the docked station has a market");
                 assert_eq!(market.cluster, cluster, "the station's market");
+                let held = ore_held(world);
                 let pending = PendingSale {
                     quote,
+                    earns_cr: ore_lot_cr(world, held)
+                        .expect("market sandbox: the docked station prices a lot"),
                     reference: ore_reference(world),
                     credits: credits(world),
-                    held: ore_held(world),
+                    held,
                 };
                 info!("market sandbox: {label} iron ore quote {quote:?}");
                 world.insert_resource(pending);
@@ -562,7 +568,7 @@ mod smoke {
                 let earned = credits(world) - pending.credits;
                 assert_eq!(
                     u64::from(earned),
-                    pending.quote.price.sell_cr(pending.held),
+                    pending.earns_cr,
                     "the {label} Sell pays the lot-priced bid for the ore"
                 );
                 let sale = OreSale {
@@ -572,7 +578,7 @@ mod smoke {
                 };
                 info!(
                     "market sandbox: sold {} iron ore at the {label} station for {earned} cr, \
-                     {} cr each",
+                     the first for {} cr",
                     sale.sold, sale.quote.price.bid_cr
                 );
                 world.resource_mut::<Sandbox>().sales.push(sale);
@@ -618,7 +624,7 @@ mod smoke {
     }
 
     /// The smoke walk: sell the ore at each market in turn, compare the bids,
-    /// then open a Buy draft on the station's iron ore and shoot Buy all.
+    /// then open a Buy draft on the station's iron ore and shoot it.
     pub(super) fn script() -> AutopilotPlugin<GameStates> {
         let mut script = AutopilotPlugin::<GameStates>::new();
         for (market, (_, cluster)) in MARKETS.into_iter().enumerate() {
@@ -657,7 +663,7 @@ mod smoke {
                 "market sandbox: pick the station's iron ore to buy",
                 STATION_ORE_ROW,
                 and(
-                    texts_read(vec!["Buy all".to_string()]),
+                    ui_node_present("InventoryDraftConfirm"),
                     frames(SETTLE_FRAMES),
                 ),
                 BEAT_SECS,

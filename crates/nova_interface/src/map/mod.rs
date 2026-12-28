@@ -72,7 +72,9 @@ mod tests;
 
 use bevy::prelude::*;
 use nova_events::units::prelude::*;
-use nova_gameplay::prelude::{Chart, Encounters, JobPostings, Jobs, WorldClock};
+use nova_gameplay::prelude::{
+    Chart, CompilingPipelines, Encounters, JobPostings, Jobs, WorldClock,
+};
 use nova_hud::prelude::PreviewPlugin;
 use nova_sound::prelude::{SoundBank, UiSfx};
 
@@ -204,6 +206,7 @@ impl Plugin for MapPanePlugin {
         app.init_resource::<Encounters>();
         app.init_resource::<JobPostings>();
         app.init_resource::<WorldClock>();
+        app.init_resource::<CompilingPipelines>();
         // The chart's mark meshes and hull turntables, shared with the
         // menu's previews; the menu adds the same plugin, and one app keeps
         // one.
@@ -227,7 +230,7 @@ impl Plugin for MapPanePlugin {
                 map_input,
                 map_focus_follow,
                 manage_map_chart,
-                update_map_detail,
+                update_map_detail.run_if(crate::pane::no_button_held),
                 film_map_pick,
                 play_map_cue,
                 drive_map_camera,

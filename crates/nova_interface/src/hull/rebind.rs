@@ -74,7 +74,7 @@ pub(crate) fn apply_hull_rebind(
         }
         return;
     }
-    // Backspace takes a thruster's own key away, so the Main Drive fires it
+    // Backspace takes a thruster's own key away, so the main drive fires it
     // again. Every other section binds Backspace like any key.
     if keys.just_pressed(KeyCode::Backspace) {
         if let Ok((_, parent, id, Some(SectionClass::Thruster), ..)) = targets.get(target) {
@@ -126,7 +126,7 @@ pub(crate) fn apply_hull_rebind(
     // refuse the same. Other section kinds may still share a key on purpose.
     // A weapon, emitter or thruster the ship never mapped has no binding
     // component; it takes the kind's, empty, so the capture gives it its
-    // first key. A thruster's own key takes it off the Main Drive.
+    // first key. A thruster's own key takes it off the main drive.
     let class = class.copied();
     let mining = or_unbound(
         class,
@@ -460,9 +460,9 @@ mod tests {
         assert_eq!(sent, ["weapon_0+", "lance"]);
     }
 
-    /// A thruster the ship never mapped fires on the Main Drive. A rebind
-    /// gives it a key of its own, a Main Drive key stays refused, and
-    /// Backspace takes the own key away, so the Main Drive fires it again.
+    /// A thruster the ship never mapped fires on the main drive. A rebind
+    /// gives it a key of its own, a main drive key stays refused, and
+    /// Backspace takes the own key away, so the main drive fires it again.
     #[test]
     fn a_thruster_takes_its_own_key_and_backspace_puts_it_back_on_the_main_drive() {
         let (mut world, gun) = rebind_world();
@@ -499,7 +499,7 @@ mod tests {
                 .unwrap()
                 .0,
             vec![InputSource::Keyboard(KeyCode::KeyJ)],
-            "Space stays the Main Drive's"
+            "Space stays the Thruster's"
         );
         assert!(world.resource::<HullRuntime>().rebinding.is_some());
 
@@ -572,7 +572,7 @@ mod tests {
     }
 
     /// A pad input the flight rig holds is refused like a reserved key: the
-    /// Main Drive's Right Trigger cannot become a thruster's own button.
+    /// main drive's Right Trigger cannot become a thruster's own button.
     #[test]
     fn a_reserved_pad_input_is_refused() {
         let (mut world, gun) = rebind_world();

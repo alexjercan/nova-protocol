@@ -2,7 +2,7 @@
 //! fresh process the way a saved game must survive a quit.
 //!
 //! Phase `create` (the default, no `--phase` flag) boots the shipped app,
-//! clicks New Game, names "Probe World", picks the bounty hunter start role
+//! clicks New Game, names "Probe World", picks the military start role
 //! (two point-defense mounts and a torpedo bay) and creates it, waits for the
 //! start to dock the player at its starting station and undocks, then injects
 //! fixture state directly through production constructors and components: the
@@ -214,12 +214,12 @@ const SEED_FIELD: &str = "World Seed Field";
 const CREATE_WORLD_BUTTON: &str = "Create World Button";
 #[cfg(feature = "debug")]
 const WORLD_NEXT_BUTTON: &str = "World Next Button";
-/// The start role the walk picks: the bounty hunter's interceptor carries the
-/// two point-defense mounts and the torpedo bay the transient fixture fires.
+/// The start role the walk picks: the military patrol picket carries the two
+/// point-defense mounts and the torpedo bay the transient fixture fires.
 #[cfg(feature = "debug")]
-const START_ROLE_BUTTON: &str = "Start Role Button: bounty_hunter";
+const START_ROLE_BUTTON: &str = "Start Role Button: base/military";
 #[cfg(feature = "debug")]
-const START_ROLE: &str = "base/bounty_hunter";
+const START_ROLE: &str = "base/military";
 #[cfg(feature = "debug")]
 const LOAD_BUTTON: &str = "Load Button";
 #[cfg(feature = "debug")]
@@ -1302,17 +1302,29 @@ fn record_transient_fixture_state(world: &mut World) -> serde_json::Value {
     // spawned as its own process, so it never contends with the real Load's
     // own lock on the same folder.
 
-    // The saved owner, as just the id string ("player") rather than a Debug
-    // rendering of SavedOwner, so the load phase can compare it straight
-    // against the live owner's EntityId with no re-parsing.
+    // The player flies a hull with a permanent id of its own, so the shooter's
+    // id is read off the saved controlled ship.
+    let (player_id, _) = state
+        .player
+        .controlled_ship()
+        .expect("world_resume: the player saves in a ship");
+    // The saved owner, as just the id string rather than a Debug rendering of
+    // SavedOwner, so the load phase can compare it straight against the live
+    // owner's EntityId with no re-parsing.
     let owner_id = |owner: &SavedOwner, what: &str, index: usize| -> String {
-        match owner {
+        let owner = match owner {
             SavedOwner::Ship(id) => id.0.clone(),
             SavedOwner::Gone => panic!(
                 "world_resume: the saved {what} record {index}'s owner is Gone, expected the \
                  player ship"
             ),
-        }
+        };
+        assert_eq!(
+            owner, player_id,
+            "world_resume: the saved {what} record {index}'s owner is '{owner}', expected the \
+             player ship '{player_id}'"
+        );
+        owner
     };
 
     let transients_json: Vec<_> = state
@@ -1321,15 +1333,9 @@ fn record_transient_fixture_state(world: &mut World) -> serde_json::Value {
         .enumerate()
         .map(|(index, transient)| match &transient.body {
             FrozenTransientType::Round(round) => {
-                let owner = owner_id(&round.flight.owner, "round", index);
-                assert_eq!(
-                    owner, "player",
-                    "world_resume: the saved round record {index}'s owner is '{owner}', \
-                     expected 'player'"
-                );
                 serde_json::json!({
                     "kind": "round",
-                    "owner": owner,
+                    "owner": owner_id(&round.flight.owner, "round", index),
                     "pose": [
                         round.flight.translation.x,
                         round.flight.translation.y,
@@ -1339,15 +1345,9 @@ fn record_transient_fixture_state(world: &mut World) -> serde_json::Value {
                 })
             }
             FrozenTransientType::Torpedo(torpedo) => {
-                let owner = owner_id(&torpedo.owner, "torpedo", index);
-                assert_eq!(
-                    owner, "player",
-                    "world_resume: the saved torpedo record {index}'s owner is '{owner}', \
-                     expected 'player'"
-                );
                 serde_json::json!({
                     "kind": "torpedo",
-                    "owner": owner,
+                    "owner": owner_id(&torpedo.owner, "torpedo", index),
                     "pose": [torpedo.translation.x, torpedo.translation.y, torpedo.translation.z],
                     "lifetime_remaining": transient.lifetime.remaining,
                 })
@@ -1684,43 +1684,38 @@ fn create_script(
         // combat_stance is already arming (the previous step), so WeaponsHot
         // already reads true on this frame - safe to press the PDC trigger
         // straight away; see hold_fire_inputs for why the two cannot press
-        // on the same frame to begin with. A one-frame press is not enough:
-        // `autopilot_drive` is only `.after(InputSystems)`
-        // (crates/nova_autopilot/src/autopilot.rs:531), with no edge against
-        // `bevy_enhanced_input`'s PreUpdate evaluation of the turret's
-        // `Action<TurretInput>`, so the next step can release the press
-        // before the action reads it. This step waits for
-        // `TurretSectionInput` to read true on a player PDC bay, the
-        // production state that proves the press latched
-        // (crates/nova_ship/src/input/player/weapons.rs:183-218), before the
-        // next step releases the trigger and waits for the round.
+        // on the same frame to begin with. The press stays down until a round
+        // exists: the action, the turret's input and the turret's own fire
+        // cadence each take frames of their own, and a trigger let up before
+        // the turret fires leaves no round.
         .step("world_resume: fire a PDC round")
         .on_enter(|world: &mut World| {
             world.resource_mut::<FireHeld>().pdc = true;
         })
-        .until(std::sync::Arc::new(|world: &World| {
-            let Some(player) = the_player(world) else {
-                return false;
-            };
-            let Some(mut turrets) = world
-                .try_query_filtered::<(&TurretSectionInput, &ChildOf), With<TurretSectionMarker>>()
-            else {
-                return false;
-            };
-            turrets
-                .iter(world)
-                .any(|(input, child_of)| child_of.parent() == player && input.0)
-        }))
+        .until(any_entity::<With<TurretBulletProjectileMarker>>())
+        .diagnose(|world: &World| {
+            let inputs: Vec<bool> = the_player(world)
+                .and_then(|player| {
+                    let mut turrets = world.try_query_filtered::<
+                        (&TurretSectionInput, &ChildOf),
+                        With<TurretSectionMarker>,
+                    >()?;
+                    Some(
+                        turrets
+                            .iter(world)
+                            .filter(|(_, child_of)| child_of.parent() == player)
+                            .map(|(input, _)| input.0)
+                            .collect(),
+                    )
+                })
+                .unwrap_or_default();
+            format!("the player's turret triggers read {inputs:?}")
+        })
         .deadline(PDC_FIRE_DEADLINE_SECS)
         .add()
-        // Release on entry, then wait: the previous step's own `.until()`
-        // only proves the press latched (`TurretSectionInput` read true),
-        // not that a round yet exists - the turret's own fire cadence can
-        // still take a frame or two past that, so this step waits again,
-        // for the round itself. The screenshot command still captures this
-        // exact live, chrome-free frame once the round is confirmed; the
-        // write is confirmed by the next step's own `.until()` once the
-        // pause menu is up, which the engine reaches on its own schedule.
+        // The screenshot command captures this live, chrome-free frame with
+        // the round in flight; the next step's `.until()` confirms the write
+        // once the pause menu is up.
         .step("world_resume: release the trigger and shoot the frame right before the leave")
         .on_enter(|world: &mut World| {
             {

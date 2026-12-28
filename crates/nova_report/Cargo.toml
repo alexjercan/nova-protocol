@@ -1,0 +1,38 @@
+[package]
+name = "nova_report"
+version = { workspace = true }
+edition = { workspace = true }
+license = { workspace = true }
+publish = false
+description = "The in-game report tool: a text and a picture of the game become a ticket in the clanker-office of this project (dev tools)"
+
+[dependencies]
+bevy = { version = "0.20.1" }
+# A file travels to the Office inside a JSON message.
+base64 = { version = "0.22" }
+# The world state and the save are long texts. The save is a folder.
+flate2 = { version = "1" }
+tar = { version = "0.4", default-features = false }
+# The PNG encoder. The same version bevy_image resolves.
+image = { version = "0.25.8", default-features = false, features = ["png"] }
+serde_json = { version = "1" }
+# Where the Office keeps the address of its connection.
+dirs = "6"
+nova_assets = { path = "../nova_assets" }
+# The egui context the box draws in, and the hold on `PauseStates::Debug`.
+nova_debug = { path = "../nova_debug" }
+nova_gameplay = { path = "../nova_gameplay" }
+nova_info = { path = "../nova_info" }
+# The world state in the report is the snapshot of the run-harness.
+nova_probe = { path = "../nova_probe" }
+nova_scenario = { path = "../nova_scenario" }
+# The box takes the keyboard through the input-mode arbiter.
+nova_ui = { path = "../nova_ui" }
+# The copy of an open world.
+nova_world_base = { path = "../nova_world_base" }
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints]
+workspace = true

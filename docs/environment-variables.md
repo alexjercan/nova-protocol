@@ -138,6 +138,15 @@ The bench sets `NOVA_SEED` on the child game from `--seed`, and points the
 child at an empty profile under the run directory, so a play never reads or
 writes the settings on disk.
 
+## The report tool
+
+Owned by `nova_report`, in debug builds only. See
+[Building and running](development.md) ("Reports from the game").
+
+| Variable | Gates | For |
+| --- | --- | --- |
+| `NOVA_REPORT_PROJECT` | the project folder whose floor in the clanker-office gets the report; unset, the folder this game was built from | tooling |
+
 ## Test harnesses
 
 These variables are read by integration tests, not by the game.

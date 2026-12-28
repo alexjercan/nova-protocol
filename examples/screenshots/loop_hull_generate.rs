@@ -81,13 +81,13 @@ const SEED_CLEAR: usize = 20;
 /// The draw-list rows the walk ticks: the drive the ship is then built
 /// around, and the spinal gun its nose is built around.
 #[cfg(feature = "debug")]
-const DRIVE_ROW: &str = "Part: capital_thruster_section";
+const DRIVE_ROW: &str = "Part: base/capital_thruster_section";
 #[cfg(feature = "debug")]
-const LANCE_ROW: &str = "Part: railgun_lance_section";
+const LANCE_ROW: &str = "Part: base/railgun_lance_section";
 /// The row whose zone chip is cycled. Ticked by the shipped grammar, so its
 /// chip is on screen before the walk touches the list.
 #[cfg(feature = "debug")]
-const ZONED_ROW: &str = "Part: pdc_kinetic_turret_section";
+const ZONED_ROW: &str = "Part: base/pdc_kinetic_turret_section";
 /// What the chip reads after each press, from `any` round to `flank` - the
 /// order `nova_editor`'s `next_zone` cycles them in.
 #[cfg(feature = "debug")]
@@ -107,7 +107,7 @@ const HULL_PLAN: &str = "stern Capital Thruster Section\nbow Railgun Lance";
 const SAVE_NAME: &str = "Hull Roll 1300";
 /// The slug the window derives from [`SAVE_NAME`].
 #[cfg(feature = "debug")]
-const SAVE_SLUG: &str = "hull_roll_1300";
+const SAVE_SLUG: &str = "hull-roll-1300";
 /// How many Backspaces clear the name the window opened on: the field holds
 /// forty-eight characters (`nova_editor`'s `NAME_CHARS`).
 #[cfg(feature = "debug")]
@@ -717,7 +717,7 @@ fn generate_script() -> AutopilotPlugin<GameStates> {
 
     script
         .click("open the File menu", "File Menu Button")
-        .click("ask to Save As", "Save As... Item")
+        .click("ask to Save As Copy", "Save As Copy Item")
         // The caret stays in the field for the still: a name being typed, with
         // the slot the window derives from it printed underneath.
         .retype(
@@ -730,7 +730,7 @@ fn generate_script() -> AutopilotPlugin<GameStates> {
         .step("the window says where the name lands")
         .until(the_node_reads(
             "Save Id Readout",
-            format!("saves as {EDITOR_ID_PREFIX}{SAVE_SLUG}"),
+            format!("saves as {EDITOR_ID_PREFIX}{SAVE_SLUG}, publishes as {SAVE_SLUG}"),
         ))
         .deadline(BEAT_DEADLINE_SECS)
         .add()

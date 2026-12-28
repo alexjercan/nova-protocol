@@ -503,7 +503,7 @@ pub(crate) fn regrab_cursor_on_player_spawn(
     if switch.is_some_and(|switch| switch.active()) {
         return;
     }
-    if *game_state.get() != GameStates::Playing || pause.get().is_frozen() {
+    if *game_state.get() != GameStates::Playing || pause.get().blocks_flight() {
         return;
     }
     // Symmetric with restore_cursor: never grab out from under a live outcome

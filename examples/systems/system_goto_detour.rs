@@ -157,6 +157,8 @@ type Script = nova_protocol::nova_debug::harness::AutopilotPlugin<GameStates>;
 fn main() -> bevy::app::AppExit {
     let _ = Cli::parse();
     let mut app = AppBuilder::new().with_game_plugins(range_plugin).build();
+    // The script reads a world that stands still behind the TAB interface.
+    app.insert_resource(InterfaceTimeType::Stops);
 
     #[cfg(feature = "debug")]
     {

@@ -191,6 +191,10 @@ fn describe_step_gate(step: &SequenceStepConfig) -> String {
 pub struct NovaEventWorld {
     queued_commands: VecDeque<Box<dyn FnOnce(&mut Commands) + Send + Sync>>,
     objectives: Vec<ObjectiveActionConfig>,
+    /// The completed objectives, in completion order. An id that is open again
+    /// leaves it: a scenario counts by completing an objective and posting it
+    /// again with its new text.
+    completed_objectives: Vec<ObjectiveActionConfig>,
     /// The scenario's story-message log, in delivery order. Append-only within
     /// a scenario; cleared at teardown with the rest of the event world.
     story_messages: Vec<NarrativeCueActionConfig>,
@@ -241,6 +245,9 @@ pub struct NovaEventWorld {
     /// ticked by `state_to_world_system` on the world's (pause-frozen) time;
     /// the switch executes at expiry.
     pub next_scenario_delay: Option<Timer>,
+    /// A declared win that waits for the talk to end: the overlay stops the
+    /// clock, so it would cut the last words of a story off.
+    pub(crate) waiting_win: Option<OutcomeActionConfig>,
     /// Set by `BackdropDone`: the menu backdrop's act is finished and the menu
     /// may cut to its next backdrop. Cleared at teardown, so a cut that loads
     /// the successor also retires the request that asked for it.
@@ -270,10 +277,26 @@ pub(crate) fn story_feed(story: &[NarrativeCueActionConfig]) -> StoryFeed {
                 text: message.text.clone(),
                 dwell: message.dwell,
                 icon: message.icon.clone(),
-                accent: message.accent,
             })
             .collect(),
     )
+}
+
+/// Whether the HUD's list already reads as the scenario's.
+fn same_objectives(shown: &[Objective], state: &[ObjectiveActionConfig]) -> bool {
+    shown.len() == state.len()
+        && shown
+            .iter()
+            .zip(state)
+            .all(|(have, want)| have.id == want.id && have.message == want.message)
+}
+
+/// The scenario's objectives as the HUD's list holds them.
+fn shown_objectives(state: &[ObjectiveActionConfig]) -> Vec<Objective> {
+    state
+        .iter()
+        .map(|objective| Objective::new(&objective.id, &objective.message))
+        .collect()
 }
 
 impl EventWorld for NovaEventWorld {
@@ -292,20 +315,17 @@ impl EventWorld for NovaEventWorld {
         // unconditional write would flag GameObjectives changed every frame -
         // making the objectives panel despawn and respawn its text lines per
         // frame for the whole session.
-        let objectives = world.resource::<Self>().objectives.clone();
-        let differs = {
-            let current = &world.resource::<GameObjectives>().objectives;
-            current.len() != objectives.len()
-                || current
-                    .iter()
-                    .zip(objectives.iter())
-                    .any(|(have, want)| have.id != want.id || have.message != want.message)
-        };
-        if differs {
-            world.resource_mut::<GameObjectives>().objectives = objectives
-                .iter()
-                .map(|objective| Objective::new(&objective.id, &objective.message))
-                .collect();
+        let state = world.resource::<Self>();
+        let (open, completed) = (&state.objectives, &state.completed_objectives);
+        let shown = world.resource::<GameObjectives>();
+        if !same_objectives(&shown.objectives, open)
+            || !same_objectives(&shown.completed, completed)
+        {
+            let next = GameObjectives {
+                objectives: shown_objectives(open),
+                completed: shown_objectives(completed),
+            };
+            *world.resource_mut::<GameObjectives>() = next;
         }
 
         // Copy the story log to the HUD's StoryFeed (nova_gameplay), the same
@@ -317,6 +337,23 @@ impl EventWorld for NovaEventWorld {
         if let Some(mut feed) = world.get_resource_mut::<StoryFeed>() {
             if feed.0.len() != story.len() {
                 *feed = story_feed(&story);
+            }
+        }
+
+        // After the log copy, so a line posted this frame counts as talk.
+        let talking = world
+            .get_resource::<CommsQueue>()
+            .zip(world.get_resource::<StoryFeed>())
+            .is_some_and(|(talk, feed)| talk.has_more_to_say(feed));
+        world.resource_mut::<Self>().sample_talking(talking);
+
+        // Show a declared win once nobody talks any more.
+        if !talking && world.resource::<Self>().waiting_win.is_some() {
+            let win = world.resource_mut::<Self>().waiting_win.take();
+            if let Some(mut current) = world.get_resource_mut::<CurrentOutcome>() {
+                current.0 = win;
+            } else {
+                warn!("Outcome: no CurrentOutcome resource (scenario loader not loaded)");
             }
         }
 
@@ -551,6 +588,7 @@ impl NovaEventWorld {
         }
         self.queued_commands.clear();
         self.objectives.clear();
+        self.completed_objectives.clear();
         self.story_messages.clear();
         self.hud_readouts.clear();
         self.variables.clear();
@@ -570,6 +608,7 @@ impl NovaEventWorld {
         self.scatter_placements.clear();
         self.next_scenario = None;
         self.next_scenario_delay = None;
+        self.waiting_win = None;
         self.backdrop_done = false;
     }
 
@@ -610,6 +649,9 @@ impl NovaEventWorld {
     /// `NarrativeCueActionConfig`).
     pub fn push_narrative_cue(&mut self, message: NarrativeCueActionConfig) {
         self.story_messages.push(message);
+        // At once, not at the next sample: a handler later in this flush must
+        // not read the silence from before the line.
+        self.sample_talking(true);
     }
 
     /// Show, update, or clear a HUD readout by slot (see
@@ -646,15 +688,19 @@ impl NovaEventWorld {
             );
         }
         debug!("push_objective: added objective '{}'", objective.id);
+        self.completed_objectives
+            .retain(|done| done.id != objective.id);
         self.objectives.push(objective);
     }
 
     /// Remove (complete) the HUD objective with the given id; warns if none is
     /// active under that id.
     pub fn remove_objective(&mut self, id: &str) {
-        let before = self.objectives.len();
-        self.objectives.retain(|obj| obj.id != id);
-        if self.objectives.len() == before {
+        let completed: Vec<_> = self
+            .objectives
+            .extract_if(.., |objective| objective.id == id)
+            .collect();
+        if completed.is_empty() {
             warn!(
                 "remove_objective: no active objective with id '{}' to complete; check the \
                  scenario for a typo or a missing Objective action that should create it",
@@ -662,6 +708,7 @@ impl NovaEventWorld {
             );
         } else {
             debug!("remove_objective: completed objective '{}'", id);
+            self.completed_objectives.extend(completed);
         }
     }
 
@@ -801,6 +848,22 @@ impl NovaEventWorld {
         let skipped = ending.is_some();
         self.cinematic_endings.extend(ending);
         skipped
+    }
+
+    /// Take the time wait off the live skippable scene's next beat. A beat that
+    /// waits for an event keeps waiting for it.
+    pub(crate) fn hurry_cinematic(&mut self) {
+        let now = self.scenario_elapsed;
+        for run in &mut self.sequences {
+            let skippable = run.cinematic.as_ref().is_some_and(|scene| scene.skippable);
+            if !skippable || !run.is_playing_cinematic() {
+                continue;
+            }
+            let step = &run.steps[run.step];
+            if let (Some(after), None) = (step.after, &step.until) {
+                run.since = run.since.min(now - after);
+            }
+        }
     }
 
     /// End a named scene from the scenario. Announces a finish, never a skip.
@@ -1088,6 +1151,11 @@ impl NovaEventWorld {
         &self.objectives
     }
 
+    /// The completed objectives, in completion order.
+    pub fn completed_objectives(&self) -> &[ObjectiveActionConfig] {
+        &self.completed_objectives
+    }
+
     /// The story log, in delivery order.
     pub fn story_messages(&self) -> &[NarrativeCueActionConfig] {
         &self.story_messages
@@ -1189,6 +1257,7 @@ impl NovaEventWorld {
             self.insert_variable(key.clone(), value.clone());
         }
         self.objectives = saved.objectives.clone();
+        self.completed_objectives = saved.completed_objectives.clone();
         self.story_messages = saved.story.clone();
         self.hud_readouts = saved.readouts.clone();
         self.timers = saved
@@ -1272,6 +1341,37 @@ impl NovaEventWorld {
             }),
             VariableLiteral::String(sector.slug()),
         );
+        self.publish_watches();
+    }
+
+    /// Publish how the player looks out of the ship as the value of the
+    /// `scenario.view` query, then publish all watches. A view that did not
+    /// change costs one lookup.
+    pub(crate) fn sample_view(&mut self, view: &str) {
+        let query = QueryConfig::Scenario(ScenarioQuery {
+            property: ScenarioProperty::View,
+        });
+        if matches!(self.query_values.get(&query), Some(VariableLiteral::String(last)) if last == view)
+        {
+            return;
+        }
+        self.query_values
+            .insert(query, VariableLiteral::String(view.to_string()));
+        self.publish_watches();
+    }
+
+    /// Publish whether anybody talks as the value of the `scenario.talking`
+    /// query, then publish all watches when it changed.
+    fn sample_talking(&mut self, talking: bool) {
+        let query = QueryConfig::Scenario(ScenarioQuery {
+            property: ScenarioProperty::Talking,
+        });
+        if matches!(self.query_values.get(&query), Some(VariableLiteral::Boolean(last)) if *last == talking)
+        {
+            return;
+        }
+        self.query_values
+            .insert(query, VariableLiteral::Boolean(talking));
         self.publish_watches();
     }
 
@@ -1486,6 +1586,7 @@ mod tests {
                     &nova_gameplay::prelude::InterfaceFeatureType::VOID_WORLD,
                 ),
                 skybox_brightness: nova_ship::prelude::DEFAULT_SKYBOX_BRIGHTNESS,
+                keys: None,
                 watches: vec![],
                 events: vec![],
             },
@@ -1744,7 +1845,6 @@ mod tests {
         app.world_mut()
             .resource_mut::<NovaEventWorld>()
             .push_narrative_cue(NarrativeCueActionConfig {
-                accent: default_comms_accent(),
                 speaker: "Alpha".to_string(),
                 text: "Strip it clean.".to_string(),
                 dwell: None,
@@ -1781,7 +1881,6 @@ mod tests {
         bare.world_mut()
             .resource_mut::<NovaEventWorld>()
             .push_narrative_cue(NarrativeCueActionConfig {
-                accent: default_comms_accent(),
                 speaker: "Alpha".to_string(),
                 text: "No HUD here.".to_string(),
                 dwell: None,
@@ -1801,7 +1900,6 @@ mod tests {
         app.world_mut()
             .resource_mut::<NovaEventWorld>()
             .push_narrative_cue(NarrativeCueActionConfig {
-                accent: default_comms_accent(),
                 speaker: "Alpha".to_string(),
                 text: "Read this slowly.".to_string(),
                 dwell: Some(12.0),
@@ -1831,7 +1929,6 @@ mod tests {
         app.world_mut()
             .resource_mut::<NovaEventWorld>()
             .push_narrative_cue(NarrativeCueActionConfig {
-                accent: default_comms_accent(),
                 speaker: "Alpha".to_string(),
                 text: "Look at me.".to_string(),
                 dwell: None,
@@ -1909,43 +2006,57 @@ mod tests {
         );
     }
 
-    /// The accent a cue names is a presentation fact the panel must be HANDED.
-    /// A line that reached the HUD without it would be drawn in the default
-    /// blue whatever colour its author picked, and the accent would be dead
-    /// content.
+    /// A completed objective goes to the completed list, a count that is
+    /// completed and posted again with new text stays open, and a teardown
+    /// empties both lists.
     #[test]
-    fn story_sync_carries_each_cue_accent_to_the_panel() {
+    fn a_completed_objective_is_listed_until_the_scenario_ends() {
         let mut app = App::new();
         app.init_resource::<NovaEventWorld>();
         app.init_resource::<GameObjectives>();
-        app.init_resource::<StoryFeed>();
         app.add_systems(Update, NovaEventWorld::state_to_world_system);
-
-        let distress = Color::srgb(1.0, 0.55, 0.2);
-        let authored = [default_comms_accent(), distress];
-        for accent in authored {
-            app.world_mut()
-                .resource_mut::<NovaEventWorld>()
-                .push_narrative_cue(NarrativeCueActionConfig {
-                    accent,
-                    speaker: "Alpha".to_string(),
-                    text: "Say again.".to_string(),
-                    dwell: None,
-                    icon: None,
-                });
-        }
-        for _ in 0..5 {
+        let texts = |app: &mut App| {
             app.update();
-        }
+            let shown = app.world().resource::<GameObjectives>();
+            let read = |list: &[Objective]| -> Vec<String> {
+                list.iter().map(|one| one.message.clone()).collect()
+            };
+            (read(&shown.objectives), read(&shown.completed))
+        };
+        let state = |app: &mut App, act: fn(&mut NovaEventWorld)| {
+            act(&mut app.world_mut().resource_mut::<NovaEventWorld>());
+        };
 
-        let feed = app.world().resource::<StoryFeed>();
-        assert_eq!(feed.0.len(), authored.len());
-        for (line, accent) in feed.0.iter().zip(authored) {
-            assert_eq!(
-                line.accent, accent,
-                "the line reached the panel in some other colour than its own"
-            );
-        }
+        state(&mut app, |world| {
+            world.push_objective(ObjectiveActionConfig::new("lock", "Lock the wreck"));
+            world.push_objective(ObjectiveActionConfig::new("count", "Recovered: 0/3"));
+        });
+        state(&mut app, |world| world.remove_objective("lock"));
+        assert_eq!(
+            texts(&mut app),
+            (vec!["Recovered: 0/3".into()], vec!["Lock the wreck".into()])
+        );
+
+        state(&mut app, |world| {
+            world.remove_objective("count");
+            world.push_objective(ObjectiveActionConfig::new("count", "Recovered: 1/3"));
+        });
+        assert_eq!(
+            texts(&mut app),
+            (vec!["Recovered: 1/3".into()], vec!["Lock the wreck".into()])
+        );
+
+        state(&mut app, |world| world.remove_objective("count"));
+        assert_eq!(
+            texts(&mut app),
+            (
+                vec![],
+                vec!["Lock the wreck".into(), "Recovered: 1/3".into()]
+            )
+        );
+
+        state(&mut app, NovaEventWorld::clear);
+        assert_eq!(texts(&mut app), (vec![], vec![]));
     }
 
     /// The HUD is told the skip is live only while a scene is offering it, and

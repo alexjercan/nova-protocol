@@ -482,8 +482,10 @@ pub(super) fn on_damage_stamp_attacker(
         Some(mut stamped) => {
             stamped.set_if_neq(stamp);
         }
+        // A blast hits every section it reaches in one flush, and the hull can
+        // be gone before the last of its hits lands.
         None => {
-            commands.entity(ship).insert(stamp);
+            commands.entity(ship).try_insert(stamp);
         }
     }
 }
@@ -750,6 +752,26 @@ mod threat_tests {
             second,
             "the hull's own blast stamps nothing"
         );
+    }
+
+    /// One blast can take a hull nobody hit before: the hull is gone by the
+    /// time its stamp lands, and a plain insert would panic there.
+    #[test]
+    fn a_first_hit_that_takes_the_hull_stamps_nothing() {
+        let mut world = World::new();
+        world.init_resource::<Time<Virtual>>();
+        world.add_observer(|damage: On<HealthApplyDamage>, mut commands: Commands| {
+            commands.entity(damage.entity).despawn();
+        });
+        world.add_observer(on_damage_stamp_attacker);
+        let hull = world.spawn(SpaceshipRootMarker).id();
+        let shooter = world.spawn(SpaceshipRootMarker).id();
+        let round = world.spawn(ProjectileOwner(shooter)).id();
+
+        hit(&mut world, hull, round);
+        world.flush();
+
+        assert!(world.get_entity(hull).is_err(), "the hit took the hull");
     }
 
     #[test]

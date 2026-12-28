@@ -69,11 +69,11 @@ fn plate_plugin(app: &mut App) {
     );
 }
 
-fn load_plate(mut commands: Commands, game_assets: Res<GameAssets>, sections: Res<GameSections>) {
-    commands.trigger(LoadScenario::strict(plate(&game_assets, &sections)));
+fn load_plate(mut commands: Commands, game_assets: Res<GameAssets>) {
+    commands.trigger(LoadScenario::strict(plate(&game_assets)));
 }
 
-fn plate(game_assets: &GameAssets, sections: &GameSections) -> ScenarioConfig {
+fn plate(game_assets: &GameAssets) -> ScenarioConfig {
     let subject = ScenarioObjectConfig {
         base: BaseScenarioObjectConfig {
             id: SUBJECT_ID.to_string(),
@@ -84,7 +84,7 @@ fn plate(game_assets: &GameAssets, sections: &GameSections) -> ScenarioConfig {
         kind: ScenarioObjectKind::Spaceship(SpaceshipConfig {
             controller: SpaceshipController::None,
             design: ShipDesignSource::Inline(ShipDesign {
-                sections: plate_sections(sections),
+                sections: plate_sections(),
                 ..default()
             }),
             ..default()
@@ -113,20 +113,14 @@ fn plate(game_assets: &GameAssets, sections: &GameSections) -> ScenarioConfig {
 
 /// The controller core at the centre and a hull cell on every other cell of a
 /// 3x3 plate, named by column and row so the corner has a name.
-fn plate_sections(sections: &GameSections) -> Vec<SpaceshipSectionConfig> {
-    let mut hull = vec![section(
-        sections,
-        "core",
-        "base/basic_controller_section",
-        Vec3::ZERO,
-    )];
+fn plate_sections() -> Vec<SpaceshipSectionConfig> {
+    let mut hull = vec![section("core", "base/basic_controller_section", Vec3::ZERO)];
     for x in -1..=1 {
         for z in -1..=1 {
             if x == 0 && z == 0 {
                 continue;
             }
             hull.push(section(
-                sections,
                 &format!("cell_{}_{}", x + 1, z + 1),
                 "base/light_hull_section",
                 Vec3::new(x as f32, 0.0, z as f32),
@@ -136,18 +130,13 @@ fn plate_sections(sections: &GameSections) -> Vec<SpaceshipSectionConfig> {
     hull
 }
 
-/// One catalog section inline at a build-grid cell.
-fn section(sections: &GameSections, id: &str, kind: &str, cell: Vec3) -> SpaceshipSectionConfig {
+/// One catalog section at a build-grid cell.
+fn section(id: &str, kind: &str, cell: Vec3) -> SpaceshipSectionConfig {
     SpaceshipSectionConfig {
         id: id.to_string(),
         position: cell,
         rotation: Quat::IDENTITY,
-        source: SectionSource::Inline(
-            sections
-                .get_section(kind)
-                .unwrap_or_else(|| panic!("loop_death_compare: no section '{kind}' in the catalog"))
-                .clone(),
-        ),
+        source: SectionSource::prototype(kind),
     }
 }
 

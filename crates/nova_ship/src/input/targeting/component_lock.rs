@@ -256,7 +256,7 @@ pub(crate) fn on_component_cycle_next(
     pause: Res<State<nova_gameplay::PauseStates>>,
     control: Option<Res<PlayerControlSuspended>>,
 ) {
-    if pause.get().is_frozen()
+    if pause.get().blocks_flight()
         || crate::input::player::control::player_control_is_suspended(control)
     {
         return;
@@ -295,7 +295,7 @@ pub(crate) fn on_component_cycle_prev(
     pause: Res<State<nova_gameplay::PauseStates>>,
     control: Option<Res<PlayerControlSuspended>>,
 ) {
-    if pause.get().is_frozen()
+    if pause.get().blocks_flight()
         || crate::input::player::control::player_control_is_suspended(control)
     {
         return;

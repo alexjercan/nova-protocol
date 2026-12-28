@@ -1,0 +1,538 @@
+scenario base/practice_dock {
+  name = "Docking"
+  description = "Dock with a supply ship, then let go again."
+  role = lesson
+  cubemap = "self://textures/cubemap.png"
+  world = void(interface = [map, comms])
+  keys = ["LOOK", "DRIVE", "ROLL", "STOP", "RCS", "RADAR", "DOCK"]
+  on OnStart {
+    spawn_scenario_object(
+      base = { id = "trainer", name = "Your ship", position = (0, 0, 0), rotation = (0, 0, 0, 1) },
+      kind = spaceship(
+        design = prototype(id = "base/light_freighter"),
+        look = { style = "base/civilian" },
+        controller = player(),
+        initial_velocity = (0, 0, 0),
+        allegiance = player,
+        capabilities = { goto_enabled = false, orbit_enabled = false, point_defense_enabled = false },
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "supply_ship",
+        name = "Aunt Rosa",
+        position = (-230, 40, -330),
+        rotation = (0, 0.9887711, 0, 0.14943807),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/light_freighter"),
+        look = { style = "base/civilian" },
+        controller = ai(),
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "dock_world",
+        name = "Haven",
+        position = (2600, -800, -6000),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = planet(radius = 1800, planet_type = temperate, seed = 8, mass = 100),
+    )
+    scatter_objects(
+      id_prefix = "dock_rock_",
+      count = 24,
+      seed = 804910573,
+      region = box(min = (-3000, -1400, -5000), max = (-1000, 1400, -2400)),
+      template = {
+        base = { id = "dock_rock_", name = "Asteroid", position = (0, 0, 0), rotation = (0, 0, 0, 1) },
+        kind = asteroid(
+          design = "base/rock",
+          radius = 16,
+          initial_velocity = (0, 0, 0),
+          texture = "self://textures/asteroid.png",
+          kind = "rock",
+          destroy_sound = "self://sounds/destroy_rock.wav",
+        ),
+      },
+      asteroid_radius = (16, 46),
+      asteroid_designs = [("base/rock", "rock", 1)],
+      min_separation = 276,
+    )
+    spawn_scenario_object(
+      base = {
+        id = "practice_dock_key",
+        name = "Key Light",
+        position = (-996.5086, 1250, 1622.5691),
+        rotation = (-0.25686994, -0.20881376, -0.056946702, 0.9418979),
+      },
+      kind = light(
+        directional(
+          illuminance = 11000,
+          color = srgba(red = 1, green = 0.96, blue = 0.9, alpha = 1),
+          shadows = true,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "practice_dock_rim",
+        name = "Rim Light",
+        position = (-79.270874, 999.99994, -2435.9001),
+        rotation = (-0.0010538585, 0.9761193, 0.21718103, 0.0047365725),
+      },
+      kind = light(
+        directional(
+          illuminance = 16000,
+          color = srgba(red = 0.72, green = 0.86, blue = 1, alpha = 1),
+          shadows = false,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "practice_dock_fill",
+        name = "Fill Light",
+        position = (1886.482, -499.99997, 41.15735),
+        rotation = (0.092732936, 0.639734, -0.07816465, 0.7589673),
+      },
+      kind = light(
+        directional(
+          illuminance = 2600,
+          color = srgba(red = 0.62, green = 0.72, blue = 0.95, alpha = 1),
+          shadows = false,
+        ),
+      ),
+    )
+    variable_set(key = "step", expression = term(factor(literal(number(0)))))
+    suspend_player_control(())
+    set_camera_anchor(
+      anchor = "supply_ship",
+      offset = (88.92523, 80, 244.32008),
+      frame = world,
+      look_at = object("supply_ship"),
+    )
+    cinematic(
+      key = "opening",
+      skippable = true,
+      steps = [
+        {
+          after = 0,
+          actions = [
+            set_camera_anchor(
+              anchor = "supply_ship",
+              offset = (111.74667, 80, 234.76091),
+              frame = world,
+              look_at = object("supply_ship"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "supply_ship",
+              offset = (133.55612, 80, 223.07568),
+              frame = world,
+              look_at = object("supply_ship"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "supply_ship",
+              offset = (154.15607, 80, 209.37027),
+              frame = world,
+              look_at = object("supply_ship"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0,
+          actions = [
+            narrative_cue(
+              speaker = "Chief Adler",
+              text = "Welcome Cadet, that's the Aunt Rosa, our supply ship. Today you park right on her side. Gently please, she's old.",
+              icon = "self://portraits/adler.png",
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "supply_ship",
+              offset = (173.35995, 80, 193.76875),
+              frame = world,
+              look_at = object("supply_ship"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "supply_ship",
+              offset = (190.99385, 80, 176.41245),
+              frame = world,
+              look_at = object("supply_ship"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "supply_ship",
+              offset = (206.89807, 80, 157.45853),
+              frame = world,
+              look_at = object("supply_ship"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "supply_ship",
+              offset = (220.9286, 80, 137.07861),
+              frame = world,
+              look_at = object("supply_ship"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "supply_ship",
+              offset = (232.95837, 80, 115.45734),
+              frame = world,
+              look_at = object("supply_ship"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "supply_ship",
+              offset = (242.87843, 80, 92.79042),
+              frame = world,
+              look_at = object("supply_ship"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "supply_ship",
+              offset = (250.59895, 80, 69.28318),
+              frame = world,
+              look_at = object("supply_ship"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "supply_ship",
+              offset = (256.05002, 80, 45.148537),
+              frame = world,
+              look_at = object("supply_ship"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "supply_ship",
+              offset = (259.18225, 80, 20.604986),
+              frame = world,
+              look_at = object("supply_ship"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "supply_ship",
+              offset = (259.9673, 80, -4.125133),
+              frame = world,
+              look_at = object("supply_ship"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "supply_ship",
+              offset = (258.398, 80, -28.817896),
+              frame = world,
+              look_at = object("supply_ship"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "supply_ship",
+              offset = (254.48863, 80, -53.249737),
+              frame = world,
+              look_at = object("supply_ship"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "supply_ship",
+              offset = (248.27458, 80, -77.19929),
+              frame = world,
+              look_at = object("supply_ship"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "supply_ship",
+              offset = (239.81212, 80, -100.44973),
+              frame = world,
+              look_at = object("supply_ship"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "supply_ship",
+              offset = (229.17787, 80, -122.79049),
+              frame = world,
+              look_at = object("supply_ship"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "supply_ship",
+              offset = (216.46814, 80, -144.01924),
+              frame = world,
+              look_at = object("supply_ship"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "supply_ship",
+              offset = (201.79805, 80, -163.94373),
+              frame = world,
+              look_at = object("supply_ship"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "supply_ship",
+              offset = (185.3005, 80, -182.38345),
+              frame = world,
+              look_at = object("supply_ship"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "supply_ship",
+              offset = (167.12479, 80, -199.17155),
+              frame = world,
+              look_at = object("supply_ship"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        { after = 0.5 },
+      ],
+    )
+  }
+  on OnCinematicFinished once opening_over {
+    filter cinematic(key = "opening")
+    release_camera(())
+    resume_player_control(())
+    variable_set(key = "step", expression = term(factor(literal(number(1)))))
+    objective_marker_attach(target_id = "supply_ship", label = "AUNT ROSA")
+    objective(id = "task_1", text = "Lock the Aunt Rosa.")
+    hint_emphasis_set(verb = "RADAR")
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "Lock her first: point at the Aunt Rosa and hold {key:radar_hold}",
+      icon = "self://portraits/adler.png",
+    )
+  }
+  on OnUpdate once ending_1 {
+    filter expression(equal(term(factor(name("step"))), term(factor(literal(number(3.5)))))),
+           expression(
+      equal(
+        term(factor(query(scenario(property = talking)))),
+        term(factor(literal(boolean(false)))),
+      ),
+    )
+    variable_set(key = "step", expression = term(factor(literal(number(90)))))
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "And she didn't even spill her coffee. That's how you dock, Cadet.",
+      icon = "self://portraits/adler.png",
+    )
+    outcome(kind = victory, message = "Docking lesson complete.")
+  }
+  on OnUndocked once task_3_done {
+    filter entity(id = "supply_ship", other_id = "trainer"),
+           expression(equal(term(factor(name("step"))), term(factor(literal(number(3))))))
+    variable_set(key = "step", expression = term(factor(literal(number(3.5)))))
+    hint_emphasis_clear(verb = "DOCK")
+    objective_complete(id = "task_3")
+  }
+  on OnUpdate once task_3_starts {
+    filter expression(equal(term(factor(name("step"))), term(factor(literal(number(2.5)))))),
+           expression(
+      equal(
+        term(factor(query(scenario(property = talking)))),
+        term(factor(literal(boolean(false)))),
+      ),
+    )
+    variable_set(key = "step", expression = term(factor(literal(number(3)))))
+    objective(id = "task_3", text = "Let go of the Aunt Rosa.")
+    hint_emphasis_set(verb = "DOCK")
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "Say goodbye to her. Press {key:dock} again to let go.",
+      icon = "self://portraits/adler.png",
+    )
+  }
+  on OnDocked once task_2_done {
+    filter entity(id = "supply_ship", other_id = "trainer"),
+           expression(equal(term(factor(name("step"))), term(factor(literal(number(2))))))
+    variable_set(key = "step", expression = term(factor(literal(number(2.5)))))
+    hint_emphasis_clear(verb = "RCS")
+    hint_emphasis_clear(verb = "DOCK")
+    objective_marker_detach(target_id = "supply_ship")
+    objective_complete(id = "task_2")
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "Clunk! Best sound in space. The two ships are one now.",
+      icon = "self://portraits/adler.png",
+    )
+  }
+  on OnUpdate once task_2_starts {
+    filter expression(equal(term(factor(name("step"))), term(factor(literal(number(1.5)))))),
+           expression(
+      equal(
+        term(factor(query(scenario(property = talking)))),
+        term(factor(literal(boolean(false)))),
+      ),
+    )
+    variable_set(key = "step", expression = term(factor(literal(number(2)))))
+    objective_marker_attach(target_id = "supply_ship", label = "AUNT ROSA")
+    objective(id = "task_2", text = "Bring port to port, then DOCK.")
+    hint_emphasis_set(verb = "RCS")
+    hint_emphasis_set(verb = "DOCK")
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "Get close and make the two crosses face each other. Slow, on {key:rcs_modifier} only. When it all turns green, press {key:dock}",
+      icon = "self://portraits/adler.png",
+    )
+  }
+  on OnTravelLockStart once task_1_done {
+    filter entity(id = "supply_ship", other_id = "trainer"),
+           expression(equal(term(factor(name("step"))), term(factor(literal(number(1))))))
+    variable_set(key = "step", expression = term(factor(literal(number(1.5)))))
+    hint_emphasis_clear(verb = "RADAR")
+    objective_marker_detach(target_id = "supply_ship")
+    objective_complete(id = "task_1")
+  }
+  on OnDestroyed once ship_destroyed {
+    filter entity(id = "trainer"),
+           expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
+    outcome(kind = defeat, message = "Your ship was destroyed. Starting again.")
+    next_scenario(scenario_id = "base/practice_dock", linger = true)
+  }
+  on OnNeutralized once ship_neutralized {
+    filter entity(id = "trainer"),
+           expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
+    outcome(kind = defeat, message = "Your ship was destroyed. Starting again.")
+    next_scenario(scenario_id = "base/practice_dock", linger = true)
+  }
+  on OnDestroyed once broke_the_supply_ship {
+    filter entity(id = "supply_ship"),
+           expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
+    outcome(kind = defeat, message = "You broke the Aunt Rosa. Come in slower.")
+    next_scenario(scenario_id = "base/practice_dock", linger = true)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/rock)
+    spawn_canister(cargo = base/rock_ore)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/metal)
+    spawn_canister(cargo = base/metal_ore)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/ice)
+    spawn_canister(cargo = base/ice_ore)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/carbon)
+    spawn_canister(cargo = base/carbon_ore)
+  }
+  on OnDestroyed {
+    filter entity(type = ship)
+    spawn_canister(cargo = entity.cargo)
+  }
+}

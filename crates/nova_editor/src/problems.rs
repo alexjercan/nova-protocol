@@ -640,6 +640,10 @@ mod tests {
     /// The scenario id the job fixture writes.
     const JOBS: &str = "jobs/run";
 
+    /// The generated world the job fixture runs in.
+    const JOBS_WORLD: &str = "world = generated(seed = none, bounds = none, extent = unbounded, \
+                              interface = [map, hull, inventory, jobs])";
+
     /// Open a hand-written scenario that hears a hand-in, posts a job and
     /// spawns the start role, on the world `world_line` states.
     fn open_a_job_scenario(app: &mut App, world_line: &str) {
@@ -710,10 +714,7 @@ mod tests {
     #[test]
     fn a_generated_world_file_may_use_the_job_blocks() {
         let mut app = project_app();
-        open_a_job_scenario(
-            &mut app,
-            "world = generated(seed = none, bounds = none, extent = unbounded)",
-        );
+        open_a_job_scenario(&mut app, JOBS_WORLD);
 
         assert_eq!(world_findings(&mut app), Vec::<Problem>::new());
     }
@@ -734,10 +735,7 @@ mod tests {
         app.add_plugins(bevy::state::app::StatesPlugin);
         app.init_state::<ExampleStates>();
         app.add_observer(continue_to_simulation);
-        open_a_job_scenario(
-            &mut app,
-            "world = generated(seed = none, bounds = none, extent = unbounded)",
-        );
+        open_a_job_scenario(&mut app, JOBS_WORLD);
         assert_eq!(world_findings(&mut app), Vec::<Problem>::new());
 
         let blockers = app
@@ -803,10 +801,7 @@ mod tests {
         };
 
         let mut app = project_app();
-        open_a_job_scenario(
-            &mut app,
-            "world = generated(seed = none, bounds = none, extent = unbounded)",
-        );
+        open_a_job_scenario(&mut app, JOBS_WORLD);
         let prototype = |id: &str, size: Vec3, link_points: Vec<LinkPoint>| SectionConfig {
             base: BaseSectionConfig {
                 id: id.to_string(),
@@ -908,10 +903,7 @@ mod tests {
     #[test]
     fn a_lowering_keeps_the_world_of_the_file() {
         let mut app = project_app();
-        open_a_job_scenario(
-            &mut app,
-            "world = generated(seed = none, bounds = none, extent = unbounded)",
-        );
+        open_a_job_scenario(&mut app, JOBS_WORLD);
         let root = app
             .world()
             .resource::<crate::node::EditContext>()

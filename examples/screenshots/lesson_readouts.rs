@@ -1,49 +1,22 @@
-//! lesson_readouts: the two demonstrations whose subject is a NUMBER on the
-//! HUD - `start_units` (what the readouts are measured in) and
-//! `combat_lock_ranges` (how far away a thing can be and still be locked).
+//! lesson_readouts: the `start_units` still - what the numbers on the HUD are
+//! measured in.
 //!
-//! One producer, two stills, because both need the same one-off state: a hull
-//! actually moving, a second hull drifting across the line of sight, and a radar
-//! lock latched onto it. Getting a lock is four beats of walk; spending them
-//! twice to photograph two framings of the same instrument would be the only
-//! difference between two producers.
+//! Shot over the player's own shoulder: the speed chip in `m/s` beside the
+//! velocity sphere, and the locked contact's distance and closing speed under
+//! its bracket. The world is there for scale and nothing else.
 //!
-//! ## Two framings, and why they are not the same picture
+//! The WEAPONS are up. With weapons lowered the bracket carries the GOTO
+//! affordance, and only the combat lock carries `DST` and `CLS`.
 //!
-//! `start_units` is shot CLOSE, over the player's own shoulder. Its claim is
-//! what the numbers mean, so the frame belongs to the readouts: the speed chip
-//! in `m/s` beside the velocity sphere, and the locked contact's distance and
-//! closing speed under its bracket. The world is there for scale and nothing
-//! else.
-//!
-//! `combat_lock_ranges` is shot WIDE, from inside the pocket and behind the
-//! player, with all THREE hulls in it: the player's own stern for scale, the
-//! raider with the bracket and its range on it, and the tender four hundred
-//! meters further out carrying only its allegiance marker. Its claim is about
-//! distance, so the frame has to have distance in it - a tight shot of one
-//! bracket says nothing about how far the reticle reaches.
-//!
-//! Both are shot with the WEAPONS RAISED, which is not obvious for a Start
-//! Here lesson. The reticle prints different things in the two stances: with
-//! weapons lowered the bracket carries the GOTO affordance, and only the
-//! combat lock carries `DST` and `CLS`. A units lesson needs a distance and a
-//! speed on the screen, so the walk raises.
-//!
-//! ## What is written rather than flown
-//!
-//! The player is pinned on station (`hollow::pin_player`, as every hollow
-//! producer does, because the set's geometry is measured from the origin and
-//! a drifting player puts other bodies under the screen centre) and its
-//! velocity is then written back
-//! (`hold_drift`). A pinned hull reads `0.0 m/s`, and a units lesson whose
-//! speed chip is zero teaches nothing about speeds. The raider's own drift is
-//! `hollow::nudge_raider`, which is what gives the lock's closing-speed line
-//! something to say.
+//! The player is pinned on station (`hollow::pin_player`), because the set's
+//! geometry is measured from the origin, and its velocity is then written back
+//! (`hold_drift`): a pinned hull reads `0.0 m/s`. The raider's own drift is
+//! `hollow::nudge_raider`, which gives the closing-speed line something to say.
 //!
 //! Two run modes, both under the autopilot (`NOVA_AUTOPILOT`):
 //! - `NOVA_AUTOPILOT=1` alone: the smoke path - drive the whole walk, exit
 //!   clean, capturing nothing.
-//! - `NOVA_AUTOPILOT=1 NOVA_CAPTURE=1`: also write the stills (staged under
+//! - `NOVA_AUTOPILOT=1 NOVA_CAPTURE=1`: also write the still (staged under
 //!   `NOVA_CAPTURE_DIR`).
 //!
 //! Capture (windowed, real GPU):
@@ -54,28 +27,22 @@
 
 #[path = "shared/hollow.rs"]
 mod hollow;
-#[cfg(feature = "debug")]
-#[path = "shared/lesson.rs"]
-mod lesson;
 
 use bevy::prelude::*;
 use clap::Parser;
 #[cfg(feature = "debug")]
-use lesson::{sweep_lesson_camera, LessonSweep};
+use nova_protocol::nova_debug::harness::pose_camera;
 use nova_protocol::prelude::*;
 
 #[derive(Parser)]
 #[command(name = "lesson_readouts")]
 #[command(version = "1.0.0")]
-#[command(about = "Record the handbook's units and lock-range demonstrations", long_about = None)]
+#[command(about = "Record the handbook's units demonstration", long_about = None)]
 struct Cli;
 
 /// `start_units`: the readouts, close, with their units on them.
 #[cfg(feature = "debug")]
 const UNITS_SHOT: &str = "start_units.png";
-/// `combat_lock_ranges`: the same lock, wide, with a second hull further out.
-#[cfg(feature = "debug")]
-const RANGES_SHOT: &str = "combat_lock_ranges.png";
 
 /// How fast the player is written to be going.
 ///
@@ -94,35 +61,12 @@ const DRIFT_SPEED: MetersPerSecond = MetersPerSecond(120.0);
 #[cfg(feature = "debug")]
 const UNITS_SUBJECT: Meters3 = Meters3::new(0.0, 4.0, -120.0);
 #[cfg(feature = "debug")]
-const UNITS_RANGE: Meters = Meters(260.0);
-#[cfg(feature = "debug")]
-const UNITS_HEIGHT: Meters = Meters(35.0);
-#[cfg(feature = "debug")]
-const UNITS_BEARING_DEGREES: f32 = 8.0;
+const UNITS_EYE: Meters3 = Meters3::new(36.0, 39.0, 137.0);
 
-/// Where the wide framing stands: 160 m behind the player's starboard quarter,
-/// looking down the bisector of the two contacts.
-///
-/// Aimed BETWEEN them rather than at either, because the shot is the pair: the
-/// raider 340 m out on the player's nose and the tender 740 m out, 380 m to
-/// port and 300 m above it. From here they sit thirteen and eighteen degrees
-/// off the axis, on opposite sides of one frame, with the player's own stern
-/// under them for scale.
-///
-/// INSIDE the pocket, and that is the constraint the framing is built around:
-/// the rock shell starts 480 m out (`hollow::shell`), so a camera far enough
-/// back to hold both hulls from outside stands IN the shell and photographs
-/// one rock. A stand-off of 540 m from a subject 390 m down the bisector puts
-/// the lens 160 m from the origin, pointed out through the pocket, with the
-/// shell where it belongs - the wall behind the subject.
+/// Present once the units framing is up.
 #[cfg(feature = "debug")]
-const RANGES_SUBJECT: Meters3 = Meters3::new(-110.0, 90.0, -375.0);
-#[cfg(feature = "debug")]
-const RANGES_RANGE: Meters = Meters(542.0);
-#[cfg(feature = "debug")]
-const RANGES_HEIGHT: Meters = Meters(-50.0);
-#[cfg(feature = "debug")]
-const RANGES_BEARING_DEGREES: f32 = 18.3;
+#[derive(Resource)]
+struct UnitsView;
 
 fn main() -> bevy::app::AppExit {
     let _ = Cli::parse();
@@ -134,9 +78,8 @@ fn main() -> bevy::app::AppExit {
         app.add_systems(Startup, (force_capture_resolution, hide_dev_overlays));
         app.add_plugins(readouts_script());
         // The scenario camera eases back toward its own target every frame, so
-        // a pose set once drifts off it. A zero-arc sweep is that pose written
-        // again on every frame (the device `lesson_combat_radar` uses).
-        app.add_systems(Update, sweep_lesson_camera);
+        // a pose set once drifts off it. It is written again on every frame.
+        app.add_systems(Update, units_view.run_if(resource_exists::<UnitsView>));
         // Only under the script, like every other hollow producer: the set's
         // geometry is measured from a player at the origin, and a plain run is
         // the owner flying it.
@@ -145,6 +88,8 @@ fn main() -> bevy::app::AppExit {
                 Update,
                 (hollow::pin_player, hold_drift)
                     .chain()
+                    // The pin writes a zero that the speed chip must not read.
+                    .before(NovaHudSystems)
                     .run_if(resource_exists::<hollow::HoldStation>),
             );
         }
@@ -158,9 +103,6 @@ fn custom_plugin(app: &mut App) {
 }
 
 fn load_scene(mut commands: Commands, game_assets: Res<GameAssets>, ships: Res<GameShipDesigns>) {
-    // The ORDNANCE set, for the one thing it has that the quiet sets do not: a
-    // second hull, on a different bearing and four hundred meters further out
-    // than the first, which is the whole of the wide shot.
     commands.trigger(LoadScenario::strict(hollow::ordnance_hollow(
         &game_assets,
         &ships,
@@ -186,28 +128,10 @@ fn hold_drift(
     }
 }
 
-/// The close framing, as a camera path with no arc in it.
+/// The close framing.
 #[cfg(feature = "debug")]
-fn units_view() -> LessonSweep {
-    LessonSweep::new(
-        UNITS_SUBJECT,
-        UNITS_RANGE,
-        UNITS_HEIGHT,
-        UNITS_BEARING_DEGREES,
-        0.0,
-    )
-}
-
-/// The wide framing, likewise.
-#[cfg(feature = "debug")]
-fn ranges_view() -> LessonSweep {
-    LessonSweep::new(
-        RANGES_SUBJECT,
-        RANGES_RANGE,
-        RANGES_HEIGHT,
-        RANGES_BEARING_DEGREES,
-        0.0,
-    )
+fn units_view(world: &mut World) {
+    pose_camera(world, UNITS_EYE, UNITS_SUBJECT);
 }
 
 /// Advance once the player's COMBAT slot holds THE RAIDER, rather than a rock.
@@ -235,7 +159,7 @@ fn the_raider_is_marked() -> std::sync::Arc<nova_protocol::nova_debug::harness::
     })
 }
 
-/// Settle the hollow, take one lock, and photograph it twice.
+/// Settle the hollow, take one lock, and photograph it.
 #[cfg(feature = "debug")]
 fn readouts_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameStates> {
     nova_protocol::nova_debug::harness::AutopilotPlugin::<GameStates>::new()
@@ -276,7 +200,7 @@ fn readouts_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<Game
         .deadline(30.0)
         .add()
         // Releasing stops the RETARGETING and keeps the last candidate, so the
-        // mark survives the camera moves both shots need.
+        // mark survives the camera move.
         .step("release the radar")
         .on_enter(hollow::release_radar)
         .until(elapsed(0.2))
@@ -284,36 +208,13 @@ fn readouts_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<Game
         .step("raise the instruments, frame the bearing and let the reticle settle")
         .on_enter(|world: &mut World| {
             hollow::hud_instrument(world);
-            world.insert_resource(units_view());
+            world.insert_resource(UnitsView);
         })
         .until(frames(SETTLE_FRAMES))
         .add()
         .step("capture the readouts")
         .on_enter(|world: &mut World| shoot(world, UNITS_SHOT))
         .until(shot_written(UNITS_SHOT))
-        .deadline(SHOT_DEADLINE_SECS)
-        .add()
-        .step("stand off for the pair")
-        .on_enter(|world: &mut World| {
-            world.insert_resource(ranges_view());
-        })
-        .until(frames(SETTLE_FRAMES))
-        .add()
-        // The mark is the subject of the wide shot too: a frame that lost it
-        // on the way out is two hulls and no reticle, which is not the lesson.
-        .step("the mark survived the move")
-        .on_enter(|world: &mut World| {
-            assert!(
-                the_raider_is_marked()(world),
-                "the lock was dropped between the two framings: the wide shot would carry no \
-                 reticle at all. Check that nothing re-armed the radar search."
-            );
-        })
-        .until(frames(1))
-        .add()
-        .step("capture the pair")
-        .on_enter(|world: &mut World| shoot(world, RANGES_SHOT))
-        .until(shot_written(RANGES_SHOT))
         .deadline(SHOT_DEADLINE_SECS)
         .add()
 }

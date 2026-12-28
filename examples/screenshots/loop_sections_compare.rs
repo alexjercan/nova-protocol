@@ -92,11 +92,11 @@ fn bench_plugin(app: &mut App) {
 #[derive(Resource, Default)]
 struct TurnClock(Option<f32>);
 
-fn load_bench(mut commands: Commands, game_assets: Res<GameAssets>, sections: Res<GameSections>) {
-    commands.trigger(LoadScenario::strict(bench(&game_assets, &sections)));
+fn load_bench(mut commands: Commands, game_assets: Res<GameAssets>) {
+    commands.trigger(LoadScenario::strict(bench(&game_assets)));
 }
 
-fn bench(game_assets: &GameAssets, sections: &GameSections) -> ScenarioConfig {
+fn bench(game_assets: &GameAssets) -> ScenarioConfig {
     ScenarioConfig {
         description: "Four sections on one bench under one light".to_string(),
         events: vec![ScenarioEventConfig {
@@ -108,7 +108,7 @@ fn bench(game_assets: &GameAssets, sections: &GameSections) -> ScenarioConfig {
             actions: BENCH
                 .iter()
                 .map(|(id, section, at)| {
-                    EventActionConfig::SpawnScenarioObject(subject(sections, id, section, *at))
+                    EventActionConfig::SpawnScenarioObject(subject(id, section, *at))
                 })
                 .chain(ThreePointRig::around("bench", Meters3::ZERO, 1.0).actions())
                 .collect(),
@@ -124,11 +124,7 @@ fn bench(game_assets: &GameAssets, sections: &GameSections) -> ScenarioConfig {
 
 /// One section as a hull of its own, bare: no skin, so what stands on the
 /// bench is the section's own art and nothing closed over it.
-fn subject(sections: &GameSections, id: &str, section: &str, at: Meters3) -> ScenarioObjectConfig {
-    let config = sections
-        .get_section(section)
-        .unwrap_or_else(|| panic!("loop_sections_compare: no section '{section}' in the catalog"))
-        .clone();
+fn subject(id: &str, section: &str, at: Meters3) -> ScenarioObjectConfig {
     ScenarioObjectConfig {
         base: BaseScenarioObjectConfig {
             id: id.to_string(),
@@ -143,7 +139,7 @@ fn subject(sections: &GameSections, id: &str, section: &str, at: Meters3) -> Sce
                     id: "subject".to_string(),
                     position: Vec3::ZERO,
                     rotation: Quat::IDENTITY,
-                    source: SectionSource::Inline(config),
+                    source: SectionSource::prototype(section),
                 }],
                 ..default()
             }),

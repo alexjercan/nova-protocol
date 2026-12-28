@@ -9,8 +9,8 @@
 //! THE HOLD, THE BALANCE AND THE RESEARCH ARE DISCLOSED FIXTURE STATE: 8
 //! iron plate, 4 graphite, 2 ceramic and 300 cr, and no silicon, so the
 //! circuit card reads `0 / 0`; the player holds Point Defence, Structural
-//! parts and Hull Repair, so PDC rounds, panels, hull plates and repair kits
-//! craft on board for no fee.
+//! parts, Hull Repair, Gear parts and Electronics, so PDC rounds, panels,
+//! hull plates, repair kits and circuits craft on board for no fee.
 //!
 //! What to do:
 //!
@@ -31,7 +31,7 @@
 //! undock: every recipe the player's research does not run on board
 //! leaves the list, and a queued Station step waits
 //! and shows Dock. Cancel on a step the player asked for refunds what
-//! its chain holds, not the fee. The diagnostics layer (F3) is on at start:
+//! its chain holds. The diagnostics layer (F3) is on at start:
 //! a panel line with the hold and the balance, and the queue.
 //!
 //! ```text
@@ -81,7 +81,13 @@ const HOLD: [(&str, u32); 3] = [
 const CREDITS: u32 = 300;
 /// The fixture research: the nodes that open the PDC round and repair kit
 /// chain on board.
-const RESEARCH: [&str; 3] = ["base/pdc_ammo", "base/structural_parts", "base/hull_repair"];
+const RESEARCH: [&str; 5] = [
+    "base/pdc_ammo",
+    "base/structural_parts",
+    "base/hull_repair",
+    "base/gear_parts",
+    "base/electronics",
+];
 
 /// The intro line.
 const INTRO: &str =
@@ -91,6 +97,8 @@ const INTRO: &str =
 
 fn main() -> bevy::app::AppExit {
     let mut app = AppBuilder::new().with_game_plugins(craft_plugin).build();
+    // The script reads a world that stands still behind the TAB interface.
+    app.insert_resource(InterfaceTimeType::Stops);
     app.add_plugins(diagnostics::DiagnosticsHintPlugin::new(INTRO));
     app.add_systems(
         PostUpdate,
@@ -264,7 +272,7 @@ mod smoke {
     const REPAIR_KIT_RECIPE: &str = "base/repair_kit";
     /// Takes an iron plate, which the hold holds.
     const HULL_PLATE_RECIPE: &str = "base/hull_plate";
-    /// A T2 Station recipe the waystation runs, for a fee of 8 cr.
+    /// A T2 Station recipe the waystation runs, for no fee.
     const STEEL_RECIPE: &str = "base/steel";
     /// The id the steel step takes: the done chain left no queue, so the
     /// next Craft starts a new one at 0.
@@ -645,17 +653,19 @@ mod smoke {
         let station =
             CraftStationAt::new(world.resource::<GameResearchTree>(), &research, false, None);
         let recipes = world.resource::<GameRecipes>().clone();
+        let held = world.resource::<PlayerResearch>().held();
+        let ship = ship_recipes(&recipes, world.resource::<GameResearchTree>(), &held);
         let shown = listed_rows(world);
         let mut want: Vec<RecipeDesignId> = recipes
             .0
             .values()
-            .filter(|recipe| recipe.runs_at(&station))
+            .filter(|recipe| recipe.mode_at(&ship, Some(&station)).is_some())
             .map(|recipe| recipe.id.clone())
             .collect();
         want.sort();
         assert_eq!(
             shown, want,
-            "craft_sandbox: the rows are the recipes the station can run"
+            "craft_sandbox: the rows are the recipes the ship or the station can run"
         );
         for (recipe, listed) in [
             (PDC_RECIPE, true),
@@ -669,7 +679,7 @@ mod smoke {
             );
         }
         info!(
-            "craft_sandbox: PASS the rows: {} recipes the station runs",
+            "craft_sandbox: PASS the rows: {} recipes run here",
             shown.len()
         );
     }
@@ -1017,8 +1027,8 @@ mod smoke {
         .map(|id| held(world, id));
         assert_eq!(
             hold,
-            [300, 1, 0, 0, 3, 1],
-            "craft_sandbox: the chain made 300 rounds and a repair kit"
+            [80, 1, 0, 0, 3, 1],
+            "craft_sandbox: the chain made 80 rounds and a repair kit"
         );
         assert_eq!(
             credits(world),
@@ -1088,7 +1098,7 @@ mod smoke {
         info!("craft_sandbox: PASS a stale Ready Craft and a double click start nothing");
     }
 
-    /// The steel queued once at the waystation for its fee, by a double click
+    /// The steel queued once at the waystation for no fee, by a double click
     /// on its row at the amount row's one batch.
     fn assert_the_steel(world: &mut World) {
         assert_eq!(
@@ -1102,10 +1112,10 @@ mod smoke {
                 held(world, "base/Graphite"),
                 credits(world)
             ),
-            (1, 1, CREDITS - 8),
-            "craft_sandbox: the steel took its materials and its fee at Craft"
+            (1, 1, CREDITS),
+            "craft_sandbox: the steel took its materials and no fee at Craft"
         );
-        info!("craft_sandbox: PASS a double click queued one steel for 8 cr");
+        info!("craft_sandbox: PASS a double click queued one steel for no fee");
     }
 
     /// Undocked, the steel step waits and shows Dock.
@@ -1120,7 +1130,7 @@ mod smoke {
         info!("craft_sandbox: PASS the undocked steel step shows Dock: {row:?}");
     }
 
-    /// Cancel refunded the steel's materials and kept the fee.
+    /// Cancel refunded the steel's materials.
     fn assert_the_cancel(world: &mut World) {
         assert_eq!(
             (
@@ -1128,8 +1138,8 @@ mod smoke {
                 held(world, "base/Graphite"),
                 credits(world)
             ),
-            (3, 2, CREDITS - 8),
-            "craft_sandbox: Cancel refunds items, not credits"
+            (3, 2, CREDITS),
+            "craft_sandbox: Cancel refunds the steel's materials"
         );
         info!("craft_sandbox: PASS Cancel refunded the steel's materials");
     }

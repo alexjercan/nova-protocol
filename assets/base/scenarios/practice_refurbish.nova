@@ -1,0 +1,484 @@
+scenario base/practice_refurbish {
+  name = "A ship for free"
+  description = "Fix a dead freighter and keep it."
+  role = lesson
+  cubemap = "self://textures/cubemap.png"
+  world = generated(
+    seed = 300,
+    bounds = { position = (839, -3197, -3003), radius = 7000 },
+    extent = sectors([{ x = 0, y = 0, z = 0 }]),
+    interface = [map, inventory, comms],
+  )
+  keys = ["INTERFACE", "LOOK", "DRIVE", "ROLL", "STOP", "RCS", "RADAR", "DOCK"]
+  on OnStart {
+    spawn_scenario_object(
+      base = {
+        id = "trainer",
+        name = "Your ship",
+        position = (389.89996, -3197, -4616.5),
+        rotation = (0, 0.8, 0, 0.6),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/light_freighter"),
+        look = { style = "base/civilian" },
+        controller = player(),
+        initial_velocity = (0, 0, 0),
+        allegiance = player,
+        capabilities = { goto_enabled = false, orbit_enabled = false, point_defense_enabled = false },
+        inventory = { "base/Frame" = 6, "base/Mechanism" = 6, "base/Nozzle" = 6, "base/Panel" = 6 },
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "tired_heron",
+        name = "Tired Heron",
+        position = (376.69995, -3197, -4518.9),
+        rotation = (0, 0.59999996, 0, -0.8),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/light_freighter"),
+        look = { style = "base/civilian" },
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = {},
+        lootable = true,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "practice_refurbish_key",
+        name = "Key Light",
+        position = (2761.569, -1947, -3899.5085),
+        rotation = (-0.14136714, 0.813676, 0.22190191, 0.51836884),
+      },
+      kind = light(
+        directional(
+          illuminance = 11000,
+          color = srgba(red = 1, green = 0.72, blue = 0.46, alpha = 1),
+          shadows = true,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "practice_refurbish_rim",
+        name = "Rim Light",
+        position = (-549.8098, -2197, -1380.13),
+        rotation = (0.20372298, 0.33830342, 0.07527061, -0.9156321),
+      },
+      kind = light(
+        directional(
+          illuminance = 16000,
+          color = srgba(red = 0.72, green = 0.86, blue = 1, alpha = 1),
+          shadows = false,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "practice_refurbish_fill",
+        name = "Fill Light",
+        position = (-463.44165, -3697, -4541.228),
+        rotation = (-0.041734215, 0.9319979, -0.113874346, -0.3415712),
+      },
+      kind = light(
+        directional(
+          illuminance = 2600,
+          color = srgba(red = 0.62, green = 0.72, blue = 0.95, alpha = 1),
+          shadows = false,
+        ),
+      ),
+    )
+    variable_set(key = "step", expression = term(factor(literal(number(0)))))
+    suspend_player_control(())
+    set_camera_anchor(
+      anchor = "tired_heron",
+      offset = (115, 70, 199.18584),
+      frame = world,
+      look_at = object("tired_heron"),
+    )
+    cinematic(
+      key = "opening",
+      skippable = true,
+      steps = [
+        {
+          after = 0,
+          actions = [
+            set_camera_anchor(
+              anchor = "tired_heron",
+              offset = (134.26105, 70, 186.74574),
+              frame = world,
+              look_at = object("tired_heron"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "tired_heron",
+              offset = (152.18776, 70, 172.44968),
+              frame = world,
+              look_at = object("tired_heron"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "tired_heron",
+              offset = (168.60193, 70, 156.43971),
+              frame = world,
+              look_at = object("tired_heron"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0,
+          actions = [
+            narrative_cue(
+              speaker = "Chief Adler",
+              text = "Welcome Cadet, meet the Tired Heron. Nobody has flown it for years. I think it only needs some love.",
+              icon = "self://portraits/adler.png",
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "tired_heron",
+              offset = (183.34047, 70, 138.87502),
+              frame = world,
+              look_at = object("tired_heron"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "tired_heron",
+              offset = (196.2569, 70, 119.9301),
+              frame = world,
+              look_at = object("tired_heron"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "tired_heron",
+              offset = (207.22285, 70, 99.793236),
+              frame = world,
+              look_at = object("tired_heron"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "tired_heron",
+              offset = (216.1293, 70, 78.664635),
+              frame = world,
+              look_at = object("tired_heron"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "tired_heron",
+              offset = (222.88777, 70, 56.7542),
+              frame = world,
+              look_at = object("tired_heron"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "tired_heron",
+              offset = (227.43109, 70, 34.279716),
+              frame = world,
+              look_at = object("tired_heron"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "tired_heron",
+              offset = (229.7141, 70, 11.464573),
+              frame = world,
+              look_at = object("tired_heron"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "tired_heron",
+              offset = (229.7141, 70, -11.464565),
+              frame = world,
+              look_at = object("tired_heron"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "tired_heron",
+              offset = (227.43109, 70, -34.279736),
+              frame = world,
+              look_at = object("tired_heron"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "tired_heron",
+              offset = (222.88777, 70, -56.75422),
+              frame = world,
+              look_at = object("tired_heron"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "tired_heron",
+              offset = (216.1293, 70, -78.66463),
+              frame = world,
+              look_at = object("tired_heron"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "tired_heron",
+              offset = (207.22284, 70, -99.79328),
+              frame = world,
+              look_at = object("tired_heron"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "tired_heron",
+              offset = (196.25688, 70, -119.93012),
+              frame = world,
+              look_at = object("tired_heron"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "tired_heron",
+              offset = (183.34045, 70, -138.87505),
+              frame = world,
+              look_at = object("tired_heron"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "tired_heron",
+              offset = (168.60191, 70, -156.43976),
+              frame = world,
+              look_at = object("tired_heron"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "tired_heron",
+              offset = (152.18776, 70, -172.44966),
+              frame = world,
+              look_at = object("tired_heron"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "tired_heron",
+              offset = (134.26105, 70, -186.74574),
+              frame = world,
+              look_at = object("tired_heron"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "tired_heron",
+              offset = (115.000015, 70, -199.18584),
+              frame = world,
+              look_at = object("tired_heron"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        { after = 0.5 },
+      ],
+    )
+  }
+  on OnCinematicFinished once opening_over {
+    filter cinematic(key = "opening")
+    release_camera(())
+    resume_player_control(())
+    variable_set(key = "step", expression = term(factor(literal(number(1)))))
+    objective_marker_attach(target_id = "tired_heron", label = "TIRED HERON")
+    objective(id = "task_1", text = "DOCK with the Tired Heron.")
+    hint_emphasis_set(verb = "RADAR")
+    hint_emphasis_set(verb = "RCS")
+    hint_emphasis_set(verb = "DOCK")
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "It's right next to you. Lock it, slide over and dock, like with a station.",
+      icon = "self://portraits/adler.png",
+    )
+  }
+  on OnUpdate once ending_1 {
+    filter expression(equal(term(factor(name("step"))), term(factor(literal(number(2.5)))))),
+           expression(
+      equal(
+        term(factor(query(scenario(property = talking)))),
+        term(factor(literal(boolean(false)))),
+      ),
+    )
+    variable_set(key = "step", expression = term(factor(literal(number(90)))))
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "The lights are on! It's yours now. You have two ships, Cadet, that's a fleet!",
+      icon = "self://portraits/adler.png",
+    )
+    outcome(kind = victory, message = "Refurbish lesson complete.")
+  }
+  on OnRefurbished once task_2_done {
+    filter entity(id = "tired_heron"),
+           expression(equal(term(factor(name("step"))), term(factor(literal(number(2))))))
+    variable_set(key = "step", expression = term(factor(literal(number(2.5)))))
+    hint_emphasis_clear(verb = "INTERFACE")
+    objective_complete(id = "task_2")
+  }
+  on OnUpdate once task_2_starts {
+    filter expression(equal(term(factor(name("step"))), term(factor(literal(number(1.5)))))),
+           expression(
+      equal(
+        term(factor(query(scenario(property = talking)))),
+        term(factor(literal(boolean(false)))),
+      ),
+    )
+    variable_set(key = "step", expression = term(factor(literal(number(2)))))
+    objective(id = "task_2", text = "In Inventory, refurbish the wreck. Stay docked.")
+    hint_emphasis_set(verb = "INTERFACE")
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "I packed all the parts it needs. Open Inventory, press Refurbish, and stay docked until it's done.",
+      icon = "self://portraits/adler.png",
+    )
+  }
+  on OnDocked once task_1_done {
+    filter entity(id = "tired_heron", other_id = "trainer"),
+           expression(equal(term(factor(name("step"))), term(factor(literal(number(1))))))
+    variable_set(key = "step", expression = term(factor(literal(number(1.5)))))
+    hint_emphasis_clear(verb = "RADAR")
+    hint_emphasis_clear(verb = "RCS")
+    hint_emphasis_clear(verb = "DOCK")
+    objective_marker_detach(target_id = "tired_heron")
+    objective_complete(id = "task_1")
+  }
+  on OnDestroyed once ship_destroyed {
+    filter entity(id = "trainer"),
+           expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
+    outcome(kind = defeat, message = "Your ship was destroyed. Starting again.")
+    next_scenario(scenario_id = "base/practice_refurbish", linger = true)
+  }
+  on OnNeutralized once ship_neutralized {
+    filter entity(id = "trainer"),
+           expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
+    outcome(kind = defeat, message = "Your ship was destroyed. Starting again.")
+    next_scenario(scenario_id = "base/practice_refurbish", linger = true)
+  }
+  on OnExit once left_the_area {
+    filter entity(id = "bounds", other_id = "trainer"),
+           expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
+    outcome(kind = defeat, message = "You left the practice area. Starting again.")
+    next_scenario(scenario_id = "base/practice_refurbish", linger = true)
+  }
+  on OnDestroyed once lost_the_wreck {
+    filter entity(id = "tired_heron"),
+           expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
+    outcome(kind = defeat, message = "The Tired Heron is gone. Starting again.")
+    next_scenario(scenario_id = "base/practice_refurbish", linger = true)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/rock)
+    spawn_canister(cargo = base/rock_ore)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/metal)
+    spawn_canister(cargo = base/metal_ore)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/ice)
+    spawn_canister(cargo = base/ice_ore)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/carbon)
+    spawn_canister(cargo = base/carbon_ore)
+  }
+  on OnDestroyed {
+    filter entity(type = ship)
+    spawn_canister(cargo = entity.cargo)
+  }
+}

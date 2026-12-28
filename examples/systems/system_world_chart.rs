@@ -24,7 +24,7 @@
 //! seen on the undock: its name, services and the stock in its hold. The Map
 //! pane's Sectors view is opened with the `map_chart` key, and the station's
 //! label, which shows only its chart code, is clicked: the detail panel must
-//! head with the code and the last-seen name and read the station's
+//! head with the code and the name the chart knows and read the station's
 //! Distance and no Relation, which its mark tone and the legend say. The player
 //! leaves to the main menu; the leave save is read back off
 //! disk through [`open_world`], and the world is loaded again in this
@@ -35,7 +35,7 @@
 //! | 1 | `outcome: the player starts docked at the allied starting station` | once the window streams in the player is docked with the station whose id the session's start names, a living station on the Player side |
 //! | 2 | `outcome: a docked station's summary reaches the chart` | after the undock the chart holds the station, living, with its name, services and hold stock |
 //! | 3 | `outcome: the chart records the three entered cells` | the chart's visited cells are exactly the start's cell, the station's cell and the third cell |
-//! | 4 | `outcome: the map's chart view reads the station by its code` | the Sectors view labels the station `STN-n`; a click heads the detail panel with the code and its last-seen name, and reads `Distance` and no `Relation` |
+//! | 4 | `outcome: the map's chart view reads the station by its code` | the Sectors view labels the station `STN-n`; a click heads the detail panel with the code and the name the chart knows, and reads `Distance` and no `Relation` |
 //! | 5 | `outcome: the leave save holds the chart and the start` | the leave save, read with [`open_world`], holds the three cells, the station's summary and the starting station's id |
 //! | 6 | `outcome: a loaded world restores the chart` | after Load the live chart holds the same three cells and the same station summary, and the session names the same starting station |
 //! | 7 | `outcome: the Jobs pane shows the goal's steps in flight` | after the undock, in flight, the interface's Jobs pane shows the `JobsGoal` section, one `JobsGoalStep-i` row per step reading `GOAL-i`, `<label>` and its `have / need`; picked in turn, no step's row holds Hand in while the current step is unmet, and the section's head reads the goal's title; the Assigned row `JobsAssignedRow-0` reads `JOB-1`, the job's title and its `have / need` |
@@ -125,6 +125,7 @@ mod walk {
                 GOAL_HAND_IN, JOBS_ASSIGNED_ROW_PREFIX, JOBS_AVAILABLE_ROW_PREFIX, JOBS_GOAL,
                 JOBS_GOAL_STEP_PREFIX, JOB_ACCEPT_PREFIX,
             },
+            map::prelude::{chart_station_name, MAP_DETAIL_ICON_PREFIX},
             pane::InterfacePaneType,
         },
         prelude::*,
@@ -155,7 +156,7 @@ mod walk {
     /// The start role the walk picks: the scavenger's salvage hauler, whose
     /// forked bow stays one cell inboard of its port collar face. The first
     /// role's mining tug has a bow boom that can strike a berthed partner.
-    const START_ROLE_BUTTON: &str = "Start Role Button: scavenger";
+    const START_ROLE_BUTTON: &str = "Start Role Button: base/scavenger";
     const PAUSE_EXIT_BUTTON: &str = "Pause Exit Button";
     const BACK_TO_MENU_BUTTON: &str = "Back To Menu Button";
     const LOAD_BUTTON: &str = "Load Button";
@@ -1058,24 +1059,30 @@ mod walk {
     }
 
     /// Claim 4: the Sectors view labels the station by code, and its
-    /// detail heads with the code and the last-seen name and reads its
+    /// detail heads with the code and the name the chart knows and reads its
     /// Distance and no Relation, which its mark tone and the legend say.
     fn assert_the_chart_view(world: &mut World) {
         let code = station_code(world);
-        let summary = world
-            .resource::<ChartWatch>()
-            .summary
-            .clone()
-            .expect("recorded");
+        let id = station_id(world);
+        let name = world
+            .resource::<Chart>()
+            .station(&id)
+            .and_then(chart_station_name)
+            .expect("world chart: the chart knows the station's name");
+        let head = detail_head_texts(world);
         let shown = texts(world);
         assert!(
             shown.contains(&code),
             "world chart: the chart view labels the station {code}: {shown:?}"
         );
-        assert!(
-            shown.contains(&summary.name),
-            "world chart: the panel names the station: {shown:?}"
-        );
+        // The head draws the civilization and the hull as two texts.
+        let faction = name.faction.as_ref().map(|faction| format!("{faction} /"));
+        for part in faction.iter().chain([&name.body, &code]) {
+            assert!(
+                head.contains(part),
+                "world chart: the panel's head names the station '{name}' {code}: {head:?}"
+            );
+        }
         assert!(
             shown.iter().any(|text| text == "Distance"),
             "world chart: the panel reads the station's Distance: {shown:?}"
@@ -1087,12 +1094,20 @@ mod walk {
         nova_probe::probe_marker(
             world,
             "outcome: the map's chart view reads the station by its code",
-            serde_json::json!({ "code": code, "name": summary.name }),
+            serde_json::json!({ "code": code, "name": name.to_string() }),
         );
-        info!(
-            "world chart: the Sectors view shows {code}: {:?}",
-            summary.name
-        );
+        info!("world chart: the Sectors view shows {code}: '{name}'");
+    }
+
+    /// The texts of the Map detail's head: the row its icon leads.
+    fn detail_head_texts(world: &mut World) -> Vec<String> {
+        let head = world
+            .query::<(&Name, &ChildOf)>()
+            .iter(world)
+            .find(|(name, _)| name.starts_with(MAP_DETAIL_ICON_PREFIX))
+            .map(|(_, parent)| parent.parent())
+            .expect("world chart: the Map detail shows a pick");
+        texts_under(world, head)
     }
 
     /// Every text under `root`, depth first.

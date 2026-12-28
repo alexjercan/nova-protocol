@@ -841,7 +841,7 @@ export function gotoSim(
             v = Math.max(v - braking * dt, x < park ? MIN_APPROACH_SPEED : 0);
             if (x >= park && v <= RCS_HANDOFF_SPEED) phase = "settle";
         } else {
-            // RCS settle (autopilot.rs:568-602): main drive cut, the fine
+            // RCS settle (autopilot.rs:568-602): thruster cut, the fine
             // jets brake the last stretch.
             v = Math.max(v - RCS_ACCEL * dt, 0);
         }
@@ -4641,7 +4641,7 @@ function initGotoVerb(host: HTMLElement): void {
                 "floor is the 15 m/s minimum approach.";
         } else {
             readout.textContent =
-                "Inside the standoff: main drive cut, RCS eases the last " +
+                "Inside the standoff: thruster cut, RCS eases the last " +
                 "stretch to rest - arrivals settle, they do not pulse.";
         }
     };
@@ -14007,12 +14007,12 @@ function initAdvancementGates(host: HTMLElement): void {
 // ---- v0.18.0: the key row -------------------------------------------------
 
 // The flight key row, mirrored from the game as data. The verbs and their
-// order: crates/nova_hud/src/keybind_dock.rs DOCK_VERBS :137. `from` names
+// order: crates/nova_hud/src/keybind_dock.rs DOCK_VERBS :158. `from` names
 // the action or the section class whose default sources the chip draws, in
 // Rust spelling: flight_bindings :30, camera_bindings :133 and
 // section_default_bindings :193 of
 // crates/nova_ship/src/input/bindings.rs, and interface_toggle at
-// crates/nova_interface/src/bindings.rs :50. DOCK and HELM hold no pad button:
+// crates/nova_hud/src/interface_bindings.rs :58. DOCK and HELM hold no pad button:
 // on a pad each is the RCS button plus the GOTO or ORBIT button
 // (crates/nova_ship/src/input/player/hints.rs `chord` :335). ROLL is one chip
 // over two actions: `from` is roll_left and `pair` roll_right. Neither holds a
@@ -14449,15 +14449,7 @@ export const SOUND_ROWS: SoundLevelRow[] = [
         20,
         300
     ),
-    soundLevelRow(
-        "Drive",
-        "a main drive hum",
-        "Effect",
-        -8,
-        250,
-        6000,
-        [-18, 0]
-    ),
+    soundLevelRow("Drive", "a thruster hum", "Effect", -8, 250, 6000, [-18, 0]),
     soundLevelRow("Rcs", "the RCS hiss", "Effect", -24, 200, 1500, [-8, 0]),
     soundLevelRow(
         "Charge",

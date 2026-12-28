@@ -9,6 +9,11 @@ import bevy_pbr::{
     render::mesh_functions::get_world_from_local,
 };
 
+@if(BINDLESS)
+import bevy_pbr::render::mesh_bindings::mesh;
+@if(BINDLESS)
+import bevy_render::bindless::{bindless_samplers_filtering, bindless_textures_2d};
+
 @if(PREPASS_PIPELINE)
 import bevy_pbr::{
     prepass::io::{VertexOutput, FragmentOutput},
@@ -69,9 +74,25 @@ struct AsteroidSurfaceMaterialData {
     painted: u32,
 }
 
-@group(constants::MATERIAL_BIND_GROUP) @binding(100) var<uniform> material: AsteroidSurfaceMaterialData;
-@group(constants::MATERIAL_BIND_GROUP) @binding(101) var rock_texture: texture_2d<f32>;
-@group(constants::MATERIAL_BIND_GROUP) @binding(102) var rock_sampler: sampler;
+// Where a body's data, texture and sampler are in the shared arrays. The
+// numbers are the bindless slots `AsteroidSurfaceMaterialExt` declares.
+@if(BINDLESS) {
+struct AsteroidSurfaceIndices {
+    look: u32,         // 50
+    rock_texture: u32, // 51
+    rock_sampler: u32, // 52
+}
+@group(constants::MATERIAL_BIND_GROUP) @binding(100) var<storage> rock_indices: array<AsteroidSurfaceIndices>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(101) var<storage> rock_looks: array<AsteroidSurfaceMaterialData>;
+} @else {
+@group(constants::MATERIAL_BIND_GROUP) @binding(50) var<uniform> rock_look: AsteroidSurfaceMaterialData;
+@group(constants::MATERIAL_BIND_GROUP) @binding(51) var rock_texture: texture_2d<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(52) var rock_sampler: sampler;
+}
+
+// This body's data and its bindless slot, set first thing in `fragment`.
+var<private> material: AsteroidSurfaceMaterialData;
+var<private> rock_slot: u32;
 
 const TAU: f32 = 6.2831853;
 
@@ -207,6 +228,15 @@ fn worley_wall(point: vec3<f32>) -> f32 {
 fn sample_tile(uv: vec2<f32>) -> vec4<f32> {
     let ddx = dpdx(uv);
     let ddy = dpdy(uv);
+@if(BINDLESS)
+    return textureSampleGrad(
+        bindless_textures_2d[rock_indices[rock_slot].rock_texture],
+        bindless_samplers_filtering[rock_indices[rock_slot].rock_sampler],
+        fract(uv),
+        ddx,
+        ddy,
+    );
+@else
     return textureSampleGrad(rock_texture, rock_sampler, fract(uv), ddx, ddy);
 }
 
@@ -327,6 +357,12 @@ fn fragment(
     in: VertexOutput,
     @builtin(front_facing) is_front: bool,
 ) -> FragmentOutput {
+@if(BINDLESS) {
+    rock_slot = mesh[in.instance_index].material_and_lightmap_bind_group_slot & 0xffffu;
+    material = rock_looks[rock_indices[rock_slot].look];
+} @else {
+    material = rock_look;
+}
     var pbr_input = pbr_input_from_standard_material(in, is_front);
 
     let world_from_local = get_world_from_local(in.instance_index);

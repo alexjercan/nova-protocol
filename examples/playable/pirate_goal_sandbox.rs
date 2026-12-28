@@ -10,7 +10,7 @@
 //!
 //! What to try:
 //!
-//! 1. `F3`: the panel reads the pirate's step 1, `GOAL-1 Hulls taken 0 / 3`,
+//! 1. `F3`: the panel reads the pirate's step 1, `GOAL-1 Ships raided 0 / 3`,
 //!    and each target's side, market and state;
 //! 2. fly at a target and fire the PDCs (left mouse) until it goes dead: the
 //!    line counts one, whatever the target's side and whether it trades;
@@ -129,10 +129,10 @@ mod smoke {
         let line = world.resource::<RaidLine>().0.clone();
         assert_eq!(
             line,
-            Some(("Hulls taken".to_string(), 0, 3)),
+            Some(("Ships raided".to_string(), 0, 3)),
             "pirate_goal_sandbox: the pirate's step 1 opens at 0 of 3"
         );
-        info!("pirate_goal_sandbox: PASS the goal line reads Hulls taken 0 / 3");
+        info!("pirate_goal_sandbox: PASS the goal line reads Ships raided 0 / 3");
     }
 
     /// The smoke walk. Inert unless `NOVA_AUTOPILOT` is set.

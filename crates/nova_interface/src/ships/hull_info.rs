@@ -22,7 +22,7 @@ use nova_ui::{
 
 use crate::{
     hull::{HullPanelMarker, HullSubjectType, HullViewSubject},
-    pane::{interface_shown, InterfacePaneType},
+    pane::{interface_shown, InterfacePaneType, PaneLink},
     terminal::NovaOsCloseTransition,
 };
 
@@ -45,17 +45,21 @@ pub(crate) fn spawn_hull_info_button(
     subject: HullSubjectType,
     line: String,
 ) {
-    row.spawn((Name::new(name), button(ButtonSpec::control("Info"))))
-        .observe(
-            move |_activate: On<Activate>,
-                  mut shown_subject: ResMut<HullViewSubject>,
-                  mut shown: ResMut<HullInfoLine>,
-                  mut pane: ResMut<InterfacePaneType>| {
-                shown_subject.0 = subject;
-                shown.0.clone_from(&line);
-                *pane = InterfacePaneType::Hull;
-            },
-        );
+    row.spawn((
+        Name::new(name),
+        PaneLink(InterfacePaneType::Hull),
+        button(ButtonSpec::control("Info")),
+    ))
+    .observe(
+        move |_activate: On<Activate>,
+              mut shown_subject: ResMut<HullViewSubject>,
+              mut shown: ResMut<HullInfoLine>,
+              mut pane: ResMut<InterfacePaneType>| {
+            shown_subject.0 = subject;
+            shown.0.clone_from(&line);
+            *pane = InterfacePaneType::Hull;
+        },
+    );
 }
 
 /// Leave the hull Info for the Ships pane. The header's Close and Escape run

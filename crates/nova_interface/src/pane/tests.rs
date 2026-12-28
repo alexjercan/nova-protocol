@@ -100,7 +100,7 @@ fn card_rig_showing(features: InterfaceFeatures) -> PanePointerRig {
     app.init_resource::<BalanceCountUp>();
     app.init_resource::<crate::inventory::InventoryRuntime>();
     app.add_observer(button_on_setting::<InterfacePaneType>);
-    app.register_input_actions(crate::bindings::interface_bindings());
+    app.register_input_actions(nova_hud::prelude::interface_bindings());
     app.add_plugins(bevy::state::app::StatesPlugin);
     app.insert_state(PauseStates::Interface);
     app.add_systems(
@@ -225,7 +225,7 @@ fn a_set_of_three_spawns_three_tabs_and_m_cycles_the_three() {
         bevy::input::InputPlugin,
     ));
     app.insert_state(PauseStates::Interface);
-    app.register_input_actions(crate::bindings::interface_bindings());
+    app.register_input_actions(nova_hud::prelude::interface_bindings());
     app.init_resource::<InterfacePaneType>();
     app.insert_resource(three);
     app.add_systems(Update, next_interface_pane);
@@ -430,7 +430,7 @@ fn a_focused_text_field_types_m_instead_of_switching_panes() {
     let mut app = App::new();
     app.add_plugins((MinimalPlugins, StatesPlugin, InputPlugin, NovaUiPlugin));
     app.insert_state(PauseStates::Interface);
-    app.register_input_actions(crate::bindings::interface_bindings());
+    app.register_input_actions(nova_hud::prelude::interface_bindings());
     app.insert_resource(InterfacePaneType::Inventory);
     nova_gameplay::test_support::show_every_interface_feature(&mut app);
     app.add_systems(
@@ -485,7 +485,7 @@ fn tab_typed_into_a_focused_field_does_not_close_the_interface() {
     app.add_plugins((MinimalPlugins, StatesPlugin, InputPlugin, NovaUiPlugin));
     app.insert_state(GameStates::Playing);
     app.insert_state(PauseStates::Interface);
-    app.register_input_actions(crate::bindings::interface_bindings());
+    app.register_input_actions(nova_hud::prelude::interface_bindings());
     nova_gameplay::test_support::show_every_interface_feature(&mut app);
     app.insert_resource(FieldHasKeyboard(true));
     app.init_resource::<InterfacePaneType>();
@@ -672,7 +672,7 @@ fn the_stations_tab_shows_docked_or_not_and_a_click_opens_it() {
 }
 
 #[test]
-fn the_next_tab_key_steps_through_every_pane_from_jobs_to_factions() {
+fn the_next_tab_key_steps_through_every_pane_from_jobs_to_comms() {
     let every = Some(&InterfaceFeatures::every());
     let next = |pane: InterfacePaneType| pane.next(every);
     assert_eq!(next(InterfacePaneType::Inventory), InterfacePaneType::Jobs);
@@ -690,7 +690,8 @@ fn the_next_tab_key_steps_through_every_pane_from_jobs_to_factions() {
         next(InterfacePaneType::Research),
         InterfacePaneType::Factions
     );
-    assert_eq!(next(InterfacePaneType::Factions), InterfacePaneType::Map);
+    assert_eq!(next(InterfacePaneType::Factions), InterfacePaneType::Comms);
+    assert_eq!(next(InterfacePaneType::Comms), InterfacePaneType::Map);
 }
 
 #[test]
@@ -852,13 +853,13 @@ fn the_tabs_hold_their_place_as_the_balance_grows_and_the_pane_switches() {
     );
 }
 
-/// Docked, with the widest balance and a gain beside it, the head fits a
-/// 1024 px, a 1280 px and a 1920 px window: Close and every tab lie whole
+/// Docked, with the widest balance and a gain beside it, the head fits an
+/// 683 px and an 819 px (a 1024 px window at 150% and at 125%), a 1024 px, a 1120 px (the narrowest with the next hint), a 1280 px and a 1920 px window: Close and every tab lie whole
 /// inside it, the mode tags give way before the balance and the gain fits its
 /// slot. From 1280 px the station's name also shows whole after `Docked`; at
-/// 1024 px the eight tabs leave it too little room and it wraps.
+/// 1024 px the ten tabs leave it too little room and it wraps.
 #[test]
-fn close_and_the_tabs_fit_the_head_from_1024_px_and_the_docked_name_from_1280_px() {
+fn close_and_the_tabs_fit_the_head_from_683_px_and_the_docked_name_from_1280_px() {
     let mut rig = card_rig();
     rig.app
         .add_systems(Update, (show_pane_balance, show_pane_mode_tags));
@@ -878,7 +879,7 @@ fn close_and_the_tabs_fit_the_head_from_1024_px_and_the_docked_name_from_1280_px
     // rig's fallback font, whose digits are a fifth wider than the UI font's.
     pay(rig.app.world_mut(), 99_999);
 
-    for width in [1024, 1280, 1920] {
+    for width in [683, 819, 1024, 1120, 1280, 1920] {
         resize_window(&mut rig.app, UVec2::new(width, 768));
         settle(&mut rig.app);
         let world = rig.app.world_mut();
@@ -896,6 +897,7 @@ fn close_and_the_tabs_fit_the_head_from_1024_px_and_the_docked_name_from_1280_px
             "InterfaceTabProduction",
             "InterfaceTabResearch",
             "InterfaceTabFactions",
+            "InterfaceTabComms",
         ] {
             let rect = rect_named(world, name);
             assert!(rect.width() > 0.0, "{name} is shown at {width} px");
@@ -1281,4 +1283,65 @@ fn a_gain_shows_beside_the_balance_moves_nothing_and_ends_with_the_title_row() {
     let world = rig.app.world_mut();
     assert_eq!(balance_of(world), "5,000");
     assert_eq!(gain_of(world), "");
+}
+
+/// The command modal always stops the world. The interface stops it only when
+/// the player picked that, also when the modal closes back onto a pane.
+#[test]
+fn the_interface_stops_the_world_only_when_the_player_asks() {
+    use nova_gameplay::prelude::ClockFreeze;
+
+    for (interface, stops) in [
+        (InterfaceTimeType::Runs, false),
+        (InterfaceTimeType::Stops, true),
+    ] {
+        let mut app = App::new();
+        app.add_plugins((MinimalPlugins, bevy::state::app::StatesPlugin));
+        app.init_resource::<ClockFreeze>();
+        app.insert_resource(interface);
+        app.insert_state(GameStates::Playing);
+        app.init_state::<PauseStates>();
+        add_interface_clock_hold(&mut app);
+        app.update();
+        for (surface, held) in [
+            (PauseStates::Interface, stops),
+            (PauseStates::Commands, true),
+            (PauseStates::Interface, stops),
+            (PauseStates::Unpaused, false),
+        ] {
+            app.world_mut()
+                .resource_mut::<NextState<PauseStates>>()
+                .set(surface);
+            app.update();
+            let world = app.world();
+            assert_eq!(
+                (
+                    world.resource::<ClockFreeze>().is_held(),
+                    world.resource::<Time<Virtual>>().is_paused(),
+                ),
+                (held, held),
+                "{interface:?}: {surface:?}"
+            );
+        }
+    }
+}
+
+/// A verb that opens a pane the run hides would open nothing.
+#[test]
+fn a_link_to_a_pane_the_run_hides_leaves_its_row() {
+    let mut app = App::new();
+    app.insert_resource(InterfaceFeatures::from_list(&[
+        InterfaceFeatureType::Map,
+        InterfaceFeatureType::Hull,
+    ]));
+    app.add_systems(Update, hide_links_to_hidden_panes);
+    let [hull, ships] = [InterfacePaneType::Hull, InterfacePaneType::Ships].map(|pane| {
+        app.world_mut()
+            .spawn((Node::default(), PaneLink(pane)))
+            .id()
+    });
+    app.update();
+    let display = |link| app.world().get::<Node>(link).map(|node| node.display);
+    assert_eq!(display(hull), Some(Display::Flex));
+    assert_eq!(display(ships), Some(Display::None));
 }

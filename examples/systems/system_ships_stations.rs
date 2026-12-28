@@ -72,6 +72,8 @@ fn main() -> bevy::app::AppExit {
     let mut app = AppBuilder::new()
         .with_game_plugins(ships_stations_void::plugin)
         .build();
+    // The script reads a world that stands still behind the TAB interface.
+    app.insert_resource(InterfaceTimeType::Stops);
 
     #[cfg(feature = "debug")]
     {
