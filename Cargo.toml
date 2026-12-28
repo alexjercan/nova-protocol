@@ -2815,6 +2815,17 @@ debug = "line-tables-only"
 opt-level = 3
 debug = false
 
+# parry3d asserts that two cuboids with a gap on two axes have a combined
+# separation >= 0. For cuboids that only touch along an edge, float rounding
+# makes it about -4e-8, and the assert ends the game, for example when wreckage
+# lies against a hull. The result itself is correct, and release builds never
+# check it. Remove this when parry's `sat_cuboid_cuboid.rs` allows the rounding;
+# the test in `nova_gameplay/src/contact_model.rs` has the exact pose.
+[profile.dev.package.parry3d]
+opt-level = 3
+debug = false
+debug-assertions = false
+
 # Test targets carry no debuginfo at all. Inheriting the dev profile leaves
 # ~274 MB of line tables in each of the ~43 lib+integration-test binaries for
 # rust-lld to merge. Measured on nova_core's test binary with

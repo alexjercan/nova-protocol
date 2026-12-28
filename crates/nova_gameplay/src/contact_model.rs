@@ -40,3 +40,29 @@ impl Plugin for ContactModelPlugin {
         });
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use avian3d::collision::collider::contact_query::contact_manifolds;
+
+    use super::*;
+
+    /// The rounded gap of this pose is about -4e-8. With its debug assertions
+    /// on, parry3d panics here (see `profile.dev.package.parry3d`).
+    #[test]
+    fn two_cells_that_touch_along_an_edge_make_a_contact_and_no_panic() {
+        let cell = Collider::cuboid(1.0, 1.0, 1.0);
+        let mut manifolds = Vec::new();
+        contact_manifolds(
+            &cell,
+            Vec3::ZERO,
+            Quat::IDENTITY,
+            &cell,
+            Vec3::new(6.876506e-8, -1.0000001, 1.0000001),
+            Quat::from_xyzw(-7.716679e-8, 0.70710665, -7.519371e-8, -0.7071069),
+            0.01,
+            &mut manifolds,
+        );
+        assert!(!manifolds.is_empty());
+    }
+}
