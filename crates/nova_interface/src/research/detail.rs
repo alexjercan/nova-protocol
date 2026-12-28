@@ -1,11 +1,12 @@
 //! The Research pane's detail panel. With nothing picked it is the
 //! player's research: the Bonuses the held nodes give, and the Packs, one
 //! full-width `xN` need row per pack for what the queue still spends, short
-//! where the player owns less on every ship and station together. A picked node shows its name with its state at the head's right
-//! end and its level. Research lists the pack rows, the node's work time
-//! on the first row alone, and progress above a full-width Research or
-//! Cancel and the queue moves, then Effects. A Done node lists the packs it
-//! took under Research, read only.
+//! where the player owns less on every ship and station together. A picked
+//! node shows its name with its state at the head's right end and its level.
+//! Research lists the pack rows, the node's work time on the first row alone,
+//! and progress above a full-width Research or Cancel and the queue moves,
+//! then Effects. A Done node lists the packs it took under Research, read
+//! only.
 //!
 //! A pack row hovers the item card over the pack's recipe. An effect that
 //! opens an item or a section shows its icon and hovers its card over its
