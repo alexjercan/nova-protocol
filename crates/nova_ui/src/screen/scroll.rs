@@ -235,10 +235,12 @@ pub struct EdgeScrollBar;
 /// A scrolling panel that carries its own bar in its right padding, so the
 /// bar takes no width from the content.
 pub trait EdgeScrollCommands {
-    /// Give this scrolling panel a bar at its right edge. The panel must hold
-    /// at least [`GAP_L`](crate::widget::metrics::GAP_L) of right padding, or
-    /// the bar covers content. The bar is a child of the panel, so a pointer
-    /// over it still hovers the panel and the wheel still scrolls it.
+    /// Give this scrolling panel a bar at its right edge, drawn over its other
+    /// children. What stands at that edge must leave
+    /// [`GAP_L`](crate::widget::metrics::GAP_L) free, or the bar covers it:
+    /// the panel by its own right padding, or panels stacked in it by theirs.
+    /// The bar is a child of the panel, so a pointer over it still hovers the
+    /// panel and the wheel still scrolls it.
     fn with_edge_scroll_bar(&mut self) -> &mut Self;
 
     /// Despawn the panel's content and keep its [`EdgeScrollBar`], so a
@@ -254,6 +256,8 @@ impl EdgeScrollCommands for EntityCommands<'_> {
             ThemedScrollBar,
             Scrollbar::new(panel, ControlOrientation::Vertical, MIN_THUMB),
             IgnoreScroll(BVec2::TRUE),
+            // Over the panels stacked beside it, for the eye and the pointer.
+            ZIndex(1),
             Node {
                 position_type: PositionType::Absolute,
                 right: px(0),

@@ -341,7 +341,8 @@ mod smoke {
                 hull_ghost_aim, hull_view_window_px, HullRuntime, HullViewType, SectionCode,
                 HULL_CRAFT, HULL_CRAFT_CARD, HULL_JOB_CANCEL_PREFIX, HULL_PART_FILTER_PREFIX,
                 HULL_PART_PREFIX, HULL_PART_PREVIEW_SCENE, HULL_PART_PRICE, HULL_PROGRESS_PANEL,
-                HULL_REPAIR_CARD, HULL_SECTION_HEAD, HULL_SUMMARY, HULL_VIEW_PREFIX,
+                HULL_REPAIR_CARD, HULL_SECTION_HEAD, HULL_SIDE_COLUMN, HULL_SUMMARY,
+                HULL_VIEW_PREFIX,
             },
             pane::InterfacePaneType,
         },
@@ -1111,61 +1112,80 @@ mod smoke {
         );
     }
 
-    fn detail_spare(world: &World) -> f32 {
-        named(world, DETAIL)
-            .and_then(|detail| world.get::<ComputedNode>(detail))
+    /// How far the scrolling panel named `panel` can scroll.
+    fn spare(world: &World, panel: &str) -> f32 {
+        named(world, panel)
+            .and_then(|panel| world.get::<ComputedNode>(panel))
             .map_or(0.0, |node| {
                 (node.content_size().y - node.size().y) * node.inverse_scale_factor()
             })
     }
 
-    /// The detail's scrollbar.
-    fn detail_bar(world: &World) -> Entity {
-        let detail = named(world, DETAIL).expect("hull_page_sandbox: the detail");
+    fn detail_spare(world: &World) -> f32 {
+        spare(world, DETAIL)
+    }
+
+    /// How far the panel named `panel` is scrolled.
+    fn scrolled(world: &World, panel: &str) -> f32 {
+        named(world, panel)
+            .and_then(|panel| world.get::<ScrollPosition>(panel))
+            .map_or(0.0, |scroll| scroll.y)
+    }
+
+    /// The scrollbar of the panel named `panel`.
+    fn bar_of(world: &World, panel: &str) -> Entity {
+        let panel = named(world, panel).expect("hull_page_sandbox: the scrolling panel");
         world
-            .get::<Children>(detail)
+            .get::<Children>(panel)
             .into_iter()
             .flatten()
             .copied()
             .find(|&at| world.entity(at).contains::<EdgeScrollBar>())
-            .expect("hull_page_sandbox: the detail has its scrollbar")
+            .expect("hull_page_sandbox: the panel has its scrollbar")
     }
 
-    /// The scrollbar stands at the detail's outer edge, clear of all its
-    /// content, and shows only while the detail holds more than fits.
-    fn assert_the_detail_bar(world: &mut World) {
-        let detail = named(world, DETAIL).expect("hull_page_sandbox: the detail");
-        let bar = detail_bar(world);
-        let [panel, track] = [detail, bar].map(|at| rect(world, at));
+    /// The scrollbar of the panel named `name` stands at the panel's outer
+    /// edge, clear of all its content, and shows only while the panel holds
+    /// more than fits. The panels stacked in the side column reach that edge
+    /// themselves: there the content is what they hold.
+    fn assert_the_bar(world: &mut World, name: &str) {
+        let panel = named(world, name).expect("hull_page_sandbox: the scrolling panel");
+        let bar = bar_of(world, name);
+        let [edge, track] = [panel, bar].map(|at| rect(world, at));
         let bar_nodes = nodes_under(world, bar);
-        let content = nodes_under(world, detail)
+        let stacked: Vec<Entity> = world
+            .get::<Children>(panel)
+            .filter(|_| name == HULL_SIDE_COLUMN)
+            .map(|children| children.to_vec())
+            .unwrap_or_default();
+        let content = nodes_under(world, panel)
             .into_iter()
-            .filter(|at| *at != detail && !bar_nodes.contains(at))
+            .filter(|at| *at != panel && !bar_nodes.contains(at) && !stacked.contains(at))
             .filter(|&at| world.get::<ComputedNode>(at).is_some())
             .map(|at| rect(world, at).max.x)
             .fold(f32::MIN, f32::max);
         assert!(
-            panel.max.x - track.max.x <= 2.0 && content <= track.min.x,
-            "hull_page_sandbox: the scrollbar {track:?} stands between the content, which ends \
-             at {content}, and the edge of {panel:?}"
+            edge.max.x - track.max.x <= 2.0 && content <= track.min.x,
+            "hull_page_sandbox: {name}: the scrollbar {track:?} stands between the content, \
+             which ends at {content}, and the edge of {edge:?}"
         );
         let shown = world.get::<Visibility>(bar) != Some(&Visibility::Hidden);
         assert_eq!(
             shown,
-            detail_spare(world) > 0.5,
-            "hull_page_sandbox: the scrollbar shows only over a detail that scrolls"
+            spare(world, name) > 0.5,
+            "hull_page_sandbox: {name}: the scrollbar shows only over a panel that scrolls"
         );
         info!(
-            "hull_page_sandbox: PASS the scrollbar, shown {shown}: x {} to {}, content to \
-             {content}, panel to {}",
-            track.min.x, track.max.x, panel.max.x
+            "hull_page_sandbox: PASS the scrollbar of {name}, shown {shown}: x {} to {}, \
+             content to {content}, panel to {}",
+            track.min.x, track.max.x, edge.max.x
         );
     }
 
-    /// Move the pointer to the middle of the scrollbar's thumb, or to the top
-    /// of its track.
-    fn point_at_the_bar(world: &mut World, top: bool) {
-        let bar = detail_bar(world);
+    /// Move the pointer to the middle of the thumb of `panel`'s scrollbar, or
+    /// to the top of its track.
+    fn point_at_the_bar(world: &mut World, panel: &str, top: bool) {
+        let bar = bar_of(world, panel);
         let thumb = world
             .get::<Children>(bar)
             .expect("the scrollbar has its thumb")[0];
@@ -1177,6 +1197,70 @@ mod smoke {
         };
         let scale = world.resource::<UiScale>().0;
         move_cursor(at * scale)(world);
+    }
+
+    /// Scroll `panel` to its end with the wheel, check its scrollbar there,
+    /// take the pictures `shot`, then drag the scrollbar back to the top.
+    fn scroll_and_drag(
+        script: AutopilotPlugin<GameStates>,
+        panel: &'static str,
+        shot: &'static str,
+        check: fn(&mut World),
+    ) -> AutopilotPlugin<GameStates> {
+        let script = script
+            .step(&format!("hull page sandbox: point at {panel}"))
+            .each(move |world, _, _| keep_hovering_named(panel)(world))
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step(&format!("hull page sandbox: scroll {panel} to its end"))
+            .each(move |world, _, frame| {
+                keep_hovering_named(panel)(world);
+                if frame % 2 == 1 && scrolled(world, panel) < spare(world, panel) - 0.5 {
+                    scroll_lines(-1.0)(world);
+                }
+            })
+            .until(when(move |world| {
+                scrolled(world, panel) >= spare(world, panel) - 0.5
+            }))
+            .diagnose(move |world| format!("{} of {}", scrolled(world, panel), spare(world, panel)))
+            .deadline(BEAT_SECS)
+            .add()
+            .step(&format!("hull page sandbox: settle the end of {panel}"))
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step(&format!("hull page sandbox: check the end of {panel}"))
+            .on_enter(move |world: &mut World| {
+                check(world);
+                assert_the_bar(world, panel);
+            })
+            .add();
+        shots(script, shot)
+            .step(&format!(
+                "hull page sandbox: point at the scrollbar of {panel}"
+            ))
+            .each(move |world, _, _| point_at_the_bar(world, panel, false))
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step(&format!(
+                "hull page sandbox: press on the scrollbar of {panel}"
+            ))
+            .on_enter(press_mouse(MouseButton::Left))
+            .until(pointer_pressed())
+            .deadline(BEAT_SECS)
+            .add()
+            .step(&format!("hull page sandbox: drag {panel} back to its top"))
+            .on_enter(move |world: &mut World| point_at_the_bar(world, panel, true))
+            .until(when(move |world| scrolled(world, panel) == 0.0))
+            .diagnose(move |world| format!("scroll {}", scrolled(world, panel)))
+            .deadline(BEAT_SECS)
+            .add()
+            .step(&format!(
+                "hull page sandbox: let the scrollbar of {panel} go"
+            ))
+            .on_enter(release_mouse(MouseButton::Left))
+            .until(pointer_released())
+            .deadline(BEAT_SECS)
+            .add()
     }
 
     /// With the Capacitor queued, pick the Twin PDC Turret. Check that the
@@ -1199,54 +1283,13 @@ mod smoke {
                 assert_the_queue_under_a_tall_detail(world);
             })
             .add();
-        let script = shots(script, "hull-catalogue-in-progress-tall")
-            .step("hull page sandbox: point at the tall detail")
-            .each(|world, _, _| keep_hovering_named(DETAIL)(world))
-            .until(frames(SETTLE_FRAMES))
-            .add()
-            .step("hull page sandbox: scroll the tall detail to its end")
-            .each(|world, _, frame| {
-                keep_hovering_named(DETAIL)(world);
-                if frame % 2 == 1 && detail_scroll(world) < detail_spare(world) - 0.5 {
-                    scroll_lines(-1.0)(world);
-                }
-            })
-            .until(when(|world| {
-                detail_scroll(world) >= detail_spare(world) - 0.5
-            }))
-            .diagnose(|world| format!("{} of {}", detail_scroll(world), detail_spare(world)))
-            .deadline(BEAT_SECS)
-            .add()
-            .step("hull page sandbox: settle the detail's end")
-            .until(frames(SETTLE_FRAMES))
-            .add()
-            .step("hull page sandbox: check In progress at the detail's end")
-            .on_enter(|world: &mut World| {
-                assert_the_queue_under_a_tall_detail(world);
-                assert_the_detail_bar(world);
-            })
-            .add();
-        shots(script, "hull-catalogue-scrolled")
-            .step("hull page sandbox: point at the scrollbar")
-            .each(|world, _, _| point_at_the_bar(world, false))
-            .until(frames(SETTLE_FRAMES))
-            .add()
-            .step("hull page sandbox: press on the scrollbar")
-            .on_enter(press_mouse(MouseButton::Left))
-            .until(pointer_pressed())
-            .deadline(BEAT_SECS)
-            .add()
-            .step("hull page sandbox: drag the detail back to its top")
-            .on_enter(|world: &mut World| point_at_the_bar(world, true))
-            .until(when(|world| detail_scroll(world) == 0.0))
-            .diagnose(|world| format!("scroll {}", detail_scroll(world)))
-            .deadline(BEAT_SECS)
-            .add()
-            .step("hull page sandbox: let the scrollbar go")
-            .on_enter(release_mouse(MouseButton::Left))
-            .until(pointer_released())
-            .deadline(BEAT_SECS)
-            .add()
+        let script = shots(script, "hull-catalogue-in-progress-tall");
+        scroll_and_drag(
+            script,
+            DETAIL,
+            "hull-catalogue-scrolled",
+            assert_the_queue_under_a_tall_detail,
+        )
     }
 
     /// Show only the current transaction. A refusal keeps the final needs,
@@ -2736,7 +2779,8 @@ mod smoke {
             .step("hull page sandbox: check the Repair at 0 / 0")
             .on_enter(assert_the_zero_repair)
             .add();
-        let script = shots(script, "hull-repair-zero")
+        let script = shots(script, "hull-repair-zero");
+        let script = scroll_and_drag(script, HULL_SIDE_COLUMN, "hull-sections-scrolled", |_| {})
             .step("hull page sandbox: put plates in the hold")
             .on_enter(hand_the_plates)
             .until(when(|world| {
