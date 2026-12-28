@@ -84,7 +84,7 @@ Other ships' cargo intakes work the same way. Another ship can collect a caniste
 
 <!-- Behavior verified against crates/nova_ship/src/sections/cargo_intake_section.rs `run_cargo_intakes`: the queue drains only with the door fully open and no canister within CARGO_CANISTER_SIZE.length() (12.5 m) of the birth point, 4.4 m off the face; velocity is the ship's at that point plus eject_speed. -->
 
-While undocked, select an item in the Inventory pane and press **Jettison** to pack it into canisters queued on your intake. See [Jettison items and pick up canisters](../../interface/inventory/#jettison-and-pickup). When you close the interface, the door opens and the canisters leave one at a time, in queue order, at 3 m/s relative to your ship. Each canister starts 4.4 m from the door, and the next canister waits until no canister is within 12.5 m of that point. If the intake is destroyed, you lose any canisters still waiting in its queue.
+While undocked, select an item in the Inventory pane and press **Jettison** to pack it into canisters queued on your intake. See [Jettison items and pick up canisters](../../interface/inventory/#jettison-and-pickup). The door opens and the canisters leave one at a time, in queue order, at 3 m/s relative to your ship. Each canister starts 4.4 m from the door, and the next canister waits until no canister is within 12.5 m of that point. If **World in Tab** is set to **Stops**, they leave after you close the interface. If the intake is destroyed, you lose any canisters still waiting in its queue.
 
 <figure class="figure">
     <!-- Capture: assets/loops/loop-section-cargo-jettison.webm (producer: loop_cargo) -->

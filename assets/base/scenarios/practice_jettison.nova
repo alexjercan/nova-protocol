@@ -909,7 +909,7 @@ scenario base/practice_jettison {
     objective_complete(id = "task_2")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Now close the screen and look: it leaves through the cargo door.",
+      text = "There it goes, through the cargo door. Close the screen and look.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -926,7 +926,7 @@ scenario base/practice_jettison {
     hint_emphasis_set(verb = "INTERFACE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Go to Inventory and click the stone ore. Press Max to pick all of it, then Jettison. Not the rations, that's lunch!",
+      text = "Go to Inventory and click the stone ore. Press Max to pick all of it, then Jettison. Not the rations, that's lunch! If nothing leaves, close the screen.",
       icon = "self://portraits/adler.png",
     )
   }

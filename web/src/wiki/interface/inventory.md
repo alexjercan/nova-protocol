@@ -130,7 +130,7 @@ Select a consumable in **Your ship** and click **Use**. The item and scenario de
 
 While undocked with a working [cargo intake](../../sections/cargo-intake/), selecting an item in **Your ship** offers **Jettison**. Confirming immediately removes the items from cargo and queues them in canisters on your intake (up to 1,000 kg per canister, topping up the last queued canister where whole items fit).
 
-When you close the interface, the intake door opens and releases one canister at a time. To collect canisters, including overflow ore from a [mining beam](../../sections/mining-beam/), point the intake door toward them. The Cargo Intake pulls from up to 120 m away. The Wide Intake pulls from up to 160 m away. A canister you jettison must drift outside the intake range before the intake can pull it back. See [Cargo intake](../../sections/cargo-intake/).
+The intake door opens and releases one canister at a time, also while the interface is open. If **World in Tab** is set to **Stops**, the canisters leave after you close the interface. To collect canisters, including overflow ore from a [mining beam](../../sections/mining-beam/), point the intake door toward them. The Cargo Intake pulls from up to 120 m away. The Wide Intake pulls from up to 160 m away. A canister you jettison must drift outside the intake range before the intake can pull it back. See [Cargo intake](../../sections/cargo-intake/).
 
 ## Crafting
 

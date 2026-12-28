@@ -540,7 +540,7 @@ pub(crate) fn confirm_inventory_draft(
 /// trade moves the price from the buyer's credits to the seller's in the same
 /// run. A jettison removes the whole quantity from the player ship and queues its
 /// canisters on the intake's [`CargoIntakeEjectionQueue`] in this one run; the
-/// intake drops them one at a time once gameplay runs and its door is open.
+/// intake drops them one at a time while the world runs and its door is open.
 /// Either closes the draft and clicks. A refusal changes no inventory, keeps
 /// the draft open so the quantity can change, and buzzes.
 /// Each command reads the state the previous one left. With no player ship, or

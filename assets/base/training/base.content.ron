@@ -1342,14 +1342,14 @@
             image: "self://training/cargo_jettison.webp",
             alt: "forty stone ore picked in Inventory, ready to jettison",
         ),
-        body: "Too much junk? Click it in Inventory, choose how much, and press Jettison. When you close the screen, it leaves through your cargo door. Changed your mind? You can pick it up again.",
+        body: "Too much junk? Click it in Inventory, choose how much, and press Jettison. It leaves through your cargo door. Changed your mind? You can pick it up again.",
         wiki_path: "wiki/interface#jettison-and-pickup",
         practice: Some("base/practice_jettison"),
         proven_by: [
             "base/practice_jettison",
         ],
         field_notes: [
-            "What you jettison leaves when you close the interface.",
+            "What you jettison leaves through your cargo door.",
         ],
     )),
     Lesson((
