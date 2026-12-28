@@ -127,7 +127,7 @@ An `encounter` block requires all three fields:
 
 | Kind | Description |
 |---|---|
-| `hail(distress, "...")`, `hail(supply, "...")` | A stranded ship sends a hail and offers a job. The message must be one line of 1 to 120 characters. |
+| `hail(distress, "...")`, `hail(supply, "...")` | A stranded ship sends a distress call and offers a job. The game shows a `DISTRESS CALL` marker on the ship for both jobs. The message must be one line of 1 to 120 characters. |
 | `ambush()` | The player encounters hostile raider ships. |
 | `derelict()` | The player encounters a derelict wreck. |
 

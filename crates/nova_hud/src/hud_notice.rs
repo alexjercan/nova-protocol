@@ -18,7 +18,7 @@
 //! current step turning met ([`GoalStepDone`]) posts `GOAL-n done: hand in`
 //! with the cue, and its hand-in ([`GoalStepHandedIn`]) posts `GOAL-n PAID
 //! 3,000 CR` silent, as a job's do. A hull that hails the player
-//! ([`HailRaised`]) posts `HAIL <CALLER>`. A dock with a held supply job's
+//! ([`HailRaised`]) posts `DISTRESS CALL: <CALLER>`. A dock with a held supply job's
 //! caller that delivers nothing ([`SupplyRefused`]) posts what the hold
 //! lacks, `JOB-n: SHORT 3 MEDKIT`, once per dock; it is raised after the
 //! clamp closes, so it joins under that dock's `DOCKED <NAME>`. A MATCH
@@ -664,9 +664,9 @@ fn post_goal_step_paid_notice(
     notices.write(HudNotice::silent(line).job());
 }
 
-/// Post `HAIL <CALLER>` when a hull hails the player with a job.
+/// Post `DISTRESS CALL: <CALLER>` when a hull hails the player with a job.
 fn post_hail_notice(raised: On<HailRaised>, mut notices: MessageWriter<HudNotice>) {
-    let line = format!("HAIL {}", raised.caller.to_uppercase());
+    let line = format!("DISTRESS CALL: {}", raised.caller.to_uppercase());
     debug!("hud_notice: {line} ('{}')", raised.job.id);
     notices.write(HudNotice::new(line).job());
 }
@@ -1579,7 +1579,7 @@ mod tests {
         assert_eq!(app.world().resource::<NoticeCues>().interface, 1);
     }
 
-    /// A hail posts `HAIL <CALLER>` with the notice cue. Its job's done posts
+    /// A hail posts `DISTRESS CALL: <CALLER>` with the notice cue. Its job's done posts
     /// nothing, and its pay posts the `PAID` line with the payout sound once:
     /// no pane is open in space to play it.
     #[test]
@@ -1607,7 +1607,7 @@ mod tests {
             job: job.clone(),
         });
         app.update();
-        assert_eq!(newest(&mut app).0, "HAIL VELL CIVILIAN");
+        assert_eq!(newest(&mut app).0, "DISTRESS CALL: VELL CIVILIAN");
         assert_eq!(app.world().resource::<NoticeCues>().interface, 1);
 
         let mut jobs = Jobs::default();
@@ -1618,7 +1618,7 @@ mod tests {
         app.update();
         assert_eq!(
             texts(&mut app),
-            ["HAIL VELL CIVILIAN"],
+            ["DISTRESS CALL: VELL CIVILIAN"],
             "a done hail job names no hand-in"
         );
 

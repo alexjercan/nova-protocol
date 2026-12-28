@@ -11,11 +11,11 @@
 //!
 //! | # | marker | claim |
 //! | - | - | - |
-//! | 1 | `outcome: eligible travel fires the drawn encounter` | the travel clock counts while the hull cruises in open space; at the drawn gap the record holds the drawn design live with its caller standing under a cell root ahead of the player, a standing offer, the `HAIL` chip on the caller, the HUD notice and the comms line |
+//! | 1 | `outcome: eligible travel fires the drawn encounter` | the travel clock counts while the hull cruises in open space; at the drawn gap the record holds the drawn design live with its caller standing under a cell root ahead of the player, a standing offer, the `DISTRESS CALL` chip on the caller, the HUD notice and the comms line |
 //! | 2 | `outcome: the hail job is accepted in space` | undocked, the Jobs pane lists the offer; with its row picked, the row's Accept click holds the job, ends the offer and re-labels the caller's chip with the job's code |
 //! | 3 | `outcome: the dock with the caller pays the hail job` | the dock marks the job done and pays the player's credits the reward and no more at once: a hail job fires no job event, so the played scenario grants no first-delivery bonus and Station Control says nothing; the job is listed completed, the live record ends and the caller stays |
 //! | 4 | `outcome: the encounter command fires a named encounter` | with cheats armed, `encounter start base/distress_call` at the shell puts a second caller ahead with a standing offer |
-//! | 5 | `outcome: a standing offer and its caller come back on Load` | after Back to Main Menu and Load the record holds the same offer and live encounter, and the caller stands again wearing the `HAIL` chip |
+//! | 5 | `outcome: a standing offer and its caller come back on Load` | after Back to Main Menu and Load the record holds the same offer and live encounter, and the caller stands again wearing the `DISTRESS CALL` chip |
 //!
 //! Headless smoke test (needs a display, e.g. `Xvfb :99 & DISPLAY=:99`):
 //! ```text
@@ -286,7 +286,7 @@ mod walk {
             })
     }
 
-    /// The offer's caller stands wearing the `HAIL` chip, and the HUD drew
+    /// The offer's caller stands wearing the `DISTRESS CALL` chip, and the HUD drew
     /// one chip for it.
     fn the_hail_chip_shows() -> Arc<Predicate> {
         when(|world| {
@@ -740,7 +740,7 @@ mod walk {
             .on_enter(stop)
             .until(and(
                 the_hail_chip_shows(),
-                when(|world| notice(world).starts_with("HAIL ")),
+                when(|world| notice(world).starts_with("DISTRESS CALL: ")),
             ))
             .diagnose(describe_the_travel)
             .deadline(BEAT_SECS)

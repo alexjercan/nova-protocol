@@ -2146,15 +2146,17 @@ fn job_refusal_reason(world: &World, refusal: &JobCommandRefusalType) -> String 
             format!("You hold no such job; you hold {}", codes.join(", "))
         }
         JobCommandRefusalType::NotHail => {
-            "Only a hail offer is declined; `job refresh` replaces a board offer".to_string()
+            "Only a distress call is declined; `job refresh` replaces a board offer".to_string()
         }
         JobCommandRefusalType::HailRefresh => {
-            "A hail offer is not refreshed; `job decline` declines it for no fee".to_string()
+            "A distress call is not refreshed; `job decline` declines it for no fee".to_string()
         }
         JobCommandRefusalType::HailAnswer(refusal) => match refusal {
-            HailAnswerRefusalType::NoWorld => "Hails come only in the open world".to_string(),
+            HailAnswerRefusalType::NoWorld => {
+                "Distress calls come only in the open world".to_string()
+            }
             HailAnswerRefusalType::NoOffer => {
-                "The hail offer has ended; read the list again".to_string()
+                "The distress call has ended; read the list again".to_string()
             }
             HailAnswerRefusalType::NotHeld => "Its work is already done".to_string(),
             HailAnswerRefusalType::Accept(HailAcceptRefusalType::Accept(refusal)) => {

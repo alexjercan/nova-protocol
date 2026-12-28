@@ -358,7 +358,7 @@ pub fn jobs(world: &mut World) -> CommandResult {
                     vec![
                         (at + 1).to_string(),
                         if offer.hail {
-                            format!("{} (hail)", offer.kind)
+                            format!("{} (distress call)", offer.kind)
                         } else {
                             offer.kind.to_string()
                         },
@@ -443,7 +443,7 @@ pub fn job(world: &mut World, name: &str, verb: JobVerbType, handle: &str) -> Co
                     cr_digits(done.credits_cr.into()),
                     done.title
                 ),
-                JobVerbType::Decline => format!("declined the hail offer {}", done.title),
+                JobVerbType::Decline => format!("declined the distress call {}", done.title),
             };
             CommandResult::ok(name, CLASS, detail.clone())
                 .with_rows(vec![TerminalRow::output(detail)])

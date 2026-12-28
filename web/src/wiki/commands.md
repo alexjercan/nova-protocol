@@ -197,7 +197,7 @@ These normal commands perform the same operations, at the same prices and rules,
 | `job hand-in <job>` | Hand a held job in at the docked station |
 | `job drop <job>` | Drop a held job, with no payout |
 | `job refresh <offer>` | Pay the station's fee to swap a board offer for a fresh one |
-| `job decline <offer>` | Decline the standing hail offer, for no fee |
+| `job decline <offer>` | Decline the open distress call, for no fee |
 | `buy <count> <item>` | Buy items from the docked trader at its price now |
 | `sell <count> <item>` | Sell items from your hold to the docked trader at its price now |
 <!-- /wiki-data:actions -->

@@ -621,7 +621,7 @@ pub fn encounter_start(world: &mut World, id: &str) -> CommandResult {
         return CommandResult::refused(
             NAME,
             CLASS,
-            format!("{NAME}: one is live or a hail job is held"),
+            format!("{NAME}: one is live or a distress call job is held"),
         );
     }
     let Some(mut asked) = world.get_resource_mut::<Messages<EncounterFireCommand>>() else {

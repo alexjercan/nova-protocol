@@ -144,12 +144,12 @@ pub(super) fn lessons() -> Vec<Lesson> {
             LessonCategory::MapAndJobs,
             100,
             "Somebody is calling",
-            still("map_hail", "a gold HAIL chip over a ship that needs help"),
-            "Sometimes a gold HAIL sign pops up while you fly. That's a ship in trouble. You \
+            still("map_hail", "a gold DISTRESS CALL chip over a ship that needs help"),
+            "Sometimes a gold DISTRESS CALL sign pops up while you fly. That's a ship in trouble. You \
              find its job in Jobs, and you can say yes from right where you are. But they only \
              wait five minutes, so make up your mind.",
             "wiki/interface#a-hail-job",
-            &["You can accept a hail without docking."],
+            &["You can accept a distress call without docking."],
         ),
         slide(
             "map_goal",

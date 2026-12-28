@@ -79,7 +79,7 @@ The HUD displays up to three notices below the objective stack. Each notice hold
 | Notice | Examples |
 | --- | --- |
 | Jobs and start role goals | `JOB-1 done: hand in at STN-1`, `JOB-1 PAID 1,460 CR`, `GOAL-1 done: hand in` |
-| Hails and supplies | `HAIL <NAME>`, `JOB-1: SHORT 3 MEDKIT` |
+| Distress calls and supplies | `DISTRESS CALL: <NAME>`, `JOB-1: SHORT 3 MEDKIT` |
 | Flight and docking | MATCH refusal, `DOCKED <NAME>`, `UNDOCKED`, `<NAME> REFUSES DOCKING` |
 | Rescue | `SOS ANSWERED: PAID 1,400 CR`, `SOS FAILED: NO ANSWER`, `SOS ENDED: DOCKED` |
 | Cargo, research, and ammunition | `+ 4 IRON ORE (16)`, `RESEARCHED STEEL`, `PDC ROUND LOW: 400`, `PDC ROUND DRY` |
