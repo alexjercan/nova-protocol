@@ -15,7 +15,7 @@
 //! Run (fish), from the repository root:
 //!
 //! ```text
-//! env NOVA_CENSUS_OUT=(pwd)/target/start-role-census.md nix develop --command cargo test -p nova_authoring --test start_role_census -- --ignored --nocapture
+//! env NOVA_CENSUS_OUT=(pwd)/target/start-role-census.md nix develop --command cargo test -p nova_authoring --test integration start_role_census -- --ignored --nocapture
 //! ```
 //!
 //! The table goes to stdout, and to the file `NOVA_CENSUS_OUT` names when it

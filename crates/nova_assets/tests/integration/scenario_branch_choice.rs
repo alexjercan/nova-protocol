@@ -17,7 +17,7 @@
 //!    window, while the branch that keeps a live act stays losable;
 //! 6. only one branch chains a `NextScenario`; the terminal one queues nothing.
 //!
-//! Standalone: `cargo test -p nova_assets --test scenario_branch_choice`.
+//! Standalone: `cargo test -p nova_assets --test integration scenario_branch_choice`.
 
 use bevy::{ecs::system::RunSystemOnce, prelude::*};
 use nova_events::prelude::{

@@ -19,7 +19,7 @@
 //! 6. `HudReadout` binds a named slot to a scenario variable with a format and
 //!    a visibility - the display half of the variable vocabulary.
 //!
-//! Standalone: `cargo test -p nova_assets --test scenario_gate_course`.
+//! Standalone: `cargo test -p nova_assets --test integration scenario_gate_course`.
 
 use bevy::{ecs::system::RunSystemOnce, prelude::*};
 use nova_events::prelude::{

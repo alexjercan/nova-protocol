@@ -887,11 +887,11 @@ end to end:
   `crash == 0` earns the CLEAN RUN banner, `crash > 0` the plain finish. The final time is shown by the frozen
   readout behind the banner (the clock stops on the outcome pause), so the banner
   text only has to vary the clean-run line - no message interpolation needed.
-- The test rig `crates/nova_assets/tests/scenario_gate_course.rs` - authors a
+- The test rig `crates/nova_assets/tests/integration/scenario_gate_course.rs` - authors a
   synthetic course as a RON string, drives the real handlers, and pins the
   ordered-gate sequencing, the repeatable penalty zone, the two counter-keyed
   win banners, the act-gating and the readout wiring. Run it with
-  `cargo test -p nova_assets --test scenario_gate_course`. `content lint`
+  `cargo test -p nova_assets --test integration scenario_gate_course`. `content lint`
   checks the bundle schema, ids, references and shared balance rules. The
   Gauntlet geometry invariants - non-overlapping gate areas and racing-line
   clearance past each rock's worst-case body - remain manual checks.
