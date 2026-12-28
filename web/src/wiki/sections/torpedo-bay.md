@@ -67,7 +67,9 @@ Each torpedo reloaded into the rack plays a heavy loading sound. You can also he
 
 Each bay loads one **torpedo type**. **Torpedo Bay (Serpent)** and **Torpedo Bay (Lance)** share the same warhead, blast radius, and six-round magazine, and differ in acceleration and weave. A third bay, **Torpedo Bay (Dart)**, fires a faster straight-running torpedo; see [Dart torpedo](#the-dart).
 
-All three torpedoes inherit the launcher's velocity, then coast for 0.6 s before ignition. The motor burns for 4.5 s. After burnout, the torpedo coasts at its current velocity and its warhead can still detonate. An undetonated torpedo expires 100 s after launch.
+All three torpedoes inherit the launcher's velocity, then coast for 0.6 s before ignition. Each motor carries fuel for 11.5 s at full thrust. After the first 4.5 s of burn, the motor uses 40% thrust beyond 2.8 km from the target and increases to full thrust by 2.2 km.
+
+After burnout, the torpedo coasts and its warhead can still detonate. An undetonated torpedo expires 100 s after launch.
 
 - **Serpent** accelerates at 110 m/s² and weaves during powered flight. The Serpent starts weaving as it closes into point-defense range. The weave fades on final approach and before burnout.
 - **Lance** accelerates at 125 m/s² and flies a straight intercept. It gains on a ship flying away faster than the Serpent.

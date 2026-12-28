@@ -22,7 +22,7 @@ Ships use three weapon families: **turrets**, **torpedoes**, and **railguns**. A
 <a id="three-reaches"></a>
 ## Weapon range
 
-A PDC round flies at 1,000 m/s for 2 s and reaches 2 km. A railgun slug flies at 15,000 m/s for 1.2 s and reaches 18 km. A torpedo's range depends on the launch velocity, its acceleration during the 4.5 s burn, and the course it flies before it expires. Point defense can intercept torpedoes. It cannot intercept PDC rounds or railgun slugs.
+A PDC round flies at 1,000 m/s for 2 s and reaches 2 km. A railgun slug flies at 15,000 m/s for 1.2 s and reaches 18 km. A torpedo's range depends on the launch velocity, its acceleration and fuel, and the course it flies before it expires. Point defense can intercept torpedoes. It cannot intercept PDC rounds or railgun slugs.
 
 <details class="explain">
 <summary>Show explanation</summary>

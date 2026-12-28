@@ -202,7 +202,7 @@ fn breaker() -> TorpedoTypeConfig {
         // The closing window through a point-defense envelope is what makes a
         // siege round hard to stop.
         acceleration: MetersPerSecondSquared(150.0),
-        burn_time: 4.5,
+        burn_time: 11.5,
         weave_angle: 0.22,
         weave_rate: 1.4,
     }
@@ -737,13 +737,9 @@ pub(crate) fn menu_duel(assets: &BaseContentAssets) -> ScenarioConfig {
                 timer(TIMER_RESET, 8.0),
             ],
         },
-        // The finisher clock: launch at the winner and re-arm itself, so a
-        // miss (or a launch skipped because the victor just died to a wreck
-        // collision) retries instead of stalling the cycle. The re-arm is
-        // LONGER than the ~16 s flight from the park, so exactly one siege
-        // torpedo is ever in the air; a 12 s re-arm puts two of them up at
-        // once. Expired keys are removed before dispatch, so the
-        // self-restart is legal.
+        // Retry after the expected flight time so a miss does not stall the
+        // cycle. The timer can re-arm itself because the expired key is removed
+        // before dispatch.
         ScenarioEventConfig {
             label: None,
             position: None,

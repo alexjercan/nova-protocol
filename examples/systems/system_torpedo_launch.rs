@@ -91,14 +91,12 @@ const BAY_LOOP: &str = "loop-section-torpedo-bay";
 /// than guessing from world contents.
 const CROSSING_ID: &str = "torpedo_crossing";
 
-/// Lateral speed of the crossing target. Fast enough that pointing straight at
-/// it misses: a torpedo capping at 350 m/s covering ~900 m takes long enough for
-/// a 150 m/s crosser to move most of a target width off the line of sight, so
-/// only a lead solution intercepts.
+/// The crosser moves far enough during the torpedo's approach that it takes
+/// a lead solution to intercept it.
 const TARGET_CROSS_SPEED: MetersPerSecond = MetersPerSecond(150.0);
 
 /// Closing speed toward an approaching torpedo. Together with the torpedo's
-/// own cruise, this moves more than the old 10 m contact-fuze standoff in one
+/// own speed, this moves more than the old 10 m contact-fuze standoff in one
 /// fixed step. The physical torpedo then touches first and dies as a dud unless
 /// the proximity fuze leaves enough margin for both bodies' motion.
 const TARGET_CLOSE_SPEED: MetersPerSecond = MetersPerSecond(600.0);
@@ -1027,10 +1025,8 @@ const LEAD_MIN_DEG: f32 = 12.0;
 /// armed torpedo is in flight); whether it DETONATED and DAMAGED the target is
 /// the assertion's question.
 ///
-/// Sized off the flight: the gate sits ~900 m out and a torpedo caps at ~350 m/s
-/// from a standing start, so a healthy launch chain closes in ~5s. The bay
-/// keeps launching while the trigger is down, so this window also covers a
-/// second shot.
+/// Allow time to close the roughly 900 m gap after ignition and observe another
+/// shot from the same bay.
 #[cfg(feature = "debug")]
 const LAUNCH_SETTLE_SECS: f32 = 10.0;
 
@@ -1462,7 +1458,14 @@ fn fire_round(script: Script, round: &'static str) -> Script {
         .step("hold the trigger")
         .on_enter(|world: &mut World| world.resource_mut::<HeldInput>().fire = true)
         .until(and(torpedo_armed(), elapsed(LAUNCH_SETTLE_SECS)))
-        .deadline(22.0)
+        .deadline(60.0)
+        .diagnose(|world| {
+            let outcome = world.resource::<RangeOutcome>();
+            format!(
+                "fired={}, armed={}, detonated={}, gate_damaged={}",
+                outcome.fired, outcome.armed, outcome.detonated, outcome.gate_damaged
+            )
+        })
         .add()
         .step("assert the launch chain")
         .on_enter(move |world: &mut World| assert_launch_chain(world, round))

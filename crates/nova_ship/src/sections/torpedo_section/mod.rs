@@ -359,7 +359,7 @@ pub struct TorpedoTypeConfig {
     /// Full-thrust acceleration in meters per second squared.
     #[cfg_attr(feature = "serde", serde(default = "default_torpedo_acceleration"))]
     pub acceleration: MetersPerSecondSquared,
-    /// Seconds of main-drive burn after ignition.
+    /// Fuel in seconds of full-throttle burn.
     #[cfg_attr(feature = "serde", serde(default = "default_torpedo_burn_time"))]
     pub burn_time: f32,
     /// Peak weave half-angle in radians. Zero flies a straight intercept.
@@ -369,7 +369,7 @@ pub struct TorpedoTypeConfig {
 }
 
 pub(super) fn default_torpedo_burn_time() -> f32 {
-    4.5
+    11.5
 }
 
 fn default_torpedo_acceleration() -> MetersPerSecondSquared {
@@ -659,7 +659,7 @@ pub struct TorpedoGuidance {
     pub nav_constant: f32,
 }
 
-/// Seconds of main-drive burn left. The cold coast consumes none.
+/// Seconds of full-throttle burn left. The cold coast consumes none.
 #[derive(Component, Clone, Copy, Debug)]
 pub(super) struct TorpedoFuel(pub(super) f32);
 

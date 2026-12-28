@@ -252,8 +252,8 @@ kind = mining(range_m, pulse_interval, carve_radius_cells)
 
 `arm_time`, `ignition_delay`, `charge` and `pulse_interval` are durations, such as `0.5s`. `magazine` is `unlimited`,
 `limited(capacity = N, reload = none)` or `limited(capacity = N, reload = batch(delay = 3s, amount = N))`. The
-lifetime of a projectile is `range_m` divided by its speed. The speed is `muzzle_speed_mps` for a turret,
-`acceleration_mps2` for a torpedo and `speed_mps` for a railgun.
+lifetime of a turret round is `range_m / muzzle_speed_mps`. The lifetime of a railgun slug is
+`range_m / speed_mps`. Set the torpedo lifetime with `lifetime`.
 
 The art and the sounds come from a RON `SectionPresentation` with the same id. It contains the meshes, sounds and
 effects, `destroy_sound`, `damage_effects`, `animations`, and the joint `rig` of a turret. Its `kind` must be the same
@@ -797,7 +797,7 @@ kind = torpedo(
   launch_speed_mps = 80,
   lifetime = 100s,
   acceleration_mps2 = 110,
-  burn_time = 4.5s,
+  burn_time = 11.5s,
   arm_time = 0.5s,
   arm_distance_m = 50,
   ignition_delay = 0.6s,
@@ -858,7 +858,7 @@ Arguments in `.nova`:
 - `launch_speed_mps` is the speed in meters per second at which the torpedo leaves the bay. After that, its engine starts and accelerates it.
 - `lifetime` is the time from launch to expiry.
 - `acceleration_mps2` is the acceleration at full thrust.
-- `burn_time` is the time the motor runs after ignition. The torpedo coasts after the burn.
+- `burn_time` is the fuel available, measured in seconds at full thrust. The torpedo coasts after the burn.
 - `arm_time` and `arm_distance_m` set when the torpedo can explode: after this time (a duration) or at this distance in meters from the muzzle. The
   first of the two counts. There is also a second condition. The torpedo must be farther from its own ship than the size of the ship plus
   `blast_radius_m`. You cannot change this distance. It sets the minimum range of the bay. With a blast radius of 300 m, this is about 324 m for a

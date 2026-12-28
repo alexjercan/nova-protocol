@@ -139,7 +139,7 @@ scenario base/menu_duel {
                     name = "Breaker",
                     tint = srgba(red = 0.75, green = 0.1, blue = 0.12, alpha = 1),
                     acceleration = 150,
-                    burn_time = 4.5,
+                    burn_time = 11.5,
                     weave_angle = 0.22,
                     weave_rate = 1.4,
                   },

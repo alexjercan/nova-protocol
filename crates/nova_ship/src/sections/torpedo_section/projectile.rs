@@ -397,17 +397,24 @@ pub(super) fn pn_steer_direction(
 }
 
 // Reserve the last part of the burn for setting up the ballistic intercept.
-const COAST_ALIGN_SECONDS: f32 = 2.4;
-const COAST_WEAVE_CUTOFF_SECONDS: f32 = 1.25;
+const COAST_ALIGN_SECONDS: f32 = 3.2;
+const COAST_WEAVE_CUTOFF_SECONDS: f32 = 1.9;
 
-fn powered_weave_scale(fuel: f32) -> f32 {
-    ((fuel - COAST_WEAVE_CUTOFF_SECONDS) / (COAST_ALIGN_SECONDS - COAST_WEAVE_CUTOFF_SECONDS))
+fn powered_weave_scale(time_left: f32) -> f32 {
+    ((time_left - COAST_WEAVE_CUTOFF_SECONDS) / (COAST_ALIGN_SECONDS - COAST_WEAVE_CUTOFF_SECONDS))
         .clamp(0.0, 1.0)
 }
 
-/// Use the last part of the burn to cancel transverse relative velocity.
-/// The motor must still push toward the target, so cap the lateral share of
-/// its acceleration. Once the burn stops there is no further correction.
+fn time_to_align(fuel: f32, distance: f32, closing_speed: f32) -> f32 {
+    if closing_speed > 0.0 {
+        fuel.min(distance / closing_speed)
+    } else {
+        fuel
+    }
+}
+
+/// Cancel transverse drift before contact or burnout, whichever comes first.
+/// Cap lateral thrust so that the motor can still close on the target.
 fn aim_for_coast(
     powered_aim: Vec3,
     displacement: Vec3,
@@ -415,20 +422,23 @@ fn aim_for_coast(
     acceleration: f32,
     fuel: f32,
 ) -> Vec3 {
-    if fuel >= COAST_ALIGN_SECONDS || fuel <= 0.0 {
+    let distance = displacement.length();
+    if distance <= f32::EPSILON || fuel <= 0.0 {
         return powered_aim;
     }
-    let Some(line) = displacement.try_normalize() else {
+    let line = displacement / distance;
+    let closing_speed = relative_velocity.dot(line);
+    let time_left = time_to_align(fuel, distance, closing_speed);
+    if time_left >= COAST_ALIGN_SECONDS {
         return powered_aim;
-    };
-    let transverse_velocity = relative_velocity - line * relative_velocity.dot(line);
-    // Allow time for the nose to turn before burnout. Correct at up to twice
-    // the average rate needed to cancel the drift over the remaining burn.
-    let budget = acceleration * (fuel * 0.5).max(0.1);
+    }
+    let transverse_velocity = relative_velocity - line * closing_speed;
+    // Allow time for the nose to turn before the intercept.
+    let budget = acceleration * (time_left * 0.5).max(0.1);
     let sideways_share = (transverse_velocity / budget).clamp_length_max(0.8);
     let coast_aim = line * (1.0 - sideways_share.length_squared()).sqrt() - sideways_share;
     coast_aim
-        .lerp(powered_aim, powered_weave_scale(fuel))
+        .lerp(powered_aim, powered_weave_scale(time_left))
         .try_normalize()
         .unwrap_or(line)
 }
@@ -591,20 +601,23 @@ pub(super) fn torpedo_terminal_weave(
         mut steering,
     ) in &mut q_torpedo
     {
-        let burn_scale = powered_weave_scale(fuel.0);
-        if weave.angle <= 0.0 || burn_scale == 0.0 || !arming.is_armed() {
+        if weave.angle <= 0.0 || fuel.0 <= COAST_WEAVE_CUTOFF_SECONDS || !arming.is_armed() {
             continue;
         }
         let line = **target_position - transform.translation;
         let target_velocity = target
             .and_then(|target| q_target_velocity.get(**target).ok())
             .map_or(Vec3::ZERO, |velocity| **velocity);
-        if (**velocity - target_velocity).dot(line) <= 0.0 {
+        let distance = line.length();
+        let closing = (**velocity - target_velocity).dot(line);
+        if closing <= 0.0 {
             continue;
         }
-        let distance = line.length();
-        let angle =
-            weave.angle * weave_fade(distance, blast.radius) * weave_entry(distance) * burn_scale;
+        let time_left = time_to_align(fuel.0, distance, closing / distance);
+        let angle = weave.angle
+            * weave_fade(distance, blast.radius)
+            * weave_entry(distance)
+            * powered_weave_scale(time_left);
         let (command, offset) =
             weave_steer_direction(**steering, weave.offset, angle, weave.rate * dt);
         weave.offset = offset;
@@ -638,12 +651,31 @@ pub(super) fn torpedo_sync_system(
     }
 }
 
+// A long chase uses part thrust after the launch boost. This keeps the
+// torpedo under power until it is close enough to spend the rest on intercept.
+fn motor_throttle(burn_time: f32, fuel: f32, distance: Option<f32>) -> f32 {
+    const BOOST_SECONDS: f32 = 4.5;
+    const SUSTAIN_THROTTLE: f32 = 0.4;
+    let Some(distance) = distance else {
+        return 1.0;
+    };
+    if burn_time - fuel < BOOST_SECONDS {
+        return 1.0;
+    }
+
+    let terminal =
+        ((Meters(2800.0).to_engine() - distance) / Meters(600.0).to_engine()).clamp(0.0, 1.0);
+    SUSTAIN_THROTTLE + (1.0 - SUSTAIN_THROTTLE) * terminal
+}
+
 /// Command one step of the main drive before the section applies its impulse.
 pub(super) fn torpedo_thrust_system(
     time: Res<Time<Fixed>>,
     mut q_torpedo: Query<
         (
             &Rotation,
+            &Position,
+            Option<&TorpedoTargetPosition>,
             &ComputedMass,
             &TorpedoSteering,
             &TorpedoLaunchConfig,
@@ -662,11 +694,15 @@ pub(super) fn torpedo_thrust_system(
 ) {
     let dt = time.delta_secs();
     for (mut input, mut impulse, ChildOf(torpedo)) in &mut q_thruster {
-        let Ok((rotation, mass, steering, config, mut fuel)) = q_torpedo.get_mut(*torpedo) else {
+        let Ok((rotation, position, target, mass, steering, config, mut fuel)) =
+            q_torpedo.get_mut(*torpedo)
+        else {
             continue;
         };
         let mass = mass.value();
-        let duration = fuel.0.min(dt);
+        let distance = target.map(|target| position.0.distance(**target));
+        let throttle = motor_throttle(config.0.torpedo_type.burn_time, fuel.0, distance);
+        let duration = fuel.0.min(dt * throttle);
         if duration == 0.0 || !mass.is_finite() || mass <= 0.0 {
             **input = 0.0;
             continue;
@@ -1573,8 +1609,8 @@ mod point_defense_cost_tests {
         killed: bool,
     }
 
-    /// One powered torpedo enters a stock PDC engagement from 3 km.
-    fn defend(torpedo_type: &TorpedoTypeConfig) -> DefenseRun {
+    /// One powered torpedo enters a stock PDC engagement.
+    fn defend(torpedo_type: &TorpedoTypeConfig, distance: Meters) -> DefenseRun {
         let TorpedoTypeConfig {
             acceleration,
             burn_time,
@@ -1593,7 +1629,7 @@ mod point_defense_cost_tests {
         let contact = CONTACT_FUZE;
         let needed = (TORPEDO_HEALTH / BULLET_DAMAGE).ceil() as usize;
 
-        let launch = Vec3::new(0.0, 0.0, -200.0);
+        let launch = Vec3::NEG_Z * distance.to_engine();
         let mut pos = launch;
         let mut vel = Vec3::Z * 8.0;
         let mut nose = Vec3::Z;
@@ -1613,6 +1649,7 @@ mod point_defense_cost_tests {
         // straight course is simply the distance from the Z axis.
         let mut swing = 0.0f32;
 
+        let mut fuel = burn_time;
         let mut elapsed = 0.0f32;
         while elapsed < 30.0 {
             elapsed += dt;
@@ -1620,7 +1657,6 @@ mod point_defense_cost_tests {
 
             // --- the torpedo, on the production guidance chain ---
             let rel = Vec3::ZERO - pos;
-            let fuel = (burn_time - (elapsed - 0.6 - dt).max(0.0)).max(0.0);
             let mut steer = aim_for_coast(
                 pn_steer_direction(rel, Vec3::ZERO, vel, 3.0),
                 rel,
@@ -1628,11 +1664,14 @@ mod point_defense_cost_tests {
                 acceleration,
                 fuel,
             );
-            if weave_angle > 0.0 && pos.distance(launch) >= blast_radius {
+            let distance = rel.length();
+            let closing = vel.dot(rel);
+            if weave_angle > 0.0 && closing > 0.0 && pos.distance(launch) >= blast_radius {
+                let time_left = time_to_align(fuel, distance, closing / distance);
                 let angle = weave_angle
-                    * weave_fade(rel.length(), blast_radius)
-                    * weave_entry(rel.length())
-                    * powered_weave_scale(fuel);
+                    * weave_fade(distance, blast_radius)
+                    * weave_entry(distance)
+                    * powered_weave_scale(time_left);
                 let (command, next) = weave_steer_direction(steer, offset, angle, weave_rate * dt);
                 steer = command;
                 offset = next;
@@ -1643,8 +1682,10 @@ mod point_defense_cost_tests {
                 nose = (Quat::from_axis_angle(axis.normalize(), (3.0 * dt).min(turn)) * nose)
                     .normalize();
             }
-            let duration = fuel.min(dt);
             if elapsed >= 0.6 {
+                let throttle = motor_throttle(burn_time, fuel, Some(rel.length()));
+                let duration = fuel.min(dt * throttle);
+                fuel -= duration;
                 vel += nose * acceleration * nose.dot(steer).clamp(0.0, 1.0) * duration;
             }
             pos += vel * dt;
@@ -1750,12 +1791,22 @@ mod point_defense_cost_tests {
 
     #[test]
     fn a_weaving_torpedo_costs_the_defender_more_rounds_than_a_straight_one() {
-        let straight = defend(&straight_type());
-        let weaving = defend(&TorpedoTypeConfig::default());
-        let dart = defend(&TorpedoTypeConfig {
+        let dart_type = TorpedoTypeConfig {
             acceleration: MetersPerSecondSquared(140.0),
             ..straight_type()
-        });
+        };
+        let straight = defend(&straight_type(), Meters(2000.0));
+        let weaving = defend(&TorpedoTypeConfig::default(), Meters(2000.0));
+        let dart = defend(&dart_type, Meters(2000.0));
+        for distance in [Meters(3000.0), Meters(5000.0)] {
+            let distant_lance = defend(&straight_type(), distance);
+            let distant_serpent = defend(&TorpedoTypeConfig::default(), distance);
+            let distant_dart = defend(&dart_type, distance);
+            println!(
+                "one PDC at {distance:?}: Lance {distant_lance:?}, Dart {distant_dart:?}, Serpent {distant_serpent:?}"
+            );
+            assert!(distant_lance.killed && distant_dart.killed);
+        }
         println!("one PDC: Lance {straight:?}, Dart {dart:?}, Serpent {weaving:?}");
         assert!(
             dart.killed,
@@ -1825,11 +1876,14 @@ mod point_defense_cost_tests {
         // rather than a coin flip.
         // Amplitude only: same motor on both arms, or this would be measuring
         // the speed the shipped evasive type also authors.
-        let narrow = defend(&TorpedoTypeConfig {
-            weave_angle: 0.15,
-            ..TorpedoTypeConfig::default()
-        });
-        let wide = defend(&TorpedoTypeConfig::default());
+        let narrow = defend(
+            &TorpedoTypeConfig {
+                weave_angle: 0.15,
+                ..TorpedoTypeConfig::default()
+            },
+            Meters(2000.0),
+        );
+        let wide = defend(&TorpedoTypeConfig::default(), Meters(2000.0));
         println!("amplitude sweep: narrow {narrow:?}, wide {wide:?}");
         let narrow_cost = if narrow.killed {
             narrow.rounds as f32

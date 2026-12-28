@@ -2009,7 +2009,9 @@ mod tests {
 
     #[test]
     fn torpedo_burn_stops_and_keeps_launcher_velocity() {
-        let flight = chase(straight_type(), 300.0, 0.0, 50_000.0, true);
+        let torpedo = straight_type();
+        let burn_time = torpedo.burn_time;
+        let flight = chase(torpedo, 300.0, 0.0, 50_000.0, true, 0.0);
         println!("300 m/s forward launch: {flight:?}");
         let clearance = flight.ignition_clearance.expect("the motor lights");
         assert!(clearance > 15.0, "tail clears the muzzle: {flight:?}");
@@ -2019,7 +2021,7 @@ mod tests {
         );
         let burnout = flight.burnout_speed.expect("the motor runs out of fuel");
         assert!(
-            (burnout - (380.0 + 125.0 * 4.5)).abs() < 3.0,
+            (burnout - (380.0 + 125.0 * burn_time)).abs() < 3.0,
             "full finite burn: {flight:?}"
         );
         assert!(
@@ -2044,6 +2046,7 @@ mod tests {
         target_speed: f32,
         range: f32,
         watch_coast: bool,
+        lateral_acceleration: f32,
     ) -> Chase {
         use nova_gameplay::{
             projectile_hooks::ProjectileHooks,
@@ -2131,6 +2134,10 @@ mod tests {
             }
             let Some(id) = torpedo else { continue };
             elapsed += 1.0 / 60.0;
+            if elapsed >= 5.1 && lateral_acceleration != 0.0 {
+                let mut velocity = app.world_mut().get_mut::<LinearVelocity>(target).unwrap();
+                velocity.0.x += MetersPerSecond(lateral_acceleration / 60.0).to_engine();
+            }
             let Some(position) = app.world().get::<Position>(id) else {
                 let detonated = app
                     .world_mut()
@@ -2192,7 +2199,7 @@ mod tests {
         for range in [1000.0, 3000.0] {
             for target_speed in [150.0, 300.0, 350.0, 400.0] {
                 for torpedo in [&serpent, &lance, &dart] {
-                    let result = chase(torpedo.clone(), 0.0, target_speed, range, false);
+                    let result = chase(torpedo.clone(), 0.0, target_speed, range, false, 0.0);
                     println!(
                         "{} {range:.0} m / {target_speed:.0} m/s: {result:?}",
                         torpedo.name
@@ -2200,6 +2207,31 @@ mod tests {
                     if result.detonation.is_none() {
                         missed.push((torpedo.name.as_str(), range, target_speed, result.closest));
                     }
+                }
+            }
+        }
+        assert!(missed.is_empty(), "torpedoes that missed: {missed:?}");
+    }
+
+    #[test]
+    fn torpedoes_can_follow_a_late_lateral_burn() {
+        let serpent = TorpedoTypeConfig::default();
+        let lance = straight_type();
+        let dart = TorpedoTypeConfig {
+            name: "Dart".to_string(),
+            acceleration: MetersPerSecondSquared(140.0),
+            ..straight_type()
+        };
+        let mut missed = Vec::new();
+        for range in [1000.0, 3000.0, 5000.0] {
+            for torpedo in [&serpent, &lance, &dart] {
+                let result = chase(torpedo.clone(), 0.0, 300.0, range, false, 5.0);
+                println!(
+                    "{} {range:.0} m with a lateral burn: {result:?}",
+                    torpedo.name
+                );
+                if result.detonation.is_none() {
+                    missed.push((torpedo.name.as_str(), range, result.closest));
                 }
             }
         }

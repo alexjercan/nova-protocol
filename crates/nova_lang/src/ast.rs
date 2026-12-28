@@ -620,7 +620,7 @@ pub enum SectionKind {
         lifetime_secs: f64,
         /// Full-thrust acceleration in meters per second squared.
         acceleration_mps2: f64,
-        /// Seconds of main-drive burn after ignition.
+        /// Fuel in seconds of full-throttle burn.
         burn_secs: f64,
         /// Seconds before the warhead arms.
         arm_secs: f64,

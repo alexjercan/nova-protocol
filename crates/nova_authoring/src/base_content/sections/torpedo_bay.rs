@@ -183,8 +183,6 @@ fn torpedo_bay_prototype(meshes: &BaseContentAssets, spec: BaySpec<'_>) -> Secti
             // Kinetic speed ceiling), so an intercept costs two or three
             // rounds instead of one lucky tap.
             projectile_health: 10.0,
-            // The whole flight difference between the shipped bays: see this
-            // module's header for what each type costs and buys.
             torpedo_type: spec.torpedo_type,
             // The rack, and the alpha strike it buys: six away in six
             // seconds at the fire rate above. Saturation is what beats
@@ -195,12 +193,8 @@ fn torpedo_bay_prototype(meshes: &BaseContentAssets, spec: BaySpec<'_>) -> Secti
             // delay; ten quiet seconds return one torpedo. A six-round rack is
             // therefore the alpha strike, followed by visible rearm cadence.
             //
-            // One shipped PDC sustains 200 / (3 + 200/100) = 40 rounds/s when
-            // each returned batch is fired immediately. At 369 rounds per
-            // weaving intercept it answers 0.108 torpedoes/s, narrowly above
-            // this bay's 0.1/s idle supply. The attacker wins by mounting more
-            // bays than the defender has PDCs, never by waiting one mount out.
-            // `no_torpedo_bay_out_sustains_a_point_defense_mount` pins it.
+            // One stock PDC fires 200 rounds per 5 s firing and reload cycle.
+            // That gives it 400 rounds for every torpedo the bay reloads.
             reload: ReloadConfig::Batch(SectionReloadConfig {
                 delay: 10.0,
                 amount: 1,
@@ -216,7 +210,7 @@ fn lance() -> TorpedoTypeConfig {
         // Pale steel: cold, plain, unmistakably not the hot ordnance below.
         tint: Color::srgb(0.7, 0.78, 0.86),
         acceleration: MetersPerSecondSquared(125.0),
-        burn_time: 4.5,
+        burn_time: 11.5,
         // The bare intercept. The rate is unread at zero amplitude and is
         // authored zero so the config says "no weave" rather than "a weave
         // nobody spins".
@@ -233,7 +227,7 @@ fn dart() -> TorpedoTypeConfig {
         // damage-type hue of the ammo readout.
         tint: Color::srgb(0.72, 0.5, 1.0),
         acceleration: MetersPerSecondSquared(140.0),
-        burn_time: 4.5,
+        burn_time: 11.5,
         // The bare intercept, authored as the Lance authors it.
         weave_angle: 0.0,
         weave_rate: 0.0,

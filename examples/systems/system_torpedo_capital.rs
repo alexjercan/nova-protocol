@@ -2,7 +2,7 @@
 //! the hull scale.
 //!
 //! `system_torpedo_launch` already owns the launch chain: clearance, arming,
-//! guidance, cruise and detonation against asteroid gates and one crossing
+//! guidance and detonation against asteroid gates and one crossing
 //! target. None of it asks what the ordnance does when the thing it is closing
 //! on is a SHIP - a compound body whose skin is two thousand separate
 //! colliders - or when it is the smallest ship there is. This range asks only
@@ -49,14 +49,9 @@
 //! paid for by 152 of them: the rest are behind something the pressure could not
 //! get through. The damage runs 215 m into a hull the sphere reaches 299 m into.
 //!
-//! Why the standoff is a fixed number here: `torpedo_detonate_system` runs in
-//! `FixedPostUpdate`, so its swept term is the fixed timestep and not the frame
-//! rate (see the schedule comment in `torpedo_section/mod.rs`). At a Serpent's
-//! 320 m/s against a parked hull the swept term is a third of a unit, so the
-//! reach is the [`CONTACT_FUZE`] floor on every box this runs on. The range
-//! measures that term anyway and asserts the floor governed, so a reach that
-//! ever stopped being the floor shows up as a failure and not as a silent
-//! widening of the window the other claims are read against.
+//! The fuze measures closing speed on the fixed clock. Both standoff checks
+//! require the swept distance in one tick to stay below the contact-fuze floor
+//! ([`CONTACT_FUZE`]) so they measure the same window.
 //!
 //! Controls: none. The shots are scripted; fly and look around freely.
 //!
@@ -568,6 +563,17 @@ fn capital_script() -> Script {
         .deadline(STEP_DEADLINE_SECS)
         .add()
         .step("order the shot at the minimum hull")
+        .on_enter(|world| {
+            // The drone's shot measures its own hull. Debris from the carrier
+            // can cross the second lane and destroy the torpedo on the way.
+            let loose: Vec<_> = world
+                .query_filtered::<Entity, Or<(With<ShipWreckFragmentMarker>, With<DetachedPieceMarker>)>>()
+                .iter(world)
+                .collect();
+            for entity in loose {
+                world.despawn(entity);
+            }
+        })
         .on_enter(order_the_shot(DRONE_ID))
         .until(the_warhead_landed(DRONE_ID))
         .deadline(STEP_DEADLINE_SECS)
@@ -775,10 +781,8 @@ fn assert_the_fuze_reads_the_skin(world: &mut World) {
     let capital = delivery(world, CAPITAL_ID);
     let drone = delivery(world, DRONE_ID);
 
-    // The reach the fuze actually used. On the fixed clock the swept term is a
-    // constant, and at a Serpent's cruise it is a fraction of the floor - so
-    // the standoffs below are read against the floor, and this says so out loud
-    // rather than assuming it.
+    // At the approach speeds in this range, the swept term must stay below
+    // the distance floor used by the standoff assertions.
     for (id, delivery) in [(CAPITAL_ID, &capital), (DRONE_ID, &drone)] {
         assert!(
             delivery.swept < CONTACT_FUZE,
