@@ -524,6 +524,7 @@ fn the_walk() -> AutopilotPlugin<GameStates> {
         })
         .pane(InterfacePaneType::Hull)
         .stage("pick the lost gun", press_first("HullLost-"))
+        .click("fit the ship in the view", "HullFit")
         .still("hull_rebuild", a_node_called("HullRebuild-"))
         .stage("make the neighbours like us", |world: &mut World| {
             let (_, civilization) = the_neighbour(world);
