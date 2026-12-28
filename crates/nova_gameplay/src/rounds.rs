@@ -1940,6 +1940,50 @@ mod tests {
         );
     }
 
+    #[test]
+    fn a_piercing_round_spends_power_on_wreckage_and_stops_at_solid_cover() {
+        use crate::prelude::{DetachedPieceMarker, PIERCE_BASE_POWER, WRECKAGE_INTEGRITY_SHARE};
+
+        let mut app = round_app();
+        let wreck_integrity = 100.0 * WRECKAGE_INTEGRITY_SHARE;
+        let wreck = app
+            .world_mut()
+            .spawn((
+                DetachedPieceMarker(Entity::PLACEHOLDER),
+                RigidBody::Static,
+                Transform::from_xyz(0.0, 0.0, 8.0),
+                Collider::cuboid(3.0, 3.0, 1.0),
+                Health::new(wreck_integrity),
+            ))
+            .id();
+        let target = spawn_plate(&mut app, 0.0, 100.0);
+        let covered_target = spawn_plate(&mut app, -16.0, 100.0);
+        app.world_mut().spawn((
+            RigidBody::Static,
+            Transform::from_xyz(0.0, 0.0, -8.0),
+            Collider::cuboid(3.0, 3.0, 1.0),
+        ));
+        settle(&mut app);
+        let round = spawn_round_at(&mut app, 12.0, 50.0, DamageType::Pierce, PIERCE_TEST_SPEED);
+
+        for _ in 0..5 {
+            app.update();
+        }
+        let power = app.world().get::<ProjectileDamage>(round).unwrap().power;
+        assert_eq!(power, PIERCE_BASE_POWER - wreck_integrity);
+        assert!(app.world().get_entity(wreck).is_err(), "wreckage despawns");
+
+        for _ in 0..25 {
+            app.update();
+        }
+        assert_eq!(plate_health(&app, target), 50.0);
+        assert_eq!(plate_health(&app, covered_target), 100.0);
+        assert!(
+            app.world().get_entity(round).is_err(),
+            "solid cover stops the round"
+        );
+    }
+
     /// A Kinetic round that only dents its target is expended on it whatever
     /// budget arithmetic says - the pre-pierce behaviour, and the reason armour
     /// that HOLDS is still a wall.

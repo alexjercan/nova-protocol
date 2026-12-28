@@ -1,9 +1,8 @@
 //! Freeze and thaw of a detached section piece: the wreck that comes off a
 //! section when it dies, and what it looks like when a save brings it back.
 //!
-//! A piece carries no gameplay state of its own once it detaches - no
-//! `Health`, no weapon, nothing that can fire or take another hit - only the
-//! art it already wore. A freeze walks that art tree and classifies every
+//! A detached piece keeps its own health pool and the art it already wore.
+//! A freeze walks that art tree and classifies every
 //! node into a durable record; a thaw rebuilds the same tree through the same
 //! builders a live section uses, so a resumed piece looks exactly like the
 //! one that was saved.
@@ -14,7 +13,8 @@ use avian3d::prelude::{
 use bevy::{platform::collections::HashMap, prelude::*, world_serialization::WorldInstanceReady};
 use bevy_hanabi::ParticleEffect;
 use nova_gameplay::prelude::{
-    AssetRef, ChunkGrace, DetachedPieceMarker, GravityAffected, TransientFreezeFault,
+    default_detached_piece_health, AssetRef, ChunkGrace, DetachedPieceMarker, GravityAffected,
+    Health, TransientFreezeFault,
 };
 
 use crate::sections::{
@@ -50,6 +50,8 @@ pub struct FrozenDetachedPiece {
     angular: Vec3,
     center_of_mass: Vec3,
     collider: SectionCollider,
+    #[cfg_attr(feature = "serde", serde(default = "default_detached_piece_health"))]
+    health: Health,
     grace: Option<f32>,
     style: ShipStyle,
     nodes: Vec<FrozenArtNode>,
@@ -111,6 +113,12 @@ impl FrozenDetachedPiece {
             return Err(format!(
                 "a detached piece's rotation is {:?}, which is not finite",
                 self.rotation
+            ));
+        }
+        let Health { current, max } = self.health;
+        if !current.is_finite() || !max.is_finite() || current <= 0.0 || current > max {
+            return Err(format!(
+                "a detached piece has invalid integrity {current}/{max}"
             ));
         }
         if let Some(grace) = self.grace {
@@ -381,6 +389,7 @@ pub fn freeze_detached_piece(
         angular: *angular,
         center_of_mass: *center_of_mass,
         collider: source.collider,
+        health: world.get::<Health>(piece).cloned().expect("piece health"),
         grace,
         style: source.style.clone(),
         nodes,
@@ -700,6 +709,8 @@ pub fn thaw_detached_piece(
             .id(),
     };
 
+    commands.entity(root).insert(record.health.clone());
+
     let mut spawned: Vec<Entity> = Vec::with_capacity(record.nodes.len());
     for node in &record.nodes {
         let parent = match node.parent {
@@ -954,8 +965,8 @@ mod tests {
         let mut queue = vec![root];
         while let Some(entity) = queue.pop() {
             assert!(
-                world.get::<Health>(entity).is_none(),
-                "case {case}: {entity:?} carries Health"
+                world.get::<Health>(entity).is_some() == (entity == root),
+                "case {case}: only the detached piece root can carry Health"
             );
             assert!(
                 world.get::<SectionFixture>(entity).is_none(),
