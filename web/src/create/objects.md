@@ -36,7 +36,7 @@ no gravity well, but the gravity of planets and anchors moves them.
 | field | type | default | meaning |
 |---|---|---|---|
 | `body_radius` | number | required | the body radius of the gravity well, in meters |
-| `mass` | `Option` number | `None` | the strength of the gravity well, the same value as the `mass` of a [planet](#planet). It is an engine value and does not use kilograms. The gravity well reaches `soi = 20 * sqrt(mass)` meters. With `None`, the anchor has no gravity |
+| `mass` | optional number | `none` | the strength of the gravity well, the same value as the `mass` of a [planet](#planet). It is an engine value and does not use kilograms. The gravity well reaches `soi = 20 * sqrt(mass)` meters. With `none`, the anchor has no gravity |
 
 ```nova
 spawn_scenario_object(
@@ -59,15 +59,15 @@ In `.nova`, `spawn_asteroid` uses two ids. `id` is the name of the spawned objec
 is the asteroid design. For the event `OnAsteroidMined`, the filter
 `asteroid(id = mod/blueprint)` compares the id of the asteroid design.
 
-A `.nova` `asteroid` declaration contains only its `kind`. Its `texture` and `destroy_sound`
-come from a RON `AsteroidPresentation` with the same id:
+An `asteroid` declaration contains only its `kind`. Its `texture` and `destroy_sound`
+come from an `asteroid_presentation` with the same id in a `*.content.nova` file:
 
-```ron
-AsteroidPresentation((
-    id: "my_mod/iron_rock",
-    texture: "dep://base/textures/asteroid.png",
-    destroy_sound: Some("dep://base/sounds/destroy_rock.wav"),
-)),
+```nova
+asteroid_presentation {
+  id = "my_mod/iron_rock",
+  texture = "dep://base/textures/asteroid.png",
+  destroy_sound = "dep://base/sounds/destroy_rock.wav",
+}
 ```
 
 The game finds it in dependency order, in the same way as a
@@ -89,9 +89,9 @@ an [anchor](#anchor) moves it. If a body must stay for the complete scenario, us
 | `initial_velocity` | 3-tuple | required | the start velocity in meters per second, `(x, y, z)`. With `(0.0, 0.0, 0.0)` the asteroid starts without movement. A gravity well in range still pulls it |
 | `texture` | asset ref | required | `dep://base/textures/asteroid.png` selects the standard look. With another texture, the asteroid shows the light and dark detail of that image in the colours of its kind. |
 | `kind` | string | required | the surface look: `"rock"`, `"metal"`, `"ice"` or `"carbon"`. It must be the same as the kind of the `design`. It has no default value and does not change mining |
-| `destroy_sound` | `Option` asset ref | `None` | the sound when the asteroid is destroyed (`"dep://base/sounds/destroy_rock.wav"`). If you omit it, there is no sound |
-| `lock_signature` | `Option` number | `None` | the radar signature in meters. It must be finite and above zero, or `content lint` reports an error and the scenario does not load. With `None`, it is 100 m plus half of the real mesh radius, so large asteroids have a longer lock range. The lock range is 30 times the signature. Each asteroid also blocks radar for objects behind it. See [line of sight](#radar-line-of-sight) |
-| `seed` | `Option` number | `None` | the seed of the shape. The same seed always gives the same shape. With `None`, the game makes the seed from the `id` of the object, so the shape is also the same on each load. [`ScatterObjects`](../actions/#scatterobjects) sets this seed from its own seed |
+| `destroy_sound` | optional asset ref | `none` | the sound when the asteroid is destroyed (`"dep://base/sounds/destroy_rock.wav"`). If you omit it, there is no sound |
+| `lock_signature` | optional number | `none` | the radar signature in meters. It must be finite and above zero, or `content lint` reports an error and the scenario does not load. With `none`, it is 100 m plus half of the real mesh radius, so large asteroids have a longer lock range. The lock range is 30 times the signature. Each asteroid also blocks radar for objects behind it. See [line of sight](#radar-line-of-sight) |
+| `seed` | optional number | `none` | the seed of the shape. The same seed always gives the same shape. With `none`, the game makes the seed from the `id` of the object, so the shape is also the same on each load. [`ScatterObjects`](../actions/#scatterobjects) sets this seed from its own seed |
 
 ```nova
 spawn_scenario_object(
@@ -176,9 +176,9 @@ The target viewfinder and the Map show the `name` from `base`. The name is requi
 | `radius` | number | required | the average radius in meters. The outer body radius is `radius` plus the relief height (`radius * (1 + relief_fraction)` when `relief` is omitted). |
 | `seed` | number | required | the seed for the biomes, the polar cap, the colours and the terrain. The same type and seed always give the same planet |
 | `mass` | number | required | the strength of the gravity well, as for an [anchor](#anchor): `mass = (soi / 20)^2` for a reach `soi` in meters. Each planet has a gravity well, also a small planet |
-| `relief` | `Option` number | `None` | the height of the highest ground above the average radius, in meters. With `None`, the type sets it: 2% of the radius for `greenhouse` and `gas_giant`, and 6% for `volcanic`, for example. It must be above 0 and smaller than the radius |
-| `sea_level` | `Option` number | `None` | the height of the flat surface, from 0 to 1. A value above 0 sets the water level on `temperate`, the lava level on `volcanic`, and the lowest ground on other types. `0` removes the water, the lava or the flat ground. With `None`, the type sets it. A `gas_giant` has no ground, so a value for it is a `content lint` error and the scenario does not load |
-| `lock_signature` | `Option` number | `None` | the radar signature in meters. It must be finite and above zero, or `content lint` reports an error and the scenario does not load. With `None`, it is ten times the outer radius (`radius` plus relief height), so the player can lock a planet from very far away. A planet also blocks radar for objects behind it. See [line of sight](#radar-line-of-sight) |
+| `relief` | optional number | `none` | the height of the highest ground above the average radius, in meters. With `none`, the type sets it: 2% of the radius for `greenhouse` and `gas_giant`, and 6% for `volcanic`, for example. It must be above 0 and smaller than the radius |
+| `sea_level` | optional number | `none` | the height of the flat surface, from 0 to 1. A value above 0 sets the water level on `temperate`, the lava level on `volcanic`, and the lowest ground on other types. `0` removes the water, the lava or the flat ground. With `none`, the type sets it. A `gas_giant` has no ground, so a value for it is a `content lint` error and the scenario does not load |
+| `lock_signature` | optional number | `none` | the radar signature in meters. It must be finite and above zero, or `content lint` reports an error and the scenario does not load. With `none`, it is ten times the outer radius (`radius` plus relief height), so the player can lock a planet from very far away. A planet also blocks radar for objects behind it. See [line of sight](#radar-line-of-sight) |
 
 ```nova
 spawn_scenario_object(
@@ -236,7 +236,7 @@ write it inline.
 | `design` | design source | required | `prototype(id = "base/interceptor")` uses a [ship design](../ships/) by id. It can also have `section_patches` for this spawn. `inline(..)` contains a design for only this spawn (below) |
 | `controller` | controller | required | who controls the ship: the player, the AI or nobody. See [The controller](#the-controller) |
 | `initial_velocity` | 3-tuple | required | the start velocity in meters per second, `(x, y, z)`. With `(0.0, 0.0, 0.0)` the ship starts without movement. A gravity well in range still pulls it |
-| `allegiance` | `Option` side | `None` | the side of the ship, such as `neutral`. If you omit it, a player ship is on the side of the player and an AI ship is hostile |
+| `allegiance` | optional side | `none` | the side of the ship, such as `neutral`. If you omit it, a player ship is on the side of the player and an AI ship is hostile |
 | `capabilities` | capability set | all on | the controls and systems that this ship can use (below). If you omit it, the ship can use all of them |
 | `inventory` | stock | required | the items in the cargo of the ship when it spawns (below) |
 | `lootable` | bool | required | with `true`, a docked ship can Take items from this ship, even if this ship was not neutralized. If it also has `controller = none`, the ship is a derelict. Only its hull and docking ports work, a docked player controls both ships together, and the player can Strip or Refurbish it. With `false`, a docked ship can Take items only after this ship is neutralized. Give is always possible |
@@ -515,18 +515,18 @@ name of the field.
 |---|---|---|---|
 | `patrol` | list of 3-tuples | `[]` | the positions in meters that the ship visits in a loop while it detects no hostile target. With an empty list, the ship stays at its position. The autopilot flies around solid bodies, ships and stations on the way, for patrol routes and for helm orders. The clearance is the radius of the body, plus the radius of this ship, plus `avoid_margin`. The autopilot does not avoid beacons, the target of the flight, ships docked to the target, the leader of this ship, or its escorts |
 | `patrol_stops` | list of numbers | `[]` | the time in seconds that the ship waits at each `patrol` position, in the same order. With `[]`, the ship does not wait. The list must have the same length as `patrol`, and the values must be finite and not negative. If not, lint reports an error and the spawn fails |
-| `orbit` | `Option` well target | `None` | the gravity well that the ship orbits when it does not fight. `authored("planetoid")` names a planet or an anchor of this scenario. Lint reports an error if the id does not exist. `nearest_to_ship` selects the loaded gravity well that has the strongest effect on the ship, or the nearest one, if a stable orbit is possible. It selects again after each fight. If there is no such gravity well, the ship drifts and tries again. If you set both `orbit` and `patrol`, the ship uses `orbit` |
-| `sensor_range` | `Option` number | `None` | the maximum radar range of the ship in meters. The default is 20,000 m. The ship detects a target inside `min(sensor_range, target signature x 30)`, so a larger value does not help with a target that has a small [signature](../../wiki/targeting-radar/#lock-ranges). With `0`, the ship detects nothing. A ship without a working flight computer also detects nothing. `sensor_range` sets what the ship can detect, and `engage_range` sets when it attacks |
-| `engage_range` | `Option` number | `None` | the distance in meters at which the ship stops its patrol or orbit and attacks a hostile target. The default is 4,000 m. The ship also needs a clear line of sight. Behind a planet, it does not detect the target. See [line of sight](#radar-line-of-sight) |
-| `standoff_clearance` | `Option` number | `None` | the distance in meters that the ship keeps between its hull and the hull of its target during a fight. The default is 1,000 m. The game adds the radius of both ships, so the visible distance is the same for small and large ships. With `0`, the ship flies until the hulls touch. This field does not change the weapon range. For navigation, use `arrival_standoff` |
-| `pd_range` | `Option` number | `None` | the distance in meters at which the turrets start to shoot at an incoming hostile torpedo. The default is 1,500 m. The turrets reach about 1,800 m, so a larger value only wastes ammunition |
-| `waypoint_slack` | `Option` number | `None` | how near the ship must come to the stop point of a patrol position before it flies to the next one, in meters. The default is 250 m. The ship drifts a little when it stops, so use a small value above zero for an exact route |
-| `avoid_margin` | `Option` number | `None` | the distance in meters that the autopilot keeps between this ship and bodies or other ships on its route. The default is 200 m. It applies to patrols, helm orders and GOTO of the player. The game adds the radius of this ship, so the visible distance is the same for small and large ships. With `0`, the ship passes very near the surface |
-| `arrival_standoff` | `Option` number | `None` | the distance in meters between the hull of this ship and the surface of the GOTO target when it stops. The default is 500 m. With `0`, the hull stops at the target. If the ship must fly very near its patrol positions, use a small value here and a small `waypoint_slack`. The ship turns to the next position at `hull + margin + slack` |
-| `leash` | `Option` number | `None` | the radius in meters of the area in which the ship fights. The ship stops the fight when it is outside this radius. With `None`, there is no limit |
-| `engage_delay` | `Option` number | `None` | the time in seconds after the spawn in which the ship does not attack. It follows its patrol or orbit during this time. If the ship takes damage, the delay ends immediately. Use it to give the player time to see an enemy that arrives |
+| `orbit` | optional well target | `none` | the gravity well that the ship orbits when it does not fight. `authored("planetoid")` names a planet or an anchor of this scenario. Lint reports an error if the id does not exist. `nearest_to_ship` selects the loaded gravity well that has the strongest effect on the ship, or the nearest one, if a stable orbit is possible. It selects again after each fight. If there is no such gravity well, the ship drifts and tries again. If you set both `orbit` and `patrol`, the ship uses `orbit` |
+| `sensor_range` | optional number | `none` | the maximum radar range of the ship in meters. The default is 20,000 m. The ship detects a target inside `min(sensor_range, target signature x 30)`, so a larger value does not help with a target that has a small [signature](../../wiki/targeting-radar/#lock-ranges). With `0`, the ship detects nothing. A ship without a working flight computer also detects nothing. `sensor_range` sets what the ship can detect, and `engage_range` sets when it attacks |
+| `engage_range` | optional number | `none` | the distance in meters at which the ship stops its patrol or orbit and attacks a hostile target. The default is 4,000 m. The ship also needs a clear line of sight. Behind a planet, it does not detect the target. See [line of sight](#radar-line-of-sight) |
+| `standoff_clearance` | optional number | `none` | the distance in meters that the ship keeps between its hull and the hull of its target during a fight. The default is 1,000 m. The game adds the radius of both ships, so the visible distance is the same for small and large ships. With `0`, the ship flies until the hulls touch. This field does not change the weapon range. For navigation, use `arrival_standoff` |
+| `pd_range` | optional number | `none` | the distance in meters at which the turrets start to shoot at an incoming hostile torpedo. The default is 1,500 m. The turrets reach about 1,800 m, so a larger value only wastes ammunition |
+| `waypoint_slack` | optional number | `none` | how near the ship must come to the stop point of a patrol position before it flies to the next one, in meters. The default is 250 m. The ship drifts a little when it stops, so use a small value above zero for an exact route |
+| `avoid_margin` | optional number | `none` | the distance in meters that the autopilot keeps between this ship and bodies or other ships on its route. The default is 200 m. It applies to patrols, helm orders and GOTO of the player. The game adds the radius of this ship, so the visible distance is the same for small and large ships. With `0`, the ship passes very near the surface |
+| `arrival_standoff` | optional number | `none` | the distance in meters between the hull of this ship and the surface of the GOTO target when it stops. The default is 500 m. With `0`, the hull stops at the target. If the ship must fly very near its patrol positions, use a small value here and a small `waypoint_slack`. The ship turns to the next position at `hull + margin + slack` |
+| `leash` | optional number | `none` | the radius in meters of the area in which the ship fights. The ship stops the fight when it is outside this radius. With `none`, there is no limit |
+| `engage_delay` | optional number | `none` | the time in seconds after the spawn in which the ship does not attack. It follows its patrol or orbit during this time. If the ship takes damage, the delay ends immediately. Use it to give the player time to see an enemy that arrives |
 | `non_combatant` | bool | `false` | with `true`, a ship with weapons does not fight. It still patrols, orbits, avoids obstacles and keeps its position, but it does not select a target or fire |
-| `order_interruption` | `Option` policy | `None` | when the ship can stop a [helm order](../actions/#helm-orders) to fight: `on_hostile_contact` when it has a hostile target, or `on_damage` when it takes damage. If you omit it, the ship always completes the order |
+| `order_interruption` | optional policy | `none` | when the ship can stop a [helm order](../actions/#helm-orders) to fight: `on_hostile_contact` when it has a hostile target, or `on_damage` when it takes damage. If you omit it, the ship always completes the order |
 
 An AI ship without a turret, torpedo or railgun section does not fight. It follows its patrol or
 orbit and does not attack. You do not need to set a field for this. Its `allegiance` still decides
@@ -566,8 +566,8 @@ values directly.
 
 | field | type | default | meaning |
 |---|---|---|---|
-| `integrity` | `Option` number | inherit | the current and maximum HP of the section at the start |
-| `kind` | `Option` kind patch | inherit | the changes for one kind of section: `turret(..)`, `torpedo(..)`, `railgun(..)`, `thruster(..)`, `controller(..)`, `hull()`. The kind must be the same as the kind of the prototype, or lint reports an error |
+| `integrity` | optional number | inherit | the current and maximum HP of the section at the start |
+| `kind` | optional kind patch | inherit | the changes for one kind of section: `turret(..)`, `torpedo(..)`, `railgun(..)`, `thruster(..)`, `controller(..)`, `hull()`. The kind must be the same as the kind of the prototype, or lint reports an error |
 
 A patch can change these fields of each kind:
 
@@ -668,8 +668,8 @@ at the edge of the screen.
 | `label` | string | required | the text in the HUD, such as "BEACON 1" |
 | `radius` | number | required | the radius of the visible sphere, in meters |
 | `color` | color | required | the colour of the sphere and its light: `srgba(red = 0.3, green = 0.9, blue = 1, alpha = 1)` |
-| `area_radius` | `Option` number | `None` | if you set it, the beacon also has a trigger area with this radius in meters. [`OnEnter`](../events/#onenter) and `OnExit` fire with the id of the beacon, and you do not need `CreateScenarioArea`. Items do not move when a ship enters this area |
-| `lock_signature` | `Option` number | `None` | the radar signature in meters. The default is 400 m, which gives a lock range of about 12 km. Use a larger value for longer GOTO flights |
+| `area_radius` | optional number | `none` | if you set it, the beacon also has a trigger area with this radius in meters. [`OnEnter`](../events/#onenter) and `OnExit` fire with the id of the beacon, and you do not need `CreateScenarioArea`. Items do not move when a ship enters this area |
+| `lock_signature` | optional number | `none` | the radar signature in meters. The default is 400 m, which gives a lock range of about 12 km. Use a larger value for longer GOTO flights |
 
 ```nova
 spawn_scenario_object(
@@ -696,7 +696,7 @@ scene.
 | `illuminance` | number | required | the brightness in lux (the main lights of the base scenes use about 11000) |
 | `color` | color | required | the colour as `srgba(..)` |
 | `shadows` | bool | required | whether the light makes shadows. Use shadows for only one light in each scene |
-| `aim` | `Option` 3-tuple | `None` | the position in meters that the light points at. If you set it, the light ignores `base.rotation`. With `None`, the light uses the rotation |
+| `aim` | optional 3-tuple | `none` | the position in meters that the light points at. If you set it, the light ignores `base.rotation`. With `none`, the light uses the rotation |
 
 `Point` is a light at one position. It gets weaker with the distance. Use it for a star, a lamp or a
 bright area in a nebula.

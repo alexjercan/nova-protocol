@@ -42,9 +42,9 @@ mod.
 | Move a ship 200 m | Drag the move handle or enter a position in the Inspector. | Change `position` in its `spawn_scenario_object` call. |
 | Add a victory condition | Add an event, filter, and Outcome block in Events. | Write an `on OnEnter` handler with a filter and an `outcome` action. |
 | Add an item, recipe, or research node | Select **Add > Asset** and edit it in the Form view. | Write an `item`, `recipe`, or `research` block. |
-| Add a ship section | Use the Section view for the mesh, collider, and sockets. | Write a `section` block and a `SectionPresentation` in RON. |
-| Add a station | Mark a ship as a station in a scenario. | Write a `station` block and a `ShipPresentation` in RON. |
-| Add a lesson | Use the mod files for this task. | Define a `Lesson` in RON. |
+| Add a ship section | Use the Section view for the mesh, collider, and sockets. | Write a `section` block and a `section_presentation` block. |
+| Add a station | Mark a ship as a station in a scenario. | Write a `station` block and a `station_presentation` block. |
+| Add a lesson | Use the mod files for this task. | Write a `lesson` block in a `.content.nova` file. |
 | Edit multiple declarations | Edit each declaration in its form. | Use search and replace in a text editor. |
 
 ## Using both workflows

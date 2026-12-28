@@ -39,25 +39,26 @@ The optional fields of a scenario are `role`, `thumbnail`, `skybox_brightness` a
 position of the handler in the Mod Editor graph. Write each `filter` and each action as one
 call.
 
-This page and the other reference pages sometimes show the RON name of a filter or an
-action, such as `ObjectiveComplete`. In `.nova`, write this name in snake case, such as
-`objective_complete`, and write the RON fields as named arguments. You can omit the names of
-the first arguments if you write them in the order of the RON fields. For example,
+This page and the other reference pages sometimes show the type name of a filter or an
+action, such as `ObjectiveComplete`. In a handler, write this name in snake case, such as
+`objective_complete`, and write the fields as named arguments. You can omit the names of
+the first arguments if you write them in the order of the field table. For example,
 `outcome(victory, message = "...")` is the same as `outcome(kind = victory, ...)`. This table
-shows how to write RON values in `.nova`:
+shows how to write each kind of value:
 
-| RON | `.nova` |
+| value | how to write it |
 |---|---|
-| `Victory`, `Map` | `victory`, `map` |
-| `Some(x)` / `None` | `x` / `none` |
-| `(x: 1, y: 2)` struct, `{"a": 1}` map | `{ x = 1, y = 2 }`, `{ "a" = 1 }` |
-| `[a, b]` | `[a, b]` |
-| `(1.0, 2.0, 3.0)`, `(a, b)` tuples | `(1, 2, 3)`, `(a, b)` |
-| `Spaceship((...))`, `Limited(600)` | `spaceship(...)`, `limited(600)` |
+| one of several names | `victory`, `map` |
+| optional value | the value directly, or `none` |
+| record, map | `{ x = 1, y = 2 }`, `{ "a" = 1 }` |
+| list | `[a, b]` |
+| position, tuple | `(1, 2, 3)`, `(a, b)` |
+| one of several forms | `spaceship(...)`, `limited(600)` |
 
-Some fields have a different name in `.nova`:
+Some arguments have a different name from the field in the Rust type, which some error messages
+show:
 
-| call | `.nova` argument | RON field |
+| call | argument | field in the Rust type |
 |---|---|---|
 | `objective` | `text` | `message` |
 | `outcome` | `kind`, `auto_advance` (duration, such as `5s`) | `outcome`, `auto_advance_secs` |
@@ -84,7 +85,7 @@ all fields of an object. An unknown call, argument or field is a load error.
 | `role` | role | `chapter` | The type of the scenario. See [Roles](#roles). `chapter` is a playable level. The Scenarios menu lists chapters that do not require a session seed. |
 | `world` | world | required | The world of the scenario and the interface tabs that it shows. See [World](#world). |
 | `watches` | list | `[]` | Queries that update variables automatically. Each entry is `{ variable = "...", query = ... }`. See [Queries and watched variables](../expressions/#queries-and-watched-variables). |
-| `keys` | `Option` list of strings | `None` | The names of the keys in the keybind ribbon: `["LOOK", "DRIVE", "STOP"]`. If you set it, the keybind ribbon stays on the screen for the complete scenario and shows only these keys. It is required for `role = lesson`. If you omit it, the keybind ribbon appears and disappears as in normal flight. See [Key row](#key-row). |
+| `keys` | optional list of strings | `none` | The names of the keys in the keybind ribbon: `["LOOK", "DRIVE", "STOP"]`. If you set it, the keybind ribbon stays on the screen for the complete scenario and shows only these keys. It is required for `role = lesson`. If you omit it, the keybind ribbon appears and disappears as in normal flight. See [Key row](#key-row). |
 | `on` blocks | handlers | none | The script of the scenario. A scenario without handlers is valid, but nothing happens in it. See [Handler shape](#handler-shape). |
 
 ### Key row
@@ -215,21 +216,21 @@ scenario `example/bounds` from the example mod. It has one sector, (0, 0, 0).
 
 Each world lists the parts of the TAB interface that the player can open. If the list omits a
 part, the game does not show its tab, its links or its hints, and the arrow keys and
-gamepad <kbd>Y</kbd> skip it. The table shows the RON names. In `.nova`, write them in lower case, for example `map`.
+gamepad <kbd>Y</kbd> skip it. Use these ids in the `interface` list:
 
 | id | what it shows |
 |---|---|
-| `Map` | The Map tab, Local view. |
-| `Hull` | The Hull tab: repair, change key bindings, and rebuild a destroyed section in its original position. |
-| `Inventory` | The Inventory tab: the item lists of the ship and of the target, and the details of an item. |
-| `Craft` | The Craft list and the Craft panel in the Inventory tab. |
-| `Comms` | The Comms tab: open and completed objectives, and all earlier `narrative_cue` messages with the portrait of the speaker. |
+| `map` | The Map tab, Local view. |
+| `hull` | The Hull tab: repair, change key bindings, and rebuild a destroyed section in its original position. |
+| `inventory` | The Inventory tab: the item lists of the ship and of the target, and the details of an item. |
+| `craft` | The Craft list and the Craft panel in the Inventory tab. |
+| `comms` | The Comms tab: open and completed objectives, and all earlier `narrative_cue` messages with the portrait of the speaker. |
 
 The other parts need sectors, stations, jobs or civilizations. Only a generated world has
 these, so only a generated world can list these parts. They are the Sectors view of the Map,
 the Catalogue (Refit) in the Hull tab, and the Jobs, Ships, Stations, Production, Research and
-Factions tabs. Their ids are `Sectors`, `Refit`, `Jobs`, `Ships`, `Stations`, `Production`,
-`Research` and `Factions`.
+Factions tabs. Their ids are `sectors`, `refit`, `jobs`, `ships`, `stations`, `production`,
+`research` and `factions`.
 
 With `interface = []`, the player cannot open the interface. <kbd>Tab</kbd> has no effect, and
 the flight hints and the objective list do not mention it. A menu background uses `[]`.
@@ -399,7 +400,7 @@ variables and other errors. In the game, enable the mod, open the Scenarios menu
 - An unknown field name or a misspelled value is a load error.
 - `world` is required in each scenario. `interface` is also required in a `void` world, even if
   the list is `[]`.
-- For an optional value, write the value directly or write `none`. Do not write `Some(...)`.
+- For an optional value, write the value directly or write `none`.
 - Set the start value of a variable before a filter reads it.
 - Spawn an object before an action uses its id.
 - `role = backdrop` is for a menu background. The Scenarios menu does not show it. It must set

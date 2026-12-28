@@ -1,7 +1,7 @@
 # Actions
 
 This page lists all 62 actions that a handler can use. When all filters of a handler pass, its actions run in the order in which you wrote them. In a `.nova` file, an action has the form
-`name(field = value, ...)`. The tables show the RON names of the actions and fields. If an action fails, for example because an id does not exist, the game writes a warning to the log and continues with the next action.
+`name(field = value, ...)`. The tables show the type name of each action, such as `ObjectiveComplete`. Write it in snake case, such as `objective_complete`. If an action fails, for example because an id does not exist, the game writes a warning to the log and continues with the next action.
 
 | action | group | description |
 |---|---|---|

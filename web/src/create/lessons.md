@@ -1,38 +1,32 @@
 # Training lessons for mods
 
-A `Lesson` adds one screen to the in-game handbook with a demonstration, short text, action bindings, a link to the wiki, and an optional practice scenario.
+A `lesson` adds one screen to the in-game handbook with a demonstration, short text, action bindings, a link to the wiki, and an optional practice scenario.
 
 An enabled mod can add lessons to any category, or replace a base lesson by declaring its ID.
 
-This page lists every lesson field. For general RON syntax rules (`Some(...)`, double parentheses, and asset schemes), see [RON spelling rules](../reference/#ron-spelling).
+This page lists every lesson field. Declare a lesson in a `*.content.nova` file. For general syntax rules and asset schemes, see [`*.content.nova` syntax](../reference/#content-file-syntax).
 
-## The Lesson item
+## The lesson declaration
 
-```ron
-[
-    Lesson((
-        id: "my_mod_towing",
-        category: AdvancedFlight,
-        order: 70,
-        title: "Towing a dead hull",
-        media: Loop(
-            sheet: "self://training/towing.png",
-            columns: 4,
-            rows: 3,
-            frames: 12,
-            frames_per_second: 12,
-            alt: "a tug closing on a drifting ship and matching its velocity",
-        ),
-        body: "Match the other ship's velocity before you close on it: hold \
-               {key:rcs_modifier} and press {key:autopilot_stop}. A tow that \
-               starts while you still close pushes both ships off course.",
-        wiki_path: "wiki/flight-autopilot#manual-flight",
-        practice: Some("my_mod/drill_towing"),
-        field_notes: [
-            "Match the other ship's velocity before you start a tow.",
-        ],
-    )),
-]
+```nova
+lesson {
+  id = "my_mod_towing",
+  category = advanced_flight,
+  order = 70,
+  title = "Towing a dead hull",
+  media = loop(
+    sheet = "self://training/towing.png",
+    columns = 4,
+    rows = 3,
+    frames = 12,
+    frames_per_second = 12,
+    alt = "a tug closing on a drifting ship and matching its velocity",
+  ),
+  body = "Match the other ship's velocity before you close on it: hold {key:rcs_modifier} and press {key:autopilot_stop}. A tow that starts while you still close pushes both ships off course.",
+  wiki_path = "wiki/flight-autopilot#manual-flight",
+  practice = "my_mod/drill_towing",
+  field_notes = ["Match the other ship's velocity before you start a tow."],
+}
 ```
 
 | field | type | default | meaning |
@@ -45,7 +39,7 @@ This page lists every lesson field. For general RON syntax rules (`Some(...)`, d
 | `body` | string | required | Lesson text, up to 45 words. Insert key bindings with [key tokens](../actions/#keys-in-a-message). |
 | `actions` | list of strings | `[]` | Action names whose current bindings render as chips below the text (for actions without a key token in `body`). |
 | `wiki_path` | string | required | Wiki path without a leading slash (such as `wiki/flight-autopilot`), with an optional heading anchor. |
-| `practice` | `Option` string | `None` | A [`role = lesson`](../scenarios/#roles) scenario launched by the Practice button. |
+| `practice` | optional string | `none` | A [`role = lesson`](../scenarios/#roles) scenario launched by the Practice button. |
 | `proven_by` | list of strings | `[]` | Scenarios whose Victory completes the lesson; see [Completion](#completion). |
 | `field_notes` | list of strings | `[]` | Short facts drawn from this lesson; see [Field notes](#field-notes). |
 
@@ -55,20 +49,20 @@ The handbook has 14 fixed categories in this order. Mods add lessons to these ca
 
 | category | what belongs in it |
 |---|---|
-| `StartHere` | What the game is and how to read the screen. |
-| `BasicFlight` | Camera, thruster, and STOP, GOTO, and ORBIT orders. |
-| `AdvancedFlight` | Roll, RCS, matching speed, and docking. |
-| `Mining` | Mining ore from asteroids and picking up cargo. |
-| `Combat` | Combat markers, target locks, and firing weapons. |
-| `AdvancedCombat` | Targeting sections, torpedoes, point defense, railguns, and cover. |
-| `Shipbuilding` | The Ship editor and what ship sections do. |
-| `MapAndJobs` | The Map and Jobs panes. |
-| `Inventory` | The Inventory pane: cargo, crafting, and trading. |
-| `Hull` | The Hull pane: repairs, refit, and weapon keybinds. |
-| `Research` | The Research pane. |
-| `Stations` | The Stations, Production, and Ships panes. |
-| `Factions` | The Factions pane. |
-| `Settings` | Controls, graphics, audio, and mods. |
+| `start_here` | What the game is and how to read the screen. |
+| `basic_flight` | Camera, thruster, and STOP, GOTO, and ORBIT orders. |
+| `advanced_flight` | Roll, RCS, matching speed, and docking. |
+| `mining` | Mining ore from asteroids and picking up cargo. |
+| `combat` | Combat markers, target locks, and firing weapons. |
+| `advanced_combat` | Targeting sections, torpedoes, point defense, railguns, and cover. |
+| `shipbuilding` | The Ship editor and what ship sections do. |
+| `map_and_jobs` | The Map and Jobs panes. |
+| `inventory` | The Inventory pane: cargo, crafting, and trading. |
+| `hull` | The Hull pane: repairs, refit, and weapon keybinds. |
+| `research` | The Research pane. |
+| `stations` | The Stations, Production, and Ships panes. |
+| `factions` | The Factions pane. |
+| `settings` | Controls, graphics, audio, and mods. |
 
 An empty category hides its header.
 
@@ -78,24 +72,24 @@ Each lesson requires either a still image or a sprite sheet loop.
 
 Still image:
 
-```ron
-media: Image(
-    image: "self://training/towing.png",
-    alt: "a tug closing on a drifting ship",
-),
+```nova
+media = image(
+  image = "self://training/towing.png",
+  alt = "a tug closing on a drifting ship",
+)
 ```
 
 Sprite sheet loop:
 
-```ron
-media: Loop(
-    sheet: "self://training/towing.png",
-    columns: 4,
-    rows: 3,
-    frames: 12,
-    frames_per_second: 12,
-    alt: "a tug closing on a drifting ship and matching its velocity",
-),
+```nova
+media = loop(
+  sheet = "self://training/towing.png",
+  columns = 4,
+  rows = 3,
+  frames = 12,
+  frames_per_second = 12,
+  alt = "a tug closing on a drifting ship and matching its velocity",
+)
 ```
 
 | field | type | meaning |
@@ -118,7 +112,7 @@ Trigger Victory from a player action rather than a timer. There is an [event](..
 
 Enable only the controls the lesson teaches, list them in the scenario's [`keys`](../scenarios/#fields), explain the task via dialogue, highlight the active key chip, and end with an outcome banner that allows retrying. See the [practice-range contract](../scenarios/#roles).
 
-Opening a lesson marks it read; pressing Practice does not mark it completed. Only winning a scenario in `proven_by` marks it completed (see [Completion](#completion)). Omit `practice` or set `practice: None` when a lesson has no practice scenario.
+Opening a lesson marks it read; pressing Practice does not mark it completed. Only winning a scenario in `proven_by` marks it completed (see [Completion](#completion)). Omit `practice` or set `practice = none` when a lesson has no practice scenario.
 
 ## Completion
 

@@ -1,10 +1,10 @@
 # UI themes for mods
 
-A `UiTheme` defines the visual appearance of the game interface: menus, Settings, the pause screen, the shipyard, HUD frames, and every control on them. The base game ships two themes (`base/phosphor` and `base/hardware`), and a mod can add more by declaring new ids.
+A `ui_theme` defines the visual appearance of the game interface: menus, Settings, the pause screen, the shipyard, HUD frames, and every control on them. The base game ships two themes (`base/phosphor` and `base/hardware`), and a mod can add more by declaring new ids.
 
 A UI theme is data only. It sets colors, two corner radii, and per-control visual styles. Because it contains no code, an invalid theme is caught by `content lint` instead of crashing the game.
 
-This page is the field-by-field theme reference. For general RON spelling rules such as double parentheses, `Some(...)`, and asset schemes, see [RON spelling rules](../reference/#ron-spelling).
+This page is the field-by-field theme reference. For general syntax rules and asset schemes, see [`*.content.nova` syntax](../reference/#content-file-syntax).
 
 <a id="what-a-theme-can-and-cannot-change"></a>
 ## What a theme can and cannot change
@@ -23,40 +23,29 @@ A theme does not control screen layout. It cannot change positions, control size
 
 A theme also does not change gameplay marker colors. Hostile reticles, ally markers, navigation indicators, and objective accents are fixed in game code.
 
-## The UiTheme item
+## The ui_theme declaration
 
-Declare a `UiTheme` in any `*.content.ron` file alongside items such as campaigns and ship presentations:
+Declare a `ui_theme` in any `*.content.nova` file alongside items such as campaigns and ship presentations:
 
-```ron
-[
-    UiTheme((
-        id: "my-mod/amber",
-        name: "Amber CRT",
-        inherit: Some("base/phosphor"),
-        palette: (
-            text: "#ffb84a",
-            text_secondary: "#c98a28",
-            text_body: "#ffe6bd",
-        ),
-        metrics: None,
-        roles: (
-            badge: Some((
-                border_alpha: 0.4,
-                fill_alpha: 0.06,
-            )),
-        ),
-    )),
-]
+```nova
+ui_theme {
+  id = "my-mod/amber",
+  name = "Amber CRT",
+  inherit = "base/phosphor",
+  palette = { text = "#ffb84a", text_secondary = "#c98a28", text_body = "#ffe6bd" },
+  metrics = none,
+  roles = { badge = { border_alpha = 0.4, fill_alpha = 0.06 } },
+}
 ```
 
 | field | type | default | meaning |
 |---|---|---|---|
 | `id` | string | required | Unique theme id used for overlays, Settings persistence, and `inherit`. Prefix new ids with your mod id. |
 | `name` | string | required | Display name shown in Settings. |
-| `inherit` | `Option` string | required | Parent theme id, or `None` for a root theme. See [Inheritance](#inheritance). |
-| `palette` | palette | `()` | Named color set using six-digit `#rrggbb` hex values. See [Palette](#palette). |
-| `metrics` | `Option` metrics | required | Corner radii, or `None` to inherit from the parent. See [Metrics](#metrics). |
-| `roles` | roles | `()` | Per-control visual definitions. See [Roles](#roles). |
+| `inherit` | optional string | required | Parent theme id, or `none` for a root theme. See [Inheritance](#inheritance). |
+| `palette` | palette | `{}` | Named color set using six-digit `#rrggbb` hex values. See [Palette](#palette). |
+| `metrics` | optional metrics | required | Corner radii, or `none` to inherit from the parent. See [Metrics](#metrics). |
+| `roles` | roles | `{}` | Per-control visual definitions. See [Roles](#roles). |
 
 Unknown fields cause a parse error that names the invalid field and lists the valid field names.
 
@@ -100,7 +89,7 @@ All themes use the same set of semantic color names. Screens, role tables, and t
 
 A root theme must define every palette color. A derived theme defines only the colors it changes and inherits the rest from the nearest ancestor that sets them.
 
-The palette key list is fixed. Using an unknown color name in `palette` or `Variable(...)` causes a parse error that lists the valid names.
+The palette key list is fixed. Using an unknown color name in `palette` or `variable(...)` causes a parse error that lists the valid names.
 
 `nominal` is separate from `text` so a theme can use light neutral text on general controls while keeping green for active status indicators such as an ONLINE badge.
 
@@ -110,19 +99,16 @@ Set your own `text`, `surface`, and `background` colors when creating a distinct
 
 Two numbers set the corner radii across the interface:
 
-```ron
-metrics: Some((
-    radius: 2.0,
-    panel_radius: 2.0,
-)),
+```nova
+metrics = { radius = 2, panel_radius = 2 }
 ```
 
 | field | meaning |
 |---|---|
-| `radius` | Control corner radius (`0.0` in Phosphor, `2.0` in Hardware). |
-| `panel_radius` | Panel corner radius (`0.0` in Phosphor, `2.0` in Hardware). |
+| `radius` | Control corner radius (`0` in Phosphor, `2` in Hardware). |
+| `panel_radius` | Panel corner radius (`0` in Phosphor, `2` in Hardware). |
 
-`metrics: None` inherits both radii from the nearest ancestor that defines them. A root theme must define `metrics`.
+`metrics = none` inherits both radii from the nearest ancestor that defines them. A root theme must define `metrics`.
 
 Buttons, text fields, chips, tags, HUD boxes, cards, windows, and modals all take `radius` or `panel_radius` from the active theme. Round elements such as dots, pips, and rings keep their own radius. The `;` command console keeps its fixed CRT appearance in all themes.
 
@@ -131,70 +117,61 @@ Buttons, text fields, chips, tags, HUD boxes, cards, windows, and modals all tak
 
 Every color inside a role table specifies a `value` and an optional `alpha`:
 
-```ron
-border: (
-    value: Variable(text),
-    alpha: 0.4,
-),
-text: (
-    value: Literal("#ffd9d5"),
-),
+```nova
+border = { value = variable(text), alpha = 0.4 },
+text = { value = literal("#ffd9d5") },
 ```
 
 | field | meaning |
 |---|---|
-| `value` | `Variable(name)` reads a palette color by name, or `Literal("#rrggbb")` sets a fixed color. |
-| `alpha` | Opacity from `0.0` to `1.0` (defaults to opaque). Replaces the source alpha directly, matching CSS `rgba` opacity (for example, `rgba(54,255,121,.05)` uses `alpha: 0.05`). |
+| `value` | `variable(name)` reads a palette color by name, or `literal("#rrggbb")` sets a fixed color. |
+| `alpha` | Opacity from `0.0` to `1.0` (defaults to opaque). Replaces the source alpha directly, matching CSS `rgba` opacity (for example, `rgba(54,255,121,.05)` uses `alpha = 0.05`). |
 
-Use `alpha: 0.0` for transparent paint.
+Use `alpha = 0` for transparent paint.
 
 ### Fills
 
-A surface fill uses `Solid`, `Linear`, or `Radial`:
+A surface fill uses `solid`, `linear`, or `radial`:
 
-```ron
-fill: Solid((value: Variable(surface))),
+```nova
+fill = solid(value = variable(surface))
 
-fill: Linear(
-    base: (value: Variable(surface)),
-    degrees: 180.0,
-    stops: [
-        (color: (value: Variable(highlight), alpha: 0.06), percent: 0.0),
-        (color: (value: Variable(shadow), alpha: 0.18), percent: 100.0),
-    ],
-),
+fill = linear(
+  base = { value = variable(surface) },
+  degrees = 180,
+  stops = [
+    { color = { value = variable(highlight), alpha = 0.06 }, percent = 0 },
+    { color = { value = variable(shadow), alpha = 0.18 }, percent = 100 },
+  ],
+)
 
-fill: Radial(
-    base: (value: Variable(surface)),
-    anchor: Top,
-    stops: [
-        (color: (value: Variable(text), alpha: 0.05), percent: 0.0),
-        (color: (value: Variable(shadow), alpha: 0.0), percent: 70.0),
-    ],
-),
+fill = radial(
+  base = { value = variable(surface) },
+  anchor = top,
+  stops = [
+    { color = { value = variable(text), alpha = 0.05 }, percent = 0 },
+    { color = { value = variable(shadow), alpha = 0 }, percent = 70 },
+  ],
+)
 ```
 
-`Linear` takes an angle in degrees (`180.0` runs top to bottom). `Radial` takes `anchor: Top` or `anchor: Center` and extends to the farthest side.
+`linear` takes an angle in degrees (`180` runs top to bottom). `radial` takes `anchor = top` or `anchor = center` and extends to the farthest side.
 
 Both gradient forms require an explicit `base` color painted underneath the gradient stops.
 
 ### Effects
 
-Set `effect` to a glow or drop shadow, or `None` for no effect:
+Set `effect` to a glow or drop shadow, or `none` for no effect:
 
-```ron
-effect: Some((
-    color: (value: Variable(text), alpha: 0.25),
-    offset_y: 0.0,
-    blur: 12.0,
-)),
+```nova
+effect = { color = { value = variable(text), alpha = 0.25 }, offset_y = 0, blur = 12 }
 ```
 
-Use a non-zero `offset_y` with a dark color for a drop shadow, or `offset_y: 0.0` with a colored tint for a glow. `blur` uses the same pixel radius as CSS `box-shadow`.
+Use a non-zero `offset_y` with a dark color for a drop shadow, or `offset_y = 0` with a colored tint for a glow. `blur` uses the same pixel radius as CSS `box-shadow`.
 
 ## Roles
 
-The UI defines 27 control roles. Each role is an `Option`: `None` inherits the whole role from the parent, and a root theme must define every role.
+The UI defines 27 control roles. Each role is optional: `none`, or a role that you omit, inherits the whole role from the parent, and a root theme must define every role.
 
 | role | what it paints | states |
 |---|---|---|
@@ -228,20 +205,20 @@ The UI defines 27 control roles. Each role is an `Option`: `None` inherits the w
 
 A control state sets `fill`, `border`, `text`, and `effect`:
 
-```ron
-normal: (
-    fill: Solid((value: Variable(text), alpha: 0.05)),
-    border: (value: Variable(text), alpha: 0.4),
-    text: (value: Variable(text)),
-    effect: None,
-),
+```nova
+normal = {
+  fill = solid(value = variable(text), alpha = 0.05),
+  border = { value = variable(text), alpha = 0.4 },
+  text = { value = variable(text) },
+  effect = none,
+}
 ```
 
 When you declare a role, you must define every state in that role. Individual states cannot be inherited separately.
 
-`panel`, `segmented`, `slider_track` surface, `recipe` surfaces, `card` surfaces, and `toggle` track accept `radius: Option<f32>`. Setting `None` uses `panel_radius` for `panel` and `radius` for the other surfaces. `checkbox` and `icon_button` require an explicit `radius: f32`.
+`panel`, `segmented`, `slider_track` surface, `recipe` surfaces, `card` surfaces, and `toggle` track accept an optional `radius`. Setting `none` uses `panel_radius` for `panel` and `radius` for the other surfaces. `checkbox` and `icon_button` require an explicit `radius`.
 
-Both base themes leave all optional surface `radius` overrides as `None`. Phosphor uses `knob_radius: 0.0` on toggles, and Hardware uses `knob_radius: 2.0`.
+Both base themes leave all optional surface `radius` overrides as `none`. Phosphor uses `knob_radius = 0` on toggles, and Hardware uses `knob_radius = 2`.
 
 `list_row` has no text color field because the icons, badges, and text inside a row use their own theme roles.
 
@@ -249,65 +226,62 @@ Both base themes leave all optional surface `radius` overrides as `None`. Phosph
 
 Sliders, badges, and checkboxes also configure their visual shape.
 
-**Slider track:** Choose either discrete `Blocks` or a continuous `Fill`:
+**Slider track:** Choose either discrete `blocks` or a continuous `fill`:
 
-```ron
-slider_track: Some((
-    surface: (
-        fill: Solid((value: Variable(shadow), alpha: 0.5)),
-        border: (value: Variable(text), alpha: 0.32),
-        effect: None,
-        radius: None,
-    ),
-    meter: Blocks(segments: 24, gap: 2.0),
-    lit: (value: Variable(text)),
-    unlit: (value: Variable(text), alpha: 0.16),
-)),
+```nova
+slider_track = {
+  surface = {
+    fill = solid(value = variable(shadow), alpha = 0.5),
+    border = { value = variable(text), alpha = 0.32 },
+    effect = none,
+    radius = none,
+  },
+  meter = blocks(segments = 24, gap = 2),
+  lit = { value = variable(text) },
+  unlit = { value = variable(text), alpha = 0.16 },
+}
 ```
 
-`meter: Fill(min_width: 4.0)` draws a continuous bar. Any non-zero value draws at least `min_width` pixels so small values remain visible. Lint rejects `min_width < 0` and `Blocks` with `segments: 0`. Track height stays fixed across themes.
+`meter = fill(min_width = 4)` draws a continuous bar. Any non-zero value draws at least `min_width` pixels so small values remain visible. Lint rejects `min_width < 0` and `blocks` with `segments = 0`. Track height stays fixed across themes.
 
 **Badge:** A status tag has fixed height. Setting both alphas to `0.0` renders bare text; setting either above `0.0` renders a framed chip:
 
-```ron
-badge: Some((
-    border_alpha: 0.0,
-    fill_alpha: 0.0,
-)),
+```nova
+badge = { border_alpha = 0, fill_alpha = 0 }
 ```
 
 A badge's color comes from its semantic status (`nominal`, `accent`, or `danger` in the palette), so the role configures only the border and fill alphas.
 
-**Checkbox:** Defines `size`, `border_width`, `radius`, and `mark` (`Square` or `Glyph`):
+**Checkbox:** Defines `size`, `border_width`, `radius`, and `mark` (`square` or `glyph`):
 
-```ron
-checkbox: Some((
-    size: 14.0,
-    border_width: 1.0,
-    radius: 0.0,
-    mark: Square(inset: 2.0, radius: 0.0),
-    off: (
-        face: Solid((value: Variable(text), alpha: 0.035)),
-        border: (value: Variable(text), alpha: 0.4),
-        effect: None,
-        mark: (value: Variable(text), alpha: 0.0),
-        mark_effect: None,
-    ),
-    off_hovered: ( ... ),
-    on: ( ... ),
-    on_hovered: ( ... ),
-)),
+```nova
+checkbox = {
+  size = 14,
+  border_width = 1,
+  radius = 0,
+  mark = square(inset = 2, radius = 0),
+  off = {
+    face = solid(value = variable(text), alpha = 0.035),
+    border = { value = variable(text), alpha = 0.4 },
+    effect = none,
+    mark = { value = variable(text), alpha = 0 },
+    mark_effect = none,
+  },
+  off_hovered = ...,
+  on = ...,
+  on_hovered = ...,
+}
 ```
 
-`mark: Glyph(glyph: "x", size: 12.0)` draws a text character instead of a square. Each state paints `face`, `border`, `effect`, `mark`, and `mark_effect` (a mark with `alpha: 0.0` is hidden).
+`mark = glyph(glyph = "x", size = 12)` draws a text character instead of a square. Each state paints `face`, `border`, `effect`, `mark`, and `mark_effect` (a mark with `alpha = 0` is hidden).
 
 Lint rejects checkboxes whose border and inset leave a square mark under 2 px, whose corner radius exceeds half the box size, whose glyph is empty, or whose checked mark is invisible or identical to the unchecked mark.
 
 ## Inheritance
 
-`inherit: None` declares a root theme, which must define all 27 [roles](#roles), every palette color, and `metrics`.
+`inherit = none` declares a root theme, which must define all 27 [roles](#roles), every palette color, and `metrics`.
 
-`inherit: Some("base/phosphor")` declares a derived theme. Any omitted palette color or `None` role is inherited from the parent chain. Overriding a role replaces the entire role rather than merging individual states.
+`inherit = "base/phosphor"` declares a derived theme. Any omitted palette color or role is inherited from the parent chain. Overriding a role replaces the entire role rather than merging individual states.
 
 Inheritance chains can be any depth. Lint and load reject:
 
@@ -321,7 +295,7 @@ A theme can inherit from base themes, themes in the same bundle, or themes in bu
 
 ## Restyling a base theme
 
-Declaring `id: "base/phosphor"` replaces the base Phosphor theme in place instead of adding a new entry. The theme keeps its position in the Settings list. When multiple enabled mods override the same theme id, the later-loaded mod wins.
+Declaring `id = "base/phosphor"` replaces the base Phosphor theme in place instead of adding a new entry. The theme keeps its position in the Settings list. When multiple enabled mods override the same theme id, the later-loaded mod wins.
 
 ## What the player sees
 
@@ -335,6 +309,6 @@ Enabling a new mod does not change the player's active theme. If the player disa
 nix develop --command cargo run content lint --target path/to/your-mod
 ```
 
-`content lint` resolves every theme in the bundle against all visible parent themes and rejects unknown parents, cycles, missing roles or palette colors, and invalid hex values. Unknown color names fail earlier during RON parsing.
+`content lint` resolves every theme in the bundle against all visible parent themes and rejects unknown parents, cycles, missing roles or palette colors, and invalid hex values. An unknown color name fails earlier, when the file is read.
 
 Launch the game and open Settings to inspect the rendered theme visually.

@@ -1,10 +1,10 @@
 # Ships for mods
 
-Declare a reusable `ship` design once in `.nova` and spawn it by ID. A `ship` defines the section layout, while a RON `ShipPresentation` with the same ID defines its pilot feedback sounds and hull warning threshold. Every ship collapses when its integrity reaches 10% or less of its starting integrity; to react at another threshold in a scenario, check `hp_fraction` in `on OnDamage`. A [Spaceship](../objects/#spaceship) spawn sets per-spawn fields such as position, pilot, allegiance, and allowed controls.
+Declare a reusable `ship` design once in `.nova` and spawn it by ID. A `ship` defines the section layout, while a `ship_presentation` with the same ID defines its pilot feedback sounds and hull warning threshold. Every ship collapses when its integrity reaches 10% or less of its starting integrity; to react at another threshold in a scenario, check `hp_fraction` in `on OnDamage`. A [Spaceship](../objects/#spaceship) spawn sets per-spawn fields such as position, pilot, allegiance, and allowed controls.
 
 Use a new ID to add a ship design, or reuse a base ID to replace that design in every scenario that references it.
 
-This page lists all ship and presentation fields. For RON syntax rules (`Some(...)`, asset schemes), see [RON syntax](../reference/#ron-spelling).
+This page lists all ship and presentation fields. For syntax rules and asset schemes, see [`*.content.nova` syntax](../reference/#content-file-syntax).
 
 <a id="why-a-ship-is-content"></a>
 ## Reusable ship designs
@@ -33,28 +33,30 @@ ship my_mod/corvette {
 Both `name` and `sections` are required. A `ship` declaration does not set a style; the spawn, start role, or faction profile sets its [style](../styles/).
 
 <a id="the-presentation"></a>
-### ShipPresentation
+### Ship and station presentations
 
-Add a RON `ShipPresentation` with the same ID as a `.nova` `ship` or `station` to configure its sounds and hull warning threshold:
+Each `ship` needs a `ship_presentation` with the same ID, and each `station` needs a `station_presentation` with the same ID. Declare them in a `*.content.nova` file. Both kinds have the same fields and set the sounds and the hull warning threshold:
 
-```ron
-ShipPresentation((
-    id: "my_mod/corvette",
-    warn_hull_fraction: 0.3,
-    collapse_sound: Some("dep://base/sounds/destroy_ship.wav"),
-)),
+```nova
+ship_presentation {
+  id = "my_mod/corvette",
+  warn_hull_fraction = 0.3,
+  collapse_sound = "dep://base/sounds/destroy_ship.wav",
+}
+
+station_presentation { id = "my_mod/outpost", warn_hull_fraction = 0.3 }
 ```
 
 | field | type | default | meaning |
 |---|---|---|---|
-| `id` | string | required | ID of the `.nova` `ship` or `station`. |
-| `warn_hull_fraction` | number | required | Integrity fraction at which the critical hull alarm plays once while dropping (`0.0` disables the alarm). |
-| `collapse_sound` | `Option` asset ref | `None` | Optional sound played once when the ship collapses. If omitted, individual section sounds play. |
-| Pilot feedback sounds | `Option` asset refs | `None` | `lock_on_sound`, `lock_off_sound`, `radar_deny_sound`, `radar_retarget_sound`, `safety_on_sound`, `warn_lock_sound`, `ammo_dry_sound`, `warn_hull_sound`, `kill_confirm_sound` (plays once per ship defeated by the player's fire), `torpedo_closing_sound` (ticks faster from 8 s out), `rcs_loop_sound`. Omitted sounds are silent. |
+| `id` | string | required | ID of the `ship` or `station`. |
+| `warn_hull_fraction` | number | required | Integrity fraction at which the critical hull alarm plays once while dropping (`0` disables the alarm). |
+| `collapse_sound` | optional asset ref | `none` | Optional sound played once when the ship collapses. If omitted, individual section sounds play. |
+| Pilot feedback sounds | optional asset refs | `none` | `lock_on_sound`, `lock_off_sound`, `radar_deny_sound`, `radar_retarget_sound`, `safety_on_sound`, `warn_lock_sound`, `ammo_dry_sound`, `warn_hull_sound`, `kill_confirm_sound` (plays once per ship defeated by the player's fire), `torpedo_closing_sound` (ticks faster from 8 s out), `rcs_loop_sound`. Omitted sounds are silent. |
 
 The hull warning belongs to the ship design, so a ship still plays its warning even after losing all controller sections.
 
-Presentations resolve in dependency order like [section presentations](../sections/#nova-sections). If an ID is shared by both a `ship` and a `station`, one presentation serves both. Lint and load reject `missing_ship_presentation`, `orphan_ship_presentation`, `duplicate_ship_presentation`, `foreign_ship_presentation`, and `ship_presentation_collision`.
+Presentations resolve in dependency order like [section presentations](../sections/#nova-sections). If a `ship` and a `station` share an ID, each needs its own presentation. Lint and load reject `missing_ship_presentation`, `orphan_ship_presentation`, `duplicate_ship_presentation`, `foreign_ship_presentation`, and `ship_presentation_collision`. The codes for a station have `station` in place of `ship`, such as `missing_station_presentation`.
 
 See [section prototypes](../base-content/#section-prototypes) for base section IDs.
 
@@ -133,7 +135,7 @@ kind = spaceship(
 
 ## Base ships
 
-Base ship designs are built from sections on the build grid, clad by derived skin plates, and styled by the start role or spawn (defined in `assets/base/ships/base.nova` with presentations in `assets/base/ships/base.content.ron`). Spawns without a style use default plate colors with no decoration.
+Base ship designs are built from sections on the build grid, clad by derived skin plates, and styled by the start role or spawn (defined in `assets/base/ships/base.nova` with presentations in `assets/base/ships/base.content.nova`). Spawns without a style use default plate colors with no decoration.
 
 | id | description |
 |---|---|

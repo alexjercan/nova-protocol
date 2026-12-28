@@ -19,7 +19,7 @@ You build ships out of modular sections (hull, controller, thruster, turret,
 torpedo bay), fly them with real Newtonian thrust and a diegetic `GOTO`/`ORBIT`/
 `STOP` autopilot, work inverse-square gravity wells, and fight with deliberate
 angular radar lock-on. On top of the game sits an event-driven scenario/modding
-engine (RON data) and a web site + WASM build. It is a Cargo workspace: the root
+engine (`.nova` data) and a web site + WASM build. It is a Cargo workspace: the root
 `nova-protocol` crate is a thin shell; all the real code lives under `crates/`.
 
 ## Crate map at a glance
@@ -46,7 +46,7 @@ for responsibilities and the dependency graph.
 | `nova_events_macros` | The `EventKind` derive behind `nova_events`' engine events. Its only consumer is `nova_events`. |
 | `nova_assets` | `bevy_asset_loader` setup; loads glb/textures/shaders/sounds; owns the mod merge, safe mode (a broken optional mod is disabled, not fatal, except during a scenario) + prefs. |
 | `nova_lang` | The `.nova` AST, parser, compiler, and gameplay catalog validation. |
-| `nova_modding` | Bundle/content/catalog asset loaders, the `RonAssetType` presentation file enum. |
+| `nova_modding` | Bundle/content/catalog asset loaders, the `ContentDeclarationType` presentation file enum. |
 | `nova_mod_format` | Pure serde types for the mod formats (engine-free); re-exported by `nova_modding`. The static mod portal is built by `scripts/gen-portal.py`. |
 | `nova_editor` | The Mod Editor (`NovaEditorPlugin`), shown in `GameMode::Sandbox`. |
 | `nova_achievements` | Achievements: the catalog, the triggers that award them, the local record and the optional Steam mirror (`steam` feature). |
@@ -63,7 +63,7 @@ for responsibilities and the dependency graph.
 | `nova_probe_cli` | Dev tool: the host half - spawns runs, grades artifacts, renders reports; the `probe run`/`report` CLI. |
 | `nova_bench` | Dev tool: the agent bench - referees an external agent (a scripted baseline, `pi`, any process) playing a scenario over the process channel, audits and scores the run; the `bench play`/`replay` CLI. |
 | `nova_perf_web` | Dev tool: the wasm app `probe run --platform web` boots and measures. |
-| `nova_authoring` | Offline content pipeline: the Rust builders for built-in scenarios/sections, `content -- gen` (writes `assets/base/**/*.nova` and `*.content.ron`), `content -- lint`. |
+| `nova_authoring` | Offline content pipeline: the Rust builders for built-in scenarios/sections, `content -- gen` (writes `assets/base/**/*.nova` and `*.content.nova`), `content -- lint`. |
 | `nova_meta_gen` | Binary under `tools/` (web-build tooling, not a game crate): writes default `.meta` sidecars for web assets (Trunk `post_build` hook). |
 
 ## Want to change X? Start here
@@ -122,7 +122,7 @@ live in [Architecture](architecture.md) -- start there once the shape clicks.
 flowchart LR
     player["Player / AI input"] --> game["Game crates<br/>(nova_ship + nova_gameplay + nova_core)"]
     game --> scenario["nova_scenario<br/>(events / filters / actions)"]
-    data["Data (RON)<br/>scenarios + mods"] --> assets["nova_assets + nova_modding"]
+    data["Data (.nova)<br/>scenarios + mods"] --> assets["nova_assets + nova_modding"]
     assets --> game
     scenario --> game
     game --> screen["Rendered frame + HUD"]

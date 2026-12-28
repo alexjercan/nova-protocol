@@ -7,29 +7,18 @@ A campaign groups scenarios under one heading in the Scenarios menu and sets the
 
 A campaign can have its own content file:
 
-```ron
-[
-    Campaign((
-        id: "freight_wars",
-        name: "Freight Wars",
-        scenarios: [
-            "freight_wars/arrival",
-            "freight_wars/ambush",
-            "freight_wars/escape",
-        ],
-    )),
-]
+```nova
+campaign {
+  id = "freight_wars",
+  name = "Freight Wars",
+  scenarios = ["freight_wars/arrival", "freight_wars/ambush", "freight_wars/escape"],
+}
 ```
 
 List that file in the mod's bundle manifest:
 
-```ron
-content: [
-    "campaign.content.ron",
-    "arrival.nova",
-    "ambush.nova",
-    "escape.nova",
-],
+```nova
+content = ["campaign.content.nova", "arrival.nova", "ambush.nova", "escape.nova"]
 ```
 
 See [Mod files](../mod-files/) for the complete folder and bundle shape.

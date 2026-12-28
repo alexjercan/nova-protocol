@@ -5563,29 +5563,29 @@ a.wiki-index__card:hover .wiki-index__cardtitle {
     }
 }
 
-/* ---- creator docs: RON highlighting, folded prose, sidebar collapse ------- */
-/* Semantic RON scheme (markdown.js highlightRon emits these at build time).
-   IDE-like but in the house phosphor: type/variant names carry the phosphor
+/* ---- creator docs: .nova highlighting, folded prose, sidebar collapse ------- */
+/* Semantic .nova scheme (markdown.js highlightNova emits these at build time).
+   IDE-like but in the house phosphor: call and event names carry the phosphor
    backbone, field keys sit one hue over (orange, like hljs attrs), string
    literals are amber and numeric/boolean literals blue (matching the hljs
    theme above), comments and punctuation recede. */
-.ron-type {
+.nova-type {
     color: var(--phosphor);
 }
-.ron-key {
+.nova-key {
     color: var(--orange);
 }
-.ron-string {
+.nova-string {
     color: var(--amber);
 }
-.ron-literal {
+.nova-literal {
     color: var(--blue);
 }
-.ron-comment {
+.nova-comment {
     color: var(--phosphor-dim);
     font-style: italic;
 }
-.ron-punct {
+.nova-punct {
     color: var(--phosphor-dim);
 }
 

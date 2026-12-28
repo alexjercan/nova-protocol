@@ -114,7 +114,7 @@ Canisters come from three sources: cargo that you jettison, ore from a [mining b
 ## Variants
 
 <div class="catalog">
-<!-- Stats verified against crates/nova_authoring/src/base_content/sections/cargo_intake.rs and assets/base/sections/base.content.ron. Mounted by crates/nova_authoring/src/base_content/ships/block.rs: `cargo_intake` on the mining tug, the salvage hauler, the light freighter, the interceptor, the raider, the patrol picket and the line warship, door up. The training picket carries none. -->
+<!-- Stats verified against crates/nova_authoring/src/base_content/sections/cargo_intake.rs and assets/base/sections/base.content.nova. Mounted by crates/nova_authoring/src/base_content/ships/block.rs: `cargo_intake` on the mining tug, the salvage hauler, the light freighter, the interceptor, the raider, the patrol picket and the line warship, door up. The training picket carries none. -->
 <div class="catalog__head"><span class="catalog__title">Cargo intake - shipped prototypes</span></div>
 <table>
 <thead>

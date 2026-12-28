@@ -5,27 +5,28 @@ Use this reference to look up every event, filter, action, object kind, and expr
 Follow [Create your first scenario](../author-a-scenario/) to build a playable scenario first, and [Publish a mod](../publish-a-mod/) to package and share it. Use this page when you need exact syntax and field details.
 
 <a id="how-content-is-written"></a>
-## .nova declarations and RON content items
+## Gameplay files and content files
 
-Write gameplay declarations—scenarios, sections, ships, stations, items, recipes, research, cargo, start roles, faction profiles, jobs, and encounters—in `.nova` files. Write presentations, styles, campaigns, lessons, and UI themes in `*.content.ron` files. Both formats are strict: an unknown or misspelled field causes a parse error.
+All mod files use the `.nova` format. Write gameplay declarations in `*.nova` files: scenarios, sections, ships, stations, items, recipes, research, cargo, start roles, faction profiles, jobs, and encounters. Write presentations, styles, campaigns, lessons, UI themes, and music tracks in `*.content.nova` files. An unknown or misspelled field causes a load error in both.
 
 <a id="nova-spelling"></a>
 ### `.nova` syntax
 
-- A declaration uses `<kind> <namespace>/<name> { field = value ... }`, where your mod owns its namespace ([content files](../mod-files/#content-files)).
+- A gameplay declaration uses `<kind> <namespace>/<name> { field = value ... }`, where your mod owns its namespace ([content files](../mod-files/#content-files)).
 - Calls use snake_case: `set_ai_leash(ship = "picket")`, `prototype(id = "base/interceptor")`. Unit variants are bare identifiers (`victory`, `chapter`). Event handlers use `on OnStart { ... }`.
 - Optional fields accept a bare value (`range = 600`) or `none`. Defaulted fields can be omitted.
 - Records use `{ name = value }`, lists use `[a, b]`, vectors use `(x, y, z)`, durations include a unit (`12s`), and comments start with `//`.
 - Asset paths require a scheme (see below).
 
-<a id="ron-spelling"></a>
-### RON syntax
+- The tables on the reference pages show the type name of an event, filter, action, or object, such as `ObjectiveComplete`. In a handler, write the name of a filter or an action in snake_case, such as `objective_complete(id = "clear_lane")`. Event names keep their spelling, such as `OnStart`.
 
-Rules for RON presentation, style, campaign, lesson, and theme files:
+<a id="content-file-syntax"></a>
+### `*.content.nova` syntax
 
-- Top-level constructs are newtype enum variants with double parentheses: `Name((field: value, ...))`. Some inner enums use single parentheses with named fields (`Light(Directional(...))`, `Box(min: .., max: ..)`).
-- `Option` fields use `Some(12.0)` or `None`. Defaulted fields can be omitted.
-- Positions are `(x, y, z)`, rotations are `(x, y, z, w)` quaternions, and colors are tagged as `Srgba((red: .., green: .., blue: .., alpha: ..))`.
+- A declaration uses `<kind> { id = "...", field = value, ... }`. The id is a string field in the block. The kinds are listed in [Mod files](../mod-files/#content-files).
+- Separate fields with commas, and write a duration as a number of seconds, such as `open_seconds = 0.25`.
+- A value with several forms is a call in snake_case: `media = image(image = "...", alt = "...")`, `kind = hull(render_mesh = "...")`. A form without fields is a bare identifier, such as `tint = baked`.
+- Positions are `(x, y, z)`, rotations are `(x, y, z, w)` quaternions, and colors are `srgba(red = .., green = .., blue = .., alpha = ..)` or `linear_rgba(...)`.
 
 ### Asset paths
 
@@ -40,13 +41,13 @@ Always include a scheme on asset paths: `self://` (your bundle), `dep://base/` (
 
 | family | constructs |
 |---|---|
-| Mod structure | [bundle and content files](../mod-files/), [`.nova` syntax](../nova-language/), [`item`, `recipe`, `hull_repair`, `world`](../items-recipes-rules/), [`job`, `encounter`](../jobs-encounters/), [`Campaign`](../campaigns/), [`Lesson`](../lessons/), [`Scenario`](../scenarios/), [`Section`](../sections/), [`.nova` pricing constants](../prices/), [`research`](../research/#the-research-declaration), [`Ship`](../ships/), [`StartRole`](../start-roles/), [`Station`](../stations/), [`Style`](../styles/), [Faction palettes](../palettes/), [UI themes](../ui-themes/), [Cargo](../cargo/), `MusicTrack` |
+| Mod structure | [bundle and content files](../mod-files/), [`.nova` syntax](../nova-language/), [`item`, `recipe`, `hull_repair`, `world`](../items-recipes-rules/), [`job`, `encounter`](../jobs-encounters/), [`campaign`](../campaigns/), [`lesson`](../lessons/), [`Scenario`](../scenarios/), [`Section`](../sections/), [`.nova` pricing constants](../prices/), [`research`](../research/#the-research-declaration), [`Ship`](../ships/), [`StartRole`](../start-roles/), [`Station`](../stations/), [`style`](../styles/), [Faction palettes](../palettes/), [`ui_theme`](../ui-themes/), [Cargo](../cargo/), [`music_track`](../mod-files/#music-tracks), [`section_presentation`](../sections/#nova-sections), [`asteroid_presentation`](../objects/#asteroid), [`ship_presentation`, `station_presentation`](../ships/#the-presentation) |
 | Handler fields | [`name`](../events/), [`once`](../scenarios/#once---a-beat-that-happens-one-time), [`filters`](../filters/), [`actions`](../actions/) |
 | Events (68) | [`OnStart`](../events/#onstart), [`OnResume`](../events/#onresume), [`OnUpdate`](../events/#onupdate), [`OnTimerEnd`](../events/#ontimerend), [`OnActionRefused`](../events/#onactionrefused), [`OnCinematicFinished`](../events/#cinematic-endings), [`OnCinematicSkipped`](../events/#cinematic-endings), [`OnDefeated`](../events/#ondefeated), [`OnDamage`](../events/#ondamage), [`OnDestroyed`](../events/#ondestroyed), [`OnNeutralized`](../events/#onneutralized), [`OnEnter`](../events/#onenter), [`OnExit`](../events/#onexit), [`OnGotoComplete`](../events/#player-maneuver-completion), [`OnStopComplete`](../events/#player-maneuver-completion), [`OnOrbitStart`](../events/#orbit-lifecycle), [`OnOrbitStable`](../events/#orbit-lifecycle), [`OnOrbitLap`](../events/#orbit-lifecycle), [`OnOrbitUnstable`](../events/#orbit-lifecycle), [`OnOrbitEnd`](../events/#orbit-lifecycle), [`OnTravelLockStart`](../events/#lock-lifecycle), [`OnTravelLockEnd`](../events/#lock-lifecycle), [`OnCombatLockStart`](../events/#lock-lifecycle), [`OnCombatLockEnd`](../events/#lock-lifecycle), [`OnDocked`](../events/#docking-lifecycle), [`OnUndocked`](../events/#docking-lifecycle), [`OnShipOrderComplete`](../events/#onshipordercomplete), [`OnShipOrderInterrupted`](../events/#onshiporderinterrupted), [`OnShipOrderResumed`](../events/#onshiporderresumed), [`OnShipOrderCanceled`](../events/#onshipordercanceled), [`OnShipOrderFailed`](../events/#onshiporderfailed), [`OnMined`](../events/#hold-events), [`OnPickedUp`](../events/#hold-events), [`OnJettisoned`](../events/#hold-events), [`OnTraded`](../events/#hold-events), [`OnCreditsChanged`](../events/#hold-events), [`OnRepaired`](../events/#hold-events), [`OnItemUsed`](../events/#hold-events), [`OnRebuilt`](../events/#hold-events), [`OnAdded`](../events/#hold-events), [`OnEscortHired`](../events/#hold-events), [`OnStationBought`](../events/#hold-events), [`OnStripped`](../events/#hold-events), [`OnStored`](../events/#hold-events), [`OnWithdrawn`](../events/#hold-events), [`OnJobAccepted`](../events/#onjobaccepted), [`OnJobDone`](../events/#onjobdone), [`OnJobHandedIn`](../events/#onjobhandedin), [`OnJobDropped`](../events/#onjobdropped), [`OnGoalStepDone`](../events/#goal-events), [`OnGoalStepHandedIn`](../events/#goal-events), [`OnRelationChanged`](../events/#onrelationchanged), [`OnSectorEntered`](../events/#onsectorentered), [`OnMatchComplete`](../events/#player-maneuver-completion), [`OnComponentLock`](../events/#lock-lifecycle), [`OnHelmTaken`](../events/#docking-lifecycle), [`OnHelmReleased`](../events/#docking-lifecycle), [`OnTaken`](../events/#hold-events), [`OnGiven`](../events/#hold-events), [`OnCrafted`](../events/#hold-events), [`OnReloaded`](../events/#hold-events), [`OnSectionBound`](../events/#ship-and-station-events), [`OnControlSwitched`](../events/#ship-and-station-events), [`OnRefurbished`](../events/#ship-and-station-events), [`OnResearched`](../events/#ship-and-station-events), [`OnStationOrder`](../events/#ship-and-station-events), [`OnFleetOrder`](../events/#ship-and-station-events), [`OnInterfaceOpened`](../events/#oninterfaceopened) |
 | Filters (6) | [`Entity`](../filters/#entity), [`Timer`](../filters/#timer), [`Cinematic`](../filters/#cinematic), [`ShipOrder`](../filters/#shiporder), [`Expression`](../filters/#expression), [`Conditional`](../filters/#conditional) (`Not` / `And` / `Or`) |
 | Actions (62) | spawning: [`SpawnScenarioObject`](../actions/#spawnscenarioobject), [`SpawnStartRole`](../actions/#spawnstartrole), [`ScatterObjects`](../actions/#scatterobjects), [`DespawnScenarioObject`](../actions/#despawnscenarioobject), [`CreateScenarioArea`](../actions/#createscenarioarea) - mission: [`Objective`](../actions/#objective), [`ObjectiveComplete`](../actions/#objectivecomplete), [`ObjectiveMarkerAttach`](../actions/#objectivemarkerattach), [`ObjectiveMarkerDetach`](../actions/#objectivemarkerdetach), [`NarrativeCue`](../actions/#narrativecue), [`HudReadout`](../actions/#hudreadout), [`ObjectiveChipHold`](../actions/#objectivechiphold), [`HintEmphasisSet`](../actions/#hintemphasisset), [`HintEmphasisClear`](../actions/#hintemphasisclear) - sound: [`PlaySound`](../actions/#playsound), [`PlayMusic`](../actions/#playmusic), [`StopMusic`](../actions/#stopmusic) - pacing: [`Sequence`](../actions/#sequence), [`Cinematic`](../actions/#cinematic), [`CancelCinematic`](../actions/#cancelcinematic), [`CinematicTitle`](../actions/#cinematictitle) - flow: [`Outcome`](../actions/#outcome), [`NextScenario`](../actions/#nextscenario), [`BackdropDone`](../actions/#backdropdone) - ships: [`SetShipCapabilityStop`](../actions/#ship-capabilities), [`SetShipCapabilityGoto`](../actions/#ship-capabilities), [`SetShipCapabilityOrbit`](../actions/#ship-capabilities), [`SetShipCapabilityLock`](../actions/#ship-capabilities), [`SetShipCapabilityRcs`](../actions/#ship-capabilities), [`SetShipCapabilityPointDefense`](../actions/#ship-capabilities), [`SetAllegiance`](../actions/#setallegiance), [`SetInfiniteAmmo`](../actions/#setinfiniteammo), [`RefillAmmo`](../actions/#refillammo), [`ZeroShipMotion`](../actions/#zeroshipmotion), [`DestroyShip`](../actions/#destroyship) - helm orders: [`MoveShipTo`](../actions/#moveshipto), [`ForceAlign`](../actions/#forcealign), [`StopShip`](../actions/#stopship), [`PatrolShip`](../actions/#patrolship), [`OrbitShip`](../actions/#orbitship), [`ClearShipOrder`](../actions/#clearshiporder) - forced fire: [`ForceRailgunFire`](../actions/#forcerailgunfire), [`ForceTorpedoFire`](../actions/#forcetorpedofire) - AI constraints: [`SetAILeash`](../actions/#setaileash), [`SetAIEngageRange`](../actions/#setaiengagerange), [`SetAIPointDefenseRange`](../actions/#setaipointdefenserange) - trade: [`GrantCredits`](../actions/#grantcredits), [`GiveItems`](../actions/#giveitems), [`TakeItems`](../actions/#takeitems), [`PostJob`](../actions/#postjob) - world state: [`SetRelation`](../actions/#setrelation) - state: [`VariableSet`](../actions/#variableset), [`TimerStart`](../actions/#timerstart), [`TimerCancel`](../actions/#timercancel), [`DebugMessage`](../actions/#debugmessage) - view: [`SetCamera`](../actions/#setcamera), [`SetCameraAnchor`](../actions/#setcameraanchor), [`ReleaseCamera`](../actions/#releasecamera), [`Screenshot`](../actions/#screenshot), [`SetSkybox`](../actions/#setskybox) - control: [`SuspendPlayerControl`](../actions/#suspendplayercontrol), [`ResumePlayerControl`](../actions/#resumeplayercontrol) |
 | Objects (7) | [`Anchor`](../objects/#anchor), [`Asteroid`](../objects/#asteroid), [`Planet`](../objects/#planet), [`Spaceship`](../objects/#spaceship), [`Station`](../objects/#station), [`Beacon`](../objects/#beacon), [`Light`](../objects/#light) (`Directional` / `Point`) |
-| Damage effects (3) | [`Cracks`, `Sparks`, `Plume`](../sections/#damage-effects). Configured in `base.damage_effects`. |
+| Damage effects (3) | [`cracks`, `sparks`, `plume`](../sections/#damage-effects). Set in the `damage_effects` field of a `section_presentation`. |
 | Expression nodes (17) | Literals: [`Number`, `String`, `Boolean`](../expressions/#values-the-literal-types) - Factors: [`Literal`, `Name`, `Query`, `Parens`](../expressions/#factors-the-atoms), [`Event`](../expressions/#event-fields) - Terms: [`Factor`, `Multiply`, `Divide`](../expressions/#terms-multiply-divide) - Expressions: [`Term`, `Add`, `Subtract`](../expressions/#expressions-add-subtract-the-value-root) - Conditions: [`LessThan`, `GreaterThan`, `Equal`](../expressions/#conditions-the-boolean-root) |
 | Base ids & assets | [section prototypes](../base-content/#section-prototypes), [scenario ids](../base-content/#scenario-ids), [ship ids](../ships/#base-ships), [start role ids](../start-roles/#base-start-roles), [style ids](../base-content/#skin-styles), [`dep://base/` assets](../base-content/#assets-what-depbase-can-reach) |
 
@@ -59,21 +60,22 @@ Search the sidebar for any construct name (such as `ScatterObjects` or `OnEnter`
 [`AI`](../objects/#the-controller) (ship controller),
 [`Anchor`](../objects/#anchor) (object),
 [`And`](../filters/#conditional) (filter combinator),
-[`Asteroid`](../objects/#asteroid) (object)
+[`Asteroid`](../objects/#asteroid) (object),
+[`asteroid_presentation`](../objects/#asteroid) (content item)
 
 **B** - [`BackdropDone`](../actions/#backdropdone) (action),
 [`Beacon`](../objects/#beacon) (object),
 [`Boolean`](../expressions/#values-the-literal-types) (literal),
 [`Box`](../actions/#scatterobjects) (scatter region)
 
-**C** - [`Campaign`](../campaigns/) (content item),
+**C** - [`campaign`](../campaigns/) (content item),
 [`CancelCinematic`](../actions/#cancelcinematic) (action),
 [`Cinematic`](../actions/#cinematic) (action),
 [`Cinematic`](../filters/#cinematic) (filter),
 [`CinematicTitle`](../actions/#cinematictitle) (action),
 [`ClearShipOrder`](../actions/#clearshiporder) (action),
 [`Conditional`](../filters/#conditional) (filter),
-[`Cracks`](../sections/#damage-effects) (damage effect),
+[`cracks`](../sections/#damage-effects) (damage effect),
 [`CreateScenarioArea`](../actions/#createscenarioarea) (action)
 
 **D** - [`DebugMessage`](../actions/#debugmessage) (action),
@@ -105,13 +107,13 @@ Search the sidebar for any construct name (such as `ScatterObjects` or `OnEnter`
 **K** - [`Keyboard` / `Mouse` / `Gamepad`](../objects/#the-controller) (input bindings)
 
 **L** - [`LessThan`](../expressions/#conditions-the-boolean-root) (condition),
-[`Lesson`](../lessons/) (content item),
+[`lesson`](../lessons/) (content item),
 [`Light`](../objects/#light) (object),
 [`Literal`](../expressions/#factors-the-atoms) (expression node)
 
 **M** - [`MoveShipTo`](../actions/#moveshipto) (action),
 [`Multiply`](../expressions/#terms-multiply-divide) (expression node),
-[`MusicTrack`](../mod-files/) (content item)
+[`music_track`](../mod-files/#music-tracks) (content item)
 
 **N** - [`Name`](../expressions/#factors-the-atoms) (expression node),
 [`NarrativeCue`](../actions/#narrativecue) (action),
@@ -205,7 +207,7 @@ Search the sidebar for any construct name (such as `ScatterObjects` or `OnEnter`
 [`Player`](../objects/#the-controller) (ship controller),
 [`PlayMusic`](../actions/#playmusic) (action),
 [`PlaySound`](../actions/#playsound) (action),
-[`Plume`](../sections/#damage-effects) (damage effect),
+[`plume`](../sections/#damage-effects) (damage effect),
 [`Point`](../objects/#light) (light method),
 [`PostJob`](../actions/#postjob) (action),
 [`Prototype`](../objects/#the-sections-list) (section source)
@@ -222,6 +224,7 @@ Search the sidebar for any construct name (such as `ScatterObjects` or `OnEnter`
 [`Scenario`](../scenarios/) (content item),
 [`Screenshot`](../actions/#screenshot) (action),
 [`Section`](../sections/) (content item),
+[`section_presentation`](../sections/#nova-sections) (content item),
 [`Sequence`](../actions/#sequence) (action),
 [`SetAIEngageRange`](../actions/#setaiengagerange),
 [`SetAILeash`](../actions/#setaileash),
@@ -239,18 +242,20 @@ Search the sidebar for any construct name (such as `ScatterObjects` or `OnEnter`
 [`SetSkybox`](../actions/#setskybox),
 [`SetRelation`](../actions/#setrelation),
 [`Ship`](../ships/) (content item),
+[`ship_presentation`](../ships/#the-presentation) (content item),
 [`ShipOrder`](../filters/#shiporder) (filter),
-[`Sparks`](../sections/#damage-effects) (damage effect),
+[`sparks`](../sections/#damage-effects) (damage effect),
 [`SpawnScenarioObject`](../actions/#spawnscenarioobject) (action),
 [`SpawnStartRole`](../actions/#spawnstartrole) (action),
 [`Spaceship`](../objects/#spaceship) (object),
 [`StartRole`](../start-roles/) (content item),
 [`Station`](../stations/) (content item),
+[`station_presentation`](../ships/#the-presentation) (content item),
 [`Station`](../objects/#station) (object),
 [`StopMusic`](../actions/#stopmusic) (action),
 [`StopShip`](../actions/#stopship),
 [`String`](../expressions/#values-the-literal-types) (literal),
-[`Style`](../styles/) (content item),
+[`style`](../styles/) (content item),
 [`Subtract`](../expressions/#expressions-add-subtract-the-value-root) (expression node),
 [`SuspendPlayerControl`](../actions/#suspendplayercontrol) (action)
 
@@ -261,7 +266,7 @@ Search the sidebar for any construct name (such as `ScatterObjects` or `OnEnter`
 [`TimerStart`](../actions/#timerstart) (actions),
 [Cargo](../cargo/) (content item)
 
-**U** - [`UiTheme`](../ui-themes/) (content item)
+**U** - [`ui_theme`](../ui-themes/) (content item)
 
 **V** - [`VariableSet`](../actions/#variableset) (action)
 

@@ -221,7 +221,7 @@ Watch for the visible charge along an enemy railgun barrel. If an enemy points i
 ## Variants
 
 <div class="catalog">
-<!-- Stats verified against crates/nova_authoring/src/base_content/sections/railgun.rs (railgun_lance_prototype and its call site in prototypes()) and assets/base/sections/base.content.ron. Mounted at bow on line_warship in assets/base/ships/base.nova. -->
+<!-- Stats verified against crates/nova_authoring/src/base_content/sections/railgun.rs (railgun_lance_prototype and its call site in prototypes()) and assets/base/sections/base.content.nova. Mounted at bow on line_warship in assets/base/ships/base.nova. -->
 <div class="catalog__head"><span class="catalog__kindicon"><span class="figure__placeholder"><span class="figure__placeholder-name">assets/icon-railgun.png</span></span></span><span class="catalog__title">Railgun - shipped prototypes</span></div>
 <table>
 <thead>
