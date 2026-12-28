@@ -101,9 +101,11 @@ Plugin order: Bevy -> input -> assets -> gameplay -> scenario -> UI -> debug.
 - **Persistent worktrees & two-tier testing:** Each agent keeps a warm worktree
   under `~/.local/share/nova-worktrees/nova-protocol-<name>`, always builds
   with `--features debug` (never `--release` in dev worktrees), and merges
-  verified branches to `master`. Run fast **smoke tests only** during
-  development (targeted unit tests for what changed; compile/run a single
-  example only when proof/screenshots are needed). Run the **full heavyweight
-  suite** (`save_continuity`, drills/replays, full capture sweeps) **once at
-  the end of a sprint** on `master` to verify everything together. Respect the
-  31 GiB RAM ceiling.
+  verified branches to `master`. For single-crate tests, include `-p nova-protocol`
+  (`cargo test -p nova-protocol -p <crate> --lib --features debug -- <filter>`)
+  so feature unification reuses the warm Bevy graph instead of recompiling Bevy.
+  Run fast **smoke tests only** during development (targeted unit tests for what
+  changed; compile/run a single example only when proof/screenshots are needed).
+  Run the **full heavyweight suite** (`save_continuity`, drills/replays, full
+  capture sweeps) **once at the end of a sprint** on `master` to verify
+  everything together. Respect the 31 GiB RAM ceiling.
