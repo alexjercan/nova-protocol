@@ -1,4 +1,4 @@
-//! drill_armor_range: each damage type on each hull and plating type.
+//! drill_armor_range: each damage type on each bare hull type and the armored computer.
 //!
 //! Seven stacks of plates, one for each hull type and the armored computer,
 //! stand on a range seven deep. Kinetic guns fire at the front of a stack,
@@ -12,6 +12,7 @@ pub mod drill;
 
 use std::collections::BTreeMap;
 
+use avian3d::prelude::LockedAxes;
 use bevy::prelude::*;
 use drill::{kit, mark, Beat, Boot, Drill};
 use nova_probe::fixtures::prelude::SectionSpec;
@@ -67,6 +68,7 @@ impl Cell {
 struct Range {
     /// The damage type that is fired now.
     firing: Option<DamageType>,
+    whole: bool,
     table: BTreeMap<(&'static str, usize), Cell>,
     /// Hits on each plate since it was put up.
     worn: BTreeMap<Entity, u32>,
@@ -81,6 +83,8 @@ fn main() -> AppExit {
     Drill::new(NAME, Boot::scene(scene))
         .setup(|app| {
             app.init_resource::<Range>();
+            app.add_systems(FixedFirst, heal_the_range);
+            app.add_observer(fix_target_stacks);
             app.add_observer(count_the_damage);
             app.add_observer(count_the_break);
         })
@@ -146,10 +150,7 @@ fn main() -> AppExit {
                 put_up_the_stacks(world, false);
             }
         })
-        .enter(|world| {
-            hold_fire(world);
-            put_up_the_stacks(world, true);
-        })
+        .enter(begin_the_break_act)
         .check("slugs break a plate by its health", |world| {
             read_the_breaks(world, DamageType::Kinetic, KINETIC_HIT)
         })
@@ -159,10 +160,7 @@ fn main() -> AppExit {
                 put_up_the_stacks(world, false);
             }
         })
-        .enter(|world| {
-            hold_fire(world);
-            put_up_the_stacks(world, true);
-        })
+        .enter(begin_the_break_act)
         .check("penetrators break a plate by its health", |world| {
             read_the_breaks(world, DamageType::Pierce, PIERCE_HIT)
         })
@@ -211,6 +209,21 @@ fn stack(world: &World, i: usize, tag: u32) -> ScenarioObjectConfig {
     )
 }
 
+/// Keep the test plates on the bore and measure section Integrity without cladding.
+fn fix_target_stacks(
+    added: On<Add<ShipSkin>>,
+    mut ships: Query<(&EntityId, &mut ShipSkin)>,
+    mut commands: Commands,
+) {
+    let Ok((id, mut skin)) = ships.get_mut(added.entity) else {
+        return;
+    };
+    if id.0.starts_with("stack_") {
+        skin.0 = false;
+        commands.entity(added.entity).insert(LockedAxes::ALL_LOCKED);
+    }
+}
+
 /// Two mounts of one round type, that look at stack `i` from `off` along Z.
 fn guns(world: &World, round: &str, i: usize, off: f32) -> ScenarioObjectConfig {
     let mut specs = Vec::new();
@@ -247,17 +260,13 @@ fn guns(world: &World, round: &str, i: usize, off: f32) -> ScenarioObjectConfig 
     kit::turned(battery, kit::guns_towards(at, stand(i), 0.0))
 }
 
-/// Fire the guns of `kind` at the stacks, whose plates are made whole each
-/// frame when `whole`.
+/// Fire the guns of `kind` at the stacks.
 fn fire(world: &mut World, kind: DamageType, whole: bool) {
-    world.resource_mut::<Range>().firing = Some(kind);
+    let mut range = world.resource_mut::<Range>();
+    range.firing = Some(kind);
+    range.whole = whole;
     let stacks = kit::hulls_named(world, "stack_");
     kit::steady(world, &stacks);
-    if whole {
-        for stack in stacks {
-            kit::heal(world, stack);
-        }
-    }
     keep_the_batteries(world);
     let prefix = format!("{}_", kit::damage_name(kind));
     let guns = kit::hulls_named(world, &prefix);
@@ -276,16 +285,40 @@ fn fire(world: &mut World, kind: DamageType, whole: bool) {
     kit::fire_guns(world, &prefix, |gun, _| aims.get(gun).copied().flatten());
 }
 
-/// The two batteries face each other: a round that finds no plate, or a plate
-/// that was shot off, goes on to the other one. Both stay whole and in place.
+/// Refill between physics ticks because one frame can contain several ticks.
+fn heal_the_range(
+    range: Res<Range>,
+    ids: Query<&EntityId>,
+    mut sections: Query<(&ChildOf, &mut Health), With<SectionMarker>>,
+) {
+    for (parent, mut health) in &mut sections {
+        let Ok(id) = ids.get(parent.parent()) else {
+            continue;
+        };
+        let name = id.0.as_str();
+        if name.starts_with("kinetic_")
+            || name.starts_with("pierce_")
+            || (range.whole && name.starts_with("stack_"))
+        {
+            health.current = health.max;
+        }
+    }
+}
+
 fn keep_the_batteries(world: &mut World) {
     for battery in ["kinetic_", "pierce_"] {
         let hulls = kit::hulls_named(world, battery);
         kit::steady(world, &hulls);
-        for hull in hulls {
-            kit::heal(world, hull);
-        }
     }
+}
+
+fn begin_the_break_act(world: &mut World) {
+    hold_fire(world);
+    let mut range = world.resource_mut::<Range>();
+    range.worn.clear();
+    range.broken.clear();
+    range.layers.clear();
+    put_up_the_stacks(world, true);
 }
 
 fn hold_fire(world: &mut World) {
@@ -302,14 +335,17 @@ fn plate_of(names: &Names, section: Entity) -> Option<(usize, usize)> {
     let (own, parent) = names.get(section).ok()?;
     let layer = own.0.strip_prefix("layer_")?.parse().ok()?;
     let (hull, _) = names.get(parent?.parent()).ok()?;
-    let plate = hull.0.strip_prefix("stack_")?.split('_').next()?;
+    let (plate, tag) = hull.0.strip_prefix("stack_")?.split_once('_')?;
+    tag.parse::<u32>().ok()?;
     Some((plate.parse().ok()?, layer))
 }
 
 /// Set off a warhead before every stack, then put up fresh ones.
 fn warheads(world: &mut World, beat: Beat) {
     let round = 4.0;
-    world.resource_mut::<Range>().firing = Some(DamageType::Explosive);
+    let mut range = world.resource_mut::<Range>();
+    range.firing = Some(DamageType::Explosive);
+    range.whole = false;
     if beat.every(round) {
         put_up_the_stacks(world, true);
     }
@@ -364,7 +400,7 @@ fn from_outside(kind: DamageType, layer: usize) -> usize {
 
 /// What hurt a plate. A hull that falls to pieces hurts itself too, and that is
 /// not counted.
-type Rounds<'w, 's> = Query<'w, 's, (), With<TurretBulletProjectileMarker>>;
+type Rounds<'w, 's> = Query<'w, 's, &'static ProjectileDamage, With<TurretBulletProjectileMarker>>;
 type Blasts<'w, 's> = Query<'w, 's, (), With<NovaBlast>>;
 
 fn count_the_damage(
@@ -380,7 +416,7 @@ fn count_the_damage(
     // Rounds of the act before are still in the air when the warheads start.
     let ours = |source| match kind {
         DamageType::Explosive => blasts.contains(source),
-        _ => rounds.contains(source),
+        _ => rounds.get(source).is_ok_and(|damage| damage.kind == kind),
     };
     if hit.amount <= 0.0 || !hit.source.is_some_and(ours) {
         return;
@@ -392,7 +428,9 @@ fn count_the_damage(
         .or_default();
     cell.hits[layer] += 1;
     cell.damage[layer] += hit.amount;
-    *range.worn.entry(hit.entity).or_default() += 1;
+    if !range.whole && kind != DamageType::Explosive {
+        *range.worn.entry(hit.entity).or_default() += 1;
+    }
 }
 
 /// A plate broke. The hits it took are read at the outer layer alone: the ones
@@ -401,7 +439,9 @@ fn count_the_break(spent: On<Add<HealthZeroMarker>>, names: Names, mut range: Re
     let (Some(kind), Some((plate, layer))) = (range.firing, plate_of(&names, spent.entity)) else {
         return;
     };
-    let hits = range.worn.remove(&spent.entity).unwrap_or(0);
+    let Some(hits) = range.worn.remove(&spent.entity) else {
+        return;
+    };
     let layers = range
         .layers
         .entry((kit::damage_name(kind), plate))
