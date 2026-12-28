@@ -10,17 +10,18 @@
             >assets/wiki-section-hull.png</span
         >
         <span class="figure__placeholder-note"
-            >A hull section on a ship, ideally showing where
-            other sections bolt onto it.</span
+            >A hull section at the front of a ship without its
+            outer plates, with a turret and a torpedo bay
+            attached beside it.</span
         >
     </div>
 </figure>
 
-The hull is the ship's **passive structure**. It provides integrity and the connective backbone every other section mounts to. A hull has no active behavior of its own - it is what the rest of the ship is built around, and what keeps taking hits while the working sections keep doing their jobs.
+Hull sections form the passive structure of a ship. They add integrity and provide mounting points for other sections. A hull section has no active function that you control; it absorbs damage while attached equipment keeps working.
 
-Because integrity is per-section, a hull soaks damage locally: a hit on one side chews through the sections there while the far side stays intact, so where a shot lands matters, not just whether it landed.
+Each section tracks its own integrity. A hit damages the sections near the point of impact, while sections on the far side of the ship stay intact.
 
-A hull cell keeps the shape it was built in. What it does instead is **crack**: dark fractures spreading as its own integrity falls, glowing through when it is about to fail, burnt out cold when it dies - and then the whole cell leaves at once. It throws no sparks, because a hull has nothing in it to short out.
+A damaged hull section keeps its shape and shows dark **cracks** that spread as integrity drops. The cracks glow when the section is near failure, and at 0 integrity the whole section detaches. A hull section does not throw sparks.
 
 <figure class="figure">
     <!-- Capture: assets/loops/loop-section-hull.webm (short gameplay loop) -->
@@ -32,25 +33,25 @@ A hull cell keeps the shape it was built in. What it does instead is **crack**: 
             >assets/loops/loop-section-hull.webm</span
         >
         <span class="figure__placeholder-note"
-            >A short loop: identical hull cells step from
-            clean plating through dark cracks, hot fractures,
-            and final failure.</span
+            >A short loop: a ship takes damage in steps. Plates
+            break off, the sections below get dark and cracked,
+            and then they fail.</span
         >
     </div>
 </figure>
 
 ## Variants
 
-Seven hulls ship. The cargo and tank cells match the reinforced cell stat for stat today; what they buy is a hull that reads as what it carries, and the light cell is the scavenger grade at a third of the integrity. The truss and the solar panel are station parts: an open girder cell that joins only at its two ends, and a panel a tenth of a cell thick that joins only side to side. The Capital Bulkhead wears the reinforced art with half again the integrity and mass: 300 integrity and 1.5 t, against 200 and 1 t. The [Capital hulls](../../research/#the-base-tree) research node opens it, and NPC civilizations that hold the node can mount it.
+The base catalog includes seven hull variants. The Cargo Hull and Tank Hull have the same stats as the Reinforced Hull and use different models. The Light Hull has less than a third of that integrity. The Truss and Solar Panel are station parts: a Truss attaches only at its two ends, and a Solar Panel is one tenth of a cell thick and attaches only side to side. The Capital Bulkhead has 300 integrity and a mass of 1.5 t, compared with 200 integrity and 1 t for the Reinforced Hull. The [Capital hulls](../../research/#the-base-tree) research node unlocks the Capital Bulkhead for you and for NPC civilizations that hold the node.
 
-A section's mass is the volume of the box it is hit on times its density. Every base section has density 1 except the Capital Bulkhead, at 1.5.
+A section's mass is the volume of its collision box multiplied by its density. Every base section has density 1 except the Capital Bulkhead, which has density 1.5.
 
-That is why the integrity column below is not the order you want when you are choosing what to bolt on - and it is not only a hull question, because everything else you bolt on is weighed the same way.
+Compare both integrity and mass when choosing sections, because a section with high total integrity can also carry high mass.
 
 <!-- Stats verified against crates/nova_ship/src/sections/base_section.rs (`BaseSectionConfig::mass`: collider volume times authored density; the unit-cube collider a section with no authored collider falls back to) and the authored boxes themselves, under crates/nova_authoring/src/base_content/sections/: hull.rs (reinforced_hull_section 200, light_hull_section 60, cargo_hull_section and tank_hull_section 200, capital_bulkhead_section 300 at density 1.5 - all five with no authored collider, so the unit-cube fallback); thruster.rs (capital_thruster_section 1250 over a 5x5x3 box, vector_thruster_section 480 over 3x3x2, basic_thruster_section 70 as a unit cube); railgun.rs (railgun_lance_section 180 over LANCE_CELLS 1x1x3); turret.rs (pdc_kinetic_turret_section 130 over a 0.5-cell cube); torpedo_bay.rs (torpedo_section 100 over BAY_CELLS 1x1x2); controller.rs (basic_controller_section 100, a unit cube). -->
 
 <div class="widget" data-widget="hull-armour">
-<p>Ranked by integrity the Capital Thruster Section (1250) looks like the toughest part in the catalog and the PDC Turret Section (130) like the worst. The drive is a 5x5x3 box - 75 of mass - and the mount is a 0.5-cell cube at 0.125, so per unit of mass it is 17 against 1040 and the ranking is exactly backwards. Across the nine prototypes here the spread runs a factor of 62, which the health column alone never shows.</p>
+<p>The Capital Thruster Section has 1,250 integrity and a mass of 75 t (about 17 integrity per tonne). The PDC Turret Section has 130 integrity and a mass of 0.125 t (1,040 integrity per tonne). Across the nine prototypes compared here, integrity per unit of mass varies by a factor of 62.</p>
 </div>
 
 <div class="catalog">
@@ -72,4 +73,4 @@ That is why the integrity column below is not the order you want when you are ch
 </table>
 </div>
 
-Enemy-grade ships thin these same cells down with per-ship integrity patches rather than separate prototypes.
+Scenarios can also set custom per-ship integrity values for these same hull sections.

@@ -10,47 +10,49 @@
             >assets/wiki-section-controller.png</span
         >
         <span class="figure__placeholder-note"
-            >A ship turning under control, or the controller
-            section highlighted on a build.</span
+            >A controller section, the dark box in the middle,
+            between a fuel tank, a cargo hull, and two turrets.</span
         >
     </div>
 </figure>
 
-The controller is the ship's steering system: it rotates the ship toward a target heading, easing in and settling without overshoot rather than snapping. It is **required** for any ship a player or AI can fly.
+The controller is the ship's flight computer. It rotates the ship toward the commanded heading and slows the turn so it stops on that heading. Every ship that a player or AI flies requires at least one working controller.
 
-With no live controller, the hull cannot steer itself - so destroying the **last** controller _disables_ a ship without destroying it outright, leaving a drifting, tumbling wreck. It is also what the autopilot verbs drive when they fly the ship for you.
+A ship with no working controller cannot steer and drifts or tumbles as a wreck. Destroying the **last** controller neutralizes a ship without destroying its hull. Autopilot commands (such as GOTO, STOP, and ORBIT) also use the controller to steer.
 
-A hurt computer cracks and, past about a third of its integrity gone, throws sparks. It steers exactly as well as it did new right up to the moment it dies: handling degrades when a computer is LOST, never while one is merely damaged.
+A damaged controller develops cracks and throws sparks after losing more than about one third of its integrity. It keeps full steering torque until it is destroyed. Steering degrades only when a controller is lost.
 
-## What sets how hard a ship turns
+<a id="what-sets-how-hard-a-ship-turns"></a>
+## What limits the turn rate of a ship
 
 <!-- Stats verified against crates/nova_events/src/scale.rs (LOAD_LIMIT 8 * 9.81 m/s^2 :17) and crates/nova_ship/src/physics/attitude.rs (the two ceilings and the lower one winning :75-95 - the structural one is LOAD_LIMIT in m/s^2 over an arm in meters, so rad/s^2 comes out unchanged by the scale; the arm to the outer FACE of the furthest live section :157-184, engine world units crossed to Meters by its caller, reading 4.42 u (44.2 m) on the base Interceptor, the assembled mass properties :186-197, the sustained rate :111-113, the vector load a hard turn spends and the direction rule that holds it :117-145 with crates/nova_ship/src/physics/pd_controller.rs:156-190). The hull the widgets fly is interceptor in assets/base/ships/base.nova - 38 authored sections (28 light plates, the bridge, 2 PDC mounts, 5 basic drives, a docking collar and a door-up cargo intake 3x1x2 on the deck), mass 41.25, one flight computer at 9760 of torque, arm set by the nose tip plate (crates/nova_authoring/src/base_content/sections/controller.rs) - and web/tests/widgets.test.ts holds the widget's cell table to that ship's section count, mass and arm. Density is 1 and not authorable, so a section's mass IS its authored box (crates/nova_ship/src/sections/base_section.rs:470-471). Severing on a disconnected graph, and the rank that picks which body keeps the ship: crates/nova_ship/src/sections/integrity.rs:231-349,:345-385. -->
 
-The computer does not decide it on its own. A ship turns as hard as the lower of two limits allows:
+Two limits determine how fast a ship can turn. The lower limit applies:
 
-- **Its computers.** Their torque against the mass they have to swing. A heavier ship needs more of it for the same turn.
-- **Its structure.** Hull metal takes 8 G and no more. The further the ship's furthest section sits from its balance point, the gentler the hardest turn that metal survives.
+- **Controller torque.** The controllers turn the mass of the ship. A heavier ship needs more torque to turn at the same rate.
+- **Hull structure.** The hull can sustain up to 8 G of acceleration at its farthest point from the center of mass. A longer distance to the farthest section lowers the maximum angular acceleration.
 
 <div class="widget" data-widget="controller-arm">
-<p>The base Interceptor carries its mass over a 44.2 m arm - balance point to the outer face of its furthest section, the tip of its nose. Hull metal takes 8 G, so that arm allows 1.78 rad/s^2 and no more, while its one flight computer could push 44.8 - twenty-five times as hard. Shoot the nose off and the balance point slides aft: the arm drops to 42.1 m, the ceiling climbs to 1.86 rad/s^2, and the wreck flips 180 degrees in 2.60 s where the whole ship took 2.66 s. Cut the hull instead and only the bridge and the intake are still one ship: twenty-one sections sever away as wreckage.</p>
+<p>The base Interceptor has a 44.2 m distance from its center of mass to the outer face of its nose tip. Because the hull can take 8 G, this distance limits its turn acceleration to 1.78 rad/s^2, while its single flight computer could apply 44.8 rad/s^2. If the nose is shot off, the center of mass moves back and the distance drops to 42.1 m. The limit rises to 1.86 rad/s^2, and a 180-degree turn takes 2.60 s instead of 2.66 s. If the hull is cut in the middle, only the bridge and the intake stay together, and twenty-one sections break off as wreckage.</p>
 </div>
 
-The interceptor is held by the structural limit, with a wide margin on the computer limit. Neither result is authored directly: both follow from the shape, section mass, and installed computer torque. A short craft swings on a short arm and turns harder. A long hauler swings on a long arm and turns more gently.
+The Interceptor reaches its structural limit long before it runs out of controller torque. Both limits follow from the ship's shape, section mass, and total controller torque. A shorter ship turns faster than a long ship.
 
-Two things follow that you feel in the cockpit:
+This has two effects in flight:
 
-- **A wreck turns sharper.** Shoot the nose off and the ship's balance point slides aft, shortening the reach to everything still attached - so what is left of the ship turns harder than the whole ship did. Mid-turn, on the same stick input, the survivor speeds up into it.
-- **A hard turn spends the margin.** Holding a fast turn already loads the hull. There is less left to turn harder with, and past a point there is none at all: the ship holds that rate for as long as you hold the stick, and no amount of input tightens it further. Ease off and the margin comes back.
+- **Hull damage can increase turn rate.** If outer sections such as the nose are shot off, the center of mass shifts and the remaining sections sit closer to it. The structural limit rises, so the surviving hull turns more sharply.
+- **Holding a fast turn uses the structural limit.** Maintaining a turn rate already loads the hull. At the maximum turn rate, the hull has no margin left to turn faster even with more steering input. Slow the turn to regain turning margin.
 
 <div class="widget" data-widget="controller-margin">
-<p>The 8 G limit is one acceleration at the hull's furthest point, and the load that holds a curve and the load that tightens it add as a vector rather than being counted separately. So the interceptor still has 97% of its 1.78 rad/s2 in hand at 38 deg/s, 83% at 57 deg/s, and nothing at all at 76.4 deg/s - the rate at which holding the turn spends the whole budget on its own. Authority does not taper off; it holds, then falls away.</p>
+<p>The 8 G limit applies at the farthest point of the hull. Holding a turn and accelerating a turn both use part of this limit as a combined vector. The Interceptor keeps 97% of its 1.78 rad/s^2 margin at 38 deg/s and 83% at 57 deg/s. At 76.4 deg/s, holding the turn uses the full 8 G limit, so the ship cannot tighten the turn further.</p>
 </div>
 
-## Stacking controllers
+<a id="stacking-controllers"></a>
+## Multiple controllers
 
-A big hull can mount more than one. They do not each steer it: they share one steering loop, and their torque adds into it.
+A ship can mount more than one controller. The controllers share one steering loop, and the game adds their torque together.
 
-On a ship that is already at its structural limit, extra torque buys no turn rate. Metal does not care how many computers push it. Only a hull heavy enough to run its computers out first gains turn rate from a stack, and only until it reaches its own structural limit too. The test rigs below show both cases.
+On a ship that is already at its structural limit, extra controller torque does not increase turn rate. Only a heavy ship that is limited by torque turns faster with more controllers, until it reaches its structural limit. The test table below shows both cases.
 
 <!-- Flown 170 degree flips, printed by crates/nova_ship/src/flight/tests/stacking.rs::size_decides_the_turn_and_stacking_only_helps_a_torque_bound_hull (:314). Light hull = the "fighter" rig, 3 unit cells (:284-290); heavy barge = the "barge" rig, 15 cells at 20x density (:298-304); 5 degree traverse gate :232; stack sizes :306; 170 degree turn :309. -->
 
@@ -61,11 +63,11 @@ On a ship that is already at its structural limit, extra torque buys no turn rat
 | 4 | 3.37 s | 5.03 s | none |
 | 10 | 3.48 s | 5.13 s | none |
 
-A measured 170 degree flip - the time to come within 5 degrees of the new heading. The light hull gains nothing and pays a little; the barge nearly halves its flip by the fourth computer and then stops dead, because it has run into its own structure.
+The table measures the time to come within 5 degrees of the new heading during a 170-degree turn. Adding controllers makes the light hull slightly slower because of added mass. The heavy barge nearly halves its turn time by the fourth controller, where it reaches its structural limit.
 
-What stacking always buys is _precision_. A stacked hull starts arresting its turn earlier, so it stops on the heading you pointed at instead of sailing past and swinging back - which is the barge losing its 6.7 degree overshoot. The second computer gives most of that gain; the tenth is nearly dead weight, and on a light craft it is a little slower for nothing.
+Multiple controllers also improve stopping precision. A ship with more torque starts slowing its turn earlier so it stops on the commanded heading instead of overshooting it. In the barge test, the second controller removes the 6.7-degree overshoot. A tenth controller adds mass with almost no benefit.
 
-The other half of stacking is **redundancy**. Lose one of two and the ship does not go brain-dead - it drops to single-controller handling and keeps fighting. Only the last one is the ship's brain.
+A second controller also provides redundancy. If one controller is destroyed, the ship continues steering with the remaining controller. The ship is neutralized only when its last controller is destroyed.
 
 <figure class="figure">
     <!-- Capture: assets/loops/loop-section-controller.webm (short gameplay loop) -->
@@ -85,7 +87,7 @@ The other half of stacking is **redundancy**. Lose one of two and the ship does 
 
 ## Variants
 
-One flight computer ships, and every hull in the game is steered by copies of it. What a ship does with them is the ship's own business: its mass and its length decide that, and a second one buys redundancy and precision rather than turn rate.
+The base catalog includes two controllers: the Basic Controller Section and the Armoured Controller Section. The Armoured Controller has higher torque and integrity, with slightly higher steering lag. Total controller torque, ship mass, and hull length determine turning performance; on most ships, a second controller adds redundancy and stopping precision rather than a higher turn rate.
 
 <div class="catalog">
 <!-- Stats verified against crates/nova_authoring/src/base_content/sections/controller.rs (basic_controller_section health CONTROLLER_BASE_HEALTH 100.0, steering_lag 0.5, max_torque 9760.0). -->
@@ -100,4 +102,3 @@ One flight computer ships, and every hull in the game is steered by copies of it
 </tbody>
 </table>
 </div>
-

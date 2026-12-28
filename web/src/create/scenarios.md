@@ -1,17 +1,17 @@
 # Scenario files
 
-A scenario defines one playable mission, continuation, or menu backdrop. Its
-`events` list is the script: events decide when a handler runs, filters decide
-whether it applies, and actions change the world.
+A scenario defines one mission, one part of a longer story, or one menu background. Its
+`on` blocks are the script. An event starts a handler, filters decide if the handler runs,
+and actions change the world.
 
-For a guided first mission, start with
-[Create your first scenario](../author-a-scenario/). This page is the scenario
-file reference.
+To make your first scenario, start with
+[Create your first scenario](../author-a-scenario/). This page is the reference for the
+scenario file.
 
 ## File shape
 
-A scenario is a `.nova` `scenario` declaration. A mod may keep each scenario
-in its own `.nova` file. The base scenarios are in `assets/base/scenarios/`:
+A scenario is a `scenario` declaration in a `.nova` file. You can use one `.nova` file for
+each scenario. The base scenarios are in `assets/base/scenarios/`:
 
 ```nova
 scenario freight_wars/arrival {
@@ -30,19 +30,21 @@ scenario freight_wars/arrival {
 }
 ```
 
-List the file in the bundle manifest. See [Mod files](../mod-files/) for the
-folder and bundle shape.
+List the file in the bundle manifest. See [Mod files](../mod-files/) for the folder layout
+and the manifest.
 
-The optional scenario fields are `role`, `thumbnail`, `skybox_brightness` and
-`watches = [...]`. A handler is `on <Event> [once <id>] [label "..."] [at (x, y)]`;
-`label` and `at` place it in the Mod Editor graph. Each `filter` line and each
-action is one call.
+The optional fields of a scenario are `role`, `thumbnail`, `skybox_brightness` and
+`watches = [...]`. A handler has the form
+`on <Event> [once <id>] [label "..."] [at (x, y)]`. `label` and `at` set the name and the
+position of the handler in the Mod Editor graph. Write each `filter` and each action as one
+call.
 
-Every filter and action in this page takes the snake-case variant name as its
-call and the RON fields as named arguments. Leading arguments may be
-positional: they fill the fields in RON order, so
-`outcome(victory, message = "...")` is `outcome(kind = victory, ...)`. The
-values follow the RON shapes:
+This page and the other reference pages sometimes show the RON name of a filter or an
+action, such as `ObjectiveComplete`. In `.nova`, write this name in snake case, such as
+`objective_complete`, and write the RON fields as named arguments. You can omit the names of
+the first arguments if you write them in the order of the RON fields. For example,
+`outcome(victory, message = "...")` is the same as `outcome(kind = victory, ...)`. This table
+shows how to write RON values in `.nova`:
 
 | RON | `.nova` |
 |---|---|
@@ -53,143 +55,149 @@ values follow the RON shapes:
 | `(1.0, 2.0, 3.0)`, `(a, b)` tuples | `(1, 2, 3)`, `(a, b)` |
 | `Spaceship((...))`, `Limited(600)` | `spaceship(...)`, `limited(600)` |
 
-Some fields read better under another name:
+Some fields have a different name in `.nova`:
 
 | call | `.nova` argument | RON field |
 |---|---|---|
 | `objective` | `text` | `message` |
 | `outcome` | `kind`, `auto_advance` (duration, such as `5s`) | `outcome`, `auto_advance_secs` |
-| `narrative_cue` | `speaker` may be left out; `dwell` is a duration | `speaker: ""`, `dwell` |
-| `entity` filter | `type`, `other_type`; `ship` is a spaceship | `type_name`, `other_type_name` |
+| `narrative_cue` | `speaker` is optional; `dwell` is a duration | `speaker: ""`, `dwell` |
+| `entity` filter | `type`, `other_type`; use `ship` for a spaceship | `type_name`, `other_type_name` |
 
-A short form exists for common spawns. Its ids are `.nova` designs:
+Common spawns have a short form. The ids in these calls are ids of `.nova` designs:
 `spawn_ship(id, ship, style, cargo, controller, pos, rot)`,
 `spawn_station(id, station, style, cargo, pos, rot)`,
 `spawn_asteroid(id, asteroid, radius_m, pos)`, `spawn_zone(id, radius_m, pos)`,
 `spawn_light(id, dir, illuminance, color, shadows)` and
-`start_timer(key, duration)`. `spawn_scenario_object(base = {...}, kind = ...)`
-takes the full object form. An unknown call, argument or field is a load error.
+`start_timer(key, duration)`. Use `spawn_scenario_object(base = {...}, kind = ...)` to write
+all fields of an object. An unknown call, argument or field is a load error.
 
 ## Fields
 
 | field | type | default | meaning |
 |---|---|---|---|
-| `id` | string | required | Stable scenario key used by campaigns and `NextScenario`. Prefix new ids with your mod id. |
+| `id` | string | required | The id of the scenario. Campaigns and `NextScenario` use it. Start new ids with your mod id. |
 | `name` | string | required | Name shown in the Scenarios menu. |
 | `description` | string | required | Details shown for the selected scenario. |
 | `cubemap` | asset ref | required | Skybox image, such as `dep://base/textures/cubemap.png` or `self://textures/sky.png`. |
-| `thumbnail` | asset ref | none | Plain 2D menu image, such as `"self://thumbnails/x.png"`. Do not use a cubemap. |
-| `role` | role | `chapter` | What the scenario IS - see [Roles](#roles). `chapter` is a level and the only role the Scenarios list shows. |
-| `world` | world | required | Which world the scenario runs on, and which interface tabs it shows - see [World](#world). |
-| `watches` | list | `[]` | Read-only queries sampled into auto-updating variables, entries of `{ variable = "...", query = ... }`. See [Queries and watched variables](../expressions/#queries-and-watched-variables). |
-| `on` blocks | handlers | none | Scenario script. None is valid but does nothing. See [Handler shape](#handler-shape). |
+| `thumbnail` | asset ref | none | A 2D image for the menu, such as `"self://thumbnails/x.png"`. Do not use a cubemap. |
+| `role` | role | `chapter` | The type of the scenario. See [Roles](#roles). `chapter` is a playable level. The Scenarios menu lists chapters that do not require a session seed. |
+| `world` | world | required | The world of the scenario and the interface tabs that it shows. See [World](#world). |
+| `watches` | list | `[]` | Queries that update variables automatically. Each entry is `{ variable = "...", query = ... }`. See [Queries and watched variables](../expressions/#queries-and-watched-variables). |
+| `keys` | `Option` list of strings | `None` | The names of the keys in the keybind ribbon: `["LOOK", "DRIVE", "STOP"]`. If you set it, the keybind ribbon stays on the screen for the complete scenario and shows only these keys. It is required for `role = lesson`. If you omit it, the keybind ribbon appears and disappears as in normal flight. See [Key row](#key-row). |
+| `on` blocks | handlers | none | The script of the scenario. A scenario without handlers is valid, but nothing happens in it. See [Handler shape](#handler-shape). |
 
-A skybox is six square faces stacked vertically in one PNG, with a `.png.meta`
-sidecar that cuts the stack into six layers (see
-[Base content](../base-content/)). Size the faces for the memory they cost, not
-for the detail the source can give: every face is uploaded uncompressed, and the
-sidecar keeps the decoded pixels in main memory as well, so 1024 px faces cost
-24 MB of video memory AND 24 MB of main memory, and 4096 px faces cost 384 MB of
-each. On the web build both halves come out of the same budget. The base skies
-ship at 1024.
+### Key row
+
+The `keys` field sets the keybind ribbon of the scenario. It can contain these names: `INTERFACE`, `LOOK`, `FREE LOOK`, `DRIVE`,
+`ROLL`, `STOP`, `RCS`, `RADAR`, `GOTO`, `ORBIT`, `CANCEL`, `DOCK`, `HELM`,
+`MINE`, `AIM`, `FIRE`, `TORPEDO` and `RAILGUN`. The keybind ribbon always shows them in this order.
+A name in the row is darker while its key has no effect. `LOOK` and `FREE LOOK` appear only
+if `keys` lists them. Lint reports an error for an unknown name, a name that appears twice,
+an empty list, and a `lesson` without a list.
+
+A skybox is one PNG with six square images, one below the other. A `.png.meta` file next to
+the PNG divides it into six layers (see [Base content](../base-content/)). Choose the image
+size by the memory that it needs. The game keeps each image uncompressed in video memory and
+also in main memory. Images of 1024 px need 24 MB of video memory and 24 MB of main memory.
+Images of 4096 px need 384 MB of each. The web build has one memory limit for both. The base
+skyboxes use 1024 px.
 
 ## Roles
 
-`role` says what kind of thing the scenario is. It decides where the game offers
-it, and it is checked: a campaign may only list `chapter`s, and a lesson may only
-practise in a `lesson`.
+`role` is the type of the scenario. It decides where the player can start the scenario. Lint
+also checks it: a campaign can list only `chapter` scenarios, and a lesson can use only a
+`lesson` scenario for practice.
 
-| role | what it is | where it is offered |
+| role | meaning | where the player finds it |
 |---|---|---|
-| `chapter` | A level. The default, and what you want unless you are writing menu scenery or a training range. | The Scenarios list, and campaigns. |
-| `backdrop` | Menu scenery: it poses its own camera, hands the player no ship, and reports when its act is done. | The main-menu backdrop rotation, and nowhere else. |
-| `lesson` | A focused practice range for one handbook [lesson](../lessons/). | That lesson's Practice button, and nowhere else. |
+| `chapter` | A playable level. This is the default. Use it for each normal mission. | The Scenarios menu and campaigns. |
+| `backdrop` | A background for the main menu. It sets its own camera, has no player ship, and reports when it is finished. | Only behind the main menu. |
+| `lesson` | A practice level for one [lesson](../lessons/) of the Training Handbook. | Only the Practice button of that lesson. |
 
-Omit `role` and the scenario is a `chapter`.
+If you omit `role`, the scenario is a `chapter`.
 
-A menu backdrop POSES ITS OWN CAMERA: author a
-[`SetCamera`](../actions/#setcamera) in its `OnStart` (the reference shot is
-`position: (0, 570, 1920)` in meters, looking at the origin, which frames
-about 1,060 m either side of the origin in a 4:3 window). A backdrop without
-one is a content Error and never enters the menu rotation - the menu derives
-no pose of its own.
+A menu background must set its own camera. Add a [`SetCamera`](../actions/#setcamera) action
+to its `OnStart` handler. The standard position is `(0, 570, 1920)` in meters, and the camera
+looks at the origin. In a 4:3 window, this shows about 1,060 m on each side of the origin. If
+a `backdrop` has no `SetCamera`, lint reports an error and the main menu does not show it.
 
-A menu backdrop REPORTS WHEN ITS ACT IS DONE: author a
-[`BackdropDone`](../actions/#backdropdone) where the act ends (a scene with no
-natural ending times itself out). The menu then picks the next backdrop. A
-backdrop without one, or with a `NextScenario`, is a content Error.
+A menu background must also report when it is finished. Add a
+[`BackdropDone`](../actions/#backdropdone) action at the end of the scene. If the scene has no
+natural end, use a timer. The main menu then shows the next background. A `backdrop` without
+`BackdropDone`, or with a `NextScenario`, is an error.
 
-A practice range TEACHES ONE THING, and owes the player four things the four
-ranges in the handbook show:
+A practice level teaches one thing. Follow these four rules, as the practice levels of the
+base game do:
 
-- It hands over only the verbs its lesson names. Withhold the rest in the
-  player ship's [`capabilities`](../objects/#capabilities) block, so the
-  momentum range carries no flight computer at all and the keybind chip for a
-  verb the player must not press is never drawn.
-- It posts ONE objective at a time, one short imperative line, completed before
-  the next is posted. The objective chip is a notification that leaves once it
-  has been read ([`ObjectiveChipHold`](../actions/#objectivechiphold) is the
-  one exception), so the REASON goes to the comms stack in a
-  [`NarrativeCue`](../actions/#narrativecue) from the range's own voice, not
-  onto the board.
-- It lights the verb in hand with
-  [`HintEmphasisSet`](../actions/#hintemphasisset), and clears it with
-  [`HintEmphasisClear`](../actions/#hintemphasisclear) when that beat is done.
-- It ENDS. Every path reaches an [`Outcome`](../actions/#outcome): a Victory
-  with nothing queued, so the overlay sends the player back to the handbook,
-  and a Defeat that [`NextScenario`](../actions/#nextscenario)s the range
-  itself, so the overlay offers Retry.
+- Allow only the controls that the lesson teaches. Disable the other controls in the
+  [`capabilities`](../objects/#capabilities) block of the player ship. The keybind ribbon does not
+  show a key for a disabled control. For example, the ship in the momentum practice level has no flight
+  computer.
+- Show only one objective at a time. Write it as one short instruction, and complete it
+  before you show the next one. The objective message disappears after a short time, unless
+  you use [`ObjectiveChipHold`](../actions/#objectivechiphold). Explain the reason for the
+  objective in a dialogue message with [`NarrativeCue`](../actions/#narrativecue).
+- Highlight the key that the player must use with
+  [`HintEmphasisSet`](../actions/#hintemphasisset). Remove the highlight with
+  [`HintEmphasisClear`](../actions/#hintemphasisclear) when the player finishes that step.
+- Make sure that the practice level always ends with an
+  [`Outcome`](../actions/#outcome). For a victory, do not add a next scenario, so that the
+  player returns to the Training Handbook. For a defeat, use
+  [`NextScenario`](../actions/#nextscenario) with the id of the same practice level, so that
+  the player can select Retry.
 
 ## World
 
-`world` says which world the scenario runs on, and with it which parts of the
-TAB interface the player gets. It is independent of `role`. Every scenario
-writes it; a scenario with no `world` line does not load.
+`world` sets the world of the scenario and the parts of the TAB interface that the player can
+open. It does not depend on `role`. `world` is required. A scenario without `world` does not
+load.
 
-| world | what it is | who starts it |
+| world | meaning | how the player starts it |
 |---|---|---|
-| `void(interface = [map, hull, inventory])` | No streamed world: the objects your handlers spawn are the whole scene. `interface` lists the interface parts it shows - see [Interface](#interface). | Whatever the role says. |
-| `generated(seed = none, bounds = none, extent = unbounded)` | The generated open world, streamed around the one player ship your `OnStart` spawns, from the seed the player typed on New Game. Only this world may use [`SpawnStartRole`](../actions/#spawnstartrole), which spawns the start role the player picked beside the seed's starting station, the nearest allied one, where the world docks it. | New Game and Load only: the Scenarios list hides it, a campaign may not list it, and `--scenario` refuses it. The base `base/open_world` start. |
-| `generated(seed = 42, bounds = {..}, extent = sectors([{ x = 0, y = 0, z = 0 }]))` | The same generator on a fixed seed: a bounded world that always comes up the same. Session-only: it makes no saved world, Retry reloads it, and Load last save is not offered. | The Scenarios list and campaigns, like any chapter. |
+| `void(interface = [map, hull, inventory])` | An empty world. It contains only the objects that your handlers spawn. `interface` lists the parts of the interface that it shows. See [Interface](#interface). | This depends on the `role`. |
+| `generated(seed = none, bounds = none, extent = unbounded, interface = [map, ..])` | The generated open world. The game loads it around the one player ship that your `OnStart` handler spawns. It uses the seed that the player enters in New Game. Only this world can use [`SpawnStartRole`](../actions/#spawnstartrole). This action spawns the start role of the player, docked at the starting station. The starting station is the nearest allied station. | Only New Game and Load. The Scenarios menu does not show it, a campaign cannot list it, and `--scenario` does not start it. The base game uses it for `base/open_world`. |
+| `generated(seed = 42, bounds = {..}, extent = sectors([{ x = 0, y = 0, z = 0 }]), interface = [map, ..])` | A generated world with a fixed seed. It is always the same and has a limited size. The game does not save it. Retry loads it again, and the player cannot use Load last save. | The Scenarios menu and campaigns, as for each `chapter`. |
 
-A generated world shows every interface part and writes no `interface` list.
+Both kinds of world list the interface parts that they show. List only the parts that the
+scenario uses. For example, omit the Factions tab if the player does not need it.
 
-Every `generated` world writes `extent`; a world with no `extent` does not
-load. `extent = unbounded` fills every cell, as the open world does.
-`extent = sectors([{ x = 0, y = 0, z = 0 }, ..])` lists the 32 km cells that
-generate. A listed cell holds exactly what the open world puts there on that
-seed. Every other cell is empty space: no body, no job leg, no encounter.
-The Map's Sectors view draws only the listed cells.
-The edge stays open, so author `bounds` and its `OnExit` to say what
-happens when the player flies out.
+`extent` is required for each `generated` world. `extent = unbounded` generates all sectors,
+as in the open world. `extent = sectors([{ x = 0, y = 0, z = 0 }, ..])` lists the sectors that
+the game generates. A sector is a cube with edges of 32 km. A listed sector has the same content as the same
+sector of the open world with that seed. All other sectors are empty and have no asteroids,
+planets, stations, job targets or encounters. The Sectors view of the Map shows only the
+listed sectors. The player can still fly out of the listed sectors. Use `bounds` and an
+`OnExit` handler to decide what happens then.
 
-Rules the content lint checks for `extent`:
+Lint checks these rules for `extent`:
 
-- `sectors([])`, a cell listed twice, and a cell not joined face to face to
-  the first are Errors.
-- `sectors(..)` needs a fixed seed (Error) and should have `bounds`
-  (Warning).
-- The `bounds` sphere must stay inside the listed cells, and the `OnStart`
-  player ship must spawn in one (Errors). Another object outside them is a
-  Warning.
+- `sectors([])`, a sector that is listed twice, and a sector that is not connected to the
+  first sector through shared faces are errors.
+- `sectors(..)` needs a fixed seed (error if it is missing) and should have `bounds` (warning
+  if it is missing).
+- The `bounds` sphere must be inside the listed sectors, and the player ship of `OnStart` must
+  spawn in one of them. If not, lint reports an error. For another object outside these
+  sectors, lint reports a warning.
 
-A generated world must spawn EXACTLY ONE player ship in `OnStart`; zero or
-two is a content Error. Only a chapter may take `seed = none`: a `role =
-backdrop` or `role = lesson` scenario with it is a content Error, because the
-menu and the handbook start those with no seed.
+In a `generated` world, `OnStart` must spawn one player ship. No player ship, or two player
+ships, is an error. Only a `chapter` can use `seed = none`. A scenario with `role = backdrop`
+or `role = lesson` needs a fixed seed, because the menu and the Training Handbook start it
+without a seed.
 
-`generated` also takes an optional `bounds = { position = (0, 0, 0),
-radius = 20000 }`, a sphere in meters the player is meant to stay in. The
-loader spawns it as a scenario area with the id `bounds` before `OnStart`
-runs, so leaving it is an ordinary [`OnExit`](../events/#onexit) with `id =
-"bounds"`, and what happens then is yours to author: the engine ends
-nothing on its own, and the world keeps streaming sectors past the edge.
+A `generated` world can also have `bounds`, for example `bounds = { position = (0, 0, 0),
+radius = 20000 }`. This is a sphere in meters, and the player should stay inside it. The game
+creates it as a scenario area with the id `bounds` before `OnStart` runs. When the player leaves
+it, the game fires [`OnExit`](../events/#onexit) with `id = "bounds"`. Your handler decides
+what happens then. Without a handler, the scenario continues and the game keeps loading
+sectors outside the sphere.
 
 ```nova
 world = generated(
   seed = 1701,
   bounds = { position = (0, 0, 0), radius = 2000 },
   extent = sectors([{ x = 0, y = 0, z = 0 }]),
+  interface = [map, hull, inventory, comms],
 )
 // ... OnStart spawns the one player ship ...
 on OnExit {
@@ -198,74 +206,87 @@ on OnExit {
 }
 ```
 
-Rules the content lint checks: the radius may not exceed 80,000 m, the half
-edge of the streamed window (Error); no handler may spawn its own object or
-area named `bounds` (Error); a `bounds` that no `OnExit` handler reads does
-nothing and is a Warning. The example mod's `example/bounds` is the copyable
-instance: one sector, cell (0, 0, 0).
+Lint checks these rules for `bounds`. The radius must be at most 80,000 m, which is half of the
+edge of the loaded area (error). A handler must not spawn an object or an area with the name `bounds`
+(error). If no `OnExit` handler uses `bounds`, it has no effect (warning). You can copy the
+scenario `example/bounds` from the example mod. It has one sector, (0, 0, 0).
 
 ### Interface
 
-A void world lists the parts of the TAB interface the player gets. A part it
-leaves out is gone: no tab, no <kbd>M</kbd> stop, no link or hint to it.
+Each world lists the parts of the TAB interface that the player can open. If the list omits a
+part, the game does not show its tab, its links or its hints, and <kbd>M</kbd> does not open
+it. The table shows the RON names. In `.nova`, write them in lower case, for example `map`.
 
 | id | what it shows |
 |---|---|
 | `Map` | The Map tab, Local view. |
-| `Hull` | The Hull tab: repair, rebind, and rebuild of a lost section in its own slot. |
-| `Inventory` | The Inventory tab: the ship and Target lists and the item detail. |
-| `Craft` | The Inventory tab's Craft list and Craft panel. |
+| `Hull` | The Hull tab: repair, change key bindings, and rebuild a destroyed section in its original position. |
+| `Inventory` | The Inventory tab: the item lists of the ship and of the target, and the details of an item. |
+| `Craft` | The Craft list and the Craft panel in the Inventory tab. |
+| `Comms` | The Comms tab: open and completed objectives, and all earlier `narrative_cue` messages with the portrait of the speaker. |
 
-The other parts read sectors, stations, jobs or civilizations, which only a
-generated world has, so only a generated world shows them: the Map's Sectors
-view, the Hull tab's Catalogue (Refit), and the Jobs, Ships, Stations,
-Production, Research and Factions tabs. Their ids are `Sectors`, `Refit`, `Jobs`,
-`Ships`, `Stations`, `Production`, `Research` and `Factions`.
+The other parts need sectors, stations, jobs or civilizations. Only a generated world has
+these, so only a generated world can list these parts. They are the Sectors view of the Map,
+the Catalogue (Refit) in the Hull tab, and the Jobs, Ships, Stations, Production, Research and
+Factions tabs. Their ids are `Sectors`, `Refit`, `Jobs`, `Ships`, `Stations`, `Production`,
+`Research` and `Factions`.
 
-`interface: []` shows nothing: <kbd>Tab</kbd> does nothing, and the flight
-hints and the objective list do not name it. A menu backdrop writes `[]`.
+With `interface = []`, the player cannot open the interface. <kbd>Tab</kbd> has no effect, and
+the flight hints and the objective list do not mention it. A menu background uses `[]`.
 
 ```nova
-world = void(interface = [map, hull, inventory, craft])
+world = void(interface = [map, hull, inventory, craft, comms])
+world = generated(
+  seed = 7,
+  bounds = none,
+  extent = unbounded,
+  interface = [map, sectors, inventory, jobs, comms],
+)
 ```
 
-Rules the content lint checks, each an Error that also stops the scenario at
-load: an id only a generated world shows (`interface lists Jobs; Jobs needs a
-generated world`); an id listed twice; a non-empty list without `Map`, where
-the interface opens; `Craft` without `Inventory`; a `role: Backdrop` with a
-non-empty list. The parse refuses an unknown id, a `Void` with no `interface`
-and a `Generated` world with one.
+Lint reports an error, and the scenario does not load, in these cases:
+
+- The list of a `void` world contains an id that needs a generated world. The message is
+  `interface lists Jobs; Jobs needs a generated world`.
+- The list contains an id twice.
+- The list is not empty and does not contain `map`. The interface opens on the Map.
+- The list contains `craft` without `inventory`.
+- A scenario with `role = backdrop` has a list that is not empty.
+
+An unknown id and a world without `interface` are also load errors.
 
 ## Handler scope
 
-Put an `on` handler inside a `scenario` to run it only there. Put a catalog
-handler in `world { ... }` to run it only in generated scenarios that take
-their seed from the session (New Game and Load). Void and fixed-seed scenarios
-do not get catalog handlers. A file can contain multiple `world` blocks;
-their handlers merge in dependency, file, block and handler order. A handler
-directly at the file root is an error.
+Write an `on` handler inside a `scenario` to run it only in that scenario. Write a handler
+inside `world { ... }` to run it in all generated scenarios that get their seed from New Game
+or Load. Scenarios with a `void` world or a fixed seed do not run `world` handlers. A file can
+contain several `world` blocks. The game combines their handlers in the order of the
+dependencies, the files, the blocks and the handlers. A handler outside a `scenario` or `world`
+block is an error.
 
-The engine forms are `OnAsteroidMined` with `spawn_canister`, `OnItemUsed`
-with `repair_section`, and `OnDestroyed` with `spawn_canister(cargo = entity.cargo)`.
-They can be local or in `world`. Lint and load refuse a local engine rule
-that overlaps a `world` rule in a session-seeded scenario. Rules overlap if
-they match the same asteroid design, item or destroyed ship. An unfiltered
-drop rule covers every target of that type. A report handler such as `OnMined`
-can listen without changing the engine rule. Local engine rules need a linked
-bundle. A loose scenario file cannot use these rules; edit them in `.nova` text,
-not in the Mod Editor's event graph.
+Some handlers change a rule of the game engine. These are `OnAsteroidMined` with
+`spawn_canister`, `OnItemUsed` with `repair_section`, and `OnDestroyed` with
+`spawn_canister(cargo = entity.cargo)`. You can write them in a scenario or in `world`. In a
+scenario that gets its seed from New Game or Load, a rule in the scenario must not overlap a
+`world` rule. If it does, lint and load report an error. Two rules overlap if they match the
+same asteroid design, item or destroyed ship. A drop rule without a filter matches all targets
+of that type. A handler for a report event, such as `OnMined`, does not change the engine
+rule. An engine rule in a scenario works only if the scenario is part of a mod bundle. A
+scenario file outside a bundle cannot use it. Edit these rules in the `.nova` text, because
+the event graph of the Mod Editor does not support them.
 
-## Handler shape
+<a id="handler-shape"></a>
+## Handler syntax
 
 Each `on` block is one handler: `on <Event> [once <id>] [label "..."] [at (x, y)] { ... }`.
 
 | part | default | meaning |
 |---|---|---|
-| event | required | Trigger such as `OnStart`, `OnUpdate`, or `OnDestroyed`. |
-| `once <id>` | off | Retire this handler the first time its filters pass. The id is required. |
-| `filter ...` lines | none | Every filter must pass. No filter always passes. |
-| action calls | none | Commands run in written order after the filters pass. |
-| `label`, `at` | none | The editor's heading and graph position for the handler. |
+| event | required | The event that starts the handler, such as `OnStart`, `OnUpdate` or `OnDestroyed`. |
+| `once <id>` | off | The handler runs only one time: the first time that all its filters pass. The id is required. |
+| `filter ...` lines | none | All filters must pass. A handler without filters always runs. |
+| action calls | none | The actions run in the order in which you write them, after the filters pass. |
+| `label`, `at` | none | The title and the position of the handler in the Mod Editor graph. |
 
 ```nova
 on OnDestroyed once lane_cleared {
@@ -275,121 +296,117 @@ on OnDestroyed once lane_cleared {
 }
 ```
 
-### `once` - a beat that happens one time
+<a id="once---a-beat-that-happens-one-time"></a>
+### `once`: run a handler one time
 
-A beat that can only happen once says so, and the engine holds the fact.
-Without `once` the same handler needs a flag of its own: a `VariableSet` in
-`OnStart` to seed it, a filter reading it, and an action writing it - three
-lines of ceremony that are about the machine, not about the game.
+Use `once` for a handler that must run only one time. The game remembers that the handler has
+run. Without `once`, you need a variable for this: a `VariableSet` in `OnStart`, a filter that
+reads the variable, and an action that changes it.
 
-`once` retires the handler the first time its filters PASS, not the first time
-its event fires. A refused event leaves it live, so a beat waiting on a
-condition still gets every later chance at it.
+The game disables a `once` handler the first time that all its filters pass. If the event
+fires and a filter does not pass, the handler stays active and can run later.
 
-`once` takes a stable id: `on OnDestroyed once lane_cleared { ... }`. A
-handler with no `once` repeats and has no id. Inside a scenario the id is a
-local name (`[A-Za-z_][A-Za-z0-9_]*`) and must be unique in that scenario. A
-handler in a `world` block uses `<mod>/<name>`, for example
-`once example/raider_collapse`, and the id must be unique across the mod.
+`once` needs an id: `on OnDestroyed once lane_cleared { ... }`. A handler without `once` can run
+many times and has no id. In a scenario, the id is a local name (`[A-Za-z_][A-Za-z0-9_]*`) and
+must be unique in that scenario. A handler in a `world` block uses the form `<mod>/<name>`, for
+example `once example/raider_collapse`, and the id must be unique in the mod.
 
-A save records a spent handler by its id, not by its position. You can insert
-or reorder handlers and the saved progress still holds. If a save names an id
-that the content no longer has, the game refuses to load that save.
+A save stores the id of each `once` handler that has run. You can add handlers or change their
+order, and the saved progress stays correct. If a save contains an id that the content no longer
+has, the game does not load that save.
 
 <details class="explain">
 <summary>Show explanation</summary>
 
-Use it for anything with a single occurrence: a story line, an objective post,
-a one-time spawn, an act transition, an outcome. Leave it OFF for anything
-that genuinely repeats - a per-frame HUD readout, a re-armable warning, a
-cycle a player can ride more than once.
+Use `once` for things that happen one time: a story message, a new objective, a single spawn, a
+change to the next part of the story, or an outcome. Do not use `once` for things that repeat,
+such as a HUD readout that updates each frame or a warning that can appear again.
 
-Keep a variable only where it is a SIGNAL another handler reads ("wave two is
-on the board", "the convoy lost a ship"). Delete it where its only reader was
-its own filter - that is what `once` replaces.
+Keep a variable if another handler reads it, for example to know that the second wave has
+spawned or that the convoy has lost a ship. If only the handler's own filter reads the variable,
+delete the variable and use `once`.
 
-A retired handler is gone: it stops being walked every frame, and it cannot
-fire again even if the same event repeats in the same frame.
+After a `once` handler has run, the game does not check it again. It cannot run a second time,
+even if the same event fires again in the same frame.
 
 </details>
 
-### `Sequence` - beats that follow each other
+<a id="sequence---beats-that-follow-each-other"></a>
+### `Sequence`: run steps in order
 
-A run of beats that only wait for LATER is one
-[`Sequence`](../actions/#sequence) action holding the ordered steps. The
-engine holds the cursor, so the chain needs no step counter, no stamped
-deadline, and no handler per beat.
+Use one [`Sequence`](../actions/#sequence) action for steps that only wait for a time. It
+contains the steps in order, and the game remembers the current step. You do not need a step
+counter, a saved time or a separate handler for each step.
 
 ```nova
 sequence(key = "opening", steps = [{ after = 2 }, { after = 8.4 }])
 ```
 
-Keep a HANDLER where the beat must still ASK something when it lands - which
-of two lines to speak, whether the fight is still live. A step runs when its
-wait ends; only a handler re-checks.
+A step runs when its wait time ends. It does not check a condition again. If a step must check
+something first, such as whether the fight is still active, use a separate handler with a filter.
 
-## Scenario scripting chapters
+<a id="scenario-scripting-chapters"></a>
+## Reference pages for scenario scripts
 
-- [Events](../events/) - when handlers run and what entity data they carry.
-- [Filters](../filters/) - entity matching, expression conditions, and logic.
-- [Actions](../actions/) - objectives, spawning, story, flow, and state changes.
-- [Scenario objects](../objects/) - asteroids, planets, ships, beacons, and
+- [Events](../events/): when handlers run and which data each event has.
+- [Filters](../filters/): match entities, check expressions and combine conditions.
+- [Actions](../actions/): change objectives, objects, story messages, scenarios and state.
+- [Scenario objects](../objects/): anchors, asteroids, planets, ships, stations, beacons and
   lights.
-- [Variables and expressions](../expressions/) - counters, conditions, clocks,
-  and state machines.
+- [Variables and expressions](../expressions/): counters, conditions, timers and states.
 
-These constructs apply only inside a scenario's `events` list. Campaign and
-section items do not use them.
+Use these only in the `on` blocks of a scenario or a `world` block. Campaigns and sections do
+not use them.
 
-## Lifecycle
+<a id="lifecycle"></a>
+## Scenario lifecycle
 
-1. The game tears down the previous scenario and loads the selected scenario.
-2. All handlers are registered, then `OnStart` fires.
-3. Events fire while the scenario is active. Filters gate actions, and a
-   `once` handler retires the first time its filters pass. The save records
-   it by id.
-4. A switch or retry removes all scenario-scoped objects and clears variables,
-   objectives, story messages, HUD readouts, and pending transitions.
+1. The game removes the previous scenario's scoped objects and loads the selected scenario.
+2. On a new run, the game registers all handlers and fires `OnStart`. On Load, it restores saved scenario state and fires `OnResume`.
+3. Events fire while the scenario is active. The actions of a handler run only if its filters
+   pass. A `once` handler runs one time, and the save stores its id.
+4. When the player changes the scenario or selects Retry, the game removes all objects of the
+   scenario. It also clears variables, objectives, story messages, HUD readouts and planned
+   scenario changes.
 
-Nothing persists automatically between scenarios. Put shared progression in
-separate content or design each scenario to start from a complete state.
+The game does not keep data from one scenario to the next. Design each scenario so that it can
+start without data from an earlier scenario.
 
 ## Add or replace a scenario
 
-A new id adds a scenario. Reusing an existing id replaces the whole scenario;
-it is not a field-level patch. Names and filenames do not affect matching.
+A new id adds a scenario. An existing id replaces the complete scenario, so write all its fields
+again. The game does not use the name or the filename to find the scenario.
 
-Every scenario you add is a row in the Scenarios list, unless it declares a
-`role` other than `chapter`. A continuation chapter is a row too: use a campaign
-to group the chapters under one header, and `NextScenario` to play on into the
-next one.
+Each scenario that you add has a row in the Scenarios menu, unless its `role` is not `chapter`.
+The later chapters of a story also have a row. Use a campaign to show the chapters under one
+title, and use `NextScenario` to start the next chapter.
 
-## Check it
+<a id="check-it"></a>
+## Check the scenario with lint
 
 ```sh
 nix develop --command cargo run content lint --target path/to/your-mod
 nix develop --command cargo run --features dev
 ```
 
-The lint checks target ids, duplicate object ids, prototype references, ship
-geometry, reserved variables, and other errors that the parse alone cannot
-find. In the game, enable the mod, open Scenarios, and play the visible entry.
+Lint checks target ids, duplicate object ids, prototype references, ship geometry, reserved
+variables and other errors. In the game, enable the mod, open the Scenarios menu, and play the scenario.
 
-## Common mistakes
+<a id="common-mistakes"></a>
+## Common mistakes with scenarios
 
-- A scenario with no `Light` object renders black.
-- Unknown fields and misspelled enum variants are parse errors.
-- Every scenario writes `world`. A void writes its `interface` list, even
-  when it is `[]`.
-- An optional value is the value itself, or `none`.
-- Initialize variables before filters read them.
-- Spawn an object before an action targets its id.
-- `role = backdrop` is menu scenery, not a level. It is left out of the
-  Scenarios list, it must pose its own camera with `SetCamera` and report its
-  finished act with `BackdropDone`, and a campaign that names one is a lint
-  error.
-- `role = lesson` is a practice range, reachable only from the
-  [lesson](../lessons/) whose Practice button names it. A campaign that names
-  one is a lint error too, and a range no lesson practises in is a warning.
-- A mod cannot replace the base New Game selection. Use the Scenarios menu,
-  campaigns, or `NextScenario`.
+- A scenario without a `Light` object is completely dark.
+- An unknown field name or a misspelled value is a load error.
+- `world` is required in each scenario. `interface` is also required in a `void` world, even if
+  the list is `[]`.
+- For an optional value, write the value directly or write `none`. Do not write `Some(...)`.
+- Set the start value of a variable before a filter reads it.
+- Spawn an object before an action uses its id.
+- `role = backdrop` is for a menu background. The Scenarios menu does not show it. It must set
+  its camera with `SetCamera` and report its end with `BackdropDone`. If a campaign lists it, lint
+  reports an error.
+- `role = lesson` is for a practice level. The player can start it only with the Practice button
+  of the [lesson](../lessons/) that names it. If a campaign lists it, lint reports an error. If no
+  lesson uses it, lint reports a warning.
+- A mod cannot change the scenario that New Game starts. Use the Scenarios menu, a campaign or
+  `NextScenario` to start your scenario.

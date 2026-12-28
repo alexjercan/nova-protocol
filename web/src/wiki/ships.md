@@ -1,6 +1,6 @@
 # Ships & damage
 
-A ship in Nova Protocol is not a monolithic model - it is a root entity with a handful of _section_ children. Each section is mounted to the hull, carries its own mass and integrity, and contributes exactly one behavior to the whole ship. Knock a section off and the ship loses that capability but keeps flying on whatever is left, which is what makes damage feel local: shoot the turret off and it stops shooting; take out the controller and it can no longer steer.
+Every ship is built from modular **sections** mounted on a hull. Each section has its own mass, HP, and function. When a section is destroyed, the ship loses that function while continuing to operate with its remaining sections.
 
 <figure class="figure">
     <!-- Capture: assets/wiki-ships-damage.png -->
@@ -12,55 +12,44 @@ A ship in Nova Protocol is not a monolithic model - it is a root entity with a h
             >assets/wiki-ships-damage.png</span
         >
         <span class="figure__placeholder-note"
-            >A gunship after a broadside walked up its port
-            flank: plating stripped off three sections, and an
-            open hole where the port wing tip tore away with
-            its turret and its drive.</span
+            >A damaged ship with missing plating and a severed
+            wing section.</span
         >
     </div>
     <figcaption class="figure__caption">
-        A ship keeps fighting until the sections carrying
-        its guns come off.
+        A ship keeps fighting until the sections carrying its
+        weapons or flight computer are destroyed.
     </figcaption>
 </figure>
 
-## Taking a ship apart
+<a id="taking-a-ship-apart"></a>
+## Ship destruction and neutralization
 
-You do not have to shoot every last section off a ship. A hull carrying less than a twentieth of the structure it was built with **collapses**: it tears itself apart, and you watch it go. The outermost sections blow off first, each bursting its own debris; the ones they were holding follow, and the wreck peels inward frame by frame until nothing is left and the ship is gone. A scenario can author a tougher ship to hold together further down, so a capital takes more dismantling than a fighter.
+### Structural collapse
 
-A big ship dies big. The fires of a collapse are spread across the whole wreck rather than clustered where you opened it, and how far the death reaches is drawn from the ship's own size - a capital's fireball throws burning metal hundreds of metres, a needle's is over in a flash the width of the hull. It reads as one event however much of it comes apart at once: one crash, one shove of the camera, from the middle of the ship rather than from whichever plate let go first.
+When a ship's remaining HP drops to **10% or less** of its original maximum HP, the ship **collapses** and breaks apart from the outermost sections inward. Weapons on surviving sections can still fire until their sections detach.
 
-A ship coming apart is still a ship for those moments. Its guns keep firing until the sections carrying them blow off, so a kill you have already earned can shoot back on the way down.
+In Open World, a destroyed ship drops up to three cargo canisters containing its remaining cargo plus a share of parts from its lost sections (other scenarios require their own loot rule). Collect dropped canisters with a [cargo intake](../sections/cargo-intake/).
 
-A section shot off a ship drops nothing: its share of parts stays with the ship. A piece of hull cut loose keeps the parts of its own lost sections and drops them where its last section dies. In Open World, a destroyed ship spills its hold in a few canisters: everything still in its cargo, plus a share of the parts from each lost section. Other scenarios need their own rule for a destroyed ship to spill its hold. A lost light hull, basic thruster or mining beam always adds its one panel, nozzle or capacitor. A ship drops at most three canisters over its life. Neutralization leaves room in that budget for a later kill drop. A small wreck fills canisters of up to 1,000 kg that can mix item types; a big one shares its cargo across fewer, heavier ones. Fly a [cargo intake](../sections/cargo-intake/) onto a canister to take it in.
+### Neutralization
 
-That is a different thing from being **out of the fight**. An armed ship that has lost every weapon, or the flight computer that aims and flies it, stops fighting but keeps its hull, and nobody finishes it for you. An unarmed ship goes the same way when its last working thruster dies. An unarmed station is neutralized if it loses its last working flight computer. [Voluntary removal at Refit](../interface/#deleting-a-section) does not count as a combat loss. A replacement can still be lost in combat. The [viewfinder](../hud/#target-viewfinder) tags it `WRECK`, and a neutralized hull stops defending itself too: nobody is left aboard to work the mounts, so a wreck lets your ordnance fly straight past even with an intact turret still bolted to it. It is still solid and it still takes damage; it just does not answer. A neutralized ship stays out of the fight, except yours: get back what you lost, by a rebuild at a station or through an [SOS rescue](../interface/#the-hull), and your ship is back in the fight, which also means enemies shoot at it again.
+A ship is **neutralized** when combat damage destroys its last weapon or last flight computer (or its last thruster for an unarmed ship; an unarmed station is neutralized when it loses its last flight computer). Voluntary removal in Refit does not count as neutralization.
 
-A ship that is neutralized drops the parts of the sections it lost so far, off the top of its hull. An enemy that is neutralized with no working docking port also surrenders its cargo into the same canisters, so you can take it with a [cargo intake](../sections/cargo-intake/) instead of docking. Its credits stay aboard, and so do its sections. Sections you shoot off after that keep their parts with the hull until you destroy it or strip it. An enemy that still has a port keeps its cargo for you to dock and take, until that port is lost.
-
-A neutralized ship drops its patrol, its escort slot and any order, and brakes to a stop with its own RCS so you can fly up and dock by hand. It needs no engine for that, but it needs a working flight computer, RCS, delta-v left in its own RCS magazine, and no gravity well stronger than its RCS. A ship that is docked, or lacks one of these, drifts on at its speed, and so does one whose magazine runs dry before it stops: a magazine that refills later does not start the brake again. The brake also ends once the ship stops: a later bump, such as your hull touching it as you dock, sets it drifting again. Your own ship never brakes by itself.
-
-A ship with no working flight computer cannot hold its heading either, so a kill can leave it tumbling. Its tumble settles on its own: the spin halves every 8 seconds, so a fast tumble falls to a dockable 5 degrees a second in about half a minute, while the drift stays. This holds for wrecks, derelicts, dead stations and your own ship once its last computer dies; a ship with a live computer holds its own turn, and a docked pair turns as one.
-
-The hull bar on your combat lock's lock lines measures a target against the hull it was BUILT with, so it only ever falls as you work through the sections.
+- The [target viewfinder](../hud/#target-viewfinder) labels a neutralized ship `WRECK`, and its weapons and point defense stop firing.
+- A neutralized enemy ship drops parts from its lost sections; if it has no working docking port, it also drops its cargo into canisters. If it still has a docking port, dock with it to loot its cargo and credits.
+- Neutralized NPC ships drop their orders and brake to a stop using their own RCS if they still have a working flight computer and RCS reserve. A ship without a flight computer tumbles, with its spin halving every 8 seconds until dockable.
+- Your own ship can return to combat after rebuilding lost sections at a station or calling [SOS rescue](../interface/hull/).
 
 ## What damage looks like
 
-A ship never changes shape from being shot. Sections keep the shape they were built in right up to the moment they die; then the part goes up in a white flash, throws burning fragments that outlive it, and comes off the ship to tumble away until the wreckage clears. A whole hull letting go burns bigger than a single compartment does. Nothing on a hull is eaten away, and nothing turns red.
+Ship sections keep their shape until they reach 0 HP, when they flash, detach, and break into debris:
 
-What you read instead is two different things at once.
+- **Section cracks and sparks:** Sections develop cracks as their HP drops and glow before destruction. Damaged machinery sparks and damaged thrusters show unsteady exhaust (without losing thrust).
+- **Cladding:** Decorative plates mounted over hull sections break off cleanly when destroyed, exposing the hull underneath.
+- **Asteroids:** Unlike ships, asteroids carve real craters where hit (see [Shooting asteroids](../combat-weapons/#shooting-rock)).
 
-**How far gone a part is.** Every section fractures as its own integrity falls: dark veins first, then a glow through the cracks when it is about to go, then cold and burnt when it is dead. Each part is graded on its OWN health, so a stripped skin plate reads as wrecked while the hull it was bolted to still looks untouched. Past about a third gone, the parts that carry machinery start throwing sparks, and a damaged drive's exhaust runs short and unsteady - guttering, never quite out. A hurt thruster still pushes exactly as hard as a fresh one; the plume is telling you what happened to it, not what it can do.
-
-**Where it was hit.** Every hit is remembered where it landed, and that is what throws material off the spot you actually shot rather than off the middle of the part.
-
-Which looks a part wears is decided by whoever built it, so a modded section can crack, spark, gutter, or show nothing at all.
-
-Cladding is the exception to "nothing changes shape". A [clad ship](../keybinds/) wears plates over its structure, and the plate that stops a round dies and comes away where it stood - tumbling clear on the ship's own motion, greebles and all - leaving a hole onto the bare hull underneath. That is a piece leaving, not a part being eroded.
-
-Rocks are the other exception, and they carve for real - see [Shooting rock](../combat-weapons/#shooting-rock).
-
-## Generated ships
+<a id="generated-ships"></a>
+## Open World ships and workers
 
 <!-- Roles and labels: crates/nova_world/src/generation.rs `ShipRoleType`.
      Status: crates/nova_world_base/src/civilizations.rs
@@ -91,31 +80,29 @@ Rocks are the other exception, and they carve for real - see [Shooting rock](../
      outlines, weapon slots and styles in the generated-ship-roles widget:
      web/src/widgets.ts `GENERATED_SHIP_ROLES`. -->
 
-In a **New Game** world, the ships you meet are generated, not picked from a list of designs. Each one is laid out from the sections of the content the game loaded, for a **civilization** and a **role**.
+In **New Game**, ships are procedurally generated for each **civilization** and **role**.
 
 <div class="widget" data-widget="generated-ship-roles">
-<p>Four roles: a civilian is unarmed traffic, an industrial is unarmed with a cargo intake and a chance of one or two mining beams, a scavenger is a rough, low-tier armed ship, and an armored is an equipped armed ship. The role and the civilization's status are drawn apart, so each role can be met intact from a living civilization or as a wreck from an extinct one. A wreck comes from an extinct civilization, not from damage.</p>
+<p>Four ship roles: Civilian (unarmed), Industrial (unarmed with cargo intake and optional mining beams), Scavenger (light armed ship), and Armored (heavily armed ship). Living civilizations field intact ships; extinct civilizations leave derelict wrecks.</p>
 </div>
 
-Each role wears its own skin style, intact or wrecked, and each civilization paints its hulls in its own **palette**: one hue across its civilians, industrials, scavengers, armored ships, wrecks and stations. The role sets the tone: a civilian is light, an industrial matte, a scavenger dull, an armored ship dark. There are 15 palettes, from reds such as crimson, rust and maroon through ochre, greens and blues to a dark plum and a slate grey. Two neighbouring civilizations never share a palette, so a hull's colour tells you whose it is before the viewfinder does. A red hull is a faction colour, not a threat: the [HUD](../hud/) allegiance marker shows who is an enemy. The skin style controls the greebles. A wreck keeps its builder's colours, a hull you buy keeps the colours of the station that sold it, and the start hulls keep their own.
+### Colors, shapes, and wrecks
 
-Each civilization also **builds** its hulls its own way. One builds long and slim, another stout and broad; one pinches the mid-body to a waist, another swells it to a shoulder; one tapers to the stern, another keeps it full; one runs a long pointed bow, another a blunt one; and each favours one plating pattern: rings, a deck or a shell. The role still sets the size, so the shape tells you the builder and the size tells you the role. A wreck keeps its builder's shape. Escort and ambush raiders below the top band keep a plain build and wear only the plating pattern; in the top band they are the civilization's own scavengers.
+Each civilization has its own **color palette** (shared across its ships, wrecks, and stations; neighboring civilizations never share a palette) and hull shape style. Color indicates faction, while the [HUD](../hud/) team indicator shows whether a ship is Ally, Neutral, or Enemy.
 
-Every civilization is **living** or **extinct**. A living civilization's ships are intact. An extinct civilization leaves **derelict wrecks**: hulls at any orientation, with every section switched off except the hull and the docking ports. Dock with one and you can [strip](../interface/#the-hull) its sections into parts.
+Active civilizations field intact AI ships that patrol near their spawn point (chasing up to ~5 km from their loop). Extinct civilizations leave **derelict wrecks** with only hull and docking ports intact; dock with a derelict to loot it or [strip](../interface/inventory/#stripping-a-wreck) its sections for parts.
 
-Every ship, intact or wrecked, starts with goods and credits scaled by its civilization's advancement: an industrial ship's cargo favors ore and parts, a civilian's rations, parts and the odd medkit, and a scavenger's or armored ship's ammunition, hull plates and parts. Half the intact scavengers also carry one unit of contraband; a wreck carries none. A ship carries only ammunition its own weapons reload from: no torpedoes without a torpedo bay. Its goods are drawn apart from its credit balance. A wreck's cargo and balance are drawn the same way, independently, against what is left of its hull: roughly half the cargo and 10-25% of the credits an intact ship of the same standing would carry, with at least one credit kept. A wreck may hold no hull plates at all. A low-advancement ship still carries something of each kind, nonzero. Some industrial ships, living or wrecked, also mount one or two real mining beams; a wrecked beam stays mounted but inert, like every other system a derelict carries.
+Each ship starts with role-appropriate cargo and credits scaled by civilization advancement (wrecks hold roughly half the cargo and 10–25% of the credits of an intact ship). Dock with a derelict or neutralized ship and use **Take** or **Take credits** in [Inventory](../interface/inventory/#take-and-give); calm Ally and Neutral ships trade instead, while Enemy ships refuse docking.
 
-A civilization sides Enemy, Player or Neutral, drawn apart from its status and advancement. An intact ship carries that civilization's crew: it flies the side's AI, patrols a loop of waypoints near where it spawned (holding at each one for a while before flying on), and will not chase a fight more than about 5 km from that loop. A derelict wreck still has nobody aboard and stays Neutral. Travel-lock one and the [target viewfinder](../hud/#target-viewfinder) names it, or select it on the [Map pane](../interface/#the-map): both read `<civilization> / <role>`, for example `Halurmar / Scavenger`, and the status says whether it is a wreck. A distant blip on the map shows only its contact code.
+### Station workers
 
-Every living station keeps its own **workers**, which start clear of the station, 1.2 to 3.3 km from a small station and up to 5.5 km from the largest: miners, traders and patrols, more of each at a more advanced civilization. A miner flies to a rock of its station's cluster, the nearest of any ore unless you set its ore on the [Ships](../interface/#ships) pane, holds still beside it and cuts ore with its mining beam straight into its cargo. Every station fields its miners, even one too young to have researched the mining beam: its miners carry the first beam, while you still research the mount before you can fit one. When its cargo is full, or when it comes under fire, it flies home, docks, unloads the ore into the station's cargo and goes back out after a short wait. A miner never fights and never takes the port a station keeps free for you. If its rock is gone, it brings home what it carries and then flies like the station's other traffic; if its station dies or changes hands, it stops working for it.
+Active stations operate **miner**, **trader**, and **patrol** worker ships while their sectors are loaded:
 
-A trader docks home and loads what its station holds over what it keeps, but only goods that a market in reach still buys: another trading station within 100 km. It flies there, docks, sells into that market's demand at the market's price, flies home and hands in the credits and anything that did not sell. A market buys a good up to three times what it keeps of it, so a market that is full takes nothing until it restocks. With no surplus or no market that buys, a trader stays near its station and waits. A market is always a station of the same civilization, and only an advanced civilization, far from the start, keeps a second station, so traders near the start wait. A patrol flies its loop round its station for one shift of an hour of play, then docks home, waits a short while and goes out again. Traders and miners never fight; patrols do. Workers save with the world, but a station far from you does no work: its workers work only while both ends of their run are near you.
+- **Miners:** Fly to nearby asteroids (or the ore type you choose in the [Ships](../interface/ships/) pane), mine ore into cargo, and unload at their station. Miners do not fight.
+- **Traders:** Load surplus station stock, sell to another trading station of the same civilization within 100 km, and return credits to their home station. Traders do not fight.
+- **Patrols:** Patrol around their station in 1-hour shifts and defend against enemies.
 
-An armed Neutral ship you keep shooting or ramming fights back and reads ENEMY to you until it loses you, is neutralized, changes side, or you both leave its reach - see [Factions](../factions/#retaliation).
-
-To loot a wreck, or a ship you neutralized in combat, [dock](../sections/docking/) with one of its ports: [Take](../interface/#take-and-give) its goods, and **Take credits** moves its whole balance in one click, in the Inventory pane. A calm ally or Neutral ship lets you dock to trade instead; one that is Enemy or fighting refuses the dock until it calms down or you finish it.
-
-The world streams in 32 km sectors, and the game keeps the 5 x 5 x 5 block of sectors around yours live. For the rest of the session, a sector that streams out and back in keeps its ships as you left them: a wreck you emptied stays empty, a ship you destroyed stays destroyed, goods you took or gave stay moved, credits you took stay taken, and a ship you neutralized stays neutralized. Each ship keeps its RCS magazine and a neutralized ship's brake as they stood; a magazine that was not firing refills for the time you were away, and one that was firing gets nothing for it. Only the sector's planetoids regenerate from the seed.
+Sectors stream in 32 km cubes (5×5×5 active window). Unloaded sectors preserve ship destruction, looting, neutralization, and RCS state until you return.
 
 ## Encounters
 
@@ -131,21 +118,17 @@ The world streams in 32 km sectors, and the game keeps the 5 x 5 x 5 block of se
      size: crates/nova_gameplay/src/jobs.rs `escort_raider_counts`,
      `escort_raider_size`. -->
 
-On a long flight in a **New Game** world, the world puts an **encounter** ahead of your ship: one after each 5 to 15 minutes of travel. Travel counts only while you fly undocked at more than 50 m/s, more than 10 km from every station, out of combat, with your ship not neutralized and no [SOS call](../interface/#the-hull) open. One encounter is live at a time. Travel does not count while one is live or while you hold its job.
+During long flights in **New Game**, an **encounter** spawns ahead of your ship every 5 to 15 minutes of travel (while flying undocked above 50 m/s, more than 10 km from any station, out of combat, and without an active SOS call or encounter). Encounters spawn 6–40 km ahead along your flight path and 2 km to one side.
 
-An encounter stands on your line of flight, 30 seconds of flight ahead, not nearer than 6 km and not farther than 40 km, and 2 km to one side. Its hulls belong to the civilization that holds that space.
-
-| encounter | what stands there | it ends when |
+| Encounter | Description | Ends when |
 |---|---|---|
-| Distress call | a stranded civilian hull that hails you with a job: dock with it | you take the job and dock, you decline, or 5 minutes of play pass with no answer |
-| Supply call | a stranded civilian hull that hails you with a job: bring it the goods it names and dock with it | the same |
-| Ambush | raiders that wait for you, as many and as large as an escort job's raiders in that space. An unarmed ship meets none | every raider is neutralized or destroyed, or you are more than 30 km from all of them |
-| Derelict find | one civilian wreck with a gold `SIGNAL` chip and its distance | you come within 1 km of it |
+| Distress call | Stranded civilian ship hails you with a docking job | You dock after accepting, decline, or 5 minutes pass |
+| Supply call | Stranded civilian ship hails you asking for specific items | You deliver and dock, decline, or 5 minutes pass |
+| Ambush | Enemy raiders appear ahead (skipped for unarmed ships) | All raiders are destroyed/neutralized, or you move >30 km away |
+| Derelict find | Civilian wreck marked with a gold `SIGNAL` chip | You fly within 1 km |
 
-A hail reaches you three ways: the caller's line on [comms](../hud/#comms-and-objectives), a `HAIL <NAME>` [HUD notice](../hud/#flight-readouts), and a gold `HAIL` chip with the distance on the caller. The job is one row under **Available** on the [Jobs pane](../interface/#jobs), with **Accept** and an `X` that declines it; both work with no dock. A dock with the caller while the offer stands accepts the job. The job is done and paid on the dock, in space: there is no station hand-in. An ambush sends no message: its raiders show as enemy contacts.
+Hail encounters appear in [Comms](../hud/#comms-and-objectives), as a `HAIL <NAME>` HUD notice, as a gold `HAIL` marker, and under **Available** in [Jobs](../interface/jobs/) (accept or decline in space, paid immediately on docking). Open World saves preserve encounter timers and active encounters.
 
-When an encounter ends, its hulls stay in the world. The world seed fixes which encounter comes when, and a saved world keeps the count of encounters, the travel so far, a standing offer and a live encounter: a Load brings them back.
+## Ship section reference
 
-## The parts
-
-Every section is its own page - what it does, how it behaves, its numbers, and what it is like to face one. [Ship sections](../sections/) opens that chapter with what every part shares and the catalog at a glance.
+See [Ship sections](../sections/) for the full catalog and links to every section kind.

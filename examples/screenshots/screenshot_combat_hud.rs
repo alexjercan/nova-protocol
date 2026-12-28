@@ -35,11 +35,23 @@ use nova_protocol::prelude::*;
 #[command(name = "screenshot_combat_hud")]
 #[command(version = "1.0.0")]
 #[command(about = "Capture the HUD showcase over the ship's shoulder in a fight. Autopilot-only: both framings are scripted camera poses", long_about = None)]
-struct Cli;
+struct Cli {
+    /// Capture friendly, neutral and hostile team indicators.
+    #[arg(long)]
+    team_indicators: bool,
+}
 
 fn main() -> bevy::app::AppExit {
-    let _ = Cli::parse();
-    let mut app = AppBuilder::new().with_game_plugins(custom_plugin).build();
+    let cli = Cli::parse();
+    let mut app = AppBuilder::new()
+        .with_game_plugins(move |app: &mut App| {
+            if cli.team_indicators {
+                app.add_systems(OnEnter(GameAssetsStates::Loaded), load_team_indicators);
+            } else {
+                custom_plugin(app);
+            }
+        })
+        .build();
 
     #[cfg(feature = "debug")]
     {
@@ -50,7 +62,22 @@ fn main() -> bevy::app::AppExit {
         // so a captured fps would measure the script, not the engine.
         app.add_plugins(nova_probe::NovaProbePlugin::default().without_frametime());
         app.add_systems(Startup, (force_capture_resolution, hide_dev_overlays));
-        app.add_plugins(combat_hud_script());
+        app.add_plugins(if cli.team_indicators {
+            team_indicators_script()
+        } else {
+            combat_hud_script()
+        });
+        if cli.team_indicators && capturing() {
+            app.add_systems(
+                PostUpdate,
+                (|mut docks: Query<&mut Visibility, With<KeybindDockMarker>>| {
+                    for mut visibility in &mut docks {
+                        *visibility = Visibility::Hidden;
+                    }
+                })
+                .before(bevy::camera::visibility::VisibilitySystems::VisibilityPropagate),
+            );
+        }
         // Only under the script (`NOVA_AUTOPILOT`, named literally - the
         // harness re-exports `CAPTURE_ENV` but not the autopilot's own): a
         // plain run is the owner flying this set, and a pinned ship cannot be
@@ -64,6 +91,67 @@ fn main() -> bevy::app::AppExit {
     }
 
     app.run()
+}
+
+fn load_team_indicators(
+    mut commands: Commands,
+    game_assets: Res<GameAssets>,
+    sections: Res<GameSections>,
+    ships: Res<GameShipDesigns>,
+) {
+    let mut scene = hollow::ambush_hollow(&game_assets, &sections, &ships);
+    scene.events[0].actions.retain_mut(|action| {
+        let EventActionConfig::SpawnScenarioObject(object) = action else {
+            return true;
+        };
+        let ScenarioObjectKind::Spaceship(ship) = &mut object.kind else {
+            return true;
+        };
+        let (x, allegiance) = match object.base.id.as_str() {
+            hollow::PLAYER_ID => return true,
+            "hollow_wing_a" => (-82.0, Allegiance::Player),
+            "hollow_wing_b" => (0.0, Allegiance::Neutral),
+            hollow::RAIDER_ID => (82.0, Allegiance::Enemy),
+            _ => return false,
+        };
+        object.base.position = Meters3::new(x, 0.0, -380.0);
+        object.base.rotation = Quat::from_rotation_y(2.6);
+        ship.allegiance = Some(allegiance);
+        ship.controller = SpaceshipController::None;
+        true
+    });
+    commands.trigger(LoadScenario::strict(scene));
+}
+
+#[cfg(feature = "debug")]
+fn team_indicators_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameStates> {
+    const SHOT: &str = "howto-combat-markers.png";
+    nova_protocol::nova_debug::harness::AutopilotPlugin::<GameStates>::new()
+        .step("load the team indicator range")
+        .enter(GameStates::Loading)
+        .until(and(
+            scenario_is_built(),
+            and(player_ship_present(), scenario_camera_present()),
+        ))
+        .deadline(STEP_DEADLINE_SECS)
+        .add()
+        .step("frame the three ships")
+        .on_enter(|world| {
+            hollow::hud_instrument(world);
+            world.resource_mut::<bevy::ui::UiScale>().0 = 1.5;
+            hollow::pose(
+                world,
+                Meters3::new(0.0, 65.0, -205.0),
+                Meters3::new(0.0, 0.0, -380.0),
+            );
+        })
+        .until(frames(SETTLE_FRAMES))
+        .add()
+        .step("capture the team indicators")
+        .on_enter(|world| shoot(world, SHOT))
+        .until(shot_written(SHOT))
+        .deadline(SHOT_DEADLINE_SECS)
+        .add()
 }
 
 fn custom_plugin(app: &mut App) {

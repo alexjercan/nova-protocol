@@ -39,11 +39,41 @@ use nova_protocol::prelude::*;
 #[command(name = "screenshot_combat_wide")]
 #[command(version = "1.0.0")]
 #[command(about = "Capture the wide exchange and the readability shot. Autopilot-only: both framings are scripted camera poses", long_about = None)]
-struct Cli;
+struct Cli {
+    /// Capture the landing page fight with both ships in view.
+    #[arg(long, conflicts_with = "hands_off")]
+    landing_fight: bool,
+    /// Record a point-defense intercept from the Hands Off lesson.
+    #[arg(long)]
+    hands_off: bool,
+}
+
+#[cfg(feature = "debug")]
+const INTERCEPT_LOOP: &str = "howto-combat-intercept";
+#[cfg(feature = "debug")]
+const INTERCEPT_RECORD_RANGE: Meters = Meters(1550.0);
+
+#[cfg(feature = "debug")]
+#[derive(Resource)]
+struct TrackedTorpedo {
+    entity: Entity,
+    intercepted: bool,
+}
 
 fn main() -> bevy::app::AppExit {
-    let _ = Cli::parse();
-    let mut app = AppBuilder::new().with_game_plugins(custom_plugin).build();
+    let cli = Cli::parse();
+    let builder = AppBuilder::new();
+    let mut app = if cli.hands_off {
+        builder
+            .with_startup_scenario(Some(StartupScenario::Id("base/practice_hands_off".into())))
+            .build()
+    } else {
+        builder
+            .with_game_plugins(|app: &mut App| {
+                app.add_systems(OnEnter(GameAssetsStates::Loaded), load_scene);
+            })
+            .build()
+    };
 
     #[cfg(feature = "debug")]
     {
@@ -54,7 +84,19 @@ fn main() -> bevy::app::AppExit {
         // so a captured fps would measure the script, not the engine.
         app.add_plugins(nova_probe::NovaProbePlugin::default().without_frametime());
         app.add_systems(Startup, (force_capture_resolution, hide_dev_overlays));
-        app.add_plugins(combat_wide_script());
+        if cli.hands_off {
+            app.add_plugins(nova_protocol::nova_debug::harness::LoopCapturePlugin::default());
+            app.add_plugins(hands_off_script());
+            app.add_observer(
+                |killed: On<TorpedoKilled>, mut shot: Option<ResMut<TrackedTorpedo>>| {
+                    if let Some(shot) = shot.as_mut().filter(|shot| shot.entity == killed.torpedo) {
+                        shot.intercepted = killed.death == TorpedoDeathType::Damage;
+                    }
+                },
+            );
+        } else {
+            app.add_plugins(combat_wide_script(cli.landing_fight));
+        }
         // Only under the script (`NOVA_AUTOPILOT`, named literally - the
         // harness re-exports `CAPTURE_ENV` but not the autopilot's own): a
         // plain run is the owner flying this set, and a pinned ship cannot be
@@ -68,10 +110,6 @@ fn main() -> bevy::app::AppExit {
     }
 
     app.run()
-}
-
-fn custom_plugin(app: &mut App) {
-    app.add_systems(OnEnter(GameAssetsStates::Loaded), load_scene);
 }
 
 fn load_scene(
@@ -93,8 +131,10 @@ fn load_scene(
 /// one primary-window capture per frame, so the rule is structural here rather
 /// than a guard inside a shared step.
 #[cfg(feature = "debug")]
-fn combat_wide_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameStates> {
-    nova_protocol::nova_debug::harness::AutopilotPlugin::<GameStates>::new()
+fn combat_wide_script(
+    landing_fight: bool,
+) -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameStates> {
+    let script = nova_protocol::nova_debug::harness::AutopilotPlugin::<GameStates>::new()
         .step("load the hollow")
         .enter(GameStates::Loading)
         .until(player_ship_present())
@@ -128,7 +168,29 @@ fn combat_wide_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<G
         .step("open fire")
         .on_enter(hollow::open_fire)
         .until(elapsed(0.8))
-        .add()
+        .add();
+
+    if landing_fight {
+        return script
+            .step("frame both ships for the landing page")
+            .on_enter(|world| {
+                hollow::hud_cinematic(world);
+                let raider = hollow::raider_position(world);
+                let aim = raider.0 * 0.5;
+                let across = raider.0.cross(Vec3::Y).normalize();
+                let eye = aim + (across + Vec3::Y * 0.28) * raider.0.length() * 0.85;
+                hollow::pose(world, Meters3(eye), Meters3(aim));
+            })
+            .until(elapsed(0.25))
+            .add()
+            .step("capture the landing fight")
+            .on_enter(|world| shoot(world, "landing-fight.png"))
+            .until(shot_written("landing-fight.png"))
+            .deadline(SHOT_DEADLINE_SECS)
+            .add();
+    }
+
+    script
         .step("frame the exchange")
         .on_enter(|world| {
             hollow::hud_cinematic(world);
@@ -163,4 +225,70 @@ fn combat_wide_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<G
         .until(shot_written("news-090-combat-readability.png"))
         .deadline(SHOT_DEADLINE_SECS)
         .add()
+}
+
+#[cfg(feature = "debug")]
+fn hands_off_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameStates> {
+    nova_protocol::nova_debug::harness::AutopilotPlugin::<GameStates>::new()
+        .step("load the Hands Off lesson")
+        .enter(GameStates::Loading)
+        .until(and(scenario_is_built(), player_ship_present()))
+        .deadline(30.0)
+        .add()
+        .step("wait for a torpedo to reach the point-defense approach")
+        .until(std::sync::Arc::new(|world| {
+            incoming_torpedo(world)
+                .is_some_and(|(_, _, gap)| gap.length() < INTERCEPT_RECORD_RANGE.0)
+        }))
+        .deadline(90.0)
+        .add()
+        .step("film the incoming torpedo and its intercept")
+        .on_enter(|world| {
+            let (entity, player_at, gap) =
+                incoming_torpedo(world).expect("the incoming torpedo left before capture");
+            let forward = gap.normalize();
+            let across = forward.cross(Vec3::Y).normalize();
+            // Look down the approach from beside the torpedo's flight path.
+            let eye = player_at + forward * 1400.0 + across * 130.0 + Vec3::Y * 80.0;
+            let aim = player_at + forward * 250.0;
+            hide_hud(world);
+            hollow::pose(world, Meters3(eye), Meters3(aim));
+            world.insert_resource(TrackedTorpedo {
+                entity,
+                intercepted: false,
+            });
+            loop_start(world, INTERCEPT_LOOP);
+        })
+        .until(std::sync::Arc::new(|world| {
+            world.resource::<TrackedTorpedo>().intercepted
+        }))
+        .deadline(4.2)
+        .add()
+        .step("hold on the intercept flash")
+        .until(elapsed(0.75))
+        .add()
+        .step("write the intercept loop")
+        .on_enter(|world| loop_end(world, INTERCEPT_LOOP))
+        .until(loop_written(INTERCEPT_LOOP))
+        .deadline(60.0)
+        .add()
+}
+
+/// Return the closest torpedo aimed at the player, with positions in meters.
+#[cfg(feature = "debug")]
+fn incoming_torpedo(world: &World) -> Option<(Entity, Vec3, Vec3)> {
+    let player = hollow::player_root_ref(world)?;
+    let player_at = world.get::<GlobalTransform>(player)?.translation();
+    world
+        .try_query_filtered::<
+            (Entity, &TorpedoTargetEntity, &GlobalTransform),
+            With<TorpedoProjectileMarker>,
+        >()?
+        .iter(world)
+        .filter(|(_, target, _)| target.0 == player)
+        .map(|(entity, _, pose)| (entity, pose.translation() - player_at))
+        .min_by(|(_, a), (_, b)| a.length_squared().total_cmp(&b.length_squared()))
+        .map(|(entity, gap)| {
+            (entity, Meters3::from_engine(player_at).0, Meters3::from_engine(gap).0)
+        })
 }

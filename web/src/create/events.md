@@ -1,97 +1,104 @@
 # Events
 
-Everything that can fire a handler. A handler's `on` line names one of
-the FIFTY-THREE event kinds below, written bare: `on OnStart`, `on OnEnter`,
-and so on. When the event fires, the handler's [filters](../filters/) gate it
-and its [actions](../actions/) run. The handler examples below are fragments
-for a `scenario <id> { ... }` body. File-level catalog handlers go in a
-[`world { ... }` block](../scenarios/#handler-scope), not at the file root.
-Only session-seeded generated worlds run those catalog handlers.
+This page lists all events that can start a handler. The `on` line of a handler names one of the 68 events below, such as
+`on OnStart` or `on OnEnter`. When the event fires, the game checks the [filters](../filters/) of the handler. If all filters
+pass, its [actions](../actions/) run. The examples below belong in the body of a `scenario <id> { ... }` block. Handlers for all
+generated worlds belong in a [`world { ... }` block](../scenarios/#handler-scope) in the same file, outside the scenario. They
+run only in generated worlds that get their seed from the session.
 
-A handler that describes a beat happening ONCE says
-[`once <id>`](../scenarios/#once---a-beat-that-happens-one-time) after its
-event, and the engine retires it the first time its filters pass. Every
-repeating event below composes with it.
+To run a handler only one time, write [`once <id>`](../scenarios/#once---a-beat-that-happens-one-time) after the event. The game then
+removes the handler after its filters pass for the first time. You can use `once` with each event that fires more than one time.
 
-An event name also appears inside a
-[`Sequence`](../actions/#sequence) step's `until` gate, where it names the
-event a paced beat waits for. The filters that qualify it are the same ones.
+You can also use an event name in the `until` field of a [`Sequence`](../actions/#sequence) step. The step then waits for this event.
+It uses the same filters.
 
-The whole vocabulary at a glance:
+All events:
 
-| event | payload | fires when |
+| event | fields | fires when |
 |---|---|---|
-| [`OnStart`](#onstart) | none | once, right after the scenario loads |
-| [`OnResume`](#onresume) | none | once, right after a saved world loads, instead of `OnStart` |
-| [`OnUpdate`](#onupdate) | none | every frame while live, unpaused and fully spawned |
-| [`OnTimerEnd`](#ontimerend) | `key` | a keyed scenario timer ends |
-| [`OnActionRefused`](#onactionrefused) | `action`, `id`, `reason` | an action could not run at run time and changed nothing |
-| [`OnCinematicFinished`](#cinematic-endings) | `cinematic` | a scene ends, by ANY path |
-| [`OnCinematicSkipped`](#cinematic-endings) | `cinematic` | the player leaves a scene early |
-| [`OnDefeated`](#ondefeated) | `id`, `type` | a ship is neutralized or directly destroyed |
-| [`OnDestroyed`](#ondestroyed) | `id`, `type`, `controlled` | a scenario object is physically destroyed |
-| [`OnNeutralized`](#onneutralized) | `id`, `type` | an armed ship loses ALL weapons, or the flight computer it had |
+| [`OnStart`](#onstart) | none | one time, immediately after the scenario loads |
+| [`OnResume`](#onresume) | none | one time, immediately after a saved world loads, in place of `OnStart` |
+| [`OnUpdate`](#onupdate) | none | in each frame while the scenario runs, is not paused, and has spawned all its objects |
+| [`OnTimerEnd`](#ontimerend) | `key` | a scenario timer ends |
+| [`OnActionRefused`](#onactionrefused) | `action`, `id`, `reason` | the game refuses an action while the scenario runs, and the action changes nothing |
+| [`OnCinematicFinished`](#cinematic-endings) | `cinematic` | a cinematic ends, for each reason |
+| [`OnCinematicSkipped`](#cinematic-endings) | `cinematic` | the player skips a cinematic |
+| [`OnDefeated`](#ondefeated) | `id`, `type` | a ship is neutralized, or is destroyed without being neutralized first |
+| [`OnDamage`](#ondamage) | `id`, `type`, `hp_fraction` | a hit reduces the HP of a ship |
+| [`OnDestroyed`](#ondestroyed) | `id`, `type`, `controlled` | a scenario object is destroyed |
+| [`OnNeutralized`](#onneutralized) | `id`, `type` | an armed ship loses all its weapons, or a ship loses its flight computer |
 | [`OnEnter`](#onenter) | `id`, `other_id`, `other_type` | a body enters a trigger area |
 | [`OnExit`](#onexit) | `id`, `other_id`, `other_type` | a body leaves a trigger area |
-| [`OnGotoComplete`](#player-maneuver-completion) | `id`, `other_id`, `other_type` | the player's GOTO reaches its target and stops |
-| [`OnStopComplete`](#player-maneuver-completion) | `id`, `type` | the player's STOP ends |
+| [`OnGotoComplete`](#player-maneuver-completion) | `id`, `other_id`, `other_type` | the GOTO maneuver of the player reaches its target and stops |
+| [`OnStopComplete`](#player-maneuver-completion) | `id`, `type` | the STOP maneuver of the player is complete |
+| [`OnMatchComplete`](#player-maneuver-completion) | `id`, `other_id`, `other_type` | the MATCH maneuver of the player reaches the velocity of its target |
 | [`OnOrbitStart`](#orbit-lifecycle) | `id`, `other_id`, `other_type` | an ORBIT maneuver starts |
-| [`OnOrbitStable`](#orbit-lifecycle) | `id`, `other_id`, `other_type` | ORBIT enters stable station-keeping |
-| [`OnOrbitLap`](#orbit-lifecycle) | `id`, `other_id`, `other_type` | one net revolution of the ring completes |
-| [`OnOrbitUnstable`](#orbit-lifecycle) | `id`, `other_id`, `other_type` | stable station-keeping is lost |
-| [`OnOrbitEnd`](#orbit-lifecycle) | `id`, `other_id`, `other_type` | a surviving ship ends ORBIT |
-| [`OnTravelLockStart`](#lock-lifecycle) | `id`, `other_id`, `other_type` | the player's travel lock lands |
-| [`OnTravelLockEnd`](#lock-lifecycle) | `id`, `other_id`, `other_type` | the player's travel lock leaves |
-| [`OnCombatLockStart`](#lock-lifecycle) | `id`, `other_id`, `other_type` | the player's combat lock lands |
-| [`OnCombatLockEnd`](#lock-lifecycle) | `id`, `other_id`, `other_type` | the player's combat lock leaves |
-| [`OnDocked`](#docking-lifecycle) | `id`, `type`, `other_id`, `other_type` | two hulls clamp together |
-| [`OnUndocked`](#docking-lifecycle) | `id`, `type`, `other_id`, `other_type` | a dock comes off, by any ending |
-| [`OnShipOrderComplete`](#onshipordercomplete) | `order`, `kind`, `id`, `type` | a helm order reaches what it was told to reach |
-| [`OnShipOrderInterrupted`](#onshiporderinterrupted) | `order`, `kind`, `id`, `type` | an AI ship breaks off its order to fight |
-| [`OnShipOrderResumed`](#onshiporderresumed) | `order`, `kind`, `id`, `type` | that ship picks the same order back up |
-| [`OnShipOrderCanceled`](#onshipordercanceled) | `order`, `kind`, `id`, `type` | an unfinished order is cleared or replaced |
-| [`OnShipOrderFailed`](#onshiporderfailed) | `order`, `kind`, `id`, `type` | an order can no longer be flown |
-| [`OnMined`](#hold-events) | `id`, `other_id`, `other_type`, `asteroid`, `count` | a mining pulse flips corners of a rock |
-| [`OnPickedUp`](#hold-events) | `id`, `type`, `canister`, `item`, `count` | a cargo intake takes whole items of a canister stack into the cargo |
-| [`OnJettisoned`](#hold-events) | `id`, `type`, `canister`, `item`, `count` | a cargo intake drops a stack out as a canister |
-| [`OnTraded`](#hold-events) | `id`, `other_id`, `other_type`, `trade`, `item`, `count`, `price_cr` | the player buys or sells a stack across a dock |
-| [`OnCreditsChanged`](#hold-events) | `id`, `type`, `previous_cr`, `current_cr`, `delta_cr`, `cause` | a ship's credits move |
-| [`OnRepaired`](#hold-events) | `id`, `type`, `section`, `item`, `count` | a Hull pane repair job ends, having fitted plates on a section |
-| [`OnItemUsed`](#hold-events) | `id`, `type`, `item` | a ship uses an item: the use takes it and starts its effect |
-| [`OnRebuilt`](#hold-events) | `id`, `type`, `section`, `parts`, `price_cr` | the Hull pane rebuilds a lost section at a docked station, or an SOS rescue rebuilds one |
-| [`OnAdded`](#hold-events) | `id`, `type`, `section`, `part`, `at`, `point`, `parts`, `price_cr` | the Hull pane adds a part at a free socket at a docked station |
-| [`OnEscortHired`](#hold-events) | `id`, `type`, `escort`, `hull`, `price_cr` | the Ships pane hires a station worker into the fleet, or a hire renews and pays its next shift |
-| [`OnStationBought`](#hold-events) | `id`, `type`, `station`, `price_cr` | the Stations pane buys the docked station from its civilization |
-| [`OnStripped`](#hold-events) | `id`, `type`, `hull`, `section`, `parts` | an Inventory pane strip takes a section off a docked wreck, once per section, the berth port last; or a Hull pane delete takes a section off the ship itself |
-| [`OnStored`](#hold-events) | `id`, `other_id`, `other_type`, `item`, `count` | the player stores a stack in a docked station's storage |
-| [`OnWithdrawn`](#hold-events) | `id`, `other_id`, `other_type`, `item`, `count` | the player withdraws a stack from a docked station's storage, or Take all or Strip takes one from a dead station's |
-| [`OnJobAccepted`](#onjobaccepted) | `id`, `kind`, `station`, `reward_cr`, `post_key` | the Jobs pane accepts a board offer; `id` is the job's id; a refused accept, a hail job and a Load fire none |
-| [`OnJobDone`](#onjobdone) | `id`, `kind`, `station`, `reward_cr`, `post_key` | a held job's work in the world is finished and the job waits for its hand-in; a hail job and a Load fire none |
-| [`OnJobHandedIn`](#onjobhandedin) | `id`, `kind`, `station`, `reward_cr`, `post_key`, `other_id` | the Jobs pane hands a held job in at its posting station and the reward is paid; a refused hand-in and a hail job fire none |
-| [`OnJobDropped`](#onjobdropped) | `id`, `kind`, `station`, `reward_cr`, `post_key`, `cause` | a held job ends with no hand-in: `cause` is `Lost` (the world took it) or `Abandoned` (the Drop button); a hail job fires none |
-| [`OnGoalStepDone`](#goal-events) | `step`, `reward_cr` | the start role goal's current step reads met and waits for its hand-in; a Load fires none |
-| [`OnGoalStepHandedIn`](#goal-events) | `step`, `reward_cr` | the Jobs pane hands the current goal step in and its reward is paid |
-| [`OnRelationChanged`](#onrelationchanged) | `civilization`, `from`, `to` | a civilization's relation with the player moves; a provocation and a Load fire none |
-| [`OnSectorEntered`](#onsectorentered) | `sector`, `x`, `y`, `z`, `from` | the player crosses into another sector of a generated world; a New Game and a Load fire none |
-| [`OnInterfaceOpened`](#oninterfaceopened) | - | the player opens the interface from flight; a return from a modal over it and a Load fire none |
+| [`OnOrbitStable`](#orbit-lifecycle) | `id`, `other_id`, `other_type` | the orbit becomes stable |
+| [`OnOrbitLap`](#orbit-lifecycle) | `id`, `other_id`, `other_type` | the ship completes one orbit |
+| [`OnOrbitUnstable`](#orbit-lifecycle) | `id`, `other_id`, `other_type` | the orbit is no longer stable |
+| [`OnOrbitEnd`](#orbit-lifecycle) | `id`, `other_id`, `other_type` | the ORBIT maneuver of a ship ends, and the ship still exists |
+| [`OnTravelLockStart`](#lock-lifecycle) | `id`, `other_id`, `other_type` | the player gets a travel lock on a target |
+| [`OnTravelLockEnd`](#lock-lifecycle) | `id`, `other_id`, `other_type` | the travel lock of the player on a target ends |
+| [`OnCombatLockStart`](#lock-lifecycle) | `id`, `other_id`, `other_type` | the player gets a combat lock on a target |
+| [`OnCombatLockEnd`](#lock-lifecycle) | `id`, `other_id`, `other_type` | the combat lock of the player on a target ends |
+| [`OnComponentLock`](#lock-lifecycle) | `id`, `other_id`, `other_type`, `section` | the player selects a section of the combat target |
+| [`OnDocked`](#docking-lifecycle) | `id`, `type`, `other_id`, `other_type` | two ships, or a ship and a station, dock |
+| [`OnUndocked`](#docking-lifecycle) | `id`, `type`, `other_id`, `other_type` | a dock ends, for each reason |
+| [`OnHelmTaken`](#docking-lifecycle) | `id`, `type`, `other_id`, `other_type` | the player takes the helm of two docked ships |
+| [`OnHelmReleased`](#docking-lifecycle) | `id`, `type`, `other_id`, `other_type` | the player returns the helm and stays docked |
+| [`OnShipOrderComplete`](#onshipordercomplete) | `order`, `kind`, `id`, `type` | a ship completes a helm order |
+| [`OnShipOrderInterrupted`](#onshiporderinterrupted) | `order`, `kind`, `id`, `type` | an AI ship interrupts its order to fight |
+| [`OnShipOrderResumed`](#onshiporderresumed) | `order`, `kind`, `id`, `type` | an AI ship continues an interrupted order |
+| [`OnShipOrderCanceled`](#onshipordercanceled) | `order`, `kind`, `id`, `type` | an order that is not complete is cancelled or replaced |
+| [`OnShipOrderFailed`](#onshiporderfailed) | `order`, `kind`, `id`, `type` | a ship can no longer complete its order |
+| [`OnMined`](#hold-events) | `id`, `other_id`, `other_type`, `asteroid`, `count` | a pulse of a mining beam removes material from an asteroid |
+| [`OnPickedUp`](#hold-events) | `id`, `type`, `canister`, `item`, `count` | a cargo intake puts items from a canister into the cargo |
+| [`OnJettisoned`](#hold-events) | `id`, `type`, `canister`, `item`, `count` | a cargo intake drops a canister with items |
+| [`OnTraded`](#hold-events) | `id`, `other_id`, `other_type`, `trade`, `item`, `count`, `price_cr` | the player buys or sells items while docked |
+| [`OnCreditsChanged`](#hold-events) | `id`, `type`, `previous_cr`, `current_cr`, `delta_cr`, `cause` | the credits of a ship change |
+| [`OnRepaired`](#hold-events) | `id`, `type`, `section`, `item`, `count` | a repair from the Hull tab ends and has used at least one plate |
+| [`OnItemUsed`](#hold-events) | `id`, `type`, `item` | a ship uses an item, and the effect of the item starts |
+| [`OnRebuilt`](#hold-events) | `id`, `type`, `section`, `parts`, `price_cr` | a docked station rebuilds a lost section from the Hull tab, or an SOS rescue rebuilds one |
+| [`OnAdded`](#hold-events) | `id`, `type`, `section`, `part`, `at`, `point`, `parts`, `price_cr` | a docked station adds a section from the Hull tab |
+| [`OnEscortHired`](#hold-events) | `id`, `type`, `escort`, `hull`, `price_cr` | the player hires an escort in the Ships tab, or a hired escort is paid for its next shift |
+| [`OnStationBought`](#hold-events) | `id`, `type`, `station`, `price_cr` | the player buys the docked station in the Stations tab |
+| [`OnStripped`](#hold-events) | `id`, `type`, `hull`, `section`, `parts` | Strip in the Inventory tab removes a section of a docked wreck, or the player deletes a section of the ship in the Hull tab. It fires one time for each section |
+| [`OnStored`](#hold-events) | `id`, `other_id`, `other_type`, `item`, `count` | the player puts items into the storage of a docked station |
+| [`OnWithdrawn`](#hold-events) | `id`, `other_id`, `other_type`, `item`, `count` | the player takes items from the storage of a docked station. This includes Take all and Strip at a derelict station |
+| [`OnTaken`](#hold-events) | `id`, `other_id`, `other_type`, `item`, `count` | the player takes items from a docked derelict or neutralized ship |
+| [`OnGiven`](#hold-events) | `id`, `other_id`, `other_type`, `item`, `count` | the player gives items to a docked ship |
+| [`OnCrafted`](#hold-events) | `id`, `type`, `recipe`, `count` | the player crafts one or more batches of a recipe |
+| [`OnReloaded`](#hold-events) | `id`, `type`, `section`, `count` | a weapon of the player's ship reloads |
+| [`OnJobAccepted`](#onjobaccepted) | `id`, `kind`, `station`, `reward_cr`, `post_key` | the player accepts a job from a station in the Jobs tab |
+| [`OnJobDone`](#onjobdone) | `id`, `kind`, `station`, `reward_cr`, `post_key` | the work of an accepted job is done, and the player can hand it in |
+| [`OnJobHandedIn`](#onjobhandedin) | `id`, `kind`, `station`, `reward_cr`, `post_key`, `other_id` | the player hands in a job in the Jobs tab and gets the reward |
+| [`OnJobDropped`](#onjobdropped) | `id`, `kind`, `station`, `reward_cr`, `post_key`, `cause` | an accepted job ends without a hand-in. `cause` is `Lost` or `Abandoned` |
+| [`OnGoalStepDone`](#goal-events) | `step`, `reward_cr` | the current step of the start role goal is done, and the player can hand it in |
+| [`OnGoalStepHandedIn`](#goal-events) | `step`, `reward_cr` | the player hands in the current goal step in the Jobs tab and gets the reward |
+| [`OnRelationChanged`](#onrelationchanged) | `civilization`, `from`, `to` | the relation of a civilization with the player changes |
+| [`OnSectorEntered`](#onsectorentered) | `sector`, `x`, `y`, `z`, `from` | the player flies into another sector of a generated world |
+| [`OnSectionBound`](#ship-and-station-events) | `id`, `type`, `section`, `count` | the player changes the keys of a section in the Hull tab |
+| [`OnControlSwitched`](#ship-and-station-events) | `id`, `type`, `other_id`, `other_type` | the player switches to another ship or station |
+| [`OnRefurbished`](#ship-and-station-events) | `id`, `type`, `other_id`, `other_type` | the player completes Refurbish on a docked wreck |
+| [`OnResearched`](#ship-and-station-events) | `node` | the player completes a research node or one level of it |
+| [`OnStationOrder`](#ship-and-station-events) | `id`, `order` | the player changes a setting of an owned station |
+| [`OnFleetOrder`](#ship-and-station-events) | `id`, `order` | the player gives an order to a ship of the fleet |
+| [`OnInterfaceOpened`](#oninterfaceopened) | - | the player opens the interface during flight |
 
-Entity payload fields are what an `Entity` filter can match: `id` /
-`type` name the event's SUBJECT, `other_id` / `other_type` its other
-party. `OnTimerEnd` instead carries `key`, matched by a `Timer` filter; the two
-cinematic endings carry `cinematic`, matched by a
-[`Cinematic`](../filters/#cinematic) filter; and the five
-ship-order events carry `order` / `kind` for a
-[`ShipOrder`](../filters/#shiporder) filter beside the ship's own `id` /
-`type` - the same four fields on all five, so one filter matches
-whichever of them you hang it on. Which entity is which is per-event and listed below. A filter
-field the event does not fill NEVER matches - `other_id` on an `OnDestroyed`
-handler can never pass.
+An `Entity` filter can compare these fields: `id` and `type` are the main object of the event, and `other_id` and `other_type` are the second
+object. The description of each event says which object this is. Some events have other fields and filters:
+
+- `OnTimerEnd` has `key`. Use a `Timer` filter.
+- `OnCinematicFinished` and `OnCinematicSkipped` have `cinematic`. Use a [`Cinematic`](../filters/#cinematic) filter.
+- The five ship order events have `order` and `kind`. Use a [`ShipOrder`](../filters/#shiporder) filter. They also have the `id` and the `type` of
+  the ship. All five have the same fields, so you can use the same filter for each of them.
+
+If a filter uses a field that the event does not have, the filter does not pass. For example, a filter with `other_id` on `OnDestroyed` cannot pass.
 
 ## OnStart
 
-Fires exactly once, right after the scenario loads - after every handler
-entity exists, so no handler can miss it. Carries no payload; this is where a
-scenario seeds its world: spawns, lights, variable seeds, the first objective.
+Fires one time, immediately after the scenario loads and all its handlers exist. It has no fields. Use it to spawn the objects and lights, to set the
+variables and to post the first objective.
 
 ```nova
 on OnStart {
@@ -103,30 +110,21 @@ on OnStart {
 <details class="explain">
 <summary>Show explanation</summary>
 
-An `Entity` filter never matches `OnStart` (no payload). Seed every variable
-your expression filters will read (they
-[fail closed](../filters/#traps-for-the-unwary) on unset variables), and post
-the first objective here.
+An `Entity` filter does not pass on `OnStart`, because the event has no fields. Set all variables here that your expression filters use. A filter with a
+variable that is not set [does not pass](../filters/#traps-for-the-unwary).
 
-Its spawns arrive over the next few frames, and the scenario is HELD until they
-have: no other handler runs, the scenario clock does not tick, and the LOADING
-panel stays up. So the first `OnUpdate` after `OnStart` already sees every
-object `OnStart` asked for - a count gate cannot read a half-built world.
+The objects spawn during the next frames. Until all of them exist, the LOADING panel stays visible, the scenario clock does not run, and no other handler
+runs. At the first `OnUpdate`, all objects from `OnStart` exist, so a filter that counts objects gets the correct number.
 
 </details>
 
 ## OnResume
 
-Fires exactly once, instead of `OnStart`, when a saved world loads. By then
-the saved scenario state is already back: the variables, the objectives, the
-story log, the readouts, the running timers and the generated marks. A `once`
-handler that fired before the save is not rebuilt, so what it did is not
-done twice. The save names each spent handler by its id. Carries no payload.
+Fires one time when a saved world loads, in place of `OnStart`. It has no fields. The game has then already restored the variables, objectives, story log,
+readouts, running timers and markers. The save also stores the id of each `once` handler that has run, so these handlers do not run again.
 
-Only a scenario with `world = generated(seed = none)` saves, and lint
-requires its `OnResume` to spawn exactly one player ship. Hang the same
-spawn list on both openings - the ship and the lights - and keep the seeds
-and the first objective on `OnStart` alone: the save brings those back.
+Only a scenario with `world = generated(seed = none)` can be saved. Lint requires that its `OnResume` spawns exactly one player ship. Spawn the same ship and
+lights in `OnStart` and `OnResume`. Set the variables and post the first objective only in `OnStart`, because the save restores them.
 
 ```nova
 on OnResume once resume {
@@ -137,34 +135,26 @@ on OnResume once resume {
 <details class="explain">
 <summary>Show explanation</summary>
 
-The save does not keep the player ship as a spawn: the open world streams
-around the ship `OnResume` spawns, and the save's ship state lands on it
-once it stands. A `VariableSet` here would overwrite the saved value, and an
-`Objective` would post a second copy of one the save already lists.
+The save contains the state of the player ship, but it does not spawn the ship. `OnResume` spawns the ship, and the game then applies the saved state. The open
+world loads around this ship. A `VariableSet` action here replaces the saved value. An `Objective` action here can post an objective that the save already contains.
 
-`OnResume` on a scenario that cannot be saved is a lint warning: it never
-fires there.
+Lint reports a warning for `OnResume` in a scenario that cannot be saved, because the event does not fire there.
 
 </details>
 
 ## OnUpdate
 
-Fires every frame while the scenario is live and UNPAUSED (frozen behind the
-pause menu and the outcome overlay) and every object it asked for exists.
-Carries no payload - and an unfiltered `OnUpdate` handler runs its actions
-EVERY frame, so always gate it.
+Fires in each frame while the scenario runs and after all its objects exist. It does not fire in the pause menu or behind the outcome screen. It has no fields. A
+handler without a filter runs its actions in each frame, so always add a filter.
 
 <details class="explain">
 <summary>Show explanation</summary>
 
-The chain order is guaranteed: the scenario clock ticks, typed queries and
-watches update, ended timers fire, then `OnUpdate` fires. Query-backed gates
-see one coherent frame snapshot.
+In each frame, the game does this in a fixed order: it advances the scenario clock, updates the queries and watched variables, fires the timers that ended, and then
+fires `OnUpdate`. All filters in a frame use the same query values.
 
-This is the workhorse for clock-driven beats and count thresholds that must
-not depend on handler order. Gate it with `Expression` filters, and add
-[`once`](../scenarios/#once---a-beat-that-happens-one-time) when the beat
-happens one time - then the only filter left is the one about the game:
+Use this event for actions at a time or at a count. Add an `Expression` filter. Add [`once`](../scenarios/#once---a-beat-that-happens-one-time) if the handler must run
+only one time:
 
 ```nova
 on OnUpdate once ten_seconds {
@@ -175,16 +165,13 @@ on OnUpdate once ten_seconds {
 }
 ```
 
-A beat that genuinely repeats leaves `once <id>` off and re-arms itself in its own
-actions - see the [recipes](../expressions/#recipes).
+For a handler that repeats, omit `once <id>` and let its actions reset the condition. See the [recipes](../expressions/#recipes).
 
 </details>
 
 ## OnTimerEnd
 
-Fires exactly once when a keyed scenario timer reaches its deadline. Payload:
-`key` is the scenario-local timer key - match it with a
-[`Timer`](../filters/#timer) filter.
+Fires one time when a scenario timer ends. The field `key` is the key of the timer. Use a [`Timer`](../filters/#timer) filter to compare it.
 
 ```nova
 on OnTimerEnd {
@@ -196,24 +183,22 @@ on OnTimerEnd {
 <details class="explain">
 <summary>Show explanation</summary>
 
-Timer-end events queue before that frame's `OnUpdate` pulse.
+This event fires before the `OnUpdate` of the same frame.
 
-Start or restart the delay with [`TimerStart`](../actions/#timerstart). Cancel
-it with [`TimerCancel`](../actions/#timercancel). Timers use live, unpaused
-scenario time and clear on retry or teardown.
+Start or restart a timer with [`TimerStart`](../actions/#timerstart). Cancel it with [`TimerCancel`](../actions/#timercancel). Timers do not run while the game is paused.
+The game removes them at a Retry and at the end of the scenario.
 
 </details>
 
 ## OnActionRefused
 
-Fires once each time an action refuses to run at run time. A refused action
-changes nothing and writes an error to the log.
+Fires each time the game refuses an action while the scenario runs. The action then changes nothing, and the game writes an error to the log.
 
 | field | type | value |
 |---|---|---|
-| `action` | text | the action's type name: `GrantCredits`, `GiveItems`, `TakeItems`, `PostJob`, `SetRelation` |
-| `id` | text | the id the action targeted; for a binding, the id it read from the event |
-| `reason` | text | why, as a stable word: `insufficient_credits`, `credit_overflow`, `hold_full`, `short_items`, `unknown_ship`, `unknown_station`, `no_job_board`, `duplicate_job`, `unknown_body`, `no_civilization` |
+| `action` | text | the name of the action: `GrantCredits`, `GiveItems`, `TakeItems`, `PostJob` or `SetRelation` |
+| `id` | text | the id in the action. If the action uses `$id` or `$other_id`, it is the id from the event |
+| `reason` | text | the reason: `insufficient_credits`, `credit_overflow`, `hold_full`, `short_items`, `unknown_ship`, `unknown_station`, `no_job_board`, `duplicate_job`, `unknown_body` or `no_civilization` |
 
 ```nova
 on OnActionRefused {
@@ -230,23 +215,21 @@ on OnActionRefused {
 <details class="explain">
 <summary>Show explanation</summary>
 
-Only the actions that list refusal reasons raise it; today those are
+Only these actions fire this event:
 [`GrantCredits`](../actions/#grantcredits),
 [`GiveItems`](../actions/#giveitems),
 [`TakeItems`](../actions/#takeitems),
 [`PostJob`](../actions/#postjob) and
-[`SetRelation`](../actions/#setrelation). `id` is the id as authored, so
-an [`Entity`](../filters/#entity) filter on `id` matches it. Lint catches
-what it can before the run: an id nothing spawns never reaches this event.
+[`SetRelation`](../actions/#setrelation). An [`Entity`](../filters/#entity) filter can compare the `id`. Lint reports an error for an id that no action spawns, so such an
+action cannot run.
 
 </details>
 
-## Cinematic endings
+<a id="cinematic-endings"></a>
+## Events at the end of a cinematic
 
-A [`Cinematic`](../actions/#cinematic) does not carry an on-finish action list.
-It REPORTS its ending, and the handlers that answer live beside it. Payload:
-`cinematic` is the scene's authored key - match it with a
-[`Cinematic`](../filters/#cinematic) filter.
+Two events fire when a [`Cinematic`](../actions/#cinematic) ends. Put the actions for the end of the cinematic into handlers for these events. The field `cinematic` is the key of the
+cinematic. Use a [`Cinematic`](../filters/#cinematic) filter to compare it.
 
 ```nova
 // Every path out: give back what the scene took.
@@ -267,32 +250,27 @@ on OnCinematicSkipped {
 <details class="explain">
 <summary>Show explanation</summary>
 
-`OnCinematicFinished` fires on EVERY way out of the scene - its last beat ran,
-the player skipped it, a [`CancelCinematic`](../actions/#cancelcinematic)
-stopped it, or one of its steps blew its deadline. Author the post-state there,
-once, and no path can forget it.
+`OnCinematicFinished` fires each time a cinematic ends: after its last step, after a skip by the player, after a [`CancelCinematic`](../actions/#cancelcinematic) action, or when a step
+reaches its time limit. Use it to set the state that the scenario needs after the cinematic.
 
-`OnCinematicSkipped` fires FIRST on a skip, immediately before that scene's
-`OnCinematicFinished`. It carries only the catch-up: the actors the unplayed
-beats would have spawned, moved or destroyed, and the variables they would have
-latched. It is not a second copy of the scene - a skip means the player asked
-not to watch, so nothing presentational belongs here.
+`OnCinematicSkipped` fires only when the player skips the cinematic, immediately before `OnCinematicFinished`. Use it for the results of the steps that did not run. For example, spawn, move or
+remove their objects and set their variables. Do not add dialogue, sounds or camera actions here.
 
-Always filter by key. A scenario with two scenes and an unfiltered handler
-answers whichever one ends first. A `Cinematic` filter naming a key no scene
-plays is a lint Error, so a typo costs the whole scenario, not one handler.
+Always use a filter with the key. Without it, the handler runs for each cinematic in the scenario. If the filter names a key that no cinematic uses, lint reports an error and the game does not load the
+scenario.
 
 </details>
 
-## Ship order lifecycle
+<a id="ship-order-lifecycle"></a>
+## Ship order events
 
-The five events below report what became of a
-[helm order](../actions/#helm-orders). They carry the SAME four fields -
-`order` is the key the action named the order, `kind` is which of the five it
-was (`Move` / `Align` / `Stop` / `Patrol` / `Orbit`), and `id` / `type`
-are the ship - so one [`ShipOrder`](../filters/#shiporder) filter matches
-whichever of them a handler listens for, and an `Entity` filter still works on
-all of them.
+The five events below report the state of a [helm order](../actions/#helm-orders). All five have the same fields:
+
+- `order` is the key of the order from the action.
+- `kind` is the type of the order: `Move`, `Align`, `Stop`, `Patrol` or `Orbit`.
+- `id` and `type` are the ship.
+
+Use a [`ShipOrder`](../filters/#shiporder) filter or an `Entity` filter.
 
 ```nova
 on OnShipOrderComplete {
@@ -304,46 +282,35 @@ on OnShipOrderComplete {
 <details class="explain">
 <summary>Show explanation</summary>
 
-An order that is REFUSED when it is issued - a dangling ship id, a player's
-ship, an empty patrol route, an impossible tolerance - fires nothing at all.
-It was never installed, so there is nothing to report on. The lint catches
-each of those before the scenario runs.
+If the game refuses an order, none of these events fires. The reasons are an unknown ship id, a ship of the player, a patrol route without waypoints, or a tolerance that is not possible. Lint reports
+these errors before the scenario runs.
 
-A key is reusable: give the same order again and the lifecycle runs again.
+You can use the same key again. A new order with this key fires the events again.
 
 </details>
 
 ## OnShipOrderComplete
 
-Fires exactly once when an order reaches what it was told to reach.
+Fires one time when a ship completes an order.
 
 <details class="explain">
 <summary>Show explanation</summary>
 
-What "reached" means is per order:
+Each order is complete at another point:
 
-- [`MoveShipTo`](../actions/#moveshipto) and
-  [`StopShip`](../actions/#stopship) complete when the ship's autopilot lets
-  go - inside the standoff, or at rest.
-- [`ForceAlign`](../actions/#forcealign) completes when the aim is inside its
-  authored tolerance and steady there.
-- [`PatrolShip`](../actions/#patrolship) completes at the END of its one
-  loop, back where it started - not at each waypoint.
-- [`OrbitShip`](../actions/#orbitship) completes when the ring is
-  ESTABLISHED, and then keeps holding it.
+- [`MoveShipTo`](../actions/#moveshipto) is complete when the ship is inside the standoff distance, and [`StopShip`](../actions/#stopship) when the ship has stopped.
+- [`ForceAlign`](../actions/#forcealign) is complete when the ship points at the target within the tolerance and stays there.
+- [`PatrolShip`](../actions/#patrolship) is complete at the end of its route, when the ship is back at the start.
+- [`OrbitShip`](../actions/#orbitship) is complete when the ship has reached a stable orbit.
 
-Completion says the CONDITION was met, not that the behavior stopped. `Move`,
-`Stop` and `Patrol` release the helm as they report; `Align` and `Orbit` keep
-holding until something else takes it.
+After `Move`, `Stop` and `Patrol`, the order releases the helm. After `Align` and `Orbit`, the ship continues to hold its direction or orbit until it gets another order.
 
 </details>
 
 ## OnShipOrderInterrupted
 
-Fires when an AI ship breaks off its order to fight. Only an AI ship can, and
-only one whose `order_interruption` policy says so (see
-[Spaceship](../objects/#spaceship)); the default policy is never, and a
-`None`-controller ship has no bot to break off in the first place.
+Fires when an AI ship interrupts its order to fight. The ship must have an AI controller and an `order_interruption` value that permits this. See [Spaceship](../objects/#spaceship). By default,
+an AI ship does not interrupt its orders.
 
 ```nova
 on OnShipOrderInterrupted {
@@ -355,80 +322,57 @@ on OnShipOrderInterrupted {
 <details class="explain">
 <summary>Show explanation</summary>
 
-The order is NOT lost. It is parked: the ship keeps the key, the kind and its
-place in the route, the AI takes the helm back and fights, and when the signal
-clears the same order picks up from where it stopped - see
+The game keeps the order, its key and the position in the route. The AI then flies the ship and fights. After the fight, the ship continues the order from this position. See
 [`OnShipOrderResumed`](#onshiporderresumed).
 
-A beat gated on the COMPLETION still waits, correctly: an interrupted patrol
-has not swept the belt yet.
+A handler for `OnShipOrderComplete` waits until the ship has completed the order after the interruption.
 
 </details>
 
 ## OnShipOrderResumed
 
-Fires when an interrupted order is picked back up - the hostile is gone, or
-the damage has stopped, depending on the ship's policy.
+Fires when an AI ship continues an interrupted order. Its `order_interruption` value sets when this happens: when the enemy is gone, or when the ship takes no more damage.
 
 <details class="explain">
 <summary>Show explanation</summary>
 
-Pairs one-for-one with
-[`OnShipOrderInterrupted`](#onshiporderinterrupted), and can pair with it
-several times over one order's life. The resumed order flies its OWN
-directive, from the leg it was on - not a fresh copy from the top.
+This event follows [`OnShipOrderInterrupted`](#onshiporderinterrupted). Both events can fire several times for one order. The ship continues the route from the position at which it stopped.
 
 </details>
 
 ## OnShipOrderCanceled
 
-Fires when an unfinished order is called off: either
-[`ClearShipOrder`](../actions/#clearshiporder), or a second helm order
-replacing it.
+Fires when an order that is not complete is cancelled by [`ClearShipOrder`](../actions/#clearshiporder) or replaced by another helm order.
 
 <details class="explain">
 <summary>Show explanation</summary>
 
-Cancellation is not completion, and a beat gated on the completion correctly
-never runs. This is the event for the OTHER side of that: cleaning up a
-readout, or telling the player the approach was called off.
+A cancelled order does not fire `OnShipOrderComplete`. Use this event to remove a readout or to tell the player that the order was cancelled.
 
-An order that had already reported a terminal outcome says nothing more, so
-clearing a ship that is holding a finished
-[`ForceAlign`](../actions/#forcealign) is silent - the align already
-completed.
+The event does not fire for an order that is already complete or has failed. For example, `ClearShipOrder` on a ship that holds a completed [`ForceAlign`](../actions/#forcealign) does not fire it.
 
 </details>
 
 ## OnShipOrderFailed
 
-Fires when an order can no longer be flown. The hull lost the flight computer
-or the drives the order runs on, or no single loaded well answers an
-[`OrbitShip`](../actions/#orbitship) target, or the well is lost or will not
-hold a ring before the ring is established.
+Fires when a ship can no longer complete its order. The ship has lost its flight computer or the thrusters that the order needs. For [`OrbitShip`](../actions/#orbitship), it also fires if the target is not
+exactly one loaded gravity well, or if the ship loses the well or cannot orbit it before the orbit is stable.
 
 <details class="explain">
 <summary>Show explanation</summary>
 
-This is the event that keeps a `Sequence` gate from waiting forever on a beat
-that can never land. A wreck does not arrive.
+Use this event when a `Sequence` step waits for an order. Without it, the step can wait forever for a ship that cannot complete the order.
 
-It reports the ORDER, not the ship: a hull that is destroyed outright is
-[`OnDestroyed`](#ondestroyed) and [`OnDefeated`](#ondefeated), which is what a
-kill objective should be waiting on. Failure is for the ship that is still
-there and can no longer do the job.
+For a ship that is destroyed, use [`OnDestroyed`](#ondestroyed) or [`OnDefeated`](#ondefeated). `OnShipOrderFailed` is for a ship that still exists and cannot complete the order.
 
-Weapon actions have no lifecycle at all - what a shot produces is the weapon's
-own event chain.
+Weapon actions do not fire order events. The shot fires its own events, such as `OnDamage`.
 
 </details>
 
 ## OnDefeated
 
-Fires exactly once when a ship leaves combat through neutralization or direct
-physical destruction. Payload: `id` and `type` of the defeated ship - the
-event for kill objectives and encounter progression that do not care whether a
-wreck remains.
+Fires one time when a ship is neutralized, or when it is destroyed without being neutralized first. The fields `id` and `type` are the defeated ship. Use it for objectives to defeat a ship, if it does not matter
+whether a wreck remains.
 
 ```nova
 on OnDefeated {
@@ -439,27 +383,49 @@ on OnDefeated {
 <details class="explain">
 <summary>Show explanation</summary>
 
-Ordering is fixed:
+The events fire in this order:
 
-- Neutralization: `OnDefeated`, then `OnNeutralized`.
-- Direct ship destruction: `OnDefeated`, then `OnDestroyed`.
-- Later destruction of an already-neutralized wreck: `OnDestroyed` only.
+- The ship is neutralized: `OnDefeated`, then `OnNeutralized`.
+- The ship is destroyed directly: `OnDefeated`, then `OnDestroyed`.
+- A neutralized ship is destroyed later: only `OnDestroyed`.
 
-Scripted despawn, scenario teardown, and boundary cleanup fire none of these
-edges.
+None of these events fires when a scenario removes a ship, when the scenario ends, or when the game removes a ship at the world boundary.
+
+</details>
+
+## OnDamage
+
+<!-- Fired by `aggregate_ship_health` in
+     crates/nova_ship/src/sections/integrity.rs; short filter:
+     crates/nova_lang/src/compile.rs `hp_fraction_comparison`. -->
+
+Fires each time a hit reduces the HP of a ship. The fields are `id` and `type` of the damaged ship and `hp_fraction`, the share of its HP that is left. The value 1 is a ship without damage, and 0.5 is half of the HP. The
+event does not contain the attacker.
+
+```nova
+on OnDamage once raider_breaks {
+  filter entity(id = "raider"), expr(hp_fraction < 0.5)
+  destroy_ship(id = "raider")
+}
+```
+
+<details class="explain">
+<summary>Show explanation</summary>
+
+`expr(...)` is a short filter that works only for this event. It compares `hp_fraction` with a number from 0 to 1. You can use `<`, `<=`, `>`, `>=`, `==` or `!=`. In an
+[`expression` filter](../filters/#expression), write `event("hp_fraction")`.
+
+The event fires many times during a fight. Add `once` if the handler must run only one time. The event does not fire for a station or for a ship that is already breaking apart. You can also use it in a
+[world rule](../items-recipes-rules/#rules-that-run-scenario-actions).
 
 </details>
 
 ## OnDestroyed
 
-Fires when a scenario object is physically destroyed: an asteroid breaks, or a
-ship dies through the section-explosion pipeline. Payload: `id` and
-`type` of the DESTROYED object, and `controlled`, true when the player
-controlled it then; there is no other party.
+Fires when a scenario object is destroyed, such as an asteroid or a ship. The fields `id` and `type` are the destroyed object. `controlled` is true if the player controlled the object at this time. The event has no
+`other_id`.
 
-A Switch moves the player's control to another ship or station and keeps
-every id, so the loss of the player's hull is a `controlled` read, not an
-id:
+The player can use Switch to control another ship or station, and the ids do not change. To find the loss of the player's ship, use the field `controlled`:
 
 ```nova
 on OnDestroyed once player_lost {
@@ -477,17 +443,13 @@ on OnDestroyed {
 <details class="explain">
 <summary>Show explanation</summary>
 
-Type names are the object-kind constants: `"anchor"`, `"asteroid"`,
-`"planet"`, `"spaceship"`, `"beacon"`, `"light"` - see
-[Scenario objects](../objects/).
+The values of `type` are `"anchor"`, `"asteroid"`, `"planet"`, `"spaceship"`, `"living_station"`, `"derelict_station"`, `"beacon"` and `"light"`. See [Scenario objects](../objects/).
 
 </details>
 
 ## OnNeutralized
 
-Fires when a ship that was ARMED loses all working weapons, or loses the
-flight computer it once had - combat-dead, hull possibly intact, still in the
-world. Payload: `id`, `type` of the neutralized ship; no other party.
+Fires when an armed ship loses all working weapons, or when a ship loses its flight computer. The ship stays in the world. The fields `id` and `type` are the neutralized ship. The event has no `other_id`.
 
 ```nova
 on OnNeutralized {
@@ -500,29 +462,21 @@ on OnNeutralized {
 <details class="explain">
 <summary>Show explanation</summary>
 
-A brain-dead ship cannot aim or fly, whatever else survives; thrusters play
-no part in the rule. The ship is NOT despawned, so no `OnDestroyed` fires
-with it. A ship that never had a computer (a bare emplacement) only
-neutralizes by losing its guns.
+A ship without a flight computer cannot aim or fly. The loss of thrusters does not neutralize a ship. The ship still exists, so `OnDestroyed` does not fire. A ship that had no flight computer at its spawn is neutralized
+only when it loses its weapons.
 
-A neutralized AI ship stays neutralized. The player's ship does not: once a
-repair, a rebuild or an SOS rescue brings back what the rule needs, it is
-back in the fight, and enemies target it again. Losing it again fires
-`OnNeutralized` again.
+An AI ship stays neutralized. The player's ship can recover after a repair, a rebuild or an SOS rescue. Enemies then attack it again. If it is neutralized again, `OnNeutralized` fires again.
 
-Use `OnNeutralized` only when the persistent-wreck distinction matters. Use
-`OnDefeated` for the shared combat outcome.
+Use `OnNeutralized` only if the wreck must still exist. Use `OnDefeated` for all other defeats.
 
 </details>
 
 ## OnEnter
 
-Fires when a body's FIRST collider makes contact with a trigger area
-(occupancy is refcounted per body, so a multi-section ship fires it once, on
-the 0-to-1 transition). Payload: `id` is the AREA; `other_id` /
-`other_type` are the ENTERING body.
+Fires when an object enters a trigger area. A ship with many sections fires the event one time, when its first collider touches the area. The field `id` is the area. The fields `other_id` and `other_type` are the object
+that enters.
 
-Match one area and one specific entering ship:
+Filter for one area and one ship:
 
 ```nova
 on OnEnter {
@@ -533,13 +487,9 @@ on OnEnter {
 <details class="explain">
 <summary>Show explanation</summary>
 
-Two things produce trigger areas: the
-[`CreateScenarioArea`](../actions/#createscenarioarea) action and a
-[`Beacon`](../objects/#beacon) with `area_radius` set. Both report under their
-own id. Entering an area moves no cargo.
+A trigger area comes from a [`CreateScenarioArea`](../actions/#createscenarioarea) action or from a [`Beacon`](../objects/#beacon) with `area_radius`. The event reports the id of the action or of the beacon.
 
-Or accept any spaceship that enters that area by filtering the other party's
-type:
+To accept each ship, filter for the type:
 
 ```nova
 on OnEnter {
@@ -547,26 +497,18 @@ on OnEnter {
 }
 ```
 
-Notes:
+Rules:
 
-- The entering body must itself be a scenario object (carry an id and type
-  name) to be reported.
-- An area created AROUND a body already inside it still fires `OnEnter` -
-  the fresh overlapping pair counts as an entry. So arming a zone late, or
-  spawning it on top of the player, works. (This was once not true; do not
-  design around the old behavior.)
-- `OnEnter` is a plain event, not a state: if the handler's variable gate is
-  not open yet when the body enters, the entry is consumed and will NOT
-  re-fire when the gate opens later. Place areas so the entry happens after
-  the gate opens, or gate on a variable the repeat pulses can re-check
-  (`OnUpdate` + occupancy variables you maintain yourself).
+- The object must be a scenario object with an id and a type.
+- If you create an area around an object, `OnEnter` also fires for this object.
+- The event fires only at the entry. If a filter on a variable does not pass at this time, the event does not fire again when the variable changes later. Create the area after the condition is true, or store the entry in a
+  variable and check this variable in `OnUpdate`.
 
 </details>
 
 ## OnExit
 
-The complement: fires when a body's LAST collider leaves the area (the
-1-to-0 transition). Same payload shape as `OnEnter`.
+Fires when an object leaves a trigger area, after its last collider has left. The fields are the same as for `OnEnter`.
 
 ```nova
 on OnExit {
@@ -577,35 +519,27 @@ on OnExit {
 <details class="explain">
 <summary>Show explanation</summary>
 
-A body despawned while inside an area fires NO `OnExit` for itself - its
-occupancy rows are pruned silently.
+`OnExit` does not fire for an object that is removed or destroyed inside the area.
 
-Use `other_type = ship` instead of `other_id` when every ship
-leaving the area should match.
+Use `other_type = ship` in place of `other_id` to accept each ship.
 
-A generated world's `bounds` block (see [World](../scenarios/#world)) is an
-area named `bounds` the loader spawns before `OnStart`, so `id:
-Some("bounds")` here is how a scenario answers the player leaving it.
+A generated world with a `bounds` block has an area with the id `bounds`. The game creates it before `OnStart`. See [World](../scenarios/#world). To run actions when the player leaves the bounds, use `OnExit` with
+`entity(id = "bounds")`.
 
-In a generated world the entering body may be one the generator placed - a
-rock, a derelict - whose id (`sector_n2_0_0_background_rock_3`) exists only
-at runtime. You cannot write that id in a filter or an action (lint refuses
-it); pass it on from the event instead with
-[`objective_marker_attach(target_id = "$other_id", ..)`](../actions/#objectivemarkerattach).
+In a generated world, the object can be an asteroid or a derelict from the generator. Its id, such as `sector_n2_0_0_background_rock_3`, exists only while the game runs, so lint reports an error if you write it in a filter
+or an action. Use the id from the event, as in [`objective_marker_attach(target_id = "$other_id", ..)`](../actions/#objectivemarkerattach).
+There is one exception. A world with a fixed `seed` and a listed `extent` always has the same objects. You can write the id of an object in a listed cell in an entity filter and in the actions that accept `$id`. A new version of
+the game can generate other objects, so check these ids after an update.
 
 </details>
 
-## Player maneuver completion
+<a id="player-maneuver-completion"></a>
+## Player maneuver events
 
-`OnGotoComplete` and `OnStopComplete` report successful terminal conditions
-from the player's real autopilot. They do not fire when manual input cancels a
-maneuver, a target disappears, or the ship loses the ability to continue.
-Scripted and AI ship orders use the separate
-[`OnShipOrderComplete`](#onshipordercomplete) lifecycle.
+`OnGotoComplete`, `OnStopComplete` and `OnMatchComplete` fire when the autopilot of the player completes a maneuver. They do not fire if the player cancels the maneuver, if the target disappears, or if the ship can no longer
+continue. Orders for AI ships and scripted ships use [`OnShipOrderComplete`](#onshipordercomplete).
 
-`OnGotoComplete` carries the reached target as `id` and the player ship as
-`other_id` / `other_type`. The target still exists while the handler runs,
-so this is the safe event on which to remove a temporary navigation beacon:
+For `OnGotoComplete`, `id` is the target, and `other_id` and `other_type` are the player ship. The target still exists while the handler runs, so you can remove a temporary beacon here:
 
 ```nova
 on OnGotoComplete once transit_reached {
@@ -615,11 +549,8 @@ on OnGotoComplete once transit_reached {
 }
 ```
 
-`OnStopComplete` carries the braked player ship as `id` / `type`. It
-reports the maneuver ending, which is a deadband and not a dead stop - a drift
-the drive is not pointing at is released at up to 7.5 m/s - so a beat that needs
-the hull genuinely still should gate on a
-[`Speed` query](../expressions/#queries-and-watched-variables) as well:
+For `OnStopComplete`, `id` and `type` are the player ship. The ship can still have a speed of up to 7.5 m/s in a direction in which its thrusters do not point. If the ship must be slower, also use a
+[`Speed` query](../expressions/#queries-and-watched-variables):
 
 ```nova
 on OnStopComplete once came_to_rest {
@@ -628,42 +559,32 @@ on OnStopComplete once came_to_rest {
 }
 ```
 
-A GOTO that reaches a gravity well and transitions directly into a viable
-ORBIT does not complete as GOTO; use the orbit lifecycle for that maneuver.
+For `OnMatchComplete`, `id` is the target, and `other_id` and `other_type` are the player ship. The event fires when the ship has the same velocity as the target. It does not fire if the ship loses the target or has no RCS
+propellant left.
 
-## Orbit lifecycle
+If a GOTO to a gravity well continues as an ORBIT, `OnGotoComplete` does not fire. Use the orbit events.
 
-Five events describe ORBIT without hidden timing: `OnOrbitStart`,
-`OnOrbitStable`, `OnOrbitLap`, `OnOrbitUnstable`, `OnOrbitEnd`. All five carry
-`id` = well and `other_id` / `other_type` = orbiting ship.
+<a id="orbit-lifecycle"></a>
+## Orbit events
+
+Five events report the ORBIT maneuver: `OnOrbitStart`, `OnOrbitStable`, `OnOrbitLap`, `OnOrbitUnstable` and `OnOrbitEnd`. For all five, `id` is the gravity well, and `other_id` and `other_type` are the ship.
 
 <details class="explain">
 <summary>Show explanation</summary>
 
-- `OnOrbitStart`: the maneuver engages for a well. The ship may still be
-  aligning or burning toward its ring.
-- `OnOrbitStable`: velocity error enters the autopilot's stable Hold band. It
-  can fire again after stability is recovered.
-- `OnOrbitLap`: the ship accumulates one net revolution in the planned travel
-  direction. It fires again for each later complete lap.
+- `OnOrbitStart`: the ORBIT maneuver starts. The ship can still turn or fly toward the orbit.
+- `OnOrbitStable`: the ship has reached the correct velocity for the orbit. The event fires again if the orbit becomes stable again.
+- `OnOrbitLap`: the ship has completed one orbit in the planned direction. The event fires again after each further orbit.
 
-  Counting starts when the ship first reaches the ring, not when the verb
-  engages: the approach curves around the well and would otherwise bank most of
-  a lap before the orbit began. From there it survives everything the autopilot
-  does on the ring - an ORBIT that drops out of the stable band is correcting,
-  not leaving - and only an absence of five seconds or more writes the partial
-  lap off and starts it again at the ring. A lap objective therefore does not
-  punish a player for one nudge.
-- `OnOrbitUnstable`: velocity error leaves Hold while ORBIT stays engaged.
-- `OnOrbitEnd`: a surviving ship cancels ORBIT, changes verb, loses flight
-  capability, loses the well, or switches wells. Ship destruction emits only
-  `OnDestroyed`, consistent with area despawn not emitting `OnExit`.
+  The count starts when the ship first reaches the orbit. The flight to the orbit does not count. A short correction or an unstable orbit does not reset the count. If the ship is away from the orbit for five seconds or more, the
+  count of the current orbit starts again.
+- `OnOrbitUnstable`: the velocity of the ship is no longer correct, and the ORBIT maneuver is still active.
+- `OnOrbitEnd`: the ORBIT maneuver ends because the player cancels it or starts another maneuver, or because the ship can no longer fly, loses the gravity well or changes to another one. If the ship is destroyed, only
+  `OnDestroyed` fires.
 
-Switching wells queues `OnOrbitEnd` for the old well, then `OnOrbitStart` for
-the new one. Ending a stable orbit emits only `OnOrbitEnd`, not an unstable
-edge first.
+When the ship changes to another gravity well, `OnOrbitEnd` fires for the old one and then `OnOrbitStart` for the new one. When a stable orbit ends, `OnOrbitUnstable` does not fire.
 
-A mission that requires one physical lap listens directly:
+This handler completes an objective after one orbit:
 
 ```nova
 on OnOrbitLap once orbit_lap {
@@ -672,7 +593,7 @@ on OnOrbitLap once orbit_lap {
 }
 ```
 
-A continuous eight-second stable hold uses a timer instead:
+To require a stable orbit for eight seconds, use a timer:
 
 ```nova
 on OnOrbitStable {
@@ -698,19 +619,16 @@ on OnTimerEnd {
 
 </details>
 
-## Lock lifecycle
+<a id="lock-lifecycle"></a>
+## Lock events
 
-Player locks expose four one-shot edges: `OnTravelLockStart` /
-`OnTravelLockEnd` for the travel (white, navigation) lock landing on and
-leaving its target, `OnCombatLockStart` / `OnCombatLockEnd` for the combat
-(red) lock. All four carry the locked target as `id` and the locking player
-ship as `other_id` / `other_type`.
+Four events report the locks of the player. `OnTravelLockStart` and `OnTravelLockEnd` report the travel lock (white). `OnCombatLockStart` and `OnCombatLockEnd` report the combat lock (red). For all four, `id` is the target,
+and `other_id` and `other_type` are the player ship.
 
 <details class="explain">
 <summary>Show explanation</summary>
 
-A held lock stays quiet. AI locks do not fire scenario events. A direct
-target switch queues end for the old target, then start for the new target.
+The events fire only when a lock starts or ends. The locks of AI ships do not fire events. If the player changes the target, the end event fires for the old target and then the start event for the new target.
 
 ```nova
 on OnTravelLockStart {
@@ -725,28 +643,24 @@ on OnTravelLockEnd {
 }
 ```
 
-Use the combat pair for the red lock. To react to any locked target, omit
-`id`; keep `other_id` when the locking ship must be `player_spaceship`.
+To react to a lock on each target, omit `id`. Keep `other_id = "player_spaceship"` so that the filter checks the player ship.
+
+`OnComponentLock` fires each time the player selects another section of the combat target. The field `id` is the target, `other_id` is the player ship, and `section` is the id of the section. You can use it to require a lock on a
+special section, such as a thruster.
 
 </details>
 
-## Docking lifecycle
+<a id="docking-lifecycle"></a>
+## Docking events
 
-Two edges describe a dock: `OnDocked` when the clamp is made and `OnUndocked`
-when it comes off. Both carry the hull that was docked WITH as `id` /
-`type` and the ship that ASKED for the dock as `other_id` /
-`other_type`, and the release keeps the roles the capture set - so one
-pair of ids filters both edges.
+`OnDocked` fires when two ships dock, and `OnUndocked` fires when they undock. For both events, `other_id` and `other_type` are the ship that started the docking, and `id` and `type` are its partner. You can use the same filter
+for both events.
 
 <details class="explain">
 <summary>Show explanation</summary>
 
-`DOCK` is a player verb, so `other_id` is the player's ship and `id` is
-whatever it flew up to. Its `type` tells a station from a ship: a living
-station reads `living_station`, a dead one `derelict_station` (spawned dead,
-or a living one that lost its last turret), and any other hull `spaceship`.
-That is how a beat asks for "any living station" in a generated world, where
-no author can write the station's id:
+Only the player uses `DOCK`, so `other_id` is the player ship. The `type` of the partner is `living_station` for an active station, `derelict_station` for a derelict station, and `spaceship` for a ship. An active station that loses
+its last turret also becomes a `derelict_station`. In a generated world you do not know the id of a station, so use the type:
 
 ```nova
 on OnUndocked once left_station {
@@ -755,22 +669,13 @@ on OnUndocked once left_station {
 }
 ```
 
-`OnDocked` fires when the clamp exists, which is before the sleeves finish
-reaching across the gap - the joint is what holds the pair, and the tubes are
-art that follows it.
+`OnDocked` fires as soon as the ships are connected. The animation of the docking tubes ends later.
 
-`OnUndocked` fires for EVERY ending, and carries no reason code: either pilot
-pressing DOCK again, a shot-off docking port, or one of the two ships dying. What a beat owes the pair
-back - the objective, the next order, the clearance to leave - is the same
-whichever way the clamp came off, and a scenario that must tell the endings
-apart has `OnDestroyed` to do it with.
+`OnUndocked` fires for each reason: one of the ships uses DOCK again, a docking port is destroyed, or one of the ships is destroyed. The event does not contain the reason. Use `OnDestroyed` to find out if a ship was destroyed.
 
-Only a pair that dies WHOLE stays quiet, the way `OnExit` and `OnOrbitEnd` do
-for a despawned body. One hull dying is a release like any other: the survivor
-is free, and it is told so.
+If both ships are removed at the same time, `OnUndocked` does not fire.
 
-A delivery beat that opens when the player clamps on and closes when it lets
-go:
+This example starts a delivery at the docking and continues it when the player undocks:
 
 ```nova
 on OnDocked once contact_made {
@@ -785,84 +690,73 @@ on OnUndocked {
 }
 ```
 
-To react to a dock with anything, omit `id` and keep `other_id`.
+To react to each docking of the player, omit `id` and keep `other_id`.
+
+`OnHelmTaken` and `OnHelmReleased` fire when the player takes or returns the helm of two docked ships. The field `id` is the partner, and `other_id` is the player ship. When the player docks with a derelict, the player has the helm
+immediately, so `OnHelmTaken` fires together with `OnDocked`. An active partner keeps the helm until the player takes it. If the player undocks while they have the helm, only `OnUndocked` fires. A Load fires neither event.
 
 </details>
 
-## Hold events
+<a id="hold-events"></a>
+## Cargo, credits and section events
 
-Fourteen edges report what a ship's cargo and purse do. Each fires ONCE per
-occurrence from the system that did the work, never from a poll of the
-inventory, so a handler counts occurrences, not frames.
+Eighteen events report changes to the cargo, the credits and the sections of a ship. Each event fires one time for each change.
 
 | event | `id` is | `other_id` is | extra fields |
 |---|---|---|---|
-| `OnMined` | the rock | the mining ship | `asteroid` (the rock's `.nova` design, whether or not a reward rule matches), `count` (corners the pulse flipped). There is no `item` |
-| `OnPickedUp` | the ship whose intake took the stack | none | `canister`, `item`, `count` |
-| `OnJettisoned` | the ship whose intake dropped the stack | none | `canister`, `item`, `count` |
-| `OnTraded` | the ship traded WITH | the player's ship | `trade` (`Buy` or `Sell`, from the player's side), `item`, `count`, `price_cr` |
-| `OnCreditsChanged` | the ship whose purse moved | none | `previous_cr`, `current_cr`, `delta_cr` (signed), `cause` (`Trade`, `Take`, `Rebuild`, `Add`, `EscortHire`, `StationBuy`, `JobReward`, `GoalReward`, `Ceasefire`, `Craft`, `Rescue`, `Scenario` or `Cheat`) |
-| `OnRepaired` | the repaired ship | none | `section` (the Hull pane code, `CTL-1`), `item`, `count` (plates the job fitted; one event when the job ends, stops or is cancelled with at least one plate fitted) |
-| `OnItemUsed` | the ship that used the item | none | `item` (one taken from the cargo) |
-| `OnRebuilt` | the rebuilt ship | none | `section` (the code the lost section had, `PDC-1`), `parts` (every recipe part, item id to count; for an SOS rescue, only those taken from the cargo), `price_cr` (work plus bought parts; for an SOS rescue, the section's share of the charge after the fee) |
-| `OnAdded` | the refitted ship | none | `section` (the new section's Hull pane code, `PDC-3`), `part` (its section prototype id), `at` and `point` (the code and socket id it mounts on), `parts` (every part of its recipe), `price_cr` (work plus bought parts) |
-| `OnEscortHired` | the ship that hired | none | `escort` (the worker's generated id), `hull` (its name), `price_cr` (one shift's job fee) |
-| `OnStationBought` | the ship that bought | none | `station` (the station's id, `sector_0_n1_0_cluster_0_n1_0_station_0`), `price_cr` (its sections, hold and credits at ask, times 2) |
-| `OnStripped` | the ship that stripped | none | `hull` (the wreck's id, or the ship's own id for a delete), `section` (the stripped section's code on that hull, `PDC-1`; a strip's last is the port the player docked through), `parts` (every part the strip put in the cargo, item id to count) |
-| `OnStored` | the station whose storage took the stack | the player's ship | `item`, `count` |
-| `OnWithdrawn` | the station whose storage gave the stack, a dead one looted by Take all or Strip included | the player's ship | `item`, `count` |
+| `OnMined` | the asteroid | the ship with the mining beam | `asteroid` (the `.nova` id of the asteroid), `count` (the corners of the cells that the pulse removed). It has no field `item` |
+| `OnPickedUp` | the ship that collected the items | none | `canister`, `item`, `count` |
+| `OnJettisoned` | the ship that dropped the items | none | `canister`, `item`, `count` |
+| `OnTraded` | the partner of the trade | the player's ship | `trade` (`Buy` or `Sell`, as seen by the player), `item`, `count`, `price_cr` |
+| `OnCreditsChanged` | the ship with the changed credits | none | `previous_cr`, `current_cr`, `delta_cr` (positive or negative), `cause` (`Trade`, `Take`, `Rebuild`, `Add`, `EscortHire`, `StationBuy`, `JobReward`, `GoalReward`, `Ceasefire`, `Craft`, `Rescue`, `Scenario` or `Cheat`) |
+| `OnRepaired` | the repaired ship | none | `section` (the code in the Hull tab, such as `CTL-1`), `item`, `count` (the plates that the repair used). It fires one time when the repair is complete, stops or is cancelled, if it used at least one plate |
+| `OnItemUsed` | the ship that used the item | none | `item` (the game takes one from the cargo) |
+| `OnRebuilt` | the rebuilt ship | none | `section` (the code of the lost section, such as `PDC-1`), `parts` (all parts of the recipe with their counts; for an SOS rescue, only the parts from the cargo), `price_cr` (the work and the bought parts; for an SOS rescue, the share of this section in the price without the fee) |
+| `OnAdded` | the ship with the new section | none | `section` (the code of the new section in the Hull tab, such as `PDC-3`), `part` (the id of the section prototype), `at` and `point` (the code of the section and the id of the socket to which it connects), `parts` (all parts of the recipe), `price_cr` (the work and the bought parts) |
+| `OnEscortHired` | the ship that hired the escort | none | `escort` (the generated id of the escort), `hull` (its name), `price_cr` (the price for one shift) |
+| `OnStationBought` | the ship that bought the station | none | `station` (the id of the station, such as `sector_0_n1_0_cluster_0_n1_0_station_0`), `price_cr` (two times the ask value of its sections, cargo and credits) |
+| `OnStripped` | the ship that gets the parts | none | `hull` (the id of the wreck, or of the ship itself if the player deleted a section), `section` (the code of the removed section, such as `PDC-1`; Strip removes the docked port last), `parts` (all parts that the cargo got, with their counts) |
+| `OnStored` | the station that got the items | the player's ship | `item`, `count` |
+| `OnWithdrawn` | the station from which the items came, including Take all and Strip at a derelict station | the player's ship | `item`, `count` |
+| `OnTaken` | the docked ship from which the items came | the player's ship | `item`, `count` |
+| `OnGiven` | the docked ship that got the items | the player's ship | `item`, `count` |
+| `OnCrafted` | the ship that crafted the items | none | `recipe` (the id of the recipe), `count` (the completed batches) |
+| `OnReloaded` | the player's ship | none | `section` (the id of the weapon section), `count` (the reloaded rounds) |
 
 <details class="explain">
 <summary>Show explanation</summary>
 
-The pair events follow the docking rule: the PASSIVE party is `id` and the
-ship that acted is `other_id`. A rock is mined, a tender is traded with, a
-station is stored at. The
-single-ship events name the ship the cargo or purse belongs to.
+For events with two objects, `other_id` is the ship that acted, and `id` is the other object, such as an asteroid, a trade partner or a station. For events with one object, `id` is the ship with the changed cargo or credits.
 
-`OnMined` fires once per pulse that flips at least one corner, even if no
-reward rule matches. `count` is the number of corners flipped. Any matching
-`OnAsteroidMined` cargo table rolls once per corner. `OnMined` carries
-`asteroid` and no `item`, so a filter on `event.item` never passes.
+`OnMined` fires one time for each pulse that removes material, even if the asteroid gives no ore. The field `count` is the number of removed corners. The cargo table of a matching `OnAsteroidMined` rule runs one time for each corner. The
+event has no field `item`, so a filter on `event.item` does not pass.
 
-`OnItemUsed` fires once per use that takes the item and starts its effect,
-from the Inventory pane's `Use`. A refused use (an effect already running,
-nothing to repair, no item held) takes nothing and raises nothing. `OnPickedUp` and `OnJettisoned` fire
-once per STACK: a canister holding two item kinds raises two events with the
-same `canister`. A ship with room for only part of a canister takes whole
-items and raises `OnPickedUp` with the `count` it took; the rest is picked up
-later under the same `canister`.
+`OnItemUsed` fires when the player selects `Use` in the Inventory tab and the effect of the item starts. If the game refuses the use, the event does not fire and the ship keeps the item. This happens if the effect is already active, if there
+is nothing to repair, or if the ship does not have the item.
 
-`OnTraded` fires once per confirmed trade on the player's queue, so a buy of
-four rations is one event with `count: 4`. The credits move it causes raises
-one `OnCreditsChanged` per party, `cause: Trade`, in the same frame; the
-loot-take of a dead ship's purse raises one with `cause: Take`; a rebuild
-raises one per party with `cause: Rebuild`, the ship paying and the station
-paid, and an add one per party with `cause: Add`. An escort hire, and each
-renewal of a hire, raises one, for the player only, with
-`cause: EscortHire`: the fee goes to no one. A Switch moves no credits and
-raises none of these events. A station buy raises
-one, for the player only, with `cause: StationBuy`: the price goes to the
-civilization, so the station's purse does not move. Crafting charges no batch
-fee, so a craft step does not raise `OnCreditsChanged` with `cause: Craft`.
-An SOS rescue raises one, for the player only, with `cause: Rescue`, when the
-station answers: the whole charge, fee and rebuilds together. Its
-`OnRebuilt` events, raised at the same answer, each carry that section's
-share of the charge after the fee. A refused call raises none. A
-[`GrantCredits`](../actions/#grantcredits) action raises one with
-`cause: Scenario`. An armed `credits <target> add`
-or `credits <target> set` command raises one with `cause: Cheat`. A move that
-leaves the purse unchanged raises nothing. `OnStored` and `OnWithdrawn` fire
-once per confirmed move and move no credits, so they raise no
-`OnCreditsChanged`. A [`GiveItems`](../actions/#giveitems) or
-[`TakeItems`](../actions/#takeitems) action changes a ship's or station's cargo and raises none
-of these events.
+`OnPickedUp` and `OnJettisoned` fire one time for each kind of item. A canister with two kinds of items fires two events with the same `canister`. If only a part of the items fits in the cargo, `count` is the number of collected items. The ship
+can collect the other items later, and the event then has the same `canister`.
 
-Trades, stores, withdraws, repairs, rebuilds, adds, escort hires and station buys come from the interface panes, which run while the world
-is paused: their events arrive on the first simulation tick after the pane
-closes. Intake and mining events arrive the frame the cargo changes.
+`OnTraded` fires one time for each confirmed trade. For example, a purchase of four rations is one event with the count 4.
 
-A prospecting berth that wants one of each:
+`OnCreditsChanged` fires for these causes:
+
+- `Trade`: one event for each of the two partners, in the same frame as `OnTraded`.
+- `Take`: the player takes the credits of a wreck.
+- `Rebuild` and `Add`: one event for the ship that pays and one for the station.
+- `EscortHire`: one event for the player at each hire and at each renewal. No station gets the credits.
+- `StationBuy`: one event for the player. The credits go to the civilization, so the credits of the station do not change.
+- `Rescue`: one event for the player when a station answers the SOS call. It contains the complete price with the fee. Each `OnRebuilt` event of the rescue contains the share of its section without the fee. A refused call fires no event.
+- `Scenario`: a [`GrantCredits`](../actions/#grantcredits) action.
+- `Cheat`: the command `credits <target> add` or `credits <target> set`, after the player has enabled cheats.
+
+The event does not fire if the credits do not change. For this reason, it does not fire for Switch, `OnStored`, `OnWithdrawn` or crafting. Crafting has no fee.
+
+The actions [`GiveItems`](../actions/#giveitems) and [`TakeItems`](../actions/#takeitems) change the cargo of a ship or station and fire none of the events in this section.
+
+Many of these events come from actions in the interface, such as trades, repairs, and hires. With **World in Tab** set to **Runs**, those events fire on the next simulation tick while the tab stays open. With **Stops**, they fire on the first tick after the tab closes. Do not write a handler that requires an interface event while the tab is still open. Intake and mining events fire on the frame the cargo changes.
+
+This example has one objective each for a trade, for mining and for a repair:
 
 ```nova
 on OnTraded once trade_done {
@@ -881,41 +775,34 @@ on OnRepaired once repair_done {
 }
 ```
 
-The example mod's `example/prospect` scenario runs all but `OnRebuilt`,
-`OnAdded`, `OnEscortHired`, `OnStationBought`, `OnStripped`, `OnStored` and
-`OnWithdrawn`.
+The scenario `example/prospect` in the example mod uses `OnMined`, `OnPickedUp`, `OnJettisoned`, `OnTraded`, `OnCreditsChanged` and `OnRepaired`.
 
 </details>
 
 ## Job events
 
-Four events follow one job of a generated world from the accept to its
-end: a job of a station board or a job a [`PostJob`](../actions/#postjob)
-action posted. All four carry the same job fields; `OnJobHandedIn` adds
-`other_id` and `OnJobDropped` adds `cause`.
+Four events report the state of a job in a generated world. The job comes from the job board of a station or from a [`PostJob`](../actions/#postjob) action. All four events have the same fields. `OnJobHandedIn` also has `other_id`, and
+`OnJobDropped` also has `cause`.
 
-A job hailed in space, which a stranded hull of an
-[encounter](../mod-files/#encounters) offers, fires no job events. Its pay
-is one [`OnCreditsChanged`](#hold-events) event with cause `JobReward` on
-the player's ship.
+A job from a ship in an [encounter](../mod-files/#encounters) fires none of these events. When the player gets its reward, [`OnCreditsChanged`](#hold-events) fires for the player's ship with the cause `JobReward`.
 
-| field | type | value |
+| field | type | description |
 |---|---|---|
-| `id` | text | the job's id: `<station id>#<slot>.<posting>` for a slot job, `<station id>#<key>` for a `PostJob` job |
-| `kind` | text | `Delivery`, `Salvage`, `Escort`, `Distress`, `Bounty` or `Supply`. The Jobs pane and the Map use the same names |
-| `station` | text | the scenario id of the station that posted the job, the part of `id` before `#` |
-| `reward_cr` | number | the reward the hand-in pays, in credits |
-| `post_key` | text | the `key` of the [`PostJob`](../actions/#postjob) that posted the job; empty for a job a board posted |
-| `other_id` | text | `OnJobHandedIn` only: the scenario id of the hull the reward was paid to, the hull the player controlled at the hand-in |
-| `cause` | text | `OnJobDropped` only: `Lost` or `Abandoned` |
+| `id` | text | the id of the job: `<station id>#<slot>.<posting>` for a job from the job board, and `<station id>#<key>` for a job from `PostJob` |
+| `kind` | text | `Delivery`, `Salvage`, `Escort`, `Distress`, `Bounty` or `Supply`. The Jobs tab and the Map use the same names |
+| `station` | text | the id of the station that posted the job. It is the part of `id` before `#` |
+| `reward_cr` | number | the reward in credits |
+| `post_key` | text | the `key` of the [`PostJob`](../actions/#postjob) action. It is empty for a job from the job board |
+| `other_id` | text | only for `OnJobHandedIn`: the id of the ship that handed in the job and got the reward |
+| `cause` | text | only for `OnJobDropped`: `Lost` or `Abandoned` |
 
-| a job's life | events, in order |
+| what happens to the job | events in order |
 |---|---|
-| accepted, worked, handed in | `OnJobAccepted`, `OnJobDone`, `OnJobHandedIn` |
-| accepted, then its hauler, wreck, caller or poster is lost | `OnJobAccepted`, `OnJobDropped` with `cause` `Lost` |
-| accepted, then dropped from the Jobs pane | `OnJobAccepted`, `OnJobDropped` with `cause` `Abandoned` |
+| the player accepts it, does the work and hands it in | `OnJobAccepted`, `OnJobDone`, `OnJobHandedIn` |
+| the player accepts it, and then the hauler, the wreck, the caller or the station is lost | `OnJobAccepted`, `OnJobDropped` with `cause` `Lost` |
+| the player accepts it and then selects Drop in the Jobs tab | `OnJobAccepted`, `OnJobDropped` with `cause` `Abandoned` |
 
-Read a field with [`event.<field>`](../expressions/#event-fields):
+Use [`event.<field>`](../expressions/#event-fields) to read a field:
 
 ```nova
 on OnJobHandedIn {
@@ -927,22 +814,17 @@ on OnJobHandedIn {
 <details class="explain">
 <summary>Show explanation</summary>
 
-`id` is the JOB's id, not an entity id: there is no `type`, and an
-`Entity` filter on `id` matches a job id here, not a scenario object.
+The `id` is the id of a job. An `Entity` filter on `id` compares this job id. The events have no field `type`.
 
-Only a generated world posts job boards. A scenario with no `world:` line
-(a `Void` world) that names one of the four is a lint error: the event can
-never fire there.
+Only a generated world has job boards. Lint reports an error if a scenario without a generated world uses one of these events.
 
-A Load restores held, done and completed jobs and fires none of the four,
-so a `once` handler on any of them never runs twice for one job.
+A Load restores the jobs and does not fire these events again.
 
 </details>
 
 ## OnJobAccepted
 
-Fires once per successful accept from the Jobs pane, after the job is held.
-A refused accept fires nothing.
+Fires when the player accepts a job in the Jobs tab. It does not fire if the station refuses.
 
 ```nova
 on OnJobAccepted once first_contract {
@@ -952,34 +834,25 @@ on OnJobAccepted once first_contract {
 
 ## OnJobDone
 
-Fires when a held job's work is finished: the job stays held and waits for
-its hand-in at the posting station. An event job fires once. A `Salvage` or
-a `Delivery` fires each time its stack comes aboard: the stack leaving the
-cargo makes the job not done again.
+Fires when the work of an accepted job is done. The player can then hand in the job at the station that posted it. For most jobs, the event fires one time. For `Salvage` and `Delivery`, it fires each time the ship has all items of the job. If the
+items leave the cargo, the job is not done again until the ship has them.
 
 | kind | done when |
 |---|---|
-| `Salvage` | cargo has the asked units the player took off the wreck, docked with it or not |
-| `Escort` | the hauler reaches its mark |
-| `Distress` | the player docks with the caller |
-| `Bounty` | the hull is neutralized or destroyed |
-| `Supply` | the player docks with the caller with the whole stack aboard, and the dock takes it |
-| `Delivery` | cargo has the asked units |
+| `Salvage` | the cargo contains the necessary number of items from the wreck. The ship can be docked or undocked |
+| `Escort` | the hauler reaches its destination |
+| `Distress` | the player docks with the ship that sent the call |
+| `Bounty` | the target ship is neutralized or destroyed |
+| `Supply` | the player docks with the ship that sent the call and has all items of the job in the cargo. The game then takes the items |
+| `Delivery` | the cargo contains the necessary number of items |
 
 ## OnJobHandedIn
 
-Fires once per successful hand-in from the Jobs pane, after the reward is
-paid and the job is listed completed. A refused hand-in fires nothing. The
-payout itself is one [`OnCreditsChanged`](#hold-events) event with cause
-`JobReward` on the player's ship, raised before this one; the station's
-balance does not change.
+Fires when the player hands in a job in the Jobs tab, after the game has paid the reward. It does not fire if the station refuses. Before this event, [`OnCreditsChanged`](#hold-events) fires for the player's ship with the cause `JobReward`. The
+credits of the station do not change.
 
-`other_id` names the hull that handed the job in, read at the hand-in, and
-is empty for a hull with no id. A Switch afterwards does not change it. Pay
-that hull a bonus with [`GrantCredits`](../actions/#grantcredits)
-`$other_id`, which pays the hull itself even after a Switch takes its id,
-and post the line on the `OnCreditsChanged` it raises, so a refused grant
-posts nothing:
+The field `other_id` is the ship that handed in the job. It is empty if the ship has no id. It does not change if the player uses Switch later. To give this ship a bonus, use [`GrantCredits`](../actions/#grantcredits) with `$other_id`. To show a
+message only after the bonus was paid, use a handler for the `OnCreditsChanged` event:
 
 ```nova
 on OnJobHandedIn once bonus_paid {
@@ -994,54 +867,43 @@ on OnCreditsChanged once bonus_noted {
 
 ## OnJobDropped
 
-Fires once when a held job ends with no hand-in. The posting is retired:
-the job is never offered or accepted again.
+Fires when an accepted job ends without a hand-in. The station does not offer this job again.
 
-| `cause` | what happened |
+| `cause` | reason |
 |---|---|
-| `Lost` | the posting station was neutralized or destroyed; or, before the job was done, its hauler, wreck or caller was; or the escort hauler's leg order failed |
-| `Abandoned` | the player confirmed Drop in the Jobs pane |
+| `Lost` | the station that posted the job was neutralized or destroyed. Before the job was done, this can also be the loss of its hauler, wreck or caller, or a hauler that could not continue its route |
+| `Abandoned` | the player confirmed Drop in the Jobs tab |
 
 ## Goal events
 
-Two events follow the [start role goal](../start-roles/#the-goal) of a
-generated world, one step at a time. Both carry the same fields:
+Two events report the steps of the [start role goal](../start-roles/#the-goal) in a generated world. Both have the same fields:
 
-| field | type | value |
+| field | type | description |
 |---|---|---|
-| `step` | number | the step's place in the goal, from 1 |
-| `reward_cr` | number | the reward the step's hand-in pays, in credits |
+| `step` | number | the number of the step in the goal. The first step is 1 |
+| `reward_cr` | number | the reward of the step in credits |
 
-`OnGoalStepDone` fires once when the current step's line reads met. A step
-met at a Load fires none. `OnGoalStepHandedIn` fires once per successful
-hand-in from the Jobs pane, docked or in flight, after the reward is paid.
-The payout itself is one [`OnCreditsChanged`](#hold-events) event with
-cause `GoalReward` on the player's ship. It fires on the next game tick,
-after this one: the open interface holds the game, so it comes once the
-pane shuts. A step
-whose count was already reached when the step before it was paid fires
-`OnGoalStepDone` right after that hand-in. A scenario with no `world:`
-line that names either event is a lint error: it has no start role.
+`OnGoalStepDone` fires one time when the current step is done. It does not fire at a Load for a step that was already done. `OnGoalStepHandedIn` fires when the player hands in the step in the Jobs tab and gets the reward. The player can do this while
+docked or in flight. In the next game tick, [`OnCreditsChanged`](#hold-events) fires for the player's ship with the cause `GoalReward`. If the next step is already done at this time, `OnGoalStepDone` fires for it immediately after the hand-in. Lint reports an error if a scenario with a `void(..)` world uses one of these events, because it has no start role.
 
 ## OnRelationChanged
 
-Fires once each time a civilization's relation with the player moves on a
-generated world.
+Fires each time the relation of a civilization with the player changes in a generated world.
 
-| field | type | value |
+| field | type | description |
 |---|---|---|
-| `civilization` | text | the civilization's id, `civ_<x>_<y>_<z>@<seed>`, a negative index written `n<abs>` |
-| `from` | text | the relation before: `Ally`, `Neutral` or `Enemy` |
-| `to` | text | the relation after: one step from `from`, or any other relation after a `SetRelation` |
+| `civilization` | text | the id of the civilization, `civ_<x>_<y>_<z>@<seed>`. A negative index has the form `n<abs>` |
+| `from` | text | the old relation: `Ally`, `Neutral` or `Enemy` |
+| `to` | text | the new relation. It is one step from `from`, except after a `SetRelation` action, which can set each relation |
 
-| what steps a relation | step |
+| cause | change |
 |---|---|
-| the third intact hull of a civilization the player neutralizes inside one hour | that civilization one down |
-| the same step, reaching a living neighbour | an Ally of that civilization one down, an Enemy of it one up: one event each |
-| the third job handed in at a civilization's stations | one up |
-| two hours with no new offence against a civilization the player's kills made Enemy | `Enemy` to `Neutral` |
-| a Ceasefire bought on the Factions pane | `Enemy` to `Neutral` |
-| a [`SetRelation`](../actions/#setrelation) action that names another relation | to that relation, one event |
+| the player neutralizes three ships of a civilization within one hour. The ships were not neutralized before | this civilization: one step down |
+| the same cause, for a neighbour civilization that still exists | an Ally of the attacked civilization: one step down. An Enemy of it: one step up. Each change fires one event |
+| the player hands in three jobs at the stations of a civilization | one step up |
+| the player does not attack a civilization for two hours after it became an Enemy because of neutralized ships | `Enemy` to `Neutral` |
+| the player buys a Ceasefire in the Factions tab | `Enemy` to `Neutral` |
+| a [`SetRelation`](../actions/#setrelation) action with another relation | the relation from the action, one event |
 
 ```nova
 on OnRelationChanged {
@@ -1053,32 +915,25 @@ on OnRelationChanged {
 <details class="explain">
 <summary>Show explanation</summary>
 
-A step that the relation cannot take fires nothing: an Ally's third merit and
-an Enemy's third offence leave it where it is.
+The event does not fire if the relation cannot change further. Examples are three more jobs for an Ally and three more neutralized ships of an Enemy.
 
-A provocation fires nothing. Fire on a Neutral or Ally body makes its
-civilization's ships act Enemy for fifteen minutes, but the relation the
-table holds does not move, and it is the table this event reports.
+The event also does not fire for a provocation. If the player shoots at a Neutral or Ally object, the ships of its civilization attack the player for fifteen minutes. The relation itself does not change.
 
-A civilization has no authored id, so a handler cannot name one ahead of
-time. Compare `event.civilization` with a value an earlier event stored, or
-gate on `event.from` and `event.to` alone.
+The game generates the id of a civilization, so you cannot write it in a handler. Compare `event.civilization` with a value that you stored from an earlier event, or use only `event.from` and `event.to`.
 
-A Load restores every relation and fires none. Only a generated world has
-civilizations: on a `Void` world the event is a lint error.
+A Load restores all relations and does not fire this event. Only a generated world has civilizations. In a `Void` world, lint reports an error for this event.
 
 </details>
 
 ## OnSectorEntered
 
-Fires once each time the player's ship leaves one sector of a generated
-world for another, the frame the HUD posts `SECTOR (x, y, z)`.
+Fires each time the player's ship flies into another sector of a generated world. At the same time, the HUD shows `SECTOR (x, y, z)`.
 
-| field | type | value |
+| field | type | description |
 |---|---|---|
-| `sector` | text | the sector entered, as its id text `sector_<x>_<y>_<z>`, a negative index written `n<abs>` |
-| `x`, `y`, `z` | number | the entered sector's indices |
-| `from` | text | the sector left, as its id text |
+| `sector` | text | the id of the new sector, `sector_<x>_<y>_<z>`. A negative index has the form `n<abs>` |
+| `x`, `y`, `z` | number | the indices of the new sector |
+| `from` | text | the id of the old sector |
 
 ```nova
 on OnSectorEntered once went_east {
@@ -1090,21 +945,39 @@ on OnSectorEntered once went_east {
 <details class="explain">
 <summary>Show explanation</summary>
 
-The sector the player starts in is not a crossing: a New Game, a Load and a
-Retry fire nothing for the first cell, wherever the last world ended.
+The event does not fire for the first sector after a New Game, a Load or a Retry.
 
-The event carries no `id`, so an `Entity` filter never matches it. Read the
-fields with [`event.<field>`](../expressions/#event-fields).
+The event has no field `id`, so an `Entity` filter does not pass. Use [`event.<field>`](../expressions/#event-fields) to read its fields.
 
-Only a generated world has sectors: on a `Void` world the event is a lint
-error.
+Only a generated world has sectors. In a `Void` world, lint reports an error for this event.
 
 </details>
 
+## Ship and station events
+
+Six events report what the player does with ships, stations and research.
+
+| event | `id` is | `other_id` is | extra fields |
+|---|---|---|---|
+| `OnSectionBound` | the player's ship | none | `section` (the id of the section), `count` (the number of keys and buttons for this section after the change) |
+| `OnControlSwitched` | the ship or station that the player controls now | the ship or station that the player controlled before | none |
+| `OnRefurbished` | the wreck that is now a ship of the player | the ship that supplied the parts | none |
+| `OnResearched` | none | none | `node` (the id of the research node) |
+| `OnStationOrder` | the owned station | none | `order` (`Transfer`, `Keep`, `Ignore`, `Make`, `BuySlot`, `Assign`, `Job`, `Ore`, `Move` or `Release`) |
+| `OnFleetOrder` | the fleet ship | none | `order` (`Follow` or `Hold`) |
+
+`OnResearched`, `OnRefurbished`, `OnStationOrder` and `OnFleetOrder` need a generated world. Lint reports an error if you use them in a `Void` world. The order events do not fire if the game refuses the order.
+
+```nova
+on OnRefurbished once first_hull {
+  objective_complete(id = "claim_the_wreck")
+  objective(id = "switch_to_it", text = "Switch to your new ship")
+}
+```
+
 ## OnInterfaceOpened
 
-Fires once each time the player opens the interface from flight. It carries
-no fields.
+Fires each time the player opens the interface during flight. It has no fields.
 
 ```nova
 on OnInterfaceOpened once first_open {
@@ -1115,24 +988,17 @@ on OnInterfaceOpened once first_open {
 <details class="explain">
 <summary>Show explanation</summary>
 
-Only the step from flight into the interface counts. Coming back to the
-interface from a modal opened over it fires nothing, and neither does a Load.
+The event does not fire when the player closes a dialog and returns to the interface, or at a Load.
 
-A `once` handler here is spent in the save, by its id, so a Load after the first open
-does not run it again. That is how the open world's held **Take a job** chip
-leaves on the first open and stays gone.
+The save stores the id of a `once` handler that has run, so the handler does not run again after a Load. The open world uses this event to remove the **Take a job** message from the HUD when the player opens the interface for the first time.
 
 </details>
 
-## Dispatch order (what you can rely on)
+<a id="dispatch-order-what-you-can-rely-on"></a>
+## Order of events, handlers and actions
 
-- Events queue and drain FIFO within a frame; for each event, handlers run
-  in AUTHORED order; within a handler, actions run in authored order.
-- Actions mutate the event world immediately (a later filter in the same
-  frame sees the new variable values), but their WORLD effects (spawns,
-  despawns) land together at the end-of-frame sync - and an
-  `ObjectiveMarkerAttach` ordered after a `SpawnScenarioObject` in the same
-  handler does see the fresh object.
-- Never depend on handler order across DIFFERENT events; gate on variables.
-- `OnTraded` and its two `OnCreditsChanged` land on the same tick, trade
-  first; which party's credits event runs first is not promised.
+- The game handles the events of a frame in the order in which they fired. For each event, the handlers run in the order in which you wrote them. The actions of a handler also run in this order.
+- An action changes variables immediately, so a later filter in the same frame uses the new value. Objects spawn and disappear together at the end of the frame. An `ObjectiveMarkerAttach` action after a `SpawnScenarioObject` action in the same
+  handler finds the new object.
+- The order of handlers for different events can change. Use variables if one handler must run after another.
+- `OnTraded` and its two `OnCreditsChanged` events fire in the same tick, and `OnTraded` is first. The order of the two `OnCreditsChanged` events can change.

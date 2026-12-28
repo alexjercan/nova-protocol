@@ -1,8 +1,12 @@
 # Keybinds
 
-The full control reference, keyboard and gamepad side by side. Thrust is analog on the gamepad and on/off on the keyboard. The autopilot verbs each fly a whole maneuver and hand control back; CANCEL, a main-drive burn, a bound thruster key, entering RCS or the engaged verb pressed again disengages them immediately, while the mouse only swings the camera. A wheel step or a deliberate mouse move with <kbd>Shift</kbd> held from the MATCH press ends MATCH too. New players should start with [Your first flight](../getting-started/), which teaches these one at a time. Every one of these is REBINDABLE in-game under **Settings > Controls**, reachable from both the main menu and the pause menu - one binding group at a time, keyboard and gamepad in their own columns. Pressing a key another action in the same live set already holds is refused, and the chip that holds it turns red; `Reset Defaults` puts the whole table back. The MOUSE group in that same list holds no bindings - it is the three mouse sensitivity sliders, covered in [Settings](../settings/#mouse).
+This page lists all default keyboard, mouse, and gamepad controls. New players should start with [Basic Flight](../how-to-play/basic-flight/), which teaches them step by step.
 
-Q and E are now the default roll keys. If an older saved control setting assigned either key to another action, that conflicting override returns to its default on load. Check **Settings > Controls** to rebind the displaced action to a free key.
+You can rebind these controls in **Settings > Controls** from the main menu or pause menu, with separate columns for keyboard and gamepad. If a key is already used by another action in the same group, the game refuses it and highlights the conflicting binding in red. Select **Reset Defaults** to restore all default bindings. The **MOUSE** group holds the three mouse sensitivity sliders; see [Settings](../settings/#mouse).
+
+Thrust is analog on a gamepad and on/off on a keyboard. An autopilot command flies the ship until it finishes. To cancel it immediately, press **CANCEL**, fire a thruster, press a bound thruster key, enter RCS, or press the active autopilot key again. Mouse movement only moves the camera during autopilot, except that a scroll step or deliberate mouse move while holding <kbd>Shift</kbd> also cancels **MATCH**.
+
+<kbd>Q</kbd> and <kbd>E</kbd> are the default roll keys. If an older saved control setting assigned either key to another action, that action returns to its default key on load. Check **Settings > Controls** to rebind it to a free key.
 
 A dash means the action has no binding on that device.
 
@@ -29,12 +33,12 @@ A dash means the action has no binding on that device.
             </td>
         </tr>
         <tr>
-            <td>Roll left / right - turn the hull about its nose</td>
+            <td>Roll the ship left / right</td>
             <td><kbd>Q</kbd> / <kbd>E</kbd> (hold)</td>
             <td>unbound</td>
         </tr>
         <tr>
-            <td>GOTO - fly to the current lock</td>
+            <td>GOTO - fly to the current travel lock</td>
             <td><kbd>G</kbd></td>
             <td>
                 <span
@@ -45,7 +49,7 @@ A dash means the action has no binding on that device.
             </td>
         </tr>
         <tr>
-            <td>ORBIT - park into orbit around a gravity well</td>
+            <td>ORBIT - enter orbit around a gravity well</td>
             <td><kbd>O</kbd></td>
             <td>
                 <span
@@ -56,7 +60,7 @@ A dash means the action has no binding on that device.
             </td>
         </tr>
         <tr>
-            <td>STOP - face retrograde and burn the speed off</td>
+            <td>STOP - brake to zero speed</td>
             <td><kbd>X</kbd></td>
             <td>
                 <span
@@ -67,7 +71,7 @@ A dash means the action has no binding on that device.
             </td>
         </tr>
         <tr>
-            <td>MATCH - match the travel lock's velocity on RCS only</td>
+            <td>MATCH - match the velocity of the travel lock target with RCS</td>
             <td><kbd>Shift</kbd> (hold) + <kbd>X</kbd></td>
             <td>
                 <span
@@ -95,7 +99,7 @@ A dash means the action has no binding on that device.
             </td>
         </tr>
         <tr>
-            <td>RCS fine translation (unless a scenario withholds it)</td>
+            <td>RCS - move the ship without turning it (some scenarios disable RCS)</td>
             <td>
                 <kbd>Shift</kbd> (hold) +
                 <span
@@ -125,7 +129,7 @@ A dash means the action has no binding on that device.
             </td>
         </tr>
         <tr>
-            <td>DOCK - clamp to the ship you have locked, press again to let go</td>
+            <td>DOCK - dock with the locked ship or station; press again to undock</td>
             <td><kbd>D</kbd></td>
             <td>
                 <span
@@ -142,7 +146,7 @@ A dash means the action has no binding on that device.
             </td>
         </tr>
         <tr>
-            <td>HELM - take a docked pair's helm, press again to hand it back</td>
+            <td>HELM - take control of a docked pair; press again to give it back</td>
             <td><kbd>H</kbd></td>
             <td>
                 <span
@@ -158,20 +162,31 @@ A dash means the action has no binding on that device.
                 ></span>
             </td>
         </tr>
+        <tr>
+            <td>Next message in the <a href="../hud/#comms-and-objectives">dialogue box</a>; hold it to skip a scene</td>
+            <td><kbd>Enter</kbd></td>
+            <td>
+                <span
+                    class="pf pf-dpad-down"
+                    role="img"
+                    aria-label="D-Pad down"
+                ></span>
+            </td>
+        </tr>
     </tbody>
 </table>
 
-DOCK needs a docking port on both hulls, so it is offered only on a ship built with one: build a hull with a docking port in the editor, or fly the `docking_approach` example. A dock starts neutral: the other ship flies the pair until <kbd>H</kbd> takes the helm, and <kbd>D</kbd> again lets go. A dock with a derelict or neutralized hull, ship or station, gives you the helm at once; a living station keeps it and refuses <kbd>H</kbd>. See [Docking port](../sections/docking/).
+**DOCK** requires a working docking port on both ships. You can add a docking port to any ship in the Ship editor. When you dock with a living ship, the other ship keeps the helm until you press <kbd>H</kbd>. When you dock with a derelict or neutralized ship or station, you receive the helm immediately. A living station keeps the helm and refuses <kbd>H</kbd>. Press <kbd>D</kbd> again to undock. See [Docking port](../sections/docking/).
 
-Dock and Helm appear in **Settings > Controls > FLIGHT** with <kbd>D</kbd> and <kbd>H</kbd> as rebindable defaults.
+You can rebind **Dock** and **Helm** in **Settings > Controls > FLIGHT**. Their defaults are <kbd>D</kbd> and <kbd>H</kbd>.
 
-On a gamepad DOCK and HELM are chords on the RCS button, like MATCH. GOTO and ORBIT do nothing useful while RCS is held, so while you hold the left stick click the GOTO button docks and lets go, and the ORBIT button takes and hands back the helm. The keybind dock draws both buttons on the DOCK and HELM chips. The chord follows the RCS, GOTO and ORBIT bindings, so <kbd>Shift</kbd> + <kbd>G</kbd> and <kbd>Shift</kbd> + <kbd>O</kbd> do the same on a keyboard. The gamepad column of the Dock and Helm rows in Settings stays empty until you bind a button of your own there.
+On a gamepad, hold the RCS button (left stick click) and press the GOTO button for **DOCK** or the ORBIT button for **HELM**. The keybind ribbon shows both inputs. These combinations follow your RCS, GOTO, and ORBIT bindings, so <kbd>Shift</kbd> + <kbd>G</kbd> and <kbd>Shift</kbd> + <kbd>O</kbd> do the same on a keyboard. The gamepad column of **Dock** and **Helm** in Settings stays empty until you assign a separate button.
 
-Roll turns the view and the hull together at a quarter turn a second, through the same controller that points the nose, and draws no RCS. <kbd>Q</kbd> rolls left and <kbd>E</kbd> rolls right; holding both holds still. Roll does nothing in free look, with weapons raised, while RCS is held or while an autopilot verb is flying. Roll Left and Roll Right appear in **Settings > Controls > FLIGHT**; no gamepad button is free for them, and a ship's own section keys cannot take <kbd>Q</kbd> or <kbd>E</kbd>.
+Hold <kbd>Q</kbd> to roll left or <kbd>E</kbd> to roll right. The ship and camera roll at a quarter turn per second without using RCS. Holding both keys cancels roll. Roll is unavailable in Free Look, in combat mode, during RCS input, or while autopilot is active. You can rebind **Roll Left** and **Roll Right** in **Settings > Controls > FLIGHT**. They have no default gamepad button, and ship section bindings cannot use <kbd>Q</kbd> or <kbd>E</kbd>.
 
-Mining has no flight key. Each mining beam section has its own key, like a weapon or a thruster: a ship's first beam answers <kbd>V</kbd> and the right trigger on a gamepad, on the mining tug's bow and on a beam placed in the editor alike. A second beam takes <kbd>B</kbd> and no gamepad button. The right trigger is also FIRE: with the weapons cold it only mines, and with them hot it does both. Hold a beam's key with a rock in front of that emitter and within 100 m. It opens, extends and pulses once a second. No travel lock is needed. Release the key and that beam retracts. Rebind each beam on the [Hull pane](../interface/#rebinding-a-section). See [Mining beam](../sections/mining-beam/).
+Each mining beam section has its own keybind. A ship's first mining beam defaults to <kbd>V</kbd> and the gamepad right trigger; a second beam defaults to <kbd>B</kbd> with no gamepad button. The right trigger also fires weapons in combat mode or while you hold a combat lock. To mine ore, point the emitter at an asteroid within 100 m and hold its key—no target lock is needed. Release the key to retract the beam. Rebind each beam in the [Hull pane](../interface/hull/#rebinding-a-section). See [Mining beam](../sections/mining-beam/).
 
-RCS is a docking aid on top of standard flight. Every ship has it unless a scenario withholds it: the RCS chip in the keybind dock stays dark while it is withheld, and Basic Training hands it over at the beat that teaches it. See [Flight & autopilot](../flight-autopilot/#rcs-fine-docking-thrusters).
+Use RCS for precise translation during docking. Every ship has RCS unless a scenario disables it, in which case the RCS chip stays dark (Basic Training enables it during the docking step). See [Flight & autopilot](../flight-autopilot/#rcs-fine-docking-thrusters).
 
 ## Targeting and camera
 
@@ -214,7 +229,7 @@ RCS is a docking aid on top of standard flight. Every ship has it unless a scena
             </td>
         </tr>
         <tr>
-            <td>Raise weapons (combat stance)</td>
+            <td>Raise Weapons (combat mode)</td>
             <td>
                 <span
                     class="pf pf-mouse-2"
@@ -233,7 +248,7 @@ RCS is a docking aid on top of standard flight. Every ship has it unless a scena
             </td>
         </tr>
         <tr>
-            <td>Radar lock (hold to sweep the screen centre)</td>
+            <td>Radar lock (hold with the target at the screen center)</td>
             <td><kbd>Ctrl</kbd> (hold)</td>
             <td>
                 <span
@@ -245,7 +260,7 @@ RCS is a docking aid on top of standard flight. Every ship has it unless a scena
             </td>
         </tr>
         <tr>
-            <td>Clear lock (staged: combat, then nav)</td>
+            <td>Clear lock (first the combat lock, then the travel lock)</td>
             <td><kbd>Ctrl</kbd> (tap)</td>
             <td>
                 <span
@@ -257,9 +272,9 @@ RCS is a docking aid on top of standard flight. Every ship has it unless a scena
             </td>
         </tr>
         <tr>
-            <td>Cycle fine-lock component</td>
+            <td>Select a section of the locked ship (cycle fine-lock)</td>
             <td>
-                <kbd>[</kbd> <kbd>]</kbd> / weapons raised +
+                <kbd>[</kbd> <kbd>]</kbd> / in combat mode +
                 <span
                     class="pf pf-mouse-scroll"
                     role="img"
@@ -345,7 +360,7 @@ RCS is a docking aid on top of standard flight. Every ship has it unless a scena
             </td>
         </tr>
         <tr>
-            <td>Run a mining beam out (hold)</td>
+            <td>Mine ore with a mining beam (hold)</td>
             <td><kbd>V</kbd> (default)</td>
             <td>
                 <span
@@ -358,11 +373,11 @@ RCS is a docking aid on top of standard flight. Every ship has it unless a scena
     </tbody>
 </table>
 
-One weapon, one button. A gun takes its own key the moment it is placed or generated, so a hull you never drew can be flown as it comes: the thrusters answer <kbd>Space</kbd>, the PDC turrets the left mouse button, the tubes <kbd>F</kbd>, a [railgun](../sections/railgun/) <kbd>R</kbd>, a [mining beam](../sections/mining-beam/) <kbd>V</kbd>. The railgun key is a tap that commits the charge rather than a burst you hold, and a torpedo only launches while you hold a raised (red) combat lock.
+Each weapon and thruster receives a default keybind when placed or generated: thrusters use <kbd>Space</kbd>, PDC turrets use the left mouse button, torpedo bays use <kbd>F</kbd>, a [railgun](../sections/railgun/) uses <kbd>R</kbd>, and a [mining beam](../sections/mining-beam/) uses <kbd>V</kbd>. Tap the railgun key to start its charge. A torpedo launches only while you hold a red combat lock.
 
-On a gamepad the torpedo button is the left bumper and the railgun button is Select, the buttons free look and the HUD toggle use. A torpedo and a railgun only answer while the weapons are hot, so while they are hot the left bumper does not free look and Select does not toggle the HUD; <kbd>Alt</kbd> and <kbd>`</kbd> still do. A ship in a save from an earlier version keeps the bindings it had: rebind it on the [Hull pane](../interface/#rebinding-a-section).
+On a gamepad, the left bumper launches torpedoes and Select fires the railgun in combat mode or while you hold a combat lock. At other times, those same buttons operate Free Look and the HUD toggle. On a keyboard, <kbd>Alt</kbd> and <kbd>`</kbd> always work. Ships from older saves keep their existing bindings; rebind them in the [Hull pane](../interface/hull/#rebinding-a-section).
 
-None of this is fixed: in the editor, click a section to bind it to any key or mouse button, so a ship's controls are whatever its build assigns.
+You can change the binding of any weapon or thruster in the Ship editor or the Hull pane.
 
 ## Interface
 
@@ -388,7 +403,7 @@ None of this is fixed: in the editor, click a section to bind it to any key or m
         </tr>
         <tr>
             <td>
-                <a href="../interface/">Interface</a> (pauses, frees the cursor; <kbd>Esc</kbd> also closes it)
+                <a href="../interface/">Interface</a> (frees the cursor; game time continues unless changed in Settings; <kbd>Esc</kbd> also closes it)
             </td>
             <td><kbd>Tab</kbd></td>
             <td>
@@ -400,7 +415,7 @@ None of this is fixed: in the editor, click a section to bind it to any key or m
             </td>
         </tr>
         <tr>
-            <td>Next visible pane (Map / Hull / Inventory / Jobs / Ships / Stations / Production / Research / Factions in generated worlds)</td>
+            <td>Next visible pane (Map / Hull / Inventory / Jobs / Ships / Stations / Production / Research / Factions / Comms in generated worlds)</td>
             <td><kbd>M</kbd></td>
             <td>
                 <span
@@ -412,9 +427,7 @@ None of this is fixed: in the editor, click a section to bind it to any key or m
         </tr>
         <tr>
             <td>
-                <a href="../commands/">Command shell</a> (inspect, settings,
-                the flight log, armed cheats; works with no ship, and over the
-                menus and the interface)
+                <a href="../commands/">Command console</a> (commands, settings, flight log, and cheats; also opens in the menus and interface)
             </td>
             <td><kbd>;</kbd></td>
             <td>-</td>
@@ -444,110 +457,43 @@ None of this is fixed: in the editor, click a section to bind it to any key or m
     </tbody>
 </table>
 
-## Editor
+<a id="editor"></a>
+## Mod Editor controls
 
-The editor is mouse-first and has no gamepad bindings. Every key below is also
-a row on the top bar - **File**, **Edit**, **View**, **Add**, **Ship** - with
-the key printed beside it, so this table is a shortcut list and not a second
-interface. The legend on the bottom line shows the gestures that apply to
-whatever you are holding right now, and what <kbd>Esc</kbd> does next. Under a
-block's pop-up it shows only what works there. **View > Key Legend** hides it.
+The Mod Editor uses mouse and keyboard controls and has no gamepad bindings. The menus on the top bar (**File**, **Edit**, **View**, **Add**, **Ship**) show each command's shortcut beside it. The key legend along the bottom shows the controls for your current action and what <kbd>Esc</kbd> does next. Select **View > Key Legend** to hide it.
 
-### The panels
+<a id="the-panels"></a>
+### Editor panels
 
-The panels are fixed: nothing docks or drags. **View** hides the Hierarchy, the
-Inspector and the strip's body, and so do <kbd>Ctrl</kbd>+<kbd>1</kbd>,
-<kbd>Ctrl</kbd>+<kbd>2</kbd> and <kbd>Ctrl</kbd>+<kbd>3</kbd>.
+The panels stay in fixed positions. Use **View** or <kbd>Ctrl</kbd>+<kbd>1</kbd>, <kbd>Ctrl</kbd>+<kbd>2</kbd>, and <kbd>Ctrl</kbd>+<kbd>3</kbd> to show or hide the Hierarchy, Inspector, and bottom strip.
 
-- **Top bar**: the menus, the view switch, the four tools, Axes, Snap, Undo,
-  Redo and Play; in the Ship editor Parts and **Back to {name}** instead of the
-  tools, Axes and Snap. Each button does what its key does. Snap inverts Ctrl:
-  with it on, a handle snaps until you hold Ctrl. A menu shows only the verbs of
-  the open document, and the Ship menu shows only in the Ship editor. A verb that fits but cannot run now is grey, and its
-  hover says why.
-- **View switch**: the views of the open document only. A scenario has Scene
-  and Events, a ship has Ship, a section has Section, and every other kind has
-  Form. A view change adds no undo step.
-- **Hierarchy**, on the left in Scene: the tree of the document. A caret opens a
-  row, the filter box finds a row under any shut one, <kbd>Ctrl</kbd>+click and
-  <kbd>Shift</kbd>+click mark many, and right-click opens the row's menu: Rename,
-  Duplicate, Delete, Frame and what can be added under it.
-- **Inspector**, on the right in Scene: the selected node's fields. Its header
-  carries the kind, the name, the id and a validity word, and a group heading
-  folds. In Form view the open asset's form takes the main area instead, and
-  the stage and its tools hide. A UI theme's palette is a grid of named
-  swatches; press one for the colour picker.
-- **Events** fills the window above the strip with a block palette and a canvas.
-  The palette groups the blocks in build order: Events (the hats a script
-  starts with), Conditions, Actions, Flow, and Values and logic. Only an Events
-  block stands alone on the canvas. A right click on the canvas holds Paste,
-  Clean Up (the scripts in one column, one undo step), and Duplicate and Delete
-  on a block. It has no Hierarchy and no Inspector: fill a value on its block,
-  and a block's `...` chip opens a pop-up with every field. The four tools, Axes and Snap hide,
-  and <kbd>Q</kbd> <kbd>W</kbd> <kbd>E</kbd> <kbd>R</kbd> <kbd>X</kbd> do nothing.
-- **Strip**, along the bottom: **Assets** shows the mod's items and the files in
-  its folder as tiles, sorted by kind, with a count per kind. A double click or
-  <kbd>Enter</kbd> opens a tile in its view, views an image or a mesh, or plays a
-  sound. A right click on a tile holds its verbs, and on empty space New Asset
-  and Import File. **+** adds a blank item, and a hover shows the whole id. A
-  new section asks its kind first: the arrows pick one, <kbd>Enter</kbd> makes
-  it, <kbd>Esc</kbd> cancels. Drag a ship design onto the stage, or right click it and
-choose **Place in Scenario**, to place it in the open scenario. A ship a
-scenario made is listed under that scenario. A file the package leaves out wears a dotted mark. **Problems** is the
-  live lint of what Play would load; a row selects the node it names. **Ship**
-  appears in the Ship editor and holds the skin, the styles and Generate. **Log** keeps
-  what the status line said and what the game warned of, with Clear, a level
-  filter and a text filter. In the Log and Problems a click marks a row,
-  <kbd>Shift</kbd>+click a range, and **Copy** copies the marked rows as text, or
-  every shown row when none is marked. Drag the strip's top edge to resize it.
+- **Top bar**: menus, view switch, the four tools, **Axes**, **Snap**, **Undo**, **Redo**, and **Play** (in the Ship editor, **Parts** and **Back to {name}** replace the tools, **Axes**, and **Snap**). Hold <kbd>Ctrl</kbd> to snap while **Snap** is off, or to move freely while it is on. Unavailable commands appear grey, and hovering shows the reason.
+- **View switch**: switches between views of the open document. A scenario has **Scene** and **Events**, a ship has **Ship**, a section has **Section**, and all other asset kinds have **Form**. Switching views does not add an undo step.
+- **Hierarchy** (left, in Scene): the tree of objects in the document. Use the filter box to find rows, <kbd>Ctrl</kbd>+click and <kbd>Shift</kbd>+click to select multiple rows, and right-click for **Rename**, **Duplicate**, **Delete**, **Frame**, and child creation commands.
+- **Inspector** (right, in Scene): the fields of the selected object, with its kind, name, ID, and validity status at the top. Click group headings to collapse them. In Form view, the form fills the main area. For UI themes, click any color swatch to open the color picker.
+- **Events**: a block palette and canvas. The palette groups blocks into Events, Conditions, Actions, Flow, and Values and logic. Every script starts with an Events block. Enter values on a block or click `...` to open a pop-up with all fields. Right-click the canvas for **Paste** and **Clean Up** (arranges scripts in one column), or right-click a block for **Duplicate** and **Delete**. The Hierarchy, Inspector, four tools, **Axes**, and **Snap** are hidden in Events.
+- **Bottom strip**: four tabs; drag its top edge to resize.
+  - **Assets** lists the mod's items and files as tiles sorted by kind. Double-click or press <kbd>Enter</kbd> to open an item, view an image/mesh, or play a sound. Right-click a tile for commands, or right-click empty space for **New Asset** and **Import File**. Select **+** to add a blank item (for a new section, choose its kind first). Drag a ship design onto the stage or right-click it and choose **Place in Scenario**. Files with a dotted mark are excluded from the package.
+  - **Problems** lists live lint errors that would block **Play**; click a row to select the node.
+  - **Ship** appears in the Ship editor and holds **Ship Skin**, styles, and **Generate**.
+  - **Log** shows editor status messages and game warnings, with Clear, level filter, and text filter.
+  - In **Log** and **Problems**, click to select a row, <kbd>Shift</kbd>+click to select a range, and select **Copy** to copy selected rows (or all visible rows if none are selected).
 
-The stage camera has no fly keys: in a scenario the letters are the tools.
-Orbit, pan and dolly to move; a right drag orbits, as in the Hull pane. The
-wheel always dollies. A right click without a drag opens the stage menu: the Add menu,
-Paste, and Frame and Delete on a node.
+Move the Scene camera with orbit, pan, and zoom: right-drag orbits and the mouse wheel zooms. In a scenario, letter keys select tools instead of moving the camera. Right-click without dragging to open the stage menu (**Add**, **Paste**, and on a node **Frame** and **Delete**).
 
-**Add** holds what the open document takes, in groups: a scenario has Ship (New
-Ship and each ship design of the mod), Objects, Lights and Markers; a ship has
-Parts; a section has Mesh, Collider and Socket. Every document has Asset, which
-starts a new item of any kind. <kbd>Shift</kbd>+<kbd>A</kbd> over the stage
-opens it at the pointer, and what it adds lands there. A group opens on hover or
-on <kbd>Right</kbd>. <kbd>Up</kbd> and <kbd>Down</kbd> move, <kbd>Left</kbd>
-closes a group, <kbd>Enter</kbd> adds, and <kbd>Esc</kbd> closes the menu. Type
-to search every group at once.
-<kbd>F</kbd> frames whatever is selected, and at the scenario level it
-frames the whole document.
+The **Add** menu lists what you can add to the open document: scenarios have Ship, Objects, Lights, and Markers; ships have Parts; sections have Mesh, Collider, and Socket. **Asset** is always available and creates a new item of any kind. Press <kbd>Shift</kbd>+<kbd>A</kbd> over the stage to open **Add** at the pointer so the new object spawns there. Hover or press <kbd>Right</kbd> to open a group, <kbd>Up</kbd>/<kbd>Down</kbd> to move, <kbd>Left</kbd> to close a group, <kbd>Enter</kbd> to add, <kbd>Esc</kbd> to close, or type to search all groups. Press <kbd>F</kbd> to frame the selection (or the whole scenario).
 
-Every ship opens in the Ship editor, alone and square on the origin: double
-click it in the Hierarchy or on its tile, or select it and press
-<kbd>Enter</kbd>. Its position and rotation belong to the scenario, and only show
-there. A placed design opens the design. <kbd>Esc</kbd> or **Back to {name}** on
-the bar returns to the document you came from, with its camera, selection and
-view. The Ship editor has no stage tools: parts mate where they go, so
-<kbd>Q</kbd>, <kbd>R</kbd> and <kbd>F</kbd> are part keys there, as in the
-game's Hull pane.
+To open a ship in the Ship editor, double-click it in Hierarchy or Assets, or select it and press <kbd>Enter</kbd>. The Ship editor displays the ship alone at the origin; its scenario position and rotation belong to **Scene**. Opening a placed design opens the source design. Press <kbd>Esc</kbd> or **Back to {name}** to return to the previous document, camera, selection, and view. In the Ship editor, <kbd>Q</kbd>, <kbd>R</kbd>, and <kbd>F</kbd> control part placement, as in the game's Hull pane.
 
-An overlap or blocked exit warns under the part, but the click still builds.
-Play starts your ship as built, even if parts overlap, have no connection, or
-leave the ship unable to fly. File Problems and Package still flag overlaps
-and disconnected hulls as errors. Station hull checks are unchanged.
+The editor warns if a part overlaps another part or blocks an exit, but you can still place it. **Play** launches the ship as built even if it cannot fly, while **Problems** and **Package** report overlapping or disconnected parts as errors.
 
-Play flies your scenario in an empty void, and it checks that range before it
-leaves the editor. A block only a generated world can run, or any other fault
-the void cannot start, stops Play on the status line, and your document stays
-open.
+**Play** tests your scenario in empty space after checking startup requirements. If the scenario has an error or uses blocks that require a generated world, **Play** stops with a message on the status line and keeps your document open.
 
-Keys are verbs only while nothing else has the keyboard. With the parts gallery
-up, the arrow keys move its grid and <kbd>Esc</kbd> closes the gallery rather
-than backing out of the ship; with the caret in a text field, every key is a
-character; and while a rebind waits for a key, it takes all of them except
-<kbd>Esc</kbd>. A block's pop-up in the editor stops the verbs too, and
-<kbd>Ctrl</kbd>+<kbd>Z</kbd> closes it before it undoes.
-<kbd>Ctrl</kbd>+<kbd>S</kbd> answers under all of that except a field and a
-pending rebind.
+Editor shortcuts pause while the parts gallery, a text field, a block pop-up, or a key rebind has focus. In the parts gallery, arrow keys select parts and <kbd>Esc</kbd> closes it. <kbd>Ctrl</kbd>+<kbd>Z</kbd> closes a block pop-up before undoing. <kbd>Ctrl</kbd>+<kbd>S</kbd> saves in all states except inside a text field or pending key rebind.
 
 <table class="controls">
     <tr>
-        <td>Orbit the pivot; pan; dolly</td>
+        <td>Orbit, pan, and zoom the camera</td>
         <td>
             right drag or <kbd>Alt</kbd>+left drag;
             <kbd>Shift</kbd>+middle drag; wheel or <kbd>Alt</kbd>+right drag
@@ -573,7 +519,7 @@ pending rebind.
         <td><kbd>Ctrl</kbd>+<kbd>C</kbd>; <kbd>Ctrl</kbd>+<kbd>V</kbd>; <kbd>Ctrl</kbd>+<kbd>D</kbd></td>
     </tr>
     <tr>
-        <td>Over the Log or Problems: mark every shown row; copy the marked rows as text</td>
+        <td>Over the Log or Problems: select all visible rows; copy selected rows as text</td>
         <td><kbd>Ctrl</kbd>+<kbd>A</kbd>; <kbd>Ctrl</kbd>+<kbd>C</kbd></td>
     </tr>
     <tr>
@@ -581,15 +527,15 @@ pending rebind.
         <td>left click; double click or <kbd>Enter</kbd></td>
     </tr>
     <tr>
-        <td>Slide a ship or object on the ground plane (scenario node only)</td>
+        <td>Move a ship or object on the horizontal plane (scenario only)</td>
         <td>drag its body</td>
     </tr>
     <tr>
-        <td>Move it along one axis; turn it about one</td>
+        <td>Move or rotate the object along one axis</td>
         <td>drag an arrow; drag a ring</td>
     </tr>
     <tr>
-        <td>Put the camera on the selection</td>
+        <td>Frame the selection</td>
         <td><kbd>F</kbd> &nbsp;(or <b>View &gt; Frame Selection</b>)</td>
     </tr>
     <tr>
@@ -605,7 +551,7 @@ pending rebind.
         <td><kbd>Tab</kbd> &nbsp;(or <b>Ship &gt; Parts...</b>)</td>
     </tr>
     <tr>
-        <td>Gallery: take the part under the cursor and go build it</td>
+        <td>Gallery: take the part under the pointer and place it</td>
         <td><kbd>Q</kbd></td>
     </tr>
     <tr>
@@ -613,7 +559,7 @@ pending rebind.
         <td>arrow keys, <kbd>PgUp</kbd> <kbd>PgDn</kbd>, <kbd>Enter</kbd></td>
     </tr>
     <tr>
-        <td>Gallery: search (typing needs the caret in the field)</td>
+        <td>Gallery: search (typing needs focus in the field)</td>
         <td><kbd>/</kbd>, then type; <kbd>Enter</kbd> opens the top hit</td>
     </tr>
     <tr>
@@ -625,15 +571,15 @@ pending rebind.
         <td>left click on the ship</td>
     </tr>
     <tr>
-        <td>Roll it about the mating axis; roll it back</td>
+        <td>Rotate the part; rotate it back</td>
         <td><kbd>R</kbd>; <kbd>Shift</kbd>+<kbd>R</kbd></td>
     </tr>
     <tr>
-        <td>Cycle which of its sockets mates; step back</td>
+        <td>Attach the part by its next socket; by its previous socket</td>
         <td><kbd>F</kbd>; <kbd>Shift</kbd>+<kbd>F</kbd></td>
     </tr>
     <tr>
-        <td>Pick up the part under the cursor (Ship editor)</td>
+        <td>Pick up the part under the pointer (Ship editor)</td>
         <td><kbd>Q</kbd></td>
     </tr>
     <tr>
@@ -644,19 +590,19 @@ pending rebind.
         </td>
     </tr>
     <tr>
-        <td>Go back to the document you came from</td>
+        <td>Go back to the previous document</td>
         <td><kbd>Bksp</kbd> &nbsp;(or <b>Back to {name}</b> on the bar)</td>
     </tr>
     <tr>
-        <td>Open the marked asset tile in its view; view or play a file</td>
+        <td>Open the selected asset tile in its view; view or play a file</td>
         <td>double click &nbsp;or&nbsp; <kbd>Enter</kbd></td>
     </tr>
     <tr>
-        <td>The menu of the stage, the canvas or a tile</td>
+        <td>Open the context menu of the stage, canvas, or tile</td>
         <td>right click without a drag</td>
     </tr>
     <tr>
-        <td>Open the Add menu at the pointer, over the stage</td>
+        <td>Open the Add menu at the pointer over the stage</td>
         <td><kbd>Shift</kbd>+<kbd>A</kbd></td>
     </tr>
     <tr>
@@ -664,123 +610,56 @@ pending rebind.
         <td><kbd>Up</kbd> <kbd>Down</kbd>; <kbd>Right</kbd> <kbd>Left</kbd>; <kbd>Enter</kbd>; <kbd>Esc</kbd> &nbsp;(type to search)</td>
     </tr>
     <tr>
-        <td>Back out one rung</td>
+        <td>Go back one step</td>
         <td><kbd>Esc</kbd></td>
     </tr>
 </table>
 
-<kbd>Esc</kbd> takes one rung per press, in this order: a block in hand, a row's
-menu, a block's pop-up, an open top-bar menu, an open colour picker (its pick is
-taken back), the part in hand, Back to the document you came from, and finally
-the pause menu. A text field with the caret, the gallery and
-a pending rebind hold the keyboard, so <kbd>Esc</kbd> goes to them first.
-<kbd>Bksp</kbd> is the shortcut past all of that - it goes Back from wherever you are, unless a text field has the
-caret, where it deletes a character instead.
+Each press of <kbd>Esc</kbd> closes one active item in order: a text field, the parts gallery, or a pending key capture first; then a held block, row menu, block pop-up, top-bar menu, color picker (reverts the pick), or held part; then it returns to the previous document, and finally opens the pause menu. <kbd>Bksp</kbd> returns to the previous document immediately, except inside a text field where it deletes a character.
 
-### The build readout
+<a id="the-build-readout"></a>
+### Ship stats: Turn, Mass, Thrust, Integrity
 
-The Hierarchy prints what the hull on the stage would fly like under its tree,
-repainted as you place. Five lines, values aligned:
+In the Ship editor, the Hierarchy shows five flight stats for the ship and updates them as you place parts:
 
-| line | what it is |
+| Line | What it shows |
 | --- | --- |
-| `Turn` | the attitude ceiling in `rad/s2`, or `no computer` on a hull that has none |
-| `Mass` | the hull's mass in tonnes: each part's volume times its density, summed. Most 1x1x1 cells weigh 1 t |
-| `Thrust` | every thruster's magnitude, summed |
-| `Integrity` | every section's integrity, summed |
-| `Parts` | how many sections are on the hull |
+| `Turn` | Maximum turn acceleration in `rad/s2`, or `no computer` if the ship has no controller |
+| `Mass` | Total mass of all parts in tonnes (volume multiplied by density; most 1x1x1 parts weigh 1 t) |
+| `Thrust` | Total thrust of all thrusters |
+| `Integrity` | Total integrity of all sections |
+| `Parts` | Number of sections on the ship |
 
-A hull with nothing on it reads `no parts yet` rather than `-` down the column,
-because nothing has failed - nothing has been built. The numbers are measured
-off the parts as they are POSED, through the same arithmetic the flown ship
-spawns with, so the readout and the hull cannot disagree; a design that mounts its
-engine at half integrity is counted at half integrity here too.
+An empty ship displays `no parts yet`. The editor calculates these stats from the current part positions and integrity using the same calculation as the game.
 
-Under the block sits one line naming the limit that holds `Turn` down, and the
-one thing that raises it: **`torque-limited - fit another computer`** or
-**`structure-limited - shorten the hull`**. The two ceilings want opposite
-answers - more computers do nothing against the metal, and shorter metal does
-nothing against the computers - so the remedy is printed rather than left to be
-guessed. See [What sets how hard a ship turns](../sections/controller/).
+Below the stats, one line shows what limits `Turn` and how to raise it: **`torque-limited - fit another computer`** or **`structure-limited - shorten the hull`**. See [What limits the turn rate of a ship](../sections/controller/).
 
-### The inspector
+<a id="the-inspector"></a>
+### Inspector panel
 
-The right-hand panel, and a block's pop-up in Events, show the selected node's
-own fields, read off the thing itself rather than from a list the editor keeps - so a part that grows a setting
-grows a row. It opens on the fields that matter for that kind; **View > All
-Fields** shows the rest. A field the editor cannot edit is still listed, greyed,
-rather than hidden.
+The Inspector and the Events block pop-up show the fields of the selected object. They open on the most common fields; select **View > All Fields** to show all fields. Read-only fields appear in grey.
 
-**A number's NAME is its grip.** Drag the name left or right and the value
-follows, one step per pixel, live - there is nothing to confirm. A vector row
-has three of them, one per axis letter. Click into the box instead to type a
-number. What a row is measured in comes from the field's own type, and the unit
-is printed beside the box: `m`, `m/s` or `m/s2` for a length, a speed or an
-acceleration, and `cells` for the build-grid sizes a section's own mesh is drawn
-in. Nothing is converted on the way in or out - the file already holds the
-number the box shows, so a builder types what the HUD would read.
+To change a number, drag its label left or right, or click the box and type a value. Vector fields have a separate draggable label for each axis. The unit beside the box (`m`, `m/s`, `m/s2`, or `cells`) matches the value stored in the file.
 
-The two gestures are not the same rule. A drag ARRIVES at a field's floor and
-stops there - dragging a radius past zero is asking for the smallest value there
-is. A typed number below the floor is REFUSED, because typing `-3` into a radius
-is a mistake. A drag that runs out of screen wraps the pointer to the other
-side, so a 0.05-per-pixel field is still reachable on a narrow window.
+Dragging stops at a field's minimum value, while typing a value below the minimum is rejected (for example, typing `-3` into a radius). If the pointer reaches the edge of the screen while dragging, it wraps to the opposite side so you can keep adjusting the value.
 
-**Ship Skin**, in the strip's **Ship** tab, dresses the build in
-the cladding the ship would fly with. Nothing places a plate: the skin is derived
-from the structure you have assembled, and it is re-derived as you build -
-including around the part you are still holding, so a hull is dragged about UNDER
-the skin and the plating closes over it before you click. A placement the editor
-refuses stays bare. The toggle carries through to Play, so the ship you built
-clad shows what the ship will fly with.
+**Ship Skin**, in the **Ship** tab, previews the armor cladding generated over your ship's sections and updates live as you build (invalid placements stay bare). **Play** keeps your current Ship Skin toggle.
 
-**Station**, a checkbox on a ship's inspector, spawns that hull as a station:
-parked, docked with, and offering Rebuild, Refit, Trade and Storage. The hull
-needs a docking port and a controller, and no thruster. Under the box, the
-**Station Check** row reads `ready`, or the first fault, with all of them in
-its hint. Play refuses a marked hull that fails and names it and its faults on
-the status line. The ship you fly cannot be a station. Driver **AI** spawns a
-living station, and **None** spawns a dead one. Save writes the hull as a
-station, and Open reads it back as a marked ship.
+**Station**, a checkbox in a ship's Inspector, turns the hull into a station offering Rebuild, Refit, Trade, and Storage. A station requires a docking port and a controller, and cannot have thrusters. The **Station Check** row shows `ready` or the first error (hover to see all errors). **Play** refuses a station that fails this check, and the player ship cannot be a station. Set **Driver** to **AI** for a living station or **None** for a dead station.
 
-### Generate a hull
+<a id="generate-a-hull"></a>
+### Generate a ship
 
-**Generate**, in the same tab, rolls a whole hull into the ship you
-are inside. It is a ship verb: a hull is what one ship IS, so what the roll
-produces REPLACES the sections that ship is already holding. That is what makes
-a seed a dial you turn until you like the answer rather than a way to fill a
-scenario with drafts.
+Select **Generate** in the **Ship** tab to generate a complete hull that **replaces** all sections of the ship currently open in the Ship editor. Change the seed and generate again until you like the layout.
 
-Three controls and a list:
+The tab has three controls:
 
-- **Hull Seed** is the number the roll is built from. It starts random, so the
-  first press is a ship rather than everyone's ship zero, and **Reroll Seed**
-  hands you a fresh one. A hull you liked is a number you can write down and
-  type back in. Anything that is not a whole positive number is refused in the
-  field - `Enter an unsigned integer` - and greys the **Generate** button with
-  it, because a button that cannot work should not look like it can.
-- **HULL PLAN** reads back what your ticks add up to, stern and bow. The roles
-  are derived, not chosen: the biggest ticked drive becomes the ship's main
-  engine and the biggest ticked spinal gun its bow gun, and the engine is what
-  decides how big the ship comes out.
-- **DRAW FROM** lists every section the merged catalog holds, a mod's included.
-  Only the ticked rows are drawn, at the weights the standard hull plan already
-  prices them at; a section that plan does not name joins the draw at `1`. The
-  chip on a ticked row says where on the hull that part may stand, and the zone
-  you set on the row beats the plan's own.
+- **Hull Seed** sets the number used to generate the ship. It starts random; select **Reroll** for a new number, or type a saved seed to reproduce a hull. Only whole positive numbers are accepted; invalid input shows `Enter an unsigned integer` and disables **Generate**.
+- **HULL PLAN** shows the ship's derived main thruster and bow weapon. The largest selected thruster becomes the main engine (setting hull size) and the largest selected railgun becomes the bow weapon.
+- **DRAW FROM** lists every section in the catalog, including modded sections. Only selected rows are used, and you can override which hull zone each section can occupy.
 
-The order is collapse, lint, then place. A roll that fails - or a hull the
-game's own content lint would reject - writes one line to the status bar and
-leaves the document exactly as it was, so the ship on the stage is never left
-holding something that will not save. Generate outside the Ship editor, or with
-nothing ticked, and you get the same treatment: `open a ship to generate a hull
-into it`, `tick at least one section for the collapse to draw`.
+The editor generates the hull and runs content lint before placing it. If generation or lint fails, the status bar shows the error and the open ship stays unchanged. **Generate** requires an open ship (`open a ship to generate a hull into it`) and at least one selected section (`tick at least one section for the collapse to draw`).
 
-The ship's current **Ship Skin** and style go INTO the collapse, so rolling the
-seed asks for a different hull under the same ship rather than the cladding back
-at its factory setting. What lands is ordinary section nodes - selectable,
-movable, deletable - and each one arrives already bound to the flight key its
-kind answers to, so a generated ship can be set to the player's and flown as it
-is. The status bar names the seed and the part count it built.
+Generation preserves the ship's current **Ship Skin** toggle and style. Generated sections behave like ordinary sections (selectable, movable, deletable) and arrive with their default flight keybinds so the ship can be flown right away. The status bar reports the seed and part count.
 
 Button glyphs from [PromptFont](https://shinmera.com/promptfont/) by Yukari "Shinmera" Hafner (SIL Open Font License).

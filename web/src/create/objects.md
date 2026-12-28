@@ -1,44 +1,42 @@
 # Scenario objects
 
-Everything a scenario can place in the world. An object is spawned by
-[`SpawnScenarioObject`](../actions/#spawnscenarioobject) (or in bulk by
-[`ScatterObjects`](../actions/#scatterobjects)): a shared `base` block plus a
-`kind` that picks one of the SEVEN kinds below. Every object gets the base's
-id, name and pose, is scenario-scoped (teardown removes it), and carries a
-type name the `type` filters match:
+A scenario places objects in the world with
+[`SpawnScenarioObject`](../actions/#spawnscenarioobject). It can also place many asteroids with
+[`ScatterObjects`](../actions/#scatterobjects). Each object has a `base` block and a `kind`. The
+`base` block sets the id, name, position and rotation. The `kind` is one of the seven kinds in
+the table. The game removes all these objects when the scenario ends. The `type` filters use
+the type name of the kind:
 
-| kind | type name | body | what it is |
+| kind | type name | body | meaning |
 |---|---|---|---|
-| [`Anchor`](#anchor) | `"anchor"` | static | invisible authored gravity well (framing/orbit target) |
-| [`Asteroid`](#asteroid) | `"asteroid"` | dynamic | destructible rock, always mobile and gravity-affected |
-| [`Planet`](#planet) | `"planet"` | static | a seeded WORLD: biomes, terrain, always a gravity well |
-| [`Spaceship`](#spaceship) | `"spaceship"` | dynamic | a multi-section ship, player- or AI-flown |
-| [`Station`](#station) | `"station"` | dynamic | a parked [station](../stations/) hull nobody flies, spawned by id |
-| [`Beacon`](#beacon) | `"beacon"` | static | lockable nav marker with a HUD chip |
-| [`Light`](#light) | `"light"` | static | the scene's own lighting |
+| [`Anchor`](#anchor) | `"anchor"` | static | an invisible point with a gravity well, for orbits and as a target |
+| [`Asteroid`](#asteroid) | `"asteroid"` | dynamic | an asteroid that weapons can destroy and gravity can move |
+| [`Planet`](#planet) | `"planet"` | static | a planet with terrain that comes from a seed, always with a gravity well |
+| [`Spaceship`](#spaceship) | `"spaceship"` | dynamic | a ship with one or more sections, with a player, AI or no controller |
+| [`Station`](#station) | `"station"` | dynamic | a [station](../stations/) that does not fly, spawned by id |
+| [`Beacon`](#beacon) | `"beacon"` | static | a navigation marker that the player can lock, with a label in the HUD |
+| [`Light`](#light) | `"light"` | static | a light source for the scene |
 
-(Trigger AREAS are spawned by the
-[`CreateScenarioArea`](../actions/#createscenarioarea) action rather than as
-an object kind - and a beacon can be its own area, below.)
+Trigger areas are not a kind of object. Create them with the
+[`CreateScenarioArea`](../actions/#createscenarioarea) action. A beacon can also have its own
+trigger area. See [Beacon](#beacon).
 
 ## Anchor
 
-An invisible authored point that publishes a [gravity
-well](../../wiki/gravity-wells/) with an AUTHORED radius: no mesh, no
-collider, and no geometric extent for AI [obstacle avoidance](#the-controller)
-to steer around. Use it where a contract needs a position plus well geometry
-but the scene does not want a rock there - an orbit directive's target, or a
-real gravity source with no body. Because the radius is authored (a planet's
-is derived from its generated mesh), everything reading the well sees the
-same geometry on every load. An anchor is a STATIC well source, same as a
-[planet](#planet): nothing moves it, and nothing but a planet or an anchor
-raises a well at all - every asteroid and ship is mobile and only ever
-responds to one.
+An anchor is an invisible point with a [gravity well](../../wiki/gravity-wells/). You set the
+radius of the well. An anchor has no mesh and no collider, and the AI
+[obstacle avoidance](#the-controller) ignores it. Use an anchor as the target of an orbit
+directive, or as a source of gravity where you do not want a visible body. The radius of an
+anchor is the same each time the scenario loads. The radius of a [planet](#planet) comes from
+its generated mesh.
+
+An anchor does not move. Only planets and anchors have a gravity well. Asteroids and ships have
+no gravity well, but the gravity of planets and anchors moves them.
 
 | field | type | default | meaning |
 |---|---|---|---|
-| `body_radius` | number | required | the well's published body radius, meters |
-| `mass` | `Option` number | `None` | well STRENGTH: the gravitational parameter mu, same dial as a [planet](#planet)'s `mass`. NOT an SI mass and not a length - it carries a length cubed over a time squared, so it stays an engine number while the radius beside it is metric. What comes out of the pair IS metric: `soi = 20 * sqrt(mass)` meters of reach. `None` = a zero-strength well: it frames and anchors but never pulls |
+| `body_radius` | number | required | the body radius of the gravity well, in meters |
+| `mass` | `Option` number | `None` | the strength of the gravity well, the same value as the `mass` of a [planet](#planet). It is an engine value and does not use kilograms. The gravity well reaches `soi = 20 * sqrt(mass)` meters. With `None`, the anchor has no gravity |
 
 ```nova
 spawn_scenario_object(
@@ -52,17 +50,17 @@ spawn_scenario_object(
 )
 ```
 
-An anchor is indestructible (there is nothing to hit) and static; it never
-fires destruction events.
+Weapons cannot hit or destroy an anchor. It does not move, and it does not fire destruction
+events.
 
 ## Asteroid
 
-In `.nova`, `spawn_asteroid` names both a placed object (`id`) and an
-asteroid blueprint (`asteroid`). An `OnAsteroidMined` filter for
-`asteroid(id = mod/blueprint)` matches the blueprint, not the placed name.
+In `.nova`, `spawn_asteroid` uses two ids. `id` is the name of the spawned object, and `asteroid`
+is the asteroid design. For the event `OnAsteroidMined`, the filter
+`asteroid(id = mod/blueprint)` compares the id of the asteroid design.
 
-A `.nova` asteroid declares only its `kind`. Its `texture` and
-`destroy_sound` come from a RON `AsteroidPresentation` with the same id:
+A `.nova` `asteroid` declaration contains only its `kind`. Its `texture` and `destroy_sound`
+come from a RON `AsteroidPresentation` with the same id:
 
 ```ron
 AsteroidPresentation((
@@ -72,30 +70,28 @@ AsteroidPresentation((
 )),
 ```
 
-It resolves in dependency order like a
-[section presentation](../sections/#nova-sections), and the same faults with
-`asteroid` in the code refuse the mod at lint and at load:
+The game finds it in dependency order, in the same way as a
+[section presentation](../sections/#nova-sections). Lint and load report these errors:
 `missing_asteroid_presentation`, `orphan_asteroid_presentation`,
 `duplicate_asteroid_presentation`, `foreign_asteroid_presentation` and
 `asteroid_presentation_collision`.
 
-A noise-generated destructible rock. `radius` drives the mesh, collider
-and radar signature together. Every asteroid can be carved and
-destroyed. An asteroid never sources a gravity well - only a [planet](#planet)
-or an [anchor](#anchor) does - but it is always a mobile, dynamic body, so it
-always FEELS one it is near. A body that must last the whole scenario is a
+An asteroid gets its shape from generated noise. `radius` sets the size of the mesh, of the
+collider and of the radar signature. Weapons and mining beams can cut and destroy each asteroid.
+An asteroid is a dynamic body. It has no gravity well, but the gravity of a [planet](#planet) or
+an [anchor](#anchor) moves it. If a body must stay for the complete scenario, use a
 [planet](#planet).
 
 | field | type | default | meaning |
 |---|---|---|---|
-| `design` | string | required | the `.nova` asteroid this rock is, such as `"base/rock"`. Applicable `OnAsteroidMined` rules pay for a cut, and `filter asteroid(id = ..)` matches this design. See [asteroid drops](../cargo/#asteroid-drops). A design that no `.nova` file declares is a `content lint` error and refuses the start |
-| `radius` | number | required | nominal radius in meters, and the rock's DURABILITY - see below. The true mesh extent reaches up to 6x this (matters for [`min_separation`](../actions/#scatterobjects)) |
-| `initial_velocity` | 3-tuple | required | explicit initial motion in meters per second, `(x, y, z)`. `(0.0, 0.0, 0.0)` is an authored stationary start, not immunity to gravity - a rock with no velocity inside a well's reach falls in like anything else |
-| `texture` | asset ref | required | `dep://base/textures/asteroid.png` selects the stock look. Other keys keep their authored image; `"plain"` always samples the image. |
-| `kind` | string | required | surface look preset: `"rock"`, `"metal"`, `"ice"`, `"carbon"` or `"plain"`. It must match the preset on `design`. There is no default. It does not change mining behavior |
-| `destroy_sound` | `Option` asset ref | `None` | played on destruction (`"dep://base/sounds/destroy_rock.wav"`); omitted = silent |
-| `lock_signature` | `Option` number | `None` | radar signature override, meters, finite and above zero (any other value is a `content lint` error and refuses the load); `None` = 100 m plus half the rock's TRUE geometric radius (the meshed extent, not the nominal `radius` above), so a pebble is a close-range contact and a belt body a landmark. Lock range is thirty times the signature. Separately, and whatever the signature says, EVERY asteroid blocks radar: nothing behind it can be locked or detected while it is on the line - see [line of sight](#radar-line-of-sight) |
-| `seed` | `Option` number | `None` | silhouette seed. `Some` pins the generated shape (and the derived geometric extent) across runs; `None` derives one from the object's own `id`, so a rock differs from its neighbours but keeps its shape on every load. [`ScatterObjects`](../actions/#scatterobjects) fills it deterministically from its own seed |
+| `design` | string | required | the id of the `.nova` asteroid design, such as `"base/rock"`. `OnAsteroidMined` rules use this id to select the mined ore, and `filter asteroid(id = ..)` compares it. See [asteroid drops](../cargo/#asteroid-drops). If no `.nova` file declares the design, `content lint` reports an error and the scenario does not start |
+| `radius` | number | required | the nominal radius in meters. It also sets how much damage the asteroid can take. See [Choose the size of an asteroid target](#choose-the-size-of-an-asteroid-target). The real mesh can reach up to 6x this radius, which is important for [`min_separation`](../actions/#scatterobjects) |
+| `initial_velocity` | 3-tuple | required | the start velocity in meters per second, `(x, y, z)`. With `(0.0, 0.0, 0.0)` the asteroid starts without movement. A gravity well in range still pulls it |
+| `texture` | asset ref | required | `dep://base/textures/asteroid.png` selects the standard look. With another texture, the asteroid shows that image. The kind `"plain"` always shows the image. |
+| `kind` | string | required | the surface look: `"rock"`, `"metal"`, `"ice"`, `"carbon"` or `"plain"`. It must be the same as the kind of the `design`. It has no default value and does not change mining |
+| `destroy_sound` | `Option` asset ref | `None` | the sound when the asteroid is destroyed (`"dep://base/sounds/destroy_rock.wav"`). If you omit it, there is no sound |
+| `lock_signature` | `Option` number | `None` | the radar signature in meters. It must be finite and above zero, or `content lint` reports an error and the scenario does not load. With `None`, it is 100 m plus half of the real mesh radius, so large asteroids have a longer lock range. The lock range is 30 times the signature. Each asteroid also blocks radar for objects behind it. See [line of sight](#radar-line-of-sight) |
+| `seed` | `Option` number | `None` | the seed of the shape. The same seed always gives the same shape. With `None`, the game makes the seed from the `id` of the object, so the shape is also the same on each load. [`ScatterObjects`](../actions/#scatterobjects) sets this seed from its own seed |
 
 ```nova
 spawn_scenario_object(
@@ -110,96 +106,81 @@ spawn_scenario_object(
 )
 ```
 
-The base game declares `base/rock`, `base/metal`, `base/ice` and
-`base/carbon`, each paying one ore per cut corner, and `base/plain`, which
-carves but has no reward rule. The base manifest authors the natural pool and
-editor default by design ID; neither uses the look preset as a gameplay type
-(see [Base content](../base-content/)).
+The base game declares the asteroid designs `base/rock`, `base/metal`, `base/ice`, `base/carbon`
+and `base/plain`. The first four give one ore for each corner that the player cuts off.
+`base/plain` can be cut but gives no ore. The base manifest lists the design ids for generated
+asteroids and the default design of the editor. See [Base content](../base-content/).
 
-### What a rock is made of
+<a id="what-a-rock-is-made-of"></a>
+### Asteroid kinds and surface look
 
-`kind` selects the surface shading. It does not set ore or impact audio.
-The design ID selects the reward rule. All asteroids use the same impact
-surface.
+`kind` sets only the look of the surface. The `design` sets which ore the asteroid gives. The
+impact sound is the same for all asteroids.
 
-| kind | reads as |
+| kind | look |
 |---|---|
-| `"rock"` | ordinary stone: warm tan banded with cool slate |
-| `"metal"` | nickel-iron: cold, metallic, bright seams |
-| `"ice"` | water ice: pale blue, glossy, crackled through |
-| `"carbon"` | carbonaceous: near-black and matte |
-| `"plain"` | the control - the texture with nothing done to it |
+| `"rock"` | stone with bands of warm brown and cool grey |
+| `"metal"` | nickel-iron: grey metal with bright lines |
+| `"ice"` | water ice: pale blue and glossy, with cracks |
+| `"carbon"` | carbon: almost black and matte |
+| `"plain"` | the texture image without changes |
 
-Stock `"rock"`, `"metal"`, `"ice"`, and `"carbon"` use seeded colour bands and
-flat lighting instead of sampling the stock image. The choice uses the full
-resolved asset key, not the filename. A mod can keep its own image with kind
-shading, or use `"plain"` to show the image without kind colouring.
+With the standard texture, `"rock"`, `"metal"`, `"ice"` and `"carbon"` show colour bands from the
+seed and flat lighting. They do not show the texture image. The game compares the full asset
+path to find the standard texture. A mod can use its own image with the colours of a kind, or
+use `"plain"` to show the image without these colours.
 
-**There is no default and no fallback.** A rock that does not say what it is
-made of fails to load, and one that names a kind nobody ships is a `content
-lint` error, and the scenario refuses to start. A body this big in the frame
-does not get to be a shrug.
+`kind` is required. An asteroid without a `kind` does not load. If the `kind` does not exist,
+`content lint` reports an error and the scenario does not start.
 
-**Migrating an older file:** the field was called `material:` in 0.13.x - rename
-it to `kind:`, and nothing else about it changed. A file written for 0.12.0 or
-earlier has no such line at all and needs one on every `asteroid(..)`;
-`kind: "rock"` is what those files were drawn as, so it is the mechanical
-migration, and picking a kind per rock is the point of the field. A field
-scattered by [`ScatterObjects`](../actions/#scatterobjects) states its designs
-and kinds once, in `asteroid_designs`, and the scatter writes them into every
-copy.
+[`ScatterObjects`](../actions/#scatterobjects) lists its designs and kinds one time, in
+`asteroid_designs`, and uses them for all asteroids that it spawns.
 
-A normal asteroid has no health pool. Hits remove signed geometry and severed
-pieces become debris. When no viable connected solid remains, destruction fires
-[`OnDestroyed`](../events/#ondestroyed) with the rock's id and `"asteroid"`.
+An asteroid has no HP value. Each hit removes some material, and pieces that break off become
+debris. When no connected piece is large enough, the asteroid is destroyed. The game then fires
+[`OnDestroyed`](../events/#ondestroyed) with the id of the asteroid and the type `"asteroid"`.
 
-### Sizing a rock you want shot
+<a id="sizing-a-rock-you-want-shot"></a>
+### Choose the size of an asteroid target
 
-`radius` IS the durability, so it is the only knob, and it is CUBIC. Material
-costs 8 hit points per 1,000 m3 - 125 m3 to the hit point - absolutely, on every
-body, whatever its size, so doubling a radius multiplies the time to break it by
-about eight. Read that price as a VOLUME and never as a length: it says how much
-material one hit point takes off, and it is the one figure here that does not
-scale the way a distance does.
+Only `radius` sets how much damage an asteroid can take. One HP of damage removes 125 m3 of
+material, on each asteroid. This is 8 HP for 1,000 m3. The volume grows with the cube of the
+radius. If you double the radius, the player needs about eight times as long to destroy the
+asteroid.
 
-The stock kinetic PDC deals 4.0 per round at 100 rounds a second, so held fire
-eats 50,000 m3 a second. A rock authored at `radius: 30` is about 2.4 minutes of
-that, one at `radius: 3` a couple of seconds. Both read against the MESH rather
-than the nominal figure - the noise silhouette reaches several times the
-authored radius, and that swell is the solid the guns have to chew.
+The base Kinetic PDC turret deals 4.0 damage per round and fires 100 rounds per second. This removes
+50,000 m3 per second. An asteroid with `radius = 30` needs about 2.4 minutes of continuous fire. An asteroid
+with `radius = 3` needs less than one second. These times use the real mesh, which reaches
+several times the nominal radius.
 
-Author the size you want the fight to take. The shipped tutorial targets are
-`radius = 2.5` and `3` for exactly this reason: small size, not hidden health,
-is what keeps a target brief now that there is no `health` field to turn down.
+Choose the radius for the time that you want the fight to take. The two targets of the Example Mod
+use `radius = 2.5` and `radius = 3`, so the player can destroy them quickly.
 
 <!-- Numbers verified against crates/nova_gameplay/src/integrity/carve.rs (DAMAGE_PER_UNIT_VOLUME 8.0 per cubic world unit :83, mark_radius :264-277) and crates/nova_authoring/src/base_content/sections/turret.rs (KINETIC_PDC_BULLET_DAMAGE 4.0, GATLING_FIRE_RATE 100.0). Tutorial radii from assets/mods/example/example.nova (:229, :244). -->
 
 ## Planet
 
-A world. Pick a TYPE and a SEED and you get a body with its own terrain,
-palette and polar cap - mountains, basins, seas where the type has them.
-Nothing is textured and nothing is authored band by band: the type decides
-what kinds of ground the world can have, and the seed decides which of them it
-got and where.
+A planet gets its terrain, colours and polar cap from its type and its seed. The type decides
+which kinds of ground are possible, such as mountains, basins and seas. The seed decides which of
+them the planet has and where they are. You do not need textures.
 
-Use this for anything meant to read as somewhere. An [asteroid](#asteroid)
-with a big radius is a rock the size of a planet, and it looks like one.
+Use a planet for each large body. An [asteroid](#asteroid) with a very large radius still looks
+like an asteroid.
 
-A planet can never be destroyed. Weapons fire leaves it alone, and its gravity
-well lasts the whole scenario.
+Weapons cannot damage or destroy a planet. Its gravity well stays for the complete scenario.
 
-The base `name` is what the target inset and the Map show for the planet. It
-is required, and a blank one is a `content lint` error and refuses the load.
+The target viewfinder and the Map show the `name` from `base`. The name is required. If it is blank,
+`content lint` reports an error and the scenario does not load.
 
 | field | type | default | meaning |
 |---|---|---|---|
-| `planet_type` | type name | required | `barren_rock`, `dust_world`, `ice_world`, `volcanic`, `greenhouse`, `temperate` or `gas_giant`. A name outside that list is a LOAD ERROR, not a fallback |
-| `radius` | number | required | MEAN radius in meters, and the body's real size. Unlike a rock's nominal radius, the surface stands only `1 + relief` off this - a few percent - so this is very nearly what everything measures from |
-| `seed` | number | required | which world of that type: the biome in every band, the cap latitude, the palette tint and the terrain itself. Required on purpose - a landmark cannot be a body the engine picked for you |
-| `mass` | number | required | well STRENGTH, exactly as on an [anchor](#anchor): `mass = (soi / 20)^2` for an `soi` in meters. REQUIRED: every planet is a static gravity well, at any radius - there is no size threshold and no default to fall back to |
-| `relief` | `Option` number | `None` | how far the highest ground stands above the mean radius, in meters. `None` = the type's own (2% of the radius on a hazy greenhouse or a gas giant, 6% on a volcanic world). Must be positive and smaller than the radius |
-| `sea_level` | `Option` number | `None` | height of the flat surface as a fraction from 0 to 1. A positive value sets the water level on `temperate`, the lava level on `volcanic`, and the terrain floor on other types. `0` drains the sea or removes the floor. `None` keeps the type's own treatment. `gas_giant` has no ground, so any level on one is a `content lint` error and refuses the load |
-| `lock_signature` | `Option` number | `None` | radar signature override in meters, finite and above zero (any other value is a `content lint` error and refuses the load); `None` = ten times the outer surface radius (`radius * (1 + relief)`), which makes any world a landmark from anywhere a scanner reaches. A planet also blocks radar over its whole sphere - the largest piece of cover you can place - see [line of sight](#radar-line-of-sight) |
+| `planet_type` | type name | required | `barren_rock`, `dust_world`, `ice_world`, `volcanic`, `greenhouse`, `temperate` or `gas_giant`. Another name is a load error |
+| `radius` | number | required | the average radius in meters. The outer body radius is `radius` plus the relief height (`radius * (1 + relief_fraction)` when `relief` is omitted). |
+| `seed` | number | required | the seed for the biomes, the polar cap, the colours and the terrain. The same type and seed always give the same planet |
+| `mass` | number | required | the strength of the gravity well, as for an [anchor](#anchor): `mass = (soi / 20)^2` for a reach `soi` in meters. Each planet has a gravity well, also a small planet |
+| `relief` | `Option` number | `None` | the height of the highest ground above the average radius, in meters. With `None`, the type sets it: 2% of the radius for `greenhouse` and `gas_giant`, and 6% for `volcanic`, for example. It must be above 0 and smaller than the radius |
+| `sea_level` | `Option` number | `None` | the height of the flat surface, from 0 to 1. A value above 0 sets the water level on `temperate`, the lava level on `volcanic`, and the lowest ground on other types. `0` removes the water, the lava or the flat ground. With `None`, the type sets it. A `gas_giant` has no ground, so a value for it is a `content lint` error and the scenario does not load |
+| `lock_signature` | `Option` number | `None` | the radar signature in meters. It must be finite and above zero, or `content lint` reports an error and the scenario does not load. With `None`, it is ten times the outer radius (`radius` plus relief height), so the player can lock a planet from very far away. A planet also blocks radar for objects behind it. See [line of sight](#radar-line-of-sight) |
 
 ```nova
 spawn_scenario_object(
@@ -208,78 +189,82 @@ spawn_scenario_object(
 )
 ```
 
-### Sizing a planet
+<a id="sizing-a-planet"></a>
+### Choose the size of a planet
 
-Author the size you want the body to BE. A rock's `radius` is a designation
-its noise mesh reaches three to six times past; a planet's is the real thing,
-and the geometric surface every rule reads - the gravity well's clamp, the
-sphere of influence, the ring [`OrbitShip`](../actions/#orbitship) flies, a
-[GOTO](../actions/#moveshipto) standoff - is `radius * (1 + relief)`.
+Set `radius` to the mean radius in meters and `relief` to the maximum height above it in meters.
+The mesh of an asteroid reaches three to six times its nominal radius, while a planet's outer
+body radius is `radius` plus its relief height (`radius * (1 + relief_fraction)` when `relief`
+is omitted). The game uses this outer radius for the gravity well, the sphere of influence, the
+orbit of [`OrbitShip`](../actions/#orbitship), and the stop distance of
+[GOTO](../actions/#moveshipto).
 
-That also means porting old content is not a copy of the number. An asteroid with `radius: 200.0` draws a body about 1 km across; written
-as a planet it wants `radius: 950.0`, not `200.0`, or every distance around it
-collapses by about five.
+If you replace an asteroid with a planet, do not copy the radius. An asteroid with a `radius` of
+200 has a body with a diameter of about 1 km or more. A planet that replaces it needs a larger
+`radius`, for example 950. With 200, the planet is much smaller, and the distances around it
+change too.
 
-The mesh targets 20 m facets (smooth cloud tops on a `gas_giant`), with a cap that makes detail coarser on bodies
-past about 1.4 km of radius. The editor uses a coarser preview of the same
-seeded visual. Craters, water, lava, clouds and atmosphere do not change the collision
-sphere or make a landing surface.
+The mesh of a planet uses facets of about 20 m. A `gas_giant` has a smooth surface. For a radius
+above about 1.4 km, the facets are larger. The editor shows a preview with less detail.
+Craters, water, lava, clouds and atmosphere do not change the collision sphere, and ships cannot
+land on them.
 
-### Picking a type
+<a id="picking-a-type"></a>
+### Planet types
 
-Each type is a palette and a terrain character, not a single look - a seed
-moves the biomes, the cap and the tint, so two `dust_world`s are two worlds.
+Each type has its own colours and terrain. The seed changes the biomes, the polar cap and the
+colours, so two planets of the same type can look different.
 
 | type | default look |
 |---|---|
-| `barren_rock` | grey stone, seeded craters, dark maria and terraced highlands |
-| `dust_world` | ochre dunes and rust mesas, with thin polar frost |
-| `ice_world` | blue fissures, raised glacial shelves and flat ice basins |
-| `volcanic` | dark basalt, glowing lava channels and cooling crust |
-| `greenhouse` | subdued sulphur and cream bands with low relief |
-| `temperate` | deep water, stepped shallows, green continents, ice caps and a thin atmosphere |
-| `gas_giant` | smooth cloud tops in tilted mauve, rose and cream belts, with three storms and no ground |
+| `barren_rock` | grey stone with craters, dark plains and stepped highlands |
+| `dust_world` | yellow-brown dunes and red-brown flat hills, with thin ice at the poles |
+| `ice_world` | blue cracks, raised ice shelves and flat ice basins |
+| `volcanic` | dark basalt with glowing lava channels |
+| `greenhouse` | pale yellow and cream bands with low relief |
+| `temperate` | deep and shallow water, green continents, ice caps and a thin atmosphere |
+| `gas_giant` | smooth clouds in tilted bands of purple, pink and cream, with three storms and no ground |
 
 <!-- Fields verified against crates/nova_scenario/src/objects/planet_type.rs (PlanetConfig :279, PlanetType::relief :206, sea_level :230) and the lint in crates/nova_scenario/src/lint/scenario.rs (check_planet). -->
 
 ## Spaceship
 
-A spawn of a SHIP: where it sits, who flies it, which side it is on. What it
-IS - its section layout, its cladding - is a [ship](../ships/), named here by
-id or authored inline.
+A `spaceship` object spawns one ship. The object sets the position, the controller and the
+allegiance. The [ship design](../ships/) sets the section layout. You can name a design by its id or
+write it inline.
 
 | field | type | default | meaning |
 |---|---|---|---|
-| `design` | design source | required | `prototype(id = "base/interceptor")` names a [ship design](../ships/) by id, with this spawn's own `section_patches` over it; `inline(..)` carries a one-off design (below) |
-| `controller` | controller | required | who flies it (below) |
-| `initial_velocity` | 3-tuple | required | explicit initial motion in meters per second, `(x, y, z)`. `(0.0, 0.0, 0.0)` is an authored stationary start, not immunity to gravity - a ship with no velocity inside a well's reach falls in like anything else |
-| `allegiance` | `Option` side | `None` | side override, such as `neutral`. Omitted = the controller default: Player ships fight for the player, AI ships are hostile |
-| `capabilities` | capability set | all on | what this spawn is PERMITTED to do (below). Omit it for a ship that can do everything |
-| `inventory` | stock | required | what the ship carries at spawn (below) |
-| `lootable` | bool | required | `true` lets a ship docked to this one Take from its inventory although it was never neutralized: a derelict. `false` allows Take only once it is neutralized. Give is always allowed |
-| `credits` | whole number | required | the credits the ship holds at spawn. A docked player Buys from and Sells to any ship that is neither neutralized nor lootable, paid from these real credits. Base content gives a live ship `2000` and a derelict `0` |
+| `design` | design source | required | `prototype(id = "base/interceptor")` uses a [ship design](../ships/) by id. It can also have `section_patches` for this spawn. `inline(..)` contains a design for only this spawn (below) |
+| `controller` | controller | required | who controls the ship: the player, the AI or nobody. See [The controller](#the-controller) |
+| `initial_velocity` | 3-tuple | required | the start velocity in meters per second, `(x, y, z)`. With `(0.0, 0.0, 0.0)` the ship starts without movement. A gravity well in range still pulls it |
+| `allegiance` | `Option` side | `None` | the side of the ship, such as `neutral`. If you omit it, a player ship is on the side of the player and an AI ship is hostile |
+| `capabilities` | capability set | all on | the controls and systems that this ship can use (below). If you omit it, the ship can use all of them |
+| `inventory` | stock | required | the items in the cargo of the ship when it spawns (below) |
+| `lootable` | bool | required | with `true`, a docked ship can Take items from this ship, even if this ship was not neutralized. If it also has `controller = none`, the ship is a derelict. Only its hull and docking ports work, a docked player controls both ships together, and the player can Strip or Refurbish it. With `false`, a docked ship can Take items only after this ship is neutralized. Give is always possible |
+| `credits` | whole number | required | the credits of the ship when it spawns. A docked player can Buy from and Sell to each ship that is not neutralized and not lootable. The ship pays with these credits. Base content gives `2000` to a ship with a crew and `0` to a derelict |
 
-`design = inline(..)` carries the section list and required `voice` for a
-[one-off hull](../ships/#one-off-designs). It takes no `section_patches`.
-The optional `look` goes on the spawn, not the design. Omit it for a bare
-hull, or set `look = { style = "base/armoured" }` next to `design`.
+`design = inline(..)` contains the section list and the required `voice` for a
+[one-off design](../ships/#one-off-designs). It does not accept `section_patches`. The optional
+`look` is a field of the spawn, next to `design`, for example
+`look = { style = "base/armoured" }`. If you omit `look`, the ship has the default plate colours
+and no decoration.
 
 ### Capabilities
 
-What the ship may do, on the SHIP, not on its flight computer. Every field is
-`true` when omitted, and the whole block is omitted for a ship that can do
-everything. Losing the controller section takes the hull's steering, never its
-permissions.
+`capabilities` sets which controls and systems the ship can use. Each field is `true` if you omit
+it. Omit the complete block for a ship that can use all of them. A destroyed controller section
+stops the steering of the ship, but it does not change the capabilities.
 
 | field | default | meaning |
 |---|---|---|
-| `stop_enabled` | `true` | STOP: flip retrograde and burn to rest |
-| `goto_enabled` | `true` | GOTO: fly to the nav lock and come to rest off it |
-| `orbit_enabled` | `true` | ORBIT: circularize inside a gravity well |
-| `lock_enabled` | `true` | LOCK: the radar gesture and the combat lock it makes |
-| `rcs_enabled` | `true` | RCS: the torque-free fine-adjust push |
-| `point_defense_enabled` | `true` | the turrets engaging incoming ordnance on their own |
-| `dock_enabled` | `true` | DOCK: clamping the hull to the ship it has locked, port to port |
+| `stop_enabled` | `true` | STOP: turn against the direction of flight and use the thrusters until the ship stops |
+| `goto_enabled` | `true` | GOTO: fly to the locked navigation target and stop near it |
+| `orbit_enabled` | `true` | ORBIT: fly a circular orbit in a gravity well |
+| `lock_enabled` | `true` | LOCK: use radar and lock a combat target |
+| `rcs_enabled` | `true` | RCS: move the ship slowly without turning it |
+| `point_defense_enabled` | `true` | point defense: turrets shoot at incoming torpedoes automatically |
+| `dock_enabled` | `true` | DOCK: connect a docking port to a docking port of the locked ship |
 
 ```nova
 // A cadet trainer: guns on the mount, nothing else handed over yet.
@@ -292,38 +277,44 @@ capabilities = {
 },
 ```
 
-Runtime mirror: the
-[`SetShipCapability*`](../actions/#ship-capabilities) actions, which is how a
-tutorial hands them over one lesson at a time. `dock_enabled` is authored at
-spawn only; it has no runtime action yet.
+The [`SetShipCapability*`](../actions/#ship-capabilities) actions change these values while the
+scenario runs. A tutorial can use them to enable one control at a time. `dock_enabled` has no
+action, so you can set it only at spawn.
 
 ### Inventory
 
-What the ship carries at spawn: a map from item id to stack count, with
-quoted keys (`inventory: {"base/HullPlate": 8}`; a bare key fails to load). The
-field is required; write `inventory: {}` for no cargo. A count of `0` or
-the same item listed twice fails lint and load. An item id no loaded mod
-defines fails lint, then load. The design sets the cargo: 100 kg per
-hull section. Stock heavier than the cargo fails lint, then load. Stock shows
-in the TAB interface's Inventory pane. A Hull pane repair spends hull plates,
-and every weapon's idle reload draws its matching round from this same stock
-- see [Turret `reload`](../sections/#turret). A docked player can
-Give items to any ship and Take them from a neutralized or `lootable: true`
-one, never past the receiving ship's cargo. The player can also Buy items from
-any other docked ship at the item's ask and Sell to it at the item's bid,
-moving `credits` between the two ships at once. A trade takes only stock the
-seller carries and credits the buyer holds; nothing restocks. A scenario
-moves stock with [`GiveItems`](../actions/#giveitems) and
-[`TakeItems`](../actions/#takeitems). An undocked player with a
-[cargo intake](../sections/#cargo-intake) can Jettison items in canisters and
-take canisters back in. Outside a saved Open World (desktop build only), nothing is
-saved: stock and credits return to their authored values when the scenario loads again.
+`inventory` sets the items that the ship carries when it spawns. It is a map from the item id to
+the number of items. In `.nova`, write `inventory = { "base/HullPlate" = 8 }` with quotes around the id. The field
+is required. For an empty cargo, write `inventory = {}`.
 
-The table below is the base catalog; a mod adds its own items under its own
-ids, and any ship's stock, a canister or a trade may carry them the same way.
-The base content references these items in repair rules, weapon ammo fields,
-[asteroid cargo tables](../cargo/), recipes, or stock tables. A dependent mod
-may replace the definitions. See [Content files](../mod-files/#content-files).
+Lint and load report an error for a count of `0`, for an item that appears twice, for an item
+that no loaded mod defines, and for items that are too heavy for the cargo. The cargo of a ship
+is 100 kg for each hull section.
+
+The player can use the items in these ways:
+
+- The Inventory tab shows the items.
+- A repair in the Hull tab uses hull plates.
+- Each weapon that is not firing reloads with its ammunition item from this inventory. See
+  [Turret `reload`](../sections/#turret).
+- A docked player can Give items to each ship, and can Take items from a neutralized or
+  `lootable` ship. The items must fit in the cargo of the ship that receives them.
+- A docked player can Buy items from each other ship at the ask price and Sell items at the bid
+  price. The credits move between the two ships immediately. A ship can sell only the items
+  that it carries, and a buyer can spend only the credits that it has. The stock of a ship does
+  not refill.
+- A player who is not docked and has a [cargo intake](../sections/#cargo-intake) can Jettison
+  items in canisters and collect canisters.
+
+A scenario adds and removes items with [`GiveItems`](../actions/#giveitems) and
+[`TakeItems`](../actions/#takeitems). Only the Open World in the desktop version saves the items
+and credits. In all other scenarios, they return to their start values when the scenario loads
+again.
+
+This table shows the items of the base game. A mod can add items with its own ids, and ships,
+canisters and trades can use them in the same way. Base content uses these items in repair rules,
+weapon ammunition, [asteroid cargo tables](../cargo/), recipes and stock tables. A mod that
+depends on `base` can replace these items. See [Content files](../mod-files/#content-files).
 
 | Item | Mass | Category | Lot | Ask | Bid |
 | --- | --- | --- | --- | --- | --- |
@@ -338,20 +329,17 @@ may replace the definitions. See [Content files](../mod-files/#content-files).
 | `base/Rations` | 2 kg | Food | 1 | 8 | 6 |
 | `base/Medkit` | 2 kg | Medical | 1 | 60 | 45 |
 
-Ask and Bid are credits for one lot of items, the same on every ship. A
-trade of a count that is not a whole lot pays its share, rounded up for a
-Buy and down for a Sell; a Sell whose share rounds to 0 cr is refused. A
-lot of 1 prices each item, like every item but the PDC round.
+Ask and Bid are the prices in credits for one lot of items. They are the same on each ship. If
+the player trades a part of a lot, the price is the same part of the lot price. The game rounds it
+up for a Buy and down for a Sell. The player cannot Sell a number of items with a price that
+rounds down to 0 cr. All items in this table except the PDC round have a lot of 1.
 
-Base also ships seven `Material` items and eight `Parts` items. A ship
-refines or combines five of the `Material` items from ore with no research;
-the player's ship makes the rest once a node opens their recipe, else a
-station of the recipe's tier does. A ship assembles the `Parts`
-from materials, and section build recipes spend them (see
-[Build recipe](../sections/#build-recipe)). They are not role ids: a mod may
-replace or skip them, and its own recipes may name its own items. Every one
-has a lot of 1. The tier is the tier of the base recipe that makes the item,
-see [Recipes](../mod-files/#recipes) for the format.
+The base game also has seven `Material` items and eight `Parts` items. A ship can make five of the
+`Material` items from ore without research. For the other two, the player must unlock the recipe
+with a research node, or use a station of the correct tier. `Parts` are made from materials, and
+the build recipes of sections use them (see [Build recipe](../sections/#build-recipe)). A mod can
+replace these items or use its own items in its recipes. All these items have a lot of 1. The tier
+in the table is the tier of the base recipe. See [Recipes](../mod-files/#recipes) for the format.
 
 | Item | Mass | Category | Ask | Bid | Made by |
 | --- | --- | --- | --- | --- | --- |
@@ -371,34 +359,32 @@ see [Recipes](../mod-files/#recipes) for the format.
 | `base/ArmorPlate` | 50 kg | Parts | 190 | 142 | 1 `base/Steel`, 1 `base/Ceramic`, T2 |
 | `base/Composite` | 60 kg | Parts | 342 | 256 | 2 `base/CarbonFibre`, 1 `base/Steel`, T3 |
 
-A generated station stocks the `Material` and `Parts` items whose recipe
-its advancement reaches, see [Craft](../stations/#craft).
+A generated station has the `Material` and `Parts` items in stock that its advancement allows. See
+[Craft](../stations/#craft).
 
-Base ships one [consumable](../mod-files/#consumables) item. It is not a
-role id: a mod may replace it, or replace its consumable. It has a lot of 1.
+The base game has one [consumable](../mod-files/#consumables) item. A mod can replace the item or
+its use rule. It has a lot of 1.
 
 | Item | Mass | Category | Ask | Bid | Use |
 | --- | --- | --- | --- | --- | --- |
 | `base/RepairKit` | 20 kg | Repair | 120 | 90 | `Repair`, the Inventory **Use** button |
 
-Base ships one `Contraband` item. It is not a role id either: a mod may add
-its own `Contraband` items, and a lawful market refuses every one the same
-way.
+The base game has one `Contraband` item. A mod can add more `Contraband` items. A lawful market
+does not buy or sell any of them.
 
 | Item | Mass | Category | Ask | Bid |
 | --- | --- | --- | --- | --- |
 | `base/UnmarkedCores` | 10 kg | Contraband | 300 | 240 |
 
-The market of a living generated station of a lawful civilization does not
-buy or sell a `Contraband` item; the station still docks the ship that
-carries one and stores the item. A station that is not lawful trades it like
-any other item. No station stocks one and no job board asks for one. The
-`base/salvage_broker` profile sells them, and an intact generated scavenger
-carries one unit in half of them.
+The market of a generated station of a lawful civilization does not buy or sell `Contraband`
+items. A ship that carries one can still dock at the station, and the station can store the item.
+Stations that are not lawful buy and sell it like other items. No station has it in stock at the
+start, and no job asks for it. Ships with the `base/salvage_broker` profile sell it. Half of the
+intact generated scavenger ships carry one unit.
 
-`base/PdcRound` feeds both Kinetic and Pierce turret mounts - the mount decides the
-round's damage type, not the item. `base/Torpedo` feeds every torpedo bay type,
-Serpent, Lance and Dart alike - the bay decides the flight.
+Kinetic and Pierce turrets both use `base/PdcRound`. The turret sets the damage type of the round.
+The Serpent, Lance and Dart torpedo bays all use `base/Torpedo`. The torpedo bay sets how the
+torpedo flies.
 
 ```nova
 // The open world's derelict: nobody aboard, free to loot.
@@ -410,8 +396,8 @@ credits = 0,
 ```
 
 <!-- Fields: crates/nova_scenario/src/objects/spaceship.rs (`SpaceshipConfig::inventory`,
-     `SpaceshipConfig::lootable`, which inserts `LootableShipMarker` at spawn in
-     crates/nova_scenario/src/actions/spawn.rs, and `SpaceshipConfig::credits`,
+     `SpaceshipConfig::lootable`, which inserts `LootableShipMarker`, and `DerelictShipMarker` on a ship
+     nobody flies, in `insert_spaceship_sections`, and `SpaceshipConfig::credits`,
      which `spaceship_scenario_object` inserts as `ShipCredits`).
      Trade: crates/nova_gameplay/src/inventory.rs `plan_item_trade`.
      Parse: crates/nova_gameplay/src/inventory.rs (`ShipInventoryStock` Deserialize).
@@ -427,17 +413,17 @@ credits = 0,
 
 ### Section patches
 
-`section_patches` tunes named sections of a catalog design for THIS spawn,
-keyed by the design's own section ids. A section id the design does not carry
-is a lint error, and so is a patch that argues with the section's kind.
+`section_patches` changes sections of a catalog design for only this spawn. The keys are the
+section ids of the design. Lint reports an error if the design has no section with this id, or if
+the patch is for another kind of section.
 
 | field | type | default | meaning |
 |---|---|---|---|
-| `position` | 3-tuple | inherit | move the section to this mount cell |
-| `rotation` | 4-tuple | inherit | turn the section to this mount rotation |
-| `config` | section patch | inherit | what this spawn changes about the section's config ([the patch](#the-sections-list)) |
+| `position` | 3-tuple | inherit | the new position of the section |
+| `rotation` | 4-tuple | inherit | the new rotation of the section |
+| `config` | section patch | inherit | the changes to the config of the section ([the patch](#the-sections-list)) |
 
-An abbreviated player ship:
+This is a short example of a player ship:
 
 ```nova
 spawn_scenario_object(
@@ -463,7 +449,7 @@ spawn_scenario_object(
 )
 ```
 
-A one-off design, authored inline:
+This is a design for only one spawn, written inline:
 
 ```nova
 kind = spaceship(
@@ -486,7 +472,7 @@ kind = spaceship(
 ),
 ```
 
-An abbreviated AI ship:
+This is a short example of an AI ship:
 
 ```nova
 spawn_scenario_object(
@@ -502,101 +488,90 @@ spawn_scenario_object(
 )
 ```
 
-A ship id nothing authored spawns an empty root and logs an error rather than
-crashing, so a missing dependency is visible instead of fatal.
+If the ship id does not exist, the game writes an error to the log and spawns an object without
+sections. The game does not stop.
 
 ### The controller
 
 | variant | meaning |
 |---|---|
-| `None` | nobody drives; the ship station-keeps |
-| `player(..)` | human-driven |
-| `AI((..))` | bot-driven |
+| `none` | nobody controls the ship, and it stays at its position |
+| `player(..)` | the player controls the ship |
+| `ai(..)` | the AI controls the ship |
 
 `player(..)` fields:
 
 | field | type | default | meaning |
 |---|---|---|---|
-| `input_mapping` | map | `{}` | per-SECTION bindings, keyed by section id: `{ "turret_port": [ mouse(left) ] }`. Values are `keyboard(<key_code>)` / `mouse(<mouse_button>)` / `gamepad(<gamepad_button>)` - modifier-free buttons only. Every `Mining` section on the ship needs its own non-empty entry, and no two of them may share a button: lint and load refuse the ship |
+| `input_mapping` | map | `{}` | the keys and buttons of each section, by section id: `{ "turret_port": [ mouse(left) ] }`. The values are `keyboard(<key_code>)`, `mouse(<mouse_button>)` or `gamepad(<gamepad_button>)`. You cannot use modifier keys. Each `Mining` section of the ship needs its own entry, and two `Mining` sections cannot use the same button. If not, lint reports an error and the ship does not load |
 
-A `.nova` `spawn_ship` with `controller = player` assigns the standard
-weapon and mining bindings to the blueprint's sections.
+A `.nova` `spawn_ship` with `controller = player` gives the sections of the ship the standard keys
+for weapons and mining beams.
 
-`player(..)` is STRICT: a key that is not in that table is a load error
-naming the key, not a key quietly dropped.
+If `player(..)` contains a field that is not in this table, the game reports a load error with the
+name of the field.
 
-`AI((..))` fields:
+`ai(..)` fields:
 
 | field | type | default | meaning |
 |---|---|---|---|
-| `patrol` | list of 3-tuples | `[]` | waypoint loop in world METERS while nothing hostile is detected; empty = station-keep. The autopilot routes every GOTO/GotoPos leg this ship flies - patrol legs and helm orders alike - around a solid body, ship, station or wreck blocking it; the clearance is the body's geometric radius (a hull's live envelope) plus this ship's own live hull radius plus `avoid_margin`, so routes need not measure every rock. Nav beacons are never obstacles, so a route can be its own beacons; nor are the leg's target, hulls docked to it, this ship's leader or its escorts |
-| `patrol_stops` | list of numbers | `[]` | seconds this ship station-keeps at each `patrol` waypoint on arrival, before flying the next leg, in waypoint order; `[]` = no stops. A list of another length than `patrol`, or a stop that is negative or not finite, is a lint error and a spawn panic |
-| `orbit` | `Option` well target | `None` | gravity well to orbit passively: `authored("planetoid")` names a well this scenario spawned (a dangling id is a lint Error), `nearest_to_ship` takes, among loaded wells with a stable ring, the one whose gravity owns the ship when the orbit engages, else the nearest, and picks again when the ship comes back from a fight. With no match the ship drifts and tries again until one loads. Precedence: orbit > patrol > idle |
-| `sensor_range` | `Option` number | `None` | scanner-reach override in meters: how far this ship can hear anything at all, instead of the default 20,000 m. It is a CEILING over the [signature model](../../wiki/targeting-radar/#lock-ranges), not a replacement for it - a target is seen inside `min(this, its own signature x 30)` - so authoring it wide does not make a quiet target loud. `0` is a ship that sees nothing (a decoy, a derelict that must never react), and so is any hull whose last flight computer is dead, whatever is authored here. Not `engage_range`: this decides whether the ship CAN see something, that one decides whether it leaves its routine for it |
-| `engage_range` | `Option` number | `None` | hostile-detection override in meters: a passive ship leaves its routine for a hostile inside this range instead of the default 4,000 m. Wide = a long-watch emplacement that wakes for targets nothing else detects; short = a ship that ignores a nearby brawl. Range is the CEILING, not the guarantee: detection is line-of-sight gated, so a wide emplacement parked behind a planetoid never wakes - see [line of sight](#radar-line-of-sight) |
-| `standoff_clearance` | `Option` number | `None` | combat standoff override in meters: the clear space this ship wants between its own hull and its target's while it fights, instead of the default 1,000 m. A FACE distance - the engine adds both ships' live hull radii to it - so the same number means the same thing whether the fight is two skiffs or two carriers. Author what a player should SEE between the two skins. `0` is legal and closes until the hulls meet: a boarder, a rammer. Not where the guns open, which is the weapon's own reach, and not `arrival_standoff`, which is navigation |
-| `pd_range` | `Option` number | `None` | point-defense override in meters: the guns hold fire until an inbound hostile torpedo is inside this range instead of the default 1,500 m. Short = staged close-in intercepts; past the turret's ~1,800 m reach it just wastes the opening shots |
-| `waypoint_slack` | `Option` number | `None` | patrol arrival slack override in meters on top of where the leg comes to rest (hull + arrival standoff); the default is 250 m. Small = the ship turns onto the next leg closer to each waypoint. The gate is measured from the same point the leg parks, so the slack has only the arrival's own terminal drift left to cover - author small, not zero |
-| `avoid_margin` | `Option` number | `None` | avoidance margin override in meters, applied to every GOTO/GotoPos leg this ship's autopilot flies (patrol, helm orders, player GOTO): the daylight this ship wants between its own hull and a sized body's or another hull's, instead of the default 200 m. A FACE distance - the engine adds this ship's live hull radius - so the same number is the same visible gap for a skiff and for a carrier. `0` is legal and passes on the hull's own skin: a miner who knows the belt |
-| `arrival_standoff` | `Option` number | `None` | the navigation margin in meters between this ship's own hull and a GOTO goal's surface, instead of the engine's default 500 m. `0` is legal and parks the hull's face on the mark. Pair a small margin with a small `waypoint_slack` so a nav ship visibly REACHES its marks (the patrol turns at `hull + margin + slack`) |
-| `leash` | `Option` number | `None` | territorial tether radius in meters; combat breaks off beyond it; `None` = chases freely |
-| `engage_delay` | `Option` number | `None` | arrival grace in seconds: flies its passive routine and refuses to engage until it elapses; being SHOT ends the grace instantly and permanently. The telegraphed-arrival tool |
-| `non_combatant` | bool | `false` | this ARMED ship flies itself but never fights: it patrols, orbits, avoids and station-keeps as any AI ship does, and never acquires a target or pulls a trigger |
-| `order_interruption` | `Option` policy | `None` | when a scenario [helm order](../actions/#helm-orders) may be broken off to fight: `on_hostile_contact` while a hostile is acquired, `on_damage` while it is being shot. Omitted = never - the order runs to its end |
+| `patrol` | list of 3-tuples | `[]` | the positions in meters that the ship visits in a loop while it detects no hostile target. With an empty list, the ship stays at its position. The autopilot flies around solid bodies, ships and stations on the way, for patrol routes and for helm orders. The clearance is the radius of the body, plus the radius of this ship, plus `avoid_margin`. The autopilot does not avoid beacons, the target of the flight, ships docked to the target, the leader of this ship, or its escorts |
+| `patrol_stops` | list of numbers | `[]` | the time in seconds that the ship waits at each `patrol` position, in the same order. With `[]`, the ship does not wait. The list must have the same length as `patrol`, and the values must be finite and not negative. If not, lint reports an error and the spawn fails |
+| `orbit` | `Option` well target | `None` | the gravity well that the ship orbits when it does not fight. `authored("planetoid")` names a planet or an anchor of this scenario. Lint reports an error if the id does not exist. `nearest_to_ship` selects the loaded gravity well that has the strongest effect on the ship, or the nearest one, if a stable orbit is possible. It selects again after each fight. If there is no such gravity well, the ship drifts and tries again. If you set both `orbit` and `patrol`, the ship uses `orbit` |
+| `sensor_range` | `Option` number | `None` | the maximum radar range of the ship in meters. The default is 20,000 m. The ship detects a target inside `min(sensor_range, target signature x 30)`, so a larger value does not help with a target that has a small [signature](../../wiki/targeting-radar/#lock-ranges). With `0`, the ship detects nothing. A ship without a working flight computer also detects nothing. `sensor_range` sets what the ship can detect, and `engage_range` sets when it attacks |
+| `engage_range` | `Option` number | `None` | the distance in meters at which the ship stops its patrol or orbit and attacks a hostile target. The default is 4,000 m. The ship also needs a clear line of sight. Behind a planet, it does not detect the target. See [line of sight](#radar-line-of-sight) |
+| `standoff_clearance` | `Option` number | `None` | the distance in meters that the ship keeps between its hull and the hull of its target during a fight. The default is 1,000 m. The game adds the radius of both ships, so the visible distance is the same for small and large ships. With `0`, the ship flies until the hulls touch. This field does not change the weapon range. For navigation, use `arrival_standoff` |
+| `pd_range` | `Option` number | `None` | the distance in meters at which the turrets start to shoot at an incoming hostile torpedo. The default is 1,500 m. The turrets reach about 1,800 m, so a larger value only wastes ammunition |
+| `waypoint_slack` | `Option` number | `None` | how near the ship must come to the stop point of a patrol position before it flies to the next one, in meters. The default is 250 m. The ship drifts a little when it stops, so use a small value above zero for an exact route |
+| `avoid_margin` | `Option` number | `None` | the distance in meters that the autopilot keeps between this ship and bodies or other ships on its route. The default is 200 m. It applies to patrols, helm orders and GOTO of the player. The game adds the radius of this ship, so the visible distance is the same for small and large ships. With `0`, the ship passes very near the surface |
+| `arrival_standoff` | `Option` number | `None` | the distance in meters between the hull of this ship and the surface of the GOTO target when it stops. The default is 500 m. With `0`, the hull stops at the target. If the ship must fly very near its patrol positions, use a small value here and a small `waypoint_slack`. The ship turns to the next position at `hull + margin + slack` |
+| `leash` | `Option` number | `None` | the radius in meters of the area in which the ship fights. The ship stops the fight when it is outside this radius. With `None`, there is no limit |
+| `engage_delay` | `Option` number | `None` | the time in seconds after the spawn in which the ship does not attack. It follows its patrol or orbit during this time. If the ship takes damage, the delay ends immediately. Use it to give the player time to see an enemy that arrives |
+| `non_combatant` | bool | `false` | with `true`, a ship with weapons does not fight. It still patrols, orbits, avoids obstacles and keeps its position, but it does not select a target or fire |
+| `order_interruption` | `Option` policy | `None` | when the ship can stop a [helm order](../actions/#helm-orders) to fight: `on_hostile_contact` when it has a hostile target, or `on_damage` when it takes damage. If you omit it, the ship always completes the order |
 
-An UNARMED AI ship (no turret or torpedo section) is automatically a
-NON-COMBATANT: it flies its routine and never acquires, chases or shoots -
-no field to set. Keep its `allegiance` on the side you want hunted and it
-becomes something to defend (a convoy you have to keep alive).
+An AI ship without a turret, torpedo or railgun section does not fight. It follows its patrol or
+orbit and does not attack. You do not need to set a field for this. Its `allegiance` still decides
+which ships attack it. For example, you can use it as a convoy that the player must defend.
 
-`non_combatant: true` asks for the same standing-down on an ARMED hull - a
-military escort holding formation through a scene it takes no part in. Do not
-try to fake it with a long `engage_delay` or a tiny `engage_range`: both are
-timers and distances that eventually expire or are crossed, so the ship opens
-fire in the middle of a beat that assumed it would not. This is a standing
-statement about the hull.
+Set `non_combatant = true` for a ship that has weapons but must not fight, such as a military
+escort in a story scene. Do not use a long `engage_delay` or a small `engage_range` for this. The
+delay ends, or a target comes into range, and then the ship attacks.
 
-For a ship the SCENARIO drives shot by shot, author `None` and use the
-[helm orders](../actions/#helm-orders) and
-[forced fire](../actions/#forced-fire) actions. The two ends cover the whole
-space between them: a non-combatant flies itself and never shoots, a `None`
-ship does exactly and only what it is told.
+If the scenario must control each move and shot of a ship, use `controller = none` with the
+[helm orders](../actions/#helm-orders) and [forced fire](../actions/#forced-fire) actions. Such a
+ship does only what these actions tell it.
 
-The helm orders also work on an AI ship, which is the MIDDLE of that space: a
-bot that thinks for itself until a mission tells it where to be, then thinks
-for itself again. `order_interruption` is how much the fighting is allowed to
-interrupt the errand - and the default is not at all, so an order given to an
-AI ship lands exactly as it would on a `None` hull unless the author says
-otherwise.
+Helm orders also work on an AI ship. The ship follows its AI until it gets an order, completes the
+order, and then follows its AI again. By default, the ship does not stop an order to fight. Use
+`order_interruption` to change this.
 
-Allegiance values: `Player` / `Enemy` / `Neutral`. Player and Enemy are
-mutually hostile; Neutral relates neutrally to everyone (stray blast damage
-still hurts it). Runtime flip:
-[`SetAllegiance`](../actions/#setallegiance).
+The values of `allegiance` are `player`, `enemy` and `neutral`. The sides `player` and `enemy` are
+hostile to each other. A `neutral` ship is not hostile to any side, but explosions can still damage
+it. To change the side while the scenario runs, use [`SetAllegiance`](../actions/#setallegiance).
 
 ### The sections list
 
-Each entry places one section in continuous ship-root space:
+Each entry places one section relative to the root of the ship:
 
 | field | type | default | meaning |
 |---|---|---|---|
-| `id` | string | required | scenario-local section id; keys `input_mapping` (shipped hulls name their specials, such as `"pdc_forward_port"`) |
-| `position` | 3-tuple | required | continuous offset from the ship root, in BUILD CELLS (one cell is 10 m) - the one authored position that is not metric |
-| `rotation` | 4-tuple | required | rotation relative to the root; structural link points rotate with the section |
-| `source` | source | required | `prototype(id = "<id>")` - a [catalog id](../base-content/#section-prototypes), the compact reusable form, with an optional `patch` over it - or `inline(..)` with a full section config ([Ship sections for mods](../sections/)) |
+| `id` | string | required | the id of the section in this ship. `input_mapping` uses it. Base ships have ids such as `"pdc_forward_port"` |
+| `position` | 3-tuple | required | the offset from the root of the ship in build cells. One cell is 10 m. All other positions on this page are in meters |
+| `rotation` | 4-tuple | required | the rotation relative to the root of the ship. The link points turn with the section |
+| `source` | source | required | `prototype(id = "<id>")` uses a section from the [catalog](../base-content/#section-prototypes) and can have a `patch`. `inline(..)` contains a complete section config. See [Ship sections for mods](../sections/) |
 
-A `Prototype` reference may carry a `patch`: a typed, curated delta over the
-section it resolves to. An omitted field INHERITS the prototype's value,
-`value` replaces it, and for a nullable field `none` clears it. An
-`Inline` source takes no patch - it is the config, so anything a patch would
-say it simply says.
+A `prototype` can have a `patch`. The patch changes some values of the catalog section. If you omit a
+field, the section keeps the value of the prototype. A new value replaces it. For an
+optional field, `none` removes the value. An `inline` source has no patch, because you write all its
+values directly.
 
 | field | type | default | meaning |
 |---|---|---|---|
-| `integrity` | `Option` number | inherit | the section's starting integrity (current and max) |
-| `kind` | `Option` kind patch | inherit | the kind-specific delta, tagged with the section's own kind: `turret(..)`, `torpedo(..)`, `railgun(..)`, `thruster(..)`, `controller(..)`, `hull()`. A kind that argues with the prototype is a lint error |
+| `integrity` | `Option` number | inherit | the current and maximum HP of the section at the start |
+| `kind` | `Option` kind patch | inherit | the changes for one kind of section: `turret(..)`, `torpedo(..)`, `railgun(..)`, `thruster(..)`, `controller(..)`, `hull()`. The kind must be the same as the kind of the prototype, or lint reports an error |
 
-What each kind patch reaches:
+A patch can change these fields of each kind:
 
 | kind | fields |
 |---|---|
@@ -605,19 +580,18 @@ What each kind patch reaches:
 | `Turret` | `muzzle_speed`, `projectile_lifetime`, `bullet_damage`, `bullet_kind`, `ammunition`, `reload`, `muzzles` (per-barrel `fire_rate`, keyed by muzzle id) |
 | `Torpedo` | `fire_rate`, `spawner_speed`, `projectile_lifetime`, `arm_time`, `arm_distance`, `nav_constant`, `blast_radius`, `blast_damage`, `ammunition`, `reload` |
 | `Railgun` | `charge_seconds`, `slug_speed`, `slug_damage`, `slug_power`, `rake_radius`, `slug_lifetime`, `recoil_impulse`, `ammunition`, `reload` |
-| `Hull` | nothing of its own - a hull's integrity is the common `integrity` above |
+| `Hull` | no special fields. Use the common field `integrity` |
 
-Art, colliders, sockets, link points, the turret joint tree, the section kind
-and the source itself stay the prototype's. A patch that could move them would
-make the prototype meaningless.
+A patch cannot change the art, the colliders, the sockets, the link points, the turret joints, the
+kind or the source of the section. These always come from the prototype.
 
-The editor writes these patches for you. A part placed from the parts gallery
-names the catalog part it came from, and tuning a field on it marks the row:
-the build keeps the reference plus the delta, not a copy. The mark carries a reset control that DROPS that field from the
-patch, so the part's own value reaches the ship again - and a later change to
-the part reaches every ship that did not tune the field. A gun with more than
-one barrel shows a group of rows per muzzle id, which is what `muzzles` is
-keyed by. An edit no patch can say falls back to an `Inline` copy.
+The Mod Editor writes these patches for you. A part from the parts gallery keeps a reference to its
+catalog part. When you change a field, the editor marks this field and stores only the change. The
+mark has a reset button that removes the field from the patch. The ship then uses the value of the
+catalog part again. If the catalog part changes later, each ship without a change to that field gets
+the new value. A turret with more than one barrel shows a group of fields for each muzzle id. The
+keys of `muzzles` are these ids. If a patch cannot store a change, the editor saves a complete
+`inline` copy of the section.
 
 ```nova
 // A catalog mount that carries one dry magazine on this build.
@@ -639,33 +613,31 @@ keyed by. An edit no patch can say falls back to an `Inline` copy.
 },
 ```
 
-Ship structure is linted from authoritative link-point mates. A multi-section
-ship must form one graph. Collider AABB overlap is an Error unless the two
-sections directly mate, which permits intentional interlocking parts while
-still catching accidental embedding.
+Lint checks the structure of each ship. All sections of a ship must connect through their link
+points. Two sections must not overlap unless they connect directly to each other. If they
+overlap, lint reports an error.
 
 ## Station
 
-A spawn of a STATION: a hull that never flies, parked where the scenario put
-it. What it IS - its hull, what it offers, what it holds - is a
-[station](../stations/), named here by id or carried inline. The spawn builds the same root a
-ship gets (a dock, a trade and a sever all find it), with an AI that aims its
-turrets but never maneuvers, and every capability off but docking and, while
-it lives, point defense.
+A `station` object spawns one station. A station does not fly and stays at its position. The
+[station design](../stations/) sets its sections, its services and its stock. You can name a design by
+its id or write it inline. Players can dock at a station, trade with it and shoot off its sections,
+as with a ship. Its AI aims the turrets but does not move the station. Its only capabilities are
+docking and, while the station is active, point defense.
 
 | field | type | default | meaning |
 |---|---|---|---|
-| `design` | source | required | `prototype("<id>")` names a [station design](../stations/) by id; an id no loaded content declares fails at lint and at load. `inline(..)` carries the station's `design` fields whole, linted as a `Station` item |
-| `advancement` | number | required | the station's advancement, in [0, 1]. Its tier and credit refill read it: `T1` below 0.25, `T2` from 0.25, `T3` from 0.5 (see [Craft](../stations/#craft)). A generated station takes its civilization's advancement |
-| `inventory` | stock | required | what the hull's own cargo opens with, in the [stock format](#inventory). It must fit the hull's cargo (100 kg per hull section) and list only priced items |
-| `credits` | whole number | required | the credits the station trades with at spawn |
-| `allegiance` | side | required | which side the station is on: `Player`, `Enemy` or `Neutral`. Player and Enemy stations fire on hostile sides; a Neutral station fires only back at a side that hit it |
-| `derelict` | bool | required | `true` spawns a dead station: its systems inactive, its cargo open to Take |
-| `initial_velocity` | 3-tuple | required | explicit initial motion in meters per second. It must define the station's post (see [How a station behaves](../stations/#how-a-station-behaves)): in a planet's or anchor's well the circular orbit speed on the tangent, `station_orbit_velocity`, within 5 percent; out of every well `(0.0, 0.0, 0.0)`. Anything else fails at lint and at load. The well must be up when the station spawns, in the same event or an earlier one: the lint checks the whole script and does not order triggers, so a station spawned before its planet passes the lint and fails at load |
+| `design` | source | required | `prototype("<id>")` uses a [station design](../stations/) by id. If no loaded content has this id, lint and load report an error. `inline(..)` contains all `design` fields of the station, and lint checks them in the same way as a `Station` item |
+| `advancement` | number | required | the advancement of the station, from 0 to 1. It sets the tier and the credit refill of the station: `T1` below 0.25, `T2` from 0.25, `T3` from 0.5 (see [Craft](../stations/#craft)). A generated station uses the advancement of its civilization |
+| `inventory` | stock | required | the items in the cargo of the station when it spawns, in the [inventory format](#inventory). They must fit in the cargo (100 kg for each hull section), and each item must have a price |
+| `credits` | whole number | required | the credits of the station when it spawns. It uses them for trade |
+| `allegiance` | side | required | the side of the station: `player`, `enemy` or `neutral`. Player and enemy stations fire at hostile sides. A neutral station fires only at a side that hit it first |
+| `derelict` | bool | required | with `true`, the station is a derelict. Its systems do not work, and the player can Take items from its cargo |
+| `initial_velocity` | 3-tuple | required | the start velocity in meters per second. In the gravity well of a planet or an anchor, it must be the speed of a circular orbit (`station_orbit_velocity`), with a tolerance of 5 percent. Outside all gravity wells, it must be `(0.0, 0.0, 0.0)`. Another value is an error at lint and at load. See [How a station behaves](../stations/#how-a-station-behaves). Spawn the planet or anchor before the station, in the same event or in an earlier event. Lint does not check this order, so a wrong order passes lint and fails at load |
 
-The cargo opens with the spawn's `inventory` and `credits`; the storage opens
-empty. A station takes no `controller`, `capabilities` or `lootable`: those
-are fixed by what a station is.
+At spawn, the cargo contains the `inventory` and the `credits`, and the storage is empty. A station
+has no `controller`, `capabilities` or `lootable` field, because these values are the same for all
+stations.
 
 ```nova
 spawn_scenario_object(
@@ -689,16 +661,17 @@ spawn_scenario_object(
 
 ## Beacon
 
-A static, lockable, blinking nav marker with an automatic HUD chip (label,
-live distance, edge-clamped direction cue).
+A beacon is a navigation marker that does not move. It blinks, and the player can lock it. The HUD
+shows its label, its distance and its direction. If the beacon is not on the screen, the marker stays
+at the edge of the screen.
 
 | field | type | default | meaning |
 |---|---|---|---|
-| `label` | string | required | HUD chip text ("BEACON 1") |
-| `radius` | number | required | visual orb radius, meters |
-| `color` | color | required | orb + emissive tint, tagged: `srgba(red = 0.3, green = 0.9, blue = 1, alpha = 1)` |
-| `area_radius` | `Option` number | `None` | when set, the beacon IS its own trigger area of this radius in meters - [`OnEnter`](../events/#onenter)/`OnExit` fire under the beacon's id, no `CreateScenarioArea` needed. Entering it moves no cargo |
-| `lock_signature` | `Option` number | `None` | radar signature override in meters; the default 400 m gives a lock range of about 12 km - author bigger for longer GOTO legs |
+| `label` | string | required | the text in the HUD, such as "BEACON 1" |
+| `radius` | number | required | the radius of the visible sphere, in meters |
+| `color` | color | required | the colour of the sphere and its light: `srgba(red = 0.3, green = 0.9, blue = 1, alpha = 1)` |
+| `area_radius` | `Option` number | `None` | if you set it, the beacon also has a trigger area with this radius in meters. [`OnEnter`](../events/#onenter) and `OnExit` fire with the id of the beacon, and you do not need `CreateScenarioArea`. Items do not move when a ship enters this area |
+| `lock_signature` | `Option` number | `None` | the radar signature in meters. The default is 400 m, which gives a lock range of about 12 km. Use a larger value for longer GOTO flights |
 
 ```nova
 spawn_scenario_object(
@@ -714,31 +687,29 @@ spawn_scenario_object(
 
 ## Light
 
-The scene's own lighting - and it is load-bearing: the engine spawns NO
-default light, so **a scenario with no `Light` object renders black.**
-`Light` takes one of two methods as an inner enum with NAMED fields in
-single parens (not the newtype double-paren shape).
+A `light` object adds light to the scene. The game does not add a default light, so **a scenario
+without a `Light` object is completely dark.** A `light` is `directional(..)` or `point(..)`.
 
-`Directional` - a sun: parallel rays, direction only. The key/rim/fill
-workhorse.
+`Directional` is light from one direction, like the light of a sun. Use it for the main lights of a
+scene.
 
 | field | type | default | meaning |
 |---|---|---|---|
-| `illuminance` | number | required | lux (the shipped key lights run ~11000) |
-| `color` | color | required | tagged `srgba(..)` |
-| `shadows` | bool | required | shadow casting; convention: exactly ONE caster per scene |
-| `aim` | `Option` 3-tuple | `None` | point the light AT this world position in meters, ignoring `base.rotation` (hand-authoring an aim quaternion is impractical); `None` uses the rotation |
+| `illuminance` | number | required | the brightness in lux (the main lights of the base scenes use about 11000) |
+| `color` | color | required | the colour as `srgba(..)` |
+| `shadows` | bool | required | whether the light makes shadows. Use shadows for only one light in each scene |
+| `aim` | `Option` 3-tuple | `None` | the position in meters that the light points at. If you set it, the light ignores `base.rotation`. With `None`, the light uses the rotation |
 
-`Point` - a positional lamp with falloff: a star, a floodlight, a nebula
-glow.
+`Point` is a light at one position. It gets weaker with the distance. Use it for a star, a lamp or a
+bright area in a nebula.
 
 | field | type | default | meaning |
 |---|---|---|---|
-| `intensity` | number | required | lumens; needs tuning by eye against your scene scale (~2.5M for a yard lamp 2 km out) |
-| `range` | number | required | contribution cutoff distance, meters (the shipped lamps run 4,000) |
-| `radius` | number | required | source radius in meters (softens the terminator; the shipped lamps run 120) |
-| `color` | color | required | tagged `srgba(..)` |
-| `shadows` | bool | required | shadow casting |
+| `intensity` | number | required | the brightness in lumens. Test the value in your scene. A lamp at a distance of 2 km needs about 2.5 million |
+| `range` | number | required | the maximum distance of the light in meters (the base lamps use 4,000) |
+| `radius` | number | required | the radius of the light source in meters. A larger radius makes softer light (the base lamps use 120) |
+| `color` | color | required | the colour as `srgba(..)` |
+| `shadows` | bool | required | whether the light makes shadows |
 
 ```nova
 spawn_scenario_object(
@@ -754,48 +725,40 @@ spawn_scenario_object(
 )
 ```
 
-The shipped scenes all use the same three-point rig - an 11000 lux warm key
-(the only shadow caster), a 16000 lux cold rim from behind, and a 2600 lux cool
-fill from the shadow side. Copy the full light blocks from
-`assets/mods/example/example.nova`.
+The base scenes use three lights: a warm main light with 11000 lux, a cold light from behind with 16000
+lux, and a cool light from the shadow side with 2600 lux. Only the main light makes shadows. You
+can copy the complete light blocks from `assets/mods/example/example.nova`.
 
 ## Radar line of sight
 
-Asteroids and planets are the two object kinds that block radar. While one sits
-on the line between a sensor and a body, that body is not there: it cannot be
-locked, it does not raise a threat arrow, and an AI ship does not detect it.
-Nothing else in the catalog occludes - beacons, lights, trigger areas
-and other ships are all transparent to the sweep.
+Asteroids and planets block radar. If one of them is on the line between a sensor and a target, the
+player cannot lock the target, the target shows no threat arrow, and an AI ship does not detect it.
+Beacons, lights, trigger areas and ships do not block radar.
 
-This makes cover a thing you PLACE, and it has consequences a range number does
-not warn you about:
+You can use asteroids and planets as cover in a scenario. Remember these effects:
 
-- A picket with a wide `engage_range` still needs the line. Parked behind a
-  planetoid, it watches nothing.
-- A belt scattered across an approach lane will make a hostile engage, lose the
-  pick and go passive, then engage again as the geometry opens and closes. If a
-  ship looks indecisive, look at what is between it and its target.
-- A rock carves as it is shot, so cover a scene depends on can be shot away.
-- Range is a ceiling on top of sight, not an alternative to it. Both have to
-  pass.
+- A ship with a large `engage_range` also needs a clear line of sight. Behind a planet, it does not
+  detect targets on the other side.
+- An asteroid belt between a hostile ship and its target can block and open the line of sight again
+  and again. The ship then starts and stops its attack many times.
+- Weapons remove material from an asteroid, so the player can destroy an asteroid that you use as
+  cover.
+- A target must be in range and in line of sight. One of the two is not enough.
 
-A lock is a radio link, so cover takes the ones already held too: a rock
-crossing the line drops BOTH of the player's slots, the white travel
-designation as well as the red combat lock, and neither re-locks by itself when
-the line clears. A trip the player has already ENGAGED is the exception - the
-autopilot owns its destination once it is flying - so a rock is still not a way
-to cancel someone's burn. Separately, an empty travel slot takes an engaged
-GOTO's target whenever that target is in sight, with no dwell.
+Cover also removes existing locks. If an asteroid comes between the player and the target, the player
+loses the white travel lock and the red combat lock. The locks do not return automatically when the
+line of sight is clear again. If the player has already started GOTO, the autopilot continues to the
+target. When the target of GOTO is in sight and the player has no travel lock, the game locks this
+target again immediately.
 
-## Traps for the unwary
+<a id="traps-for-the-unwary"></a>
+## Common mistakes with objects
 
-- A despawned object fires no `OnExit` for itself, and a beacon area dies
-  with its object.
-- Dynamic bodies (asteroids, ships) spawned overlapping shove apart
-  violently on the first physics step - keep spawns separated (see
-  `min_separation` under
-  [`ScatterObjects`](../actions/#scatterobjects)).
-- Every object id must be unique among live scoped entities; duplicate
-  spawn ids in one handler are a lint Error.
-- Ships are verbose; scatter is seeded. If you are typing a 400-line ship
-  by hand, stop and reference [prototypes](../base-content/) instead.
+- When you despawn an object, it does not fire `OnExit`. If a beacon is removed, its trigger area is
+  removed too.
+- If dynamic bodies such as asteroids and ships overlap when they spawn, the physics engine pushes them
+  apart with high speed. Leave enough distance between them. See `min_separation` in
+  [`ScatterObjects`](../actions/#scatterobjects).
+- Each object id must be unique in the running scenario. Lint reports an error if one handler spawns
+  the same id twice.
+- Do not write long ship designs by hand in a scenario. Use [prototypes](../base-content/).

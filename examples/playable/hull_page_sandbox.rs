@@ -151,14 +151,16 @@ fn main() -> bevy::app::AppExit {
         .build();
     // The script reads a world that stands still behind the TAB interface.
     app.insert_resource(InterfaceTimeType::Stops);
-    app.add_plugins(diagnostics::DiagnosticsHintPlugin::new(INTRO));
-    app.add_systems(
-        PostUpdate,
-        draw_the_ship
-            .in_set(DiagnosticsSystems)
-            .after(TransformSystems::Propagate)
-            .run_if(in_state(GameStates::Playing)),
-    );
+    if !nova_protocol::nova_debug::harness::capturing() {
+        app.add_plugins(diagnostics::DiagnosticsHintPlugin::new(INTRO));
+        app.add_systems(
+            PostUpdate,
+            draw_the_ship
+                .in_set(DiagnosticsSystems)
+                .after(TransformSystems::Propagate)
+                .run_if(in_state(GameStates::Playing)),
+        );
+    }
 
     if std::env::var_os("NOVA_AUTOPILOT").is_some() {
         app.insert_resource(bevy::ecs::error::FallbackErrorHandler(

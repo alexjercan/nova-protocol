@@ -13,8 +13,6 @@ import {
     CRAFT_RECIPES,
     FREE_MATERIALS,
     materialSteps,
-    craftChain,
-    craftModeAt,
     craftQueue,
     hullPriceCr,
     nextSlotPriceCr,
@@ -396,7 +394,7 @@ function rustPx(rel: string, name: string): number {
     };
     const on = (combatLock: boolean, name: string): boolean | undefined =>
         hudElements({ ...idle, combatLock }).find((e) => e.name === name)?.on;
-    for (const name of ["Ammo gauges", "Bore sight (a hull with a railgun)"]) {
+    for (const name of ["Weapon ammo gauges", "Railgun bore sight"]) {
         assert.equal(on(false, name), false, `${name} stays down with no lock`);
         assert.equal(on(true, name), true, `${name} comes up with a lock`);
         assert.equal(
@@ -411,7 +409,7 @@ function rustPx(rel: string, name: string): number {
     for (const magazine of [{ lowAmmo: true }, { reloading: true }]) {
         assert.equal(
             hudElements({ ...idle, travelLock: true, ...magazine }).find(
-                (e) => e.name === "Ammo gauges"
+                (e) => e.name === "Weapon ammo gauges"
             )?.on,
             false,
             "the ammo gauges stay down in normal flight whatever the magazine holds"
@@ -1383,9 +1381,9 @@ console.log("widgets: the corridor scope reproduces the stand bank");
     assert.deepEqual(relations(fined.world), ["Ally", "Ally", "Neutral"]);
 }
 
-// ---- crafting-tree --------------------------------------------------------
+// ---- base recipes ---------------------------------------------------------
 
-// The tree scope's recipes, items and recipe openers are the generated base
+// The recipes, items and recipe openers are the generated base
 // content.
 {
     const RECIPES = "assets/base/recipes/base.nova";
@@ -1441,65 +1439,6 @@ console.log("widgets: the corridor scope reproduces the stand bank");
     for (const recipe of CRAFT_RECIPES)
         for (const [item] of [...recipe.inputs, recipe.output])
             assert.ok(CRAFT_ITEMS[item], `${item} is named`);
-}
-
-// A torpedo from ore plans 10 merged steps at a T2 station, one per recipe,
-// each after the steps that make its inputs; at a T1 station its row is dim.
-{
-    const torpedo = craftChain("base/Torpedo", 1);
-    assert.equal(torpedo.steps.length, 10);
-    const ran = new Set<string>();
-    for (const step of torpedo.steps) {
-        for (const [item] of step.recipe.inputs)
-            if (CRAFT_RECIPES.some((recipe) => recipe.output[0] === item))
-                assert.ok(
-                    ran.has(item),
-                    `${item} runs before ${step.recipe.id}`
-                );
-        ran.add(step.recipe.output[0]);
-    }
-    const torpedoRecipe = torpedo.steps[torpedo.steps.length - 1].recipe;
-    assert.equal(torpedoRecipe.id, "base/torpedo");
-    assert.deepEqual(torpedo.raw, [
-        ["base/IronOre", 14],
-        ["base/CarbonOre", 10],
-        ["base/StoneOre", 6],
-        ["base/WaterIce", 2],
-    ]);
-    // Without its node a torpedo runs only at a station of its tier; with
-    // it, on board anywhere for no fee.
-    assert.equal(
-        craftModeAt(torpedoRecipe, "researched_station", false),
-        "station"
-    );
-    assert.equal(craftModeAt(torpedoRecipe, "locked_station", false), null);
-    assert.equal(craftModeAt(torpedoRecipe, "ship", false), null);
-    assert.equal(craftModeAt(torpedoRecipe, "ship", true), "ship");
-    assert.equal(
-        craftModeAt(torpedoRecipe, "researched_station", true),
-        "ship"
-    );
-    // Iron plate runs on board with no node; the frame needs its node on
-    // board, else a station fee: 3 batches at 2 cr.
-    const frame = craftChain("base/Frame", 3);
-    assert.deepEqual(
-        frame.steps.map((step) => [step.recipe.id, step.batches]),
-        [
-            ["base/iron_plate", 6],
-            ["base/frame", 3],
-        ]
-    );
-    assert.equal(craftModeAt(frame.steps[0].recipe, "ship", false), "ship");
-    assert.equal(craftModeAt(frame.steps[1].recipe, "ship", false), null);
-    assert.equal(
-        craftModeAt(frame.steps[1].recipe, "researched_station", false),
-        "station"
-    );
-    // Rounds come 40 a batch: one batch takes one plate and one graphite.
-    assert.deepEqual(craftChain("base/PdcRound", 1).raw, [
-        ["base/IronOre", 2],
-        ["base/CarbonOre", 2],
-    ]);
 }
 
 // ---- craft-chain ----------------------------------------------------------

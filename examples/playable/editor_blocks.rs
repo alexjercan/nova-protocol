@@ -18,6 +18,8 @@ use bevy::{prelude::*, window::PrimaryWindow};
 use clap::Parser;
 use nova_protocol::{nova_debug::diagnostics, prelude::*};
 
+#[path = "shared/editor_capture_mods.rs"]
+mod editor_capture_mods;
 #[path = "shared/open_world_stage.rs"]
 mod open_world_stage;
 #[path = "../screenshots/shared/ui_walk.rs"]
@@ -34,6 +36,9 @@ struct Cli {
     /// The walk's window height, in logical px.
     #[arg(long, default_value_t = 1080.0)]
     height: f32,
+    /// Capture the short On Enter script for the Events reference.
+    #[arg(long)]
+    events_still: bool,
 }
 
 const INTRO: &str = "Open the mod, take the Events tab, drag blocks. Ctrl+Z undoes a drag.";
@@ -46,19 +51,36 @@ const MOD_ID: &str = "editor_blocks_demo";
 struct WalkWindow(f32, f32);
 
 /// Install the copy of the tutorial in this run's profile.
-fn install_the_demo_mod() {
+fn install_the_demo_mod(events_still: bool) {
     let source = concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/assets/base/scenarios/tutorial.nova"
     );
-    let content = std::fs::read_to_string(source)
-        .expect("the tutorial ships in the repository")
-        .replace("self://", "base/")
-        .replacen(
-            "scenario base/tutorial {",
-            "scenario editor_blocks_demo/tutorial {",
-            1,
-        );
+    let content = if events_still {
+        r#"scenario editor_blocks_demo/tutorial {
+  name = "Reach the arrival area"
+  description = "Complete the objective and end the scenario when the player ship enters the arrival area."
+  role = chapter
+  cubemap = "base/textures/cubemap.png"
+  world = void(interface = [map])
+  on OnEnter once arrival_reached {
+    filter entity(id = "arrival_area", other_id = "player_ship")
+    objective_complete(id = "reach_arrival_area")
+    outcome(kind = victory, message = "You reached the arrival area.")
+  }
+}
+"#
+        .to_string()
+    } else {
+        std::fs::read_to_string(source)
+            .expect("the tutorial ships in the repository")
+            .replace("self://", "base/")
+            .replacen(
+                "scenario base/tutorial {",
+                "scenario editor_blocks_demo/tutorial {",
+                1,
+            )
+    };
     let bundle = format!("{MOD_ID}.bundle.ron");
     let file = format!("{MOD_ID}.nova");
     let manifest = format!(
@@ -81,7 +103,10 @@ fn install_the_demo_mod() {
 fn main() -> bevy::app::AppExit {
     let cli = Cli::parse();
     open_world_stage::isolate_the_profile(env!("CARGO_CRATE_NAME"));
-    install_the_demo_mod();
+    if capturing() {
+        editor_capture_mods::install();
+    }
+    install_the_demo_mod(cli.events_still);
 
     let mut app = editor_app(true, None);
     app.add_systems(OnEnter(GameStates::MainMenu), open_the_sandbox);
@@ -94,7 +119,7 @@ fn main() -> bevy::app::AppExit {
         ));
         app.insert_resource(WalkWindow(cli.width, cli.height));
         app.add_systems(Startup, size_the_window);
-        app.add_plugins(smoke::script());
+        app.add_plugins(smoke::script(cli.events_still));
     }
     app.run()
 }
@@ -507,7 +532,7 @@ mod smoke {
         })
     }
 
-    pub(super) fn script() -> AutopilotPlugin<GameStates> {
+    pub(super) fn script(events_still: bool) -> AutopilotPlugin<GameStates> {
         let script = AutopilotPlugin::<GameStates>::new()
             .step("editor blocks: the hub lists the mod")
             .on_enter(|world: &mut World| {
@@ -517,6 +542,14 @@ mod smoke {
             .deadline(BOOT_SECS)
             .add();
         let script = if capturing() {
+            let script = script
+                .step("editor blocks: the two other projects are listed")
+                .until(and(
+                    ui_node_present("Hub Row editor_belt-patrol"),
+                    ui_node_present("Hub Row editor_freight-route"),
+                ))
+                .deadline(BEAT_SECS)
+                .add();
             shot(script, "editor-blocks-hub.png")
         } else {
             script
@@ -534,6 +567,9 @@ mod smoke {
             editor(|probe| probe.shell.rail_tab == "Events" && probe.shell.blocks > 0),
             BEAT_SECS,
         );
+        if events_still {
+            return shot(script, "editor-events.png");
+        }
         if capturing() {
             script = shot(script, "editor-blocks-canvas.png");
         }
@@ -804,6 +840,23 @@ mod smoke {
             .diagnose(readout)
             .deadline(BEAT_SECS)
             .add();
+        if capturing() {
+            script = script.click_named(
+                "editor blocks: show the incomplete Or in Problems",
+                "Browser Tab Problems",
+                and(
+                    editor(|probe| probe.shell.browser_tab == "Problems"),
+                    ui_node_present("Problem Row 0"),
+                ),
+                BEAT_SECS,
+            );
+            script = shot(script, "editor-blocks-problems.png").click_named(
+                "editor blocks: return to Assets",
+                "Browser Tab Assets",
+                editor(|probe| probe.shell.browser_tab == "Assets"),
+                BEAT_SECS,
+            );
+        }
         script = note(script, "the first comparison");
         script = drag(
             script,

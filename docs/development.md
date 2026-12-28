@@ -450,7 +450,8 @@ What is on disk today, in reading order:
   The stills, by set: the Drydock drift beauty shot (`screenshot_hero_ship`),
   the menu and editor walks (`screenshot_menu`,
   `screenshot_scenario_picker`, `screenshot_editor`), the section closeups
-  (`screenshot_section_frame`, `screenshot_section_weapons`), the Tab
+  (`screenshot_section_frame`, `screenshot_section_weapons`,
+  `screenshot_section_catalog`), the Tab
   interface and the command shell (`screenshot_interface`,
   `screenshot_command_shell`), the Rock
   hollow combat beats (`screenshot_radar_lock`, `screenshot_contextual_hud`,

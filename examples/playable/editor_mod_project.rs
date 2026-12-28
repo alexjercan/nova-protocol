@@ -27,6 +27,8 @@ use bevy::prelude::*;
 use clap::Parser;
 use nova_protocol::{nova_debug::diagnostics, prelude::*};
 
+#[path = "shared/editor_capture_mods.rs"]
+mod editor_capture_mods;
 #[path = "shared/open_world_stage.rs"]
 mod open_world_stage;
 
@@ -51,20 +53,39 @@ const INTRO: &str = "Name a mod and press Create. File > Package writes a zip.";
 
 fn main() -> bevy::app::AppExit {
     let cli = Cli::parse();
-    open_world_stage::isolate_the_profile(env!("CARGO_CRATE_NAME"));
+    if capturing() {
+        let nonce = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .expect("the clock is after 1970")
+            .as_nanos();
+        let profile =
+            std::path::Path::new("/tmp").join(format!("nova-mods-{}-{nonce}", std::process::id()));
+        std::fs::create_dir(&profile).expect("create the isolated capture profile");
+        std::env::set_var(
+            nova_assets::storage::CONFIG_ROOT_ENV,
+            profile.join("config"),
+        );
+        std::env::set_var(
+            nova_assets::mod_cache::MOD_CACHE_ROOT_ENV,
+            profile.join("data"),
+        );
+        editor_capture_mods::install();
+    } else {
+        open_world_stage::isolate_the_profile(env!("CARGO_CRATE_NAME"));
+    }
 
     let mut app = editor_app(true, None);
     // The panel stands over the top bar, which is what the frames are of.
     if !capturing() {
         app.add_plugins(diagnostics::DiagnosticsHintPlugin::new(INTRO));
+        app.add_systems(
+            PostUpdate,
+            read_the_project
+                .in_set(diagnostics::DiagnosticsSystems)
+                .run_if(in_state(GameStates::Playing)),
+        );
     }
     app.add_systems(OnEnter(GameStates::MainMenu), open_the_hub);
-    app.add_systems(
-        PostUpdate,
-        read_the_project
-            .in_set(diagnostics::DiagnosticsSystems)
-            .run_if(in_state(GameStates::Playing)),
-    );
 
     if std::env::var_os("NOVA_AUTOPILOT").is_some() {
         app.insert_resource(bevy::ecs::error::FallbackErrorHandler(
@@ -355,6 +376,18 @@ mod smoke {
             .diagnose(readout)
             .deadline(BOOT_SECS)
             .add();
+        let script = if capturing() {
+            script
+                .step("mod project: both capture projects are listed")
+                .until(and(
+                    ui_node_present("Hub Row editor_belt-patrol"),
+                    ui_node_present("Hub Row editor_freight-route"),
+                ))
+                .deadline(BEAT_SECS)
+                .add()
+        } else {
+            script
+        };
         let script = shot(script, HUB_SHOT)
             .click_named(
                 "mod project: press New",

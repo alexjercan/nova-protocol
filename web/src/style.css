@@ -143,8 +143,14 @@
        into a fully lit CRT. */
     --site-field: #010805;
     /* The desktop header's authored line box plus vertical padding and edge.
-       Landing handoff geometry uses the same fixed rail the header draws. */
+       Every landing slide subtracts it and stops below it. */
     --site-header-height: 65px;
+    /* The landing page's scroll state, set by landing.ts: the way from the hero
+       (0) to the first slide (1), how much of the header bar shows, and the top
+       of the travelling Play link. */
+    --p: 0;
+    --bar: 1;
+    --play-top: 0px;
 
     --font-display:
         "JetBrains Mono", "Cascadia Mono", "SFMono-Regular", Consolas, monospace;
@@ -279,16 +285,24 @@ a:focus-visible,
     box-shadow: var(--panel-shadow);
 }
 .site-header__brand {
-    font-family: var(--font-display);
-    font-weight: 700;
-    font-size: 1.05rem;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    color: var(--text);
+    flex: none;
 }
-.site-header__brand b {
-    color: var(--phosphor);
-    font-weight: 700;
+.site-header__brand .nova-logo {
+    width: 200px;
+}
+/* The Steam library logo has a glow margin and a faint line of verbs under the
+   name. Only the name shows: the box cuts the rest away. */
+.nova-logo {
+    display: block;
+    overflow: hidden;
+    aspect-ratio: 1190 / 105;
+}
+.nova-logo img {
+    display: block;
+    width: 107.563%;
+    max-width: none;
+    height: auto;
+    margin: -4.2% 0 0 -3.782%;
 }
 .site-nav {
     display: flex;
@@ -327,18 +341,27 @@ a:focus-visible,
     background: var(--phosphor-hot);
     border-color: var(--phosphor-hot);
 }
+/* A phone keeps the header in one row. The logo already leads home, so the Home
+   link goes. */
 @media (max-width: 560px) {
     .site-header {
-        gap: 8px;
-        padding: 8px 12px;
+        gap: 6px;
+        padding: 8px 10px;
     }
-    .site-header__brand {
-        font-size: 0.82rem;
-        letter-spacing: 0.08em;
+    .site-header__brand .nova-logo {
+        width: 118px;
+    }
+    .site-nav {
+        flex-wrap: nowrap;
+        gap: 0;
     }
     .site-nav a {
-        padding: 6px 7px;
-        font-size: 0.72rem;
+        padding: 6px;
+        font-size: 0.68rem;
+        letter-spacing: 0;
+    }
+    .site-nav .site-nav__home {
+        display: none;
     }
 }
 
@@ -385,25 +408,28 @@ main {
     margin: 0 0 32px;
 }
 
-/* ---- hero ---------------------------------------------------------------- */
+/* ---- hero ----------------------------------------------------------------
+   The duel clip fills the window with no header bar over it. The logo stands at
+   the top left and the words and buttons at the bottom right, clear of the
+   fight. landing.ts sets `--p`, the way from the hero (0) to the first slide
+   (1), and `--bar`, how much of the header bar shows. */
 .hero {
     position: relative;
     overflow: hidden;
-    text-align: center;
-    /* Full viewport, content centered. Desktop subtracts the fixed header so
-       the first fold is exactly one viewport rather than header + 100vh. */
-    min-height: 100svh;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    padding: 88px 24px 96px;
+    min-height: max(560px, 100svh);
     border-bottom: 1px solid var(--edge-faint);
 }
-@media (min-width: 901px) {
-    .landing .hero {
-        min-height: calc(100svh - var(--site-header-height));
-    }
+/* The landing page moves by slides, so it draws no scrollbar. Wheel, keys and
+   touch still scroll it. */
+html.landing {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+}
+html.landing::-webkit-scrollbar {
+    display: none;
+}
+#features:focus {
+    outline: none;
 }
 /* Scroll affordance: a bobbing chevron + label pinned to the hero's bottom. */
 .hero__scroll {
@@ -421,6 +447,7 @@ main {
     letter-spacing: 0.24em;
     text-transform: uppercase;
     z-index: 2;
+    opacity: calc(1 - 4 * var(--p));
 }
 .hero__scroll:hover {
     color: var(--phosphor);
@@ -482,134 +509,344 @@ main {
     z-index: 1;
     pointer-events: none;
     background:
-        linear-gradient(
-            90deg,
-            rgba(1, 8, 5, 0.94) 0%,
-            rgba(1, 8, 5, 0.76) 42%,
-            rgba(1, 8, 5, 0.28) 72%,
-            rgba(1, 8, 5, 0.58) 100%
+        radial-gradient(
+            ellipse 62% 40% at 0% 0%,
+            rgba(1, 8, 5, 0.8),
+            transparent 100%
         ),
-        linear-gradient(
-            0deg,
-            rgba(1, 8, 5, 0.9) 0%,
-            transparent 42%,
-            rgba(1, 8, 5, 0.38) 100%
-        );
+        radial-gradient(
+            ellipse 66% 58% at 100% 100%,
+            rgba(1, 8, 5, 0.94) 25%,
+            transparent 100%
+        ),
+        linear-gradient(0deg, rgba(1, 8, 5, 0.7), transparent 24%);
 }
-.hero__content {
-    position: relative;
+.hero__mark {
+    position: absolute;
     z-index: 2;
-    width: min(1120px, 100%);
-    text-align: left;
+    left: 40px;
+    top: 34px;
+    width: clamp(400px, 37vw, 660px);
 }
-.hero__kicker {
-    margin: 0 0 14px;
-    color: var(--amber);
-    font-family: var(--font-mono);
-    font-size: 0.76rem;
-    letter-spacing: 0.2em;
-    text-transform: uppercase;
+.hero__logo {
+    margin: 0;
 }
-.hero__title {
-    margin: 0 0 18px;
-    color: var(--amber);
-    font-size: clamp(2.8rem, 8vw, 6.8rem);
-    line-height: 0.86;
-    letter-spacing: 0.04em;
-    text-shadow: 0 0 28px rgba(255, 123, 45, 0.3);
-}
-.hero__title span {
-    display: block;
+.hero__verbs {
+    margin: 14px 0 0;
     color: var(--phosphor);
-    text-shadow: var(--glow-text);
+    opacity: calc(0.9 - 4 * var(--p));
+    font: 500 clamp(0.86rem, 1.12vw, 1.15rem) / 1.6 var(--font-mono);
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    text-shadow: 0 1px 8px var(--site-field);
+}
+.hero__act {
+    position: absolute;
+    z-index: 2;
+    right: 40px;
+    bottom: 34px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    text-align: right;
+}
+.hero__act > :not(.hero__cta) {
+    opacity: calc(1 - 5 * var(--p));
+}
+/* Faded links must take neither a click nor the tab ring. */
+.landing.is-past-hero .hero__act > :not(.hero__cta),
+.landing.is-past-hero .hero__scroll {
+    visibility: hidden;
 }
 .hero__tagline {
-    font-size: 1.05rem;
+    font-size: 1.25rem;
+    line-height: 1.5;
     color: var(--text);
-    max-width: 52ch;
-    margin: 0 0 32px;
+    margin: 0 0 20px;
     text-shadow: 0 2px 12px var(--site-field);
 }
 .hero__cta {
+    position: relative;
+    width: fit-content;
     display: flex;
     gap: 14px;
     justify-content: flex-start;
     flex-wrap: wrap;
 }
-/* Injected by warnIfNoWebGpu() under the Play CTA when the browser lacks the
-   WebGPU support the in-browser game needs. */
-.hero__cta-note {
-    margin: 14px 0 0;
-    max-width: 52ch;
-    font-size: 0.88rem;
+/* A Play link in a browser without WebGPU, and the reason it shows on hover,
+   focus or tap (webgpu.ts). Beside the buttons where there is room, else above
+   them; the header's own opens downward. */
+.landing a[aria-disabled="true"],
+.landing a[aria-disabled="true"]:hover {
+    color: #8fa898;
+    background: #16211a;
+    border: 1px dashed #5d7566;
+    box-shadow: none;
+    text-shadow: none;
+    cursor: not-allowed;
+}
+.play-tip {
+    position: absolute;
+    z-index: 20;
+    left: 0;
+    right: 0;
+    bottom: calc(100% + 10px);
+    padding: 10px 14px;
     color: var(--amber);
+    background: #130d03;
+    border: 1px solid var(--amber);
+    font: 400 0.84rem/1.55 var(--font-mono);
+    letter-spacing: 0;
+    text-align: left;
+    text-transform: none;
+}
+.site-nav .play-tip {
+    left: auto;
+    right: 12px;
+    bottom: auto;
+    top: calc(100% + 6px);
+    width: min(360px, calc(100vw - 24px));
+}
+/* On the hero the header's Play link stands low, so its tip opens above it. */
+.site-nav .is-low + .play-tip {
+    position: fixed;
+    right: 40px;
+    top: auto;
+    bottom: calc(100% - var(--play-top) + 10px);
+}
+@media (min-width: 1000px) {
+    .hero__cta .play-tip {
+        left: calc(100% + 16px);
+        right: auto;
+        bottom: auto;
+        top: 50%;
+        transform: translateY(-50%);
+        width: 400px;
+    }
+}
+/* With reduced motion the hero keeps its own Play link, at the right edge. */
+.hero__act .play-tip {
+    left: auto;
+    right: 0;
+    top: auto;
+    bottom: calc(100% + 10px);
+    transform: none;
+    width: min(360px, calc(100vw - 32px));
 }
 /* Native-build download row, sitting below the primary Play/How-to-play CTAs. */
 .hero__downloads {
-    margin-top: 22px;
     display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 10px;
+    align-items: center;
+    gap: 14px;
+    margin-top: 18px;
 }
 .hero__downloads-label {
-    font-size: 0.8rem;
-    letter-spacing: 0.1em;
+    font-size: 0.74rem;
+    letter-spacing: 0.06em;
     color: var(--phosphor-dim);
     text-transform: uppercase;
 }
 .hero__downloads-btns {
     display: flex;
-    gap: 12px;
-    justify-content: flex-start;
-    flex-wrap: wrap;
+    gap: 8px;
+}
+.hero__downloads .btn--download {
+    padding: 6px 12px;
+    font-size: 0.74rem;
+}
+.hero__platforms {
+    margin-top: 12px;
+}
+.hero__platforms .platform-links {
+    gap: 8px;
+    justify-content: flex-end;
+}
+.hero__platforms .platform-link {
+    padding: 5px 10px;
+    font-size: 0.72rem;
 }
 @media (max-width: 900px) {
-    /* Below the desktop layout a full-height cover crop keeps about 330
-       (phone) to 530 (tablet) source px, so the hero duel loses either its
-       ship or its hit. A top band shows the whole frame from 640 px and
-       about 720 source px at 360 px, with both above the title. */
+    /* The clip becomes a band at the top, and the words stand under it. */
     .hero__media {
         bottom: auto;
-        height: max(360px, 56.25vw);
-        -webkit-mask-image: linear-gradient(to bottom, #000 70%, transparent);
-        mask-image: linear-gradient(to bottom, #000 70%, transparent);
+        height: max(440px, 62svh);
+        -webkit-mask-image: linear-gradient(to bottom, #000 72%, transparent);
+        mask-image: linear-gradient(to bottom, #000 72%, transparent);
     }
     .hero__media > .figure__img,
     .hero__fallback {
-        object-position: 86% top;
+        object-position: 62% top;
+    }
+    .hero__veil {
+        background:
+            linear-gradient(180deg, rgba(1, 8, 5, 0.82), transparent 130px),
+            linear-gradient(0deg, rgba(1, 8, 5, 0.96) 34%, transparent 62%);
+    }
+    .hero__mark {
+        left: 24px;
+        top: 24px;
+        width: min(420px, 74vw);
+    }
+    .hero__act {
+        right: 24px;
+        bottom: 74px;
+    }
+    .site-nav .is-low + .play-tip {
+        right: 24px;
     }
 }
-@media (max-width: 680px) {
-    .hero__veil {
-        background: linear-gradient(
-            0deg,
-            rgba(1, 8, 5, 0.96) 0%,
-            rgba(1, 8, 5, 0.8) 54%,
-            rgba(1, 8, 5, 0.3) 100%
-        );
+@media (max-width: 560px) {
+    .hero__mark {
+        left: 16px;
+        top: 20px;
     }
-    .hero__content {
-        align-self: flex-end;
-        text-align: center;
+    .hero__verbs {
+        margin-top: 10px;
+        font-size: 0.7rem;
+        letter-spacing: 0.02em;
     }
-    .hero__kicker,
-    .hero__tagline,
-    .hero__cta-note {
-        margin-left: auto;
-        margin-right: auto;
+    .hero__act {
+        left: 16px;
+        right: 16px;
+        bottom: 66px;
+        align-items: stretch;
     }
-    .hero__title {
-        font-size: clamp(2.7rem, 17vw, 4.5rem);
+    .hero__tagline {
+        margin-bottom: 16px;
+        font-size: 1.05rem;
     }
-    .hero__cta,
-    .hero__downloads-btns,
-    .hero__platforms .platform-links {
+    .hero__act .hero__cta {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: 10px;
+        width: 100%;
+    }
+    .hero__act .hero__cta .btn {
         justify-content: center;
+        padding: 11px 12px;
+        font-size: 0.8rem;
+        letter-spacing: 0.02em;
+        white-space: nowrap;
     }
     .hero__downloads {
-        align-items: center;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 7px;
+        margin-top: 14px;
     }
+    .hero__platforms .platform-links {
+        gap: 6px;
+    }
+    .hero__platforms .platform-link {
+        padding: 5px 7px;
+        font-size: 0.66rem;
+        letter-spacing: 0;
+    }
+    .hero__scroll {
+        bottom: 18px;
+    }
+    .site-nav .is-low + .play-tip {
+        right: 16px;
+        width: calc(100vw - 32px);
+    }
+}
+
+/* ---- hero to header ------------------------------------------------------
+   On the landing page the bar is a layer of its own, so it can arrive while the
+   logo, Wiki and Play links travel from the hero to their places in it. */
+.landing .site-header {
+    position: fixed;
+    left: 0;
+    right: 0;
+    background: none;
+    border-color: transparent;
+    box-shadow: none;
+    pointer-events: none;
+}
+.landing .site-header::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: 0 0 -1px;
+    background: var(--panel-face);
+    border-bottom: 1px solid var(--edge-faint);
+    box-shadow: var(--panel-shadow);
+    opacity: var(--bar);
+    transform: translateY(calc((var(--bar) - 1) * 100%));
+}
+.landing .site-header a {
+    pointer-events: auto;
+}
+.landing .site-nav a:not(.is-placed) {
+    opacity: var(--bar);
+}
+.landing .site-header.is-away .site-nav a:not(.is-placed),
+.landing:not(.is-morph) .site-header.is-away {
+    visibility: hidden;
+}
+/* The hero's own links only mark the place while the header links stand on it.
+   The logo stays readable to assistive technology: it is the page's heading. */
+.landing.is-morph [data-fly-slot] {
+    visibility: hidden;
+}
+.landing.is-morph .hero__logo [data-fly-slot] {
+    visibility: visible;
+    opacity: 0;
+}
+.fly-gap {
+    display: block;
+    flex: none;
+}
+.landing .is-placed {
+    position: fixed;
+    z-index: 60;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    overflow: hidden;
+    white-space: nowrap;
+}
+.landing .site-header__brand.is-placed {
+    display: block;
+}
+.landing .site-header__brand.is-placed .nova-logo {
+    width: 100%;
+}
+.fly-from,
+.fly-tail {
+    display: none;
+}
+.is-placed .fly-tail {
+    display: inline-block;
+    max-width: calc(clamp(0, (0.8 - var(--p)) / 0.45, 1) * 8em);
+    overflow: hidden;
+    opacity: calc((0.8 - var(--p)) / 0.45);
+    vertical-align: bottom;
+    white-space: pre;
+}
+.is-placed .fly-from,
+.is-placed .fly-to {
+    display: block;
+    position: absolute;
+}
+.is-placed .fly-from {
+    opacity: calc((0.52 - var(--p)) / 0.22);
+}
+.is-placed .fly-to {
+    opacity: calc((var(--p) - 0.46) / 0.22);
+}
+.landing .flies--wiki.is-placed:not(:hover) {
+    color: color-mix(
+        in srgb,
+        var(--phosphor-dim) calc(var(--p) * 100%),
+        var(--phosphor)
+    );
+    border-color: color-mix(
+        in srgb,
+        transparent calc(var(--p) * 100%),
+        var(--edge-soft)
+    );
 }
 
 /* ---- buttons ------------------------------------------------------------- */
@@ -743,29 +980,32 @@ a.platform-link:hover {
     border-style: dashed;
     cursor: default;
 }
-.hero__platforms {
-    margin-top: 18px;
-}
 
 /* ---- landing resource directory ------------------------------------------
-   The four places the site goes after the feature rows. A column is a labelled
+   The four places the site goes from the closing screen. A column is a labelled
    group of links rather than a panel: four panels here would compete with the
-   feature rows above them. Four columns on desktop, two on tablet, one narrow. */
+   closing call to action above them. Four columns on desktop, two on tablet, one narrow. */
 .resource-directory {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 28px 24px;
     padding-top: 28px;
-    border-top: 1px solid var(--edge-faint);
+    border-top: 1px solid var(--edge-soft);
 }
 .resource-directory__heading {
     font-family: var(--font-mono);
-    font-size: 0.74rem;
+    font-size: 0.86rem;
     font-weight: 600;
     letter-spacing: 0.24em;
     text-transform: uppercase;
     color: var(--phosphor);
     margin: 0 0 12px;
+}
+.resource-directory__blurb {
+    margin: 0 0 14px;
+    color: var(--text);
+    font-size: 0.88rem;
+    line-height: 1.65;
 }
 .resource-directory__list {
     display: flex;
@@ -776,16 +1016,14 @@ a.platform-link:hover {
     padding: 0;
 }
 .resource-directory__link {
-    color: var(--phosphor-dim);
-    font-size: 0.88rem;
+    color: var(--phosphor);
+    font-size: 0.95rem;
+    text-decoration: underline;
+    text-decoration-color: var(--edge-soft);
+    text-underline-offset: 4px;
 }
 .resource-directory__link:hover {
-    color: var(--phosphor);
-}
-.resource-directory__platforms {
-    margin-top: 28px;
-    padding-top: 20px;
-    border-top: 1px solid var(--edge-faint);
+    color: var(--phosphor-hot);
 }
 @media (max-width: 900px) {
     .resource-directory {
@@ -798,66 +1036,291 @@ a.platform-link:hover {
     }
 }
 
-/* ---- feature rows (bevy.org-style showcase) ------------------------------
-   Alternating two-column rows: a text column and a media column. The image
-   side flips every other row. Collapses to a single column (text over media)
-   on narrow screens. */
-.feature-list {
+/* ---- landing screens -----------------------------------------------------
+   Below the hero every screen fills the space under the header: one picture
+   edge to edge, a veil, and one text block on the hero's column. Even screens
+   put the text on the right. A wide screen slides each picture away from its
+   text so the subject stays clear, and fades the side that slides into view.
+   FIGHT does not slide: its raider is at the right edge of the picture. */
+.landing .hero,
+.landing-screen,
+#features {
+    scroll-margin-top: var(--site-header-height);
+}
+.landing-screen {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    min-height: calc(100svh - var(--site-header-height));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 72px 24px;
+    background: var(--site-field);
+    border-bottom: 1px solid var(--edge-faint);
+}
+.landing-screen__media {
+    position: absolute;
+    z-index: -2;
+    inset: 0;
+}
+.landing-screen__media img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+@media (min-width: 901px) {
+    .landing-screen--explore .landing-screen__media {
+        left: 27%;
+        right: -27%;
+        -webkit-mask-image: linear-gradient(90deg, transparent, #000 31%);
+        mask-image: linear-gradient(90deg, transparent, #000 31%);
+    }
+    .landing-screen--work .landing-screen__media {
+        left: -23%;
+        right: 23%;
+        -webkit-mask-image: linear-gradient(270deg, transparent, #000 27%);
+        mask-image: linear-gradient(270deg, transparent, #000 27%);
+    }
+    .landing-screen--fight .landing-screen__media {
+        -webkit-mask-image: linear-gradient(90deg, transparent, #000 24%);
+        mask-image: linear-gradient(90deg, transparent, #000 24%);
+    }
+    .landing-screen--fight .landing-screen__media img {
+        object-position: 100% 50%;
+    }
+    .landing-screen--salvage .landing-screen__media {
+        left: -19%;
+        right: 19%;
+        -webkit-mask-image: linear-gradient(270deg, transparent, #000 23%);
+        mask-image: linear-gradient(270deg, transparent, #000 23%);
+    }
+    .landing-screen--build .landing-screen__media {
+        left: 18%;
+        right: -18%;
+        -webkit-mask-image: linear-gradient(90deg, transparent, #000 22%);
+        mask-image: linear-gradient(90deg, transparent, #000 22%);
+    }
+}
+.landing-screen::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    background:
+        linear-gradient(
+            90deg,
+            rgba(1, 8, 5, 0.96) 0%,
+            rgba(1, 8, 5, 0.86) 34%,
+            rgba(1, 8, 5, 0.12) 62%,
+            transparent 100%
+        ),
+        linear-gradient(0deg, rgba(1, 8, 5, 0.7), transparent 30%);
+}
+.landing-screen--right::before {
+    background:
+        linear-gradient(
+            270deg,
+            rgba(1, 8, 5, 0.96) 0%,
+            rgba(1, 8, 5, 0.86) 34%,
+            rgba(1, 8, 5, 0.12) 62%,
+            transparent 100%
+        ),
+        linear-gradient(0deg, rgba(1, 8, 5, 0.7), transparent 30%);
+}
+.landing-screen__content {
+    width: min(1120px, 100%);
+}
+.landing-screen__text {
+    max-width: 540px;
+}
+.landing-screen--right .landing-screen__text {
+    margin-left: auto;
+}
+.landing-screen__title {
+    margin: 0 0 24px;
+    color: var(--phosphor-hot);
+    font-size: clamp(2.2rem, 3.4vw, 3.1rem);
+    line-height: 1.18;
+    text-wrap: balance;
+    text-shadow: 0 2px 16px var(--site-field);
+}
+.landing-screen__body {
+    margin: 0;
+    color: var(--text);
+    font-size: 1.2rem;
+    line-height: 1.75;
+    text-shadow: 0 2px 12px var(--site-field);
+}
+
+/* The closing screen holds the last call to action, the site directory and the
+   footer, so the page ends on one full viewport. */
+.landing-screen--closing {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 0;
+    border-bottom: 0;
+}
+.landing-screen--closing .landing-screen__media {
+    bottom: auto;
+    -webkit-mask-image: linear-gradient(to bottom, #000 65%, transparent);
+    mask-image: linear-gradient(to bottom, #000 65%, transparent);
+}
+.landing-screen--closing .landing-screen__media img {
+    width: max(125%, 1500px);
+    max-width: none;
+    height: auto;
+}
+.landing-screen--closing::before {
+    background:
+        linear-gradient(
+            90deg,
+            rgba(1, 8, 5, 0.94) 0%,
+            rgba(1, 8, 5, 0.76) 42%,
+            rgba(1, 8, 5, 0.15) 74%,
+            transparent 100%
+        ),
+        linear-gradient(
+            0deg,
+            rgba(1, 8, 5, 1) 8%,
+            rgba(1, 8, 5, 0.9) 38%,
+            transparent 58%
+        );
+}
+.landing-screen--closing .landing-screen__content {
+    flex: 1;
     display: flex;
     flex-direction: column;
-    gap: 56px;
-    margin-top: 44px;
+    justify-content: space-evenly;
+    gap: 48px;
+    width: min(1168px, 100%);
+    margin: 0 auto;
+    padding: 64px 24px 48px;
 }
-.feature-row {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 44px;
-    align-items: center;
+.landing-screen--closing .landing-screen__text {
+    max-width: 600px;
 }
-/* Flip the media to the left on even rows. */
-.feature-row:nth-child(even) .feature-row__media {
-    order: -1;
+.landing-screen--closing .landing-screen__body {
+    margin-bottom: 30px;
 }
-.feature-row__num {
-    display: block;
-    font-family: var(--font-mono);
-    font-size: 0.78rem;
-    font-weight: 600;
-    letter-spacing: 0.12em;
-    color: var(--phosphor);
-    margin-bottom: 12px;
+.landing .site-footer {
+    margin-top: 0;
 }
-.feature-row__num::after {
-    content: "";
-    display: inline-block;
-    width: 22px;
-    height: 1px;
-    vertical-align: middle;
-    margin-left: 10px;
-    background: var(--phosphor-muted);
-}
-.feature-row__title {
-    font-size: 1.4rem;
-    margin-bottom: 12px;
-    color: var(--text);
-}
-.feature-row__body {
-    color: var(--phosphor-dim);
-    font-size: 0.92rem;
-    margin: 0;
-    max-width: 50ch;
-}
-/* The media column reuses the recessed placeholder frame (see .figure__*). */
-.feature-row__media {
-    margin: 0;
-}
-@media (max-width: 760px) {
-    .feature-row {
-        grid-template-columns: 1fr;
-        gap: 20px;
+@media (min-width: 901px) and (max-height: 800px) {
+    .landing-screen--closing .landing-screen__content {
+        gap: 22px;
+        padding-top: 28px;
+        padding-bottom: 18px;
     }
-    .feature-row:nth-child(even) .feature-row__media {
-        order: 0;
+    .landing-screen--closing .landing-screen__title {
+        margin-bottom: 14px;
+        font-size: 2.2rem;
+    }
+    .landing-screen--closing .landing-screen__body {
+        margin-bottom: 18px;
+        font-size: 1.05rem;
+        line-height: 1.6;
+    }
+    .landing-screen--closing .resource-directory {
+        padding-top: 18px;
+    }
+    .landing-screen--closing .resource-directory__blurb {
+        margin-bottom: 10px;
+        line-height: 1.5;
+    }
+    .landing .site-footer {
+        padding-top: 10px;
+        padding-bottom: 10px;
+    }
+}
+@media (max-width: 900px) {
+    /* The picture becomes a band at the top and the text sits under it. */
+    .landing .hero,
+    .landing-screen,
+    #features {
+        scroll-margin-top: 0;
+    }
+    .landing-screen {
+        min-height: 100svh;
+        align-items: flex-end;
+        padding: calc(max(300px, 46svh) - 40px) 24px 48px;
+    }
+    .landing-screen .landing-screen__media {
+        bottom: auto;
+        height: max(340px, 54svh);
+        -webkit-mask-image: linear-gradient(to bottom, #000 62%, transparent);
+        mask-image: linear-gradient(to bottom, #000 62%, transparent);
+    }
+    .landing-screen--explore .landing-screen__media img {
+        object-position: 42% 0;
+    }
+    .landing-screen--work .landing-screen__media img {
+        object-position: 55% 0;
+    }
+    .landing-screen--fight .landing-screen__media img {
+        object-position: 100% 0;
+    }
+    .landing-screen--salvage .landing-screen__media img {
+        object-position: 44% 0;
+    }
+    .landing-screen--build .landing-screen__media img {
+        object-position: 55% 0;
+    }
+    .landing-screen::before,
+    .landing-screen--right::before {
+        background: linear-gradient(
+            0deg,
+            rgba(1, 8, 5, 0.9) 45%,
+            transparent 70%
+        );
+    }
+    .landing-screen .landing-screen__text {
+        max-width: 620px;
+        margin: 0 auto;
+    }
+    .landing-screen--closing {
+        align-items: stretch;
+        padding: 0;
+    }
+    .landing-screen--closing .landing-screen__media {
+        height: 360px;
+    }
+    .landing-screen--closing .landing-screen__media img {
+        width: 100%;
+        height: 100%;
+        object-position: 72% 0;
+    }
+    .landing-screen--closing::before {
+        background: linear-gradient(
+            180deg,
+            transparent 120px,
+            rgba(1, 8, 5, 0.9) 330px
+        );
+    }
+    .landing-screen--closing .landing-screen__content {
+        padding: 260px 24px 40px;
+    }
+}
+@media (max-width: 680px) {
+    .landing-screen {
+        padding-left: 16px;
+        padding-right: 16px;
+    }
+    .landing-screen--closing {
+        padding: 0;
+    }
+    .landing-screen--closing .landing-screen__content {
+        padding-left: 16px;
+        padding-right: 16px;
+    }
+    .landing-screen__title {
+        margin-bottom: 16px;
+        font-size: 1.75rem;
+    }
+    .landing-screen__body {
+        font-size: 1.02rem;
+        line-height: 1.7;
     }
 }
 
@@ -896,6 +1359,10 @@ a.platform-link:hover {
     text-decoration: underline;
     text-underline-offset: 3px;
 }
+/* A whole card, row or button is its own link sign. */
+.prose :is(.btn, .wiki-index__card, .wiki-child, .wiki-rows a) {
+    text-decoration: none;
+}
 /* Inline code is a chip of live screen, so it reads as terminal output rather
    than as a foreign editor's tint. A long path may break at the column edge
    without changing table widths; `pre` keeps code blocks unwrapped. */
@@ -908,6 +1375,11 @@ a.platform-link:hover {
     padding: 1px 6px;
     color: var(--phosphor);
     overflow-wrap: break-word;
+}
+/* JetBrains Mono joins `->`, `!=` and `::` into one sign. In code and commands
+   the reader must see the characters to type. */
+.prose :is(code, kbd, pre) {
+    font-variant-ligatures: none;
 }
 /* A keycap is the PoC's `.btn .key`: an amber-bordered token on a dark trough. */
 .prose kbd {
@@ -1170,7 +1642,6 @@ a.platform-link:hover {
 }
 .controls td:first-child {
     width: 40%;
-    white-space: nowrap;
     background: var(--fill);
 }
 .controls tr:last-child td {
@@ -1192,7 +1663,6 @@ a.platform-link:hover {
 }
 .controls--split td:first-child {
     width: 46%;
-    white-space: normal;
 }
 .controls--split td:not(:first-child) {
     width: 27%;
@@ -1353,7 +1823,7 @@ a.platform-link:hover {
 
 /* ---- wiki (manifest-driven: sidebar + content) --------------------------
    Layout for the wiki index and every sub-page. The sidebar, search, tag chips
-   and see-also are rendered by wiki.ts from wiki-pages.ts into placeholder
+   and see-also are rendered by docs.ts from docs-manifest.js into placeholder
    elements; these styles frame them in the case/screen material language. */
 .wiki {
     display: grid;
@@ -1363,6 +1833,10 @@ a.platform-link:hover {
     max-width: 1080px;
     margin: 0 auto;
     padding: 48px 24px 72px;
+}
+/* A link to a section stops below the sticky site header. */
+.wiki [id] {
+    scroll-margin-top: calc(var(--site-header-height) + 8px);
 }
 /* The sidebar is a case panel bolted beside the article. */
 .wiki__nav {
@@ -1378,6 +1852,27 @@ a.platform-link:hover {
     padding: 14px;
     max-height: calc(100vh - 96px);
     overflow-y: auto;
+}
+/* Narrow screens fold the panel to this one row; see the media query below. */
+.wiki-nav__fold {
+    display: none;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 4px 0;
+    background: none;
+    border: 0;
+    color: var(--phosphor);
+    font-family: var(--font-mono);
+    font-size: 0.82rem;
+    text-align: left;
+    cursor: pointer;
+}
+.wiki-nav__fold:focus-visible {
+    outline: 2px solid var(--phosphor);
+    outline-offset: 4px;
+}
+.wiki-nav__fold span:last-child {
+    flex: none;
 }
 /* The search field is a live screen let into that panel. */
 .wiki-search {
@@ -1474,8 +1969,7 @@ a.platform-link:hover {
     padding-left: 12px;
     font-size: 0.78rem;
 }
-.wiki-nav__soon,
-.wiki-index__soon {
+.wiki-nav__soon {
     font-family: var(--font-mono);
     font-size: 0.58rem;
     letter-spacing: 0.1em;
@@ -1484,6 +1978,10 @@ a.platform-link:hover {
     border: 1px solid var(--edge-amber);
     border-radius: var(--radius);
     padding: 0 4px;
+}
+/* The search hides rows; a link's own display would win over the attribute. */
+.wiki__nav [hidden] {
+    display: none;
 }
 .wiki-nav__empty {
     margin: 10px 8px 0;
@@ -1592,25 +2090,53 @@ a.platform-link:hover {
     color: var(--phosphor-dim);
     font-size: 0.85rem;
 }
-/* Wiki index: category sections of cards. */
-/* Index band header (the audience tier), above its category subheadings. */
-.wiki-index__band {
-    font-family: var(--font-display);
-    font-size: 1.4rem;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    color: var(--amber);
-    margin-top: 2em;
+/* Wiki index: one row per page, its name and a few words (markdown.js). */
+.wiki__body .wiki-rows + .wiki-rows {
+    margin-top: 34px;
 }
-.wiki-index__band:first-of-type {
-    margin-top: 0.5em;
+.wiki__body .wiki-rows h2 {
+    margin: 0 0 10px;
+    padding: 0;
+    border: 0;
+    font-size: 1rem;
 }
-.wiki-index__cat {
-    font-size: 1.05rem;
-    color: var(--phosphor);
-    padding-top: 0.3em;
-    margin-top: 1.2em;
+.wiki-rows ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
 }
+.wiki-rows a {
+    display: grid;
+    grid-template-columns: minmax(0, 19em) minmax(0, 1fr);
+    gap: 0 24px;
+    padding: 7px 0;
+    line-height: 1.5;
+    border-bottom: 1px solid var(--edge-faint);
+}
+.wiki-rows b {
+    color: var(--text);
+    font-weight: 400;
+}
+.wiki-rows span {
+    color: var(--phosphor-dim);
+    font-size: 0.88rem;
+}
+.wiki-rows a:hover {
+    background: var(--fill-hot);
+}
+.wiki-rows a:hover b {
+    color: var(--phosphor-hot);
+}
+.wiki-rows a:focus-visible {
+    outline: 2px solid var(--amber);
+    outline-offset: 2px;
+}
+@media (max-width: 640px) {
+    .wiki-rows a {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+/* The two entry cards of the Create home (src/create/index.md). */
 .wiki-index__grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
@@ -1628,9 +2154,6 @@ a.platform-link:hover {
 }
 a.wiki-index__card:hover {
     background: var(--panel-face-hot);
-}
-.wiki-index__card.is-soon {
-    opacity: 0.72;
 }
 .wiki-index__cardhead {
     display: flex;
@@ -1650,12 +2173,6 @@ a.wiki-index__card:hover .wiki-index__cardtitle {
     margin: 0;
     color: var(--phosphor-dim);
     font-size: 0.82rem;
-}
-/* A child page listed on the index under its expanded parent: the same card
-   with the page's icon (or its hatched placeholder) beside the title. */
-.wiki-index__card--child .wiki-child__icon {
-    width: 30px;
-    height: 30px;
 }
 /* Parent overview: the child grid (icon + title + summary), e.g. the five ship
    sections on the Ship sections page. */
@@ -1726,6 +2243,12 @@ a.wiki-index__card:hover .wiki-index__cardtitle {
         position: static;
         max-height: none;
     }
+    .wiki-nav__fold {
+        display: flex;
+    }
+    .wiki__nav:not(.is-open) > :not(.wiki-nav__fold) {
+        display: none;
+    }
 }
 
 /* ---- developer doc pages (markdown-rendered) ----------------------------- */
@@ -1756,6 +2279,31 @@ a.wiki-index__card:hover .wiki-index__cardtitle {
     border-radius: 0;
     color: var(--text);
     font-size: inherit;
+}
+
+/* The frame src/code-box.ts puts around a sample: a long one scrolls inside a
+   fixed height, and the amber line says that there is more. */
+.code-box {
+    position: relative;
+    margin: 1.5em 0;
+}
+.code-box pre {
+    margin: 0;
+}
+.code-box.is-long pre {
+    max-height: 560px;
+    overflow-y: auto;
+}
+.prose .code-box__cue {
+    margin: 0;
+    padding: 7px 16px;
+    border: 1px solid var(--edge-amber);
+    background: var(--fill-amber);
+    color: var(--amber);
+    font-size: 0.78rem;
+}
+.code-box__cue[hidden] {
+    display: none;
 }
 
 /* A compact highlight.js theme in the NOVA OS palette, so a code block reads as
@@ -1846,6 +2394,1205 @@ a.wiki-index__card:hover .wiki-index__cardtitle {
 }
 .prose tbody tr:nth-child(even) {
     background: var(--fill);
+}
+
+/* Filter chips above a long reference table (table-filter.ts). */
+.table-filter__chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 1.6em 0 0;
+}
+.table-filter__chips .widget__btn {
+    padding: 6px 11px;
+    letter-spacing: 0.04em;
+    text-transform: none;
+}
+.table-filter__chips .widget__btn:not(.is-on) span {
+    color: var(--phosphor-dim);
+}
+.prose .table-filter .table-scroll {
+    margin-top: 12px;
+}
+/* On a phone a wiki or creator table becomes one block per row: the first cell is its
+   name, and every other cell carries its column name (markdown.js). */
+@media (max-width: 640px) {
+    :is([data-doc-section="wiki"], [data-doc-section="create"])
+        .table-scroll
+        :is(table, tbody, tr) {
+        display: block;
+    }
+    :is([data-doc-section="wiki"], [data-doc-section="create"])
+        .table-scroll
+        thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+    :is([data-doc-section="wiki"], [data-doc-section="create"])
+        .table-scroll
+        tr {
+        padding: 9px 0;
+        border-bottom: 1px solid var(--edge-soft);
+    }
+    :is([data-doc-section="wiki"], [data-doc-section="create"])
+        .table-scroll
+        tr:last-child {
+        border-bottom: 0;
+    }
+    :is([data-doc-section="wiki"], [data-doc-section="create"])
+        .table-scroll
+        td {
+        display: block;
+        padding: 2px 12px;
+        border: 0;
+    }
+    :is([data-doc-section="wiki"], [data-doc-section="create"])
+        .table-scroll
+        td:not(:first-child) {
+        display: grid;
+        grid-template-columns: 7.2em minmax(0, 1fr);
+    }
+    :is([data-doc-section="wiki"], [data-doc-section="create"])
+        .table-scroll
+        td:not(:first-child)::before {
+        content: attr(data-label);
+        padding-right: 8px;
+        color: var(--phosphor-dim);
+        overflow-wrap: break-word;
+    }
+    :is([data-doc-section="wiki"], [data-doc-section="create"])
+        .table-scroll
+        :is(tr, td)[hidden] {
+        display: none;
+    }
+    :is([data-doc-section="wiki"], [data-doc-section="create"])
+        .table-scroll
+        .cell {
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+}
+
+/* ---- Research page: packs, queue and bonuses as the game draws them ------- */
+/* A vector of a game icon (assets/icons/game.svg), in its category's color. */
+.game-icon {
+    flex: none;
+    width: 1.1em;
+    height: 1.1em;
+    overflow: visible;
+}
+:is(.game-icon, .item-card__head > span).is-raw {
+    color: var(--phosphor-dim);
+}
+:is(.game-icon, .item-card__head > span):is(
+    .is-material,
+    .is-repair,
+    .is-medical,
+    .is-hull,
+    .is-docking
+) {
+    color: var(--phosphor);
+}
+:is(.game-icon, .item-card__head > span):is(
+    .is-parts,
+    .is-controller,
+    .is-cargo
+) {
+    color: #ffd07a;
+}
+:is(.game-icon, .item-card__head > span):is(.is-ammo, .is-thruster) {
+    color: var(--blue);
+}
+:is(.game-icon, .item-card__head > span):is(.is-food, .is-mining) {
+    color: var(--amber);
+}
+:is(.game-icon, .item-card__head > span).is-weapon {
+    color: var(--red);
+}
+:is(.game-icon, .item-card__head > span).is-contraband {
+    color: #ffd9d5;
+}
+:is(.game-icon, .item-card__head > span).is-research,
+.game-icon.is-expert-research-pack {
+    color: var(--research);
+}
+.game-icon.is-research-pack {
+    color: var(--phosphor);
+}
+.game-icon.is-advanced-research-pack {
+    color: #5cb4ff;
+}
+.game-icon.is-bonus {
+    color: #4de6ff;
+}
+.wiki__body :is(.pack-cards, .pack-cards ul, .bonus-cards, .queue-strip ol) {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.wiki__body :is(.pack-cards, .bonus-cards, .queue-strip) li {
+    margin: 0;
+    padding: 0;
+}
+.wiki__body :is(.pack-cards, .bonus-cards, .queue-strip) li::before {
+    content: none;
+}
+.wiki__body :is(.pack-cards, .bonus-cards) {
+    display: grid;
+    gap: 10px;
+    margin: 1.4em 0;
+    font-size: 0.84rem;
+    line-height: 1.5;
+}
+.wiki__body :is(.pack-cards, .bonus-cards) > li {
+    padding: 12px 14px;
+    background: #000502;
+    border: 1px solid var(--edge-soft);
+}
+.pack-card__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 0.6em;
+    padding-bottom: 9px;
+    border-bottom: 1px solid var(--edge-faint);
+}
+.pack-card__head > a {
+    font-size: 0.95rem;
+    font-weight: 700;
+}
+.pack-card__head > span {
+    margin-left: auto;
+}
+.pack-card__recipe {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding-top: 10px;
+}
+.pack-card__recipe ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+}
+.pack-card__recipe ul li,
+.pack-card__out {
+    display: flex;
+    align-items: center;
+    gap: 0.5em;
+    white-space: nowrap;
+}
+/* The game's recipe arrow, with the batch time on its line. */
+.pack-card__time {
+    position: relative;
+    flex: 1;
+    min-width: 92px;
+    text-align: center;
+    color: var(--amber);
+}
+.pack-card__time::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 0;
+    right: 6px;
+    border-top: 1px solid var(--phosphor-dim);
+}
+.pack-card__time::after {
+    content: "";
+    position: absolute;
+    top: calc(50% - 4px);
+    right: 0;
+    border: 4px solid transparent;
+    border-right: 0;
+    border-left: 7px solid var(--phosphor-dim);
+}
+.pack-card__time span {
+    position: relative;
+    padding: 0 8px;
+    background: #000502;
+}
+.wiki__body .bonus-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.bonus-cards > li {
+    display: flex;
+    flex-direction: column;
+}
+.wiki__body .bonus-cards p {
+    margin: 0 0 10px;
+}
+.wiki__body .bonus-cards .bonus-card__name {
+    display: flex;
+    align-items: center;
+    gap: 0.6em;
+    margin: 0 0 6px;
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: var(--phosphor);
+}
+.bonus-cards dl {
+    margin: auto 0 0;
+}
+.bonus-cards dl > div {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0 16px;
+    padding: 4px 0;
+    border-top: 1px solid var(--edge-faint);
+}
+.bonus-cards dt {
+    white-space: nowrap;
+}
+.bonus-cards dd {
+    margin: 0 0 0 auto;
+    text-align: right;
+    color: #4de6ff;
+}
+.bonus-cards .is-limit dd {
+    color: var(--amber);
+}
+.queue-strip {
+    margin: 1.4em 0;
+    padding: 10px 12px 12px;
+    background: var(--recess);
+    border: 1px solid var(--edge-faint);
+    border-top-color: var(--phosphor-muted);
+    font-size: 0.8rem;
+}
+.wiki__body .queue-strip p {
+    margin: 0 0 6px;
+    font-size: 0.76rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    color: var(--amber);
+}
+.queue-strip ol {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.wiki__body .queue-strip li {
+    display: flex;
+    flex: 1 1 210px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 5px 10px;
+    border: 1px solid var(--phosphor-muted);
+    white-space: nowrap;
+}
+.queue-strip b {
+    font-weight: 400;
+}
+.queue-strip b::before {
+    content: "";
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    margin-right: 7px;
+    background: var(--amber);
+}
+.queue-strip b.is-running::before {
+    background: var(--phosphor);
+}
+.queue-buttons {
+    margin: 1.2em 0;
+}
+.queue-buttons > div {
+    display: grid;
+    grid-template-columns: 84px minmax(0, 1fr);
+    gap: 14px;
+    align-items: center;
+    padding: 4px 0;
+}
+.queue-buttons dt span {
+    display: block;
+    padding: 3px 8px;
+    font-size: 0.82rem;
+    text-align: center;
+    color: var(--phosphor);
+    background: var(--fill);
+    border: 1px solid var(--edge);
+}
+.queue-buttons dt .is-cancel {
+    color: #ff4e42;
+    background: rgba(255, 78, 66, 0.07);
+    border-color: rgba(255, 78, 66, 0.55);
+}
+.queue-buttons dd {
+    margin: 0;
+}
+@media (max-width: 640px) {
+    .pack-card__head > span {
+        flex-basis: 100%;
+        margin-left: 0;
+    }
+    .pack-card__recipe {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 6px;
+    }
+    .pack-card__recipe ul {
+        flex-direction: column;
+    }
+    /* The arrow points down from the inputs to the pack. */
+    .pack-card__time {
+        min-width: 0;
+        padding-left: 1.6em;
+    }
+    .pack-card__time::before {
+        top: 0;
+        bottom: 5px;
+        left: 0.5em;
+        right: auto;
+        border-top: 0;
+        border-left: 1px solid var(--phosphor-dim);
+    }
+    .pack-card__time::after {
+        top: auto;
+        bottom: 0;
+        left: calc(0.5em - 3.5px);
+        right: auto;
+        border: 4px solid transparent;
+        border-bottom: 0;
+        border-top: 7px solid var(--phosphor-dim);
+    }
+    .pack-card__time span {
+        padding: 0;
+        background: none;
+    }
+    .wiki__body .bonus-cards {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .queue-strip {
+        padding: 8px;
+    }
+    .wiki__body .queue-strip li {
+        padding: 5px 8px;
+    }
+}
+
+/* ---- Research Tree page: the game's Research tree (research-tree.ts) ------ */
+.wiki:has(.research-tree) {
+    max-width: 1440px;
+}
+.wiki__body :is(.research-key, .research-tree ul) {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.wiki__body :is(.research-key, .research-tree) li {
+    margin: 0;
+    padding: 0;
+}
+.wiki__body :is(.research-key, .research-tree) li::before {
+    content: none;
+}
+.wiki__body .research-key {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem 1.3rem;
+    margin: 1rem 0 0.7rem;
+    font-size: 0.8rem;
+    line-height: 1.5;
+}
+.research-key li {
+    display: flex;
+    align-items: center;
+    gap: 0.5em;
+}
+.wiki__body .research-key :is(.is-need, .is-lead)::before {
+    content: "";
+    position: static;
+    width: 18px;
+    height: 2px;
+    background: var(--amber);
+}
+.wiki__body .research-key .is-lead::before {
+    background: #4de6ff;
+}
+.research-tree {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 308px;
+    gap: 10px;
+    margin-bottom: 1.4rem;
+    padding: 10px;
+    background: #000b04;
+    border: 1px solid var(--edge-faint);
+    scroll-margin-top: calc(var(--site-header-height) + 16px);
+}
+.research-tree__view,
+.research-tree__details {
+    background: #001304;
+    border: 1px solid var(--edge-faint);
+    scrollbar-color: var(--phosphor-dim) #000b04;
+}
+.research-tree__view {
+    overflow: auto hidden;
+    padding: 10px 12px 12px;
+    cursor: grab;
+}
+.research-tree__view.is-panning {
+    cursor: grabbing;
+    user-select: none;
+}
+.research-tree__canvas {
+    position: relative;
+    width: max-content;
+    font-size: 13px;
+    line-height: 1;
+}
+.wiki__body .research-tree__lines p {
+    position: absolute;
+    top: 0;
+    height: 28px;
+    margin: 0;
+    border-bottom: 1px solid var(--phosphor-muted);
+    font-size: 12px;
+    line-height: 1;
+}
+.research-tree__lines p span {
+    position: sticky;
+    left: 12px;
+    display: inline-block;
+    padding-top: 7px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--amber);
+}
+/* The drawing sets the size of the tree. */
+.research-tree__lines svg {
+    display: block;
+    max-width: none;
+    overflow: visible;
+}
+.research-tree__lines path {
+    fill: var(--phosphor-muted);
+}
+.research-tree__lines .is-need {
+    fill: var(--amber);
+}
+.research-tree__lines .is-lead {
+    fill: #4de6ff;
+}
+.wiki__body a.research-chip {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 220px;
+    height: 38px;
+    padding: 0 10px;
+    white-space: nowrap;
+    color: var(--text);
+    text-decoration: none;
+    background: #001304;
+    border: 1px solid var(--phosphor-muted);
+}
+/* The first research needs no pack. */
+.research-chip > span:last-child {
+    display: contents;
+}
+.research-chip > span:last-child::after {
+    content: "";
+    width: 7px;
+    height: 7px;
+    background: #4de6ff;
+}
+.wiki__body a.research-chip:hover {
+    background: #002b0f;
+}
+.wiki__body a.research-chip.is-need {
+    border-color: var(--amber);
+}
+.wiki__body a.research-chip.is-lead {
+    border-color: #4de6ff;
+}
+.wiki__body a.research-chip[aria-current] {
+    color: var(--phosphor);
+    background: #003d16;
+    border-color: var(--phosphor);
+    box-shadow: 0 0 0 1px var(--phosphor);
+}
+.research-tree :is(a, button, .research-tree__details):focus-visible {
+    outline: 2px solid var(--amber);
+    outline-offset: 2px;
+}
+/* The tree sets the height, and longer details scroll. */
+.research-tree__details {
+    height: 0;
+    min-height: 100%;
+    overflow-y: auto;
+    padding: 12px 14px;
+    font-size: 0.84rem;
+    line-height: 1.5;
+}
+.research-tree__close {
+    display: none;
+}
+.research-node__head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0 0.8rem;
+    padding-bottom: 0.6rem;
+    border-bottom: 1px solid var(--phosphor-muted);
+}
+.research-node__head span {
+    flex: none;
+    font-size: 0.75rem;
+}
+.research-node :is(.research-node__head span, small, dt, thead th) {
+    color: #4fd07e;
+}
+.wiki__body .research-node :is(h2, h3) {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    font-size: 1rem;
+    line-height: 1.35;
+    color: var(--phosphor);
+}
+.wiki__body .research-node h3 {
+    margin: 0.9rem 0 0.35rem;
+    font-size: 0.76rem;
+    font-weight: 700;
+    line-height: 1.5;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--amber);
+}
+.wiki__body .research-node p {
+    margin: 0.6rem 0 0;
+    font-size: inherit;
+    line-height: 1.5;
+}
+.wiki__body .research-node h3 + p {
+    margin-top: 0;
+}
+.research-node :is(.research-node__packs, .research-node__effects) li {
+    display: flex;
+    gap: 0.55rem;
+    padding: 0.12rem 0;
+}
+.research-node li .game-icon {
+    margin-top: 0.22em;
+}
+.research-node :is(b, dd) {
+    color: var(--phosphor);
+}
+.research-node small {
+    margin-left: auto;
+    padding-left: 0.4rem;
+    font-size: 0.75rem;
+    line-height: 1.7;
+}
+.research-node dl {
+    display: flex;
+    justify-content: space-between;
+    margin: 0.3rem 0 0;
+}
+.research-node dl > div {
+    display: contents;
+}
+.research-node dd {
+    margin: 0;
+}
+.wiki__body .research-node table {
+    display: table;
+    width: 100%;
+    margin: 0;
+    border: 0;
+    border-collapse: collapse;
+    font-size: inherit;
+}
+.wiki__body .research-node :is(th, td) {
+    display: table-cell;
+    padding: 0.2rem 0 0.2rem 0.5rem;
+    border: 0;
+    border-bottom: 1px solid var(--edge-faint);
+    background: none;
+    font-size: inherit;
+    font-weight: 400;
+    letter-spacing: 0;
+    text-align: right;
+    text-transform: none;
+    white-space: nowrap;
+}
+.wiki__body .research-node :is(th, td)::before {
+    content: none;
+}
+.wiki__body .research-node th:first-child {
+    padding-left: 0;
+    text-align: left;
+}
+.research-node th .game-icon {
+    display: inline-block;
+    margin-right: 0.45rem;
+    vertical-align: -0.12em;
+}
+.wiki__body .research-node__links a {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    min-height: 28px;
+    margin-top: 4px;
+    padding: 0.15rem 0.55rem;
+    color: var(--text);
+    text-decoration: none;
+    border: 1px solid var(--phosphor-muted);
+}
+.wiki__body .research-node__links a:hover {
+    color: var(--phosphor);
+    background: #002b0f;
+}
+.research-node__links a::before {
+    content: "";
+    flex: none;
+    width: 7px;
+    height: 7px;
+    background: var(--amber);
+}
+.research-node__links .is-lead::before {
+    background: #4de6ff;
+}
+/* Small window: the details are a sheet at the bottom (SMALL in research-tree.ts). */
+@media (max-width: 1100px) {
+    .research-tree {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .research-tree__details {
+        position: fixed;
+        z-index: 60;
+        right: 0;
+        bottom: 0;
+        left: 0;
+        display: none;
+        height: auto;
+        min-height: 0;
+        max-height: 46vh;
+        border: 0;
+        border-top: 2px solid var(--phosphor);
+        box-shadow: 0 -12px 30px rgba(0, 0, 0, 0.8);
+        overscroll-behavior: contain;
+    }
+    .research-tree.is-open {
+        margin-bottom: 46vh;
+    }
+    .is-open > .research-tree__details {
+        display: block;
+    }
+    .research-tree__close {
+        display: block;
+        float: right;
+        width: 44px;
+        height: 44px;
+        margin: -10px -12px 0 6px;
+        font: inherit;
+        font-size: 1.4rem;
+        line-height: 1;
+        color: var(--phosphor);
+        background: none;
+        border: 0;
+        cursor: pointer;
+    }
+    .wiki__body .research-node__links a {
+        min-height: 44px;
+    }
+}
+@media (max-width: 640px) {
+    .research-tree {
+        padding: 6px;
+    }
+    .research-tree__view {
+        padding: 8px 8px 10px;
+    }
+    .research-tree__details {
+        padding: 12px 14px 16px;
+        font-size: 0.88rem;
+    }
+    .research-node__head {
+        flex-wrap: wrap;
+    }
+}
+
+/* ---- Items page: the item list and the details beside it (item-catalog.ts) - */
+.item-catalog {
+    display: grid;
+    gap: 0 28px;
+    margin-top: 1.6em;
+}
+.item-tools {
+    margin-bottom: 0.4rem;
+}
+.item-tools input {
+    width: 100%;
+    max-width: 22rem;
+    min-height: 40px;
+    padding: 6px 12px;
+    font: inherit;
+    font-size: 0.85rem;
+    color: var(--text);
+    background: var(--recess);
+    border: 1px solid var(--edge);
+}
+.item-tools input::placeholder {
+    color: var(--phosphor-dim);
+}
+.item-tools__chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 10px;
+}
+.item-tools__chips .widget__btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5em;
+    padding: 6px 11px;
+    letter-spacing: 0.04em;
+    text-transform: none;
+}
+.item-tools__chips .is-on .game-icon {
+    color: inherit;
+}
+.wiki__body .item-tools__count {
+    min-height: 1.5em;
+    margin: 8px 0 0;
+    font-size: 0.8rem;
+    color: var(--phosphor-dim);
+}
+.item-catalog__list {
+    min-width: 0;
+}
+.wiki__body .item-group :is(h2, h3) {
+    display: flex;
+    align-items: center;
+    gap: 0.5em;
+    margin: 1.4rem 0 0.3rem;
+    padding: 0;
+    border: 0;
+    font-size: 1rem;
+    color: var(--phosphor);
+}
+.wiki__body .item-group h3 {
+    font-size: 0.92rem;
+}
+.wiki__body .item-group:first-child h2 {
+    margin-top: 0;
+}
+.wiki__body .item-group ul {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.wiki__body .item-group li {
+    margin: 0;
+    padding: 0;
+}
+.wiki__body .item-group li::before {
+    content: none;
+}
+.wiki__body .item-sections > h2 {
+    margin-top: 2.4rem;
+}
+.item-row > summary {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    min-height: 38px;
+    padding: 4px 8px;
+    border: 1px solid transparent;
+    border-bottom-color: var(--edge-faint);
+    list-style: none;
+    font-size: 0.9rem;
+    line-height: 1.35;
+    color: var(--text);
+    cursor: pointer;
+}
+.item-row > summary::-webkit-details-marker {
+    display: none;
+}
+.item-row > summary:hover {
+    background: var(--fill);
+}
+.item-row[open] > summary {
+    background: var(--fill-hot);
+    border-color: var(--phosphor);
+}
+.item-row > summary:focus-visible,
+.item-tools input:focus-visible,
+.item-card a:focus-visible,
+.item-panel:focus-visible {
+    outline: 2px solid var(--amber);
+    outline-offset: 1px;
+}
+.item-row > summary > span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.item-row > summary > .item-row__price {
+    margin-left: auto;
+    white-space: nowrap;
+}
+.item-card {
+    container-type: inline-size;
+    padding: 12px 14px 14px;
+    background: #000502;
+    border: 1px solid var(--phosphor);
+    border-top: 0;
+    font-size: 0.86rem;
+    line-height: 1.5;
+}
+/* The row above the card already names the item. */
+.item-row .item-card__head {
+    display: none;
+}
+.item-card__head {
+    display: flex;
+    align-items: center;
+    gap: 0.6em;
+    padding-bottom: 9px;
+    border-bottom: 1px solid var(--edge-faint);
+}
+.item-card__head strong {
+    font-size: 1rem;
+    color: var(--phosphor);
+}
+.item-card__head > span {
+    margin-left: auto;
+    text-align: right;
+}
+.wiki__body .item-card p {
+    margin: 0 0 10px;
+}
+.item-panel .item-card__head + p {
+    margin-top: 10px;
+}
+.item-card dl {
+    margin: 0;
+}
+.item-card dl > div {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0 16px;
+    padding: 4px 0;
+    border-top: 1px solid var(--edge-faint);
+}
+.item-card dd {
+    margin: 0 0 0 auto;
+    text-align: right;
+    color: var(--phosphor);
+}
+.wiki__body .item-card .item-card__label {
+    margin: 14px 0 6px;
+    font-size: 0.76rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    color: var(--amber);
+}
+.item-card__recipe {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+.item-card__recipe > div {
+    display: grid;
+    flex: none;
+    gap: 4px;
+}
+.item-card__uses {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+}
+.item-card__out,
+.item-card :is(.item-card__recipe, .item-card__uses) a {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5em;
+    min-height: 26px;
+}
+.item-card__time {
+    position: relative;
+    flex: 1 0 auto;
+    padding: 0 9px 0 5px;
+    text-align: center;
+    white-space: nowrap;
+    color: var(--amber);
+}
+.item-card__time::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 0;
+    right: 6px;
+    border-top: 1px solid var(--phosphor-dim);
+}
+.item-card__time::after {
+    content: "";
+    position: absolute;
+    top: calc(50% - 4px);
+    right: 0;
+    border: 4px solid transparent;
+    border-right: 0;
+    border-left: 7px solid var(--phosphor-dim);
+}
+.item-card__time span {
+    position: relative;
+    padding: 0 8px;
+    background: #000502;
+}
+/* Narrow card: the recipe runs down instead of across. */
+@container (max-width: 380px) {
+    .item-card__recipe {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 6px;
+    }
+    .item-card__time {
+        padding: 3px 0 5px 24px;
+    }
+    .item-card__time::before {
+        top: 0;
+        bottom: 5px;
+        left: 7px;
+        right: auto;
+        border-top: 0;
+        border-left: 1px solid var(--phosphor-dim);
+    }
+    .item-card__time::after {
+        top: auto;
+        bottom: 0;
+        left: 3.5px;
+        right: auto;
+        border: 4px solid transparent;
+        border-bottom: 0;
+        border-top: 7px solid var(--phosphor-dim);
+    }
+    .item-card__time span {
+        padding: 0;
+    }
+}
+@media (max-width: 640px) {
+    .item-row > summary,
+    .item-tools input {
+        min-height: 44px;
+    }
+    .item-tools input {
+        max-width: none;
+        font-size: 1rem;
+    }
+    .item-tools__chips .widget__btn {
+        min-height: 40px;
+    }
+    .item-card__out,
+    .item-card :is(.item-card__recipe, .item-card__uses) a {
+        min-height: 36px;
+    }
+}
+/* item-catalog.ts moves the open card into the panel from this width up. */
+@media (min-width: 641px) {
+    .item-catalog.has-panel {
+        grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+        align-items: start;
+    }
+    .has-panel > .item-tools {
+        grid-column: 1 / -1;
+    }
+    .item-panel {
+        position: sticky;
+        top: calc(var(--site-header-height) + 16px);
+        max-height: calc(100vh - var(--site-header-height) - 32px);
+        overflow-y: auto;
+    }
+    .item-panel .item-card {
+        border: 1px solid var(--edge);
+    }
+}
+
+/* ---- How to Play (guide pages) ------------------------------------------- */
+.prose .guide-lead {
+    font-size: 1.02rem;
+}
+.guide-tip {
+    margin: 1.4em 0;
+    padding: 10px 14px;
+    background: var(--fill-amber);
+    border-left: 3px solid var(--amber);
+}
+.prose .guide-tip {
+    color: var(--amber);
+}
+.guide-figure {
+    margin: 1.4em 0;
+}
+.guide-figure img {
+    display: block;
+    width: 100%;
+    height: auto;
+    /* `.figure__img` crops to 16:9; these small cuts must show whole. */
+    aspect-ratio: auto;
+    border: 1px solid var(--edge-faint);
+    box-shadow: var(--drop);
+}
+/* Words beside a small picture. */
+.guide-pair {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 250px;
+    gap: 24px;
+    align-items: start;
+}
+.guide-pair .guide-figure {
+    margin: 0.3em 0 0;
+}
+.guide-pair > div > :first-child {
+    margin-top: 0;
+}
+/* A long thin cut of the HUD, such as the key row, at a readable height. */
+.guide-strip {
+    overflow: hidden;
+    background: var(--screen-0);
+    border: 1px solid var(--edge-faint);
+}
+/* The empty frame of a missing cut stays as low as the cut itself. */
+.guide-strip .figure__placeholder {
+    aspect-ratio: auto;
+}
+.guide-strip img {
+    display: block;
+    width: auto;
+    max-width: none;
+    height: 46px;
+    /* `.figure__img` forces 16:9 and draws its own frame. */
+    aspect-ratio: auto;
+    border: 0;
+    box-shadow: none;
+    margin: 0 auto;
+}
+.guide-list {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: 6px 18px;
+    margin: 1.2em 0;
+    font-size: 0.88rem;
+}
+.guide-list dt {
+    color: var(--phosphor);
+    font-weight: 700;
+}
+.guide-list dd {
+    margin: 0;
+}
+.guide-next {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 2.4em;
+}
+/* The guide widgets (guide.ts). */
+.guide-blocks {
+    display: flex;
+    gap: 2px;
+    height: 44px;
+}
+.guide-blocks i {
+    flex: 0 1 44px;
+    min-width: 0;
+    background: var(--fill-active);
+    border: 1px solid var(--phosphor);
+}
+.guide-blocks i:last-child {
+    background: var(--phosphor);
+}
+.guide-message {
+    display: grid;
+    grid-template-columns: 84px minmax(0, 1fr);
+    gap: 14px;
+    margin: 1.4em 0;
+    padding: 12px;
+    background: var(--screen-0);
+    border: 1px solid var(--edge-faint);
+}
+.guide-message img {
+    width: 100%;
+    border: 1px solid var(--phosphor-dim);
+    image-rendering: pixelated;
+}
+.prose .guide-message__who {
+    margin: 0;
+    color: var(--amber);
+    font-size: 0.85rem;
+    line-height: 1.3;
+}
+.guide-message__text {
+    margin: 4px 0 8px;
+    min-height: 2.9em;
+    font-size: 1.05rem;
+    line-height: 1.45;
+}
+.guide-message__foot {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--phosphor-dim);
+    font-size: 0.72rem;
+}
+.guide-message__bar {
+    flex: 1;
+    height: 3px;
+    background: var(--fill-amber);
+}
+.guide-message__bar i {
+    display: block;
+    height: 100%;
+    background: var(--amber);
+}
+.guide-message__next {
+    padding: 4px;
+    background: none;
+    border: 1px solid transparent;
+    color: var(--amber);
+    font: 700 0.72rem var(--font-mono);
+    cursor: pointer;
+}
+.guide-message__next:hover {
+    border-color: var(--edge-amber);
+}
+.guide-message__next:focus-visible {
+    outline: 2px solid var(--amber);
+}
+@media (max-width: 640px) {
+    .guide-pair {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .guide-strip {
+        overflow-x: auto;
+    }
+    .guide-strip img {
+        margin: 0;
+    }
+    .guide-list {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0;
+    }
+    .guide-list dd {
+        margin-bottom: 10px;
+    }
+    .guide-message {
+        grid-template-columns: 52px minmax(0, 1fr);
+        gap: 10px;
+    }
 }
 
 /* Mermaid diagrams: framed as a recessed panel, not a code block - reset the
@@ -1954,6 +3701,11 @@ a.wiki-index__card:hover .wiki-index__cardtitle {
 }
 .widget__reading > * {
     grid-area: 1 / 1;
+}
+@media (max-width: 640px) {
+    .widget__reading {
+        white-space: normal;
+    }
 }
 .widget__value--ghost {
     visibility: hidden;
@@ -2452,110 +4204,6 @@ a.wiki-index__card:hover .wiki-index__cardtitle {
     .widget__shell {
         flex-direction: column;
         gap: 0.2rem;
-    }
-}
-/* Crafting tree: the widget's recipe table and the chain one Craft
-   queues. A row the ship cannot craft where it is stays, dim, with its tier
-   chip in amber; the game's Craft list does not list it. */
-.widget__recipes,
-.widget__chain {
-    display: grid;
-    gap: 2px;
-    margin: 0.5rem 0;
-}
-.widget__recipe {
-    display: grid;
-    grid-template-columns: minmax(7rem, 1.2fr) 2.4fr 3rem 2.6rem 3.6rem;
-    gap: 0.6rem;
-    align-items: baseline;
-    padding: 0.25rem 0.5rem;
-    border: 1px solid var(--edge-faint);
-    border-radius: var(--radius);
-    background: var(--recess);
-    font: inherit;
-    font-size: 0.8rem;
-    color: var(--text);
-    text-align: left;
-    cursor: pointer;
-}
-.widget__recipe[hidden] {
-    display: none;
-}
-.widget__recipe:hover {
-    border-color: var(--phosphor-dim);
-}
-.widget__recipe:focus-visible {
-    outline: 1px solid var(--phosphor);
-    outline-offset: 1px;
-}
-.widget__recipe.is-on {
-    border-color: var(--phosphor);
-}
-.widget__recipe--head {
-    background: none;
-    border-color: transparent;
-    font-size: 0.7rem;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--phosphor-dim);
-    cursor: default;
-}
-.widget__recipe-makes {
-    color: var(--phosphor);
-}
-.widget__recipe-site {
-    display: inline-block;
-    margin-top: 0.4rem;
-    padding: 0.1rem 0.5rem;
-    border: 1px solid var(--phosphor-dim);
-    border-radius: var(--radius);
-    font-family: var(--font-mono);
-    font-size: 0.72rem;
-    letter-spacing: 0.08em;
-    color: var(--phosphor);
-}
-.widget__recipe-tier {
-    font-family: var(--font-mono);
-    font-size: 0.72rem;
-    letter-spacing: 0.08em;
-    color: var(--phosphor);
-}
-.widget__recipe.is-dim,
-.widget__chain-step.is-dim {
-    opacity: 0.5;
-}
-.widget__recipe.is-dim .widget__recipe-tier,
-.widget__chain-step.is-dim .widget__recipe-tier {
-    color: var(--amber);
-}
-.widget__chain-step {
-    display: grid;
-    grid-template-columns: 1fr 3rem 5rem;
-    align-items: baseline;
-    gap: 0.6rem;
-    padding: 0.15rem 0.5rem;
-    border-left: 2px solid var(--phosphor-dim);
-    font-size: 0.78rem;
-    color: var(--text);
-}
-.widget__chain-step.is-dim {
-    border-left-color: var(--amber);
-}
-@media (max-width: 560px) {
-    .widget__recipe {
-        grid-template-columns: 1fr 3rem 2.6rem 3.6rem;
-        row-gap: 0.1rem;
-    }
-    .widget__recipe-makes {
-        grid-row: 1;
-    }
-    .widget__recipe-needs {
-        grid-column: 1 / -1;
-        grid-row: 2;
-        color: var(--phosphor-dim);
-    }
-    .widget__recipe--head .widget__recipe-needs {
-        display: none;
     }
 }
 /* Scope furniture on the glass: range rings, the bearing ray, and the blast
@@ -3256,7 +4904,9 @@ a.wiki-index__card:hover .wiki-index__cardtitle {
     color: var(--phosphor-dim);
 }
 .gp-step--craft {
-    grid-template-columns: minmax(0, 1.3fr) minmax(6rem, 1fr) minmax(0, 1fr) auto;
+    grid-template-columns:
+        minmax(0, 1.3fr) minmax(6rem, 1fr) minmax(0, 1fr)
+        auto;
 }
 .gp-jobs {
     height: 8.5rem;
@@ -3754,12 +5404,6 @@ a.wiki-index__card:hover .wiki-index__cardtitle {
     }
     .section__title {
         font-size: 1.45rem;
-    }
-    .hero {
-        padding: 56px 20px 68px;
-    }
-    .hero__tagline {
-        font-size: 0.95rem;
     }
     .controls td:first-child {
         width: 45%;

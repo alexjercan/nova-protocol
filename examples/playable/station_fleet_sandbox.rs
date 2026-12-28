@@ -92,21 +92,26 @@ fn main() -> bevy::app::AppExit {
         role: SANDBOX_ROLE.to_string(),
     });
     app.init_resource::<Sandbox>();
-    app.add_plugins(diagnostics::DiagnosticsHintPlugin::new(
-        "watch the miner cut ore, fly home and unload",
-    ));
+    let capture = nova_protocol::nova_debug::harness::capturing();
+    if !capture {
+        app.add_plugins(diagnostics::DiagnosticsHintPlugin::new(
+            "watch the miner cut ore, fly home and unload",
+        ));
+    }
     app.add_observer(count_deliveries);
     app.add_systems(
         Update,
         drive_the_sandbox.run_if(in_state(GameStates::Playing)),
     );
-    app.add_systems(
-        PostUpdate,
-        draw_the_miner
-            .in_set(DiagnosticsSystems)
-            .after(TransformSystems::Propagate)
-            .run_if(in_state(GameStates::Playing)),
-    );
+    if !capture {
+        app.add_systems(
+            PostUpdate,
+            draw_the_miner
+                .in_set(DiagnosticsSystems)
+                .after(TransformSystems::Propagate)
+                .run_if(in_state(GameStates::Playing)),
+        );
+    }
 
     if std::env::var_os("NOVA_AUTOPILOT").is_some() {
         app.insert_resource(bevy::ecs::error::FallbackErrorHandler(

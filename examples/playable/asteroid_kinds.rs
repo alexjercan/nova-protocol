@@ -1,15 +1,10 @@
-//! asteroid_kinds: the asteroid KIND lineup - five kinds across three
+//! asteroid_kinds: the asteroid KIND lineup - four kinds across three
 //! silhouette seeds, every rock spawned through the real scenario path
-//! (`AsteroidConfig` -> `asteroid_scenario_object` -> `insert_asteroid_render`),
+//! (`AsteroidConfig` -> `asteroid_scenario_object` -> `draw_waiting_rocks`),
 //! so what the frame shows is what a scenario gets.
 //!
-//! Columns are kinds and rows are seeds, which makes the two questions
-//! readable in one frame: does a kind read as its own material, and do two
-//! rocks OF a kind read as two rocks.
-//!
-//! The `plain` column samples the stock image without tint or seed jitter.
-//! The other columns use the stock faceted paint on the same production
-//! shapes and under the same lighting.
+//! Columns are kinds and rows are seeds. Hand play also shows a plain
+//! comparison column. Captures show Rock, Metal, Ice, and Carbon.
 //!
 //! Hand-run (WASD + mouse free-fly):
 //! ```text
@@ -19,7 +14,7 @@
 //! Two harnessed modes, the fleet's capture idiom:
 //! - `NOVA_AUTOPILOT=1`: smoke path - load, frame the grid, walk the closeups,
 //!   exit clean. This is the path `probe run` takes.
-//! - `NOVA_AUTOPILOT=1 NOVA_CAPTURE=1`: also shoot the grid, the four closeups,
+//! - `NOVA_AUTOPILOT=1 NOVA_CAPTURE=1`: also shoot the grid, three closeups,
 //!   and the stone rock again after a cut has rebuilt its mesh (staged under
 //!   `NOVA_CAPTURE_DIR`).
 
@@ -38,9 +33,16 @@ use nova_protocol::prelude::*;
 #[command(about = "Asteroid kinds across seeds, on the real rock mesh", long_about = None)]
 struct Cli;
 
-/// The kinds on show, left to right. The control leads, so the eye reads the
-/// before picture first and every column after it is the difference.
+/// Keep the plain control for hand inspection. The web grid starts at Rock.
 const KINDS: [&str; 5] = [KIND_PLAIN, KIND_ROCK, KIND_METAL, KIND_ICE, KIND_CARBON];
+
+fn kinds() -> &'static [&'static str] {
+    if capture_run() {
+        &KINDS[1..]
+    } else {
+        &KINDS
+    }
+}
 
 /// The silhouette seeds, top to bottom. Small and hand-picked so a label is
 /// readable and a re-run is the same lineup.
@@ -75,8 +77,7 @@ fn main() -> bevy::app::AppExit {
         // example shares a box with whatever else is building.
         app.add_plugins(nova_probe::NovaProbePlugin::default().without_frametime());
         // Clean frames at the fleet's known 16:9; dev overlays and the
-        // fps/version bar out of shot. The subject labels stay - they name the
-        // kind and the seed, which is what the frame is evidence OF.
+        // fps/version bar out of shot.
         app.add_systems(
             Startup,
             (force_capture_resolution, hide_dev_overlays, hide_hud),
@@ -89,12 +90,26 @@ fn main() -> bevy::app::AppExit {
 
 fn kinds_plugin(app: &mut App) {
     app.add_systems(OnEnter(GameAssetsStates::Loaded), load_scene);
-    app.add_systems(Update, (label_spawned_rocks, compare::position_labels));
+    if !capture_run() {
+        app.add_systems(Update, (label_spawned_rocks, compare::position_labels));
+    }
+}
+
+/// Keep the comparison labels for hand play.
+fn capture_run() -> bool {
+    #[cfg(feature = "debug")]
+    {
+        capturing()
+    }
+    #[cfg(not(feature = "debug"))]
+    {
+        false
+    }
 }
 
 /// Where the rock in this cell stands, in meters.
 fn cell_position(column: usize, row: usize) -> Meters3 {
-    let across = (column as f32 - (KINDS.len() as f32 - 1.0) / 2.0) * COLUMN_SPACING;
+    let across = (column as f32 - (kinds().len() as f32 - 1.0) / 2.0) * COLUMN_SPACING;
     let down = ((SEEDS.len() as f32 - 1.0) / 2.0 - row as f32) * ROW_SPACING;
     Meters3::new(across, down, 0.0)
 }
@@ -111,7 +126,7 @@ fn load_scene(mut commands: Commands, game_assets: Res<GameAssets>) {
     let mut stage = compare::compare_stage(&game_assets, "asteroid_kinds", "Asteroid Kinds");
     let texture: AssetRef<Image> = game_assets.asteroid_texture.clone().into();
 
-    let rocks = KINDS
+    let rocks = kinds()
         .iter()
         .enumerate()
         .flat_map(|(column, kind)| {
@@ -129,8 +144,7 @@ fn load_scene(mut commands: Commands, game_assets: Res<GameAssets>) {
                         design: AsteroidDesignId(format!("base/{}", kind)),
                         radius: ROCK_RADIUS,
                         texture: texture.clone(),
-                        // THE variable. Everything else in this config is the
-                        // same in all fifteen cells.
+                        // All other values match across the grid.
                         kind: (*kind).into(),
                         destroy_sound: None,
                         initial_velocity: MetersPerSecond3::ZERO,
@@ -152,7 +166,9 @@ fn load_scene(mut commands: Commands, game_assets: Res<GameAssets>) {
     }
 
     commands.trigger(LoadScenario::strict(stage));
-    compare::spawn_focus_readout(&mut commands);
+    if !capture_run() {
+        compare::spawn_focus_readout(&mut commands);
+    }
 }
 
 /// Hang a label over every rock the scenario spawns, naming what the body is
@@ -175,10 +191,10 @@ fn label_spawned_rocks(
     }
 }
 
-/// The whole grid, framed as close as all fifteen still fit.
+/// The whole grid, framed as close as all rows still fit.
 ///
 /// The frame is 16:9 and the camera's vertical field of view is 45 degrees, so
-/// three rows 190 m apart fix the distance and the five columns then fit
+/// three rows 190 m apart fix the distance and the kind columns then fit
 /// horizontally with room to spare. Standing further back only makes the
 /// subjects smaller.
 #[cfg(feature = "debug")]
@@ -186,30 +202,22 @@ const GRID_VIEW: (Meters3, Meters3) = (Meters3::new(0.0, 0.0, 760.0), Meters3::n
 
 /// The closeups, in shot order: where to stand, what to look at, and the file.
 ///
-/// Compare the texture control with stock paint at matched range and close up.
-/// The metal and ice pair checks whether the two kinds read as different
-/// materials rather than different tints.
+/// Keep the stone closeup last so the carved shot repeats its framing.
 #[cfg(feature = "debug")]
-const CLOSEUPS: [(Meters3, Meters3, &str); 4] = [
+const CLOSEUPS: [(Meters3, Meters3, &str); 3] = [
     (
-        Meters3::new(-300.0, 0.0, 430.0),
-        Meters3::new(-300.0, 0.0, 0.0),
-        "asteroid-kinds-control-vs-rock.png",
-    ),
-    (
-        Meters3::new(100.0, 0.0, 430.0),
-        Meters3::new(100.0, 0.0, 0.0),
+        Meters3::new(0.0, 0.0, 430.0),
+        Meters3::new(0.0, 0.0, 0.0),
         "asteroid-kinds-metal-vs-ice.png",
     ),
-    // Frame each surface closely enough to compare the grain and paint bands.
     (
-        Meters3::new(-400.0, 0.0, 260.0),
-        Meters3::new(-400.0, 0.0, 0.0),
-        "asteroid-kinds-control-closeup.png",
+        Meters3::new(300.0, 0.0, 260.0),
+        Meters3::new(300.0, 0.0, 0.0),
+        "asteroid-kinds-carbon-closeup.png",
     ),
     (
-        Meters3::new(-200.0, 0.0, 260.0),
-        Meters3::new(-200.0, 0.0, 0.0),
+        Meters3::new(-300.0, 0.0, 260.0),
+        Meters3::new(-300.0, 0.0, 0.0),
         "asteroid-kinds-rock-closeup.png",
     ),
 ];
@@ -323,7 +331,12 @@ fn kinds_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameSta
         .deadline(SHOT_DEADLINE_SECS)
         .add();
 
-    for (position, look_at, path) in CLOSEUPS {
+    for (mut position, mut look_at, path) in CLOSEUPS {
+        // The extra control column shifts all four production kinds right.
+        if !capture_run() {
+            position.0.x += COLUMN_SPACING / 2.0;
+            look_at.0.x += COLUMN_SPACING / 2.0;
+        }
         script = script
             .step(format!("frame {path}"))
             .on_enter(move |world: &mut World| pose_camera(world, position, look_at))

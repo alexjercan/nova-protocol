@@ -36,11 +36,24 @@ use nova_protocol::prelude::*;
 #[command(name = "screenshot_comms")]
 #[command(version = "1.0.0")]
 #[command(about = "Capture a message in the dialogue box over the ship's shoulder. Autopilot-only: the framing is a scripted camera pose", long_about = None)]
-struct Cli;
+struct Cli {
+    /// Capture the Comms tab after the opening of the first story chapter.
+    #[arg(long)]
+    chapter_tab: bool,
+}
 
 fn main() -> bevy::app::AppExit {
-    let _ = Cli::parse();
-    let mut app = AppBuilder::new().with_game_plugins(custom_plugin).build();
+    let cli = Cli::parse();
+    let builder = AppBuilder::new();
+    let mut app = if cli.chapter_tab {
+        builder
+            .with_startup_scenario(Some(StartupScenario::Id(
+                "base/season_one_chapter_one".into(),
+            )))
+            .build()
+    } else {
+        builder.with_game_plugins(custom_plugin).build()
+    };
 
     #[cfg(feature = "debug")]
     {
@@ -49,7 +62,11 @@ fn main() -> bevy::app::AppExit {
         // has no steady-state window to measure.
         app.add_plugins(nova_probe::NovaProbePlugin::default().without_frametime());
         app.add_systems(Startup, (force_capture_resolution, hide_dev_overlays));
-        app.add_plugins(comms_script());
+        app.add_plugins(if cli.chapter_tab {
+            chapter_tab_script()
+        } else {
+            comms_script()
+        });
         // Only under the script: a plain run is the owner flying this set, and
         // a pinned ship cannot be flown.
         if std::env::var_os("NOVA_AUTOPILOT").is_some() {
@@ -61,6 +78,46 @@ fn main() -> bevy::app::AppExit {
     }
 
     app.run()
+}
+
+#[cfg(feature = "debug")]
+fn chapter_tab_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameStates> {
+    use nova_protocol::nova_interface::pane::InterfacePaneType;
+
+    const SHOT: &str = "wiki-interface-comms.png";
+    nova_protocol::nova_debug::harness::AutopilotPlugin::<GameStates>::new()
+        .step("wait for the chapter objective and messages")
+        .enter(GameStates::Loading)
+        .until(std::sync::Arc::new(|world| {
+            world
+                .get_resource::<GameObjectives>()
+                .is_some_and(|objectives| !objectives.objectives.is_empty())
+                && world
+                    .get_resource::<StoryFeed>()
+                    .is_some_and(|feed| !feed.0.is_empty())
+        }))
+        .deadline(120.0)
+        .add()
+        .step("open the Comms tab in Phosphor")
+        .on_enter(|world| {
+            world.resource_mut::<nova_ui::theme::SelectedUiTheme>().0 =
+                nova_ui::theme::PHOSPHOR_THEME_ID.to_string();
+            *world.resource_mut::<InterfacePaneType>() = InterfacePaneType::Comms;
+            world
+                .resource_mut::<NextState<PauseStates>>()
+                .set(PauseStates::Interface);
+        })
+        .until(ui_node_present("CommsLog"))
+        .deadline(STEP_DEADLINE_SECS)
+        .add()
+        .step("settle the Comms tab")
+        .until(frames(SETTLE_FRAMES))
+        .add()
+        .step("capture the Comms tab")
+        .on_enter(|world| shoot(world, SHOT))
+        .until(shot_written(SHOT))
+        .deadline(SHOT_DEADLINE_SECS)
+        .add()
 }
 
 fn custom_plugin(app: &mut App) {

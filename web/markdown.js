@@ -141,6 +141,48 @@ md.renderer.rules.table_open = (tokens, idx, options, env, self) =>
 md.renderer.rules.table_close = (tokens, idx, options, env, self) =>
     `${self.renderToken(tokens, idx, options)}</div>\n`;
 
+// A heading may carry a short name for the sidebar: `## What can I press?
+// {nav="The keys"}`. The marker leaves the text and becomes a data attribute,
+// which docs.ts reads for the topics of an open guide page.
+md.core.ruler.before("inline", "heading_nav", (state) => {
+    state.tokens.forEach((open, i) => {
+        if (open.type !== "heading_open") return;
+        const inline = state.tokens[i + 1];
+        const marker = /\s*\{nav="([^"]+)"\}\s*$/.exec(inline.content);
+        if (!marker) return;
+        inline.content = inline.content.slice(0, marker.index);
+        open.attrSet("data-nav", marker[1]);
+    });
+});
+
+// Every body cell names its column, because the wiki turns a table into stacked
+// rows on a phone, where no header row is left (`data-label` in style.css). The
+// inner span keeps a cell with mixed content in one grid column there.
+md.core.ruler.push("cell_labels", (state) => {
+    let labels = [];
+    let column = 0;
+    state.tokens.forEach((t, i) => {
+        if (t.type === "table_open") labels = [];
+        else if (t.type === "tr_open") column = 0;
+        else if (t.type === "th_open")
+            labels.push(plainText(state.tokens[i + 1]));
+        else if (t.type === "td_open")
+            t.attrSet("data-label", labels[column++] ?? "");
+    });
+});
+md.renderer.rules.td_open = (tokens, idx, options, env, self) =>
+    `${self.renderToken(tokens, idx, options)}<span class="cell">`;
+md.renderer.rules.td_close = (tokens, idx, options, env, self) =>
+    `</span>${self.renderToken(tokens, idx, options)}`;
+
+// The words of an inline token, without its markup.
+function plainText(inline) {
+    return (inline.children ?? [])
+        .filter((t) => t.type === "text" || t.type === "code_inline")
+        .map((t) => t.content)
+        .join("");
+}
+
 md.use(anchor, {
     level: [2, 3],
     slugify: (s) =>
@@ -238,12 +280,15 @@ function tocBox(headings) {
 // never runs over code samples. Unlike a `template` FILE, a templateContent
 // STRING is not run through lodash, so basePath is inlined here at config time
 // (publicPath is already known) rather than left as a <%= %> token.
-// opts: { section, description, crumbParent: { slug, title }, toc: headings,
-// landing }. `section` ({ root, title, titleSuffix }) picks the crumb root and
+// opts: { section, description, crumbParent: { slug, title }, crumbCategory,
+// toc: headings, guideNext, landing }. `section` ({ root, title, titleSuffix }) picks the crumb root and
 // <title> suffix, so all doc sections share this one shell. A
 // description is rendered as the page meta; a crumbParent renders a two-level
-// crumb ("Create / <parent> / <title>") for child pages; toc renders the
-// contents box above the body (the reference pages opt in); landing renders the
+// crumb ("Create / <parent> / <title>") for child pages, and a crumbCategory
+// names the sidebar group there ("Wiki / <category> / <title>"); toc renders the
+// contents box above the body (the reference pages opt in); guideNext ends a
+// guide page with a link to the next one ({ slug, title }, null on the last);
+// landing renders the
 // section root page itself, so the crumb (which would just self-link) is
 // omitted.
 function docShell(title, basePath, opts = {}) {
@@ -265,7 +310,19 @@ function docShell(title, basePath, opts = {}) {
                         )}</a>
                         / ${t}`
         : `<a href="${b}${root}/">${sectionTitle}</a>
-                        / ${t}`;
+                        ${opts.crumbCategory ? `/ ${escapeAttr(opts.crumbCategory)} ` : ""}/ ${t}`;
+    const next = opts.guideNext;
+    const guideFoot =
+        next === undefined
+            ? ""
+            : `<p class="guide-next">
+                        ${
+                            next
+                                ? `<a class="btn btn--primary" href="${b}${root}/${escapeAttr(next.slug)}/">Next: ${escapeAttr(next.title)}</a>`
+                                : ""
+                        }
+                        <a class="btn" href="${b}${root}/">${sectionTitle} index</a>
+                    </p>`;
     const crumbBlock = opts.landing
         ? ""
         : `<p class="wiki__crumb">
@@ -297,6 +354,7 @@ function docShell(title, basePath, opts = {}) {
                     <div class="wiki__tags" id="wiki-tags"></div>
                     ${opts.toc ? tocBox(opts.toc) : ""}
                     <div id="doc-body"></div>
+                    ${guideFoot}
                     <div id="wiki-seealso"></div>
                 </article>
             </div>
@@ -311,8 +369,9 @@ function docShell(title, basePath, opts = {}) {
 // HtmlPartialsPlugin injects it into the #doc-body placeholder at beforeEmit
 // (see webpack-partials.js). Shares the `docs` chunk so the sidebar/search/
 // tags/see-also all render from the manifest. `description` sets the page
-// meta; `crumbParent` renders a child crumb; `toc: true` renders the auto
-// contents box; `landing: true` emits the page at the section root itself.
+// meta; `crumbParent` renders a child crumb and `crumbCategory` a group crumb;
+// `toc: true` renders the auto contents box; `guideNext` (page or null) ends a
+// guide page; `landing: true` emits the page at the section root itself.
 function docPage({
     section,
     slug,
@@ -320,13 +379,23 @@ function docPage({
     title,
     description,
     crumbParent,
+    crumbCategory,
     toc,
+    guideNext,
     landing,
     publicPath,
 }) {
     const abs = path.resolve(__dirname, mdPath);
     const { html, title: h1, headings } = renderMarkdownFile(abs);
     const pageTitle = title || h1;
+    // A guide page opens with its lead line, then the contents box.
+    const guide = guideNext !== undefined;
+    const lead = /<p class="guide-lead">[\s\S]*?<\/p>/;
+    if (guide && !lead.test(html))
+        throw new Error(`${mdPath}: a guide page starts with a guide-lead`);
+    const docBody = guide
+        ? html.replace(lead, (p) => p + tocBox(headings))
+        : html;
     const filename = landing
         ? `${section.root}/index.html`
         : `${section.root}/${slug}/index.html`;
@@ -334,15 +403,46 @@ function docPage({
         filename,
         chunks: ["docs"],
         basePath: publicPath,
-        docBody: html,
+        docBody,
         templateContent: docShell(pageTitle, publicPath, {
             section,
             description,
             crumbParent,
+            crumbCategory,
             toc: toc ? headings : undefined,
+            guideNext,
             landing,
         }),
     });
+}
+
+// The index of a section without a landing page: one row per top-level page
+// under its category, then the section's links. Built here, not in the browser,
+// so the index also reads without JavaScript.
+function indexRows(section, basePath) {
+    const group = (category, rows) =>
+        `<section class="wiki-rows">
+                        <h2>${escapeHtml(category)}</h2>
+                        <ul>${rows
+                            .map(
+                                (r) =>
+                                    `<li><a href="${escapeAttr(basePath + r.path)}"><b>${escapeHtml(r.title)}</b><span>${escapeHtml(r.tagline)}</span></a></li>`
+                            )
+                            .join("")}</ul>
+                    </section>`;
+    const groups = section.categories.map((category) =>
+        group(
+            category,
+            section.pages
+                .filter(
+                    (p) => p.category === category && !p.parent && !p.comingSoon
+                )
+                .map((p) => ({ ...p, path: `${section.root}/${p.slug}/` }))
+        )
+    );
+    if (section.links)
+        groups.push(group(section.links.category, section.links.items));
+    return groups.join("\n");
 }
 
 // The page shell for a NEWS post - the merged devlog + release-notes page. One
@@ -485,6 +585,7 @@ function newsPostPage({
 module.exports = {
     renderMarkdownFile,
     docPage,
+    indexRows,
     newsPostPage,
     highlightRon,
 };

@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+    <!-- The game's own icons as vectors: the item categories of
+         crates/nova_gameplay/src/item_category_icons.rs, and the ship sections and
+         the research bonus of crates/nova_interface/src/icons.rs. Each takes the text color of its user. -->
+    <symbol id="material" viewBox="-1 -1 2 2">
+        <path d="M-0.55 -0.35L0.55 -0.35L0.85 0.55L-0.85 0.55Z" fill="currentColor" opacity="0.7"/>
+        <path d="M-0.55 -0.35L0.55 -0.35L0.85 0.55L-0.85 0.55Z" fill="none" stroke="currentColor" stroke-width="0.12" stroke-linecap="round"/>
+        <path d="M-0.5 -0.35L0.5 -0.35" fill="none" stroke="currentColor" stroke-width="0.12" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="parts" viewBox="-1 -1 2 2">
+        <circle cx="0" cy="0" r="0.42" fill="none" stroke="currentColor" stroke-width="0.26"/>
+        <path d="M0.5 0L0.88 0M0.354 0.354L0.622 0.622M0 0.5L0 0.88M-0.354 0.354L-0.622 0.622M-0.5 0L-0.88 0M-0.354 -0.354L-0.622 -0.622M-0 -0.5L-0 -0.88M0.354 -0.354L0.622 -0.622" fill="none" stroke="currentColor" stroke-width="0.22" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="research" viewBox="-1 -1 2 2">
+        <path d="M-.425 .2L.425 .2L.7 .75L-.7 .75Z" fill="currentColor" opacity="0.55"/>
+        <path d="M-.2 -.8L.2 -.8L.2 -.25L.7 .75L-.7 .75L-.2 -.25Z" fill="none" stroke="currentColor" stroke-width="0.12" stroke-linecap="round"/>
+        <path d="M-0.36 -0.8L0.36 -0.8" fill="none" stroke="currentColor" stroke-width="0.12" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="bonus" viewBox="-1 -1 2 2">
+        <path d="M-.7 .1L0 -.6L.7 .1M-.7 .7L0 0L.7 .7" fill="none" stroke="currentColor" stroke-width=".22" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="raw" viewBox="-1 -1 2 2">
+        <circle cx="-0.4" cy="0.4" r="0.36" fill="currentColor"/>
+        <circle cx="0.4" cy="0.42" r="0.34" fill="currentColor"/>
+        <circle cx="0" cy="-0.2" r="0.4" fill="currentColor"/>
+    </symbol>
+    <symbol id="repair" viewBox="-1 -1 2 2">
+        <path d="M-.402 -.645A.3 .3 0 1 1 -.645 -.402" fill="none" stroke="currentColor" stroke-width="0.2" stroke-linecap="butt"/>
+        <path d="M-0.15 -0.15L0.7 0.7" fill="none" stroke="currentColor" stroke-width="0.24" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="medical" viewBox="-1 -1 2 2">
+        <path d="M-.402 -.645A.3 .3 0 1 1 -.645 -.402" fill="none" stroke="currentColor" stroke-width="0.2" stroke-linecap="butt"/>
+        <path d="M-0.15 -0.15L0.7 0.7" fill="none" stroke="currentColor" stroke-width="0.24" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="ammo" viewBox="-1 -1 2 2">
+        <path d="M-0.66 0.85L-0.66 -0.3L-0.5 -0.85L-0.34 -0.3L-0.34 0.85Z" fill="currentColor"/>
+        <path d="M-0.16 0.85L-0.16 -0.3L0 -0.85L0.16 -0.3L0.16 0.85Z" fill="currentColor"/>
+        <path d="M0.34 0.85L0.34 -0.3L0.5 -0.85L0.66 -0.3L0.66 0.85Z" fill="currentColor"/>
+    </symbol>
+    <symbol id="food" viewBox="-1 -1 2 2">
+        <path d="M-0.6 -0.55L0.6 -0.55L0.6 0.75L-0.6 0.75Z" fill="currentColor" opacity="0.55"/>
+        <path d="M-0.6 -0.55L0.6 -0.55L0.6 0.75L-0.6 0.75Z" fill="none" stroke="currentColor" stroke-width="0.12" stroke-linecap="round"/>
+        <path d="M-0.72 -0.72L0.72 -0.72" fill="none" stroke="currentColor" stroke-width="0.14" stroke-linecap="round"/>
+        <path d="M-0.6 0.1L0.6 0.1" fill="none" stroke="currentColor" stroke-width="0.1" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="contraband" viewBox="-1 -1 2 2">
+        <path d="M-0.6 -0.6L0.6 -0.6L0.6 0.6L-0.6 0.6Z" fill="currentColor" opacity="0.35"/>
+        <path d="M-0.6 -0.6L0.6 -0.6L0.6 0.6L-0.6 0.6Z" fill="none" stroke="currentColor" stroke-width="0.12" stroke-linecap="round"/>
+        <path d="M-0.85 0.85L0.85 -0.85" fill="none" stroke="currentColor" stroke-width="0.2" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="weapon" viewBox="-1 -1 2 2">
+        <circle cx="0" cy="0" r="0.62" fill="none" stroke="currentColor" stroke-width="0.14"/>
+        <path d="M0.3 0L0.95 0M-0.3 0L-0.95 0M0 0.3L0 0.95M0 -0.3L0 -0.95" fill="none" stroke="currentColor" stroke-width="0.14" stroke-linecap="round"/>
+        <circle cx="0" cy="0" r="0.11" fill="currentColor"/>
+    </symbol>
+    <symbol id="thruster" viewBox="-1 -1 2 2">
+        <path d="M-0.22 -0.85L0.22 -0.85L0.62 0.15L-0.62 0.15Z" fill="currentColor"/>
+        <path d="M-0.42 0.3L0.42 0.3L0 0.95Z" fill="currentColor" opacity="0.6"/>
+    </symbol>
+    <symbol id="controller" viewBox="-1 -1 2 2">
+        <path d="M0 -.85L.85 0L0 .85L-.85 0Z" fill="none" stroke="currentColor" stroke-width="0.14" stroke-linecap="round"/>
+        <circle cx="0" cy="0" r="0.27" fill="currentColor"/>
+    </symbol>
+    <symbol id="hull" viewBox="-1 -1 2 2">
+        <path d="M0.88 0L0.44 0.762L-0.44 0.762L-0.88 0L-0.44 -0.762L0.44 -0.762Z" fill="currentColor" opacity="0.35"/>
+        <path d="M0.88 0L0.44 0.762L-0.44 0.762L-0.88 0L-0.44 -0.762L0.44 -0.762Z" fill="none" stroke="currentColor" stroke-width="0.14" stroke-linecap="round"/>
+        <circle cx="-0.38" cy="0" r="0.11" fill="currentColor"/>
+        <circle cx="0.38" cy="0" r="0.11" fill="currentColor"/>
+    </symbol>
+    <symbol id="docking" viewBox="-1 -1 2 2">
+        <circle cx="0" cy="0" r="0.5" fill="none" stroke="currentColor" stroke-width="0.16"/>
+        <path d="M0.467 0.467L0.672 0.672M-0.467 0.467L-0.672 0.672M-0.467 -0.467L-0.672 -0.672M0.467 -0.467L0.672 -0.672" fill="none" stroke="currentColor" stroke-width="0.24" stroke-linecap="round"/>
+        <circle cx="0" cy="0" r="0.16" fill="currentColor" opacity="0.6"/>
+    </symbol>
+    <symbol id="mining" viewBox="-1 -1 2 2">
+        <path d="M-0.5 0.35L0.5 0.35L0.5 0.8L-0.5 0.8Z" fill="currentColor"/>
+        <path d="M0 0.28L0 -0.25" fill="none" stroke="currentColor" stroke-width="0.2" stroke-linecap="round"/>
+        <path d="M0 -0.32L0 -0.9" fill="none" stroke="currentColor" stroke-width="0.1" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="cargo" viewBox="-1 -1 2 2">
+        <path fill="currentColor" fill-rule="evenodd" d="M-.88 -.78L.88 -.78L.7 .78L-.7 .78ZM-.58 -.43L-.46 .48L.46 .48L.58 -.43Z"/>
+        <path d="M-0.7 0.76L0.7 0.76" fill="none" stroke="currentColor" stroke-width="0.13" stroke-linecap="round"/>
+    </symbol>
+</svg>

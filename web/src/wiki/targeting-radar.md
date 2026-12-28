@@ -1,6 +1,6 @@
 # Targeting & radar
 
-Locking is deliberate: there is no passive auto-targeting, except that a GOTO you fly takes back its own target. You sweep the radar yourself, your stance decides what kind of lock you get, and you need a clear line to the body to take one at all.
+You acquire target locks manually using the radar. Outside combat mode you acquire a travel lock, and in combat mode you acquire a combat lock. You need a clear line of sight to the target.
 
 <figure class="figure">
     <!-- Capture: assets/wiki-radar.png -->
@@ -12,26 +12,26 @@ Locking is deliberate: there is no passive auto-targeting, except that a GOTO yo
             >assets/wiki-radar.png</span
         >
         <span class="figure__placeholder-note"
-            >A white travel lock on a WAYPOINT 8 km ahead,
-            taken with weapons lowered: the lock bracket with
-            its G GOTO hint, and the target inset naming the
-            Waypoint BEACON.</span
+            >A white travel lock on a waypoint 8 km ahead
+            outside combat mode, showing the G GOTO hint and target
+            viewfinder.</span
         >
     </div>
 </figure>
 
-## Holding to sweep
+<a id="holding-to-sweep"></a>
+## How to acquire a target lock
 
-Hold <kbd>Ctrl</kbd> to run the radar: it picks the body under the **centre of your screen**, re-targeting as you sweep. The pick is the nearest body there: the first hull the centre of the view meets, or a body within about a degree of the centre, so a small far ship is still easy to catch. While you hold <kbd>Ctrl</kbd>, a translucent white square at the centre of the screen marks that zone. Aim with the view, not the nose - the camera rides above and behind your hull, so a far target on your nose sits above the centre. A lock is **earned by holding steady** through a short lock-on dwell, not granted the instant you point.
+Hold <kbd>Ctrl</kbd> to sweep the radar. The radar selects the nearest object near the **center of your screen** (within about 1 degree, marked by a translucent white square while <kbd>Ctrl</kbd> is held). Aim with the camera center rather than the ship's nose. Keep the target centered until the white dwell ring finishes filling to lock on.
 
 <div class="widget" data-widget="lock-sweep">
-<p>The sweep in numbers: a quarter-second hold threshold separates a sweep from a clearing tap; past it the slot latches from your stance (lowered = white travel lock, raised = red combat lock), and a dwell scaled by range - 0.6 s point-blank stretching to 1.5 s at 20 km - has to fill while you keep the target under the screen centre. Sweeping off resets the dwell; a committed lock sticks until you clear it in stages with taps.</p>
+<p>Holding Ctrl for at least 0.25 s starts a radar sweep (a shorter tap clears locks). Outside combat mode the sweep acquires a white travel lock. In combat mode it acquires a red combat lock. Lock-on dwell scales linearly from 0.6 s at close range to 1.5 s at 20 km and beyond.</p>
 </div>
 
 <details class="explain">
 <summary>Show explanation</summary>
 
-The clocks, exactly: the tap/hold threshold is 0.25 s - at or past it the press is a sweep, under it a clearing tap. The slot latches from your stance *at the threshold*, not at the press, so raising weapons a tenth of a second into the hold still lands a combat lock. The dwell then grows linearly with range, from 0.6 s point-blank to 1.5 s at 20 km and beyond; the white ring on the HUD is that dwell filling. A target you are charging on keeps a circle twice as wide, so a hand that drifts a little does not restart it. Sweeping onto empty space resets the charge; re-designating to a new target starts a fresh dwell while the old lock keeps holding underneath - so you never trade a lock for a maybe. Once a lock commits it sticks; releasing <kbd>Ctrl</kbd> just ends the sweep, and lowering weapons mid-sweep turns it to travel (see [Stances and slots](#stances-and-slots)).
+Presses under 0.25 s act as a clearing tap; holds of 0.25 s or longer start a sweep. The game checks at the 0.25 s mark whether you are in combat mode, and this chooses the lock type. Dwell time scales from 0.6 s at close range to 1.5 s at 20 km and beyond. While charging a lock, the radar keeps a wider tolerance ring so small aim drift does not reset progress. Moving onto empty space resets the charge; sweeping onto a new target starts a fresh dwell while keeping your existing lock until the new lock completes.
 
 </details>
 
@@ -45,52 +45,56 @@ The clocks, exactly: the tap/hold threshold is 0.25 s - at or past it the press 
             >assets/loops/lock-dwell.webm</span
         >
         <span class="figure__placeholder-note"
-            >A short loop: CTRL held with weapons lowered on a
-            WAYPOINT 8 km ahead, the white dwell ring filling
-            clockwise, and the white travel lock snapping on
-            with its G GOTO hint.</span
+            >Holding Ctrl outside combat mode on a waypoint 8
+            km ahead as the white dwell ring fills and locks
+            on.</span
         >
     </div>
-    <figcaption class="figure__caption">The dwell ring fills while you hold steady; the snap is the commit.</figcaption>
+    <figcaption class="figure__caption">Hold steady while the dwell ring fills to complete the target lock.</figcaption>
 </figure>
 
-## Stances and slots
+<a id="stances-and-slots"></a>
+## Travel lock and combat lock
 
-Your stance picks the slot the lock lands in:
+Combat mode chooses which lock you acquire:
 
-- Weapons **lowered** writes the **travel lock** (white crosshair), which feeds [GOTO](../flight-autopilot/).
-- Weapons **raised** (combat stance) writes the **combat lock** (red reticle), which feeds guns, torpedoes and fine-lock. Your weapons are hot while raised or while a combat lock exists.
+- **Outside combat mode:** Creates a **travel lock** (white brackets) used by [GOTO](../flight-autopilot/), **MATCH**, and **DOCK**.
+- **In combat mode (hold the right mouse button):** Creates a **combat lock** (red reticle) used by turrets, torpedoes, and fine-lock. Your weapons can fire in combat mode or while you hold a combat lock.
 
-Release the right mouse button while you still hold <kbd>Ctrl</kbd> and the sweep turns into a travel sweep on that frame: the combat charge is dropped, the travel lock needs its own full dwell, and a combat lock you already hold stays. Release <kbd>Ctrl</kbd> first and the sweep ends as usual; lowering after that locks nothing until you hold <kbd>Ctrl</kbd> again.
+If you release the right mouse button while still holding <kbd>Ctrl</kbd>, the sweep switches to a travel lock sweep and restarts the dwell, while keeping any existing combat lock.
 
-## Per-section fine-lock
+<a id="per-section-fine-lock"></a>
+## Section fine-lock
 
-Hold a combat lock focused for about a second and a half and you can drill into a specific [section](../sections/) of the enemy hull. The fine-lock either **snaps** to the section nearest the centre of your screen (with hysteresis so it does not flicker) or is **pinned** by manually cycling sections nose-to-tail with the brackets (<kbd>]</kbd> next, <kbd>[</kbd> previous) or D-Pad Right and Left, in any stance, or with the scroll wheel while weapons are raised; a manual pin holds for a couple of seconds. Turrets and the viewfinder both follow the fine-locked section.
+Hold a combat lock focused on an enemy ship for about 1.5 seconds to lock onto a specific [ship section](../sections/). Fine-lock snaps to the section nearest your screen center, or you can manually cycle sections with <kbd>]</kbd> and <kbd>[</kbd> (gamepad D-Pad Right/Left, or the scroll wheel in combat mode). Turrets and the target viewfinder follow the fine-locked section.
 
-## Clearing locks
+<a id="clearing-locks"></a>
+## Clear a target lock
 
-Tap <kbd>Ctrl</kbd> (a press under the hold threshold) to clear in stages: with weapons lowered it drops the combat lock first, then the travel lock (which also disengages GOTO); with weapons raised it only ever drops the combat lock. Locks also fall on their own when the target dies, leaves range, stops being an Enemy, or goes behind cover.
+Tap <kbd>Ctrl</kbd> briefly (under 0.25 s) to clear locks in stages:
+- Outside combat mode, tapping clears the combat lock first, then the travel lock (which also cancels GOTO).
+- In combat mode, tapping clears only the combat lock.
 
-A lock does **not** time out. Nothing else takes it: hold one through a long quiet approach, put your weapons away, go and do something else, and it is still on the mark when you come back. Only the world above or your own tap ends it.
+Locks also clear automatically if the target is destroyed, moves out of radar range, stops being an Enemy (for combat locks), or moves behind cover. Locks do not time out on their own.
 
-## Line of sight
+<a id="line-of-sight"></a>
+## Line of sight and cover
 
-A lock needs to SEE its target. Asteroids and planets block the radar the same way they block a bullet, and while one sits on the line the radar will not hand you that body at all: holding <kbd>Ctrl</kbd> on an enemy you can plainly see through a gap in the rocks does nothing, with no buzz and no hollow box, because as far as the sweep is concerned there is nothing there. The off-screen threat arrows go quiet on the same rule - they are built from the same sweep - so an enemy behind a rock stops being marked for you.
+Asteroids and planets block radar line of sight. If cover sits between your ship and a target, you cannot acquire a lock on it, off-screen threat arrows disappear, and any existing travel or combat lock on it drops immediately (the flight log records cover as the reason). Re-locking requires holding <kbd>Ctrl</kbd> again once line of sight clears.
 
-A lock you ALREADY hold goes the same way, whichever slot it is in. A lock is a radio link, and the white crosshair is the same link the red reticle is, so the moment cover crosses the line **both** slots let go, and the flight log names cover as the reason it lost the weapons lock. Nothing re-locks by itself when the line clears: hold <kbd>Ctrl</kbd> again and earn a fresh dwell. The one exception is the target of a GOTO you fly: while your white slot is empty, it locks that target the moment it is in sight, with no dwell, so a GOTO set on the map from beyond sensor range is locked for DOCK as you close. A white lock you hold on something else stays.
+Exception: if you have an active **GOTO** order, the autopilot keeps flying to its destination even if an asteroid passes between you and the target (use any [manual cancellation control](../flight-autopilot/#the-autopilot-flies-the-hull) or tap-clear to end GOTO). If your travel lock slot is empty during a Map GOTO, the game automatically locks the destination once it enters line of sight.
 
-A **trip you have already engaged** is the exception, because it is not a lock. Once you press <kbd>G</kbd> the computer owns the destination, so a rock drifting across it cannot strand you - the burn flies on and the status line keeps reading GOTO. Only your own tap-clear ends a trip.
+<a id="lock-ranges"></a>
+## Radar lock ranges
 
-## Lock ranges
+Every object except a cargo canister has a radar signature based on its size and active sections. Maximum lock range is 30 times that signature, up to your scanner cap of **200 km**:
 
-How far you can lock depends on what the target IS. Every body but a cargo canister answers the sweep with a radar _signature_ derived from its own size and machinery, and the range you can take it at is thirty times that signature - under your own scanner's ceiling of **200 km**. There are no other classes: nothing is "a ship, therefore lockable across the map".
+- **Ships:** Signature comes from surviving hull sections, thrusters, flight computers, and weapons. A bare one-cell hull locks at about **9 km**, a light ship at about **22 km**, and a capital ship at about **60 km**. Damaging a ship lowers its signature.
+- **Asteroids:** 100 m plus half the asteroid's radius.
+- **Planets:** 10 times surface radius (lockable up to the 200 km scanner cap).
+- **Torpedoes:** 500 m plus top speed (about **25 km** for fast torpedoes once they acquire a target).
+- **Nav beacons:** Uses the signature set by the scenario.
+- **Cargo canisters:** Fixed **2 km** travel lock range (cannot be combat-locked).
+- **Wreckage and bare gravity anchors:** No signature; lockable only at very close range.
 
-- **Ships** answer with their live hull and everything running on it: the structure itself, the drives, the flight computers and the weapons that are still alive. A bare one-cell hull is a contact at about **9 km**, the development skiff fixture at about **22 km**, and the development carrier stress fixture at about **60 km**. Shoot a ship apart and it gets quieter - which is also how you tell, from the reticle alone, that you are winning.
-- **Asteroids** answer with 100 m plus half their true radius: a field pebble is a close-range contact, a belt body a landmark.
-- **Planets** are the loudest thing out there - ten times their own surface radius, so a world is lockable from anywhere your scanner reaches.
-- **Torpedoes** answer with 500 m plus their top speed, so the fast types the fleet shoots are visible (and shootable) from about **25 km**. A torpedo that has not yet chosen a target is not a contact at all.
-- **Nav beacons** answer with whatever the scenario authored them at.
-- **Cargo canisters** are the one fixed range: a travel lock takes one from **2 km**, whatever weapons you carry. A canister never takes the combat lock.
-- **Wreckage and bare gravity anchors** return nothing of their own and are lockable point-blank only.
-
-An existing lock holds a little past its acquisition gate (hysteresis) so it does not chatter at the edge, and it remembers the range it was TAKEN at: a cruiser you locked while it was whole does not slip out of the reticle because you have since shot half of it away. Taking a fresh lock on the same wreck, though, means closing to what it returns now.
+An existing lock holds slightly beyond its acquisition range (hysteresis) so it does not flicker at the edge, and remembers the range at which it was acquired even if the target loses sections during combat. Re-locking a damaged ship requires closing to its new, shorter signature range.

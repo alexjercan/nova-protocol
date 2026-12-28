@@ -626,105 +626,85 @@ export interface HudSituationsModel {
 }
 export interface HudElementState {
     name: string;
-    kind: "instrument" | "chrome" | "status";
     on: boolean;
     detail: string;
 }
 export function hudElements(s: HudSituationsModel): HudElementState[] {
-    const e = (
-        name: string,
-        kind: HudElementState["kind"],
-        on: boolean,
-        detail: string
-    ): HudElementState => ({
+    const e = (name: string, on: boolean, detail: string): HudElementState => ({
         name,
-        kind,
         on: on && !s.cinematic,
-        detail: s.cinematic ? "cleared at Cinematic" : detail,
+        detail: s.cinematic ? "hidden in Cinematic" : detail,
     });
     const weaponsHot = s.weaponsRaised || s.combatLock;
     return [
         e(
-            "Velocity sphere",
-            "instrument",
+            "Velocity indicator",
             true,
-            s.autopilot ? "cyan - the autopilot palette" : "white and blue"
+            s.autopilot ? "cyan during autopilot" : "blue during manual flight"
         ),
         e(
-            "Speed chip",
-            "instrument",
+            "Speed readout",
             true,
-            s.autopilot ? "grown 1.14x - it is the number you fly by" : "steady"
-        ),
-        e(
-            "Mode chip",
-            "instrument",
-            s.autopilot,
             s.autopilot
-                ? "verb and phase, e.g. AP GOTO - BURN"
-                : "arrives with the autopilot"
+                ? "your speed in m/s, with a cyan AP mark"
+                : "your speed in m/s"
         ),
         e(
             "Destination marker",
-            "instrument",
             s.autopilot,
             s.autopilot
-                ? "GOTO and ORBIT only - STOP flies without one"
-                : "arrives with GOTO or ORBIT"
+                ? "shows for GOTO and ORBIT; STOP and MATCH have no marker"
+                : "shows during GOTO or ORBIT"
         ),
         e(
-            "Combat reticle + DST/CLS",
-            "instrument",
+            "Combat reticle",
             s.combatLock,
             s.combatLock
-                ? "readout grown; pulses while firing"
-                : "arrives with a combat lock"
+                ? "red reticle on the combat target"
+                : "shows with a combat lock"
         ),
         e(
             "Target viewfinder",
-            "chrome",
             s.combatLock || s.travelLock,
             s.combatLock
-                ? "combat target: frame hot-red, corner ticks out"
+                ? "combat target, with a red frame and corner ticks"
                 : s.travelLock
-                  ? "travel target: neutral frame and closing speed"
-                  : "arrives with a lock"
+                  ? s.weaponsRaised
+                      ? "travel target, with a red frame and corner ticks"
+                      : "travel target, with range and closing speed"
+                  : "shows with a combat lock or a travel lock"
         ),
         e(
-            "Ammo gauges",
-            "instrument",
+            "Weapon ammo gauges",
             weaponsHot,
             !weaponsHot
-                ? "arrive with raised weapons or a combat lock"
+                ? "show in combat mode or with a combat lock"
                 : s.reloading
-                  ? "reload pulse on the incoming batch"
+                  ? "show reload progress"
                   : s.lowAmmo
-                    ? "amber warn breath at a quarter magazine"
-                    : "lit while weapons are hot"
+                    ? "pulse amber at 25% of a magazine or less"
+                    : "show how full each magazine is"
         ),
         e(
-            "Bore sight (a hull with a railgun)",
-            "instrument",
+            "Railgun bore sight",
             weaponsHot,
             weaponsHot
-                ? "the line of fire, a ring on each section it would gut"
-                : "arrives with hot weapons; dimmed through a reload"
+                ? "line of fire of each railgun, with a ring on each section the shot would destroy"
+                : "shows in combat mode or with a combat lock, on a ship with a railgun"
         ),
         e(
-            "Allegiance markers",
-            "instrument",
+            "Team indicators",
             true,
-            "deliberately not contextual - a brawl stays legible"
+            "green, red, or grey triangle above every other ship"
         ),
         e(
-            "Keybind dock",
-            "chrome",
+            "Keybind ribbon",
             true,
             s.combatLock
-                ? "RADAR chip inverted - the lock is what you would change"
-                : "only the verbs that would do something right now"
+                ? "while it shows, the RADAR chip is inverted during a combat lock"
+                : "in Auto, shows for 8 seconds at world start and 3 seconds after you close Tab"
         ),
-        e("Status bar", "status", true, "fps and version"),
+        e("Status bar", true, "FPS and game version"),
     ];
 }
 
@@ -1259,7 +1239,9 @@ function makeTransport(
         raf = 0;
     };
     const tick = (now: number): void => {
-        t = Math.min(duration(), t + (now - last) / 1000);
+        // The first frame's timestamp can be earlier than `last`: it is the
+        // start of the frame, and PLAY reads the clock during the frame.
+        t = clamp(t + (now - last) / 1000, 0, duration());
         last = now;
         apply();
         if (t >= duration()) {
@@ -5200,12 +5182,10 @@ function initAllegianceMatrix(
 function initHudContext(host: HTMLElement): void {
     header(
         host,
-        "HUD switchboard: what shows when",
-        "The HUD is contextual: elements surface while their situation is " +
-            "live and settle back when it passes. Flip the situation keys " +
-            "- the board shows every element with the state it would be " +
-            "in. Grave/tilde toggles the whole display; Cinematic clears " +
-            "every tier."
+        "HUD elements by situation",
+        "Select one or more situations to see which HUD elements the " +
+            "game shows. In the game, press ~ in flight to switch the HUD " +
+            "between On and Cinematic."
     );
 
     const state: HudSituationsModel = {
@@ -5218,10 +5198,10 @@ function initHudContext(host: HTMLElement): void {
         cinematic: false,
     };
     const KEYS: { key: keyof HudSituationsModel; label: string }[] = [
-        { key: "autopilot", label: "AUTOPILOT ENGAGED" },
+        { key: "autopilot", label: "AUTOPILOT" },
         { key: "combatLock", label: "COMBAT LOCK" },
         { key: "travelLock", label: "TRAVEL LOCK" },
-        { key: "weaponsRaised", label: "WEAPONS RAISED" },
+        { key: "weaponsRaised", label: "COMBAT MODE" },
         { key: "lowAmmo", label: "LOW AMMO" },
         { key: "reloading", label: "RELOADING" },
         { key: "cinematic", label: "CINEMATIC" },
@@ -5238,28 +5218,15 @@ function initHudContext(host: HTMLElement): void {
             cell.classList.add(item.on ? "is-live" : "is-off");
             cell.appendChild(el("b", undefined, item.name));
             cell.appendChild(
-                el(
-                    "span",
-                    "widget__kind",
-                    `${item.kind.toUpperCase()} - ${item.on ? "ON" : "OFF"}`
-                )
+                el("span", "widget__kind", item.on ? "ON" : "OFF")
             );
             cell.appendChild(document.createTextNode(item.detail));
             board.appendChild(cell);
         }
         const upCount = elements.filter((i) => i.on).length;
-        if (state.cinematic) {
-            readout.textContent =
-                "Cinematic: a clean screen for captures and quiet flying - " +
-                "every tier clears, Instrument, Chrome and Status alike.";
-        } else if (upCount <= 6) {
-            readout.textContent =
-                "Idle cruise: the sphere, your speed, the dock's few live " +
-                "verbs, the always-on markers - a quiet screen without you " +
-                "managing it.";
-        } else {
-            readout.textContent = `${upCount} of ${elements.length} elements up - each arrived with its situation and will settle back when it passes.`;
-        }
+        readout.textContent = state.cinematic
+            ? "Cinematic hides all of these HUD elements."
+            : `${upCount} of ${elements.length} HUD elements are on.`;
     };
     for (const { key, label } of KEYS) {
         const btn = el("button", "widget__btn", label);
@@ -5277,13 +5244,12 @@ function initHudContext(host: HTMLElement): void {
     const note = el(
         "p",
         "widget__note",
-        "Weapons are hot while raised or while a combat lock is held, so " +
-            "a lock on the board also counts as hot. " +
-            "Firing, RCS (a violet sphere palette that wins over cyan) and the " +
-            "in-well gravity sphere are extra states the board folds away; " +
-            "the objective and comms stacks arrive event-driven with their " +
-            "own dwells. Only the ammo layer uses the central context gate " +
-            "- the rest drive their own anchors."
+        "Combat mode or a combat lock shows the weapon ammo gauges and " +
+            "the railgun bore sight. The LOW AMMO and RELOADING buttons " +
+            "change the gauges only while the gauges are on. The list " +
+            "counts the keybind ribbon as on, as with the Shown setting. " +
+            "This list shows the main HUD elements. The other sections of " +
+            "this page describe the rest."
     );
 
     host.appendChild(keysRow);
@@ -14685,9 +14651,9 @@ function initSoundLevels(host: HTMLElement): void {
     update();
 }
 
-// ---- crafting-tree --------------------------------------------------------
+// ---- base recipes ---------------------------------------------------------
 
-// The base crafting tree as content generation writes it: the recipes of
+// The base recipes that the v0.19.0 widgets below read: the recipes of
 // assets/base/recipes/base.nova (from
 // crates/nova_authoring/src/base_content/recipes.rs `recipe_catalog`) and the
 // names and categories of their items in assets/base/items/base.nova,
@@ -14979,22 +14945,6 @@ export const CRAFT_ITEMS: Record<string, { name: string; category: string }> = {
     },
 };
 
-/** Whether the ship is docked, and whether that station holds every unlocker. */
-export type CraftSite = "ship" | "locked_station" | "researched_station";
-
-/** Where a step runs. */
-export type CraftMode = "ship" | "station";
-
-/** Selects the ship first, then the station if it holds an unlocker. */
-export function craftModeAt(
-    recipe: CraftRecipe,
-    site: CraftSite,
-    held: boolean
-): CraftMode | null {
-    if (!recipe.gated || held) return "ship";
-    return site === "researched_station" ? "station" : null;
-}
-
 /** One step of a planned chain: a recipe and the batches it runs. */
 export interface CraftStep {
     recipe: CraftRecipe;
@@ -15016,64 +14966,6 @@ function craftMaker(item: string): CraftRecipe | undefined {
     return CRAFT_RECIPES.find((recipe) => recipe.output[0] === item);
 }
 
-/**
- * The chain one Craft of `batches` of the recipe that makes `output` queues
- * from ore alone: every recipe under it once, with the batches its parents
- * need, rounded up to whole batches.
- */
-export function craftChain(output: string, batches: number): CraftChain {
-    const top = craftMaker(output);
-    if (!top) throw new Error(`craftChain: no recipe makes ${output}`);
-    // The longest path from the top: every recipe that takes an output is
-    // planned before the recipe that makes it.
-    const depth = new Map<CraftRecipe, number>();
-    const walk = (recipe: CraftRecipe, at: number): void => {
-        if ((depth.get(recipe) ?? -1) >= at) return;
-        depth.set(recipe, at);
-        for (const [item] of recipe.inputs) {
-            const maker = craftMaker(item);
-            if (maker) walk(maker, at + 1);
-        }
-    };
-    walk(top, 0);
-    const index = (recipe: CraftRecipe): number =>
-        CRAFT_RECIPES.indexOf(recipe);
-    const planned = [...depth.keys()].sort(
-        (a, b) =>
-            (depth.get(a) ?? 0) - (depth.get(b) ?? 0) || index(a) - index(b)
-    );
-    const units = new Map<string, number>();
-    const raw = new Map<string, number>();
-    const steps: CraftStep[] = [];
-    for (const recipe of planned) {
-        const count =
-            recipe === top
-                ? batches
-                : Math.ceil(
-                      (units.get(recipe.output[0]) ?? 0) / recipe.output[1]
-                  );
-        steps.push({ recipe, batches: count });
-        for (const [item, each] of recipe.inputs) {
-            const into = craftMaker(item) ? units : raw;
-            into.set(item, (into.get(item) ?? 0) + each * count);
-        }
-    }
-    steps.sort(
-        (a, b) =>
-            (depth.get(b.recipe) ?? 0) - (depth.get(a.recipe) ?? 0) ||
-            index(a.recipe) - index(b.recipe)
-    );
-    return {
-        steps,
-        raw: [...raw.entries()].sort(
-            (a, b) =>
-                Object.keys(CRAFT_ITEMS).indexOf(a[0]) -
-                Object.keys(CRAFT_ITEMS).indexOf(b[0])
-        ),
-        secs: steps.reduce((sum, s) => sum + s.recipe.secs * s.batches, 0),
-    };
-}
-
 function craftItemName(item: string): string {
     return CRAFT_ITEMS[item]?.name ?? item;
 }
@@ -15085,245 +14977,6 @@ function craftSecsText(secs: number): string {
     return rest
         ? `${Math.floor(whole / 60)} min ${rest} s`
         : `${whole / 60} min`;
-}
-
-function initCraftingTree(host: HTMLElement): void {
-    header(
-        host,
-        "Craft list: the tree from ore",
-        "Pick where the ship is and the research you hold, then a recipe. " +
-            "A recipe no node opens, or one whose node you hold, runs on " +
-            "board, docked too. Else it runs only at a station " +
-            "with an unlocker. A recipe that does not run " +
-            "there is dim here, after the live rows, and Craft is disabled; " +
-            "the game's Craft list does not list it. The chain is what one " +
-            "Craft queues when cargo is only ore."
-    );
-
-    const sites: CraftSite[] = ["ship", "locked_station", "researched_station"];
-    const siteWords = ["UNDOCKED", "STATION: NO NODES", "STATION: EVERY NODE"];
-    const categories = [
-        "Material",
-        "Parts",
-        "Repair",
-        "Ammo",
-        "Medical",
-        "Research",
-    ];
-    let site: CraftSite = "researched_station";
-    let held = false;
-    let category: string | null = null;
-    let picked =
-        CRAFT_RECIPES.find((recipe) => recipe.output[0] === "base/Torpedo") ??
-        CRAFT_RECIPES[0];
-    let batches = 1;
-
-    const siteKeys = keyRow(siteWords, sites.indexOf(site), (at) => {
-        site = sites[at];
-        update();
-    });
-    siteKeys.row.prepend(el("span", "widget__keys-label", "ship"));
-    const researchKeys = keyRow(["NO NODES", "EVERY NODE"], 0, (at) => {
-        held = at === 1;
-        update();
-    });
-    researchKeys.row.prepend(el("span", "widget__keys-label", "research"));
-    const filterKeys = keyRow(
-        ["ALL", ...categories.map((word) => word.toUpperCase())],
-        0,
-        (at) => {
-            category = at === 0 ? null : categories[at - 1];
-            update();
-        }
-    );
-    filterKeys.row.prepend(el("span", "widget__keys-label", "show"));
-    const batchControl = control(
-        "Batches",
-        1,
-        10,
-        1,
-        batches,
-        (value) => String(value),
-        () => {
-            batches = Number(batchControl.input.value);
-            update();
-        }
-    );
-    const controls = el("div", "widget__controls");
-    controls.appendChild(batchControl.row);
-
-    // The game's Craft column has no such chip; it lists what runs there.
-    const siteChip = el("span", "widget__recipe-site");
-    const table = el("div", "widget__recipes");
-    const head = el("div", "widget__recipe widget__recipe--head");
-    for (const [word, cls] of [
-        ["Craft", "widget__recipe-makes"],
-        ["Needs", "widget__recipe-needs"],
-        ["Time", ""],
-        ["Research", ""],
-        ["Site", ""],
-    ]) {
-        head.appendChild(el("span", cls || undefined, word));
-    }
-    table.appendChild(head);
-    const costs: HTMLElement[] = [];
-    const rows = CRAFT_RECIPES.map((recipe) => {
-        const row = el("button", "widget__recipe");
-        row.type = "button";
-        const [item, count] = recipe.output;
-        row.appendChild(
-            el(
-                "span",
-                "widget__recipe-makes",
-                count > 1
-                    ? `${count} ${craftItemName(item)}`
-                    : craftItemName(item)
-            )
-        );
-        row.appendChild(
-            el(
-                "span",
-                "widget__recipe-needs",
-                recipe.inputs
-                    .map(([input, n]) => `${n} ${craftItemName(input)}`)
-                    .join(", ")
-            )
-        );
-        row.appendChild(el("span", undefined, `${recipe.secs} s`));
-        row.appendChild(
-            el(
-                "span",
-                "widget__recipe-tier",
-                recipe.gated ? "Required" : "None"
-            )
-        );
-        const cost = el("span");
-        costs.push(cost);
-        row.appendChild(cost);
-        row.addEventListener("click", () => {
-            picked = recipe;
-            update();
-        });
-        table.appendChild(row);
-        return row;
-    });
-
-    const chain = el("div", "widget__chain");
-    const stats = el("div", "widget__stats");
-    const stepsStat = stat(stats, "steps");
-    const timeStat = stat(stats, "time");
-    const oreStat = stat(stats, "ore");
-    const craftStat = stat(stats, "Craft");
-    const readout = el("p", "widget__readout");
-
-    const update = (): void => {
-        siteChip.textContent = siteWords[sites.indexOf(site)];
-        // The live rows first, then the dim ones, as the game sorts them;
-        // the game orders each group by id, the widget keeps tree order.
-        const live: HTMLElement[] = [];
-        const dim: HTMLElement[] = [];
-        for (const [at, recipe] of CRAFT_RECIPES.entries()) {
-            const row = rows[at];
-            const mode = craftModeAt(recipe, site, held);
-            const runs = mode !== null;
-            costs[at].textContent = mode?.toUpperCase() ?? "LOCKED";
-            row.hidden =
-                category !== null &&
-                CRAFT_ITEMS[recipe.output[0]]?.category !== category;
-            row.classList.toggle("is-dim", !runs);
-            row.classList.toggle("is-on", recipe === picked);
-            row.setAttribute("aria-pressed", String(recipe === picked));
-            (runs ? live : dim).push(row);
-        }
-        table.replaceChildren(head, ...live, ...dim);
-
-        const plan = craftChain(picked.output[0], batches);
-        chain.replaceChildren();
-        for (const step of plan.steps) {
-            const line = el("div", "widget__chain-step");
-            const mode = craftModeAt(step.recipe, site, held);
-            line.classList.toggle("is-dim", mode === null);
-            const [item, count] = step.recipe.output;
-            line.appendChild(
-                el(
-                    "span",
-                    "widget__chain-make",
-                    `${step.batches * count} ${craftItemName(item)}`
-                )
-            );
-            line.appendChild(
-                el(
-                    "span",
-                    "widget__recipe-tier",
-                    mode?.toUpperCase() ?? "LOCKED"
-                )
-            );
-            line.appendChild(
-                el(
-                    "span",
-                    undefined,
-                    craftSecsText(step.recipe.secs * step.batches)
-                )
-            );
-            chain.appendChild(line);
-        }
-
-        const topRuns = craftModeAt(picked, site, held) !== null;
-        const blocked = plan.steps.filter(
-            (step) => craftModeAt(step.recipe, site, held) === null
-        );
-        stepsStat.textContent = `${plan.steps.length}`;
-        timeStat.textContent = craftSecsText(plan.secs);
-        oreStat.textContent = plan.raw
-            .map(([item, n]) => `${n} ${craftItemName(item)}`)
-            .join(", ");
-        const enabled = topRuns && blocked.length === 0;
-        craftStat.textContent = enabled ? "enabled" : "disabled";
-
-        readout.classList.remove("is-warn", "is-fault");
-        const name = craftItemName(picked.output[0]);
-        if (!topRuns) {
-            readout.classList.add("is-warn");
-            readout.textContent =
-                site === "ship"
-                    ? `A research node opens ${name}. Undocked, without the ` +
-                      "node, its row is dim and its Craft is disabled."
-                    : `${name} requires a research node. This station does not ` +
-                      "hold it, so the row is dim " +
-                      "and Craft is disabled.";
-            return;
-        }
-        if (blocked.length) {
-            readout.classList.add("is-warn");
-            const names = [
-                ...new Set(
-                    blocked.map((step) => craftItemName(step.recipe.output[0]))
-                ),
-            ].join(", ");
-            readout.textContent =
-                `With only ore aboard, ${name} needs ${names} first, and ` +
-                (site === "ship"
-                    ? "undocked no station crafts it. "
-                    : "this station has not researched it. ") +
-                "Carry it, buy it, or research its node.";
-            return;
-        }
-        readout.textContent =
-            `One Craft queues ${plan.steps.length} steps, inputs first, and ` +
-            `runs them one at a time in ${craftSecsText(plan.secs)} of game ` +
-            "time. Craft takes the inputs when you queue it.";
-    };
-
-    host.appendChild(siteKeys.row);
-    host.appendChild(researchKeys.row);
-    host.appendChild(filterKeys.row);
-    host.appendChild(siteChip);
-    host.appendChild(table);
-    host.appendChild(controls);
-    host.appendChild(chain);
-    host.appendChild(stats);
-    host.appendChild(readout);
-    update();
 }
 
 // ---- v0.19.0: craft-chain -------------------------------------------------
@@ -17612,7 +17265,6 @@ const WIDGETS: Record<string, (host: HTMLElement) => void> = {
     "advancement-gates": initAdvancementGates,
     "key-row": initKeyRow,
     "sound-levels": initSoundLevels,
-    "crafting-tree": initCraftingTree,
     "craft-chain": initCraftChain,
     "material-craft": initMaterialCraft,
     "station-pane": initStationPane,

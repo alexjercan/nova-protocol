@@ -80,7 +80,11 @@ use nova_protocol::{nova_debug::diagnostics, prelude::*};
     about = "Research the twin PDC on a station you own, fly the station, fit the twin PDC to a ship",
     long_about = None
 )]
-struct Cli;
+struct Cli {
+    /// Capture the refitted ship at SHOP for the landing page.
+    #[arg(long)]
+    landing_build: bool,
+}
 
 /// The Research packs SHOP takes into its hold: one a unit, two spare.
 const PACKS: u32 = 2 * UNITS + 2;
@@ -102,7 +106,7 @@ const PDC: &str = "base/pdc_kinetic_turret_section";
 const TWIN_PDC: &str = "base/pdc_twin_kinetic_turret_section";
 
 fn main() -> bevy::app::AppExit {
-    let _ = Cli::parse();
+    let cli = Cli::parse();
     let mut app = AppBuilder::new()
         .with_game_plugins(ships_stations_void::plugin)
         .build();
@@ -126,7 +130,7 @@ fn main() -> bevy::app::AppExit {
             Update,
             (smoke::hold_the_trigger, smoke::record_landings).run_if(in_state(GameStates::Playing)),
         );
-    app.add_plugins(smoke::script());
+    app.add_plugins(smoke::script(cli.landing_build));
     app.run()
 }
 
@@ -786,7 +790,7 @@ mod smoke {
     }
 
     /// The smoke walk. Inert unless `NOVA_AUTOPILOT` is set.
-    pub(super) fn script() -> AutopilotPlugin<GameStates> {
+    pub(super) fn script(landing_build: bool) -> AutopilotPlugin<GameStates> {
         let script = AutopilotPlugin::<GameStates>::new()
             .step("research refit: load the void and dock at SHOP")
             .enter(GameStates::Loading)
@@ -1011,6 +1015,46 @@ mod smoke {
             .add();
         let script = shoot_in_themes(script, "done");
         let script = fit(script, TWIN_PDC, "Weapons");
+        if landing_build {
+            return close(script, "after the refit")
+                .step("frame the refitted tender at SHOP")
+                .on_enter(|world| {
+                    use nova_protocol::nova_debug::harness::{
+                        hide_dev_overlays, hide_hud, pose_camera,
+                    };
+
+                    let ship = player(world).expect("the refitted tender is the player ship");
+                    assert!(world.get::<DockedShip>(ship).is_some());
+                    let hull = world
+                        .get::<GlobalTransform>(ship)
+                        .expect("the tender has a world pose");
+                    let station = world
+                        .get::<GlobalTransform>(shop(world))
+                        .expect("SHOP has a world pose");
+                    let toward_ship = (hull.translation() - station.translation()).normalize();
+                    let wing = hull.rotation() * Vec3::X;
+                    let side = if wing.dot(toward_ship) >= 0.0 {
+                        wing
+                    } else {
+                        -wing
+                    };
+                    let eye = hull.translation()
+                        + side * 10.0
+                        + toward_ship * 4.0
+                        + (hull.rotation() * Vec3::Y) * 5.0;
+                    let aim = hull.translation() - toward_ship * 2.0;
+                    hide_dev_overlays(world);
+                    hide_hud(world);
+                    pose_camera(world, Meters3::from_engine(eye), Meters3::from_engine(aim));
+                })
+                .until(frames(SETTLE_FRAMES))
+                .add()
+                .step("capture the refitted tender")
+                .on_enter(|world| shoot(world, "landing-build.png"))
+                .until(shot_written("landing-build.png"))
+                .deadline(BEAT_SECS)
+                .add();
+        }
         let script = shoot_in_themes(script, "twin")
             .step("research refit: open the tender's title on the Hull tab")
             .on_enter(|world: &mut World| {

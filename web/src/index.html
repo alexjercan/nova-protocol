@@ -8,7 +8,7 @@
         </title>
         <meta
             name="description"
-            content="Nova Protocol is a 3D space shooter: build ships out of modular sections and fly them through asteroid fields, gravity wells and combat scenarios. Play in your browser."
+            content="Nova Protocol is an open-world space sandbox with real physics. Take a job, fight other ships, salvage wrecks, improve your ship, and buy a station of your own. Play in your browser."
         />
         <link
             rel="icon"
@@ -26,10 +26,10 @@
                     >
                         <img
                             class="hero__fallback"
-                            src="<%= htmlWebpackPlugin.options.basePath %>assets/banner.png"
+                            src="<%= htmlWebpackPlugin.options.basePath %>assets/landing/hero.webp"
                             alt=""
-                            width="1536"
-                            height="1024"
+                            width="1280"
+                            height="720"
                         />
                         <span class="figure__placeholder-name"
                             >assets/loops/hero-wfc-duel.webm</span
@@ -42,32 +42,41 @@
                     </div>
                 </div>
                 <div class="hero__veil" aria-hidden="true"></div>
-                <div class="hero__content">
-                    <p class="hero__kicker">Build // Fly // Destroy</p>
-                    <h1 class="hero__title"><span>NOVA</span> PROTOCOL</h1>
+                <div class="hero__mark">
+                    <h1 class="hero__logo">
+                        <span class="nova-logo" data-fly-slot="brand"
+                            ><img
+                                src="<%= htmlWebpackPlugin.options.basePath %>assets/landing/logo.webp"
+                                alt="Nova Protocol"
+                                width="1280"
+                                height="212"
+                        /></span>
+                    </h1>
+                    <p class="hero__verbs">Build . Explore . Fight . Salvage</p>
+                </div>
+                <div class="hero__act">
                     <p class="hero__tagline">
-                        Build a modular ship, fly it with real physics, and
-                        watch every hit tear it apart.
+                        An open-world space sandbox with real physics.
                     </p>
                     <div class="hero__cta">
                         <a
-                            href="<%= htmlWebpackPlugin.options.basePath %>play/"
-                            class="btn btn--primary"
-                            >Play in browser</a
+                            href="<%= htmlWebpackPlugin.options.basePath %>wiki/"
+                            class="btn btn--ghost"
+                            data-fly-slot="wiki"
+                            >How to play</a
                         >
                         <a
-                            href="<%= htmlWebpackPlugin.options.basePath %>wiki/getting-started/"
-                            class="btn btn--ghost"
-                            >How to play</a
+                            href="<%= htmlWebpackPlugin.options.basePath %>play/"
+                            class="btn btn--primary"
+                            data-fly-slot="play"
+                            >Play in browser</a
                         >
                     </div>
                     <!-- Native download buttons. Every href defaults to the
                          GitHub releases/latest page so the buttons work with JS
                          disabled; downloads.ts rewrites each to the exact asset. -->
                     <div class="hero__downloads">
-                        <span class="hero__downloads-label"
-                            >Or download the native build:</span
-                        >
+                        <span class="hero__downloads-label">Native build:</span>
                         <div class="hero__downloads-btns">
                             <a
                                 class="btn btn--download"
@@ -146,193 +155,199 @@
                 </a>
             </section>
 
-            <section class="section" id="features">
-                <div class="container">
-                    <p class="section__eyebrow">Systems online</p>
-                    <h2 class="section__title">
-                        What you do in
-                        <span class="glow-phosphor">Nova Protocol</span>
-                    </h2>
-                    <div class="feature-list">
-                        <div class="feature-row">
-                            <div class="feature-row__text">
-                                <span class="feature-row__num">01</span>
-                                <h3 class="feature-row__title">
-                                    Build modular ships
-                                </h3>
-                                <p class="feature-row__body">
-                                    Choose parts from a visual gallery, stack
-                                    sections together, add procedurally
-                                    generated details, and preview the finished
-                                    hull before taking it into flight.
-                                </p>
-                            </div>
-                            <figure class="feature-row__media">
-                                <div class="figure__placeholder">
-                                    <span class="figure__placeholder-tag"
-                                        >Loop planned</span
-                                    >
-                                    <span class="figure__placeholder-name"
-                                        >assets/loops/landing-editor-build.webm</span
-                                    >
-                                    <span class="figure__placeholder-note"
-                                        >A skinned hull in the build view: a PDC
-                                        turret in hand snaps onto a lit socket
-                                        on the spine, a second joins the aft
-                                        hull, and the skin reflows around
-                                        them.</span
-                                    >
-                                </div>
-                                <figcaption class="figure__caption">
-                                    The editor shows the same structure and skin
-                                    the flight scene will spawn.
-                                </figcaption>
-                            </figure>
-                        </div>
-                        <div class="feature-row">
-                            <div class="feature-row__text">
-                                <span class="feature-row__num">02</span>
-                                <h3 class="feature-row__title">
-                                    Fly what you build
-                                </h3>
-                                <p class="feature-row__body">
-                                    Every section affects the ship. Thrusters
-                                    provide acceleration, flight computers
-                                    control handling, and mass determines how
-                                    the hull moves under Newtonian physics.
-                                </p>
-                            </div>
-                            <figure class="feature-row__media">
-                                <div class="figure__placeholder">
-                                    <span class="figure__placeholder-tag"
-                                        >Loop planned</span
-                                    >
-                                    <span class="figure__placeholder-name"
-                                        >assets/loops/landing-player-flight.webm</span
-                                    >
-                                    <span class="figure__placeholder-note"
-                                        >A built hull accelerates through a rock
-                                        field under the ordinary player camera,
-                                        then coasts past nearby traffic.</span
-                                    >
-                                </div>
-                                <figcaption class="figure__caption">
-                                    Every burn comes from the thrusters bolted
-                                    to the hull.
-                                </figcaption>
-                            </figure>
-                        </div>
-                        <div class="feature-row">
-                            <div class="feature-row__text">
-                                <span class="feature-row__num">03</span>
-                                <h3 class="feature-row__title">Combat</h3>
-                                <p class="feature-row__body">
-                                    Launch torpedoes at long range, charge up a
-                                    railgun shot for a mid range heavy hit, or
-                                    use point defence cannons to engage in CQB
-                                    or take down incoming ordnance.
-                                </p>
-                            </div>
-                            <figure class="feature-row__media">
-                                <div class="figure__placeholder">
-                                    <span class="figure__placeholder-tag"
-                                        >Loop planned</span
-                                    >
-                                    <span class="figure__placeholder-name"
-                                        >assets/loops/landing-wfc-2v2.webm</span
-                                    >
-                                    <span class="figure__placeholder-note"
-                                        >A two-versus-two WFC Arena fight with
-                                        distinct tracer types, weaving
-                                        torpedoes, and point-defence lanes
-                                        divided across the salvo.</span
-                                    >
-                                </div>
-                                <figcaption class="figure__caption">
-                                    Four generated warships make every weapon
-                                    role visible in one battle.
-                                </figcaption>
-                            </figure>
-                        </div>
-                        <div class="feature-row">
-                            <div class="feature-row__text">
-                                <span class="feature-row__num">04</span>
-                                <h3 class="feature-row__title">Damage</h3>
-                                <p class="feature-row__body">
-                                    When a ship takes damage you can actually
-                                    see it, cracks start to appear, machinery
-                                    sparks, and sections break apart. A ship
-                                    stays alive as long as it has enough
-                                    sections left.
-                                </p>
-                            </div>
-                            <figure class="feature-row__media">
-                                <div class="figure__placeholder">
-                                    <span class="figure__placeholder-tag"
-                                        >Loop planned</span
-                                    >
-                                    <span class="figure__placeholder-name"
-                                        >assets/loops/landing-damage-sequence.webm</span
-                                    >
-                                    <span class="figure__placeholder-note"
-                                        >A close broadside spreads cracks across
-                                        a clad target, disables a turret, severs
-                                        an outer section, and leaves the hull
-                                        drifting through wreckage.</span
-                                    >
-                                </div>
-                                <figcaption class="figure__caption">
-                                    Damage is a sequence you can read, not a
-                                    swap from intact to gone.
-                                </figcaption>
-                            </figure>
-                        </div>
-                        <div class="feature-row">
-                            <div class="feature-row__text">
-                                <span class="feature-row__num">05</span>
-                                <h3 class="feature-row__title">Cockpit</h3>
-                                <p class="feature-row__body">
-                                    The game offers a diegetic HUD that updates
-                                    based on what you are doing. The UI shows
-                                    you the relevant things when you need them.
-                                </p>
-                            </div>
-                            <figure class="feature-row__media">
-                                <div class="figure__placeholder">
-                                    <span class="figure__placeholder-tag"
-                                        >Loop planned</span
-                                    >
-                                    <span class="figure__placeholder-name"
-                                        >assets/loops/landing-cockpit.webm</span
-                                    >
-                                    <span class="figure__placeholder-note"
-                                        >A quiet flight view gains live GOTO
-                                        instruments for the Survey Beacon past
-                                        an ice planet, then opens the interface
-                                        and its Map on the same ship and
-                                        target.</span
-                                    >
-                                </div>
-                                <figcaption class="figure__caption">
-                                    Flight view and computer view report one
-                                    live simulation.
-                                </figcaption>
-                            </figure>
+            <div id="features">
+                <section
+                    class="landing-screen landing-screen--explore"
+                    aria-labelledby="feature-explore"
+                >
+                    <div class="landing-screen__media">
+                        <img
+                            src="<%= htmlWebpackPlugin.options.basePath %>assets/landing/explore.webp"
+                            alt="A ship under thrust in front of a volcanic planet and two asteroids."
+                            width="1920"
+                            height="1080"
+                            loading="lazy"
+                            decoding="async"
+                        />
+                    </div>
+                    <div class="landing-screen__content">
+                        <div class="landing-screen__text">
+                            <h2
+                                class="landing-screen__title"
+                                id="feature-explore"
+                            >
+                                EXPLORE
+                            </h2>
+                            <p class="landing-screen__body">
+                                Discover a new, procedurally generated star
+                                system in every New Game.
+                            </p>
                         </div>
                     </div>
+                </section>
+                <section
+                    class="landing-screen landing-screen--work landing-screen--right"
+                    aria-labelledby="feature-work"
+                >
+                    <div class="landing-screen__media">
+                        <img
+                            src="<%= htmlWebpackPlugin.options.basePath %>assets/landing/work.webp"
+                            alt="Three ships docked at the arms of a station, with planets in the distance."
+                            width="1920"
+                            height="1080"
+                            loading="lazy"
+                            decoding="async"
+                        />
+                    </div>
+                    <div class="landing-screen__content">
+                        <div class="landing-screen__text">
+                            <h2 class="landing-screen__title" id="feature-work">
+                                WORK
+                            </h2>
+                            <p class="landing-screen__body">
+                                Take a job, fly the ship, and collect the
+                                reward.
+                            </p>
+                        </div>
+                    </div>
+                </section>
+                <section
+                    class="landing-screen landing-screen--fight"
+                    aria-labelledby="feature-fight"
+                >
+                    <div class="landing-screen__media">
+                        <img
+                            src="<%= htmlWebpackPlugin.options.basePath %>assets/landing/fight.webp"
+                            alt="Gunfire hits a raider among asteroids, and parts break off its hull."
+                            width="1920"
+                            height="1080"
+                            loading="lazy"
+                            decoding="async"
+                        />
+                    </div>
+                    <div class="landing-screen__content">
+                        <div class="landing-screen__text">
+                            <h2
+                                class="landing-screen__title"
+                                id="feature-fight"
+                            >
+                                FIGHT
+                            </h2>
+                            <p class="landing-screen__body">
+                                Meet other ships and choose how to handle them.
+                            </p>
+                        </div>
+                    </div>
+                </section>
+                <section
+                    class="landing-screen landing-screen--salvage landing-screen--right"
+                    aria-labelledby="feature-salvage"
+                >
+                    <div class="landing-screen__media">
+                        <img
+                            src="<%= htmlWebpackPlugin.options.basePath %>assets/landing/salvage.webp"
+                            alt="A broken hull and loose ship sections drifting among asteroids, with an intact ship nearby."
+                            width="1920"
+                            height="1080"
+                            loading="lazy"
+                            decoding="async"
+                        />
+                    </div>
+                    <div class="landing-screen__content">
+                        <div class="landing-screen__text">
+                            <h2
+                                class="landing-screen__title"
+                                id="feature-salvage"
+                            >
+                                SALVAGE
+                            </h2>
+                            <p class="landing-screen__body">
+                                Mine asteroids, strip wrecks, or haul cargo to
+                                get what you need.
+                            </p>
+                        </div>
+                    </div>
+                </section>
+                <section
+                    class="landing-screen landing-screen--build"
+                    aria-labelledby="feature-build"
+                >
+                    <div class="landing-screen__media">
+                        <img
+                            src="<%= htmlWebpackPlugin.options.basePath %>assets/landing/build.webp"
+                            alt="A small ship docked at a station, with a second ship in the distance."
+                            width="1920"
+                            height="1080"
+                            loading="lazy"
+                            decoding="async"
+                        />
+                    </div>
+                    <div class="landing-screen__content">
+                        <div class="landing-screen__text">
+                            <h2
+                                class="landing-screen__title"
+                                id="feature-build"
+                            >
+                                BUILD
+                            </h2>
+                            <p class="landing-screen__body">
+                                Improve your ship, then buy a station of your
+                                own.
+                            </p>
+                        </div>
+                    </div>
+                </section>
+            </div>
+            <section
+                class="landing-screen landing-screen--closing"
+                id="learn"
+                aria-labelledby="closing-title"
+            >
+                <div class="landing-screen__media">
+                    <img
+                        src="<%= htmlWebpackPlugin.options.basePath %>assets/landing/closing.webp"
+                        alt="A ship docked at the arm of a station."
+                        width="2560"
+                        height="827"
+                        loading="lazy"
+                        decoding="async"
+                    />
                 </div>
-            </section>
-
-            <section class="section" id="learn" style="padding-top: 0">
-                <div class="container">
+                <div class="landing-screen__content">
+                    <div class="landing-screen__text">
+                        <h2 class="landing-screen__title" id="closing-title">
+                            Your ship is docked and waiting
+                        </h2>
+                        <p class="landing-screen__body">
+                            Play in your browser, or download the native build
+                            for Windows, macOS or Linux. If you want to look
+                            around first, the guides, the story and the full
+                            source are all here.
+                        </p>
+                        <div class="hero__cta">
+                            <a
+                                href="<%= htmlWebpackPlugin.options.basePath %>play/"
+                                class="btn btn--primary"
+                                >Play in browser</a
+                            ><a
+                                href="https://github.com/alexjercan/nova-protocol/releases/latest"
+                                class="btn btn--download"
+                                >Download the game</a
+                            >
+                        </div>
+                    </div>
                     <nav class="resource-directory" aria-label="Site directory">
                         <div class="resource-directory__group">
-                            <h2 class="resource-directory__heading">Start</h2>
+                            <h3 class="resource-directory__heading">Start</h3>
+                            <p class="resource-directory__blurb">
+                                New here? Learn to fly first. Then look things
+                                up when you need them.
+                            </p>
                             <ul class="resource-directory__list">
                                 <li>
                                     <a
                                         class="resource-directory__link"
-                                        href="<%= htmlWebpackPlugin.options.basePath %>wiki/getting-started/"
+                                        href="<%= htmlWebpackPlugin.options.basePath %>wiki/how-to-play/start-here/"
                                         >How to play</a
                                     >
                                 </li>
@@ -346,9 +361,14 @@
                             </ul>
                         </div>
                         <div class="resource-directory__group">
-                            <h2 class="resource-directory__heading">
+                            <h3 class="resource-directory__heading">
                                 Universe
-                            </h2>
+                            </h3>
+                            <p class="resource-directory__blurb">
+                                Life and work around Saturn in 2078. Follow the
+                                story, or read about the people and places
+                                behind it.
+                            </p>
                             <ul class="resource-directory__list">
                                 <li>
                                     <a
@@ -367,7 +387,11 @@
                             </ul>
                         </div>
                         <div class="resource-directory__group">
-                            <h2 class="resource-directory__heading">Create</h2>
+                            <h3 class="resource-directory__heading">Create</h3>
+                            <p class="resource-directory__blurb">
+                                Make your own ships, scenarios and campaigns as
+                                data files, or work on the game itself in Rust.
+                            </p>
                             <ul class="resource-directory__list">
                                 <li>
                                     <a
@@ -386,7 +410,11 @@
                             </ul>
                         </div>
                         <div class="resource-directory__group">
-                            <h2 class="resource-directory__heading">Project</h2>
+                            <h3 class="resource-directory__heading">Project</h3>
+                            <p class="resource-directory__blurb">
+                                See what changed in each release, with pictures
+                                and video.
+                            </p>
                             <ul class="resource-directory__list">
                                 <li>
                                     <a
@@ -398,52 +426,9 @@
                             </ul>
                         </div>
                     </nav>
-                    <div class="resource-directory__platforms">
-                        <ul class="platform-links">
-                            <li>
-                                <a
-                                    class="platform-link platform-link--github"
-                                    href="https://github.com/alexjercan/nova-protocol"
-                                    target="_blank"
-                                    rel="noopener"
-                                >
-                                    <span
-                                        class="platform-link__icon"
-                                        aria-hidden="true"
-                                    ></span>
-                                    GitHub
-                                </a>
-                            </li>
-                            <li>
-                                <a
-                                    class="platform-link platform-link--itch"
-                                    href="https://alexjercan.itch.io/nova-protocol"
-                                    target="_blank"
-                                    rel="noopener"
-                                >
-                                    <span
-                                        class="platform-link__icon"
-                                        aria-hidden="true"
-                                    ></span>
-                                    itch.io
-                                </a>
-                            </li>
-                            <li>
-                                <span
-                                    class="platform-link platform-link--steam platform-link--pending"
-                                >
-                                    <span
-                                        class="platform-link__icon"
-                                        aria-hidden="true"
-                                    ></span>
-                                    Steam page pending
-                                </span>
-                            </li>
-                        </ul>
-                    </div>
                 </div>
+                <div id="footer"></div>
             </section>
         </main>
-        <div id="footer"></div>
     </body>
 </html>

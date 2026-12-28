@@ -100,7 +100,7 @@ research base/twin_pdc {
 
 research base/line_speed_1 {
   name = "Craft Speed I"
-  description = "Every recipe runs faster in Production slots."
+  description = "Every recipe runs faster."
   needs = [base/t1_core]
   cost {
     20 x base/ResearchPack duration 20s
@@ -124,7 +124,7 @@ research base/research_speed_1 {
 
 research base/ammo_time_1 {
   name = "Ammo Craft Speed I"
-  description = "Ammo recipes run faster in Production slots."
+  description = "Ammo recipes run faster."
   needs = [base/pdc_ammo]
   cost {
     15 x base/ResearchPack duration 20s
@@ -222,7 +222,7 @@ research base/vector_thrust {
 
 research base/torpedo_bays {
   name = "Torpedo bays"
-  description = "The Serpent and Lance torpedo bays, and torpedoes made in Production at every station you own."
+  description = "The Serpent and Lance torpedo bays, and torpedoes."
   needs = [base/t2_metallurgy]
   cost {
     20 x base/ResearchPack duration 35s
@@ -237,7 +237,7 @@ research base/torpedo_bays {
 
 research base/carbon_fibre_making {
   name = "Carbon fibre"
-  description = "Carbon fibre made in Production at every station you own."
+  description = "Makes carbon fibre from graphite."
   needs = [base/t2_metallurgy]
   cost {
     15 x base/ResearchPack duration 30s
@@ -250,7 +250,7 @@ research base/carbon_fibre_making {
 
 research base/composite_making {
   name = "Composite"
-  description = "Composite made in Production at every station you own."
+  description = "Makes composite from carbon fibre and steel."
   needs = [base/carbon_fibre_making]
   cost {
     20 x base/ResearchPack duration 30s
@@ -306,7 +306,7 @@ research base/deep_mining {
 
 research base/line_speed_2 {
   name = "Craft Speed II"
-  description = "Every recipe runs faster again in Production slots."
+  description = "Every recipe runs faster again."
   needs = [base/t2_metallurgy, base/line_speed_1]
   cost {
     30 x base/ResearchPack duration 30s
@@ -421,7 +421,7 @@ research base/solar_panels {
 
 research base/ammo_time_2 {
   name = "Ammo Craft Speed II"
-  description = "Ammo recipes run faster again in Production slots."
+  description = "Ammo recipes run faster again."
   needs = [base/t3_composites, base/ammo_time_1]
   cost {
     25 x base/ExpertResearchPack duration 45s
@@ -433,7 +433,7 @@ research base/ammo_time_2 {
 
 research base/line_speed_3 {
   name = "Craft Speed III+"
-  description = "Each level closes a tenth of the gap to the 40% floor of recipe time in Production slots."
+  description = "Each level makes every recipe a little faster, down to 40% of its normal time."
   needs = [base/t3_composites, base/line_speed_2]
   repeats = true
   repeat_scale = 1 + 0.5 * level
@@ -489,7 +489,7 @@ research base/salvage_recovery_3 {
 
 research base/ammo_time_3 {
   name = "Ammo Craft Speed III+"
-  description = "Each level closes a twentieth of the gap to the 40% floor of ammo recipe time in Production slots."
+  description = "Each level makes ammo recipes a little faster, down to 40% of their normal time."
   needs = [base/ammo_time_2]
   repeats = true
   repeat_scale = 1 + 0.5 * level

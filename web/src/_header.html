@@ -1,7 +1,14 @@
 <header class="site-header">
-    <a href="<%= basePath %>" class="site-header__brand">Nova<b>Protocol</b></a>
+    <a href="<%= basePath %>" class="site-header__brand"
+        ><span class="nova-logo"
+            ><img
+                src="<%= assetPath %>landing/logo.webp"
+                alt="Nova Protocol"
+                width="1280"
+                height="212" /></span
+    ></a>
     <nav class="site-nav" aria-label="Primary">
-        <a href="<%= basePath %>">Home</a>
+        <a href="<%= basePath %>" class="site-nav__home">Home</a>
         <a href="<%= basePath %>wiki/">Wiki</a>
         <a href="<%= basePath %>create/">Create</a>
         <a href="<%= basePath %>news/">News</a>

@@ -48,11 +48,20 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - New Comms tab on the Tab screen: open and completed objectives, and every message of the run, kept in saves. A scenario can turn it off in its `interface` list.
 - **(breaking)** A `generated` world must list its Tab pages in `interface`, as a void world does. Chapters and lessons now show only the pages they use.
 - Main menu Achievements screen: the unlocked count and share, every achievement with its state or count toward it, and a details pane.
+- Item and research descriptions no longer name T2 or T3 stations or limit Craft Speed to Production slots: your ship can craft them too, and the bonus applies there.
 
 ### Web & Platform
 
 - Steam builds (`steam` feature) mirror achievements to Steam: startup merges both records with no notice, and an unlock reaches Steam once. Other builds need no Steam SDK or client.
 - Landing loops and wiki figures show the current game: faceted asteroids, nebula sky, ice planet, styled hulls, a skinned editor hull, and a hero duel whose torpedo hits the enemy.
+- The landing page opens on the full-window duel with no top bar. Scrolling moves one slide at a time, and the logo and buttons move into the header. All pages show the game logo.
+- The wiki Interface manual has a page for each of the ten tabs, with controls and instructions for each action.
+- The wiki Items page lists every item by category with a search box; select one to see its price, recipe, and uses. It replaces the Crafting page.
+- The wiki Research Tree page shows the game's Research tree. Select research to see its cost, time, effects, and prerequisites.
+- The HUD page's interactive list uses the game's current HUD names, and the
+  site's animated diagrams no longer stop with an error when you press **PLAY**.
+- Links to a section of a Wiki or Create page show its heading below the site header, also on a phone.
+- The wiki HUD manual lists flight and combat indicators, keybind ribbon settings, and docking and pickup sight limits.
 
 ### Audio & Visuals
 

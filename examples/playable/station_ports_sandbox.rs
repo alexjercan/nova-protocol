@@ -56,7 +56,11 @@ use open_world_stage::{free_ports, jump_facing, the_player, window_settled, Open
              it keeps for you, the next one waits, and the kept port stays yours",
     long_about = None
 )]
-struct Cli;
+struct Cli {
+    /// Capture the landing page station traffic and docked ship.
+    #[arg(long)]
+    landing: bool,
+}
 
 /// The world seed: one whose start window holds AI
 /// traffic near the starting station.
@@ -78,7 +82,7 @@ const REFUSED_OFF: f32 = 30.0;
 const PORT_MARK: f32 = 0.6;
 
 fn main() -> bevy::app::AppExit {
-    let _ = Cli::parse();
+    let cli = Cli::parse();
     open_world_stage::isolate_the_profile(env!("CARGO_CRATE_NAME"));
 
     let mut app = nova_protocol::prelude::editor_app(true, None);
@@ -87,21 +91,22 @@ fn main() -> bevy::app::AppExit {
         role: SANDBOX_ROLE.into(),
     });
     app.init_resource::<Sandbox>();
-    app.add_plugins(diagnostics::DiagnosticsHintPlugin::new(
-        "A busy station: AI visitors hold its ports, and the kept one stays yours.",
-    ));
+    if !cli.landing {
+        app.add_plugins(diagnostics::DiagnosticsHintPlugin::new(
+            "A busy station: AI visitors hold its ports, and the kept one stays yours.",
+        ));
+        app.add_systems(
+            PostUpdate,
+            draw_the_ports
+                .in_set(DiagnosticsSystems)
+                .after(TransformSystems::Propagate)
+                .run_if(in_state(GameStates::Playing)),
+        );
+    }
     app.add_systems(
         Update,
         drive_the_sandbox.run_if(in_state(GameStates::Playing)),
     );
-    app.add_systems(
-        PostUpdate,
-        draw_the_ports
-            .in_set(DiagnosticsSystems)
-            .after(TransformSystems::Propagate)
-            .run_if(in_state(GameStates::Playing)),
-    );
-
     if std::env::var_os("NOVA_AUTOPILOT").is_some() {
         app.insert_resource(bevy::ecs::error::FallbackErrorHandler(
             bevy::ecs::error::panic,
@@ -112,7 +117,7 @@ fn main() -> bevy::app::AppExit {
             nova_protocol::nova_debug::harness::force_capture_resolution,
         );
     }
-    app.add_plugins(smoke::script());
+    app.add_plugins(smoke::script(cli.landing));
 
     app.run()
 }
@@ -952,8 +957,14 @@ mod smoke {
     /// The smoke walk: the visitors dock and one waits, the station is
     /// shot, the player docks at the kept port, and the station is shot
     /// again.
-    pub(super) fn script() -> AutopilotPlugin<GameStates> {
-        AutopilotPlugin::<GameStates>::new()
+    pub(super) fn script(landing: bool) -> AutopilotPlugin<GameStates> {
+        let approach_shot = if landing {
+            "landing-work.png"
+        } else {
+            VISITORS_SHOT
+        };
+        let docked_shot = if landing { "landing-closing.png" } else { SHOT };
+        let script = AutopilotPlugin::<GameStates>::new()
             .step("station ports sandbox: undock and dock the visitors")
             .until(Arc::new(ready))
             .diagnose(|world| format!("{:?}", world.get_resource::<Sandbox>()))
@@ -963,11 +974,16 @@ mod smoke {
             .on_enter(assert_the_visitors)
             .add()
             .step("station ports sandbox: settle the view")
+            .on_enter(move |world| {
+                if landing {
+                    frame_landing(world, false);
+                }
+            })
             .until(frames(SETTLE_FRAMES))
             .add()
             .step("station ports sandbox: shoot the visitors")
-            .on_enter(|world: &mut World| shoot(world, VISITORS_SHOT))
-            .until(shot_written(VISITORS_SHOT))
+            .on_enter(move |world: &mut World| shoot(world, approach_shot))
+            .until(shot_written(approach_shot))
             .deadline(SHOT_SECS)
             .add()
             .step("station ports sandbox: dock the player at the kept port")
@@ -982,13 +998,24 @@ mod smoke {
             .on_enter(assert_the_dock)
             .add()
             .step("station ports sandbox: settle the docked view")
+            .on_enter(move |world| {
+                if landing {
+                    frame_landing(world, true);
+                }
+            })
             .until(frames(SETTLE_FRAMES))
             .add()
             .step("station ports sandbox: shoot the station")
-            .on_enter(|world: &mut World| shoot(world, SHOT))
-            .until(shot_written(SHOT))
+            .on_enter(move |world: &mut World| shoot(world, docked_shot))
+            .until(shot_written(docked_shot))
             .deadline(SHOT_SECS)
-            .add()
+            .add();
+
+        if landing {
+            return script;
+        }
+
+        script
             .step("station ports sandbox: a hull at every port")
             .on_enter(every_port)
             .until(frames(SETTLE_FRAMES))
@@ -998,5 +1025,38 @@ mod smoke {
             .until(shot_written(PORTS_SHOT))
             .deadline(SHOT_SECS)
             .add()
+    }
+
+    fn frame_landing(world: &mut World, docked: bool) {
+        let station = world
+            .resource::<Sandbox>()
+            .station
+            .expect("station is loaded");
+        let kept = kept_port(world, station);
+        let (berth, outward) = port_face(world, kept);
+        let port_rotation = world
+            .get::<GlobalTransform>(kept)
+            .expect("the kept port has a world pose")
+            .rotation();
+        let side = port_rotation * Vec3::X;
+        let up = port_rotation * Vec3::Y;
+        let (eye, aim) = if docked {
+            let player = the_player(world).expect("player is docked at the station");
+            let hull = position(world, player);
+            let distance = reach(world, player).max(4.0);
+            (
+                hull + (side + up * 0.6 + outward * 0.55) * distance * 3.0,
+                (hull + berth) * 0.5,
+            )
+        } else {
+            let centre = position(world, station);
+            let radius = reach(world, station);
+            (
+                centre + (side + up * 0.55 + outward * 0.75) * radius * 2.7,
+                centre,
+            )
+        };
+        hide_hud(world);
+        pose_camera(world, Meters3::from_engine(eye), Meters3::from_engine(aim));
     }
 }

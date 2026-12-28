@@ -1,26 +1,23 @@
 # Stations for mods
 
-A `station` is a hull that never flies, declared once in `.nova` and parked
-by id. It owns its section layout. Every
-living station trades, stores, rebuilds, refits, crafts and posts jobs; no
-field turns one off. A [Station](../objects/#station) spawn names it and adds
-what differs per spawn: where it sits, which side it is on, whether it is a
-derelict, its advancement, the stock its cargo opens with and the credits it
-trades with.
+A `station` declaration in `.nova` defines a station. It contains the section layout. A station
+does not fly. At each active station, the player can trade, store items, rebuild and refit the
+ship, and craft items. These services are always on. Stations that the world generator places also
+post jobs. A [Station](../objects/#station) spawn names the station by its id. The spawn sets the
+position, the side, the advancement, the items and credits in the cargo, and if the station is a
+derelict.
 
-Stations are content like ships and sections. Create a new id to add a
-station, or reuse a base id to rebuild the base waystation everywhere it is
-parked.
+Use a new id to add a station. Use a base id to replace that base station in all scenarios that
+spawn it.
 
-This page is the field-by-field station reference.
+This page is the reference for all fields of a station.
 
-## Why a station is its own kind
+<a id="why-a-station-is-its-own-kind"></a>
+## Difference between a station and a ship
 
-A station is not a ship with the thrusters left off. It has no pilot, it is
-never ordered anywhere, and it keeps a store beside its own cargo. Giving it
-its own kind lets the lint refuse a station that could fly, lets a save
-freeze it as a station, and keeps a ship's spawn fields (a controller, a
-capability set) off it.
+A station has no pilot and no thrusters, and it has a storage in addition to its cargo. For this
+reason, `station` is a separate declaration. Lint can report an error for a station with a thruster,
+and a station spawn has no fields for a controller or for capabilities.
 
 ## The station declaration
 
@@ -38,179 +35,154 @@ station my_mod/outpost {
 
 | field | type | meaning |
 |---|---|---|
-| id | `<namespace>/<name>` | what a spawn names this station by. A mod reusing a base id REPLACES that station everywhere |
-| `name` | string | the name a picker shows. A parked station is named by the scenario object that placed it |
-| `sections` | list | the layout, as a [ship's](../ships/#the-ship-declaration). It must hold a `Docking` section and a `Controller` section and no `Thruster` section |
+| id | `<namespace>/<name>` | the id that a spawn uses. If a mod uses a base id, it replaces that station everywhere |
+| `name` | string | the name in selection lists. In the world, a station has the name of the scenario object that spawned it |
+| `sections` | list | the section layout, in the same format as for a [ship](../ships/#the-ship-declaration). It must have a `Docking` section and a `Controller` section. It must not have a `Thruster` section |
 
-Both fields are required. A station takes its voice from a RON
-`ShipPresentation` with its id, as a [ship](../ships/#the-presentation) does.
-It holds the research at advancement 0: every node with no `needs`. The
-sections those nodes open are what it rebuilds, and their unlocked item
-recipes are available at that station (see [Craft](#craft)). The spawn names
-its style; a generated station wears its faction profile's station style.
+Both fields are required. The sounds of a station come from a RON `ShipPresentation` with the same id,
+as for a [ship](../ships/#the-presentation). A station from a `.nova` file has all research nodes that
+have no `needs`. It can rebuild the sections that these nodes unlock, and the player can craft the
+item recipes that they unlock at this station (see [Craft](#craft)). The spawn sets the style. A generated station uses
+the station style of its faction profile.
 
-The engine reserves the first `Docking` section in the resolved hull for the player. The `Controller` section is
-what levels the station, see below.
+The game reserves the first `Docking` section of the station for the player. The `Controller` section
+keeps the station level (see below).
 
-Every living station does the same things; a derelict does none of them. A
-docked ship trades with a living station as it trades with a ship and keeps
-items in its storage (see [Trade and storage](#trade-and-storage)). It crafts
-its unlocked item recipes (see [Craft](#craft)), rebuilds and
-refits (see [Rebuild](#rebuild), [Add](#add), [Switch](#switch) and
-[Hire a worker](#hire-a-worker)) and posts a job board (see [Jobs](#jobs)).
-The Stations pane lists its roster as **Ships**.
+All active stations have the same services, and a derelict station has none:
+
+- Trade with the station and keep items in its storage. See
+  [Trade and storage](#trade-and-storage).
+- Craft the item recipes that the station has unlocked. See [Craft](#craft).
+- Rebuild sections, refit the ship and change the ship that you control. See
+  [Rebuild](#rebuild), [Add](#add) and [Switch](#switch).
+
+A generated station also has workers for hire and a job board. See
+[Hire a worker](#hire-a-worker) and [Jobs](#jobs). The Stations tab lists the ships of a station under
+**Ships**.
 
 ## How a station behaves
 
-A station is a dynamic body, never a fixed one. Gravity pulls it and a ram
-shoves it, and a living station holds its post: the place its spawn gave it,
-derived on its first physics tick from its position and `initial_velocity`
-and kept across a freeze, a thaw and a world save. Moved off it, the station
-rides back on gentle RCS and pushes every hull docked at it along. A dead
-station keeps its post but nothing reads it: where a hit leaves it is where it
-stays, and a docked player tows it freely.
+A station is a dynamic body. Gravity pulls it, and a collision can move it. An active station returns
+to its position, which is called its post. The game calculates the post when the station spawns, from
+its position and its `initial_velocity`. The post does not change when the sector unloads or when the
+player saves the world. If something moves the station, it moves back slowly with RCS, together with all
+docked ships. A derelict station does not move back, and a docked player can tow it.
 
-| behaviour | rule |
+| behaviour | description |
 |---|---|
-| self-levelling | the `Controller` section parks its target attitude on the spawn rotation and drives the hull with torque alone. Spun by a hit, the hull comes to rest within `STATION_LEVEL_TOLERANCE_RAD` (0.03 rad, about 1.7 degrees) of that attitude. No main-drive thrust is ever applied: only a `Thruster` section writes thrust, and the lint refuses one |
-| the post | a living station's RCS flies it back onto its post: toward the post at up to 5 m/s, slowing on a 1 m/s^2 curve, torque-free at each hull's centre of mass so the attitude hold and the dock joints see nothing. It idles inside 5 m of the post and 0.5 m/s of the post's motion, so a settled station spends nothing and its RCS magazine refills. A station under a scenario order, a dead station, a station you [control](#switch) and a hub whose docked ship holds the helm are left to whoever moves them |
-| damage and collapse | a station takes damage, collapses and is destroyed as a ship is. At or below half the pool it was built with (the engine's station threshold, 0.5; a ship's is 0.10) it is peeled apart section by section and its root is destroyed, a dead station included. A sever counts: the pieces cut away leave its pool, so a cut that leaves the kept half at or below the threshold collapses it. A destroyed station drops its cargo and the player's storage as cargo canisters, releases a docked ship and is gone for good: its cell's record no longer holds it |
-| turning dead | a living station whose last turret or last `Controller` section is lost (an unarmed station: its last `Controller`) turns into a dead station on the spot: services stop, it goes Neutral and lootable, its sections other than structure and docking ports switch off, and a docked player gets the helm. Cargo and storage stay. See [Dead stations](#dead-stations) |
-| the guns | a living station is AI-driven. Its turrets aim, its point defense covers it, and it answers fire; with no thruster the AI never moves it. An `Enemy` or `Player` station fires on hostile sides; a `Neutral` one only answers a ship that has dealt it 30 hit points in quick succession, so a scrape or a stray round does not provoke it. Primary fire holds while a ship is docked, and point defense never fires through the docked hull |
-| the PDC reserve | a station's PDC turrets reload only from its private reserve of 10,000 rounds, never from its cargo, so selling out its `base/PdcRound` stock never disarms it and an empty reserve never falls back to the cargo. A station spawns with it full. A living station refills it at 10,000 rounds per 1,800 s of play, live and on a thaw for the time it stood frozen; a dead or neutralized one never does. Its other weapons draw on the cargo as a ship's do. The frozen record and the save carry it; a Load refuses a reserve above 10,000 rounds or a part-round outside [0, 1) |
-| severed pieces | a piece cut off a station leaves at the separation speed while the station keeps its own velocity, so a cut never puts a station on a new orbit |
-| orbit | a station spawned in a planet's well rides a circular orbit: its `initial_velocity` is `sqrt(mass / r)` on the tangent of its radial with +Y (with +X when the radial is near +Y), in engine units, the speed the gravity pull integrates. The generator sets it. Its post is that orbit - the well's centre, the radius and the plane - and the station holds the ring against the kick and against the integrator (the pull is held constant over each physics step, so an unheld orbit widens a little every step) |
-| the post rule | the post is the one a station's authored motion defines, or the scenario fails at lint and the spawn panics: in the well that pulls on it hardest (the rule the force layer applies to a body with no well yet) the velocity is the circular speed on the tangent within `STATION_POST_CIRCULAR_TOLERANCE` (5 percent) in magnitude and radial component; out of every well it is `(0.0, 0.0, 0.0)`. A station at rest in a well would fall, and a station drifting in flat space would never stand anywhere |
-
-The proofs are `system_station_body` (a nudged station in a void) and
-`system_station_orbit` (a generated yard: a hit that damages it without
-collapsing it, a shove and three orbits of a small planet).
+| levelling | the `Controller` section turns the station back to its spawn rotation. After a hit, the station stops within 0.03 rad (about 1.7 degrees) of this rotation (`STATION_LEVEL_TOLERANCE_RAD`). It uses only torque. A station has no thrusters |
+| return to the post | an active station moves back to its post with RCS at up to 5 m/s and slows down at 1 m/s^2. This does not turn the station or the docked ships. RCS stops when the station is within 5 m of the post and its speed differs by less than 0.5 m/s. These stations do not move back: a station with a scenario order, a derelict, a station that you [control](#switch), and a station with a docked ship that has the helm |
+| damage and collapse | a station takes damage in the same way as a ship. It collapses when it has half of its original HP or less. A ship collapses at 10%. The station then loses its sections one after the other and is destroyed. This also applies to a derelict. Sections that are cut off also reduce the HP, so a large cut can start the collapse. A destroyed station drops its cargo and the storage of the player in canisters, and releases the docked ships. It does not come back |
+| becoming a derelict | an active station becomes a derelict when it loses its last turret or its last `Controller` section. A station without turrets becomes a derelict when it loses its last `Controller`. Its services stop, its side becomes Neutral, and the player can take its items. Only its structure and its docking ports still work, and a docked player gets the helm. The cargo and the storage stay in the station. See [Derelict stations](#dead-stations) |
+| turrets | the AI controls the turrets of an active station. They use point defense and fire at attackers. An `Enemy` or `Player` station fires at hostile sides. A `Neutral` station fires only at a ship that dealt 30 HP of damage to it in a short time. The station does not use its main weapons while a ship is docked, and point defense does not fire through the docked ship |
+| PDC ammunition reserve | the PDC turrets of a station use a private reserve of 10,000 rounds. They do not use the `base/PdcRound` items in the cargo, so you can buy these items without an effect on the turrets. The reserve is full at spawn. An active station refills it at a rate of 10,000 rounds in 1,800 s of play time, also while its sector is unloaded. A derelict does not refill it. The other weapons of the station use its cargo. The save contains the reserve. The game does not load a save with a reserve above 10,000 rounds or with an invalid part of a round |
+| pieces that are cut off | a piece that is cut off moves away from the station. The velocity of the station does not change, so it stays in its orbit |
+| orbit | a station that spawns in the gravity well of a planet moves in a circular orbit. Its `initial_velocity` must be `sqrt(mass / r)` in engine units, at a right angle to the line from the planet to the station. The game uses +Y to find the direction, or +X if that line is near +Y. The world generator sets this value for its stations. The post is this orbit, and RCS keeps the station on it |
+| rule for the post | `initial_velocity` must match the post. In a gravity well, it must be the speed of the circular orbit, with a tolerance of 5 percent (`STATION_POST_CIRCULAR_TOLERANCE`). If several gravity wells reach the station, the strongest one counts. Outside all gravity wells, it must be `(0.0, 0.0, 0.0)`. For other values, lint reports an error and the spawn fails |
 
 ## Docking at a station
 
-A ship docks with a station through its `Docking` section as it docks with a
-ship: a free port on each hull, inside the capture envelope, and `DOCK`. What
-differs is who the station lets in and who flies the pair.
+A ship docks at a station in the same way as at another ship. Both need a free docking port, the ports
+must be near each other and aligned, and the player uses `DOCK`. The rules for access and for the helm
+are different:
 
-| rule | what happens |
+| rule | description |
 |---|---|
-| admission | a living station reads its `allegiance`: `Enemy` refuses every dock, and any side refuses a ship it is hostile to (a `Player` station and an Enemy-flagged ship, or a station answering that ship's fire). A generated station's side is its civilization's [relation](#civilization-relations) to you, so an Enemy civilization's stations refuse you. No station reads the cargo of the ship that asks. A derelict admits whatever its side; it is a hull to loot. A station you [own](#buy-the-station) admits you whatever your side |
-| the refusal | while the travel lock is on a station that refuses, the HUD posts a notice (`<NAME> REFUSES DOCKING`, with the station object's `name`) once; the DOCK chip draws dim in its slot, and `DOCK` builds nothing |
-| one ship per port | a ship holds one connection; a station holds one per docking port. A ship docks while any port is free; once every port is held the next ship meets `<NAME> DOCK OCCUPIED` until one lets go. The station and every ship docked at it move as one body |
-| a living station's helm | the station owns the helm of everything docked at it. `HELM` is refused, the HUD speed chip shows a quiet `DK`, and each docked ship's drive, RCS and maneuvers are held. The station has no thruster, so the assembly never moves; its bridge holds it level on the station's parked attitude. A station you [control](#switch) moves the assembly with its RCS |
-| a dead station's helm | the docked player holds the helm from the capture, as after `HELM` on a ship, because the dead station's bridge is inactive (derelict or neutralized alike), and gets it the moment a living station it is docked to turns dead. The player's burn tows the station and every ship docked at it |
-| losing the port | a docking port destroyed while a ship is docked to it releases the dock |
-| leaving | `DOCK` again, from the ship, as always |
-
-The proof is `system_station_docking`: a living station holds the helm under
-a held burn, a dead station hands it over, and an Enemy station refuses -
-the HUD notice shows the refusal and the DOCK chip draws dim.
+| access | an active station checks its `allegiance`. An `Enemy` station refuses all ships. Each other station refuses a ship that it is hostile to. The side of a generated station is the [relation](#civilization-relations) of its civilization to you, so the stations of an Enemy civilization refuse you. Stations do not check the cargo of the ship. A derelict lets all ships dock. A station that you [own](#buy-the-station) always lets you dock |
+| refused docking | if you lock a station that refuses you, the HUD shows the notice `<NAME> REFUSES DOCKING` once, with the `name` of the station object. The DOCK key in the keybind ribbon is dim, and `DOCK` has no effect |
+| one ship for each port | a ship can have one dock connection. A station can have one for each docking port. If all ports are in use, the next ship sees `<NAME> DOCK OCCUPIED` until a port is free. The station and all docked ships move as one body |
+| helm at an active station | the station has the helm of all docked ships. You cannot use `HELM`, and the HUD shows `DK` for the speed. The thrusters, RCS and maneuvers of the docked ships are off. The station has no thrusters, so it stays at its position and keeps its rotation. If you [control](#switch) the station, you can move it and the docked ships with its RCS |
+| helm at a derelict station | the docked player has the helm immediately, because the flight computer of the derelict does not work. If an active station becomes a derelict, a docked player gets the helm at that moment. The thrusters of the player tow the station and all docked ships |
+| destroyed docking port | if a docking port is destroyed while a ship is docked to it, the ship is released |
+| undocking | use `DOCK` again from the ship |
 
 ## Trade and storage
 
-A ship docked to a living station uses the station from the Inventory pane.
-Every rule below reads one gate: the partner is the docked station and it is
-not a derelict.
+A ship that is docked to an active station uses the station from the Inventory tab. All rules in this
+table apply only while the ship is docked and the station is not a derelict.
 
-| rule | what happens |
+| rule | description |
 |---|---|
-| trade | the Inventory pane's Target select offers the station's market: its cargo, with Buy and Sell against both purses. A station a scenario places deals at the item's reference `ask_cr` and `bid_cr`; a generated one at its computed price, see [Market pricing](../prices/). A station you own offers no market: its rows read Give and Take |
-| a lawful market | the seed draws half the civilizations of a generated world lawful. The market of a living generated station of a lawful civilization does not deal in an item of category `Contraband`: Buy and Sell are disabled and the item shows no price, the station stocks none, and a visiting trader trades none there and posts no job for it. Storage takes the item. A station a scenario places, a derelict and a station you own are never lawful |
-| storage | the Target select offers **Storage**: its used mass against the station's base Storage cap with the [`storage_cap`](../research/#effects) bonus applied. **Give** stores an item, **Take** withdraws one. No credits move |
-| one store | a station keeps one storage, for the player alone. Nothing else stores or takes from it |
-| refusals | a move that does not fit, storage full for a Give or cargo full for a Take, disables the verb and shows the weight red, as the room left over the weight |
-| persistence | the storage freezes with the station when its cell retires, thaws with it, and is in the world save; a save checks it against the saved Storage cap. A destroyed station drops it as cargo canisters with its cargo. A Take all or a strip at a dead station takes it |
-| events | `OnTraded` for a trade; `OnStored` and `OnWithdrawn` for a store or withdraw, the station as `id` and the player as `other_id`, see [Hold events](../events/#hold-events) |
-| a derelict | a dead station offers no service. Its cargo is loot: Take and Give, as for a derelict ship. Your storage there is loot too: the **Storage** target is hidden, and Take all and Strip take it after the cargo, what fits for a Take all and whole or nothing for a strip. Strip refuses at your own dead station and while a ship you own is parked there |
-
-The proof is `system_station_storage`: on a generated world, the player docks
-at a living waystation, buys, sells and stores through the pane, leaves until
-the station's cell retires, comes back, withdraws the same stacks, meets the
-over-cap refusal, and finds the storage in the leave save and after a Load.
+| trade | select the market of the station as the target in the Inventory tab. You can Buy and Sell, and the credits move between the ship and the station. A station from a scenario uses the `ask_cr` and `bid_cr` prices of the item. A generated station calculates its prices. See [Market pricing](../prices/). A station that you own has no market. You use Give and Take there |
+| lawful market | half of the civilizations of a generated world are lawful. The world seed selects them. The generated stations of a lawful civilization do not buy or sell items of the category `Contraband`. The Buy and Sell buttons are disabled, and the item shows no price. These stations have no contraband in stock and post no jobs for it, and visiting traders do not trade it there. You can put contraband in the storage. Stations from a scenario, derelict stations and stations that you own are not lawful |
+| storage | select **Storage** as the target. It shows the used mass and the maximum mass, including the [`storage_cap`](../research/#effects) bonus. **Give** puts an item in the storage, and **Take** takes it out. Storage is free |
+| one storage | each station has one storage, and only the player uses it |
+| not enough space | if an item does not fit in the storage or in the cargo, the button is disabled. The weight is red and shows the free space and the weight of the item |
+| saving | the storage stays with the station when its sector unloads, and the world save contains it. On Load, the game checks that the storage is not above its maximum. A destroyed station drops the storage and the cargo in canisters. Take all and Strip at a derelict station also take the storage |
+| events | `OnTraded` for a trade, `OnStored` and `OnWithdrawn` for the storage. The station is `id` and the player is `other_id`. See [Hold events](../events/#hold-events) |
+| derelict station | a derelict has no services. You can Take items from its cargo and Give items to it, as with a derelict ship. **Storage** is not in the target list. Take all takes the items from the cargo first and then from your storage, as far as they fit. Strip takes all items or none. You cannot Strip a derelict station that you own, or a station where a ship that you own is parked |
 
 ## Craft
 
-A ship can run an item recipe in **Craft** if it has no unlocker or the
-player holds any one unlocker. Otherwise it can run at a living docked station
-whose own research opens it. There is no station fee. The docked market can
-sell missing inputs. Production at an owned station also uses player research.
+A ship can use an item recipe in **Craft** if the recipe needs no research, or if the player has one of
+the research nodes that unlock it. If not, the ship can use the recipe while it is docked at an active
+station that has such a node. Crafting at a station has no fee. The game can buy missing inputs from
+the market of this station. At a station that you own, your research also counts for its production.
 
-Generated stations stock materials and parts they can craft and the inputs
-of section recipes they can assemble.
+Generated stations have the materials and parts in stock that they can craft. They also have the parts
+for the sections that they can build.
 
-| rule | what happens |
+| rule | description |
 |---|---|
-| a Craft | queues the recipe chain if the recipes run here, stocks, sub-crafts or the market cover the inputs, and the player can pay for purchases |
-| sources | each input comes first from the ship's cargo, the docked station's Storage, the cargo of a docked station you own and own ships docked there, in that order; then from the one recipe that makes it where the ship is, queued first; then bought from the docked market at its quote. The chain holds one step per recipe, so one torpedo from ore at a station that holds `base/torpedo_bays` is 10 steps |
-| the queue | any number of steps a ship. It runs on the game clock, so it stands still while the TAB interface or the menu is open. Only the front step runs. The flight HUD shows `CRAFT <output> <share>%` |
-| a batch | at the end of each batch the step turns its held inputs into its output. The output feeds the step that asked for it; the rest enters the cargo. A batch whose output does not fit the cargo waits at its end |
-| a Station step | it waits while the ship is not docked at a living station that crafts it. A step keeps the mode it was queued in: a station step stays one after the player gains the node |
-| a cancel | Cancel on a step the player asked for removes it and the steps that feed it, keeps finished batches and refunds the items they hold, not the credits paid for buys |
-| cargo use | inputs that running repair jobs hold back are not counted |
-| a saved world | the queue is saved with the ship and resumes on load. A save whose queue names a recipe the catalog lacks or holds counts no session wrote is refused on open |
-
-The proofs are `system_ship_craft`, where a recipe crafts in flight and
-a recipe the player cannot run on board is refused undocked and its step waits, and the
-`craft_sandbox` walk, where one Craft queues a repair kit's chain.
+| start a craft | Craft adds the recipe and the recipes of its missing inputs to the queue. All these recipes must be available here, all inputs must come from the inventory, from crafting or from the market, and the player must have enough credits |
+| sources of the inputs | the game takes each input from the cargo of the ship, then the Storage of the docked station, then the cargo of the station if you own it, and then your own ships that are docked there. If an input is still missing, the game crafts it first, or buys it from the market. The queue has one step for each recipe. For example, a torpedo that you make from ore at a station with `base/torpedo_bays` needs 10 steps |
+| queue | a ship can have any number of steps in its queue. Only the first step runs. The queue advances with the game clock: with **World in Tab** set to **Runs**, crafting continues in Tab; with **Stops**, it waits for Tab to close. The HUD shows `CRAFT <output> <share>%` |
+| batch | at the end of a batch, the game changes the inputs into the output. A later step uses the output if it needs it. If not, the output goes to the cargo. If the output does not fit in the cargo, the batch waits |
+| step at a station | a step that needs a station waits until the ship is docked at an active station that can craft it. This does not change if the player later unlocks the recipe |
+| cancel | Cancel removes a step and the steps that make its inputs. You keep the finished batches and get the unused inputs back. You do not get back the credits for inputs that the game bought |
+| reserved items | the game does not use items that a running repair needs |
+| saving | the save contains the queue, and the queue continues after Load. The game does not load a save if the queue has a recipe that no longer exists, or has invalid counts |
 
 ## Rebuild
 
-A ship docked to a living station can rebuild a section it lost. The Hull pane shows each lost section on its view; picked, it reads
-its old code (`PDC-1`) with a price or the reason it cannot be built. A lost section is one the
-ship's design places and the ship no longer has. A station crafts only the
-sections its `research` opens, whatever is in its cargo: a generated station
-holds every `Always` node its advancement reaches and a seeded half of the
-`Drawn` ones, and the base waystation holds the `T2` spine. Every station
-holds the root, so any station rebuilds a start hull's parts.
+A ship that is docked to an active station can rebuild a section that it lost. A lost section is part of
+the design of the ship, but the ship no longer has it. The Hull tab shows each lost section. Select
+one to see its code (for example `PDC-1`) and its price, or the reason why the station cannot build it.
 
-| rule | what happens |
+A station can build only the sections that its `research` unlocks. The items in its cargo do not change
+this. A generated station holds the research nodes up to its civilization's advancement. A station from
+a `.nova` file, such as the base waystation, starts with advancement-zero research (nodes that need no
+other node). Because every station has the root research nodes, any station can rebuild the sections of
+a start ship.
+
+| rule | description |
 |---|---|
-| the gate | docked to a living station. A dead station and a ship offer no rebuild, and a station you control rebuilds nothing on itself: Rebuild needs a dock |
-| the recipe | the section's [build recipe](../sections/#build-recipe): every part |
-| parts | taken from the ship's cargo first; the rest are bought from the station's stock at ask |
-| credits | the ship pays only for the bought parts. The station receives all of it |
-| refusals | in this order: no `Rebuild` service, the station does not build the section, section not lost, no live section to attach to where the design places it, a part neither cargo nor stock can cover, too few credits |
-| the result | the section spawns where the design places it, at full integrity, with the key binding it had when it was lost |
-| events | `OnRebuilt` and one `OnCreditsChanged` per party with `cause: Rebuild`, see [Hold events](../events/#hold-events) |
+| where | the ship must be docked to an active station. A derelict station or another ship cannot rebuild sections. A station that you control cannot rebuild its own sections |
+| recipe | the station needs all parts of the [build recipe](../sections/#build-recipe) of the section |
+| parts | the game takes the parts from the cargo of the ship first. It buys the missing parts from the station at the ask price |
+| credits | the ship pays only for the parts that it buys. The station receives these credits |
+| reasons for a refusal | the game checks in this order: the station is not active, the station cannot build the section, the section is not lost, no section is left to attach it to, a part is missing in the cargo and at the station, not enough credits |
+| result | the section appears at its original position with full HP and with its old key binding |
+| events | `OnRebuilt`, and one `OnCreditsChanged` for the ship and one for the station with `cause: Rebuild`. See [Hold events](../events/#hold-events) |
 
-A ship that is not docked to such a station cannot rebuild: the Hull pane
-shows no Rebuild block, and a controlled owned station is no exception. An
-answered SOS rescue is the other source of `OnRebuilt`.
+A ship that is not docked to an active station cannot rebuild sections, and the Hull tab does not show
+Rebuild. This also applies to a station that you own and control. `OnRebuilt` also fires after an SOS
+rescue.
 
-A section code belongs to the design section, not to its live entity, so
-within a session a lost section keeps its code and a rebuilt one gets it back.
-A Load or a sector thaw codes the ship again from design order. A key binding
-the player set on a section is kept when the section is lost and across a save.
-
-The proof is `system_station_rebuild`: a ship loses a rebound PDC, docks,
-rebuilds it from cargo and bought parts, and keeps it with its binding across
-a freeze and thaw.
+The code of a section stays the same when the section is lost and rebuilt. After a Load, or when a sector
+loads again, the game numbers the sections again in the order of the design. The key binding of a lost
+section also stays, and the save contains it.
 
 ## Add
 
-A ship docked to a living station can add a part at a
-free attachment point. A free point is any socket of a live section that no
-section of the ship's design mates, so every hull has them and no content
-marks them. Select the section in the Hull pane: the panel shows its free
-points as buttons, the first one chosen, and lists each part that fits at the
-chosen point with a price or the reason it cannot be added.
+A ship that is docked to an active station can add a new section at a free attachment point. A free
+attachment point is a socket that no section of the ship design uses. You do not have to define these
+points in the content. Select a section in the Hull tab. The panel shows its free points as buttons and
+selects the first one. It lists each section that fits there, with a price or with the reason why you
+cannot add it.
 
-| rule | what happens |
+| rule | description |
 |---|---|
-| the gate | docked to a living station, or the controlled station you own refitting itself, in a run that shows Refit |
-| the blueprint | the player holds a node that opens the part. The part's tier, its node's `tier`, is at most the station's own tier, or the player's research tier at a station the player owns |
-| the point | a socket no design section mates. A lost section's socket stays reserved for its rebuild |
-| the fit | the part mates the point with the socket that keeps it as drawn, and must not overlap a section it does not mate. Parts marked `hide_in_editor` are not offered. The catalogue lists only the player's blueprints; one above the tier, or one that neither cargo nor stock can cover, is dimmed with Place off |
-| the recipe | the part's [build recipe](../sections/#build-recipe), paid as a rebuild pays it |
-| the build checks | the ship the add leaves must still join into one ship, keep every firing and exhaust lane clear, and keep enough thrust and flight computers for its mass. Only a check the add breaks refuses it |
-| the binding | the key of the first live section of its kind that has one. With none, a weapon takes an empty binding to set with Rebind and a thruster none. A mining emitter takes the first free key of `V`, `B`, `N`, `C`, refused when all are held |
-| refusals | in this order: not docked at a living station or Refit hidden in the run, no blueprint (`NO BLUEPRINT`), a thruster on a station, a taken point, a part with no socket, an overlap, a build check, no free mining key, a part neither cargo nor stock can cover, too few credits |
-| the result | the part spawns at full integrity under the next code of its kind. The ship keeps it across a save |
-| events | `OnAdded` and one `OnCreditsChanged` per party with `cause: Add`, see [Hold events](../events/#hold-events) |
-
-The proof is `system_station_add`: an add at a taken socket is refused, a
-kinetic PDC is added to a base hull through the pane and to a generated hull,
-and each keeps its binding and its integrity across a freeze and thaw.
+| where | the ship must be docked to an active station. You can also refit a station that you own and control. The scenario must show Refit |
+| blueprint | the player needs a research node that unlocks the section. The `tier` of this node must not be higher than the tier of the station. At a station that the player owns, the research tier of the player counts |
+| attachment point | a socket that no section of the design uses. The socket of a lost section is reserved for its rebuild |
+| position | the section connects with the socket that keeps its preview rotation. It must not overlap a section that it does not connect to. The list shows only sections that the player has unlocked, without sections that have `hide_in_editor`. A section is dim and Place is disabled if its tier is too high or if parts are missing |
+| recipe | the [build recipe](../sections/#build-recipe) of the section. You pay in the same way as for a rebuild |
+| ship checks | after the change, all sections must be connected, nothing may block weapons and thruster exhaust, and the ship must have enough thrust and flight computers for its mass. The game refuses the new section only if this section causes the problem |
+| key binding | the new section gets the key of the first working section of the same kind. If there is none, a weapon has no key, and you set one with Rebind. A thruster needs no key. A mining emitter gets the first free key of `V`, `B`, `N` and `C`. If all four are in use, you cannot add it |
+| reasons for a refusal | the game checks in this order: not docked at an active station or Refit is hidden, no blueprint (`NO BLUEPRINT`), a thruster on a station, the point is in use, the section has no socket, an overlap, a ship check, no free mining key, a missing part, not enough credits |
+| result | the section appears with full HP and gets the next code of its kind. The save contains it |
+| events | `OnAdded`, and one `OnCreditsChanged` for the ship and one for the station with `cause: Add`. See [Hold events](../events/#hold-events) |
 
 ## Switch
 
@@ -218,126 +190,96 @@ and each keeps its binding and its integrity across a freeze and thaw.
      (`plan_switch`, `SwitchTargets`, `FlownTermsType`, `switch_control`);
      parked hulls: crates/nova_ship/src/sections/parked_hull.rs. -->
 
-No station sells a ship. A [hire](#hire-a-worker) is the one way a ship
-joins your fleet, and a Switch is the one way you control another hull. The
-player controls one hull at a time, ship or station. A Switch moves that
-control, whole, to another hull of yours, and the hull left keeps none of
-it. It shows in the Ships pane detail of a ship and the Stations pane detail
-of a station.
+Stations do not sell ships. You get more ships for your fleet if you [hire a worker](#hire-a-worker) or
+buy a station with workers. Use Switch to control another ship or station. The player controls one ship
+or station at a time. Switch gives the control to the new ship and removes it from the old one. The
+button is in the details of a ship in the Ships tab, and in the details of a station in the Stations tab.
 
-| rule | what happens |
+| rule | description |
 |---|---|
-| the target | yours: a ship you own (in the fleet, parked at a station, or a worker of one of your stations), a ship you hire, or a living station you own |
-| together | the two hulls are docked to each other, a station being the hub of every dock at it, or both are docked at one station |
-| refusals | in this order: the hull you control, not yours, dead, apart (not together), and a full fleet when the ship left would need a fleet slot |
-| the hull you take | it gets the player's control, side and capabilities, and the start-role keys for its sections: turrets the trigger, railguns `R`, torpedoes `F`, mining emitters `V` then `B`, `N`, `C`. No old binding carries over. Your escorts follow it |
-| a station you take | you turn it and move it with RCS at the ship rate and fire its guns. It refits at itself, from its own cargo and balance, and a Thruster is refused. Undock does nothing |
-| the hull you leave | a station gets its AI back and holds a fixed post where it stands. A station's worker flies its run again. A fleet ship goes back to its fleet slot and follows you, under its hire if it has one. A ship you own parks where it lies at the station it is docked at, or joins the fleet when it is docked to the ship you take |
-| a parked hull | inert: nobody flies it, it is Neutral, every capability is off, and it cannot be looted. It freezes, thaws and despawns with its station. A Switch to it takes it off the station's parked list |
-| what stays | each hull keeps its id, its name, its cargo and its balance. A Switch moves no credits, parts or ships, and fires no `OnCreditsChanged` |
-| the result | a save keeps the hull you control, the fleet and the parked hulls across a Load |
-
-The proofs are `crates/nova_scenario/src/tests/station_switch.rs`: a Switch
-onto a station moves the control and leaves the ship no input, RCS moves the
-controlled station at the ship rate, a station left holds a fixed post, a
-worker left takes up its job, and a ship left docked to its target joins the
-fleet. The refusal order is proved in `switch.rs`.
+| target | a ship that you own (in the fleet, parked at a station, or a worker of your station), a ship that you hired, or an active station that you own |
+| connection | the ship that you control and the target must be docked to each other or docked at the same station |
+| reasons for a refusal | the game checks in this order: you already control the target, the target is not yours, it is neutralized, it is not connected, or the fleet has no free place for the ship that you leave |
+| the ship that you control now | it gets your side, your capabilities and the standard keys: the trigger for turrets, `R` for railguns, `F` for torpedoes, and `V`, `B`, `N` and `C` for mining emitters. The old key bindings are removed. Your escorts follow the new ship |
+| a station that you control | you can turn it, move it with RCS like a ship, and fire its turrets. You can refit it with parts and credits from its own cargo, but you cannot add a Thruster. Undock has no effect |
+| the ship or station that you leave | the AI controls a station again, and the station stays at its current position. A worker of a station continues its job. A ship of the fleet returns to the fleet and follows you, and a hired ship stays hired. Another ship that you own parks at the station where it is docked. If it is docked to the ship that you control now, it joins the fleet |
+| parked ship | nobody controls a parked ship. It is Neutral, all its capabilities are off, and other ships cannot take its items. It loads and unloads together with its station. After a Switch to it, it is no longer parked |
+| no change | each ship keeps its id, name, cargo and credits. Switch does not fire `OnCreditsChanged` |
+| saving | the save contains the ship that you control, the fleet and the parked ships |
 
 ## Hire a worker
 
-A living station that a generated world places offers its own workers for
-hire: the miners, traders and patrols on its roster that are free right
-now. A worker is free while it is not in your fleet, its cargo and balance
-are empty, and it is docked at the station or flies no order within 8 km of
-it. A miner at its rock or a trader with a load is not free. A station a
-scenario places keeps no workers, and a station you own offers none: its
-workers are yours. The Ships pane lists them at the end of its table, with
-Job `For hire` and the shift fee under Fee. A picked one shows **Hire** with
-the fee per shift, the shift and an **Info** button that shows
-the hull in the Hull pane, read-only. Hire is hidden in a run that hides
-Refit, greyed behind an `ALLIES ONLY` or `FLEET FULL` tag, and greyed with
-the fee red while the balance is short.
+You can hire the workers of an active generated station. Workers are the miners, traders and patrols of
+the station. You can hire a worker if it is free. A free worker has no cargo and no credits, is not in
+your fleet, and is docked at the station or has no order within 8 km of it. A miner at an asteroid or a
+trader with cargo is not free. A station from a scenario has no workers. The workers of a station that you
+own are already yours.
 
-| rule | what happens |
+The Ships tab lists the free workers at the end of its table, with the job `For hire` and the fee for one
+shift. Select a worker to see **Hire** with the fee and the length of the shift. **Info** shows the ship in
+the Hull tab, where you cannot change it. If the scenario hides Refit, it also hides Hire. Hire is disabled
+with the tag `ALLIES ONLY` or `FLEET FULL`, or with a red fee if you do not have enough credits.
+
+| rule | description |
 |---|---|
-| the gate | docked to a living station, in a run that shows Refit, that has a free worker, and that flies your side: an Ally civilization's station, see [Civilization relations](#civilization-relations) |
-| hire | one shift's job fee: `fee_share_per_run` times the hull's price, for `patrol_shift_seconds` of play, see [Station economy](../prices/#station-economy). The ship pays it to no one. The worker stays on the station's roster |
-| renewal | a hired escort's Ships pane detail shows a Hire block with **Dismiss**. A hire renews by itself: each shift's end pays the next fee from your ship, and a short balance ends the hire with one HUD notice, such as `SHOP HAULER HIRE ENDED: CANNOT PAY 266 CR`. Dismiss ends it at once, with no notice. A hire that ends sends the worker back to its run |
-| the fleet | two slots, starboard then port. A third escort is refused |
-| refusals | in this order: not docked at a living station or Refit hidden in the run, not an ally, a full fleet, too few credits |
-| the result | the worker joins your fleet where it stood, under its own name and id. It flies on its own drive to its place off your side and behind your travel, matches your speed, holds where it is while you stop, and fights what attacks you |
-| sectors and saves | an escort flies with you across sectors and the world save keeps it in your fleet, a hired one with its shift. A neutralized escort leaves the fleet and stays in its sector as a wreck |
-| events | a hire, and each next shift, `OnEscortHired` and one `OnCreditsChanged` for your ship with `cause: EscortHire`, see [Hold events](../events/#hold-events) |
-
-The proofs are `system_station_workers`, in a void: how a station's workers
-change hands, by a hire by the shift and by a station buy; and
-`system_station_hire`: on a New Game, the player hires two of a station's
-workers through the pane, crosses sectors with them, sees them fly formation
-through a turn and finds them beside the ship after a save and a Load; a
-killed escort is gone from the fleet after the next save and Load. The
-playable `station_workers_sandbox` lets you try each deal.
+| where | the ship must be docked to an active station with a free worker, and the scenario must show Refit. The civilization of the station must be your Ally. See [Civilization relations](#civilization-relations) |
+| hire | you pay the fee for one shift: `fee_share_per_run` times the price of the worker's ship, for `patrol_shift_seconds` of play time. See [Station economy](../prices/#station-economy). The credits do not go to the station. The worker stays on the list of the station |
+| renewal | at the end of each shift, the game takes the next fee from your ship. If you do not have enough credits, the hire ends and the HUD shows a notice, such as `SHOP HAULER HIRE ENDED: CANNOT PAY 266 CR`. You can also end the hire with **Dismiss** in the details of the escort in the Ships tab. This shows no notice. After the hire, the worker returns to its job |
+| fleet | the fleet has two places: first on the right side of your ship, then on the left side. You cannot hire a third escort |
+| reasons for a refusal | the game checks in this order: not docked at an active station or Refit is hidden, the civilization is not your Ally, the fleet is full, not enough credits |
+| result | the worker joins your fleet from its current position and keeps its name and id. It flies to its place beside and behind your ship and matches your speed. When you stop, it stays at its position. It attacks ships that attack you |
+| sectors and saves | an escort follows you to other sectors. The save contains your escorts and the shift of a hired escort. An escort that is neutralized leaves the fleet and stays in its sector as a derelict |
+| events | each hire and each new shift fire `OnEscortHired` and one `OnCreditsChanged` for your ship with `cause: EscortHire`. See [Hold events](../events/#hold-events) |
 
 ## Buy the station
 
-A living station that a generated world places is for sale to the ship docked
-with it. The Stations pane shows it on the docked station's row: its price
-and a **Buy station** button, greyed while refused: behind an `ALLIES ONLY`
-tag for a station that sells to allies only, with the price red while the
-balance is short. A station a
-scenario places and a derelict are not for sale.
+You can buy an active generated station while you are docked to it. The Stations tab shows the price and
+the **Buy station** button in the row of this station. The button is disabled with the tag `ALLIES ONLY`
+if the civilization is not your Ally, or with a red price if you do not have enough credits. You cannot
+buy a station from a scenario or a derelict station.
 
-| rule | what happens |
+| rule | description |
 |---|---|
-| the gate | docked to a living station a generated world placed, whose civilization is your Ally, see [Civilization relations](#civilization-relations) |
-| the price | twice what the station is worth at ask: every live section's [build recipe](../sections/#build-recipe), every stack of its cargo at the item's ask, rounded up per lot, and its credits. Your storage there is already yours and is not priced |
-| the credits | the ship pays the price to the civilization. The station keeps its own credits and stock |
-| refusals | in this order: not docked, not for sale, already yours, not an ally, too few credits |
-| what becomes yours | the station leaves its civilization: it takes the Player side, so its guns fire on your foes, and it is named `Owned station` until you rename it; it keeps its name when it dies. It admits you whatever your side. Its cargo is yours: a trade with it is free on both sides, and a craft there pays no fee. Storage withdraw stays free. Rebuild and Refit there still price at ask. Its credits move only by a transfer, see [Owned station books](#owned-station-books) |
-| what stays | the station keeps its stock and credits. Its Trade target list starts empty: you add items from a trader's Trade detail |
-| its workers | every worker of the station joins its books, takes your side and leaves its civilization's market. A worker of it you hired stays in your fleet as your own ship, with no fee |
-| its civilization | a job handed in there earns its old civilization no merit, and taking it out is no offence. Its job board posts, renews and refreshes as any living station's does |
-| the Map | the chart holds it as yours: the Map draws it in your colour |
-| sectors and saves | the station stays yours, on your side and under its new name, when its sector retires and thaws, and the world save keeps it so |
-| events | `OnStationBought` and one `OnCreditsChanged` for your ship with `cause: StationBuy`, see [Hold events](../events/#hold-events) |
+| where | the ship must be docked to an active generated station, and its civilization must be your Ally. See [Civilization relations](#civilization-relations) |
+| price | two times the value of the station. The value is the [build recipes](../sections/#build-recipe) of all its working sections, all items in its cargo at the ask price (rounded up for each lot), and its credits. Your storage in the station is not part of the price |
+| credits | you pay the price to the civilization. The station keeps its own credits and items |
+| reasons for a refusal | the game checks in this order: not docked, not for sale, already yours, not your Ally, not enough credits |
+| what you get | the station leaves its civilization and is on the Player side, so its turrets fire at your enemies. Its name is `Owned station` until you change it. It always lets you dock. Give, Take, crafting and storage are free. Rebuild and Refit still cost the ask price of the parts. The credits of the station change only by its workers and by your transfers. See [Owned stations](#owned-station-books) |
+| target list | the station keeps its items and credits. Its list of trade targets is empty at the start. Add items to it in the Trade details of a trader |
+| workers | all workers of the station are now yours and are on your side. They no longer supply the market of the civilization. If you had hired one of them, it stays in your fleet as your own ship without a fee |
+| old civilization | jobs that you hand in at this station no longer improve your relation with the civilization. If you destroy the station, it does not count as an offence. The job board works as before |
+| Map | the Map shows the station in your colour |
+| sectors and saves | the station stays yours and keeps its new name when its sector unloads and loads again. The save contains this |
+| events | `OnStationBought`, and one `OnCreditsChanged` for your ship with `cause: StationBuy`. See [Hold events](../events/#hold-events) |
 
-The proof is `system_station_own`: on a New Game, the player docks at an
-Ally civilization's generated station, buys it through the pane and sees it take the
-Player side and the owned name, leaves its sector and comes back, saves and
-Loads, and finds it still the player's, on the chart and the Map too. An
-Enemy-flagged ship, which its Player side would refuse, is admitted.
+<a id="owned-station-books"></a>
+## Owned stations: production, workers and credits
 
-## Owned station books
+The game keeps a record of the production, the workers and the credits of each station that you own. The
+save contains this record. While the sector of the station is loaded, each batch is complete when the time
+of its recipe ends. While the sector is not loaded, the game calculates the results later: when you open
+the Stations tab or when the sector loads again. It uses steps of `stations.settle_step_seconds`. Both
+methods make the same number of batches. See
+[Station economy](../prices/#station-economy) for the values that a mod can change.
 
-A station you own keeps books: a ledger saved with the world. While the
-station is live its line settles each frame, so each batch lands when its
-recipe's duration ends. A frozen station's books settle when they are read
-and when its sector thaws, in whole `stations.settle_step_seconds` steps; a
-part step waits for the next settle. Over the same stretch from the same
-cargo both make the same batches. See [Station economy](../prices/#station-economy) for the distinction between engine rules and authored prices.
-
-| rule | what happens |
+| rule | description |
 |---|---|
-| opening | the books open when the station turns yours, at the play clock, with an empty target list (you add items from a trader's Trade detail), no recipe on its line and every worker it kept |
-| stock | the station does not restock and gains no credits on a thaw. Its stock and balance move only by its line, its workers and you |
-| production | each production slot runs one recipe the station crafts, or none, one batch at a time from the cargo, for free, picked on the **Production** pane. The books open with one slot; more are bought. While the cargo lacks the inputs or the output room a slot waits; idle time is not banked. A new pick starts its batch from zero. Batch time uses the station and player research union. `CraftTime` applies to every recipe and multiplies with `AmmoTime` for an `Ammo` output |
-| keep | a target list that starts empty; you add items from a trader's Trade detail. It holds a count per item on it. A trader loads what it has in cargo over the target and, at its market, buys the shortfall under it with the station's credits. A target of 0 sells all of it. An item off the list is never sold or bought; the player takes an item off in the Ships pane's Trade targets |
-| workers | only a worker the books name flies for an owned station. Each run costs `fee_share_per_run` times the worker's hull price, paid from the station's balance when the run starts. A job repeats by itself: every run starts at the home gate and pays the fee once. A trade run with no trip pays nothing. When the balance cannot pay the next run's fee, the worker's job turns Idle, it stays or docks at home and one HUD notice posts, such as `HAULER IDLE: HOME CANNOT PAY 52 CR` (ship, station, fee). It does not resume by itself, and a transfer alone does not restart it: pick a job and that run pays at the gate. This holds for a frozen station too, when its books settle. A Load shows the worker on Idle with no notice. There are no wages and no debt |
-| frozen | while the sector is frozen, the books count each worker's runs by a timetable: a miner's two legs at `worker_cruise_mps`, `mine_seconds` and `unload_seconds`, a trader's two legs and a stay at each end, a patrol's shift. A miner brings each load home; a trader sells the surplus at the market it last used and buys the keep shortfall there |
-| thaw | a run still in flight at the thaw ends at once with its yield, and the worker flies live from there |
-| transfer | you move credits between your ship and the station from anywhere, in either direction, with the Stations pane's **In** and **Out**, by a typed amount; **Max** fills it to the larger balance. A transfer larger than the paying balance is refused whole |
-| assign | an owned ship in your fleet joins the station's books from its Ships pane detail, on a Mine, Trade, Patrol or Idle run. It leaves your fleet at once, free, and flies home first; its run pays its fee at the home gate like every run. A Mine is refused while the station has no ore rock in reach, and a hired ship is never assigned: a hire stays in your fleet. A Mine cuts the station's nearest rock and a Patrol flies a loop fitted round the station |
-| reading | opening the Stations pane, or picking another row in it, settles every owned station's books, frozen ones too |
-| loss | a destroyed station closes its books; a destroyed worker leaves them |
+| start | the record starts when you get the station. The target list is empty, no recipe is selected, and the station keeps its workers |
+| items and credits | the station no longer gets new items or credits automatically. Only its production, its workers and you change them |
+| production | each production slot makes one recipe that the station can craft, one batch at a time, with inputs from the cargo. Production is free. Select the recipe in the **Production** tab. A station starts with one slot, and you can buy more. If inputs or cargo space are missing, the slot waits. If you select a new recipe, its batch starts from zero. The research of the station and of the player both reduce the batch time. `CraftTime` applies to all recipes, and `AmmoTime` also applies to recipes that make `Ammo` |
+| target list | the list contains a target quantity for each item. Add items in the Trade details of a trader, and remove them in the Trade targets of the Ships tab. If the cargo has more than the target quantity, a trader sells the rest. If the cargo has less, the trader buys the missing items with the credits of the station. With a target of 0, traders sell all of this item. Traders do not buy or sell items that are not on the list |
+| workers | each run of a worker costs `fee_share_per_run` times the price of its ship. The station pays the fee when the run starts. The worker repeats its job automatically. A trader without a possible trade does not pay. If the station cannot pay the next fee, the job changes to Idle and the worker stays at the station. The HUD then shows a notice, such as `HAULER IDLE: HOME CANNOT PAY 52 CR` (ship, station, fee). The worker does not start again by itself, also after you transfer credits. Select a job for it again. The same rules apply while the sector is not loaded. After a Load, an idle worker shows no notice |
+| sector not loaded | the game calculates the runs of each worker from fixed times. A miner uses two flights at `worker_cruise_mps`, `mine_seconds` and `unload_seconds`. A trader uses two flights and a stop at each end. A patrol uses the length of its shift. A miner brings its ore to the station. A trader sells and buys at the market that it used last |
+| sector loads again | a run that is not complete ends immediately with its result. After that, the worker flies normally |
+| transfer | you can move credits between your ship and the station from any position. Enter an amount in the Stations tab and use **In** or **Out**. **Max** enters the larger of the two balances. If the balance is too small for the amount, the game moves no credits |
+| assign a ship | you can give an owned ship from your fleet to the station in the details of the ship in the Ships tab. Select Mine, Trade, Patrol or Idle. The ship leaves your fleet immediately and flies to the station first. This is free. The first run then costs the normal fee. You cannot select Mine if the station has no asteroid with ore in range. You cannot assign a hired ship. A miner uses the nearest asteroid, and a patrol flies a route around the station |
+| update | the game updates all your stations when you open the Stations tab or select another row in it |
+| loss | if a station is destroyed, its record ends. If a worker is destroyed, the game removes it from the record |
 
-The proofs are `system_station_ledger_fee`, `system_station_ledger_keep`,
-`system_station_workers` for the opening, `system_ships_stations` for the
-transfer and production edits from the Stations pane and the assign from the
-Ships pane, and the playable
-`owned_station_ledger_sandbox` and `ships_stations_sandbox`.
+<a id="spawning-one"></a>
+## Spawn a station
 
-## Spawning one
-
-A scenario handler parks a station with `spawn_station`:
+A handler in a scenario spawns a station with `spawn_station`:
 
 ```nova
 spawn_station(
@@ -351,353 +293,298 @@ spawn_station(
 
 | argument | meaning |
 |---|---|
-| `id` | the scenario object id |
-| `station` | the station id |
-| `style` | the [style](../styles/) the hull wears |
-| `cargo` | the [cargo table](../cargo/) its opening stock and credits roll from |
-| `pos`, `rot` | where it sits, in meters, and its rotation; `rot` is optional |
+| `id` | the id of the scenario object |
+| `station` | the id of the station declaration |
+| `style` | the [style](../styles/) of the station |
+| `cargo` | the [cargo table](../cargo/) for the items and credits at the start |
+| `pos`, `rot` | the position in meters and the rotation. `rot` is optional |
 
-A parked station is neutral, living and at advancement 0. For another side, a
-derelict or a fixed stock, spawn it with
-`spawn_scenario_object(kind = station(..))`; see
-[Station](../objects/#station). A station spawn takes no section patches.
+A station from `spawn_station` is neutral and active and has the advancement 0. To set another side, a
+derelict or a fixed inventory, use `spawn_scenario_object(kind = station(..))`. See
+[Station](../objects/#station). A station spawn does not accept section patches.
 
-The editor saves a ship marked **Station** in its inspector inline in its
-spawn, as a `station(..)` object. The editor writes the hull and its side
-and fills the rest: advancement 1, 5000 credits and the base waystation's
-hull plates, rations and frames cut to fit the hull's cargo. Driver
-**None** saves a derelict. The content lint checks the saved station like
-any other.
+In the Mod Editor, set **Station** in the Inspector to save a ship as a station. The editor writes a
+`station(..)` object with an inline design into the scenario. It sets the layout and the side. It also sets
+the advancement 1, 5000 credits, and as many hull plates, rations and frames as fit in the cargo. With
+the driver **None**, the station is a derelict. `content lint` checks this station like all other stations.
 
-## Overlay and lint
+<a id="overlay-and-lint"></a>
+## Replace a base station and check it with lint
 
-Overlay is last-wins by id, as for every content kind: a mod that declares a
-`station` with a base id replaces it whole.
+If a mod declares a `station` with a base id, it replaces the complete base station.
 
-The static lint and the load gate both refuse a station that:
+Lint reports an error, and the game does not load the mod, if a station:
 
-- names a section prototype no loaded content declares, or gives two
-  sections one id, or a reserved id;
-- has no `Docking` section (nothing could dock with it);
-- has any `Thruster` section (a station never flies);
-- has no `Controller` section (nothing would hold its attitude);
-- is spawned inline with a `research` entry that no loaded node declares or
-  that repeats, that lacks the root `base/t1_core`, or that holds a node
-  without one it needs;
-- is spawned with an `advancement` outside `0..=1`, or an `inventory` that
-  lists an unknown item or more than the hull's cargo space takes.
+- uses a section prototype that no loaded content declares, uses one id for two sections, or uses a
+  reserved id;
+- has no `Docking` section, because ships could not dock at it;
+- has a `Thruster` section, because a station does not fly;
+- has no `Controller` section, because this section keeps the station level;
+- is spawned inline with a `research` entry that does not exist or appears twice, without the first node
+  `base/t1_core`, or with a node whose `needs` are missing;
+- is spawned with an `advancement` outside `0..=1`, with an `inventory` that has an unknown item, or with
+  more items than fit in the cargo.
 
-A spawn naming a station id no loaded content declares is an error, like an
-unknown ship design.
+A spawn with a station id that no loaded content declares is also an error.
 
-## Generated-world stations
+<a id="generated-world-stations"></a>
+## Generated stations in the open world
 
-The open world places stations itself. Every civilization keeps its stations
-at the clusters nearest its centroid: a living one keeps one, plus one per
-half of its advancement (one to three), and an extinct one left exactly one.
-A cluster holds at most one station; when two civilizations want one, the
-nearer centroid keeps it. The choice is a function of the world seed and the
-civilization alone, so a cluster holds the same station from every cell and
-in any visit order.
+The world generator places stations in the open world. Each civilization has its stations in the clusters
+nearest to its center. An active civilization has one to three stations: one, and one more for each 0.5 of
+its advancement. An extinct civilization has one derelict station. A cluster has at most one station. If
+two civilizations want the same cluster, the civilization with the nearer center gets it. The positions
+depend only on the world seed, so they are the same on each visit.
 
-Where it stands follows the cluster. In a cluster with a planetoid the
-station rides a circular orbit around one world, at that world's radius plus
-the 500 m clearance margin plus the station's own clearance, with the orbit
-velocity the [behaviour table](#how-a-station-behaves) names. In a cluster
-without one it stands at rest beside one of the cluster's rocks, 500 m
-clear of it, on the anchor-facing side when that side is free. A station is
-never placed inside another body, never across a cell face, and never
-where its cluster placed no rock or planetoid in its cell.
+The position in the cluster depends on its bodies. If the cluster has a planet, the station moves in a
+circular orbit around it. The distance is the radius of the planet, plus 500 m, plus the radius of the
+station. The [behaviour table](#how-a-station-behaves) explains the orbit speed. If the cluster has no
+planet, the station does not move and is 500 m away from an asteroid. The generator does not place a station
+inside another body, across the border of a sector, or in a sector where the cluster has no asteroid or
+planet.
 
-The generator builds every station from the loaded parts; no catalog
-station is placed. Each civilization draws one archetype, with an even
-chance each, and builds one design from it at its advancement `a`. All of
-its stations share that design, so a cluster shows the same station from
-every cell.
+The generator builds each station from the loaded sections. It does not use the station declarations. Each
+civilization gets one of three shapes, with the same chance for each shape. The generator makes one design
+for the civilization from this shape and from its advancement `a`. All stations of the civilization use this
+design.
 
 | archetype | shape |
 |---|---|
-| ring | a solid hub, one to three rings round it and four spokes, eight from `a` 0.5 |
-| spire | two to five solid decks on columns, with wings: struts below `a` 0.5, solar panels from it |
-| yard | a spine between two end blocks, with rows of arms: struts below `a` 0.5, solar panels from it |
+| ring | a hub with one to three rings and four spokes, or eight spokes from `a` 0.5 |
+| spire | two to five decks on columns, with wings. The wings are struts below `a` 0.5 and solar panels from `a` 0.5 |
+| yard | a long center part between two end blocks, with rows of arms. The arms are struts below `a` 0.5 and solar panels from `a` 0.5 |
 
-Every archetype wears the station style of its civilization's
-[palette](../palettes/#role-styles); the base palettes name `base/station`.
+All shapes use the station style from the [palette](../palettes/#role-styles) of the civilization. The base
+palettes use `base/station`.
 
-| what | at `a` 0 | at `a` 1 |
+| value | at `a` 0 | at `a` 1 |
 |---|---|---|
-| core clearance radius, at most | 100 m | 300 m |
-| clearance radius with the port arms, at most | 166 m | 1514 m |
+| maximum radius of the center part | 100 m | 300 m |
+| maximum radius with the docking arms | 166 m | 1514 m |
 | docking ports, `4 + floor(6a)` | 4 | 10 |
 | turrets, `4 + floor(12a)` | 4 | 16 |
 | storage cap | 1 t | 4 t |
 | credits | 10000 | 40000 |
-| opening stock, share of the cargo, at least | 4% | 8% |
-| parts floor | one recipe of each built part | one recipe of each built part |
+| minimum stock at the start, as a share of the cargo | 4% | 8% |
+| minimum parts in stock | the parts for one of each section that it can build | the parts for one of each section that it can build |
 
-Every port holds a ship at once: the largest hull the station's
-civilization sends, docked broadside at any port, stands clear of every
-other port's DOCK corridor. That hull's swept radius about its port grows
-from 145 m at `a` 0 to 664 m at `a` 1, wider than the core, so each port
-opens level at the tip of its own arm. A mast runs up and down through the
-core, and on each level of it up to four arms run out along the level
-axes, one each, to a block that backs the port. Each port's face stands
-past the core and 10 m past the swept radius from the mast. Levels stand
-two swept radii and 10 m apart, as few as hold the ports: one at `a` 0,
-three at `a` 1. One port is the kept port. Every port also opens only where
-nothing of the station, no rim, deck, turret or hull plate, stands in that
-hull's way in: no port sits in a recess. A layout that breaks either rule
-is drawn again.
+All docking ports can be in use at the same time. The generator leaves enough space at each port for the
+largest ship of the civilization. This ship needs a radius of 145 m at `a` 0 and 664 m at `a` 1. For this
+reason, each port is at the end of its own arm. The arms start at a mast through the center of the station.
+Each level of the mast has up to four arms. The levels are two ship radii and 10 m apart. A station with `a`
+0 has one level, and a station with `a` 1 has three.
 
-Every living generated station trades, stores, rebuilds, refits, crafts and
-posts jobs. Its stock is half goods and half parts: the recipe parts of every
-section its civilization builds, and every `Material` and `Parts` item that a
-recipe it crafts makes. A generated station holds all research up to its
-civilization's advancement, measured by normalized prerequisite depth.
-It can assemble each section whose recipe is unlocked. The parts hold at least one
-recipe of every section it rebuilds: for each item, the largest count any
-one of those recipes asks, so it can sell the parts of each of those
-sections from its own stock. Each of those made items has at least one unit. Its goods are hull
-plates, medkits, rations, frames and ammunition, by fixed weights. They hold
-ammunition only for the reloading weapons its civilization knows
-(`base/PdcRound`, `base/RailSlug`, `base/Torpedo`): at least 4,000 `base/PdcRound` when one of
-those weapons reloads from it, and at least one unit of each other such
-item. It draws the parts its civilization knows at its advancement, by draw
-weight, those within 0.25 below its advancement first, and carries
-flight computers for its mass, as a generated ship does. A dead station keeps the same stock
-and credits as loot. A living generated station whose balance stands under its spawn
-credits regains them on a thaw by the engine's [stock recovery rules](../prices/#station-economy): the spawn
-credits per `recovery_seconds` of the play time it stood frozen, never past
-them. A balance over them is left alone, and a station the player owns
-regains none. A station a scenario places regains none either: only a
-generated station's spawn credits follow from its advancement.
+One port is reserved for the player. Rings, decks, turrets and hull sections do not block the way to a port.
+If a layout breaks one of these rules, the generator makes a new layout.
 
-The open world refuses to arm when no loaded style authors a palette's
-station style, or when no station hull, flight computer, docking port or turret part
-is open at advancement 0. A station that no layout fits fails its sector
-with the seed, civilization, archetype, advancement and failed constraint.
-A station whose opening stock, PDC floor included, weighs more than its
-hull holds fails its sector with a `station_stock` fault.
-`base/block_waystation` is for scenarios; the generator never places it. A
-mod's `Station` items are for its scenarios too.
+Each active generated station has trade, storage, rebuild, refit, crafting and jobs. A generated station has
+the research nodes up to the advancement of its civilization, and it can build all sections that these nodes
+unlock.
 
-A generated station spawns with a typed generated id and no scenario
-address, freezes as a station record when its cell retires, and thaws from
-that record: what a docked ship bought or stored is kept for the session,
-and across a save on the desktop build.
+These rules set its stock:
+
+- Half of the stock is goods, and half is parts.
+- The parts are the recipe parts of all sections that the civilization builds, and all `Material` and `Parts`
+  items that the station can craft.
+- The station has enough parts to rebuild one of each section that it can build. It has at least one of
+  each item that it can craft.
+- The goods are hull plates, medkits, rations, frames and ammunition.
+- The station has ammunition only for weapons that its civilization knows (`base/PdcRound`,
+  `base/RailSlug`, `base/Torpedo`). It has at least 4,000 `base/PdcRound` if one of these weapons uses it,
+  and at least one of each other ammunition item.
+
+The generator selects the sections of the station from the sections that the civilization knows. It prefers
+sections with a tier value less than 0.25 below the advancement of the civilization. The station has enough flight
+computers for its mass. A derelict station has the same items and credits, and the player can take them.
+
+An active generated station can have fewer credits than at its spawn. It then gets credits back while its
+sector is not loaded, up to the start value. The [stock recovery rules](../prices/#station-economy) set the
+speed with `recovery_seconds`. A station that the player owns or that a scenario spawned does not get
+credits back.
+
+The open world does not start in two cases: no loaded style has the id of the station style of a palette, or
+the loaded content has no hull, flight computer, docking port or turret for advancement 0. If the generator
+cannot find a layout for a station, it reports an error with the seed, the civilization, the shape, the
+advancement and the failed rule. If the stock at the start is too heavy for the cargo, the error is `station_stock`.
+The generator does not use `base/block_waystation` or the `Station` items of a mod. These stations are only for
+scenarios.
+
+A generated station has a generated id. You cannot use this id in a scenario. When the sector unloads, the game
+stores the state of the station, and it restores this state when the sector loads again. The desktop version
+also saves it.
 
 ## Civilization relations
 
-Every living civilization holds one relation with the player, `Ally`,
-`Neutral` or `Enemy`, and one toward each living neighbour. Never a number.
-The world seed draws both; the player's deeds move the first. A generated
-station or ship flies its civilization's relation as its side (`Ally` is the
-`Player` side), so [admission](#docking-at-a-station), the AI and the HUD
-read the side alone.
+Each active civilization has a relation with the player: `Ally`, `Neutral` or `Enemy`. It also has a relation with
+each active neighbour civilization. The world seed sets both relations at the start. The actions of the player change
+the relation with the player. The ships and stations of a civilization use this relation as their side (`Ally` is
+the `Player` side). [Docking](#docking-at-a-station), the AI and the HUD all use this side.
 
-| rule | what happens |
+| rule | description |
 |---|---|
-| the seed | each civilization's relation to the player is an even draw of `Enemy`, `Ally` or `Neutral`, the same for every start role. Two living civilizations whose centroids lie under 340 km apart are neighbours; their edge is drawn `Ally` / `Neutral` / `Enemy` at 25 / 50 / 25, and a civilization with no `Enemy` edge designates one neighbour its rival, so every neighbourhood holds a rival |
-| an offence | neutralizing an intact generated hull or station of a civilization, your ship or a fleet escort dealing the last hit no more than 30 s before it goes dead. A hull you hit and left, taken out later by something else, is no offence. Three offences inside 3600 s of play step the civilization one down; the first two are a grace count, and an offence older than the window is forgotten |
-| a merit | handing in a job one of its stations posted. Three merits step it one up |
-| propagation | a step DOWN an offence makes reaches the civilization's living neighbours once, by their edge: an `Ally` edge follows one step down, an `Enemy` edge warms one step up, a `Neutral` edge moves nothing. Nothing reaches a neighbour's neighbour, and a merit, a Ceasefire or the decay moves the one civilization alone |
-| a provocation | your fire or ram on a `Neutral` or `Ally` hull past its patience (30 hit points in quick succession, the same tally that makes a Neutral ship answer) makes its whole civilization read `Enemy` for 900 s of play; a later provocation restarts the window |
-| what the side does | an `Enemy` civilization's stations refuse your dock and its ships fight you; only an `Ally` civilization's station [sells itself](#buy-the-station) or [hires out its workers](#hire-a-worker); a `Neutral` one trades and posts jobs |
-| ceasefire | an `Enemy` picked on the [Factions](../../wiki/interface/#factions) pane shows its **Ceasefire** price: 1,000 cr at advancement 0 up to 10,000 cr at 1, so a backwater asks about 1,090 cr. **Ceasefire** works anywhere, docked or not, while you hold the price. Buying it returns that civilization to `Neutral`, clears its offences and provocation, and moves no neighbour. The price goes to no one |
-| decay | a civilization your deeds made `Enemy` returns to `Neutral` after 7200 s of play with no new offence; a seeded `Enemy` never decays |
-| merchandise | a station you own, an escort in your fleet and a neutralized hull keep their side: a bought station flies yours, a dead hull is loot |
-| arrival | a generated crew holds fire for 8 s after its cell streams in, whatever its side, so a civilization you turned `Enemy` arrives with the grace a seeded `Enemy` gets; a `Neutral` or `Ally` crew provoked inside that window answers once it passes |
-| the charter | the base `base/pirate` role's goal counts every ship you neutralize, on any side; only a civilization's generated hull is also an offence, so a raider a job put in the world counts and moves no relation; a station is an offence and no hull taken, see [Start roles](../start-roles/#the-goal) |
-| sectors and saves | the relations live on your save, not the station: an offence counts across a retire, a thaw and a Load, and a Load restores the table on its arming frame. A table stamped ahead of the saved play clock refuses the Load |
-| events | a Ceasefire fires one `OnCreditsChanged` on your ship with `cause: Ceasefire`, see [Hold events](../events/#hold-events) |
+| relations at the start | the relation with the player is `Enemy`, `Ally` or `Neutral`, with the same chance for each. It does not depend on the start role. Two active civilizations are neighbours if their centers are less than 340 km apart. Their relation is `Ally` (25%), `Neutral` (50%) or `Enemy` (25%). If a civilization has no `Enemy` neighbour, one of its neighbours becomes its enemy |
+| offence | you neutralize an active generated ship or station of a civilization. It counts if you or one of your escorts hit the target in the last 30 s before it was neutralized. After three offences in 3600 s of play time, the relation goes one step down. An offence that is older than 3600 s no longer counts |
+| merit | you hand in a job from a station of the civilization. After three merits, the relation goes one step up |
+| effect on neighbours | when offences lower a relation by one step, the active neighbours of this civilization also react one time. An `Ally` of the civilization goes one step down with you. An `Enemy` of the civilization goes one step up with you. A `Neutral` neighbour does not change. The change does not continue to the next neighbours. Merits, a Ceasefire and the return to `Neutral` over time have no effect on neighbours |
+| provocation | you deal 30 HP of damage in a short time to a `Neutral` or `Ally` ship or station, with weapons or by a collision. The complete civilization is then `Enemy` for 900 s of play time. A new provocation starts this time again |
+| effect of the relation | stations of an `Enemy` civilization refuse docking, and its ships attack you. Only at a station of an `Ally` civilization can you [buy the station](#buy-the-station) or [hire a worker](#hire-a-worker). A `Neutral` station trades with you and posts jobs |
+| ceasefire | select an `Enemy` civilization in the [Factions](../../wiki/interface/factions/) tab to see the price of a **Ceasefire**. The price is 1,000 cr at advancement 0 and up to 10,000 cr at advancement 1. You can buy it from any position if you have enough credits. The relation becomes `Neutral`, and the offences and the provocation are removed. Neighbours do not change |
+| return to neutral | if your actions made a civilization your `Enemy`, it becomes `Neutral` after 7200 s of play time without a new offence. A civilization that was your `Enemy` from the start stays your `Enemy` |
+| fixed sides | a station that you own, an escort in your fleet and a neutralized ship do not change their side with the relation |
+| delay after a sector loads | the ships of a generated sector do not fire for 8 s after the sector loads. If you provoke a `Neutral` or `Ally` ship in this time, it attacks after the 8 s |
+| goal of the pirate | the goal of the base start role `base/pirate` counts each ship that you neutralize, on each side. Only a generated ship or station of a civilization is also an offence, so a raider from a job does not change a relation. A station is an offence but does not count for the goal. See [Start roles](../start-roles/#the-goal) |
+| sectors and saves | the save contains the relations and the offences. They stay when a sector unloads and after a Load. The game does not load a save if a time in the relations is later than the saved play time |
+| events | a Ceasefire fires one `OnCreditsChanged` for your ship with `cause: Ceasefire`. See [Hold events](../events/#hold-events) |
 
 <div class="widget" data-widget="relation-ledger">
-<p>Take three neighbours: A Ally to you, B on an Ally edge to A, and C on an Enemy edge to both and Enemy by its seed. Neutralize three A hulls inside an hour: A steps to Neutral, B follows to Neutral and C warms to Neutral, and B's own step reaches nobody. Three more and A and B stand Enemy by your deeds; two hours of play with no new offence thaw both to Neutral. Hand in three jobs at a station and only its civilization steps up. A provocation makes a civilization read Enemy for 15 minutes without moving its table relation. A seeded Enemy never thaws; a Ceasefire returns it to Neutral and moves no neighbour.</p>
+<p>This example has three neighbours. A is your Ally. B is an Ally of A. C is an Enemy of A and B, and it is also your Enemy from the start. You neutralize three ships of A in one hour. A becomes Neutral, B also becomes Neutral, and C becomes Neutral. The change of B has no effect on other civilizations. After three more offences, A and B are your Enemy. After two hours of play time without a new offence, A and B become Neutral. If you hand in three jobs at a station, only the relation with its civilization goes one step up. A provocation makes a civilization your Enemy for 15 minutes and does not change its stored relation. A civilization that is your Enemy from the start stays your Enemy until you buy a Ceasefire. A Ceasefire makes it Neutral and does not change the neighbours.</p>
 </div>
 
-The proof is `system_civilization_relation`: on a New Game as the pirate, the
-player docks at a civilization's station, neutralizes three of its other
-hulls, sees the station refuse the dock and the charter count the three
-hulls, finds its rival warmed to `Ally` with every hull on the Player
-side, reads the relations back from the leave save and after a Load with a
-remote civilization untouched, and docks again once the Enemy decayed.
+<a id="dead-stations"></a>
+## Derelict stations
 
-## Dead stations
+The station of an extinct civilization uses the normal design of this civilization, but it spawns with
+`derelict: true`. Its systems do not work, it has no services, and the player can take its items. A scenario
+can set the same field in a `Station` object. A derelict station is Neutral and lets all ships dock. See
+[Docking at a station](#docking-at-a-station).
 
-An extinct civilization's station is the SAME design spawned dead: its
-`Station` spawn carries `derelict: true`, so its hull spawns inactive and
-lootable, with `DerelictShipMarker` and `LootableShipMarker`, and no service
-is offered on it. There is no second catalogue entry for a dead station; the
-strip is the spawn flag, the same one a scenario's own `Station` object
-sets. A dead station keeps the Neutral side, and admits a dock on any side:
-see [Docking at a station](#docking-at-a-station).
-
-A living station fought down to its last turret or last flight computer
-turns into the same dead station in place (see the
-[behaviour table](#how-a-station-behaves)), and freezes, thaws and saves as
-one.
+An active station also becomes a derelict when it loses its last turret or its last flight computer. See the
+[behaviour table](#how-a-station-behaves). It stays a derelict after its sector loads again and after a Load.
 
 ## Jobs
 
 <!-- Board and postings: crates/nova_gameplay/src/jobs.rs (`station_job_offers`, `JobPostings`). Renewal: crates/nova_world_base/src/jobs.rs. -->
 
-A living station posts a board of three jobs
-(`JOBS_PER_BOARD`), put on its root as `JobBoard` once every sector in the
-cube of 27 around its own is live and settled. The station the player began
-docked at - the session's starting station, the nearest station of a
-civilization whose seeded relation is Ally, kept in the world save's `start`
-field - also wears `StarterBoardMarker` beside its board, for every posting
-of the session; it is the one board that draws for the player's hull, and no
-other board ever carries the marker. Every slot that posts there posts a job
-the player's current hull can do: a slot whose drawn kind the hull is refused
-for draws again, by eligible job weights and off the same slot stream, among the
-kinds the hull can do, and a procurement too heavy for the cargo is cut to it.
-The board waits for the player's ship to stand before it draws. A held slot,
-and a slot that does not renew, stays as it is. Each
-board slot carries a posting number, the play-time stamp it was posted at and
-the offer it posted (`SlotPosting`, kept per station in the `JobPostings`
-session resource, saved with the world). A slot's offer is drawn once, when
-the slot posts, from the world seed, the station's generated id, the slot, the
-posting number, the cluster types of its sector, the advancement of the
-station's civilization, eligible authored job definitions and their draw weights, the board's standing offers, the field around the station and, on the starting
-station's board, the player's hull, off its own `WyRand` seeded from FNV-64 of
-`(seed, "station_jobs", station id, slot, posting)`. The offer then stands as drawn until its slot renews: a
-looted wreck, a job held elsewhere, a thaw or a Load never changes it. A job's
-id is the posting station's id, its board slot and its posting number
-(`<station>#<slot>.<posting>`).
+Each active generated station has a job board with three jobs. The board appears when the 27 sectors around the
+station are loaded. The generator uses these sectors to find targets for the jobs.
 
-A slot renews - moves to its next posting, stamped now - when its job is
-handed in, when a player pays to delete a current unheld offer at the posting station, or when an
-unheld offer stands past the engine job offer window
-(the escort offer window for an escort). The bodies the old posting
-could have put in the world (a hauler, its raiders, a caller, a wreck, each named
-`<station stem>_job_<slot>_<posting>_<part>`) are despawned before the
-slot posts again under the next posting number, with fresh body ids.
-Stations draw in id order. A job you hold is pinned: its slot never renews
-under it, so a held job never expires. A free drop, including loss of the
-hauler, wreck, caller or poster, retires the job and its bodies at
-once. Its slot waits until the original offer window expires before it
-renews; the old offer's Accept is refused as expired.
+The starting station has a special board. It is the station where the player is docked at the start of a New
+Game. This board offers only jobs that the current ship of the player can do. If the ship cannot do a job, the
+board selects another job. If a `Delivery` or `Supply` job is too heavy for the cargo, the board lowers the
+number of items. Other boards do not check the ship of the player.
 
-Each slot draws from the loaded `job` definitions. The player's hull must pass the
-job's `player_filter`, and the chance to draw an eligible job is proportional to
-its `weight`. A zero-weight job never posts. The slot quotes the job's `reward_cr`
-using the requested cargo, the station's ask price, and the target and distance
-when they apply. The payout is fixed for that offer.
+The game selects each job from the world seed, the station, the board slot, the number of earlier jobs in this
+slot, the clusters of the sector, the advancement of the civilization and the loaded `job` declarations. After
+that, the job does not change until the slot gets a new job. The id of a job has the form
+`<station>#<slot>.<posting>`.
 
-A weight of 0 never draws its kind.
+A slot gets a new job in these cases:
 
-| kind | title | what it asks | reward |
+- The player hands in the job.
+- The player pays to delete a job that nobody has accepted, at the station that posted it.
+- Nobody accepts the job before its time limit. An escort job has its own time limit.
+
+Before the slot shows the new job, the game removes the ships that the old job spawned, such as a hauler, raiders
+or a wreck. A job that you have accepted has no time limit, and its slot does not change. You can drop an
+accepted job for free. The game also ends the job if its hauler, wreck, caller or station is lost. The ships of
+the job are then removed. The slot stays empty until the original time limit ends.
+
+Each slot selects a job from the loaded `job` declarations. The job must match the `player_filter`, and a higher
+`weight` makes a job more likely. The slot calculates the reward from `reward_cr` with the number of items, the
+ask price of the station, the target and the distance. The reward of a posted job does not change.
+
+A job with a `weight` of 0 does not appear.
+
+| kind | title | task | reward |
 |---|---|---|---|
-| `Delivery` | `Bring 8 Iron ore` | bring that many units of the item to the poster | goods: the stack at the ask plus half |
-| `Salvage` | `Recover 2 Hull plate from <wreck>` | take that many off the named derelict into the cargo, by Take or Strip. The board names a derelict standing in the cube; with none left to name, the job names a wreck of its own, a derelict civilian hull of the poster's civilization that the accept spawns at the end of the job's leg, and one stack of its cargo | base 100; goods: half the stack at the ask, at most 2,000 cr; range: the metres from the poster to the wreck at the posting, or the drawn leg of its own wreck |
-| `Escort` | `Escort a hauler carrying 1200 cr` | a working-hull hauler spawns 2 km off the poster, clear of the largest station, on the job's leg and leaves at 100 m/s once you are undocked and within 1 km of it; see it reach its mark. Raiders lie in wait 2.5 km off the leg, 75 % along it, and engage within 3 km; they hunt the hauler and turn on a ship that shoots them for as long as it keeps shooting. The posting draws their count once from its civilization's advancement: 1 below 0.25, 1 or 2 below 0.5, 2 or 3 below 0.75, then 3. Each raider is a scavenger held to a size budget by the same bands: about 40 sections and one turret below 0.25, 68 and two turrets below 0.5, 108 and three below 0.75, with no torpedo bay or lance; then the full hull. The hauler mounts a mirrored pair of its bank's drive, firing aft, as near its primary flight computer as the hull allows, so a split keeps a drive on the piece that keeps the computer | base 200; goods: a quarter of the cargo value; range: the leg; threat: the raiders times the weapons of one raider, which is its band's turret count, or a full scavenger hull's weapon slots in the top band (3 at 0.75, 4 at 1) |
-| `Distress` | `Answer a distress call` | a neutral drifting caller spawns at the end of the job's leg: dock with the caller | base 200; range: the leg |
-| `Bounty` | `Neutralize <hull>` | neutralize the named Enemy hull. The board names one standing in the cube; with none left to name, the job names a raider of its own, one scavenger of the escort raiders' size band that the accept spawns at the end of the job's leg, Enemy, lying in wait there and engaging within 3 km | base 300; range: the metres from the poster to the hull at the posting, or the drawn leg of its own raider; threat: the hull's live turrets, torpedo bays and railguns at the posting, or the weapons of one raider of the band |
-| `Supply` | `Rescue a stranded crew with 3 Medkit` | a neutral drifting caller spawns at the end of the job's leg, with none of the asked item aboard: dock with the caller with the whole stack in the cargo. The dock takes the stack. With the cargo short the dock takes nothing, the job stays open and the HUD posts `JOB-1: SHORT 2 MEDKIT` | base 200; goods: the stack at the ask plus half; range: the leg |
+| `Delivery` | `Bring 8 Iron ore` | bring this number of items to the station that posted the job | goods: the value of the items at the ask price plus 50% |
+| `Salvage` | `Recover 2 Hull plate from <wreck>` | take this number of items from the named wreck with Take or Strip. The board uses a derelict in the sectors around the station. If there is none, the game spawns a wreck with these items when the player accepts the job | base 100; goods: half of the value of the items at the ask price, at most 2,000 cr; range: the distance from the station to the wreck |
+| `Escort` | `Escort a hauler carrying 1200 cr` | protect a hauler until it reaches its destination. The hauler spawns 2 km from the station. It starts at 100 m/s when you are undocked and within 1 km of it. Raiders wait 2.5 km beside the route, after 75% of the distance, and attack within 3 km. They attack the hauler. If a ship shoots at them, they attack that ship while it continues to shoot. The number and size of the raiders depend on the advancement of the civilization. Below 0.25: 1 raider with about 40 sections and one turret. Below 0.5: 1 or 2 raiders with about 68 sections and two turrets. Below 0.75: 2 or 3 raiders with about 108 sections and three turrets. From 0.75: 3 raiders of full size. Only raiders of full size can have torpedo bays or a lance | base 200; goods: 25% of the cargo value; range: the length of the route; threat: the number of raiders times the weapons of one raider (from 0.75, this is 3 to 4 weapons) |
+| `Distress` | `Answer a distress call` | dock with a neutral ship that sent a distress call. It spawns at the end of the route | base 200; range: the length of the route |
+| `Bounty` | `Neutralize <hull>` | neutralize the named Enemy ship. The board uses an Enemy ship in the sectors around the station. If there is none, the game spawns a raider when the player accepts the job. The raider has the same size as in an escort job, waits at the end of the route and attacks within 3 km | base 300; range: the distance from the station to the ship; threat: the working turrets, torpedo bays and railguns of the ship |
+| `Supply` | `Rescue a stranded crew with 3 Medkit` | bring the items to a neutral ship that cannot move, and dock with it. It spawns at the end of the route. When you dock, the ship takes all items. If you have too few items, it takes none, the job stays open, and the HUD shows `JOB-1: SHORT 2 MEDKIT` | base 200; goods: the value of the items at the ask price plus 50%; range: the length of the route |
 
-A reward is the sum of four terms, kept on the job as `base_cr`, `goods_cr`,
-`range_cr` and `threat_cr`. With `A = 1 + 2 x advancement` of the poster:
+A reward is the sum of four parts: `base_cr`, `goods_cr`, `range_cr` and `threat_cr`. In this table,
+`A = 1 + 2 x advancement` of the station that posted the job:
 
-| term | credits |
+| part | credits |
 |---|---|
-| base | the kind's base times `A`, rounded to the nearest credit, plus a drawn fee of 50 to 250 cr in steps of 50. The fee is not scaled |
-| goods | the kind's share of its goods at the item's ask, rounded down. Not scaled |
-| range | 30 cr times `A` per km of the job's `leg_m`, rounded to the nearest credit |
-| threat | 300 cr per weapon of the job's `threat`. Not scaled |
+| base | the base value of the kind times `A`, rounded to the nearest credit, plus a random fee of 50 to 250 cr in steps of 50. The fee does not depend on `A` |
+| goods | the share of the item value for this kind, rounded down. It does not depend on `A` |
+| range | 30 cr times `A` for each km of `leg_m`, rounded to the nearest credit |
+| threat | 300 cr for each weapon in `threat`. It does not depend on `A` |
 
-An `Escort`, a `Distress` and a `Supply` draw their leg per posting, in steps
-of 2,000 m: a `Distress` and a `Supply` 6,000 to 16,000 m, an `Escort` 12,000
-to 16,000 m. A raider chases within 6,000 m of where it lay in wait, and on a
-shorter escort leg that reaches the waiting hauler. A `Salvage`
-and a `Bounty` that name a body of the cube read theirs off the world at
-the posting, to 100 m; one that names its own target draws its leg like the
-others, a `Salvage` 6,000 to 16,000 m and a `Bounty` 8,000 to 16,000 m,
-so its raider's chase ends short of the poster. A `Delivery` has no leg. A job posted by a scenario's `PostJob` pays its authored `reward_cr` as its base alone, with
-no leg and no threat.
+The game selects the length of the route for each job in steps of 2,000 m:
 
-A `Supply` draws its item from its own pool: every `Medical`, `Food`, `Ammo`
-and `Repair` item, and a `Raw`, `Material` or `Parts` item that asks at most
-20 cr a unit, never `Contraband` or `Research`. It
-draws the framing first and then an item of that framing, so a cheap raw
-item never crowds out a rescue. The count is 2 to 8 units, capped at the
-units that fit in 200 kg, the smallest start cargo space, and at least one. The item frames the title and the
-task:
+- `Distress` and `Supply`: 6,000 to 16,000 m.
+- `Escort`: 12,000 to 16,000 m. A raider follows a target up to 6,000 m from its start position, so a shorter
+  route would let it attack the hauler at its start.
+- `Salvage` with a wreck of its own: 6,000 to 16,000 m.
+- `Bounty` with a raider of its own: 8,000 to 16,000 m, so that the raider does not reach the station.
 
-| item | frame | title | task |
+If a `Salvage` or `Bounty` job uses an existing ship, the length is the real distance, rounded to 100 m. A
+`Delivery` has no route. A job from the `PostJob` action of a scenario pays its `reward_cr` as the base part. It
+has no range part and no threat part.
+
+A `Supply` job can ask for each `Medical`, `Food`, `Ammo` or `Repair` item. It can also ask for a `Raw`,
+`Material` or `Parts` item with an ask price of at most 20 cr. It does not ask for `Contraband` or `Research`
+items. The game first selects one of the job types in the table below and then an item for it. The number of items
+is 2 to 8, with a maximum total mass of 200 kg and a minimum of one item. This is the smallest cargo of a start
+ship. The item sets the title and the task:
 |---|---|---|---|
-| `Medical` | rescue | `Rescue a stranded crew with <n> <item>` | dock with the stranded caller with the stack aboard for its injured crew |
-| `Food` | resupply | `Resupply a stranded ship with <n> <item>` | ... to feed its crew |
-| `Ammo` | rearm | `Rearm a stranded ship with <n> <item>` | ... to refill its magazines |
-| other `Repair` | repair | `Repair a stranded ship with <n> <item>` | ... to patch its breached hull |
-| `Raw`, `Material`, `Parts` | supply run | `Supply a stranded ship with <n> <item>` | ... to get it under way |
+| `Medical` | rescue | `Rescue a stranded crew with <n> <item>` | dock with the ship and bring the items for its injured crew |
+| `Food` | resupply | `Resupply a stranded ship with <n> <item>` | dock with the ship and bring food for its crew |
+| `Ammo` | rearm | `Rearm a stranded ship with <n> <item>` | dock with the ship and bring ammunition |
+| other `Repair` | repair | `Repair a stranded ship with <n> <item>` | dock with the ship and bring items to repair its hull |
+| `Raw`, `Material`, `Parts` | supply run | `Supply a stranded ship with <n> <item>` | dock with the ship and bring the items that it needs to continue |
 
-The fee is 50 to 250 cr. The sector's clusters pick the item categories a
-`Delivery` or `Salvage` asks for:
+The random fee is 50 to 250 cr. The clusters of the sector set the item categories for `Delivery` and `Salvage`
+jobs:
 
-| clusters | asks for |
+| clusters | item categories |
 |---|---|
 | `AsteroidRich`, `RockOnly` | `Raw` |
 | `PlanetHeavy` | `Food`, `Raw` |
 | `DerelictField` | `Parts`, `Repair` |
-| none | every category but `Ammo` |
+| none of these | all categories except `Ammo` |
 
-A `Delivery` draws a distinct item from those categories while the pool
-allows (a catalog with none of them draws from every item a lawful market
-deals in, never a `Contraband` or `Research` item) and a count of 2
-to 8 units, or 2 to 8 lots of four units for a `Raw` item: 8 to 32. A `Salvage` names a derelict with cargo that is not empty in the cube and one
-of its stacks, never a `Research` stack; a `Bounty` names an intact, un-neutralized Enemy hull in
-the cube. A new offer never names a wreck or hull that a held job, a body a
-held job spawned, or an unexpired offer on any board already names, so two
-boards never pay for one target; a slot with no candidate left names its
-own target, which the accept spawns. A `Supply` drawn while its item pool is
-empty posts a `Delivery` instead.
+The three `Delivery` jobs of a board ask for different items if there are enough items. If no item has one of these
+categories, the board can use each item that a lawful market trades. It does not use `Contraband` or `Research`
+items. The number of items is 2 to 8. For `Raw` items it is 8 to 32, in steps of four.
 
-The player accepts and hands in only while docked at a living station
-(`plan_job_accept`, `plan_job_hand_in`). An accept is refused
-while the job is held or completed, while its offer's window has passed
-(`Expired`: the station no longer offers it), and for a `Salvage` or
-`Bounty` whose target is gone. An accept raises `JobAccepted`: an `Escort`
-spawns its hauler and its raiders, and the hauler waits with no helm order
-until the player stands undocked from the poster and within 1 km of the
-hauler, then flies a `Move` to its mark under a 100 m/s cruise cap; a
-`Distress` or a `Supply` spawns its caller, and a `Salvage` or a `Bounty`
-that names its own target spawns it, with no refusal for a target that does
-not stand yet. A job is DONE when the open world sees its
-completion over the shipped event kinds: `onundocked` naming the wreck with
-the stack aboard and the wreck's stack gone (`Salvage`), `onshipordercomplete`
-for the hauler's `Move` (`Escort`; the hauler neutralized or destroyed, or its
-`Move` failed because it lost its drives or its flight computer, drops the job
-and its bodies), `ondocked` with the caller (`Distress`; a `Supply` with the whole stack in
-the cargo, which the dock removes), `onneutralized` or
-`ondestroyed` naming the hull (`Bounty`). A hand-in needs the posting
-station and the job done (a `Delivery` is done with the goods in the cargo);
-the station's balance never refuses it. It removes a `Delivery`'s goods, pays
-the player the whole reward with `OnCreditsChanged` cause `JobReward` on the
-player's ship alone, leaves the station's balance as it was and lists the job
-completed. A scenario hears each step as a [job event](../events/#job-events):
-`OnJobAccepted`, `OnJobDone`, `OnJobHandedIn`, and
-`OnJobDropped` with cause `Lost` for a job the world took or `Abandoned` for
-the pane's Drop. Held, done and completed jobs are the `Jobs` session resource, and
-every board's slot postings and offers are the `JobPostings` session resource;
-both save in the world state's `jobs` and `postings` fields and are checked on
-load: a job held twice, held and completed, held or completed and dropped,
-done but not held, an undone escort with no leg or a leg with no undone
-escort, with a zero count or reward, or naming an item the catalog lacks
-refuses the world, as does a board with the wrong slot count, a posting stamp
-ahead of the clock, or an offer that is not its slot's posting or that no
-board could post. A held job is checked by its own rules, not against its
-slot. A frozen sector keeps a spawned hauler, caller, wreck or raider as any ship,
-but not the hauler's helm order or its cruise cap: the jobs keep the hauler's
-mark and whether it left, so a thawed or loaded hauler that left flies to its
-mark again under the same cap. Authored `Station` content posts no board: only generated stations have the id and sector the
-board is seeded from.
+A `Salvage` job uses a derelict with cargo in the sectors around the station and asks for one of its items. It does
+not ask for `Research` items. A `Bounty` job uses an active Enemy ship in these sectors. Two jobs do not use the
+same target. If no target is free, the job gets its own target, which spawns when the player accepts the job. If no
+item is possible for a `Supply` job, the board posts a `Delivery` job.
+
+The player must be docked at an active station to accept or hand in a job. The game refuses to accept a job that you
+already accepted or completed, a job after its time limit (`Expired`), and a `Salvage` or `Bounty` job if its target
+no longer exists.
+
+When you accept a job, the game spawns its ships. A hauler waits until you are undocked and within 1 km of it. It then
+flies to its destination at up to 100 m/s.
+
+A job is done in these cases:
+
+| kind | the job is done when |
+|---|---|
+| `Delivery` | the items are in your cargo |
+| `Salvage` | you undock from the wreck with the items in your cargo |
+| `Escort` | the hauler reaches its destination |
+| `Distress` | you dock with the ship |
+| `Supply` | you dock with the ship and have all items in your cargo |
+| `Bounty` | the ship is neutralized or destroyed |
+
+An `Escort` job is lost if the hauler is neutralized or destroyed, or if it loses its thrusters or its flight computer.
+
+Hand in the job at the station that posted it. The game removes the items of a `Delivery` and pays the full reward. The
+credits do not come from the station, so the station can always pay. The payment fires `OnCreditsChanged` with the cause
+`JobReward` for the ship of the player.
+
+A scenario can react to each step with a [job event](../events/#job-events): `OnJobAccepted`, `OnJobDone`,
+`OnJobHandedIn` and `OnJobDropped`. The cause of `OnJobDropped` is `Lost` if the job failed, or `Abandoned` if the
+player selected Drop.
+
+The save contains your jobs and the jobs on all boards. On Load, the game checks this data and does not load a save with
+invalid jobs. If a sector unloads during an escort job, the hauler continues to its destination when the sector loads
+again.
+
+Stations from a `.nova` declaration have no job board. Only generated stations post jobs.
 
 ## Base stations
 
-| id | what it is |
+| id | description |
 |---|---|
-| `base/block_waystation` | Waystation - a plated two-deck block about 40 m across, unarmed, with a bridge set into the top deck, a second flight computer (`lower_bridge`) in the far corner of the lower deck and a docking collar off the port flank (`port_collar`). Offers Rebuild, Refit, Trade, Storage and Craft. A `.nova` station in `assets/base/stations/base.nova`: it holds the root research nodes and wears the style its spawn names |
+| `base/block_waystation` | Waystation: a station with two decks, about 40 m wide, without weapons. It has a flight computer in the top deck, a second flight computer (`lower_bridge`) in the lower deck and a docking port on the port side (`port_collar`). It has Rebuild, Refit, Trade, Storage and Craft. It is a `.nova` station in `assets/base/stations/base.nova` and has the research nodes that need no other node. The spawn sets its style |
 
-The waystation collapses at half its hull pool, as every generated station
-does.
+The waystation collapses when it has half of its HP or less, as all stations do.

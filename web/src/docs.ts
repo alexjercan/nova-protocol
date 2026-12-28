@@ -2,13 +2,18 @@ import "./style.css";
 import "./lore.css";
 import { initSite } from "./site";
 import { initWidgets } from "./widgets";
+import { initCodeBoxes } from "./code-box";
+import { initGuide } from "./guide";
+import { initItemCatalog } from "./item-catalog";
+import { initResearchTree } from "./research-tree";
+import { initTableFilters } from "./table-filter";
 import { DOC_SECTIONS, DocPage, DocSection } from "./docs-manifest";
 
 initSite();
 
 // The doc chrome for /wiki/, /create/, and /lore/ is rendered here from
 // the manifest in docs-manifest.js, so the sidebar, search, tag chips,
-// see-also and index all stay in sync with the generated pages. Each page
+// and see-also all stay in sync with the generated pages. Each page
 // supplies placeholder elements by id; we only fill the ones present, so the
 // section indexes and sub-pages share this one script. Everything is scoped to
 // the CURRENT section: each sidebar lists only its own section's pages.
@@ -86,7 +91,7 @@ function onActiveTrail(
 
 // One sidebar entry. Coming-soon pages have no HTML yet, so they render as a
 // non-navigable span (a link would 404) - still searchable. A parent counts as
-// active when the current page is one of its children.
+// active when the current page is one of its children, except in a flat sidebar.
 function makeNavLink(
     p: DocPage,
     base: string,
@@ -98,7 +103,11 @@ function makeNavLink(
     if (!soon)
         (link as HTMLAnchorElement).href = pageUrl(base, section, p.slug);
     link.dataset.search = haystack(p);
-    if (onActiveTrail(section, active, p.slug)) {
+    if (
+        section.flatSidebar
+            ? active === p.slug
+            : onActiveTrail(section, active, p.slug)
+    ) {
         link.classList.add("is-active");
         if (active === p.slug) link.setAttribute("aria-current", "page");
     }
@@ -109,12 +118,53 @@ function makeNavLink(
     return link;
 }
 
+// The h2 topics of the open guide page, read from the rendered article so they
+// cannot drift from it. `data-nav` is a heading's short name (markdown.js).
+function topicLinks(): HTMLElement[] {
+    const headings =
+        document.querySelectorAll<HTMLElement>(".wiki__body h2[id]");
+    return Array.from(headings, (h) => {
+        const link = el(
+            "a",
+            "wiki-nav__link wiki-nav__child",
+            h.dataset.nav ?? h.textContent ?? ""
+        );
+        link.href = `#${h.id}`;
+        link.dataset.search =
+            `${link.textContent} ${h.textContent}`.toLowerCase();
+        return link;
+    });
+}
+
 function renderSidebar(
     nav: HTMLElement,
     base: string,
     section: DocSection,
     active: string | null
 ): void {
+    // On a narrow screen the list folds behind this button (style.css shows it
+    // there), so the article starts on the first screen.
+    const fold = el("button", "wiki-nav__fold");
+    fold.type = "button";
+    fold.setAttribute("aria-expanded", "false");
+    const page = active ? bySlug(section, active) : undefined;
+    fold.appendChild(el("span", undefined, page?.title ?? section.homeLabel));
+    const foldState = el("span", undefined, "All pages +");
+    fold.appendChild(foldState);
+    const setOpen = (open: boolean): void => {
+        nav.classList.toggle("is-open", open);
+        fold.setAttribute("aria-expanded", String(open));
+        foldState.textContent = open ? "Close -" : "All pages +";
+    };
+    fold.addEventListener("click", () =>
+        setOpen(!nav.classList.contains("is-open"))
+    );
+    // A topic link stays on this page, so nothing else closes the list.
+    nav.addEventListener("click", (e) => {
+        if ((e.target as Element).closest("a")) setOpen(false);
+    });
+    nav.appendChild(fold);
+
     const search = el("input", "wiki-search");
     search.type = "search";
     search.placeholder = section.searchPlaceholder;
@@ -150,23 +200,44 @@ function renderSidebar(
             host.appendChild(link);
             items.push(link);
 
-            const children = pages.filter((c) => c.parent === page.slug);
-            if (children.length === 0) return;
+            const children = section.flatSidebar
+                ? []
+                : pages.filter((c) => c.parent === page.slug);
+            const topics =
+                page.guide && page.slug === active ? topicLinks() : [];
+            if (children.length + topics.length === 0) return;
             // A subtree is expanded while the reader is inside it (on the
             // parent or one of its descendants) and collapses everywhere else
-            // to keep the tree shallow - unless the parent is marked expanded,
-            // in which case its children are listed like any other group's
-            // pages. Children stay in the DOM so an active search
-            // (is-searching on the nav) can still reveal matches.
+            // to keep the tree shallow. Children stay in the DOM so an active
+            // search (is-searching on the nav) can still reveal matches.
             const sub = el("div", "wiki-nav__sub");
-            if (!page.expanded && !onActiveTrail(section, active, page.slug))
+            if (!onActiveTrail(section, active, page.slug))
                 sub.classList.add("is-collapsed");
             children.forEach((child) => appendPage(child, sub, depth + 1));
+            topics.forEach((topic) => {
+                sub.appendChild(topic);
+                items.push(topic);
+            });
             host.appendChild(sub);
         };
         pages
-            .filter((page) => !page.parent)
+            .filter((page) => section.flatSidebar || !page.parent)
             .forEach((page) => appendPage(page, group, 0));
+        nav.appendChild(group);
+        groups.push({ heading, items });
+    }
+
+    if (section.links) {
+        const group = el("div", "wiki-nav__group");
+        const heading = el("p", "wiki-nav__cat", section.links.category);
+        group.appendChild(heading);
+        const items = section.links.items.map((item) => {
+            const link = el("a", "wiki-nav__link", item.title);
+            link.href = base + item.path;
+            link.dataset.search = `${item.title} ${item.tagline}`.toLowerCase();
+            group.appendChild(link);
+            return link;
+        });
         nav.appendChild(group);
         groups.push({ heading, items });
     }
@@ -245,59 +316,15 @@ function renderSeeAlso(
         const link = el("a", undefined, p.title);
         link.href = pageUrl(base, section, p.slug);
         li.appendChild(link);
-        li.appendChild(el("span", "wiki-seealso__sum", ` - ${p.summary}`));
+        li.appendChild(
+            el("span", "wiki-seealso__sum", ` - ${p.tagline ?? p.summary}`)
+        );
         list.appendChild(li);
     }
     container.appendChild(list);
 }
 
-// ---- index page -----------------------------------------------------------
-
-function renderIndex(
-    container: HTMLElement,
-    base: string,
-    section: DocSection
-): void {
-    const topLevel = (category: string): DocPage[] =>
-        section.pages.filter((p) => p.category === category && !p.parent);
-
-    const card = (p: DocPage, child: boolean): HTMLElement => {
-        const node = p.comingSoon
-            ? el("div", "wiki-index__card is-soon")
-            : el("a", "wiki-index__card");
-        if (child) node.classList.add("wiki-index__card--child");
-        if (!p.comingSoon) {
-            (node as HTMLAnchorElement).href = pageUrl(base, section, p.slug);
-        }
-        const titleRow = el("div", "wiki-index__cardhead");
-        if (child && p.icon) titleRow.appendChild(iconFrame(base, p));
-        titleRow.appendChild(el("h3", "wiki-index__cardtitle", p.title));
-        if (p.comingSoon) {
-            titleRow.appendChild(el("span", "wiki-index__soon", "soon"));
-        }
-        node.appendChild(titleRow);
-        node.appendChild(el("p", "wiki-index__cardsum", p.summary));
-        return node;
-    };
-
-    for (const category of section.categories) {
-        // Top-level pages, each followed by its children when it is marked
-        // expanded; otherwise children live on their parent's overview page.
-        const pages = topLevel(category);
-        if (pages.length === 0) continue;
-
-        container.appendChild(el("h3", "wiki-index__cat", category));
-        const grid = el("div", "wiki-index__grid");
-        for (const p of pages) {
-            grid.appendChild(card(p, false));
-            if (!p.expanded) continue;
-            section.pages
-                .filter((c) => c.parent === p.slug)
-                .forEach((c) => grid.appendChild(card(c, true)));
-        }
-        container.appendChild(grid);
-    }
-}
+// ---- parent overview: child grid ------------------------------------------
 
 // The hatched frame that stands in for a page's icon until the asset is
 // captured; the real icon is dropped in on top only once it has loaded, so a
@@ -318,8 +345,6 @@ function iconFrame(base: string, page: DocPage): HTMLElement {
     img.src = base + page.icon;
     return icon;
 }
-
-// ---- parent overview: child grid ------------------------------------------
 
 // Renders a parent page's children as an icon+title grid (e.g. the five ship
 // sections on the "Ship sections" page). The icon is a placeholder frame naming
@@ -342,7 +367,7 @@ function renderChildrenGrid(
 
         const body = el("span", "wiki-child__body");
         body.appendChild(el("span", "wiki-child__title", c.title));
-        body.appendChild(el("span", "wiki-child__sum", c.summary));
+        body.appendChild(el("span", "wiki-child__sum", c.tagline ?? c.summary));
         card.appendChild(body);
 
         grid.appendChild(card);
@@ -407,22 +432,25 @@ async function initMermaid(): Promise<void> {
     }
 }
 
-// ---- folded prose (details.explain) ---------------------------------------
+// ---- the target of the address --------------------------------------------
+
+function hashTarget(): HTMLElement | null {
+    try {
+        return document.getElementById(
+            decodeURIComponent(window.location.hash.slice(1))
+        );
+    } catch {
+        return null;
+    }
+}
 
 // Doc pages fold long detail into <details class="explain"> blocks (closed by
 // default). A deep link or a search anchor must never land on hidden content:
 // when the URL hash targets an element inside a closed fold, open the fold
 // (nested folds included) and re-scroll, since the browser's own jump hit a
-// hidden element. Runs on load and on every hashchange.
+// hidden element. Runs at the start and on every hashchange.
 function revealHashTarget(): void {
-    const hash = window.location.hash;
-    if (hash.length < 2) return;
-    let target: HTMLElement | null;
-    try {
-        target = document.getElementById(decodeURIComponent(hash.slice(1)));
-    } catch {
-        return;
-    }
+    const target = hashTarget();
     if (!target) return;
     let fold = target.closest<HTMLDetailsElement>("details.explain");
     let opened = false;
@@ -437,6 +465,67 @@ function revealHashTarget(): void {
             ) ?? null;
     }
     if (opened) target.scrollIntoView();
+}
+
+const SETTLE_MS = 2000;
+
+// Web fonts, pictures, videos and diagrams change the height of the text above
+// the target while the page loads, and a smooth scroll goes to the place the
+// target had when the scroll began. So the first jump is instant, and it is
+// repeated each time the page changes its height, until the page has settled. A
+// reload, Back and a reader who already scrolls keep their place.
+function landOnHashTarget(): void {
+    const root = document.documentElement;
+    root.style.scrollBehavior = "auto";
+    revealHashTarget();
+
+    const [navigation] = performance.getEntriesByType(
+        "navigation"
+    ) as PerformanceNavigationTiming[];
+    const settled = new AbortController();
+    const { signal } = settled;
+    const land = new ResizeObserver(() => {
+        const target = hashTarget();
+        // The item list and the Research tree scroll to their own targets.
+        if (!target?.closest(".item-catalog, .research-tree"))
+            target?.scrollIntoView();
+    });
+    signal.addEventListener("abort", () => {
+        land.disconnect();
+        root.style.scrollBehavior = "";
+    });
+    if (navigation?.type === "navigate") land.observe(document.body);
+    for (const input of ["wheel", "touchstart", "pointerdown", "keydown"])
+        window.addEventListener(input, () => settled.abort(), {
+            passive: true,
+            signal,
+        });
+    const settle = (): void => {
+        setTimeout(() => settled.abort(), SETTLE_MS);
+    };
+    if (document.readyState === "complete") settle();
+    else window.addEventListener("load", settle, { once: true });
+}
+
+// ---- moved anchors --------------------------------------------------------
+
+// A section that became its own page keeps its old address: the anchor in the
+// URL picks the page (`moved` in the manifest) and goes along. Replace, so Back
+// does not return here and jump forward again.
+function followMovedAnchor(
+    base: string,
+    section: DocSection,
+    page: DocPage
+): void {
+    const anchor = window.location.hash.slice(1);
+    for (const [slug, anchors] of Object.entries(page.moved ?? {})) {
+        if (anchors.includes(anchor)) {
+            window.location.replace(
+                `${pageUrl(base, section, slug)}#${anchor}`
+            );
+            return;
+        }
+    }
 }
 
 // ---- drawer scroll persistence --------------------------------------------
@@ -468,6 +557,15 @@ function persistNavScroll(nav: HTMLElement, section: DocSection): void {
 
     const saved = read();
     if (saved !== null) nav.scrollTop = Number(saved) || 0;
+    // A reader who came from the index or a link may be further down the list
+    // than the saved place: keep the open page in view.
+    const current = nav.querySelector<HTMLElement>("[aria-current]");
+    if (current) {
+        const row = current.getBoundingClientRect();
+        const box = nav.getBoundingClientRect();
+        if (row.top < box.top || row.bottom > box.bottom)
+            nav.scrollTop += row.top - box.top - box.height / 3;
+    }
 
     let queued = 0;
     nav.addEventListener("scroll", () => {
@@ -489,8 +587,15 @@ const section = currentSection(base);
 void initMermaid();
 // Interactive widgets declared in the rendered markdown (data-widget blocks).
 initWidgets();
+// How to Play's own two widgets (data-guide blocks), and the filter chips of a
+// long reference table (table-filter blocks).
+initGuide(base);
+initTableFilters();
+initItemCatalog();
+initResearchTree();
+initCodeBoxes();
 // Deep links into folded prose open the fold they land in.
-revealHashTarget();
+landOnHashTarget();
 window.addEventListener("hashchange", revealHashTarget);
 
 if (section) {
@@ -502,12 +607,12 @@ if (section) {
         persistNavScroll(nav, section);
     }
 
-    const indexHost = document.getElementById("wiki-index");
-    if (indexHost) renderIndex(indexHost, base, section);
-
     if (slug) {
         const page = bySlug(section, slug);
         if (page) {
+            const follow = (): void => followMovedAnchor(base, section, page);
+            follow();
+            window.addEventListener("hashchange", follow);
             const tagHost = document.getElementById("wiki-tags");
             if (tagHost) renderTags(tagHost, page);
             const seeAlsoHost = document.getElementById("wiki-seealso");

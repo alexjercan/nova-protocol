@@ -6,7 +6,7 @@
         <title>Wiki - Nova Protocol</title>
         <meta
             name="description"
-            content="The Nova Protocol wiki, read as a book: your first flight, how the world works, every ship section in detail, the interface, and a glossary."
+            content="The Nova Protocol wiki: how to play, every ship section, flight and combat, the world, items and research, the interface, and a glossary."
         />
         <link
             rel="icon"
@@ -24,60 +24,7 @@
                 ></aside>
                 <article class="wiki__body prose">
                     <h1>Wiki</h1>
-                    <p class="prose__meta">
-                        Reference // the field guide to Nova Protocol
-                    </p>
-                    <p>
-                        The field guide reads as a book. Start here gets you off
-                        the pad; World is how the game works - flight, gravity,
-                        ships and damage, targeting, combat, crafting, factions
-                        and scenarios; Ship sections goes part by part into
-                        everything a section does; Interface covers the keys,
-                        the HUD, the interface and the command shell; and the
-                        Glossary closes it. Use the sidebar or the search box to
-                        jump around. New here? Start with
-                        <a
-                            href="<%= htmlWebpackPlugin.options.basePath %>wiki/getting-started/"
-                            >Your first flight</a
-                        >, then come back for the details.
-                    </p>
-                    <p>
-                        <a
-                            href="<%= htmlWebpackPlugin.options.basePath %>wiki/getting-started/"
-                            class="btn btn--primary"
-                            >Start here: Your first flight</a
-                        >
-                    </p>
-                    <h3 class="wiki-index__cat">Universe</h3>
-                    <div class="wiki-index__grid">
-                        <a
-                            class="wiki-index__card"
-                            href="<%= htmlWebpackPlugin.options.basePath %>story/"
-                        >
-                            <div class="wiki-index__cardhead">
-                                <h3 class="wiki-index__cardtitle">Story</h3>
-                            </div>
-                            <p class="wiki-index__cardsum">
-                                The Nova Protocol comic, read by season and
-                                episode.
-                            </p>
-                        </a>
-                        <a
-                            class="wiki-index__card"
-                            href="<%= htmlWebpackPlugin.options.basePath %>lore/"
-                        >
-                            <div class="wiki-index__cardhead">
-                                <h3 class="wiki-index__cardtitle">
-                                    Lore encyclopedia
-                                </h3>
-                            </div>
-                            <p class="wiki-index__cardsum">
-                                Saturn's settlements, companies, working lives,
-                                and technology.
-                            </p>
-                        </a>
-                    </div>
-                    <div id="wiki-index"></div>
+                    <div id="doc-body"></div>
                 </article>
             </div>
         </main>

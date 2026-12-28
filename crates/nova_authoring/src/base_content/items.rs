@@ -52,9 +52,9 @@ pub(crate) const WATER: &str = "base/Water";
 pub(crate) const CERAMIC: &str = "base/Ceramic";
 /// Stone ore reduced with graphite on a ship or at a station.
 pub(crate) const SILICON: &str = "base/Silicon";
-/// Iron plate alloyed with graphite at a T2 station.
+/// Iron plate alloyed with graphite.
 pub(crate) const STEEL: &str = "base/Steel";
-/// Graphite spun at a T3 station.
+/// Graphite spun into fibre.
 pub(crate) const CARBON_FIBRE: &str = "base/CarbonFibre";
 /// Structure: every large section spends some.
 pub(crate) const FRAME: &str = "base/Frame";
@@ -78,9 +78,9 @@ pub(crate) const UNMARKED_CORES: &str = "base/UnmarkedCores";
 pub(crate) const REPAIR_KIT: &str = "base/RepairKit";
 /// The T1 research pack, crafted on any ship.
 pub(crate) const RESEARCH_PACK: &str = "base/ResearchPack";
-/// The T2 research pack, crafted at a T2 station.
+/// The T2 research pack.
 pub(crate) const ADVANCED_RESEARCH_PACK: &str = "base/AdvancedResearchPack";
-/// The T3 research pack, crafted at a T3 station.
+/// The T3 research pack.
 pub(crate) const EXPERT_RESEARCH_PACK: &str = "base/ExpertResearchPack";
 
 /// A crafted item with no role, as the catalog authors it: id, name, about,
@@ -230,14 +230,14 @@ pub(crate) fn item_catalog() -> Vec<ItemDesign> {
         (
             STEEL,
             "Steel",
-            "Iron plate alloyed with graphite at a T2 station.",
+            "Iron plate alloyed with graphite.",
             Material,
             40_000,
         ),
         (
             CARBON_FIBRE,
             "Carbon fibre",
-            "Graphite spun into fibre at a T3 station.",
+            "Graphite spun into fibre.",
             Material,
             20_000,
         ),
@@ -286,14 +286,14 @@ pub(crate) fn item_catalog() -> Vec<ItemDesign> {
         (
             ARMOR_PLATE,
             "Armor plate",
-            "Steel and ceramic plate from a T2 station. Every second-tier section takes one.",
+            "Steel and ceramic plate. Many advanced sections need it.",
             Parts,
             50_000,
         ),
         (
             COMPOSITE,
             "Composite",
-            "Carbon fibre over steel from a T3 station. Every third-tier section takes some.",
+            "Carbon fibre over steel. Railguns, solar panels, and capital thrusters need it.",
             Parts,
             60_000,
         ),

@@ -1,52 +1,57 @@
 # Factions
 
-Sides in combat are deliberately minimal - three allegiances and no alliances. It is just enough to tell friend from foe from furniture. In an Open World each civilization also holds a relation with you - Ally, Neutral or Enemy - that what you do there moves; see [Open World](../scenarios/#the-shipped-scenarios).
+Combat uses three allegiances: **Player**, **Enemy**, and **Neutral**. In Open World, each civilization also has a faction relation with you (**Ally**, **Neutral**, or **Enemy**) that changes based on your actions. See [Open World](../scenarios/#the-shipped-scenarios).
 
-## The relation model
+<a id="the-relation-model"></a>
+## Allegiance and relations
 
-Every ship carries an allegiance - **Player**, **Enemy** or **Neutral** - and any two things resolve to one of three relations: Own, Enemy or Neutral.
+Every ship has an allegiance (**Player**, **Enemy**, or **Neutral**). Any pair of objects resolves to **Own**, **Enemy**, or **Neutral**:
 
 <div class="widget" data-widget="allegiance-matrix">
-<p>The whole model in one grid: Player-Player and Enemy-Enemy resolve OWN, Player against Enemy resolves ENEMY either way, and everything touching Neutral or an unmarked body (asteroids, debris, salvage) resolves NEUTRAL - even Neutral against Neutral. Non-combatants stay out of the fight by default.</p>
+<p>Player-to-Player and Enemy-to-Enemy resolve to OWN. Player-to-Enemy resolves to ENEMY in both directions. Any pair involving Neutral or an unaligned body (asteroids, debris, salvage) resolves to NEUTRAL, including Neutral-to-Neutral.</p>
 </div>
 
 <details class="explain">
 <summary>Show explanation</summary>
 
-- **Own** - the same combatant side (Player-Player or Enemy-Enemy).
-- **Enemy** - opposing combatants (Player vs Enemy).
-- **Neutral** - everything else: anything marked Neutral, and any body without an allegiance at all (asteroids, debris, salvage). Neutral never relates strongly, not even to another neutral - two bystander haulers are not each other's "own" in any meaningful sense.
+- **Own:** Ships on the same combat side (Player-Player or Enemy-Enemy).
+- **Enemy:** Opposing combatants (Player vs Enemy).
+- **Neutral:** Any Neutral ship or any unaligned object (asteroids, debris, salvage). Two Neutral ships are also Neutral to each other.
 
 </details>
 
 ## Retaliation
 
-One exception rides on top of the side-only model. An **armed** Neutral ship or station answers a ship that keeps hurting it, whatever that ship's side: once one ship has dealt it 30 hit points in quick succession, the two read Enemy to each other, and only to each other - everyone else still reads the shooter's and the Neutral's own sides as usual. One short PDC burst is enough; a single stray round or a scrape is not. Rams count as well as fire. A later ship that crosses the same mark replaces who it answers.
+An **armed** Neutral ship or station retaliates if a ship deals 30 HP of damage to it in quick succession (including collisions). Those two ships then treat each other as **Enemy**, while all other ships keep their normal relations. A short turret burst triggers retaliation; a single stray round or light scrape does not. If a different ship crosses the 30 HP threshold later, the Neutral switches to retaliating against that ship.
 
 <details class="explain">
 <summary>Show explanation</summary>
 
-Each ship's damage is tallied apart and drains at 10 hit points a second, so bumps spread out over time never add up, and two ships never share one tally. It lets go the moment any of these is true: the ship it was answering is gone or neutralized; the Neutral stops being an armed combatant or is re-aligned to another side by a scripted `SetAllegiance`; or either ship strays beyond the Neutral's leash. Fresh fire over the mark can always name a new target. A docked Neutral provoked by you this way lets go of the dock at once. An **unarmed** Neutral never answers this way, and a Player-aligned ship the player hits stays allied - only a Neutral hitting back works like this.
+Damage from each attacker is tracked separately and decays at 10 HP per second, so spread-out bumps do not accumulate. Retaliation ends when the attacker is destroyed or neutralized, the Neutral ship loses its weapons or changes allegiance via `SetAllegiance`, or either ship leaves the Neutral's leash range. A docked Neutral ship undocks immediately if provoked. Unarmed Neutral ships do not retaliate, and Player-aligned ships stay allied even if you hit them.
 
 </details>
 
 ## Rival civilizations
 
-In an Open World, every two neighbouring civilizations are seeded **Ally**, **Neutral** or **Enemy** toward each other, and that never changes. Ships and stations of two civilizations that are Enemy with each other read Enemy to each other and fight on contact with the normal combat, whatever each civilization's relation with you: two pickets that are both Neutral to you can still be at each other's throats. An Ally or Neutral pair does not fight. A rival edge only adds a fight: two ships the sides already make enemies stay enemies. A station refuses the dock to a ship of a rival civilization. Your ship, your fleet, a station you bought and a neutralized hull take no part, and neither does any ship of a written scenario. There are no wars, campaigns or fronts: only the seeded edges.
+In Open World, neighboring civilizations are seeded **Ally**, **Neutral**, or **Enemy** toward each other, and those pairwise relations never change. Ships and stations of two Enemy civilizations attack each other on sight regardless of their relation with you, and their stations refuse docking to rival ships. Your ship, your fleet, owned stations, neutralized hulls, and scripted scenario ships do not participate in civilization rivalries.
 
-The `civilization_fights_sandbox` example stages one rival pair beside an Ally pair and a Neutral pair.
+Relation changes apply everywhere: sensor acquisition, the [team indicator](../hud/#allegiance-markers), the [target viewfinder](../hud/#target-viewfinder), [Map](../interface/map/) contact types, threat-lock audio, [point defense](../combat-weapons/#point-defense), off-screen threat arrows, and [docking admission](../sections/docking/#who-lets-you-dock).
 
-It shows up everywhere relation is read: acquisition and sensing, the [allegiance marker](../hud/#allegiance-markers) over the Neutral's hull, the [target viewfinder](../hud/#target-viewfinder) caption, the [Map](../interface/#the-map) contact kind, and the threat-lock audio cue. The committed torpedoes either ship fires count as their owner: the other ship's [point defense](../combat-weapons/#point-defense) engages them, and one from a ship answering you gets a HUD edge arrow while it is off screen. A [dock](../sections/docking/) request reads it too - see [Docking port](../sections/docking/#who-lets-you-dock).
+<a id="what-allegiance-drives"></a>
+## What allegiance controls
 
-## What allegiance drives
+Allegiance drives most combat behavior:
 
-Relation is the switch behind most of combat:
+- **Projectiles:** Rounds and torpedoes copy the shooter's allegiance at launch and keep it even if the shooter is destroyed, so your own torpedoes do not hit your hull.
+- **Targeting:** Relation and radar [signature](../targeting-radar/) determine what you can lock and what AI ships attack.
+- **AI targets:** Enemy ships engage their enemies, remember who shot them, and ready their weapons when they have a target.
+- **AI flight:** Enemy ships use the same flight computer and thrusters as you. They close to their standoff distance (measured between hull surfaces), orbit relative to your velocity while keeping weapons pointed at you, and weave sideways when you aim at them. Larger ships maneuver more slowly than small ships. If an enemy loses its thrusters or flight computer, it stops maneuvering.
 
-- **Projectile allegiance** - a round copies its shooter's side at launch and keeps it even if the shooter dies, so your torpedo stays yours and never hits your own hull.
-- **Targeting** - what you can lock and what the AI will attack keys off relation and radar [signature](../targeting-radar/).
-- **AI targets** - enemy ships engage their own enemies, remember who shot them, and raise their weapons only when they have an enemy target.
-- **AI flight** - an enemy flies its fight on the same flight computer you do. It asks the computer to HOLD a velocity - closing while it is outside its standoff, circling once it is inside - and to keep its nose on you while the computer holds it. The standoff is the clear space it wants between the two HULLS, not between the two centres, so a large hull is fought at the same visible distance as a small hull instead of being crowded by its own size. Both speeds are read off the ship in front of you: it closes only as fast as its live drive can still stop it, and circles only as fast as that drive can hold the turn and its nose can track you, so a heavy hull flies its fight slower than a picket does instead of both moving at one number. Both are speeds relative to YOU: it matches whatever you are doing and flies its fight on top of that, so running in a straight line does not shake it off the ring. So an enemy at its standoff is crossing your bow with its guns still bearing, and it lights only the engines that burn for that; it swings the hull off you only for a correction big enough to need the main drive, and comes back when the burn is done. Put your guns on it and it weaves: three legs, each flown until the ship has actually carried its whole hull clear of the line you were holding, so a large ship's weave is slow and wide and a small ship's is a flick. Its nose stays on you through the weave. A hull with its engines shot off, or with its flight computer dead, stops maneuvering at all - it cannot weave either, so it fights on straight.
+## Allegiance on the HUD
 
-## Reading it on the HUD
+The [HUD](../hud/) shows allegiance in two places:
 
-The [HUD](../hud/) reads allegiance two ways. An **allegiance marker** - a small filled triangle above every ship - is coloured by side (green ally, red threat, grey neutral) so you can read a whole brawl at a glance; your own ship shows none. Up close, the target viewfinder's faction caption carries the same relation (enemy red, own green, neutral steel) rather than tinting the reticle itself. A player ship spawns Player and an AI ship spawns Enemy automatically - the allegiance rides along with the ship marker at spawn. A scripted `SetAllegiance` re-alignment changes a ship's own side for good and recolours its marker on the spot; [retaliation](#retaliation) is different - the Neutral's side never changes, but its marker still reddens for you while it is answering your fire, and returns to grey once it lets go.
+- **Team indicator:** A small filled triangle above every other ship in view (**green** for Ally, **red** for Enemy, **grey** for Neutral). Your own ship has no indicator.
+- **Target viewfinder:** Displays the relation label in the same colors.
+
+A scripted `SetAllegiance` changes a ship's allegiance permanently and updates its marker immediately. During [retaliation](#retaliation), a Neutral ship's marker turns red for you while it is fighting back and returns to grey when retaliation ends.

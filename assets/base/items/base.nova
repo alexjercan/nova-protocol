@@ -120,7 +120,7 @@ item base/Silicon {
 
 item base/Steel {
   name = "Steel"
-  description = "Iron plate alloyed with graphite at a T2 station."
+  description = "Iron plate alloyed with graphite."
   category = material
   mass_g = 40000
   target_price_cr = 70
@@ -128,7 +128,7 @@ item base/Steel {
 
 item base/CarbonFibre {
   name = "Carbon fibre"
-  description = "Graphite spun into fibre at a T3 station."
+  description = "Graphite spun into fibre."
   category = material
   mass_g = 20000
   target_price_cr = 42
@@ -184,7 +184,7 @@ item base/Capacitor {
 
 item base/ArmorPlate {
   name = "Armor plate"
-  description = "Steel and ceramic plate from a T2 station. Every second-tier section takes one."
+  description = "Steel and ceramic plate. Many advanced sections need it."
   category = parts
   mass_g = 50000
   target_price_cr = 86
@@ -192,7 +192,7 @@ item base/ArmorPlate {
 
 item base/Composite {
   name = "Composite"
-  description = "Carbon fibre over steel from a T3 station. Every third-tier section takes some."
+  description = "Carbon fibre over steel. Railguns, solar panels, and capital thrusters need it."
   category = parts
   mass_g = 60000
   target_price_cr = 154

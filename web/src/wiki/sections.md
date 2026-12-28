@@ -1,81 +1,67 @@
 # Ship sections
 
-<figure class="figure">
-    <!-- Capture: assets/wiki-sections.png -->
-    <div class="figure__placeholder">
-        <span class="figure__placeholder-tag"
-            >Screenshot</span
-        >
-        <span class="figure__placeholder-name"
-            >assets/wiki-sections.png</span
-        >
-        <span class="figure__placeholder-note"
-            >A built ship with its hull, controller,
-            thruster, turret and torpedo-bay sections called
-            out - ideally labelled or lightly
-            exploded.</span
-        >
-    </div>
-    <figcaption class="figure__caption">
-        Every part of a ship is a section with one job,
-        and the ship is what they add up to.
-    </figcaption>
-</figure>
+Ships are built from nine kinds of sections. If a section is destroyed, the ship loses that section's function. See [Ships and damage](../ships/) for section connections and structural collapse.
 
-A ship is an assembly of sections, each with one job: hull blocks carry the structure, a controller turns it, thrusters push it, the turrets, torpedo bays and the railgun fight with it, a docking port holds it to another ship, a [cargo intake](cargo-intake/) drops and takes in cargo canisters, and a [mining beam](mining-beam/) cuts ore from the nearest rock ahead of its emitter. There is no hidden ship underneath - what a hull can do is exactly what its parts can do, and what it loses when a part is shot off is exactly that part's job. How a whole ship holds together and comes apart is on [Ships & damage](../ships/). This chapter is the parts themselves, one page per kind.
+## Ship section functions
 
-<div id="wiki-children"></div>
+| Kind | Function | How it works with other sections |
+| --- | --- | --- |
+| [Hull](hull/) | Connects and supports other sections | Section sockets connect the ship. Hull shape determines where other sections can mount. |
+| [Controller](controller/) | Turns the ship and runs flight modes | The controller turns the hull and runs the flight computer. Thrusters move the ship. |
+| [Thruster](thruster/) | Accelerates the ship | The pilot or flight computer commands thrust. Mounting direction sets the direction of thrust. |
+| [Turret](turret/) | Aims and fires PDC rounds | Turrets aim at your combat lock target and use PDC rounds from cargo. Point defense turrets also shoot incoming torpedoes. |
+| [Torpedo bay](torpedo-bay/) | Launches guided torpedoes | Torpedoes track your combat lock target. The bay uses torpedoes from cargo. |
+| [Railgun](railgun/) | Fires a charged penetrating slug | Turn the ship to aim the fixed railgun. The railgun uses rail slugs from cargo. |
+| [Docking](docking/) | Docks with another ship or a station | Both ships need compatible docking ports that are close, aligned, and moving slowly. |
+| [Cargo intake](cargo-intake/) | Collects and drops cargo canisters | The intake ejects items from cargo and collects canisters when cargo space is available. |
+| [Mining beam](mining-beam/) | Mines ore from asteroids | A cargo intake collects the ore canisters released by the beam. |
 
-## What every section shares
+<a id="what-every-section-shares"></a>
+## Section mass, sockets, and HP
 
-- **It is a body.** A section is its own rigid piece with its own mass, its own integrity and its own collider. Its mass is the volume of the box it is hit on times its density. Every base section but the Capital Bulkhead has density 1, so a ship's mass is mostly its shape, and a big part is heavy because it is big.
-- **It lives on a grid.** The build grid is 10 m cells. Most sections fill one; a torpedo tube fills two and the railgun three, and they weigh two and three cells to match. The scopes on these pages count in the same cells.
-- **It bolts on through its faces.** Every section offers faces another can attach through, and the builder seats it so its working end points the right way: a hull block takes neighbours on any side, a thruster attaches by its forward face only so the plume is always clear of the ship.
-- **It has one job, and keeps doing it.** A part does not degrade as it is hurt. A cracked, sparking drive pushes exactly as hard as a fresh one and a battered turret shoots as straight; what changes is what it looks like, until the moment it dies and the whole part comes off. [What damage looks like](../ships/#what-damage-looks-like) has the vocabulary.
-- **Its variants share the kind.** Every kind ships in a handful of prototypes that differ in integrity and in the one stat the kind is about - the round a turret loads, the torpedo a bay carries, the grade of drive a hull needs. Each page lists its own at the foot.
+- **Mass** is collider volume multiplied by density. A full 10 m cube at base density has a mass of 1 t.
+- **Sockets** connect ship sections. The mounting direction sets the section's working direction.
+- **HP** is tracked separately for each section. A damaged section continues to work until it is disabled or destroyed. See [Health and repair](../health-repair/).
 
-## Reading a section page
+<a id="the-catalog-at-a-glance"></a>
+## Base ship section catalog
 
-Every page runs the same course: what the part does and the numbers that decide it, how it behaves in a fight, what it looks like as it is worn down, what it is like to face one on an enemy hull, and the shipped variants with their stats. Where a rule is worth playing with, the page carries a scope - the turret's arc, the thruster's mass and pull, the railgun's corridor - with the shipped numbers as the defaults.
+This table lists all base-game section variants. One build cell is 10 m wide. Open any section kind link above for its full stats and controls.
 
-## The catalog at a glance
+<!-- wiki-data:variants -->
+<!-- Generated by web/generate-wiki-data.mjs -->
 
-The whole shipped catalog at a glance; every child page carries the full per-kind stats. A section weighs the space it fills times its density: the unit cells all weigh 1 t except the Capital Bulkhead at 1.5 t, so integrity and the kind stat are what mostly separate them. What breaks the pattern is the mounts that are not unit cells: a PDC turret is a half-cell cube at an eighth of the mass, a torpedo bay a two-cell tube, a railgun a three-cell spine, and the two large drives are 18 and 75 cells of block.
+<div class="table-filter" data-filter="Section" data-filter-hide>
 
-<div class="catalog">
-<!-- Stats verified against crates/nova_authoring/src/base_content/sections/, one module per family: hull.rs (reinforced, cargo and tank 200, truss 120, light 60, solar panel 40, capital bulkhead 300), thruster.rs (basic 70 at 1.0, vector 480 at 9.0 over 3x3x2, capital 1250 at 75.0 over 5x5x3), controller.rs (100, max_torque 9760), turret.rs (pdc_turret_prototype, health 130, gatling at 100/s and twin at half per muzzle), torpedo_bay.rs (torpedo_bay_prototype and its two call sites), railgun.rs (railgun_lance_prototype), docking_port.rs, cargo_intake.rs and mining_beam.rs. -->
-<table>
-<thead>
-<tr><th>Kind</th><th>Variant</th><th>Integrity</th><th>Signature stat</th></tr>
-</thead>
-<tbody>
-<tr><td>Hull</td><td><span class="catalog__name">Reinforced Hull Section</span><span class="catalog__id">reinforced_hull_section</span></td><td class="catalog__num">200</td><td>structure only</td></tr>
-<tr><td>Hull</td><td><span class="catalog__name">Capital Bulkhead</span><span class="catalog__id">capital_bulkhead_section</span></td><td class="catalog__num">300</td><td>structure only, 1.5 t</td></tr>
-<tr><td>Hull</td><td><span class="catalog__name">Light Hull Section</span><span class="catalog__id">light_hull_section</span></td><td class="catalog__num">60</td><td>structure only</td></tr>
-<tr><td>Hull</td><td><span class="catalog__name">Cargo Hull Section</span><span class="catalog__id">cargo_hull_section</span></td><td class="catalog__num">200</td><td>structure only</td></tr>
-<tr><td>Hull</td><td><span class="catalog__name">Tank Hull Section</span><span class="catalog__id">tank_hull_section</span></td><td class="catalog__num">200</td><td>structure only</td></tr>
-<tr><td>Hull</td><td><span class="catalog__name">Truss Section</span><span class="catalog__id">truss_hull_section</span></td><td class="catalog__num">120</td><td>open frame, mates at two ends</td></tr>
-<tr><td>Hull</td><td><span class="catalog__name">Solar Panel Section</span><span class="catalog__id">solar_panel_section</span></td><td class="catalog__num">40</td><td>thin panel, mates side to side</td></tr>
-<tr><td>Controller</td><td><span class="catalog__name">Basic Controller Section</span><span class="catalog__id">basic_controller_section</span></td><td class="catalog__num">100</td><td class="catalog__num">9760 torque</td></tr>
-<tr><td>Controller</td><td><span class="catalog__name">Armoured Controller Section</span><span class="catalog__id">armoured_controller_section</span></td><td class="catalog__num">160</td><td class="catalog__num">11000 torque</td></tr>
-<tr><td>Thruster</td><td><span class="catalog__name">Basic Thruster Section</span><span class="catalog__id">basic_thruster_section</span></td><td class="catalog__num">70</td><td class="catalog__num">1.0 thrust</td></tr>
-<tr><td>Thruster</td><td><span class="catalog__name">Vector Thruster Section</span><span class="catalog__id">vector_thruster_section</span></td><td class="catalog__num">480</td><td class="catalog__num">9.0 thrust, 3x3x2</td></tr>
-<tr><td>Thruster</td><td><span class="catalog__name">Capital Thruster Section</span><span class="catalog__id">capital_thruster_section</span></td><td class="catalog__num">1250</td><td class="catalog__num">75.0 thrust, 5x5x3</td></tr>
-<tr><td>Turret</td><td><span class="catalog__name">PDC Turret (Kinetic)</span><span class="catalog__id">pdc_kinetic_turret_section</span></td><td class="catalog__num">130</td><td class="catalog__num">4.0 Kinetic at 100/s</td></tr>
-<tr><td>Turret</td><td><span class="catalog__name">PDC Turret (Pierce)</span><span class="catalog__id">pdc_pierce_turret_section</span></td><td class="catalog__num">130</td><td class="catalog__num">2.0 Pierce at 100/s</td></tr>
-<tr><td>Turret</td><td><span class="catalog__name">Twin PDC Turret (Kinetic)</span><span class="catalog__id">pdc_twin_kinetic_turret_section</span></td><td class="catalog__num">130</td><td class="catalog__num">4.0 Kinetic at 2 x 50/s</td></tr>
-<tr><td>Turret</td><td><span class="catalog__name">Twin PDC Turret (Pierce)</span><span class="catalog__id">pdc_twin_pierce_turret_section</span></td><td class="catalog__num">130</td><td class="catalog__num">2.0 Pierce at 2 x 50/s</td></tr>
-<tr><td>Torpedo bay</td><td><span class="catalog__name">Torpedo Bay (Serpent)</span><span class="catalog__id">torpedo_section</span></td><td class="catalog__num">100</td><td class="catalog__num">750 blast / 300 m</td></tr>
-<tr><td>Torpedo bay</td><td><span class="catalog__name">Torpedo Bay (Lance)</span><span class="catalog__id">lance_torpedo_section</span></td><td class="catalog__num">100</td><td class="catalog__num">750 blast / 300 m</td></tr>
-<tr><td>Torpedo bay</td><td><span class="catalog__name">Torpedo Bay (Dart)</span><span class="catalog__id">dart_torpedo_section</span></td><td class="catalog__num">100</td><td class="catalog__num">750 blast / 300 m</td></tr>
-<tr><td>Railgun</td><td><span class="catalog__name">Railgun Lance</span><span class="catalog__id">railgun_lance_section</span></td><td class="catalog__num">180</td><td class="catalog__num">300 Pierce / 1800 power</td></tr>
-<tr><td>Railgun</td><td><span class="catalog__name">Heavy Lance</span><span class="catalog__id">heavy_railgun_section</span></td><td class="catalog__num">180</td><td class="catalog__num">450 Pierce / 2700 power</td></tr>
-<tr><td>Docking</td><td><span class="catalog__name">Docking Port Section</span><span class="catalog__id">docking_port_section</span></td><td class="catalog__num">90</td><td class="catalog__num">10 m gap / 15 deg</td></tr>
-<tr><td>Docking</td><td><span class="catalog__name">Wide-Gate Docking Port Section</span><span class="catalog__id">wide_docking_port_section</span></td><td class="catalog__num">110</td><td class="catalog__num">15 m gap / 25 deg</td></tr>
-<tr><td>Cargo intake</td><td><span class="catalog__name">Cargo Intake Section</span><span class="catalog__id">cargo_intake_section</span></td><td class="catalog__num">90</td><td class="catalog__num">1 m reach, 3x2x1</td></tr>
-<tr><td>Cargo intake</td><td><span class="catalog__name">Wide Intake Section</span><span class="catalog__id">wide_intake_section</span></td><td class="catalog__num">120</td><td class="catalog__num">1.5 m reach, 3x2x1</td></tr>
-<tr><td>Mining</td><td><span class="catalog__name">Mining Beam Section</span><span class="catalog__id">mining_beam_section</span></td><td class="catalog__num">90</td><td class="catalog__num">100 m / 1 pulse/s</td></tr>
-<tr><td>Mining</td><td><span class="catalog__name">Long Mining Beam Section</span><span class="catalog__id">long_mining_beam_section</span></td><td class="catalog__num">110</td><td class="catalog__num">160 m / 1 pulse per 0.8 s</td></tr>
-</tbody>
-</table>
+| Variant | Section | Integrity | Size in cells / mass | Main stats |
+| --- | --- | --- | --- | --- |
+| Reinforced Hull Section | Hull | 200 | 1 × 1 × 1 / 1 t | Structure |
+| Light Hull Section | Hull | 60 | 1 × 1 × 1 / 1 t | Structure |
+| Cargo Hull Section | Hull | 200 | 1 × 1 × 1 / 1 t | Structure |
+| Tank Hull Section | Hull | 200 | 1 × 1 × 1 / 1 t | Structure |
+| Truss Section | Hull | 120 | 1 × 1 × 1 / 1 t | Structure |
+| Solar Panel Section | Hull | 40 | 1 × 0.1 × 1 / 0.1 t | Structure |
+| Capital Bulkhead | Hull | 300 | 1 × 1 × 1 / 1.5 t | Structure |
+| Basic Controller Section | Controller | 100 | 1 × 1 × 1 / 1 t | 9760 torque |
+| Armoured Controller Section | Controller | 160 | 1 × 1 × 1 / 1 t | 11000 torque |
+| Basic Thruster Section | Thruster | 70 | 1 × 1 × 1 / 1 t | 1 thrust |
+| Vector Thruster Section | Thruster | 480 | 3 × 3 × 2 / 18 t | 9 thrust |
+| Capital Thruster Section | Thruster | 1250 | 5 × 5 × 3 / 75 t | 75 thrust |
+| PDC Turret (Kinetic) | Turret | 130 | 0.5 × 0.5 × 0.5 / 0.125 t | 4 kinetic per hit; 100/s |
+| PDC Turret (Pierce) | Turret | 130 | 0.5 × 0.5 × 0.5 / 0.125 t | 2 pierce per hit; 100/s |
+| Twin PDC Turret (Kinetic) | Turret | 130 | 0.5 × 0.5 × 0.5 / 0.125 t | 4 kinetic per hit; 50/s + 50/s |
+| Twin PDC Turret (Pierce) | Turret | 130 | 0.5 × 0.5 × 0.5 / 0.125 t | 2 pierce per hit; 50/s + 50/s |
+| Torpedo Bay (Serpent) | Torpedo bay | 100 | 1 × 1 × 2 / 2 t | 750 blast / 300 m; 320 m/s top speed |
+| Torpedo Bay (Lance) | Torpedo bay | 100 | 1 × 1 × 2 / 2 t | 750 blast / 300 m; 350 m/s top speed |
+| Torpedo Bay (Dart) | Torpedo bay | 100 | 1 × 1 × 2 / 2 t | 750 blast / 300 m; 450 m/s top speed |
+| Railgun Lance | Railgun | 180 | 1 × 1 × 3 / 3 t | 300 pierce / 1800 power; 1.5s charge |
+| Heavy Lance | Railgun | 180 | 1 × 1 × 3 / 3 t | 450 pierce / 2700 power; 2s charge |
+| Docking Port Section | Docking | 90 | 1 × 1 × 1 / 1 t | 10 m gap / 15° / 5 m/s |
+| Wide-Gate Docking Port Section | Docking | 110 | 1 × 1 × 1 / 1 t | 15 m gap / 25° / 8 m/s |
+| Cargo Intake Section | Cargo intake | 90 | 3 × 2 × 1 / 6 t | 120 m pull / 1 m capture |
+| Wide Intake Section | Cargo intake | 120 | 3 × 2 × 1 / 6 t | 160 m pull / 1.5 m capture |
+| Mining Beam Section | Mining beam | 90 | 1 × 1 × 1 / 1 t | 100 m; one pulse per 1s |
+| Long Mining Beam Section | Mining beam | 110 | 1 × 1 × 1 / 1 t | 160 m; one pulse per 0.8s |
+
 </div>
+<!-- /wiki-data:variants -->

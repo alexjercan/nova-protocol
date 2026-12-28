@@ -7,7 +7,8 @@
 //! With `NOVA_AUTOPILOT=1` a pilot does the skill of the level through the
 //! player's own keys and mouse, and the run fails unless the level ends in a
 //! VICTORY. `NOVA_CAPTURE=1` also shoots the screen some seconds into every
-//! task, as `<level>-<task>.png`, and once more on the ending.
+//! task, as `<level>-<task>.png`, and once more on the ending. Pass
+//! `--hide-message-box` to omit the lesson message box from those stills.
 
 #[path = "../shared/drill/mod.rs"]
 pub mod drill;
@@ -24,7 +25,9 @@ use nova_autopilot::prelude::{
 use nova_protocol::{
     nova_debug::{
         diagnostics,
-        harness::{hide_status_bar, set_look_rotation, shoot, AutopilotPlugin, Predicate},
+        harness::{
+            capturing, hide_status_bar, set_look_rotation, shoot, AutopilotPlugin, Predicate,
+        },
     },
     nova_interface::{
         hull::{design_section_code, hull_ghost_aim, hull_view_window_px},
@@ -49,6 +52,9 @@ struct Cli {
     /// task went up. Only a capture run films.
     #[arg(long, value_parser = film_start)]
     film: Option<Film>,
+    /// Hide the lesson message box during an automated capture run.
+    #[arg(long)]
+    hide_message_box: bool,
     /// The interface theme to play in, for example `base/hardware`.
     #[arg(long)]
     theme: Option<String>,
@@ -96,18 +102,12 @@ fn film(world: &mut World) {
     *world.resource_mut::<Film>() = film;
 }
 
-/// Keep the dialogue box out of the picture while the film runs. A frame is
-/// written some time after it is asked for, so the box also stays away for a
-/// moment after the last one.
-fn hide_the_talk(film: Res<Film>, mut panels: Query<(&Name, &mut Visibility)>) {
-    let end = film.start + (FILM_FRAMES as f32 * FILM_STEP) + 0.5;
-    if film.clock + 0.5 > film.start && (film.taken < FILM_FRAMES || film.clock < end) {
-        for (_, mut shown) in panels
-            .iter_mut()
-            .filter(|(name, _)| name.as_str() == "CommsPanelHUD")
-        {
-            *shown = Visibility::Hidden;
-        }
+fn hide_the_talk(mut panels: Query<(&Name, &mut Visibility)>) {
+    for (_, mut shown) in panels
+        .iter_mut()
+        .filter(|(name, _)| name.as_str() == "CommsPanelHUD")
+    {
+        *shown = Visibility::Hidden;
     }
 }
 
@@ -864,12 +864,25 @@ fn main() -> bevy::app::AppExit {
         if let Some(theme) = cli.theme {
             app.insert_resource(nova_ui::theme::SelectedUiTheme(theme));
         }
+        let hide_message_box = cli.hide_message_box && capturing();
         if let Some(start) = cli.film {
             app.insert_resource(start);
             app.add_systems(Update, film.run_if(in_state(GameStates::Playing)));
+        }
+        if hide_message_box || cli.film.is_some() {
             app.add_systems(
                 PostUpdate,
                 hide_the_talk
+                    .run_if(move |film: Option<Res<Film>>| {
+                        hide_message_box
+                            || film.is_some_and(|film| {
+                                // Capture is asynchronous. Keep the box hidden
+                                // for a moment after requesting the last frame.
+                                let end = film.start + FILM_FRAMES as f32 * FILM_STEP + 0.5;
+                                film.clock + 0.5 > film.start
+                                    && (film.taken < FILM_FRAMES || film.clock < end)
+                            })
+                    })
                     .before(bevy::camera::visibility::VisibilitySystems::VisibilityPropagate),
             );
         }

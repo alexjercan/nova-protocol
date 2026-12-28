@@ -1,26 +1,19 @@
 # Filters
 
-A filter gates a handler: when its event fires, EVERY `filter` line in the
-handler must pass (logical AND) before the actions run. A handler with no
-`filter` line always passes. There are exactly six filter kinds - `Entity` matches
-entity payloads, `Timer` matches a timer key, `Cinematic` matches a scene key,
-`ShipOrder` matches a helm order's outcome, `Expression` tests scenario
-variables, and `Conditional` combines other filters with boolean logic.
+When an event fires, a handler runs its actions only if every `filter` line in the handler passes (logical AND). A handler with no `filter` line always runs on its event. There are six filter kinds: `Entity` matches objects in the event payload, `Timer` matches a timer key, `Cinematic` matches a scene key, `ShipOrder` matches a ship order outcome, `Expression` evaluates a condition over variables or payload fields, and `Conditional` combines other filters with boolean logic.
 
 | filter | tests | typical use |
 |---|---|---|
-| [`Entity`](#entity) | who the event is about | "this beacon, entered by the player" |
+| [`Entity`](#entity) | which objects the event is about | "this beacon, entered by the player" |
 | [`Timer`](#timer) | a timer event key | "the orbit hold timer ended" |
-| [`Cinematic`](#cinematic) | a scene key | "the strike approach is the scene that ended" |
-| [`ShipOrder`](#shiporder) | one helm order's outcome | "the warship reached its firing position" |
-| [`Expression`](#expression) | a condition over variables and payload fields | "the counter is past 4 and the flag is unset" |
-| [`Conditional`](#conditional) | other filters, combined | "NOT the player", "picket A down OR picket B down" |
+| [`Cinematic`](#cinematic) | a cinematic key | "the strike approach cinematic ended" |
+| [`ShipOrder`](#shiporder) | a ship order outcome | "the warship reached its firing position" |
+| [`Expression`](#expression) | a condition over variables and payload fields | "the counter is past 4 and the flag is 0" |
+| [`Conditional`](#conditional) | other filters combined with boolean logic | "not the player", "picket A down or picket B down" |
 
 ## Entity
 
-Match the identity fields the event carries. Every field is optional; every
-SET field must match exactly (string equality); an unset field is
-unconstrained.
+Each `Entity` filter field is optional. Every set field must match the event payload with exact string equality; unset fields are unconstrained.
 
 ```nova
 // the beacon_1 area, entered specifically by the player ship
@@ -38,41 +31,32 @@ filter entity()
 
 | field | type | default | matches |
 |---|---|---|---|
-| `id` | `Option` string | `None` | the event subject's id |
+| `id` | `Option` string | `None` | the event subject's ID |
 | `type` | `Option` string | `None` | the subject's object kind (`"anchor"`, `"asteroid"`, `"planet"`, `"spaceship"`, `"living_station"`, `"derelict_station"`, `"beacon"`, `"light"`) |
-| `other_id` | `Option` string | `None` | the other party's id |
+| `other_id` | `Option` string | `None` | the other party's ID |
 | `other_type` | `Option` string | `None` | the other party's object kind |
 
-Which entity is the subject and which is the other party is per-event - the
-payload tables in the [Events reference](../events/) are the source of
-truth. The quick map:
+Each event defines which object is the subject and which is the other party; see the payload tables in the [Events reference](../events/). Summary:
 
 | event | `id` / `type` (subject) | `other_id` / `other_type` |
 |---|---|---|
 | `OnDefeated`, `OnDestroyed`, `OnNeutralized` | the defeated / destroyed / neutralized object | (none) |
-| `OnEnter` / `OnExit` | the AREA (zone or beacon) | the body that entered / left |
-| Orbit lifecycle events | the well being orbited | the orbiting ship |
-| travel/combat lock start/end | the locked target | the locking player ship |
-| `OnDocked` / `OnUndocked` | the hull that was docked with | the hull that asked for the dock |
-| `OnStart` / `OnUpdate` | (no payload - an Entity filter never matches) | (none) |
+| `OnEnter` / `OnExit` | the area (zone or beacon) | the body that entered / left |
+| Orbit lifecycle events | the gravity well being orbited | the orbiting ship |
+| Travel / combat lock start / end | the locked target | the locking player ship |
+| `OnDocked` / `OnUndocked` | the hull that was docked with | the hull that requested the dock |
+| `OnStart` / `OnUpdate` | (no payload - an `Entity` filter never matches) | (none) |
 
-Two rules that bite:
+Two important rules:
 
-- **Absent field = never matches.** A set filter field whose key the event
-  does not fill fails the filter - `other_id` can never pass on
-  `OnDestroyed`, and any `Entity` filter fails on `OnStart`/`OnUpdate`.
-  Constrain only the fields the event actually provides.
-- **Filters gate; they do not bind.** The matched ids are never passed to
-  the actions. An action cannot say "spawn at whatever entered" - it acts on
-  its own configured target id. Use the filter to decide WHETHER the handler
-  runs, then address entities by their known scenario ids.
+- **Missing fields fail the filter.** If a filter sets a field that the event does not provide, the filter returns false. For example, `other_id` never matches on `OnDestroyed`, and any `Entity` filter returns false on `OnStart` or `OnUpdate`.
+- **Filters only gate; they do not bind variables.** Matched IDs are not passed to actions; each action uses its own configured target ID.
 
 </details>
 
 ## Timer
 
-Match the `key` carried by [`OnTimerEnd`](../events/#ontimerend). It fails
-closed on every other event because those events carry no timer key.
+The `Timer` filter matches the `key` carried by [`OnTimerEnd`](../events/#ontimerend). It returns false on all other events.
 
 ```nova
 filter timer(key = "orbit_hold")
@@ -81,16 +65,13 @@ filter timer(key = "orbit_hold")
 <details class="explain">
 <summary>Show explanation</summary>
 
-Timer keys are scenario-local strings. This filter observes the event that
-already ended; it does not test whether a timer is currently running.
+Timer keys are scenario-local strings. This filter matches when `OnTimerEnd` reports that the timer finished; it does not test whether a timer is currently running.
 
 </details>
 
 ## Cinematic
 
-Match the `cinematic` key carried by
-[`OnCinematicFinished` and `OnCinematicSkipped`](../events/#cinematic-endings).
-It fails closed on every other event because those events carry no scene key.
+The `Cinematic` filter matches the `cinematic` key carried by [`OnCinematicFinished` and `OnCinematicSkipped`](../events/#cinematic-endings). It returns false on all other events.
 
 ```nova
 filter cinematic(key = "strike_approach")
@@ -101,22 +82,15 @@ filter cinematic(key = "strike_approach")
 
 | field | type | default | matches |
 |---|---|---|---|
-| `key` | string | required | the scene's authored key, exactly |
+| `key` | string | required | the cinematic's authored key, exact match |
 
-Scene keys are scenario-local strings. A scenario that plays two scenes and
-leaves this filter off answers whichever one ends first, so put it on every
-cinematic handler. A key no [`Cinematic`](../actions/#cinematic) action in the
-scenario plays is a lint Error, and so is an empty key: both refuse the scenario
-at load rather than silently dropping the handler.
+Cinematic keys are scenario-local strings. Include this filter on every cinematic handler when a scenario plays more than one cinematic. Lint reports an error for an empty key or a key that no [`Cinematic`](../actions/#cinematic) action in the scenario plays.
 
 </details>
 
 ## ShipOrder
 
-Match one [helm order](../actions/#helm-orders) outcome, carried by any of the
-five [ship order events](../events/#ship-order-lifecycle). Every field is
-optional; every SET field must match exactly. It fails closed on every other
-event, which carries no order.
+The `ShipOrder` filter matches the payload of the five [ship order events](../events/#ship-order-lifecycle) for [helm orders](../actions/#helm-orders). Every field is optional, and every set field must match exactly. It returns false on other events.
 
 ```nova
 // the order this beat is waiting for
@@ -134,36 +108,21 @@ filter ship_order(kind = align)
 
 | field | type | default | matches |
 |---|---|---|---|
-| `order` | `Option` string | `None` | the key the helm action named the order |
-| `ship` | `Option` string | `None` | the ordered ship's id |
+| `order` | `Option` string | `None` | the key given to the helm action |
+| `ship` | `Option` string | `None` | the ordered ship's ID |
 | `kind` | `Option` kind | `None` | `Move` / `Align` / `Stop` / `Patrol` / `Orbit` (bare enum, no quotes) |
 
-The same filter reads all five outcomes - completion, interruption, resume,
-cancellation, failure - because the EVENT decides which outcome a handler
-listens for and the filter only qualifies it. Waiting on a completion and
-cleaning up on a failure is two handlers with the same filter.
+The event selects the outcome (completion, interruption, resume, cancellation, or failure), and the filter selects which order it applies to. Use two handlers with the same filter to handle both completion and failure.
 
-`ship_order()`, with nothing set, matches EVERY order outcome - a legitimate
-way to hang one handler off a whole scripted sequence, and neither an error
-nor a warning.
+With no fields set, `ship_order()` matches every ship order outcome.
 
-Order keys are minted by the action that installs the order, so the lint
-checks them against the [`MoveShipTo`](../actions/#moveshipto),
-[`ForceAlign`](../actions/#forcealign),
-[`StopShip`](../actions/#stopship),
-[`PatrolShip`](../actions/#patrolship) and
-[`OrbitShip`](../actions/#orbitship) actions the scenario authors: a filter
-waiting on a key nothing ever issues is an Error, because that handler could
-never run.
+Order keys come from [`MoveShipTo`](../actions/#moveshipto), [`ForceAlign`](../actions/#forcealign), [`StopShip`](../actions/#stopship), [`PatrolShip`](../actions/#patrolship), and [`OrbitShip`](../actions/#orbitship). Lint reports an error if a filter waits on an order key that no action in the scenario issues.
 
 </details>
 
 ## Expression
 
-Evaluate a variable condition; pass when it is true. The single tuple field
-is a condition node from the
-[expression grammar](../expressions/#conditions-the-boolean-root) -
-`LessThan`, `GreaterThan` or `Equal` over value expressions.
+An `Expression` filter evaluates a boolean condition node from the [expression grammar](../expressions/#conditions-the-boolean-root) (`LessThan`, `GreaterThan`, or `Equal`) and passes when it is true.
 
 ```nova
 filter expression(
@@ -174,18 +133,13 @@ filter expression(
 <details class="explain">
 <summary>Show explanation</summary>
 
-An `Expression` filter reads the variable store, so it composes with any
-event, including `OnUpdate`. It reads the event payload only through an
-[`event("field")`](../expressions/#event-fields) factor: that is how a
-handler tells `OnTraded` for one item from `OnTraded` for another.
+An `Expression` filter reads scenario variables and works on any event, including `OnUpdate`. To read fields from the event payload (such as checking which item was traded in `OnTraded`), use an [`event("field")`](../expressions/#event-fields) factor.
 
 </details>
 
 ## Conditional
 
-Boolean combinators over other filters (any kinds, nestable), written
-positionally: `not(<filter>)`, `or(<filter>, <filter>)`,
-`and(<filter>, <filter>)`.
+`Conditional` combines other filters of any kind (including nested conditionals) using positional syntax: `not(<filter>)`, `or(<filter>, <filter>)`, and `and(<filter>, <filter>)`.
 
 ```nova
 // not the player
@@ -205,38 +159,24 @@ filter conditional(
 
 | variant | arity | passes when |
 |---|---|---|
-| `not(<filter>)` | 1 | the inner filter does NOT pass |
-| `or(<filter>, <filter>)` | 2 | either passes |
-| `and(<filter>, <filter>)` | 2 | both pass |
+| `not(<filter>)` | 1 | the inner filter returns false |
+| `or(<filter>, <filter>)` | 2 | either inner filter passes |
+| `and(<filter>, <filter>)` | 2 | both inner filters pass |
 
-The `filter` lines are already an AND, so a top-level `conditional(and(..))`
-is redundant - `and` exists for composing under `or` and `not`.
+Multiple `filter` lines in a handler already act as a top-level AND, so use `and(...)` inside `or(...)` or `not(...)`.
 
 </details>
 
-## Traps for the unwary
+<a id="traps-for-the-unwary"></a>
+## Common mistakes with filters
 
-Three rules catch every new author: filters fail closed, a payload that fails
-to serialize reads as no-match, and repeating events re-run ungated actions.
+Check variable initialization, event payloads, and repeating events when a handler does not run as expected.
 
 <details class="explain">
 <summary>Show explanation</summary>
 
-- **Filters fail CLOSED.** Any evaluation error - an UNDEFINED variable, a
-  type mismatch, a division by zero - logs an error and the filter returns
-  false. The handler silently never fires. Consequence: seed EVERY variable
-  your filters read in `OnStart` (variables a
-  [watch](../expressions/#queries-and-watched-variables) maintains are
-  exempt). A missing seed is a soft-lock, not a crash - and the content
-  lint warns on reads of never-set, unwatched variables.
-- **A payload that fails to serialize also fails closed** (loudly, in the
-  log): every `Entity` filter reads "no match" for that event.
-- **Repeating events + an ungated filter = repeated actions.** `OnUpdate`
-  fires every frame, and the lifecycle edges re-fire on every genuine
-  transition (a lock landing again, orbit stability recovered). When the beat
-  happens one time, mark the handler
-  [`once`](../scenarios/#once---a-beat-that-happens-one-time) and it
-  retires the first time its filters pass. When the beat repeats, re-arm it in
-  its own actions - the [recipes](../expressions/#recipes).
+- **Evaluation errors return false.** An undefined variable, type mismatch, or division by zero logs an error and returns false, so the handler never runs. Initialize every variable in `OnStart` (unless maintained by a [watch](../expressions/#queries-and-watched-variables)). Content lint warns on reads of variables that are never written or watched.
+- **Unserializable payloads return false.** If an event payload fails to serialize, the engine logs an error and `Entity` filters return false for that event.
+- **Repeating events run actions repeatedly.** `OnUpdate` fires every frame, and lock/orbit events fire on every state transition. Add [`once`](../scenarios/#once---a-beat-that-happens-one-time) for one-time beats, or update the filter condition in your actions for recurring beats; see [recipes](../expressions/#recipes).
 
 </details>

@@ -38,6 +38,7 @@ function upgradeFigures(base: string): void {
             .querySelector(".figure__placeholder-note")
             ?.textContent?.trim();
         const eager = placeholder.dataset.eager === "true";
+        const decorative = placeholder.closest("[aria-hidden='true']") !== null;
 
         if (name.endsWith(".webm")) {
             const video = document.createElement("video");
@@ -47,8 +48,9 @@ function upgradeFigures(base: string): void {
             video.playsInline = true;
             video.setAttribute("aria-label", note ?? "");
             // Reduced motion never autoplays. The representative first frame
-            // remains visible behind an explicit browser play control.
-            if (reducedMotion) video.controls = true;
+            // remains visible behind an explicit browser play control. A clip that
+            // is only a backdrop (the landing hero) stays a still picture.
+            if (reducedMotion) video.controls = !decorative;
             else video.autoplay = true;
             video.preload = eager ? "auto" : "metadata";
             // Swap only once a frame is decodable, so a missing capture never
@@ -117,100 +119,6 @@ export function registerHit(
 const EGG_ROUTE = "nova-menu";
 const EGG_THRESHOLD = 5;
 const EGG_WINDOW_MS = 1500;
-
-/**
- * The landing's two-page wheel handoff. Returns the absolute scroll target for
- * this wheel event, or `null` when native scrolling should own it.
- *
- * Down at document zero enters the feature page in one gesture. Up anywhere in
- * the hero, or on an event that would cross from content into it, returns to
- * zero. Down from the feature boundary and ordinary movement inside the long
- * feature section remain native, so there is no snap point to drag against.
- */
-export function landingHandoffTarget(
-    scrollY: number,
-    deltaY: number,
-    featureY: number,
-    tolerance = 2
-): number | null {
-    if (deltaY > 0 && scrollY <= tolerance) return featureY;
-    if (deltaY >= 0 || scrollY <= tolerance) return null;
-    if (scrollY <= featureY + tolerance) return 0;
-    if (scrollY + deltaY <= featureY + tolerance) return 0;
-    return null;
-}
-
-/** Convert WheelEvent delta modes to the pixel geometry used by scrollY. */
-function wheelPixels(event: WheelEvent): number {
-    if (event.deltaMode === WheelEvent.DOM_DELTA_LINE) return event.deltaY * 16;
-    if (event.deltaMode === WheelEvent.DOM_DELTA_PAGE)
-        return event.deltaY * window.innerHeight;
-    return event.deltaY;
-}
-
-/**
- * Give `/` one explicit hero-to-features wheel handoff without persistent CSS
- * snap points. Narrow and reduced-motion clients retain ordinary scrolling.
- */
-export function initLandingHandoff(): void {
-    if (!document.documentElement.classList.contains("landing")) return;
-    if (!window.matchMedia("(min-width: 901px)").matches) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-
-    const features = document.getElementById("features");
-    const header = document.querySelector<HTMLElement>(".site-header");
-    if (!features || !header) return;
-
-    let handoffTarget: number | null = null;
-    let releaseTimer: number | null = null;
-    const release = (): void => {
-        handoffTarget = null;
-        if (releaseTimer !== null) window.clearTimeout(releaseTimer);
-        releaseTimer = null;
-    };
-    window.addEventListener(
-        "scroll",
-        () => {
-            if (
-                handoffTarget !== null &&
-                Math.abs(window.scrollY - handoffTarget) <= 2
-            ) {
-                release();
-            }
-        },
-        { passive: true }
-    );
-
-    window.addEventListener(
-        "wheel",
-        (event) => {
-            // Keep trackpad momentum from interrupting the short page change.
-            // Ordinary wheel input resumes as soon as the target settles.
-            if (handoffTarget !== null) {
-                if (event.cancelable) event.preventDefault();
-                return;
-            }
-
-            const featureY =
-                features.getBoundingClientRect().top +
-                window.scrollY -
-                header.getBoundingClientRect().height;
-            const target = landingHandoffTarget(
-                window.scrollY,
-                wheelPixels(event),
-                featureY
-            );
-            if (target === null || !event.cancelable) return;
-            event.preventDefault();
-            handoffTarget = target;
-            window.scrollTo({ top: target, behavior: "smooth" });
-            // Fallback for a browser that cancels smooth scrolling without
-            // delivering the target scroll event.
-            releaseTimer = window.setTimeout(release, 1200);
-        },
-        { passive: false }
-    );
-}
 
 // Wire the brand-click gesture. The brand is a link to the site root (`root`),
 // so this only ARMS when that root IS the current page - i.e. you are on the

@@ -60,7 +60,8 @@ try {
             )
                 return false;
             // Keep src/assets slim: only what style.css resolves through
-            // webpack has to exist for the build under test.
+            // webpack, and the header logo, has to exist for the build under
+            // test.
             if (
                 relative[0] === "src" &&
                 relative[1] === "assets" &&
@@ -68,7 +69,9 @@ try {
             )
                 return (
                     relative[2] === "promptfont.woff2" ||
-                    relative[2] === "platforms"
+                    relative[2] === "platforms" ||
+                    (relative[2] === "landing" &&
+                        [undefined, "logo.webp"].includes(relative[3]))
                 );
             return true;
         },
@@ -89,6 +92,13 @@ try {
     fs.writeFileSync(
         path.join(temporary, "assets/input-prompts/fixture.svg"),
         '<svg xmlns="http://www.w3.org/2000/svg"/>'
+    );
+    fs.mkdirSync(path.join(temporary, "assets/base/portraits"), {
+        recursive: true,
+    });
+    fs.writeFileSync(
+        path.join(temporary, "assets/base/portraits/range-control.png"),
+        "fixture"
     );
     const episode = "src/comics/season-1/episode-1/";
     fs.renameSync(

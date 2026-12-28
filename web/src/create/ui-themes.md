@@ -1,48 +1,31 @@
 # UI themes for mods
 
-A `UiTheme` is the look the whole interface paints in: the menus, Settings, the
-pause screen, the shipyard, the HUD chrome and every widget on them. The base
-game ships two - `base/phosphor`, the green terminal, and `base/hardware`, the
-moulded casing - and a mod adds a third by declaring a new id.
+A `UiTheme` defines the visual appearance of the game interface: menus, Settings, the pause screen, the shipyard, HUD frames, and every control on them. The base game ships two themes (`base/phosphor` and `base/hardware`), and a mod can add more by declaring new ids.
 
-A theme is DATA. It names colours, two radii and the paint of every control
-in every state it has. It runs no code, so a broken theme is a lint finding
-rather than a crash.
+A UI theme is data only. It sets colors, two corner radii, and per-control visual styles. Because it contains no code, an invalid theme is caught by `content lint` instead of crashing the game.
 
-This page is the field-by-field theme reference. For general RON spelling rules
-such as double parentheses, `Some(...)`, and asset schemes, see
-[RON spelling rules](../reference/#ron-spelling).
+This page is the field-by-field theme reference. For general RON spelling rules such as double parentheses, `Some(...)`, and asset schemes, see [RON spelling rules](../reference/#ron-spelling).
 
+<a id="what-a-theme-can-and-cannot-change"></a>
 ## What a theme can and cannot change
 
-A theme owns PAINT and three shapes:
+A UI theme controls:
 
-- foreground, background and border colour;
-- corner radius;
-- solid, linear and radial fills;
+- foreground, background, and border colors;
+- corner radii;
+- solid, linear, and radial fills;
 - glows and drop shadows;
-- whether a slider meters in blocks or in one continuous fill;
-- the whole checkbox: its side, frame width, corners and the shape of its
-  mark;
-- the band width of a progress ring. The ring's size stays fixed.
+- slider style (discrete blocks or continuous fill);
+- checkbox size, border width, corner radius, and check mark shape;
+- progress ring stroke width (overall ring size stays fixed).
 
-Apart from these, a theme owns NO layout. It cannot set a position, a
-size, a border width, padding, a gap, a flex or grid rule, a z order,
-visibility, pointer behaviour or a font size. Every control has the same
-height and alignment in every theme; a row that holds a checkbox keeps its
-own height whatever side the box has.
-Those are the screen's, and a theme that could move them could make a screen
-unusable rather than ugly.
+A theme does not control screen layout. It cannot change positions, control sizes, border widths (except checkboxes), padding, gaps, flex or grid rules, z-order, visibility, pointer behavior, or font sizes. Every control keeps the same height and alignment across themes, and a checkbox scales within its existing row height.
 
-A theme also cannot move the gameplay colours. A hostile reticle is red and an
-ally green in every theme, so the threat, ally, nav and objective accents are
-fixed in the game and are not theme roles. Everything a player would call
-chrome goes through the theme.
+A theme also does not change gameplay marker colors. Hostile reticles, ally markers, navigation indicators, and objective accents are fixed in game code.
 
 ## The UiTheme item
 
-A theme is an item in any `*.content.ron` file, beside your campaigns and
-ships:
+Declare a `UiTheme` in any `*.content.ron` file alongside items such as campaigns and ship presentations:
 
 ```ron
 [
@@ -68,79 +51,64 @@ ships:
 
 | field | type | default | meaning |
 |---|---|---|---|
-| `id` | string | required | Stable key. The overlay key, the value Settings persists, and what another theme's `inherit` names. Prefix new ids with your mod id. |
-| `name` | string | required | The label on the Settings row. |
-| `inherit` | `Option` string | required | The theme this one derives from, or `None` for a root theme - see [Inheritance](#inheritance). |
-| `palette` | palette | `()` | The fixed colour set, six-digit `#rrggbb` each - see [Palette](#palette). |
-| `metrics` | `Option` metrics | required | The two radii, or `None` to take the parent's - see [Metrics](#metrics). |
-| `roles` | roles | `()` | The per-control paint tables - see [Roles](#roles). |
+| `id` | string | required | Unique theme id used for overlays, Settings persistence, and `inherit`. Prefix new ids with your mod id. |
+| `name` | string | required | Display name shown in Settings. |
+| `inherit` | `Option` string | required | Parent theme id, or `None` for a root theme. See [Inheritance](#inheritance). |
+| `palette` | palette | `()` | Named color set using six-digit `#rrggbb` hex values. See [Palette](#palette). |
+| `metrics` | `Option` metrics | required | Corner radii, or `None` to inherit from the parent. See [Metrics](#metrics). |
+| `roles` | roles | `()` | Per-control visual definitions. See [Roles](#roles). |
 
-Unknown fields are refused, not ignored. A misspelled field stops the content
-file from parsing at all, and the message names what you wrote and every name
-that would have been valid.
+Unknown fields cause a parse error that names the invalid field and lists the valid field names.
 
 ## Palette
 
-Every theme sets the SAME colours, by the same names. The names say what a
-colour is for, not what it looks like, so a role written for one theme reads
-the same in another. The screens, the role tables and the editor's swatch grid
-all use this list:
+All themes use the same set of semantic color names. Screens, role tables, and the Mod Editor swatch grid select colors by these names:
 
-| colour | what it paints |
+| color | purpose |
 |---|---|
-| `text` | The main ink: live text, titles, glyphs, and on a terminal look its lines too. |
-| `text_body` | Readable body copy. |
+| `text` | Main text, titles, glyphs, and terminal-style lines. |
+| `text_body` | Body text. |
 | `text_secondary` | Secondary text and idle fills. |
-| `text_muted` | Labels, section heads, tags and rules. |
-| `text_hover` | A control's legend under the pointer. |
-| `text_inverse` | Glyphs on a lit fill: a selected control, a checked box. |
-| `surface` | The panel and screen face. |
-| `surface_sunken` | A face set below the panel: a pressed control, an unchecked box. |
-| `surface_raised` | A face raised above the panel: a selected row. |
-| `surface_lit` | The lit top edge of a raised face, a rule, a scroll thumb. |
-| `surface_hover` | A control's face under the pointer. |
-| `surface_hover_light` | The lit top of `surface_hover`. |
-| `surface_hover_dark` | The shaded foot of `surface_hover`. |
-| `background` | The deepest field, behind everything. |
-| `border` | The dark outline round a raised face. |
-| `accent` | Selection, keycaps and warnings. |
-| `accent_light` | The bright end of the accent family. |
-| `accent_dark` | The deep end of the accent family. |
-| `nominal` | Healthy, online, lit: a passed check, an enabled dependency. |
-| `nominal_light` | The bright end of the nominal family. |
-| `nominal_dark` | The deep end of the nominal family. |
+| `text_muted` | Labels, section headings, tags, and divider lines. |
+| `text_hover` | Control label on hover. |
+| `text_inverse` | Icons and text on a lit fill such as a selected control or checked box. |
+| `surface` | Main panel and screen background. |
+| `surface_sunken` | Recessed surfaces such as pressed controls and unchecked boxes. |
+| `surface_raised` | Raised surfaces such as selected rows. |
+| `surface_lit` | Lit top edge of a raised surface, divider lines, and scroll thumbs. |
+| `surface_hover` | Control surface on hover. |
+| `surface_hover_light` | Light top edge of `surface_hover`. |
+| `surface_hover_dark` | Shaded bottom edge of `surface_hover`. |
+| `background` | Deepest background behind interface panels. |
+| `border` | Dark outline around a raised surface. |
+| `accent` | Selection, keycaps, and warnings. |
+| `accent_light` | Bright variant of `accent`. |
+| `accent_dark` | Dark variant of `accent`. |
+| `nominal` | Healthy, active, or passed status such as a passed check or enabled dependency. |
+| `nominal_light` | Bright variant of `nominal`. |
+| `nominal_dark` | Dark variant of `nominal`. |
 | `danger` | Destructive actions and faults. |
-| `danger_text` | A legend on or beside a danger face. |
-| `danger_face` | A danger control's face. |
-| `danger_face_dark` | The shaded end of `danger_face`. |
-| `info` | Information, and what a thing holds that is neither good nor bad: ammunition, a comms line. |
-| `nav` | What the player owns and where the player goes: an owned station or ship, a route, the own ship's mark. |
-| `research` | Research bonuses and unlocks. Also a planet, and a sector of planets, on the Map and charts. |
-| `control_off` | An off switch's knob. |
-| `highlight` | Light washes and the brightest legend. |
-| `shadow` | Drop shadows and dark wells. |
+| `danger_text` | Text on or beside a danger control. |
+| `danger_face` | Surface of a danger control. |
+| `danger_face_dark` | Shaded edge of `danger_face`. |
+| `info` | Neutral information such as ammunition counts and comms lines. |
+| `nav` | Player-owned stations and ships, routes, and the player ship marker. |
+| `research` | Research bonuses, unlocks, planets, and planet sectors on the Map. |
+| `control_off` | Knob color of an off toggle switch. |
+| `highlight` | Light overlays and high-contrast labels. |
+| `shadow` | Drop shadows and dark recessed backgrounds. |
 
-A ROOT theme sets all of them. A DERIVED theme sets only the ones it changes;
-each colour it leaves out comes from the nearest theme up its chain that sets
-it. The example above recolours three and inherits the rest.
+A root theme must define every palette color. A derived theme defines only the colors it changes and inherits the rest from the nearest ancestor that sets them.
 
-The list is closed. A name that is not on it, in the palette or in a
-`Variable(...)`, stops the file from parsing, and the message names the
-colours that would have been valid.
+The palette key list is fixed. Using an unknown color name in `palette` or `Variable(...)` causes a parse error that lists the valid names.
 
-`nominal` is separate from `text` on purpose. On a phosphor screen the ink
-IS green, so the two look like one colour and a screen that wanted "good" can
-get away with asking for the ink. On a casing the ink is bone white and the
-lamp is still green, and a theme that answers both questions with one colour
-draws a white ONLINE badge.
+`nominal` is separate from `text` so a theme can use light neutral text on general controls while keeping green for active status indicators such as an ONLINE badge.
 
-Give the `text` family, `surface` and `background` your OWN tones. A theme that
-copies another theme's ink and surfaces cannot differ from it anywhere a
-screen paints by job, whatever its role table says.
+Set your own `text`, `surface`, and `background` colors when creating a distinct theme, because screens paint shared areas directly from those palette keys.
 
 ## Metrics
 
-Two numbers the whole interface is drawn with:
+Two numbers set the corner radii across the interface:
 
 ```ron
 metrics: Some((
@@ -151,22 +119,17 @@ metrics: Some((
 
 | field | meaning |
 |---|---|
-| `radius` | Control corner radius. Phosphor is 0.0, a square corner; hardware is 2.0, one small corner. |
-| `panel_radius` | Panel corner radius. Both base themes use their control radius, so a panel and its controls share one corner: 0.0 on phosphor, 2.0 on hardware. |
+| `radius` | Control corner radius (`0.0` in Phosphor, `2.0` in Hardware). |
+| `panel_radius` | Panel corner radius (`0.0` in Phosphor, `2.0` in Hardware). |
 
-`metrics: None` takes the nearest ancestor's two whole. A root theme must
-carry them.
+`metrics: None` inherits both radii from the nearest ancestor that defines them. A root theme must define `metrics`.
 
-Corners are a theme property. No screen writes its own corner: every box the
-interface draws - a button, a field, a chip, a tag, a well, a HUD box, a card,
-a window, a modal - takes `radius` or `panel_radius` from the active theme.
-Only a shape that is round by nature, such as a dot, a pip or a ring, keeps its
-own radius. The `;` command monitor is a CRT casing, not a box, and keeps its
-own look in every theme.
+Buttons, text fields, chips, tags, HUD boxes, cards, windows, and modals all take `radius` or `panel_radius` from the active theme. Round elements such as dots, pips, and rings keep their own radius. The `;` command console keeps its fixed CRT appearance in all themes.
 
-## Colours
+<a id="colours"></a>
+## Role colors and alpha
 
-Every colour in a role table is a value plus an alpha:
+Every color inside a role table specifies a `value` and an optional `alpha`:
 
 ```ron
 border: (
@@ -180,14 +143,14 @@ text: (
 
 | field | meaning |
 |---|---|
-| `value` | `Variable(name)` reads a palette colour by its name, such as `Variable(text_muted)`. `Literal("#rrggbb")` writes a one-off tone. |
-| `alpha` | `0.0` to `1.0`. Omitted means opaque. It REPLACES the source colour's alpha rather than multiplying it, so the same colour at `0.12` reads the same in every theme. It is CSS coverage: the game blends it as a web page does, so `rgba(54,255,121,.05)` from a mockup is `alpha: 0.05` here. |
+| `value` | `Variable(name)` reads a palette color by name, or `Literal("#rrggbb")` sets a fixed color. |
+| `alpha` | Opacity from `0.0` to `1.0` (defaults to opaque). Replaces the source alpha directly, matching CSS `rgba` opacity (for example, `rgba(54,255,121,.05)` uses `alpha: 0.05`). |
 
-Transparent paint is alpha `0.0`, never a missing colour.
+Use `alpha: 0.0` for transparent paint.
 
 ### Fills
 
-A surface background is one of three:
+A surface fill uses `Solid`, `Linear`, or `Radial`:
 
 ```ron
 fill: Solid((value: Variable(surface))),
@@ -211,19 +174,13 @@ fill: Radial(
 ),
 ```
 
-`Linear` takes an angle in degrees, where 180 runs top to bottom - that is how
-a moulded face gets its light. `Radial` takes an `anchor` of `Top` or `Center`
-and always shapes to the farthest side; the phosphor panel blooms from its top
-edge this way.
+`Linear` takes an angle in degrees (`180.0` runs top to bottom). `Radial` takes `anchor: Top` or `anchor: Center` and extends to the farthest side.
 
-Both gradient forms carry an explicit `base`, the flat colour painted UNDER the
-gradient. It is not derivable from the stops: the phosphor panel is a dark
-screen face under a translucent glow, so its stops say nothing about the colour
-a player sees. State it.
+Both gradient forms require an explicit `base` color painted underneath the gradient stops.
 
 ### Effects
 
-A glow or a drop shadow, or `None` for a flat face:
+Set `effect` to a glow or drop shadow, or `None` for no effect:
 
 ```ron
 effect: Some((
@@ -233,49 +190,43 @@ effect: Some((
 )),
 ```
 
-One type serves both. A drop shadow is an offset dark blur, and a glow an
-un-offset coloured one.
-
-`blur` is a CSS `box-shadow` blur radius in px, so a value copied from a web
-page draws the same width in the game.
+Use a non-zero `offset_y` with a dark color for a drop shadow, or `offset_y: 0.0` with a colored tint for a glow. `blur` uses the same pixel radius as CSS `box-shadow`.
 
 ## Roles
 
-Twenty-five roles name every control the interface paints. Each is an `Option`:
-`None` INHERITS that role whole from the parent, and a root theme must fill
-every one.
+The UI defines 27 control roles. Each role is an `Option`: `None` inherits the whole role from the parent, and a root theme must define every role.
 
 | role | what it paints | states |
 |---|---|---|
-| `button` | The neutral button. | `normal`, `hovered`, `pressed`, `selected`, `selected_pressed`, `disabled` |
-| `button_primary` | The call-to-action button. | the same six |
-| `button_danger` | The destructive button. | the same six |
-| `button_nominal` | The go-ahead button, such as an armed Confirm. | the same six |
-| `button_ghost` | The border-only button. | the same six |
-| `panel` | A bordered panel surface. | one surface |
-| `panel_head` | A panel's header band: `border`, `title`, `rule`, `tag`, `tag_border`. | one band |
-| `list_row` | A list row. | `normal`, `hovered`, `selected` |
-| `segmented` | A segmented control's recessed container: its fill and its corner. Its `border` is not painted; the options carry the control's only line. | one surface |
-| `slider_track` | A slider track - see [Shape](#shape). | one track |
-| `text_field` | A text field, plus the `placeholder` colour of an empty one. A select and a colour swatch wear its idle and hover frames. | `normal`, `hovered`, `focused`, `error` |
-| `checkbox` | A checkbox: its whole box - see [Shape](#shape). | `off`, `off_hovered`, `on`, `on_hovered` |
-| `toggle` | A toggle track and its knob, plus `radius` and `knob_radius`. | `off`, `on` |
-| `badge` | A status tag - see [Shape](#shape). | two alphas |
-| `scroll_bar` | A scrollbar: `track` and `thumb`. | two colours |
-| `key_chip` | A keycap chip. | one state |
-| `separator` | A rule between sections. | one colour |
-| `state_chip` | A state chip's pip and word, plus `pip_radius` (`0.0` square, half of 6 px round). Each state is `pip`, `pip_effect`, `word`. | `working`, `waiting`, `fault`, `nav`, `off` |
-| `icon_button` | A glyph-only close or delete: `rest` and `disabled` glyph colours, the `hover_fill_alpha` and `press_fill_alpha` of its lit colour, and `radius`. Lint refuses a `disabled` that is not the `rest` colour at 0.5 to 0.7 of its alpha. | one table |
-| `ring` | The outline on a plain clickable box: `hover`, `press`. | two colours |
-| `progress_ring` | A radial ring that fills clockwise, such as the lock dwell over a target: `color`, and `stroke`, the band's width in logical pixels, above `0`. Its size is fixed. | one colour, one width |
-| `recipe` | The recipe card: `card`, `need`, `need_short` and `out` surfaces; the arrow's `arrow`, `arrow_run`, `arrow_run_effect`, `arrow_head`; the gain bar's `gain_track`, `gain_base`, `gain_add`. | four surfaces, seven colours |
-| `rules` | The thin lines in a pane: `table_head`, `block`, `divider`. | three colours |
-| `table` | A data table's cell inks: `dim`, the ink of an empty or placeholder cell such as `-`. A picked row lights it and a muted row dims it like any other cell. | one colour |
-| `card` | An inspector `card` and the `preview` frame round a selection's icon. | two surfaces |
-| `meter` | A progress bar: `track_alpha`, the alpha of the measured colour on the empty track. | one alpha |
-| `scrim` | The wash behind a modal or overlay. | one colour |
+| `button` | Neutral button. | `normal`, `hovered`, `pressed`, `selected`, `selected_pressed`, `disabled` |
+| `button_primary` | Primary call-to-action button. | the same six |
+| `button_danger` | Destructive action button. | the same six |
+| `button_nominal` | Positive confirmation button, such as an armed Confirm. | the same six |
+| `button_ghost` | Border-only button. | the same six |
+| `panel` | Bordered panel surface. | one surface |
+| `panel_head` | Panel header band: `border`, `title`, `rule`, `tag`, `tag_border`. | one band |
+| `list_row` | List row background. | `normal`, `hovered`, `selected` |
+| `segmented` | Recessed container of a segmented control (fill and corner; options draw the borders). | one surface |
+| `slider_track` | Slider track. See [Shape](#shape). | one track |
+| `text_field` | Text input field plus `placeholder` color. Selects and color swatches reuse its idle and hover frames. | `normal`, `hovered`, `focused`, `error` |
+| `checkbox` | Checkbox box and mark. See [Shape](#shape). | `off`, `off_hovered`, `on`, `on_hovered` |
+| `toggle` | Toggle switch track and knob, plus `radius` and `knob_radius`. | `off`, `on` |
+| `badge` | Status tag. See [Shape](#shape). | two alphas |
+| `scroll_bar` | Scrollbar `track` and `thumb`. | two colors |
+| `key_chip` | Keycap chip. | one state |
+| `separator` | Horizontal divider rule between sections. | one color |
+| `state_chip` | State indicator dot and label, plus `pip_radius` (`0.0` square, `3.0` round for a 6 px dot). Each state sets `pip`, `pip_effect`, and `word`. | `working`, `waiting`, `fault`, `nav`, `off` |
+| `icon_button` | Icon-only close or delete button: `rest` and `disabled` glyph colors, `hover_fill_alpha`, `press_fill_alpha`, and `radius`. Lint requires `disabled` to use the `rest` color at 0.5 to 0.7 of its alpha. | one table |
+| `ring` | Outline on a plain clickable box: `hover`, `press`. | two colors |
+| `progress_ring` | Clockwise radial progress ring (such as target lock progress): `color` and `stroke` width in logical pixels (greater than `0`). Overall size stays fixed. | one color, one width |
+| `recipe` | Recipe card: `card`, `need`, `need_short`, and `out` surfaces; `arrow`, `arrow_run`, `arrow_run_effect`, `arrow_head`; and `gain_track`, `gain_base`, `gain_add`. | four surfaces, seven colors |
+| `rules` | Thin pane divider lines: `table_head`, `block`, `divider`. | three colors |
+| `table` | Data table `dim` text color for empty or placeholder cells such as `-`. Selection and dimming affect it like other cells. | one color |
+| `card` | Inspector `card` and `preview` frame around a selection icon. | two surfaces |
+| `meter` | Progress bar `track_alpha` on the empty track. | one alpha |
+| `scrim` | Dark overlay behind a modal. | one color |
 
-A control state is a fill, a border, a text colour and an optional effect:
+A control state sets `fill`, `border`, `text`, and `effect`:
 
 ```ron
 normal: (
@@ -286,29 +237,19 @@ normal: (
 ),
 ```
 
-Every state of a role a theme declares is explicit. A theme cannot leave one
-out and inherit it from another state, because a button that painted five of
-its six states would carry a dead state nobody noticed.
+When you declare a role, you must define every state in that role. Individual states cannot be inherited separately.
 
-A `panel`, a `segmented` and a slider's well carry `radius: Option<f32>` -
-`None` takes the metric, and a number overrides it for that surface alone. A
-panel's `None` takes `panel_radius`; every other surface takes `radius`, and
-so do the `recipe` and `card` surfaces. The `toggle` track carries the same
-`radius: Option<f32>`. The `checkbox` and the `icon_button` carry a required
-`radius: f32`: they have no metric to fall back to.
+`panel`, `segmented`, `slider_track` surface, `recipe` surfaces, `card` surfaces, and `toggle` track accept `radius: Option<f32>`. Setting `None` uses `panel_radius` for `panel` and `radius` for the other surfaces. `checkbox` and `icon_button` require an explicit `radius: f32`.
 
-Both base themes leave every one of these `None`, so each control takes the
-theme's control corner. A toggle is a square box with a square knob on
-phosphor (`knob_radius: 0.0`) and a box with a 2 px corner and a 2 px knob on
-hardware (`knob_radius: 2.0`).
+Both base themes leave all optional surface `radius` overrides as `None`. Phosphor uses `knob_radius: 0.0` on toggles, and Hardware uses `knob_radius: 2.0`.
 
-A list row carries no text colour. What a row holds is arbitrary - icons,
-badges, several spans - and each of those is already themed.
+`list_row` has no text color field because the icons, badges, and text inside a row use their own theme roles.
 
 ## Shape
 
-A slider carries a shape as well as paint, because the shipped looks differ
-there and the difference IS the look. A slider meters in discrete blocks or in one continuous fill:
+Sliders, badges, and checkboxes also configure their visual shape.
+
+**Slider track:** Choose either discrete `Blocks` or a continuous `Fill`:
 
 ```ron
 slider_track: Some((
@@ -324,15 +265,9 @@ slider_track: Some((
 )),
 ```
 
-`meter: Fill(min_width: 4.0)` draws one bar filled to the value instead,
-which is what the hardware look does behind its moulded well. Any value above
-the start draws at least `min_width` pixels, as a block meter lights one block,
-so a small amount on a wide range never reads empty. Lint refuses a
-`min_width` below `0` and a block meter with no `segments`. The track is one
-height in every theme.
+`meter: Fill(min_width: 4.0)` draws a continuous bar. Any non-zero value draws at least `min_width` pixels so small values remain visible. Lint rejects `min_width < 0` and `Blocks` with `segments: 0`. Track height stays fixed across themes.
 
-A tag is one word, one height in every theme. With both alphas `0.0` it is the
-bare word; with either above `0.0` it is a framed chip, padded off its frame:
+**Badge:** A status tag has fixed height. Setting both alphas to `0.0` renders bare text; setting either above `0.0` renders a framed chip:
 
 ```ron
 badge: Some((
@@ -341,13 +276,9 @@ badge: Some((
 )),
 ```
 
-A tag's HUE comes from what it reports: a nominal tag reads `nominal`, a
-warning `accent`, a fault `danger`. The theme sets those colours in its
-palette, so the role carries only the alphas of the chip's border and fill.
+A badge's color comes from its semantic status (`nominal`, `accent`, or `danger` in the palette), so the role configures only the border and fill alphas.
 
-A checkbox is the theme's whole: the box's `size`, its `border_width`, its
-`radius`, and its `mark`, which is a lit square `inset` inside the frame or a
-glyph:
+**Checkbox:** Defines `size`, `border_width`, `radius`, and `mark` (`Square` or `Glyph`):
 
 ```ron
 checkbox: Some((
@@ -368,73 +299,35 @@ checkbox: Some((
 )),
 ```
 
-`mark: Glyph(glyph: "x", size: 12.0)` draws a character instead of a square.
-Each state paints the box (`face`, `border`, `effect`) and the mark (`mark`,
-`mark_effect`); a mark at alpha `0.0` draws nothing. Phosphor draws the
-page's terminal box: a faint wash, and when checked an ink square in a 2 px
-ring of the screen. Hardware draws a moulded key with a lamp in it: dark when
-off, green with a glow when on.
+`mark: Glyph(glyph: "x", size: 12.0)` draws a text character instead of a square. Each state paints `face`, `border`, `effect`, `mark`, and `mark_effect` (a mark with `alpha: 0.0` is hidden).
 
-The lint refuses a checkbox that cannot draw: a frame and inset that leave a
-square mark under 2 px, a corner wider than half the box, an empty glyph, or a
-checked mark that is clear or the same as the unchecked one.
+Lint rejects checkboxes whose border and inset leave a square mark under 2 px, whose corner radius exceeds half the box size, whose glyph is empty, or whose checked mark is invisible or identical to the unchecked mark.
 
 ## Inheritance
 
-`inherit: None` marks a ROOT theme. A root theme must define every one of
-the [roles](#roles), every palette colour, and its metrics. Nothing stands
-behind it.
+`inherit: None` declares a root theme, which must define all 27 [roles](#roles), every palette color, and `metrics`.
 
-`inherit: Some("base/phosphor")` marks a DERIVED theme. Every role it omits
-comes from its parent, and so does every palette colour it does not set. This
-is the normal way to ship a look: recolour a few palette colours, override the
-two or three roles that should differ, and inherit the rest.
+`inherit: Some("base/phosphor")` declares a derived theme. Any omitted palette color or `None` role is inherited from the parent chain. Overriding a role replaces the entire role rather than merging individual states.
 
-A role a derived theme DOES declare replaces the inherited one COMPLETELY.
-Individual states are never merged, so a theme can never leave a control
-half-painted in two looks.
+Inheritance chains can be any depth. Lint and load reject:
 
-Chains can be any depth. The game refuses:
+- an `inherit` id that no visible bundle defines;
+- an inheritance cycle;
+- a theme whose chain leaves any role, palette color, or `metrics` undefined;
+- an invalid hex color;
+- a `disabled` button state whose text alpha is more than half its `normal` text alpha, or that uses a gradient fill or effect.
 
-- an `inherit` that names a theme nothing declares;
-- an inheritance cycle, by the names in it;
-- a theme whose chain sets no value for a role, a palette colour or the metrics;
-- a hex that does not parse;
-- a `disabled` button state that looks live: its text alpha must be at most
-  half the `normal` text alpha, with no gradient fill and no effect.
-
-Each is one lint finding naming the theme and what is missing.
-
-A theme can only inherit from a theme it can SEE: one the base game ships, one
-in the same bundle, or one in a bundle listed in `meta.dependencies`. `base` is
-an implicit dependency and is never declared, so inheriting from
-`base/phosphor` needs nothing.
+A theme can inherit from base themes, themes in the same bundle, or themes in bundles listed in `meta.dependencies`. Because `base` is an implicit dependency, inheriting from `base/phosphor` requires no dependency entry.
 
 ## Restyling a base theme
 
-Declaring `id: "base/phosphor"` REPLACES the shipped phosphor theme rather than
-adding a theme beside it. The player keeps the theme they chose and it looks
-different - which is what a restyle mod is.
-
-The registration order is the Settings picker's order, and an overlay keeps a
-theme where it was. A mod that restyles `base/phosphor` leaves the default in
-the first position, where the player expects it.
-
-Two mods that both restyle one id: the later-loaded one wins, as with every
-other content kind.
+Declaring `id: "base/phosphor"` replaces the base Phosphor theme in place instead of adding a new entry. The theme keeps its position in the Settings list. When multiple enabled mods override the same theme id, the later-loaded mod wins.
 
 ## What the player sees
 
-Settings lists every theme every ENABLED mod declares, by `name`, in
-registration order. Picking one writes its `id`; the whole interface repaints
-on the same frame, with no restart and no rebuild.
+Settings lists every theme from enabled mods by `name` in registration order. Selecting a theme saves its `id` and repaints the interface immediately without restarting.
 
-The setting persists as that id and nothing else. A theme id survives a
-restart, which is the point of the format.
-
-Enabling a mod never changes the player's selection. Disabling the mod whose
-theme was selected falls back to `base/phosphor` and says why, beside the theme
-row - so a player can tell a reverted theme from a forgotten setting.
+Enabling a new mod does not change the player's active theme. If the player disables the mod that provided their selected theme, the game falls back to `base/phosphor` and displays a notice beside the theme selector.
 
 ## Check it
 
@@ -442,11 +335,6 @@ row - so a player can tell a reverted theme from a forgotten setting.
 nix develop --command cargo run content lint --target path/to/your-mod
 ```
 
-The lint RESOLVES every theme the bundle declares, against every theme visible
-to it. It refuses an unknown parent, a cycle, a missing role, a palette colour
-no theme in the chain sets, and an unparseable hex. An unknown colour name
-fails earlier, when the file is parsed. A theme that does
-not resolve is not a theme that looks wrong; it is one the game would refuse
-and fall back from.
+`content lint` resolves every theme in the bundle against all visible parent themes and rejects unknown parents, cycles, missing roles or palette colors, and invalid hex values. Unknown color names fail earlier during RON parsing.
 
-Then run the game and open Settings. Headless output cannot prove appearance.
+Launch the game and open Settings to inspect the rendered theme visually.

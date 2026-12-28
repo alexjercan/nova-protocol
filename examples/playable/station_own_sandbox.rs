@@ -105,20 +105,25 @@ fn main() -> bevy::app::AppExit {
         role: SANDBOX_ROLE.to_string(),
     });
     app.init_resource::<Sandbox>();
-    app.add_plugins(diagnostics::DiagnosticsHintPlugin::new(
-        "buy the docked station, then trade with it and chart it",
-    ));
+    let capture = nova_protocol::nova_debug::harness::capturing();
+    if !capture {
+        app.add_plugins(diagnostics::DiagnosticsHintPlugin::new(
+            "buy the docked station, then trade with it and chart it",
+        ));
+    }
     app.add_systems(
         Update,
         drive_the_sandbox.run_if(in_state(GameStates::Playing)),
     );
-    app.add_systems(
-        PostUpdate,
-        draw_the_station
-            .in_set(DiagnosticsSystems)
-            .after(TransformSystems::Propagate)
-            .run_if(in_state(GameStates::Playing)),
-    );
+    if !capture {
+        app.add_systems(
+            PostUpdate,
+            draw_the_station
+                .in_set(DiagnosticsSystems)
+                .after(TransformSystems::Propagate)
+                .run_if(in_state(GameStates::Playing)),
+        );
+    }
 
     if std::env::var_os("NOVA_AUTOPILOT").is_some() {
         app.insert_resource(bevy::ecs::error::FallbackErrorHandler(

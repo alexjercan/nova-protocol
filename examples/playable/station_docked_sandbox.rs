@@ -190,10 +190,15 @@ fn main() -> bevy::app::AppExit {
     // The script reads a world that stands still behind the TAB interface.
     app.insert_resource(InterfaceTimeType::Stops);
     app.init_resource::<Sandbox>();
-    app.add_plugins((
-        diagnostics::DiagnosticsHintPlugin::new(INTRO),
-        ship_overlay::ShipOverlayPlugin,
-    ));
+    app.add_plugins(ship_overlay::ShipOverlayPlugin);
+    if nova_protocol::nova_debug::harness::capturing() {
+        // The socket gizmos are part of these shots. Leave out the hint text.
+        app.world_mut()
+            .resource_mut::<nova_protocol::nova_debug::hud::overlays::DebugOverlays>()
+            .diagnostics = true;
+    } else {
+        app.add_plugins(diagnostics::DiagnosticsHintPlugin::new(INTRO));
+    }
     app.add_systems(OnEnter(GameStates::MainMenu), start_the_world);
     app.add_systems(
         Update,
@@ -870,12 +875,14 @@ mod ship_overlay {
             })
             .unwrap_or_default();
 
-        let mut panel = world.resource_mut::<diagnostics::DiagnosticsPanel>();
-        for line in lines {
-            panel.line(line);
-        }
-        for line in details {
-            panel.detail(line);
+        if !nova_protocol::nova_debug::harness::capturing() {
+            let mut panel = world.resource_mut::<diagnostics::DiagnosticsPanel>();
+            for line in lines {
+                panel.line(line);
+            }
+            for line in details {
+                panel.detail(line);
+            }
         }
         *world.resource_mut::<ShipOverlay>() = ShipOverlay {
             free_points: near,

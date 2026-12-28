@@ -193,7 +193,7 @@ pub(crate) fn research_node_catalog() -> Vec<ResearchNodeDesign> {
         Node {
             id: "base/line_speed_1",
             name: "Craft Speed I",
-            about: "Every recipe runs faster in Production slots.",
+            about: "Every recipe runs faster.",
             needs: &[T1_CORE],
             units: 20,
             unit_secs: 20.0,
@@ -215,7 +215,7 @@ pub(crate) fn research_node_catalog() -> Vec<ResearchNodeDesign> {
         Node {
             id: "base/ammo_time_1",
             name: "Ammo Craft Speed I",
-            about: "Ammo recipes run faster in Production slots.",
+            about: "Ammo recipes run faster.",
             needs: &["base/pdc_ammo"],
             units: 15,
             unit_secs: 20.0,
@@ -304,8 +304,7 @@ pub(crate) fn research_node_catalog() -> Vec<ResearchNodeDesign> {
         Node {
             id: "base/torpedo_bays",
             name: "Torpedo bays",
-            about: "The Serpent and Lance torpedo bays, and torpedoes made in Production at \
-                    every station you own.",
+            about: "The Serpent and Lance torpedo bays, and torpedoes.",
             needs: &["base/t2_metallurgy"],
             units: 20,
             unit_secs: 35.0,
@@ -320,7 +319,7 @@ pub(crate) fn research_node_catalog() -> Vec<ResearchNodeDesign> {
         Node {
             id: "base/carbon_fibre_making",
             name: "Carbon fibre",
-            about: "Carbon fibre made in Production at every station you own.",
+            about: "Makes carbon fibre from graphite.",
             needs: &["base/t2_metallurgy"],
             units: 15,
             unit_secs: 30.0,
@@ -331,7 +330,7 @@ pub(crate) fn research_node_catalog() -> Vec<ResearchNodeDesign> {
         Node {
             id: "base/composite_making",
             name: "Composite",
-            about: "Composite made in Production at every station you own.",
+            about: "Makes composite from carbon fibre and steel.",
             needs: &["base/carbon_fibre_making"],
             units: 20,
             unit_secs: 30.0,
@@ -385,7 +384,7 @@ pub(crate) fn research_node_catalog() -> Vec<ResearchNodeDesign> {
         Node {
             id: "base/line_speed_2",
             name: "Craft Speed II",
-            about: "Every recipe runs faster again in Production slots.",
+            about: "Every recipe runs faster again.",
             needs: &["base/t2_metallurgy", "base/line_speed_1"],
             units: 30,
             unit_secs: 30.0,
@@ -487,7 +486,7 @@ pub(crate) fn research_node_catalog() -> Vec<ResearchNodeDesign> {
         Node {
             id: "base/ammo_time_2",
             name: "Ammo Craft Speed II",
-            about: "Ammo recipes run faster again in Production slots.",
+            about: "Ammo recipes run faster again.",
             needs: &["base/t3_composites", "base/ammo_time_1"],
             units: 25,
             unit_secs: 45.0,
@@ -498,8 +497,7 @@ pub(crate) fn research_node_catalog() -> Vec<ResearchNodeDesign> {
         Node {
             id: "base/line_speed_3",
             name: "Craft Speed III+",
-            about: "Each level closes a tenth of the gap to the 40% floor of recipe time in \
-                    Production slots.",
+            about: "Each level makes every recipe a little faster, down to 40% of its normal time.",
             needs: &["base/t3_composites", "base/line_speed_2"],
             units: 30,
             unit_secs: 60.0,
@@ -547,8 +545,8 @@ pub(crate) fn research_node_catalog() -> Vec<ResearchNodeDesign> {
         Node {
             id: "base/ammo_time_3",
             name: "Ammo Craft Speed III+",
-            about: "Each level closes a twentieth of the gap to the 40% floor of ammo recipe \
-                    time in Production slots.",
+            about: "Each level makes ammo recipes a little faster, down to 40% of their normal \
+                    time.",
             needs: &["base/ammo_time_2"],
             units: 30,
             unit_secs: 60.0,

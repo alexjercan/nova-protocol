@@ -1,16 +1,11 @@
 # Market pricing
 
-## How a trader prices
+<a id="how-a-trader-prices"></a>
+## How a station sets its prices
 
-A live market prices items from their equilibrium anchors. Prices rise as
-stock falls below target and fall as stock rises above target. The spread
-separates the bid from the ask. A market uses an effective target of 50 for
-an item it does not keep.
+A live market prices items from their equilibrium reference prices. Prices rise when stock falls below target and fall when stock rises above target. The spread sets the difference between bid and ask prices. A market uses an effective target of 50 units for items it does not normally stock.
 
-A `.nova` station with `spawn_station(..., cargo = ...)` starts with rolled
-stock and credits. Its targets are the scaled midpoints from its cargo
-table, not the rolled quantities. A bulk Buy or Sell totals the unit quotes
-at successive stock levels. Partners without a market use reference prices.
+A `.nova` station spawned with `spawn_station(..., cargo = ...)` rolls its starting stock and credits. Its stock targets come from the cargo table's scaled midpoints rather than the rolled quantities. A bulk Buy or Sell totals the unit prices across each successive stock level. Trade partners without a market use reference prices.
 
 ## Pricing constants
 
@@ -26,23 +21,12 @@ consts pricing {
 }
 ```
 
-The empty-stock buffer keeps prices finite at zero stock. The scarcity curve
-sets how strongly stock affects prices. The multiplier range bounds that
-change before the spread is applied. The labor rate is used to calculate
-recipe-derived anchors in `.nova` content.
+`empty_stock_buffer` keeps prices finite at zero stock. `scarcity_curve` controls how strongly stock levels affect prices. `price_mult_range` bounds that multiplier before the spread is applied. `labor_rate_per_sec` calculates derived reference prices for crafted items in `.nova` content.
 
-A `.nova` item with no `target_price_cr` that one single-output recipe
-makes takes a derived anchor: the recipe's input anchors plus its labor,
-divided by its output count. Every item needs an anchor: an item with no
-`target_price_cr` and no such recipe of priced inputs is an error
-(`unpriced_item`).
+For a `.nova` item without `target_price_cr`, the compiler derives its reference price from a single-output recipe that makes it: input reference prices plus labor cost, divided by output count. Every item needs an explicit or derived price; otherwise lint reports `unpriced_item`.
 
-A price is a reference value, not a promise of stock. No generated station
-stock, ship cargo or job pool draws an item of category `research`, so
-recipes alone make one; a market buys and sells one you hold like any other
-item.
+A reference price applies even when no station stocks the item. Generated station stock, ship cargo, and job pools exclude items in the `research` category—players craft them and can still sell or buy them at markets once held.
 
 ## Station economy
 
-Stock recovery, job offer windows, worker rates and slot prices are engine
-rules. The pricing constants do not change them.
+The engine controls stock recovery, job offer windows, worker rates, and production slot prices independently of pricing constants.

@@ -1,15 +1,12 @@
 # Research
 
-Research nodes come from one research tree. Each station holds its own nodes: the world gives them. You hold your own nodes too: one set and one queue for all the stations you own. Your nodes apply at every station you own. Your queue spends research packs from the cargo of the ship or station you control, one unit at a time, in the order you give it. It needs no station you own and no dock. Research changes what a station can do, never how it looks. You run it from the [Research pane](../interface/#research).
+Research unlocks crafting recipes and provides gameplay bonuses. You manage research in the [Research pane](../interface/research/). You have one research queue. Your completed research applies to every station you own. Your research queue consumes research packs from the cargo of the ship or station you currently control. You can research in flight or while docked, even before you own a station. Each civilization station starts with its own completed research, which you cannot change.
 
-A start role can grant nodes: you hold each from the New Game on, as if you had researched it, but you do not hold the nodes it needs. Those stay to research. Industrial starts with **Mining Beam**, Bounty Hunter with **Point Defence** and Scavenger with **Salvage Recovery I**; the other roles start with none.
+Some start roles begin a New Game with completed research: Industrial starts with **Mining Beam**, Bounty Hunter starts with **Point Defence**, and Scavenger starts with **Salvage Recovery I**. The other start roles begin with no completed research. A start role does not grant the prerequisites of its starting research, so you must research those separately if you need them.
 
-## What research decides at a station
+## Research unlocks for Production, Rebuild, and Refit
 
-Any one completed unlocker opens the item or assembly recipe it names.
-Recipes with no unlockers are available at the start. For Production and
-Rebuild at a station you own, your research adds to the station's own.
-In Hull, your research unlocks assembly recipes for Refit.
+When you complete research that unlocks an item or assembly recipe, that recipe becomes available. Recipes without a research requirement are available from the start. In the **Hull** pane, your completed research unlocks assembly recipes for **Refit**. At a station you own, **Production** and **Rebuild** use both your completed research and the station's own research.
 
 ## Research packs
 
@@ -17,15 +14,48 @@ In Hull, your research unlocks assembly recipes for Refit.
      assets/base/recipes/base.nova; pack tiers:
      assets/base/research/base.nova. -->
 
-A node costs research packs. No market stocks a pack and no job asks for one, so craft it and keep it in the cargo of the ship or station you control. A pack has a price from its recipe, and a market buys one you hold. Take packs on board in the [Inventory pane](../interface/#take-and-give), or let a station you own craft the advanced and expert packs in its Production slots.
+Research costs research packs. Craft research packs and keep them in the cargo of the ship or station you control. Station markets buy research packs at recipe-based prices, but stations do not sell research packs and jobs do not request them. Transfer packs into cargo in the [Inventory pane](../interface/inventory/#take-and-give), or have a station you own craft advanced and expert research packs in its Production slots.
 
-| Pack | One batch takes | Where | Time |
-| --- | --- | --- | --- | --- |
-| Research pack | 1 iron plate, 1 ceramic, 1 silicon | Ship | 12 s |
-| Advanced research pack | 1 steel, 1 circuit, 1 panel | Requires Advanced metallurgy | 20 s |
-| Expert research pack | 1 composite, 1 circuit, 1 capacitor | Requires Expert composites | 30 s |
+<ul class="pack-cards">
+<li>
+<div class="pack-card__head"><svg class="game-icon is-research-pack" width="16" height="16" aria-hidden="true"><use href="../../assets/icons/game.svg#research"/></svg><a href="../items/#research-pack">Research pack</a><span>Research needed: <b>None</b></span></div>
+<div class="pack-card__recipe">
+<ul>
+<li><svg class="game-icon is-material" width="16" height="16" aria-hidden="true"><use href="../../assets/icons/game.svg#material"/></svg><span>1 iron plate</span></li>
+<li><svg class="game-icon is-material" width="16" height="16" aria-hidden="true"><use href="../../assets/icons/game.svg#material"/></svg><span>1 ceramic</span></li>
+<li><svg class="game-icon is-material" width="16" height="16" aria-hidden="true"><use href="../../assets/icons/game.svg#material"/></svg><span>1 silicon</span></li>
+</ul>
+<span class="pack-card__time"><span>12 s</span></span>
+<span class="pack-card__out"><svg class="game-icon is-research-pack" width="16" height="16" aria-hidden="true"><use href="../../assets/icons/game.svg#research"/></svg><span>1 research pack</span></span>
+</div>
+</li>
+<li>
+<div class="pack-card__head"><svg class="game-icon is-advanced-research-pack" width="16" height="16" aria-hidden="true"><use href="../../assets/icons/game.svg#research"/></svg><a href="../items/#advanced-research-pack">Advanced research pack</a><span>Research needed: <a href="../research-nodes/#t2-metallurgy">Advanced metallurgy</a></span></div>
+<div class="pack-card__recipe">
+<ul>
+<li><svg class="game-icon is-material" width="16" height="16" aria-hidden="true"><use href="../../assets/icons/game.svg#material"/></svg><span>1 steel</span></li>
+<li><svg class="game-icon is-parts" width="16" height="16" aria-hidden="true"><use href="../../assets/icons/game.svg#parts"/></svg><span>1 circuit</span></li>
+<li><svg class="game-icon is-parts" width="16" height="16" aria-hidden="true"><use href="../../assets/icons/game.svg#parts"/></svg><span>1 panel</span></li>
+</ul>
+<span class="pack-card__time"><span>20 s</span></span>
+<span class="pack-card__out"><svg class="game-icon is-advanced-research-pack" width="16" height="16" aria-hidden="true"><use href="../../assets/icons/game.svg#research"/></svg><span>1 advanced research pack</span></span>
+</div>
+</li>
+<li>
+<div class="pack-card__head"><svg class="game-icon is-expert-research-pack" width="16" height="16" aria-hidden="true"><use href="../../assets/icons/game.svg#research"/></svg><a href="../items/#expert-research-pack">Expert research pack</a><span>Research needed: <a href="../research-nodes/#t3-composites">Expert composites</a></span></div>
+<div class="pack-card__recipe">
+<ul>
+<li><svg class="game-icon is-parts" width="16" height="16" aria-hidden="true"><use href="../../assets/icons/game.svg#parts"/></svg><span>1 composite</span></li>
+<li><svg class="game-icon is-parts" width="16" height="16" aria-hidden="true"><use href="../../assets/icons/game.svg#parts"/></svg><span>1 circuit</span></li>
+<li><svg class="game-icon is-parts" width="16" height="16" aria-hidden="true"><use href="../../assets/icons/game.svg#parts"/></svg><span>1 capacitor</span></li>
+</ul>
+<span class="pack-card__time"><span>30 s</span></span>
+<span class="pack-card__out"><svg class="game-icon is-expert-research-pack" width="16" height="16" aria-hidden="true"><use href="../../assets/icons/game.svg#research"/></svg><span>1 expert research pack</span></span>
+</div>
+</li>
+</ul>
 
-The research node lists which packs it consumes.
+Select research in the Research pane to see which packs it uses.
 
 ## The research queue
 
@@ -35,33 +65,71 @@ The research node lists which packs it consumes.
      `research_unit_fits`, `research_queue_adds`, `research_queue_cancel`,
      `research_queue_move`. -->
 
-You have one research queue. It has no limit, and it takes no production slot. It runs wherever you are, docked or in flight, with or without a station you own.
+You have one research queue with no size limit. It does not use a Production slot. The first research in the queue runs, and the others wait for their turn.
 
-- The head of the queue runs one unit at a time on the play clock. The clock stops while the game is paused or the interface is open, so research does too.
-- When a unit ends, it takes its packs from the cargo of the ship or station you control at that moment. Nothing is paid before a unit ends, and nothing comes back.
-- While that cargo has fewer packs than one unit takes, the head waits. The time it ran toward its unit stays, and the wait adds none.
-- A [Switch](../interface/#ships) keeps the queue, its order and its units. The next unit takes its packs from the hull you switched to.
-- When the last unit ends, the node joins your research at once, at every station you own. A [repeating node](#repeating-nodes) that you already have gains a level. Each node or level done posts one [HUD notice](../hud/#flight-readouts), such as `RESEARCHED STEEL`; a unit, a Cancel or a Load posts none.
-- **Research** adds a node to the end of the queue. A `Locked` node adds each node it needs first.
-- **Cancel** takes a node out, with each queued node that needs it. Its units stay.
-- **First**, **Up** and **Down** change the order. A node never moves ahead of a node it needs.
+<div class="queue-strip">
+<p>Queue</p>
+<ol>
+<li><span>Steel</span><b class="is-running">Running</b></li>
+<li><span>Electronics</span><b class="is-queued">Queued 2</b></li>
+<li><span>Advanced metallurgy</span><b class="is-queued">Queued 3</b></li>
+</ol>
+</div>
 
-The [Research pane](../interface/#research) shows the tree, the node states, the queue and the buttons.
+### Add research
 
-## Repeating nodes
+Select research and press **Research** to add it to the end of the queue. If the research is `Locked`, the game adds its missing prerequisites in front of it.
 
-<!-- crates/nova_gameplay/src/research.rs: `REPEAT_STEP_UNITS` 5,
-     `ResearchNodeDesign::units_at`, `PlayerResearch::levels`, `level`,
+### Change the order
+
+Select queued research and use these buttons:
+
+<dl class="queue-buttons">
+<div><dt><span>First</span></dt><dd>Moves the research to the front of the queue.</dd></div>
+<div><dt><span>Up</span></dt><dd>Moves the research one place forward.</dd></div>
+<div><dt><span>Down</span></dt><dd>Moves the research one place back.</dd></div>
+<div><dt><span class="is-cancel">Cancel</span></dt><dd>Removes the research from the queue.</dd></div>
+</dl>
+
+You cannot move research ahead of its prerequisites. When you change the order, the game moves related research too:
+
+- **First** also moves the queued prerequisites to the front and places them before the research.
+- **Up** also moves a prerequisite that is directly in front of the research.
+- **Down** also moves research directly behind it that depends on it.
+- **Cancel** also removes all queued research that depends on it.
+
+### How packs are used
+
+- Research uses packs one at a time. Each pack takes a set time, and the game removes the pack from your cargo when that time ends. Used packs are not refunded.
+- If research needs two or three types of pack, the game uses one pack of each type at the same time. If you run out of one type, the other types continue.
+- If your cargo has none of the packs that are still needed, the queue waits. It continues when you add packs to your cargo.
+- Cancelled or moved research keeps the packs that it has already used. If the running research is cancelled or loses its first place, you lose only the time already spent on the current packs.
+- Research pauses when the game is paused. It also pauses while the Tab interface is open if **World in Tab** is set to **Stops**.
+- If you [Switch](../interface/ships/) to another ship or station, the queue keeps its order and progress. It then uses packs from the cargo of the ship or station you switched to.
+
+### When research is complete
+
+The unlock applies immediately at every station you own, and the [HUD](../hud/#flight-readouts) displays a notice such as `RESEARCHED STEEL`. The next research in the queue then starts.
+
+<a id="repeating-nodes"></a>
+## Infinite research
+
+<!-- crates/nova_gameplay/src/research.rs: `ResearchNodeDesign::costs_at`, `PlayerResearch::levels`, `level`,
      `researchable`, `settle`. -->
 
-A node with **III+** in its name repeats: you can research it again after it is done, one level at a time.
+Research with **III+** in its name has no final level. You can research it again and again, one level at a time.
 
-- A done repeating node reads `Ready`. **Research** queues its next level.
-- Each level takes 5 units more than the level before. The packs per unit and the unit time stay the same, so each level costs more packs and more time. For a node of 30 units, level 1 takes 30, level 2 takes 35 and level 3 takes 40.
-- The levels you have stay in effect while the next one runs.
-- The detail of the node shows its **Level** once you have one.
-- A node that needs a repeating node needs only its first level.
-- A saved Open World keeps your levels.
+- After a level completes, the research shows `Ready` again. Select **Research** to queue the next level.
+- Completed levels continue to apply while the next level is in progress.
+- The research details show your current **Level** once you complete level 1.
+- Level 1 is enough for other research that needs it as a prerequisite.
+- Open World saves keep your completed research levels.
+
+<!-- wiki-data:repeat -->
+<!-- Generated by web/generate-wiki-data.mjs -->
+
+Each level after level 1 adds 50% of the level 1 cost for each pack type. The game rounds each pack quantity up and keeps the same time per pack. For example, research that costs 30 packs at level 1 costs 30, 45, 60 packs across the first three levels.
+<!-- /wiki-data:repeat -->
 
 ## Bonuses
 
@@ -75,24 +143,70 @@ A node with **III+** in its name repeats: you can research it again after it is 
      (RailReload). Floors: research.rs
      `ResearchStatType::floor_percent`; math: `GameResearchTree::scale`. -->
 
-| Bonus | What it changes | Nodes | Limit |
-| --- | --- | --- | --- |
-| Crafting time | Batch time in Ship and Station Craft, Hull prerequisites and owned-station Production. | Craft Speed I, II: -10% each. III+: 10% of the gap per level | 40% of the base time |
-| Ammo crafting time | An extra multiplier for Ammo outputs in the same crafting paths. It does not change reload or ammo use. | Ammo Craft Speed I, II: -20% each. III+: 5% of the gap per level | 40% of the base time |
-| Research time | The time of one unit of your research. Only your nodes count, not the station's own. | Research Speed I, II: -10% each. III+: 5% of the gap per level | 50% of the base time |
-| Storage cap | The separate **Storage** compartment at a station, not its cargo. Your nodes apply at every station you own. | Storage I, II: +25% each. III+: +5% per level | none |
-| Rail recoil | The recoil shove of a railgun on the hull you pilot. It never changes the slug. | Rail focus: -25% | 75% of the base shove |
-| Rail reload | The time of a railgun reload on the hull you pilot. It never changes the charge, the damage or the magazine. | Rail battery: -15% | 85% of the base time |
+<ul class="bonus-cards">
+<li>
+<p class="bonus-card__name"><svg class="game-icon is-bonus" width="16" height="16" aria-hidden="true"><use href="../../assets/icons/game.svg#bonus"/></svg>Crafting time</p>
+<p>Batch crafting time on ships and stations, Hull prerequisite crafting, and Production at owned stations.</p>
+<dl>
+<div><dt>Craft Speed I, II</dt><dd>-10% each</dd></div>
+<div><dt>Craft Speed III+</dt><dd>10% of the remaining difference per level</dd></div>
+<div class="is-limit"><dt>Limit</dt><dd>40% of base time</dd></div>
+</dl>
+</li>
+<li>
+<p class="bonus-card__name"><svg class="game-icon is-bonus" width="16" height="16" aria-hidden="true"><use href="../../assets/icons/game.svg#bonus"/></svg>Ammo crafting time</p>
+<p>Extra time multiplier for recipes that produce ammunition. Does not change weapon reload or ammo use.</p>
+<dl>
+<div><dt>Ammo Craft Speed I, II</dt><dd>-20% each</dd></div>
+<div><dt>Ammo Craft Speed III+</dt><dd>5% of the remaining difference per level</dd></div>
+<div class="is-limit"><dt>Limit</dt><dd>40% of base time</dd></div>
+</dl>
+</li>
+<li>
+<p class="bonus-card__name"><svg class="game-icon is-bonus" width="16" height="16" aria-hidden="true"><use href="../../assets/icons/game.svg#bonus"/></svg>Research time</p>
+<p>Time that your research takes to use one pack. A station's own research does not affect it.</p>
+<dl>
+<div><dt>Research Speed I, II</dt><dd>-10% each</dd></div>
+<div><dt>Research Speed III+</dt><dd>5% of the remaining difference per level</dd></div>
+<div class="is-limit"><dt>Limit</dt><dd>50% of base time</dd></div>
+</dl>
+</li>
+<li>
+<p class="bonus-card__name"><svg class="game-icon is-bonus" width="16" height="16" aria-hidden="true"><use href="../../assets/icons/game.svg#bonus"/></svg>Storage capacity</p>
+<p>The separate <strong>Storage</strong> compartment at every station you own. Does not change cargo capacity.</p>
+<dl>
+<div><dt>Storage I, II</dt><dd>+25% each</dd></div>
+<div><dt>Storage III+</dt><dd>+5% per level</dd></div>
+<div class="is-limit"><dt>Limit</dt><dd>None</dd></div>
+</dl>
+</li>
+<li>
+<p class="bonus-card__name"><svg class="game-icon is-bonus" width="16" height="16" aria-hidden="true"><use href="../../assets/icons/game.svg#bonus"/></svg>Rail recoil</p>
+<p>Railgun recoil on the ship you currently control.</p>
+<dl>
+<div><dt>Rail focus</dt><dd>-25%</dd></div>
+<div class="is-limit"><dt>Limit</dt><dd>75% of base recoil</dd></div>
+</dl>
+</li>
+<li>
+<p class="bonus-card__name"><svg class="game-icon is-bonus" width="16" height="16" aria-hidden="true"><use href="../../assets/icons/game.svg#bonus"/></svg>Rail reload</p>
+<p>Railgun reload time on the ship you currently control.</p>
+<dl>
+<div><dt>Rail battery</dt><dd>-15%</dd></div>
+<div class="is-limit"><dt>Limit</dt><dd>85% of base time</dd></div>
+</dl>
+</li>
+</ul>
 
-Craft uses your research. Owned-station Production also uses the station's research; a node both hold counts once. An ammo batch uses both time scales. For example, Craft Speed I and Ammo Craft Speed I multiply to 0.90 x 0.80 = 0.72. The floor applies to each scale before they multiply.
+Craft uses your research. Production at an owned station uses both your research and the station's research, counting any shared research once. Ammunition recipes use both the crafting time multiplier and the ammo crafting time multiplier. For example, Craft Speed I and Ammo Craft Speed I multiply to 0.90 x 0.80 = 0.72 of the base time. The minimum limit applies to each multiplier before they multiply together.
 
-Fixed bonuses for the same stat add. A **gap** level then closes its share of what is left between that scale and its floor. With Craft Speed I and II the scale is 80%; level 1 of Craft Speed III+ closes a tenth of the 40 points to the floor, so the scale is 76%.
+Fixed I and II bonuses for the same stat add together. Each **III+** level then reduces the remaining difference between the current scale and its minimum limit by the listed percentage. For example, Craft Speed I and II bring the time scale to 80%, leaving a 40-point difference above the 40% limit. Level 1 of Craft Speed III+ removes 10% of those 40 points (4 points), bringing the time scale to 76%.
 
-Rail recoil and rail reload come from your nodes only, and apply only to the hull you pilot at that moment. Another ship of yours that you do not pilot, and every NPC ship, gets none. When you leave the helm during a reload, the share done stays and the rest runs at the base rate. When you take the helm, the bonus applies to the rest.
+Rail recoil and rail reload bonuses apply only to the ship you currently control. Your other ships and NPC ships do not receive them. If you switch away during a reload, the reload keeps its progress and continues at the base rate. If you switch to a ship that is reloading, your bonus applies to the remaining reload time.
 
-**Storage cap** in the Research panel shows only your research bonus, not a station's total bonus. A public station uses only its own nodes for Storage. An owned station uses both sets, counting a shared node once at your level. The bonus adds to the base Storage capacity and never changes cargo capacity, even when you switch control to the station or another ship.
+**Storage cap** in the Research pane shows only your research bonus. A civilization station uses only its own research for Storage capacity. An owned station uses both your research and its own research, counting any shared research once at your level. This bonus increases station **Storage** capacity and does not change ship or station cargo capacity.
 
-The Research panel shows each time and rail bonus as the percent in effect, such as `-24 %`. The Stations panel shows the two duration bonuses that Production uses.
+The Research pane shows each time bonus and railgun bonus as a percentage, such as `-24 %`. The Stations pane shows the two crafting time bonuses used in Production.
 
 ### Salvage Recovery
 
@@ -101,17 +215,15 @@ The Research panel shows each time and rail bonus as the percent in effect, such
      `GameResearchTree::salvage_recovery`; paid by
      crates/nova_gameplay/src/inventory.rs `StripRecovery`. -->
 
-**Salvage Recovery I**, **II** and **III+** are for the parts a wreck Strip loses: 10%, 10% and 5% per level of what the levels before leave lost. With I and II, a Strip recovers 19% of what it would lose. Only a [whole-wreck Strip](../interface/#stripping-a-wreck) pays it: **Remove** at a station and the canisters a ship drops give the same parts with or without these nodes. A Strip counts the loss of every section it takes per part type and rounds down once, so a wreck whose sections each lose less than a whole part still pays.
+When you [strip a whole wreck](../interface/inventory/#stripping-a-wreck), some parts are lost. **Salvage Recovery I**, **II**, and **III+** recover a share of those lost parts: 10% for I, 10% for II, and 5% per level for III+, each applied to the parts still lost after earlier levels. With I and II, Strip recovers 19% of the lost parts. This bonus applies only to whole-wreck **Strip**; **Remove** at a station and dropped canisters use their normal yields. Strip totals the losses of all stripped sections by part type and rounds down once per part type.
 
-## The base tree
+<a id="the-base-tree"></a>
+## Research tree
 
-Research groups nodes by the crafting complexity of their cost items.
-Within each band, nodes with shorter prerequisite paths appear first.
-## Fly your station
+The research tree has three groups in the base game. Each group has a heading, and its number depends on the research packs that the research costs:
 
-<!-- crates/nova_scenario/src/objects/switch.rs; rename:
-     crates/nova_world_base/src/hull_names.rs. -->
+- **Complexity 0** is Core engineering, which you have from the start.
+- **Complexity 3** is all research that costs only the basic **Research pack**.
+- **Complexity 4** is all research that costs **Advanced research packs** or **Expert research packs**.
 
-A station is a hull that cannot carry thrusters. Docked at a station you own, **Switch** on its Stations detail hands your control to it. You turn it and move it with RCS, fire its guns, refit it from its own Catalogue, and craft on it. Its parts and credits come from its own cargo and balance. **Switch** on one of your ships docked at it takes you back. See [Controlling a station](../interface/#controlling-a-station).
-
-A ship or station you own takes a new name with **Rename**: 1 to 24 characters, and no other hull of yours may carry it. See [Naming a ship or station](../interface/#naming-a-ship-or-station).
+In each group, research with more prerequisites is further to the right. See the [research tree](../research-nodes/) for the cost, prerequisites, and effects of each research.

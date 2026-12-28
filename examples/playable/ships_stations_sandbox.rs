@@ -108,7 +108,8 @@ fn main() -> bevy::app::AppExit {
     app.insert_resource(InterfaceTimeType::Stops);
     // The walk's frames are the panes alone: the books panel stands over
     // the Ships table's left edge, so it shows in hand play only.
-    if std::env::var_os("NOVA_AUTOPILOT").is_none() {
+    let driven = std::env::var_os("NOVA_AUTOPILOT").is_some();
+    if !driven && !nova_protocol::nova_debug::harness::capturing() {
         app.add_plugins(diagnostics::DiagnosticsHintPlugin::new(
             "Tab: Ships lists your ships and SHOP's offers; Stations runs HOME and OUTPOST.",
         ));
@@ -118,7 +119,8 @@ fn main() -> bevy::app::AppExit {
                 .in_set(diagnostics::DiagnosticsSystems)
                 .run_if(in_state(GameStates::Playing)),
         );
-    } else {
+    }
+    if driven {
         app.insert_resource(bevy::ecs::error::FallbackErrorHandler(
             bevy::ecs::error::panic,
         ));

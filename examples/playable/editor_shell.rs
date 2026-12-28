@@ -792,7 +792,6 @@ mod smoke {
             editor(|probe| probe.shell.browser_tab == "Problems"),
             BEAT_SECS,
         );
-        let script = shot(script, "editor-shell-problems.png");
         let script = log_tab(script);
         let script = resize_strip(script);
 
@@ -859,7 +858,49 @@ mod smoke {
                 editor(|probe| probe.shell.browser_tab == "Ship"),
                 BEAT_SECS,
             );
-        let script = shot(script, "editor-shell-ship.png");
+        let script = if capturing() {
+            let script = script
+                .click_named(
+                    "editor shell: focus the hull seed",
+                    "Hull Seed Field",
+                    frames(2),
+                    BEAT_SECS,
+                )
+                .step("editor shell: enter the capture seed")
+                .on_enter(|world: &mut World| {
+                    press_edit_key(Key::End)(world);
+                    for _ in 0..20 {
+                        press_edit_key(Key::Backspace)(world);
+                    }
+                    type_text("2026")(world);
+                })
+                .until(frames(3))
+                .add()
+                .click_named(
+                    "editor shell: generate a ship for the capture",
+                    "Generate Button",
+                    editor(|probe| !probe.ship.is_empty()),
+                    BEAT_SECS,
+                );
+            let script = shot(script, "editor-shell-ship.png").click_named(
+                "editor shell: open the section catalog",
+                "Parts Button",
+                and(
+                    editor(|probe| probe.gallery_open && !probe.ship.is_empty()),
+                    ui_node_present("Gallery Grid"),
+                ),
+                BEAT_SECS,
+            );
+            let script = shot(script, "editor-shell-parts.png");
+            chord(
+                script,
+                "Esc closes the section catalog",
+                &[KeyCode::Escape],
+                editor(|probe| !probe.gallery_open),
+            )
+        } else {
+            script
+        };
         let script = script
             .step("editor shell: note where Play stands")
             .on_enter(|world: &mut World| {
@@ -1131,10 +1172,14 @@ mod smoke {
                 BEAT_SECS,
             )
             .step("editor shell: the gate shows up without a save")
-            .until(editor(|probe| probe.shell.errors > 0))
+            .until(and(
+                editor(|probe| probe.shell.errors > 0),
+                ui_node_present("Problem Row 0"),
+            ))
             .diagnose(readout)
             .deadline(BEAT_SECS)
             .add();
+        let script = shot(script, "editor-shell-problems.png");
         let script = shot(script, "editor-shell-lint.png");
         script
             .step("editor shell: done")

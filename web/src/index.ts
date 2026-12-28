@@ -1,9 +1,10 @@
 import "./style.css";
-import { initLandingHandoff, initSite } from "./site";
-import { warnIfNoWebGpu } from "./webgpu";
+import { initSite } from "./site";
+import { initLanding } from "./landing";
+import { disablePlayWithoutWebGpu } from "./webgpu";
 import { enhanceDownloadButtons } from "./downloads";
 
 initSite();
-initLandingHandoff();
-warnIfNoWebGpu();
+disablePlayWithoutWebGpu();
+initLanding();
 void enhanceDownloadButtons();

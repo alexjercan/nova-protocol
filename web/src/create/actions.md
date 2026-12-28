@@ -1,93 +1,88 @@
 # Actions
 
-Everything a handler can DO. Actions run in authored order once every filter
-passes; each is a newtype variant - `name(field = value, ...)`, double
-parens even for one field. Failures warn and continue (a missing target id
-never panics a scenario). All 62 at a glance:
+This page lists all 62 actions that a handler can use. When all filters of a handler pass, its actions run in the order in which you wrote them. In a `.nova` file, an action has the form
+`name(field = value, ...)`. The tables show the RON names of the actions and fields. If an action fails, for example because an id does not exist, the game writes a warning to the log and continues with the next action.
 
-| action | group | what it does |
+| action | group | description |
 |---|---|---|
-| [`SpawnScenarioObject`](#spawnscenarioobject) | [world](#spawning-the-world) | spawn one object: anchor, asteroid, planet, ship, beacon, or light |
-| [`SpawnStartRole`](#spawnstartrole) | [world](#spawning-the-world) | spawn the player's ship as the start role New Game picked |
-| [`ScatterObjects`](#scatterobjects) | [world](#spawning-the-world) | spawn `count` copies of a template at deterministic random positions |
-| [`DespawnScenarioObject`](#despawnscenarioobject) | [world](#spawning-the-world) | remove a scoped object and its whole child hierarchy |
-| [`CreateScenarioArea`](#createscenarioarea) | [world](#spawning-the-world) | spawn an invisible spherical sensor zone for `OnEnter` / `OnExit` |
-| [`Objective`](#objective) | [mission](#mission-story) | post (or update in place) a HUD objective |
-| [`ObjectiveComplete`](#objectivecomplete) | [mission](#mission-story) | complete and remove the HUD objective with an id |
-| [`ObjectiveMarkerAttach`](#objectivemarkerattach) | [mission](#mission-story) | pin the gold HUD marker chip on a scoped object |
-| [`ObjectiveMarkerDetach`](#objectivemarkerdetach) | [mission](#mission-story) | remove that marker |
-| [`NarrativeCue`](#narrativecue) | [mission](#mission-story) | speak one line into the comms stack |
-| [`HudReadout`](#hudreadout) | [mission](#mission-story) | bind a live HUD readout to a scenario variable |
-| [`ObjectiveChipHold`](#objectivechiphold) | [mission](#mission-story) | keep one objective's HUD chip up, led by the interface key, until the objective leaves |
-| [`HintEmphasisSet`](#hintemphasisset) | [mission](#mission-story) | pulse one keybind-dock chip gold |
-| [`HintEmphasisClear`](#hintemphasisclear) | [mission](#mission-story) | drop the gold emphasis on one chip |
-| [`PlaySound`](#playsound) | [sound](#sound) | play one authored cue, heard in the cockpit |
-| [`PlayMusic`](#playmusic) | [sound](#sound) | play the scenario's own song in place of the situation's songs |
-| [`StopMusic`](#stopmusic) | [sound](#sound) | end the scenario's own song |
-| [`Sequence`](#sequence) | [pacing](#pacing) | run an ordered list of beats, each behind its own delay or gate |
-| [`Cinematic`](#cinematic) | [pacing](#pacing) | run the same chain as a SCENE the player is allowed to leave |
-| [`CancelCinematic`](#cancelcinematic) | [pacing](#pacing) | end a running scene from the scenario rather than the player |
-| [`CinematicTitle`](#cinematictitle) | [pacing](#pacing) | post the shot's title card: where, when, and one line about it |
-| [`Outcome`](#outcome) | [flow](#flow-outcomes-transitions) | show the VICTORY / DEFEAT banner and freeze the sim behind it |
-| [`NextScenario`](#nextscenario) | [flow](#flow-outcomes-transitions) | queue a switch to another scenario by id |
-| [`BackdropDone`](#backdropdone) | [flow](#flow-outcomes-transitions) | report a menu backdrop's act finished; the menu picks what plays next |
-| [`SetShipCapabilityStop`](#ship-capabilities) | [ship state](#ship-state) | grant or withhold STOP on a ship |
-| [`SetShipCapabilityGoto`](#ship-capabilities) | [ship state](#ship-state) | grant or withhold GOTO on a ship |
-| [`SetShipCapabilityOrbit`](#ship-capabilities) | [ship state](#ship-state) | grant or withhold ORBIT on a ship |
-| [`SetShipCapabilityLock`](#ship-capabilities) | [ship state](#ship-state) | grant or withhold the radar LOCK on a ship |
-| [`SetShipCapabilityRcs`](#ship-capabilities) | [ship state](#ship-state) | grant or withhold RCS on a ship |
-| [`SetShipCapabilityPointDefense`](#ship-capabilities) | [ship state](#ship-state) | let a ship's turrets answer incoming ordnance, or stand them down |
-| [`SetAllegiance`](#setallegiance) | [ship state](#ship-state) | overwrite a ship's side at runtime |
-| [`MoveShipTo`](#moveshipto) | [ship state](#ship-state) | fly an ordered ship to a mark and report when it arrives |
-| [`ForceAlign`](#forcealign) | [ship state](#ship-state) | turn an ordered ship's nose onto a point and hold it there |
-| [`StopShip`](#stopship) | [ship state](#ship-state) | brake an ordered ship with the real STOP burn |
-| [`PatrolShip`](#patrolship) | [ship state](#ship-state) | fly one loop of an authored waypoint route, back to where it started |
-| [`OrbitShip`](#orbitship) | [ship state](#ship-state) | put a ship in a stable ring around a gravity well and hold it |
-| [`ClearShipOrder`](#clearshiporder) | [ship state](#ship-state) | cancel whatever helm order a ship is under |
-| [`ZeroShipMotion`](#zeroshipmotion) | [ship state](#ship-state) | take a ship's velocity away behind a cut, the player's included |
-| [`ForceRailgunFire`](#forcerailgunfire) | [ship state](#ship-state) | fire one named railgun section |
-| [`ForceTorpedoFire`](#forcetorpedofire) | [ship state](#ship-state) | launch one named torpedo bay at a named target |
-| [`SetInfiniteAmmo`](#setinfiniteammo) | [ship state](#ship-state) | suspend or restore the finite magazine on every weapon of a ship |
-| [`RefillAmmo`](#refillammo) | [ship state](#ship-state) | top a ship's magazines back up, or just one section's |
-| [`SetAILeash`](#setaileash) | [ship state](#ship-state) | tether an AI ship's combat to a centre and radius, or release it |
-| [`SetAIEngageRange`](#setaiengagerange) | [ship state](#ship-state) | change how far an AI ship looks for hostiles, or restore the default |
-| [`SetAIPointDefenseRange`](#setaipointdefenserange) | [ship state](#ship-state) | change how close an inbound torpedo gets before the guns answer |
-| [`GrantCredits`](#grantcredits) | [ship state](#ship-state) | grant credits to a ship or a station, or charge it |
-| [`GiveItems`](#giveitems) | [ship state](#ship-state) | put items into the cargo of a ship or a station |
-| [`TakeItems`](#takeitems) | [ship state](#ship-state) | take items out of the cargo of a ship or a station |
-| [`PostJob`](#postjob) | [ship state](#ship-state) | post a procurement on the job board of a generated station |
-| [`SetRelation`](#setrelation) | [ship state](#ship-state) | set the relation a civilization holds with the player |
-| [`VariableSet`](#variableset) | [variables](#variables-timers-debugging) | evaluate an expression and store the result in a variable |
-| [`TimerStart`](#timerstart) | [variables](#variables-timers-debugging) | start (or restart) a keyed scenario timer |
-| [`TimerCancel`](#timercancel) | [variables](#variables-timers-debugging) | cancel a running timer |
-| [`DebugMessage`](#debugmessage) | [variables](#variables-timers-debugging) | log a line in debug builds |
-| [`SetCamera`](#setcamera) | [camera](#camera-photo-mode) | pin the scenario camera at a pose |
-| [`SetCameraAnchor`](#setcameraanchor) | [camera](#camera-photo-mode) | ride the camera on an object, framing what you name |
-| [`ReleaseCamera`](#releasecamera) | [camera](#camera-photo-mode) | hand the camera back to the player's chase rig |
-| [`SuspendPlayerControl`](#suspendplayercontrol) | [camera](#camera-photo-mode) | block human gameplay input and clear held intent |
-| [`ResumePlayerControl`](#resumeplayercontrol) | [camera](#camera-photo-mode) | restore human gameplay input |
-| [`Screenshot`](#screenshot) | [camera](#camera-photo-mode) | capture the primary window to a PNG |
-| [`SetSkybox`](#setskybox) | [camera](#camera-photo-mode) | swap the scenario's skybox mid-scenario |
+| [`SpawnScenarioObject`](#spawnscenarioobject) | [world](#spawning-the-world) | spawn one object: an anchor, asteroid, planet, ship, station, beacon or light |
+| [`SpawnStartRole`](#spawnstartrole) | [world](#spawning-the-world) | spawn the player's ship for the start role that the player selected in New Game |
+| [`ScatterObjects`](#scatterobjects) | [world](#spawning-the-world) | spawn `count` copies of an object at random positions. The same seed gives the same positions |
+| [`DespawnScenarioObject`](#despawnscenarioobject) | [world](#spawning-the-world) | remove an object with all its parts |
+| [`DestroyShip`](#destroyship) | [world](#spawning-the-world) | destroy a ship with the normal destruction effects |
+| [`CreateScenarioArea`](#createscenarioarea) | [world](#spawning-the-world) | create an invisible sphere that fires `OnEnter` and `OnExit` |
+| [`Objective`](#objective) | [mission](#mission-story) | show an objective in the HUD, or update its text |
+| [`ObjectiveComplete`](#objectivecomplete) | [mission](#mission-story) | complete an objective and remove it from the HUD |
+| [`ObjectiveMarkerAttach`](#objectivemarkerattach) | [mission](#mission-story) | show the gold objective marker on an object |
+| [`ObjectiveMarkerDetach`](#objectivemarkerdetach) | [mission](#mission-story) | remove the objective marker from an object |
+| [`NarrativeCue`](#narrativecue) | [mission](#mission-story) | show one line of dialogue in the dialogue box |
+| [`HudReadout`](#hudreadout) | [mission](#mission-story) | show the value of a variable in the HUD |
+| [`ObjectiveChipHold`](#objectivechiphold) | [mission](#mission-story) | keep the HUD message of an objective visible, with the interface key, until the objective is removed |
+| [`HintEmphasisSet`](#hintemphasisset) | [mission](#mission-story) | highlight one key of the keybind ribbon in gold |
+| [`HintEmphasisClear`](#hintemphasisclear) | [mission](#mission-story) | remove the gold highlight from a key |
+| [`PlaySound`](#playsound) | [sound](#sound) | play one sound in the interface or at an object |
+| [`PlayMusic`](#playmusic) | [sound](#sound) | play a music track of the scenario in place of the normal music |
+| [`StopMusic`](#stopmusic) | [sound](#sound) | stop the music track of the scenario |
+| [`Sequence`](#sequence) | [pacing](#pacing) | run a list of steps. Each step can wait for a time or an event |
+| [`Cinematic`](#cinematic) | [pacing](#pacing) | run a list of steps as a cinematic that the player can skip |
+| [`CancelCinematic`](#cancelcinematic) | [pacing](#pacing) | end a cinematic that is running |
+| [`CinematicTitle`](#cinematictitle) | [pacing](#pacing) | show a title with a place, a date and one line of text |
+| [`Outcome`](#outcome) | [flow](#flow-outcomes-transitions) | show the VICTORY or DEFEAT screen and pause the game |
+| [`NextScenario`](#nextscenario) | [flow](#flow-outcomes-transitions) | start another scenario |
+| [`BackdropDone`](#backdropdone) | [flow](#flow-outcomes-transitions) | report that a menu background scenario is finished. The menu then shows the next one |
+| [`SetShipCapabilityStop`](#ship-capabilities) | [ship state](#ship-state) | enable or disable STOP on a ship |
+| [`SetShipCapabilityGoto`](#ship-capabilities) | [ship state](#ship-state) | enable or disable GOTO on a ship |
+| [`SetShipCapabilityOrbit`](#ship-capabilities) | [ship state](#ship-state) | enable or disable ORBIT on a ship |
+| [`SetShipCapabilityLock`](#ship-capabilities) | [ship state](#ship-state) | enable or disable the radar LOCK on a ship |
+| [`SetShipCapabilityRcs`](#ship-capabilities) | [ship state](#ship-state) | enable or disable RCS on a ship |
+| [`SetShipCapabilityPointDefense`](#ship-capabilities) | [ship state](#ship-state) | enable or disable point defense on a ship. With point defense, the turrets shoot at torpedoes automatically |
+| [`SetAllegiance`](#setallegiance) | [ship state](#ship-state) | change the allegiance of a ship |
+| [`MoveShipTo`](#moveshipto) | [ship state](#ship-state) | fly a ship to a position |
+| [`ForceAlign`](#forcealign) | [ship state](#ship-state) | turn a ship toward a position and hold this direction |
+| [`StopShip`](#stopship) | [ship state](#ship-state) | stop a ship with the STOP maneuver |
+| [`PatrolShip`](#patrolship) | [ship state](#ship-state) | fly a ship one time along a list of waypoints and back to the start |
+| [`OrbitShip`](#orbitship) | [ship state](#ship-state) | put a ship into a stable orbit around a gravity well |
+| [`ClearShipOrder`](#clearshiporder) | [ship state](#ship-state) | cancel the helm order of a ship |
+| [`ZeroShipMotion`](#zeroshipmotion) | [ship state](#ship-state) | set the speed and the rotation of a ship to zero immediately. This also works for the player's ship |
+| [`ForceRailgunFire`](#forcerailgunfire) | [ship state](#ship-state) | fire one railgun of a ship |
+| [`ForceTorpedoFire`](#forcetorpedofire) | [ship state](#ship-state) | launch a torpedo from one torpedo bay at a target |
+| [`SetInfiniteAmmo`](#setinfiniteammo) | [ship state](#ship-state) | enable or disable unlimited ammunition for all weapons of a ship |
+| [`RefillAmmo`](#refillammo) | [ship state](#ship-state) | fill the magazines of all weapons of a ship, or of one weapon |
+| [`SetAILeash`](#setaileash) | [ship state](#ship-state) | limit the fight of an AI ship to a sphere, or remove this limit |
+| [`SetAIEngageRange`](#setaiengagerange) | [ship state](#ship-state) | set the distance at which an AI ship detects enemies, or restore the default |
+| [`SetAIPointDefenseRange`](#setaipointdefenserange) | [ship state](#ship-state) | set the distance at which the turrets of an AI ship shoot at torpedoes, or restore the default |
+| [`GrantCredits`](#grantcredits) | [ship state](#ship-state) | give credits to a ship or a station, or take credits from it |
+| [`GiveItems`](#giveitems) | [ship state](#ship-state) | add items to the cargo of a ship or a station |
+| [`TakeItems`](#takeitems) | [ship state](#ship-state) | remove items from the cargo of a ship or a station |
+| [`PostJob`](#postjob) | [ship state](#ship-state) | post a delivery job on the job board of a generated station |
+| [`SetRelation`](#setrelation) | [ship state](#ship-state) | set the relation of a civilization with the player |
+| [`VariableSet`](#variableset) | [variables](#variables-timers-debugging) | calculate an expression and store the result in a variable |
+| [`TimerStart`](#timerstart) | [variables](#variables-timers-debugging) | start or restart a scenario timer |
+| [`TimerCancel`](#timercancel) | [variables](#variables-timers-debugging) | cancel a scenario timer |
+| [`DebugMessage`](#debugmessage) | [variables](#variables-timers-debugging) | write a line to the log in debug builds |
+| [`SetCamera`](#setcamera) | [camera](#camera-photo-mode) | set the camera to a fixed position and direction |
+| [`SetCameraAnchor`](#setcameraanchor) | [camera](#camera-photo-mode) | attach the camera to an object and select what it looks at |
+| [`ReleaseCamera`](#releasecamera) | [camera](#camera-photo-mode) | return the camera to the player's ship |
+| [`SuspendPlayerControl`](#suspendplayercontrol) | [camera](#camera-photo-mode) | disable the controls of the player |
+| [`ResumePlayerControl`](#resumeplayercontrol) | [camera](#camera-photo-mode) | enable the controls of the player again |
+| [`Screenshot`](#screenshot) | [camera](#camera-photo-mode) | save an image of the game window as a PNG file |
+| [`SetSkybox`](#setskybox) | [camera](#camera-photo-mode) | change the skybox while the scenario runs |
 
-**Scoped targets.** Every by-id action resolves its id ONLY among
-scenario-scoped entities (things this scenario spawned); the ship actions
-additionally require the id to be a ship ROOT. This is deliberate: ship
-SECTIONS carry per-ship ids like `"controller"` too, and an unscoped lookup
-would hit every ship's section. Referencing an id before it is spawned warns
-and does nothing - spawn first.
+**Ids in actions.** An action finds an id only among the objects that the scenario spawned. A ship action accepts only the id of a complete ship. The id of a section, such as `"controller"`, does not work there, because many ships can have a section with this id. Spawn an
+object before you use its id. If the object does not exist, the action does nothing and the game writes a warning to the log.
 
-## Spawning & the world
+<a id="spawning-the-world"></a>
+## Actions for objects
 
 ### SpawnScenarioObject
 
-Spawn one object. `base` is the shared identity block; `kind` picks the
-object and carries its config - the seven kinds are the
-[Scenario objects reference](../objects/).
+Spawns one object. `base` contains its id, name, position and rotation. `kind` sets the type of the object and its fields. See [Scenario objects](../objects/) for the seven kinds.
 
 ```nova
 spawn_scenario_object(
   base = { id = "rock_1", name = "Rock", position = (100, 0, -400), rotation = (0, 0, 0, 1) },
   kind = asteroid(
+    design = "base/rock",
     radius = 50,
     initial_velocity = (0, 0, 0),
     texture = "dep://base/textures/asteroid.png",
@@ -99,29 +94,26 @@ spawn_scenario_object(
 <details class="explain">
 <summary>Show explanation</summary>
 
-| field | type | default | meaning |
+| field | type | default | description |
 |---|---|---|---|
-| `base` | object base | required | identity + pose (below) |
-| `kind` | object kind | required | `anchor(..)` / `asteroid(..)` / `planet(..)` / `spaceship(..)` / `beacon(..)` / `light(..)` |
+| `base` | object base | required | the id, name, position and rotation (see below) |
+| `kind` | object kind | required | `anchor(..)`, `asteroid(..)`, `planet(..)`, `spaceship(..)`, `station(..)`, `beacon(..)` or `light(..)` |
 
-The `base` block:
+Fields of `base`:
 
-| field | type | default | meaning |
+| field | type | default | description |
 |---|---|---|---|
-| `id` | string | required | the object's scenario id - the address every event, filter and by-id action uses |
-| `name` | string | required | display name |
-| `position` | 3-tuple | required | world position, meters |
-| `rotation` | 4-tuple | required | world rotation quaternion `(x, y, z, w)` |
+| `id` | string | required | the id of the object. Events, filters and actions use it |
+| `name` | string | required | the name that the player sees |
+| `position` | 3-tuple | required | the position in the world in meters |
+| `rotation` | 4-tuple | required | the rotation as a quaternion `(x, y, z, w)` |
 
-The same spawn id twice in ONE handler is a lint Error; the same id across
-two handlers (an either-or fork) is a Warn. The ids `@player` and `@lock` are lint
-Errors: the terminal reserves them for the hull the player controls and for the
-one its travel lock is on.
+Lint reports an error if one handler spawns the same id twice, and a warning if two handlers spawn the same id. The ids `@player` and `@lock` are also errors. In the terminal, they mean the ship that the player controls and the target of its travel lock.
 
 </details>
 
-**Spawn a lootable wreck.** A wreck is a ship nobody flies that states
-`lootable: true`. A ship docked to it can Take its stock and its credits.
+**Spawn a wreck with loot.** A wreck is a ship without a controller and with `lootable = true`. It spawns as a derelict, and only its hull sections and docking ports work. When the player docks with it, the player has the helm of both ships. The player can take its items and credits and can use
+Strip or Refurbish.
 
 ```nova
 spawn_scenario_object(
@@ -143,18 +135,18 @@ spawn_scenario_object(
 )
 ```
 
-The fields are those of a [`Spaceship`](../objects/#spaceship) object. The
-stock must fit the cargo of the design.
+The fields are the same as for a [`Spaceship`](../objects/#spaceship) object. The items must fit in the cargo of the ship.
 
 ### SpawnStartRole
 
-Spawn the player's ship as the [start role](../start-roles/) the player
-picked on New Game: the role's hull, its kit of credits and stock, and a
-Player controller. Each section of the hull is bound by its kind, keyboard
-then gamepad: point-defense turrets to the left mouse button and the right
-trigger, railguns to <kbd>R</kbd> and View, torpedo bays to <kbd>F</kbd> and
-the left bumper, the first mining beam to <kbd>V</kbd> and the right trigger
-and a second to <kbd>B</kbd>. The ship takes the hull's design name.
+Spawns the player's ship for the [start role](../start-roles/) that the player selected in New Game. The ship has the design, the credits and the items of the role. The game sets the controls for each kind of section:
+
+- PDC turrets: the left mouse button, or the right trigger on a gamepad.
+- Railguns: <kbd>R</kbd>, or the View button.
+- Torpedo bays: <kbd>F</kbd>, or the left bumper.
+- Mining beams: <kbd>V</kbd>, <kbd>B</kbd>, <kbd>N</kbd>, and <kbd>C</kbd> in order. The first mining beam also uses the right trigger on a gamepad.
+
+The name of the ship is the name of its design.
 
 ```nova
 spawn_start_role(())
@@ -163,32 +155,19 @@ spawn_start_role(())
 <details class="explain">
 <summary>Show explanation</summary>
 
-It takes no fields. The ship has no authored id: a New Game gives it a
-generated id, which it keeps through every Switch and Load, and a Load
-spawns the hull you controlled under its saved id. A handler names it
-through the event that names it, such as `$other_id`; an `OnDestroyed`
-handler reads its `controlled` field.
+The action has no fields. The game generates the id of the ship in a New Game and keeps it after a Switch and a Load. After a Load, the action spawns the ship that the player controlled at the save. You do not know this id, so use the id from an event, such as `$other_id`. In an
+`OnDestroyed` handler, use the field `controlled`.
 
-It takes no position: the ship spawns at the session's starting station,
-the nearest station of a civilization whose seeded relation is Ally, one
-berth standoff outside its open side and facing it, and the open world docks
-it there as soon as the station streams in. New Game picks that station with
-the seed, and refuses a seed that keeps no allied station in the civilization
-block round the origin.
+You cannot set the position. The ship spawns next to the start station and docks there when the station has loaded. The start station is the nearest station of a civilization that is an Ally at the start. New Game does not accept a seed without such a station near the center of the world.
 
-Only a `world = generated(seed = none)` scenario may use it: New Game's
-session names the role, and lint reports an error for it anywhere else. It
-counts as the scenario's player spawn. At run time, with no New Game session
-or a role the loaded content does not define, it logs an error and spawns
-nothing. On Load it spawns the same ship, and the save's ship state lands on
-it, docked or free as it was saved.
+You can use this action only in a scenario with `world = generated(seed = none)`. In all other scenarios, lint reports an error. The action counts as the player spawn of the scenario. If the game was not started with New Game, or if the role does not exist, the action writes an
+error to the log and spawns nothing. After a Load, the game applies the saved state to the ship, docked or undocked.
 
 </details>
 
 ### ScatterObjects
 
-Spawn `count` copies of a template at deterministic random positions - the
-declarative asteroid-field primitive. Copy `i` gets id `"{id_prefix}{i}"`.
+Spawns `count` copies of an object at random positions, for example for an asteroid field. The same seed always gives the same positions. The first copy has the id `"{id_prefix}0"`, the second `"{id_prefix}1"`, and so on.
 
 ```nova
 scatter_objects(
@@ -220,60 +199,41 @@ scatter_objects(
 <details class="explain">
 <summary>Show explanation</summary>
 
-| field | type | default | meaning |
+| field | type | default | description |
 |---|---|---|---|
-| `id_prefix` | string | required | id prefix for the copies (a filter id starting with this prefix lints clean) |
-| `count` | integer | required | copies; runtime cap 4096, absurd counts are a lint Error |
-| `seed` | integer | required | RNG seed - the same seed gives the same layout every load. Asteroid templates without an authored `seed` also get deterministic per-rock silhouette seeds derived from it, so the field's shapes are stable too |
-| `region` | region | required | sampling volume in meters (below) |
-| `template` | object config | required | the object each copy clones (any kind; same `base`/`kind` shape as `SpawnScenarioObject`) |
-| `asteroid_radius` | `Option` (lo, hi) | `None` | Asteroid templates only: randomize each rock's radius, in meters, in `[lo, hi)` |
-| `asteroid_designs` | list of (design, kind, weight) | required on an asteroid template | the field's `.nova` asteroids, the [KIND](../objects/#what-a-rock-is-made-of) each declares, and how common each one is. Each copy takes the design and kind of its draw. Weights are relative COUNTS, not percentages: `[("base/rock", "rock", 12), ("base/metal", "metal", 1)]` is one metal body in thirteen. Empty on any other template |
-| `min_separation` | `Option` number | `None` | an EXTRA centre-to-centre floor in meters, on top of the automatic body-to-body clearance below. Measured against every body scattered so far this scenario, earlier scatters included; 64 placement tries per copy, unplaceable copies are DROPPED, never overlapped |
+| `id_prefix` | string | required | the start of the ids of all copies. Lint accepts an id in a filter that starts with this prefix |
+| `count` | integer | required | the number of copies. The game spawns at most 4096. Lint reports an error for a much higher number |
+| `seed` | integer | required | the seed for the random positions. The same seed gives the same positions at each load. If the asteroid in `template` has no `seed`, the game also calculates the shape of each asteroid from this seed |
+| `region` | region | required | the area for the copies, in meters (see below) |
+| `template` | object config | required | the object to copy. It can be of each kind and has the same `base` and `kind` as in `SpawnScenarioObject` |
+| `asteroid_radius` | (minimum, maximum) | none | only for asteroids: a random radius for each asteroid, in meters. The maximum is not included |
+| `asteroid_designs` | list of (design, kind, weight) | required for asteroids | the `.nova` asteroids of the field, the [kind](../objects/#what-a-rock-is-made-of) of each one, and its weight. A higher weight makes an asteroid more common. For example, with the weights 12 for `base/rock` and 1 for `base/metal`, about one of 13 asteroids is metal. Omit the field for other objects |
+| `min_separation` | number | none | the minimum distance in meters between the centers of two copies. The game always keeps the copies apart, also without this field (see below). It includes the copies of earlier `ScatterObjects` actions. The game tries 64 positions for each copy. If no position is free, it does not spawn this copy |
 
-`region` variants (struct variants - single parens, named fields):
+Forms of `region`:
 
-| variant | fields | meaning |
+| form | fields | description |
 |---|---|---|
-| `box(min = (..), max = (..))` | both required | uniform per axis in `[min, max]` |
-| `ring(center = (..), inner = .., outer = .., y_min = .., y_max = ..)` | all required | horizontal annulus: uniform angle, radius in `[inner, outer]`, y in `[y_min, y_max]` |
+| `box(min = (..), max = (..))` | both required | random positions in a box |
+| `ring(center = (..), inner = .., outer = .., y_min = .., y_max = ..)` | all required | random positions in a horizontal ring, with a distance from the center between `inner` and `outer` and a height between `y_min` and `y_max` |
 
-`asteroid_designs` is drawn from the scatter's OWN seed, on a stream of its
-own: adding a design to a field that already ships moves no rock and changes no
-radius. An asteroid template with no mix, or with every weight at zero, is a
-lint error and spawns nothing - a belt has to say what it is made of. A design
-that no `.nova` file declares, or a kind that is not its design's kind, is a
-lint error.
+If you add an asteroid to `asteroid_designs`, the positions and sizes of the field do not change. Lint reports an error, and the action spawns nothing, if a field of asteroids has no `asteroid_designs` or only weights of 0. It is also an error if no `.nova` file contains the asteroid, or if the
+kind is not the kind of the asteroid.
 
-Bodies are kept clear of each other WITHOUT you sizing anything. Every
-placement records its own reach - a rock's noise mesh reach (up to 6x the
-nominal `radius`, drawn from the same seed the body will use), a planet's
-surface radius, zero for anything with no body - and a candidate is rejected
-inside `existing reach + candidate reach`. A field of mixed sizes is therefore
-packed by the bodies it actually holds, not by one number sized for its
-biggest pair. This checks earlier `ScatterObjects` placements only: a planet
-spawned by `SpawnScenarioObject` is not in that set. Keep the entire field
-outside each planet's sphere of influence plus the largest rock's physical
-reach if its template starts at zero velocity. Otherwise a rock can spawn
-inside the planet or start falling toward it; lint cannot infer a safe orbit
-from one velocity shared by every randomly positioned copy.
+The copies do not overlap. For each copy, the game uses its real size. An asteroid can extend up to six times its `radius` from its center, and a planet has its surface radius. The game compares only the copies of `ScatterObjects` actions. It does not check a planet from
+`SpawnScenarioObject`.
 
-`min_separation` is what you add ON TOP of that: a spacing you want for
-gameplay rather than for geometry - a belt you can fly through, a picket line
-that reads as a line. The rule is `max(min_separation, reach + reach)`, so a
-value smaller than two bodies side by side changes nothing.
+If the asteroids start without a velocity, put the complete field outside the sphere of influence of each planet, and add the size of the largest asteroid. If you do not do this, an asteroid can spawn inside the planet or fall toward it. Lint cannot find this problem.
 
-A randomized `asteroid_radius` is drawn BEFORE placement, on a stream of its
-own, so a rock is the same size however many tries its neighbourhood cost.
-Scatter results are gameplay content and are never thinned by graphics
-quality.
+Use `min_separation` for a larger distance, for example so that a ship can fly through the field. The game uses the larger one of two values: `min_separation`, or the sum of the two sizes. A small value has no effect.
+
+The game selects the random radius before it looks for a position, so the number of tries does not change the sizes. The graphics quality does not change the number of asteroids.
 
 </details>
 
 ### DespawnScenarioObject
 
-Remove the scoped object whose id matches (recursively, whole child
-hierarchy). The classic pairing is a beacon area the player has reached.
+Removes the object with this id and all its parts. For example, remove a beacon when the player has reached it.
 
 ```nova
 despawn_scenario_object(id = "beacon_1")
@@ -282,19 +242,39 @@ despawn_scenario_object(id = "beacon_1")
 <details class="explain">
 <summary>Show explanation</summary>
 
-| field | type | default | meaning |
+| field | type | default | description |
 |---|---|---|---|
-| `id` | string | required | scoped object to despawn; missing id warns |
+| `id` | string | required | the id of the object. If it does not exist, the game writes a warning to the log |
 
-A body despawned while inside a trigger area fires NO `OnExit` for itself.
+If the object is inside a trigger area, `OnExit` does not fire for it.
+
+</details>
+
+### DestroyShip
+
+<!-- crates/nova_scenario/src/actions/spawn.rs `DestroyShipActionConfig`;
+     world form: crates/nova_lang/src/compile.rs `damaged_ship_targets`. -->
+
+Destroys the ship with this id in the same way as damage: the ship breaks apart with the normal effects. To remove a ship without effects, use [`DespawnScenarioObject`](#despawnscenarioobject).
+
+```nova
+destroy_ship(id = "raider_1")
+```
+
+<details class="explain">
+<summary>Show explanation</summary>
+
+| field | type | default | description |
+|---|---|---|---|
+| `id` | string | required | the id of the ship. If it does not exist or is the id of a station, the action does nothing and the game writes a warning to the log |
+
+You can also use this action in a [world rule](../items-recipes-rules/#rules-that-run-scenario-actions). In a world rule for `OnDamage`, the `id` must be the ship from the filter.
 
 </details>
 
 ### CreateScenarioArea
 
-Spawn an invisible spherical SENSOR zone that drives
-[`OnEnter`](../events/#onenter) / [`OnExit`](../events/#onexit) under its
-id.
+Creates an invisible sphere. It fires [`OnEnter`](../events/#onenter) and [`OnExit`](../events/#onexit) with its id.
 
 ```nova
 create_scenario_area(
@@ -309,28 +289,26 @@ create_scenario_area(
 <details class="explain">
 <summary>Show explanation</summary>
 
-| field | type | default | meaning |
+| field | type | default | description |
 |---|---|---|---|
-| `id` | string | required | the id `OnEnter`/`OnExit` report as the area |
-| `name` | string | required | display name |
-| `position` | 3-tuple | required | sphere centre, meters |
-| `rotation` | 4-tuple | required | rotation (cosmetic for a sphere) |
-| `radius` | number | required | sensor radius, meters |
+| `id` | string | required | the id of the area in `OnEnter` and `OnExit` |
+| `name` | string | required | the name of the area |
+| `position` | 3-tuple | required | the center of the sphere in meters |
+| `rotation` | 4-tuple | required | the rotation. It has no effect on a sphere |
+| `radius` | number | required | the radius of the sphere in meters |
 
-Works mid-scenario, and works even when created AROUND a body already
-inside (the entry still fires).
+You can create the area at each time in the scenario. If an object is already inside the new area, `OnEnter` fires for it.
 
-A beacon with `area_radius` is its OWN area - no separate
-`CreateScenarioArea` needed for it.
+A beacon with `area_radius` has its own area, so it does not need this action.
 
 </details>
 
-## Mission & story
+<a id="mission-story"></a>
+## Actions for objectives, dialogue and the HUD
 
 ### Objective
 
-Post a HUD objective. Objectives state goals; comms lines
-([`NarrativeCue`](#narrativecue)) carry voice.
+Shows an objective in the HUD. Use objectives for the tasks of the player, and [`NarrativeCue`](#narrativecue) for dialogue.
 
 ```nova
 objective(id = "destroy_asteroids", text = "Objective: Destroy 5 asteroids!")
@@ -339,19 +317,18 @@ objective(id = "destroy_asteroids", text = "Objective: Destroy 5 asteroids!")
 <details class="explain">
 <summary>Show explanation</summary>
 
-| field | type | default | meaning |
+| field | type | default | description |
 |---|---|---|---|
-| `id` | string | required | opaque handle `ObjectiveComplete` uses |
-| `message` | string | required | the objective text on the HUD |
+| `id` | string | required | the id of the objective. `ObjectiveComplete` uses it |
+| `message` | string | required | the text of the objective. In a `.nova` file, this field is `text` |
 
-Re-posting the same id with new text updates the entry in place (the
-"recovered N/3" tally trick). A duplicate post otherwise warns.
+If you use the same id with a new text, the text of the objective changes. You can use this for a count, such as "recovered 1/3". If you use the same id with the same text, the game writes a warning to the log.
 
 </details>
 
 ### ObjectiveComplete
 
-Complete (remove) the HUD objective with this id.
+Completes the objective with this id and removes it from the HUD.
 
 ```nova
 objective_complete(id = "destroy_asteroids")
@@ -360,15 +337,15 @@ objective_complete(id = "destroy_asteroids")
 <details class="explain">
 <summary>Show explanation</summary>
 
-| field | type | default | meaning |
+| field | type | default | description |
 |---|---|---|---|
-| `id` | string | required | the objective to complete; an id no `Objective` in this scenario posts fails lint and load |
+| `id` | string | required | the id of the objective. If no `Objective` action in this scenario uses the id, lint reports an error and the scenario does not load |
 
 </details>
 
 ### ObjectiveMarkerAttach
 
-Pin the gold HUD marker chip (label + live distance) on a scoped object.
+Shows a gold marker with a label and the current distance on an object.
 
 ```nova
 objective_marker_attach(target_id = "beacon_1", label = "BEACON 1")
@@ -377,26 +354,20 @@ objective_marker_attach(target_id = "beacon_1", label = "BEACON 1")
 <details class="explain">
 <summary>Show explanation</summary>
 
-| field | type | default | meaning |
+| field | type | default | description |
 |---|---|---|---|
-| `target_id` | string | required | scoped object to mark; spawn it first - or `$id` / `$other_id`, the firing event's subject or other party |
-| `label` | string | required | short chip text ("BEACON 1") |
+| `target_id` | string | required | the id of the object. Spawn the object first. You can also use `$id` or `$other_id` for the objects of the event |
+| `label` | string | required | a short text, such as "BEACON 1" |
 
-Re-attaching updates the label in place. A despawned target detaches
-implicitly.
+If you use the action again for the same object, the label changes. If the object is removed, its marker is also removed.
 
-`$id` and `$other_id` are how a handler marks a body the world generator
-placed - a streamed rock or derelict the player locked, docked with or flew
-into an area. Its id is minted at runtime, so a literal one fails lint; the
-binding reads it from the event that fired. Such a mark is remembered by the
-body's id: when its sector retires behind you and thaws on the way back, the
-chip is on the body again. It does not survive a save and load yet.
+Use `$id` or `$other_id` for an object from the generator, such as an asteroid or a derelict. The game generates its id while it runs, so lint reports an error if you write the id. The game stores the marker by body id, restores it when the sector unloads and reloads, and saves it for Load.
 
 </details>
 
 ### ObjectiveMarkerDetach
 
-Remove that marker.
+Removes the objective marker from an object.
 
 ```nova
 objective_marker_detach(target_id = "beacon_1")
@@ -405,85 +376,61 @@ objective_marker_detach(target_id = "beacon_1")
 <details class="explain">
 <summary>Show explanation</summary>
 
-`target_id` takes `$id` / `$other_id` like the attach, and forgets a generated
-body's remembered mark whether or not the body stands right now.
+You can use `$id` and `$other_id` as in `ObjectiveMarkerAttach`. For a generated object, this also works while its sector is not loaded.
 
-| field | type | default | meaning |
+| field | type | default | description |
 |---|---|---|---|
-| `target_id` | string | required | scoped object to strip; a missing id is quietly fine (detach-after-despawn is legitimate) |
+| `target_id` | string | required | the id of the object. If the object does not exist, the action does nothing and the game writes no warning |
 
 </details>
 
 ### NarrativeCue
 
-Speak one line into the HUD comms stack (bottom-left, arrival order, ~8 s hold
-each, at most three visible). Pending lines wait without being dropped. One
-line per beat is still the style; the queue is the safety net.
+Shows one line of dialogue in the HUD, with the portrait and the name of the speaker. The dialogue box is above the keybind ribbon. It shows one line at a time, with automatic reading time between 4 and 30 seconds depending on the length of the text. Later lines queue in order. The player can press `Enter` (or their message-next key) to go to the next line.
 
 ```nova
 narrative_cue(speaker = "Foreman Okono", text = "Strip it clean, Kestrel.", dwell = 12s)
 narrative_cue(speaker = "Copilot", text = "You heard the man.")
-narrative_cue(
-  speaker = "Unknown Signal",
-  text = "- state registry and -",
-  accent = linear_rgba(red = 1, green = 0.55, blue = 0.2, alpha = 1),
-)
 ```
 
 <details class="explain">
 <summary>Show explanation</summary>
 
-| field | type | default | meaning |
+| field | type | default | description |
 |---|---|---|---|
-| `speaker` | string | required | the distinct uppercase speaker header |
-| `text` | string | required | the line |
-| `dwell` | `Option` number | `None` | per-line hold override in seconds, clamped to [3, 30] (lint warns outside); `12` |
-| `icon` | `Option` asset ref | `None` | speaker portrait (`"self://icons/okono.png"`); omitted = the cockpit fallback tile |
-| `accent` | color | the comms blue | the one colour the card is drawn in; see below |
+| `speaker` | string | required | the name of the speaker. The game shows it in capital letters |
+| `text` | string | required | the text of the line |
+| `dwell` | duration | none | the time for which the line is visible, such as `12s`. The game uses at least 3 s and at most 30 s, and lint reports a warning for other values. If you omit it, the number of words sets the time |
+| `icon` | asset path | none | the portrait of the speaker, such as `"self://icons/okono.png"`. If you omit it, the box shows the first letter of the name |
 
-**The accent.** A line carries ONE presentation fact, and it is a colour, not an
-id. The panel derives everything it paints from it: the border, the speaker
-header, the fallback icon tile, and the reading copy lifted toward white. The
-background is the same dark for every card, and a card's opacity depends only on
-its normal display and fade.
+<h4 id="keys-in-a-message">Keys in a message</h4>
 
-Leave it out and the line is drawn in the comms blue - the work channel, traffic
-addressed to this ship, which is what nearly every line in a scenario is.
-Authoring the blue on all of them would bury the few that differ, so the default
-is written nowhere and the generated base scenarios carry no `accent:` line at
-all.
+Do not write the name of a key, because the player can change the controls. Write a token into the text. The game shows the icon of the current key in its place. The icon changes when the player changes the key or uses another device.
 
-Name a colour when the line is NOT ordinary traffic: a distress band, a
-corporate net, a voice in the room off the radio, something the cockpit merely
-overheard. Nothing looks an id up, so nothing can fail to resolve one, and a mod
-invents as many voices as it has colours. Colour is tagged the same way it is
-everywhere else in content - `linear_rgba(..)` or `srgba(..)`.
+| token | what the game shows |
+|---|---|
+| `{key:free_look}` | the key of this action. For `fire`, `torpedo`, `railgun` and `mine`, it is the key of the section on the player's ship |
+| `{look}` | the word `mouse`, or `stick` if the player uses a gamepad |
 
-Two lines the player must tell apart should differ by more than a shade. The
-useful distance is being CALLED versus OVERHEARING, and blue against amber reads
-at a glance where two blues do not.
+```nova
+narrative_cue(speaker = "Chief Adler", text = "Hold {key:free_look} and move the {look}.")
+```
 
-**Pacing is yours, not the panel's.** A card holds its full time whatever is
-waiting behind it - the panel never takes reading time back to catch up - so
-the gap between two POSTS is what sets the reading rate. Post a line every 3-4
-seconds and the reader has three cards up, the newest shoving the others
-upward as it lands; six to seven seconds leaves the card being read as the only
-one moving. Budget more where the player is flying and less where a cut has
-taken the helm, and keep a line to one thought: a card that needs longer than
-its hold is two lines, not one line held open.
+You can use tokens in the dialogue box, the Comms log and the lesson screen. They do not work in an objective, so write the name of the command there. Lint reports an error for an unknown action.
 
-Scenario-scoped: teardown clears the log.
+**Set the time between two lines.** A new line waits until the previous line is finished. If a sequence posts lines too fast, the dialogue is later than the other actions of the sequence. Wait for the reading time of the previous line: 2.2 s plus 0.38 s for each word, at least 4 s and at most 30 s.
 
-Two story lines in one handler is a lint Warn (unreadable); a story line
-beside an [`Outcome`](#outcome) in one handler is a Warn (frozen behind the
-overlay). Let the outcome's own `message` carry the closing line.
+Use more time if the player is flying. Write only one idea in each line.
+
+The game deletes the Comms log at the end of the scenario.
+
+Lint reports a warning if one handler has two lines of dialogue. It also reports a warning if a handler has a line of dialogue and a Defeat [`Outcome`](#outcome), because the outcome screen covers the line. Use the `message` of the outcome for the last text.
 
 </details>
 
 ### HudReadout
 
-Bind a live HUD readout to a scenario variable - the DISPLAY half of the
-variable vocabulary (a run clock, a score, a countdown).
+Shows the current value of a scenario variable in the HUD, such as a time, a score or a countdown.
 
 ```nova
 hud_readout(
@@ -498,26 +445,21 @@ hud_readout(
 <details class="explain">
 <summary>Show explanation</summary>
 
-| field | type | default | meaning |
+| field | type | default | description |
 |---|---|---|---|
-| `slot` | string | required | stable readout id; several slots run side by side; fire again to update or clear |
-| `variable` | string | required | the variable shown (e.g. `"scenario_elapsed"`); undefined or non-numeric reads 0.0 |
-| `format` | format | `Number` | `Number` (one decimal), `Integer` (rounded), `Time` (`mm:ss.s`) |
-| `label` | `Option` string | `None` | caption before the value (`"TIME"`) |
-| `visible` | bool | `true` | `true` shows/updates; `false` clears exactly this slot |
+| `slot` | string | required | the id of the readout. You can show several readouts at the same time. Use the same id again to change or remove a readout |
+| `variable` | string | required | the variable, such as `"scenario_elapsed"`. If it does not exist or is not a number, the readout shows 0.0 |
+| `format` | format | `number` | `number` (one decimal), `integer` (rounded) or `time` (`mm:ss.s`) |
+| `label` | string | none | the text before the value, such as `"TIME"` |
+| `visible` | bool | `true` | `true` shows or updates the readout. `false` removes it |
 
-One fire is enough; the readout tracks the variable's current value every
-frame thereafter. It freezes under pause and behind the outcome overlay
-because the variable does - a time-trial's final time simply holds through
-the banner. Cleared at teardown.
+Use the action one time. The readout then always shows the current value of the variable. The value does not change while the game is paused or the outcome screen is visible, so the final time of a race stays visible. The game removes the readout at the end of the scenario.
 
 </details>
 
 ### ObjectiveChipHold
 
-Keep one objective's HUD chip up, led by the interface key, until the
-objective leaves - how a scenario holds a first-step cue on screen past its
-usual reading time.
+Keeps the HUD message of an objective visible until the objective is removed, and shows the interface key next to it. Use it for a first step that the player must not miss.
 
 ```nova
 objective_chip_hold(id = "take_a_job")
@@ -526,36 +468,24 @@ objective_chip_hold(id = "take_a_job")
 <details class="explain">
 <summary>Show explanation</summary>
 
-| field | type | default | meaning |
+| field | type | default | description |
 |---|---|---|---|
-| `id` | string | required | the objective whose chip stays up; it must be an `Objective` this scenario posts, or lint fails (below) |
+| `id` | string | required | the id of the objective. An `Objective` action in this scenario must use this id |
 
-Every objective chip is normally read after its 12 second dwell, or when the
-player opens the interface. A held chip stays up and unread past both, and
-leaves only with its objective, so the matching
-[`ObjectiveComplete`](#objectivecomplete) removes it. Every other chip is
-unaffected. A held chip shows the interface key in place of the diamond, and
-the stack's key-plus-OBJECTIVES footer is drawn only under the other chips.
-The open world completes its held objective from
-[`OnInterfaceOpened`](../events/#oninterfaceopened).
+The HUD message of an objective normally disappears after 12 seconds or when the player opens the interface. With this action, it stays visible until [`ObjectiveComplete`](#objectivecomplete) removes the objective. It shows the interface key in place of the diamond. The other objective messages do not change.
+The open world completes such an objective with the [`OnInterfaceOpened`](../events/#oninterfaceopened) event.
 
-Post the `Objective` FIRST. The hold does nothing when no objective with that
-id is active, and it does not wait for one to appear.
+Use `Objective` before this action. The action does nothing if no objective with this id is active.
 
-A world save keeps the hold, so a Load shows the chip held with no
-[`OnResume`](../events/#onresume) work. Teardown clears every hold, and only
-teardown: an `Objective` posted again under a held id in the same run is held
-with no second action.
+The save contains this setting, so you do not need an action in [`OnResume`](../events/#onresume). The setting stays active until the scenario ends. If the scenario posts an objective with the same id again, its message also stays visible.
 
-A hold naming an id that no `Objective` in the scenario posts is a lint
-Error, which fails lint and load.
+If no `Objective` action in the scenario uses the id, lint reports an error and the scenario does not load.
 
 </details>
 
 ### HintEmphasisSet
 
-Pulse one keybind-dock chip gold - how a tutorial points at a key before
-granting it.
+Highlights one key of the keybind ribbon in gold. A tutorial can use it to show the player a key.
 
 ```nova
 hint_emphasis_set(verb = "RADAR")
@@ -564,20 +494,17 @@ hint_emphasis_set(verb = "RADAR")
 <details class="explain">
 <summary>Show explanation</summary>
 
-| field | type | default | meaning |
+| field | type | default | description |
 |---|---|---|---|
-| `verb` | string | required | one of `"DRIVE"` (the THRUST chip), `"STOP"`, `"GOTO"`, `"ORBIT"`, `"CANCEL"`, `"RADAR"`, `"RCS"`, `"DOCK"`, `"HELM"`; unknown verbs warn and do nothing |
+| `verb` | string | required | one of `"DRIVE"` (the key THRUST), `"STOP"`, `"GOTO"`, `"ORBIT"`, `"CANCEL"`, `"RADAR"`, `"RCS"`, `"DOCK"` or `"HELM"`. For another value, the action does nothing and the game writes a warning to the log |
 
-The dock draws a verb the player cannot use yet dim, so emphasizing an
-unavailable verb pulses its dim chip. Emphasis never
-grants the capability (the
-[`SetShipCapability*`](#ship-capabilities) actions do).
+A command that the player cannot use yet is dark in the keybind ribbon. The highlight also works for such a command, but it does not enable the command. To enable it, use a [`SetShipCapability*`](#ship-capabilities) action.
 
 </details>
 
 ### HintEmphasisClear
 
-Drop the gold emphasis on one chip (teardown clears all emphasis anyway).
+Removes the gold highlight from a key. The game also removes all highlights at the end of the scenario.
 
 ```nova
 hint_emphasis_clear(verb = "RADAR")
@@ -586,20 +513,18 @@ hint_emphasis_clear(verb = "RADAR")
 <details class="explain">
 <summary>Show explanation</summary>
 
-| field | type | default | meaning |
+| field | type | default | description |
 |---|---|---|---|
-| `verb` | string | required | the chip to un-pulse |
+| `verb` | string | required | the key, with the same names as in `HintEmphasisSet` |
 
 </details>
 
-## Sound
+<a id="sound"></a>
+## Sound and music
 
 ### PlaySound
 
-Play one authored one-shot. Sound that BELONGS to something in the world - an
-intake's take ding, a hull coming apart - is authored on that object and
-played where it happens. This is the other kind: the cue a scene needs and
-nothing in the world produces.
+Plays one sound. Use it for a sound that no object makes. The sounds of objects, such as a cargo intake or an explosion, are fields of these objects.
 
 ```nova
 play_sound(sound = "self://sounds/warn_lock.wav", category = alarm, at = ui)
@@ -609,32 +534,24 @@ play_sound(sound = "self://sounds/hatch.wav", category = machinery, at = body("$
 <details class="explain">
 <summary>Show explanation</summary>
 
-| field | type | default | meaning |
+| field | type | default | description |
 |---|---|---|---|
-| `sound` | asset ref | required | the clip, resolved like any other content sound ref |
-| `category` | sound category | required | what kind of sound it is; its row sets the level and the reach |
-| `at` | `ui` \| `body(id)` | required | where it plays; `body` takes a scenario object id, `$id` or `$other_id` |
+| `sound` | asset path | required | the sound file |
+| `category` | sound category | required | the category of the sound. It sets the volume and the range |
+| `at` | `ui` \| `body(id)` | required | the place of the sound. `body` needs the id of a scenario object, `$id` or `$other_id` |
 
-The action has no volume. Every clip is evened out to one loudness when it
-loads, and the category's row sets its level. See
-[How sounds play](../sections/#how-sounds-play).
+The action has no volume. The game plays all sound files with the same loudness, and the category sets the volume. See [How sounds play](../sections/#how-sounds-play).
 
-An interface category plays at `Ui`, heard flat: `UiClick`, `UiTick`,
-`UiConfirm`, `UiError`, `Notice`, `Objective`, `Comms`, `Alarm`, `Cockpit`,
-`CockpitTick`, `Editor`, `Preview`. A world category plays at a `Body`, in the
-world at that body: `Explosion`, `Impact`, `Machinery`, `Pickup` and the other
-one-shot rows. A world category at `Ui`, an interface category at a `Body`, a
-loop category such as `Drive`, or `Music` is a lint error, and the scenario
-does not load. A `Body` that no live body wears is refused with `unknown_body`.
+Use `ui` for the interface categories: `ui_click`, `ui_tick`, `ui_confirm`, `ui_error`, `notice`, `objective`, `comms`, `alarm`, `cockpit`, `cockpit_tick`, `editor` and `preview`. These sounds have no position. Use `body` for the categories of the world, such as `explosion`, `impact`, `machinery` and `pickup`. These
+sounds play at the position of the object.
+
+Lint reports an error, and the scenario does not load, if a category does not fit the value of `at`, if the category is for repeated sounds (such as `drive`), or if it is `music`. If the object does not exist, the game refuses the action with the reason `unknown_body`.
 
 </details>
 
 ### PlayMusic
 
-Play the scenario's own song, such as a boss theme or the music under a
-reveal. It replaces the songs the game picks for the situation (see
-[Music](../../wiki/settings/#music)) until it ends, `StopMusic` ends it, or the
-scenario ends.
+Plays a music track of the scenario, for example for a boss fight. It replaces the normal [music](../../wiki/settings/#music) of the game until the track ends, `StopMusic` stops it, or the scenario ends.
 
 ```nova
 play_music(sound = "self://music/boss.ogg", fade_in = 2, then = loop, in_combat = keep)
@@ -649,32 +566,26 @@ play_music(
 <details class="explain">
 <summary>Show explanation</summary>
 
-| field | type | default | meaning |
+| field | type | default | description |
 |---|---|---|---|
-| `sound` | asset ref | required | the song; an `.ogg` file |
-| `fade_in` | seconds | required | the crossfade from the song that plays; `0.0` or more |
-| `then` | `Resume` \| `Loop` | required | at its end: `Resume` hands back to the situation's songs after their normal gap, `Loop` plays it again |
-| `in_combat` | `Yield` \| `Keep` | required | in a fight: `Yield` lets the combat songs take over and the song does not come back, `Keep` plays it through |
+| `sound` | asset path | required | the music track, an `.ogg` file |
+| `fade_in` | seconds | required | the time in which the current music changes to this track. It must be `0.0` or more |
+| `then` | `resume` \| `loop` | required | what happens at the end of the track. With `resume`, the normal music returns after its usual pause. With `loop`, the track plays again |
+| `in_combat` | `yield` \| `keep` | required | what happens in a fight. With `yield`, the combat music replaces the track, and the track does not return. With `keep`, the track continues |
 
-Music must be OGG Vorbis. Any other file is a lint error that shows the
-command to convert it:
+A music track must be an OGG Vorbis file. For other files, lint reports an error and shows the command that converts the file:
 
 ```
 ffmpeg -i song.wav -c:a libvorbis -q:a 4 song.ogg
 ```
 
-A negative or not-a-number fade is a lint error. A menu backdrop
-(`role: Backdrop`) may not author `PlayMusic` or `StopMusic`: the menu theme
-plays behind the menu. A second `PlayMusic` replaces the first, with its own
-fade.
+Lint reports an error if `fade_in` is negative or not a number. A menu background scenario (`role = backdrop`) cannot use `PlayMusic` or `StopMusic`, because the menu has its own music. A second `PlayMusic` replaces the first track and uses its own `fade_in`.
 
 </details>
 
 ### StopMusic
 
-End the scenario's own song. The situation's songs come back after their
-normal gap. With no scenario song playing, the song that plays fades out and
-the situation waits its gap.
+Stops the music track of the scenario. The normal music returns after its usual pause. If the scenario has no track, the current music fades out, and the next track starts after the pause.
 
 ```nova
 stop_music(fade_out = 3)
@@ -683,18 +594,18 @@ stop_music(fade_out = 3)
 <details class="explain">
 <summary>Show explanation</summary>
 
-| field | type | default | meaning |
+| field | type | default | description |
 |---|---|---|---|
-| `fade_out` | seconds | required | the fade out; `0.0` or more |
+| `fade_out` | seconds | required | the time in which the music becomes silent. It must be `0.0` or more |
 
 </details>
 
-## Pacing
+<a id="pacing"></a>
+## Sequences and cinematics
 
 ### Sequence
 
-Run an ordered list of BEATS. The ENGINE holds the cursor, so a paced chain
-costs one action and no scenario variable.
+Runs a list of steps in order. The game stores the current step, so you do not need a variable for it.
 
 ```nova
 sequence(
@@ -717,24 +628,21 @@ sequence(
 <details class="explain">
 <summary>Show explanation</summary>
 
-| field | type | default | meaning |
+| field | type | default | description |
 |---|---|---|---|
-| `key` | string | required | scenario-local chain key; the engine files the cursor under it |
-| `steps` | list | required | the beats, in order; at least one |
+| `key` | string | required | the key of the sequence in this scenario |
+| `steps` | list | required | the steps in order. The list needs at least one step |
 
-A step:
+Fields of a step:
 
-| field | type | default | meaning |
+| field | type | default | description |
 |---|---|---|---|
-| `after` | seconds | none | scenario time to wait, from when this step became current |
-| `until` | event + filters | none | an event that must arrive, qualified by its filters |
-| `deadline` | seconds | none | how long the step may wait before the chain is called stuck; REQUIRED with `until` |
-| `actions` | list | `[]` | what the beat does |
+| `after` | seconds | none | the time to wait after the previous step |
+| `until` | event and filters | none | an event to wait for. All its filters must pass |
+| `deadline` | seconds | none | the maximum time to wait for the event. It is required if the step has `until` |
+| `actions` | list | `[]` | the actions of the step |
 
-Both waits may sit on one step, and they run TOGETHER: a gate that opens early
-still owes the delay, and a delay that elapses first still owes the gate. A
-step with neither runs the moment it becomes current - which is how a hand-off
-beat rides the end of a chain.
+A step can have `after` and `until`. Both start at the same time, and the step runs when both are complete. A step without them runs immediately after the previous step.
 
 ```nova
 {
@@ -750,41 +658,21 @@ beat rides the end of a chain.
 },
 ```
 
-The semantics are WAIT, never SKIP: a step whose gate stays shut blocks the
-beats behind it. That is why a gated step must carry a `deadline` - when it
-expires the chain STOPS and logs an error, so a soft-lock is loud instead of
-silent. `content lint` refuses a gated step without one.
+If the event of a step does not fire, the next steps do not run. For this reason, a step with `until` needs a `deadline`. When this time is over, the sequence stops and the game writes an error to the log. Lint reports an error for a step with `until` and without `deadline`.
 
-Delays ride the pause-frozen scenario clock, so a gap measures play time, not
-wall time.
+The times use the scenario clock. This clock does not run while the game is paused.
 
-One cursor per key. Starting a key whose chain is still running is refused and
-logged; a chain that has finished frees its key. Several handlers MAY start the
-same key when only one of them can ever fire - every win variant of a scenario
-starting one shared outro chain is the idiom.
+Only one sequence with the same key can run at a time. If you start a second one, the game refuses it and writes a message to the log. After the sequence is complete, you can use its key again. Several handlers can start the same sequence if only one of them can run, for example one handler for each way to win.
 
-A step's actions are a FRAME of their own, landing seconds after the handler
-that queued them, and everything else applies inside a step unchanged: an
-objective still must not share a beat with a comms line, and a beat may start
-a chain of its own.
+The actions of a step run together in one frame. All rules for handlers also apply to a step. For example, do not use an objective and a line of dialogue in the same step. A step can also start another sequence.
 
-**What it replaces.** A paced chain used to be sibling `OnUpdate` handlers
-strung together by hand: a counter variable seeded in `OnStart`, a
-`VariableSet` per beat to advance it, and a filter per beat reading both the
-counter and `scenario_elapsed` against a stamped deadline. All of that is
-about the machine. Reach for a chain whenever the only thing a beat is waiting
-for is "later"; keep a handler where the beat must still ASK something when it
-lands - which of two lines to speak, whether the fight is still live - because
-a step runs when its wait ends and only a handler can re-check.
+**Sequence or handler.** Use a sequence if an action only has to wait for a time or an event. Use a handler if the game must check a condition at this time, for example to select one of two lines or to check if a fight is still active. A step does not check conditions when its wait ends.
 
 </details>
 
 ### Cinematic
 
-Run the same beat chain as a SCENE - one the player is allowed to walk out of.
-Mechanically a [`Sequence`](#sequence) with a different contract: a sequence is
-scenario logic and always runs to its end; a scene takes the camera and the
-controls away, and a player who has seen it once must be able to get them back.
+Runs a list of steps in the same way as a [`Sequence`](#sequence), but the player can skip it. Use a `Cinematic` for scenes that take the camera and the controls from the player. Use a `Sequence` for steps that must always run to the end.
 
 ```nova
 cinematic(
@@ -809,7 +697,6 @@ cinematic(
         narrative_cue(
           speaker = "Unknown Signal",
           text = "- vessel this net -",
-          accent = linear_rgba(red = 1, green = 0.55, blue = 0.2, alpha = 1),
         ),
       ],
     },
@@ -820,60 +707,37 @@ cinematic(
 <details class="explain">
 <summary>Show explanation</summary>
 
-| field | type | default | meaning |
+| field | type | default | description |
 |---|---|---|---|
-| `key` | string | required | scenario-local scene key; the cursor is filed under it and both cinematic events report it |
-| `skippable` | bool | required | whether the player may leave early |
-| `steps` | list | required | the beats, in order - the same `after` / `until` / `deadline` / `actions` a `Sequence` step has |
+| `key` | string | required | the key of the cinematic in this scenario. Both cinematic events contain it |
+| `skippable` | bool | required | with `true`, the player can skip the cinematic |
+| `steps` | list | required | the steps in order, with the same fields as in `Sequence`: `after`, `until`, `deadline` and `actions` |
 
-**The two ends are EVENTS, not fields.** A scene does not carry an on-finish
-action list; it REPORTS, and the handlers that answer live beside it:
+**Events at the end.** Two events fire when a cinematic ends. Write handlers for them:
 
-- [`OnCinematicFinished`](../events/#cinematic-endings) fires on every path
-  out - the last beat, a skip, a `CancelCinematic`, a blown step deadline. What
-  the scene owes the player back (camera released, control returned, the
-  objective it was covering) is authored there, ONCE, so no path can forget it.
-- [`OnCinematicSkipped`](../events/#cinematic-endings) fires first on a skip,
-  and carries only the catch-up: what the beats that never played would have
-  left behind - the actors spawned, moved or destroyed, the variables latched.
+- [`OnCinematicFinished`](../events/#cinematic-endings) fires each time the cinematic ends: after the last step, after a skip, after `CancelCinematic`, or when a step reaches its `deadline`. Use it to release the camera, to return the controls and to post the next objective.
+- [`OnCinematicSkipped`](../events/#cinematic-endings) fires before it if the player skips the cinematic. Use it for the results of the steps that did not run, such as spawned or removed objects and variables.
 
-Filter both with [`cinematic(key = "...")`](../filters/#cinematic), or a
-scenario with two scenes answers the wrong one. A filter naming a key no
-`Cinematic` plays is a lint Error, and a lint error refuses the scenario at
-load.
+Use the filter [`cinematic(key = "...")`](../filters/#cinematic) for both events. Without it, the handler runs for each cinematic. If the key in the filter does not exist, lint reports an error and the scenario does not load.
 
-`skippable` is authored on every scene because a scene that cannot be left is a
-real decision - three seconds long, or the first time only - and not the kind of
-thing that should happen because a field was left out.
+You must always set `skippable`. Use `false` only for a good reason, for example for a cinematic of three seconds.
 
-**`skippable: true` puts a prompt on the screen.** The HUD prints
-`<KEY>  SKIP SCENE` bottom-centre, above the keybind dock, for as long as the
-scene will take the key; it reads the player's live binding for the
-`cinematic_skip` action, so a rebind is reflected mid-scene and a pad player is
-shown a pad glyph. It appears when the 0.75 s hold-off below expires, not when
-the scene opens, and it goes the moment the scene ends by any path. There is no
-field to suppress it: the prompt IS the promise the flag makes, and it is one
-of the two HUD surfaces the player's own hide-HUD toggle cannot take away.
+**The skip message.** With `skippable = true`, the HUD shows `HOLD <KEY>  SKIP SCENE` at the bottom center, above the keybind ribbon. It shows the current key or gamepad button of the player for `cinematic_skip`. The message appears 0.75 s after the start and disappears when the cinematic ends. You cannot hide it, and it stays visible
+when the player hides the HUD.
 
-**A skip cancels the CURSOR.** It never runs the remaining steps at speed: a
-step chain is not a list of world edits, it holds camera moves, comms lines and
-shots the player has just said they do not want. Whatever the world still needs
-belongs in the skipped handler.
+**How the player skips.** The player holds the key for 0.7 s to end the cinematic. A short press shows the next line of dialogue. After the last line, a short press also ends the `after` time of the next step. A step with `until` still waits for its event.
 
-The skip binding is held off for the first 0.75 s of the scene. The player is
-very often still holding the button that got them here, and without the hold-off
-a scene ends on the frame it opens and reads as a bug.
+**The other steps do not run after a skip.** Put all changes that the world still needs into the `OnCinematicSkipped` handler.
 
-**Nested chains outlive the skip.** A `Sequence` started inside a scene has its
-own cursor, and cancelling the scene does not cancel it. A line that must not
-survive a skip belongs in the scene's own steps, not in a chain the scene
-started.
+The skip key does not work in the first 0.75 s. The player often still holds a key from the game at this time, and the cinematic would end immediately.
+
+**A `Sequence` inside a cinematic continues after a skip.** If a line of dialogue must stop with the cinematic, put it into the steps of the cinematic.
 
 </details>
 
 ### CancelCinematic
 
-End a running scene now, from the scenario rather than from the player.
+Ends a cinematic that is running.
 
 ```nova
 cancel_cinematic(key = "strike_approach")
@@ -882,20 +746,17 @@ cancel_cinematic(key = "strike_approach")
 <details class="explain">
 <summary>Show explanation</summary>
 
-| field | type | default | meaning |
+| field | type | default | description |
 |---|---|---|---|
-| `key` | string | required | the scene to end; a key no `Cinematic` plays is a lint Warn |
+| `key` | string | required | the key of the cinematic. If no `Cinematic` uses this key, lint reports a warning |
 
-The scene still reports [`OnCinematicFinished`](../events/#cinematic-endings),
-so whatever it took is given back. It does NOT report a skip: nobody asked to
-leave. Cancelling a key that is not running is a quiet no-op.
+[`OnCinematicFinished`](../events/#cinematic-endings) fires, and `OnCinematicSkipped` does not fire. If the cinematic is not running, the action does nothing.
 
 </details>
 
 ### CinematicTitle
 
-The shot's title card: where this is, when it is, and one line about it. Fades
-in top-left, holds, fades out.
+Shows a title with a place, a date and one line of text in a corner of the screen. The title fades in and fades out.
 
 ```nova
 cinematic_title(
@@ -910,41 +771,30 @@ cinematic_title(
 <details class="explain">
 <summary>Show explanation</summary>
 
-| field | type | default | meaning |
+| field | type | default | description |
 |---|---|---|---|
-| `corner` | `TopLeft` \| `TopRight` \| `BottomLeft` \| `BottomRight` | required | which corner the card sits in |
-| `location` | string | required | where this is, drawn largest |
-| `date` | string | required | when this is - a year, a date, a time of shift |
-| `note` | string | required | one line of context; empty draws no line |
-| `seconds` | float | required | how long the card holds, fades included |
+| `corner` | `top_left` \| `top_right` \| `bottom_left` \| `bottom_right` | required | the corner of the screen |
+| `location` | string | required | the place. It has the largest text |
+| `date` | string | required | the time, such as a year or a date |
+| `note` | string | required | one line of text. If it is empty, the title does not show this line |
+| `seconds` | number | required | the time for which the title is visible, with both fades |
 
-**Nothing takes the card down.** It expires on its own clock, so a scene that
-is skipped, cancelled, deadlined or torn down leaves a card that simply
-finishes. There is no handler to write and no `ClearCinematicTitle` to forget.
+**End of the title.** The title disappears after `seconds`, also if the cinematic was skipped or cancelled. You do not need an action to remove it.
 
-**One card at a time.** Posting a second replaces the first at its own age -
-two cards on screen are two answers to "where am I".
+**One title at a time.** A second title replaces the first one immediately.
 
-**The corner is authored because only the shot knows which one is free.**
-`BottomLeft` is the comms stack's corner, so a scene with dialogue in it wants
-a top corner; the top strip carries the status bar, which the card clears.
-A right-hand card mirrors a left-hand one: the accent rule stays on the outer
-edge and the lines stack against it.
+**Select the corner.** The dialogue box is at the bottom of the screen, so use a top corner for a cinematic with dialogue. The title does not cover the status bar at the top. In a right corner, the text is aligned to the right.
 
-**The clock is the scenario's, not the frame's.** A card holds through a pause
-rather than bleeding away behind the menu. A `seconds` shorter than the two
-fades together peaks lower instead of snapping on and off, which is the honest
-reading of "show this for half a second".
+**Pause and short times.** The time of the title does not run while the game is paused. If `seconds` is shorter than the two fades together, the title does not reach its full brightness.
 
 </details>
 
-## Flow: outcomes & transitions
+<a id="flow-outcomes-transitions"></a>
+## Actions for the end of a scenario
 
 ### Outcome
 
-Declare the scenario's win or lose: the gold VICTORY / red DEFEAT banner,
-an optional message, and buttons - and it freezes the simulation behind it
-exactly like the pause menu until it clears.
+Ends the scenario with the gold VICTORY or the red DEFEAT screen, with an optional text and buttons. The game is paused while this screen is visible.
 
 ```nova
 outcome(kind = defeat, message = "The cutter is lost.")
@@ -954,25 +804,23 @@ next_scenario(scenario_id = "the_wreck", linger = true)
 <details class="explain">
 <summary>Show explanation</summary>
 
-| field | type | default | meaning |
+| field | type | default | description |
 |---|---|---|---|
-| `outcome` | kind | required | `Victory` or `Defeat` |
-| `message` | `Option` string | `None` | the line under the banner, such as `"..."` |
-| `auto_advance_secs` | `Option` number | `None` | timed banner: advance the queued LINGERING switch after this many REAL seconds (the player can still click sooner); cap 300 s; meaningless without a lingering switch queued |
+| `outcome` | kind | required | `victory` or `defeat`. In a `.nova` file, this field is `kind` |
+| `message` | string | none | the text below VICTORY or DEFEAT |
+| `auto_advance_secs` | number | none | the time in real seconds after which the next scenario starts. The player can also press the button earlier. The maximum is 300 s. The field works only with a `NextScenario` with `linger = true` |
 
-PRESENTATION ONLY: compose the consequence beside it. Queue a lingering
-[`NextScenario`](#nextscenario) and the overlay offers Continue (Victory) or
-Retry (Defeat); queue nothing and it offers only Main Menu.
+This action only shows the screen. To set what comes next, add [`NextScenario`](#nextscenario) with `linger = true`. The screen then has the button Continue (Victory) or Retry (Defeat). Without it, the screen has only the button Main Menu.
 
-The paired switch must LINGER: an instant switch tears the scenario down
-the same frame and SWALLOWS the banner (lint warns on that composition).
+The VICTORY screen waits until the last line of dialogue is finished or passed. The scenario continues until then. The DEFEAT screen appears immediately. It also replaces a VICTORY screen that is still waiting.
+
+Use `linger = true` for this `NextScenario`. With `linger = false`, the next scenario starts in the same frame and the player does not see the screen. Lint reports a warning for this.
 
 </details>
 
 ### NextScenario
 
-Queue a switch to another scenario by id - a hard cut, a delayed cut, or a
-modal hold behind the outcome overlay.
+Starts another scenario. It can start immediately, after a delay, or when the player continues.
 
 ```nova
 next_scenario(scenario_id = "the_wreck", linger = true)
@@ -981,33 +829,27 @@ next_scenario(scenario_id = "the_wreck", linger = true)
 <details class="explain">
 <summary>Show explanation</summary>
 
-Three gears:
+There are three forms:
 
-- **Hard cut** - `linger: false`, no delay: switches on the next sync.
-- **Delayed cut** - `linger = false, delay = 4`: the world keeps
-  playing for the delay (a story line can land), then cuts. Ticks on
-  pause-frozen time; Enter skips the wait.
-- **Modal hold** - `linger: true`: waits for the scenario-advance input
-  (Enter / DPadDown) or the outcome overlay's Continue/Retry.
+- **Immediately:** with `linger = false` and no `delay`, the next scenario starts in the next frame.
+- **After a delay:** with `linger = false, delay = 4`, the game continues for four seconds and the next scenario then starts. The player can read a line of dialogue in this time. The delay does not run while the game is paused. The player can press Enter to skip it.
+- **When the player continues:** with `linger = true`, the game waits until the player presses Enter or down on the D-pad, or selects Continue or Retry on the outcome screen.
 
-| field | type | default | meaning |
+| field | type | default | description |
 |---|---|---|---|
-| `scenario_id` | string | required | target scenario; a dangling id is a lint Error |
-| `linger` | bool | required | `true` defers until released; `false` switches now (or after `delay`) |
-| `delay` | `Option` number | `None` | delayed non-lingering cut, seconds; cap 300 s, lint warns above 60; meaningless with `linger: true` |
+| `scenario_id` | string | required | the id of the next scenario. Lint reports an error if it does not exist |
+| `linger` | bool | required | `true` waits for the player. `false` starts the scenario immediately or after `delay` |
+| `delay` | number | none | the delay in seconds for `linger = false`. The maximum is 300 s, and lint reports a warning above 60 s. It has no effect with `linger = true` |
 
-The last request wins wholesale - a fresh `NextScenario` replaces a queued
-one and resets its clock.
+If a scenario uses `NextScenario` again before the change, the new action replaces the old one, and its delay starts again.
 
-A menu backdrop may not author `NextScenario` (lint Error): it reports with
-[`BackdropDone`](#backdropdone) instead.
+A menu background scenario cannot use `NextScenario`, and lint reports an error. Use [`BackdropDone`](#backdropdone) there.
 
 </details>
 
 ### BackdropDone
 
-Report that a menu backdrop's act is finished. The menu holds the shot for
-one second, then cuts to the next backdrop in its rotation.
+Reports that a menu background scenario is finished. One second later, the menu shows the next one.
 
 ```nova
 backdrop_done(())
@@ -1016,31 +858,23 @@ backdrop_done(())
 <details class="explain">
 <summary>Show explanation</summary>
 
-No fields. The backdrop never names its successor: the menu plays every
-backdrop once, in a shuffled order, before any plays again, and never the
-same one twice in a row when it has two or more.
+The action has no fields. The menu selects the next background. It shows all backgrounds in a random order before it repeats one. If there are two or more, it does not show the same one twice in a row.
 
-- Every `role: Backdrop` scenario must author one (lint Error otherwise). A
-  scene with no natural ending carries a timer, like the base backdrops'
-  150 s rotation limit.
-- `BackdropDone` anywhere else is a lint Error: nothing reads it.
-- The one-second beat runs on pause-frozen time. A second report inside the
-  beat changes nothing.
+- Each scenario with `role = backdrop` must use this action, or lint reports an error. If the scene has no end, use a timer. The base backgrounds use a timer of 150 s.
+- In all other scenarios, lint reports an error for this action.
+- The second before the change does not run while the game is paused. If the scenario uses the action again in this time, nothing changes.
 
 </details>
 
-## Ship state
+<a id="ship-state"></a>
+## Actions for ships and stations
 
 ### Ship capabilities
 
-Grant or withhold one capability on a scoped SHIP - the tutorial-progression
-primitive (Basic Training starts with everything but the guns withheld and
-grants one per beat, GOTO after the cadet's first lock).
+Enables or disables one capability of a ship. A tutorial can use it to introduce the commands one after the other. For example, Basic Training starts with most capabilities disabled and enables them step by step.
 
-One action per capability: `SetShipCapabilityStop`, `SetShipCapabilityGoto`,
-`SetShipCapabilityOrbit`, `SetShipCapabilityLock`, `SetShipCapabilityRcs`,
-`SetShipCapabilityPointDefense`. All six take the same two fields. The ship's
-seventh capability, `dock_enabled`, is authored at spawn and has no action.
+There is one action for each capability: `SetShipCapabilityStop`, `SetShipCapabilityGoto`, `SetShipCapabilityOrbit`, `SetShipCapabilityLock`, `SetShipCapabilityRcs` and `SetShipCapabilityPointDefense`. All six have the same two fields. The seventh capability, `dock_enabled`, has no action. You can set it only when you
+spawn the ship.
 
 ```nova
 set_ship_capability_goto(id = "player_spaceship", enabled = true)
@@ -1051,25 +885,20 @@ set_ship_capability_point_defense(id = "player_spaceship", enabled = false)
 <details class="explain">
 <summary>Show explanation</summary>
 
-| field | type | default | meaning |
+| field | type | default | description |
 |---|---|---|---|
-| `id` | string | required | scoped ship root |
-| `enabled` | bool | required | `true` grants, `false` withholds |
+| `id` | string | required | the id of the ship |
+| `enabled` | bool | required | `true` enables the capability, `false` disables it |
 
-The capability lands on the ship ROOT, not on its flight computer: a hull that
-loses every controller section loses its steering, never its permissions. Never
-withhold STOP by convention - an engaged autopilot should always be cancelable.
+The capability belongs to the ship. If the ship loses its flight computer, its capabilities do not change. Do not disable STOP without a good reason, because the player uses it to end a maneuver.
 
-The spawn-time twin is the
-[`capabilities`](../objects/#capabilities) block on the spaceship object; these
-actions are its runtime mirror.
+To set the capabilities at the spawn, use the [`capabilities`](../objects/#capabilities) block of the ship.
 
 </details>
 
 ### SetAllegiance
 
-Overwrite a scoped ship's side at runtime - the neutral-until-provoked
-primitive: spawn a bystander `Neutral`, flip it `Enemy` on a trigger.
+Changes the allegiance of a ship. For example, spawn a `neutral` ship and change it to `enemy` after an event.
 
 ```nova
 set_allegiance(id = "magpie", allegiance = enemy)
@@ -1078,49 +907,29 @@ set_allegiance(id = "magpie", allegiance = enemy)
 <details class="explain">
 <summary>Show explanation</summary>
 
-| field | type | default | meaning |
+| field | type | default | description |
 |---|---|---|---|
-| `id` | string | required | scoped ship root; a dangling id is a lint Error |
-| `allegiance` | side | required | `Player` / `Enemy` / `Neutral` (bare enum) |
+| `id` | string | required | the id of the ship. Lint reports an error if it does not exist |
+| `allegiance` | allegiance | required | `player`, `enemy` or `neutral` |
 
 </details>
 
 ### Helm orders
 
-The six helm actions below take the helm of a ship the scenario owns: one authored
-with `controller: None` OR one authored with `controller: AI` (see
-[Spaceship](../objects/#spaceship)). They refuse the PLAYER's ship - a lint
-Error, and a runtime error if one somehow reaches the engine - because a
-player's flight input drops any autopilot on the next frame, so the order
-would fight the stick and lose.
+The six actions below control the helm of a ship of the scenario. The ship must have `controller = none` or an AI controller. See [Spaceship](../objects/#spaceship). You cannot use them for the ship of the player. Lint reports an error, and the game refuses the action, because the input of the player cancels each autopilot maneuver.
 
-An order on an AI ship OUTRANKS the bot. While the order runs, the AI stops
-writing to the helm; it keeps looking around and keeps shooting. This is the
-seam that lets a mission tell an ordinary patrol craft to go somewhere
-specific and then hand it back, instead of authoring a second inert hull.
+An order has priority over the AI. While the order is active, the AI does not fly the ship, but it still finds targets and shoots. After the order, the AI flies the ship again. You can use this to send a patrol ship to a position for a mission.
 
-The ship still needs to be a real ship: the helm orders fly it with its own
-flight computer and thrusters, so a hull with no live controller section
-cannot turn, and a battery with no drives can still shoot but never move.
+The ship uses its own flight computer and thrusters for the order. A ship without a working flight computer cannot turn. A ship without thrusters cannot move, but it can shoot.
 
-`Move`, `Align`, `Stop`, `Patrol` and `Orbit` are ONE mutually exclusive
-family. A ship holds at most one helm order; installing a second cancels the
-first. Each is keyed, and the
-[order events](../events/#onshipordercomplete) with a
-[`ShipOrder`](../filters/#shiporder) filter are how the next beat waits for it
-- which is what lets a
-[`Sequence`](#sequence) `until` gate hold a set piece together.
+A ship can have only one order at a time: `Move`, `Align`, `Stop`, `Patrol` or `Orbit`. A new order cancels the old one. Each order has a key. To wait for an order, use the [order events](../events/#onshipordercomplete) with a [`ShipOrder`](../filters/#shiporder) filter, for example in the `until` field of a
+[`Sequence`](#sequence).
 
-Some orders end and let go; others end and KEEP HOLDING. `Move`, `Stop` and
-`Patrol` release the helm when they report, so an AI ship goes straight back
-to its own routine. `Align` and `Orbit` report the condition and then hold it
-until something else takes the helm - the hold is the point of both.
+After `Move`, `Stop` and `Patrol`, the order ends and an AI ship returns to its normal behavior. After `Align` and `Orbit`, the ship holds its direction or its orbit until it gets another order.
 
 ### MoveShipTo
 
-Fly an ordered ship to a mark and report when it gets there. The ship's own
-GOTO maneuver, so it accelerates, coasts and arrives on its authored thrust -
-this is the cinematic approach, not a teleport.
+Flies a ship to a position with the GOTO maneuver. The ship uses its own thrusters to accelerate and brake.
 
 ```nova
 move_ship_to(
@@ -1134,37 +943,25 @@ move_ship_to(
 <details class="explain">
 <summary>Show explanation</summary>
 
-| field | type | default | meaning |
+| field | type | default | description |
 |---|---|---|---|
-| `order` | string | required | the key this order's completion is reported under; an empty key is a lint Error |
-| `ship` | string | required | scoped `None`- or AI-controller ship root; a dangling or player-driven id is a lint Error |
-| `position` | meters `(x, y, z)` | required | the mark to fly to, in world coordinates |
-| `arrival_standoff` | `Option` meters | `None` | the margin to leave between the ship's own hull and the mark; `0` parks the hull's face on it |
+| `order` | string | required | the key of the order. The order events contain it. An empty key is a lint error |
+| `ship` | string | required | the id of a ship without a controller or with an AI controller. Lint reports an error for an unknown id or the ship of the player |
+| `position` | meters `(x, y, z)` | required | the target position in the world |
+| `arrival_standoff` | meters | none | the distance between the outside of the ship and the target position at the end. With `0`, the ship touches the position |
 
-Completes when the ship's autopilot lets go - it is inside the standoff and
-settled - and fires
-[`OnShipOrderComplete`](../events/#onshipordercomplete) with `kind: Move`.
+The order is complete when the ship is inside the `arrival_standoff` distance and has stopped. [`OnShipOrderComplete`](../events/#onshipordercomplete) then fires with the kind `Move`.
 
-`arrival_standoff` exists because the default 500 m is far too coarse to
-stage a shot with. It is a MARGIN, not a centre distance: the ship comes to
-rest with that much clear water between its own hull and the mark, so a
-warship and a shuttle sent to the same mark both stop where you staged them.
-It is installed for the life of the order and taken back off when the order
-retires - on completion as well as on a cancel or an interruption - so a
-cinematic's tight staging does not silently retune every later GOTO the hull
-flies. `None` uses the ship's own standoff.
+The default distance is 500 m. Set `arrival_standoff` if the ship must stop nearer to the position. The distance starts at the outside of the ship, so a large and a small ship stop at the same distance from the position. The value applies only to this order. After the order, the ship uses its own distance
+again.
 
-A margin is a PARKING rule, not a route guarantee. The autopilot plans no
-route and dodges nothing on the way in, and gravity can bend the leg; stage
-the approach yourself if something is in it.
+GOTO routes around eligible obstacles, and gravity can affect the path. Test the final approach for clearance and gravity effects.
 
 </details>
 
 ### ForceAlign
 
-Turn an ordered ship's whole hull onto a point and HOLD it there. Rotation
-only - no autopilot, so no drive ever burns for translation and the ship keeps
-whatever velocity it had.
+Turns a ship toward a position and holds this direction. The ship does not use its thrusters to fly, so its velocity does not change.
 
 ```nova
 force_align(
@@ -1178,31 +975,22 @@ force_align(
 <details class="explain">
 <summary>Show explanation</summary>
 
-| field | type | default | meaning |
+| field | type | default | description |
 |---|---|---|---|
-| `order` | string | required | the key this order's completion is reported under |
-| `ship` | string | required | scoped `None`- or AI-controller ship root |
-| `look_at` | meters `(x, y, z)` | required | the world position to put under the bore |
-| `tolerance_degrees` | number | required | how close the aim must come before the order completes; must be finite and not negative, or the order is refused |
+| `order` | string | required | the key of the order. The order events contain it |
+| `ship` | string | required | the id of a ship without a controller or with an AI controller |
+| `look_at` | meters `(x, y, z)` | required | the position to which the front of the ship points |
+| `tolerance_degrees` | number | required | the maximum angle to the target direction at which the order is complete. It must be finite and not negative. If not, the game refuses the order |
 
-The hold is the point. A [railgun](../sections/#railgun) does not traverse, so
-the shot leaves down whatever line the hull is holding: align, wait for the
-completion, then fire, and the slug goes where you aimed. The facing is held
-until another helm order replaces it, which is what lets several guns run
-their charges on one bearing.
+Use this order to aim a [railgun](../sections/#railgun), because a railgun cannot turn. Turn the ship, wait until the order is complete, and then fire. The ship holds the direction until it gets another helm order, so it can fire several railguns at the same target.
 
-The tolerance is also what "settled" is measured against - a tight tolerance
-asks for a genuinely steady hull, a coarse one accepts a drift - so an
-alignment order on a tumbling wreck may take a while, and one with an
-impossible tolerance is refused outright rather than left never completing.
+With a small tolerance, the ship must also turn very slowly before the order is complete. With a larger tolerance, a small rotation is permitted. A ship that rotates fast can need a long time.
 
 </details>
 
 ### StopShip
 
-Brake an ordered ship with the real STOP maneuver - the same
-flip-retrograde-and-burn the player's X key runs, so it costs fuel and time,
-visibly.
+Stops a ship with the STOP maneuver that the player also uses. The ship turns and brakes with its thrusters, so it needs time.
 
 ```nova
 stop_ship(order = "hold_here", ship = "warship")
@@ -1211,27 +999,19 @@ stop_ship(order = "hold_here", ship = "warship")
 <details class="explain">
 <summary>Show explanation</summary>
 
-| field | type | default | meaning |
+| field | type | default | description |
 |---|---|---|---|
-| `order` | string | required | the key this order's completion is reported under |
-| `ship` | string | required | scoped `None`- or AI-controller ship root |
+| `order` | string | required | the key of the order. The order events contain it |
+| `ship` | string | required | the id of a ship without a controller or with an AI controller |
 
-Completes when the maneuver ends, with `kind: Stop`. "Ended" is a deadband and
-not a dead stop: a residual the drive is already pointing at is braked out to
-2 m/s, and one it is not - a sideways drift, or a head-on crumb - is released at
-up to 7.5 m/s rather than chased with attitude flips. A hull granted RCS settles
-the remainder on its jets. So a ship already inside that band completes almost
-immediately, and a beat that needs the hull genuinely still should gate on a
-[`Speed` query](../expressions/#queries-and-watched-variables) rather than on
-this order alone.
+When the maneuver ends, [`OnShipOrderComplete`](../events/#onshipordercomplete) fires with the kind `Stop`. The ship can then still move slowly. In the direction in which it brakes, its speed is at most 2 m/s. In other directions, it can be up to 7.5 m/s. A ship with RCS removes the rest of the speed with its RCS thrusters. If the
+ship is already this slow, the order is complete almost immediately. If the ship must be slower, also use a [`Speed` query](../expressions/#queries-and-watched-variables).
 
 </details>
 
 ### PatrolShip
 
-Fly ONE loop of an authored waypoint route: the ship visits each mark in
-order, returns to the first one, and reports. This is the sweep-and-come-back
-beat - not a standing assignment.
+Flies a ship one time along a list of waypoints. The ship visits all waypoints in order and returns to the first one. The order is then complete.
 
 ```nova
 patrol_ship(
@@ -1244,28 +1024,21 @@ patrol_ship(
 <details class="explain">
 <summary>Show explanation</summary>
 
-| field | type | default | meaning |
+| field | type | default | description |
 |---|---|---|---|
-| `order` | string | required | the key this order's completion is reported under |
-| `ship` | string | required | scoped `None`- or AI-controller ship root |
-| `waypoints` | list of meters `(x, y, z)` | required | the marks to visit, in order; an EMPTY list is a lint Error |
+| `order` | string | required | the key of the order. The order events contain it |
+| `ship` | string | required | the id of a ship without a controller or with an AI controller |
+| `waypoints` | list of meters `(x, y, z)` | required | the positions in order. Lint reports an error for an empty list |
 
-ONE loop, then `kind: Patrol` and the helm goes back. A route of one point is
-one leg out and one leg home; a route with the same point twice in a row still
-flies both legs, and the second lands immediately. Repeat the action to run
-another loop, or hand the ship a
-[`ClearShipOrder`](#clearshiporder) mid-route to abandon it.
+At the end, [`OnShipOrderComplete`](../events/#onshipordercomplete) fires with the kind `Patrol`. Use the action again for another round. Use [`ClearShipOrder`](#clearshiporder) to stop the ship on its way.
 
-For a STANDING patrol that never ends, author the route on the ship instead -
-an AI ship's own `patrol` field (see [Spaceship](../objects/#spaceship)) is
-the routine it returns to when nothing is happening.
+For a patrol without an end, use the `patrol` field of the AI controller. See [Spaceship](../objects/#spaceship).
 
 </details>
 
 ### OrbitShip
 
-Put a ship in a stable ring around a gravity well and hold it there. The
-ship's own ORBIT maneuver, so it aligns, burns into the band, and stays.
+Flies a ship into a stable orbit around a gravity well with the ORBIT maneuver. The ship then stays in this orbit.
 
 ```nova
 orbit_ship(order = "take_the_ring", ship = "surveyor", well = authored("planetoid"))
@@ -1275,32 +1048,23 @@ orbit_ship(order = "park", ship = "surveyor", well = nearest_to_ship)
 <details class="explain">
 <summary>Show explanation</summary>
 
-| field | type | default | meaning |
+| field | type | default | description |
 |---|---|---|---|
-| `order` | string | required | the key this order's completion is reported under |
-| `ship` | string | required | scoped `None`- or AI-controller ship root |
-| `well` | `authored(id)` or `nearest_to_ship` | required | `authored` names one gravity-well object this scenario spawned; a dangling id is a lint Error. `nearest_to_ship` takes, among loaded wells with a stable ring, the one whose gravity owns the ship when the order engages, else the one whose surface is nearest, streamed wells included. The ring can still cross a neighbouring world. An order resumed after an interruption picks again and can take another well |
+| `order` | string | required | the key of the order. The order events contain it |
+| `ship` | string | required | the id of a ship without a controller or with an AI controller |
+| `well` | `authored(id)` or `nearest_to_ship` | required | the gravity well. `authored` uses the id of an object that this scenario spawned, and lint reports an error if it does not exist. `nearest_to_ship` uses the gravity well that pulls the ship at the start of the order, or the one with the nearest surface. It must have a stable orbit. It can also be an object of the generated world. The orbit can cross another planet. After an interruption, the ship can select another gravity well |
 
-Completes with `kind: Orbit` the moment the ring is ESTABLISHED - the ship is
-in the band and holding - and then keeps holding it, the same way
-[`ForceAlign`](#forcealign) keeps its bearing. A completion here means "it is
-in orbit now", not "it has stopped orbiting".
+[`OnShipOrderComplete`](../events/#onshipordercomplete) fires with the kind `Orbit` when the orbit is stable. The ship then stays in the orbit until it gets another order.
 
-No loaded well that matches, two wells that match equally, or a well with no
-stable band for this hull fails the order rather than leaving the beat
-waiting: see [`OnShipOrderFailed`](../events/#onshiporderfailed). Two wells
-at the same surface distance fall to the lower id.
+The order fails if no gravity well fits, if more than one fits, or if the ship cannot have a stable orbit there. See [`OnShipOrderFailed`](../events/#onshiporderfailed). If two gravity wells have the same distance for `nearest_to_ship`, the ship uses the one with the lower id.
 
-If the well goes after the ring is established - a streamed sector unloads,
-the body is destroyed - the order retires without another event and the helm
-goes back to the ship. It does not pick the well up again if it reloads.
+If the gravity well disappears after the orbit was stable, for example because its sector unloads, the order ends without an event. The order does not start again when the sector loads.
 
 </details>
 
 ### ClearShipOrder
 
-Release a ship's helm. The counterpart to the five orders above: whatever the
-ship was told, it is no longer being told it.
+Cancels the current helm order of a ship.
 
 ```nova
 clear_ship_order(ship = "warship")
@@ -1309,29 +1073,19 @@ clear_ship_order(ship = "warship")
 <details class="explain">
 <summary>Show explanation</summary>
 
-| field | type | default | meaning |
+| field | type | default | description |
 |---|---|---|---|
-| `ship` | string | required | scoped ship root to release |
+| `ship` | string | required | the id of the ship |
 
-A `None`-controller hull KEEPS its velocity and coasts - this is space, and
-letting a ship drift out of frame is usually the point. An AI ship goes back
-to its own routine on the next frame.
+A ship without a controller keeps its velocity. An AI ship returns to its normal behavior in the next frame.
 
-Emits [`OnShipOrderCanceled`](../events/#onshipordercanceled), NOT a
-completion: an order that was called off did not finish, so a beat gated on
-the completion correctly never runs. It also puts back the ship's own arrival
-standoff if a [`MoveShipTo`](#moveshipto) had displaced it. Clearing a ship
-that is under no order does nothing and says nothing.
+[`OnShipOrderCanceled`](../events/#onshipordercanceled) fires, and `OnShipOrderComplete` does not fire. If the order was [`MoveShipTo`](#moveshipto), the ship uses its own arrival distance again. If the ship has no order, the action does nothing.
 
 </details>
 
 ### ZeroShipMotion
 
-Take a ship's motion away outright: linear and angular velocity to zero, this
-frame, with no maneuver flown and no fuel spent.
-
-NOT a helm order. It installs nothing, reports nothing, cancels nothing, and
-it is the one stop a PLAYER hull accepts.
+Sets the velocity and the rotation speed of a ship to zero immediately, without a maneuver. It is not a helm order, so it fires no order events and does not cancel an order. It also works for the ship of the player.
 
 ```nova
 zero_ship_motion(id = "kaveri")
@@ -1340,40 +1094,26 @@ zero_ship_motion(id = "kaveri")
 <details class="explain">
 <summary>Show explanation</summary>
 
-| field | type | default | meaning |
+| field | type | default | description |
 |---|---|---|---|
-| `id` | string | required | scoped ship root, any controller |
+| `id` | string | required | the id of the ship. The ship can have each type of controller |
 
-This is the CINEMATIC counterpart to [`StopShip`](#stopship), and the only one
-of the two a player's hull accepts. A helm order cannot share a helm with live
-input, so `StopShip` refuses a player ship out loud; but a scene that cuts the
-camera away for a minute of dialogue has to leave the player's ship somewhere
-sane, and asking a suspended pilot to coast on through a rock field is not it.
-Use it behind a cut, where the ship is off screen and the arithmetic is nobody's
-business - season one's distress call does exactly that, and is worth reading.
+Use it in a cinematic, while the camera does not show the ship. The helm order [`StopShip`](#stopship) does not work for the ship of the player. If the player cannot control the ship during a long dialogue, this action prevents a collision with an asteroid. See Season One, Chapter One for an example.
 
-It only ever takes speed off. A ship whose controller still wants to burn is
-moving again on the next tick, so pair it with
-[`SuspendPlayerControl`](#suspendplayercontrol) for a player hull or with
-[`ClearShipOrder`](#clearshiporder) for an ordered one. It reports no
-completion: there is no maneuver to finish.
+If the ship still uses its thrusters, it moves again in the next tick. For the ship of the player, also use [`SuspendPlayerControl`](#suspendplayercontrol). For a ship with an order, also use [`ClearShipOrder`](#clearshiporder).
 
 </details>
 
-### Forced fire
+<a id="forced-fire"></a>
+### Fire weapons
 
-The two weapon actions below are independent of the helm and of each other: a
-ship can be aligned, firing its spinal gun and launching a bay in the same
-frame.
+The two actions below fire weapons. They do not change the helm order of the ship, and you can use both at the same time.
 
-Unlike the helm orders, these still refuse an AI-driven ship as well as the
-player's. A bot picks its own targets and times its own shots, and a scripted
-trigger pull cutting across that would fight the same weapon seams every
-frame.
+They work only for a ship without a controller. You cannot use them for the ship of the player or for an AI ship, because an AI ship selects its own targets and fires its own weapons.
 
 ### ForceRailgunFire
 
-Fire one named [railgun](../sections/#railgun) section of a scripted ship.
+Fires one [railgun](../sections/#railgun) of a ship without a controller.
 
 ```nova
 force_railgun_fire(ship = "warship", section = "spinal")
@@ -1382,27 +1122,20 @@ force_railgun_fire(ship = "warship", section = "spinal")
 <details class="explain">
 <summary>Show explanation</summary>
 
-| field | type | default | meaning |
+| field | type | default | description |
 |---|---|---|---|
-| `ship` | string | required | scoped `None`-controller ship root that fires |
-| `section` | string | required | the authored section id of the railgun; a section the hull does not carry, or one that is not a railgun, is a lint Error |
+| `ship` | string | required | the id of a ship without a controller |
+| `section` | string | required | the id of the railgun section. Lint reports an error if the ship does not have this section or if it is not a railgun |
 
-No target and no steering: a railgun does not traverse, so the shot leaves
-down whatever line the hull holds when the charge completes. Putting that line
-on something is [`ForceAlign`](#forcealign)'s job. Everything else is the
-gun's own behavior - the authored charge time, the magazine, the reload, the
-recoil through the hull, the slug, the sound and the flash.
+The action does not aim. The railgun fires in the direction in which the ship points at the end of the charge. Use [`ForceAlign`](#forcealign) to turn the ship. The charge time, magazine, reload, recoil and sounds are the same as for all railguns.
 
-The order is ONE SHOT: it holds the trigger until the gun actually fires
-(through a reload, if the magazine was empty) and then retires itself. Fire a
-second shell with a second action.
+The action fires one shot. If the magazine is empty, the railgun reloads first and then fires. Use the action again for a second shot.
 
 </details>
 
 ### ForceTorpedoFire
 
-Launch one named [torpedo bay](../sections/#torpedo) of a scripted ship at one
-named target.
+Launches one torpedo from a [torpedo bay](../sections/#torpedo) of a ship without a controller at a target.
 
 ```nova
 force_torpedo_fire(ship = "battery_west", section = "bay", target = "patrol_ship")
@@ -1411,27 +1144,21 @@ force_torpedo_fire(ship = "battery_west", section = "bay", target = "patrol_ship
 <details class="explain">
 <summary>Show explanation</summary>
 
-| field | type | default | meaning |
+| field | type | default | description |
 |---|---|---|---|
-| `ship` | string | required | scoped `None`-controller ship root that launches |
-| `section` | string | required | the authored section id of the bay; a missing id or a non-bay is a lint Error |
-| `target` | string | required | scoped ship root the ordnance homes on; a dangling id is a lint Error |
+| `ship` | string | required | the id of a ship without a controller |
+| `section` | string | required | the id of the torpedo bay. Lint reports an error if it does not exist or is not a torpedo bay |
+| `target` | string | required | the id of the target ship. Lint reports an error if it does not exist |
 
-ONE bay, addressed by its section id. The bay's own cooldown and ammo still
-time the launch, and the ordnance is committed to the target the same way an
-AI or player launch is - which is also what makes the torpedo visible to
-hostile point defense. The AI's launch gates (range envelope, hull-forward
-cone, line of sight, the AI cadence) do NOT apply: the script is the decision.
+The fire rate and the ammunition of the bay also apply to this launch. The point defense of the enemy can shoot at the torpedo. The conditions for an AI launch, such as range, angle and line of sight, do not apply.
 
-A missing target skips the launch entirely, so no dud goes out while a target
-is mid-respawn. The order is one shot, like the railgun's.
+If the target does not exist, the bay does not launch. The action launches one torpedo.
 
 </details>
 
 ### SetInfiniteAmmo
 
-Suspend (or restore) the finite magazine on every weapon of a scoped ship, so
-a training range or a set-piece is not decided by a reload.
+Gives all weapons of a ship unlimited ammunition, or removes it. You can use it for a training level.
 
 ```nova
 set_infinite_ammo(id = "player_spaceship", enabled = true)
@@ -1441,32 +1168,22 @@ set_infinite_ammo(id = "player_spaceship", enabled = false)
 <details class="explain">
 <summary>Show explanation</summary>
 
-| field | type | default | meaning |
+| field | type | default | description |
 |---|---|---|---|
-| `id` | string | required | scoped ship root; a dangling id is a lint Error |
-| `enabled` | bool | required | `true` suspends the magazines, `false` restores them |
+| `id` | string | required | the id of the ship. Lint reports an error if it does not exist |
+| `enabled` | bool | required | `true` enables unlimited ammunition, `false` disables it |
 
-`true` puts each weapon's finite magazine aside and lets the section fire on
-its cooldown alone. `false` gives the magazine back at the section's own
-AUTHORED capacity, full, with the reload re-seeded from the section
-prototype - not at whatever count was left when it was suspended. A count
-from before the suspension is not a count the run earned either, and a full
-magazine is the one state a player and an author can both predict.
+With `true`, the weapons fire without using their magazines. With `false`, each weapon has its normal magazine again, and the magazine is full. The game does not restore the earlier number of rounds.
 
-Turning it on twice is idempotent, and turning it off on a ship that never had
-it on does nothing. A weapon authored with no magazine at all was already
-unlimited and is untouched in both directions.
+If you use the same value twice, the second action has no effect. A weapon with an `unlimited` magazine does not change.
 
-This is an authoring bypass, not the ordinary reload: the ordinary idle reload
-(see [Turret `reload`](../sections/#turret)) spends matching ammunition from
-the ship's own [inventory](../objects/#inventory); this action never touches
-it, in either direction.
+The action does not use or change the ammunition items in the [inventory](../objects/#inventory) of the ship. For the normal reload, see [Turret `reload`](../sections/#turret).
 
 </details>
 
 ### RefillAmmo
 
-Top a scoped ship's finite magazines back up without changing how they work.
+Fills the magazines of a ship.
 
 ```nova
 refill_ammo(id = "player_spaceship")                            // every weapon
@@ -1476,42 +1193,29 @@ refill_ammo(id = "player_spaceship", section = "turret_dorsal")  // just one
 <details class="explain">
 <summary>Show explanation</summary>
 
-| field | type | default | meaning |
+| field | type | default | description |
 |---|---|---|---|
-| `id` | string | required | scoped ship root; a dangling id is a lint Error |
-| `section` | `Option` string | `None` | one section's authored id, written `"..."`; omitted refills every weapon on the ship |
+| `id` | string | required | the id of the ship. Lint reports an error if it does not exist |
+| `section` | string | none | the id of one weapon section. If you omit it, the action fills the magazines of all weapons |
 
-Each magazine returns to its authored capacity and any reload in flight is
-cleared. Weapons with no finite magazine - and any whose magazine is
-currently suspended by [`SetInfiniteAmmo`](#setinfiniteammo) - are skipped.
+Each magazine is full after the action, and a reload that is running stops. The action has no effect on weapons with an unlimited magazine or with unlimited ammunition from [`SetInfiniteAmmo`](#setinfiniteammo).
 
-An authoring bypass, not the ordinary reload: it fills the magazine directly
-and spends nothing from the ship's [inventory](../objects/#inventory), unlike
-the ordinary idle reload.
+The action does not use ammunition items from the [inventory](../objects/#inventory) of the ship.
 
 </details>
 
-### AI constraints
+<a id="ai-constraints"></a>
+### AI limits and ranges
 
-The three actions below retune an AI ship's JUDGEMENT at runtime: how far it
-will chase, how far it looks, how close it lets a torpedo come. They accept
-ONLY an AI-controller ship - a hull nobody is thinking for has nothing to
-retune, so a `None` or player id is a lint Error.
+The three actions below change how far an AI ship follows an enemy, how far it detects enemies, and at which distance it shoots at torpedoes. They work only for a ship with an AI controller. For other ships, lint reports an error.
 
-They are independent of each other and of the helm. Each takes ONE optional
-payload: set it to install or update the constraint, omit it to put the ship
-back on the engine default. They are also outranked by a helm order - while
-one runs, the AI is not flying, so a constraint change has no visible effect
-until the order lets go.
+Each action has one optional value. Set the value to change the behavior, or omit it to restore the default. While the ship has a helm order, the AI does not fly the ship, so you see the change only after the order.
 
-The spawn-time twins are the AI controller's own `leash`, `engage_range` and
-`pd_range` fields (see [Spaceship](../objects/#spaceship)); these are their
-runtime mirrors.
+To set these values at the spawn, use the fields `leash`, `engage_range` and `pd_range` of the AI controller. See [Spaceship](../objects/#spaceship).
 
 ### SetAILeash
 
-Tether an AI ship's combat to a centre and a radius, or release it. Past the
-radius the ship breaks off and comes home.
+Limits the fight of an AI ship to a sphere, or removes this limit. If the ship leaves the sphere, it stops the fight and returns.
 
 ```nova
 set_ai_leash(ship = "picket", leash = { center = (0, 0, -800), radius = 2000 })
@@ -1521,23 +1225,20 @@ set_ai_leash(ship = "picket")  // let it chase freely
 <details class="explain">
 <summary>Show explanation</summary>
 
-| field | type | default | meaning |
+| field | type | default | description |
 |---|---|---|---|
-| `ship` | string | required | scoped AI-controller ship root |
-| `leash` | `Option` leash | `None` | `{ center = ..., radius = ... }` installs or updates the tether; omitted RELEASES it |
-| `leash.center` | meters `(x, y, z)` | required | the anchor the radius is measured from, in world coordinates |
-| `leash.radius` | meters | required | how far from the anchor combat may go; must be positive |
+| `ship` | string | required | the id of an AI ship |
+| `leash` | leash | none | `{ center = ..., radius = ... }` sets or changes the limit. If you omit it, the action removes the limit |
+| `leash.center` | meters `(x, y, z)` | required | the center of the sphere in the world |
+| `leash.radius` | meters | required | the radius of the sphere. It must be above 0 |
 
-Widening a leash mid-scenario is how a garrison is let off its post; releasing
-it entirely turns a picket into a pursuer. The anchor is an authored point,
-not the ship - moving the ship does not move the tether.
+Use a larger radius if a guard ship must follow the player farther. Without a limit, the ship follows its target everywhere. The center is a fixed position and does not move with the ship.
 
 </details>
 
 ### SetAIEngageRange
 
-Change how far an AI ship looks for hostiles, or restore the engine's 4 km
-default.
+Changes the distance at which an AI ship detects enemies, or restores the default of 4 km.
 
 ```nova
 set_ai_engage_range(ship = "watchtower", range = 16000)
@@ -1547,21 +1248,18 @@ set_ai_engage_range(ship = "watchtower")  // back to the default
 <details class="explain">
 <summary>Show explanation</summary>
 
-| field | type | default | meaning |
+| field | type | default | description |
 |---|---|---|---|
-| `ship` | string | required | scoped AI-controller ship root |
-| `range` | `Option` meters | `None` | `16000` installs or updates the range; omitted RESTORES the default; must be positive |
+| `ship` | string | required | the id of an AI ship |
+| `range` | meters | none | the distance, such as `16000`. It must be above 0. If you omit it, the action restores the default |
 
-Wide is a long-watch emplacement that wakes for targets parked outside
-everyone else's detection. Short is a ship that ignores a brawl next door.
-Narrowing it mid-fight does NOT drop a target it has already acquired.
+With a large value, the ship attacks targets that other ships do not detect. With a small value, it ignores a fight near it. If you reduce the value during a fight, the ship keeps its current target.
 
 </details>
 
 ### SetAIPointDefenseRange
 
-Change how close an inbound torpedo gets before an AI ship's guns answer it,
-or restore the engine's 1.5 km default.
+Changes the distance at which the turrets of an AI ship shoot at torpedoes, or restores the default of 1.5 km.
 
 ```nova
 set_ai_point_defense_range(ship = "escort", range = 600)
@@ -1571,20 +1269,18 @@ set_ai_point_defense_range(ship = "escort")  // back to the default
 <details class="explain">
 <summary>Show explanation</summary>
 
-| field | type | default | meaning |
+| field | type | default | description |
 |---|---|---|---|
-| `ship` | string | required | scoped AI-controller ship root |
-| `range` | `Option` meters | `None` | `600` installs or updates the range; omitted RESTORES the default; must be positive |
+| `ship` | string | required | the id of an AI ship |
+| `range` | meters | none | the distance, such as `600`. It must be above 0. If you omit it, the action restores the default |
 
-Short stages the intercept close in, where the player can see it. Past the
-turret's own ~1.8 km reach it only wastes the opening shots, so authoring
-wider than the guns can shoot buys nothing.
+With a small value, the ship destroys torpedoes near it, where the player can see it. The bullets of the turret reach about 1.8 km. With a larger value, the first shots cannot hit, so a larger value has no advantage.
 
 </details>
 
 ### GrantCredits
 
-Grant credits to one ship or station, or charge it.
+Gives credits to a ship or a station, or takes credits from it.
 
 ```nova
 grant_credits(ship = "player", amount = 500)    // grant 500 cr
@@ -1595,37 +1291,28 @@ grant_credits(ship = "$other_id", amount = 50)  // under on OnJobHandedIn: the h
 <details class="explain">
 <summary>Show explanation</summary>
 
-| field | type | default | meaning |
+| field | type | default | description |
 |---|---|---|---|
-| `ship` | string | required | scoped ship or station; the id a `SpawnStartRole` gives the player's ship works - or `$other_id` in an [`OnJobHandedIn`](../events/#onjobhandedin) handler, the hull that handed the job in |
-| `amount` | integer | required | credits to add; a negative amount charges |
+| `ship` | string | required | the id of a ship or a station. You can use the id of the ship from `SpawnStartRole`. In an [`OnJobHandedIn`](../events/#onjobhandedin) handler, you can use `$other_id` for the ship that handed in the job |
+| `amount` | integer | required | the number of credits to add. A negative number removes credits |
 
-The write is all or nothing. A balance stays between 0 and 4,294,967,295 cr.
-An action that cannot run moves no credits, logs an error and raises
-[`OnActionRefused`](../events/#onactionrefused) with one of these reasons:
+The action changes the credits by the complete amount or not at all. The credits of a ship are always between 0 and 4,294,967,295 cr. If the action cannot run, it changes nothing, writes an error to the log and fires [`OnActionRefused`](../events/#onactionrefused) with one of these reasons:
 
-| `reason` | when |
+| `reason` | cause |
 |---|---|
-| `insufficient_credits` | the charge is larger than the balance |
-| `credit_overflow` | the grant would pass the limit of a balance |
-| `unknown_ship` | no live ship or station carries the id, or the hull that handed the job in is gone |
+| `insufficient_credits` | the ship has fewer credits than the action must remove |
+| `credit_overflow` | the credits would be above the maximum |
+| `unknown_ship` | no ship or station with this id exists, or the ship that handed in the job no longer exists |
 
-`$other_id` pays the hull itself, not whatever carries its id when the
-grant runs: a Switch that leaves the hull, parks it and takes its id first
-does not move the grant, and a hull that is gone by then is refused, never
-looked up by id.
+`$other_id` is always the ship that handed in the job, also if the player uses Switch before the action runs. If this ship no longer exists, the game refuses the action.
 
-A write that goes through raises
-[`OnCreditsChanged`](../events/#hold-events) with `cause: Scenario`; for a
-parked hull, which has no id, its `id` is empty. An `amount` of 0, an id the
-scenario gives to a body that is neither a ship nor a station, and any other
-binding fail lint.
+If the credits change, [`OnCreditsChanged`](../events/#hold-events) fires with the cause `Scenario`. Its `id` is empty for a ship that the player left with Switch. Lint reports an error for an `amount` of 0, for the id of an object that is not a ship or a station, for the id of a generated object, and for other values with `$`.
 
 </details>
 
 ### GiveItems
 
-Put items into the cargo of one ship or station.
+Adds items to the cargo of a ship or a station.
 
 ```nova
 give_items(ship = "player", item = "base/IronOre", count = 4)
@@ -1634,33 +1321,27 @@ give_items(ship = "player", item = "base/IronOre", count = 4)
 <details class="explain">
 <summary>Show explanation</summary>
 
-| field | type | default | meaning |
+| field | type | default | description |
 |---|---|---|---|
-| `ship` | string | required | scoped ship or station; the id a `SpawnStartRole` gives the player's ship works |
-| `item` | item id | required | the [item](../objects/#inventory) to add |
-| `count` | whole number | required | units to add, 1 or more |
+| `ship` | string | required | the id of a ship or a station. You can use the id of the ship from `SpawnStartRole` |
+| `item` | item id | required | the id of the [item](../objects/#inventory) |
+| `count` | whole number | required | the number of items to add. It must be 1 or more |
 
-The write is all or nothing. An action that cannot run adds nothing, logs an
-error and raises [`OnActionRefused`](../events/#onactionrefused):
+The action adds all items or none. If it cannot run, it writes an error to the log and fires [`OnActionRefused`](../events/#onactionrefused):
 
-| `reason` | when |
+| `reason` | cause |
 |---|---|
-| `hold_full` | the stack weighs more than the free room in the cargo |
-| `unknown_ship` | no live ship or station carries the id |
+| `hold_full` | the items are heavier than the free cargo |
+| `unknown_ship` | no ship or station with this id exists |
 
-The new stack shows in the Inventory pane. The action raises no hold event:
-`OnPickedUp` reports a canister and `OnTraded` a trade, and this is
-neither. Read the result with
-[`entity("id").items("Item")`](../expressions/#queries-and-watched-variables). A `count`
-of 0, an item no loaded mod defines, and an id the scenario gives to a body
-that is neither a ship nor a station fail lint, then load.
+The Inventory tab shows the new items. The action does not fire `OnPickedUp` or `OnTraded`. To check the result, use [`entity("id").items("Item")`](../expressions/#queries-and-watched-variables). Lint reports an error, and the scenario does not load, for a `count` of 0, for an unknown item, for the id of an object that is not a ship or a
+station, and for the id of a generated object.
 
 </details>
 
 ### TakeItems
 
-Take items out of the cargo of one ship or station. The items are gone;
-nothing drops into the world.
+Removes items from the cargo of a ship or a station. The items do not appear as canisters in the world.
 
 ```nova
 take_items(ship = "player", item = "base/IronOre", count = 4)
@@ -1669,29 +1350,26 @@ take_items(ship = "player", item = "base/IronOre", count = 4)
 <details class="explain">
 <summary>Show explanation</summary>
 
-| field | type | default | meaning |
+| field | type | default | description |
 |---|---|---|---|
-| `ship` | string | required | scoped ship or station; the id a `SpawnStartRole` gives the player's ship works |
-| `item` | item id | required | the [item](../objects/#inventory) to remove |
-| `count` | whole number | required | units to remove, 1 or more |
+| `ship` | string | required | the id of a ship or a station. You can use the id of the ship from `SpawnStartRole` |
+| `item` | item id | required | the id of the [item](../objects/#inventory) |
+| `count` | whole number | required | the number of items to remove. It must be 1 or more |
 
-The write is all or nothing: the action never takes a part of the count. An
-action that cannot run takes nothing, logs an error and raises
-[`OnActionRefused`](../events/#onactionrefused):
+The action removes all items or none. If it cannot run, it writes an error to the log and fires [`OnActionRefused`](../events/#onactionrefused):
 
-| `reason` | when |
+| `reason` | cause |
 |---|---|
-| `short_items` | cargo has fewer of the item than `count` |
-| `unknown_ship` | no live ship or station carries the id |
+| `short_items` | the cargo contains fewer items than `count` |
+| `unknown_ship` | no ship or station with this id exists |
 
-Like [`GiveItems`](#giveitems), it raises no hold event, and the same three
-authoring faults fail lint, then load.
+As for [`GiveItems`](#giveitems), no cargo event fires, and the same mistakes are lint errors.
 
 </details>
 
 ### PostJob
 
-Post one procurement on the job board of a station of a generated world.
+Posts a delivery job on the job board of a station in a generated world.
 
 ```nova
 on OnDocked once ore_run_posted {
@@ -1708,29 +1386,19 @@ on OnDocked once ore_run_posted {
 <details class="explain">
 <summary>Show explanation</summary>
 
-| field | type | default | meaning |
+| field | type | default | description |
 |---|---|---|---|
-| `station` | binding | required | `$id` or `$other_id`: the station that posts the job, read from the event |
-| `key` | string | required | the name of the job; the job events carry it as `post_key` |
-| `item` | item id | required | the [item](../objects/#inventory) the job asks for |
-| `count` | whole number | required | units asked, 1 or more |
-| `reward_cr` | whole number | required | credits the player gets on the hand-in, 1 or more |
+| `station` | `$id` or `$other_id` | required | the station that posts the job. The id comes from the event |
+| `key` | string | required | the name of the job. The job events contain it as `post_key` |
+| `item` | item id | required | the id of the necessary [item](../objects/#inventory) |
+| `count` | whole number | required | the necessary number of items. It must be 1 or more |
+| `reward_cr` | whole number | required | the reward in credits. It must be 1 or more |
 
-No author can write the id of a generated station, so `station` is a
-binding. `$id` is the subject of the event and `$other_id` its other party.
-Under [`OnDocked`](../events/#docking-lifecycle) `$id` is the station the
-player docked with.
+The game generates the id of a station, so you cannot write it. Use `$id` for the main object of the event or `$other_id` for the second object. For [`OnDocked`](../events/#docking-lifecycle), `$id` is the station with which the player docked.
 
-The job shows on the station's board in the Jobs pane beside the jobs the
-board drew. The player brings the items and hands the job in at the same
-station. The player gets the whole reward; the station's credits do not
-change and never refuse the hand-in. The job has no time limit: it stays on
-the board until the player hands it in or drops it. A world save keeps it.
+The job is in the Jobs tab together with the other jobs of the station. The player brings the items to this station and hands in the job there. The player always gets the full reward, and the credits of the station do not change. The job has no time limit and stays until the player hands it in or drops it. The save contains it.
 
-A `key` is a lowercase letter, then lowercase letters, digits and `_`. The
-job's id is `<station id>#<key>`. The four
-[job events](../events/#job-events) report the job like any other, with
-`event.post_key` equal to the key, so one filter finds it:
+A `key` starts with a lowercase letter. It can contain lowercase letters, digits and `_`. The id of the job is `<station id>#<key>`. The four [job events](../events/#job-events) also fire for this job. Compare `event.post_key` with the key to find it:
 
 ```nova
 on OnJobHandedIn {
@@ -1739,27 +1407,26 @@ on OnJobHandedIn {
 }
 ```
 
-A station uses a key once in a run. An action that cannot run posts nothing,
-logs an error and raises [`OnActionRefused`](../events/#onactionrefused):
+A station can use each key only one time in a game. If the action cannot run, it posts nothing, writes an error to the log and fires [`OnActionRefused`](../events/#onactionrefused):
 
-| `reason` | when |
+| `reason` | cause |
 |---|---|
-| `duplicate_job` | the station offers a job under the key, or the player holds, handed in or dropped one |
-| `no_job_board` | the body is not a living generated station that offers jobs |
-| `unknown_station` | no live body carries the bound id |
+| `duplicate_job` | the station already offers a job with this key, or the player has accepted, handed in or dropped one |
+| `no_job_board` | the object is not an active generated station with a job board |
+| `unknown_station` | no object with this id exists |
 
-Lint, then load, refuses a `station` that is not a binding, a binding the
-event's payload does not carry, a `PostJob` inside a
-[`Sequence`](#sequence) or [`Cinematic`](#cinematic) step (a step has no
-payload), a bad `key`, a `count` or a `reward_cr` of 0, an item no loaded
-mod defines, and a `PostJob` in a scenario with no generated `world`.
+Lint reports an error, and the scenario does not load, in these cases:
+
+- `station` is not `$id` or `$other_id`, or the event does not have this field.
+- The action is in a step of a [`Sequence`](#sequence) or a [`Cinematic`](#cinematic). A step has no event fields.
+- The `key` is not valid, `count` or `reward_cr` is 0, or the item does not exist.
+- The scenario has no generated world.
 
 </details>
 
 ### SetRelation
 
-Set the relation one civilization of a generated world holds with the
-player: `Ally`, `Neutral` or `Enemy`.
+Sets the relation of a civilization with the player in a generated world: `ally`, `neutral` or `enemy`.
 
 ```nova
 on OnDocked {
@@ -1770,50 +1437,39 @@ on OnDocked {
 <details class="explain">
 <summary>Show explanation</summary>
 
-| field | type | default | meaning |
+| field | type | default | description |
 |---|---|---|---|
-| `body` | binding | required | `$id` or `$other_id`: a body of the civilization, read from the event |
-| `relation` | `Ally` / `Neutral` / `Enemy` | required | the relation the civilization takes |
+| `body` | `$id` or `$other_id` | required | an object of the civilization. The id comes from the event |
+| `relation` | `ally` / `neutral` / `enemy` | required | the new relation |
 
-A civilization has no id an author can write. The action names a body, and
-the civilization is the one that body belongs to: a living generated station
-or an intact generated ship. `$id` is the subject of the event and
-`$other_id` its other party. Under
-[`OnDocked`](../events/#docking-lifecycle) `$id` is the station the player
-docked with.
+You cannot write the id of a civilization. Use an object that belongs to it: an active generated station, or a generated ship that is not neutralized. `$id` is the main object of the event, and `$other_id` is the second object. For [`OnDocked`](../events/#docking-lifecycle), `$id` is the station with which the player docked.
 
-The civilization takes the relation at once. Its pending offences, merits and
-provocation clear. Its ships and stations change side on the same frame, and
-[`OnRelationChanged`](../events/#onrelationchanged) fires with `from` and `to`.
-No neighbour follows. A civilization already on the relation is left as it is
-and fires nothing.
+The relation changes immediately. The game also deletes the counts of attacks and completed jobs and ends a provocation. The ships and stations of the civilization change their allegiance in the same frame, and [`OnRelationChanged`](../events/#onrelationchanged) fires. The relations of the neighbour civilizations do not change. If the
+civilization already has this relation, nothing changes and no event fires.
 
-An `Enemy` the action makes is like one the player earned: it returns to
-`Neutral` after two hours of play with no new offence, and a bought
-Ceasefire ends it. To hold it, set it again from an `OnRelationChanged` handler. A
-civilization set back to the relation its world drew keeps that relation with no
-clock.
+If the action sets `enemy`, the relation returns to `neutral` after two hours of play without a new attack, or when the player buys a Ceasefire. To keep it, set it again in an `OnRelationChanged` handler. If the action sets the relation that the civilization had at the start of the world, it has no time limit.
 
-An action that cannot run moves no relation, logs an error and raises
-[`OnActionRefused`](../events/#onactionrefused):
+If the action cannot run, it changes nothing, writes an error to the log and fires [`OnActionRefused`](../events/#onactionrefused):
 
-| `reason` | when |
+| `reason` | cause |
 |---|---|
-| `unknown_body` | no live body carries the bound id |
-| `no_civilization` | the body belongs to none: an authored station, a rock, a dead hull |
+| `unknown_body` | no object with this id exists |
+| `no_civilization` | the object does not belong to a civilization. Examples are a station from a scenario, an asteroid and a derelict |
 
-Lint, then load, refuses a `body` that is not a binding, a binding the
-event's payload does not carry, a `SetRelation` inside a
-[`Sequence`](#sequence) or [`Cinematic`](#cinematic) step (a step has no
-payload), and a `SetRelation` in a scenario with no generated `world`.
+Lint reports an error, and the scenario does not load, in these cases:
+
+- `body` is not `$id` or `$other_id`, or the event does not have this field.
+- The action is in a step of a [`Sequence`](#sequence) or a [`Cinematic`](#cinematic). A step has no event fields.
+- The scenario has no generated world.
 
 </details>
 
-## Variables, timers & debugging
+<a id="variables-timers-debugging"></a>
+## Actions for variables, timers and the log
 
 ### TimerStart
 
-Start a keyed scenario timer. Starting an existing key restarts its deadline.
+Starts a scenario timer. If a timer with this key is already running, it starts again.
 
 ```nova
 timer_start(key = "orbit_hold", seconds = term(factor(literal(number(8)))))
@@ -1822,27 +1478,22 @@ timer_start(key = "orbit_hold", seconds = term(factor(literal(number(8)))))
 <details class="explain">
 <summary>Show explanation</summary>
 
-| field | type | default | meaning |
+| field | type | default | description |
 |---|---|---|---|
-| `key` | string | required | scenario-local timer key |
-| `seconds` | numeric expression | required | live, unpaused seconds until `OnTimerEnd` |
+| `key` | string | required | the key of the timer in this scenario |
+| `seconds` | numeric expression | required | the time in seconds until `OnTimerEnd` fires |
 
-The duration is a numeric expression and must evaluate to a positive finite
-number. Invalid values log an error and leave an existing timer unchanged.
+The time must be a finite number above 0. For other values, the game writes an error to the log, and a timer that is already running does not change.
 
-Timers freeze under pause and clear on retry or teardown. Use an
-[`OnTimerEnd`](../events/#ontimerend) handler with a
-[`Timer`](../filters/#timer) filter to react once.
+Timers do not run while the game is paused. The game removes them at a Retry and at the end of the scenario. To run actions at the end of the timer, use an [`OnTimerEnd`](../events/#ontimerend) handler with a [`Timer`](../filters/#timer) filter.
 
-A timer earns its handler when the beat must still ASK something when it
-lands - is the wing still alive, which line fits. A run of beats that only
-waits for later is a [`Sequence`](#sequence) instead.
+Use a timer if the game must check a condition at the end of the time. For a list of actions that only wait, use a [`Sequence`](#sequence).
 
 </details>
 
 ### TimerCancel
 
-Cancel a running timer. A missing key is a no-op.
+Cancels a running timer. If the key does not exist, the action does nothing.
 
 ```nova
 timer_cancel(key = "orbit_hold")
@@ -1850,10 +1501,7 @@ timer_cancel(key = "orbit_hold")
 
 ### VariableSet
 
-Evaluate an expression against the CURRENT variables and store the result -
-the write half of the whole
-[variable vocabulary](../expressions/). Re-evaluated per event, so
-`n = n + 1` accumulates.
+Calculates an [expression](../expressions/) with the current variables and stores the result in a variable. The game calculates it each time the handler runs, so you can use `n = n + 1` to count.
 
 ```nova
 variable_set(
@@ -1865,22 +1513,18 @@ variable_set(
 <details class="explain">
 <summary>Show explanation</summary>
 
-| field | type | default | meaning |
+| field | type | default | description |
 |---|---|---|---|
-| `key` | string | required | mutable variable to write (overwrites); writing a watched variable is a lint ERROR |
-| `expression` | expression node | required | see the [expression grammar](../expressions/); an evaluation error skips the write |
+| `key` | string | required | the variable. The new value replaces the old one. Lint reports an error if it is a watched variable |
+| `expression` | expression node | required | the [expression](../expressions/). If the game cannot calculate it, the variable does not change |
 
-In the in-game editor the expression is not a text field: the block's pop-up
-holds a `Value` page under its `Key`, a row per node, exactly as an expression
-filter holds its condition. See
-[the typed form](../expressions/#the-typed-form-in-the-editor).
+In the Mod Editor, the pop-up of this block has the field `Key` and a page `Value`. This page shows one row for each part of the expression, in the same way as for an expression filter. See [the typed form](../expressions/#the-typed-form-in-the-editor).
 
 </details>
 
 ### DebugMessage
 
-Log a line (debug builds; run with `--features dev` while iterating). No
-game effect - sprinkle these to watch handlers fire.
+Writes a line to the log. It works only in debug builds, so start the game with `--features dev`. It has no effect on the game. Use it to check if a handler runs.
 
 ```nova
 debug_message(message = "gate 3 armed")
@@ -1889,18 +1533,18 @@ debug_message(message = "gate 3 armed")
 <details class="explain">
 <summary>Show explanation</summary>
 
-| field | type | default | meaning |
+| field | type | default | description |
 |---|---|---|---|
-| `message` | string | required | the log line |
+| `message` | string | required | the text for the log |
 
 </details>
 
-## Camera & photo mode
+<a id="camera-photo-mode"></a>
+## Actions for the camera, controls and skybox
 
 ### SetCamera
 
-Pin the scenario camera at a pose (drops free-fly control; the pose is
-re-enforced every frame).
+Sets the camera to a fixed position and direction. The camera stays there until another camera action changes it.
 
 ```nova
 set_camera(position = (0, 300, 800), look_at = (0, 0, 0))
@@ -1915,30 +1559,21 @@ set_camera(
 <details class="explain">
 <summary>Show explanation</summary>
 
-| field | type | default | meaning |
+| field | type | default | description |
 |---|---|---|---|
-| `position` | 3-tuple | required | world camera position, meters |
-| `look_at` | 3-tuple | required | world point to face, meters (up is +Y) |
-| `blend` | `Option` blend | `None` | omitted is a CUT; `{ seconds = 4 }` moves the camera there over four seconds |
+| `position` | 3-tuple | required | the position of the camera in the world, in meters |
+| `look_at` | 3-tuple | required | the position at which the camera looks, in meters. The top of the image points to +Y |
+| `blend` | blend | none | `{ seconds = 4 }` moves the camera to the new position in four seconds. If you omit it, the camera changes immediately |
 
-**Blends.** A blend rides on top of the pose, so a blend onto an anchored shot
-keeps tracking its subject all the way in. `seconds` is how long the move takes;
-`easing` is how those seconds are spent - omitted is `Smooth`, and `Linear` is
-the special case that wants to look like a rig on a rail
-(`{ seconds = 4, easing = linear }`). A pose authored as a cut also REMOVES
-any blend still running, or the cut would be swallowed by the move it was meant
-to interrupt.
+**Camera movement with `blend`.** `seconds` is the time of the movement. `easing` is `smooth` (the default) or `linear` for a constant speed, as in `{ seconds = 4, easing = linear }`. A movement to a camera that follows an object also follows this object. A camera action without `blend` stops a movement that is running.
 
-Part of the screenshot/photo surface; no scenario camera present is a warn
-no-op.
+If the scenario has no camera, the action does nothing and the game writes a warning to the log.
 
 </details>
 
 ### SetCameraAnchor
 
-Ride the camera on a scenario object at a fixed offset, facing what you name.
-The shot follows the object every frame, so a cinematic can hold the player's
-own ship in frame while they are still flying it.
+Attaches the camera to an object at a fixed distance and sets the direction in which it looks. The camera follows the object. For example, a cinematic can show the ship of the player while the player flies it.
 
 ```nova
 // Over the player's shoulder, watching the carrier come apart.
@@ -1960,38 +1595,26 @@ set_camera_anchor(
 <details class="explain">
 <summary>Show explanation</summary>
 
-| field | type | default | meaning |
+| field | type | default | description |
 |---|---|---|---|
-| `anchor` | object id | required | the scoped object the camera rides |
-| `offset` | 3-tuple | required | where the camera sits relative to it, meters |
-| `frame` | `Local` \| `World` | `Local` | whether `offset` turns with the anchor's hull or stays on world axes |
-| `look_at` | `anchor` \| `point(x,y,z)` \| `object("id")` | `anchor` | what the shot faces |
-| `blend` | `Option` blend | `None` | omitted is a CUT; see [`SetCamera`](#setcamera) for the move
+| `anchor` | object id | required | the id of the object that the camera follows |
+| `offset` | 3-tuple | required | the position of the camera relative to the object, in meters |
+| `frame` | `local` \| `world` | `local` | with `local`, `offset` turns with the object. With `world`, it does not turn |
+| `look_at` | `anchor` \| `point(x,y,z)` \| `object("id")` | `anchor` | what the camera looks at |
+| `blend` | blend | none | a movement of the camera, as in [`SetCamera`](#setcamera). If you omit it, the camera changes immediately |
 
-`Local` composes the same shot whatever heading the anchor is on - an
-over-the-shoulder chase. `World` composes the same shot whatever the anchor is
-DOING, which is what you want while the player is still flying: their heading
-is not yours to choose.
+With `local`, the camera always shows the same side of the object. With `world`, the camera keeps the same direction when the object turns. Use `world` while the player flies the ship.
 
-`look_at: Object` follows a live object and falls back to the anchor if that
-object dies mid-shot; `look_at: Point` is fixed world space and survives
-whatever was standing there. Frame something that is about to be destroyed with
-`Point`, not `Object`.
+With `object`, the camera follows an object. If this object is destroyed, the camera looks at the `anchor`. With `point`, the camera looks at a fixed position. Use `point` if the object will be destroyed.
 
-Camera authority only. It never steers or stops the ship it rides and does not
-change player input authority. Like `SetCamera` it drops free-fly control and
-re-enforces the pose every frame; unlike `SetCamera` there is something to hand
-back to, so pair it with [`ReleaseCamera`](#releasecamera). Pair a staged shot
-that must own gameplay input with [`SuspendPlayerControl`](#suspendplayercontrol)
-and explicitly resume when the shot returns control. An anchor id that names
-nothing warns and leaves the camera alone.
+The action changes only the camera. The player can still control the ship. To disable the controls, use [`SuspendPlayerControl`](#suspendplayercontrol), and enable them again after the scene. Use [`ReleaseCamera`](#releasecamera) to return the camera to the player. If the `anchor` does not exist, the camera does not change and the game
+writes a warning to the log.
 
 </details>
 
 ### ReleaseCamera
 
-Drop every scripted camera override and hand the view back to the player's
-normal chase rig.
+Ends all camera actions and returns the camera to the ship of the player.
 
 ```nova
 release_camera(())
@@ -2000,20 +1623,15 @@ release_camera(())
 <details class="explain">
 <summary>Show explanation</summary>
 
-No fields. Takes off both [`SetCamera`](#setcamera)'s fixed pose and
-[`SetCameraAnchor`](#setcameraanchor)'s ride, whichever is on. The chase rig
-never stopped solving underneath, so the shot ends and the player is looking
-out of their own ship again - there is no restore pose to author.
+The action has no fields. It ends [`SetCamera`](#setcamera) and [`SetCameraAnchor`](#setcameraanchor). You do not need to set a position for the camera.
 
-Harmless when nothing is pinned. This is camera-only: it does not implicitly
-resume player control.
+If no camera action is active, nothing changes. The action does not enable the controls of the player.
 
 </details>
 
 ### SuspendPlayerControl
 
-Block human flight, look, targeting, combat-stance, and weapon input while the
-simulation and scripted scene continue.
+Disables the controls of the player for flight, camera, targeting and weapons. The game and the scenario continue.
 
 ```nova
 suspend_player_control(())
@@ -2022,21 +1640,15 @@ suspend_player_control(())
 <details class="explain">
 <summary>Show explanation</summary>
 
-No fields. The action immediately clears held burn, RCS, rotation, radar,
-combat stance, thruster, turret, torpedo, and railgun intent so an input pressed
-before the cut cannot remain latched. Pause, menu, and an explicitly always-live
-cinematic-skip binding remain available. Physics, timers, AI, scripted ships,
-weapons already in flight, and camera actions continue.
+The action has no fields. If the player holds a key at this time, the game stops the function of this key. The pause menu and the skip key of a cinematic still work. Physics, timers, AI ships, bullets, torpedoes and camera actions continue.
 
-Repeated suspension is harmless. Scenario teardown always restores control,
-but authored content should still pair each interval with
-[`ResumePlayerControl`](#resumeplayercontrol).
+You can use the action twice without a problem. The game enables the controls at the end of the scenario. Always use [`ResumePlayerControl`](#resumeplayercontrol) after the scene.
 
 </details>
 
 ### ResumePlayerControl
 
-Restore human gameplay input after an explicit suspension.
+Enables the controls of the player again after `SuspendPlayerControl`.
 
 ```nova
 resume_player_control(())
@@ -2045,15 +1657,13 @@ resume_player_control(())
 <details class="explain">
 <summary>Show explanation</summary>
 
-No fields. Repeated resume is harmless. This is input-only: pair it with
-[`ReleaseCamera`](#releasecamera) when returning both view and control.
+The action has no fields. You can use it twice without a problem. It does not change the camera, so also use [`ReleaseCamera`](#releasecamera) if necessary.
 
 </details>
 
 ### Screenshot
 
-Capture the primary window to a PNG. A dev tool - pair `SetCamera` + settle
-frames + `Screenshot` to script a framed shot.
+Saves an image of the game window as a PNG file. It is a tool for development. Set the camera with `SetCamera`, wait some frames, and then use `Screenshot`.
 
 ```nova
 screenshot(path = "shots/my_scene.png")
@@ -2062,18 +1672,17 @@ screenshot(path = "shots/my_scene.png")
 <details class="explain">
 <summary>Show explanation</summary>
 
-| field | type | default | meaning |
+| field | type | default | description |
 |---|---|---|---|
-| `path` | string | required | output PNG path |
+| `path` | string | required | the path of the PNG file |
 
-Relative paths land under the `NOVA_CAPTURE_DIR` env var when set; parent
-directories are created.
+If the environment variable `NOVA_CAPTURE_DIR` is set, a relative path starts in this folder. The game creates missing folders.
 
 </details>
 
 ### SetSkybox
 
-Swap the scenario's skybox mid-scenario.
+Changes the skybox while the scenario runs.
 
 ```nova
 set_skybox(cubemap = "self://textures/nebula.png", brightness = 700)
@@ -2082,12 +1691,11 @@ set_skybox(cubemap = "self://textures/nebula.png", brightness = 700)
 <details class="explain">
 <summary>Show explanation</summary>
 
-| field | type | default | meaning |
+| field | type | default | description |
 |---|---|---|---|
-| `cubemap` | asset ref | required | the new cubemap path (`"self://textures/nebula.png"`) |
-| `brightness` | `Option` number | `None` | multiplier; `None` keeps the current brightness (initial scenario default 1000) |
+| `cubemap` | asset path | required | the path of the new cubemap, such as `"self://textures/nebula.png"` |
+| `brightness` | number | none | the brightness of the skybox. If you omit it, the brightness does not change. The default at the start of a scenario is 1000 |
 
-The install is deferred until the new image has loaded; a failed load leaves
-the sky unchanged (warned).
+The skybox changes when the new image has loaded. If the image cannot load, the skybox does not change and the game writes a warning to the log.
 
 </details>

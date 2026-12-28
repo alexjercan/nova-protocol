@@ -2228,6 +2228,11 @@ path = "examples/screenshots/screenshot_section_frame.rs"
 name = "screenshot_section_weapons"
 path = "examples/screenshots/screenshot_section_weapons.rs"
 
+# The catalog cards of the nine variants the other section captures leave out.
+[[example]]
+name = "screenshot_section_catalog"
+path = "examples/screenshots/screenshot_section_catalog.rs"
+
 # The shipped drive family on one bench: the size comparison, then each large
 # drive on its own.
 [[example]]

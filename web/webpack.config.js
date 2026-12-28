@@ -33,7 +33,7 @@ const page = (chunk, template, filename, options = {}) =>
 
 // Every wiki, creator, and lore page comes from src/docs-manifest.js -
 // the ONE list that also drives the browser chrome (sidebar, search, tags,
-// see-also and index cards in src/docs.ts). Adding a page = its markdown file
+// see-also in src/docs.ts) and the wiki index rows. Adding a page = its markdown file
 // plus one manifest entry; the generated page, crumb, TOC, meta description
 // and dev-server rewrite all derive from that entry, so the page list and the
 // chrome can no longer drift apart.
@@ -44,15 +44,32 @@ const validateSection = (section) => {
     const slugs = new Set(section.pages.map((p) => p.slug));
     for (const p of section.pages) {
         const where = `${section.root}/${p.slug}`;
+        // docs.ts reads all of these on every page of the section, so one gap
+        // breaks the whole sidebar.
+        for (const field of ["title", "summary", "tags", "related", "headings"])
+            if (p[field] === undefined)
+                throw new Error(`docs-manifest: ${where} has no ${field}`);
         if (!section.categories.includes(p.category)) {
             throw new Error(
                 `docs-manifest: ${where} has unknown category "${p.category}"`
+            );
+        }
+        if (!section.landing && !p.parent && !p.tagline) {
+            throw new Error(
+                `docs-manifest: ${where} needs a tagline for its index row`
             );
         }
         if (p.parent && !slugs.has(p.parent)) {
             throw new Error(
                 `docs-manifest: ${where} has unknown parent "${p.parent}"`
             );
+        }
+        for (const to of Object.keys(p.moved ?? {})) {
+            if (!slugs.has(to)) {
+                throw new Error(
+                    `docs-manifest: ${where} moves anchors to unknown slug "${to}"`
+                );
+            }
         }
         for (const r of p.related) {
             if (!slugs.has(r)) {
@@ -67,6 +84,7 @@ const sectionDocPages = (section) => {
     const { docPage } = require("./markdown");
     validateSection(section);
     const bySlug = new Map(section.pages.map((p) => [p.slug, p]));
+    const guides = section.pages.filter((p) => p.guide);
     const pages = section.pages
         .filter((p) => !p.comingSoon)
         .map((p) => {
@@ -81,7 +99,11 @@ const sectionDocPages = (section) => {
                     slug: parent.slug,
                     title: parent.title,
                 },
+                crumbCategory: section.crumbCategory ? p.category : undefined,
                 toc: p.toc,
+                guideNext: p.guide
+                    ? (guides[guides.indexOf(p) + 1] ?? null)
+                    : undefined,
                 publicPath,
             });
         });
@@ -299,12 +321,17 @@ const newsPage = (p) =>
 
 // Retired entry pages and merged news URLs emit a tiny meta-refresh + canonical
 // page (no chunks, no header/footer) so old links and bookmarks keep resolving.
+// The script runs first and carries the #anchor over; the refresh is for readers
+// without JavaScript.
 // News patch versions fold into their parent feature post.
 const redirectHtml = (to) =>
     `<!doctype html>
 <html lang="en">
     <head>
         <meta charset="UTF-8" />
+        <script>
+            location.replace("${to}" + location.hash);
+        </script>
         <meta http-equiv="refresh" content="0; url=${to}" />
         <link rel="canonical" href="${to}" />
         <title>Moved</title>
@@ -314,6 +341,8 @@ const redirectHtml = (to) =>
     </body>
 </html>`;
 const REDIRECTS = [
+    ["wiki/getting-started", "wiki/how-to-play/start-here"],
+    ["wiki/crafting", "wiki/items"],
     ["lore/setting", "lore"],
     ["lore/contents", "lore"],
     ["lore/places/junction", "lore/places/aquila"],
@@ -492,11 +521,26 @@ module.exports = async (env, argv) => {
                   ]
                 : []),
             ...(target === "story"
-                ? []
+                ? [
+                      // The header logo. This build deploys on its own.
+                      new CopyPlugin({
+                          patterns: [
+                              {
+                                  from: "src/assets/landing/logo.webp",
+                                  to: "story/assets/landing/logo.webp",
+                              },
+                          ],
+                      }),
+                  ]
                 : [
                       page("index", "src/index.html", "index.html"),
                       page("support", "src/support.html", "support/index.html"),
-                      page("docs", "src/wiki.html", "wiki/index.html"),
+                      page("docs", "src/wiki.html", "wiki/index.html", {
+                          docBody: require("./markdown").indexRows(
+                              DOC_SECTIONS.find((s) => s.root === "wiki"),
+                              publicPath
+                          ),
+                      }),
                       ...DOC_SECTIONS.flatMap(sectionDocPages),
                       page("news", "src/news.html", "news/index.html", {
                           newsDrafts,
@@ -524,6 +568,12 @@ module.exports = async (env, argv) => {
                                   noErrorOnMissing: true,
                               },
                               { from: "src/favicon.svg", to: "favicon.svg" },
+                              // The speaker of the guide's message box widget
+                              // (src/guide.ts), straight from the game.
+                              {
+                                  from: "../assets/base/portraits/range-control.png",
+                                  to: "assets/portraits/range-control.png",
+                              },
                               // Easter egg: the self-contained UI-rework PoCs live in
                               // `web/design/` (their source of truth). Copy them verbatim into
                               // the build at secret, unlinked routes rather than committing a
@@ -552,7 +602,12 @@ module.exports = async (env, argv) => {
                           ],
                       }),
                   ]),
-            new HtmlPartialsPlugin({ basePath: publicPath }),
+            new HtmlPartialsPlugin({
+                basePath: publicPath,
+                assetPath:
+                    publicPath +
+                    (target === "story" ? "story/assets/" : "assets/"),
+            }),
         ],
         resolve: {
             extensions: [".ts", ".tsx", ".js"],
@@ -639,6 +694,14 @@ module.exports = async (env, argv) => {
                     { from: /^\/nova-menu/, to: "/nova-menu/index.html" },
                     { from: /^\/nova-hud/, to: "/nova-hud/index.html" },
                     { from: /^\/nova-os/, to: "/nova-os/index.html" },
+                    // Retired pages: before the doc sections, whose root
+                    // fallback would answer a retired wiki URL with the index.
+                    ...REDIRECTS.map(([from]) => ({
+                        from: new RegExp(
+                            "^/" + from.replace(/[.]/g, "\\$&") + "/?$"
+                        ),
+                        to: "/" + from + "/index.html",
+                    })),
                     // Doc pages, deepest slugs first so the more specific path
                     // wins (/wiki/sections/hull before /wiki/sections), then the
                     // section root as the fallback.
@@ -646,7 +709,9 @@ module.exports = async (env, argv) => {
                         ...section.pages
                             .filter((p) => !p.comingSoon)
                             .map(({ slug }) => ({
-                                from: new RegExp(`^/${section.root}/` + slug),
+                                from: new RegExp(
+                                    `^/${section.root}/${slug}(?:/|$)`
+                                ),
                                 to: `/${section.root}/` + slug + "/index.html",
                                 depth: slug.split("/").length,
                             }))
@@ -667,13 +732,7 @@ module.exports = async (env, argv) => {
                         to: `/${route}/index.html`,
                     })),
                     { from: /^\/story/, to: "/story/index.html" },
-                    // Retired sections: the physical redirect stubs under
-                    // dist/blog|changelog are served directly; these fallbacks catch
-                    // any sub-path that misses a stub and bounce it to the index.
-                    ...REDIRECTS.map(([from]) => ({
-                        from: new RegExp("^/" + from.replace(/[.]/g, "\\$&")),
-                        to: "/" + from + "/index.html",
-                    })),
+                    // Any other sub-path of a retired section goes to its stub.
                     { from: /^\/blog/, to: "/blog/index.html" },
                     { from: /^\/changelog/, to: "/changelog/index.html" },
                 ],

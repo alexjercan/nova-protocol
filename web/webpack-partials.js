@@ -2,7 +2,8 @@ const fs = require("fs");
 const path = require("path");
 
 // Injects shared header/footer partials into each generated page, replacing the
-// <%= basePath %> placeholder so links resolve under the deploy subpath. A page
+// <%= basePath %> placeholder so links resolve under the deploy subpath, and
+// <%= assetPath %> with the folder this build puts its assets in. A page
 // opts in by including <div id="header"></div> / <div id="footer"></div>.
 class HtmlPartialsPlugin {
     constructor(options) {
@@ -32,7 +33,12 @@ class HtmlPartialsPlugin {
                         ? fs.readFileSync(footerPath, "utf8")
                         : "";
 
-                    header = header.replace(/<%=\s*basePath\s*%>/g, basePath);
+                    header = header
+                        .replace(/<%=\s*basePath\s*%>/g, basePath)
+                        .replace(
+                            /<%=\s*assetPath\s*%>/g,
+                            this.options.assetPath
+                        );
                     footer = footer.replace(/<%=\s*basePath\s*%>/g, basePath);
 
                     data.html = data.html

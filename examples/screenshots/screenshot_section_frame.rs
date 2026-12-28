@@ -72,6 +72,10 @@ fn main() -> bevy::app::AppExit {
 }
 
 fn custom_plugin(app: &mut App) {
+    // Keep the section meshes visible before the skin system can clad them.
+    app.add_observer(|add: On<Add<ShipSkin>>, mut skins: Query<&mut ShipSkin>| {
+        skins.get_mut(add.entity).expect("skin was added").0 = false;
+    });
     app.add_systems(OnEnter(GameAssetsStates::Loaded), setup_ship);
 }
 
@@ -84,10 +88,10 @@ fn setup_ship(mut commands: Commands, game_assets: Res<GameAssets>) {
 #[cfg(feature = "debug")]
 fn section_shots() -> [SectionShot; 5] {
     [
-        // Controller: the bridge, read across the spine from the front quarter.
+        // The side view shows the controller between the two hull cells.
         SectionShot {
             mount: Vec3::ZERO,
-            faces: Vec3::NEG_Z,
+            faces: Vec3::X,
             distance: Meters(50.0),
             path: "wiki-section-controller.png",
         },

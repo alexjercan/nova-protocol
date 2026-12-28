@@ -14,7 +14,10 @@ export interface DocPage {
     // Small controlled taxonomy - tag chips, search, and the auto
     // "shares a tag" half of See also.
     tags: string[];
-    // One line - index cards, search results, and the meta description.
+    // A few words for the index row and See also; required on the top-level
+    // pages of a section without a landing page.
+    tagline?: string;
+    // One line - search results and the meta description.
     summary: string;
     // Explicit cross-links (same-section slugs), shown first under See also.
     related: string[];
@@ -23,11 +26,14 @@ export interface DocPage {
     // Slug of the parent page: sidebar nesting, crumbs, and the parent's
     // #wiki-children grid.
     parent?: string;
+    // Anchors of this page that now live on another page, by the slug of that
+    // page. A visit with one of them in the URL goes there (docs.ts).
+    moved?: Record<string, string[]>;
     // Icon asset for the parent's child grid (placeholder until captured).
     icon?: string;
-    // Keep this page's children listed under it in the sidebar on every page,
-    // and on the section index, like a category's own pages.
-    expanded?: boolean;
+    // A How to Play page: contents box, h2 topics in the sidebar while it is
+    // open, and a link to the next guide page.
+    guide?: boolean;
     // Render the build-time contents box (reference pages opt in).
     toc?: boolean;
     // Not yet written - rendered as a muted, non-navigable "coming soon" entry.
@@ -38,6 +44,13 @@ export interface DocLanding {
     md: string;
     title: string;
     description?: string;
+}
+
+export interface DocLink {
+    title: string;
+    // Relative to the site root, e.g. "story/".
+    path: string;
+    tagline: string;
 }
 
 export interface DocSection {
@@ -52,10 +65,16 @@ export interface DocSection {
     // Markdown directory, relative to web/ ("src/wiki").
     mdDir: string;
     // A markdown page rendered at the section root itself; absent when the
-    // section keeps a hand-authored index shell instead.
+    // section builds its index from the taglines instead.
     landing?: DocLanding;
     // Ordered sidebar groups; every page's category must be listed here.
     categories: string[];
+    // List every page in its category, with no folded children.
+    flatSidebar?: boolean;
+    // Name the category in each top-level page's crumb.
+    crumbCategory?: boolean;
+    // Last sidebar and index group, leading to other parts of the site.
+    links?: { category: string; items: DocLink[] };
     pages: DocPage[];
 }
 

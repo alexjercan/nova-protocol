@@ -1,14 +1,8 @@
-# Variables & expressions
+# Variables and expressions
 
-Scenario state lives in ONE flat variable store: string keys, typed values.
-[`VariableSet`](../actions/#variableset) writes it,
-[`Expression` filters](../filters/#expression) read it,
-[`HudReadout`](../actions/#hudreadout) displays it, and the whole store
-clears at scenario teardown (nothing persists across scenarios or a retry).
-Expressions are a small hand-rolled AST with the usual precedence chain -
-this page is its complete grammar.
+A scenario stores its variables in one flat table with string keys and typed values. [`VariableSet`](../actions/#variableset) writes a variable, [`Expression` filters](../filters/#expression) read variables, and [`HudReadout`](../actions/#hudreadout) displays them on the HUD. The variable store clears when the scenario ends or restarts.
 
-The chain, from the boolean root down to the atoms:
+Expressions use a small syntax tree with standard operator precedence:
 
 ```text
 condition   LessThan | GreaterThan | Equal          (filters only)
@@ -17,17 +11,17 @@ term        Multiply | Divide | Factor
 factor      Literal | Name | Query | Event | Parens (the atoms)
 ```
 
-Every node is a tuple variant - operands are written positionally, nested
-inline. The simplest full chains, worth memorizing:
+Each node is a tuple variant with positional operands nested inline. Two common examples:
 
 ```nova
 term(factor(literal(number(0))))     // the number 0
 term(factor(name("beat")))           // read the variable "beat"
 ```
 
-## Values: the literal types
+<a id="values-the-literal-types"></a>
+## Literal value types
 
-Three value types (`VariableLiteral`):
+Expressions support three value types (`VariableLiteral`):
 
 | variant | payload | example |
 |---|---|---|
@@ -35,73 +29,65 @@ Three value types (`VariableLiteral`):
 | `string(..)` | string | `literal(string("act_two"))` |
 | `boolean(..)` | bool | `literal(boolean(true))` |
 
-There is no null and no integer type - counters are `Number`s.
+There is no null type and no separate integer type. Use `number` for counters.
 
-## Factors: the atoms
+<a id="factors-the-atoms"></a>
+## Factors
 
 | variant | payload | meaning |
 |---|---|---|
-| `literal(<literal>)` | a value | a constant |
-| `name("var")` | a variable key | read that variable; an UNDEFINED name is an evaluation error (the enclosing filter fails closed, a `VariableSet` skips the write) |
-| `query(<query>)` | a typed query | a live read of the world; see [Queries](#queries-and-watched-variables) |
-| `event("field")` | a payload field name | read that field of the event being handled; see [Event fields](#event-fields) |
-| `parens(<expression>)` | a whole expression | parenthesized subexpression - how you put an `Add` under a `Multiply` |
+| `literal(<literal>)` | a value | A constant value. |
+| `name("var")` | a variable key | Reads that variable. An undefined name causes an evaluation error: a filter evaluates to false and `VariableSet` skips the write. |
+| `query(<query>)` | a typed query | Reads a live value from the game world. See [Queries and watched variables](#queries-and-watched-variables). |
+| `event("field")` | a payload field name | Reads a field from the current event payload. See [Event fields](#event-fields). |
+| `parens(<expression>)` | a full expression | Groups a subexpression, for example to place an `Add` inside a `Multiply`. |
 
-## Terms: multiply / divide
-
-| variant | operands | semantics |
-|---|---|---|
-| `factor(<factor>)` | - | a bare factor |
-| `multiply(<factor>, <term>)` | factor x term | Number x Number = product; Boolean x Boolean = logical AND; anything else = type error |
-| `divide(<factor>, <term>)` | factor / term | Numbers only; dividing by 0.0 is an evaluation error (fails closed, never NaN) |
-
-## Expressions: add / subtract (the value root)
-
-The node `VariableSet.expression` takes.
+<a id="terms-multiply-divide"></a>
+## Terms: multiply and divide
 
 | variant | operands | semantics |
 |---|---|---|
-| `term(<term>)` | - | a bare term |
-| `add(<term>, <expression>)` | term + expression | Number + Number = sum; Boolean + Boolean = logical OR; String + String = concatenation; mixed = type error |
-| `subtract(<term>, <expression>)` | term - expression | Numbers only |
+| `factor(<factor>)` | - | A single factor. |
+| `multiply(<factor>, <term>)` | factor * term | `Number * Number` multiplies values. `Boolean * Boolean` performs logical AND. Other types cause a type error. |
+| `divide(<factor>, <term>)` | factor / term | Numbers only. Dividing by `0.0` causes an evaluation error and fails closed instead of producing `NaN`. |
 
-Note the asymmetric arms: the LEFT operand is a term (or factor, one level
-down), the RIGHT is a full expression. That is ordinary precedence
-plumbing - it is why the shipped increment reads
-`add(factor(name("n")), term(factor(literal(number(1)))))`: the left arm
-skips straight to a factor, the right arm is a complete expression.
+<a id="expressions-add-subtract-the-value-root"></a>
+## Expressions: add and subtract
 
-Chains associate RIGHTWARD: `a - b - c` authored as
-`subtract(a, subtract(b, term(c)))` computes `a - (b - c)`. Chained `Add` is
-safe (associative); for subtraction, use `Parens` to force the grouping you
-mean.
+`VariableSet.expression` takes a value expression:
 
-A three-term sum, for the record:
+| variant | operands | semantics |
+|---|---|---|
+| `term(<term>)` | - | A single term. |
+| `add(<term>, <expression>)` | term + expression | `Number + Number` adds values. `Boolean + Boolean` performs logical OR. `String + String` concatenates strings. Mixed types cause a type error. |
+| `subtract(<term>, <expression>)` | term - expression | Numbers only. |
+
+The left operand of `add` or `subtract` is a `term` (or `factor`), and the right operand is a full `expression`. For example, incrementing a counter looks like `add(factor(name("n")), term(factor(literal(number(1)))))`.
+
+Chained operators associate to the right. `subtract(a, subtract(b, term(c)))` computes `a - (b - c)`. Use `parens` when you need `(a - b) - c`.
+
+A three-term sum:
 
 ```nova
 add(factor(name("a")), add(factor(name("b")), term(factor(name("c")))))
 ```
 
-## Conditions: the boolean root
+<a id="conditions-the-boolean-root"></a>
+## Conditions
 
-The node an [`Expression` filter](../filters/#expression) wraps. Compares
-two value expressions; yields a boolean.
+An [`Expression` filter](../filters/#expression) wraps a condition that compares two value expressions and returns a boolean:
 
 | variant | operands | semantics |
 |---|---|---|
-| `less_than(<expr>, <expr>)` | numeric | `l < r`; non-numbers = type error |
-| `greater_than(<expr>, <expr>)` | numeric | `l > r`; non-numbers = type error |
-| `equal(<expr>, <expr>)` | same type | Numbers compare within epsilon 1e-6 (exact float equality burned an author once); Strings/Booleans compare exactly; mixed types = type error |
+| `less_than(<expr>, <expr>)` | numeric | True when `left < right`. Non-numbers cause a type error. |
+| `greater_than(<expr>, <expr>)` | numeric | True when `left > right`. Non-numbers cause a type error. |
+| `equal(<expr>, <expr>)` | same type | Numbers compare within an epsilon of `1e-6`. Strings and booleans compare for exact equality. Mixed types cause a type error. |
 
-There is NO `NotEqual`, `LessOrEqual` or `GreaterOrEqual`. Compose instead:
-wrap the filter in [`conditional(not(..))`](../filters/#conditional), or
-flip the comparison (`>= n` on an integer counter is `> n - 1` - and that
-form is the [count-gate](#recipes) convention anyway).
+There are no `NotEqual`, `LessOrEqual`, or `GreaterOrEqual` nodes. To express those comparisons, wrap the filter in [`conditional(not(..))`](../filters/#conditional) or adjust the comparison (for example, write `> n - 1` for `>= n` on an integer counter).
 
 ## Queries and watched variables
 
-Queries are typed, read-only world observations. A scenario can expose one as
-an auto-updating variable with `watches`:
+Queries are read-only observations of the live game world. A scenario can expose a query as an auto-updating variable in `watches`:
 
 ```nova
 watches = [
@@ -113,12 +99,9 @@ watches = [
 ]
 ```
 
-Use watched values through the normal variable syntax, including HUD readouts:
-`name("scenario_elapsed")`. A watched name is read-only; `VariableSet` on it is
-a lint error.
+Read watched variables with `name("scenario_elapsed")` in filters, expressions, and HUD readouts. Watched variables are read-only, and writing to one with `VariableSet` is a lint error.
 
-Queries can also be inline expression factors. This takes a one-shot speed
-snapshot when the action runs:
+You can also use a query inline inside an expression. This example snapshots a ship's speed when the action runs:
 
 ```nova
 variable_set(
@@ -131,30 +114,26 @@ Supported queries:
 
 | query | result | meaning |
 |---|---|---|
-| `scenario(property = elapsed)` | Number | live, unpaused scenario seconds; resets on teardown |
-| `scenario(property = sector)` | String | slug of the generated-world sector the player stands in: `sector_0_0_0`, with `n` for a minus sign (`sector_1_0_n2`). The same text `OnSectorEntered` carries as `sector` |
-| `entity(filter = { id = "..." }, property = speed)` | Number | speed of exactly one matching entity, in METERS PER SECOND - so a literal compared against it is a real m/s figure (the shipped manual cap is 250) |
-| `entity(filter = { id = "..." }, property = credits)` | Number | the credits that ship or station holds |
-| `entity(filter = { id = "..." }, property = items("base/IronOre"))` | Number | how many units of that item the ship's or station's cargo has; 0 for an item it lacks |
+| `scenario(property = elapsed)` | Number | Unpaused scenario time in seconds. Resets when the scenario ends. |
+| `scenario(property = sector)` | String | Generated-world sector slug for the player's location, such as `sector_0_0_0` or `sector_1_0_n2` (using `n` for negative coordinates). Matches the `sector` field of `OnSectorEntered`. |
+| `scenario(property = view)` | String | Active camera mode: `normal`, `free_look` while Free Look is held, or `combat` while combat mode is held. |
+| `scenario(property = talking)` | Boolean | True while a narrative message is displayed or queued. Waiting for `false` triggers after the player reads or dismisses the last message. |
+| `entity(filter = { id = "..." }, property = speed)` | Number | Speed of one matching entity in meters per second (m/s). |
+| `entity(filter = { id = "..." }, property = bank)` | Number | Angle in degrees (0 to 90) between the ship or station's right axis and the world horizontal plane. Level (right-side up or upside down) reads 0, and on its side reads 90. Pitch and yaw turns can also change this angle, so test for a clear lean (such as over 60 degrees). |
+| `entity(filter = { id = "..." }, property = spin)` | Number | Angular speed of the entity in degrees per second around any axis. |
+| `entity(filter = { id = "..." }, property = hull)` | Number | Remaining hull structure of the ship or station as a percentage from 0 to 100. |
+| `entity(filter = { id = "..." }, property = credits)` | Number | Credits held by the ship or station. |
+| `entity(filter = { id = "..." }, property = items("base/IronOre"))` | Number | Count of that item in the ship or station cargo. Returns 0 when the item is absent. |
 
-`Entity` is strict-single. Zero matches, multiple matches, a missing velocity
-for `Speed`, or a target that is neither a ship nor a station for `Credits`
-and `Items` make the query unavailable. Expressions fail closed. Missing is
-not zero.
+`entity` queries require exactly one matching entity. If zero or multiple entities match, if the entity lacks velocity for `speed` or `spin`, or if the entity is neither a ship nor a station for `bank`, `hull`, `credits`, or `items`, the query is unavailable and the expression fails closed. A missing value is treated as an error, not as zero.
 
-`content lint` refuses `Credits` and `Items` on an id the scenario spawns as
-neither a ship nor a station, an `Items` id no loaded bundle defines, and
-`Sector` on a scenario with no generated `world`: a `Void` world has no
-sectors.
+`content lint` rejects `bank`, `hull`, `credits`, and `items` queries on an entity id that is neither a ship nor a station, rejects an `items` id that no loaded bundle defines, and rejects `scenario(property = sector)` on a scenario without a generated `world`.
 
 ## Event fields
 
-`event("field")` reads one field of the payload of the event the handler is
-running for. The field names are the ones the
-[event reference](../events/) lists in its payload column.
-Typed, it is `event.field`.
+`event("field")` reads a field from the payload of the event being handled. Field names match the payload column in the [event reference](../events/). In the editor's typed form, write `event.field`.
 
-It is how a handler tells two firings of one event apart by what they carry:
+This example filters `OnTraded` by item and price, then stores the sale price:
 
 ```nova
 on OnTraded {
@@ -168,49 +147,31 @@ on OnTraded {
 }
 ```
 
-A text field reads as a `String`, a numeric field as a `Number` and a
-boolean field as a `Boolean`. A name the payload spells as a word (`trade`,
-`cause`, `kind`) is a `String`: compare it with `literal(string("Sell"))`. A
-field that holds a list of parts (`parts`) is not a value and cannot be read.
+Text fields return a `String`, numeric fields return a `Number`, and boolean fields return a `Boolean`. Enum-like word fields (`trade`, `cause`, `kind`) return a `String` and compare against values such as `literal(string("Sell"))`. List fields such as `parts` cannot be read in expressions.
 
-Where a read is legal:
+Where `event("field")` is valid:
 
-| place | payload it reads |
+| location | event payload read |
 |---|---|
-| a handler's `filter` lines | the handler's event |
-| a handler's own `actions` (`VariableSet.expression`, `TimerStart.seconds`) | the handler's event |
-| the `filters` of a step's `until` gate | the gate's event |
-| the `actions` of a `Sequence` or `Cinematic` step | none: lint error |
+| Handler `filter` lines | The handler's event. |
+| Handler `actions` (`VariableSet.expression`, `TimerStart.seconds`) | The handler's event. |
+| `filters` of a step's `until` gate | The gate's event. |
+| `actions` of a `Sequence` or `Cinematic` step | Not allowed (lint error). |
 
-A step's actions run on a later frame with no payload. To use a field
-there, copy it into a variable with a `VariableSet` in the handler and read
-the variable in the step.
+Step actions run on a later frame without the triggering event payload. To use an event field inside a step, copy it into a variable with `VariableSet` in the handler and read that variable in the step.
 
-`content lint` refuses a field the event does not carry and names the fields
-it has. At run time a missing field is an evaluation error, the same as an
-undefined name: the filter fails closed and a `VariableSet` skips the write.
+`content lint` rejects any field name that the event does not provide and lists the valid fields. At run time, a missing field causes an evaluation error: the filter evaluates to false and `VariableSet` skips the write.
 
-## The typed form (in the editor)
+<a id="the-typed-form-in-the-editor"></a>
+## Typed expression syntax in the Mod Editor
 
-The tree above is the authored form, and it is the one the file holds. In the
-in-game editor an expression filter is ONE BLOCK on the canvas; its `...` chip
-opens the condition as a PAGE in a pop-up, a row per node: `Compare` at the top with `Left` and
-`Right` stepped in under it, each offering the operators its place allows. A
-leaf holds one value, typed in the short form below rather than as a nest of
-`add(term(factor(...`. A leaf that names a variable can PICK one instead of
-spelling it: the chip beside the box lists what the scenario declares.
+Files store the full AST shown above. In the Mod Editor, an expression filter appears as one block whose `...` button opens a condition editor pop-up with `Compare`, `Left`, and `Right` rows. Leaf fields accept the short typed syntax below, and a variable picker lists the variables declared in the scenario.
 
-A query is a block of its own, `Query` in the palette. It is PICKED, not
-typed: one chip lists every read (`Elapsed`, `Sector`, `Speed`, `Credits`,
-`Items`), a read of a ship adds a chip that lists the scenario's objects, and
-`Items` adds a chip that lists the items the mod sees.
+Queries have their own `Query` block in the editor palette. You choose the query type (`Elapsed`, `Sector`, `View`, `Talking`, `Speed`, `Bank`, `Spin`, `Hull`, `Credits`, `Items`) from a dropdown. Entity queries add an object picker, and `Items` adds an item picker.
 
-A `VariableSet` action opens the SAME page under its `Key`, headed `Value`
-instead of `Condition`: what it writes is an expression, so `Writes` sits where
-`Compare` does and takes the operators a value may have - `+ - * /` and a leaf,
-never a comparison.
+A `VariableSet` action opens the same editor under `Key`, headed `Value` with a `Writes` row that accepts `+`, `-`, `*`, `/` and leaf values.
 
-| you type | the file holds |
+| typed in editor | stored in file |
 |---|---|
 | `4` | `term(factor(literal(number(4))))` |
 | `"act_two"` | `term(factor(literal(string("act_two"))))` |
@@ -226,34 +187,20 @@ never a comparison.
 | `event.price_cr` | `term(factor(event("price_cr")))` |
 | `beat == 3` | `equal(term(factor(name("beat"))), term(factor(literal(number(3)))))` |
 
-Operators are `+ - * /` for values, `< > ==` for conditions, and `( )` groups.
-Strings are double-quoted, with `\"` for a quote inside one. There is nothing
-here the grammar above does not already have: no `!=`, no `&&`, no operator the
-engine cannot evaluate.
+Supported operators are `+`, `-`, `*`, `/` for values, `<`, `>`, `==` for conditions, and `( )` for grouping. Strings use double quotes with `\"` for an escaped quote. There is no `!=` or `&&` operator.
 
-There is no unary minus. `-3` is the literal -3, read only where a value may
-start, so the `-` in `a - 3` stays an operator.
+There is no unary minus operator. `-3` parses as the negative number literal `-3` at the start of a value, while `-` in `a - 3` is subtraction.
 
-The text round-trips. Reading a file and writing it back gives the same tree,
-and the same text - so opening a scenario in the editor and saving it does not
-rewrite a condition you did not touch. `a - b - c` still groups RIGHTWARD, as
-`subtract(a, subtract(b, c))` does; parenthesize when you mean otherwise.
+The typed text round-trips with the AST: opening and saving a scenario preserves unchanged expressions. `a - b - c` still groups to the right as `subtract(a, subtract(b, c))`, so use parentheses when you want `(a - b) - c`.
 
-A line that does not parse is REFUSED: the field says why (`'&' is not part of
-an expression`, `unterminated string`) and the config keeps the value it had.
+Invalid input is rejected with a parse error message and the field keeps its previous value. You can type a full expression such as `(a + b) * 2` into a single leaf, and the editor preserves required parentheses when formatting it back.
 
-Typing a whole expression into one leaf is allowed - `(a + b) * 2` in a single
-row reads exactly as it does here - so the tree is how deep you want it to be.
-The brackets come back on the way out wherever the shape needs them: a sum
-hanging under a product is written `(a + b) * 2`, never `a + b * 2`.
+<a id="recipes"></a>
+## Common expression patterns
 
-## Recipes
+Initialize every variable in `OnStart` because expression filters [fail closed](../filters/#traps-for-the-unwary) on undefined names.
 
-The compositions every shipped scenario is built from. All of them depend on
-one rule: **seed every variable in `OnStart`** - expression filters
-[fail closed](../filters/#traps-for-the-unwary) on unset names.
-
-Increment a counter (re-evaluated per event, so it accumulates):
+**Increment a counter:**
 
 ```nova
 variable_set(
@@ -262,12 +209,7 @@ variable_set(
 )
 ```
 
-The count gate - a second handler (often `OnUpdate`, so it never depends on
-handler order) that fires when the counter crosses a threshold.
-[`once`](../scenarios/#once---a-beat-that-happens-one-time) is what makes
-it fire one time. Prefer `> n-1` over `== n` on a count gate: a double-fire
-that jumps the counter past `n` cannot skip a `>` gate, but sails clean over
-an `==` one.
+**Count gate:** Use a second handler (often `OnUpdate`) with [`once`](../scenarios/#once---a-beat-that-happens-one-time) that triggers when a counter crosses a threshold. Prefer `> n - 1` over `== n` so a double increment cannot skip the gate:
 
 ```nova
 on OnUpdate once count_reached {
@@ -279,7 +221,7 @@ on OnUpdate once count_reached {
 }
 ```
 
-A timed beat is the same shape - a clock threshold and `once`:
+**Timed trigger:** Compare `scenario_elapsed` against a threshold with `once`:
 
 ```nova
 on OnUpdate once time_reached {
@@ -289,11 +231,9 @@ on OnUpdate once time_reached {
 }
 ```
 
-Keep a flag only where it is a SIGNAL some OTHER handler reads - "the quota is
-met", "wave two is on the board". A flag whose only reader is its own filter
-is what `once` replaces.
+Use a boolean flag only when another handler needs to read it. Use `once` when you only want a handler to fire one time.
 
-A repeating wave - gate on `elapsed > next_at`, re-arm inside the action:
+**Repeating wave:** Gate on `elapsed > next_at`, then advance `next_at` inside the handler:
 
 ```nova
 variable_set(
@@ -303,24 +243,12 @@ variable_set(
 // ... spawn the wave ...
 ```
 
-Snapshot the clock to measure "since X": store `scenario_elapsed` into your
-own variable when X happens, then gate on
-`elapsed > snapshot + grace` via `Add` under `Parens`.
+**Elapsed time since an event:** Store `scenario_elapsed` in a variable when the event happens, then test `elapsed > snapshot + grace` using `add` inside `parens`.
 
-A linear state machine: one numeric `beat` counter, every handler filtered
-on `equal(beat, N)` and ending with `variable_set(beat, N+1)`. This scales
-better than a boolean per step; Basic Training and the Gauntlet are both
-built this way (see the scenario-engine chapter of the
-[developer book](../../dev/)).
+**Linear state machine:** Use one numeric `beat` counter. Filter each handler on `equal(beat, N)` and advance it with `variable_set(beat, N + 1)`. Basic Training and the Gauntlet use this pattern (see the scenario-engine chapter in the [developer book](../../dev/)).
 
-## Traps for the unwary
+<a id="traps-for-the-unwary"></a>
+## Common mistakes
 
-- Everything fails CLOSED: undefined names, missing event fields, type
-  mismatches and division by zero all log an error and make the filter
-  false / skip the write. No
-  crash, no default value - the handler just never fires. Seed in
-  `OnStart`.
-- No boolean node exists at the VALUE level beyond the `Add`/`Multiply`
-  overloads (OR / AND on booleans). For filter logic, prefer multiple
-  `filter` lines (already ANDed) and
-  [`Conditional`](../filters/#conditional) for OR / NOT.
+- Expressions fail closed on undefined names, missing event fields, type mismatches, and division by zero. The engine logs an error, evaluates the filter as false, or skips the write without crashing. Initialize every variable in `OnStart`.
+- At the value level, booleans only support `add` (logical OR) and `multiply` (logical AND). For filter logic, combine multiple `filter` lines (AND) or use [`Conditional`](../filters/#conditional) for OR and NOT.

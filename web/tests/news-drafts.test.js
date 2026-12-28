@@ -86,6 +86,13 @@ try {
         path.join(temporary, "assets/input-prompts/fixture.svg"),
         '<svg xmlns="http://www.w3.org/2000/svg"/>'
     );
+    fs.mkdirSync(path.join(temporary, "assets/base/portraits"), {
+        recursive: true,
+    });
+    fs.writeFileSync(
+        path.join(temporary, "assets/base/portraits/range-control.png"),
+        "fixture"
+    );
     // The canary's media, by the frozen news names, beside a shipped name.
     const media = ["news-999-lead.png", "thumb-news-9.9.9.png"];
     fs.mkdirSync(path.join(fixture, "src/assets/loops"), { recursive: true });

@@ -1,44 +1,23 @@
 # Create your first scenario
 
-This tutorial builds a small shooting-range scenario in `.nova`. You will start
-with the working Example Mod, follow one objective from start to victory, make
-it your own, and run it in the game. No code changes are required.
+This tutorial shows how to create a small shooting-range scenario in `.nova`. You start with the working Example Mod, follow one objective from start to victory, edit the scenario, and play it in the game without changing game code.
 
-This page teaches one happy path. Use the
-[modding reference](../reference/) when you need the complete list of events,
-filters, actions, objects, and expression nodes.
+This page covers the steps needed for a first scenario. Use the [modding reference](../reference/) to look up all events, filters, actions, objects, and expression nodes.
 
-There is a second way in. **Sandbox**, on the main menu, opens the Mod Hub.
-Create a mod there, and its first scenario opens in the editor. SCENE and
-EVENTS are two MODES of it: SCENE lays out the range beside the Inspector, and
-EVENTS draws the same script this page writes by hand as blocks that fit
-together. Drag a block off the palette and every place it fits lights up. A
-handler is a cap with a stack of actions under it, a sequence wraps its steps,
-a filter is a six-sided block, and a value is a round one, so the shape tells
-you what goes where. Fill a value on its block, and a block's `...` chip opens a
-pop-up with every field. A handler alone stands on the bare canvas, and dropping a
-block on the palette deletes it. An empty socket is a Problem, and it stops
-Play and Save until you fill it. The Assets tab adds more scenarios to the same
-mod. Save writes an ordinary mod under an `editor_`-prefixed id
-derived from its name. The editor opens and overwrites nothing without that
-prefix, so a hand-authored mod like the one below stays out of its reach until
-you import it. See [The Mod Editor](../mod-editor/) for the panels, the keys and
-what an import keeps. Read on for what the blocks mean either way.
+You can also build a scenario visually in the Mod Editor without writing `.nova` text. Select **Sandbox** on the main menu to open the Mod Hub and create a mod; its first scenario opens in the editor. In **SCENE**, place objects and edit their fields in the Inspector. In **EVENTS**, drag handler, sequence, filter, action, and value blocks from the palette onto the canvas—block shapes show which slots accept each type, only handler blocks stand alone on the canvas, and clicking `...` opens all fields of a block. Drop a block onto the palette to delete it. **Problems** lists any empty required slots and blocks Play and Save until filled. Use **Assets** to add more scenarios. Save writes a mod under an `editor_`-prefixed ID based on the mod name; use **Import** before editing a hand-authored mod. See [The Mod Editor](../mod-editor/) for panels, shortcuts, and import details.
 
-## 1. Start with the working example
+<a id="1-start-with-the-working-example"></a>
+## 1. Open Example Mod
 
-The repository includes a playable starter at `assets/mods/example/`. It
-already contains the long but routine scene setup: lights, a player ship, and
-two asteroid targets. This tutorial focuses on the mission script around that
-setup.
+The repository includes a playable starter at `assets/mods/example/`. Its shooting range already has lights, a player ship, and two asteroid targets. This tutorial focuses on the scenario handlers.
 
-From the repository root, first confirm that the starter is valid:
+From the repository root, confirm that the starter is valid:
 
 ```sh
 nix develop --command cargo run content lint --target example
 ```
 
-The two files you will use are:
+The three files in the mod are:
 
 ```text
 assets/mods/example/
@@ -47,10 +26,10 @@ assets/mods/example/
 `- example.content.ron   # the art and sound the .nova sections need
 ```
 
-Open `example.nova` and find `scenario example/arena`. That declaration is
-the shooting range used below.
+Open `example.nova` and find `scenario example/arena`, which defines the shooting range used below.
 
-## 2. Understand the scenario file
+<a id="2-understand-the-scenario-file"></a>
+## 2. Read the scenario declaration
 
 A `.nova` file holds declarations. Each scenario is one `scenario` block:
 
@@ -64,30 +43,26 @@ scenario example/arena {
 }
 ```
 
-For this tutorial, each field has one job:
+The example uses these scenario fields:
 
-- `example/arena` is the id: the mod namespace, then the stable name used by
-  the game and other scenarios.
+- `example/arena` is the ID: the mod namespace followed by a stable name used by the game and other scenarios.
 - `name` and `description` appear in the Scenarios menu.
-- `cubemap` sets the background image.
-- `world` says the scene is only what the handlers spawn, and which interface
-  tabs it shows.
-- The `on` blocks hold the mission logic.
+- `cubemap` sets the background skybox image.
+- `world` selects the world type (here, an empty void where handlers spawn all objects) and which interface tabs appear.
+- Each `on` block defines an event handler.
 
-The complete field table, including thumbnails and menu backdrops, is in
-[Scenario files](../scenarios/).
+See [Scenario files](../scenarios/) for the complete field table, including thumbnails and menu backdrops.
 
-## 3. Plan one short story
+<a id="3-plan-one-short-story"></a>
+## 3. Plan the scenario
 
-Keep a first scenario small. Write three beats before you write `.nova`:
+Plan the opening message, the objective, and the victory condition before writing `.nova`:
 
 1. Setup: Range Control welcomes the player.
-2. Goal: Destroy two derelict rocks.
-3. Payoff: Complete the objective and show victory.
+2. Objective: Destroy two asteroid targets.
+3. Victory: Complete the HUD objective and show the victory screen.
 
-One line of story text per beat is enough. Objectives tell the player what to
-do. Story messages provide voice and context. Add more dialogue only after the
-playable flow works.
+Use the HUD objective to tell the player what to do, and a short story message to provide context. Test the playable flow before adding more dialogue.
 
 The finished scenario follows this path:
 
@@ -103,19 +78,15 @@ flowchart TD
 
 ## 4. Events, filters, and actions
 
-Write the handlers in this walkthrough inside the `scenario` block. `world`
-blocks are for session-seeded generated worlds, not mission setup.
+Put these mission handlers inside the `scenario` block. Top-level `world` blocks are for session-seeded generated worlds.
 
 A handler has three parts:
 
-- The event says when to check, such as `OnStart` or `OnDestroyed`.
-- Every filter must pass.
-- The actions then run in order.
+- The event specifies when to check (such as `OnStart` or `OnDestroyed`).
+- Every `filter` line must pass.
+- The actions run in order.
 
-A handler can also say `once <id>`, which retires it the first time its
-filters pass. The id is a local name, unique in the scenario. The save
-records the spent handler by that id. See
-[`once`](../scenarios/#once---a-beat-that-happens-one-time).
+Add `once <id>` to run a handler only the first time its filters pass. The ID is a unique local name within the scenario, and saves record completed `once` handlers by that ID. See [`once`](../scenarios/#once---a-beat-that-happens-one-time).
 
 This handler reacts only when the first target is destroyed:
 
@@ -129,20 +100,15 @@ on OnDestroyed once target_one_down {
 }
 ```
 
-Read it as: "When an object is destroyed, continue only if it is
-`example_target_1`, then add one to `destroyed`."
+When `OnDestroyed` reports `example_target_1`, this handler adds 1 to `destroyed`.
 
-The example has a matching handler for `example_target_2`. Separate filters
-make sure unrelated asteroids do not count.
+The example includes a matching handler for `example_target_2`. Separate filters ensure unrelated asteroids do not count.
 
-See [Events](../events/), [Filters](../filters/), and [Actions](../actions/)
-for every available construct.
+See [Events](../events/), [Filters](../filters/), and [Actions](../actions/) for all available constructs.
 
 ## 5. Start the objective
 
-`OnStart` runs once when the scenario loads. The example uses it to spawn the
-scene and initialize the mission. Near the end of its action list, it sets the
-counter and adds a HUD objective:
+`OnStart` runs once when the scenario loads. The example uses it to spawn the scene, initialize variables, and add a HUD objective:
 
 ```nova
 variable_set(key = "destroyed", expression = term(factor(literal(number(0)))))
@@ -153,18 +119,16 @@ objective(
 )
 ```
 
-This introduces two useful actions:
+This introduces two common actions:
 
 - `variable_set` stores mission state.
 - `objective` adds a goal to the HUD.
 
-Variables must be initialized before a filter reads them. The full expression
-grammar is in [Variables and expressions](../expressions/).
+Initialize variables before any filter reads them. See [Variables and expressions](../expressions/) for the full expression grammar.
 
 ## 6. Finish the objective
 
-The victory handler checks the counter every frame. It runs only after both
-rocks are gone and only once:
+The `OnUpdate` victory handler checks the counter each frame and runs once after both asteroid targets are destroyed:
 
 ```nova
 on OnUpdate once range_cleared {
@@ -175,25 +139,19 @@ on OnUpdate once range_cleared {
 }
 ```
 
-`destroyed > 1` means two or more targets are gone. `once` is what
-stops this repeating `OnUpdate` event from showing victory again: the handler
-retires the moment the count gate passes. `arena_done` stays a variable
-because the TIMED beats below read it - they must not nag a player who has
-already finished.
+The filter passes when `destroyed > 1`. The `once` ID prevents `OnUpdate` from showing victory again. `arena_done` is kept as a variable because timed hint handlers in `example.nova` read it so they stop showing hints after the player finishes.
 
 The remaining actions complete the HUD objective and show the victory screen.
-This is enough for a complete first scenario.
 
-## 7. Make it yours
+<a id="7-make-it-yours"></a>
+## 7. Edit the scenario
 
-Edit the existing `example/arena` before adding new mechanics:
+Edit `example/arena` before adding new mechanics:
 
 1. Change the scenario `name` and `description`.
 2. Change the `narrative_cue` speaker and text in `OnStart`.
 3. Change the `objective` text.
-4. Change the two asteroid names, positions, or radii. A rock's radius is its
-   durability and it is cubic, so raise it in small steps - see [sizing a rock
-   you want shot](../objects/#sizing-a-rock-you-want-shot).
+4. Change the names, positions, or radii of the two asteroid targets. Asteroid durability grows with the cube of its radius, so adjust it in small steps; see [asteroid radius and durability](../objects/#sizing-a-rock-you-want-shot).
 5. Change the `outcome` message.
 
 For example:
@@ -205,18 +163,14 @@ narrative_cue(
 )
 ```
 
-Keep the setup, goal, and payoff connected. If you add a third required
-target, add its `OnDestroyed` handler and change the win check from
-`destroyed > 1` to `destroyed > 2`.
+If you add a third required asteroid target, add its `OnDestroyed` handler and change the victory check from `destroyed > 1` to `destroyed > 2`.
 
-Do not try to learn every action here. Useful next steps include markers,
-beacons, dialogue, enemy ships, and scenario transitions. Browse them in the
-[Actions reference](../actions/) after this version runs.
+After testing this scenario, browse the [Actions reference](../actions/) for objective markers, beacons, dialogue, enemy ships, and scenario transitions.
 
-## 8. Load and play it
+<a id="8-load-and-play-it"></a>
+## 8. Load and play the scenario
 
-The Example Mod is already listed in `assets/mods.catalog.ron`. Use this exact
-iteration loop from the repository root.
+The Example Mod is listed in `assets/mods.catalog.ron`. Run these steps from the repository root:
 
 1. Check the mod:
 
@@ -234,8 +188,7 @@ nix develop --command cargo run --features dev
 4. Select **Example Mod** and enable it.
 5. Return to the main menu and open **Scenarios**.
 6. Select your renamed scenario and press **Play**.
-7. Destroy both targets. Confirm that the objective completes and the Victory
-   screen appears.
+7. Destroy both targets and confirm that the objective completes and the Victory screen appears.
 8. Stop the game, edit `example.nova`, and repeat the two commands.
 
 <div class="figure">
@@ -247,20 +200,16 @@ nix develop --command cargo run --features dev
     <figcaption class="figure__caption">Enable the mod first, then launch its visible scenario from the Scenarios menu.</figcaption>
 </div>
 
-When the scenario works, give it its own folder and id with
-[Mod files](../mod-files/), then follow [Publish a mod](../publish-a-mod/) to
-make it installable by other players. It appears in the Scenarios menu on its
-own, because it is a [`chapter`](../scenarios/#roles); a backdrop or a practice
-range is left out.
+Once the scenario works, give your mod its own folder and ID using [Mod files](../mod-files/), then follow [Publish a mod](../publish-a-mod/) to share it. It appears in the Scenarios menu automatically because its role is [`chapter`](../scenarios/#roles) (backdrops and lessons are not listed there).
 
+<a id="9-common-mistakes"></a>
 ## 9. Common mistakes
 
-- `.nova` is strict. A misspelled call, argument or field stops the file from
-  loading.
-- Write an optional value as the bare value, or leave it out.
-- Initialize a variable before a filter reads it.
-- Spawn an object before an action targets its id.
-- Give every visible scene lights. Copy the light setup from the Example Mod.
-- Use unique ids for scenarios, objectives, objects, and variables.
+- Check every `.nova` call, argument, and field name; an unknown name prevents the file from loading.
+- Write an optional value as the bare value, or omit it.
+- Initialize every variable before a filter reads it.
+- Spawn an object before an action targets its ID.
+- Add lights to every visible scene (copy the light setup from Example Mod).
+- Use unique IDs for scenarios, objectives, objects, and variables.
 
-For syntax and field details, use the [modding reference](../reference/).
+For syntax and field details, see the [modding reference](../reference/).

@@ -1,17 +1,10 @@
 # Training lessons for mods
 
-A `Lesson` is one screen of the in-game handbook: a demonstration, a few lines,
-the actions it names, a link into this manual, and sometimes a range to fly. The
-handbook is the CONDENSED companion to these pages - a player reads a lesson in
-the menu and comes here for the whole story.
+A `Lesson` adds one screen to the in-game handbook with a demonstration, short text, action bindings, a link to the wiki, and an optional practice scenario.
 
-Lessons are content like everything else. The base game ships its own, and an
-enabled mod can add lessons to any category or replace a base lesson by
-declaring its id.
+An enabled mod can add lessons to any category, or replace a base lesson by declaring its ID.
 
-This page is the field-by-field lesson reference. For general RON spelling rules
-such as double parentheses, `Some(...)`, and asset schemes, see
-[RON spelling rules](../reference/#ron-spelling).
+This page lists every lesson field. For general RON syntax rules (`Some(...)`, double parentheses, and asset schemes), see [RON spelling rules](../reference/#ron-spelling).
 
 ## The Lesson item
 
@@ -19,7 +12,7 @@ such as double parentheses, `Some(...)`, and asset schemes, see
 [
     Lesson((
         id: "my_mod_towing",
-        category: Flight,
+        category: AdvancedFlight,
         order: 70,
         title: "Towing a dead hull",
         media: Loop(
@@ -30,10 +23,9 @@ such as double parentheses, `Some(...)`, and asset schemes, see
             frames_per_second: 12,
             alt: "a tug closing on a drifting ship and matching its velocity",
         ),
-        body: "Match the other ship's velocity before you close on it. \
-               Starting a tow while you are still closing pushes both ships \
-               off course.",
-        actions: ["autopilot_stop"],
+        body: "Match the other ship's velocity before you close on it: hold \
+               {key:rcs_modifier} and press {key:autopilot_stop}. A tow that \
+               starts while you still close pushes both ships off course.",
         wiki_path: "wiki/flight-autopilot#manual-flight",
         practice: Some("my_mod/drill_towing"),
         field_notes: [
@@ -45,40 +37,46 @@ such as double parentheses, `Some(...)`, and asset schemes, see
 
 | field | type | default | meaning |
 |---|---|---|---|
-| `id` | string | required | Stable key, the overlay key, and what the player's progress is recorded against. Prefix new ids with your mod id. |
-| `category` | category | required | Which group the lesson is listed under - see [Categories](#categories). |
-| `order` | integer | required | Position within the category. Ties break on `id`, so the list never depends on which mods are installed. |
-| `title` | string | required | The row label and the heading over the lesson. |
-| `media` | media | required | The demonstration - see [Media](#media). Required, so the layout never reflows between lessons. |
-| `body` | string | required | The whole lesson, at most 45 words. A tip that needs more is two tips. |
-| `actions` | list of strings | `[]` | Action names whose CURRENT bindings are drawn as chips. Never write a key. |
-| `wiki_path` | string | required | Where this manual continues, without a leading slash: a page it ships, such as `wiki/flight-autopilot`, plus the heading anchor where the claim sits. |
-| `practice` | `Option` string | `None` | A [`role = lesson`](../scenarios/#roles) scenario the Practice button launches. |
-| `proven_by` | list of strings | `[]` | Scenarios whose Victory completes the lesson - see [Completion](#completion). |
-| `field_notes` | list of strings | `[]` | Short facts drawn from this lesson - see [Field notes](#field-notes). |
+| `id` | string | required | Stable key, overlay key, and progress key. Prefix new IDs with your mod ID. |
+| `category` | category | required | Handbook group; see [Categories](#categories). |
+| `order` | integer | required | Position within the category (ties break on `id`). |
+| `title` | string | required | Row label and lesson heading. |
+| `media` | media | required | Still image or sprite sheet loop; see [Media](#media). |
+| `body` | string | required | Lesson text, up to 45 words. Insert key bindings with [key tokens](../actions/#keys-in-a-message). |
+| `actions` | list of strings | `[]` | Action names whose current bindings render as chips below the text (for actions without a key token in `body`). |
+| `wiki_path` | string | required | Wiki path without a leading slash (such as `wiki/flight-autopilot`), with an optional heading anchor. |
+| `practice` | `Option` string | `None` | A [`role = lesson`](../scenarios/#roles) scenario launched by the Practice button. |
+| `proven_by` | list of strings | `[]` | Scenarios whose Victory completes the lesson; see [Completion](#completion). |
+| `field_notes` | list of strings | `[]` | Short facts drawn from this lesson; see [Field notes](#field-notes). |
 
 ## Categories
 
-Seven, fixed. A mod adds lessons to them; it does not add an eighth.
+The handbook has 14 fixed categories in this order. Mods add lessons to these categories and cannot add new categories.
 
 | category | what belongs in it |
 |---|---|
 | `StartHere` | What the game is and how to read the screen. |
-| `Flight` | Flying the hull, by hand and by flight computer. |
-| `Combat` | Finding, locking and shooting things. |
-| `Shipbuilding` | The editor, and what a hull's parts cost. |
-| `Interface` | The TAB interface panes and the `;` command shell. It draws as `INTERFACE`. |
-| `OpenWorld` | The verbs of the open world New Game starts: jobs, stations, the fleet, relation, SOS, crafting, stripping. It draws as `OPEN WORLD`. |
-| `Advanced` | Scenarios, mods, bindings - the game around the game. |
+| `BasicFlight` | Camera, thruster, and STOP, GOTO, and ORBIT orders. |
+| `AdvancedFlight` | Roll, RCS, matching speed, and docking. |
+| `Mining` | Mining ore from asteroids and picking up cargo. |
+| `Combat` | Combat markers, target locks, and firing weapons. |
+| `AdvancedCombat` | Targeting sections, torpedoes, point defense, railguns, and cover. |
+| `Shipbuilding` | The Ship editor and what ship sections do. |
+| `MapAndJobs` | The Map and Jobs panes. |
+| `Inventory` | The Inventory pane: cargo, crafting, and trading. |
+| `Hull` | The Hull pane: repairs, refit, and weapon keybinds. |
+| `Research` | The Research pane. |
+| `Stations` | The Stations, Production, and Ships panes. |
+| `Factions` | The Factions pane. |
+| `Settings` | Controls, graphics, audio, and mods. |
 
-An empty category draws no header, so a mod that only writes Flight lessons does
-not put six empty groups on a player's screen.
+An empty category hides its header.
 
 ## Media
 
-Every lesson carries a demonstration, in one of two forms.
+Each lesson requires either a still image or a sprite sheet loop.
 
-A still:
+Still image:
 
 ```ron
 media: Image(
@@ -87,7 +85,7 @@ media: Image(
 ),
 ```
 
-A loop, as a sprite sheet:
+Sprite sheet loop:
 
 ```ron
 media: Loop(
@@ -102,78 +100,48 @@ media: Loop(
 
 | field | type | meaning |
 |---|---|---|
-| `image` / `sheet` | asset ref | A `self://` or `dep://` image in your bundle's `resources`. A plain 2D PNG - not a cubemap. |
-| `columns`, `rows` | integer | How the sheet is cut into cells. Every cell is the same size, so the sheet's pixel size must divide evenly. |
-| `frames` | integer | How many cells are played, read left to right, top to bottom. At most `columns * rows`. |
-| `frames_per_second` | number | Playback rate. Above zero. |
-| `alt` | string | What the demonstration shows. Drawn in the frame while the image loads, and if it cannot be drawn at all. |
+| `image` / `sheet` | asset ref | A 2D PNG referenced with `self://` or `dep://` and listed in the bundle's `resources`. |
+| `columns`, `rows` | integer | Grid dimensions; the sheet's pixel dimensions must divide evenly. |
+| `frames` | integer | Number of frames played left to right, top to bottom (at most `columns * rows`). |
+| `frames_per_second` | number | Playback rate, above zero. |
+| `alt` | string | Description shown while the image loads or if it cannot render. |
 
-A sprite sheet rather than a video file: it is one image through the same
-pipeline every other texture uses, so it plays on the desktop build and the web
-build without a second decoder. Nothing in a PNG says where its cells are, which
-is why the grid is authored - a grid the sheet cannot be cut by is a content
-error.
+Sprite sheets load through the normal texture pipeline on both desktop and web builds without a video decoder. Lint reports an error if the sheet pixel dimensions do not divide evenly by `columns` and `rows`.
 
 ## Practice
 
-`practice` names a scenario the Practice button launches, through the same
-New Game hand-off the Scenarios menu uses. There is no second launch path.
+The Practice button launches the scenario named in `practice` through the same launch path as the Scenarios menu.
 
-The scenario must declare [`role: Lesson`](../scenarios/#roles). That is what
-makes "somewhere focused to fly" checkable: a practice range is ONE thing to
-try, with the briefing and the cast taken out, and a Practice button that
-dropped the reader into an hour of campaign would not be practice. Naming a
-chapter or a backdrop is a lint error.
+The practice scenario must declare [`role = lesson`](../scenarios/#roles). Naming a chapter or backdrop is a lint error. Give each lesson its own focused practice scenario teaching one skill.
 
-The range is part of the lesson, so write it like one: hand the player only the
-verbs this lesson names and withhold the others, put the reason on the comms
-channel rather than on the objective board, light the chip for the verb in
-hand, and END it in a banner the player can earn or retry. The
-[practice-range contract](../scenarios/#roles) spells out each of the four.
+Trigger Victory from a player action rather than a timer. There is an [event](../events/) for stopping, matching speed, orbiting, trading, crafting, repairing, rebinding a weapon, and hiring an escort.
 
-Pressing Practice never marks the lesson completed. Reading a lesson marks it
-read; only an outcome that asserts the skill can claim more - see
-[Completion](#completion).
+Enable only the controls the lesson teaches, list them in the scenario's [`keys`](../scenarios/#fields), explain the task via dialogue, highlight the active key chip, and end with an outcome banner that allows retrying. See the [practice-range contract](../scenarios/#roles).
 
-A lesson with nothing focused to fly carries `practice: None`. Leave it out
-rather than pointing at the nearest approximation.
+Opening a lesson marks it read; pressing Practice does not mark it completed. Only winning a scenario in `proven_by` marks it completed (see [Completion](#completion)). Omit `practice` or set `practice: None` when a lesson has no practice scenario.
 
 ## Completion
 
-Only the Victory of a scenario its `proven_by` names completes a lesson. A
-lesson with an empty `proven_by` is read and never completed.
+A lesson is marked completed only when the player wins a scenario listed in `proven_by`. A lesson with an empty `proven_by` is marked read when viewed and never completed.
 
 ## Field notes
 
-A field note is the same fact the lesson teaches, cut to the two short lines the
-menu card and the loading screen draw. The claim is written ONCE, on the lesson
-it belongs to, and the note carries its lesson with it so the menu card can open
-it.
+A field note summarizes one fact from its lesson for the menu card and loading screen. The menu card links back to its lesson.
 
-Write a note as one sentence and let the slot break it: two lines of 64
-characters. A note that needs a third line is a lesson, and the lint says so.
+Write each note as one sentence that fits in two lines of 64 characters; lint rejects longer notes. Name the action rather than a key, and do not use key tokens because the loading screen has no binding table.
 
-A note names an ACTION, never a key - the loading screen has no binding table to
-correct it with.
+<a id="overlay"></a>
+## Replace a base lesson
 
-## Overlay
+Use a new `id` to add a lesson, or reuse an existing `id` to replace the entire lesson.
 
-A new `id` adds a lesson. Reusing one replaces that lesson whole - it is not a
-field-level patch.
+Because player progress is stored by lesson ID, reuse a base lesson ID only when replacing it with a version that teaches the same skill; use a new ID for a different topic.
 
-A lesson id denotes a stable learning outcome, because the player's progress is
-recorded against it. A replacement may change every word and the picture, but
-somebody who has already read that lesson has still read it, so replace a base
-lesson when you have a better telling of the SAME thing - and add a new id when
-you have something else to say.
-
-## Check it
+<a id="check-it"></a>
+## Check the lesson with lint
 
 ```sh
 nix develop --command cargo run content lint --target path/to/your-mod
 ```
 
-The lint refuses a blank required field, a body over the word cap, a loop grid
-that cannot be cut, a field note that does not fit the slot, and a `practice`
-that names an unknown scenario or one that is not a practice range. It warns
-about a practice range no lesson sends the player to.
+Lint reports errors for blank required fields, bodies over 45 words, sprite sheet grids that do not divide evenly, field notes that exceed two lines of 64 characters, and `practice` IDs that do not resolve to a lesson scenario. It also warns about practice scenarios that no lesson references.

@@ -3,57 +3,11 @@
 // build-only - see the `ci-skips-client-render` lesson; the DOM wiring in
 // initEasterEgg is verified separately against the served build.
 import { strict as assert } from "node:assert";
-import { landingHandoffTarget, registerHit, initEasterEgg } from "../src/site";
+import { registerHit, initEasterEgg } from "../src/site";
+import { slideTarget, startsGesture } from "../src/landing";
 
 const WINDOW = 1500;
 const THRESHOLD = 5;
-
-// The landing handoff acts only at its two page boundaries. It reacts to the
-// first downward wheel at zero, returns on an upward crossing, and leaves all
-// movement deeper in the feature section native.
-{
-    const feature = 700;
-    assert.equal(
-        landingHandoffTarget(0, 1, feature),
-        feature,
-        "top enters features"
-    );
-    assert.equal(
-        landingHandoffTarget(0, -1, feature),
-        null,
-        "top cannot go higher"
-    );
-    assert.equal(
-        landingHandoffTarget(feature, -1, feature),
-        0,
-        "feature boundary returns"
-    );
-    assert.equal(
-        landingHandoffTarget(feature, 1, feature),
-        null,
-        "features scroll down natively"
-    );
-    assert.equal(
-        landingHandoffTarget(1200, -200, feature),
-        null,
-        "deep content stays native"
-    );
-    assert.equal(
-        landingHandoffTarget(750, -100, feature),
-        0,
-        "crossing upward returns at once"
-    );
-    assert.equal(
-        landingHandoffTarget(300, -1, feature),
-        0,
-        "an exposed hero returns to top"
-    );
-    assert.equal(
-        landingHandoffTarget(300, 1, feature),
-        null,
-        "a partial hero can scroll down"
-    );
-}
 
 // Five clicks inside the window trigger on the fifth and reset the buffer.
 {
@@ -187,6 +141,35 @@ withFakeWindow((location) => {
 
 // A null brand (header absent) is a no-op, not a crash.
 initEasterEgg(null, "", "");
+
+// --- landing slides ------------------------------------------------------------
+// One gesture on the hero must reach the first slide, and one upward gesture on
+// that slide must return. CSS scroll snapping pulled both back.
+{
+    const stops = [0, 835, 1670, 3000];
+    const view = 900;
+    assert.equal(slideTarget(stops, 0, 1, view), 835, "hero to first slide");
+    assert.equal(slideTarget(stops, 835, -1, view), 0, "first slide to hero");
+    assert.equal(slideTarget(stops, 836, 1, view), 1670, "a rounded position");
+    assert.equal(slideTarget(stops, 400, -1, view), 0, "from between slides");
+    assert.equal(slideTarget(stops, 0, -1, view), null, "nothing above");
+    assert.equal(slideTarget(stops, 3000, 1, view), null, "nothing below");
+    // The slide at 1670 is 1330 px tall: it scrolls until its lower edge shows.
+    assert.equal(slideTarget(stops, 1670, 1, view), null, "tall slide scrolls");
+    assert.equal(slideTarget(stops, 2100, 1, view), 3000, "then moves on");
+}
+
+// The fading end of a trackpad swipe must not move a second slide.
+{
+    const at = (time: number, size: number) => ({ time, size });
+    assert.ok(startsGesture(at(-Infinity, 0), at(0, 4), 0), "first event");
+    assert.ok(!startsGesture(at(900, 9), at(916, 7), 0), "tail is ignored");
+    assert.ok(!startsGesture(at(900, 9), at(916, 60), 1000), "quiet pause");
+    assert.ok(startsGesture(at(1100, 9), at(1116, 60), 1000), "new swipe");
+    assert.ok(!startsGesture(at(900, 2), at(1100, 1), 0), "slow tail");
+    assert.ok(startsGesture(at(900, 60), at(1050, 60), 1100), "next notch");
+    assert.ok(startsGesture(at(900, 60), at(1300, 5), 1000), "after a rest");
+}
 
 // eslint-disable-next-line no-console
 console.log("site.test.ts: all assertions passed");
