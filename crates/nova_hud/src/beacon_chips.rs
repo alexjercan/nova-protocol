@@ -31,11 +31,11 @@ pub mod prelude {
 /// A beacon publishes no visible collider, because its only collider is the
 /// trigger sphere, so the clearance falls back to its authored `BodyRadius`:
 /// a 50 m marker gets the chip pushed clear of the orb instead of printed
-/// across it. The floor is the 28 px the chip has always floated at.
-const CHIP_CLEARANCE: ScreenIndicatorClearance = ScreenIndicatorClearance {
+/// across it. The floor keeps the chip above the radar box round a far beacon.
+pub(crate) const CHIP_CLEARANCE: ScreenIndicatorClearance = ScreenIndicatorClearance {
     direction: Vec2::NEG_Y,
     gap_px: 12.0,
-    min_px: 28.0,
+    min_px: 42.0,
 };
 
 /// The beacon chip's chevron: the shared arrow language at beacon scale, in
@@ -208,6 +208,7 @@ mod tests {
             chip_layout_rig::{
                 assert_chip_backs_its_label, chip_layout_app, measure, only_descendant_with, settle,
             },
+            lock_crosshairs::RADAR_BOX_PX,
             objective_markers::prelude::ObjectiveMarkerChipHudMarker,
         },
         *,
@@ -365,6 +366,18 @@ mod tests {
             "BEACON 1",
             metrics::TEXT_CHIP,
             "beacon chip",
+        );
+    }
+
+    /// A far beacon's chip stands at its floor, and the radar box round the
+    /// beacon must not cross it.
+    #[test]
+    fn the_beacon_chip_floor_clears_the_radar_box() {
+        let (app, _layer, chip, _text) = laid_out_beacon_chip("BEACON 1");
+        let chip_bottom = CHIP_CLEARANCE.min_px - measure(&app, chip).size.y / 2.0;
+        assert!(
+            chip_bottom > RADAR_BOX_PX / 2.0,
+            "the chip ends {chip_bottom} px above the beacon, inside the radar box"
         );
     }
 
