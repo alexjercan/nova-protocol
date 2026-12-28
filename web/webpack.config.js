@@ -431,10 +431,13 @@ module.exports = async (env, argv) => {
         if (
             JSON.stringify(comicRoutes(current).sort()) !==
             JSON.stringify(comicRoutes(COMICS).sort())
-        )
+        ) {
+            // serve.js passes `restart`; a plain `webpack serve` has none.
+            env?.restart?.();
             throw new Error(
-                "Story episode or collection routes changed; restart the dev server"
+                "Story episode or collection routes changed; the dev server must start again"
             );
+        }
         return current;
     };
     const storyPages = (
@@ -470,6 +473,15 @@ module.exports = async (env, argv) => {
                     render(catalog()).userOptions.templateContent,
             })
     );
+
+    const markdownPages =
+        target === "story"
+            ? []
+            : [...DOC_SECTIONS.flatMap(sectionDocPages), ...NEWS.map(newsPage)];
+    // While serving, src/assets comes from disk (devServer.static), so a new or
+    // changed picture shows at once. A server without drafts copies the assets
+    // like a build does, because it must leave out the media of a draft.
+    const liveAssets = serving && newsDrafts;
 
     return {
         entry: {
@@ -541,32 +553,36 @@ module.exports = async (env, argv) => {
                               publicPath
                           ),
                       }),
-                      ...DOC_SECTIONS.flatMap(sectionDocPages),
                       page("news", "src/news.html", "news/index.html", {
                           newsDrafts,
                       }),
-                      ...NEWS.map(newsPage),
+                      ...markdownPages,
                       ...REDIRECTS.map(redirectPage),
                       new CopyPlugin({
                           patterns: [
-                              {
-                                  from: "src/assets",
-                                  to: "assets",
-                                  globOptions: {
-                                      ignore: [
-                                          ...draftMedia(newsDrafts),
-                                          "**/loops/manifest.txt",
-                                      ],
-                                  },
-                              },
-                              {
-                                  from: "src/assets/loops/manifest.txt",
-                                  to: "assets/loops/manifest.txt",
-                                  transform: loopManifest(newsDrafts),
-                                  // The comic deployment test builds a tree
-                                  // that carries no loops, like the glob above.
-                                  noErrorOnMissing: true,
-                              },
+                              ...(liveAssets
+                                  ? []
+                                  : [
+                                        {
+                                            from: "src/assets",
+                                            to: "assets",
+                                            globOptions: {
+                                                ignore: [
+                                                    ...draftMedia(newsDrafts),
+                                                    "**/loops/manifest.txt",
+                                                ],
+                                            },
+                                        },
+                                        {
+                                            from: "src/assets/loops/manifest.txt",
+                                            to: "assets/loops/manifest.txt",
+                                            transform: loopManifest(newsDrafts),
+                                            // The comic deployment test builds a
+                                            // tree that carries no loops, like
+                                            // the glob above.
+                                            noErrorOnMissing: true,
+                                        },
+                                    ]),
                               { from: "src/favicon.svg", to: "favicon.svg" },
                               // The speaker of the guide's message box widget
                               // (src/guide.ts), straight from the game.
@@ -607,6 +623,17 @@ module.exports = async (env, argv) => {
                 assetPath:
                     publicPath +
                     (target === "story" ? "story/assets/" : "assets/"),
+                sources: [
+                    // The HtmlWebpackPlugin templates: webpack watches them, but
+                    // an edit alone does not change the compilation hash.
+                    ...(target === "story"
+                        ? []
+                        : ["index", "support", "wiki", "news"].map((name) =>
+                              path.join(__dirname, "src", `${name}.html`)
+                          )),
+                    ...markdownPages.map((p) => p.userOptions.source),
+                ],
+                revision: serving ? Date.now() : "",
             }),
         ],
         resolve: {
@@ -633,8 +660,12 @@ module.exports = async (env, argv) => {
         mode: "development",
         devServer: {
             host: "127.0.0.1",
+            // No hot module replacement: a hot client asks only for changed
+            // modules and does not reload for a page whose HTML changed, and
+            // most edits here are HTML and Markdown.
             hot: false,
             liveReload: true,
+            headers: { "Cache-Control": "no-store" },
             // The developer book is a sibling build (mdbook, repo-root book/)
             // served under /dev/ like the deploy. Static entries resolve before
             // historyApiFallback, so book files never fall through to the SPA
@@ -642,6 +673,15 @@ module.exports = async (env, argv) => {
             // still starts; `scripts/serve-web.sh` builds and watches it.
             static: [
                 ...(serving ? [] : [path.join(__dirname, "dist")]),
+                ...(liveAssets
+                    ? [
+                          {
+                              directory: path.join(__dirname, "src/assets"),
+                              publicPath: "/assets",
+                              watch: true,
+                          },
+                      ]
+                    : []),
                 ...(fs.existsSync(path.join(__dirname, "..", "book"))
                     ? [
                           {
