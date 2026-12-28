@@ -1330,6 +1330,48 @@ mod smoke {
 
     const DETAIL: &str = "HullCatalogueDetail";
 
+    /// The verb `name` in the Catalogue detail: how far it lies past the
+    /// shown part, below it positive and above it negative, 0 when all of it
+    /// shows. `None` until both nodes are up.
+    fn past_the_detail(world: &World, name: &str) -> Option<f32> {
+        let verb = rect(world, named(world, name)?);
+        let shown = rect(world, named(world, DETAIL)?);
+        Some((verb.max.y - shown.max.y).max(0.0) + (verb.min.y - shown.min.y).min(0.0))
+    }
+
+    /// A verb of the Catalogue detail can lie past its end at a large UI
+    /// scale; the pilot turns the wheel to it before a click, as a player does.
+    trait DetailWalk {
+        fn scroll_detail_to(self, name: &'static str) -> Self;
+    }
+
+    impl DetailWalk for AutopilotPlugin<GameStates> {
+        fn scroll_detail_to(self, name: &'static str) -> Self {
+            self.step(format!("hull page sandbox: scroll the detail to {name}"))
+                .each(move |world, _, frame| {
+                    let past = past_the_detail(world, name).unwrap_or(0.0);
+                    if past == 0.0 {
+                        return;
+                    }
+                    keep_hovering_named(DETAIL)(world);
+                    if frame % 2 == 1 {
+                        scroll_lines(-past.signum())(world);
+                    }
+                })
+                .until(when(move |world| past_the_detail(world, name) == Some(0.0)))
+                .diagnose(move |world| {
+                    format!(
+                        "{name} lies {:?} past the detail, scroll {} of {}",
+                        past_the_detail(world, name),
+                        detail_scroll(world),
+                        detail_spare(world)
+                    )
+                })
+                .deadline(BEAT_SECS)
+                .add()
+        }
+    }
+
     fn detail_scroll(world: &World) -> f32 {
         named(world, DETAIL)
             .and_then(|detail| world.get::<ScrollPosition>(detail))
@@ -1566,6 +1608,7 @@ mod smoke {
             .on_enter(note_the_place)
             .until(frames(1))
             .add()
+            .scroll_detail_to("HullPlace")
             .click_named(
                 &format!("hull page sandbox: press Place {beat}"),
                 "HullPlace",
@@ -2335,6 +2378,7 @@ mod smoke {
             })
             .until(frames(SETTLE_FRAMES))
             .add()
+            .scroll_detail_to("HullPlace")
             .click_named(
                 "hull page sandbox: click blocked Place",
                 "HullPlace",
@@ -2351,6 +2395,7 @@ mod smoke {
                 );
             })
             .add()
+            .scroll_detail_to(HULL_CRAFT)
             .click_named(
                 "hull page sandbox: Craft the Capacitor to finish it",
                 HULL_CRAFT,
@@ -2454,10 +2499,22 @@ mod smoke {
                 })
                 .collect();
             assert_eq!(icons[0], icons[1]);
-            assert!(outputs
-                .iter()
-                .all(|&at| rect(world, at).max.x == rect(world, card).max.x));
-            info!("hull_page_sandbox: PASS CGO-1 refund {texts:?}, icon x {icons:?}");
+            // Layout rounds each node to whole physical pixels on its own, so
+            // two edges on one line can land one pixel apart.
+            let pixel = world
+                .get::<ComputedNode>(card)
+                .unwrap()
+                .inverse_scale_factor();
+            let edge = rect(world, card).max.x;
+            let edges: Vec<_> = outputs.iter().map(|&at| rect(world, at).max.x).collect();
+            assert!(
+                edges.iter().all(|at| (at - edge).abs() <= pixel + 1e-3),
+                "the refund lines end at {edges:?}, the card at {edge}, one pixel is {pixel}"
+            );
+            info!(
+                "hull_page_sandbox: PASS CGO-1 refund {texts:?}, icon x {icons:?}, right edges \
+                 {edges:?} on {edge}"
+            );
             let hold = books(world, player(world).unwrap()).0;
             world.insert_resource(IntakeRefund { section, hold });
         })
@@ -2761,6 +2818,7 @@ mod smoke {
             },
             "hull-catalogue-craft",
         )
+        .scroll_detail_to(HULL_CRAFT)
         .click_named(
             "hull page sandbox: Craft the missing part",
             HULL_CRAFT,
