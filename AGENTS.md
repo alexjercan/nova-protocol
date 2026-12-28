@@ -105,7 +105,8 @@ Plugin order: Bevy -> input -> assets -> gameplay -> scenario -> UI -> debug.
   (`cargo test -p nova-protocol -p <crate> --lib --features debug -- <filter>`)
   so feature unification reuses the warm Bevy graph instead of recompiling Bevy.
   Run fast **smoke tests only** during development (targeted unit tests for what
-  changed; compile/run a single example only when proof/screenshots are needed).
-  Run the **full heavyweight suite** (`save_continuity`, drills/replays, full
-  capture sweeps) **once at the end of a sprint** on `master` to verify
-  everything together. Respect the 31 GiB RAM ceiling.
+  changed, or `python3 scripts/test-tier.py smoke1` for the ~5% per-PR gate;
+  compile/run a single example only when proof/screenshots are needed).
+  At the end of a sprint on `master`, run `python3 scripts/test-tier.py smoke2`
+  (~20% cross-subsystem gate) — run `python3 scripts/test-tier.py full` on
+  release or if `smoke2` fails. Respect the 31 GiB RAM ceiling.
