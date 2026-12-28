@@ -259,11 +259,8 @@ fn orders_range(
             Quat::IDENTITY,
             interceptor,
         ),
-        // The raider fixture is ARMED, and so a hull the production neutralize
-        // rule can take out of the fight by its bridge alone; an unarmed hull
-        // is never "out of the fight"
-        // (`nova_gameplay/src/integrity/neutralize.rs`) and would have to be
-        // blown apart instead.
+        // The kill takes the raider's weapons and thrusters, which is the
+        // production neutralize rule.
         ship(
             RAIDER_ID,
             "Contact",
@@ -532,7 +529,7 @@ fn mark_the_resume(world: &mut World) {
 }
 
 /// Take the contact out of the fight, through the production damage entry
-/// point: an exact kill on its bridge.
+/// point: an exact kill on each weapon and thruster.
 ///
 /// Exact rather than overkill, for the reason `system_destruction_finale`
 /// gives: `HealthApplyDamage` propagates up `ChildOf`, so an overkill would
@@ -544,25 +541,38 @@ fn end_the_contact(world: &mut World) {
     world.resource_mut::<OrderLog>().marks.fought = Some(mark);
 
     let contact = world.resource::<OrderLog>().contact;
-    let (bridge, health) = live_bridge(world, contact)
-        .expect("helm orders: the contact must carry a live flight computer to lose");
-    info!("helm orders: killing the contact's flight computer ({health} hp)");
-    world.trigger(HealthApplyDamage {
-        entity: bridge,
-        source: None,
-        amount: health,
-    });
+    let parts = fighting_parts(world, contact);
+    assert!(
+        !parts.is_empty(),
+        "helm orders: the contact must carry a live weapon or thruster to lose"
+    );
+    info!(
+        "helm orders: killing {} weapons and thrusters of the contact",
+        parts.len()
+    );
+    for (entity, amount) in parts {
+        world.trigger(HealthApplyDamage {
+            entity,
+            source: None,
+            amount,
+        });
+    }
 }
 
-/// The live flight computer under `root`, with the health left in it.
+/// The live weapons and thrusters of `root`, each with the health left in it.
 #[cfg(feature = "debug")]
-fn live_bridge(world: &World, root: Entity) -> Option<(Entity, f32)> {
-    let mut sections =
-        world.try_query_filtered::<(Entity, &ChildOf, &Health), With<ControllerSectionMarker>>()?;
-    sections
+fn fighting_parts(world: &mut World, root: Entity) -> Vec<(Entity, f32)> {
+    world
+        .query_filtered::<(Entity, &ChildOf, &Health), Or<(
+            With<TurretSectionMarker>,
+            With<TorpedoSectionMarker>,
+            With<RailgunSectionMarker>,
+            With<ThrusterSectionMarker>,
+        )>>()
         .iter(world)
-        .find(|(_, ChildOf(parent), health)| *parent == root && health.current > 0.0)
+        .filter(|(_, ChildOf(parent), health)| *parent == root && health.current > 0.0)
         .map(|(entity, _, health)| (entity, health.current))
+        .collect()
 }
 
 /// Everything one beat boundary says about the ship, its helm and its order.

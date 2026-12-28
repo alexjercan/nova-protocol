@@ -379,8 +379,7 @@ What is on disk today, in reading order:
   `bug_refused_scenario` (a chapter the content gate refuses ends the one it
   replaces, cursor freed and Main Menu working),
   `bug_failed_assets` (a broken optional mod is quarantined and reported, and a
-  broken base asset is fatal and says so),
-  `bug_neutralized_quiet` (a wreck's point defence stands down) and
+  broken base asset is fatal and says so) and
   `system_borrowed_battery` (the Flight Computer works idle player PDCs). Then
   the interface, driven by synthesized pointer input: `system_ship_editor`
   (build a ship and inspect it, refusals included), `system_field_controls`

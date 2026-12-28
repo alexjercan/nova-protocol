@@ -20,6 +20,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Research uses packs from any ship or station you own, Storage included. A station you own can make packs in Production for it while you are far away.
 - Achievements: 31 to earn in New Game, Load, Lessons and Scenarios play, not the Sandbox editor. Each unlocks once, posts an amber HUD notice and is kept in a local record across restarts.
 - Crashes are much harsher. Damage goes past the plating into the sections behind it and grows steeply with speed, so a fast crash wrecks a ship. A contact under 10 m/s stays free.
+- A ship is neutralized only when it has no working weapon and no working thruster. An armed ship that loses its weapons flees, and the loss of the flight computer no longer ends a fight.
 - **Go to** steers around the place where a moving ship will be when the two pass. Before, it could fly into a ship that crossed its path.
 - Ships bound for one station all fly there at once and wait for a turn to dock only when they are near it. Before, one ship far away could hold up all the others.
 

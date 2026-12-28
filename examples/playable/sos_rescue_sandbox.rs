@@ -9,9 +9,8 @@
 //! THE DAMAGE IS DISCLOSED FIXTURE STATE. When the new window has streamed
 //! in, the sandbox puts the interceptor's bridge (`CTL-1`), its five drives
 //! and its port collar (`DOCK-1`) at zero, the way the damage path does. The
-//! ship has no drive, no flight computer and no free port, and an armed ship
-//! with its computer lost is neutralized. The SOS offer reads only the
-//! first three: a ship that lost only its guns flies and docks.
+//! ship has no drive, no flight computer and no free port. It keeps its guns,
+//! so it is not neutralized: the SOS offer reads only the first three.
 //!
 //! What to do:
 //!
@@ -382,7 +381,7 @@ mod smoke {
         world.get::<GeneratedBodyId>(station).cloned()
     }
 
-    /// The staging: undocked, stranded for every reason, neutralized, and
+    /// The staging: undocked, stranded for every reason, not neutralized, and
     /// the quote rebuilds a port, a drive and the bridge, which fixes every
     /// reason. Records the
     /// balance and the charge.
@@ -393,8 +392,8 @@ mod smoke {
             "sos_rescue_sandbox: the player drifts undocked"
         );
         assert!(
-            world.get::<NeutralizedMarker>(player).is_some(),
-            "sos_rescue_sandbox: an armed ship with its computer lost is neutralized"
+            world.get::<NeutralizedMarker>(player).is_none(),
+            "sos_rescue_sandbox: a stranded ship with working guns is not neutralized"
         );
         let quote = rescue_quote(world, player).expect("sos_rescue_sandbox: the ship is stranded");
         assert_eq!(
@@ -464,7 +463,7 @@ mod smoke {
     }
 
     /// Docked at the answering station on a rebuilt port, the bill taken,
-    /// the ship flies again and is no longer neutralized, and the pair
+    /// the ship flies again and is not neutralized, and the pair
     /// stands still.
     fn assert_the_rescue(world: &mut World) {
         let player = open_world_stage::the_player(world).expect("sos_rescue_sandbox: a player");
@@ -507,7 +506,7 @@ mod smoke {
         );
         assert!(
             world.get::<NeutralizedMarker>(player).is_none(),
-            "sos_rescue_sandbox: a repaired player is no longer neutralized"
+            "sos_rescue_sandbox: a rescued player is not neutralized"
         );
         assert!(
             world.get::<ShipRescueCall>(player).is_none()

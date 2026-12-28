@@ -163,6 +163,8 @@ fn parts() -> Practice {
             TRAINING_PICKET_SHIP_ID,
             at(140.0, 60.0, -720.0),
         )
+        // A thruster would keep it in the fight after the gun is gone.
+        .built(ships::picket_without_drives())
         .side(Allegiance::Enemy)
         // The nose to the player: from any other side the hull is in the way.
         .turned(Quat::from_rotation_y(2.8))
@@ -199,7 +201,7 @@ fn parts() -> Practice {
             },
             says: vec![
                 "Welcome Cadet, raiders took the Small Mercy and the crew is still inside. \
-                        We want the gun gone and the ship in one piece.",
+                        Its thrusters are gone. We want the gun gone and the ship in one piece.",
             ],
         },
         steps: vec![
@@ -853,7 +855,8 @@ fn collapse(assets: &BaseContentAssets) -> Practice {
             at(-60.0, 30.0, -430.0),
         )
         .side(Allegiance::Enemy)
-        .turned(Quat::from_rotation_y(0.9))
+        // Side on: the gun on the nose and both thrusters aft are in view.
+        .turned(Quat::from_rotation_y(std::f32::consts::FRAC_PI_2))
         .spawn(),
         // Under the line of fire: a rock behind the wreck takes the lock when
         // the wreck gets small.
@@ -899,11 +902,11 @@ fn collapse(assets: &BaseContentAssets) -> Practice {
         },
         steps: vec![
             Step::new("Neutralize the Last Word.")
-                .say("First the clean way. Shoot off its gun or its flight computer.")
+                .say("First the clean way. Shoot off its gun and both thrusters.")
                 .hint(HINT_AIM)
                 .hint(HINT_FIRE)
                 .at("old_raider", "LAST WORD")
-                .on(EventConfig::OnNeutralized, [entity("old_raider")])
+                .on(EventConfig::OnDefeated, [entity("old_raider")])
                 .then(
                     "Neutralized! It can't fight anymore, but the wreck is still there and full \
                        of good stuff.",

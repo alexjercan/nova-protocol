@@ -40,7 +40,7 @@ Short definitions for terms and units used across the wiki, grouped by topic.
 - **Cladding:** Decorative armor plates and fixtures mounted over hull sections. Cladding breaks off when destroyed and does not block blast pressure. See [What damage looks like](../ships/#what-damage-looks-like).
 - **Structural depth:** How far an explosive blast penetrates into a ship. Surviving sections stop the blast; destroyed sections pass 65% through. See [Torpedo bay](../sections/torpedo-bay/#what-a-warhead-does-to-a-hull).
 - **Wreck:** A disconnected hull piece or a neutralized/derelict ship with no working crew. See [Ships and damage](../ships/#taking-a-ship-apart).
-- **Neutralized:** A ship that has lost all weapons or its last flight computer (or last thruster for unarmed ships) in combat. Enemy ships stay out of combat permanently; your own ship can return to combat after rebuilding lost sections or calling SOS.
+- **Neutralized:** A ship that combat damage left with no working weapon and no working thruster. Enemy ships stay out of combat permanently; your own ship can return to combat after rebuilding lost sections or calling SOS.
 - **Material:** A refined item (such as iron plate, graphite, or steel) used to craft ship parts. See [Material](../items/#category-material).
 - **Recipe unlock:** A research node required before a ship or station can craft a recipe. See [How crafting works](../items/#how-crafting-works).
 - **Consumable:** An inventory item you activate with **Use** (in the base game, the Repair kit). See [Repair a damaged section](../health-repair/#repair-a-damaged-section).

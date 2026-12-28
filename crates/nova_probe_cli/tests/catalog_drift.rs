@@ -481,18 +481,6 @@ const SYSTEMS_ROSTER: &[(&str, &[&str])] = &[
         ],
     ),
     (
-        "bug_neutralized_quiet",
-        &[
-            "the live hull defends itself",
-            "the wreck holds no defence target",
-            "the wreck still carries a working gun",
-            "no mount is firing on a wreck",
-            "a torpedo is inside the envelope",
-            "the wreck still takes damage",
-            "the wreck stays defeated once",
-        ],
-    ),
-    (
         "system_borrowed_battery",
         &[
             "the computer claims an idle mount",
@@ -1394,7 +1382,7 @@ const SYSTEMS_ROSTER: &[(&str, &[&str])] = &[
 ];
 
 /// How many invariants the `systems/` ranges assert between them.
-const SYSTEMS_INVARIANTS: usize = 686;
+const SYSTEMS_INVARIANTS: usize = 679;
 
 /// Every `systems/` range names EXACTLY the invariants on its roster.
 ///

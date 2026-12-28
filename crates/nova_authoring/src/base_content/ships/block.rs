@@ -935,6 +935,13 @@ fn solar(id: &'static str, cell: IVec3) -> Special {
 }
 
 impl BlockShip {
+    /// The same hull with a plate in the place of each drive.
+    pub(super) fn without_drives(mut self) -> Self {
+        self.specials
+            .retain(|part| ![DRIVE_PORT_SECTION_ID, DRIVE_STARBOARD_SECTION_ID].contains(&part.id));
+        self
+    }
+
     /// The section list a catalog entry is built from: one plate per cell no
     /// special claimed, built from its zone's prototype or the hull plate,
     /// then the specials themselves.

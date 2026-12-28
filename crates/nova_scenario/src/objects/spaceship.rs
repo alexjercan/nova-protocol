@@ -168,9 +168,8 @@ pub struct AIControllerConfig {
     /// target is seen inside `min(this, its own signature * sensitivity)`, so
     /// authoring this wide does not make a quiet target loud, and authoring it
     /// short blinds the ship to loud ones. `Some(0.0)` is a ship that sees
-    /// nothing - a decoy, a drifting hulk, a derelict that must never react -
-    /// and so is a hull whose last flight computer is dead, whatever is
-    /// authored here: the scanner is the computer's.
+    /// nothing: a decoy, a drifting hulk, a derelict that must never react.
+    /// The loss of the flight computer does not change it.
     ///
     /// Not `engage_range`, which is how far a ship will LEAVE ITS ROUTINE for
     /// something it can already see. This one decides whether it can see it.
@@ -782,6 +781,11 @@ struct FrozenShipState {
     neutralized: bool,
     defeated: bool,
     was_armed: bool,
+    /// Read from a v0.19.0 save and ignored: the flight computer no longer
+    /// decides neutralization. TODO: remove it with the next bump of the save
+    /// schema tag, which refuses the saves that hold it.
+    #[cfg_attr(feature = "serde", serde(default, skip_serializing))]
+    #[expect(dead_code, reason = "only accepts the field of a released save")]
     had_flight_computer: bool,
     had_thruster: bool,
     ai: Option<FrozenAI>,
@@ -1137,7 +1141,7 @@ pub fn freeze_ship(world: &World, ship: Entity) -> Result<FrozenShip, UnsettledB
             neutralized: root.contains::<NeutralizedMarker>(),
             defeated: root.contains::<DefeatedMarker>(),
             was_armed: root.contains::<WasArmedCombatant>(),
-            had_flight_computer: root.contains::<HadFlightComputer>(),
+            had_flight_computer: false,
             had_thruster: root.contains::<HadThruster>(),
             ai: freeze_ai(world, ship),
             rcs: {
@@ -2269,9 +2273,6 @@ fn insert_spaceship_sections(
         }
         if state.was_armed {
             root.insert(WasArmedCombatant);
-        }
-        if state.had_flight_computer {
-            root.insert(HadFlightComputer);
         }
         if state.had_thruster {
             root.insert(HadThruster);

@@ -479,7 +479,6 @@ pub fn restore_refurbished_hull(
         LootableShipMarker,
         NeutralizedMarker,
         WasArmedCombatant,
-        HadFlightComputer,
         HadThruster,
         NeutralizedBrakeType,
         RetaliationTarget,

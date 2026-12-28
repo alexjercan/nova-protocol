@@ -207,6 +207,9 @@ pub(crate) struct Hull {
     pub(crate) id: &'static str,
     pub(crate) name: &'static str,
     pub(crate) design: &'static str,
+    /// A hull no catalog holds, built for one level; it wears the look of
+    /// `design` and takes no section patches.
+    pub(crate) built: Option<ShipDesignSource>,
     pub(crate) side: Allegiance,
     pub(crate) position: Meters3,
     pub(crate) rotation: Quat,
@@ -228,6 +231,7 @@ impl Hull {
             id,
             name,
             design,
+            built: None,
             side: Allegiance::Neutral,
             position,
             rotation: Quat::IDENTITY,
@@ -237,6 +241,11 @@ impl Hull {
             hold: Vec::new(),
             lootable: false,
         }
+    }
+
+    pub(crate) fn built(mut self, design: ShipDesignSource) -> Self {
+        self.built = Some(design);
+        self
     }
 
     pub(crate) fn side(mut self, side: Allegiance) -> Self {
@@ -278,12 +287,19 @@ impl Hull {
     }
 
     pub(crate) fn config(self) -> ScenarioObjectConfig {
+        assert!(
+            self.built.is_none() || self.patches.is_empty(),
+            "'{}' is built for its level: author the section, not a patch",
+            self.id
+        );
         ScenarioObjectConfig {
             base: base(self.id, self.name, self.position, self.rotation),
             kind: ScenarioObjectKind::Spaceship(SpaceshipConfig {
                 allegiance: Some(self.side),
                 controller: self.controller,
-                design: ships::patched_design(self.design, self.patches),
+                design: self
+                    .built
+                    .unwrap_or_else(|| ships::patched_design(self.design, self.patches)),
                 look: ships::look(self.design),
                 initial_velocity: self.velocity,
                 inventory: ShipInventoryStock::new(

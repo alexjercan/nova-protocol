@@ -144,6 +144,15 @@ pub(crate) fn inline_design(sections: Vec<SpaceshipSectionConfig>) -> ShipDesign
     })
 }
 
+/// The training picket with plates in the place of its two drives, for a level
+/// where the loss of the gun alone neutralizes the ship.
+pub(crate) fn picket_without_drives() -> ShipDesignSource {
+    ShipDesignSource::Inline(ShipDesign {
+        sections: block::training_picket().without_drives().sections(),
+        ..Default::default()
+    })
+}
+
 /// Every section id the training picket's catalog entry carries, plates
 /// included, for content that modifies the whole hull at spawn rather than one
 /// named part.

@@ -480,7 +480,7 @@ scenario base/practice_lock {
     objective_marker_detach(target_id = "barge")
     objective_complete(id = "task_2")
   }
-  on OnNeutralized {
+  on OnDefeated {
     filter entity(id = "barge")
     variable_set(key = "task_2_outcome", expression = term(factor(literal(number(1)))))
   }
@@ -529,7 +529,7 @@ scenario base/practice_lock {
     outcome(kind = defeat, message = "Your ship was destroyed. Starting again.")
     next_scenario(scenario_id = "base/practice_lock", linger = true)
   }
-  on OnNeutralized once target_gone_before_lock {
+  on OnDefeated once target_gone_before_lock {
     filter entity(id = "barge"),
            expression(less_than(term(factor(name("step"))), term(factor(literal(number(1.5)))))),
            expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))

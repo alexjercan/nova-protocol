@@ -846,43 +846,19 @@ mod walk {
     }
 
     /// Neutralize `target` with damage sourced from `player`: zero every live
-    /// weapon section if it is armed (the armed rule needs no working
-    /// weapon), else every controller section if it is a station (a
-    /// station's own rule) or every thruster section otherwise (the unarmed
-    /// hull rule) - `crate::integrity::neutralize`'s two rules.
+    /// weapon and thruster section, which is `nova_gameplay`'s neutralize rule.
     fn neutralize_the_hull(world: &mut World, player: Entity, target: Entity) {
-        let weapons = weapon_sections(world, target);
-        if !weapons.is_empty() {
-            info!(
-                "civilization relation: '{target:?}' is armed, zeroing {} weapon section(s)",
-                weapons.len()
-            );
-            for section in weapons {
-                zero_section(world, player, section);
-            }
-            return;
-        }
-        let station = world.get::<StationMarker>(target).is_some();
-        let critical = if station {
-            sections_of::<ControllerSectionMarker>(world, target)
-        } else {
-            sections_of::<ThrusterSectionMarker>(world, target)
-        };
+        let mut parts = weapon_sections(world, target);
+        parts.extend(sections_of::<ThrusterSectionMarker>(world, target));
         assert!(
-            !critical.is_empty(),
-            "civilization relation: the unarmed neutralize target carries no {}",
-            if station {
-                "controller section"
-            } else {
-                "thruster section"
-            }
+            !parts.is_empty(),
+            "civilization relation: the neutralize target carries a weapon or a thruster"
         );
         info!(
-            "civilization relation: '{target:?}' is unarmed, zeroing {} {} section(s)",
-            critical.len(),
-            if station { "controller" } else { "thruster" }
+            "civilization relation: zeroing {} weapon and thruster section(s) of '{target:?}'",
+            parts.len()
         );
-        for section in critical {
+        for section in parts {
             zero_section(world, player, section);
         }
     }

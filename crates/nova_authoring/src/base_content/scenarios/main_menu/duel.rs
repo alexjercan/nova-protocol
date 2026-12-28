@@ -271,7 +271,7 @@ const RIVAL_COLLAPSE_THRESHOLD: f32 = 0.8;
 const VICTOR_PDC_DAMAGE: f32 = 2.0;
 /// Low enough that the rounds the rival lands before its own hull masks its
 /// guns cannot break a 60-health plate. Both of the victor's mounts stand on
-/// one outboard plate each, and a victor with no gun is neutralized: the
+/// one outboard plate each, and a victor with no gun flees: the
 /// finisher needs a whole, armed ship to kill.
 const RIVAL_PDC_DAMAGE: f32 = 0.25;
 /// The victor's magazine per mount. The catalog 500 holds 100 back for point
@@ -348,11 +348,9 @@ fn duelist(
             }),
             // Hardened bridges on BOTH duelists: the tight rings make the
             // merge a nose-to-nose joust, and a stock controller dies to the
-            // opening burst - which under the brain-death defeat rule would
-            // end the act seconds after it starts. The 500 keeps the DOGFIGHT
-            // on screen; however the loser finally cripples (guns, computer,
-            // or full destruction), the defeat chain fires and the finale
-            // plays. No plate stands in for the 500: the interceptor bridge
+            // opening burst, and a ship without one cannot steer. The 500 keeps
+            // the DOGFIGHT on screen; when the loser is neutralized or
+            // destroyed, the defeat chain fires and the finale plays. No plate stands in for the 500: the interceptor bridge
             // is open on four faces (top, bow, both sides) and the raider
             // bridge on its keel face.
             design: ships::patched_section(
@@ -394,8 +392,8 @@ pub(crate) fn menu_duel(assets: &BaseContentAssets) -> ScenarioConfig {
     // An OPEN arena: no planetoid - chase lines pin against a central rock
     // and its SOI drags the fight onto it - just a
     // sparse dressing ring well below the fight plane. A crippled loser
-    // drifting into the rocks is harmless now - brain-death neutralizes it
-    // the moment its computer (or last gun) goes, rocks or no rocks.
+    // drifting into the rocks is harmless: the arena exit and the watchdog
+    // end the act without it.
     stage.extend(backdrop_rig("duel").objects());
     stage.push(planetoid_glow("duel_lamp"));
 

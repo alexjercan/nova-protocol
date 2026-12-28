@@ -212,13 +212,13 @@ fn lock(assets: &BaseContentAssets) -> Practice {
                 .hint(HINT_AIM)
                 .hint(HINT_FIRE)
                 .at("barge", "RUSTY DUCK")
-                .remember_outcome(EventConfig::OnNeutralized, "barge"),
+                .remember_outcome(EventConfig::OnDefeated, "barge"),
         ],
         asides: vec![],
         fails: vec![(
             "target_gone_before_lock",
             (
-                EventConfig::OnNeutralized,
+                EventConfig::OnDefeated,
                 vec![entity("barge"), number_less_than(VAR_STEP, 1.5)],
             ),
             "Too early! Lock the Rusty Duck first, then shoot. Starting again.",

@@ -159,9 +159,9 @@ pub(super) fn lessons() -> Vec<Lesson> {
                 "combat_collapse",
                 "a wreck that breaks into a cloud of plates",
             ),
-            "A ship without weapons or without a flight computer is neutralized: out of the \
-             fight, and yours to loot. Keep shooting and the rest falls apart, and then there's \
-             not much left to take.",
+            "A ship without working weapons and without working thrusters is neutralized: out of \
+             the fight, and yours to loot. Keep shooting and the rest falls apart, and then \
+             there's not much left to take.",
             "wiki/ships#taking-a-ship-apart",
             PRACTICE_COLLAPSE_ID,
             &["Want the loot? Stop shooting when the ship is neutralized."],

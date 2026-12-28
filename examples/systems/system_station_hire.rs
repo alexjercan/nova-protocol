@@ -46,10 +46,8 @@
 //! 50 m/s along its nose and turns its travel a right angle to starboard,
 //! and the escort flies formation through both: a trace of every physics
 //! step checks that only its own velocity moved it. The kill is exact damage
-//! on every flight computer and thruster of the escort, through the
-//! production damage entry point: a lost computer neutralizes an armed
-//! hull, and a lost last thruster an unarmed one, as a hired miner or
-//! trader is.
+//! on every weapon and thruster of the escort, through the production damage
+//! entry point: a ship with neither left is neutralized.
 //!
 //! | # | marker | claim |
 //! | - | - | - |
@@ -2452,9 +2450,8 @@ mod walk {
         info!("station hire: the loaded escort flew back into formation");
     }
 
-    /// Exact damage on every live flight computer and thruster of each
-    /// escort: an armed hull with no computer left, or an unarmed one with
-    /// no thruster left, is neutralized.
+    /// Exact damage on every live weapon and thruster of each escort, which
+    /// neutralizes it.
     fn kill_the_escorts(world: &mut World) {
         for escort in escorts(world) {
             kill_the_escort(world, escort);
@@ -2462,9 +2459,14 @@ mod walk {
     }
 
     fn kill_the_escort(world: &mut World, escort: Entity) {
-        let computers: Vec<(Entity, f32)> = world
+        let parts: Vec<(Entity, f32)> = world
             .query_filtered::<(Entity, &ChildOf, &Health), (
-                Or<(With<ControllerSectionMarker>, With<ThrusterSectionMarker>)>,
+                Or<(
+                    With<TurretSectionMarker>,
+                    With<TorpedoSectionMarker>,
+                    With<RailgunSectionMarker>,
+                    With<ThrusterSectionMarker>,
+                )>,
                 Without<SectionInactiveMarker>,
             )>()
             .iter(world)
@@ -2472,14 +2474,14 @@ mod walk {
             .map(|(section, _, health)| (section, health.current))
             .collect();
         assert!(
-            !computers.is_empty(),
-            "station hire: the escort carries a flight computer or thruster to lose"
+            !parts.is_empty(),
+            "station hire: the escort carries a weapon or thruster to lose"
         );
         info!(
-            "station hire: {} flight computers and thrusters of the escort take exact damage",
-            computers.len()
+            "station hire: {} weapons and thrusters of the escort take exact damage",
+            parts.len()
         );
-        for (section, amount) in computers {
+        for (section, amount) in parts {
             world.trigger(HealthApplyDamage {
                 entity: section,
                 source: None,

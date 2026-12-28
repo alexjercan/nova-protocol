@@ -18,7 +18,7 @@
 
 The controller is the ship's flight computer. It rotates the ship toward the commanded heading and slows the turn so it stops on that heading. Every ship that a player or AI flies requires at least one working controller.
 
-A ship with no working controller cannot steer and drifts or tumbles as a wreck. Destroying the **last** controller neutralizes a ship without destroying its hull. Autopilot commands (such as GOTO, STOP, and ORBIT) also use the controller to steer.
+A ship with no working controller cannot steer and drifts or tumbles. Its weapons still work, so the loss of the **last** controller does not neutralize the ship. Autopilot commands (such as GOTO, STOP, and ORBIT) also use the controller to steer.
 
 A damaged controller develops cracks and throws sparks after losing more than about one third of its integrity. It keeps full steering torque until it is destroyed. Steering degrades only when a controller is lost.
 
@@ -67,7 +67,7 @@ The table measures the time to come within 5 degrees of the new heading during a
 
 Multiple controllers also improve stopping precision. A ship with more torque starts slowing its turn earlier so it stops on the commanded heading instead of overshooting it. In the barge test, the second controller removes the 6.7-degree overshoot. A tenth controller adds mass with almost no benefit.
 
-A second controller also provides redundancy. If one controller is destroyed, the ship continues steering with the remaining controller. The ship is neutralized only when its last controller is destroyed.
+A second controller also provides redundancy. If one controller is destroyed, the ship continues steering with the remaining controller. The ship cannot steer after its last controller is destroyed.
 
 <figure class="figure">
     <!-- Capture: assets/loops/loop-section-controller.webm (short gameplay loop) -->

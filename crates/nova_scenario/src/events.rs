@@ -174,10 +174,9 @@ scenario_events! {
     OnDamage => OnHullDamageEvent { label: "On Damage", category: Combat },
     /// Fires when an entity is physically destroyed.
     OnDestroyed => OnDestroyedEvent { label: "On Destroyed", category: Combat },
-    /// Fires when a ship is NEUTRALIZED - an armed combatant that is disarmed
-    /// (no working weapon) OR brain-dead (had a flight computer, none working),
-    /// so it is out of the fight even with hull intact and still present in
-    /// the world. Distinct from `OnDestroyed`; filters by ship id/type_name
+    /// Fires when a ship is NEUTRALIZED: damage left it with no working weapon
+    /// and no working thruster, so it is out of the fight even with hull intact
+    /// and still present in the world. Distinct from `OnDestroyed`; filters by ship id/type_name
     /// the same way.
     OnNeutralized => OnNeutralizedEvent { label: "On Neutralized", category: Combat },
     /// Fires every frame while a scenario is live and unpaused.

@@ -1,7 +1,8 @@
-//! Combat neutralization has two rules. An armed hull is out of the fight
-//! when damage takes its last working weapon or flight computer. An unarmed
-//! hull falls when damage takes its last working thruster or, for a station,
-//! its last working flight computer. Unlike a destroyed hull (see [`explode`]),
+//! Combat neutralization has one rule: a hull is out of the fight when it has
+//! no working weapon and no working thruster left, and damage took at least
+//! one of them. A disarmed ship that still has a thruster can run, and a ship
+//! without thrusters still shoots. The flight computer plays no part: its
+//! guns still fire without it. Unlike a destroyed hull (see [`explode`]),
 //! a neutralized hull stays in the world. This module inserts [`NeutralizedMarker`]
 //! and fires [`OnNeutralizedEvent`] so scenarios can treat it as defeated.
 //!
@@ -29,16 +30,15 @@ use nova_events::prelude::{CommandsGameEventExt, *};
 
 use super::{core::prelude::*, health::prelude::HealthZeroMarker};
 use crate::prelude::{
-    ControllerSectionMarker, DerelictShipMarker, PlayerSpaceshipMarker, RailgunSectionMarker,
-    SectionInactiveMarker, SpaceshipRootMarker, StationMarker, ThrusterSectionMarker,
-    TorpedoSectionMarker, TurretSectionMarker,
+    DerelictShipMarker, PlayerSpaceshipMarker, RailgunSectionMarker, SectionInactiveMarker,
+    SpaceshipRootMarker, ThrusterSectionMarker, TorpedoSectionMarker, TurretSectionMarker,
 };
 
 /// Defeat and neutralization state markers.
 pub mod prelude {
     pub use super::{
-        neutralize_verdict, rebase_defeat_for_refit, DefeatedMarker, HadFlightComputer,
-        HadThruster, NeutralizeFacts, NeutralizedMarker, WasArmedCombatant,
+        neutralize_verdict, rebase_defeat_for_refit, DefeatedMarker, HadThruster, NeutralizeFacts,
+        NeutralizedMarker, WasArmedCombatant,
     };
 }
 
@@ -49,10 +49,8 @@ pub mod prelude {
 #[reflect(Component)]
 pub struct DefeatedMarker;
 
-/// Marks a ship root that has been NEUTRALIZED - either it was an armed
-/// combatant and now has zero working weapon sections, or lost the flight
-/// computer it once had (no brain: nothing aims or flies the ship); or it was
-/// an unarmed hull and lost the last working thruster it once had. The ship
+/// Marks a ship root that has been NEUTRALIZED: it has no working weapon and
+/// no working thruster, and it once had one of them. The ship
 /// stays in the world (a drifting wreck). On an AI ship it is inserted once
 /// and never removed; on the player ship it comes off when the rule stops
 /// holding ([`restore_neutralized`]). Its presence gates the detection system
@@ -61,18 +59,12 @@ pub struct DefeatedMarker;
 #[reflect(Component)]
 pub struct NeutralizedMarker;
 
-/// Stamped when a root carries a working weapon. A `WasArmedCombatant` root
-/// uses the armed defeat rule until voluntary refit disarms it; otherwise
-/// the root uses the unarmed rule.
+/// Stamped when a root carries a working weapon. A combat loss keeps the
+/// stamp; a voluntary refit that disarms the hull removes it. A root with the
+/// stamp and no working weapon is a disarmed ship, which the AI makes run.
 #[derive(Component, Debug, Clone, Copy, Default, Reflect)]
 #[reflect(Component)]
 pub struct WasArmedCombatant;
-
-/// Stamped when a root carries a working flight computer. A combat loss
-/// keeps the stamp even after the last computer despawns.
-#[derive(Component, Debug, Clone, Copy, Default, Reflect)]
-#[reflect(Component)]
-pub struct HadFlightComputer;
 
 /// Stamped when a root carries a working thruster. A combat loss keeps the
 /// stamp even after the last thruster despawns.
@@ -102,38 +94,25 @@ impl Plugin for NeutralizePlugin {
 pub struct NeutralizeFacts {
     /// The root carries [`WasArmedCombatant`].
     pub was_armed: bool,
-    /// The root carries [`HadFlightComputer`].
-    pub had_computer: bool,
     /// The root carries [`HadThruster`].
     pub had_thruster: bool,
-    /// The root is a [`StationMarker`] station.
-    pub station: bool,
     /// At least one weapon section is live and not inactive.
     pub working_weapon: bool,
-    /// At least one flight computer section is live and not inactive.
-    pub working_computer: bool,
     /// At least one thruster section is live and not inactive.
     pub working_thruster: bool,
 }
 
-/// Whether `facts` neutralize a ship. Armed: no working weapon, or a lost
-/// computer it had. Unarmed: a lost last thruster it had, or, for a station,
-/// a lost computer it had. The one rule [`detect_neutralized`] and
-/// [`restore_neutralized`] share.
+/// Whether `facts` neutralize a ship: no working weapon and no working
+/// thruster, on a hull that had at least one of the two. The one rule
+/// [`detect_neutralized`] and [`restore_neutralized`] share.
 pub fn neutralize_verdict(facts: NeutralizeFacts) -> bool {
-    let brain_dead = facts.had_computer && !facts.working_computer;
-    if facts.was_armed {
-        !facts.working_weapon || brain_dead
-    } else {
-        (facts.had_thruster && !facts.working_thruster) || (facts.station && brain_dead)
-    }
+    (facts.was_armed || facts.had_thruster) && !facts.working_weapon && !facts.working_thruster
 }
 
-/// The section query both passes read: weapon, computer and thruster
+/// The section query both passes read: weapon and thruster
 /// sections, each with whether it is inactive.
 type NeutralizeSection = (
     Has<SectionInactiveMarker>,
-    Has<ControllerSectionMarker>,
     Has<ThrusterSectionMarker>,
     Has<TurretSectionMarker>,
     Has<TorpedoSectionMarker>,
@@ -143,7 +122,6 @@ type NeutralizeSectionFilter = Or<(
     With<TurretSectionMarker>,
     With<TorpedoSectionMarker>,
     With<RailgunSectionMarker>,
-    With<ControllerSectionMarker>,
     With<ThrusterSectionMarker>,
 )>;
 type NeutralizeSectionQuery<'w, 's> = Query<'w, 's, NeutralizeSection, NeutralizeSectionFilter>;
@@ -151,25 +129,16 @@ type NeutralizeSectionQuery<'w, 's> = Query<'w, 's, NeutralizeSection, Neutraliz
 #[derive(Default)]
 struct WorkingSections {
     weapon: bool,
-    computer: bool,
     thruster: bool,
 }
 
 impl WorkingSections {
     fn add(
         &mut self,
-        (inactive, computer, thruster, turret, torpedo, railgun): (
-            bool,
-            bool,
-            bool,
-            bool,
-            bool,
-            bool,
-        ),
+        (inactive, thruster, turret, torpedo, railgun): (bool, bool, bool, bool, bool),
     ) {
         if !inactive {
             self.weapon |= turret || torpedo || railgun;
-            self.computer |= computer;
             self.thruster |= thruster;
         }
     }
@@ -200,9 +169,7 @@ pub fn rebase_defeat_for_refit(world: &mut World, root: Entity, section: Entity)
         return;
     }
     let was_armed = hull.contains::<WasArmedCombatant>();
-    let had_computer = hull.contains::<HadFlightComputer>();
     let had_thruster = hull.contains::<HadThruster>();
-    let station = hull.contains::<StationMarker>();
     // A hit can zero a section before the integrity pass marks it inactive
     // or despawns it. Stripping that section must not forgive the hit.
     let mut sections = world
@@ -225,47 +192,34 @@ pub fn rebase_defeat_for_refit(world: &mut World, root: Entity, section: Entity)
     let armed_before = was_armed || left.weapon || removed.weapon;
     if neutralize_verdict(NeutralizeFacts {
         was_armed: armed_before,
-        had_computer,
         had_thruster,
-        station,
         working_weapon: left.weapon || removed.weapon,
-        working_computer: left.computer || removed.computer,
         working_thruster: left.thruster || removed.thruster,
     }) {
         // Damage can have crossed the defeat threshold before the detector ran.
         return;
     }
-    let disarmed = removed.weapon && !left.weapon;
+    // A voluntary removal of the last weapon or thruster also forgives the
+    // damage that already took the other kind: this removal, not that damage,
+    // is what leaves the hull with neither.
     let mut hull = world.entity_mut(root);
-    if disarmed {
+    if !left.weapon && (removed.weapon || removed.thruster && !left.thruster) {
         hull.remove::<WasArmedCombatant>();
     }
-    if removed.computer && !left.computer {
-        hull.remove::<HadFlightComputer>();
-    }
-    if (removed.thruster || disarmed) && !left.thruster {
-        // Disarming selects the unarmed rule. Do not count thruster damage
-        // that the armed rule had already ignored as a new combat loss.
+    if !left.thruster && (removed.thruster || removed.weapon && !left.weapon) {
         hull.remove::<HadThruster>();
     }
 }
 
 /// Take [`NeutralizedMarker`] off the player ship the frame
-/// [`neutralize_verdict`] stops holding for it: a rebuilt gun, computer or
+/// [`neutralize_verdict`] stops holding for it: a rebuilt gun or
 /// thruster puts it back in the fight, and AI targets it again.
 /// [`DefeatedMarker`] stays, so a later destruction fires no second
 /// `OnDefeated`. AI ships keep the marker for good.
 fn restore_neutralized(
     mut commands: Commands,
     q_root: Query<
-        (
-            Entity,
-            &Children,
-            Has<WasArmedCombatant>,
-            Has<HadFlightComputer>,
-            Has<HadThruster>,
-            Has<StationMarker>,
-        ),
+        (Entity, &Children, Has<WasArmedCombatant>, Has<HadThruster>),
         (
             With<SpaceshipRootMarker>,
             With<PlayerSpaceshipMarker>,
@@ -275,19 +229,15 @@ fn restore_neutralized(
     >,
     q_section: NeutralizeSectionQuery,
 ) {
-    for (root, children, was_armed, had_computer, had_thruster, station) in &q_root {
+    for (root, children, was_armed, had_thruster) in &q_root {
         let WorkingSections {
             weapon: working_weapon,
-            computer: working_computer,
             thruster: working_thruster,
         } = working_sections(children, &q_section);
         let neutralized = neutralize_verdict(NeutralizeFacts {
             was_armed,
-            had_computer,
             had_thruster,
-            station,
             working_weapon,
-            working_computer,
             working_thruster,
         });
         if !neutralized {
@@ -297,15 +247,10 @@ fn restore_neutralized(
     }
 }
 
-/// Per-frame predicate, covering two independent rules. An armed ship root
-/// (one with `WasArmedCombatant`): no working weapon left - or a lost
-/// computer the ship once had - neutralizes it; thrusters play no part here.
-/// An unarmed ship root: losing the last
-/// working thruster it once had (`HadThruster`) neutralizes it instead; a
-/// hull that never had a thruster is never neutralized by this rule, unless
-/// it is a station, which the lost computer it once had neutralizes. A
-/// [`DerelictShipMarker`] root is skipped: its sections spawned inactive, and
-/// a wreck was never in the fight.
+/// Per-frame predicate: stamp what each ship root has had, then neutralize it
+/// when [`neutralize_verdict`] holds. A hull that never had a weapon or a
+/// thruster is never neutralized. A [`DerelictShipMarker`] root is skipped:
+/// its sections spawned inactive, and a wreck was never in the fight.
 fn detect_neutralized(
     mut commands: Commands,
     q_root: Query<
@@ -315,9 +260,7 @@ fn detect_neutralized(
             Option<&EntityId>,
             Option<&EntityTypeName>,
             Has<WasArmedCombatant>,
-            Has<HadFlightComputer>,
             Has<HadThruster>,
-            Has<StationMarker>,
             Has<DefeatedMarker>,
         ),
         (
@@ -332,12 +275,9 @@ fn detect_neutralized(
     // leaf section is despawned and so is simply absent from the children.
     q_section: NeutralizeSectionQuery,
 ) {
-    for (root, children, id, type_name, was_armed, had_computer, had_thruster, station, defeated) in
-        &q_root
-    {
+    for (root, children, id, type_name, was_armed, had_thruster, defeated) in &q_root {
         let WorkingSections {
             weapon: working_weapon,
-            computer: working_computer,
             thruster: working_thruster,
         } = working_sections(children, &q_section);
 
@@ -346,26 +286,20 @@ fn detect_neutralized(
         // reason the neutralization write below states: the root can be
         // despawned earlier in this same command flush, and a history stamp
         // that missed its entity is not worth a panic.
-        if !had_computer && working_computer {
-            commands.entity(root).try_insert(HadFlightComputer);
-        }
         if !had_thruster && working_thruster {
             commands.entity(root).try_insert(HadThruster);
         }
 
         // An inactive spare cannot rearm a hull after voluntary removal.
-        // Give a newly armed hull one frame before evaluating the armed rule.
+        // Give a newly armed hull one frame before evaluating the rule.
         if !was_armed && working_weapon {
             commands.entity(root).try_insert(WasArmedCombatant);
             continue;
         }
         if neutralize_verdict(NeutralizeFacts {
             was_armed,
-            had_computer,
             had_thruster,
-            station,
             working_weapon,
-            working_computer,
             working_thruster,
         }) {
             neutralize(&mut commands, root, id, type_name, defeated);
@@ -375,8 +309,7 @@ fn detect_neutralized(
 
 /// Stamps the unified defeat edge and the persistent wreck state, then fires
 /// the scenario-facing signal, mirroring the destroy path's use of the ship's
-/// scenario id/type name. Shared by both neutralization rules so neither
-/// duplicates the event-firing code.
+/// scenario id/type name.
 fn neutralize(
     commands: &mut Commands,
     root: Entity,
@@ -425,7 +358,7 @@ mod tests {
     use super::*;
     use crate::{
         integrity::health::prelude::Health,
-        prelude::{SectionMarker, ThrusterSectionMarker},
+        prelude::{ControllerSectionMarker, SectionMarker, ThrusterSectionMarker},
         test_support::unfinished_integrity_physics_app,
     };
 
@@ -507,8 +440,7 @@ mod tests {
     }
 
     /// Every write this pass makes to a root is a `try_`, including the two
-    /// history stamps - the arming stamp and the flight-computer stamp - that
-    /// used to be plain inserts.
+    /// history stamps, the arming stamp and the thruster stamp.
     ///
     /// The pass runs after `IntegritySystems`, and a destruction earlier in
     /// that same frame queues the root's despawn without applying it, so the
@@ -538,7 +470,7 @@ mod tests {
         });
         app.add_systems(Update, (reap_every_root, detect_neutralized).chain());
         // A first-frame root: never stamped, so this update writes BOTH the
-        // arming stamp and the flight-computer stamp.
+        // arming stamp and the thruster stamp.
         let (root, ..) = spawn_ship(&mut app, 1, 1, 1);
 
         app.update();
@@ -556,14 +488,20 @@ mod tests {
     #[test]
     fn a_repaired_player_is_no_longer_neutralized_and_an_ai_ship_stays_neutralized() {
         let mut app = neutralize_app();
-        let (player, player_guns, ..) = spawn_ship(&mut app, 1, 1, 1);
+        let (player, player_guns, player_thrusters, ..) = spawn_ship(&mut app, 1, 1, 1);
         app.world_mut()
             .entity_mut(player)
             .insert(PlayerSpaceshipMarker);
-        let (npc, npc_guns, ..) = spawn_ship(&mut app, 1, 1, 1);
+        let (npc, npc_guns, npc_thrusters, ..) = spawn_ship(&mut app, 1, 1, 1);
         app.update();
-        disable(&mut app, player_guns[0]);
-        disable(&mut app, npc_guns[0]);
+        for section in [
+            player_guns[0],
+            player_thrusters[0],
+            npc_guns[0],
+            npc_thrusters[0],
+        ] {
+            disable(&mut app, section);
+        }
         for _ in 0..3 {
             app.update();
         }
@@ -601,80 +539,55 @@ mod tests {
         );
     }
 
+    /// The rule needs both: a ship keeping any weapon or any thruster is in
+    /// the fight, whichever kind goes first, and a lost flight computer alone
+    /// changes nothing.
     #[test]
-    fn a_ship_keeping_a_working_lance_is_not_yet_neutralized() {
-        let mut app = neutralize_app();
-        let (root, turrets, _thrusters, _controllers, _hull) = spawn_ship(&mut app, 1, 1, 1);
-        let lance = app
-            .world_mut()
-            .spawn((ChildOf(root), SectionMarker, RailgunSectionMarker))
-            .id();
+    fn a_ship_is_neutralized_only_without_working_weapons_and_thrusters() {
+        for weapons_first in [true, false] {
+            let mut app = neutralize_app();
+            let (root, turrets, thrusters, controllers, hull) = spawn_ship(&mut app, 1, 2, 1);
+            let lance = app
+                .world_mut()
+                .spawn((ChildOf(root), SectionMarker, RailgunSectionMarker))
+                .id();
+            app.update();
 
-        app.update();
-        assert!(
-            !is_neutralized(&app, root),
-            "must not neutralize while armed"
-        );
+            let weapons = [turrets[0], lance];
+            let mut order = vec![controllers[0]];
+            if weapons_first {
+                order.extend(weapons);
+                order.extend(&thrusters);
+            } else {
+                order.extend(&thrusters);
+                order.extend(weapons);
+            }
+            let last = order.pop().unwrap();
+            for section in order {
+                disable(&mut app, section);
+                app.update();
+                app.update();
+                assert!(
+                    !is_neutralized(&app, root) && fired(&app).is_empty(),
+                    "a working weapon or thruster is left (weapons first: {weapons_first})"
+                );
+            }
 
-        // Every turret gone, the lance still working: a spinal gun is a weapon,
-        // so the ship is still in the fight.
-        disable(&mut app, turrets[0]);
-        app.update();
-        assert!(
-            !is_neutralized(&app, root),
-            "a hull that lost its turrets but keeps a working lance still shoots"
-        );
-
-        // The lance goes too: now there is nothing left to fire.
-        disable(&mut app, lance);
-        app.update();
-        assert!(
-            is_neutralized(&app, root),
-            "losing the lance as well disarms the ship"
-        );
-    }
-
-    #[test]
-    fn armed_ship_losing_all_weapons_is_neutralized() {
-        let mut app = neutralize_app();
-        let (root, weapons, _thrusters, _controllers, hull) = spawn_ship(&mut app, 1, 1, 1);
-
-        // Frame with working weapon: armed-stamp only, not neutral.
-        app.update();
-        assert!(
-            !is_neutralized(&app, root),
-            "must not neutralize while armed"
-        );
-        assert!(fired(&app).is_empty(), "no event while still able to fight");
-
-        // Lose the weapon ONLY - the thruster and the computer keep working.
-        // Thrusters play no part in the rule: a disarmed ship that can still
-        // run is beaten, not fighting.
-        disable(&mut app, weapons[0]);
-        app.update();
-
-        assert!(
-            is_neutralized(&app, root),
-            "all weapons gone => neutralized, working thrusters notwithstanding"
-        );
-        assert!(
-            app.world().entities().contains(root),
-            "a neutralized ship is NOT despawned - it lingers as a wreck"
-        );
-        assert!(
-            app.world().entity(hull).get::<Health>().unwrap().current > 0.0,
-            "hull health is untouched by neutralization"
-        );
-        assert_eq!(
-            fired(&app),
-            [OnDefeatedEvent::name(), OnNeutralizedEvent::name()],
-            "unified defeat precedes the detailed neutralization edge"
-        );
-
-        // It stays neutralized and neither edge re-fires on later frames.
-        app.update();
-        app.update();
-        assert_eq!(fired(&app).len(), 2, "neutralization does not re-fire");
+            disable(&mut app, last);
+            for _ in 0..3 {
+                app.update();
+            }
+            assert!(is_neutralized(&app, root), "neither kind is left");
+            assert!(
+                app.world().entity(hull).get::<Health>().unwrap().current > 0.0,
+                "hull health is untouched by neutralization"
+            );
+            assert_eq!(
+                fired(&app),
+                [OnDefeatedEvent::name(), OnNeutralizedEvent::name()],
+                "unified defeat precedes the detailed neutralization edge, once each"
+            );
+        }
     }
 
     /// A derelict spawns with its weapons and flight computer already
@@ -691,7 +604,7 @@ mod tests {
         for section in weapons.into_iter().chain(thrusters).chain(controllers) {
             disable(&mut app, section);
         }
-        let (armed, armed_weapons, ..) = spawn_ship(&mut app, 1, 1, 1);
+        let (armed, armed_weapons, ..) = spawn_ship(&mut app, 1, 0, 1);
 
         app.update();
         disable(&mut app, armed_weapons[0]);
@@ -717,10 +630,8 @@ mod tests {
         );
     }
 
-    /// The thruster half of the rule: an
-    /// unarmed ship of any allegiance is out of the fight when it loses the
-    /// last working thruster it once had, even though a spare thruster keeps
-    /// it running (the mirror of the computer stack curve test above).
+    /// An unarmed ship is out of the fight when it loses the last working
+    /// thruster it once had; a spare thruster keeps it running.
     #[test]
     fn an_unarmed_ship_losing_its_last_thruster_is_neutralized() {
         let mut app = neutralize_app();
@@ -751,158 +662,57 @@ mod tests {
         );
     }
 
-    /// A ship that NEVER had a thruster (a stationary unarmed hull) is not
-    /// neutralized by the thruster rule - only a ship that HAD one and lost
-    /// it is.
+    /// A hull that never had a weapon or a thruster (an unarmed station) is
+    /// never neutralized, also not by the loss of its flight computer. An
+    /// emplacement or an armed station has no thruster, so its last weapon
+    /// decides.
     #[test]
-    fn an_unarmed_ship_that_never_had_a_thruster_is_not_neutralized() {
+    fn a_hull_without_thrusters_is_neutralized_by_its_last_weapon_only() {
         let mut app = neutralize_app();
-        // No weapon and no thruster sections: a stationary unarmed hull.
-        let (root, _weapons, _thrusters, controllers, _hull) = spawn_ship(&mut app, 0, 0, 1);
+        let (unarmed, _, _, unarmed_controllers, _) = spawn_ship(&mut app, 0, 0, 1);
+        let (armed, weapons, _, controllers, _) = spawn_ship(&mut app, 2, 0, 1);
         app.update();
 
-        disable(&mut app, controllers[0]);
-        for _ in 0..3 {
-            app.update();
-        }
-        assert!(
-            !is_neutralized(&app, root),
-            "no thruster to lose - a hull that never ran is never neutralized by this rule"
-        );
-        assert!(
-            fired(&app).is_empty(),
-            "no defeat event for an unarmed ship"
-        );
-    }
-
-    /// An unarmed station never had a thruster, so the brain-death half
-    /// neutralizes it: losing the last flight computer it had takes it out,
-    /// while an unarmed hull that is not a station keeps going.
-    #[test]
-    fn an_unarmed_station_losing_its_last_computer_is_neutralized() {
-        let mut app = neutralize_app();
-        let (station, _weapons, _thrusters, station_controllers, _hull) =
-            spawn_ship(&mut app, 0, 0, 2);
-        app.world_mut().entity_mut(station).insert(StationMarker);
-        let (hull, _weapons, _thrusters, hull_controllers, _plate) = spawn_ship(&mut app, 0, 0, 1);
-        app.update();
-
-        disable(&mut app, station_controllers[0]);
-        app.update();
-        assert!(
-            !is_neutralized(&app, station),
-            "a spare computer keeps the station running"
-        );
-
-        disable(&mut app, station_controllers[1]);
-        disable(&mut app, hull_controllers[0]);
-        app.update();
-        app.update();
-        assert!(
-            is_neutralized(&app, station),
-            "the station lost its last computer"
-        );
-        assert!(
-            !is_neutralized(&app, hull),
-            "an unarmed hull with no thruster is not a station"
-        );
-    }
-
-    /// Thrusters play no part in the armed rule: an armed ship keeping a
-    /// working weapon and computer is not neutralized by losing every
-    /// thruster, however it runs.
-    #[test]
-    fn an_armed_ship_losing_all_thrusters_is_not_neutralized() {
-        let mut app = neutralize_app();
-        let (root, _weapons, thrusters, _controllers, _hull) = spawn_ship(&mut app, 1, 2, 1);
-        app.update();
-
-        for thruster in thrusters {
-            disable(&mut app, thruster);
+        for section in [unarmed_controllers[0], controllers[0], weapons[0]] {
+            disable(&mut app, section);
         }
         for _ in 0..3 {
             app.update();
         }
-        assert!(
-            !is_neutralized(&app, root),
-            "thrusters play no part for an armed ship with a working weapon and computer"
-        );
-        assert!(fired(&app).is_empty(), "no defeat event");
-    }
+        assert!(!is_neutralized(&app, armed), "one weapon still works");
 
-    /// The brain-death half of the rule (owner direction, 2026-08-14): an
-    /// armed ship that loses the flight computer it HAD is out of the fight
-    /// even with every gun and thruster working - nothing aims or flies it.
-    /// Live motivation: a duel cripple whose computer died by integrity
-    /// disconnection drifted un-defeated for 11 minutes.
-    #[test]
-    fn armed_ship_losing_its_computer_is_neutralized() {
-        let mut app = neutralize_app();
-        let (root, _weapons, _thrusters, controllers, _hull) = spawn_ship(&mut app, 1, 1, 1);
+        disable(&mut app, weapons[1]);
         app.update();
-        assert!(!is_neutralized(&app, root));
-
-        disable(&mut app, controllers[0]);
-        app.update();
-
+        assert!(is_neutralized(&app, armed), "the last weapon is gone");
         assert!(
-            is_neutralized(&app, root),
-            "computer gone => neutralized, working guns notwithstanding"
-        );
-        assert_eq!(
-            fired(&app),
-            [OnDefeatedEvent::name(), OnNeutralizedEvent::name()],
+            !is_neutralized(&app, unarmed),
+            "a hull that never fought or ran is never neutralized"
         );
     }
 
-    /// The rule is "no working computer LEFT", not "a computer died": a hull
-    /// that stacks flight computers for the handling (see the controller
-    /// section's stack curve) trades one for redundancy, so killing one of
-    /// two degrades its steering and leaves it in the fight. Only the last
-    /// one is brain death.
+    /// Damage took the guns, then the owner takes the last thruster off: the
+    /// removal is no combat loss, so the hull is not neutralized. The same
+    /// holds the other way round.
     #[test]
-    fn an_armed_ship_with_a_spare_computer_survives_losing_one() {
-        let mut app = neutralize_app();
-        let (root, _weapons, _thrusters, controllers, _hull) = spawn_ship(&mut app, 1, 1, 2);
-        app.update();
-
-        disable(&mut app, controllers[0]);
-        for _ in 0..3 {
+    fn a_refit_that_takes_the_last_working_part_is_no_defeat() {
+        for strip_thruster in [true, false] {
+            let mut app = neutralize_app();
+            let (root, weapons, thrusters, ..) = spawn_ship(&mut app, 1, 1, 1);
             app.update();
-        }
-        assert!(
-            !is_neutralized(&app, root),
-            "a spare computer keeps the ship in the fight"
-        );
-        assert!(fired(&app).is_empty(), "and fires no defeat edge");
-
-        disable(&mut app, controllers[1]);
-        app.update();
-        assert!(
-            is_neutralized(&app, root),
-            "the LAST computer dying is what is brain death"
-        );
-    }
-
-    /// A ship that NEVER had a computer (a scripted battery emplacement) is
-    /// not brain-dead - only the disarm half can neutralize it.
-    #[test]
-    fn a_computer_less_emplacement_only_neutralizes_by_disarm() {
-        let mut app = neutralize_app();
-        let (root, weapons, _thrusters, _controllers, _hull) = spawn_ship(&mut app, 1, 0, 0);
-        for _ in 0..3 {
+            let (lost, taken) = if strip_thruster {
+                (weapons[0], thrusters[0])
+            } else {
+                (thrusters[0], weapons[0])
+            };
+            disable(&mut app, lost);
             app.update();
-        }
-        assert!(
-            !is_neutralized(&app, root),
-            "no computer to lose - the battery is not brain-dead"
-        );
 
-        disable(&mut app, weapons[0]);
-        app.update();
-        assert!(
-            is_neutralized(&app, root),
-            "its gun dying is what takes an emplacement out of the fight"
-        );
+            rebase_defeat_for_refit(app.world_mut(), root, taken);
+            app.world_mut().entity_mut(taken).despawn();
+            for _ in 0..3 {
+                app.update();
+            }
+            assert!(!is_neutralized(&app, root) && fired(&app).is_empty());
+        }
     }
 }

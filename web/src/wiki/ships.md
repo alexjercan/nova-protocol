@@ -17,8 +17,8 @@ Every ship is built from modular **sections** mounted on a hull. Each section ha
         >
     </div>
     <figcaption class="figure__caption">
-        A ship keeps fighting until the sections carrying its
-        weapons or flight computer are destroyed.
+        A ship keeps fighting until its weapons are destroyed. It then
+        flees until its thrusters are destroyed too.
     </figcaption>
 </figure>
 
@@ -33,8 +33,9 @@ In Open World, a destroyed ship drops up to three cargo canisters containing its
 
 ### Neutralization
 
-A ship is **neutralized** when combat damage destroys its last weapon or last flight computer (or its last thruster for an unarmed ship; an unarmed station is neutralized when it loses its last flight computer). Voluntary removal in Refit does not count as neutralization.
+A ship is **neutralized** when combat damage leaves it with no working weapon and no working thruster. An unarmed ship is neutralized when it loses its last thruster. An armed station is neutralized when it loses its last weapon. A station without weapons cannot be neutralized. The loss of the flight computer does not neutralize a ship. Voluntary removal in Refit does not count as neutralization.
 
+- An armed NPC ship that loses its last weapon flees from its enemy at 150 m/s while it has a working thruster. A disarmed escort stays with the ship that it follows.
 - The [target viewfinder](../hud/#target-viewfinder) labels a neutralized ship `WRECK`, and its weapons and point defense stop firing.
 - A neutralized enemy ship drops parts from its lost sections; if it has no working docking port, it also drops its cargo into canisters. If it still has a docking port, dock with it to loot its cargo and credits.
 - Neutralized NPC ships drop their orders and brake to a stop using their own RCS if they still have a working flight computer and RCS reserve. A ship without a flight computer tumbles, with its spin halving every 8 seconds until dockable.

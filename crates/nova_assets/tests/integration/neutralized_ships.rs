@@ -1,8 +1,8 @@
 //! Production-faithful scenario tests for the NEUTRALIZED (combat-dead) signal
 //! over the shipped training range.
 //!
-//! A ship that was armed and has lost all working weapons OR its flight
-//! computer fires `OnNeutralizedEvent` instead of being destroyed. The physical
+//! A ship that damage left with no working weapon and no working thruster
+//! fires `OnNeutralizedEvent` instead of being destroyed. The physical
 //! predicate is pinned in `nova_gameplay::integrity::neutralize`; what this
 //! file owns is the SCENARIO DATA's consumption of it.
 //!

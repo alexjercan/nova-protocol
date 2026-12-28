@@ -7,6 +7,7 @@
 //! | What | Fixture |
 //! | - | - |
 //! | `bridge`, the raider's one flight computer | killed by a lethal hit at start |
+//! | the raider's weapons and thrusters | killed with it, which neutralizes the ship |
 //! | spin | [`TUMBLE_DPS`] about a tilted axis, the rate a real computer kill left |
 //! | drift | [`DRIFT`], kept: a dead hull coasts |
 //! | `port_collar` | free |
@@ -235,6 +236,21 @@ fn section_of(world: &mut World, root: Entity, id: &str) -> Option<Entity> {
         .map(|(entity, ..)| entity)
 }
 
+/// The live weapons and thrusters of `root`, each with its health.
+fn fighting_parts(world: &mut World, root: Entity) -> Vec<(Entity, f32)> {
+    let mut parts = world.query_filtered::<(Entity, &Health, &ChildOf), Or<(
+        With<TurretSectionMarker>,
+        With<TorpedoSectionMarker>,
+        With<RailgunSectionMarker>,
+        With<ThrusterSectionMarker>,
+    )>>();
+    parts
+        .iter(world)
+        .filter(|(_, health, child)| child.parent() == root && health.current > 0.0)
+        .map(|(entity, health, _)| (entity, health.current))
+        .collect()
+}
+
 /// Whether `root` has a live flight computer.
 fn has_live_computer(world: &mut World, root: Entity) -> bool {
     let mut computers = world.query_filtered::<&ChildOf, (
@@ -317,11 +333,14 @@ fn stage_the_wreck(world: &mut World) {
         }) else {
             return;
         };
-        world.trigger(HealthApplyDamage {
-            entity: computer,
-            source: None,
-            amount: 1e6,
-        });
+        for (entity, amount) in std::iter::once((computer, 1e6)).chain(fighting_parts(world, wreck))
+        {
+            world.trigger(HealthApplyDamage {
+                entity,
+                source: None,
+                amount,
+            });
+        }
         world.resource_mut::<Staging>().killed = true;
         return;
     }

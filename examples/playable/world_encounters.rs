@@ -743,10 +743,7 @@ fn hull(world: &World, id: &str) -> Entity {
 /// is `pub(crate)` to `nova_ship`, but every variant it matches on is public.
 #[cfg(feature = "debug")]
 fn engages(state: AIBehaviorState) -> bool {
-    matches!(
-        state,
-        AIBehaviorState::Engage | AIBehaviorState::Evade | AIBehaviorState::Retreat
-    )
+    matches!(state, AIBehaviorState::Engage | AIBehaviorState::Evade)
 }
 
 #[cfg(feature = "debug")]

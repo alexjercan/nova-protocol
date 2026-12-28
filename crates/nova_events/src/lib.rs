@@ -331,10 +331,10 @@ pub struct OnDestroyedEventInfo {
     pub controlled: bool,
 }
 
-/// Event kind fired when a ship is NEUTRALIZED (`onneutralized`) - it was an
-/// armed combatant that is now disarmed (no working weapon) OR brain-dead (had
-/// a flight computer, none working), so it is out of the fight even though its
-/// hull may be intact and the ship is still present in the world. Distinct
+/// Event kind fired when a ship is NEUTRALIZED (`onneutralized`): damage left
+/// it with no working weapon and no working thruster, so it is out of the
+/// fight even though its hull may be intact and the ship is still present in
+/// the world. Distinct
 /// from [`OnDestroyedEvent`]: a neutralized ship is not despawned. Carries
 /// [`OnNeutralizedEventInfo`] naming the ship.
 #[derive(Debug, Clone, EventKind, Reflect)]

@@ -35,7 +35,7 @@ scenario base/practice_collapse {
         id = "old_raider",
         name = "Last Word",
         position = (-60, 30, -430),
-        rotation = (0, 0.43496552, 0, 0.90044713),
+        rotation = (0, 0.70710677, 0, 0.70710677),
       },
       kind = spaceship(
         design = prototype(id = "base/training_picket"),
@@ -432,7 +432,7 @@ scenario base/practice_collapse {
     hint_emphasis_set(verb = "FIRE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "First the clean way. Shoot off its gun or its flight computer.",
+      text = "First the clean way. Shoot off its gun and both thrusters.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -484,7 +484,7 @@ scenario base/practice_collapse {
       icon = "self://portraits/adler.png",
     )
   }
-  on OnNeutralized once task_1_done {
+  on OnDefeated once task_1_done {
     filter entity(id = "old_raider"),
            expression(equal(term(factor(name("step"))), term(factor(literal(number(1))))))
     variable_set(key = "step", expression = term(factor(literal(number(1.5)))))

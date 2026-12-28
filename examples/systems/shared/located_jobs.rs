@@ -1719,10 +1719,11 @@ fn fight_the_ambush(world: &mut World, player: Entity, hauler: Entity, job: &Job
     }
     for (_, id, state) in &raiders {
         // Evade is the fight's own under-fire jink: the guns stay on target
-        // and it decays back to Engage. Any other state breaks off.
+        // and it decays back to Engage. Only a raider that lost its guns to
+        // the player's fire goes to Retreat. Any other state breaks off.
         let engaging = matches!(
             state,
-            Some(AIBehaviorState::Engage | AIBehaviorState::Evade)
+            Some(AIBehaviorState::Engage | AIBehaviorState::Evade | AIBehaviorState::Retreat)
         );
         let mut watch = world.resource_mut::<LocatedJobWatch>();
         let engaged = &mut watch.escort.engaged;
@@ -2043,8 +2044,8 @@ fn assert_the_ambush(world: &mut World) {
 /// Escort claim: the job is done, not lost; the player's fire landed on a
 /// raider; the raiders made a real fight of it: a living raider spent
 /// [`DEFENSE_WINDOW_SECS`] of the flight in Engage, or every raider that
-/// engaged held Engage (or its under-fire Evade) until the player's fire
-/// neutralized it, so the player's guns, not a leash or a retreat, ended the
+/// engaged held Engage (or its under-fire Evade, or its disarmed Retreat)
+/// until the player's fire neutralized it, so the player's guns, not a leash or a retreat, ended the
 /// threat early; and when the hauler took a hit it outlived the first one by
 /// the same window. An unhit hauler is reported as unhit, not as surviving.
 fn assert_the_survival(world: &mut World) {
@@ -2089,7 +2090,7 @@ fn assert_the_survival(world: &mut World) {
         threatened >= DEFENSE_WINDOW_SECS || fought_down,
         "escort job: a raider engaged for {threatened:.1} s of the {:.1} s flight after the \
          spring, under the {DEFENSE_WINDOW_SECS} s window, and not every raider that engaged \
-         held Engage or Evade until the player's fire neutralized it: {:?}",
+         held Engage, Evade or Retreat until the player's fire neutralized it: {:?}",
         now - sprung_at,
         escort.engaged
     );
